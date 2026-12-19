@@ -1,8 +1,7 @@
 import 'dart:ui';
+
 import 'package:path_parsing/path_parsing.dart';
 
-/// WordPerch's original 24-unit vectors, including the Playground's custom
-/// controls. Lucide attribution is in assets/LUCIDE-LICENSE.txt.
 enum WpSymbol {
   accessibility([
     'M13.76 17.5a5 5 0 0 0-6.88-6',
@@ -342,8 +341,6 @@ enum WpSymbol {
   final List<String> _commands;
   static final _decoded = <WpSymbol, Path>{};
 
-  // Decode each subpath separately. Several strokes start with a relative
-  // move, so joining the source strings would move the next stroke.
   Path _decode() => decodeVector(_commands);
 
   void paint(Canvas canvas, Size size, Color color) {

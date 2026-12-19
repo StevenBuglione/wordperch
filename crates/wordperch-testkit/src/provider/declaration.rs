@@ -1,10 +1,3 @@
-//! What a provider declares, as the provider contract checks it, with each `problems()` rule a declaration must
-//! pass.
-//!
-//! The server's own `wordperch_intelligence::providers::Declaration` keeps only what the routes show, because Rust
-//! registers no provider from a plugin. The contract needs the whole declaration, so it lives here: a provider's
-//! contract test restates its declaration, and the adapter checks the parts the server keeps agree.
-
 #![allow(clippy::expect_used, reason = "fixed patterns")]
 
 use std::sync::LazyLock;
@@ -31,7 +24,6 @@ static TOOL: LazyLock<Regex> = LazyLock::new(|| pattern("wordperch:[a-z][a-z0-9_
 static SCOPE: LazyLock<Regex> = LazyLock::new(|| pattern("[A-Za-z0-9:/._ -]{1,200}"));
 static CLIENT: LazyLock<Regex> = LazyLock::new(|| pattern("[A-Za-z0-9._~:-]{1,200}"));
 
-/// The reading tasks core knows, text in and text out (`TaskCapability.TASKS`).
 pub const TASKS: [&str; 8] = [
     "explain",
     "ask",
@@ -46,12 +38,9 @@ pub const SPEECH: &str = "speech";
 pub const TRANSCRIPTION: &str = "transcription";
 pub const IMAGE_DESCRIPTION: &str = "image_description";
 pub const CONVERSATION: &str = "conversation";
-/// The modality tasks, in their fixed order.
 pub const MODALITY_TASKS: [&str; 4] = [SPEECH, TRANSCRIPTION, IMAGE_DESCRIPTION, CONVERSATION];
-/// Save a bookmark where the reader is, the one action core knows (`ActionCapability.BOOKMARK`).
 pub const BOOKMARK: &str = "bookmark";
 
-/// Where `ActionCapability.ACTIONS` says each action may come from.
 pub fn action_tasks(action: &str) -> Option<&'static [&'static str]> {
     (action == BOOKMARK).then_some(&[CONVERSATION][..])
 }
@@ -63,7 +52,6 @@ pub enum Modality {
     Voice,
 }
 
-/// What a modality task takes and gives, sorted (`MODALITY_TASKS[task]`).
 pub fn modality_io(task: &str) -> Option<(Vec<Modality>, Vec<Modality>)> {
     use Modality::{Image, Text, Voice};
     match task {
@@ -108,7 +96,6 @@ impl AccountModel {
     }
 }
 
-/// One task and the exact modalities it takes (`TaskCapability`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaskCapability {
     pub task: String,
@@ -119,7 +106,6 @@ pub struct TaskCapability {
 }
 
 impl TaskCapability {
-    /// `task`, text in and text out.
     pub fn text(task: &str) -> Self {
         Self {
             task: task.to_owned(),
@@ -130,7 +116,6 @@ impl TaskCapability {
         }
     }
 
-    /// A modality task with exactly the modalities it takes, live only for the conversation.
     pub fn modality(task: &str) -> Self {
         let (input, output) = modality_io(task).unwrap_or_default();
         Self {
@@ -173,7 +158,6 @@ impl TaskCapability {
     }
 }
 
-/// Plain sentences for consent and approval screens (`Disclosure`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Disclosure {
     pub cost: String,
@@ -220,7 +204,6 @@ pub enum SignInMethod {
     OauthRelay,
 }
 
-/// How core builds and runs an agent program (`HarnessRecipe`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HarnessRecipe {
     pub program: String,
@@ -289,7 +272,6 @@ impl HarnessRecipe {
     }
 }
 
-/// A provider's OAuth device endpoints (`DeviceSignInEndpoints`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceSignIn {
     pub host: String,
@@ -302,7 +284,6 @@ pub struct DeviceSignIn {
 }
 
 impl DeviceSignIn {
-    /// Whether `name` is the host or under it.
     pub fn within(&self, name: &str) -> bool {
         let (name, host) = (name.to_lowercase(), self.host.to_lowercase());
         name == host || name.ends_with(&format!(".{host}"))
@@ -340,7 +321,6 @@ impl DeviceSignIn {
         out
     }
 
-    /// `https://<host here>[:443]/…` with no user part, as `java.net.URI` reads it.
     fn https_here(&self, address: &str) -> bool {
         let Some(rest) = address.strip_prefix("https://") else {
             return false;
@@ -354,7 +334,6 @@ impl DeviceSignIn {
     }
 }
 
-/// How core draws a provider (`Branding`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Branding {
     pub monogram: String,
@@ -389,7 +368,6 @@ impl Branding {
         out
     }
 
-    /// What Settings shows: the provider, and the program that carries its requests.
     pub fn name(&self, label: &str) -> String {
         match &self.via {
             None => label.to_owned(),
@@ -406,7 +384,6 @@ pub enum ModelSource {
     Account,
 }
 
-/// One model a reader may choose (`ModelInfo`). Empty `tasks` runs every declared task.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelInfo {
     pub id: String,
@@ -443,7 +420,6 @@ impl ModelInfo {
     }
 }
 
-/// Where the models a reader may choose come from (`ModelDiscovery`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelDiscovery {
     pub source: ModelSource,
@@ -477,7 +453,6 @@ impl ModelDiscovery {
     }
 }
 
-/// One reader action a provider may propose, and its task (`ActionCapability`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActionCapability {
     pub action: String,
@@ -504,7 +479,6 @@ fn distinct<'a>(items: impl Iterator<Item = &'a String>) -> usize {
     items.collect::<std::collections::BTreeSet<_>>().len()
 }
 
-/// What a provider is (`ProviderDeclaration`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declaration {
     pub id: String,
@@ -529,7 +503,6 @@ impl Declaration {
         self.tasks.iter().map(|t| t.task.clone()).collect()
     }
 
-    /// The reasons this declaration can't be registered; empty when it is valid.
     pub fn problems(&self) -> Vec<String> {
         let mut out = self.identity_problems();
         for task in &self.tasks {
@@ -619,7 +592,6 @@ impl Declaration {
             .chain(self.recipe.iter().flat_map(|r| r.egress.iter()))
     }
 
-    /// Whether `host`, as a task reported it, is one this provider declared: a host, its recipe's egress or sign-in.
     pub fn declares(&self, host: &str) -> bool {
         let name = host.to_lowercase();
         let within = |declared: &str| match declared.strip_prefix('*') {
@@ -629,7 +601,6 @@ impl Declaration {
         self.reachable().any(|d| within(d)) || self.device_sign_in.as_ref().is_some_and(|d| d.within(host))
     }
 
-    /// Whether `site` is a declared host or under the same domain as one, such as `platform.openai.com`.
     pub fn reaches(&self, site: &str) -> bool {
         self.declares(site)
             || self.reachable().any(|declared| {
@@ -639,7 +610,6 @@ impl Declaration {
             })
     }
 
-    /// The task capability named `task`, if declared.
     pub fn task(&self, task: &str) -> Option<&TaskCapability> {
         self.tasks.iter().find(|t| t.task == task)
     }

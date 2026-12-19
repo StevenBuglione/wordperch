@@ -1,13 +1,3 @@
-//! jsoup's "noscript islands": what a `<noscript>` holds, read as markup of its own (`HtmlTreeBuilder`'s
-//! `processNoscriptToken`), where the HTML standard, with scripting on, reads it as raw text up to the first
-//! `</noscript>`.
-//!
-//! Inside an island every start tag becomes an HTML element under the current one; void elements and self-closed
-//! known ones close at once; `title` and `textarea` read their text as RCDATA and jsoup's data elements (`script`,
-//! `style` and the rest) as raw text; an end tag closes the nearest open element of its name inside the island,
-//! or is ignored; `</noscript>` (or the end of the input) closes the whole island. The tokenizer stays in its data
-//! state, so a `</noscript>` inside a comment, an attribute or a raw-text element does not end the island.
-
 use html5ever::interface::{ElementFlags, NodeOrText, TreeSink};
 use html5ever::tokenizer::states::RawKind;
 use html5ever::tokenizer::{TagKind, Token, TokenSinkResult};
@@ -22,7 +12,6 @@ const VOID: &[&str] = &[
 ];
 const RCDATA: &[&str] = &["title", "textarea"];
 const DATA: &[&str] = &["iframe", "noembed", "noframes", "script", "style", "xmp"];
-/// jsoup's default HTML tag set beyond the void, RCDATA and data tags: a self-closed one of these closes.
 const KNOWN: &[&str] = &[
     "html",
     "head",
@@ -135,17 +124,14 @@ const KNOWN: &[&str] = &[
     "rb",
 ];
 
-/// An open island: its `noscript` element and the elements open inside it.
 #[derive(Debug)]
 pub(super) struct Island {
     boundary: NodeId,
     open: Vec<(NodeId, LocalName)>,
 }
 
-/// What a token did to an island.
 pub(super) enum Outcome {
     Continue(TokenSinkResult<NodeId>),
-    /// The island is over; the token goes to the tree builder.
     Closed(Token),
 }
 

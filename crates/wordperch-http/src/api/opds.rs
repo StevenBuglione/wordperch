@@ -1,24 +1,3 @@
-//! OPDS for other reading apps (#129): Atom feeds of one reader's library under
-//! `{base}/opds/`, signed in with a reading-app password from Settings, and each book's cover and EPUB.
-//!
-//! **The `Authorization` header.** Only the first one is read: a reading-app
-//! password in a `Basic` value. Anything else (none, another scheme, a `Bearer` value that isn't a script's key, a
-//! value that isn't ASCII) gets the 401 that asks for one. A script's key was refused
-//! before (the API-key check runs on every path, and no key's scope lists OPDS). The password is checked as
-//! `ReadingApps.authenticate` checks it: the login of an unrevoked password whose reader is active in this library,
-//! the secret's SHA-256 compared in constant time (an unknown login spends the same work), and its last use noted at
-//! most once a minute.
-//!
-//! **The `reading-apps` bucket**, 600 requests a minute for the installation: every route here spends from it,
-//! refused sign-ins and the redirect included, before anything else.
-//!
-//! **Before the first sync.** A reader whose first catalogue sync hasn't finished is listed live from Kavita, as on
-//! their own screens: their shelves (and any page a `live.` cursor continues), series, writers and searches.
-//!
-//! **Borrowed books and search.** A book the reader borrowed is read through the lender's access (`super::book`).
-//! Search lists only the matching books (`SearchResults.books`): the series, writers, spelling and people a search
-//! works out beside them are never shown in a feed, so they aren't read.
-
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -37,21 +16,14 @@ use super::catalog::scheduled;
 use super::support::private;
 use super::{book, browse, prepare};
 
-/// The longest cursor a feed passes on; a longer one starts the shelf again (`takeIf { it.length <= 200 }`).
 const MAX_CURSOR: usize = 200;
-/// The longest search, in UTF-16 units.
 const MAX_QUERY: usize = 100;
 
-/// One route below `{base}/opds`.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
-    /// `GET /opds`, sent on to `/opds/`.
     Redirect,
     Root,
-    /// `/reading` with `reading`, else `/recent`.
-    Shelf {
-        reading: bool,
-    },
+    Shelf { reading: bool },
     Series,
     SeriesBooks(String),
     Authors,
@@ -62,7 +34,6 @@ pub(super) enum Route {
     File(String),
 }
 
-/// `local` is the path after the base path; `None` for anything the OPDS routes don't match.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if method != Method::GET {
         return None;
@@ -94,7 +65,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -102,11 +72,9 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         return Ok(redirect(api));
     }
     let result = answer(api, &call.parts, route).await;
-    // `app()` makes the reply private first, so a failure after it carries the private headers twice.
     Ok(finish(Private::Before, result))
 }
 
-/// `respondRedirectToRoot`: an empty 301, before any sign-in.
 fn redirect(api: &Api) -> Response {
     let mut reply = StatusCode::MOVED_PERMANENTLY.into_response();
     if let Ok(location) = HeaderValue::from_str(&format!("{}/opds/", api.base)) {
@@ -115,7 +83,6 @@ fn redirect(api: &Api) -> Response {
     reply
 }
 
-/// `app()`, then the route.
 async fn answer(api: &Arc<Api>, parts: &Parts, route: Route) -> Result<Response, Stop> {
     library(api).await?;
     let cursor = param(parts, "cursor").filter(|c| utf16::utf16_len(c) <= MAX_CURSOR);
@@ -139,13 +106,11 @@ fn param(parts: &Parts, name: &str) -> Option<String> {
     super::support::query(&parts.uri, name)
 }
 
-/// The reader an app password proves (`AppAccess`).
 struct Access {
     principal: String,
     password: String,
 }
 
-/// `ReadingApps.basic` then `Library.appAccess`, or the 401 that asks for a reading-app password.
 async fn authenticate(api: &Arc<Api>, parts: &Parts) -> Result<Access, Stop> {
     let header = parts.headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok());
     let Some((login, secret)) = wordperch_opds::basic(header) else {
@@ -157,7 +122,6 @@ async fn authenticate(api: &Arc<Api>, parts: &Parts) -> Result<Access, Stop> {
     access.ok_or_else(refused)
 }
 
-/// `ReadingApps.authenticate`, in one transaction.
 fn access(db: &Connection, login: &str, secret: &str, now: i64) -> wordperch_accounts::Result<Option<Access>> {
     let row = match reader::active_connection(db)? {
         Some(connection) => db
@@ -179,7 +143,6 @@ fn access(db: &Connection, login: &str, secret: &str, now: i64) -> wordperch_acc
         None => None,
     };
     let Some((id, principal, verifier, last)) = row else {
-        // Spend the same work on an unknown login as on a known one.
         let _ = wordperch_crypto::tokens::verifier_matches(secret, &[0; 32]);
         return Ok(None);
     };
@@ -198,7 +161,6 @@ fn access(db: &Connection, login: &str, secret: &str, now: i64) -> wordperch_acc
     }))
 }
 
-/// The 401 `app()` answers: private, with the realm to sign in to.
 fn refused() -> Stop {
     let mut reply = (StatusCode::UNAUTHORIZED, wordperch_opds::SIGN_IN).into_response();
     let headers = reply.headers_mut();
@@ -214,12 +176,10 @@ fn refused() -> Stop {
     Stop::Reply(reply)
 }
 
-/// A feed's frame, made now.
 fn feed(api: &Api, path: &str, id: &str, title: &str, kind: &str) -> Feed {
     Feed::new(&api.base, path, &format!("urn:wordperch:opds:{id}"), title, kind, now())
 }
 
-/// A feed or the `OpenSearch` document, private, in `kind` with its charset.
 fn reply(body: String, kind: &str) -> Response {
     let mut reply = (StatusCode::OK, body).into_response();
     private(reply.headers_mut());
@@ -233,7 +193,6 @@ fn render(feed: &Feed) -> Response {
     reply(feed.render(), &feed.kind)
 }
 
-/// `GET /opds/`: the shelves and lists a reading app starts from.
 fn root(api: &Api) -> Response {
     let mut out = feed(api, "", "root", "WordPerch", NAVIGATION);
     let entries = [
@@ -280,7 +239,6 @@ fn root(api: &Api) -> Response {
     render(&out)
 }
 
-/// `GET /opds/reading` and `/opds/recent`: a page of books, newest first, with the next page's link.
 async fn shelf(api: &Arc<Api>, principal: &str, reading: bool, cursor: Option<&str>) -> Result<Response, Stop> {
     let reader = scheduled(api, principal).await?;
     let (path, title, status) = if reading {
@@ -301,7 +259,6 @@ async fn shelf(api: &Arc<Api>, principal: &str, reading: bool, cursor: Option<&s
     Ok(render(&out))
 }
 
-/// "1 book", "3 books".
 fn counted(n: i64, one: &str, many: &str) -> String {
     if n == 1 {
         format!("1 {one}")
@@ -310,7 +267,6 @@ fn counted(n: i64, one: &str, many: &str) -> String {
     }
 }
 
-/// `GET /opds/series`.
 async fn series(api: &Arc<Api>, principal: &str) -> Result<Response, Stop> {
     let reader = scheduled(api, principal).await?;
     let all = browse::series_list(api, &reader).await?;
@@ -335,7 +291,6 @@ async fn series(api: &Arc<Api>, principal: &str) -> Result<Response, Stop> {
     Ok(render(&out))
 }
 
-/// `GET /opds/authors`.
 async fn authors(api: &Arc<Api>, principal: &str) -> Result<Response, Stop> {
     let reader = scheduled(api, principal).await?;
     let all = browse::author_list(api, &reader).await?;
@@ -361,7 +316,6 @@ async fn authors(api: &Arc<Api>, principal: &str) -> Result<Response, Stop> {
     Ok(render(&out))
 }
 
-/// `providerIdParam`, or `missing`.
 fn provider_id(id: &str, missing: &'static str) -> Result<(), Stop> {
     if browse::provider_id(id) {
         Ok(())
@@ -370,7 +324,6 @@ fn provider_id(id: &str, missing: &'static str) -> Result<(), Stop> {
     }
 }
 
-/// `GET /opds/series/{id}`: the series' books in order.
 async fn series_books(api: &Arc<Api>, principal: &str, id: String) -> Result<Response, Stop> {
     provider_id(&id, "series_not_found")?;
     let reader = scheduled(api, principal).await?;
@@ -390,7 +343,6 @@ async fn series_books(api: &Arc<Api>, principal: &str, id: String) -> Result<Res
     Ok(render(&out))
 }
 
-/// `GET /opds/authors/{id}`: the writer's books, series first.
 async fn author_books(api: &Arc<Api>, principal: &str, id: String) -> Result<Response, Stop> {
     provider_id(&id, "author_not_found")?;
     let reader = scheduled(api, principal).await?;
@@ -410,7 +362,6 @@ async fn author_books(api: &Arc<Api>, principal: &str, id: String) -> Result<Res
     Ok(render(&out))
 }
 
-/// `GET /opds/search?q=`: the books that match, best first; an empty search is an empty feed.
 async fn search(api: &Arc<Api>, principal: &str, parts: &Parts) -> Result<Response, Stop> {
     let query = utf16::trim(&param(parts, "q").unwrap_or_default()).to_owned();
     if utf16::utf16_len(&query) > MAX_QUERY {
@@ -427,7 +378,6 @@ async fn search(api: &Arc<Api>, principal: &str, parts: &Parts) -> Result<Respon
     out.link("up", out.href(""), Some(NAVIGATION));
     if !query.is_empty() {
         let reader = scheduled(api, principal).await?;
-        // The top book is the first of the books, so the books alone are the feed.
         let mut seen = std::collections::HashSet::new();
         for book in browse::app_search(api, &reader, query).await? {
             if seen.insert(book.id.clone()) {
@@ -438,7 +388,6 @@ async fn search(api: &Arc<Api>, principal: &str, parts: &Parts) -> Result<Respon
     Ok(render(&out))
 }
 
-/// `GET /opds/books/{id}/cover`: Kavita's cover, as the reader's own screens get it, but never put on the wall.
 async fn cover(api: &Arc<Api>, principal: &str, id: &str) -> Result<Response, Stop> {
     provider_id(id, "book_not_found")?;
     let reader = scheduled(api, principal).await?;
@@ -451,8 +400,6 @@ async fn cover(api: &Arc<Api>, principal: &str, id: &str) -> Result<Response, St
     Ok(reply)
 }
 
-/// `GET /opds/books/{id}/file`: the book prepared as for reading, then its original, noted against the password,
-/// sent whole as an EPUB named after the book.
 async fn file(api: &Arc<Api>, access: &Access, id: &str) -> Result<Response, Stop> {
     provider_id(id, "book_not_found")?;
     let reader = scheduled(api, &access.principal).await?;
@@ -523,7 +470,6 @@ mod tests {
         assert!(route(&Method::HEAD, "/opds/").is_none());
     }
 
-    /// The download's `Content-Disposition` for each title in the OPDS vectors.
     #[test]
     fn downloads_are_named_as_the_vectors_name_them() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/opds/vectors.json");
@@ -532,7 +478,6 @@ mod tests {
             let name = wordperch_opds::file_name(case["title"].as_str().unwrap());
             let written = super::super::export::disposition(&name).unwrap();
             let expected = case["contentDisposition"].as_str().unwrap();
-            // A header's characters go out as Latin-1 bytes.
             let bytes: Vec<u8> = expected
                 .chars()
                 .map(|c| u8::try_from(u32::from(c)).unwrap_or(b'?'))

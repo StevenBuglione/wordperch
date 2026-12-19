@@ -1,9 +1,3 @@
-//! The library provider contract kit (#269): the synthetic library every
-//! provider is tested against ([`data`]), the 19 checks every provider passes ([`contract`], run with
-//! [`crate::library_contract!`]), and what serves the library to a provider under test: a stand-in Kavita on loopback
-//! ([`FakeKavita`]), the library service a WebAssembly provider asks ([`ContractUpstream`]) and a provider that holds
-//! it in memory ([`InMemoryLibraryProvider`]). Everything is synthetic; nothing reaches a real library.
-
 pub mod contract;
 pub mod data;
 mod kavita;

@@ -1,12 +1,9 @@
-//! Shared by the integration tests: the recorded fixtures and a database migrated with its schema-history rows.
-
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, params};
 use serde::Deserialize;
 use wordperch_store::{DATABASE_FILE, migrations};
 
-/// One row of `tests/fixtures/store/flyway-history.json`, the recorded schema history.
 #[derive(Debug, Deserialize)]
 pub(crate) struct HistoryRow {
     pub(crate) installed_rank: i64,
@@ -33,7 +30,6 @@ pub(crate) fn history() -> Vec<HistoryRow> {
     serde_json::from_str::<History>(&text).unwrap().rows
 }
 
-/// Flyway's history table for SQLite, as `tests/fixtures/store/flyway-table.json` records it.
 pub(crate) const HISTORY_TABLE: &str = r#"
 CREATE TABLE "flyway_schema_history" (
     "installed_rank" INT NOT NULL PRIMARY KEY,
@@ -50,8 +46,6 @@ CREATE TABLE "flyway_schema_history" (
 CREATE INDEX "flyway_schema_history_s_idx" ON "flyway_schema_history" ("success");
 "#;
 
-/// A database in `dir` with the first `count` embedded migrations run in order (each inside a transaction unless
-/// `executeInTransaction=false`), and the matching history rows copied from the recorded fixture.
 pub(crate) fn migrated(dir: &Path, count: usize) -> PathBuf {
     let path = dir.join(DATABASE_FILE);
     let mut db = Connection::open(&path).unwrap();
@@ -65,7 +59,6 @@ pub(crate) fn migrated(dir: &Path, count: usize) -> PathBuf {
     path
 }
 
-/// Runs one migration and records it in the history, as `row` of the recorded fixture says.
 pub(crate) fn apply(db: &mut Connection, migration: &wordperch_store::Migration, row: &HistoryRow) {
     assert_eq!(
         migration.script, row.script,
@@ -83,7 +76,6 @@ pub(crate) fn apply(db: &mut Connection, migration: &wordperch_store::Migration,
     insert(db, row);
 }
 
-/// A history row; `installed_by` is empty, as Flyway writes it on SQLite (`flyway-table.json`).
 pub(crate) fn insert(db: &Connection, row: &HistoryRow) {
     db.execute(
         "INSERT INTO flyway_schema_history(installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)

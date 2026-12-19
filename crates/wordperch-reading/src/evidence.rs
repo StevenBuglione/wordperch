@@ -1,9 +1,3 @@
-//! What a reader has confirmed reading: how far their gap-free reading reaches, their ranges in a section, the chapters
-//! they completed, and the writer leases that report the reading. The rules are `wordperch_domain::reading`'s; this
-//! reads and writes the rows.
-//!
-//! A lease is live only for the boot ID it was written under (S10): the server makes a new one at every start.
-
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -17,15 +11,12 @@ use wordperch_library::events;
 
 use crate::position;
 
-/// The text version of a comic or manga, read page by page (`COMIC_TEXT_VERSION`).
 const COMIC_TEXT_VERSION: &str = "wp-comic-1";
 
-/// `evidenceText`: a section's text, refused `invalid_anchor` when the edition hasn't it.
 pub fn evidence_text(db: &Connection, edition: &str, href: &str) -> Result<String> {
     position::section_text(db, edition, href)?.ok_or(Error::Failure("invalid_anchor"))
 }
 
-/// Every range the reader confirmed in `edition`, in the table's order.
 fn ranges(db: &Connection, user: &str, edition: &str) -> Result<Vec<ConfirmedRange>> {
     Ok(db
         .prepare(
@@ -41,7 +32,6 @@ fn ranges(db: &Connection, user: &str, edition: &str) -> Result<Vec<ConfirmedRan
         .collect::<rusqlite::Result<_>>()?)
 }
 
-/// `confirmedReach`: how far the reader's gap-free reading reaches in `edition`.
 pub fn confirmed_reach(db: &Connection, user: &str, edition: &str) -> Result<ConfirmedReach> {
     let sections: Vec<EvidenceSection> = db
         .prepare(
@@ -58,13 +48,10 @@ pub fn confirmed_reach(db: &Connection, user: &str, edition: &str) -> Result<Con
     ConfirmedReach::of(sections, &ranges, |href| evidence_text(db, edition, href))
 }
 
-/// `confirmedReach(...).view()`: the reach as a client is told it.
 pub fn reach(db: &Connection, user: &str, edition: &str) -> Result<ReadingReach> {
     Ok(confirmed_reach(db, user, edition)?.view())
 }
 
-/// `confirmedEvidence`: the reader's ranges in section `href`, by start, at most 1000. Refused `invalid_anchor` for a
-/// section the edition hasn't.
 pub fn ranges_in(db: &Connection, user: &str, edition: &str, href: &str) -> Result<Vec<ConfirmedRange>> {
     evidence_text(db, edition, href)?;
     Ok(db
@@ -82,8 +69,6 @@ pub fn ranges_in(db: &Connection, user: &str, edition: &str, href: &str) -> Resu
         .collect::<rusqlite::Result<_>>()?)
 }
 
-/// The edition's sections in reading order, each with where its blocks end. A section's text is read only where
-/// `readThrough` needs it: when the reader's prefix of it ends inside its blocks.
 fn chapter_sections(db: &Connection, edition: &str, ranges: &[ConfirmedRange]) -> Result<Vec<ChapterSection>> {
     let ends: HashMap<String, i32> = db
         .prepare("SELECT href, MAX(end_utf16) FROM reading_block WHERE edition_id=? GROUP BY href")?
@@ -110,7 +95,6 @@ fn chapter_sections(db: &Connection, edition: &str, ranges: &[ConfirmedRange]) -
     Ok(sections)
 }
 
-/// The reader's recorded completions in `edition`.
 fn recorded(db: &Connection, user: &str, edition: &str) -> Result<Vec<CompletedChapter>> {
     Ok(db
         .prepare(
@@ -126,7 +110,6 @@ fn recorded(db: &Connection, user: &str, edition: &str) -> Result<Vec<CompletedC
         .collect::<rusqlite::Result<_>>()?)
 }
 
-/// `completedChapters`: the chapters the reader completed in `edition`, in reading order.
 pub fn completed_chapters(db: &Connection, user: &str, edition: &str) -> Result<Vec<CompletedChapter>> {
     let ranges = ranges(db, user, edition)?;
     let sections = chapter_sections(db, edition, &ranges)?;
@@ -137,8 +120,6 @@ pub fn completed_chapters(db: &Connection, user: &str, edition: &str) -> Result<
     ))
 }
 
-/// `completeChapter`: records `href` as completed in `mode` at `now` once it is read through, keeping the first
-/// completion, and raises `chapter.completed` for the reader's automations when the record changed.
 pub fn complete_chapter(
     db: &Connection,
     user: &str,
@@ -198,7 +179,6 @@ pub fn complete_chapter(
     completed_chapters(db, user, edition)
 }
 
-/// The reader's evidence writer lease, if any (`reading_evidence_writer`).
 pub fn writer(db: &Connection, user: &str) -> Result<Option<WriterRow>> {
     Ok(db
         .query_row(
@@ -225,7 +205,6 @@ pub fn writer(db: &Connection, user: &str) -> Result<Option<WriterRow>> {
         .optional()?)
 }
 
-/// `readingSessionIsCurrent`: the reader's own session, or a TV paired to them, is live at `now_ms`.
 pub fn reading_session_current(db: &Connection, user: &str, session: &[u8], now_ms: i64) -> Result<bool> {
     Ok(db
         .query_row(
@@ -238,12 +217,10 @@ pub fn reading_session_current(db: &Connection, user: &str, session: &[u8], now_
         .is_some())
 }
 
-/// `soloWriterActive`: whether the reader holds a live evidence writer lease under `boot` at `now_ms`.
 pub fn solo_writer_active(db: &Connection, user: &str, boot: &str, now_ms: i64) -> Result<bool> {
     let Some(row) = writer(db, user)? else {
         return Ok(false);
     };
-    // The session is asked only for a lease of this boot that hasn't run out.
     if row.server_epoch != boot || row.expires <= now_ms {
         return Ok(false);
     }
@@ -251,7 +228,6 @@ pub fn solo_writer_active(db: &Connection, user: &str, boot: &str, now_ms: i64) 
     Ok(row.is_current(boot, now_ms, session))
 }
 
-/// `sharedWriterActive`: whether a shared session of the reader's plays under `boot` at `now_ms`, its lease live.
 pub fn shared_writer_active(db: &Connection, user: &str, boot: &str, now_ms: i64) -> Result<bool> {
     Ok(db
         .query_row(
@@ -265,7 +241,6 @@ pub fn shared_writer_active(db: &Connection, user: &str, boot: &str, now_ms: i64
         .is_some())
 }
 
-/// A writer lease just taken (`ReadingWriter`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lease {
     pub epoch: String,
@@ -273,7 +248,6 @@ pub struct Lease {
     pub offset: i32,
 }
 
-/// What a lease starts from: the section, the place in it and the place's revision the device read it at.
 #[derive(Debug, Clone, Copy)]
 pub struct Start<'a> {
     pub href: &'a str,
@@ -281,10 +255,6 @@ pub struct Start<'a> {
     pub base_revision: i32,
 }
 
-/// `EvidenceWriter.start`: the reader's device in `session` takes the reader's one writer lease, on `edition` under
-/// `boot`, with the new `epoch`. Refused `invalid_anchor` for a place not in the section, `reading_revision_changed`
-/// when the place moved since the device read it, and `reading_writer_busy` while a shared session plays or another
-/// lease is live (any edition, any session).
 #[expect(
     clippy::too_many_arguments,
     reason = "the writer's own arguments, with the boot and the new epoch"
@@ -327,8 +297,6 @@ pub fn start_writer(
     })
 }
 
-/// `EvidenceWriter.acknowledge`: the next batch of the lease `session` holds on `edition` under `boot`. A batch
-/// accepted is saved as a confirmed range and added to the reader's reading time, and moves the lease on.
 pub fn acknowledge(
     db: &Connection,
     user: &str,
@@ -377,8 +345,6 @@ pub fn acknowledge(
     Ok(ack)
 }
 
-/// `countReadToPlace`: the reader says they've read everything before their saved place in `edition`, so it is saved
-/// as read, section by section up to the place; refused `reading_place_required` without one. The reach after.
 pub fn count_read_to_place(db: &Connection, user: &str, edition: &str) -> Result<ReadingReach> {
     let place = position::checkpoint(db, user, edition)?.ok_or(Error::Failure("reading_place_required"))?;
     let hrefs = position::section_hrefs(db, edition)?;
@@ -404,7 +370,6 @@ pub fn count_read_to_place(db: &Connection, user: &str, edition: &str) -> Result
     Ok(confirmed_reach(db, user, edition)?.view())
 }
 
-/// `EvidenceWriter.stop`: ends the lease `epoch` that `session` holds on `edition`, if it does.
 pub fn stop_writer(db: &Connection, user: &str, session: &[u8], edition: &str, epoch: &str) -> Result<()> {
     db.execute(
         "DELETE FROM reading_evidence_writer WHERE principal_id=? AND session_verifier=? AND edition_id=? AND epoch=?",
@@ -413,7 +378,6 @@ pub fn stop_writer(db: &Connection, user: &str, session: &[u8], edition: &str, e
     Ok(())
 }
 
-/// `saveRange`: `incoming` joins the ranges it touches in section `href`, which are replaced by the one merged range.
 pub fn save_range(
     db: &Connection,
     user: &str,
@@ -436,7 +400,6 @@ pub fn save_range(
         })?
         .collect::<rusqlite::Result<_>>()?;
     let units = wordperch_domain::reading::units(text);
-    // `checkNotNull(mergeReadRanges(...)).single()`: unreachable for ranges the writer checked.
     let merged =
         rules::merged_range(&units, &overlapping, incoming).ok_or(Error::Internal("Required value was null."))?;
     db.execute(&format!("DELETE FROM confirmed_reading_range WHERE {OVERLAPS}"), bound)?;
@@ -447,8 +410,6 @@ pub fn save_range(
     Ok(())
 }
 
-/// `ReadingStatsStore.record`: adds the words of `range` in `text`, read over `elapsed` milliseconds, to the reader's
-/// reading time for the edition's book in the hour of `now_ms`.
 pub fn record_time(
     db: &Connection,
     user: &str,

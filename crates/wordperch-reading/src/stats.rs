@@ -1,8 +1,3 @@
-//! Reading statistics and goals, from what the reader's devices already send while they read.
-//!
-//! Days are epoch days in the reader's zone, an offset or a region (`Europe/Paris`) from the system's time-zone
-//! database ([`java::zone`]).
-
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -10,10 +5,8 @@ use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::java;
 
-/// Words per minute are shown once there are this many minutes to go on.
 pub const SPEED_MINUTES: i64 = 10;
 
-/// One stretch of time: this week (from Monday), month or year (`StatsPeriod`).
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Period {
@@ -23,7 +16,6 @@ pub struct Period {
     pub active_days: i64,
 }
 
-/// Days in a row with some reading, forgiving one missed day at a time (`ReadingStreak`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Streak {
@@ -32,7 +24,6 @@ pub struct Streak {
     pub read_today: bool,
 }
 
-/// One day the reader read on (`ReadingDay`).
 #[derive(Debug, Clone, Serialize)]
 pub struct Day {
     pub day: i64,
@@ -41,7 +32,6 @@ pub struct Day {
     pub finished: i64,
 }
 
-/// One book's history (`BookHistory`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BookHistory {
@@ -56,7 +46,6 @@ pub struct BookHistory {
     pub finish_days: Vec<i64>,
 }
 
-/// The reader's optional goals (`ReadingGoals`).
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Goals {
@@ -65,7 +54,6 @@ pub struct Goals {
     pub revision: i64,
 }
 
-/// Sets or clears the goals; `revision` is the one the reader saw (`GoalsChange`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct GoalsChange {
@@ -84,7 +72,6 @@ impl GoalsChange {
     }
 }
 
-/// The reader's statistics for one zone (`ReadingStats`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Stats {
@@ -103,18 +90,15 @@ pub struct Stats {
     pub minutes_today: i64,
 }
 
-/// The low 32 bits of a 64-bit value, sign-extended.
 #[expect(clippy::cast_possible_truncation, reason = "keeps the low 32 bits")]
 fn to_int(value: i64) -> i64 {
     i64::from(value as i32)
 }
 
-/// `(millis + 30 000) / 60 000`, as `Int`.
 fn minutes(millis: i64) -> i64 {
     to_int((millis + 30_000) / 60_000)
 }
 
-/// What the stats are worked out from, by day.
 struct Days {
     millis: HashMap<i64, i64>,
     words: HashMap<i64, i64>,
@@ -143,7 +127,6 @@ fn days(db: &Connection, principal: &str, day_of: impl Fn(i64) -> i64) -> rusqli
         *out.millis.entry(day).or_default() += millis;
         *out.words.entry(day).or_default() += words;
     }
-    // Completed chapters count as reading on their day; ones backfilled from coverage have no real date.
     let completed: Vec<i64> = db
         .prepare("SELECT completed_at FROM reader_chapter_completion WHERE principal_id=? AND mode<>'coverage'")?
         .query_map([principal], |r| r.get(0))?
@@ -161,7 +144,6 @@ fn days(db: &Connection, principal: &str, day_of: impl Fn(i64) -> i64) -> rusqli
     Ok(out)
 }
 
-/// The reader's statistics, with days in `zone`.
 pub fn stats(db: &Connection, principal: &str, zone: &java::Zone, now_millis: i64) -> Result<Stats> {
     let day_of = |seconds: i64| zone.day_of(seconds);
     let today = day_of(now_millis.div_euclid(1000));
@@ -248,7 +230,6 @@ impl Book {
     }
 }
 
-/// Books in the order they were first seen.
 #[derive(Default)]
 struct Seen {
     books: Vec<(String, Book)>,
@@ -292,7 +273,6 @@ fn books(db: &Connection, principal: &str, finishes: &[(String, i64)]) -> rusqli
         book.saw(first);
         book.saw(last);
     }
-    // Each book's finishes, oldest first; books seen only here follow in the order they first finished.
     let mut ended: HashMap<&str, Vec<i64>> = HashMap::new();
     for (id, when) in finishes {
         seen.entry(id);
@@ -323,8 +303,6 @@ fn books(db: &Connection, principal: &str, finishes: &[(String, i64)]) -> rusqli
     Ok(out)
 }
 
-/// The streak for `active` days as of `today` (`readingStreak`). One missed day between two days read is forgiven;
-/// two in a row end the streak.
 pub fn streak<S: std::hash::BuildHasher>(active: &HashSet<i64, S>, today: i64) -> Streak {
     let days: BTreeSet<i64> = active.iter().copied().filter(|d| *d <= today).collect();
     let Some(last) = days.last().copied() else {
@@ -364,10 +342,8 @@ pub fn goals(db: &Connection, principal: &str) -> rusqlite::Result<Goals> {
         .unwrap_or_default())
 }
 
-/// The earliest finish a reader may enter: 1900-01-01 (`ReadingStatsStore.EARLIEST_FINISH`).
 pub const EARLIEST_FINISH: i64 = -2_208_988_800;
 
-/// `FinishChange`: a book's finish to add (`to`), move (`at` to `to`) or remove (`at`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct FinishChange {
@@ -379,15 +355,12 @@ pub struct FinishChange {
 }
 
 impl FinishChange {
-    /// A book ID of 1 to 200 units, and a finish to change.
     pub fn valid(&self) -> bool {
         (1..=200).contains(&wordperch_domain::utf16::utf16_len(&self.book_id))
             && (self.at.is_some() || self.to.is_some())
     }
 }
 
-/// Corrects one of a book's finish dates (`ReadingStatsStore.changeFinish`); the book's finishes after it, oldest
-/// first. A date entered for today may be a little ahead of now: it counts as now.
 pub fn change_finish(db: &Connection, principal: &str, change: &FinishChange, now: i64) -> Result<Vec<i64>> {
     let at = change.at;
     let to = change
@@ -435,7 +408,6 @@ pub fn change_finish(db: &Connection, principal: &str, change: &FinishChange, no
         .collect::<rusqlite::Result<_>>()?)
 }
 
-/// Sets or clears the reader's goals, if they are still the ones the reader saw.
 pub fn set_goals(db: &Connection, principal: &str, change: &GoalsChange, now: i64) -> Result<Goals> {
     if !change.valid() {
         return Err(Error::Failure("invalid_goals"));

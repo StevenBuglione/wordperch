@@ -1,6 +1,3 @@
-//! The owner's Home controls: `GET` and `PUT /api/v2/admin/home`, and the owner's
-//! dates.
-
 use std::sync::Arc;
 
 use axum::http::request::Parts;
@@ -13,7 +10,6 @@ use wordperch_library::home::editions;
 use super::super::Api;
 use super::super::account::{Call, Stop, library, ok, owner, trusted, untrusted};
 
-/// The owner's source check: a trusted origin, then the owner's session.
 async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -21,7 +17,6 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     owner(api, parts).await
 }
 
-/// The owner's view after `change`, in one transaction: today's edition is built and saved when it is missing.
 async fn answer<T: Send + 'static>(
     api: &Arc<Api>,
     change: impl FnOnce(&rusqlite::Connection, &str, Date, i64) -> wordperch_accounts::Result<T> + Send + 'static,
@@ -40,14 +35,12 @@ async fn answer<T: Send + 'static>(
     Ok(ok(&home))
 }
 
-/// `GET /api/v2/admin/home`.
 pub(super) async fn view(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     library(api).await?;
     answer(api, |_, _, _, _| Ok(())).await
 }
 
-/// `PUT /api/v2/admin/home`.
 pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     library(api).await?;
@@ -58,7 +51,6 @@ pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> Result<Response, 
     .await
 }
 
-/// `POST /api/v2/admin/home/dates`.
 pub(super) async fn add_date(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     library(api).await?;
@@ -72,7 +64,6 @@ pub(super) async fn add_date(api: &Arc<Api>, call: &mut Call) -> Result<Response
     .await
 }
 
-/// `DELETE /api/v2/admin/home/dates/{id}`.
 pub(super) async fn remove_date(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
     library(api).await?;

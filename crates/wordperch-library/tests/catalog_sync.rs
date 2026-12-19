@@ -1,4 +1,3 @@
-//! A catalogue sync's statements against the real schema, every migration applied in order.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -132,12 +131,10 @@ fn a_sync_stores_series_books_and_its_end() {
             );
             let state = sync::state(db, "ann", "c1")?.unwrap();
             assert_eq!((state.finished_at, state.series_total, state.series_done), (Some(102), 2, 2));
-            // Within one library a shared ISBN links nothing: each book is a work of its own.
             assert_eq!(rows(db, "SELECT count(DISTINCT book_id) || '' FROM catalog_book"), ["3"]);
             Ok(())
         })
         .unwrap();
-    // A second sync with nothing changed reads nothing again.
     store
         .write(|tx| -> wordperch_accounts::Result<()> {
             sync::begin(tx, "ann", "c1", 200)?;
@@ -215,7 +212,6 @@ fn a_search_finds_writers_by_their_own_names_and_offers_a_spelling() {
             assert_eq!(names("elodie"), elodie);
             assert_eq!(names("march ÉLO"), elodie);
             assert_eq!(names("ana"), [("Ana Ruiz".to_owned(), 1)]);
-            // Every word must start a word of the writer's own name, not of another writer of the book.
             assert_eq!(names("ana marchand"), []);
             assert_eq!(names("wei chen"), [("chen wei".to_owned(), 1)]);
             assert_eq!(names("&&"), []);
@@ -242,8 +238,6 @@ fn a_search_finds_writers_by_their_own_names_and_offers_a_spelling() {
         .unwrap();
 }
 
-/// `Catalog.fillIsbn13` at start: entries of the library stored before #187 get their checked ISBN-13 once; an ISBN
-/// that isn't one, an entry already filled and another library's entries stay as they were.
 #[test]
 fn entries_stored_before_isbn13_are_filled_once_for_their_library() {
     let (_dir, store) = store();

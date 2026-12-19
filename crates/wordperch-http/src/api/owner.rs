@@ -1,10 +1,3 @@
-//! The owner's libraries and works: the list of libraries and changes to the ones
-//! beside the first, and the same book in several libraries: likely pairs, automatic links, splitting one and the
-//! owner's decisions.
-//!
-//! A change to the libraries marks what Home built from them stale (`libraries_changed`); a split marks Home's
-//! catalogue stale (`catalog_changed`). Both happen before the reply.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -21,7 +14,6 @@ use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, trusted, untrusted};
 use super::support::failure;
 
-/// One owner route, by method and path.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Matches,
@@ -35,7 +27,6 @@ pub(super) enum Route {
     RemoveLibrary(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local) {
         (&Method::GET, "admin/works/matches") => return Some(Route::Matches),
@@ -67,7 +58,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers an owner route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -85,7 +75,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// The owner's source check for a browser: a trusted origin, then the owner's session.
 async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -95,7 +84,6 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
 
 async fn matches(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
-    // The libraries' names are read before the reply is private; the matches after.
     let names = api
         .db(|store| store.read(|db| Ok(members::names(db)?)))
         .await
@@ -157,7 +145,6 @@ async fn libraries(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     Ok(ok(&list))
 }
 
-/// A new library, read strictly.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 #[expect(dead_code, reason = "parsed for its refusals; no kind can be added in production")]
@@ -171,8 +158,6 @@ struct NewLibrary {
     reader_accounts: bool,
 }
 
-/// Production builds no kind of library beside the first, so every library to add is refused: a bad name
-/// or place, or else the kind (all 422 `invalid_library`).
 async fn add_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let _: NewLibrary = call.json(8_192, "invalid_library").await?;
@@ -214,12 +199,6 @@ async fn remove_library(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Res
     change_members(api, move |tx, now| members::remove(tx, &id, now)).await
 }
 
-/// A change to the libraries: the change in one transaction, then the installation key (503 after the change is kept
-/// when it won't load, and nothing is rebuilt), then the libraries are opened again (`reload`), then the list.
-///
-/// While no library is served, `reload` opens the first one, if there is one: its address must parse and, for HTTPS,
-/// the CA bundle load, or the change is kept and refused with `invalid_kavita_origin` or `invalid_kavita_ca`. The
-/// library is served from then on, by the rule in `served.rs`.
 async fn change_members(
     api: &Arc<Api>,
     change: impl FnOnce(&rusqlite::Transaction<'_>, i64) -> wordperch_accounts::Result<()> + Send + 'static,

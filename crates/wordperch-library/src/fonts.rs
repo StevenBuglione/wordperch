@@ -1,6 +1,3 @@
-//! The fonts a reader added. Every query names the reader, so no other reader, nor the owner, can reach them. A font is
-//! added once [`wordperch_content::fonts::check`] has made it plain OpenType.
-
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
@@ -11,7 +8,6 @@ pub const MAX_FILE_BYTES: i64 = 10 * 1024 * 1024;
 pub const MAX_FONTS: i32 = 40;
 pub const MAX_TOTAL_BYTES: i64 = 200 * 1024 * 1024;
 
-/// One font file, in `ReaderFont`'s field order.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Font {
@@ -29,7 +25,6 @@ pub struct Font {
     pub created_at: i64,
 }
 
-/// A reader's fonts, with the limits that apply to them (`ReaderFonts`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Fonts {
@@ -39,7 +34,6 @@ pub struct Fonts {
     pub max_total_bytes: i64,
 }
 
-/// `FontRename`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rename {
@@ -47,7 +41,6 @@ pub struct Rename {
 }
 
 impl Rename {
-    /// Trimmed, 1 to 80 characters, no control characters.
     pub fn valid(&self) -> bool {
         (1..=80).contains(&utf16::utf16_len(utf16::trim(&self.family)))
             && !self.family.chars().any(utf16::is_iso_control)
@@ -94,7 +87,6 @@ pub fn list(db: &Connection, principal: &str) -> rusqlite::Result<Fonts> {
     })
 }
 
-/// The font's plain OpenType bytes and its fingerprint, or `font_not_found`.
 pub fn data(db: &Connection, principal: &str, id: &str) -> Result<(Vec<u8>, String)> {
     db.query_row(
         "SELECT data, sha256 FROM reader_font WHERE principal_id=? AND id=?",
@@ -105,7 +97,6 @@ pub fn data(db: &Connection, principal: &str, id: &str) -> Result<(Vec<u8>, Stri
     .ok_or(Error::Failure("font_not_found"))
 }
 
-/// Renames the typeface `id` belongs to: every one of the reader's files in that family.
 pub fn rename(db: &Connection, principal: &str, id: &str, family: &str) -> Result<Fonts> {
     let current = list(db, principal)?
         .fonts
@@ -119,8 +110,6 @@ pub fn rename(db: &Connection, principal: &str, id: &str, family: &str) -> Resul
     Ok(list(db, principal)?)
 }
 
-/// Keeps a checked font for the reader (`ReaderFontStore.add`). The same plain font added again is the entry already
-/// kept; past 40 fonts or 200 MiB in all it is `font_limit`. The file's name loses control characters and slashes.
 pub fn add(db: &Connection, principal: &str, file_name: &str, font: &Checked, now: i64) -> Result<Font> {
     use sha2::Digest as _;
     let sha = wordperch_content::blocks::hex(&sha2::Sha256::digest(&font.sfnt));

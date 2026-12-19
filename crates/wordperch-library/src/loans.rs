@@ -1,9 +1,3 @@
-//! Loans between readers in the household: read access to one work for 21 days, renewable once.
-//!
-//! Every function takes the caller's connection, so a loan changes in the same transaction as what it's checked
-//! against. Every read first ends the loans that are past due, **any reader's**, telling both readers in their Inbox
-//! and taking back the borrower's offline access: a read path must use the writer connection. Times are epoch seconds.
-
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::Serialize;
 use wordperch_accounts::{Error, Result};
@@ -13,10 +7,8 @@ use crate::inbox::{Post, post};
 
 pub const DAYS: i64 = 21;
 pub const SECONDS: i64 = DAYS * 24 * 3600;
-/// Open loans one lender may have at a time, so lending stays person to person.
 pub const MAX_OPEN: i64 = 20;
 
-/// One loan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Loan {
     pub id: String,
@@ -27,7 +19,6 @@ pub struct Loan {
     pub renewed: bool,
 }
 
-/// Why a loan ended, as `book_loan.ended_reason` stores it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
     Returned,
@@ -49,7 +40,6 @@ impl Reason {
     }
 }
 
-/// A household reader the lender may lend a book to.
 #[derive(Debug, Clone, Serialize)]
 pub struct Candidate {
     pub id: String,
@@ -77,7 +67,6 @@ fn list(db: &Connection, condition: &str, args: &[&str]) -> rusqlite::Result<Vec
     .collect()
 }
 
-/// Ends every open loan that is past due, telling both readers.
 pub fn expire(db: &Connection, now: i64) -> Result<()> {
     let due: Vec<Loan> = db
         .prepare(&format!(
@@ -91,7 +80,6 @@ pub fn expire(db: &Connection, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// `borrower`'s open loan of `book`, if any.
 pub fn open(db: &Connection, borrower: &str, book: &str, now: i64) -> Result<Option<Loan>> {
     expire(db, now)?;
     Ok(list(db, "AND borrower_id=? AND book_id=?", &[borrower, book])?
@@ -104,20 +92,16 @@ pub fn by_id(db: &Connection, id: &str, now: i64) -> Result<Option<Loan>> {
     Ok(list(db, "AND id=?", &[id])?.into_iter().next())
 }
 
-/// Open loans `borrower` holds, soonest due first.
 pub fn borrowed(db: &Connection, borrower: &str, now: i64) -> Result<Vec<Loan>> {
     expire(db, now)?;
     Ok(list(db, "AND borrower_id=?", &[borrower])?)
 }
 
-/// Open loans of `book` made by `lender`.
 pub fn lent(db: &Connection, lender: &str, book: &str, now: i64) -> Result<Vec<Loan>> {
     expire(db, now)?;
     Ok(list(db, "AND lender_id=? AND book_id=?", &[lender, book])?)
 }
 
-/// Lends `book` from `lender` to `borrower`, who are both checked by the caller, and tells the borrower. `offset` is
-/// the server's own UTC offset at the due date, in seconds (the date is written in the server's own zone).
 pub fn lend(db: &Connection, book: &str, lender: &str, borrower: &str, now: i64, offset: i32) -> Result<Loan> {
     if lender == borrower {
         return Err(Error::Failure("invalid_loan"));
@@ -155,7 +139,6 @@ pub fn lend(db: &Connection, book: &str, lender: &str, borrower: &str, now: i64,
     Ok(loan)
 }
 
-/// One renewal: 21 more days from when the loan was due.
 pub fn renew(db: &Connection, loan: &Loan) -> Result<Loan> {
     if loan.renewed {
         return Err(Error::Failure("loan_renewed"));
@@ -175,8 +158,6 @@ pub fn renew(db: &Connection, loan: &Loan) -> Result<Loan> {
     })
 }
 
-/// Ends `loan` for `reason`, takes back the borrower's offline access to the book, and tells whoever didn't end it.
-/// The borrower's own notes, place and reading stay.
 pub fn end(db: &Connection, loan: &Loan, reason: Reason, now: i64) -> Result<()> {
     let ended = db.execute(
         "UPDATE book_loan SET ended_at=?, ended_reason=? WHERE id=? AND ended_at IS NULL",
@@ -238,7 +219,6 @@ pub fn end(db: &Connection, loan: &Loan, reason: Reason, now: i64) -> Result<()>
     }
 }
 
-/// Ends every open loan, for when the owner turns lending off.
 pub fn end_all(db: &Connection, now: i64) -> Result<()> {
     for loan in &list(db, "", &[])? {
         end(db, loan, Reason::LendingOff, now)?;
@@ -253,7 +233,6 @@ pub fn reader_name(db: &Connection, id: &str) -> rusqlite::Result<String> {
         .unwrap_or_else(|| "A reader".to_owned()))
 }
 
-/// Active readers of the home library, other than `except`, A to Z.
 pub fn household(db: &Connection, connection: &str, except: &[&str]) -> rusqlite::Result<Vec<Candidate>> {
     let all = db
         .prepare("SELECT id, name FROM library_reader WHERE connection_id=? AND active=1 ORDER BY name COLLATE NOCASE")?
@@ -267,7 +246,6 @@ pub fn household(db: &Connection, connection: &str, except: &[&str]) -> rusqlite
     Ok(all.into_iter().filter(|c| !except.contains(&c.id.as_str())).collect())
 }
 
-/// Each note replaces the last one about the same loan, so a reader's Inbox holds one line per loan.
 fn tell(db: &Connection, reader: &str, loan: &Loan, title: &str, body: &str, now: i64) -> Result<()> {
     let source = format!("loan:{}", loan.id);
     post(
@@ -300,7 +278,6 @@ const MONTHS: [&str; 12] = [
     "December",
 ];
 
-/// `DateTimeFormatter.ofPattern("MMMM d", Locale.US)` at `offset` seconds from UTC: `March 7`.
 pub fn day(at: i64, offset: i32) -> String {
     let (_, month, day) = wordperch_domain::java::civil(wordperch_domain::java::day_of(at, offset));
     format!("{} {day}", MONTHS[(month as usize).saturating_sub(1) % 12])
@@ -312,7 +289,6 @@ mod tests {
 
     #[test]
     fn due_dates_are_written_in_the_servers_zone() {
-        // 2026-03-07T23:30:00Z.
         let at = 1_772_926_200;
         assert_eq!(day(at, 0), "March 7");
         assert_eq!(day(at, 3600), "March 8");

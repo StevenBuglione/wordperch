@@ -1,4 +1,5 @@
 import '../../ui/wp_glyph.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -6,7 +7,6 @@ import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 
-// The card fill is intentionally quieter than the controls inside it.
 BoxDecoration _card(BuildContext context) {
   final tones = Tones.of(context);
   final fill = switch (tones) {

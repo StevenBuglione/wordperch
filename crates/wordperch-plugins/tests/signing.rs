@@ -1,5 +1,3 @@
-//! Package signatures against the recorded vectors (`tests/fixtures/crypto/plugin-signatures.json`, R5): every case
-//! is decided as `rustAccepts` records, and Rust differs from the JDK only where M9 decided it would be stricter.
 #![allow(clippy::expect_used)]
 
 use serde_json::Value;
@@ -58,7 +56,6 @@ fn the_message_key_id_and_digest_match_the_vectors() {
 
 #[test]
 fn every_small_order_key_is_refused_with_either_sign() {
-    // R = identity and S = 0 verifies for any message under a key of order 1, 2, 4 or 8 when nothing checks the key.
     let identity_r: Vec<u8> = [&[1u8][..], &[0; 63]].concat();
     let sha256 = "c2e83a7409e813d23c8b877e4accbf50b5f639af6afcd228be88e70f2226c02a";
     let mut small = vec![[0u8; 32]];
@@ -79,8 +76,6 @@ fn every_small_order_key_is_refused_with_either_sign() {
     }
 }
 
-/// The `wordperch-plugin sign` command (plugins/sdk/cli, the guests' workspace) printed these lines for the vector
-/// package; its own test checks it still does. They must pass the host's check as a registry's index would carry them.
 #[test]
 fn what_the_sign_command_prints_verifies_here() {
     let vectors = vectors();

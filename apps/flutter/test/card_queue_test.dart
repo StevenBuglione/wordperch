@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/offline/cards.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
+
 import 'queue_fixture.dart';
 
 const review = <String, dynamic>{
@@ -35,31 +37,28 @@ void main() {
       'https://library.example/tenant.display.alice',
     );
   });
-  test(
-    'an interrupted review stores only its opaque grade and retries it once with the same operation',
-    () async {
-      final q = CardQueue(store, owner, unavailable);
-      addTearDown(q.dispose);
-      expect(await q.record(review, true), isTrue);
-      expect(q.available(review), isFalse);
-      final raw = store.data[key]!;
-      final entry = (jsonDecode(raw) as List).single as Json;
-      expect(entry.keys, unorderedEquals(grade.keys));
-      expect(raw, isNot(contains('private')));
-      final next = CardQueue(store, owner, (r, yes, {operation}) async {
-        expect(operation, entry['operationId']);
-        expect(yes, isTrue);
-        return {'id': 'r', 'revision': 3};
-      });
-      addTearDown(next.dispose);
-      expect(await next.record(review, false), isFalse);
-      await Future<void>.delayed(Duration.zero);
-      expect(store.data[key], isNull);
-      expect(next.available(review), isFalse);
-      expect(next.available({...review, 'revision': 3}), isTrue);
-      expect(next.available({...review, 'revision': 3, 'due': false}), isFalse);
-    },
-  );
+  test('an interrupted review stores only its opaque grade and retries it once with the same operation', () async {
+    final q = CardQueue(store, owner, unavailable);
+    addTearDown(q.dispose);
+    expect(await q.record(review, true), isTrue);
+    expect(q.available(review), isFalse);
+    final raw = store.data[key]!;
+    final entry = (jsonDecode(raw) as List).single as Json;
+    expect(entry.keys, unorderedEquals(grade.keys));
+    expect(raw, isNot(contains('private')));
+    final next = CardQueue(store, owner, (r, yes, {operation}) async {
+      expect(operation, entry['operationId']);
+      expect(yes, isTrue);
+      return {'id': 'r', 'revision': 3};
+    });
+    addTearDown(next.dispose);
+    expect(await next.record(review, false), isFalse);
+    await Future<void>.delayed(Duration.zero);
+    expect(store.data[key], isNull);
+    expect(next.available(review), isFalse);
+    expect(next.available({...review, 'revision': 3}), isTrue);
+    expect(next.available({...review, 'revision': 3, 'due': false}), isFalse);
+  });
   test('a rejected grade suppresses only its old revision', () async {
     store.data[key] = jsonEncode([grade]);
     final q = CardQueue(

@@ -1,7 +1,3 @@
-//! Scripts' API keys on every route a key may call, checked before the route runs: a reader's
-//! key and the owner's, each allowed where its scopes reach and refused elsewhere, every use in its log (M10 slice
-//! 3a). A reader's key in the reader cookie acts as its reader.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::json;
@@ -31,7 +27,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// A key made from `list` with `scopes`: its id and secret.
 fn made(cx: &Context<'_>, who: As<'_>, list: &str, label: &str, scopes: &[&str]) -> anyhow::Result<(String, String)> {
     let reply = cx
         .client
@@ -42,8 +37,6 @@ fn made(cx: &Context<'_>, who: As<'_>, list: &str, label: &str, scopes: &[&str])
     Ok((id, text(body, "secret")?))
 }
 
-/// Waits, without recording, until key `id` on `list` has `uses` uses: the server logs each beside its reply, so
-/// waiting for each keeps the log in the order the uses were made.
 fn used(cx: &Context<'_>, who: As<'_>, list: &str, id: &str, uses: u64) -> anyhow::Result<()> {
     cx.client.wait_for(who, list, 10, |r| {
         r.body.as_ref().is_some_and(|b| {
@@ -55,7 +48,6 @@ fn used(cx: &Context<'_>, who: As<'_>, list: &str, id: &str, uses: u64) -> anyho
     })
 }
 
-/// A key's uses, counted as they are made and waited for in order.
 struct Uses<'c, 'a> {
     cx: &'c Context<'a>,
     who: As<'c>,
@@ -65,23 +57,18 @@ struct Uses<'c, 'a> {
 }
 
 impl Uses<'_, '_> {
-    /// `reply`, once the server has logged it.
     fn logged(&mut self, reply: Reply) -> anyhow::Result<Reply> {
         self.count += 1;
         used(self.cx, self.who, self.list, &self.id, self.count)?;
         Ok(reply)
     }
 
-    /// A `GET` of `path` that isn't recorded, for a reply that differs by a second between runs: still a use.
     fn unrecorded(&mut self, key: As<'_>, path: &str) -> anyhow::Result<()> {
         self.cx.client.wait_for(key, path, 10, |r| r.status == 200)?;
         self.count += 1;
         used(self.cx, self.who, self.list, &self.id, self.count)
     }
 
-    /// The key's uses all logged and its last use set. Each use's method, path and status are compared in
-    /// `api_key_use` after the run; the list itself isn't recorded, since keys made in the same second list in
-    /// the order of their random ids.
     fn listed(&self) -> anyhow::Result<()> {
         let id = self.id.as_str();
         self.cx.client.wait_for(self.who, self.list, 10, |r| {
@@ -122,7 +109,6 @@ fn reader_key(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         uses.logged(cx.client.get(key, &path)?.expect(200)?)?;
     }
-    // A finished book's time is the second each server wrote it.
     uses.unrecorded(key, "/api/v2/me/stats")?;
     for path in ["cover", "next-issue"] {
         let reply = uses.logged(cx.client.get(key, &format!("/api/v2/books/{book}/{path}"))?)?;
@@ -131,7 +117,6 @@ fn reader_key(cx: &Context<'_>) -> anyhow::Result<()> {
     let progress = uses.logged(cx.client.get(key, &format!("/api/v2/editions/{edition}/progress"))?)?;
     ensure!(matches!(progress.status, 200 | 204), "progress: {}", progress.status);
     writes(cx, &mut uses, key, &href)?;
-    // Where the key's scopes don't reach.
     let admin = uses.logged(cx.client.get(key, "/api/v2/admin/readers")?)?;
     refused(&admin, 403, "api_key_scope")?;
     let owners = uses.logged(cx.client.get(key, "/api/v2/admin/settings")?)?;
@@ -145,7 +130,6 @@ fn reader_key(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A note and a bookmark made, changed and deleted with the key alone: no `Origin`, no cookie.
 fn writes(cx: &Context<'_>, uses: &mut Uses<'_, '_>, key: As<'_>, href: &str) -> anyhow::Result<()> {
     let book = &cx.book;
     let note = json!({"id": NOTE, "href": href, "start": 0, "end": 24, "quote": "Mara", "body": "From a script"});
@@ -190,7 +174,6 @@ fn writes(cx: &Context<'_>, uses: &mut Uses<'_, '_>, key: As<'_>, href: &str) ->
     Ok(())
 }
 
-/// A key that may only read the library: the reader's notes and places are out of its reach.
 fn narrow(cx: &Context<'_>, edition: &str) -> anyhow::Result<()> {
     let (id, secret) = made(cx, cx.reader(), MINE, "Library only", &["library:read"])?;
     let key = As::Bearer(&secret);
@@ -230,7 +213,6 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
     let (id, secret) = made(cx, cx.reader(), MINE, "In the cookie", &["library:read"])?;
     let jar = format!("wordperch-reader={secret}");
     let key = As::Cookie(&jar);
-    // The key signs its reader in, without counting as a use of it.
     let me = cx.client.get(key, "/api/v2/me")?.expect(200)?;
     ensure!(
         me.json()?["role"] == "reader",
@@ -239,10 +221,8 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     cx.client.get(key, "/api/v2/books")?.expect(200)?;
     cx.client.get(key, "/api/v2/highlights")?.expect(200)?;
-    // The reader's keys list in the order of their random ids where they were made in the same second.
     cx.client.wait_for(key, MINE, 10, |r| r.status == 200)?;
     cx.client.get(key, "/api/v2/me/sign-in")?.expect(200)?;
-    // An `Authorization` that isn't a key in form changes nothing.
     for header in ["Basic d3A6eA==", "Bearer wpk_short", "Bearer wpa_not-a-key"] {
         cx.client
             .send(
@@ -254,7 +234,6 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
             )?
             .expect(200)?;
     }
-    // A key in form the server never made is refused, before the reader's own cookie is read.
     let stranger = format!("Bearer wpk_{}", "Q".repeat(43));
     let unknown = cx.client.send(
         Method::GET,
@@ -280,8 +259,6 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
 fn owner_key(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let owner = As::Cookie(&owner);
-    // The owner's keys are at their limit after `keys`: its last one goes to make room. The list isn't recorded:
-    // the batch made in one second lists in the order of its random ids.
     let replacement = std::cell::RefCell::new(None);
     cx.client.wait_for(owner, ADMIN, 10, |r| {
         let found = r.body.as_ref().and_then(|b| {
@@ -316,9 +293,7 @@ fn owner_key(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         uses.logged(cx.client.get(key, path)?.expect(200)?)?;
     }
-    // `prepare`'s page jobs end in whichever second each server draws them, so they list in another order.
     uses.unrecorded(key, "/api/v2/admin/jobs")?;
-    // Changes with the key alone, each refused for what it names rather than for who asks.
     for (method, path, body) in [
         (
             Method::PATCH,
@@ -343,10 +318,8 @@ fn owner_key(cx: &Context<'_>) -> anyhow::Result<()> {
     for path in ["/api/v2/books", ADMIN, "/api/v2/highlights"] {
         refused(&uses.logged(cx.client.get(key, path)?)?, 403, "api_key_scope")?;
     }
-    // Intelligence's page reads the owner's cookie itself, so the key, though allowed there, isn't the owner.
     let models = uses.logged(cx.client.get(key, "/api/v2/admin/intelligence")?)?;
     refused(&models, 403, "owner_required")?;
-    // Paths outside the API are no key's either.
     let health = uses.logged(cx.client.get(key, "/health/live")?)?;
     ensure!(health.status == 403, "health with a key: {}", health.status);
     uses.listed()?;

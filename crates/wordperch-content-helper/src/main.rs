@@ -1,10 +1,3 @@
-//! `wordperch-content-helper`: one native book-format job per process (see `wordperch_content::helper`).
-//!
-//! It caps its own resources from its arguments, then reads one request from standard input, writes one reply to
-//! standard output and exits 0. A request it can't read, or from another protocol version, exits 2 with the reason
-//! on standard error. The PDF jobs run pdfium ([`pdf`]), the comic jobs `UnRAR` and the picture decoders ([`comic`]);
-//! a job that panics is answered as an unreadable file.
-
 mod comic;
 mod pdf;
 
@@ -15,7 +8,6 @@ use std::process::ExitCode;
 use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
 use wordperch_content::helper::{Job, JobResult, MAX_REQUEST_BYTES, PROTOCOL, Reply, Request};
 
-/// The limits named on the command line, as `--memory-bytes=N`, `--cpu-seconds=N` and `--file-bytes=N`.
 fn limits(args: impl Iterator<Item = String>) -> Result<Vec<(Resource, u64)>, String> {
     let mut out = vec![(Resource::Core, 0)];
     for arg in args {
@@ -32,7 +24,6 @@ fn limits(args: impl Iterator<Item = String>) -> Result<Vec<(Resource, u64)>, St
     Ok(out)
 }
 
-/// Caps this process: soft and hard limits alike, so the job can't raise them again.
 fn apply(limits: &[(Resource, u64)]) -> Result<(), String> {
     for &(resource, value) in limits {
         let limit = Rlimit {
@@ -92,7 +83,6 @@ fn serve() -> Result<Reply, String> {
     if request.protocol != PROTOCOL {
         return Err(format!("protocol {} is not {PROTOCOL}", request.protocol));
     }
-    // pdfium-render asserts on some answers from pdfium; a broken file must not read as a broken helper.
     let code = if matches!(request.job, Job::ComicRead { .. } | Job::ComicRender { .. }) {
         "invalid_comic"
     } else {

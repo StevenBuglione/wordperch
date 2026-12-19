@@ -1,35 +1,19 @@
-//! Route resolution over the server's route tree (`routes.txt`, one selector per line, indented by depth, `*` after
-//! a node with a handler): which route a request reaches, and for a miss the status it is answered with.
-//!
-//! Each node's selector is evaluated at the segment it stands on; a route is found when a node with a handler ends on
-//! the last segment. A failing selector at the last segment is remembered when it is better than the one before (a
-//! higher quality, or deeper), but only below nodes whose quality is exactly 1 or -1, so a failure below a parameter, a
-//! tailcard or the static files never counts. The best remembered failure gives the status: a path's 404, a method's
-//! 405, a header's 400.
-
 use axum::http::{HeaderMap, Method, StatusCode};
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 
 const ROUTES: &str = include_str!("routes.txt");
 
-/// What a found route does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Answer {
-    /// A route of the API: a handler here answers it, else the fallback answers the bare 500.
     Handled,
-    /// `GET {base}` (and `{base}/`), `GET {base}/reader`: the redirect to `{base}/reader/`.
     Redirect,
-    /// `GET /health/ready`.
     Ready,
-    /// `GET {base}/reader/{...}`: the web reader's files.
     Static,
 }
 
-/// Where routing leaves a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Resolved {
     Found(Answer),
-    /// No route: this status, with an empty body.
     Missed(StatusCode),
 }
 
@@ -42,9 +26,7 @@ enum Selector {
     TrailingSlash,
     Method(Method),
     Header(String, String),
-    /// A plugin's wrapper, such as `RateLimit`: quality -1, no segment.
     Transparent,
-    /// `staticFiles`' marker: quality 0.1, no segment.
     StaticContent,
 }
 
@@ -55,20 +37,17 @@ struct Node {
     children: Vec<usize>,
 }
 
-/// The route tree under one base path.
 #[derive(Debug)]
 pub(crate) struct Tree {
     nodes: Vec<Node>,
 }
 
-/// A selector's quality in thousandths, exact at this scale: 1 is 1000.
 type Quality = i32;
 
 const MIN: Quality = Quality::MIN;
 const ONE: Quality = 1000;
 const TRANSPARENT_QUALITY: Quality = -1000;
 
-/// A selector's evaluation: quality, then segments consumed or the failure's status.
 enum Evaluation {
     Success(Quality, usize),
     Failure(Quality, StatusCode),
@@ -81,7 +60,6 @@ const FAILED_PATH: Evaluation = Evaluation::Failure(0, StatusCode::NOT_FOUND);
 const FAILED_METHOD: Evaluation = Evaluation::Failure(20, StatusCode::METHOD_NOT_ALLOWED);
 const FAILED_PARAMETER: Evaluation = Evaluation::Failure(10, StatusCode::BAD_REQUEST);
 
-/// One request as routing sees it.
 struct Request<'a> {
     method: &'a Method,
     headers: &'a HeaderMap,
@@ -89,7 +67,6 @@ struct Request<'a> {
     trailing_slash: bool,
 }
 
-/// The resolution's state: the routes found, the best failure and the depth it was found at.
 struct Search {
     found: Vec<Answer>,
     failed: Option<(Quality, StatusCode)>,
@@ -97,7 +74,6 @@ struct Search {
 }
 
 impl Tree {
-    /// The tree with its routes under `base` (`""` or `/wp`).
     pub(crate) fn new(base: &str) -> Self {
         let mut nodes = vec![Node {
             selector: Selector::Root,
@@ -125,8 +101,6 @@ impl Tree {
         tree
     }
 
-    /// The tree is written for `/`; under a base path that node is the base's segments, and the redirect's
-    /// `GET {base}/` comes first under them.
     fn rebase(&mut self, base: &str) {
         let segments: Vec<&str> = base.split('/').filter(|s| !s.is_empty()).collect();
         let Some((last, rest)) = segments.split_last() else {
@@ -160,8 +134,6 @@ impl Tree {
         self.nodes.len() - 1
     }
 
-    /// Where routing takes `method path` with these headers. `path` must decode (see
-    /// `support::malformed_escape`): one that doesn't is refused before routing.
     pub(super) fn resolve(&self, method: &Method, path: &str, headers: &HeaderMap) -> Resolved {
         let request = Request {
             method,
@@ -175,7 +147,6 @@ impl Tree {
             depth: 0,
         };
         self.handle(0, 0, &request, &mut Vec::new(), MIN, &mut search);
-        // A request two routes take is an API route whenever one is: a handler here answers it.
         match search.found.first() {
             Some(_) if search.found.contains(&Answer::Handled) => Resolved::Found(Answer::Handled),
             Some(&answer) => Resolved::Found(answer),
@@ -183,7 +154,6 @@ impl Tree {
         }
     }
 
-    /// `handleRoute`: the quality this node matched with, or [`MIN`].
     fn handle(
         &self,
         id: usize,
@@ -232,7 +202,6 @@ impl Tree {
 }
 
 impl Search {
-    /// `updateFailedEvaluation`.
     fn fail(&mut self, quality: Quality, status: StatusCode, trait_: &[Quality]) {
         let Some((current, _)) = self.failed else {
             return;
@@ -246,7 +215,6 @@ impl Search {
     }
 }
 
-/// `SegmentedPath.parse`: the decoded non-empty segments, then an empty one when the path ends with `/`.
 pub(super) fn segments(path: &str) -> Vec<String> {
     if path.is_empty() || path == "/" {
         return Vec::new();
@@ -258,9 +226,6 @@ pub(super) fn segments(path: &str) -> Vec<String> {
     segments
 }
 
-/// A segment's escapes decoded: each run of escapes decoded as UTF-8, a bad sequence becoming U+FFFD as Java's
-/// `String(bytes, UTF_8)` replaces it; everything else kept. (A `%` without two hex digits after it, which is refused
-/// before routing, is kept.)
 pub(crate) fn decoded(segment: &str) -> String {
     let bytes = segment.as_bytes();
     let hex = |at: usize| bytes.get(at).and_then(|&b| char::from(b).to_digit(16));
@@ -282,7 +247,6 @@ pub(crate) fn decoded(segment: &str) -> String {
     out
 }
 
-/// What a decoded segment escapes again: anything a path segment can't hold as itself.
 const SEGMENT: &AsciiSet = &CONTROLS
     .add(b' ')
     .add(b'"')
@@ -301,8 +265,6 @@ const SEGMENT: &AsciiSet = &CONTROLS
     .add(b'|')
     .add(b'}');
 
-/// The path as routing reads it, written plainly: its [`segments`] escaped again only where a segment must
-/// be, joined with `/` (`/api/v2//me` and `/api/v2/m%65` are `/api/v2/me`; `/reader/` keeps its `/`).
 pub(super) fn plain(path: &str) -> String {
     let segments = segments(path);
     let escaped: Vec<String> = segments
@@ -331,7 +293,6 @@ fn evaluate(selector: &Selector, request: &Request, index: usize) -> Evaluation 
     }
 }
 
-/// `TrailingSlashRouteSelector`, without `IgnoreTrailingSlash`.
 fn trailing_slash(request: &Request, index: usize) -> Evaluation {
     let segments = &request.segments;
     let Some(last) = segments.len().checked_sub(1) else {
@@ -348,8 +309,6 @@ fn trailing_slash(request: &Request, index: usize) -> Evaluation {
     }
 }
 
-/// `HttpHeaderRouteSelector`: the first `name` header, split as `parseAndSortHeader` does, holds `value` in any case;
-/// the quality is that item's `q`.
 pub(super) fn header(headers: &HeaderMap, name: &str, value: &str) -> Option<Quality> {
     let first = headers.get(name)?;
     let text: String = first.as_bytes().iter().map(|&b| char::from(b)).collect();
@@ -393,7 +352,6 @@ fn selector(text: &str) -> Selector {
     }
 }
 
-/// The answer of a handler at `signature`, its selectors from the root joined with `/`.
 fn answer(signature: &str) -> Answer {
     match signature {
         "/<slash>/(method:GET)" | "/<slash>/reader/(method:GET)" => Answer::Redirect,

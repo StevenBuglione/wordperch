@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/app/destination.dart';
 import 'package:wordperch_playground/books.dart';
@@ -12,13 +13,9 @@ void main() {
   tearDown(() => s.dispose());
 
   test('every reference destination has one durable name', () {
-    final inventory =
-        jsonDecode(
-              File(
-                '../../tests/fixtures/flutter/routes.json',
-              ).readAsStringSync(),
-            )
-            as Map<String, dynamic>;
+    final inventory = jsonDecode(
+      File('../../tests/fixtures/flutter/routes.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     final review = inventory['examples'] as Map<String, dynamic>;
     expect(
       review.values,
@@ -108,9 +105,8 @@ void main() {
     expect(query('handoff').where((e) => e.kind == Kind.passage), isEmpty);
     s.reading.clear();
     expect(
-      query(
-        'Jory',
-      ).where((h) => h.kind == Kind.person || h.kind == Kind.passage),
+      query('Jory')
+          .where((h) => h.kind == Kind.person || h.kind == Kind.passage),
       isEmpty,
     );
     expect(query('lighthouse last winter'), isEmpty);

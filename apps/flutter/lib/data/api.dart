@@ -23,8 +23,6 @@ String operationId() {
   ).join();
 }
 
-/// Native clients supply an origin-bound cookie store. On the web, the
-/// browser alone owns HttpOnly cookies and sends the request origin.
 abstract interface class SessionCookies {
   Future<String?> load(Uri address);
   Future<void> accept(Uri address, List<String> cookies);
@@ -51,9 +49,7 @@ class Reply {
       if (data is List && data.every((v) => v is Json)) {
         return data.cast<Json>();
       }
-    } on FormatException {
-      // Use the same error as object responses.
-    }
+    } on FormatException catch (_) {}
     throw const ApiFailure(502, 'invalid_response');
   }
 
@@ -61,9 +57,7 @@ class Reply {
     try {
       final value = jsonDecode(utf8.decode(bytes));
       if (value is Json) return value;
-    } on FormatException {
-      /* the proxy may have returned an HTML error */
-    }
+    } on FormatException catch (_) {}
     throw const ApiFailure(502, 'invalid_response');
   }
 }
@@ -121,8 +115,6 @@ class Api {
     if (used.length != path.length) {
       throw ArgumentError('Unexpected path parameter');
     }
-    // The legacy plugin endpoint is the only UI route with a tail of
-    // multiple path segments. Keep its grammar in sync with the server's route.
     if (op == Operation.pluginEndpointPost) {
       final tail = segments.removeLast();
       if (!RegExp(r'^[a-z0-9-]+(/[A-Za-z0-9_-]+)*$').hasMatch(tail)) {
@@ -205,8 +197,6 @@ class Api {
           archive.length > 64 * 1024 * 1024) {
         throw ArgumentError('Invalid plugin upload');
       }
-      // Plugins are WebAssembly components (#269). The generated client
-      // carries no request media type, so the transport names it here.
       headers['content-type'] = 'application/wasm';
       request.bodyBytes = archive;
     } else if (body != null) {
@@ -277,9 +267,7 @@ class Api {
         if (value is String && RegExp(r'^[a-z0-9_]{1,80}$').hasMatch(value)) {
           code = value;
         }
-      } on ApiFailure {
-        /* use the status for a non-JSON response */
-      }
+      } on ApiFailure catch (_) {}
       if (reply.status == 401) onUnauthorized?.call();
       throw ApiFailure(reply.status, code);
     }
@@ -302,7 +290,6 @@ class Api {
     await _cookies?.clear();
   }
 
-  /// Kavita removal has already revoked every server session.
   Future<void> forgetRevokedSession() async {
     await _cookies?.clear();
   }

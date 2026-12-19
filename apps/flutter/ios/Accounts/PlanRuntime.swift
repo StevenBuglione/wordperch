@@ -19,8 +19,6 @@ struct PlanResult: Equatable {
     }
 }
 
-/// Serialize mutations across all scenes. The browser and network can suspend, so an explicit
-/// operation remains active until cleanup has finished. Status never refreshes or sends a token.
 actor PlanRuntime {
     private let storage: PlanStorage
     private let browser: PlanBrowser
@@ -120,8 +118,6 @@ actor PlanRuntime {
             operation?.state = request.state
             let auth = try await browser.authorize(request)
             if operation?.cancelled == true { return result(slot, "CANCELLED") }
-            // Persist a caution before the single-use exchange. A crash or a missing response
-            // can leave a grant at the provider even if no credentials reached Keychain.
             var pending = previous ?? PlanRecord(client: nil, subject: nil, session: nil)
             pending.needsReview = true
             try storage.save(pending, in: slot)
@@ -150,7 +146,6 @@ actor PlanRuntime {
                           _ previous: PlanRecord, _ slot: PlanSlot) async -> PlanResult {
         var refresh: String?
         do {
-            // Never replay an exchange, even when its response is missing.
             let bytes = try await transport.send(.token, body: auth.form)
             struct Issued: Decodable { let refresh_token: String? }
             refresh = try JSONDecoder().decode(Issued.self, from: bytes).refresh_token
@@ -169,8 +164,6 @@ actor PlanRuntime {
             try storage.save(record, in: slot)
             return result(slot, firstGrant ? "FIRST_PLAN" : "NONE")
         } catch {
-            // A failed validation, storage error or cancellation after exchange can still leave
-            // a grant. Only the newly received refresh token may be used for cleanup.
             let confirmed = await revoke(client: auth.client, refresh: refresh)
             if !confirmed { return result(slot, "CHECK_CHATGPT") }
             var restored = previous
@@ -188,7 +181,6 @@ actor PlanRuntime {
         do {
             return try await transport.send(.revoke, body: form).isEmpty
         } catch PlanFailure.unavailable {
-            // The documented revocation call is idempotent. One bounded retry on transport/5xx only.
             try? await Task.sleep(nanoseconds: 500_000_000)
             return (try? await transport.send(.revoke, body: form).isEmpty) == true
         } catch { return false }

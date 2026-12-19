@@ -1,8 +1,3 @@
-//! `withReadableBook(order = true)` for preparing: the reader may read and download the book, through their own
-//! account or, for a book another reader lent them, the lender's (`withLoan`, #100). Its action, fetching and
-//! reading the file, runs between [`open`] (loans, the copy and its permissions) and [`close`] (the copy is still
-//! current).
-
 use std::sync::Arc;
 
 use wordperch_accounts::{Error, now};
@@ -15,23 +10,17 @@ use crate::api::account::Stop;
 use crate::api::book::{Order, Own, forget, own_copy, refused, remember};
 use crate::api::catalog::{Reader, Upstream, current, library_failed, scheduled, with_upstream};
 
-/// The book as prepare's action reads it.
 pub(in crate::api) struct Readable {
-    /// The account the file is fetched with: the reader's, or the lender's for a loan.
     pub(in crate::api) upstream: Upstream,
     pub(in crate::api) series: String,
-    /// The book's chapter in its series, `0` for a series' only book.
     pub(in crate::api) chapter: String,
     pub(in crate::api) title: String,
-    /// Read through the reader's own account (`BookSource.own`): only then may an earlier fetch stand for the file.
     pub(in crate::api) own: bool,
     order: Order,
     loan: Option<(Loan, Reader)>,
 }
 
 impl Readable {
-    /// The series' books in reading order: the answer asked for alongside the account, or a new request; a failure
-    /// is the library's code.
     pub(in crate::api) async fn reading_order(&mut self) -> Result<Vec<String>, &'static str> {
         let answer = match self.order.take() {
             Some(answer) => answer,
@@ -45,14 +34,11 @@ impl Readable {
         answer.map_err(|Failure(code)| code)
     }
 
-    /// Whose account a failure of the action belongs to: the lender's for a loan.
     pub(in crate::api) fn account<'a>(&'a self, reader: &'a Reader) -> &'a Reader {
         self.loan.as_ref().map_or(reader, |(_, lender)| lender)
     }
 }
 
-/// The library's failure in the action, as `withUpstream` and `ownCopy` take it: a book Kavita doesn't know hides
-/// the copy, a rejected key unlinks the account that asked.
 pub(in crate::api) async fn action_failed(
     api: &Arc<Api>,
     readable: &Readable,
@@ -65,8 +51,6 @@ pub(in crate::api) async fn action_failed(
     library_failed(api, readable.account(reader), code).await
 }
 
-/// `withReadableBook` up to its action: loans first (past-due ones end), then the copy, the download permission and
-/// the reader's offline access to the book.
 pub(in crate::api) async fn open(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Readable, Stop> {
     let opened = async {
         let (p, b) = (reader.grant.id.clone(), book.to_owned());
@@ -104,14 +88,11 @@ fn readable(own: Own, order: Order, mine: bool, loan: Option<(Loan, Reader)>) ->
     }
 }
 
-/// `withLoan` up to its action: the borrower's age limit applies, then the lender's own access to the book.
 async fn with_loan(api: &Arc<Api>, reader: &Reader, loan: Loan) -> Result<Readable, Stop> {
     let (own, order, lender) = lent_copy(api, reader, &loan).await?;
     Ok(readable(own, order, false, Some((loan, lender))))
 }
 
-/// `withLoan`'s checks and the lender's copy (`ownBook(lender)`), without `ownCopy`'s closing checks: the copy, its
-/// reading order if any, and the lender the book opens through. A lender who can no longer open it ends the loan.
 pub(in crate::api) async fn lent_copy(
     api: &Arc<Api>,
     reader: &Reader,
@@ -149,7 +130,6 @@ pub(in crate::api) async fn lent_copy(
     }
 }
 
-/// A lender who can no longer open or download the book ends the loan.
 pub(in crate::api) async fn lost(api: &Arc<Api>, loan: &Loan, stop: Stop) -> Stop {
     if matches!(stop, Stop::Fail(Error::Failure("book_not_found" | "download_denied")))
         && let Err(other) = end_loan(api, loan).await
@@ -166,7 +146,6 @@ async fn end_loan(api: &Arc<Api>, loan: &Loan) -> Result<(), Stop> {
         .await?)
 }
 
-/// The library refused the reader the book: they may no longer read it offline (`withReadableBook`'s catch).
 async fn refused_access(api: &Arc<Api>, reader: &Reader, book: &str, loan: Option<&Loan>, stop: Stop) -> Stop {
     let stop = match loan {
         Some(loan) => lost(api, loan, stop).await,
@@ -181,8 +160,6 @@ async fn refused_access(api: &Arc<Api>, reader: &Reader, book: &str, loan: Optio
     stop
 }
 
-/// After the action: `ownCopy`'s closing `stillCurrent` (the lender's, then the borrower's for a loan), and the
-/// refusals that take the reader's offline access away.
 pub(in crate::api) async fn close<T>(
     api: &Arc<Api>,
     reader: &Reader,

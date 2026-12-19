@@ -1,7 +1,5 @@
 package wordperch.reader
 
-
-/** Validates resource-local half-open UTF-16 offsets before a seek or annotation. */
 fun validOffsets(text: String, start: Int, end: Int): Boolean =
     start in 0..text.length && end in start..text.length &&
         isBoundary(text, start) && isBoundary(text, end)
@@ -11,10 +9,6 @@ private fun isBoundary(text: String, at: Int): Boolean =
         text[at - 1] in '\uD800'..'\uDBFF' && text[at] in '\uDC00'..'\uDFFF'
     )
 
-/**
- * Returns the exact source text or null for invalid coordinates.
- * Callers must resolve the authorized edition and resource before using this.
- */
 fun anchorQuote(text: String, start: Double, end: Double): String? {
     if (start != start.toInt().toDouble() || end != end.toInt().toDouble()) return null
     val from = start.toInt()

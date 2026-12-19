@@ -1,7 +1,3 @@
-//! The `syn` visitor behind [`super::scan`]: the statements passed to rusqlite's statement-taking calls, the
-//! constants and local variables they name, and every other string literal or `format!` of constants that reads as
-//! SQL. Test code (`#[cfg(test)]` items, test functions) is left out.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use syn::punctuated::Punctuated;
@@ -12,8 +8,6 @@ use syn::{Attribute, Expr, ExprLit, ExprMacro, ExprMethodCall, Lit, Macro, Token
 use super::scan::{Dynamic, Part, Pending, Site, Statement, is_test};
 use super::template::{self, Piece};
 
-/// rusqlite's `Connection` (and `Transaction`) methods that take a statement first, with their number of arguments.
-/// `Statement` has methods of the same names without the statement, so the count tells them apart.
 const CALLS: &[(&str, usize)] = &[
     ("prepare", 1),
     ("prepare_cached", 1),
@@ -24,7 +18,6 @@ const CALLS: &[(&str, usize)] = &[
     ("query_row_and_then", 3),
 ];
 
-/// The words a statement starts with. A literal starting with one in capitals, then white space, is read as SQL.
 const KEYWORDS: &[&str] = &[
     "SELECT",
     "INSERT",
@@ -49,7 +42,6 @@ const KEYWORDS: &[&str] = &[
     "EXPLAIN",
 ];
 
-/// Macros whose first string is a format template: a statement built at run time, not one to prepare.
 const FORMATS: &[&str] = &[
     "format",
     "format_args",
@@ -79,7 +71,6 @@ const FORMATS: &[&str] = &[
     "expect",
 ];
 
-/// Whether a literal reads as a statement: a keyword in capitals, then white space.
 pub(crate) fn looks_like_sql(text: &str) -> bool {
     let text = text.trim_start();
     KEYWORDS.iter().any(|keyword| {
@@ -88,26 +79,19 @@ pub(crate) fn looks_like_sql(text: &str) -> bool {
     })
 }
 
-/// Reads one file: what it found goes into `part`.
 #[derive(Default)]
 pub(super) struct Finder {
     file: String,
     pub(super) part: Part,
     functions: Vec<String>,
     owner: Option<String>,
-    /// The function's local statements by name, as bound so far.
     locals: BTreeMap<String, Local>,
-    /// The `format!`s passed to statement-taking calls, by file, line and column.
     taken: BTreeSet<(String, usize, usize)>,
-    /// Each statement's place in `found.statements`, by file, line and column.
     seen: BTreeMap<(String, usize, usize), usize>,
 }
 
-/// A local variable holding a statement or a piece of one: `let sql = format!("…{COLUMNS}…")`,
-/// `let sql = if … { "…" } else { "…" }` or `for table in ["…", "…"]`.
 #[derive(Clone)]
 enum Local {
-    /// The names one `for (a, b) in [(…), …]` binds share a group: they take their texts from the same item.
     Literals {
         texts: Vec<(String, proc_macro2::Span)>,
         group: Option<String>,
@@ -120,7 +104,6 @@ impl Local {
         Local::Literals { texts, group: None }
     }
 
-    /// Locals with the same key take the same choice.
     fn key(&self, name: &str) -> String {
         match self {
             Local::Literals { group: Some(group), .. } => group.clone(),
@@ -136,7 +119,6 @@ impl Local {
     }
 }
 
-/// More variants than this, and a statement counts as built at run time.
 const MOST_VARIANTS: usize = 64;
 
 impl Finder {
@@ -155,7 +137,6 @@ impl Finder {
         }
     }
 
-    /// A statement at `span`. Found again as a call's, it takes the call's way of preparing.
     fn statement(&mut self, span: proc_macro2::Span, sql: String, batch: bool) {
         let start = span.start();
         let key = (self.file.clone(), start.line, start.column);
@@ -168,7 +149,6 @@ impl Finder {
         self.part.found.statements.push(Statement { site, sql, batch });
     }
 
-    /// Each variant of `pieces`, its local variables' texts put in; `None` if one isn't known.
     fn expand(&self, pieces: &[Piece]) -> Option<Vec<Vec<Piece>>> {
         let mut keys: Vec<(String, usize)> = Vec::new();
         let mut locals = BTreeMap::new();
@@ -207,7 +187,6 @@ impl Finder {
         Some((0..total).map(variant).collect())
     }
 
-    /// What a `let` binds: written-out statements, or a `format!` of constants and known locals.
     fn local(&self, expr: &Expr) -> Option<Local> {
         let expr = unwrapped(expr);
         if let Some(literal) = text(expr) {
@@ -313,7 +292,6 @@ impl Finder {
         }
     }
 
-    /// A `format!` outside a statement-taking call whose template reads as SQL, with its variants.
     fn formatted(&self, mac: &Macro) -> Option<Vec<Vec<Piece>>> {
         if self.taken.contains(&self.place(mac.span())) {
             return None;
@@ -333,7 +311,6 @@ impl Finder {
         (self.file.clone(), start.line, start.column)
     }
 
-    /// A macro's arguments, visited as expressions, a format template left out.
     fn arguments(&mut self, mac: &Macro) {
         let name = mac
             .path
@@ -354,7 +331,6 @@ impl Finder {
     }
 }
 
-/// The name a `let` binds, if it is one name.
 fn bound(pat: &syn::Pat) -> Option<String> {
     match pat {
         syn::Pat::Ident(ident) => Some(ident.ident.to_string()),
@@ -363,8 +339,6 @@ fn bound(pat: &syn::Pat) -> Option<String> {
     }
 }
 
-/// The names a `for` binds, each with the texts it takes from an array of literals (or of tuples of them):
-/// `for sql in ["…", "…"]`, `for (table, column) in [("…", "…"), …]`.
 fn looped(pat: &syn::Pat, expr: &Expr) -> Vec<(String, Option<Local>)> {
     let names: Vec<(String, Option<usize>)> = match pat {
         syn::Pat::Tuple(tuple) => tuple
@@ -378,7 +352,6 @@ fn looped(pat: &syn::Pat, expr: &Expr) -> Vec<(String, Option<Local>)> {
     let Expr::Array(array) = unwrapped(expr) else {
         return names.into_iter().map(|(name, _)| (name, None)).collect();
     };
-    // The loop's place names its group.
     let start = array.span().start();
     let group = format!("for@{}:{}", start.line, start.column);
     let texts = |index: Option<usize>| {
@@ -399,7 +372,6 @@ fn looped(pat: &syn::Pat, expr: &Expr) -> Vec<(String, Option<Local>)> {
     names.into_iter().map(|(name, index)| (name, texts(index))).collect()
 }
 
-/// `vec!["?"; n].join(",")`: a list of placeholders, as long as the values bound; one stands for any number.
 fn placeholders(expr: &Expr) -> Option<Local> {
     let Expr::MethodCall(call) = expr else { return None };
     let Expr::Macro(ExprMacro { mac, .. }) = unwrapped(&call.receiver) else {
@@ -410,7 +382,6 @@ fn placeholders(expr: &Expr) -> Option<Local> {
         .then(|| Local::literals(vec![("?".into(), mac.span())]))
 }
 
-/// The expression under `&`, `*` and parentheses.
 fn unwrapped(expr: &Expr) -> &Expr {
     match expr {
         Expr::Reference(r) => unwrapped(&r.expr),
@@ -421,7 +392,6 @@ fn unwrapped(expr: &Expr) -> &Expr {
     }
 }
 
-/// A string literal's text, or a `concat!` of string literals.
 fn text(expr: &Expr) -> Option<(String, proc_macro2::Span)> {
     match expr {
         Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) => Some((s.value(), s.span())),
@@ -610,13 +580,11 @@ mod tests {
             [
                 "DELETE FROM note WHERE id=?",
                 "DELETE FROM shelf WHERE shelf_id=?",
-                // The constant where it is written, and where it is used.
                 "SELECT 1",
                 "SELECT 1",
                 "SELECT id FROM note",
                 "SELECT id, body FROM note WHERE id=? ",
                 "SELECT id, body FROM note WHERE id=? AND kind<>'hook'",
-                // A one-argument `prepare` is taken for rusqlite's.
                 "not here",
             ]
         );

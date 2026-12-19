@@ -1,6 +1,3 @@
-//! Each modality's stand-in passes its contract, so #104, #72 and live voice start from
-//! a provider that already does.
-
 use std::sync::Arc;
 
 use wordperch_testkit::provider::modality::{
@@ -15,7 +12,6 @@ use wordperch_testkit::provider::{BoxFuture, Declaration};
 
 const PASSAGE: &str = "Mara left the old iron key with Jory beside the river. Then she walked home.";
 
-/// A stand-in and its counters, for the shared checks.
 struct Opened<P>(P);
 
 trait Counted {
@@ -148,7 +144,6 @@ impl VoiceSubject for Opened<StandInRealtimeVoice> {
     }
 }
 
-/// The live voice stand-in passes the voice contract (#202).
 mod realtime_voice {
     use super::*;
 
@@ -159,7 +154,6 @@ mod realtime_voice {
     wordperch_testkit::realtime_voice_contract!(open);
 }
 
-/// Declaring an action leaves the voice contract unchanged: with none offered, it proposes none (#202).
 mod voice_actions_as_voice {
     use super::*;
 
@@ -170,7 +164,6 @@ mod voice_actions_as_voice {
     wordperch_testkit::realtime_voice_contract!(open);
 }
 
-/// The action stand-in passes the action contract, on its own (#202).
 mod actions {
     use super::*;
 

@@ -1,7 +1,9 @@
 import 'catalog/notebook_tour.dart';
+
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:appflowy_editor/appflowy_editor.dart'
     show AppFlowyEditorLocalizations;
+
 import 'catalog/ask_tour.dart';
 import 'catalog/tours.dart';
 import 'features/accounts/profile.dart';
@@ -9,6 +11,7 @@ import 'features/reader/narration.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'app/destination.dart';
 import 'app/navigation.dart';
 import 'app/route_host.dart';
@@ -97,8 +100,6 @@ class _ActiveReaderState extends State<_ActiveReader> {
     onLeave: audio.pause,
     messages: widget.profile.chats,
     report: (name) {
-      // A tour stop may open a thread, switch tabs and open a document in
-      // one build. Report just the requested stop once the frame is visible.
       final tick = ++reportId;
       final label = initialReport ?? name;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -140,8 +141,6 @@ class _ActiveReaderState extends State<_ActiveReader> {
       final base = widget.config.display;
       if (tours.containsKey(name) ||
           tours.containsKey(widget.config.checkpoint)) {
-        // Each checkpoint gets an isolated profile. Manual interaction after
-        // seeking uses normal app controls until a different stop is chosen.
         final scene = Scene.values.where((e) => e.name == name).firstOrNull;
         runApp(
           Playground(

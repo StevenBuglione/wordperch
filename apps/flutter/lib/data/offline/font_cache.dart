@@ -1,14 +1,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:crypto/crypto.dart';
+
 import '../../domain/reader_font.dart';
 import '../api.dart';
 import '../api/models.g.dart' show ReaderFonts;
 import 'book_files.dart';
 import 'storage.dart';
 
-/// The saved directory keeps the list per reader and faces by server ID.
-/// Don't share a face by family name. An unavailable cache can't block reading.
 class FontCache {
   const FontCache(this.reader, this.store, this.files);
   final String reader;
@@ -50,9 +50,7 @@ class FontCache {
       for (final id in deleted) {
         await files.remove('$id.font');
       }
-    } catch (_) {
-      /* The server list remains authoritative. */
-    }
+    } catch (_) {}
   }
 
   static bool valid(ReaderFont face, Uint8List data) =>
@@ -64,9 +62,7 @@ class FontCache {
         final bytes = base64Decode(encoded);
         if (valid(face, bytes)) return bytes;
       }
-    } catch (_) {
-      /* Request an intact file. */
-    }
+    } catch (_) {}
     return null;
   }
 
@@ -74,8 +70,6 @@ class FontCache {
     try {
       await files.put('${face.id}.font', base64Encode(bytes));
       await _update((ids) => ids.add(face.id));
-    } catch (_) {
-      /* Storage is optional. */
-    }
+    } catch (_) {}
   }
 }

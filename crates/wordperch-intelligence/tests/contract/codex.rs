@@ -1,7 +1,3 @@
-//! The ChatGPT plan through Codex on the fake engine and the real schema. A stand-in Codex answers each container:
-//! `login` shows a device code and, a moment later, leaves a synthetic sign-in (or is refused), and `exec` answers in
-//! Codex's event stream, or reports the sign-in revoked.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
@@ -19,7 +15,6 @@ use wordperch_testkit::provider::{
 
 use super::common::{self, Bench, EVIDENCE, MEANING, PASSAGE, UNGROUNDED, command};
 
-/// `CodexProvider.DECLARATION`, restated.
 fn declaration() -> Declaration {
     let mut recipe = common::recipe(
         "codex",
@@ -53,7 +48,6 @@ fn declaration() -> Declaration {
             site: Some("chatgpt.com".into()),
             via: None,
         }),
-        // The qualified model this route pins, or Codex's own choice by name (#202).
         models: Some(ModelDiscovery {
             source: ModelSource::Configured,
             models: Vec::new(),
@@ -62,7 +56,6 @@ fn declaration() -> Declaration {
     }
 }
 
-/// Synthetic tokens in Codex's sign-in file. None of them is real.
 fn token(kind: &str) -> String {
     format!("synthetic-{kind}-{}", "5e".repeat(8))
 }
@@ -74,7 +67,6 @@ fn auth() -> Vec<u8> {
     .into_bytes()
 }
 
-/// The stand-in Codex: how the next sign-in and Explain go, and whether `OpenAI` revoked every sign-in.
 #[derive(Default)]
 struct StandIn {
     ran: AtomicUsize,
@@ -89,7 +81,6 @@ fn line(value: &Value) -> String {
 }
 
 impl StandIn {
-    /// The device prompt; the reader types the code at `OpenAI` a moment later, so Codex then ends.
     fn login(&self) -> Transcript {
         let exit = i64::from(self.deny.swap(false, Ordering::SeqCst));
         Transcript::new(exit)
@@ -137,7 +128,6 @@ impl Program for StandIn {
     }
 }
 
-/// The real schema, with the readers the contract signs in.
 fn database(dir: &std::path::Path) -> Arc<Store> {
     let path = dir.join(DATABASE_FILE);
     let db = Connection::open(&path).unwrap();
@@ -194,7 +184,6 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     let hosting = engine.hosting(&image, "codex", codex::VERSION, &"00".repeat(32));
     let codex = CodexProvider::new(hosting, vault, None, times);
     let route = codex.route_model().to_owned();
-    // The model this server names: the qualified one, or Codex's own choice.
     let models = Arc::new(move |_| {
         let model = ModelInfo::new(&route, &wordperch_domain::utf16::take(&route, 60));
         Box::pin(async move { Ok(vec![model]) }) as _
@@ -245,7 +234,6 @@ impl Subject for CodexSubject {
         true
     }
 
-    /// `OpenAI` revokes every reader's sign-in at once, as the stand-in gives each the same synthetic account.
     fn revoke(&self, _reader: &str) -> bool {
         self.stand_in.revoked.store(true, Ordering::SeqCst);
         true

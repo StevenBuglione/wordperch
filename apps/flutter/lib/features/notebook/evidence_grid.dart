@@ -1,7 +1,5 @@
 import 'paper.dart';
 
-/// Immutable rectangular model. Operations return a fresh snapshot so a table
-/// revision can share one undo history with the surrounding document.
 class EvidenceGrid {
   EvidenceGrid._(this.rows);
   factory EvidenceGrid.from(Iterable<Iterable<String>> data) {

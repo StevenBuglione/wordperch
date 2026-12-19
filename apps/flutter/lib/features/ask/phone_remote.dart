@@ -1,6 +1,8 @@
 import 'turn_widgets.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../presets.dart';
@@ -9,8 +11,6 @@ import 'citation.dart';
 import 'remote_session.dart';
 import 'source_picker.dart';
 
-/// Only mounted on the private display. A text edit invalidates the previous
-/// preview. The simulated TV receives only the single reviewed question.
 class PhoneRemote extends StatelessWidget {
   const PhoneRemote(
     this.d,

@@ -14,17 +14,14 @@ class BookPrivacy {
 
   Future<PrivacyState> read() async {
     _guard();
-    final state = await ApiCalls(
-      api,
-    ).readerIntelligence(book: book, reader: reader);
+    final state = await ApiCalls(api)
+        .readerIntelligence(book: book, reader: reader);
     return (
       revision: state.bookRevision ?? 0,
       blocked: state.bookPrivate ?? false,
     );
   }
 
-  /// A missing or malformed confirmation requires a fresh read. Never retry
-  /// the write, since a later decision may belong to another device.
   Future<PrivacyState> toggle(PrivacyState previous) async {
     _guard();
     final next = !previous.blocked;

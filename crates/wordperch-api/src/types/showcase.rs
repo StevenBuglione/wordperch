@@ -1,5 +1,3 @@
-//! Wire types first used by the `showcase` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -20,7 +18,7 @@ pub struct Showcase {
         schema = r#"{"type": "array", "maxItems": 24, "items": {"type": "string", "pattern": "^showcase/[0-9]{1,2}$"}}"#
     )]
     pub covers: Vec<String>,
-    /// What the owner named this server
+    #[wire(description = "What the owner named this server")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, min_length = 1, max_length = 60, default = r#""Home Library""#)]
     pub name: Option<String>,

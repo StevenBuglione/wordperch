@@ -1,11 +1,7 @@
-//! A reader's study questions made in the background: reading one, the latest for a section, cancelling one, and the
-//! sweep that ends abandoned runs. Queueing and running a job need the local model, which is retired (#271).
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 
-/// `StudyPrompt`: a question about a passage the reader has read, grounded in a quote.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StudyPrompt {
@@ -16,7 +12,6 @@ pub struct StudyPrompt {
     pub end: i32,
 }
 
-/// `StudyJobStatus`, as the API writes it: every field, `null` included.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
@@ -27,12 +22,10 @@ pub struct Status {
     pub run_at: Option<i64>,
 }
 
-/// A stored prompt, read from the row as a `StudyPrompt`.
 pub(crate) fn prompt(text: &str) -> Result<StudyPrompt> {
     serde_json::from_str(text).map_err(|_| Error::Internal("a stored study prompt doesn't read"))
 }
 
-/// `studyJob`: one of the reader's jobs in this edition that hasn't expired.
 pub fn job(db: &Connection, user: &str, edition: &str, id: &str, now: i64) -> Result<Status> {
     let row = db
         .query_row(
@@ -58,7 +51,6 @@ pub fn job(db: &Connection, user: &str, edition: &str, id: &str, now: i64) -> Re
     })
 }
 
-/// `latestStudyJob`: the reader's newest job for a section, if one hasn't expired.
 pub fn latest(db: &Connection, user: &str, edition: &str, href: &str, now: i64) -> Result<Option<Status>> {
     let id: Option<String> = db
         .query_row(
@@ -72,7 +64,6 @@ pub fn latest(db: &Connection, user: &str, edition: &str, href: &str, now: i64) 
     id.map(|id| job(db, user, edition, &id, now)).transpose()
 }
 
-/// `cancelStudyJob`: a waiting or running job stops; any other answers as it is.
 pub fn cancel(db: &Connection, user: &str, edition: &str, id: &str, now: i64) -> Result<Status> {
     let mut previous = job(db, user, edition, id, now)?;
     if previous.state != "queued" && previous.state != "running" {
@@ -86,7 +77,6 @@ pub fn cancel(db: &Connection, user: &str, edition: &str, id: &str, now: i64) ->
     Ok(previous)
 }
 
-/// `expireStudyJobs`: expired jobs go, and a run whose lease ran out fails with its outcome unknown.
 pub fn expire(db: &Connection, now: i64) -> Result<()> {
     db.execute("DELETE FROM study_prompt_job WHERE expires_at<=?", [now])?;
     db.execute(

@@ -4,8 +4,6 @@ import '../data/discovery.dart' show items;
 bool taskRunning(Json task) =>
     const {'queued', 'running'}.contains(task['status']);
 
-/// Session-local projection of AI activity. Only the most recent 50
-/// completed tasks and actively running tasks retain transient output.
 class TaskState {
   final tasks = <String, Json>{};
   final _text = <String, StringBuffer>{};

@@ -1,6 +1,3 @@
-//! The household's first-run setup: where each step stands, and the owner's
-//! skips, kept in `server_setting`.
-
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::{Deserialize, Serialize};
 
@@ -10,7 +7,6 @@ const STEPS: [&str; 5] = ["owner", "library", "preview", "invite", "read"];
 const CHOICES: &str = "setup_progress";
 const FOUND: &str = "setup_found";
 
-/// What connecting the library found: names only.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Found {
     #[serde(default)]
@@ -27,7 +23,6 @@ pub struct Step {
     pub state: &'static str,
 }
 
-/// `SetupProgress`, every field written.
 #[derive(Debug, Serialize)]
 pub struct Progress {
     pub steps: Vec<Step>,
@@ -39,7 +34,6 @@ pub struct Progress {
     pub finished: bool,
 }
 
-/// `SetupChange`, read strictly: unknown keys and wrong types are refused.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Change {
@@ -48,7 +42,6 @@ pub struct Change {
     pub action: String,
 }
 
-/// The owner's choices, each set kept in insertion order.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Choices {
     #[serde(default)]
@@ -100,7 +93,6 @@ fn count(db: &Connection, sql: &str) -> Result<i64> {
     Ok(db.query_row(sql, [], |row| row.get(0))?)
 }
 
-/// Keeps what connecting the library found, for the Preview step; a reconnect replaces it (`recordFound`).
 pub fn record_found(tx: &Transaction<'_>, found: &Found) -> Result<()> {
     let text = serde_json::to_string(found).map_err(|_| Error::Internal("setup found"))?;
     tx.execute(
@@ -110,7 +102,6 @@ pub fn record_found(tx: &Transaction<'_>, found: &Found) -> Result<()> {
     Ok(())
 }
 
-/// Where setup stands.
 pub fn progress(db: &Connection) -> Result<Progress> {
     let choices = Choices::read(db)?;
     let library = count(
@@ -158,7 +149,6 @@ pub fn progress(db: &Connection) -> Result<Progress> {
     })
 }
 
-/// Skips a step, marks Preview done, takes a skipped step back up, or dismisses setup.
 pub fn change(tx: &Transaction<'_>, change: &Change) -> Result<Progress> {
     let invalid = || Error::Failure("invalid_setup_change");
     let mut c = Choices::read(tx)?;

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/domain/focus_line.dart';

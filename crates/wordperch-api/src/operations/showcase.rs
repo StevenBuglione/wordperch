@@ -1,5 +1,3 @@
-//! The `showcase` routes.
-
 use super::{Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
 use crate::types as t;
 

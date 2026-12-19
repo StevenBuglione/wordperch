@@ -1,6 +1,8 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../data/study.dart';
@@ -12,8 +14,6 @@ import 'library_session.dart';
 typedef OpenStudyNote = void Function({bool due, SavedTarget? saved});
 typedef AskFromBook = void Function(CatalogBook, CatchUpAsk);
 
-/// Home's catch-up row. Status is read without starting an operation.
-/// Existing work stays visible before actions which could start a new chat.
 class CatchUp extends StatefulWidget {
   const CatchUp(
     this.session,

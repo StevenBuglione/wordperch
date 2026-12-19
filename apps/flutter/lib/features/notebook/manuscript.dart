@@ -1,11 +1,11 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+
 import 'editor_codec.dart';
 import 'paper.dart';
 
-/// One lazily created buffer per opened page. Search, study and plain-text
-/// exports can keep observing the same projection while the editor is closed.
 class Manuscript extends ChangeNotifier {
   Manuscript(this.projection, {Paper? initial})
     : state = af.EditorState(
@@ -68,7 +68,6 @@ class Manuscript extends ChangeNotifier {
     );
   }
 
-  /// UTF-16 offset in the joined paragraph text used by shipping notes.
   int get plainCursor {
     final pos = (state.selection ?? _remembered)?.end;
     if (pos == null || pos.path.length != 1 || pos.path.first >= nodes.length) {

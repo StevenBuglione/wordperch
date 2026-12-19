@@ -1,22 +1,9 @@
-//! What the server answers where no route does (#270): an unknown path or method, `HEAD` and `OPTIONS` (no automatic
-//! `HEAD` reply and no CORS), the root's and `/reader`'s redirects, a reader file that isn't there, the voice socket
-//! asked without a WebSocket upgrade, a percent escape that doesn't decode, and an exception no handler takes (a
-//! stored message that isn't JSON, `tests/integration/serve.py` `fallback_rows`), whose message is sent as plain text.
-//!
-//! The server resolves each against its routing tree (`wordperch-http`'s `api::fallback`). None of them is an
-//! operation of the contract, or a reply it declares, so they are compared but not judged
-//! ([`crate::client::Client::unlisted`]). A path routing reads another way (`//`, an escaped letter) is served by the
-//! route it reaches, and reader files are found inside the reader's folder only (folders, `.` and `..`, a NUL).
-//!
-//! A `..` segment can't be sent: the client's URL parser removes it, `%2e%2e` included.
-
 use anyhow::ensure;
 use reqwest::Method;
 
 use super::{Context, Scenario};
 use crate::client::{As, Reply};
 
-/// The thread `serve.py` seeds with a message whose parts aren't JSON.
 const UNREADABLE_THREAD: &str = "5ef00000-0000-4000-8000-000000000001";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -56,7 +43,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// Sends each request as `who`, and checks each status.
 fn expect(cx: &Context<'_>, who: As<'_>, requests: &[(Method, &str, u16)]) -> anyhow::Result<()> {
     for (method, target, status) in requests {
         let reply = cx.client.unlisted(method.clone(), who, target, &[])?;
@@ -89,15 +75,11 @@ fn unmatched(cx: &Context<'_>) -> anyhow::Result<()> {
         &[
             (Method::PATCH, "/api/v2/me", 405),
             (Method::GET, "/api/v2/me/", 404),
-            // Routing drops an empty segment: this is `/api/v2/me`.
             (Method::GET, "//api/v2/me", 200),
         ],
     )
 }
 
-/// Routing keeps the best failure at the path's end, but none below a parameter, a tailcard or the reader's files, and a
-/// deeper one (below the rate limits' wrappers) wins over the root's method; empty segments are dropped and each
-/// segment is decoded on its own.
 fn routing(cx: &Context<'_>) -> anyhow::Result<()> {
     expect(
         cx,
@@ -124,7 +106,6 @@ fn routing(cx: &Context<'_>) -> anyhow::Result<()> {
         &[
             (Method::GET, "/api/v2/m%65", 200),
             (Method::GET, "/api/v2//me", 200),
-            // Every route, spelled so, the reader's files and health included.
             (Method::GET, "/%61pi/v2///me", 200),
             (Method::GET, "/api/v2/books/%FF", 404),
             (Method::GET, "/api/v2/%62ooks?limit=1", 200),
@@ -165,7 +146,6 @@ fn head_and_options(cx: &Context<'_>) -> anyhow::Result<()> {
             (Method::OPTIONS, "/api/v2/books", 405),
         ],
     )?;
-    // A browser's preflight is no different.
     let preflight = cx.client.unlisted(
         Method::OPTIONS,
         As::Nobody,
@@ -195,7 +175,6 @@ fn redirects(cx: &Context<'_>) -> anyhow::Result<()> {
         &[
             (Method::POST, "/", 404),
             (Method::DELETE, "/reader", 405),
-            // A route that is found refuses a query it can't decode.
             (Method::GET, "/?x=%ZZ", 400),
             (Method::GET, "/reader?x=%ZZ", 400),
             (Method::GET, "/reader/missing.js?x=%ZZ", 400),
@@ -215,7 +194,6 @@ fn reader_files(cx: &Context<'_>) -> anyhow::Result<()> {
         As::Nobody,
         &[
             (Method::GET, "/reader/missing.js", 404),
-            // A folder of the reader, with and without its slash, and without its `index.html` (M10 slice S8c).
             (Method::GET, "/reader/assets/", 404),
             (Method::GET, "/reader/assets", 404),
             (Method::GET, "/reader/canvaskit/", 404),
@@ -229,7 +207,6 @@ fn reader_files(cx: &Context<'_>) -> anyhow::Result<()> {
             (Method::POST, "/reader/index.html", 404),
         ],
     )?;
-    // A build's own dotfile is served as any file is; whether the build has one isn't the suite's to say.
     cx.client
         .unlisted(Method::GET, As::Nobody, "/reader/.last_build_id", &[])?;
     Ok(())
@@ -239,7 +216,6 @@ fn voice_without_upgrade(cx: &Context<'_>) -> anyhow::Result<()> {
     const LIVE: &str = "/api/v2/me/voice/live";
     expect(cx, As::Nobody, &[(Method::GET, LIVE, 400)])?;
     expect(cx, As::Cookie(cx.reader), &[(Method::GET, LIVE, 400)])?;
-    // Asking for the upgrade without a key isn't an upgrade either.
     let keyless = cx.client.unlisted(
         Method::GET,
         As::Cookie(cx.reader),
@@ -257,7 +233,6 @@ fn undecodable(cx: &Context<'_>) -> anyhow::Result<()> {
         &[
             (Method::GET, "/api/v2/books/%ZZ", 400),
             (Method::GET, "/no-such-path/%ZZ", 400),
-            // Routes refuse such a query with the plain 400 (`suite::parsing` has more).
             (Method::GET, "/api/v2/search?q=%ZZ", 400),
             (Method::GET, "/api/v2/search?q=%", 400),
             (Method::GET, "/api/v2/books?query=%ZZ", 400),

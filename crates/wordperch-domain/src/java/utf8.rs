@@ -1,23 +1,17 @@
-//! UTF-8 decoding as JDK 17 does it, which differs from Rust's where a sequence encodes a surrogate (`ED A0 80`,
-//! one character to the JDK, three to Rust) or stops short at the end of the input.
-
 const REPLACEMENT: char = '\u{FFFD}';
 
 const fn continuation(b: u8) -> bool {
     b & 0xc0 == 0x80
 }
 
-/// `isMalformed3_2`: the first two bytes of a three-byte sequence can't start one.
 const fn bad_second_of_three(b1: u8, b2: u8) -> bool {
     (b1 == 0xe0 && b2 & 0xe0 == 0x80) || !continuation(b2)
 }
 
-/// `isMalformed4_2`: the first two bytes of a four-byte sequence can't start one.
 const fn bad_second_of_four(b1: u8, b2: u8) -> bool {
     b1 > 0xf4 || (b1 == 0xf0 && !matches!(b2, 0x90..=0xbf)) || (b1 == 0xf4 && b2 & 0xf0 != 0x80) || !continuation(b2)
 }
 
-/// `malformed3`/`malformed4`: how many bytes of a bad sequence one replacement covers.
 const fn bad_length(b1: u8, b2: u8, b3: u8, four: bool) -> usize {
     if four {
         if bad_second_of_four(b1, b2) {
@@ -34,8 +28,6 @@ const fn bad_length(b1: u8, b2: u8, b3: u8, four: bool) -> usize {
     }
 }
 
-/// One step of JDK 17's decoder at the start of `bytes`: a character and the bytes it took, or a bad sequence's
-/// length with whether it ran out at the end (`truncated`: the JDK's lenient decoder stops there).
 enum Step {
     Char(char, usize),
     Bad { length: usize, truncated: bool },
@@ -64,7 +56,6 @@ fn step(bytes: &[u8]) -> Step {
             (Some(b2), Some(b3)) if !continuation(b3) => bad(bad_length(b1, b2, b3, false)),
             (Some(b2), Some(b3)) => {
                 let code = u32::from(b1 & 0x0f) << 12 | u32::from(b2 & 0x3f) << 6 | u32::from(b3 & 0x3f);
-                // A surrogate's three bytes are one bad sequence.
                 char::from_u32(code).map_or(bad(3), |c| Step::Char(c, 3))
             }
             _ => short,
@@ -91,7 +82,6 @@ fn decode(code: u32) -> char {
     char::from_u32(code).unwrap_or(REPLACEMENT)
 }
 
-/// `new String(bytes, UTF_8)`: each bad sequence becomes U+FFFD, and one that runs out at the end is one U+FFFD.
 pub fn lossy(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len());
     let mut at = 0;
@@ -114,8 +104,6 @@ pub fn lossy(bytes: &[u8]) -> String {
     out
 }
 
-/// A strict decoder's verdict (`CharsetDecoder` reporting malformed input): `Ok` for UTF-8, or the length its
-/// `MalformedInputException` names (`Input length = 2`) for the first bad sequence.
 pub fn strict(bytes: &[u8]) -> Result<&str, usize> {
     match std::str::from_utf8(bytes) {
         Ok(text) => Ok(text),
@@ -129,17 +117,10 @@ pub fn strict(bytes: &[u8]) -> Result<&str, usize> {
     }
 }
 
-/// `Files.readString`'s verdict (`String`'s own decoder, refusing): `Ok`, or the length its
-/// `MalformedInputException` names, which counts a sequence differently from a `CharsetDecoder`: three bytes for any
-/// bad sequence of three that has its three bytes, four for one of four.
 pub fn read_string(bytes: &[u8]) -> Result<&str, usize> {
     no_replacement(bytes).map_err(|(_, length)| length)
 }
 
-/// `String`'s refusing decoder (`newStringUTF8NoRepl`, as `ZipInputStream` reads an entry's name): `Ok`, or where
-/// `throwMalformed` puts the first bad sequence, as its message gives it (`malformed input off : 1, length : 1`):
-/// the byte offset and the length. A sequence that runs out at the end, or a two-byte one with a bad second byte, is
-/// placed one byte after its first.
 pub fn no_replacement(bytes: &[u8]) -> Result<&str, (usize, usize)> {
     let error = match std::str::from_utf8(bytes) {
         Ok(text) => return Ok(text),
@@ -178,7 +159,6 @@ mod tests {
         assert_eq!(read_string(b"\xe2\x82"), Err(1));
         assert_eq!(read_string(b"a\xf0\x90\x80z"), Err(4));
         assert_eq!(read_string(b"\xf0\x90\x80"), Err(1));
-        // Each recorded from `ZipInputStream` reading an entry named so (`m10-s8c` lane).
         for (name, off, length) in [
             (&b"\xff"[..], 0, 1),
             (b"a\xff", 1, 1),

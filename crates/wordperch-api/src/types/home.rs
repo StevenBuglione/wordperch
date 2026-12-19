@@ -1,5 +1,3 @@
-//! Wire types first used by the `home` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -32,7 +30,7 @@ pub enum CatchUpKind {
     Quiz,
     #[serde(rename = "notes")]
     Notes,
-    /// Flashcards due for review.
+    #[wire(description = "Flashcards due for review.")]
     #[serde(rename = "cards")]
     Cards,
 }
@@ -40,22 +38,27 @@ pub enum CatchUpKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct Home {
-    /// Home's curated rows, each with at least three books; at most five. The household edition's themed rows
-    /// are among them.
+    #[wire(
+        description = "Home's curated rows, each with at least three books; at most five. The household edition's themed rows are among them."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub shelves: Option<Vec<HomeShelf>>,
-    /// The paired display's name; absent for a signed-in reader.
+    #[wire(description = "The paired display's name; absent for a signed-in reader.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub device_name: Option<String>,
     pub reader_name: String,
     pub can_read: bool,
-    /// The reader's Kavita account can see no library on this server, as against a library with no books yet.
+    #[wire(
+        description = "The reader's Kavita account can see no library on this server, as against a library with no books yet."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub no_library: Option<bool>,
-    /// The server can't reach the library: only books the reader may still read offline are listed (#93).
+    #[wire(
+        description = "The server can't reach the library: only books the reader may still read offline are listed (#93)."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub library_offline: Option<bool>,
@@ -79,7 +82,7 @@ pub struct Home {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub passage: Option<Passage>,
-    /// Books the reader queued to read next, newest first.
+    #[wire(description = "Books the reader queued to read next, newest first.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub up_next: Option<Vec<HomeBook>>,
@@ -104,33 +107,34 @@ pub struct HomeBook {
     #[wire(minimum = 0, maximum = 100)]
     pub progress_percent: i64,
     pub cover_path: String,
-    /// Chapter the reader is in, counting chapter-length sections.
+    #[wire(description = "Chapter the reader is in, counting chapter-length sections.")]
     #[serde(default)]
     #[wire(optional, nullable, minimum = 1)]
     pub chapter: Option<i64>,
     #[serde(default)]
     #[wire(optional, nullable, minimum = 0)]
     pub chapters: Option<i64>,
-    /// At 250 words a minute; clients use wordsLeft at the reader's Reading speed.
+    #[wire(description = "At 250 words a minute; clients use wordsLeft at the reader's Reading speed.")]
     #[serde(default)]
     #[wire(optional, nullable, minimum = 0)]
     pub minutes_left: Option<i64>,
     #[serde(default)]
     #[wire(optional, nullable, minimum = 0)]
     pub minutes: Option<i64>,
-    /// Words left from the reader's place to the end of the book.
+    #[wire(description = "Words left from the reader's place to the end of the book.")]
     #[serde(default)]
     #[wire(optional, nullable, minimum = 0)]
     pub words_left: Option<i64>,
     #[serde(default)]
     #[wire(optional, nullable, minimum = 0)]
     pub words: Option<i64>,
-    /// Another reader lent the book to this one (#100)
+    #[wire(description = "Another reader lent the book to this one (#100)")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub loan: Option<BorrowedLoan>,
-    /// A line about where the book falls, such as "Book 4 isn't in your library" under Next in your series
-    /// (#136).
+    #[wire(
+        description = "A line about where the book falls, such as \"Book 4 isn't in your library\" under Next in your series (#136)."
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub note: Option<String>,
@@ -145,7 +149,7 @@ pub struct HomeNote {
     pub chapter: String,
     pub body: String,
     pub created_at: i64,
-    /// highlight or note for the reader's own, study for a saved study note
+    #[wire(description = "highlight or note for the reader's own, study for a saved study note")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub kind: Option<HomeNoteKind>,
@@ -155,11 +159,11 @@ pub struct HomeNote {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub book_id: Option<String>,
-    /// Where in the book: a section's href, then # and the offset of the passage
+    #[wire(description = "Where in the book: a section's href, then # and the offset of the passage")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub href: Option<String>,
-    /// The note's revision, for a reader's own note.
+    #[wire(description = "The note's revision, for a reader's own note.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub revision: Option<i64>,
@@ -188,23 +192,24 @@ pub enum HomeNoteKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct HomeShelf {
-    /// Every themed row of the household edition is season; theme tells them apart. borrowed holds the books
-    /// other readers lent this one (#100).
+    #[wire(
+        description = "Every themed row of the household edition is season; theme tells them apart. borrowed holds the books other readers lent this one (#100)."
+    )]
     pub id: HomeShelfId,
     pub title: String,
-    /// The row's "Why this row" line.
+    #[wire(description = "The row's \"Why this row\" line.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub why: Option<String>,
-    /// A themed row's theme or owner date, such as halloween.
+    #[wire(description = "A themed row's theme or owner date, such as halloween.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub theme: Option<String>,
-    /// A design token's theme accent.
+    #[wire(description = "A design token's theme accent.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub accent: Option<HomeShelfAccent>,
-    /// The row shows right after Continue reading.
+    #[wire(description = "The row shows right after Continue reading.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub lead: Option<bool>,

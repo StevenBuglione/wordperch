@@ -1,12 +1,3 @@
-//! A reader's own things in one book, each behind the book's access check: making and listing notes, a TV's drafts
-//! and bookmarks, the notes waiting for review, lending, marks and starting over, finish dates, feedback about a
-//! book, and putting a book on reading lists and taking it off. Each route is asked as the reader and, where it has
-//! one, as a paired TV; each refusal is asked in the order the server checks.
-//!
-//! A note or bookmark on a book with no edition yet needs the book prepared first: the stand-in's Archive books have
-//! none here. A TV is paired once for these scenarios and removed by the last of them. What they make is taken away
-//! again, except feedback and finish history, which a reader can't remove.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -73,12 +64,10 @@ fn unpair(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The reader as themselves and as their TV, each with the path prefix their routes take.
 fn both<'a>(cx: &Context<'a>, tv: &'a str) -> [(As<'a>, &'static str); 2] {
     [(cx.reader(), "/api/v2"), (As::Cookie(tv), "/api/v2/display")]
 }
 
-/// A book of the second reader's Archive, which has no edition: the first in the stand-in's "Summer" list.
 fn archive_book(cx: &Context<'_>, other: &str) -> anyhow::Result<String> {
     let list = cx.client.get(As::Cookie(other), "/api/v2/me/lists/7")?.expect(200)?;
     list.json()?["books"]
@@ -88,7 +77,6 @@ fn archive_book(cx: &Context<'_>, other: &str) -> anyhow::Result<String> {
         .context("the Summer list has no book")?
 }
 
-/// Notes that refuse to be made, and why.
 fn invalid_notes(href: &str) -> Vec<Value> {
     let base =
         |start: i32, end: i32| json!({"href": href, "start": start, "end": end, "quote": "Mara left", "body": ""});
@@ -126,7 +114,6 @@ fn notes(cx: &Context<'_>) -> anyhow::Result<()> {
         for invalid in invalid_notes(&href) {
             refused(&send(cx, Method::POST, who, &path, &invalid)?, 422, "invalid_note")?;
         }
-        // A book with no edition: the server prepares it, which refuses a book the reader can't open.
         let missing = format!("{base}/books/{MISSING}/notes");
         refused(&send(cx, Method::POST, who, &missing, &note)?, 404, "book_not_found")?;
         for (start, end, section) in [(0, 4, "nowhere.xhtml"), (0, 1_000_000, href.as_str())] {
@@ -164,7 +151,6 @@ fn notes(cx: &Context<'_>) -> anyhow::Result<()> {
     archive_notes(cx)
 }
 
-/// A TV keeps a note for the reader to finish; the note saved with the draft's ID ends it.
 fn drafts(cx: &Context<'_>, tv: &str, href: &str) -> anyhow::Result<()> {
     let path = format!("/api/v2/display/books/{}/note-drafts", cx.book);
     let tv = As::Cookie(tv);
@@ -192,7 +178,6 @@ fn drafts(cx: &Context<'_>, tv: &str, href: &str) -> anyhow::Result<()> {
         &draft,
     )?
     .expect(201)?;
-    // The note ended the draft; the same ID drafted again answers with nothing new.
     send(cx, Method::POST, tv, &path, &draft)?.expect(201)?;
     let left = cx.client.get(cx.reader(), "/api/v2/note-drafts")?.expect(200)?;
     ensure!(
@@ -203,7 +188,6 @@ fn drafts(cx: &Context<'_>, tv: &str, href: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Notes a replaced file lost the passage of: none here, so each list is empty.
 fn reviews(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = format!("/api/v2/books/{}/notes/review", cx.book);
     signed_out(cx, &Method::GET, &path, None)?;
@@ -218,7 +202,6 @@ fn reviews(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The second reader's Archive book has no edition: the server prepares it, or says why it can't.
 fn archive_notes(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(other) = cx.state.get("other") else {
         return Ok(());
@@ -292,7 +275,6 @@ fn bookmarks(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Lending's refusals in order, then a loan as each reader sees it.
 fn lending(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = format!("/api/v2/books/{}/loans", cx.book);
     signed_out(cx, &Method::GET, &path, None)?;
@@ -340,7 +322,6 @@ fn lending(cx: &Context<'_>) -> anyhow::Result<()> {
     let made = send(cx, Method::POST, cx.reader(), &path, &ask)?.expect(201)?;
     let loan = made.json()?["lent"][0]["id"].as_str().context("no loan")?.to_owned();
     refused(&send(cx, Method::POST, cx.reader(), &path, &ask)?, 409, "loan_exists")?;
-    // The borrower's view of the loan is read from the database alone; their notes are the lender's access.
     let theirs = cx.client.get(As::Cookie(&other), &path)?.expect(200)?;
     ensure!(theirs.json()?["borrowed"]["canRenew"] == true, "{}", theirs.json()?);
     cx.client
@@ -366,8 +347,6 @@ fn marks(cx: &Context<'_>) -> anyhow::Result<()> {
             422,
             "invalid_preferences",
         )?;
-        // A TV marks without the book's access check. A finish is kept with the time it was marked, so only a book
-        // whose finish dates aren't read below is marked finished.
         let unknown = format!("{base}/books/{MISSING}/marks");
         let missing = send(cx, Method::PUT, who, &unknown, &json!({"finished": true, "next": true}))?;
         if display {
@@ -387,7 +366,6 @@ fn marks(cx: &Context<'_>) -> anyhow::Result<()> {
     finishes(cx)
 }
 
-/// Starting over refuses in order and is never private.
 fn start_over(cx: &Context<'_>, who: As<'_>, base: &str) -> anyhow::Result<()> {
     let path = format!("{base}/books/{}/start-over", cx.book);
     if base == ME {
@@ -421,7 +399,6 @@ fn start_over(cx: &Context<'_>, who: As<'_>, base: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Finish dates are added, moved and removed; only an added one needs the book open.
 fn finishes(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = format!("{ME}/stats/finishes");
     let book = cx.book;
@@ -487,7 +464,6 @@ fn feedback(cx: &Context<'_>) -> anyhow::Result<()> {
         ] {
             refused(&send(cx, Method::POST, who, &path, &invalid)?, 422, "invalid_feedback")?;
         }
-        // A reader's book is checked before the feedback; a TV's isn't.
         let blank = send(
             cx,
             Method::POST,
@@ -501,8 +477,6 @@ fn feedback(cx: &Context<'_>) -> anyhow::Result<()> {
             refused(&blank, 404, "book_not_found")?;
         }
         let about = |book: &str| json!({"kind": "book", "body": " The cover is upside down ", "bookId": book});
-        // Each report in a second of its own: Admin lists them newest first by the second alone, so two in one second
-        // on one server and across two on the other would list in another order.
         super::jobs::next_second();
         let missing = send(cx, Method::POST, who, &path, &about(MISSING))?;
         if base == TV {
@@ -516,7 +490,6 @@ fn feedback(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The second reader's lists, in the stand-in's Archive; then the first reader's, whose Kavita has none.
 fn lists(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(other) = cx.state.get("other") else {
         return Ok(());

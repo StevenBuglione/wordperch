@@ -1,7 +1,3 @@
-//! Home (#99, M10 S5a): a reader's and a TV's Home over the synthetic catalogue, at the reader's own day and reading
-//! speed, and the owner's Home controls: themes turned off and on, a pinned row, a frozen edition and the owner's
-//! own dates, each read back by the reader. Each scenario leaves the controls as it found them.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -12,7 +8,6 @@ use super::thrown::thrown;
 use super::{Context, Scenario, coded, refused, text};
 use crate::client::{As, Payload};
 
-/// The Home scenarios, whose daily picks are compared without their order (`compare::daily_picks`).
 pub const DAILY: &str = "Home";
 
 const ADMIN: &str = "/api/v2/admin/home";
@@ -35,14 +30,12 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The reader who browses the synthetic catalogue (`catalog::browser`).
 fn browser(cx: &Context<'_>) -> anyhow::Result<String> {
     cx.state
         .get("other")
         .context("the admission scenario admitted no second reader")
 }
 
-/// The reader's Home, then that of a TV paired for it: with the shapes of the day and speed the client may send.
 fn homes(cx: &Context<'_>) -> anyhow::Result<()> {
     let reader = browser(cx)?;
     pair_tv(cx, As::Cookie(&reader), "home-tv", "home-tv-id")?;
@@ -72,7 +65,6 @@ fn homes(cx: &Context<'_>) -> anyhow::Result<()> {
             .get(As::Cookie(&tv), &format!("/api/v2/display/home{query}"))?
             .expect(200)?;
     }
-    // A search lists Kavita's matches, each series as its books once the catalogue has them.
     for (who, path) in [
         (As::Cookie(&reader), "/api/v2/home"),
         (As::Cookie(&tv), "/api/v2/display/home"),
@@ -98,7 +90,6 @@ fn change(cx: &Context<'_>, body: &Value) -> anyhow::Result<Value> {
     Ok(reply.json()?.clone())
 }
 
-/// The reader's Home after a change, so each shows what it does to the themed rows.
 fn read_back(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client.get(As::Cookie(&browser(cx)?), "/api/v2/home")?.expect(200)?;
     Ok(())
@@ -135,7 +126,6 @@ fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
         change(cx, &body)?;
         read_back(cx)?;
     }
-    // Back as it was: nothing pinned or off, changing daily.
     let back = change(cx, &json!({"frozen": false, "pin": "", "turnOn": "summer"}))?;
     ensure!(
         back["pinned"].is_null() && back["frozen"].is_null(),
@@ -170,9 +160,6 @@ fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
             "invalid_home_date",
         )?;
     }
-    // Near the last day a date can have, a short title or ends before starts are refused first; then the 62-day
-    // window's end can't be a date, and adding days past `LocalDate`'s range fails: the bare 500 with its message,
-    // compared but not judged (this once reached the fallback's bare 500).
     let last = |title: &str, starts: &str| json!({"title": title, "starts": starts, "ends": "+999999999-12-25", "words": ["mystery"]});
     for wrong in [last("x", "+999999999-12-20"), last("Mystery week", "+999999999-12-26")] {
         refused(
@@ -205,8 +192,6 @@ fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
         .and_then(|d| d.first())
         .map(|d| text(d, "id"))
         .context("the date wasn't listed")??;
-    // The reader's Home isn't read while the date shows: its row and the rows after it take books by the order of
-    // each install's own book IDs, which the comparison can't line up.
     change(cx, &json!({"pin": id}))?;
     change(cx, &json!({"turnOff": id}))?;
     let path = format!("{DATES}/{id}");

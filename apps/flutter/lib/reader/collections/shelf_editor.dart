@@ -1,6 +1,9 @@
 import '../i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../data/discovery.dart';
 import '../../domain/shelf_draft.dart';
@@ -48,9 +51,7 @@ class _ShelfEditor extends State<ShelfEditor> {
       try {
         final result = await widget.session.shelves.preview(draft.rules, wpm);
         if (mounted && revision == version) setState(() => count = result);
-      } catch (_) {
-        /* A preview failure must not disable saving. */
-      }
+      } catch (_) {}
     });
   }
 

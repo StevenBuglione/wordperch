@@ -1,22 +1,10 @@
-//! Statements written as a `format!` of constants and fixed choices are still written out:
-//! `format!("SELECT {COLUMNS} FROM note WHERE id=?")` names a constant, and in
-//! `let others = if hooks { "" } else { "AND a.target<>'hook'" }; format!("… {others}")` each hole has a known set of
-//! texts. This reads such a template into pieces; [`super::scan`] puts in the constants' text once every file is read,
-//! and the local variables' texts where the statement is used.
-
 use syn::punctuated::Punctuated;
 use syn::{Expr, ExprLit, Lit, Macro, Token};
 
-/// A piece of a statement.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Piece {
     Text(String),
-    /// A constant, with the module its path names (`notes::COLUMNS`), if any.
-    Constant {
-        name: String,
-        module: Option<String>,
-    },
-    /// A local variable.
+    Constant { name: String, module: Option<String> },
     Local(String),
 }
 
@@ -25,7 +13,6 @@ fn capitals(name: &str) -> bool {
         .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
 }
 
-/// The constant an expression names: `NAME` or `path::NAME`, in capitals, as constants are written.
 pub(crate) fn constant(expr: &Expr) -> Option<Piece> {
     let Expr::Path(path) = expr else { return None };
     let mut segments = path.path.segments.iter().rev();
@@ -34,8 +21,6 @@ pub(crate) fn constant(expr: &Expr) -> Option<Piece> {
     capitals(&name).then_some(Piece::Constant { name, module })
 }
 
-/// A `format!` whose every hole is a constant, a local variable or a string literal (inline, positional or named), as
-/// pieces. `None` when a hole is anything else, or has a format spec: then the statement is built at run time.
 pub(crate) fn pieces(mac: &Macro) -> Option<Vec<Piece>> {
     if !mac.path.is_ident("format") {
         return None;
@@ -75,7 +60,6 @@ fn value(expr: &Expr) -> Option<Piece> {
     }
 }
 
-/// The template's text and holes, `{{` and `}}` read as braces.
 fn split(template: &str, positional: &[Piece], named: &[(String, Piece)]) -> Option<Vec<Piece>> {
     let mut pieces = Vec::new();
     let mut text = String::new();

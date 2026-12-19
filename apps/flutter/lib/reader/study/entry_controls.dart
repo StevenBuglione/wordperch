@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../domain/study_entry.dart';
 import '../../domain/study_forms.dart';
 import '../../kit.dart';
@@ -22,7 +23,6 @@ extension EntryLabels on EntryFormat {
   };
 }
 
-/// Study entry uses the server order and one moving selection.
 class EntryControls extends StatelessWidget {
   const EntryControls(this.forms, this.current, this.onChanged, {super.key});
   final StudyForms forms;

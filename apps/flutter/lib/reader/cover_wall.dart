@@ -1,10 +1,10 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../kit.dart';
 
-/// The public showcase carries numbered positions only. Never ask the
-/// signed-in catalog for covers while waiting for authentication.
 Future<List<Uint8List>> showcase(Api api) async {
   try {
     final response = await api.get(Operation.showcase);
@@ -21,9 +21,7 @@ Future<List<Uint8List>> showcase(Api api) async {
             path: {'slot': slot},
           );
           if (reply.bytes.isNotEmpty) return reply.bytes;
-        } on ApiFailure {
-          /* Keep the other slots. */
-        }
+        } on ApiFailure catch (_) {}
         return null;
       }),
     );

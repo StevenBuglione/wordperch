@@ -1,16 +1,3 @@
-//! OpenCode, the harness readers' OpenRouter keys run through (#157), on the agent runtime. Each task runs two
-//! containers on the provider's internal network and removes both afterwards:
-//!
-//! - **The key relay** (`tools/dev/opencode/relay`). The server writes the reader's key to its standard input and
-//!   closes it, so the key never sits in a file, an image, a container's settings or its arguments, and OpenCode
-//!   never holds it (#162). The relay pins the one model and replaces the routing fields of every completion with
-//!   the server's own (#160), reaches OpenRouter only through the egress proxy, and logs each completion's
-//!   generation id and usage (#159).
-//! - **OpenCode** itself, unmodified, speaking ACP on standard input and output. Its only proxy is the relay, which
-//!   refuses `CONNECT`. Every tool, MCP server, skill, plugin and integration is denied.
-//!
-//! There are no allowlist tasks (WordPerch's tools in a third container).
-
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,40 +23,27 @@ use super::task::{TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, BoxFuture, Declaration, Disconnection, Failure, Problem, SignIn};
 use crate::gate::Usage;
 
-/// The provider whose network, proxy and containers these are: readers' OpenRouter keys.
 pub const PROVIDER: &str = "openrouter";
-/// The recipe's program, which names its image, its update record and its runs.
 pub const PROGRAM: &str = "opencode";
-/// The release the recipe names (`OpenCodeRelease.VERSION`).
 pub const VERSION: &str = "2.5.1";
-/// The unmodified program inside the image.
 pub const BINARY: &str = "/opt/opencode/opencode";
 pub const LABEL: &str = "dev.wordperch.opencode.sha256";
 const MAX_BINARY: usize = 512 << 20;
-/// The C library OpenCode links, as Claude's image holds it (`ClaudeImage.LIBRARIES`).
 const LIBRARIES: [&str; 5] = ["libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1"];
-/// How long one task may take, in seconds.
 pub const SECONDS: u64 = 180;
 
-/// The key relay's port, program and label.
 pub mod relay {
     pub const PORT: u16 = 8080;
     pub const BINARY: &str = "/relay";
     pub const LABEL: &str = "dev.wordperch.relay.sha256";
     pub const COMPLETIONS: [&str; 3] = ["/api/v1/chat/completions", "/api/v1/completions", "/api/v1/responses"];
-    /// How long the relay has, once stopped, to finish the requests in flight before the engine kills it (#270). Its
-    /// own limit (`-drain`, five seconds) is shorter.
     pub const GRACE: std::time::Duration = std::time::Duration::from_secs(10);
-    /// The line a relay that finished every request writes last, before it exits.
     pub const DRAINED: &str = "drained";
-    /// Why an outcome can't be known when the relay's log did not end with [`DRAINED`].
     pub const UNDRAINED: &str = "The key relay's log did not end";
 }
 
-/// How long the relay's log may take to end once the relay has stopped.
 const LOG_END: Duration = Duration::from_secs(5);
 
-/// What went wrong with OpenCode's containers (`OpenCodeProblem`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenCodeProblem {
     Sandbox,
@@ -79,12 +53,9 @@ pub enum OpenCodeProblem {
     Failed,
     Cancelled,
     Timeout,
-    /// OpenRouter answered a completion with 429, and the run was stopped rather than left to OpenCode's retries.
     Busy,
 }
 
-/// `detail` is safe for an operator: it never holds a key, passage or model output. `relay` is what the key relay
-/// logged before the run ended.
 #[derive(Debug, Clone)]
 pub struct OpenCodeFailure {
     pub problem: OpenCodeProblem,
@@ -106,7 +77,6 @@ fn sandbox(error: &wordperch_agents::Error) -> OpenCodeFailure {
     OpenCodeFailure::new(OpenCodeProblem::Sandbox, error.message())
 }
 
-/// One line the relay wrote: a request it answered or refused, a generation record, or its start. Never text.
 #[derive(Clone)]
 pub struct RelayLine(router::Object);
 
@@ -133,7 +103,6 @@ impl RelayLine {
         router::text(&self.0, "decision")
     }
 
-    /// `longOrNull`: a number, or a string holding one.
     pub fn status(&self) -> Option<i64> {
         let raw = self.0.get("status")?.get().trim();
         let content = if raw.starts_with('"') {
@@ -156,7 +125,6 @@ impl RelayLine {
         router::field_object(&self.0, "usage")
     }
 
-    /// A completion request OpenCode made through the relay.
     pub fn completion(&self) -> bool {
         self.event().is_none()
             && self.path().is_some_and(|p| relay::COMPLETIONS.contains(&p.as_str()))
@@ -164,7 +132,6 @@ impl RelayLine {
     }
 }
 
-/// What one OpenCode task returned: the answer's text and every line the relay logged for it.
 #[derive(Debug, Clone)]
 pub struct OpenCodeOutcome {
     pub text: String,
@@ -172,7 +139,6 @@ pub struct OpenCodeOutcome {
 }
 
 impl OpenCodeOutcome {
-    /// The completions the relay forwarded.
     pub fn completions(&self) -> Vec<&RelayLine> {
         self.relay
             .iter()
@@ -181,16 +147,10 @@ impl OpenCodeOutcome {
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// OpenCode's fixed settings.
-
-/// WordPerch's own provider id in OpenCode: its one model is the session's only model (#160).
 pub const CONFIG_PROVIDER: &str = "wordperch";
-/// OpenCode sends this in place of a key. The relay drops it and adds the reader's.
 pub const PLACEHOLDER: &str = "wordperch-relay-adds-the-key";
 const PACKAGE: &str = "@opencode/ai/providers/openrouter";
 const HIDDEN_AGENTS: [&str; 6] = ["title", "summary", "compaction", "explore", "general", "plan"];
-/// Every policy action OpenCode 2.5.1 knows, except provider use, which `enabled_providers` sets.
 const DENIED: [&str; 10] = [
     "tool.use",
     "mcp.use",
@@ -218,7 +178,6 @@ fn model_shaped(model: &str) -> bool {
         && variant.is_none_or(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
 }
 
-/// `http://<IPv4>:8080/api/v1`: the relay is reached only at its internal address.
 fn relay_shaped(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("http://") else {
         return false;
@@ -237,12 +196,10 @@ fn ipv4(text: &str) -> bool {
             .all(|p| (1..=3).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// The session model OpenCode reports: the provider's id and the reader's one model.
 pub fn session_model(model: &str) -> String {
     format!("{CONFIG_PROVIDER}/{model}")
 }
 
-/// Deny-all, without tools. Policies are the hard layer under the permission rules.
 pub fn config(model: &str, relay: &str) -> Result<Value, &'static str> {
     if !model_shaped(model) {
         return Err("model");
@@ -254,7 +211,6 @@ pub fn config(model: &str, relay: &str) -> Result<Value, &'static str> {
         .iter()
         .map(|a| json!({"action": a, "resource": "*", "effect": "deny"}))
         .collect();
-    // The model provider is itself an integration: deny-all would leave no model.
     policies.push(json!({"action": "integration.use", "resource": CONFIG_PROVIDER, "effect": "allow"}));
     let agents: Map<String, Value> = HIDDEN_AGENTS
         .iter()
@@ -281,7 +237,6 @@ pub fn config(model: &str, relay: &str) -> Result<Value, &'static str> {
     }))
 }
 
-/// Inside the container. Nothing is inherited; the sandbox adds the proxy, which is the relay.
 pub fn environment(model: &str, relay: &str) -> Result<BTreeMap<String, String>, &'static str> {
     let config = config(model, relay)?.to_string();
     let pairs = [
@@ -292,7 +247,6 @@ pub fn environment(model: &str, relay: &str) -> Result<BTreeMap<String, String>,
         ("XDG_CACHE_HOME", "/tmp/.cache"),
         ("TMPDIR", "/tmp"),
         ("PATH", "/opt/opencode"),
-        // The image's C library is in /lib, which a Nix-built loader doesn't search by default.
         ("LD_LIBRARY_PATH", "/lib"),
         ("LANG", "C.UTF-8"),
         ("SSL_CERT_FILE", "/etc/ssl/certs/ca-certificates.crt"),
@@ -308,10 +262,6 @@ pub fn environment(model: &str, relay: &str) -> Result<BTreeMap<String, String>,
     Ok(out)
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Images.
-
-/// The one program in the release archive: a gzip'd tar holding exactly the regular file `opencode`.
 pub fn unpack(archive: &[u8]) -> Result<Vec<u8>, String> {
     use std::io::Read as _;
     let mut tar = Vec::new();
@@ -335,7 +285,6 @@ fn file(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// OpenCode's image around `binary`: the C library from `glibc`, a trust store and a user entry.
 pub fn layout(glibc: &Path, trust_store: &Path, binary: Vec<u8>) -> Result<ImageLayout, String> {
     let digest = wordperch_agents::sha256(&binary);
     let folders = [
@@ -385,7 +334,6 @@ pub fn layout(glibc: &Path, trust_store: &Path, binary: Vec<u8>) -> Result<Image
     Ok(layout)
 }
 
-/// The container that only reports OpenCode's version: no network, no relay, no volume, no key.
 pub fn version_run(image: &str) -> Run {
     let mut run = Run::new(Role::Agent, image, &["--version"], PROVIDER);
     run.entrypoint = Some(vec![BINARY.to_owned()]);
@@ -403,7 +351,6 @@ pub fn version_run(image: &str) -> Run {
     run
 }
 
-/// OpenCode's check before a new image goes live (`openCodeQualification`): it must report the recipe's version.
 pub async fn qualify(runtime: &AgentRuntime, image: &str) -> Vec<String> {
     let process = match runtime.start(&version_run(image)).await {
         Ok(process) => process,
@@ -425,9 +372,6 @@ pub async fn qualify(runtime: &AgentRuntime, image: &str) -> Vec<String> {
     }
 }
 
-/// OpenCode's image plan: from the release archive the owner placed at `WORDPERCH_OPENCODE_ARCHIVE`, with the C library
-/// from `WORDPERCH_OPENCODE_GLIBC` (else Claude's) and the trust store at `WORDPERCH_OPENCODE_TRUST_STORE`. Nothing is
-/// downloaded. `None` only if the recipe can't be built.
 pub fn plan(runtime: &AgentRuntime, env: &Env) -> Option<HarnessPlan> {
     let recipe = wordperch_agents::recipes::open_code().recipe?.image_recipe().ok()?;
     let setting = |name: &str| env(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
@@ -456,7 +400,6 @@ pub fn plan(runtime: &AgentRuntime, env: &Env) -> Option<HarnessPlan> {
     })
 }
 
-/// Builds the relay's image from its static build and `trust_store`, `FROM scratch`. Nothing is pulled.
 pub async fn build_relay_image(
     runtime: &AgentRuntime,
     bytes: Vec<u8>,
@@ -487,7 +430,6 @@ pub async fn build_relay_image(
         .await
 }
 
-/// The key relay's image, built once from the relay that ships with the server.
 pub fn bundled_relay(runtime: Option<AgentRuntime>, trust_store: PathBuf) -> ImageFn {
     let Some(runtime) = runtime else {
         return Arc::new(|| {
@@ -503,10 +445,6 @@ pub fn bundled_relay(runtime: Option<AgentRuntime>, trust_store: PathBuf) -> Ima
     })
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// One task's containers.
-
-/// OpenCode's containers on the runtime, for one provider's internal network (`OpenCodeContainers`).
 #[derive(Clone)]
 pub struct OpenCodeContainers {
     runtime: AgentRuntime,
@@ -527,7 +465,6 @@ fn image_id(id: &str) -> bool {
         .is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
 }
 
-/// Containers that must not outlive the task: removed when it ends, however it ends.
 #[derive(Default)]
 struct Cleanup(Mutex<Vec<Arc<ContainerProcess>>>);
 
@@ -565,7 +502,6 @@ impl Drop for Cleanup {
     }
 }
 
-/// The relay's log as it arrives.
 #[derive(Default)]
 struct Log {
     lines: Mutex<Vec<RelayLine>>,
@@ -578,7 +514,6 @@ impl Log {
         self.lines.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    /// The relay's output reached its end.
     fn ended(&self) -> bool {
         self.ended.load(Ordering::SeqCst)
     }
@@ -591,12 +526,10 @@ impl Log {
             .any(test)
     }
 
-    /// OpenRouter refused a completion for its rate limit.
     fn busy(&self) -> bool {
         self.any(|l| l.completion() && l.status() == Some(429))
     }
 
-    /// Waits up to `limit` for `test`, or for the log to end.
     async fn wait(&self, limit: Duration, test: impl Fn(&Self) -> bool) {
         let until = Instant::now() + limit;
         while !test(self) && !self.ended.load(Ordering::SeqCst) && Instant::now() < until {
@@ -625,8 +558,6 @@ fn read_log(process: &ContainerProcess, log: Arc<Log>) {
 }
 
 impl OpenCodeContainers {
-    /// `image` runs OpenCode, `relay_image` the key relay; `proxy` is the provider's egress proxy, the relay's only
-    /// way out.
     pub fn new(runtime: AgentRuntime, image: &str, relay_image: &str, proxy: &str) -> Result<Self, OpenCodeFailure> {
         if !image_id(image) || !image_id(relay_image) {
             return Err(OpenCodeFailure::new(OpenCodeProblem::Sandbox, "Failed requirement."));
@@ -647,7 +578,6 @@ impl OpenCodeContainers {
             .map_err(|e| sandbox(&e))
     }
 
-    /// The relay's container: the one model, the server's fields, and the key on standard input.
     pub async fn relay_run(&self, model: &str, body: &Value) -> Result<Run, OpenCodeFailure> {
         let port = format!(":{}", relay::PORT);
         let body = body.to_string();
@@ -661,7 +591,6 @@ impl OpenCodeContainers {
         Ok(run)
     }
 
-    /// OpenCode's container, whose only proxy is the relay at `relay`.
     pub async fn agent_run(&self, model: &str, relay: &str) -> Result<Run, OpenCodeFailure> {
         let mut run = Run::new(Role::Agent, &self.image, &["acp"], &self.provider);
         run.entrypoint = Some(vec![BINARY.to_owned()]);
@@ -672,7 +601,6 @@ impl OpenCodeContainers {
         Ok(run)
     }
 
-    /// Starts the relay with `key` and waits until it listens; the relay and its internal address.
     async fn start_relay(
         &self,
         key: &Secret,
@@ -711,8 +639,6 @@ impl OpenCodeContainers {
         Ok((started, address))
     }
 
-    /// Runs one prompt: starts the relay with `key`, then OpenCode, opens a session pinned to `model` and sends
-    /// `prompt`. Both containers are removed afterwards, and if the task is dropped.
     pub async fn run(
         &self,
         key: &Secret,
@@ -742,7 +668,6 @@ impl OpenCodeContainers {
         let asked = Acp::open(Arc::clone(&agent))
             .ask(&session_model(model), prompt, seconds, &busy)
             .await;
-        // The relay writes a completion's line just after OpenCode has its response: only its whole log counts.
         let drained = drain(&agent, &key_relay, &log).await;
         cleanup.now().await;
         let (problem, detail) = match asked {
@@ -753,7 +678,6 @@ impl OpenCodeContainers {
                 });
             }
             Ok(_) => (OpenCodeProblem::Failed, relay::UNDRAINED.to_owned()),
-            // Only a whole log shows that OpenRouter refused every completion.
             Err(_) if log.busy() && !drained => (OpenCodeProblem::Failed, relay::UNDRAINED.to_owned()),
             Err(_) if log.busy() => (
                 OpenCodeProblem::Busy,
@@ -769,18 +693,12 @@ impl OpenCodeContainers {
     }
 }
 
-/// Stops the relay once OpenCode is gone (#270): it takes no new request, lets each one in flight finish and write its
-/// line, and ends its log with [`relay::DRAINED`]. True only when that line came and the log ended within the bounds;
-/// a relay that hangs is killed after [`relay::GRACE`].
 async fn drain(agent: &ContainerProcess, key_relay: &ContainerProcess, log: &Log) -> bool {
     agent.destroy().await;
     key_relay.stop(relay::GRACE).await;
     log.wait(LOG_END, |_| false).await;
     log.ended() && log.any(|l| l.event().as_deref() == Some(relay::DRAINED))
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// ACP.
 
 const MAX_OUTPUT: usize = 4 << 20;
 
@@ -795,8 +713,6 @@ struct AcpState {
     session: Option<String>,
 }
 
-/// A minimal ACP client for one OpenCode session (JSON-RPC 2.0, one message per line). It refuses every request
-/// the agent makes of it. Any tool call, a model switch or a session on another model stops the task.
 struct Acp {
     process: Arc<ContainerProcess>,
     state: Arc<Mutex<AcpState>>,
@@ -807,7 +723,6 @@ fn text(o: &Map<String, Value>, name: &str) -> Option<String> {
     o.get(name).and_then(Value::as_str).map(str::to_owned)
 }
 
-/// The session's model setting.
 fn model_option(options: Option<&Value>) -> Option<Map<String, Value>> {
     options?
         .as_array()?
@@ -817,7 +732,6 @@ fn model_option(options: Option<&Value>) -> Option<Map<String, Value>> {
         .cloned()
 }
 
-/// Every value the setting offers, grouped or not.
 fn values(option: &Map<String, Value>) -> Vec<String> {
     let mut out = Vec::new();
     for entry in option.get("options").and_then(Value::as_array).into_iter().flatten() {
@@ -832,7 +746,6 @@ fn values(option: &Map<String, Value>) -> Vec<String> {
     out
 }
 
-/// A message's id as `longOrNull` reads it.
 fn long(value: Option<&Value>) -> Option<i64> {
     match value? {
         Value::Number(n) => n.as_i64(),
@@ -963,7 +876,6 @@ impl Acp {
         }
     }
 
-    /// Opens a session that must be on `model` alone, sends `prompt` and returns the agent's reply.
     async fn ask(
         &self,
         model: &str,
@@ -985,7 +897,6 @@ impl Acp {
         let id = text(&opened, "sessionId")
             .ok_or_else(|| OpenCodeFailure::new(OpenCodeProblem::Failed, "OpenCode opened no session"))?;
         lock(&self.state).session = Some(id.clone());
-        // #160: the session must be on the pinned model and offer no other. Checked before anything is sent.
         let option = model_option(opened.get("configOptions"))
             .ok_or_else(|| OpenCodeFailure::new(OpenCodeProblem::Model, "the session has no model setting"))?;
         if text(&option, "currentValue").as_deref() != Some(model) || values(&option) != [model] {
@@ -1017,7 +928,6 @@ impl Acp {
     }
 }
 
-/// One message from OpenCode: a request of the client (always refused), an update, or a reply.
 async fn handle(process: &ContainerProcess, state: &Mutex<AcpState>, message: Map<String, Value>) {
     let method = text(&message, "method");
     if let (Some(method), Some(id)) = (&method, message.get("id")) {
@@ -1057,7 +967,6 @@ async fn handle(process: &ContainerProcess, state: &Mutex<AcpState>, message: Ma
             return;
         };
         match text(&update, "sessionUpdate").as_deref() {
-            // Without an allowlist, any tool call stops the task.
             Some("tool_call" | "tool_call_update") => {
                 refuse(
                     state,
@@ -1083,14 +992,9 @@ async fn handle(process: &ContainerProcess, state: &Mutex<AcpState>, message: Ma
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// The provider.
-
-/// The route for a reader and the model they picked for one answer, or why it can't run.
 pub type ReaderRoute =
     Arc<dyn Fn(String, Option<String>) -> BoxFuture<'static, Result<OpenRouter, Failure>> + Send + Sync>;
 
-/// Readers' OpenRouter keys through OpenCode (`OpenCodeProvider.DECLARATION`).
 pub fn declaration() -> Declaration {
     Declaration {
         cost: "With Free models only on, WordPerch checks that the endpoint's every price is zero before sending. \
@@ -1103,9 +1007,6 @@ pub fn declaration() -> Declaration {
     }
 }
 
-/// Readers' OpenRouter keys, run only through OpenCode (#157). `router` holds the reader's key and does everything but
-/// send; OpenCode writes the one completion itself, through the key relay. Afterwards the relay's log must show exactly
-/// one completion, and OpenRouter's own record of it must match.
 #[derive(Clone)]
 pub struct OpenCodeProvider {
     router: OpenRouter,
@@ -1122,7 +1023,6 @@ impl std::fmt::Debug for OpenCodeProvider {
     }
 }
 
-/// The receipt the relay saw for the one completion.
 struct Receipt {
     id: String,
     input: i64,
@@ -1131,7 +1031,6 @@ struct Receipt {
 }
 
 impl OpenCodeProvider {
-    /// `relay` is the key relay's image ([`bundled_relay`]). Without `for_reader`, every reader runs on `router`.
     pub fn new(router: OpenRouter, hosting: Hosting, relay: ImageFn, for_reader: Option<ReaderRoute>) -> Self {
         let fixed = router.clone();
         let for_reader = for_reader.unwrap_or_else(|| {
@@ -1150,14 +1049,12 @@ impl OpenCodeProvider {
         }
     }
 
-    /// How long one task may take; tests only.
     #[must_use]
     pub fn seconds(mut self, seconds: u64) -> Self {
         self.seconds = seconds;
         self
     }
 
-    /// The containers for one task, from the image verified just now.
     async fn containers(&self) -> Result<OpenCodeContainers, Failure> {
         let built = async {
             let runtime = self
@@ -1187,7 +1084,6 @@ impl OpenCodeProvider {
     }
 
     async fn attempt(&self, request: TaskRequest) -> Result<TaskResult, Failure> {
-        // Every check before sending; a failure here means nothing was sent.
         let route = (self.for_reader)(request.reader.clone(), request.model.clone()).await?;
         let prepared = route.prepare(&request).await?;
         if prepared.free_only && prepared.ceiling.signum() != 0 {
@@ -1258,7 +1154,6 @@ impl OpenCodeProvider {
     }
 }
 
-/// The owner's record of one task's run; a task dropped before it ended is recorded as stopped.
 struct Ledger<'a> {
     hosting: &'a Hosting,
     kind: &'static str,
@@ -1292,12 +1187,9 @@ impl Drop for Ledger<'_> {
     }
 }
 
-/// The one completion the relay forwarded, as it saw it. A refused request, a second completion or a missing usage
-/// means the outcome can't be confirmed.
 fn receipt(outcome: &OpenCodeOutcome) -> Result<Receipt, Failure> {
     let unknown = |why: String| Failure::with(Problem::OutcomeUnknown, why);
     let completions = outcome.completions();
-    // OpenRouter's rate limit refused every completion: nothing ran, so nothing was charged.
     if !completions.is_empty() && completions.iter().all(|c| c.status() == Some(429)) {
         return Err(Failure::with(Problem::Quota, "OpenRouter is rate limiting the model"));
     }
@@ -1336,11 +1228,9 @@ fn receipt(outcome: &OpenCodeOutcome) -> Result<Receipt, Failure> {
     })
 }
 
-/// How a failure of OpenCode's containers reaches the reader.
 fn failed(failure: &OpenCodeFailure) -> Failure {
     let problem = match failure.problem {
         OpenCodeProblem::Sandbox | OpenCodeProblem::Relay => Problem::Unavailable,
-        // Every completion OpenRouter saw it refused for its rate limit; any other completion could have run.
         OpenCodeProblem::Busy => {
             if failure
                 .relay
@@ -1353,7 +1243,6 @@ fn failed(failure: &OpenCodeFailure) -> Failure {
                 Problem::OutcomeUnknown
             }
         }
-        // Something may have been sent before the stop: only OpenRouter's record can say.
         OpenCodeProblem::Timeout
         | OpenCodeProblem::Model
         | OpenCodeProblem::Tool

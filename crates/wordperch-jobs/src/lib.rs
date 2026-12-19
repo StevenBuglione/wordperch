@@ -1,17 +1,3 @@
-//! The durable job queue and background schedules, on the `server_job` table.
-//!
-//! - The queue's statements: a runner claims a queued job ([`claim`]), reports its progress ([`report`]), finishes
-//!   it ([`finish`]) or puts back one it stopped ([`release`]), narrowed to the jobs the runner takes ([`Share`]: one
-//!   kind, with subjects that start with a prefix); at start the queue puts back what a dead process left running, of
-//!   every kind ([`recover`]). The server alone runs the queue (M10 slice 4).
-//! - Queuing: [`submit`], [`submit_unless_finished`], [`wants`], [`open_state`].
-//! - What the owner and readers see and do: [`view`] (the lists, actions, advice and estimates) and [`control`]
-//!   (pause, resume, cancel, reorder, and [`control::prune`]), against the table of [`kinds`] the queue registers.
-//! - The [`backup`] job.
-//!
-//! A run is stopped only through the row: a pause or cancel clears its token, and the run sees that at its next
-//! report.
-
 pub mod backup;
 pub mod control;
 pub mod kinds;
@@ -21,15 +7,12 @@ pub use control::{Action, Controlled, control, prune};
 pub use kinds::{Kind, Registered};
 pub use view::{ServerJob, ServerJobs, for_reader, list};
 
-// Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 
-/// A run that dies this many times fails instead of going back in the queue.
 pub const MAX_ATTEMPTS: i64 = 5;
 
-/// One run of a job, under the token that proves it is still this run (`JobRun`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Run {
     pub id: String,
@@ -40,7 +23,6 @@ pub struct Run {
     pub token: String,
 }
 
-/// The jobs a runner takes: one kind, and subjects that start with `prefix`.
 #[derive(Debug, Clone, Copy)]
 pub struct Share<'a> {
     pub kind: &'a str,
@@ -51,7 +33,6 @@ impl Share<'_> {
     const WHERE: &'static str = "kind=?1 AND substr(subject, 1, length(?2))=?2";
 }
 
-/// Whether a job of `share` waits to run, read without a write.
 pub fn waiting(db: &Connection, share: Share<'_>) -> rusqlite::Result<bool> {
     Ok(db
         .query_row(
@@ -66,7 +47,6 @@ pub fn waiting(db: &Connection, share: Share<'_>) -> rusqlite::Result<bool> {
         .is_some())
 }
 
-/// Takes the first waiting job of `share` under `token`.
 pub fn claim(db: &Connection, share: Share<'_>, token: &str, now: i64) -> rusqlite::Result<Option<Run>> {
     let row = db
         .query_row(
@@ -97,7 +77,6 @@ pub fn claim(db: &Connection, share: Share<'_>, token: &str, now: i64) -> rusqli
     }))
 }
 
-/// Records progress; false once the run was paused, cancelled or replaced.
 pub fn report(
     db: &Connection,
     run: &Run,
@@ -112,7 +91,6 @@ pub fn report(
     )? == 1)
 }
 
-/// Ends the run as `done` or `failed` with `failure`.
 pub fn finish(db: &Connection, run: &Run, state: &str, failure: Option<&str>, now: i64) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE server_job SET state=?, failure=?, finished_at=?, run_token=NULL,
@@ -123,7 +101,6 @@ pub fn finish(db: &Connection, run: &Run, state: &str, failure: Option<&str>, no
     Ok(())
 }
 
-/// Puts back a run that stopped without the owner asking, not counted as an attempt.
 pub fn release(db: &Connection, run: &Run) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE server_job SET state='queued', run_token=NULL, attempts=max(attempts - 1, 0) WHERE id=? AND run_token=? AND state='running'",
@@ -132,8 +109,6 @@ pub fn release(db: &Connection, run: &Run) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// At start, what a process that died mid-run left running, of every kind, goes back in the queue unless it keeps
-/// dying there. Returns how many.
 pub fn recover(db: &Connection, now: i64) -> rusqlite::Result<usize> {
     db.execute(
         "UPDATE server_job SET run_token=NULL,
@@ -145,7 +120,6 @@ pub fn recover(db: &Connection, now: i64) -> rusqlite::Result<usize> {
     )
 }
 
-/// The state of the open job on `subject`: queued, running or paused.
 pub fn open_state(db: &Connection, kind: &str, subject: &str) -> rusqlite::Result<Option<String>> {
     db.query_row(
         "SELECT state FROM server_job WHERE kind=? AND subject=? AND state IN ('queued','running','paused')",
@@ -155,8 +129,6 @@ pub fn open_state(db: &Connection, kind: &str, subject: &str) -> rusqlite::Resul
     .optional()
 }
 
-/// Queues a job on `subject` unless one there is already queued, running or paused: the open job's ID, or `id` once
-/// queued last. `db` should be a transaction.
 pub fn submit(
     db: &Connection,
     id: &str,
@@ -184,7 +156,6 @@ pub fn submit(
     Ok(id.to_owned())
 }
 
-/// Whether a job of `kind` on `subject` finished, failed or was cancelled at `since` or later.
 fn finished_since(db: &Connection, kind: &str, subject: &str, since: i64) -> rusqlite::Result<bool> {
     Ok(db
         .query_row(
@@ -196,14 +167,10 @@ fn finished_since(db: &Connection, kind: &str, subject: &str, since: i64) -> rus
         .is_some())
 }
 
-/// Whether [`submit_unless_finished`] would queue a job: none on `subject` is open, and none ended in the last
-/// `within` seconds.
 pub fn wants(db: &Connection, kind: &str, subject: &str, within: i64, now: i64) -> rusqlite::Result<bool> {
     Ok(open_state(db, kind, subject)?.is_none() && !finished_since(db, kind, subject, now - within)?)
 }
 
-/// [`submit`] with a window: nothing is queued, and `None` answered, when a job on `subject` ended in
-/// the last `within` seconds and none is open.
 #[allow(clippy::too_many_arguments, reason = "`submit`'s arguments and the window")]
 pub fn submit_unless_finished(
     db: &Connection,

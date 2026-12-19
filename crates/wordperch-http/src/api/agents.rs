@@ -1,9 +1,3 @@
-//! The owner's agent runtime (M8 slice 5): the container engine and each agent
-//! program's readiness, images, runs and egress proxy, the manual update and the rollback to the image kept from the
-//! last update.
-//!
-//! The server builds its agent host when it starts, before it listens, from the rootless engine found then.
-
 use std::sync::{Arc, LazyLock};
 
 use axum::http::{Method, StatusCode};
@@ -26,7 +20,6 @@ pub(super) enum Route {
     Rollback(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if *method == Method::GET && local == "admin/agent-runtime" {
         return Some(Route::Status);
@@ -40,12 +33,10 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// The agent host this server builds once, at start.
 #[derive(Debug, Default)]
 pub(super) struct Agents(tokio::sync::OnceCell<Arc<AgentHost>>);
 
 impl Agents {
-    /// With the host the server built before it started serving ([`before_serving`]), if it did.
     pub(super) fn preset(host: Option<Arc<AgentHost>>) -> Self {
         Self(tokio::sync::OnceCell::new_with(host))
     }
@@ -62,10 +53,8 @@ impl Agents {
     }
 }
 
-/// The server's agent host; `sweep` first removes the containers an earlier start left.
 async fn build(state: &std::path::Path, sweep: bool) -> Result<Arc<AgentHost>, String> {
     let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
-    // Each program's layout and qualification come from its provider (S6).
     let plans = wordperch_intelligence::providers::plans::source();
     let host = if sweep {
         AgentHost::system_swept(env, state, plans).await
@@ -75,9 +64,6 @@ async fn build(state: &std::path::Path, sweep: bool) -> Result<Arc<AgentHost>, S
     host.map(Arc::new)
 }
 
-/// The agent host, built before the server starts serving: no other process runs agents then, so the containers the
-/// last start left are removed first (S5's order). `None` if its settings are refused; the routes then try again when
-/// asked, without a sweep.
 pub(super) async fn before_serving(state: &std::path::Path) -> Option<Arc<AgentHost>> {
     match build(state, true).await {
         Ok(host) => Some(host),
@@ -88,8 +74,6 @@ pub(super) async fn before_serving(state: &std::path::Path) -> Option<Arc<AgentH
     }
 }
 
-/// Builds the agent host when the server starts, so the engine is found then, unless it was
-/// already built before serving ([`before_serving`]).
 pub(super) fn start(api: &Arc<Api>) {
     let api = Arc::clone(api);
     tokio::spawn(async move {
@@ -97,7 +81,6 @@ pub(super) fn start(api: &Arc<Api>) {
     });
 }
 
-/// Answers an agent runtime route.
 pub(super) async fn serve(
     api: &Arc<Api>,
     request: axum::extract::Request,
@@ -121,22 +104,18 @@ pub(super) async fn serve(
     Ok(finish(Private::After, result))
 }
 
-/// The host that runs no agents, for a server whose own host's settings are refused. A mistyped update schedule is
-/// reported as the default here.
 fn unavailable() -> Arc<AgentHost> {
     let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
     let schedule = wordperch_agents::host::schedule(env("WORDPERCH_AGENT_UPDATES").as_deref()).unwrap_or("daily");
     Arc::new(AgentHost::unavailable(env, schedule))
 }
 
-/// `harness_not_found` after the reply was made private: the private headers appear twice.
 fn not_found() -> Response {
     let mut reply = error(StatusCode::NOT_FOUND, "harness_not_found");
     private(reply.headers_mut());
     reply
 }
 
-/// The owner's manual update: queued, so the reply comes at once.
 fn update(host: &AgentHost, program: &str) -> Response {
     if !PROGRAM.is_match(program) || !host.images.request(program) {
         return not_found();
@@ -144,7 +123,6 @@ fn update(host: &AgentHost, program: &str) -> Response {
     private_json(StatusCode::ACCEPTED, &json!({"status": "checking"}))
 }
 
-/// The owner's rollback to the image kept from the last update, checked against its build record first.
 async fn rollback(host: &AgentHost, program: &str) -> Response {
     if !PROGRAM.is_match(program) {
         return not_found();
@@ -156,7 +134,6 @@ async fn rollback(host: &AgentHost, program: &str) -> Response {
             StatusCode::CONFLICT,
             &json!({"code": "rollback_unavailable", "message": message}),
         ),
-        // A rollback's engine failure is the bare 500.
         Err(wordperch_agents::Error::Engine(message)) => super::support::internal(&message),
     }
 }

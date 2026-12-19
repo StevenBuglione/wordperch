@@ -15,6 +15,7 @@ anyhow.workspace = true
 clap.workspace = true
 # The SQL check reads the sources' statements (with their lines) and prepares them against a migrated database.
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
+ra-ap-rustc_lexer = "0.191.0"
 serde.workspace = true
 serde_json.workspace = true
 syn = { version = "2.0.119", features = ["full", "visit"] }

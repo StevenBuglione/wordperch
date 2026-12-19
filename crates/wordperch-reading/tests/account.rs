@@ -1,4 +1,3 @@
-//! Settings, statistics and goals against the real schema, every migration applied in order.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -33,7 +32,6 @@ fn store() -> (tempfile::TempDir, Store) {
     (dir, Store::open(&path).unwrap())
 }
 
-/// 2026-03-04T12:00:00Z, a Wednesday.
 const NOW: i64 = 1_772_625_600;
 const TODAY: i64 = 20_516;
 
@@ -72,7 +70,6 @@ fn statistics_follow_the_readers_zone() {
     let (_dir, store) = store();
     store
         .write(|db| {
-            // Ten minutes this morning, two last night at 23:00 UTC; a finish an hour after the morning's reading.
             let rows = [("book-1", NOW - 2 * 3600, 600_000, 2_500), ("book-2", NOW - 13 * 3600, 120_000, 400)];
             for (book, at, millis, words) in rows {
                 db.execute(
@@ -93,11 +90,9 @@ fn statistics_follow_the_readers_zone() {
             let books: Vec<&str> = utc.books.iter().map(|b| b.book_id.as_str()).collect();
             assert_eq!(books, ["book-1", "book-2"]);
             assert_eq!(utc.books[0].finish_days, [TODAY]);
-            // Two hours east, last night's reading was after midnight: one day.
             let east = stats::stats(db, "ann", &java::zone(Some("+02:00")), NOW * 1000)?;
             assert_eq!((east.zone.as_str(), east.minutes_today, east.days.len()), ("+02:00", 12, 1));
             assert_eq!(east.streak.days, 1);
-            // A region from the time-zone database: Athens is two hours east until its daylight time in late March.
             let region = stats::stats(db, "ann", &java::zone(Some("Europe/Athens")), NOW * 1000)?;
             assert_eq!((region.zone.as_str(), region.minutes_today, region.days.len()), ("Europe/Athens", 12, 1));
             Ok::<_, Error>(())

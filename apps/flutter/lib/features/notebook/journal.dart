@@ -1,5 +1,7 @@
 import 'writing_session.dart';
+
 import 'package:collection/collection.dart';
+
 import '../../domain/book.dart';
 import 'note.dart';
 
@@ -30,7 +32,6 @@ const everything = (
   facets: <Facet, String>{},
 );
 
-/// Views contain references to notes, so edits follow them across collections.
 class Journal {
   Journal(this.books, this.notes);
   final List<Book> books;

@@ -1,9 +1,3 @@
-//! Open Library rewritten as a WebAssembly component on the SDK (#269, slice 5), in the host: the committed
-//! `plugins/open-library/openlibrary.wasm` against the ten recorded vectors (`tests/fixtures/plugins/openlibrary`),
-//! with `rust.json`'s decided difference. For each book query: the requests it sends, the `plugin_storage` rows it
-//! writes (the keys and values the vectors record, so an upgrade keeps the cache), what it logs, its candidates and its
-//! book-facts view. HTTP is `Recorded`: a request with no recorded answer fails the test, so nothing reaches
-//! openlibrary.org, and the permission is granted only to this recorded host.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
@@ -25,9 +19,7 @@ use wordperch_store::DATABASE_FILE;
 
 const ID: &str = "openlibrary";
 const PERMISSIONS: &[&str] = &["library:read", "network:openlibrary.org", "storage"];
-/// The lab's clock, which is also the time the vectors write into every cache row.
 const NOW: i64 = 1_766_000_000;
-/// A reader's id for these tests (the `5eef5000-` seed prefix).
 const READER: &str = "5eef5000-0000-4000-8000-00000000000a";
 
 fn vectors() -> PathBuf {
@@ -38,7 +30,6 @@ fn read(name: &str) -> String {
     std::fs::read_to_string(vectors().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
-/// A committed package outside `plugins/fixtures`, checked against the digest `plugins/fixtures/build` recorded.
 pub(crate) fn shipped(file: &str) -> Arc<[u8]> {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/fixtures");
     let bytes = std::fs::read(fixtures.join(file)).expect("the package");
@@ -55,7 +46,6 @@ pub(crate) fn shipped(file: &str) -> Arc<[u8]> {
     bytes.into()
 }
 
-/// Every case of `cases.json`, each with the fields `rust.json` replaces for it.
 fn cases() -> Vec<Value> {
     let vectors: Value = serde_json::from_str(&read("cases.json")).unwrap();
     assert_eq!(vectors["cacheSeconds"], 30 * 24 * 3600);
@@ -91,7 +81,6 @@ fn query(case: &Value) -> BookQuery {
     }
 }
 
-/// A candidate as the vectors write it.
 fn candidate(c: &MetadataCandidate) -> Value {
     json!({
         "reference": c.reference, "title": c.title, "authors": c.authors, "description": c.description,
@@ -137,7 +126,6 @@ fn rows(lab: &Lab) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// The cache key: `search:` and the SHA-256 of the search address.
 fn cache_key(url: &str) -> String {
     format!("search:{}", wordperch_plugins::package::sha256(url.as_bytes()))
 }
@@ -154,7 +142,6 @@ fn view_request(query: BookQuery) -> ViewRequest {
     }
 }
 
-/// Fills the cache as the case says: the vectors' isbn answer, a minute or a month and a minute old.
 fn prefill(lab: &Lab, case: &Value) -> BTreeMap<String, String> {
     let at = match case["cache"].as_str().unwrap() {
         "fresh" => NOW - 60,
@@ -221,7 +208,6 @@ async fn check(case: &Value) {
     assert_eq!(lab.http.unrecorded(), Vec::<String>::new(), "{name}");
 }
 
-/// A host log line as the vectors write it: `info <message>` or `warn <message>`.
 fn vector_log(line: &str) -> Option<String> {
     if let Some(message) = line.strip_prefix("plugin openlibrary: ") {
         Some(format!("info {message}"))
@@ -238,7 +224,6 @@ async fn the_vectors_cases_answer_as_recorded() {
     }
 }
 
-/// A cache row already stored is read as it is: after an upgrade, nothing is fetched again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_stored_row_is_served_from_the_cache() {
     let lab = Lab::new(|_| {});
@@ -261,7 +246,6 @@ async fn a_stored_row_is_served_from_the_cache() {
     );
 }
 
-/// The decided difference: a 200 answer that isn't JSON is not cached, so the next lookup asks again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_answer_that_isnt_json_is_not_cached() {
     let lab = Lab::new(|_| {});

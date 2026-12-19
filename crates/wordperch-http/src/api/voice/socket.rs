@@ -1,10 +1,3 @@
-//! The voice socket's connection: a ping every 15 seconds that must be answered within 30 or the socket closes
-//! `1011 Ping timeout`; frames and messages of at most 64 KiB, a larger one closing it `1009 Frame is too big: N`;
-//! the server's frames unmasked and the client's taken either way.
-//!
-//! The session sees only the reader's text and binary frames ([`Incoming`]) and sends its own ([`Outgoing`]); pings,
-//! pongs and the closing handshake happen here.
-
 use std::time::Duration;
 
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
@@ -15,12 +8,9 @@ use tokio::time::{Instant, sleep_until};
 use tokio_tungstenite::tungstenite::error::CapacityError;
 use wordperch_intelligence::voice::{Incoming, Outgoing, Socket};
 
-/// The largest frame, which bounds a whole message too.
 pub(super) const MAX_FRAME: usize = 64 * 1024;
-/// How long the closing handshake may take once this side closed.
 const LINGER: Duration = Duration::from_secs(10);
 
-/// How often a ping goes out, and how long its answer may take.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Timing {
     pub(super) period: Duration,
@@ -36,7 +26,6 @@ impl Default for Timing {
     }
 }
 
-/// The upgrade with the socket's limits.
 pub(super) fn limited(upgrade: WebSocketUpgrade) -> WebSocketUpgrade {
     upgrade
         .max_frame_size(MAX_FRAME)
@@ -44,13 +33,11 @@ pub(super) fn limited(upgrade: WebSocketUpgrade) -> WebSocketUpgrade {
         .accept_unmasked_frames(true)
 }
 
-/// What the reading half tells the writing half.
 enum Control {
     Pong(Vec<u8>),
     TooBig(usize),
 }
 
-/// Runs `session` over `socket` until it returns and the connection has closed.
 pub(super) async fn run<F, Fut>(socket: WebSocket, timing: Timing, session: F)
 where
     F: FnOnce(Socket) -> Fut,
@@ -70,13 +57,11 @@ where
     .await;
     let closed = writer.await.unwrap_or(false);
     let abort = reader.abort_handle();
-    // Once this side closed, the reader has a while to answer; a session that ended without closing drops it.
     if !closed || tokio::time::timeout(LINGER, reader).await.is_err() {
         abort.abort();
     }
 }
 
-/// The reader's frames, until the connection or this side closes it.
 async fn read(
     mut stream: SplitStream<WebSocket>,
     incoming: mpsc::Sender<Incoming>,
@@ -106,7 +91,6 @@ async fn read(
                 let _ = control.send(Control::Pong(data.to_vec())).await;
                 continue;
             }
-            // tungstenite answers a ping and a close itself; the frames end once its answer to a close is out.
             Some(Ok(Message::Ping(_) | Message::Close(_))) => continue,
         };
         if let Some(sender) = &incoming
@@ -117,7 +101,6 @@ async fn read(
     }
 }
 
-/// The size of a frame or message over the limit.
 fn too_big(error: axum::Error) -> Option<usize> {
     let error = error.into_inner();
     match error.downcast_ref::<tokio_tungstenite::tungstenite::Error>()? {
@@ -126,15 +109,11 @@ fn too_big(error: axum::Error) -> Option<usize> {
     }
 }
 
-/// Where the pinger stands.
 enum Ping {
-    /// The next ping is due then.
     Due(Instant),
-    /// This ping must be answered by then.
     Waiting(Vec<u8>, Instant),
 }
 
-/// The session's frames and the pings, until this side closed or the connection failed. Whether it sent a close.
 async fn write(
     mut sink: SplitSink<WebSocket, Message>,
     mut outgoing: mpsc::Receiver<Outgoing>,
@@ -193,14 +172,12 @@ async fn write(
     sink.send(Message::Close(Some(frame))).await.is_ok()
 }
 
-/// A ping's payload: `[ping <64 hex digits> ping]`.
 fn payload() -> Vec<u8> {
     let mut random = [0_u8; 32];
     let _ = getrandom::fill(&mut random);
     format!("[ping {} ping]", wordperch_crypto::tokens::to_hex(&random)).into_bytes()
 }
 
-/// `CloseReason.truncated`: a close reason fits in 123 bytes, cut on a character.
 fn truncated(mut reason: String) -> String {
     if reason.len() > 123 {
         let mut at = 123;
@@ -221,7 +198,6 @@ mod tests {
     use tokio_tungstenite::tungstenite::Message as Client;
     use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
-    /// A socket that echoes text with this module's limits and `timing`, and the address it listens on.
     async fn echo(timing: Timing) -> String {
         let app = axum::Router::new().route(
             "/live",
@@ -256,8 +232,6 @@ mod tests {
         }
     }
 
-    /// What Talk does where a session can't be opened (an `offset` object, the library failing): the session returns
-    /// without a close, and the reader's socket ends without a close frame.
     #[tokio::test]
     async fn a_session_that_ends_without_a_close_drops_the_connection() {
         let app = axum::Router::new().route(
@@ -318,7 +292,6 @@ mod tests {
             }
         }
         assert!(pings >= 2, "pings {pings}");
-        // Not read, so not answered: the socket closes `1011 Ping timeout`.
         tokio::time::sleep(Duration::from_millis(600)).await;
         let close = loop {
             match client.next().await {

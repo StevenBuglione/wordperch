@@ -1,31 +1,14 @@
-//! The [`Plugin`] trait and the component exports [`export!`](crate::export) builds from it.
-
 use crate::bindings::exports::wordperch::plugin as exports;
 use crate::{
     BookQuery, Contributions, HookFailure, MetadataCandidate, Passage, Question, ReaderEvent, Request, Response,
     Summary, ViewAction, ViewNode, ViewRequest,
 };
 
-/// A WordPerch plugin. Only [`start`](Plugin::start) is required: every other call has an empty answer by default,
-/// so a plugin writes only the calls for what it contributes.
-///
-/// The server calls these on the instance for the caller: each reader (a display acts as its reader) and the owner
-/// have their own instance, and calls with no caller (schedules, metadata lookups, hooks) go to the plugin's own.
-/// Instances can be dropped and started again at any time, so keep what must last in [`storage`](crate::storage).
 pub trait Plugin {
-    /// Lists everything the plugin contributes. The server checks it as a whole (see
-    /// [`contribution_problems`](crate::contribution_problems)); an error leaves the plugin failed with "Could not
-    /// start: <error>".
     fn start(&self) -> Result<Contributions, String>;
 
-    /// Called before the server drops the instance, when it can.
     fn stop(&self) {}
 
-    /// Answers a call to one of the plugin's endpoints. `request.path` is the declared path that matched, such as
-    /// `hello/{name}`. An error is sent as 502 `plugin_failed`.
-    ///
-    /// The default refuses every call: a plugin that declares endpoints answers them here, for example with
-    /// [`Router::handle`](crate::Router::handle).
     fn handle(&self, request: Request) -> Result<Response, String> {
         Err(format!(
             "no handler for {} {}",
@@ -34,20 +17,16 @@ pub trait Plugin {
         ))
     }
 
-    /// The tree of the view with this id for this request, or none to show nothing. The default shows nothing.
     fn render(&self, view: &str, request: ViewRequest) -> Result<Option<ViewNode>, String> {
         let _ = (view, request);
         Ok(None)
     }
 
-    /// Runs one of the view's declared actions and returns its tree as it is now. The default changes nothing and
-    /// shows nothing.
     fn act(&self, view: &str, action: ViewAction) -> Result<Option<ViewNode>, String> {
         let _ = (view, action);
         Ok(None)
     }
 
-    /// Delivers a reader's event to a hook. The default refuses it for good.
     fn deliver(&self, hook: &str, event: ReaderEvent) -> Result<(), HookFailure> {
         let _ = event;
         Err(HookFailure {
@@ -57,38 +36,32 @@ pub trait Plugin {
         })
     }
 
-    /// Book details from a metadata source. The default finds nothing.
     fn lookup(&self, source: &str, query: BookQuery) -> Result<Vec<MetadataCandidate>, String> {
         let _ = (source, query);
         Ok(Vec::new())
     }
 
-    /// Whether a reading assistant can answer now. The default is not ready.
     fn assistant_ready(&self, assistant: &str) -> bool {
         let _ = assistant;
         false
     }
 
-    /// A study question about a passage. The default has no assistant.
     fn study_question(&self, assistant: &str, passage: Passage) -> Result<Question, String> {
         let _ = passage;
         Err(format!("no assistant {assistant}"))
     }
 
-    /// A chapter summary in `language`. The default has no assistant.
     fn chapter_summary(&self, assistant: &str, passage: Passage, language: &str) -> Result<Summary, String> {
         let _ = (passage, language);
         Err(format!("no assistant {assistant}"))
     }
 
-    /// Runs the scheduled work named in [`start`](Plugin::start). The default does nothing.
     fn tick(&self, schedule: &str) -> Result<(), String> {
         let _ = schedule;
         Ok(())
     }
 }
 
-/// The instance's plugin value, which [`export!`](crate::export) defines for the plugin's type.
 #[doc(hidden)]
 pub trait Exports: 'static {
     type Plugin: Plugin;

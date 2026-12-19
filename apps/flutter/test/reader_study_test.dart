@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -114,7 +115,6 @@ void main() {
       for (final byte in payload) {
         body.add([byte]);
       }
-      // The connection stays open, and garbage follows the final snapshot.
       body.add([0xff]);
       final page = await StudyFrames(seen.add).read(frames(body.stream));
       expect(seen.single.sources.single['quote'], 'Lùna 🎶');
@@ -144,50 +144,47 @@ void main() {
       );
     },
   );
-  test(
-    'fence, links, personal recap, detail and challenge coordinates are enforced',
-    () {
-      for (final invalid in [
-        {...answer, 'chapter': 2},
-        {...answer, 'from': 2},
-        {...answer, 'person': 'Jon'},
-        {...answer, 'sources': List.filled(33, source)},
-        {
-          ...answer,
-          'blocks': [
-            {...point, 'kind': 'Detail'},
-          ],
-        },
-        {
-          ...answer,
-          'blocks': [
-            {
-              ...point,
-              'sources': [1],
-            },
-          ],
-        },
-        {
-          ...answer,
-          'questions': [
-            {
-              'kind': 'Sequence',
-              'prompt': 'Order',
-              'source': 0,
-              'why': '',
-              'options': ['A', 'B'],
-              'correct': [0],
-            },
-          ],
-        },
-      ]) {
-        expect(
-          () => StudyPage.read(invalid),
-          throwsA(failure('study_unchecked')),
-        );
-      }
-    },
-  );
+  test('fence, links, personal recap, detail and challenge coordinates are enforced', () {
+    for (final invalid in [
+      {...answer, 'chapter': 2},
+      {...answer, 'from': 2},
+      {...answer, 'person': 'Jon'},
+      {...answer, 'sources': List.filled(33, source)},
+      {
+        ...answer,
+        'blocks': [
+          {...point, 'kind': 'Detail'},
+        ],
+      },
+      {
+        ...answer,
+        'blocks': [
+          {
+            ...point,
+            'sources': [1],
+          },
+        ],
+      },
+      {
+        ...answer,
+        'questions': [
+          {
+            'kind': 'Sequence',
+            'prompt': 'Order',
+            'source': 0,
+            'why': '',
+            'options': ['A', 'B'],
+            'correct': [0],
+          },
+        ],
+      },
+    ]) {
+      expect(
+        () => StudyPage.read(invalid),
+        throwsA(failure('study_unchecked')),
+      );
+    }
+  });
   test('trust checks run again for restored text and quiz evidence', () {
     bool safe(Json value) => checkedStudy(StudyPage.read(value));
     expect(safe(answer), true);
@@ -250,181 +247,165 @@ void main() {
       false,
     );
   });
-  test(
-    'an incomplete run reconnects only to its own active operation on the display',
-    () async {
-      final calls = <String>[];
-      late String id;
-      final study = fixture((r) async {
-        expect(r.url.path, startsWith('/api/v2/display/'));
-        expect(r.headers.containsKey('X-WordPerch-Reader'), false);
-        calls.add(routeName(r));
-        if (routeName(r) == 'prepare') {
-          id = body(r)['operationId'] as String;
-          return reply({...route, 'operationId': id});
-        }
-        if (r.method == 'GET') {
-          return reply({'operation': id, 'status': 'completed'});
-        }
-        expect(body(r), {'operationId': id, 'preparationId': 'prepare'});
-        return calls.length == 2 ? http.Response('', 200) : reply(answer);
-      }, display: true);
-      expect((await study.start().read(input)).mode, 'explain');
-      expect(calls, ['prepare', 'run', id, 'run']);
-    },
-  );
-  test(
-    'rejected preparations, expired operations and invalid frames never fall back',
-    () async {
-      for (final scenario in [
-        'unexpected',
-        'different',
-        'gone',
-        'invalid',
-        'preview',
-        'expired',
-      ]) {
-        final calls = <String>[];
-        final study = fixture((r) async {
-          calls.add(routeName(r));
-          switch (routeName(r)) {
-            case 'prepare':
-              return reply({
-                ...route,
-                'operationId': body(r)['operationId'],
-                if (scenario == 'unexpected') 'billing': 'chatgpt-plan',
-                if (scenario == 'preview') 'preview': preview,
-              });
-            case 'cancel':
-              return reply({});
-            case 'run':
-              if (scenario == 'invalid') {
-                return reply({
-                  'mode': 'quiz',
-                  'sources': [false],
-                });
-              }
-              if (scenario == 'expired') return reply({}, 404);
-              return http.Response('', 200);
-            default:
-              return reply({
-                'operation': scenario == 'different' ? 'stray' : routeName(r),
-                'status': scenario == 'gone' ? 'cancelled' : 'completed',
-              });
-          }
-        });
-        await expectLater(
-          study.start().read(input),
-          throwsA(isA<ApiFailure>()),
-        );
-        expect(calls.last, 'cancel');
-        expect(
-          calls.where((c) => c == 'run').length,
-          {'unexpected', 'preview'}.contains(scenario) ? 0 : 1,
-        );
-        expect(calls, isNot(contains('study')));
+  test('an incomplete run reconnects only to its own active operation on the display', () async {
+    final calls = <String>[];
+    late String id;
+    final study = fixture((r) async {
+      expect(r.url.path, startsWith('/api/v2/display/'));
+      expect(r.headers.containsKey('X-WordPerch-Reader'), false);
+      calls.add(routeName(r));
+      if (routeName(r) == 'prepare') {
+        id = body(r)['operationId'] as String;
+        return reply({...route, 'operationId': id});
       }
-    },
-  );
-  test(
-    'only old prepare routes permit a legacy request and never for resume or restore',
-    () async {
+      if (r.method == 'GET') {
+        return reply({'operation': id, 'status': 'completed'});
+      }
+      expect(body(r), {'operationId': id, 'preparationId': 'prepare'});
+      return calls.length == 2 ? http.Response('', 200) : reply(answer);
+    }, display: true);
+    expect((await study.start().read(input)).mode, 'explain');
+    expect(calls, ['prepare', 'run', id, 'run']);
+  });
+  test('rejected preparations, expired operations and invalid frames never fall back', () async {
+    for (final scenario in [
+      'unexpected',
+      'different',
+      'gone',
+      'invalid',
+      'preview',
+      'expired',
+    ]) {
       final calls = <String>[];
       final study = fixture((r) async {
         calls.add(routeName(r));
-        return routeName(r) == 'study'
-            ? reply(answer)
-            : reply({'code': 'not_found'}, 404);
-      });
-      await study.start().read(input);
-      await expectLater(
-        study.start().read(studyIntent('Resume my quiz.')!),
-        throwsA(isA<ApiFailure>()),
-      );
-      await expectLater(
-        study.restore(StudyPlan(route)),
-        throwsA(isA<ApiFailure>()),
-      );
-      await expectLater(
-        study.start().read({...input, 'choice': 'passage-plan:foo'}),
-        throwsA(failure('intelligence_confirmation_required')),
-      );
-      expect(calls, ['prepare', 'study', 'prepare', 'restore']);
-    },
-  );
-  test(
-    'a paid comparison never forwards the first answer or runs before confirmation',
-    () async {
-      for (final scenario in [
-        'mismatch',
-        'refuse',
-        'consent',
-        'stop',
-        'changed',
-      ]) {
-        final calls = <String>[];
-        var prompted = false;
-        final study = fixture((r) async {
-          calls.add(routeName(r));
-          expect(r.body, isNot(contains('Sana')));
-          if (routeName(r) == 'prepare') {
-            expect(body(r)['compareTo'], 'first');
+        switch (routeName(r)) {
+          case 'prepare':
             return reply({
-              ...paid,
+              ...route,
               'operationId': body(r)['operationId'],
-              if (scenario == 'mismatch')
-                'preview': {
-                  ...preview,
-                  'sources': [
-                    {...source, 'start': 11},
-                  ],
-                },
+              if (scenario == 'unexpected') 'billing': 'chatgpt-plan',
+              if (scenario == 'preview') 'preview': preview,
             });
-          }
-          if (routeName(r) == 'cancel') return reply({});
-          expect(prompted, true);
-          expect(
-            body(r).keys,
-            unorderedEquals(['confirmation', 'operationId', 'preparationId']),
-          );
-          expect(body(r)['confirmation'], 'confirm');
-          return reply({
-            ...answer,
-            if (scenario == 'changed')
-              'sources': [
-                {...source, 'end': 25},
-              ],
-          });
-        });
-        final run = study.start();
-        final result = run.compare(
-          input,
-          StudyPlan(route),
-          StudyPage.read(answer),
-          ReadingModel(ModelOption.fromJson(other)),
-          confirm: (plan) async {
-            expect(plan.paid, true);
-            prompted = true;
-            if (scenario == 'stop') await run.cancel();
-            return scenario != 'refuse';
-          },
-        );
-        if (scenario == 'consent') {
-          expect((await result).generated, true);
-        } else {
-          await expectLater(result, throwsA(isA<ApiFailure>()));
+          case 'cancel':
+            return reply({});
+          case 'run':
+            if (scenario == 'invalid') {
+              return reply({
+                'mode': 'quiz',
+                'sources': [false],
+              });
+            }
+            if (scenario == 'expired') return reply({}, 404);
+            return http.Response('', 200);
+          default:
+            return reply({
+              'operation': scenario == 'different' ? 'stray' : routeName(r),
+              'status': scenario == 'gone' ? 'cancelled' : 'completed',
+            });
         }
-        expect(prompted, scenario != 'mismatch');
-        expect(calls, [
-          'prepare',
-          if ({'changed', 'consent'}.contains(scenario)) 'run' else 'cancel',
-        ]);
+      });
+      await expectLater(study.start().read(input), throwsA(isA<ApiFailure>()));
+      expect(calls.last, 'cancel');
+      expect(
+        calls.where((c) => c == 'run').length,
+        {'unexpected', 'preview'}.contains(scenario) ? 0 : 1,
+      );
+      expect(calls, isNot(contains('study')));
+    }
+  });
+  test('only old prepare routes permit a legacy request and never for resume or restore', () async {
+    final calls = <String>[];
+    final study = fixture((r) async {
+      calls.add(routeName(r));
+      return routeName(r) == 'study'
+          ? reply(answer)
+          : reply({'code': 'not_found'}, 404);
+    });
+    await study.start().read(input);
+    await expectLater(
+      study.start().read(studyIntent('Resume my quiz.')!),
+      throwsA(isA<ApiFailure>()),
+    );
+    await expectLater(
+      study.restore(StudyPlan(route)),
+      throwsA(isA<ApiFailure>()),
+    );
+    await expectLater(
+      study.start().read({...input, 'choice': 'passage-plan:foo'}),
+      throwsA(failure('intelligence_confirmation_required')),
+    );
+    expect(calls, ['prepare', 'study', 'prepare', 'restore']);
+  });
+  test('a paid comparison never forwards the first answer or runs before confirmation', () async {
+    for (final scenario in [
+      'mismatch',
+      'refuse',
+      'consent',
+      'stop',
+      'changed',
+    ]) {
+      final calls = <String>[];
+      var prompted = false;
+      final study = fixture((r) async {
+        calls.add(routeName(r));
+        expect(r.body, isNot(contains('Sana')));
+        if (routeName(r) == 'prepare') {
+          expect(body(r)['compareTo'], 'first');
+          return reply({
+            ...paid,
+            'operationId': body(r)['operationId'],
+            if (scenario == 'mismatch')
+              'preview': {
+                ...preview,
+                'sources': [
+                  {...source, 'start': 11},
+                ],
+              },
+          });
+        }
+        if (routeName(r) == 'cancel') return reply({});
+        expect(prompted, true);
+        expect(
+          body(r).keys,
+          unorderedEquals(['confirmation', 'operationId', 'preparationId']),
+        );
+        expect(body(r)['confirmation'], 'confirm');
+        return reply({
+          ...answer,
+          if (scenario == 'changed')
+            'sources': [
+              {...source, 'end': 25},
+            ],
+        });
+      });
+      final run = study.start();
+      final result = run.compare(
+        input,
+        StudyPlan(route),
+        StudyPage.read(answer),
+        ReadingModel(ModelOption.fromJson(other)),
+        confirm: (plan) async {
+          expect(plan.paid, true);
+          prompted = true;
+          if (scenario == 'stop') await run.cancel();
+          return scenario != 'refuse';
+        },
+      );
+      if (scenario == 'consent') {
+        expect((await result).generated, true);
+      } else {
+        await expectLater(result, throwsA(isA<ApiFailure>()));
       }
-    },
-  );
+      expect(prompted, scenario != 'mismatch');
+      expect(calls, [
+        'prepare',
+        if ({'changed', 'consent'}.contains(scenario)) 'run' else 'cancel',
+      ]);
+    }
+  });
 }
 
-/// A study stream served from [body] through the generated call.
 Stream<wire.StudyPage> frames(Stream<List<int>> body) =>
     ApiCalls(
       Api(

@@ -1,11 +1,3 @@
-//! Shared reading between a reader's browser and their paired TV: the browser starts and stops a session on one of its
-//! TVs, and both sides read it, its text and send it numbered commands.
-//!
-//! Every piece of a session lives in rows ([`wordperch_reading::shared`]). Its lease holds only under the boot it was
-//! written in (this start's boot ID), so none survives a restart. The session's book is checked as every edition route
-//! checks it, the TV's through the session of the phone that owns it; a borrowed book through the lender's access
-//! ([`super::book::checked_edition`]). Every refusal is answered before the reply is made private.
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -28,7 +20,6 @@ use super::tv::{href_fits, phone};
 
 const DISPLAY_COOKIE: &str = "wordperch-display";
 
-/// One route, by method and path. Without an edition, the TV's side.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Read(Option<String>),
@@ -38,7 +29,6 @@ pub(super) enum Route {
     Stop(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     let (edition, action) = if let Some(action) = local.strip_prefix("display/session") {
         (None, action)
@@ -56,11 +46,9 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    // No route here makes its reply private before it knows its answer.
     let result = match route {
         Route::Read(edition) => read(api, &call.parts, edition).await,
         Route::Text(edition) => text(api, &call.parts, edition).await,
@@ -71,14 +59,11 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::After, result))
 }
 
-/// Whose session a request reads: the browser's for `edition`, else the TV's its cookie names.
 enum Side {
     Web { edition: String, token: Option<String> },
     Tv(Option<String>),
 }
 
-/// The library must be served (503), then the side's cookie is read: the reader's for the browser, the TV's for
-/// a TV.
 async fn side(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<Side, Stop> {
     if let Some(edition) = edition {
         let token = token(api, parts, false).await?;
@@ -100,9 +85,6 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_shared_command"))
 }
 
-/// The shared session the side may use, then the reader whose session owns it (the browser's own,
-/// renewed; the phone's, for a TV), then the book's check and, in one transaction once that reader is still signed in,
-/// the session found again. `None` when there is none, or it changed meanwhile.
 async fn with_shared<T: Send + 'static>(
     api: &Arc<Api>,
     side: Side,
@@ -146,14 +128,11 @@ async fn with_shared<T: Send + 'static>(
     .await
 }
 
-/// How the transaction finds the session again.
 enum Again {
     Web { edition: String, session: [u8; 32] },
     Tv([u8; 32]),
 }
 
-/// `GET …/shared-reading` and `GET /display/session`: the session as the side sees it, reset first when it was written
-/// under another boot or plays with its lease run out; 204 when there is none.
 async fn read(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<Response, Stop> {
     let side = side(api, parts, edition).await?;
     let boot = api.config.boot.clone();
@@ -164,7 +143,6 @@ async fn read(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<
     Ok(session.map_or_else(private_no_content, |session| ok(&session)))
 }
 
-/// `GET …/text?href=`: the text of the session's current section.
 async fn text(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<Response, Stop> {
     let side = side(api, parts, edition).await?;
     let href = href(parts).filter(|h| href_fits(h)).ok_or_else(invalid)?;
@@ -172,7 +150,6 @@ async fn text(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<
     Ok(ok(&text.ok_or_else(missing)?))
 }
 
-/// `SharedCommand`, read strictly (no unknown keys, nothing missing).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct CommandBody {
@@ -188,7 +165,6 @@ struct CommandBody {
     observed_end: Option<i32>,
 }
 
-/// `POST …/commands`: one numbered command from the side, `web` for the browser and `tv` for the TV.
 async fn command(api: &Arc<Api>, call: &mut Call, edition: Option<String>) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -216,7 +192,6 @@ async fn command(api: &Arc<Api>, call: &mut Call, edition: Option<String>) -> Re
     Ok(ok(&reply.ok_or_else(missing)?))
 }
 
-/// `SharedStart`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct StartBody {
@@ -226,7 +201,6 @@ struct StartBody {
     wpm: i32,
 }
 
-/// `POST /editions/{edition}/shared-reading`: the browser starts reading the edition on one of the reader's TVs.
 async fn start(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -240,7 +214,6 @@ async fn start(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Respo
     let opened = checked_edition(api, &reader, &edition, false).await?;
     let (grant, boot) = (reader.grant.clone(), api.config.boot.clone());
     let snapshot = in_edition(api, &reader, move |db, user, _| {
-        // `grant.session`, which a reader's script key has none of.
         let web = grant.session()?;
         let request = sessions::Start {
             device: &body.device_id,
@@ -254,8 +227,6 @@ async fn start(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Respo
     Ok(ok(&snapshot))
 }
 
-/// `DELETE /editions/{edition}/shared-reading`: the browser ends its session on the edition, unless the TV writes it
-/// and plays. No check of the book first.
 async fn stop(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());

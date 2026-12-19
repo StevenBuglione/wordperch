@@ -1,5 +1,3 @@
-//! Shared helpers for the host's tests: a migrated database, the committed fixtures, a host with recorded HTTP and a
-//! one-book library, and calls to the host lab's endpoints. Nothing here reaches the network.
 #![allow(dead_code, reason = "each test file uses part of it")]
 #![allow(
     clippy::expect_used,
@@ -25,7 +23,6 @@ pub(crate) const LAB_PERMISSIONS: &[&str] = &[
     "network:upstream.example",
     "events:highlight.created",
 ];
-/// Readers' ids for these tests (the `5eef2000-` seed prefix).
 pub(crate) const ANN: &str = "5eef2000-0000-4000-8000-00000000000a";
 pub(crate) const BOB: &str = "5eef2000-0000-4000-8000-00000000000b";
 
@@ -37,7 +34,6 @@ pub(crate) fn bob() -> Caller {
     Caller::Reader(BOB.into())
 }
 
-/// A database with every migration applied.
 pub(crate) fn store(dir: &std::path::Path) -> Arc<Store> {
     let path = dir.join(DATABASE_FILE);
     let db = Connection::open(&path).unwrap();
@@ -61,7 +57,6 @@ fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/fixtures")
 }
 
-/// A committed fixture component, after checking it against the digest `plugins/fixtures/build` recorded.
 pub(crate) fn fixture(name: &str) -> Arc<[u8]> {
     let file = format!("{name}/{name}.wasm");
     let bytes = std::fs::read(fixtures().join(&file)).expect("the fixture");
@@ -78,7 +73,6 @@ pub(crate) fn fixture(name: &str) -> Arc<[u8]> {
     bytes.into()
 }
 
-/// The host lab with another manifest: another version, id or permission list of the same code.
 pub(crate) fn lab_with(version: &str, id: &str, permissions: &[&str]) -> Arc<[u8]> {
     let manifest = serde_json::json!({
         "id": id, "name": "Host Lab", "version": version, "api": 2, "permissions": permissions,
@@ -87,7 +81,6 @@ pub(crate) fn lab_with(version: &str, id: &str, permissions: &[&str]) -> Arc<[u8
     wordperch_plugins::package::with_manifest(&fixture("host-lab"), &manifest.to_string()).into()
 }
 
-/// A library with one book, which only Ann may see.
 #[derive(Debug)]
 pub(crate) struct OneBook;
 
@@ -101,7 +94,6 @@ impl Library for OneBook {
     }
 }
 
-/// A host on a temporary folder and database, with its recorded HTTP and its log.
 pub(crate) struct Lab {
     pub(crate) dir: tempfile::TempDir,
     pub(crate) store: Arc<Store>,
@@ -115,7 +107,6 @@ impl Lab {
         Self::with_clock(Arc::new(|| 1_766_000_000), configure)
     }
 
-    /// A lab whose plugins read `clock`, such as the real one for a plugin that waits on it.
     pub(crate) fn with_clock(clock: wordperch_plugins::imports::Clock, configure: impl FnOnce(&mut Options)) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let store = store(dir.path());
@@ -143,7 +134,6 @@ impl Lab {
         }
     }
 
-    /// Installs and approves the host lab with all it asks for.
     pub(crate) async fn running_lab(&self) -> Arc<Running> {
         self.host.install(fixture("host-lab")).await.unwrap();
         let permissions: Vec<String> = LAB_PERMISSIONS.iter().map(|p| (*p).to_owned()).collect();
@@ -155,7 +145,6 @@ impl Lab {
         self.log.lock().unwrap().clone()
     }
 
-    /// One `plugin_storage` value, read straight from the table.
     pub(crate) fn row(&self, plugin: &str, key: &str) -> Option<String> {
         let db = Connection::open(self.dir.path().join(DATABASE_FILE)).unwrap();
         db.query_row(
@@ -167,7 +156,6 @@ impl Lab {
     }
 }
 
-/// A request to one of the lab's endpoints, by its declared path.
 pub(crate) fn request(
     method: Method,
     path: &str,
@@ -194,7 +182,6 @@ pub(crate) fn request(
     }
 }
 
-/// A GET with the call limit; the body as text.
 pub(crate) async fn get(
     running: &Running,
     caller: &Caller,

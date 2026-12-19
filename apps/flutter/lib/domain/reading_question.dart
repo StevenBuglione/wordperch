@@ -1,7 +1,5 @@
 import '../data/api.dart';
 
-/// In-memory launch from an open book. Links and restored chat history
-/// cannot manufacture a selection or request an automatic question.
 class ReadingQuestion {
   const ReadingQuestion({
     this.prompt,

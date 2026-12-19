@@ -1,26 +1,16 @@
-//! A plugin's manifest, `plugin.json` in the package's `wordperch-plugin` section, and the rules it must meet.
-//!
-//! The manifest of plugin API 2.0: its patterns, limits and problem texts. A WebAssembly plugin names no `main` class.
-//! Lengths count UTF-16 units. Unknown keys are ignored.
-
 use std::sync::LazyLock;
 
 use regex::Regex;
 use serde::Deserialize;
 
-/// The plugin API this host provides: `wordperch:plugin@2.0.0`.
 pub const API_MAJOR: i32 = 2;
-/// The minor version of [`API_MAJOR`] this host provides.
 pub const API_MINOR: i32 = 0;
 
-/// The patterns, as text, so the plugin kit's schema can be checked against them. Rust's regex `\d` is Unicode, so
-/// digits are spelled `[0-9]`, which is what Java's `\d` means.
 pub const ID_PATTERN: &str = r"[a-z][a-z0-9-]{1,39}(\.[a-z][a-z0-9-]{0,39}){0,4}";
 pub const VERSION_PATTERN: &str = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?";
 pub const HOST_PATTERN: &str = r"(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+";
 pub const SETTING_KEY_PATTERN: &str = "[a-z][a-zA-Z0-9_]{0,39}";
 
-/// The permissions besides `network:<host>` and `events:<kind>`.
 pub const STORAGE: &str = "storage";
 pub const LIBRARY_READ: &str = "library:read";
 pub const TEXT_READ: &str = "text:read";
@@ -28,7 +18,6 @@ pub const NETWORK_PREFIX: &str = "network:";
 pub const EVENTS_PREFIX: &str = "events:";
 pub const KNOWN: &[&str] = &[STORAGE, LIBRARY_READ, TEXT_READ];
 
-/// The kinds of reader event a hook can take , each needing `events:<kind>`.
 pub const EVENT_KINDS: &[&str] = &[
     "book.finished",
     "chapter.completed",
@@ -47,12 +36,10 @@ static VERSION: LazyLock<Regex> = LazyLock::new(|| whole(VERSION_PATTERN));
 static HOST: LazyLock<Regex> = LazyLock::new(|| whole(HOST_PATTERN));
 static SETTING_KEY: LazyLock<Regex> = LazyLock::new(|| whole(SETTING_KEY_PATTERN));
 
-/// A text's length in UTF-16 units.
 pub(crate) fn length(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
-/// The manifest as a package carries it.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Manifest {
@@ -70,12 +57,10 @@ pub struct Manifest {
     pub permissions: Vec<String>,
     #[serde(default)]
     pub settings: Vec<SettingSpec>,
-    /// A Java plugin's class. A WebAssembly plugin has none; one that names it was made for plugin API 1.
     #[serde(default)]
     pub main: Option<serde_json::Value>,
 }
 
-/// One setting the owner fills in.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct SettingSpec {
     pub key: String,
@@ -88,7 +73,6 @@ pub struct SettingSpec {
     pub help: String,
 }
 
-/// How a setting is entered and shown. A secret's value is never shown back.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 pub enum SettingType {
     #[default]
@@ -100,7 +84,6 @@ pub enum SettingType {
     Boolean,
 }
 
-/// Whether `permission` is one a manifest may ask for.
 pub fn known_permission(permission: &str) -> bool {
     if KNOWN.contains(&permission) {
         return true;
@@ -114,7 +97,6 @@ pub fn known_permission(permission: &str) -> bool {
 }
 
 impl Manifest {
-    /// The reasons this manifest cannot be loaded; empty when it is valid.
     pub fn problems(&self) -> Vec<String> {
         let mut out = Vec::new();
         if !ID.is_match(&self.id) {
@@ -165,7 +147,6 @@ impl Manifest {
         out
     }
 
-    /// The setting declared with `key`.
     pub fn setting(&self, key: &str) -> Option<&SettingSpec> {
         self.settings.iter().find(|setting| setting.key == key)
     }

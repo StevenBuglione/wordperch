@@ -1,6 +1,8 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:collection/collection.dart';
+
 import 'sample_books.dart';
 
 class TypesetJacket extends StatelessWidget {

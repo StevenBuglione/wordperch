@@ -1,10 +1,6 @@
-//! Clearing what a reader asked, in one transaction once they're still signed in.
-
 use rusqlite::Connection;
 use wordperch_accounts::Result;
 
-/// The rows `clearAskHistory` deletes: the reader's finished model work, their voice bookmark turns and their Ask
-/// history. The unfinished work of the study tickets dropped from memory goes first ([`forget_operations`]).
 pub fn clear_history(db: &Connection, principal: &str) -> Result<()> {
     db.execute(
         "DELETE FROM ai_operation WHERE principal_id=? AND finished_at IS NOT NULL",
@@ -15,7 +11,6 @@ pub fn clear_history(db: &Connection, principal: &str) -> Result<()> {
     Ok(())
 }
 
-/// The unfinished model work of the study tickets just dropped from memory (`clearAskHistory`'s first statement).
 pub fn forget_operations(db: &Connection, principal: &str, operations: &[String]) -> Result<()> {
     for operation in operations {
         db.execute(

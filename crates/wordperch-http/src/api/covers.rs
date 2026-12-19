@@ -1,13 +1,3 @@
-//! A book's cover and the sign-in wall (`GET /books/{id}/cover`, `GET /display/covers/{id}`, `GET /showcase` and
-//! `GET /showcase/{slot}`).
-//!
-//! A cover is Kavita's own bytes and type, passed on unchanged once the reader may open the book ([`book_cover`]):
-//! nothing is resized, cached or given an `ETag`. Each cover a reader opens may go on the wall
-//! ([`wordperch_library::showcase`]), unless the owner turned the wall off.
-//!
-//! **One process writes the wall (N5-1).** Two writers could take the same slot or drop each other's entries; this
-//! server is the only writer.
-
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -26,22 +16,15 @@ use super::book::book_cover;
 use super::catalog::reader;
 use super::support::{error, internal, json, private};
 
-/// `ServerSettings.DEFAULT_SERVER_NAME`.
 const DEFAULT_NAME: &str = "Home Library";
 
-/// One route, by path.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
-    /// `GET /books/{id}/cover`, or with `display` a TV's `GET /display/covers/{id}`.
-    Cover {
-        display: bool,
-        book: String,
-    },
+    Cover { display: bool, book: String },
     Showcase,
     ShowcaseCover(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if method != Method::GET {
         return None;
@@ -55,7 +38,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     cover_of(local)
 }
 
-/// A cover route's book.
 fn cover_of(local: &str) -> Option<Route> {
     if let Some(book) = local.strip_prefix("display/covers/") {
         return Some(Route::Cover {
@@ -71,7 +53,6 @@ fn cover_of(local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -80,12 +61,9 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Showcase => showcase(api).await,
         Route::ShowcaseCover(slot) => showcase_cover(api, &slot).await,
     };
-    // A cover is made private only once Kavita answered, so each refusal carries the private headers once.
     Ok(finish(Private::After, result))
 }
 
-/// `GET /books/{id}/cover` and the TV's twin: the library and the cookie, the reader (a session renewed), the book's
-/// access check and Kavita's cover, then the wall, then the private reply in Kavita's type.
 async fn cover(api: &Arc<Api>, parts: &Parts, display: bool, book: &str) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
@@ -106,8 +84,6 @@ async fn cover(api: &Arc<Api>, parts: &Parts, display: bool, book: &str) -> Resu
     Ok(reply)
 }
 
-/// `showOnWall`: keeps an opened cover on the wall of the active library unless the owner turned the wall off. It
-/// never fails the cover.
 async fn show_on_wall(api: &Arc<Api>, connection: Option<String>, book: &str, content_type: &str, bytes: &[u8]) {
     let (b, t, image, assets) = (
         book.to_owned(),
@@ -139,7 +115,6 @@ async fn show_on_wall(api: &Arc<Api>, connection: Option<String>, book: &str, co
     }
 }
 
-/// `ServerSettings.signInCovers`: on unless the owner stored `false` (`toBooleanStrictOrNull() ?: true`).
 fn wall_on(db: &Connection) -> wordperch_accounts::Result<bool> {
     Ok(setting(db, "sign_in_covers")?.is_none_or(|v| v != "false"))
 }
@@ -150,7 +125,6 @@ fn setting(db: &Connection, name: &str) -> wordperch_accounts::Result<Option<Str
         .optional()?)
 }
 
-/// The wall of the library the server serves, when the owner leaves it on: `None` while it serves none.
 async fn wall(api: &Arc<Api>) -> Result<Option<Showcase>, Stop> {
     if !api.serves_library().await {
         return Ok(None);
@@ -168,8 +142,6 @@ async fn wall(api: &Arc<Api>) -> Result<Option<Showcase>, Stop> {
         .await?)
 }
 
-/// `GET /showcase`: the wall's slots, empty while no library is served or the owner turned the wall off, with the
-/// server's name. Never private, never cached.
 async fn showcase(api: &Arc<Api>) -> Result<Response, Stop> {
     let slots = match wall(api).await? {
         Some(wall) => tokio::task::spawn_blocking(move || wall.slots()).await.map_err(|_| {
@@ -191,8 +163,6 @@ async fn showcase(api: &Arc<Api>) -> Result<Response, Stop> {
     Ok(reply)
 }
 
-/// `GET /showcase/{slot}`: one cover of the wall, cached for an hour, or 404 `book_not_found`. A file the wall lists
-/// but can't be read is the bare 500 with the exception's message.
 async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
     let wall = wall(api).await?;
     let (Some(wall), Some(slot)) = (wall, wordperch_domain::java::number::to_int_or_null(slot)) else {
@@ -210,7 +180,6 @@ async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
         Ok(None) => return Ok(error(StatusCode::NOT_FOUND, "book_not_found")),
         Err(message) => return Ok(internal(&message)),
     };
-    // The cache headers are set before the type is parsed, so the 500 for a malformed type carries them too.
     let (status, body, kind) = match content_type(&kind) {
         Ok(Some(kind)) => (StatusCode::OK, Body::from(image), kind),
         Ok(None) => return Ok(internal("the cover's type can't be written")),
@@ -228,10 +197,6 @@ async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
     Ok(reply)
 }
 
-/// A type file's text read as a content type and written back: blank is `*/*`, a `type/subtype` is trimmed, and a
-/// malformed one fails with its message. `Ok(None)` for one with parameters, a list or quotes, which no server writes
-/// and this one doesn't parse, or with a character a header can't hold as it is: only a hand-edited file holds one, and
-/// it is answered as a failure of the server's own.
 fn content_type(text: &str) -> Result<Option<HeaderValue>, String> {
     if let Some(known) = COVER_TYPES.into_iter().find(|t| *t == text) {
         return Ok(Some(HeaderValue::from_static(known)));
@@ -257,7 +222,6 @@ fn content_type(text: &str) -> Result<Option<HeaderValue>, String> {
     if kind.is_empty() || subtype.is_empty() || subtype.contains('/') || kind.contains(' ') || subtype.contains(' ') {
         return Err(bad());
     }
-    // Netty writes each character as one ISO-8859-1 byte.
     let latin1: Option<Vec<u8>> = format!("{kind}/{subtype}")
         .chars()
         .map(|c| u8::try_from(u32::from(c)).ok())
@@ -301,7 +265,6 @@ mod tests {
 
     #[test]
     fn reads_a_type_file_as_a_content_type() {
-        // What `GET /showcase/{slot}` answers for each type file (M10 slice S3c).
         for (text, written) in [
             ("image/png", "image/png"),
             ("IMAGE/PNG", "IMAGE/PNG"),

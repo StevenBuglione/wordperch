@@ -1,5 +1,3 @@
-//! Wire types first used by the `common` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -19,9 +17,11 @@ pub struct Error {
     pub code: String,
 }
 
-/// What a device decrypts from a pushed message (RFC 8291, aes128gcm). The relay never carries one.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(
+    description = "What a device decrypts from a pushed message (RFC 8291, aes128gcm). The relay never carries one."
+)]
 pub struct PushMessage {
     pub id: String,
     pub kind: PushMessageKind,

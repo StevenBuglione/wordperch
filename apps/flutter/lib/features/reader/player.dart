@@ -1,7 +1,9 @@
 import '../../ui/reader_slider.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/navigation.dart';
 import '../../app/destination.dart';
 import '../../catalog/samples.dart';

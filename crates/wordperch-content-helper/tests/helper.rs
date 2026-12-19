@@ -1,5 +1,3 @@
-//! The real helper program, started by `wordperch_content::helper::Helper` as the server starts it.
-
 use wordperch_content::helper::{Helper, HelperError, Job, JobResult, Limits, PROTOCOL, Reply};
 
 fn helper(limits: Limits) -> Helper {

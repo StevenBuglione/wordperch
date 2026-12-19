@@ -2,8 +2,6 @@ import '../../domain/study_plan.dart';
 import '../../domain/reading_models.dart';
 import '../../domain/text_anchor.dart';
 
-/// Presentation state only. A return from a passage uses the previous
-/// operation's read-only restore endpoint before displaying any text.
 class StudyPlace {
   int cursor = 0;
   int? question;

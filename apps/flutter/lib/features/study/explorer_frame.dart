@@ -1,6 +1,5 @@
 part of 'explorer.dart';
 
-/// The header stays in place as the character, evidence or result list scrolls.
 class _ExplorerFrame extends StatelessWidget {
   const _ExplorerFrame(
     this.d,

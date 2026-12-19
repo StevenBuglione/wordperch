@@ -30,8 +30,6 @@ class Discovery {
     ];
     reading = books(result.reading);
     titles = books(result.books);
-    // An unread recommendation has no checkpoint. Only a book in progress
-    // can become the implicit Ask context.
     final hero = result.featured;
     featured = hero == null ? null : CatalogBook.home(hero);
     final percent = featured?.percent ?? 0;
@@ -90,9 +88,8 @@ class Discovery {
   final groups = <String, List<BookRow>>{};
 
   static Future<Discovery> load(Api api) async => Discovery(
-    await ApiCalls(
-      api,
-    ).readerHome(utcOffset: DateTime.now().timeZoneOffset.inMinutes),
+    await ApiCalls(api)
+        .readerHome(utcOffset: DateTime.now().timeZoneOffset.inMinutes),
   );
 }
 

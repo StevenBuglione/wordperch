@@ -20,8 +20,6 @@ extension BrowseLayout on Display {
       : split
       ? 64
       : 20;
-  // Home and Library include the hardware inset in their shelf margins.
-  // The Search page follows the detail header inset instead.
   double get shelfInset =>
       side +
       (couch

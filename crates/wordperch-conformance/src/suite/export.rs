@@ -1,8 +1,3 @@
-//! A reader's export: the one-use link a phone hands to its browser, and the file itself by that link or by the
-//! reader's session, in each format and choice. Every refusal is asked in the order the server checks.
-//!
-//! A ZIP reply is compared by its entries (names, order and text, with times masked), not its bytes.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -13,8 +8,6 @@ use crate::client::{As, Reply};
 const LINK: &str = "/api/v2/me/export-link";
 const EXPORT: &str = "/api/v2/me/export";
 
-/// Notes on one passage: one with words of its own, and two without, whose Markdown files the export has to tell
-/// apart by their IDs.
 const NOTES: [(&str, &str); 3] = [
     (
         "7d1f0c2a-4b8e-4c1d-9a3e-5f6b7c8d9e01",
@@ -67,7 +60,6 @@ fn link_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         400,
         "invalid_export",
     )?;
-    // The choices are checked before the session.
     refused(
         &c.post(As::Nobody, LINK, &json!({"format": "pdf"}))?,
         422,
@@ -84,7 +76,6 @@ fn link_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&reply, 401, "sign_in_required")
 }
 
-/// A link for `choices`, and its ticket.
 fn ticket(cx: &Context<'_>, choices: &Value) -> anyhow::Result<String> {
     let reply = cx.client.post(cx.reader(), LINK, choices)?.expect(200)?;
     let path = text(reply.json()?, "path")?;
@@ -93,7 +84,6 @@ fn ticket(cx: &Context<'_>, choices: &Value) -> anyhow::Result<String> {
         .with_context(|| format!("unexpected link {path}"))
 }
 
-/// The names of a ZIP reply's entries, in order.
 fn names(reply: &Reply) -> anyhow::Result<Vec<String>> {
     let entries = reply.json()?["zip"].as_array().context("expected a ZIP reply")?;
     Ok(entries
@@ -106,8 +96,6 @@ fn disposition(reply: &Reply) -> String {
     reply.header_values("content-disposition").join(" | ")
 }
 
-/// The notes, each written in a second of its own: lists ordered by when a note changed (MCP's `list_highlights`)
-/// then show them in the same order on every install, however the writes fall across a second's boundary.
 fn notes(cx: &Context<'_>) -> anyhow::Result<()> {
     let (_, href) = cx.chapter()?;
     for (n, (id, body)) in NOTES.into_iter().enumerate() {
@@ -123,8 +111,6 @@ fn notes(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Waits until the clock's whole second is past the one it reads now: a write after this is stamped later than any
-/// write that finished before it.
 fn next_second() {
     let since = |t: std::time::SystemTime| t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     let now = since(std::time::SystemTime::now());
@@ -143,7 +129,6 @@ fn export(cx: &Context<'_>) -> anyhow::Result<()> {
         "reading.csv",
         "chapters.csv",
         "goodreads.csv",
-        // The model runs `serve.py` seeds (`assistant_rows`, `ai_rows`).
         "intelligence.json",
         "ask.json",
         "wordperch.json",
@@ -155,7 +140,6 @@ fn export(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     ensure!(disposition(&everything) == "attachment; filename=wordperch-data.zip");
 
-    // A link works once, without a session, and only for five minutes.
     let once = ticket(cx, &json!({}))?;
     let by_link = c.get(As::Nobody, &format!("{EXPORT}?ticket={once}"))?.expect(200)?;
     ensure!(names(&by_link)? == all);
@@ -170,14 +154,12 @@ fn export(cx: &Context<'_>) -> anyhow::Result<()> {
         401,
         "sign_in_required",
     )?;
-    // A ticket of any other length isn't one: the session decides.
     refused(
         &c.get(As::Nobody, &format!("{EXPORT}?ticket=short"))?,
         401,
         "sign_in_required",
     )?;
     c.get(cx.reader(), &format!("{EXPORT}?ticket=short"))?.expect(200)?;
-    // An empty body is an empty choice: everything.
     let reply = c.send(Method::POST, cx.reader(), LINK, None, &[])?.expect(200)?;
     let path = text(reply.json()?, "path")?;
     c.get(As::Nobody, &format!("/{path}"))?.expect(200)?;

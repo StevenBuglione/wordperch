@@ -1,7 +1,3 @@
-//! What the provider does, natively, with a stand-in model. The provider contract kit (slice 8) runs the whole contract
-//! against the component; these cover the provider's own rules: the refusals that send the model nothing, the
-//! grounding check and failures that never carry the passage.
-
 use std::cell::Cell;
 
 use crate::provider::{Model, declaration, models, run};
@@ -10,7 +6,6 @@ use crate::wordperch::plugin::provider_types::{Draft, Location, ModelSource, Pro
 const TEXT: &str = "Mara left the old iron key with Jory beside the river. Then she walked home.";
 const READER: &str = "5eef5000-0000-4000-8000-0000000000ad";
 
-/// A first-sentence stand-in model, which can go offline, be not ready or answer something else.
 #[derive(Default)]
 struct StandIn {
     offline: bool,

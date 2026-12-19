@@ -1,7 +1,3 @@
-//! Core's policy for readers' own accounts (`ReaderProviders`), with a scripted provider: sign-ins and QR handoffs for
-//! one reader only, one task per reader, Stop, and the receipt settled by how a task ended. Nothing runs a program or
-//! reaches a network.
-
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -51,14 +47,11 @@ fn store() -> (tempfile::TempDir, Arc<Store>) {
     (dir, Arc::new(Store::open(&path).unwrap()))
 }
 
-/// What the scripted provider does when asked to run.
 #[derive(Clone)]
 enum Act {
     Answer(Draft),
     Fail(Problem),
-    /// Names its request, then fails.
     NamedThenFail(Problem),
-    /// Waits until stopped.
     Hang,
 }
 
@@ -173,7 +166,6 @@ fn scripted(act: Act, usage: Option<Usage>) -> (Arc<Scripted>, ReaderProviders) 
     (provider, readers)
 }
 
-/// A receipt that records what happened to it.
 struct Recorded {
     handle: Arc<Handle>,
     refuse: bool,
@@ -265,7 +257,6 @@ async fn a_task_settles_its_receipt_as_it_ended() {
     let done = readers.run("ann", request("explain"), &receipt).await.unwrap();
     assert_eq!(done.usage.cost, Some(7));
     assert_eq!(receipt.log(), ["sending", "finished"]);
-    // Ungrounded evidence: the usage is kept, the draft refused.
     let (_, readers) = scripted(Act::Answer(explanation("not in the book")), None);
     let receipt = Recorded::new(handle.clone());
     assert_eq!(
@@ -273,7 +264,6 @@ async fn a_task_settles_its_receipt_as_it_ended() {
         "openrouter_failed"
     );
     assert_eq!(receipt.log(), ["sending", "rejected"]);
-    // The provider says it never ran it.
     let (_, readers) = scripted(Act::Fail(Problem::Quota), None);
     let receipt = Recorded::new(handle.clone());
     assert_eq!(
@@ -281,7 +271,6 @@ async fn a_task_settles_its_receipt_as_it_ended() {
         "openrouter_quota"
     );
     assert_eq!(receipt.log(), ["sending", "refused"]);
-    // Sent and failed: billed as the provider's own record says, else unknown.
     let (_, readers) = scripted(Act::NamedThenFail(Problem::Failed), Some(usage(3)));
     let receipt = Recorded::new(handle.clone());
     assert_eq!(
@@ -293,7 +282,6 @@ async fn a_task_settles_its_receipt_as_it_ended() {
     let receipt = Recorded::new(handle.clone());
     readers.run("ann", request("explain"), &receipt).await.unwrap_err();
     assert_eq!(receipt.log(), ["sending", "reference gen-1", "unknown"]);
-    // The gate refused before anything was sent: nothing to settle.
     let mut receipt = Recorded::new(handle);
     receipt.refuse = true;
     assert_eq!(
@@ -308,7 +296,6 @@ async fn only_permitted_tasks_run_and_prechecks_and_reasons_apply() {
     let (_dir, handle) = handle();
     let (_, readers) = scripted(Act::Fail(Problem::Quota), None);
     let receipt = Recorded::new(handle.clone());
-    // Declared nowhere, or not on this path.
     assert_eq!(
         code(readers.run("ann", request("quiz"), &receipt).await),
         "intelligence_conflict"
@@ -317,7 +304,6 @@ async fn only_permitted_tasks_run_and_prechecks_and_reasons_apply() {
         code(readers.run("ann", request("translate"), &receipt).await),
         "intelligence_conflict"
     );
-    // Another reader's request.
     assert!(matches!(
         readers.run("bob", request("explain"), &receipt).await,
         Err(Error::Internal(_))
@@ -388,7 +374,6 @@ async fn sign_ins_belong_to_one_reader_and_expire() {
     assert_eq!(pending.id.len(), 43);
     assert_eq!(readers.progress("ann", &pending.id), "waiting");
     assert_eq!(readers.progress("bob", &pending.id), "cancelled");
-    // A misshapen code keeps the sign-in open; another reader's flow isn't theirs.
     assert_eq!(
         code(readers.complete("ann", Surface::Web, &pending.id, "bad").await),
         "openrouter_sign_in_code_format"
@@ -406,7 +391,6 @@ async fn sign_ins_belong_to_one_reader_and_expire() {
         code(readers.complete("ann", Surface::Web, &pending.id, "good-key").await),
         "openrouter_sign_in_invalid"
     );
-    // One at a time: a new sign-in ends the last; an old one expires.
     let first = readers.begin("ann", Surface::Web).await.unwrap();
     let second = readers.begin("ann", Surface::Web).await.unwrap();
     assert_eq!(readers.progress("ann", &first.id), "cancelled");
@@ -436,7 +420,6 @@ async fn a_handoff_is_redeemed_once_by_the_same_reader() {
         code(readers.redeem("bob", Surface::Phone, &reference.reference).await),
         "openrouter_handoff_other_reader"
     );
-    // Taken by the attempt above: a handoff is used once.
     assert_eq!(
         code(readers.redeem("ann", Surface::Phone, &reference.reference).await),
         "openrouter_handoff_invalid"

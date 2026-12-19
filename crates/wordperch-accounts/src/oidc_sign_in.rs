@@ -1,15 +1,11 @@
-//! The database half of signing in through the identity provider: the linked reader's session and the owner's.
-
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::{verifier, verifier_matches};
 
 use crate::oidc::Identity;
 use crate::{Error, Result, identity, owner, reader, secret_token, token_shaped};
 
-/// How long the browser has to come back from the provider.
 pub const PENDING_SECONDS: i64 = 10 * 60;
 
-/// Keeps a started sign-in: only the state's and the browser binding's SHA-256 verifiers.
 pub fn start(
     db: &Transaction<'_>,
     state: &str,
@@ -34,17 +30,13 @@ pub fn start(
     Ok(())
 }
 
-/// A started sign-in the callback found again.
 #[derive(Debug)]
 pub struct Pending {
     pub code_verifier: String,
     pub nonce: String,
-    /// The reader linking an account, or `None` for a sign-in.
     pub principal: Option<String>,
 }
 
-/// Takes the sign-in `state` names, once. `None` unless it is pending, not expired, and `binding` is the cookie of
-/// the browser that started it; a state refused for any of those reasons is spent all the same.
 pub fn take(db: &Transaction<'_>, state: &str, binding: Option<&str>, now: i64) -> Result<Option<Pending>> {
     let row = db
         .query_row(
@@ -82,12 +74,10 @@ fn linked_reader(db: &Connection, identity: &Identity) -> Result<Option<String>>
         .optional()?)
 }
 
-/// Links `identity` to the reader who started the link. `false` when another reader already has it.
 pub fn link(db: &Transaction<'_>, principal: &str, identity: &Identity, role: &str, now: i64) -> Result<bool> {
     if linked_reader(db, identity)?.is_some_and(|holder| holder != principal) {
         return Ok(false);
     }
-    // One account per provider for each reader: linking another replaces the first.
     db.execute(
         "DELETE FROM reader_oidc_identity WHERE principal_id=? AND issuer=?",
         params![principal, identity.issuer],
@@ -99,8 +89,6 @@ pub fn link(db: &Transaction<'_>, principal: &str, identity: &Identity, role: &s
     Ok(true)
 }
 
-/// The reader `identity` signs in: the one it is linked to, or the one the owner named by its verified email, linked
-/// now. Records this sign-in on the link and sets the reader's permissions from the provider's groups.
 pub fn reader_for(db: &Transaction<'_>, identity: &Identity, role: &str, now: i64) -> Result<Option<String>> {
     let reader = match linked_reader(db, identity)? {
         Some(reader) => Some(reader),
@@ -118,8 +106,6 @@ pub fn reader_for(db: &Transaction<'_>, identity: &Identity, role: &str, now: i6
     Ok(Some(reader))
 }
 
-/// The reader the owner named by `identity`'s verified email, linked to it now; `None` when no reader has that
-/// email, or that reader already has another account at this provider.
 fn email_match(db: &Transaction<'_>, identity: &Identity, role: &str, now: i64) -> Result<Option<String>> {
     let Some(email) = &identity.email else { return Ok(None) };
     let Some(reader) = identity::reader_for_email(db, email)? else {
@@ -143,8 +129,6 @@ fn email_match(db: &Transaction<'_>, identity: &Identity, role: &str, now: i64) 
     Ok(Some(reader))
 }
 
-/// A new reader session for a linked reader. Refused with `oidc_reader_inactive`
-/// for a reader no longer active, and `source_changed` when no library is active.
 pub fn reader_session(db: &Transaction<'_>, principal: &str, now: i64) -> Result<String> {
     let connection = reader::active_connection(db)?.ok_or(Error::Failure("source_changed"))?;
     let active = db
@@ -167,7 +151,6 @@ pub fn reader_session(db: &Transaction<'_>, principal: &str, now: i64) -> Result
     Ok(token)
 }
 
-/// An owner session for someone the provider names an administrator, only once the installation is claimed.
 pub fn owner_session(db: &Transaction<'_>, now: i64) -> Result<Option<String>> {
     if owner::name(db)?.is_none() {
         return Ok(None);
@@ -184,7 +167,6 @@ pub fn owner_session(db: &Transaction<'_>, now: i64) -> Result<Option<String>> {
     Ok(Some(session))
 }
 
-/// When the reader linked an account at `issuer`, and when they last signed in with it.
 pub fn link_of(db: &Connection, principal: &str, issuer: &str) -> Result<Option<(i64, Option<i64>)>> {
     Ok(db
         .query_row(
@@ -195,7 +177,6 @@ pub fn link_of(db: &Connection, principal: &str, issuer: &str) -> Result<Option<
         .optional()?)
 }
 
-/// Unlinks every provider account of the reader.
 pub fn unlink(db: &Transaction<'_>, principal: &str) -> Result<()> {
     db.execute("DELETE FROM reader_oidc_identity WHERE principal_id=?", [principal])?;
     Ok(())

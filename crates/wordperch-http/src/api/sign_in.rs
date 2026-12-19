@@ -1,9 +1,3 @@
-//! How readers sign in, and the owner's sign-in settings: `GET /api/v2/auth/methods`, `GET /api/v2/me/sign-in`,
-//! `DELETE /api/v2/me/sign-in/oidc` and `/api/v2/admin/sign-in` with its password and groups.
-//!
-//! Every change to the settings bumps the client's generation (`identity_changed`), so the cached relying party is
-//! built again and never acts on the old settings.
-
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -22,19 +16,14 @@ use super::support::{body, cookie, error, failure, failure_after_private, privat
 pub(super) const OWNER_COOKIE: &str = "wordperch-owner";
 pub(super) const READER_COOKIE: &str = "wordperch-reader";
 
-/// What the sign-in routes keep between requests: the installation key once read, and the provider's relying party
-/// with its discovery and key caches, rebuilt when the settings change.
 #[derive(Debug, Default)]
 pub(crate) struct Identity {
     pub(super) key: OnceLock<Arc<Aead>>,
     client: Mutex<Option<(OidcSettings, u64, Arc<Client>)>>,
-    /// Bumped by every save or removal, so the next use builds a new client.
     generation: AtomicU64,
 }
 
 impl Api {
-    /// The installation key, which seals and opens secrets, while a library is served; `None` while none is or the
-    /// key file can't be read.
     pub(super) async fn installation_key(&self) -> Option<Arc<Aead>> {
         if !self.serves_library().await {
             return None;
@@ -52,7 +41,6 @@ impl Api {
         }
     }
 
-    /// The provider readers sign in with now, read from the database (or the environment) on every call.
     pub(super) async fn provider(
         self: &Arc<Self>,
         key: Option<Arc<Aead>>,
@@ -82,13 +70,10 @@ impl Api {
         client
     }
 
-    /// After a change to the owner's settings: a new relying party here.
     fn identity_changed(&self) {
         self.identity.generation.fetch_add(1, Ordering::AcqRel);
     }
 
-    /// The reader the reader cookie signs in (renewing the session as a read does, or a reader's script key as its
-    /// reader), `Ok(None)` for nobody.
     pub(super) async fn principal_of(
         self: &Arc<Self>,
         token: Option<String>,
@@ -112,7 +97,6 @@ impl Api {
         .await
     }
 
-    /// A live owner session's owner, from the owner cookie.
     async fn owner_signed_in(self: &Arc<Self>, token: Option<String>) -> wordperch_accounts::Result<bool> {
         self.db(move |store| store.read(|db| owner::for_session(db, token.as_deref(), wordperch_accounts::now())))
             .await
@@ -124,7 +108,6 @@ fn origin(headers: &HeaderMap) -> Option<&str> {
     headers.get(header::ORIGIN).and_then(|v| v.to_str().ok())
 }
 
-/// The owner's session from a browser, else 403 `owner_required`.
 async fn owner(api: &Arc<Api>, headers: &HeaderMap) -> Result<(), Response> {
     match api
         .owner_signed_in(cookie(headers, OWNER_COOKIE).map(str::to_owned))
@@ -136,7 +119,6 @@ async fn owner(api: &Arc<Api>, headers: &HeaderMap) -> Result<(), Response> {
     }
 }
 
-/// An owner's change from a browser: a trusted origin, then a live owner session.
 async fn source_owner(api: &Arc<Api>, headers: &HeaderMap) -> Result<(), Response> {
     if !api.trusted(origin(headers)) {
         return Err(error(StatusCode::FORBIDDEN, "untrusted_origin"));
@@ -144,7 +126,6 @@ async fn source_owner(api: &Arc<Api>, headers: &HeaderMap) -> Result<(), Respons
     owner(api, headers).await
 }
 
-/// The owner's setup page, as every admin sign-in route answers.
 async fn setup(api: &Arc<Api>, key: Option<Arc<Aead>>) -> Response {
     let reader = api.clone();
     let page = api
@@ -153,7 +134,6 @@ async fn setup(api: &Arc<Api>, key: Option<Arc<Aead>>) -> Response {
     page.map_or_else(|e| failure(&e), |page| private_json(StatusCode::OK, &page))
 }
 
-/// The reader the cookie signs in for the `/me/sign-in` routes, or the refusal.
 async fn signed_in_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String, Response> {
     if !api.serves_library().await {
         return Err(failure(&Error::Failure("reader_unavailable")));
@@ -166,7 +146,6 @@ async fn signed_in_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String,
     }
 }
 
-/// `GET /api/v2/auth/methods`: the ways the sign-in screen offers, private before they are read.
 pub(super) async fn methods(api: &Arc<Api>) -> Response {
     let key = api.installation_key().await;
     let reader = api.clone();
@@ -186,7 +165,6 @@ pub(super) async fn methods(api: &Arc<Api>) -> Response {
     )
 }
 
-/// `GET /api/v2/me/sign-in`: how the signed-in reader can sign in.
 pub(super) async fn mine(api: &Arc<Api>, request: Request) -> Response {
     let principal = match signed_in_reader(api, request.headers()).await {
         Err(refused) => return refused,
@@ -214,7 +192,6 @@ pub(super) async fn mine(api: &Arc<Api>, request: Request) -> Response {
     answer.map_or_else(|e| failure(&e), |body| private_json(StatusCode::OK, &body))
 }
 
-/// `DELETE /api/v2/me/sign-in/oidc`: the reader unlinks their provider account.
 pub(super) async fn unlink(api: &Arc<Api>, request: Request) -> Response {
     if !api.trusted(origin(request.headers())) {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
@@ -236,7 +213,6 @@ pub(super) async fn unlink(api: &Arc<Api>, request: Request) -> Response {
     }
 }
 
-/// `GET /api/v2/admin/sign-in`.
 pub(super) async fn admin(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = owner(api, request.headers()).await {
         return refused;
@@ -245,13 +221,11 @@ pub(super) async fn admin(api: &Arc<Api>, request: Request) -> Response {
     setup(api, key).await
 }
 
-/// A request body read into `T`, or its refusal.
 async fn input<T: serde::de::DeserializeOwned>(request: Request, maximum: usize, code: &str) -> Result<T, Response> {
     let bytes = body(request, maximum).await?;
     serde_json::from_str(text(&bytes)?).map_err(|_| error(StatusCode::BAD_REQUEST, code))
 }
 
-/// `PUT /api/v2/admin/sign-in`: the owner's provider, checked with the provider before it is kept.
 pub(super) async fn save(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;
@@ -278,7 +252,6 @@ pub(super) async fn save(api: &Arc<Api>, request: Request) -> Response {
         }
         Err(e) => return failure(&e),
     };
-    // The provider must answer for this issuer before anyone relies on it.
     if let Err(refused) = Client::new(checked.settings.clone()).check().await {
         return error(StatusCode::UNPROCESSABLE_ENTITY, refused.0);
     }
@@ -304,7 +277,6 @@ pub(super) async fn save(api: &Arc<Api>, request: Request) -> Response {
     setup(api, key).await
 }
 
-/// `DELETE /api/v2/admin/sign-in`.
 pub(super) async fn remove(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;
@@ -323,7 +295,6 @@ pub(super) async fn remove(api: &Arc<Api>, request: Request) -> Response {
     setup(api, key).await
 }
 
-/// `PUT /api/v2/admin/sign-in/password`.
 pub(super) async fn password(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;
@@ -349,7 +320,6 @@ pub(super) async fn password(api: &Arc<Api>, request: Request) -> Response {
     setup(api, key).await
 }
 
-/// `PUT /api/v2/admin/sign-in/groups`.
 pub(super) async fn groups(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;

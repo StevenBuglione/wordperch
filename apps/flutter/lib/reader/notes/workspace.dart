@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../components.dart';
 
-/// Keep the same detail subtree when rotation adds or removes the list.
 class NoteWorkspace extends StatelessWidget {
   const NoteWorkspace({
     required this.single,
@@ -79,9 +79,8 @@ class NoteWorkspace extends StatelessWidget {
                                       padding: const EdgeInsets.all(12),
                                       decoration: pane(
                                         radius: 20,
-                                        fill: Tones.of(
-                                          context,
-                                        ).ink.withValues(alpha: .05),
+                                        fill: Tones.of(context).ink
+                                            .withValues(alpha: .05),
                                       ),
                                       child: browse,
                                     ),

@@ -1,13 +1,3 @@
-//! Home's curated rows for one reader (#99): plain rules over their own library and history, and the household
-//! edition's themed rows narrowed to what they may open and haven't read.
-//!
-//! - Each row needs [`MIN_BOOKS`] books or it's left out, holds at most [`MAX_BOOKS`], and a book appears in one row.
-//! - At most [`MAX_ROWS`]: Next in your series, Unread from authors you finish, Short reads for tonight, Back on your
-//!   shelf, Because you read, and the edition's themed rows. When there are more, a pinned or leading theme and the
-//!   reader's own shelf come first.
-//! - The choice and order hold for the whole day, from the reader and the date: Home doesn't shuffle on every open.
-//! - A themed row puts the books nearest the reader's taste first: the genres of the books they finished.
-
 use std::collections::{HashMap, HashSet};
 
 use sha2::{Digest as _, Sha256};
@@ -17,13 +7,10 @@ use super::date::Date;
 pub const MIN_BOOKS: usize = 3;
 pub const MAX_BOOKS: usize = 12;
 pub const MAX_ROWS: usize = 5;
-/// A short read takes under this long at the reader's Reading speed.
 const SHORT_MINUTES: i64 = 120;
-/// A started book untouched this long is back on the shelf.
 const STALE_SECONDS: i64 = 183 * 24 * 3600;
 pub const DEFAULT_WPM: i64 = 250;
 
-/// A book the reader may open, as the rules see it. `genres` holds the library's genres and tags.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Book {
     pub id: String,
@@ -34,12 +21,9 @@ pub struct Book {
     pub writers: Vec<String>,
     pub genres: Vec<String>,
     pub title: String,
-    /// Its number in the series, when the library gives one: the series' order, and its gaps (#136).
     pub number: Option<f64>,
 }
 
-/// What the reader has done (`History`): `finished` and `started` books in insertion order, `touched` each started
-/// book's last reading in epoch seconds, and `taken` books Home already shows elsewhere.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct History {
     pub finished: Vec<String>,
@@ -49,7 +33,6 @@ pub struct History {
     pub last_finished: Option<String>,
 }
 
-/// A themed row of the household edition: its theme and the books it offers, in the edition's order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Theme {
     pub theme: String,
@@ -61,7 +44,6 @@ pub struct Theme {
     pub pinned: bool,
 }
 
-/// One row. Themed rows all have the id `season`, so Settings turns them off together; `theme` tells them apart.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
     pub id: &'static str,
@@ -71,7 +53,6 @@ pub struct Row {
     pub theme: Option<String>,
     pub accent: Option<String>,
     pub lead: bool,
-    /// A line under a book, by its ID: what reading on to it skips, "Book 4 isn't in your library" (#136).
     pub notes: Vec<(String, String)>,
 }
 
@@ -90,7 +71,6 @@ impl Row {
     }
 }
 
-/// A well-mixed sort key (`HomeShelves.key`): the first eight bytes of the text's SHA-256, as a signed number.
 pub fn key(text: &str) -> i64 {
     let digest = Sha256::digest(text.as_bytes());
     let mut first = [0_u8; 8];
@@ -98,8 +78,6 @@ pub fn key(text: &str) -> i64 {
     i64::from_be_bytes(first)
 }
 
-/// `SeriesVolumes.missing`: the whole numbers from 1 up to the highest volume owned that no owned book carries;
-/// empty when the numbering can't be a run of volumes.
 #[expect(clippy::cast_possible_truncation, reason = "a saturating Double.toInt")]
 fn missing(owned: &[Option<f64>]) -> Vec<i32> {
     let numbers: Vec<f64> = owned
@@ -121,7 +99,6 @@ fn missing(owned: &[Option<f64>]) -> Vec<i32> {
     if gaps.len() > 100 { Vec::new() } else { gaps }
 }
 
-/// `SeriesVolumes.skipped` then `skippedText`: the whole volumes between two books the reader doesn't have.
 fn skipped_text(from: Option<f64>, to: Option<f64>, missing: &[i32]) -> Option<String> {
     let (from, to) = (from?, to?);
     if to <= from {
@@ -149,7 +126,6 @@ fn skipped_text(from: Option<f64>, to: Option<f64>, missing: &[i32]) -> Option<S
     ))
 }
 
-/// What one reader's rows are worked out from.
 #[derive(Debug)]
 pub struct Ask<'a> {
     pub reader: &'a str,
@@ -159,14 +135,12 @@ pub struct Ask<'a> {
     pub books: &'a [Book],
     pub history: &'a History,
     pub themes: &'a [Theme],
-    /// Whether Next in your series says which volumes it skips; off when the reader hides missing volumes (#136).
     pub missing_notes: bool,
 }
 
 struct Rules<'a> {
     ask: &'a Ask<'a>,
     by_id: HashMap<&'a str, &'a Book>,
-    /// Series of more than one book, in order of first appearance, each in its own order.
     by_series: Vec<(&'a str, Vec<&'a Book>)>,
     used: HashSet<String>,
     finished: HashSet<&'a str>,
@@ -184,7 +158,6 @@ impl<'a> Rules<'a> {
             }
         }
         for (_, list) in &mut by_series {
-            // `compareBy({ it.number == null }, { it.number }, { it.position })`, with `Double.compareTo`.
             list.sort_by(|a, b| {
                 let numbers = match (a.number, b.number) {
                     (Some(x), Some(y)) => x.total_cmp(&y),
@@ -226,7 +199,6 @@ impl<'a> Rules<'a> {
         !self.finished.contains(b.id.as_str()) && !self.started.contains(b.id.as_str()) && !self.used.contains(&b.id)
     }
 
-    /// A book that opens what the reader hasn't begun: a single book, or the first of a series they haven't started.
     fn opening(&self, b: &Book) -> bool {
         let Some(series) = self.series_of(&b.series) else {
             return true;
@@ -250,7 +222,6 @@ impl<'a> Rules<'a> {
         Some(kept)
     }
 
-    /// The same reader on the same day gets the same picks in the same order.
     fn daily(&self, ids: Vec<String>) -> Vec<String> {
         let mut keyed: Vec<(String, i64)> = ids
             .into_iter()
@@ -435,7 +406,6 @@ impl<'a> Rules<'a> {
     }
 }
 
-/// One claim on a place among the rows.
 enum Claim<'t> {
     Theme(&'t Theme),
     Shelf,
@@ -445,10 +415,8 @@ enum Claim<'t> {
     Short,
 }
 
-/// The reader's rows (`HomeShelves.curate`), in the order Home shows them.
 pub fn curate(ask: &Ask<'_>) -> Vec<Row> {
     let mut rules = Rules::new(ask);
-    // In order of claim: when there are more rows than room, or two rows want one book, the earlier one wins.
     let first: Vec<&Theme> = ask.themes.iter().filter(|t| t.pinned || t.lead).collect();
     let mut claims: Vec<Claim<'_>> = first.iter().map(|t| Claim::Theme(t)).collect();
     claims.extend([Claim::Shelf, Claim::Series, Claim::Authors, Claim::Because]);
@@ -487,7 +455,6 @@ pub fn curate(ask: &Ask<'_>) -> Vec<Row> {
 mod tests {
     use super::*;
 
-    /// `ByteBuffer.wrap(sha256).long`: the digest's first eight bytes, big-endian and signed.
     #[test]
     fn keys_are_javas() {
         assert_eq!(key("r|2026-12-18|b"), -5_890_693_061_697_355_029);

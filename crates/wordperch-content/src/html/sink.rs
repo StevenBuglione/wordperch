@@ -1,5 +1,3 @@
-//! The tree html5ever builds: an arena of nodes, the way jsoup links them.
-
 use std::borrow::Cow;
 use std::cell::{Cell, Ref, RefCell};
 
@@ -11,28 +9,22 @@ use super::Namespace;
 
 pub type NodeId = usize;
 
-/// What a node is.
 #[derive(Debug)]
 pub enum Kind {
     Document,
     Element {
-        /// jsoup's `normalName()`: the tag name in lower case.
         name: String,
         namespace: Namespace,
-        /// Keys as jsoup writes them (`xlink:href` for a prefixed one), values as decoded.
         attrs: Vec<(String, String)>,
         integration_point: bool,
     },
-    /// A text node; `data` when jsoup makes it a `DataNode` (the text of `script`, `style` and the like).
     Text {
         text: String,
         data: bool,
     },
-    /// A comment, doctype or processing instruction: a sibling, but never text.
     Other,
 }
 
-/// One node of the tree.
 #[derive(Debug)]
 pub struct Node {
     pub parent: Option<NodeId>,
@@ -42,22 +34,18 @@ pub struct Node {
 }
 
 impl Node {
-    /// A jsoup `TextNode` (not a `DataNode`).
     pub fn is_text(&self) -> bool {
         matches!(self.kind, Kind::Text { data: false, .. })
     }
 
-    /// An element (not the document).
     pub fn is_element_node(&self) -> bool {
         matches!(self.kind, Kind::Element { .. })
     }
 
-    /// An HTML element named `local`.
     pub fn is_html_named(&self, local: &str) -> bool {
         matches!(&self.kind, Kind::Element { name, namespace: Namespace::Html, .. } if name == local)
     }
 
-    /// The text of a text node (data or not).
     pub fn text(&self) -> Option<&str> {
         match &self.kind {
             Kind::Text { text, .. } => Some(text),
@@ -75,7 +63,6 @@ fn namespace_of(name: &QualName) -> Namespace {
     }
 }
 
-/// jsoup's `Tag.Data` tags: their text is a `DataNode`.
 fn is_data(kind: &Kind) -> bool {
     match kind {
         Kind::Element {
@@ -102,7 +89,6 @@ fn attribute_key(attribute: &Attribute) -> String {
     }
 }
 
-/// Where an appended run of text landed: the text node, and the byte range of the run in its text.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Appended {
     pub node: NodeId,
@@ -110,23 +96,17 @@ pub(super) struct Appended {
     pub end: usize,
 }
 
-/// The insertion modes after `</body>` and after `</html>`, where jsoup sends whitespace elsewhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum After {
     Body,
     Html,
 }
 
-/// The tree sink: nodes in a `RefCell` because html5ever's `TreeSink` takes `&self`.
 #[derive(Debug)]
 pub(super) struct Sink {
     nodes: RefCell<Vec<Node>>,
-    /// Every run of text appended, in order.
     pub appended: RefCell<Vec<Appended>>,
-    /// Each "unexpected token" parse error: in which of the after modes it came (if one), and how many runs of text
-    /// had been appended by then.
     pub unexpected: RefCell<Vec<(Option<After>, usize)>>,
-    /// The element made last.
     pub last_element: Cell<NodeId>,
 }
 
@@ -168,7 +148,6 @@ impl Sink {
         }
     }
 
-    /// Adds text to `merge_with` when that is a text node, else makes a new text node for `parent`.
     fn text_into(&self, parent: NodeId, merge_with: Option<NodeId>, text: &str) -> Option<NodeId> {
         let mut nodes = self.nodes.borrow_mut();
         if let Some(previous) = merge_with
@@ -202,9 +181,6 @@ impl Sink {
         Some(node)
     }
 
-    /// Takes the given runs of text out of the nodes they went to and appends them, in order, to `to`, as jsoup
-    /// puts whitespace after `</body>` in the `html` element and after `</html>` in the document. A text node left
-    /// empty goes too.
     pub(super) fn move_text(&self, runs: &[Appended], to: NodeId) {
         let mut moved = Vec::with_capacity(runs.len());
         {
@@ -226,7 +202,6 @@ impl Sink {
         }
     }
 
-    /// The `html` element, if the document has one.
     pub(super) fn html_element(&self) -> Option<NodeId> {
         let nodes = self.nodes.borrow();
         nodes[0]
@@ -247,7 +222,6 @@ impl TreeSink for Sink {
     }
 
     fn parse_error(&self, msg: Cow<'static, str>) {
-        // "Unexpected token" (with `exact_errors`, naming the mode), and the end tags ignored for want of a body.
         if msg.starts_with("Unexpected token") || msg.ends_with("with no <body> in scope") {
             let after = if msg.ends_with(" in insertion mode AfterBody") {
                 Some(After::Body)
@@ -320,7 +294,6 @@ impl TreeSink for Sink {
     }
 
     fn get_template_contents(&self, target: &NodeId) -> NodeId {
-        // jsoup keeps a template's contents as its children.
         *target
     }
 

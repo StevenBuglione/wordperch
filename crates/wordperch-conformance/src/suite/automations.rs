@@ -1,14 +1,3 @@
-//! Readers' automations (#267, S5): adding, changing, testing and retrying them, and the round that sends readers'
-//! events to a signed webhook, to Readwise and into a Markdown file per book. The webhook and Readwise are the
-//! stand-ins of `tests/integration/receivers.py`; each server writes Markdown under its own export folder.
-//!
-//! What a stand-in received is recorded as an exchange of its own and compared like any reply. Only what a server
-//! picks at random is left out, each after it was checked:
-//! - a webhook's signature, verified with the secret that server handed out, and its timestamp, checked to be the
-//!   time it was sent: both recorded as whether they hold;
-//! - the secret itself, which the comparison masks in the reply (`secret`);
-//! - a Markdown file's `updated:` line, the time the round wrote it, written `updated: <time>`.
-
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -49,8 +38,6 @@ fn create(cx: &Context<'_>, body: &Value) -> anyhow::Result<Reply> {
     send(cx, Method::POST, cx.reader(), AUTOMATIONS, body)
 }
 
-/// A new automation's ID and, for a webhook, its secret. Each is made in a second of its own: the list orders
-/// automations made in the same second by their random IDs.
 fn made(cx: &Context<'_>, body: &Value) -> anyhow::Result<(String, Option<String>)> {
     next_second();
     let reply = create(cx, body)?.expect(201)?;
@@ -86,7 +73,6 @@ fn hmac_hex(secret: &str, timestamp: &str, body: &[u8]) -> String {
     })
 }
 
-/// What a webhook received, its signature checked with `secret`.
 fn observe_webhook(cx: &Context<'_>, request: &Received, secret: &str) -> anyhow::Result<Value> {
     let body: Value = serde_json::from_slice(&request.body).context("the webhook's body isn't JSON")?;
     let timestamp = request.header("x-wordperch-timestamp").unwrap_or_default();
@@ -126,7 +112,6 @@ fn observe_readwise(cx: &Context<'_>, request: &Received) -> anyhow::Result<()> 
     Ok(())
 }
 
-/// Every file under the server's export folder, by its path there, with the time it was written left out.
 fn observe_exports(cx: &Context<'_>, label: &str) -> anyhow::Result<()> {
     let Some(root) = &cx.server.exports else {
         return Ok(());
@@ -166,7 +151,6 @@ fn walk(root: &Path, dir: &Path, files: &mut serde_json::Map<String, Value>) -> 
     Ok(())
 }
 
-/// What an automation is refused with, rule by rule, and which address checks wait for a send.
 fn refusals(cx: &Context<'_>, stand: &Stand) -> anyhow::Result<()> {
     refused(
         &send(cx, Method::POST, As::Nobody, AUTOMATIONS, &json!({}))?,
@@ -230,7 +214,6 @@ fn refusals(cx: &Context<'_>, stand: &Stand) -> anyhow::Result<()> {
     body_refusals(cx, cx.reader(), &Method::PATCH, &unknown, 1_000, "invalid_automation")
 }
 
-/// Each target's test, and the reader's own changes.
 fn setup(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(stand) = stand(cx)? else {
         return Ok(());
@@ -255,7 +238,6 @@ fn setup(cx: &Context<'_>) -> anyhow::Result<()> {
     observe_readwise(cx, &stand.wait("/api/v2/auth/", 1, 20)?[0])?;
     test(cx, &folder)?;
     observe_exports(cx, "after the test")?;
-    // Failures a test reports: a refused answer, one to try again, and an address no send may reach.
     stand.answer("/hook/settings", 500, "", 1)?;
     test(cx, &hook)?;
     stand.answer("/hook/settings", 410, "", 1)?;
@@ -307,7 +289,6 @@ fn changes(cx: &Context<'_>, id: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Twenty automations at most.
 fn limit(cx: &Context<'_>) -> anyhow::Result<()> {
     let listed = cx.client.get(cx.reader(), AUTOMATIONS)?.expect(200)?;
     let have = listed.json()?["automations"].as_array().map_or(0, Vec::len);
@@ -326,8 +307,6 @@ fn limit(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The reader keeps a note and a highlight; each automation sends what it takes, in order, and a refused send is
-/// tried again once the reader asks.
 fn delivery(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(stand) = stand(cx)? else {
         return Ok(());
@@ -357,7 +336,6 @@ fn delivery(cx: &Context<'_>) -> anyhow::Result<()> {
         let reply = send(cx, Method::POST, cx.reader(), &notes, &note)?.expect(201)?;
         kept.push(text(reply.json()?, "id")?);
     }
-    // The webhook's first answer is a 404: that send fails, and the next waits for the reader.
     let refused_once = stand.wait("/hook/round", 2, 30)?;
     observe_webhook(cx, &refused_once[0], &secret)?;
     observe_webhook(cx, &refused_once[1], &secret)?;
@@ -391,7 +369,6 @@ fn delivery(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A round records what it sent just after sending it.
 fn settle() {
     std::thread::sleep(std::time::Duration::from_millis(1_000));
 }

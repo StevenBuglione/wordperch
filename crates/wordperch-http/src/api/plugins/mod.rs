@@ -1,17 +1,3 @@
-//! The WebAssembly plugin host (M9, #269), and every route that reaches it.
-//!
-//! The host is built at start, once the database is migrated, from the plugins folder (`WORDPERCH_PLUGINS_DIR`, else
-//! `plugins` in the state folder), reconciled and then watched, with the owner's registries and the server's books
-//! ([`library::Books`]) beside it.
-//!
-//! The routes: Admin's plugins ([`admin`]) and registries, and readers' choices ([`registries`]); plugins' endpoints
-//! ([`endpoints`]); views and their actions ([`views`]); metadata suggestions ([`suggestions`]); and the reading
-//! providers plugins add ([`providers`], `GET /providers`). Each has fixed refusals, private headers and their order,
-//! and resolves its callers the same way: a script's key in `Authorization` is refused before any route
-//! (`script_keys`, as everywhere: no key may call a plugin route), a reader's key in the reader cookie acts as its
-//! reader ([`cookie_reader`]), and a borrowed book opens through the lender's access. When the host can't be built
-//! every plugin route answers an empty 404.
-
 mod admin;
 mod endpoints;
 pub(super) mod library;
@@ -41,11 +27,9 @@ use super::support::{cookie, error, internal, is_json};
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
 
-/// The host and what the routes use beside it, once built. A failed build is tried again by the next caller.
 #[derive(Debug, Default)]
 pub(super) struct Held(tokio::sync::OnceCell<Plugins>);
 
-/// The running host, the owner's registries over the same database, and the books plugins reach.
 #[derive(Debug, Clone)]
 pub(super) struct Plugins {
     host: Host,
@@ -54,7 +38,6 @@ pub(super) struct Plugins {
 }
 
 impl Api {
-    /// The plugin host, built on first use; `None` when it can't be built yet (the reason is logged).
     pub(super) async fn plugin_host(self: &Arc<Self>) -> Option<Host> {
         self.running_plugins().await.map(|plugins| plugins.host)
     }
@@ -69,8 +52,6 @@ impl Api {
         }
     }
 
-    /// Stops every plugin and the folder's watch, when the server stops. At most ten
-    /// seconds: a plugin still running then is dropped with the process.
     pub(crate) async fn close_plugins(&self) {
         if let Some(plugins) = self.plugins.0.get()
             && tokio::time::timeout(Duration::from_secs(10), plugins.host.close())
@@ -94,7 +75,6 @@ async fn build(api: &Arc<Api>) -> Result<Plugins, String> {
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
-    // A plugin that fails to load is listed with its problem; the host runs the others.
     if let Err(why) = host.reconcile().await {
         tracing::warn!("the plugins folder could not be read: {why}");
     }
@@ -106,17 +86,6 @@ async fn build(api: &Arc<Api>) -> Result<Plugins, String> {
     })
 }
 
-/// `wordperch plugins install <file> --grant <permissions>`, run while the server is stopped (the Preview's release
-/// command runs it between stopping the old build and starting the new one): places a WebAssembly package in the
-/// plugins folder and grants it exactly `grants`, as the owner's upload and approval would. A package already there
-/// with the same digest and grants is left alone, so a plugin the owner turned off stays off; an upgrade keeps the
-/// owner's grants, so it is approved only when they differ. A JVM plugin of the same id stays in the folder for a
-/// rollback.
-///
-/// # Errors
-///
-/// The database or folder can't be opened, the package isn't one this host runs, or `grants` aren't exactly the
-/// permissions it requests.
 pub async fn install_stopped(config: &super::ApiConfig, bytes: Vec<u8>, grants: &[String]) -> Result<String, String> {
     let store = wordperch_store::Store::open(config.state.join(wordperch_store::DATABASE_FILE))
         .map_err(|e| format!("the database: {e}"))?;
@@ -168,7 +137,6 @@ async fn place(
     host.approve(&id, grants).await
 }
 
-/// Builds the host at start, so plugins' schedules run from the start.
 pub(super) fn start(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
@@ -176,7 +144,6 @@ pub(super) fn start(api: &Arc<Api>) {
     });
 }
 
-/// A plugin route, with its path parameters.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     List,
@@ -193,7 +160,6 @@ pub(super) enum Route {
     InstallFrom(String),
     Mine,
     Choose(String),
-    /// `/plugins/{id}/api/{path...}`: the path's segments, decoded.
     Endpoint(String, Vec<String>),
     Views,
     Act(String, String),
@@ -201,7 +167,6 @@ pub(super) enum Route {
     Providers,
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if let Some(rest) = local.strip_prefix("plugins/") {
         return endpoint_route(method, rest);
@@ -272,8 +237,6 @@ fn registry_route(method: &Method, rest: &str) -> Option<Route> {
     })
 }
 
-/// `{id}/api/{path...}` for the four methods plugins' endpoints take. The tail drops empty segments, and an empty
-/// tail matches none.
 fn endpoint_route(method: &Method, rest: &str) -> Option<Route> {
     if ![Method::GET, Method::POST, Method::PUT, Method::DELETE].contains(method) {
         return None;
@@ -293,7 +256,6 @@ fn endpoint_route(method: &Method, rest: &str) -> Option<Route> {
 
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let Some(plugins) = api.running_plugins().await else {
-        // A host that can't be built runs no plugin, and has no such route.
         return Ok(axum::response::IntoResponse::into_response(StatusCode::NOT_FOUND));
     };
     let (parts, body) = request.into_parts();
@@ -319,22 +281,16 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Suggestions(book) => suggestions::serve(api, &plugins, &call.parts, book).await,
         Route::Providers => providers::serve(api, &plugins, &call.parts).await,
     };
-    // A reply is private only once it is made; a failure before that isn't.
     Ok(finish(Private::After, result))
 }
 
-/// Who a plugin request comes from.
 #[derive(Clone)]
 pub(super) enum Who {
     Owner,
-    /// A reader, or the reader a paired TV acts for (D4).
-    Reader {
-        reader: Box<Reader>,
-    },
+    Reader { reader: Box<Reader> },
 }
 
 impl Who {
-    /// The caller as the host keys instances and requests: a TV acts as its reader.
     fn plugin(&self) -> wordperch_plugins::Caller {
         match self {
             Self::Owner => wordperch_plugins::Caller::Owner,
@@ -349,7 +305,6 @@ impl Who {
         }
     }
 
-    /// Which plugins may serve this caller (`registries.gate(caller)`).
     async fn gate(&self, plugins: &Plugins) -> Result<wordperch_plugins::registry::Gate, Stop> {
         let registries = plugins.registries.clone();
         let (owner, reader) = (matches!(self, Self::Owner), self.reader().map(str::to_owned));
@@ -357,8 +312,6 @@ impl Who {
     }
 }
 
-/// The caller: the owner cookie's owner, else a reader's session (or a reader's key in the cookie) or a TV's;
-/// nobody gets 401 `sign_in_required`, as does any caller while no library is served.
 pub(super) async fn caller(api: &Arc<Api>, parts: &Parts) -> Result<Who, Stop> {
     if owner_signed_in(api, parts).await? {
         return Ok(Who::Owner);
@@ -371,7 +324,6 @@ pub(super) async fn caller(api: &Arc<Api>, parts: &Parts) -> Result<Who, Stop> {
     if !api.serves_library().await {
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     }
-    // A reader's own session (or key) comes first; a TV acts for its reader (D4).
     let reader = match token {
         Some(token) => cookie_reader(api, Some(token)).await?,
         None => super::catalog::reader(api, tv, true).await?,
@@ -381,8 +333,6 @@ pub(super) async fn caller(api: &Arc<Api>, parts: &Parts) -> Result<Who, Stop> {
     })
 }
 
-/// The reader cookie, for the routes that take a reader's own cookie only: the library must
-/// be served (503 `reader_unavailable`).
 async fn reader_token(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop> {
     if api.serves_library().await {
         Ok(cookie(&parts.headers, READER_COOKIE).map(str::to_owned))
@@ -391,8 +341,6 @@ async fn reader_token(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, S
     }
 }
 
-/// The reader a reader cookie names: the reader's session, or a reader's script key in the cookie acting as its
-/// reader.
 async fn cookie_reader(api: &Arc<Api>, token: Option<String>) -> Result<Reader, Stop> {
     super::catalog::reader(api, token, false).await
 }
@@ -405,7 +353,6 @@ async fn owner_signed_in(api: &Arc<Api>, parts: &Parts) -> Result<bool, Stop> {
         .is_some())
 }
 
-/// The owner cookie, else 403 `owner_required`.
 async fn owner_only(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if owner_signed_in(api, parts).await? {
         Ok(())
@@ -414,8 +361,6 @@ async fn owner_only(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     }
 }
 
-/// An owner's change from a browser: a trusted Origin, then the owner cookie. An owner's bearer key never gets
-/// here: no key may call a plugin route (`script_keys`).
 async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -423,13 +368,10 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     owner_only(api, parts).await
 }
 
-/// A change from a browser: a trusted Origin, else 403 `untrusted_origin`.
 fn trusted_mutation(api: &Api, parts: &Parts) -> Result<(), Stop> {
     if trusted(api, parts) { Ok(()) } else { Err(untrusted()) }
 }
 
-/// A request body in full: JSON only (415 `expected_json`), at most `maximum` bytes (413), UTF-8 (else a plain-text
-/// 500 with the decoder's message), then read strictly (no unknown keys, nothing missing), else 400 with `code`.
 async fn source_request<T: DeserializeOwned>(call: &mut Call, code: &str, maximum: usize) -> Result<T, Stop> {
     let text = source_text(call, maximum).await?;
     serde_json::from_str(&text).map_err(|_| Stop::Reply(error(StatusCode::BAD_REQUEST, code)))
@@ -449,7 +391,6 @@ async fn source_text(call: &mut Call, maximum: usize) -> Result<String, Stop> {
     })
 }
 
-/// Runs registry or host work that reads or writes the database on a blocking thread.
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, wordperch_plugins::registry::Error> + Send + 'static,
 ) -> Result<T, Stop> {
@@ -509,7 +450,6 @@ mod tests {
         ] {
             assert_eq!(parsed(&method, local), None, "{local}");
         }
-        // Local models are retired (#271): `/providers` is always Rust's.
         assert!(matches!(route(&Method::GET, "providers"), Some(Route::Providers)));
     }
 }

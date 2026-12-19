@@ -1,5 +1,3 @@
-//! Invitations that admit a new reader.
-
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::Serialize;
 use wordperch_crypto::tokens::verifier;
@@ -7,11 +5,9 @@ use wordperch_crypto::tokens::verifier;
 use crate::{Error, Result};
 
 const LIFETIME: i64 = 60 * 60;
-/// How long an expired invitation is kept, so its reader hears that it expired.
 const EXPIRED_KEPT: i64 = 7 * 24 * 60 * 60;
 const OUTSTANDING: i64 = 20;
 
-/// `ReaderInvitation`.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Invitation {
@@ -19,7 +15,6 @@ pub struct Invitation {
     pub expires_at: i64,
 }
 
-/// The owner invites the Kavita account `name`.
 pub fn invite(
     tx: &Transaction<'_>,
     owner_session: Option<&str>,
@@ -53,7 +48,6 @@ pub fn invite(
     Ok(Invitation { code, expires_at })
 }
 
-/// Uses up the invitation `code` for the account `name`; false when it doesn't admit them.
 pub fn consume(tx: &Transaction<'_>, code: &str, connection: &str, name: &str, now: i64) -> Result<bool> {
     Ok(tx.execute(
         "DELETE FROM reader_invitation WHERE token_verifier=? AND connection_id=? AND upstream_name=? AND expires_at>?",
@@ -61,7 +55,6 @@ pub fn consume(tx: &Transaction<'_>, code: &str, connection: &str, name: &str, n
     )? == 1)
 }
 
-/// Why `code` didn't admit a reader.
 pub fn refusal(db: &Connection, code: &str, connection: &str, now: i64) -> Result<&'static str> {
     let expires: Option<i64> = db
         .query_row(

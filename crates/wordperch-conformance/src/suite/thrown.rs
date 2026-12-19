@@ -1,14 +1,3 @@
-//! Where the server answers with an exception no handler takes (#270, decision D5): the bare 500 with the
-//! exception's message as plain text, for stored state that doesn't read and for an owner's change no readers' route
-//! can be built from.
-//!
-//! `tests/integration/serve.py` seeds the state (`thrown_rows`, ids `5ef03d00-`): a reply kept for an operation that
-//! is a list, not an object, and an archived conversation whose message names its provider with a long list. Each
-//! reply is pinned to its bytes: the JSON reader's `JsonDecodingException` message, or a failed `require`'s.
-//!
-//! None of these replies is one the contract declares, so they are compared but not judged
-//! ([`crate::client::Client::thrown`]).
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -17,9 +6,7 @@ use super::{Context, Scenario};
 use crate::client::{As, Payload, Reply, fnv};
 
 const SETTINGS: &str = "/api/v2/admin/settings";
-/// The conversation whose one message names its provider with a list.
 const UNREADABLE_PROVIDER: &str = "5ef03d00-0000-4000-8000-000000000002";
-/// A free model readers' OpenCode can't run: OpenRouter's own router (building its route fails `require(…) { "model" }`).
 const ROUTER: &str = "openrouter/auto:free";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -35,7 +22,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The bare 500 with `message`, as the server writes an exception's.
 pub(super) fn thrown(reply: &Reply, message: &str) -> anyhow::Result<()> {
     ensure!(
         reply.status == 500,
@@ -69,7 +55,6 @@ fn unreadable(cx: &Context<'_>) -> anyhow::Result<()> {
         "Unexpected JSON token at offset 0: Expected start of the object '{', but had '[' instead at path: $\n\
          JSON input: [\"kept\"]",
     )?;
-    // Past 200 characters the message shows 30 on either side of where reading stopped.
     let target = format!("/api/v2/me/ai/threads/{UNREADABLE_PROVIDER}");
     let thread = cx.client.thrown(Method::GET, cx.reader(), &target, Payload::None)?;
     thrown(
@@ -79,8 +64,6 @@ fn unreadable(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
-/// The server writes the change, then answers the exception building readers' routes from it throws; the change
-/// stays written.
 fn unbuildable_route(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let before = cx.client.get(As::Cookie(&owner), SETTINGS)?.expect(200)?;
@@ -98,7 +81,6 @@ fn unbuildable_route(cx: &Context<'_>) -> anyhow::Result<()> {
         "{}",
         written.json()?
     );
-    // As it was, the change answers as usual.
     let body = json!({"readerOpenCode": {"on": kept["on"], "freeModel": model}});
     let restored = cx.client.put(As::Cookie(&owner), SETTINGS, &body)?.expect(200)?;
     ensure!(restored.json()?["readerOpenCode"] == kept, "{}", restored.json()?);

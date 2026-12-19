@@ -1,7 +1,5 @@
 import 'text_anchor.dart';
 
-/// A TV only receives this quotation for this navigation. A different passage
-/// or offset must never silently move the highlight to a similar sentence.
 class ReaderCitation {
   const ReaderCitation(this.book, this.anchor, this.quote, {this.end});
   final String book, anchor, quote;

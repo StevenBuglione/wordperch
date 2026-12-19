@@ -1,21 +1,3 @@
-//! Alerts while WordPerch is closed (#267, S4): devices register with their own keys, a test alert reaches the
-//! device's push service or the owner's relay, and the push round tells each device what is new in its reader's
-//! Inbox. Every push service and the relay are the stand-ins of `tests/integration/receivers.py`.
-//!
-//! What a stand-in received is recorded as an exchange of its own ([`crate::client::Client::observe`]) and compared
-//! like any reply. Only what a server picks at random is left out, each after it was checked:
-//! - a Web Push body's salt and the server's one-time key, and the ECDSA signature: the body is opened with the
-//!   device's keys and the signature verified with the key the header names, and only the record size, the body's
-//!   length and the opened message are recorded;
-//! - the VAPID key: recorded as whether it is the server's (`GET /me/push/config`), which both servers of a
-//!   comparison share, as the prepared install made it once;
-//! - what follows from the clock: a `Topic` or relay `collapse` is recorded as whether it is the topic of the
-//!   message's ID, a test message's ID `test-<at>` and a count's `inbox-<at>` as written that way, and the token's
-//!   expiry as its distance from when the request arrived.
-//!
-//! What a server stores for a device is read from its database (`push_device`): the failures, the last error and
-//! whether it was told everything, with the stand-ins' own address written `<outside>`.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -45,7 +27,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The stand-ins, when `serve.py` started them; without them there is nothing to push to.
 fn stand(cx: &Context<'_>) -> anyhow::Result<Option<Stand>> {
     cx.descriptor.receivers.as_ref().map(Stand::new).transpose()
 }
@@ -54,7 +35,6 @@ fn device_path(id: &str) -> String {
     format!("{ME}/push/{id}")
 }
 
-/// A browser's registration, to the stand-in push service at `path`.
 fn web(stand: &Stand, path: &str, name: &str) -> anyhow::Result<Value> {
     Ok(json!({
         "name": name,
@@ -85,7 +65,6 @@ fn alert(cx: &Context<'_>, id: &str) -> anyhow::Result<Reply> {
         .post(cx.reader(), &format!("{}/test", device_path(id)), &json!({}))
 }
 
-/// What the server keeps for each device, read from its database.
 fn stored(cx: &Context<'_>, stand: &Stand) -> anyhow::Result<Value> {
     let db = rusqlite::Connection::open_with_flags(&cx.server.database, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let mut rows = db.prepare(
@@ -111,7 +90,6 @@ fn observe_stored(cx: &Context<'_>, stand: &Stand, label: &str) -> anyhow::Resul
     Ok(())
 }
 
-/// A message's ID as compared: one made from the time it names (`test-<at>`, `inbox-<at>`) is written so.
 fn message_id(message: &Value) -> Value {
     let (Some(id), Some(at)) = (message["id"].as_str(), message["at"].as_i64()) else {
         return message["id"].clone();
@@ -122,7 +100,6 @@ fn message_id(message: &Value) -> Value {
     }
 }
 
-/// What a push service received, opened and checked against the server's VAPID key `key`.
 fn observe_push(cx: &Context<'_>, request: &Received, key: &str) -> anyhow::Result<Value> {
     let (rs, plain) = receivers::open(&request.body)?;
     let mut message: Value = serde_json::from_slice(&plain).context("the opened message isn't JSON")?;
@@ -148,7 +125,6 @@ fn observe_push(cx: &Context<'_>, request: &Received, key: &str) -> anyhow::Resu
     Ok(seen)
 }
 
-/// What the relay received: which device to wake, and a `collapse` that is the topic of one of `ids`.
 fn observe_relay(cx: &Context<'_>, stand: &Stand, request: &Received, ids: &[String]) -> anyhow::Result<()> {
     let body: Value = serde_json::from_slice(&request.body).context("the wake-up isn't JSON")?;
     let collapse = body["collapse"].as_str().unwrap_or_default();
@@ -166,13 +142,11 @@ fn observe_relay(cx: &Context<'_>, stand: &Stand, request: &Received, ids: &[Str
     Ok(())
 }
 
-/// The server's VAPID key, as a device reads it.
 fn server_key(cx: &Context<'_>) -> anyhow::Result<String> {
     let config = cx.client.get(cx.reader(), &format!("{ME}/push/config"))?.expect(200)?;
     text(config.json()?, "webPushKey")
 }
 
-/// Who may read the push settings, and what a registration that breaks one rule is refused with, rule by rule.
 fn registration(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(stand) = stand(cx)? else {
         return Ok(());
@@ -186,7 +160,6 @@ fn registration(cx: &Context<'_>) -> anyhow::Result<()> {
     let good = web(&stand, "/push/sign-up-1", "  Reading\t phone ")?;
     endpoint_refusals(cx, &stand, &good)?;
     device_refusals(cx, &good)?;
-    // Checked before who is asking: the address is looked up first.
     let mut loopback = good.clone();
     loopback["endpoint"] = json!("http://localhost:9/push");
     refused(
@@ -216,7 +189,6 @@ fn registration(cx: &Context<'_>) -> anyhow::Result<()> {
     limit_and_removal(cx, &stand, &good)
 }
 
-/// An endpoint the server won't post to, each refused `invalid_push_endpoint`, ahead of the device's own checks.
 fn endpoint_refusals(cx: &Context<'_>, stand: &Stand, good: &Value) -> anyhow::Result<()> {
     let outside = &stand.receivers.outside;
     let host = outside.trim_start_matches("http://");
@@ -240,7 +212,6 @@ fn endpoint_refusals(cx: &Context<'_>, stand: &Stand, good: &Value) -> anyhow::R
         let reply = send(cx, Method::PUT, cx.reader(), &device_path("sign-up-1"), &body)?;
         refused(&reply, 422, "invalid_push_endpoint").with_context(|| endpoint.clone())?;
     }
-    // The address is checked before the device's ID and its transport.
     let mut both = good.clone();
     both["endpoint"] = json!("ftp://push.example/x");
     refused(
@@ -257,7 +228,6 @@ fn endpoint_refusals(cx: &Context<'_>, stand: &Stand, good: &Value) -> anyhow::R
     Ok(())
 }
 
-/// A device that breaks one of `PushDevices.save`'s rules, each refused with its code.
 fn device_refusals(cx: &Context<'_>, good: &Value) -> anyhow::Result<()> {
     let mut flipped = receivers::device_public()?;
     flipped[64] ^= 1;
@@ -300,7 +270,6 @@ fn device_refusals(cx: &Context<'_>, good: &Value) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Twenty devices at most; a device already there may still change. Removing checks the ID before who asks.
 fn limit_and_removal(cx: &Context<'_>, stand: &Stand, good: &Value) -> anyhow::Result<()> {
     let ids: Vec<String> = (0..18).map(|n| format!("limit-{n:02}")).collect();
     for id in &ids {
@@ -352,8 +321,6 @@ fn limit_and_removal(cx: &Context<'_>, stand: &Stand, good: &Value) -> anyhow::R
     observe_stored(cx, stand, "removed")
 }
 
-/// A test alert to a browser and to an iPad through the relay, then the answers that end a device or count a
-/// failure: 404 and 410 from a push service, 410 from the relay, and a refusal or an error of each.
 fn test_alerts(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(stand) = stand(cx)? else {
         return Ok(());
@@ -402,8 +369,6 @@ fn now() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
-/// The reader's feedback, read by the owner: each makes an `admin` item in the reader's Inbox. Each is sent in a
-/// second of its own, as Admin lists feedback newest first by the second alone.
 fn answered_feedback(cx: &Context<'_>, count: usize) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     for n in 0..count {
@@ -435,10 +400,6 @@ fn preferences(cx: &Context<'_>, values: &Value) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The reader routes the admin's news to every device and asks for alerts even while reading. Four answers come at
-/// once: a count goes to the browser and a wake-up to the iPad, a device whose push service ended is dropped, and
-/// one whose service refuses gets it on the next round. One more answer goes to the browser as itself. The news is
-/// made while it only goes to the Inbox, then routed to devices with one change, so a round never sees half of it.
 fn round(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(stand) = stand(cx)? else {
         return Ok(());
@@ -484,7 +445,6 @@ fn round(cx: &Context<'_>) -> anyhow::Result<()> {
     preferences(cx, &kept)
 }
 
-/// Four answers, one a second, then what each push service got: the count's ID, for the relay's wake-up.
 fn first_wave(cx: &Context<'_>, stand: &Stand, key: &str) -> anyhow::Result<String> {
     next_second();
     answered_feedback(cx, 4)?;
@@ -498,8 +458,6 @@ fn first_wave(cx: &Context<'_>, stand: &Stand, key: &str) -> anyhow::Result<Stri
     Ok(format!("inbox-{}", count["message"]["at"]))
 }
 
-/// A round records what it sent just after sending it: the last device's row is written a moment after its
-/// service saw the request.
 fn settle() {
     std::thread::sleep(std::time::Duration::from_millis(1_000));
 }

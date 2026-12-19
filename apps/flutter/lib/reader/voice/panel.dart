@@ -1,6 +1,8 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import 'conversation.dart';
 import 'status.dart';
@@ -25,7 +27,6 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // A system permission dialog can make the app inactive while still visible.
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {

@@ -1,8 +1,3 @@
-//! The Hello Provider: Explain and Ask on one model for one reader at a time. Core has already chosen and
-//! fenced the passages, checked consent and limits, and will check every draft again; this asks the model, keeps only
-//! what the passages support (the grounding check for the two drafts it makes) and never sees the library or
-//! another reader.
-
 use serde_json::{Map, Value};
 
 use crate::text::{blank, take, trim};
@@ -11,19 +6,14 @@ use crate::wordperch::plugin::provider_types::{
     ModelInfo, ModelSource, ProviderDeclaration, ProviderFailure, TaskCapability, TaskRequest, TaskResult, Usage,
 };
 
-/// The model the provider runs on.
 pub(crate) trait Model {
-    /// The model's name as receipts show it.
     fn name(&self) -> String;
-    /// Whether the model answers right now.
     fn ready(&self) -> bool;
-    /// One JSON object with the fields `instructions` asks for, or an error when the model can't be reached.
     fn complete(&self, instructions: &str, passage: &str) -> Result<String, String>;
 }
 
 const TASKS: [&str; 2] = ["explain", "ask"];
 
-/// What owners see before they turn the provider on. Keep it true: core shows it on consent screens.
 pub(crate) fn declaration() -> ProviderDeclaration {
     let task = |task: &str| TaskCapability {
         task: task.into(),
@@ -47,13 +37,11 @@ pub(crate) fn declaration() -> ProviderDeclaration {
             licensing: "Under the plugin's own terms.".into(),
             sign_in: None,
         },
-        // Core draws the badge in its own style from these letters; a local provider has no site of its own.
         branding: Some(Branding {
             monogram: "H".into(),
             site: None,
             via: None,
         }),
-        // The one model the owner configured.
         models: Some(ModelDiscovery {
             source: ModelSource::Configured,
             models: Vec::new(),
@@ -61,7 +49,6 @@ pub(crate) fn declaration() -> ProviderDeclaration {
     }
 }
 
-/// The one model this provider runs, by the name core passes back as the request's model.
 pub(crate) fn models(model: &impl Model) -> Vec<ModelInfo> {
     let name = model.name();
     vec![ModelInfo {
@@ -79,7 +66,6 @@ fn failure(problem: &str, detail: Option<&str>) -> ProviderFailure {
 }
 
 pub(crate) fn run(model: &impl Model, request: &TaskRequest) -> Result<TaskResult, ProviderFailure> {
-    // Refuse anything undeclared before calling the model, so nothing is sent and nothing is charged.
     if !TASKS.contains(&request.task.as_str()) || request.study || request.passages.is_empty() {
         return Err(failure("unsupported", None));
     }
@@ -90,7 +76,6 @@ pub(crate) fn run(model: &impl Model, request: &TaskRequest) -> Result<TaskResul
     if request.model.as_ref().is_some_and(|wanted| *wanted != name) {
         return Err(failure("unsupported", Some("another model")));
     }
-    // A model that can't answer now is sent nothing.
     if !model.ready() {
         return Err(failure("unavailable", None));
     }
@@ -110,7 +95,6 @@ pub(crate) fn run(model: &impl Model, request: &TaskRequest) -> Result<TaskResul
             follow_ups: Vec::new(),
         })
     };
-    // A draft the passages don't support is refused here, as core would refuse it.
     Ok(TaskResult {
         draft: grounded(request, draft)?,
         usage: Usage {
@@ -121,7 +105,6 @@ pub(crate) fn run(model: &impl Model, request: &TaskRequest) -> Result<TaskResul
     })
 }
 
-/// What the model is asked for. It sees the passage and the question, never the reader or the book.
 fn instructions(request: &TaskRequest) -> String {
     if request.task == "explain" {
         "Explain the passage in plain words. Reply with JSON: meaning, and evidence copied exactly from the passage."
@@ -136,14 +119,12 @@ fn ask(model: &impl Model, instructions: &str, passage: &str) -> Result<Map<Stri
     let reply = model
         .complete(instructions, passage)
         .map_err(|_| failure("unavailable", None))?;
-    // The detail never carries the passage or the model's output.
     match serde_json::from_str(&reply) {
         Ok(Value::Object(fields)) => Ok(fields),
         _ => Err(failure("failed", Some("The model's reply was not a JSON object"))),
     }
 }
 
-/// A field's text, trimmed: a string's content, a number's or a boolean's literal.
 fn text(reply: &Map<String, Value>, key: &str) -> String {
     let content = match reply.get(key) {
         Some(Value::String(content)) => content.clone(),
@@ -154,8 +135,6 @@ fn text(reply: &Map<String, Value>, key: &str) -> String {
     trim(&content).to_owned()
 }
 
-/// The grounding check for an explanation and an answer: the evidence is quoted from a passage and the meaning
-/// says something; an answer has a title and keeps only citations of passages it was given.
 fn grounded(request: &TaskRequest, draft: Draft) -> Result<Draft, ProviderFailure> {
     let quoted = |text: &str| !blank(text) && request.passages.iter().any(|p| p.contains(text));
     let refuse = || failure("failed", Some("ungrounded"));

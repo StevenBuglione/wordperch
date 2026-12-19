@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -7,6 +8,7 @@ import 'package:wordperch_playground/data/reader_automations.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/connections/activity.dart';
 import 'package:wordperch_playground/reader/connections/automations.dart';
+
 import 'reader_ui_test.dart' show fixture;
 
 void main() {

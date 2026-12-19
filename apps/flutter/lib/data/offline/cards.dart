@@ -1,13 +1,15 @@
 import 'package:uuid/uuid.dart';
+
 import '../api.dart';
 import 'replay.dart';
 import 'storage.dart';
 
-typedef SubmitGrade =
-    Future<Json> Function(Json review, bool recalled, {String? operation});
+typedef SubmitGrade = Future<Json> Function(
+  Json review,
+  bool recalled, {
+  String? operation,
+});
 
-/// Only an opaque review identity, revision,
-/// idempotency key and grade may be written. Never keep card contents here.
 class CardQueue extends Replay {
   CardQueue(QueueStore store, String owner, this.submit) {
     storage = StoredQueue(

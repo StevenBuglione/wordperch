@@ -1,16 +1,10 @@
-//! Stateless JSON-RPC over one `POST`, for an agent token or a chat turn's token: the checks in a fixed order, the
-//! replies word for word, and the tool call a request asks for, which the caller runs.
-
 use serde_json::json;
 
 use crate::json::{Json, Parsed, quote};
 use crate::tools::{self, Tool};
 
-/// The protocol versions spoken, newest first. An `initialize` asking for another is answered with the newest.
 pub const VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
-/// The `WWW-Authenticate` value of a refusal.
 pub const REALM: &str = "Bearer realm=\"WordPerch agents\"";
-/// The largest body read, in bytes.
 pub const MAX_BODY: usize = 64 * 1024;
 
 const PARSE_ERROR: i32 = -32_700;
@@ -18,20 +12,14 @@ const INVALID_REQUEST: i32 = -32_600;
 const METHOD_NOT_FOUND: i32 = -32_601;
 const INVALID_PARAMS: i32 = -32_602;
 
-/// The server's version (`serverInfo.version`).
 pub const SERVER_VERSION: &str = include_str!("../../../VERSION");
 
-/// The body of `GET` and `DELETE` (405, `Allow: POST`).
 pub const POST_ONLY: &str = r#"{"error":"WordPerch's MCP server answers POST only."}"#;
-/// The body of a cross-site request (403).
 pub const CROSS_SITE: &str = r#"{"error":"Cross-site requests aren't accepted."}"#;
-/// The body of a request without a token that opens the library (401, with [`REALM`]).
 pub const UNAUTHORIZED: &str = r#"{"error":"Use an agent token from WordPerch's Settings as a Bearer token."}"#;
-/// The body for a reader the owner turned AI off for (403).
 pub const AI_OFF: &str =
     r#"{"error":"permission_denied","message":"The server's owner has turned AI off for this reader."}"#;
 
-/// A reply: its status and JSON body; `None` for 202, which has none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reply {
     pub status: u16,
@@ -47,17 +35,12 @@ impl Reply {
     }
 }
 
-/// Who the request acts as, once its token opened the library.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Caller {
-    /// A reader's own agent token; the changes are offered when its reader allowed them.
     Agent { allow_changes: bool },
-    /// A chat turn's token (#215).
     Turn,
 }
 
-/// A tool call the caller runs: the request's `id` as [`Json::write`] writes it (or the message of the failure
-/// writing it gives once the tool has run), the tool and its arguments.
 #[derive(Debug)]
 pub struct Call {
     pub id: Result<String, String>,
@@ -65,21 +48,17 @@ pub struct Call {
     pub arguments: Vec<(String, Json)>,
 }
 
-/// What a request comes to.
 #[derive(Debug)]
 pub enum Outcome {
     Reply(Reply),
     Call(Call),
 }
 
-/// `Origin`'s host, as `java.net.URI(origin).host` reads it ([`crate::origin`]), against `Host`'s before any `:`, both
-/// lower-cased, a missing one as null: whether the request may go on.
 pub fn same_site(origin: &str, host: Option<&str>) -> bool {
     let host = host.map(|h| h.split(':').next().unwrap_or_default().to_lowercase());
     crate::origin::host(origin).map(|h| h.to_lowercase()) == host
 }
 
-/// `failure(id, code, message)`.
 pub fn failure(id: Option<&str>, code: i32, message: &str) -> String {
     format!(
         r#"{{"jsonrpc":"2.0","id":{},"error":{{"code":{code},"message":{}}}}}"#,
@@ -88,12 +67,10 @@ pub fn failure(id: Option<&str>, code: i32, message: &str) -> String {
     )
 }
 
-/// A result for the request `id`.
 pub fn answer(id: &str, result: &str) -> String {
     format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{result}}}"#)
 }
 
-/// The reply to a tool call: its result, or a plain 500 with the message of the failure writing the `id` gave.
 pub fn answered(call: &Call, result: &str) -> Reply {
     match &call.id {
         Ok(id) => Reply::new(200, answer(id, result)),
@@ -101,7 +78,6 @@ pub fn answered(call: &Call, result: &str) -> Reply {
     }
 }
 
-/// A tool's result: its JSON as text and as structured content.
 pub fn result(structured: &str) -> String {
     format!(
         r#"{{"content":[{{"type":"text","text":{}}}],"structuredContent":{structured},"isError":false}}"#,
@@ -109,7 +85,6 @@ pub fn result(structured: &str) -> String {
     )
 }
 
-/// A tool's failure, with the reason as structured content when there is one (`toolError`).
 pub fn tool_error(text: &str, reason: Option<&str>) -> String {
     let structured = reason.map_or_else(String::new, |r| {
         format!(r#","structuredContent":{}"#, json!({ "error": r, "message": text }))
@@ -120,12 +95,10 @@ pub fn tool_error(text: &str, reason: Option<&str>) -> String {
     )
 }
 
-/// A reader-facing failure as a tool's result: what it means, and the reason.
 pub fn refused(reason: &str) -> String {
     tool_error(&tools::explain(reason), Some(reason))
 }
 
-/// The library didn't answer (`LibraryFailure`).
 pub fn library_unavailable() -> String {
     tool_error(
         "The library isn't reachable right now. Try again in a moment.",
@@ -133,8 +106,6 @@ pub fn library_unavailable() -> String {
     )
 }
 
-/// Everything after the token check: the protocol version header, the body's size and form, then the method. A
-/// `Parsed::Unsure` body (nested too deeply) is answered as one that isn't JSON.
 pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller) -> Outcome {
     if let Some(version) = version.filter(|v| !VERSIONS.contains(v)) {
         let message = format!("Unsupported MCP protocol version {version}.");
@@ -171,7 +142,6 @@ pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Cal
         });
     }
     let (Some(id), Some(method)) = (id, method) else {
-        // A notification, or a client's answer to a request: nothing to send back.
         return Outcome::Reply(Reply {
             status: 202,
             body: None,
@@ -184,7 +154,6 @@ pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Cal
         .unwrap_or(&empty);
     match (dispatch(caller, method, params), id) {
         (Ok(Dispatch::Call(tool, arguments)), id) => Outcome::Call(Call { id, tool, arguments }),
-        // Writing the reply fails: a plain 500 with the failure's message.
         (_, Err(message)) => Outcome::Reply(Reply::new(500, message)),
         (Ok(Dispatch::Result(result)), Ok(id)) => Outcome::Reply(Reply::new(200, answer(&id, &result))),
         (Err((code, message)), Ok(id)) => Outcome::Reply(Reply::new(200, failure(Some(&id), code, &message))),
@@ -241,21 +210,17 @@ fn offered(caller: Caller) -> Vec<Tool> {
     }
 }
 
-/// A problem with a tool's arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Bad {
-    /// Answered as a tool error, so the agent can correct the call.
     Arguments(String),
 }
 
-/// A tool's arguments, each checked for its type as it is read.
 #[derive(Debug)]
 pub struct Arguments<'a> {
     values: &'a [(String, Json)],
 }
 
 impl<'a> Arguments<'a> {
-    /// Refuses the first argument the tool doesn't name.
     pub fn new(values: &'a [(String, Json)], tool: &Tool) -> Result<Self, Bad> {
         let allowed = tool.properties();
         if let Some((name, _)) = values.iter().find(|(k, _)| !allowed.contains(&k.as_str())) {
@@ -272,7 +237,6 @@ impl<'a> Arguments<'a> {
             .filter(|v| !matches!(v, Json::Null))
     }
 
-    /// A string of at most `max` UTF-16 units, or `None` when it is missing or `null`.
     pub fn string(&self, name: &str, max: usize) -> Result<Option<String>, Bad> {
         let Some(value) = self.get(name) else {
             return Ok(None);
@@ -286,14 +250,12 @@ impl<'a> Arguments<'a> {
         Ok(Some(text.clone()))
     }
 
-    /// A string that isn't blank.
     pub fn required(&self, name: &str, max: usize) -> Result<String, Bad> {
         self.string(name, max)?
             .filter(|t| !wordperch_domain::utf16::is_blank(t))
             .ok_or_else(|| Bad::Arguments(format!("{name} is required.")))
     }
 
-    /// A whole number from `min` to `max`.
     pub fn int(&self, name: &str, min: i32, max: i32) -> Result<Option<i32>, Bad> {
         let Some(value) = self.get(name) else {
             return Ok(None);
@@ -309,7 +271,6 @@ impl<'a> Arguments<'a> {
         Ok(Some(number))
     }
 
-    /// `true` or `false`.
     pub fn flag(&self, name: &str) -> Result<Option<bool>, Bad> {
         match self.get(name) {
             None => Ok(None),
@@ -320,7 +281,6 @@ impl<'a> Arguments<'a> {
         }
     }
 
-    /// An argument as sent, for a card's data.
     pub fn raw(&self, name: &str) -> Option<&'a Json> {
         self.values.iter().find(|(k, _)| k == name).map(|(_, v)| v)
     }

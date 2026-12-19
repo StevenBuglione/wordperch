@@ -1,8 +1,7 @@
 import 'dart:convert';
+
 import 'offline/storage.dart';
 
-/// A reader/display-specific preference holding a JSON string array of
-/// pinned notes. Serialize read-modify-write across tabs.
 class NotePins {
   NotePins(this.store, String owner) : key = 'notebook.pins.$owner';
   final QueueStore? store;

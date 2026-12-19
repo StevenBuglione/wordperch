@@ -1,11 +1,3 @@
-//! Outbound HTTP for plugins: the host's rules, checked before anything is sent, and the [`PluginHttp`] seam that sends.
-//!
-//! The rules: https only (plain http to 127.0.0.1 or localhost only when a test
-//! built the host so), no credentials in the address, the host must match one of the plugin's `network:<host>` grants
-//! (`*.example.org` matches any subdomain), at most 1 MiB sent and 4 MiB received, a 10 s connect and 30 s request
-//! limit, no redirects, and `User-Agent: WordPerch-plugin/<id>`. [`Reqwest`] sends in production; tests give the host
-//! a [`Recorded`] responder, so no test reaches the network.
-
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::future::Future;
@@ -15,14 +7,11 @@ use std::time::Duration;
 
 use crate::manifest::{NETWORK_PREFIX, length};
 
-/// At most this much is sent (counted in characters).
 pub const MAX_SENT: usize = 1024 * 1024;
-/// At most this much is received.
 pub const MAX_BODY: usize = 4 * 1024 * 1024;
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Headers the server sets itself, which a plugin may not.
 const RESERVED: &[&str] = &[
     "host",
     "connection",
@@ -33,12 +22,10 @@ const RESERVED: &[&str] = &[
     "user-agent",
 ];
 
-/// A request the rules allowed, as it will be sent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outbound {
     pub method: Method,
     pub url: String,
-    /// In order: the plugin's headers, then `Content-Type` for a POST, then `User-Agent`.
     pub headers: Vec<(String, String)>,
     pub body: Option<String>,
 }
@@ -49,7 +36,6 @@ pub enum Method {
     Post,
 }
 
-/// An answer: its status, body (at most [`MAX_BODY`] bytes) and headers as received.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer {
     pub status: u16,
@@ -57,28 +43,21 @@ pub struct Answer {
     pub headers: Vec<(String, Vec<String>)>,
 }
 
-/// Why a request that was allowed got no usable answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
-    /// Shown to the plugin as `http-error.failed`.
     Failed(String),
-    /// Shown as `http-error.timeout`.
     Timeout,
 }
 
-/// A boxed future, so the seam is object-safe.
 pub type Sending<'a> = Pin<Box<dyn Future<Output = Result<Answer, Failure>> + Send + 'a>>;
 
-/// What sends a plugin's allowed request. Production uses [`Reqwest`]; tests use [`Recorded`].
 pub trait PluginHttp: Send + Sync + Debug {
     fn send(&self, request: Outbound) -> Sending<'_>;
 }
 
-/// Why the rules refused a request; shown to the plugin as `http-error.refused`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refused(pub String);
 
-/// The address's lowercase host, checked against the rules and the plugin's grants.
 pub fn allow(
     plugin: &str,
     granted: impl IntoIterator<Item = impl AsRef<str>>,
@@ -139,7 +118,6 @@ pub fn allow(
     })
 }
 
-/// Sends with reqwest and rustls: Mozilla's roots, no redirects, no proxy, and the time limits above.
 #[derive(Debug, Clone)]
 pub struct Reqwest {
     client: reqwest::Client,
@@ -221,8 +199,6 @@ impl PluginHttp for Reqwest {
     }
 }
 
-/// Recorded answers for tests: each `(method, url)` answers as recorded, and any other request fails and is kept in
-/// [`Recorded::unrecorded`], which a test asserts is empty. Nothing reaches the network.
 #[derive(Debug, Default)]
 pub struct Recorded {
     answers: Mutex<HashMap<(Method, String), Result<Answer, Failure>>>,
@@ -235,7 +211,6 @@ impl Recorded {
         Arc::new(Self::default())
     }
 
-    /// Answers `method url` with `status` and `body`.
     pub fn answer(&self, method: Method, url: &str, status: u16, body: &str, headers: &[(&str, &str)]) {
         let headers = headers
             .iter()
@@ -249,17 +224,14 @@ impl Recorded {
         self.record(method, url, Ok(answer));
     }
 
-    /// Answers `method url` with `outcome`, such as a failure or raw bytes.
     pub fn record(&self, method: Method, url: &str, outcome: Result<Answer, Failure>) {
         lock(&self.answers).insert((method, url.to_owned()), outcome);
     }
 
-    /// Every request sent, in order.
     pub fn sent(&self) -> Vec<Outbound> {
         lock(&self.sent).clone()
     }
 
-    /// The requests no answer was recorded for.
     pub fn unrecorded(&self) -> Vec<String> {
         lock(&self.unrecorded).clone()
     }

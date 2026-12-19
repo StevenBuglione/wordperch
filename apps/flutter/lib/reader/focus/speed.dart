@@ -1,13 +1,12 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 
-/// Tap cycles, vertical drag previews without writing and arrows adjust
-/// a single step. The accessibility value always follows the preview.
 class FocusSpeed extends StatefulWidget {
   const FocusSpeed(this.r, {super.key});
   final ReadingSession r;

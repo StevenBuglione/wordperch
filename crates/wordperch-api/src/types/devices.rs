@@ -1,5 +1,3 @@
-//! Wire types first used by the `devices` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -21,8 +19,9 @@ pub struct DisplayDevices(pub serde_json::Value);
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteCommandInput {
-    /// pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that
-    /// book at the reader's place (409 display_not_on when it is off).
+    #[wire(
+        description = "pause, play, next or previous for a TV that is reading; open:<book id> asks a TV that is on to open that book at the reader's place (409 display_not_on when it is off)."
+    )]
     pub action: String,
 }
 

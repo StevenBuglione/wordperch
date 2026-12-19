@@ -2,8 +2,6 @@
 import Flutter
 import Foundation
 
-/// Only the account menu crosses the bridge. SystemSignIn and PlanRuntime
-/// retain the browser session, credentials, model identifiers and choice keys.
 @MainActor
 enum AccountPreview {
   private static let runtime = PlanRuntime(storage: PlanKeychain(), browser: SystemSignIn(),

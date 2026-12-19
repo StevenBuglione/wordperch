@@ -1,10 +1,3 @@
-//! A server provider (`wordperch_intelligence::providers::AccountProvider`) as the contract's [`Provider`].
-//!
-//! The server keeps only the part of a declaration its routes show (`providers::Declaration`). A contract test gives
-//! the whole one, restated in the test, and [`Adapter::new`] refuses it unless every part the server keeps agrees, so
-//! the restatement can't drift from what readers see. Listing models is the provider's own call, passed in as a
-//! closure, since each server provider lists them its own way.
-
 use std::sync::Arc;
 
 use wordperch_intelligence::providers::{AccountProvider, Declaration as Shown};
@@ -14,10 +7,8 @@ use super::{
     TaskRequest, Usage,
 };
 
-/// How a server provider lists a reader's models.
 pub type Models = Arc<dyn Fn(String) -> BoxFuture<'static, Result<Vec<ModelInfo>, Failure>> + Send + Sync>;
 
-/// A server provider with its whole declaration.
 pub struct Adapter<P> {
     provider: P,
     declaration: Declaration,
@@ -30,7 +21,6 @@ impl<P> std::fmt::Debug for Adapter<P> {
     }
 }
 
-/// Where the restated declaration and the server's own disagree; empty when they agree.
 pub fn disagreements(shown: &Shown, whole: &Declaration) -> Vec<String> {
     let mut out = Vec::new();
     let mut same = |name: &str, server: String, restated: String| {
@@ -71,10 +61,6 @@ pub fn disagreements(shown: &Shown, whole: &Declaration) -> Vec<String> {
 }
 
 impl<P: AccountProvider> Adapter<P> {
-    /// `provider` with its whole `declaration`, listing models with `models`.
-    ///
-    /// # Panics
-    /// When the declaration disagrees with what the server shows of it.
     pub fn new(provider: P, declaration: Declaration, models: Models) -> Self {
         let disagree = disagreements(provider.declaration(), &declaration);
         assert!(disagree.is_empty(), "the restated declaration disagrees: {disagree:?}");
@@ -85,7 +71,6 @@ impl<P: AccountProvider> Adapter<P> {
         }
     }
 
-    /// The server provider itself.
     pub const fn inner(&self) -> &P {
         &self.provider
     }

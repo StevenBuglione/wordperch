@@ -1,8 +1,3 @@
-//! What the catalogue offers a search besides its books: the writers whose own names match, and the nearest spelling
-//! among the names the reader may see when nothing matched.
-//!
-//! Lengths and letters are counted in UTF-16 units.
-
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -13,8 +8,6 @@ use wordperch_domain::utf16;
 
 use super::query::{Author, JOINED, View, fts_query, search_terms};
 
-/// Accents and case left out, as the search index leaves them out (`folded`): NFD without its non-spacing marks,
-/// lower-cased.
 pub fn folded(text: &str) -> String {
     text.nfd()
         .filter(|&c| get_general_category(c) != GeneralCategory::NonspacingMark)
@@ -23,14 +16,11 @@ pub fn folded(text: &str) -> String {
 }
 
 impl View {
-    /// Writers whose own name has every word of `text`, each as the start of a word, accents and case aside
-    /// (`Catalog.authorsMatching`).
     pub fn authors_matching(&self, db: &Connection, text: &str) -> rusqlite::Result<Vec<Author>> {
         let Some(matched) = fts_query(text, Some("writers")) else {
             return Ok(Vec::new());
         };
         let terms: Vec<String> = search_terms(text).into_iter().map(folded).collect();
-        // The index finds the books; each of their writers' own names must then have every word.
         let found: Vec<(String, String, String)> = db
             .prepare(
                 "
@@ -53,8 +43,6 @@ impl View {
         self.authors_of(db, Some(&people))
     }
 
-    /// The titles, series and writers the reader may see, for suggesting a spelling when a search finds nothing
-    /// (`Catalog.names`).
     pub fn names(&self, db: &Connection) -> rusqlite::Result<Vec<String>> {
         let at = self.visible();
         let sql = format!(
@@ -68,7 +56,6 @@ impl View {
     }
 }
 
-/// Damerau-Levenshtein (optimal string alignment) over UTF-16 units: a swap of two letters counts as one.
 fn distance(a: &[u16], b: &[u16]) -> usize {
     let mut d = vec![vec![0_usize; b.len() + 1]; a.len() + 1];
     for (i, row) in d.iter_mut().enumerate() {
@@ -91,7 +78,6 @@ fn distance(a: &[u16], b: &[u16]) -> usize {
 
 static WORDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}'’]{3,}").unwrap_or_else(|_| unreachable!()));
 
-/// The first of `candidates` nearest `q` by spelling, within `allowed` and not equal to it.
 fn nearest<'a>(q: &[u16], allowed: usize, candidates: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     let mut best: Option<(&str, usize)> = None;
     for name in candidates {
@@ -104,8 +90,6 @@ fn nearest<'a>(q: &[u16], allowed: usize, candidates: impl Iterator<Item = &'a s
     best.map(|(name, _)| name)
 }
 
-/// The name or word in `names` nearest to `query` by spelling, when it is near enough to be a typo: whole names are
-/// tried first ("Dnue" → "Dune"), then single words in them ("lanturn" → "Lantern") (`nearestSpelling`).
 pub fn nearest_spelling(query: &str, names: &[String]) -> Option<String> {
     let q = utf16::trim(query).to_lowercase();
     let units: Vec<u16> = q.encode_utf16().collect();
@@ -172,10 +156,8 @@ mod tests {
     fn stays_quiet_when_nothing_is_close() {
         assert_eq!(nearest_spelling("zebra", &names()), None);
         assert_eq!(nearest_spelling("du", &names()), None);
-        // An exact word isn't a misspelling.
         assert_eq!(nearest_spelling("hours", &[]), None);
         assert_eq!(nearest_spelling("hours", &names()), None);
-        // Two words are never matched one word at a time.
         assert_eq!(nearest_spelling("lantren keper x", &["Lantern".to_owned()]), None);
     }
 

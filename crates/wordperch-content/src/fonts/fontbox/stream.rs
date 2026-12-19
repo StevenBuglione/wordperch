@@ -1,13 +1,8 @@
-//! `FontBox`'s `RandomAccessReadDataStream` over a whole font file: reads past the end return -1 byte by byte, and
-//! only the reads that check for it fail.
-
-/// `FontBox` threw while reading: every such font is refused alike, so the reason is not kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Fail;
 
 pub(crate) type Read<T> = Result<T, Fail>;
 
-/// A cursor over the font's bytes. Positions are clamped to the end, as `seek` clamps them.
 #[derive(Debug, Clone)]
 pub(crate) struct Stream<'a> {
     data: &'a [u8],
@@ -19,7 +14,6 @@ impl<'a> Stream<'a> {
         Self { data, at: 0 }
     }
 
-    /// The whole font.
     pub(crate) const fn data(&self) -> &'a [u8] {
         self.data
     }
@@ -32,7 +26,6 @@ impl<'a> Stream<'a> {
         self.at
     }
 
-    /// `seek`: a negative position throws; one past the end lands on the end.
     pub(crate) fn seek(&mut self, to: i64) -> Read<()> {
         if to < 0 {
             return Err(Fail);
@@ -41,7 +34,6 @@ impl<'a> Stream<'a> {
         Ok(())
     }
 
-    /// `read()`: the next byte, or -1 at the end (which does not move).
     pub(crate) fn byte(&mut self) -> i32 {
         match self.data.get(self.at) {
             Some(&b) => {
@@ -52,18 +44,15 @@ impl<'a> Stream<'a> {
         }
     }
 
-    /// `readUnsignedByte`.
     pub(crate) fn u8(&mut self) -> Read<u32> {
         u32::try_from(self.byte()).map_err(|_| Fail)
     }
 
-    /// `readSignedByte`: no check, so the end reads as -1.
     pub(crate) fn s8(&mut self) -> i32 {
         let b = self.byte();
         if b <= 127 { b } else { b - 256 }
     }
 
-    /// `readUnsignedShort`.
     pub(crate) fn u16(&mut self) -> Read<u32> {
         let (b1, b2) = (self.byte(), self.byte());
         if (b1 | b2) < 0 {
@@ -72,13 +61,11 @@ impl<'a> Stream<'a> {
         u32::try_from((b1 << 8) + b2).map_err(|_| Fail)
     }
 
-    /// `readSignedShort`.
     pub(crate) fn s16(&mut self) -> Read<i16> {
         let value = u16::try_from(self.u16()?).map_err(|_| Fail)?;
         Ok(i16::from_be_bytes(value.to_be_bytes()))
     }
 
-    /// `readUnsignedInt`: the end only shows in the last byte, and once it is reached every later byte is too.
     pub(crate) fn u32(&mut self) -> Read<u32> {
         let mut value = 0u32;
         for _ in 0..4 {
@@ -91,19 +78,16 @@ impl<'a> Stream<'a> {
         Ok(value)
     }
 
-    /// `read32Fixed`, in `float` arithmetic.
     pub(crate) fn fixed(&mut self) -> Read<f32> {
         let whole = f32::from(self.s16()?);
         let fraction = u16::try_from(self.u16()?).map_err(|_| Fail)?;
         Ok(whole + f32::from(fraction) / 65536.0)
     }
 
-    /// `readLong` (and so `readInternationalDate`): eight bytes, never checked.
     pub(crate) fn skip_long(&mut self) {
         self.at = (self.at + 8).min(self.data.len());
     }
 
-    /// `read(n)`: exactly `n` bytes or a throw; a negative length throws too (`new byte[n]`).
     pub(crate) fn bytes(&mut self, n: i64) -> Read<&'a [u8]> {
         let n = usize::try_from(n).map_err(|_| Fail)?;
         let end = self.at.checked_add(n).filter(|&e| e <= self.data.len()).ok_or(Fail)?;
@@ -112,12 +96,10 @@ impl<'a> Stream<'a> {
         Ok(bytes)
     }
 
-    /// `readUnsignedByteArray(n)`: `n` unchecked reads.
     pub(crate) fn skip_unchecked(&mut self, n: usize) {
         self.at = self.at.saturating_add(n).min(self.data.len());
     }
 
-    /// `readUnsignedShortArray(n)`.
     pub(crate) fn u16s(&mut self, n: usize) -> Read<Vec<u32>> {
         (0..n).map(|_| self.u16()).collect()
     }

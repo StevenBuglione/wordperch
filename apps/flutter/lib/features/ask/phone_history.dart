@@ -1,13 +1,14 @@
 import '../../ui/wp_glyph.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import 'conversations.dart';
 
-/// The phone keeps navigation within reach while the chat list scrolls.
 class PhoneHistory extends StatelessWidget {
   const PhoneHistory(
     this.d,

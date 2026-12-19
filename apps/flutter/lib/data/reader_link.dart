@@ -14,8 +14,6 @@ Uri readerLink(Api api, {Map<String, String>? query, String? fragment}) =>
 String invitationUrl(Api api, String code) =>
     readerLink(api, query: {'invite': code}).toString();
 
-/// Match the ten-minute window and record format used by the Wasm client.
-/// Never store the TV's exchange proof in the approving browser.
 class PairLink {
   PairLink({required this.read, required this.write, required this.clock});
   final String? Function() read;
@@ -27,9 +25,7 @@ class PairLink {
     _fallback = entry;
     try {
       write(entry);
-    } catch (_) {
-      /* Disabled storage. Keep this tab usable. */
-    }
+    } catch (_) {}
   }
 
   bool receive(String? raw) {

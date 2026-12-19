@@ -1,9 +1,3 @@
-//! Browsing the catalogue once the reader's first sync finished: pages of books with their counts and
-//! cursors, series and writers with where the reader is in each, one series or writer, and a smart shelf's preview.
-//!
-//! Before that sync finishes the reader's books, writers, series and searches are listed live from Kavita ([`live`]),
-//! and so is every page that continues a live list (a `live.` cursor), whether the catalogue is ready by then or not.
-
 mod live;
 
 pub(super) use live::writers_of as live_writers;
@@ -29,19 +23,15 @@ use super::account::{Stop, early, ok, token};
 use super::catalog::{Reader, Upstream, reader, with_upstream};
 use super::support::{error, query as param};
 
-/// The longest shelf cursor a client may send back (`MAX_CURSOR`).
 const MAX_CURSOR: usize = 1024;
-/// The longest library ID a request may name (`LibraryIds.MAX`).
 const MAX_ID: usize = 256 + 19;
 const CURSOR_SECONDS: i64 = 15 * 60;
 const DEFAULT_WPM: i64 = 250;
 
-/// A library's own ID as the API writes it: a plain number as a number, anything else as a string.
 pub(super) fn provider_json<S: serde::Serializer>(id: &str, out: S) -> Result<S::Ok, S::Error> {
     serde::Serialize::serialize(&wordperch_accounts::permissions::provider_id(id), out)
 }
 
-/// [`provider_json`] for an ID that may be absent.
 #[expect(clippy::ref_option, reason = "serde's serialize_with passes the field by reference")]
 pub(super) fn provider_json_opt<S: serde::Serializer>(id: &Option<String>, out: S) -> Result<S::Ok, S::Error> {
     match id {
@@ -50,12 +40,10 @@ pub(super) fn provider_json_opt<S: serde::Serializer>(id: &Option<String>, out: 
     }
 }
 
-/// `providerIdParam`.
 pub(super) fn provider_id(value: &str) -> bool {
     !value.is_empty() && utf16::utf16_len(value) <= MAX_ID && !value.chars().any(utf16::is_iso_control)
 }
 
-/// What a shelf asks for (`ShelfAsk`).
 #[derive(Debug, Clone)]
 pub(super) struct Ask {
     query: String,
@@ -67,12 +55,10 @@ pub(super) struct Ask {
     wpm: Option<i64>,
 }
 
-/// A signed 32-bit decimal integer, digits of every script included.
 fn int(text: &str) -> Option<i64> {
     wordperch_domain::java::number::to_int_or_null(text).map(i64::from)
 }
 
-/// `shelfAsk`.
 fn shelf_ask(parts: &Parts) -> Option<Ask> {
     let uri = &parts.uri;
     let get = |name: &str| param(uri, name);
@@ -128,7 +114,6 @@ fn shelf_ask(parts: &Parts) -> Option<Ask> {
 }
 
 impl Ask {
-    /// The cursor's scope: the source, the reader or TV it is bound to, and the filters (`cursorScope`).
     fn scope(&self, bound: &str, source: &str) -> String {
         let or_null = |v: &Option<String>| v.clone().unwrap_or_else(|| "null".into());
         format!(
@@ -142,7 +127,6 @@ impl Ask {
     }
 }
 
-/// A book on a shelf (`ShelfBook`, every field written).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct ShelfBook {
@@ -159,7 +143,6 @@ pub(super) struct ShelfBook {
     pub(super) status: &'static str,
 }
 
-/// A book as an agent's `search_library` lists it (`Mcp.book`): what isn't known is left out.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AgentBook<'a> {
@@ -179,7 +162,6 @@ struct AgentBook<'a> {
 }
 
 impl ShelfBook {
-    /// The book as an agent's `search_library` lists it, as JSON.
     pub(super) fn agent(&self) -> String {
         let book = AgentBook {
             id: &self.id,
@@ -195,7 +177,6 @@ impl ShelfBook {
         serde_json::to_string(&book).unwrap_or_default()
     }
 
-    /// The book as a reading app's feed shows it.
     pub(super) fn opds(&self) -> wordperch_opds::Book {
         wordperch_opds::Book {
             id: self.id.clone(),
@@ -209,7 +190,6 @@ impl ShelfBook {
     }
 }
 
-/// `shelfBook`.
 pub(super) fn shelf_book(book: &Book, libraries: &[(String, String)], state: Option<&BookState>) -> ShelfBook {
     ShelfBook {
         id: book.id.clone(),
@@ -247,7 +227,6 @@ struct Shelf {
     syncing: Option<Value>,
 }
 
-/// Where a shelf continues (`ShelfCursor`).
 #[derive(Debug, Clone)]
 struct Cursor {
     page: i64,
@@ -255,9 +234,6 @@ struct Cursor {
     after: Option<Vec<Key>>,
 }
 
-/// `cursorContext`: the cursor is bound to the library, the reader and their session (or "display"), and the scope.
-/// A reader found without a session browses only as a reading app (`appGrant`), whose cursors are marked "app"; a
-/// reader's script key has no session either and isn't an app, so its cursors are marked "display" as a TV's are.
 fn context(reader: &Reader, scope: &str) -> Vec<u8> {
     let session = if reader.grant.display || reader.grant.key {
         "display".to_owned()
@@ -281,7 +257,6 @@ fn key_json(key: &Key) -> Value {
     }
 }
 
-/// `encodeShelfCursor`.
 fn encode(api: &Api, reader: &Reader, scope: &str, cursor: &Cursor) -> Result<String, Stop> {
     let aead = api.aead().ok_or_else(super::served::unavailable)?;
     let mut body = serde_json::Map::new();
@@ -297,7 +272,6 @@ fn encode(api: &Api, reader: &Reader, scope: &str, cursor: &Cursor) -> Result<St
     Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(sealed))
 }
 
-/// `decodeShelfCursor`: any fault is `invalid_catalog_cursor`.
 fn decode(api: &Api, reader: &Reader, scope: &str, value: &str) -> Result<Cursor, Stop> {
     let invalid = || Stop::Fail(Error::Failure("invalid_catalog_cursor"));
     let shaped = (24..=MAX_CURSOR).contains(&value.len())
@@ -337,7 +311,6 @@ fn decode(api: &Api, reader: &Reader, scope: &str, value: &str) -> Result<Cursor
     Ok(Cursor { page, total, after })
 }
 
-/// Java's URL-safe Base64 decoder: padding optional, unused bits ignored.
 fn url_decoder() -> base64::engine::GeneralPurpose {
     base64::engine::GeneralPurpose::new(
         &base64::alphabet::URL_SAFE,
@@ -348,12 +321,10 @@ fn url_decoder() -> base64::engine::GeneralPurpose {
     )
 }
 
-/// A signed decimal 64-bit integer, digits of every script included.
 fn int_long(text: &str) -> Option<i64> {
     utf16::to_long(text)
 }
 
-/// Whether the reader's catalogue is ready (`Catalog.ready`).
 async fn ready(api: &Arc<Api>, reader: &Reader) -> Result<bool, Stop> {
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     Ok(api
@@ -361,7 +332,6 @@ async fn ready(api: &Arc<Api>, reader: &Reader) -> Result<bool, Stop> {
         .await?)
 }
 
-/// `readerView`: Kavita reached, then whether the catalogue is ready, read again after Kavita answers.
 pub(super) async fn view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, View, bool), Stop> {
     let upstream = with_upstream(api, reader).await?;
     let view = upstream.view(&reader.connection);
@@ -369,7 +339,6 @@ pub(super) async fn view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, V
     Ok((upstream, view, is_ready))
 }
 
-/// The reader's reading and finished books.
 fn split(states: &HashMap<String, BookState>) -> (Vec<String>, Vec<String>) {
     let of = |status: &str| {
         states
@@ -381,7 +350,6 @@ fn split(states: &HashMap<String, BookState>) -> (Vec<String>, Vec<String>) {
     (of("reading"), of("finished"))
 }
 
-/// `GET /api/v2/books` and `GET /api/v2/display/books`.
 pub(super) async fn books(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<axum::response::Response, Stop> {
     let shown = if display {
         Some(early(token(api, parts, true).await)?)
@@ -408,8 +376,6 @@ pub(super) async fn books(api: &Arc<Api>, parts: &Parts, display: bool) -> Resul
     Ok(ok(&any_shelf(api, &reader, &ask, cursor.as_deref(), &bound).await?))
 }
 
-/// `shelf`: the catalogue's page, or Kavita's while the reader has no catalogue yet. A `live.` cursor stays on
-/// Kavita's pages, so a list doesn't change source when the first sync finishes between two of them.
 async fn any_shelf(
     api: &Arc<Api>,
     reader: &Reader,
@@ -429,8 +395,6 @@ async fn any_shelf(
     }
 }
 
-/// `appShelf` for a reading app: one page of the reader's books with `status`, newest first, and the cursor for the
-/// next.
 pub(super) async fn app_shelf(
     api: &Arc<Api>,
     reader: &Reader,
@@ -450,8 +414,6 @@ pub(super) async fn app_shelf(
     Ok((shelf.books, shelf.next_cursor))
 }
 
-/// `catalogShelf` from its `readerView` on: one page of the catalogue shelf with the cursor for the next, or `None`
-/// while the reader has no catalogue yet.
 async fn catalog_shelf(
     api: &Arc<Api>,
     reader: &Reader,
@@ -474,8 +436,6 @@ async fn catalog_shelf(
     Ok(Some(Shelf { next_cursor, ..shelf }))
 }
 
-/// One page of the catalogue shelf, with the cursor for the next: [size] books a page, as
-/// `WORDPERCH_CATALOG_PAGE_SIZE` sets it.
 fn shelf_page(
     db: &Connection,
     reader: &Reader,
@@ -547,7 +507,6 @@ fn shelf_page(
     Ok((shelf, next))
 }
 
-/// The page's books and where the next page continues.
 #[expect(clippy::too_many_arguments, reason = "the shelf's state, passed along")]
 fn rows(
     db: &Connection,
@@ -561,10 +520,8 @@ fn rows(
     reading: &[String],
     finished: &[String],
 ) -> rusqlite::Result<(Vec<Book>, Option<Cursor>)> {
-    // 1 to 100, as `Config` bounds it.
     let take = usize::try_from(size).unwrap_or(30);
     if wanted == "reading" {
-        // The books being read come most recent first, as Home has them; there are few, so they page by number.
         let page = at.map_or(1, |a| a.page);
         let mut all = view
             .books(
@@ -615,7 +572,6 @@ fn rows(
     Ok((found.rows.into_iter().take(take).collect(), next))
 }
 
-/// `shelfQuery`: the query narrowed to one of the reader's collections or smart shelves, or one shared with them.
 #[expect(clippy::too_many_arguments, reason = "every narrowing the query takes")]
 fn shelf_query(
     db: &Connection,
@@ -657,7 +613,6 @@ fn shelf_query(
     ))
 }
 
-/// `rulesQuery`: read state from the reader's own books, the rest in SQL.
 fn rules_query(
     rules: &shelves::Rules,
     principal: &str,
@@ -708,7 +663,6 @@ fn rules_query(
     }
 }
 
-/// Both lists' books in order, each book once.
 fn union(mut a: Vec<String>, b: Vec<String>) -> Vec<String> {
     for id in b {
         if !a.contains(&id) {
@@ -718,8 +672,6 @@ fn union(mut a: Vec<String>, b: Vec<String>) -> Vec<String> {
     a
 }
 
-/// `SeriesVolumes.missing`: the whole numbers from 1 up to the highest volume owned (or `expected`, when higher) that
-/// no owned book carries; empty when the numbering can't be a run of volumes.
 pub(super) fn missing(owned: &[Option<f64>], expected: Option<i32>) -> Vec<i64> {
     let numbers: Vec<f64> = owned
         .iter()
@@ -757,7 +709,6 @@ pub(super) fn missing(owned: &[Option<f64>], expected: Option<i32>) -> Vec<i64> 
     if gaps.len() > 100 { Vec::new() } else { gaps }
 }
 
-/// `inSeriesOrder`: numbered books by number, then the rest, each in the order given.
 fn in_series_order(mut rows: Vec<Book>) -> Vec<Book> {
     rows.sort_by(|a, b| match (a.number, b.number) {
         (Some(x), Some(y)) => x.total_cmp(&y),
@@ -768,7 +719,6 @@ fn in_series_order(mut rows: Vec<Book>) -> Vec<Book> {
     rows
 }
 
-/// The most frequent item; on a tie, the one seen first.
 fn most<T: PartialEq + Clone>(items: impl IntoIterator<Item = T>) -> Option<T> {
     let mut counts: Vec<(T, usize)> = Vec::new();
     for item in items {
@@ -786,7 +736,6 @@ fn most<T: PartialEq + Clone>(items: impl IntoIterator<Item = T>) -> Option<T> {
     best.map(|(item, _)| item)
 }
 
-/// The first of those with the greatest `key` (`maxByOrNull`).
 fn first_max<T>(items: impl IntoIterator<Item = T>, key: impl Fn(&T) -> i64) -> Option<T> {
     let mut best: Option<(T, i64)> = None;
     for item in items {
@@ -813,8 +762,6 @@ pub(super) struct SeriesGroup {
     status: &'static str,
 }
 
-/// `catalogSeriesOf`: each series with where the reader is in it; with `matched`, only the series a full-text query
-/// matches.
 pub(super) fn series_groups(
     db: &Connection,
     connection: &str,
@@ -822,8 +769,6 @@ pub(super) fn series_groups(
     states: &HashMap<String, BookState>,
     matched: Option<&str>,
 ) -> rusqlite::Result<Vec<SeriesGroup>> {
-    // The order of the IDs asked for changes nothing: `series_of` keeps SQLite's order, so a tie for the
-    // current book always goes the same way.
     let ids: Vec<String> = states.keys().cloned().collect();
     let of = query::series_of(db, connection, &ids)?;
     Ok(view
@@ -861,7 +806,6 @@ pub(super) fn series_groups(
         .collect())
 }
 
-/// `GET /api/v2/series` and its TV twin.
 pub(super) async fn series(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<axum::response::Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let reader = reader(api, token, display).await?;
@@ -869,7 +813,6 @@ pub(super) async fn series(api: &Arc<Api>, parts: &Parts, display: bool) -> Resu
     Ok(ok(&json!({ "series": series })))
 }
 
-/// `seriesFor`: the catalogue's series (`catalogSeries`), or Kavita's collections while the reader has no catalogue.
 pub(super) async fn series_list(api: &Arc<Api>, reader: &Reader) -> Result<Vec<SeriesGroup>, Stop> {
     let (_, view, is_ready) = view(api, reader).await?;
     if !is_ready {
@@ -899,7 +842,6 @@ pub(super) struct AuthorRow {
     pub(super) status: &'static str,
 }
 
-/// `GET /api/v2/authors` and its TV twin.
 pub(super) async fn authors(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<axum::response::Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let reader = reader(api, token, display).await?;
@@ -907,7 +849,6 @@ pub(super) async fn authors(api: &Arc<Api>, parts: &Parts, display: bool) -> Res
     Ok(ok(&json!({ "authors": authors })))
 }
 
-/// `authorsFor`: the catalogue's writers, or Kavita's while the reader has no catalogue.
 pub(super) async fn author_list(api: &Arc<Api>, reader: &Reader) -> Result<Vec<AuthorRow>, Stop> {
     let (_, view, is_ready) = view(api, reader).await?;
     if !is_ready {
@@ -981,7 +922,6 @@ pub(super) struct SeriesDetail {
     missing: Vec<i64>,
 }
 
-/// The reader for a detail route: a catalogue that isn't ready is `catalog_not_ready`.
 async fn detail_reader(
     api: &Arc<Api>,
     parts: &Parts,
@@ -998,7 +938,6 @@ async fn detail_reader(
     Ok((reader, upstream, view))
 }
 
-/// The reader's library for a detail: a catalogue that isn't ready is `catalog_not_ready`.
 async fn detail_view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, View), Stop> {
     let (upstream, view, is_ready) = view(api, reader).await?;
     if !is_ready {
@@ -1007,7 +946,6 @@ async fn detail_view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, View)
     Ok((upstream, view))
 }
 
-/// `GET /api/v2/series/{id}` and its TV twin.
 pub(super) async fn series_detail(
     api: &Arc<Api>,
     parts: &Parts,
@@ -1018,13 +956,11 @@ pub(super) async fn series_detail(
     Ok(ok(&series_of(api, &reader, upstream, view, id).await?))
 }
 
-/// `seriesDetailFor` for a reading app: the series' books, in order.
 pub(super) async fn app_series(api: &Arc<Api>, reader: &Reader, id: String) -> Result<SeriesDetail, Stop> {
     let (upstream, view) = detail_view(api, reader).await?;
     series_of(api, reader, upstream, view, id).await
 }
 
-/// One series with what the reader has read of it and, unless they hide them, the volumes missing from the library.
 async fn series_of(
     api: &Arc<Api>,
     reader: &Reader,
@@ -1109,8 +1045,6 @@ fn series_page(
     Ok((detail, hide))
 }
 
-/// `seriesTotal`: the series' expected count, read from Kavita when the kept one is stale, waiting at most 2.5 s;
-/// a slow or failed answer leaves the last count known.
 async fn series_total(api: &Arc<Api>, reader: &Reader, upstream: &Upstream, id: &str) -> Result<Option<i32>, Stop> {
     let now = now();
     let (i, c) = (id.to_owned(), reader.connection.clone());
@@ -1144,7 +1078,6 @@ pub(super) struct AuthorDetail {
     series: i64,
 }
 
-/// `GET /api/v2/authors/{id}` and its TV twin: series first, each in its own order, then single books by year.
 pub(super) async fn author_detail(
     api: &Arc<Api>,
     parts: &Parts,
@@ -1155,13 +1088,11 @@ pub(super) async fn author_detail(
     Ok(ok(&author_of(api, &reader, &upstream, view, id).await?))
 }
 
-/// `authorDetailFor` for a reading app: the writer's books, series first.
 pub(super) async fn app_author(api: &Arc<Api>, reader: &Reader, id: String) -> Result<AuthorDetail, Stop> {
     let (upstream, view) = detail_view(api, reader).await?;
     author_of(api, reader, &upstream, view, id).await
 }
 
-/// One writer's books, series first, each in its own order, then single books by year.
 async fn author_of(
     api: &Arc<Api>,
     reader: &Reader,
@@ -1227,8 +1158,6 @@ async fn author_of(
     Ok(detail)
 }
 
-/// `searchFor`'s books for a reading app: the 30 that match best, by title, or before the reader's catalogue is
-/// ready, the first page of Kavita's own search.
 pub(super) async fn app_search(api: &Arc<Api>, reader: &Reader, text: String) -> Result<Vec<ShelfBook>, Stop> {
     if text.is_empty() {
         return Ok(Vec::new());
@@ -1239,12 +1168,10 @@ pub(super) async fn app_search(api: &Arc<Api>, reader: &Reader, text: String) ->
     Ok(super::search::search_for(api, reader, text).await?.books)
 }
 
-/// `searchFor` before the reader's catalogue is ready: the first page of Kavita's own search (`kavitaShelf`).
 pub(super) async fn live_search(api: &Arc<Api>, reader: &Reader, text: String) -> Result<Vec<ShelfBook>, Stop> {
     live::search(api, reader, text).await
 }
 
-/// `POST /api/v2/me/shelves/preview`: how many books a smart shelf's rules hold now, with the first few.
 pub(super) async fn preview(api: &Arc<Api>, call: &mut super::account::Call) -> Result<axum::response::Response, Stop> {
     if !super::account::trusted(api, &call.parts) {
         return Err(super::account::untrusted());
@@ -1282,8 +1209,6 @@ pub(super) async fn preview(api: &Arc<Api>, call: &mut super::account::Call) -> 
     Ok(ok(&json!({"books": page.total.unwrap_or(0), "sample": sample})))
 }
 
-/// `nextInSeries`: the book after `book` in its series, from the catalogue, when the reader may see it; `None` at
-/// the series' end, for a book alone in its series, or when anything fails.
 pub(super) async fn next_in_series(api: &Arc<Api>, reader: &Reader, book: &str) -> Option<String> {
     let (b, c) = (book.to_owned(), reader.connection.clone());
     let listed = api

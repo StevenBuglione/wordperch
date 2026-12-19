@@ -1,19 +1,10 @@
-//! The phone as the TV's remote: what one of the reader's TVs shows, with the passage on its screen; the TV's reports
-//! of what it shows; and the phone's requests (pause, play, a page turn, a book to open), which the TV takes with its
-//! next report.
-//!
-//! The TV's report and the waiting requests are rows (`display_now`, `display_remote_command`); whether a TV is live
-//! and whether a request has lapsed are read from their times. The server keeps none of it in memory.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::utf16;
 
-/// A TV that hasn't reported for this long isn't showing anything the phone can act on.
 const LIVE_SECONDS: i64 = 20;
 
-/// One of the reader's TVs as the phone's remote sees it (`RemoteNow`, every field written).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Now {
@@ -33,7 +24,6 @@ pub struct Now {
     pub updated_at: Option<i64>,
 }
 
-/// A `display_now` row: mode, book, edition, title, chapter, href, offset, playing and when it was reported.
 type Row = (
     Option<String>,
     Option<String>,
@@ -46,7 +36,6 @@ type Row = (
     i64,
 );
 
-/// Whether `text` is a lower-case UUID.
 pub fn is_uuid(text: &str) -> bool {
     text.len() == 36
         && text.bytes().enumerate().all(|(i, b)| {
@@ -58,14 +47,12 @@ pub fn is_uuid(text: &str) -> bool {
         })
 }
 
-/// A device's label: the name trimmed, when it is 1 to 60 characters without control characters.
 pub fn device_label(name: Option<&str>) -> Option<String> {
     let name = utf16::trim(name?);
     let fits = !name.is_empty() && utf16::utf16_len(name) <= 60 && !name.chars().any(utf16::is_iso_control);
     fits.then(|| name.to_owned())
 }
 
-/// `device`: the name of TV `device` of `principal`; 404 `display_not_found` when it isn't theirs or has expired.
 fn device_name(db: &Connection, principal: &str, device: &str, now: i64) -> Result<Option<String>> {
     if !is_uuid(device) {
         return Err(Error::Failure("display_not_found"));
@@ -80,7 +67,6 @@ fn device_name(db: &Connection, principal: &str, device: &str, now: i64) -> Resu
     name.ok_or(Error::Failure("display_not_found"))
 }
 
-/// What TV `device` of `principal` shows now; 404 `display_not_found` when it isn't theirs or has expired.
 pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<Now> {
     let name = device_name(db, principal, device, now)?;
     let name = device_label(name.as_deref()).unwrap_or_else(|| "TV".to_owned());
@@ -122,7 +108,6 @@ pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<N
             updated_at: None,
         });
     };
-    // A 32-bit column read keeps the low 32 bits.
     #[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
     let offset = offset.map(|o| o as i32);
     let passage = match (&edition, &href, offset) {
@@ -147,14 +132,10 @@ pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<N
     })
 }
 
-/// A request the TV hasn't taken in this long is dropped, so a TV turned on later doesn't jump.
 const COMMAND_SECONDS: i64 = 30;
-/// What a TV may be showing: Home, the page, Focus or Listen.
 const MODES: [&str; 4] = ["home", "pages", "focus", "listen"];
-/// What the phone may ask of a TV that is reading.
 const ACTIONS: [&str; 4] = ["pause", "play", "next", "previous"];
 
-/// What the TV says it shows (`DisplayNowInput`).
 #[derive(Debug, Default, Clone)]
 pub struct Report {
     pub mode: String,
@@ -167,14 +148,12 @@ pub struct Report {
     pub playing: Option<bool>,
 }
 
-/// A request of the phone's (`RemoteCommand`).
 #[derive(Debug, Serialize)]
 pub struct Request {
     pub id: String,
     pub action: String,
 }
 
-/// `bookOf`: the book the TV last said it shows.
 pub fn book_of(db: &Connection, device: &str) -> Result<Option<String>> {
     Ok(db
         .query_row("SELECT book_id FROM display_now WHERE device_id=?", [device], |r| {
@@ -184,8 +163,6 @@ pub fn book_of(db: &Connection, device: &str) -> Result<Option<String>> {
         .flatten())
 }
 
-/// `deviceLabelOrTitle`: a title or chapter as the TV sends it, trimmed, its ASCII whitespace runs made one space
-/// (Java's `\s`), and at most 200 UTF-16 units.
 fn label(text: &str) -> String {
     let mut out = String::new();
     let mut space = false;
@@ -206,8 +183,6 @@ fn label(text: &str) -> String {
     utf16::take(&out, 200).into_owned()
 }
 
-/// Whether a report holds together (`report`'s first check): a known mode, and while reading, the book, edition,
-/// section and place.
 fn valid(report: &Report) -> bool {
     let reading = report.mode != "home";
     let long = |id: &Option<String>| id.as_deref().is_some_and(|i| utf16::utf16_len(i) > 64);
@@ -223,16 +198,12 @@ fn valid(report: &Report) -> bool {
         && !long(&report.edition_id)
 }
 
-/// `report`: keeps what TV `device` shows and hands it the phone's requests it hasn't taken, oldest first, each once.
-/// 422 `invalid_display_request` for a report that doesn't hold together, `invalid_anchor` for a place the edition
-/// lacks.
 pub fn report(db: &Connection, device: &str, principal: &str, report: &Report, now: i64) -> Result<Vec<Request>> {
     if !valid(report) {
         return Err(Error::Failure("invalid_display_request"));
     }
     let reading = report.mode != "home";
     if reading {
-        // The place must be in the book the TV names, as the reader's own places are.
         let known = db
             .query_row(
                 "SELECT 1 FROM reading_resource WHERE edition_id=? AND href=?",
@@ -288,21 +259,16 @@ pub fn report(db: &Connection, device: &str, principal: &str, report: &Report, n
     Ok(waiting)
 }
 
-/// `opens`: the book an `open:<book>` request names; the caller checks the reader may open it.
 pub fn opens(action: &str) -> Option<&str> {
     action.strip_prefix("open:").filter(|book| is_uuid(book))
 }
 
-/// `command`: the phone asks TV `device` to pause, play, turn a page or open a book, under the new request `id`.
-/// 422 `invalid_display_request` for another action, 404 `display_not_found`, and 409 `display_not_on` (a book for a
-/// TV that hasn't reported lately) or `display_not_reading` (the rest, for a TV that isn't reading).
 pub fn command(db: &Connection, principal: &str, device: &str, action: &str, id: &str, now: i64) -> Result<()> {
     let open = opens(action);
     if !ACTIONS.contains(&action) && open.is_none() {
         return Err(Error::Failure("invalid_display_request"));
     }
     device_name(db, principal, device, now)?;
-    // A book can be opened on a TV that is on, Home included; pausing needs one that is reading.
     let reading = if open.is_some() { "" } else { " AND mode<>'home'" };
     let reported: Option<i64> = db
         .query_row(
@@ -313,7 +279,6 @@ pub fn command(db: &Connection, principal: &str, device: &str, action: &str, id:
         .optional()?
         .map(|at| at.unwrap_or(0));
     if reported.is_none_or(|at| now - at > LIVE_SECONDS) {
-        // Nothing to pause on a TV that is off or on Home: say so rather than leave a request to fire later.
         return Err(Error::Failure(if open.is_some() {
             "display_not_on"
         } else {
@@ -327,8 +292,6 @@ pub fn command(db: &Connection, principal: &str, device: &str, action: &str, id:
     Ok(())
 }
 
-/// The paragraph on the TV's screen from its place: up to about 400 characters, ending at a word. Offsets are UTF-16
-/// code units.
 pub fn passage(db: &Connection, edition: &str, href: &str, offset: i32) -> Result<Option<(String, i32, i32)>> {
     let text: Option<String> = db
         .query_row(
@@ -352,13 +315,11 @@ fn low(unit: u16) -> bool {
     (0xDC00..=0xDFFF).contains(&unit)
 }
 
-/// `validOffsets`: both ends inside the text, in order, and neither between a surrogate pair's halves.
 fn valid_offsets(text: &[u16], start: usize, end: usize) -> bool {
     let boundary = |at: usize| at == 0 || at == text.len() || !(high(text[at - 1]) && low(text[at]));
     start <= text.len() && (start..=text.len()).contains(&end) && boundary(start) && boundary(end)
 }
 
-/// UTF-16 text written out as UTF-8: a lone surrogate becomes `?`.
 fn utf16_text(units: &[u16]) -> String {
     char::decode_utf16(units.iter().copied())
         .map(|c| c.unwrap_or('?'))

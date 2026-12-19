@@ -1,11 +1,3 @@
-//! What the server keeps for a reader on every device: settings, Your data, statistics and goals, fonts, collections
-//! and smart shelves, marks, Up next, the Inbox's seen mark, the AI's read log, and the owner's view of feedback.
-//! Some routes also have a paired-TV twin under `/api/v2/display/me`.
-//!
-//! Every route refuses in a fixed order. Most routes make their reply private before they check the library and the
-//! reader, so those refusals carry the private headers twice; the routes that make their reply private later, or
-//! never, refuse with them once. [`Private`] says which a route is.
-
 use std::sync::Arc;
 
 use axum::body::{Body, Bytes, to_bytes};
@@ -28,57 +20,30 @@ use super::support::{cookie, error, failure, failure_after_private, is_json, lib
 const DISPLAY_COOKIE: &str = "wordperch-display";
 const READER_COOKIE: &str = "wordperch-reader";
 
-/// One account route, by method and path. `display` is the paired-TV twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
-    /// A reader's data taken away or put back (S5e).
     Personal(super::reader_data::Route),
-    Preferences {
-        display: bool,
-    },
-    ChangePreferences {
-        display: bool,
-    },
-    Data {
-        display: bool,
-    },
-    Stats {
-        display: bool,
-    },
+    Preferences { display: bool },
+    ChangePreferences { display: bool },
+    Data { display: bool },
+    Stats { display: bool },
     SetGoals,
-    Fonts {
-        display: bool,
-    },
-    FontFile {
-        display: bool,
-        id: String,
-    },
+    Fonts { display: bool },
+    FontFile { display: bool, id: String },
     AddFont,
     RenameFont(String),
     RemoveFont(String),
-    Shelf {
-        display: bool,
-        id: String,
-    },
+    Shelf { display: bool, id: String },
     CreateShelf,
     OrderShelves,
     UpdateShelf(String),
     RemoveShelf(String),
     ChangeShelfBooks(String),
     OrderShelfBooks(String),
-    Marks {
-        display: bool,
-        id: String,
-    },
-    UpNext {
-        display: bool,
-    },
-    InboxSeen {
-        display: bool,
-    },
-    AiLog {
-        display: bool,
-    },
+    Marks { display: bool, id: String },
+    UpNext { display: bool },
+    InboxSeen { display: bool },
+    AiLog { display: bool },
     Feedback,
     MarkFeedback(String),
     ReplyFeedback(String),
@@ -86,12 +51,10 @@ pub(super) enum Route {
     Export,
     DeviceNow(String),
     Libraries,
-    /// No library takes readers' accounts in production, so the ID decides nothing.
     LinkLibrary,
     UnlinkLibrary(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if let Some(route) = super::reader_data::route(method, local) {
         return Some(Route::Personal(route));
@@ -137,7 +100,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// The routes with an ID in their path.
 fn with_id(method: &Method, rest: &str, display: bool) -> Option<Route> {
     let reader = !display;
     if let Some(id) = rest.strip_prefix("libraries/") {
@@ -177,7 +139,6 @@ fn with_id(method: &Method, rest: &str, display: bool) -> Option<Route> {
     }
 }
 
-/// A request taken apart, its body still to be read.
 pub(super) struct Call {
     pub(super) parts: Parts,
     pub(super) body: Body,
@@ -188,8 +149,6 @@ impl Call {
         Request::from_parts(self.parts, self.body)
     }
 
-    /// A request body: JSON only (415), at most `maximum` bytes (413), UTF-8 (else the bare 500 with the decoder's
-    /// `Input length = n` message), and read by the domain crate's lenient JSON reader, else 400 with `code`.
     pub(super) async fn json<T: DeserializeOwned>(&mut self, maximum: usize, code: &str) -> Result<T, Stop> {
         if !is_json(&self.parts.headers) {
             return Err(Stop::Reply(error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "expected_json")));
@@ -204,18 +163,13 @@ impl Call {
     }
 }
 
-/// A trusted mutation: a trusted `Origin`, or a script's key, which a browser never adds by itself.
 pub(super) fn trusted(api: &Api, parts: &Parts) -> bool {
     super::script_keys::carried(parts) || api.trusted(parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()))
 }
 
-/// Why a route stopped before its answer.
 pub(super) enum Stop {
-    /// A failure, answered by the failure handler at this point of the route.
     Fail(Error),
-    /// A reply already made.
     Reply(Response),
-    /// A library failure with this code, answered by its own handler.
     Library(&'static str),
 }
 
@@ -225,7 +179,6 @@ impl From<Error> for Stop {
     }
 }
 
-/// Whether the route made its reply private before the step that failed.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Private {
     Before,
@@ -247,9 +200,6 @@ pub(super) fn finish(private: Private, result: Result<Response, Stop>) -> Respon
     }
 }
 
-/// The library must be served (503 `reader_unavailable`), then a paired TV
-/// needs a well-formed display cookie (401). A reader's is `readerToken()`: the script key the request carries (none
-/// for the owner's key), else the reader cookie, which may hold a reader's key too (`catalog::reader` reads both).
 pub(super) async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
     if !api.serves_library().await {
         return Err(Stop::Fail(Error::Failure("reader_unavailable")));
@@ -267,8 +217,6 @@ pub(super) async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Opt
     Ok(cookie(headers, READER_COOKIE).map(str::to_owned))
 }
 
-/// The reader's account step: the reader (renewing their session), then `block`
-/// once they're still signed in the same way.
 pub(super) async fn act<T: Send + 'static>(
     api: &Arc<Api>,
     token: Option<String>,
@@ -285,7 +233,6 @@ pub(super) async fn act<T: Send + 'static>(
         .await?)
 }
 
-/// A path parameter's length in UTF-16 code units must be in `range`, else the failure `code`.
 pub(super) fn id_in(id: &str, range: std::ops::RangeInclusive<usize>, code: &'static str) -> Result<(), Stop> {
     if range.contains(&utf16::utf16_len(id)) {
         Ok(())
@@ -294,7 +241,6 @@ pub(super) fn id_in(id: &str, range: std::ops::RangeInclusive<usize>, code: &'st
     }
 }
 
-/// A refusal a route makes before its reply is private, so its headers appear once whatever the route does later.
 pub(super) fn early<T>(checked: Result<T, Stop>) -> Result<T, Stop> {
     match checked {
         Err(Stop::Fail(e)) => Err(Stop::Reply(failure(&e))),
@@ -310,7 +256,6 @@ pub(super) fn no_content() -> Response {
     StatusCode::NO_CONTENT.into_response()
 }
 
-/// A route the dispatch before it never sends to this handler: answered with the bare 500 of an unexpected exception.
 pub(super) fn misrouted() -> Stop {
     Stop::Fail(Error::Internal("the request reached a handler that doesn't take it"))
 }
@@ -319,7 +264,6 @@ pub(super) fn untrusted() -> Stop {
     Stop::Reply(error(StatusCode::FORBIDDEN, "untrusted_origin"))
 }
 
-/// Answers an account route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -371,7 +315,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// A route that makes its reply private, then reads one thing for the reader.
 async fn read<T: Serialize + Send + 'static>(
     api: &Arc<Api>,
     parts: &Parts,
@@ -397,7 +340,6 @@ async fn change_preferences(api: &Arc<Api>, call: &mut Call, display: bool) -> R
     Ok(ok(&changed))
 }
 
-/// Statistics in the reader's zone, an offset or a region from the system's time-zone database.
 async fn reading_stats(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let zone = super::support::query(&parts.uri, "zone");
     let zone = wordperch_domain::java::zone(zone.as_deref());
@@ -425,7 +367,6 @@ async fn set_goals(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&goals))
 }
 
-/// A font file: refusals carry the private headers once, as the reply is made private only once the file is found.
 async fn font_file(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
     id_in(&id, 8..=64, "font_not_found")?;
     let token = token(api, parts, display).await?;
@@ -445,16 +386,12 @@ async fn font_file(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> 
     Ok(reply)
 }
 
-/// Adds a font file. Whatever the answer, the rest of the upload is read and dropped first, so a client still
-/// sending it gets the answer.
 async fn add_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let result = add_checked_font(api, call).await;
     drain(std::mem::take(&mut call.body), DRAIN).await;
     result
 }
 
-/// The size is refused before the reply is private, from `Content-Length` and then from the bytes. The reader must
-/// be signed in before the file is checked, and still be when it is kept.
 async fn add_checked_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -493,11 +430,8 @@ async fn add_checked_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, S
     Ok(ok(&font))
 }
 
-/// The most of a refused upload read and dropped, so a client still sending it gets the refusal.
-/// Past this the connection closes instead.
 pub(super) const DRAIN: usize = 64 * 1024 * 1024;
 
-/// The body, or `None` past `limit` bytes (with the rest read and dropped) or when the client stops sending.
 pub(super) async fn upload(mut body: Body, limit: usize) -> Option<Bytes> {
     use http_body_util::BodyExt as _;
     let mut bytes = Vec::new();
@@ -514,7 +448,6 @@ pub(super) async fn upload(mut body: Body, limit: usize) -> Option<Bytes> {
     Some(Bytes::from(bytes))
 }
 
-/// Reads and drops at most `left` more bytes of `body`.
 pub(super) async fn drain(mut body: Body, mut left: usize) {
     use http_body_util::BodyExt as _;
     while let Some(Ok(frame)) = body.frame().await {
@@ -526,7 +459,6 @@ pub(super) async fn drain(mut body: Body, mut left: usize) {
     }
 }
 
-/// The `name` query parameter, percent-decoded ([`super::support::query`]).
 fn font_name(parts: &Parts) -> String {
     super::support::query(&parts.uri, "name").unwrap_or_default()
 }
@@ -535,7 +467,6 @@ async fn rename_font(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Resp
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    // The ID is checked before the body is read, so this refusal comes before the reply is private.
     early(id_in(&id, 8..=64, "font_not_found"))?;
     let change: fonts::Rename = call.json(1_000, "invalid_font_name").await?;
     let token = token(api, &call.parts, false).await?;
@@ -559,7 +490,6 @@ async fn remove_font(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Respon
     Ok(no_content())
 }
 
-/// One shelf; the ID is checked before the reply is private.
 async fn shelf(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
     shelf_id(&id)?;
     let token = token(api, parts, display).await?;
@@ -609,8 +539,6 @@ async fn inbox_seen(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Resp
     Ok(no_content())
 }
 
-/// What one of the reader's TVs shows, for the phone's remote. The TV's ID is checked after the library and before
-/// the reader, and the reply is made private only once the ID is read.
 async fn device_now(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
     if !remote::is_uuid(&id) {
@@ -623,8 +551,6 @@ async fn device_now(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Respons
     Ok(ok(&now))
 }
 
-/// The other libraries whose readers link their own accounts: none is served in production,
-/// so the list is empty once the reader is signed in.
 async fn library_accounts(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
     api.db(move |store| reader::signed_in(store, token.as_deref(), false, wordperch_accounts::now()))
@@ -632,7 +558,6 @@ async fn library_accounts(api: &Arc<Api>, parts: &Parts) -> Result<Response, Sto
     Ok(ok(&serde_json::json!({ "libraries": [] })))
 }
 
-/// A secret to link, with an optional label.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Credential {
@@ -645,8 +570,6 @@ struct Credential {
     label: Option<String>,
 }
 
-/// Linking an account on another library: the secret is checked, then the reader, then the library, which is never
-/// one that takes readers' accounts in production (404).
 async fn link_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -661,7 +584,6 @@ async fn link_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop>
     Err(Stop::Fail(Error::Failure("library_not_found")))
 }
 
-/// Unlinking: the reader's row and the key in their vault go, whether or not the library is still served.
 async fn unlink_library(api: &Arc<Api>, parts: &Parts, key: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -676,7 +598,6 @@ async fn unlink_library(api: &Arc<Api>, parts: &Parts, key: String) -> Result<Re
     Ok(ok(&serde_json::json!({ "libraries": [] })))
 }
 
-/// A shelf's ID, checked before anything is read: a refusal here is never private twice.
 fn shelf_id(id: &str) -> Result<(), Stop> {
     early(id_in(id, 8..=64, "shelf_not_found"))
 }
@@ -759,8 +680,6 @@ async fn order_shelf_books(api: &Arc<Api>, call: &mut Call, id: String) -> Resul
     Ok(no_content())
 }
 
-/// The owner: the owner's script key, else the owner's session from the `wordperch-owner` cookie, else
-/// 403 `owner_required`.
 pub(super) async fn owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if super::script_keys::owner_key(parts) {
         return Ok(());
@@ -768,14 +687,11 @@ pub(super) async fn owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     owner_session(api, parts).await
 }
 
-/// The owner's session from the `wordperch-owner` cookie alone (`store.ownerForSession`), else 403
-/// `owner_required`: the routes that read the cookie themselves, which the owner's key doesn't open.
 pub(super) async fn owner_session(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     let token = cookie(&parts.headers, super::keys::OWNER_COOKIE).map(str::to_owned);
     super::keys::owner_session(api, token).await.map_err(Stop::Reply)
 }
 
-/// The library must be served, for the owner's routes.
 pub(super) async fn library(api: &Api) -> Result<(), Stop> {
     if api.serves_library().await {
         Ok(())
@@ -785,14 +701,12 @@ pub(super) async fn library(api: &Api) -> Result<(), Stop> {
 }
 
 async fn feedback_list(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
-    // `owner(ctx)` refuses with a reply of its own, before the route makes its reply private.
     owner(api, parts).await?;
     library(api).await?;
     let list = api.db(|store| store.read(|db| Ok(feedback::list(db)?))).await?;
     Ok(ok(&list))
 }
 
-/// A trusted owner's request, then the feedback's ID (36 characters, else 404).
 async fn source_owner(api: &Arc<Api>, parts: &Parts, id: &str) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());

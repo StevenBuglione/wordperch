@@ -26,7 +26,6 @@ struct PlanSession: Codable {
     var plan: Bool { scopes.contains("resource.invoke") && scopes.contains("chatgpt.tokens.use.direct") }
 }
 
-// Keys come only from the provider JWKS. Never follow header URLs or accept an embedded key.
 enum PlanIdentity {
     private struct Header: Decodable { let alg, kid: String }
     private struct JWKS: Decodable { let keys: [JWK] }
@@ -43,7 +42,6 @@ enum PlanIdentity {
         let azp: String?
     }
 
-    // Encode the public RSA modulus and exponent as PKCS #1 for Security.framework.
     private static func der(_ tag: UInt8, _ value: Data) -> Data {
         let length = value.count
         if length < 128 { return Data([tag, UInt8(length)]) + value }

@@ -1,7 +1,6 @@
 import '../data/api.dart';
 import '../data/api/models.g.dart' as wire;
 
-/// Server amounts are integer millionths. No rounding on display or write.
 String spendText(int amount, [String currency = 'USD']) {
   final whole = amount ~/ 1000000;
   final fraction = (amount % 1000000)

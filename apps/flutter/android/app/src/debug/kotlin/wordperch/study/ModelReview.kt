@@ -3,8 +3,6 @@ package wordperch.study
 import kotlinx.serialization.Serializable
 import wordperch.study.providers.supportsServer
 
-/** Only versioned packs with a checked-in answer key are eligible. Keep these IDs
- * in sync with ExplainQualityTest. A changed recipe or corpus requires a new pack. */
 object ExplainPack {
     const val id = "explain-v1"
     val answerable = setOf("handoff", "short", "emoji", "accent", "dialogue", "negative",
@@ -13,8 +11,6 @@ object ExplainPack {
     val abstain = setOf("permission", "speaker", "motive", "cause", "missing-chapter", "destination", "ambiguous")
 }
 
-/** Aggregate of a reviewed, paired cold/warm test. No prompts, timings from reader activity,
- * prices, private identifiers or device details travel with the recommendation. */
 @Serializable
 data class ModelReview(
     val modelId: String, val task: String, val pack: String, val cohort: String,
@@ -25,8 +21,6 @@ enum class ModelPriority { BALANCED, FAST, QUALITY }
 
 data class ModelSuggestion(val model: ModelOption, val review: ModelReview)
 
-/** Advice only. Accepting an option always pins the concrete choice ID. A review is
- * never authority to grant access, change accounts or start a second request. */
 fun IntelligenceState.suggestion(task: String, priority: ModelPriority): ModelSuggestion? {
     if (task != "explain") return null
     val scores = reviews.filter { it.task == task }
@@ -44,8 +38,6 @@ fun IntelligenceState.suggestion(task: String, priority: ModelPriority): ModelSu
     }
     val best = scores.maxOf { it.useful }
     val fastest = scores.minOf { it.warmP95Ms }
-    // Normalize both axes to the best result in this test. For Balanced, give an
-    // equal weight to the fraction of best quality and the fraction of best speed.
     fun merit(review: ModelReview): Double = when (priority) {
         ModelPriority.QUALITY -> review.useful.toDouble()
         ModelPriority.FAST -> -review.warmP95Ms.toDouble()
@@ -53,6 +45,5 @@ fun IntelligenceState.suggestion(task: String, priority: ModelPriority): ModelSu
     }
     val top = options.maxOf { merit(it.review) }
     val tied = options.filter { merit(it.review) == top }
-    // A measured tie is not evidence for a winner.
     return tied.singleOrNull()
 }

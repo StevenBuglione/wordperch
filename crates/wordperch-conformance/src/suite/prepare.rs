@@ -1,14 +1,3 @@
-//! Preparing a book and reading its file (M6, #266): Kavita's refusals and limits, a PDF read in its own layout
-//! (prepared first by a TV's open), its pages, words and drawing job, the original by one-time link and by session
-//! with ranges, KEPUB and FB2 read through the EPUB made from them, comics of every archive read page by page, reusing
-//! a prepared EPUB, and the copy kept for reading while the library is down.
-//!
-//! The stand-in's `POST /stand-in/download` chooses what downloading the book gives; each scenario puts the EPUB
-//! back however it ends. They run late, as they leave the book with more editions than the other scenarios expect.
-//! A server reuses the file it verified for an hour and checks it behind the reader's back, so after each switch
-//! [`settle`] opens the book, unrecorded, until the server has noticed the new file. The server reads a PDF's text as
-//! `wp-pdf-text-2`.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -27,7 +16,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             name: "a PDF's original by link and by session",
             run: pdf_original,
         },
-        // After the PDF: a PDF is never kept as the verified copy, so these opens reach Kavita.
         Scenario {
             name: "preparing refuses what Kavita won't give",
             run: refusals,
@@ -51,7 +39,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The stand-in's download switch, put back to the EPUB when dropped.
 struct Download<'a>(&'a str);
 
 impl<'a> Download<'a> {
@@ -80,9 +67,6 @@ fn switch(kavita: &str, mode: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Opens the book without recording until it is prepared as `version` (a text version, the file's digest, or `pdf`
-/// for a PDF's text version): the server's verified copy of the previous file is dropped by its check behind the
-/// reader's back.
 fn settle(cx: &Context<'_>, version: &str) -> anyhow::Result<()> {
     let quiet = cx.client.unrecorded()?;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
@@ -166,7 +150,6 @@ fn pdf(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = cx.state.get("prepare-tv").context("no TV")?;
     let _download = Download::set(&cx.descriptor.kavita, "pdf")?;
     settle(cx, "pdf")?;
-    // A PDF is read again on every open that fetches it: the TV's edition is the server's `-2`, as the reader's is.
     let opened = cx
         .client
         .post(
@@ -206,7 +189,6 @@ fn pdf(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The layout, a page drawn once and tagged, its words, a section's markup, and refusals, for the reader and the TV.
 fn pdf_pages(cx: &Context<'_>, edition: &str, tv: &str) -> anyhow::Result<()> {
     let pages = format!("/api/v2/editions/{edition}/pages");
     let layout = cx.client.get(cx.reader(), &pages)?.expect(200)?;
@@ -292,7 +274,6 @@ fn pdf_original(cx: &Context<'_>) -> anyhow::Result<()> {
     original(cx, &edition)
 }
 
-/// The original by a one-time link, then by the reader's session in ranges.
 fn original(cx: &Context<'_>, edition: &str) -> anyhow::Result<()> {
     let link = format!("/api/v2/editions/{edition}/content-link");
     refused(
@@ -331,8 +312,6 @@ fn original(cx: &Context<'_>, edition: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Each converted format prepares its own edition, read through the EPUB made from it, and downloads as it came;
-/// a Kindle book is refused.
 fn ebooks(cx: &Context<'_>) -> anyhow::Result<()> {
     for (mode, code) in [
         ("kindle", "unsupported_ebook_drm"),
@@ -371,8 +350,6 @@ fn ebooks(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Each repository comic: prepared as `wp-comic-1` in its own layout, its pages drawn and tagged, no words or
-/// marks, no pictures as an EPUB's, and the original downloaded as the archive it is.
 fn comics(cx: &Context<'_>) -> anyhow::Result<()> {
     pair_tv(cx, cx.reader(), "comic-tv", "comic-tv-id")?;
     let tv = cx.state.get("comic-tv").context("no TV")?;
@@ -406,7 +383,6 @@ fn comics(cx: &Context<'_>) -> anyhow::Result<()> {
         );
         let edition = text(copy, "editionId")?;
         comic_pages(cx, &edition, pages)?;
-        // The issue after it, by its ComicInfo when its library keeps it alone; a TV opens it in its layout.
         cx.client
             .get(cx.reader(), &format!("/api/v2/books/{}/next-issue", cx.book))?
             .expect(200)?;
@@ -427,7 +403,6 @@ fn comics(cx: &Context<'_>) -> anyhow::Result<()> {
             original.header_values("content-type")
         );
     }
-    // Every comic's pages are drawn ahead by the same job kind as a PDF's, at both widths read.
     cx.client
         .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 120, |reply| {
             reply.body.as_ref().is_some_and(|b| {
@@ -440,7 +415,6 @@ fn comics(cx: &Context<'_>) -> anyhow::Result<()> {
         .context("the comics' pages were not drawn ahead")
 }
 
-/// A comic's layout, a page drawn with its tag and a 304, the words and marks it has none of, and the refusals.
 fn comic_pages(cx: &Context<'_>, edition: &str, count: usize) -> anyhow::Result<()> {
     let pages = format!("/api/v2/editions/{edition}/pages");
     let layout = cx.client.get(cx.reader(), &pages)?.expect(200)?;

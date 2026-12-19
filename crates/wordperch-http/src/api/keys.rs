@@ -1,6 +1,3 @@
-//! Managing scripts' API keys. Listing a reader's keys needs their Kavita
-//! libraries, so `GET /api/v2/me/keys` lives with the catalogue reads in `catalog.rs`.
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -19,7 +16,6 @@ fn origin(request: &Request) -> Option<&str> {
     request.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok())
 }
 
-/// A key's ID: at most 64 UTF-16 code units, else 404 `api_key_not_found`.
 fn key_id(id: &str) -> Result<(), Response> {
     if utf16::utf16_len(id) <= 64 {
         Ok(())
@@ -28,7 +24,6 @@ fn key_id(id: &str) -> Result<(), Response> {
     }
 }
 
-/// The owner's source check for a browser: a trusted origin, then a live owner session.
 async fn source_owner(api: &Arc<Api>, trusted: bool, token: Option<String>) -> Result<(), Response> {
     if !trusted {
         return Err(error(StatusCode::FORBIDDEN, "untrusted_origin"));
@@ -44,7 +39,6 @@ fn reader_token(request: &Request) -> Option<String> {
     cookie(request.headers(), READER_COOKIE).map(str::to_owned)
 }
 
-/// A live owner session, else 403 `owner_required`.
 pub(super) async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Result<(), Response> {
     let found = api
         .db(move |store| store.read(|db| owner::for_session(db, token.as_deref(), wordperch_accounts::now())))
@@ -56,7 +50,6 @@ pub(super) async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Resu
     }
 }
 
-/// The reader on the key routes: the reader the cookie signs in (a reader's key in it acts as its reader).
 async fn signed_in_reader(api: &Arc<Api>, token: Option<String>) -> Result<String, Response> {
     if !api.serves_library().await {
         return Err(failure(&Error::Failure("reader_unavailable")));
@@ -70,7 +63,6 @@ async fn signed_in_reader(api: &Arc<Api>, token: Option<String>) -> Result<Strin
             });
             let grant = match grant {
                 Ok(grant) => grant,
-                // `principalOf` turns any reader failure into "nobody signed in".
                 Err(Error::Failure(_)) => return Err(Error::Failure("sign_in_required")),
                 Err(e) => return Err(e),
             };
@@ -92,7 +84,6 @@ async fn create(api: &Arc<Api>, principal: Option<String>, input: keys::Input) -
     let created = api
         .db(move |store| store.write(|tx| keys::create(tx, principal.as_deref(), &input, wordperch_accounts::now())))
         .await;
-    // The reply was made private before the key was created, so a failure repeats those headers.
     created.map_or_else(
         |e| failure_after_private(&e),
         |created| private_json(StatusCode::CREATED, &created),
@@ -103,11 +94,9 @@ async fn revoke(api: &Arc<Api>, principal: Option<String>, id: String) -> Respon
     let done = api
         .db(move |store| store.write(|tx| keys::revoke(tx, principal.as_deref(), &id, wordperch_accounts::now())))
         .await;
-    // A revocation is answered with a bare 204.
     done.map_or_else(|e| failure(&e), |()| StatusCode::NO_CONTENT.into_response())
 }
 
-/// `GET /api/v2/admin/keys`.
 pub(super) async fn admin_list(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = owner_session(api, owner_token(&request)).await {
         return refused;
@@ -118,7 +107,6 @@ pub(super) async fn admin_list(api: &Arc<Api>, request: Request) -> Response {
     list.map_or_else(|e| failure(&e), |list| private_json(StatusCode::OK, &list))
 }
 
-/// `POST /api/v2/admin/keys`.
 pub(super) async fn admin_create(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, api.trusted(origin(&request)), owner_token(&request)).await {
         return refused;
@@ -129,7 +117,6 @@ pub(super) async fn admin_create(api: &Arc<Api>, request: Request) -> Response {
     }
 }
 
-/// `DELETE /api/v2/admin/keys/{id}`.
 pub(super) async fn admin_revoke(api: &Arc<Api>, request: Request, id: String) -> Response {
     if let Err(refused) = source_owner(api, api.trusted(origin(&request)), owner_token(&request)).await {
         return refused;
@@ -140,7 +127,6 @@ pub(super) async fn admin_revoke(api: &Arc<Api>, request: Request, id: String) -
     revoke(api, None, id).await
 }
 
-/// `POST /api/v2/me/keys`.
 pub(super) async fn reader_create(api: &Arc<Api>, request: Request) -> Response {
     if !api.trusted(origin(&request)) {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
@@ -155,7 +141,6 @@ pub(super) async fn reader_create(api: &Arc<Api>, request: Request) -> Response 
     }
 }
 
-/// `DELETE /api/v2/me/keys/{id}`.
 pub(super) async fn reader_revoke(api: &Arc<Api>, request: Request, id: String) -> Response {
     if !api.trusted(origin(&request)) {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");

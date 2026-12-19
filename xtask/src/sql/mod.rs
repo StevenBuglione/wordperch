@@ -1,23 +1,3 @@
-//! `cargo xtask sql-check`: every SQL statement written in the workspace's shipped Rust code prepares against a
-//! database `wordperch_store::migrate` just made (M10, #270). A statement only a rarely taken path runs, misspelling a
-//! column or naming a table a migration renamed, fails here instead of in a reader's request.
-//!
-//! [`scan`] finds the statements with `syn`: string literals and `concat!`s passed to rusqlite's statement-taking
-//! calls (`prepare`, `prepare_cached`, `execute`, `execute_batch`, `query_row`, `query_one`, `query_row_and_then`),
-//! the constants and local variables passed instead, and any other literal or `format!` that starts like SQL. A
-//! `format!` whose holes are constants (`{COLUMNS}`, `notes::COLUMNS`), string literals, or local variables with a
-//! known set of texts (`let others = if … { "" } else { "AND …" }`, `for (table, column) in [("…", "…"), …]`,
-//! `vec!["?"; n].join(",")`) is written out too, and each of its variants is checked.
-//!
-//! Each statement is prepared as rusqlite prepares it: a call's statement must be one statement; `execute_batch`'s,
-//! and SQL found outside a call (constants, arguments to the workspace's own helpers), are prepared one statement at
-//! a time, running the `CREATE`, `DROP` and `ALTER` ones inside a savepoint undone afterwards, so later statements see
-//! what earlier ones made. A `CREATE` of something the schema already holds counts as prepared.
-//!
-//! Statements built at run time from other values can't be prepared here: each such call is in [`allowed::BUILT`]
-//! with the reason, and so is every statement that is meant not to prepare against the plain schema
-//! ([`allowed::UNPREPARED`]). An entry nothing matches any more fails the check, so the lists stay true.
-
 mod allowed;
 mod finder;
 mod scan;
@@ -49,7 +29,6 @@ pub(crate) fn check() -> anyhow::Result<()> {
             continue;
         }
         let problem = format!("{}: {error}", at(&statement.site));
-        // A statement's variants may fail alike.
         if !problems.contains(&problem) {
             problems.push(problem);
         }
@@ -102,7 +81,6 @@ fn stale(entries: &[allowed::Allowed], used: &[bool], list: &str, problems: &mut
     }
 }
 
-/// Prepares `statement` as the code that runs it would, against `db`: SQLite's message and the line it points at.
 fn prepare(db: &Connection, statement: &Statement) -> Result<(), String> {
     let result = if statement.batch {
         db.execute_batch("SAVEPOINT sql_check").map_err(|e| describe(&e))?;
@@ -119,7 +97,6 @@ fn prepare(db: &Connection, statement: &Statement) -> Result<(), String> {
     }
 }
 
-/// Prepares each statement in turn, running the ones that make or change the schema so later ones see it.
 fn batch(db: &Connection, sql: &str) -> rusqlite::Result<()> {
     let mut statements = rusqlite::Batch::new(db, sql);
     while let Some(mut statement) = statements.next()? {
@@ -134,8 +111,6 @@ fn batch(db: &Connection, sql: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// SQLite refuses to prepare a `CREATE` of something that exists: the statement is sound, and the schema has it. The
-/// rest of a batch after it isn't prepared (SQLite gives no position to go on from).
 fn already_exists(error: &rusqlite::Error) -> bool {
     let (rusqlite::Error::SqlInputError { msg, .. } | rusqlite::Error::SqliteFailure(_, Some(msg))) = error else {
         return false;

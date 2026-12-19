@@ -1,11 +1,3 @@
-//! Settings → AI agents: a reader's MCP tokens (#268, M8 slice 2), listed with what each did, made, allowed to make
-//! changes and revoked. Making a token or letting one change things needs the Intelligence permission.
-//!
-//! `tests/integration/serve.py` seeds nine active tokens (`settings_rows`), one short of the most a reader may hold,
-//! the first with a change and a quoted passage in its log, and a revoked one (`ai_rows`). The last scenario leaves
-//! only the first seeded token active, so `suite::mcp` can make its own. Tokens made in the same
-//! second list in their random IDs' order, so each new one waits for a second of its own.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -85,7 +77,6 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
         "{body}"
     );
     let id = text(token, "id")?;
-    // The tenth active token is the last.
     refused(&create(cx, &json!({"label": "Eleventh"}))?, 429, "agent_token_limit")?;
     let path = format!("{AGENTS}/{id}");
     let off = cx
@@ -102,7 +93,6 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(listed(cx)?["tokens"][0]["id"] == id, "the newest token is first");
     cx.client.delete(cx.reader(), &path)?.expect(204)?;
     cx.client.delete(cx.reader(), &path)?.expect(204)?;
-    // A revoked token keeps its place among the revoked and can't be changed.
     let patched = cx.client.send(
         Method::PATCH,
         cx.reader(),
@@ -208,14 +198,12 @@ fn permission(cx: &Context<'_>) -> anyhow::Result<()> {
             "permission_denied",
         )?;
         refused(&create(cx, &json!({"label": ""}))?, 403, "permission_denied")?;
-        // Listing and revoking need none.
         listed(cx)?;
         cx.client.delete(cx.reader(), &seeded)?.expect(204)?;
         Ok::<_, anyhow::Error>(())
     })();
     cx.client.delete(As::Cookie(&owner), &page)?.expect(200)?;
     refusals?;
-    // Only the first seeded token stays active, leaving room for the tokens `suite::mcp` makes.
     for n in 32..=38 {
         cx.client
             .delete(cx.reader(), &format!("{AGENTS}/5eed8000-0000-4000-8000-0000000000{n}"))?

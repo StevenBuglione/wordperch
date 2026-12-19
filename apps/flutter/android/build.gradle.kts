@@ -16,8 +16,6 @@ val newBuildDir: Directory =
 rootProject.layout.buildDirectory.value(newBuildDir)
 
 subprojects {
-    // The editor's keyboard helper still targets API 31. Its AndroidX
-    // dependencies need API 34 or above. Configure the compile SDK only.
     if (name == "keyboard_height_plugin") {
         pluginManager.withPlugin("com.android.library") {
             extensions.getByType<com.android.build.api.variant.LibraryAndroidComponentsExtension>()

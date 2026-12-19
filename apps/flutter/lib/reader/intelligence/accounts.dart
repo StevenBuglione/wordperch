@@ -2,7 +2,9 @@ import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'device_accounts.dart';
 import '../connections/credentials.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/ai_accounts.dart';
 import '../../data/reading_models.dart';
 import 'account_detail.dart';
@@ -14,7 +16,6 @@ import '../library_session.dart';
 import '../panel_row.dart';
 import 'sign_in.dart';
 
-/// Supplied only by an isolated launcher, never by a URL or server response.
 class AccountPreview extends InheritedWidget {
   const AccountPreview({
     required this.buildPanel,
@@ -67,9 +68,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         return;
       }
       await open(list, account, link: link);
-    } catch (_) {
-      /* Leave the current account list's retry available. */
-    }
+    } catch (_) {}
   }
 
   void reload() {

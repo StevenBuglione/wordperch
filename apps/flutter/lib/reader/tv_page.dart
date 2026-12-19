@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../speech/dictation.dart';
@@ -13,8 +14,6 @@ import 'plugins/views.dart';
 import 'reading_session.dart';
 import 'reading_tools.dart';
 
-/// The reader keeps its layout and focus anchor behind the controls. A remote
-/// has no text selection, so the note action always starts at the visible page.
 class TvPage extends StatefulWidget {
   const TvPage(
     this.session,
@@ -72,7 +71,6 @@ class _TvPageState extends State<TvPage> {
           ),
       ];
     } on Object {
-      // An unavailable extension must not prevent using the built-in controls.
       return [];
     }
   }

@@ -1,6 +1,3 @@
-//! Bakes in what `/api/v2/release` and `/release-notes` report: the build number from `WORDPERCH_BUILD` (0 for a
-//! development build) and Release Please's changelog, if any.
-
 #![allow(clippy::expect_used, reason = "a build script reports a broken build by panicking")]
 
 use std::fmt::Write as _;

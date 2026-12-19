@@ -1,6 +1,3 @@
-//! A plugin made with the `wordperch-plugin` SDK (plugins/sdk/rust) and packed by its command (#269, slice 1): the
-//! `minimal` fixture writes only `start`, so every other export is the SDK's empty one. It loads in wasmtime 51
-//! through the bindings, and each export answers as the SDK documents.
 #![allow(clippy::expect_used)]
 
 use std::path::PathBuf;
@@ -36,7 +33,6 @@ impl log::Host for Host {
     }
 }
 
-/// The committed package, after checking it against the digest `plugins/fixtures/build` recorded.
 fn minimal_bytes() -> Vec<u8> {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/fixtures");
     let bytes = std::fs::read(fixtures.join("minimal/minimal.wasm")).expect("the minimal fixture");
@@ -152,7 +148,6 @@ async fn every_export_the_plugin_doesnt_write_answers_emptily() {
         .expect("no trap");
 }
 
-/// The hook, metadata and assistant exports, which the fixture doesn't write either.
 async fn hooks_metadata_and_assistants(store: &mut Store<Host>, plugin: &WordperchPlugin) {
     let event = ReaderEvent {
         id: "e1".into(),

@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
+
 import 'components.dart';
 
-/// Android TV maps a 1080p surface to as few as 960 logical pixels.
-/// Keep the TV design grid independent of the system's density selector.
-/// Keyboard and safe-area insets still describe the corresponding pixels.
 class Television extends StatelessWidget {
   const Television({required this.child, super.key});
   final Widget child;

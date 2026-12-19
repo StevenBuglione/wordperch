@@ -1,9 +1,3 @@
-//! The household Home edition (#99): each day's themed rows, from the calendar, the owner's dates and the library's own
-//! genres and tags. Readers' Homes narrow an edition to what each may open.
-//!
-//! The household model's part (tagging books, writing titles, combining themes) is retired (D4, #271): an edition
-//! is always the rules' one, and the `ai` setting can't be turned on without a model, which this server never has.
-
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -16,13 +10,10 @@ use super::calendar::{self, Active, OwnerDate};
 use super::date::Date;
 use super::shelves::{self, MAX_BOOKS, MIN_BOOKS};
 
-/// Books an edition row offers; each reader's row keeps what they may open of them.
 const POOL: usize = 40;
-/// Books featured in an edition sort last for this many days.
 const ROTATION_DAYS: i64 = 14;
 const TITLE_MAX: usize = 40;
 
-/// One themed row of an edition (`EditionRow`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Row {
     pub theme: String,
@@ -36,7 +27,6 @@ pub struct Row {
     pub pinned: bool,
 }
 
-/// The household Home for `day` (`Edition`): its themed rows in order, built from `source` `rules` or `model`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Edition {
     pub day: String,
@@ -44,16 +34,12 @@ pub struct Edition {
     pub rows: Vec<Row>,
 }
 
-/// The owner's Home controls (`HomeSettings`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub ai: bool,
-    /// The day of the edition Home keeps showing, or `None` to change daily.
     pub frozen: Option<String>,
-    /// Themes and dates the owner turned off, in the order they were (a `LinkedHashSet`).
     pub off: Vec<String>,
-    /// A theme or date that shows every day, first among the themes.
     pub pinned: Option<String>,
 }
 
@@ -63,7 +49,6 @@ impl Settings {
     }
 }
 
-/// The server's date now, in its own zone as `ZoneId.systemDefault()` reads it (`HomeEditions.today`).
 pub fn today(now: i64) -> Date {
     Date::at(now, java::system_offset(now))
 }
@@ -92,7 +77,6 @@ pub fn save_settings(db: &Connection, value: &Settings) -> Result<()> {
     Ok(())
 }
 
-/// The owner's dates, by start then title.
 pub fn dates(db: &Connection) -> Result<Vec<OwnerDate>> {
     let rows: Vec<(String, String, String, String, String)> = db
         .prepare("SELECT id, title, starts, ends, words FROM home_date ORDER BY starts, title")?
@@ -113,7 +97,6 @@ pub fn dates(db: &Connection) -> Result<Vec<OwnerDate>> {
         .collect()
 }
 
-/// `addDate`'s checks: the title, window and words it keeps, or `invalid_home_date`.
 fn checked(title: &str, starts: Date, ends: Date, words: &[String]) -> Result<(String, Vec<String>)> {
     let name = utf16::trim(title).to_owned();
     let mut cleaned: Vec<String> = Vec::new();
@@ -123,7 +106,6 @@ fn checked(title: &str, starts: Date, ends: Date, words: &[String]) -> Result<(S
         }
     }
     let control = |t: &str| t.chars().any(utf16::is_iso_control);
-    // `starts + 62 days` is reached only past the checks before it, and is an unhandled error past the date range.
     let too_long = || {
         starts
             .plus_or_thrown(62)
@@ -143,7 +125,6 @@ fn checked(title: &str, starts: Date, ends: Date, words: &[String]) -> Result<(S
     Ok((name, cleaned))
 }
 
-/// Adds the owner's date (`addDate`), or `invalid_home_date` for a title, window or words out of range.
 pub fn add_date(db: &Connection, today: Date, input: (&str, Date, Date, &[String]), now: i64) -> Result<OwnerDate> {
     let (title, starts, ends, words) = input;
     let (name, cleaned) = checked(title, starts, ends, words)?;
@@ -163,7 +144,6 @@ pub fn add_date(db: &Connection, today: Date, input: (&str, Date, Date, &[String
     })
 }
 
-/// Removes the owner's date (`removeDate`), or `home_date_not_found`.
 pub fn remove_date(db: &Connection, today: Date, id: &str) -> Result<()> {
     let date = dates(db)?
         .into_iter()
@@ -179,8 +159,6 @@ pub fn remove_date(db: &Connection, today: Date, id: &str) -> Result<()> {
     forget(db, today, date.starts, Some(date.ends))
 }
 
-/// Drops the editions from `from` (today at the earliest) to `to`, so a change to the controls shows today rather
-/// than tomorrow. A frozen edition stays.
 pub fn forget(db: &Connection, today: Date, from: Date, to: Option<Date>) -> Result<()> {
     let start = from.max(today).to_string();
     let frozen = settings(db)?.frozen;
@@ -196,8 +174,6 @@ pub fn forget(db: &Connection, today: Date, from: Date, to: Option<Date>) -> Res
     Ok(())
 }
 
-/// The edition for `day` (`forDay`): the frozen one while the owner keeps it, else the one saved for that day, else
-/// one built now from the rules and saved.
 pub fn for_day(db: &Connection, connection: &str, day: Date, now: i64) -> Result<Edition> {
     let s = settings(db)?;
     if let Some(frozen) = &s.frozen {
@@ -214,7 +190,6 @@ pub fn for_day(db: &Connection, connection: &str, day: Date, now: i64) -> Result
     Ok(edition)
 }
 
-/// The edition saved for `day`; one that doesn't read is none.
 pub fn stored(db: &Connection, day: Date) -> rusqlite::Result<Option<Edition>> {
     let body: Option<String> = db
         .query_row("SELECT body FROM home_edition WHERE day=?", [day.to_string()], |r| {
@@ -224,7 +199,6 @@ pub fn stored(db: &Connection, day: Date) -> rusqlite::Result<Option<Edition>> {
     Ok(body.and_then(|b| serde_json::from_str(&b).ok()))
 }
 
-/// What Home will show on `day`, without saving it.
 pub fn preview(db: &Connection, connection: &str, day: Date) -> Result<Edition> {
     match stored(db, day)? {
         Some(kept) => Ok(kept),
@@ -253,7 +227,6 @@ fn save(db: &Connection, edition: &Edition, now: i64) -> Result<()> {
     for id in featured {
         insert.execute(params![id, edition.day])?;
     }
-    // Old editions and their rotation go after two months.
     let day = Date::parse(&edition.day).ok_or(Error::Internal("a Home edition's day is not a date"))?;
     let old = day
         .plus(-60)
@@ -267,7 +240,6 @@ fn save(db: &Connection, edition: &Edition, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// The day each book was last featured before `day`, within the rotation.
 fn featured(db: &Connection, day: Date) -> Result<HashMap<String, String>> {
     let since = day
         .plus(-ROTATION_DAYS)
@@ -279,7 +251,6 @@ fn featured(db: &Connection, day: Date) -> Result<HashMap<String, String>> {
     Ok(rows)
 }
 
-/// Tags the household model once chose: none are made any more, but those kept still match.
 fn model_tags(db: &Connection) -> rusqlite::Result<HashMap<String, Vec<String>>> {
     db.prepare("SELECT book_id, tags FROM home_book_tags")?
         .query_map([], |r| {
@@ -289,7 +260,6 @@ fn model_tags(db: &Connection) -> rusqlite::Result<HashMap<String, Vec<String>>>
         .collect()
 }
 
-/// A theme with the books in the library it matches, rotated: the least recently featured first.
 struct Candidate<'b> {
     active: Active,
     pinned: bool,
@@ -328,8 +298,6 @@ fn candidates<'b>(db: &Connection, all: &'b [Labelled], day: Date, s: &Settings)
     Ok(out)
 }
 
-/// The rules' edition: every theme in season with enough books, pinned first, then leading, dates, holidays and
-/// seasons.
 pub fn rules(db: &Connection, connection: &str, day: Date, s: &Settings) -> Result<Edition> {
     let all = books::household(db, connection)?;
     let mut found = candidates(db, &all, day, s)?;
@@ -353,8 +321,6 @@ pub fn rules(db: &Connection, connection: &str, day: Date, s: &Settings) -> Resu
     })
 }
 
-/// The hourly work (`HomeEditions.run`) without the retired model: today's edition once, and tomorrow's while it is
-/// missing or the owner's `ai` setting, which only a model could have set, asks for it again.
 pub fn run(db: &Connection, connection: &str, today: Date, now: i64) -> Result<()> {
     let s = settings(db)?;
     if s.frozen.is_some() {

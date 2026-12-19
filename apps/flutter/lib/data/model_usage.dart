@@ -4,7 +4,6 @@ import 'api/models.g.dart' show ReceiptResolution;
 import '../domain/model_usage.dart';
 export '../domain/model_usage.dart';
 
-/// A check reads an existing receipt. It must never dispatch the task again.
 class ModelUsage {
   const ModelUsage(this.api, this.reader);
   final Api api;

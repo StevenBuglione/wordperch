@@ -1,23 +1,16 @@
-//! Reading an agent container's output: its lines, each bounded, and everything it printed, bounded in total.
-
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
 
-/// One line at most this long; a longer one ends the read as a failure.
 pub const MAX_LINE: usize = 4 * 1024 * 1024;
 
-/// The lines of a stream, without their line breaks (`\n`, or `\r\n`).
 #[derive(Debug)]
 pub struct Lines<R> {
     reader: BufReader<R>,
     max: usize,
 }
 
-/// Why reading stopped early.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stop {
-    /// One line was longer than allowed.
     TooLong,
-    /// The stream failed.
     Broken,
 }
 
@@ -33,7 +26,6 @@ impl<R: AsyncRead + Unpin> Lines<R> {
         }
     }
 
-    /// The next line, `None` at the end. Invalid UTF-8 is replaced with U+FFFD.
     pub async fn next(&mut self) -> Result<Option<String>, Stop> {
         let mut line = Vec::new();
         loop {
@@ -68,7 +60,6 @@ fn text(bytes: Vec<u8>) -> String {
     String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
 }
 
-/// Everything a stream printed, up to `limit` bytes; the rest is read and dropped so the program never blocks.
 pub async fn all<R: AsyncRead + Unpin>(mut stream: R, limit: usize) -> Vec<u8> {
     let mut kept = Vec::new();
     let mut buffer = [0u8; 8192];

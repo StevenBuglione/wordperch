@@ -1,11 +1,11 @@
 import 'dart:async';
+
 import 'package:flutter/services.dart';
+
 import 'speaker.dart';
 
 Speaker makeSpeaker() => NativeSpeaker();
 
-/// Keep the original Android voice names and iOS identifiers. Results are
-/// scoped to an utterance so a late delegate cannot advance another book.
 class NativeSpeaker implements Speaker {
   NativeSpeaker() {
     _channel.setMethodCallHandler(_event);

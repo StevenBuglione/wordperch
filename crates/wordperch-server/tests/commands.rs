@@ -1,6 +1,3 @@
-//! The `wordperch` binary's own command lines, run as a household runs them: only the state and assets folders set
-//! and no server setting. Each answer is pinned: the lines on standard output, the reason on standard error and the
-//! exit code.
 #![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
 
 use std::fs;
@@ -17,8 +14,6 @@ struct Install {
     root: PathBuf,
 }
 
-/// What a command printed: exit code, standard output, and the last line of standard error (any log lines come
-/// before it there).
 struct Ran {
     code: i32,
     out: String,
@@ -44,7 +39,6 @@ impl Install {
             .env_remove("WORDPERCH_KEY_FILE")
             .env("WORDPERCH_STATE_DIR", self.state())
             .env("WORDPERCH_ASSETS_DIR", self.root.join("assets"))
-            // A server setting no command reads: a command must not fail on it.
             .env("WORDPERCH_PORT", "not a port");
         if let Some(key) = key {
             command.env("WORDPERCH_KEY_FILE", key);
@@ -71,8 +65,6 @@ impl Install {
     }
 }
 
-/// An unknown command line answers the usage and leaves the folders uncreated: a typo never makes or upgrades a
-/// database (`database_backup.py`).
 #[test]
 fn an_unknown_command_line_is_refused_and_touches_nothing() {
     let install = Install::new();
@@ -91,7 +83,6 @@ fn an_unknown_command_line_is_refused_and_touches_nothing() {
     assert!(!install.state().exists() && !install.root.join("assets").exists());
 }
 
-/// `admin init-key` writes a new owner-only Tink keyset that the server reads, and never replaces one.
 #[test]
 fn init_key_writes_a_new_private_key() {
     let install = Install::new();
@@ -115,8 +106,6 @@ fn init_key_writes_a_new_private_key() {
     assert!(!install.state().exists(), "the key never opens the database");
 }
 
-/// `admin claim` and `admin recover` create and migrate the database first, then print a one-time code, each only
-/// for the state it fits.
 #[test]
 fn claim_and_recover_print_a_code_for_the_state_they_fit() {
     let install = Install::new();
@@ -145,8 +134,6 @@ fn claim_and_recover_print_a_code_for_the_state_they_fit() {
     assert_eq!(audit, ["claim-issued", "recovery-issued"]);
 }
 
-/// `backup create`, `verify` and `restore` print the same manifest as one JSON line; a restore is a new folder
-/// without the source's issued claim code; a destination that exists or a damaged snapshot is refused with its reason.
 #[test]
 fn backups_are_created_verified_and_restored() {
     let install = Install::new();
@@ -183,7 +170,6 @@ fn backups_are_created_verified_and_restored() {
     );
 }
 
-/// `backup create-with-originals` copies the originals the editions name, and the restore brings them back.
 #[test]
 fn a_backup_with_originals_restores_them() {
     let install = Install::new();
@@ -226,8 +212,6 @@ fn a_backup_with_originals_restores_them() {
     assert!(!install.root.join("missing").exists());
 }
 
-/// `backup export-since` and `import-writes` run here: an export reads a database it never creates or migrates, and
-/// an import migrates first, then reads the file. The round trip itself is `wordperch-store`'s `writes_since.rs`.
 #[test]
 fn writes_since_a_snapshot_run_here() {
     let install = Install::new();

@@ -1,5 +1,3 @@
-//! Wire types first used by the `auth` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -16,7 +14,7 @@ use crate::wire::Wire;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct OidcMethod {
-    /// What the owner calls their identity provider
+    #[wire(description = "What the owner calls their identity provider")]
     pub name: String,
 }
 
@@ -31,10 +29,11 @@ pub struct SignInMethods {
     pub oidc: Option<OidcMethod>,
 }
 
-/// A Kavita API key, or a Kavita username and password that the server exchanges for the key once and does not
-/// keep.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(
+    description = "A Kavita API key, or a Kavita username and password that the server exchanges for the key once and does not keep."
+)]
 pub struct SignInRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

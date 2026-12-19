@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../components.dart';
 
-/// Both panes share the same scroll owner on small and wide displays.
 class StudyColumns extends StatelessWidget {
   const StudyColumns(this.main, this.side, {super.key});
   final Widget main, side;

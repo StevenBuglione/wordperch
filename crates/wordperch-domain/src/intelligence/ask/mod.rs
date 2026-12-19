@@ -1,10 +1,3 @@
-//! Ask: a question about one book, answered only from what the reader has read.
-//!
-//! [`ask`] finds the passages and either answers at once (nothing read yet, a chapter still ahead, a quiz, nothing
-//! found) or hands back a [`Pending`] answer: the [`Brief`] a model is sent and the answer without one. Whatever the
-//! model writes is checked line by line against the passages ([`Pending::finish`]), or, for a conversation's answer
-//! in prose, renumbered and cited ([`Pending::prose`]). [`explain_note`] does the same for a reader's highlight.
-
 mod parts;
 mod plan;
 pub(crate) mod quiz;
@@ -29,17 +22,13 @@ use search::{
 pub(crate) use terms::letter_or_number;
 use terms::{is_weak, whole_word};
 
-/// `clean`/`tidy`: one line of a model's words, squeezed and cut to `max`, or `None`.
 pub(crate) fn clean_line(s: &str, max: usize) -> Option<String> {
     clean(&u(s), max).map(|v| string(&v))
 }
 
-/// A conversation's model answered with nothing the passages back up, or with nothing at all.
 pub const UNANSWERED: &str = "ai_answer_empty";
-/// The reader stopped the answer: never replaced by the passages alone.
 pub const STOPPED: &str = "ai_task_stopped";
 
-/// `AskMoment`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AskMoment {
     pub chapter: i32,
@@ -50,7 +39,6 @@ pub struct AskMoment {
     pub end: i32,
 }
 
-/// `AskNote`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AskNote {
     pub chapter: Option<i32>,
@@ -58,7 +46,6 @@ pub struct AskNote {
     pub quote: String,
 }
 
-/// `AskAnswer`, its fields in wire order. `prose` and `reasoning` never go on the wire.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AskAnswer {
@@ -87,7 +74,6 @@ pub struct AskAnswer {
 }
 
 impl AskAnswer {
-    /// `AskAnswer(question, upTo = …, title = …)` with every other field its default.
     pub fn new(question: &str, up_to: Option<i32>, title: impl Into<String>) -> Self {
         Self {
             question: question.to_owned(),
@@ -121,7 +107,6 @@ impl AskAnswer {
     }
 }
 
-/// `AskBrief`: what the model is given.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Brief {
     pub question: String,
@@ -129,14 +114,12 @@ pub struct Brief {
     pub excerpts: Vec<String>,
 }
 
-/// `AskDraftMoment`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DraftMoment {
     pub excerpt: i32,
     pub label: String,
 }
 
-/// `AskDraft`: what the model gives back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Draft {
@@ -149,14 +132,12 @@ pub struct Draft {
     pub open_ui: Option<String>,
 }
 
-/// `ContractTasks.Prose`: a conversation's answer in the model's own words.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Prose {
     pub text: String,
     pub reasoning: String,
 }
 
-/// The answers a model may lay out (`answerLayouts`).
 pub const ANSWER_LAYOUTS: [&str; 6] = [
     "root = Stack([Summary(), Sources()])",
     "root = Stack([Trail(), Summary()])",
@@ -166,7 +147,6 @@ pub const ANSWER_LAYOUTS: [&str; 6] = [
     "root = Stack([Summary(), Sources(), Practice()])",
 ];
 
-/// `AskPassage.cites`: the passage holds `quote` exactly at `from..to` of `path`.
 pub(crate) fn cites(p: &Passage, path: &str, from: i32, to: i32, quote: &[u16]) -> bool {
     let Ok(len) = i32::try_from(quote.len()) else {
         return false;
@@ -182,17 +162,14 @@ pub(crate) fn cites(p: &Passage, path: &str, from: i32, to: i32, quote: &[u16]) 
         && usize::try_from(from - p.start).is_ok_and(|at| p.text.get(at..at + quote.len()) == Some(quote))
 }
 
-/// The blocks of an answer's OpenUI layout, or none when it isn't one WordPerch shows (`wordperch_openui::answer`).
 pub type Blocks = fn(Option<&str>) -> Vec<String>;
 
-/// The answer, or a model's answer still to be written.
 #[derive(Debug, Clone)]
 pub enum Asked {
     Done(Box<AskAnswer>),
     Pending(Box<Pending>),
 }
 
-/// What a model's answer is checked against: the passages found, their excerpts and the answer without a model.
 #[derive(Debug, Clone)]
 pub struct Pending {
     pub brief: Brief,
@@ -202,7 +179,6 @@ pub struct Pending {
     passages: Vec<Passage>,
     excerpts: Vec<Vec<u16>>,
     focus: Vec<Vec<u16>>,
-    /// An explanation's moments, set over whatever the model writes.
     explained: Option<Vec<AskMoment>>,
 }
 
@@ -218,7 +194,6 @@ fn focus_of(subjects: &[String], terms: &[String]) -> Vec<Vec<u16>> {
     focus
 }
 
-/// The question as the model sees it: told which chapters "the last chapter" means.
 fn asked_of(q: &str, position: Option<&Position>) -> String {
     match position.map(Position::label) {
         Some(label) if !label.is_empty() => format!("{q} ({label}: the passages below are all from there.)"),
@@ -226,7 +201,6 @@ fn asked_of(q: &str, position: Option<&Position>) -> String {
     }
 }
 
-/// `answerQuestion` up to the model: the answer, or what a model is asked and the answer without it.
 pub fn ask(scope: &Scope, question: &str, previous: Option<&str>) -> Asked {
     let q = crate::utf16::trim(question).to_owned();
     let Some(up_to) = scope.up_to else {
@@ -293,7 +267,6 @@ pub fn ask(scope: &Scope, question: &str, previous: Option<&str>) -> Asked {
     )))
 }
 
-/// The note in the reader's own words that is about the question, from the chapters asked about.
 fn note_for<'a>(scope: &'a Scope, within: Option<&[i32]>, focus: &[Vec<u16>], terms: &[String]) -> Option<&'a Note> {
     let hrefs: Option<Vec<&str>> = within.map(|w| {
         scope
@@ -392,7 +365,6 @@ fn pending(
     }
 }
 
-/// A moment of `p` quoting `quote`, where it sits in the passage.
 fn moment(p: &Passage, label: &[u16], quote: &[u16]) -> AskMoment {
     let (start, end) = placed(p, quote);
     AskMoment {
@@ -405,21 +377,16 @@ fn moment(p: &Passage, label: &[u16], quote: &[u16]) -> AskMoment {
     }
 }
 
-/// `equals(other, ignoreCase = true)`.
 fn same(a: &[u16], b: &[u16]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(&x, &y)| same_ignoring_case(x, y))
 }
 
 impl Pending {
-    /// The answer with no model to write it.
     pub fn without_model(self) -> AskAnswer {
         let base = self.base.clone();
         self.explain(base)
     }
 
-    /// The answer once the model has written `draft`: `Err` is the failure's reason. `strict` is a conversation's
-    /// answer, where a model that fails or writes nothing the passages back up is an error. `blocks` reads the
-    /// draft's OpenUI layout (`wordperch_openui::answer`, which this pure crate may not use).
     pub fn finish(
         self,
         draft: Result<Option<Draft>, String>,
@@ -538,7 +505,6 @@ impl Pending {
 
     fn explain(&self, result: AskAnswer) -> AskAnswer {
         let Some(moments) = &self.explained else { return result };
-        // Each layout's blocks, as `wordperch_openui::answer` reads them.
         let evidence = if moments.len() > 1 && result.components.iter().any(|c| c == "Compare") {
             "Compare"
         } else if moments.len() > 1 {
@@ -563,8 +529,6 @@ impl Pending {
         }
     }
 
-    /// `answerInProse` once the model has answered: its `[n]` markers renumbered from 1 in the order they first
-    /// appear, each a moment. An answer that says nothing, or only the question back, is [`UNANSWERED`].
     pub fn prose(self, reply: Result<Prose, String>) -> Result<AskAnswer, String> {
         let reply = reply?;
         let (spaced, list) = markers();
@@ -632,7 +596,6 @@ impl Pending {
     }
 }
 
-/// `SPACED` (`(\s*)\[(\d{1,3})]`) and `LIST_MARKER` (`\[(\d{1,3}(?:\s*,\s*\d{1,3})+)]`).
 fn markers() -> &'static (Regex, Regex) {
     static MARKERS: std::sync::OnceLock<(Regex, Regex)> = std::sync::OnceLock::new();
     MARKERS.get_or_init(|| {
@@ -659,7 +622,6 @@ fn markers() -> &'static (Regex, Regex) {
     })
 }
 
-/// `quizAnswer`: what a quiz covers, with the passages it was made from.
 fn quiz_answer(scope: &Scope, q: &str, plan: &Plan) -> AskAnswer {
     let label = plan.label();
     let Some(quiz) = plan_quiz(scope, plan) else {
@@ -710,7 +672,6 @@ fn quiz_answer(scope: &Scope, q: &str, plan: &Plan) -> AskAnswer {
     }
 }
 
-/// `explainNote` up to the model: the reader's highlight explained from it and one earlier passage.
 pub fn explain_note(scope: &Scope, note_id: &str, question: &str) -> Asked {
     let unavailable = || {
         Asked::Done(Box::new(AskAnswer::nothing(

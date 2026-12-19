@@ -1,15 +1,3 @@
-//! A book's cover and the sign-in wall: covers as the reader and their paired TV see them, each refusal in the
-//! server's order, then the wall filling with the covers readers open, and the owner turning it off and on.
-//!
-//! The Archive reader opens the covers: the Kavita stand-in gives some of the Archive's one-book series a JPEG, a GIF,
-//! a WebP with a parameter on its type, an image of exactly 2 MiB, and covers Kavita lacks (404), refuses (403),
-//! serves as SVG, oversized or empty, or fails on (500); every other cover is a small synthetic PNG named after its
-//! book. A cover's bytes are compared whole (length and hash) between the servers, and so are the wall's.
-//!
-//! **One wall.** A request with an `Authorization` header that isn't an API key is answered
-//! like any other: the server ignores the header and puts the cover on the wall. So does a borrowed book's cover.
-//! Admin's count of the wall's covers must match what the wall lists at once.
-
 use std::collections::BTreeMap;
 
 use anyhow::{Context as _, bail, ensure};
@@ -23,10 +11,8 @@ use crate::client::{As, Reply};
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const WALL: &str = "/api/v2/showcase";
-/// An `Authorization` that is no API key, which the server ignores.
 const NOT_A_KEY: (&str, &str) = ("Authorization", "Bearer not-an-api-key");
 
-/// The Archive's books the scenarios open, by title, with what the stand-in serves for each.
 const OPENED: [(&str, &str); 5] = [
     ("Copper Hill", "image/jpeg"),
     ("Salt and Cedar", "image/gif"),
@@ -34,7 +20,6 @@ const OPENED: [(&str, &str); 5] = [
     ("Blue Hour", "image/png"),
     ("Harbour Lights 1", "image/png"),
 ];
-/// Covers Kavita lacks, refuses, or serves as something the server won't pass on.
 const LACKING: [&str; 5] = ["Paper Lanterns", "Fennel & Fog", "Ölberg", "Kite Season", "Iron Meadow"];
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -66,14 +51,12 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The reader who browses the Archive.
 fn browser(cx: &Context<'_>) -> anyhow::Result<String> {
     cx.state
         .get("other")
         .context("the admission scenario admitted no second reader")
 }
 
-/// Every book on the Archive reader's shelf, by title, through its cursors.
 fn shelf(cx: &Context<'_>, who: As<'_>) -> anyhow::Result<BTreeMap<String, String>> {
     let mut books = BTreeMap::new();
     let mut path = "/api/v2/books".to_owned();
@@ -97,7 +80,6 @@ fn book<'a>(books: &'a BTreeMap<String, String>, title: &str) -> anyhow::Result<
         .with_context(|| format!("no {title} on the shelf"))
 }
 
-/// The wall's covers, as `showcase/<slot>`.
 fn listed(reply: &Reply) -> anyhow::Result<Vec<String>> {
     reply.json()?["covers"]
         .as_array()
@@ -107,7 +89,6 @@ fn listed(reply: &Reply) -> anyhow::Result<Vec<String>> {
         .collect()
 }
 
-/// The wall as it is listed with and without [`NOT_A_KEY`]: the same covers, which are `expected` slots.
 fn wall_is(cx: &Context<'_>, expected: usize) -> anyhow::Result<Vec<String>> {
     let plain = cx.client.get(As::Nobody, WALL)?.expect(200)?;
     let keyed = cx
@@ -127,9 +108,6 @@ fn wall_is(cx: &Context<'_>, expected: usize) -> anyhow::Result<Vec<String>> {
     Ok(covers)
 }
 
-/// Admin's count of the wall's covers, asked once, unrecorded (the overview's uptime differs between servers): the
-/// server reads the wall's files on every request. It counts the slots filled, also while the owner has the wall
-/// turned off.
 fn counted(cx: &Context<'_>, expected: usize) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     cx.client
@@ -155,7 +133,6 @@ fn empty_wall(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A cover's path for the reader or a TV.
 fn cover_path(base: &str, book: &str) -> String {
     if base.ends_with("/display") {
         format!("{base}/covers/{book}")
@@ -173,7 +150,6 @@ fn covers(cx: &Context<'_>) -> anyhow::Result<()> {
         let first = book(&books, OPENED[0].0)?;
         signed_out(cx, &Method::GET, &cover_path(base, first), None)?;
         refused(&cx.client.get(who, &cover_path(base, MISSING))?, 404, "book_not_found")?;
-        // The first reader's book is in a library this reader may not see.
         refused(&cx.client.get(who, &cover_path(base, cx.book))?, 404, "book_not_found")?;
         for (title, kind) in OPENED {
             let reply = cx
@@ -199,7 +175,6 @@ fn covers(cx: &Context<'_>) -> anyhow::Result<()> {
             503,
             "upstream_unavailable",
         )?;
-        // A cover carries no validator, so a conditional request gets the whole cover again.
         let conditional = [
             ("If-None-Match", "*"),
             ("If-Modified-Since", "Sat, 01 Jan 2028 00:00:00 GMT"),
@@ -215,7 +190,6 @@ fn wall(cx: &Context<'_>) -> anyhow::Result<()> {
     let other = browser(cx)?;
     let books = shelf(cx, As::Cookie(&other))?;
     let covers = wall_is(cx, OPENED.len())?;
-    // The slots fill in the order the covers were first opened, each with the cover's own bytes and type.
     for ((title, kind), slot) in OPENED.into_iter().zip(&covers) {
         let cover = cx
             .client
@@ -245,7 +219,6 @@ fn wall(cx: &Context<'_>) -> anyhow::Result<()> {
             .send(Method::GET, As::Nobody, &path, None, &conditional)?
             .expect(200)?;
     }
-    // Opening the same covers again, as the reader or the TV did, takes no slot.
     wall_is(cx, OPENED.len())?;
     refused(
         &cx.client.get(As::Nobody, &format!("{WALL}/{}", OPENED.len()))?,
@@ -258,7 +231,6 @@ fn wall(cx: &Context<'_>) -> anyhow::Result<()> {
 fn forwarded(cx: &Context<'_>) -> anyhow::Result<()> {
     let other = browser(cx)?;
     let books = shelf(cx, As::Cookie(&other))?;
-    // The server ignores the header, serves this cover and keeps it on the wall.
     let path = cover_path("/api/v2", book(&books, "Harbour Lights 2")?);
     let served = cx
         .client
@@ -267,7 +239,6 @@ fn forwarded(cx: &Context<'_>) -> anyhow::Result<()> {
     let covers = wall_is(cx, OPENED.len() + 1)?;
     let last = format!("/api/v2/{}", covers.last().context("an empty wall")?);
     ensure!(cx.client.get(As::Nobody, &last)?.expect(200)?.raw == served.raw);
-    // A borrowed book's cover is read through the lender's access.
     let me = text(
         cx.client.get(As::Cookie(&other), "/api/v2/me")?.expect(200)?.json()?,
         "id",
@@ -297,7 +268,6 @@ fn forwarded(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The owner's wall setting.
 fn wall_setting(cx: &Context<'_>, on: bool) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let settings = "/api/v2/admin/settings";
@@ -337,7 +307,6 @@ fn switched(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "book_not_found",
     )?;
-    // A cover opened while the wall is off isn't kept, by either server.
     let amber = cover_path("/api/v2", book(&books, "Amber Road 1")?);
     cx.client.get(As::Cookie(&other), &amber)?.expect(200)?;
     cx.client
@@ -367,7 +336,6 @@ fn full(cx: &Context<'_>) -> anyhow::Result<()> {
         filled = now;
     }
     wall_is(cx, 24)?;
-    // A full wall keeps its covers; the next book's cover is still served.
     let mut more = 0;
     for id in books.values().rev().take(12) {
         if cx.client.get(As::Cookie(&other), &cover_path("/api/v2", id))?.status == 200 {

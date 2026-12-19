@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'api.dart';
 import 'api/models.g.dart' show AskRequest;
 import '../domain/book_answer.dart';
@@ -6,8 +7,6 @@ import '../domain/book_answer.dart';
 const passageQuestion =
     'Explain the first passage in plain language. Why does it matter?';
 
-/// A single round on the original book endpoint. Never sends a draft note,
-/// a selection, or the contents of the user's conversation.
 class BookQuestions {
   const BookQuestions(this.api, this.reader, this.book);
   final Api api;

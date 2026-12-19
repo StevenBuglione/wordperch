@@ -1,13 +1,3 @@
-//! Metadata routes: a reader's metadata batches, jobs and schedules, the fields readers add to an edition and their
-//! bundles, and the owner's view of every job and of who curates.
-//!
-//! Making a batch or a schedule needs a reading provider. No plugin is one, so the empty registry's refusal is the
-//! answer. A bundle is read as Java's `ZipInputStream` reads a ZIP (`enrichments::import`), and a stored receipt the
-//! JSON reader can't read is the bare 500 with the reader's message. A schedule's zone may be a region's, from the
-//! system's time-zone database.
-//! Changes under `/metadata` and to an edition's fields need the Metadata permission first, and an import the Upload
-//! permission.
-
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -24,7 +14,6 @@ use super::book::{checked_edition, in_edition};
 use super::catalog::reader;
 use super::edition::permitted;
 
-/// One metadata route, by method and path.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Curators,
@@ -47,7 +36,6 @@ pub(super) enum Route {
     Import,
 }
 
-/// `cancel` or `retry`.
 fn action(action: &str) -> Option<bool> {
     match action {
         "cancel" => Some(false),
@@ -56,7 +44,6 @@ fn action(action: &str) -> Option<bool> {
     }
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     let id = |rest: &str| super::segment(rest);
     Some(match (method, local) {
@@ -100,9 +87,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// `editions/{edition}/enrichments`, and `PATCH …/enrichments/{field...}` with the field's key in one or more
-/// segments. A trailing slash is one more, empty segment, as routing reads it: `…/enrichments/` is the key `""` and
-/// `…/enrichments/a/` is `a/`.
 fn field_route(method: &Method, local: &str) -> Option<Route> {
     let (edition, action) = local.strip_prefix("editions/")?.split_once('/')?;
     let edition = super::segment(edition)?;
@@ -133,7 +117,6 @@ fn field_route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a metadata route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -155,7 +138,6 @@ fn refused(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-/// An ID in the path: a UUID, else `code`, refused before the reply is private.
 fn checked(id: &str, code: &'static str) -> Result<(), Stop> {
     if is_uuid(id) {
         Ok(())
@@ -164,13 +146,10 @@ fn checked(id: &str, code: &'static str) -> Result<(), Stop> {
     }
 }
 
-/// The library is served, refused before the reply is private.
 async fn served(api: &Arc<Api>) -> Result<(), Stop> {
     early(library(api).await)
 }
 
-/// The routes under `/metadata`: a change needs the Metadata permission and an Origin; then the library, the ID, and
-/// the reader once the reply is private.
 async fn reader_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Response, Stop> {
     let change = !matches!(
         route,
@@ -222,7 +201,6 @@ async fn reader_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<R
             early(no_provider(api, token, batch.provider_id).await)
         }
         Route::NewSchedule => {
-            // A schedule's reply is made private before the registry is asked, unlike a batch's.
             let schedule: metadata::NewSchedule = call.json(32_768, "invalid_metadata_schedule").await?;
             no_provider(api, token, schedule.provider_id).await
         }
@@ -230,8 +208,6 @@ async fn reader_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<R
     }
 }
 
-/// `createMetadataBatchForReader` and `createMetadataScheduleForReader` with no reading provider: the reader (their
-/// session renewed when it's due), then the registry's refusal. No book is checked and nothing is written or queued.
 async fn no_provider(api: &Arc<Api>, token: Option<String>, provider: Option<String>) -> Result<Response, Stop> {
     api.db(move |store| {
         wordperch_accounts::reader::signed_in(store, token.as_deref(), false, wordperch_accounts::now())
@@ -240,8 +216,6 @@ async fn no_provider(api: &Arc<Api>, token: Option<String>, provider: Option<Str
     Err(Stop::Fail(metadata::no_provider(provider.as_deref())))
 }
 
-/// A schedule's answer, or, for a zone Java's `ZoneId.of` would refuse, the bare 500 with that refusal's message
-/// after the route made its reply private.
 fn zoned<T: serde::Serialize>(answer: Zoned<T>) -> Response {
     match answer {
         Zoned::Done(value) => ok(&value),
@@ -295,7 +269,6 @@ async fn schedule_route(
     }
 }
 
-/// The owner's routes: who curates, and every reader's jobs.
 async fn owner_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Response, Stop> {
     let change = matches!(route, Route::SetCurator(_) | Route::AdminJob { .. });
     if change && !trusted(api, &call.parts) {
@@ -336,7 +309,6 @@ async fn owner_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Re
     }
 }
 
-/// `manageCuratorGrants`: the owner again and the active library, in one transaction, then the list or one change.
 async fn curators(
     api: &Arc<Api>,
     cookie: Option<String>,
@@ -360,8 +332,6 @@ async fn curators(
         .await?)
 }
 
-/// `block` on an edition the signed-in reader may open: the reader, then the edition, then `block` in its
-/// transaction.
 async fn on_edition<T: Send + 'static>(
     api: &Arc<Api>,
     token: Option<String>,
@@ -373,7 +343,6 @@ async fn on_edition<T: Send + 'static>(
     in_edition(api, &reader, move |db, user, now| block(db, user, &edition, now)).await
 }
 
-/// An edition's fields, a reader's edit of one, and importing a bundle.
 async fn fields_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Response, Stop> {
     match route {
         Route::Fields(edition) => {
@@ -404,7 +373,6 @@ async fn fields_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<R
     }
 }
 
-/// `POST /metadata/exports`: a bundle of the edition's fields, private once it is made.
 async fn export(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -427,11 +395,8 @@ async fn export(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(reply)
 }
 
-/// The most an import's bundle may be.
 const MAX_BUNDLE: usize = 4 * 1024 * 1024;
 
-/// `POST /metadata/imports?audience=&dryRun=`: a bundle, its operation in `Idempotency-Key`. A dry run unless
-/// `dryRun=false`.
 async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.upload).await?;
     if !trusted(api, &call.parts) {

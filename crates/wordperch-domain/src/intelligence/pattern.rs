@@ -1,11 +1,3 @@
-//! A small backtracking matcher with the semantics of `java.util.regex.Pattern`, over UTF-16 code units: ordered
-//! alternation, greedy repetition that gives back one step at a time, captures, Java's `\b`, `^` without
-//! `MULTILINE`, and one-class look-arounds as `Pattern` reads them (a look-behind looks one unit back).
-//! Case-insensitive matching always has `UNICODE_CASE`, so a case-insensitive literal matches as `SliceU` does: a
-//! unit matches when the pattern's folded unit equals it or its fold, `toLowerCase(toUpperCase(c))`.
-//!
-//! Patterns are built in code ([`P`]), not parsed: each one says which Java pattern it stands for.
-
 #![allow(
     clippy::many_single_char_names,
     reason = "a matcher's pattern, text, position, groups and continuation"
@@ -13,41 +5,27 @@
 
 use super::text::{boundary, cp_at};
 
-/// One code point's class.
 pub(crate) type Class = fn(u32) -> bool;
 
-/// A pattern.
 #[derive(Debug, Clone)]
 pub(crate) enum P {
-    /// A literal, in UTF-16 units.
     Lit(Vec<u16>),
-    /// One code point of a class.
     One(Class),
     Seq(Vec<P>),
-    /// Alternatives, tried in order.
     Alt(Vec<P>),
-    /// Greedy repetition, `min` to `max` times.
     Rep(Box<P>, usize, usize),
-    /// Capturing group `n` (from 1).
     Cap(usize, Box<P>),
-    /// Java's `\b`.
     Bound,
-    /// `^` without `MULTILINE`.
     Begin,
-    /// `(?<![class])`: the unit before is not of the class (a surrogate never is).
     NotAfter(Class),
-    /// `(?<=[class])`.
     After(Class),
-    /// `(?![class])`.
     NotBefore(Class),
 }
 
-/// A literal.
 pub(crate) fn lit(text: &str) -> P {
     P::Lit(text.encode_utf16().collect())
 }
 
-/// Alternatives of literals, in order.
 pub(crate) fn alt(words: &[&str]) -> P {
     P::Alt(words.iter().map(|w| lit(w)).collect())
 }
@@ -64,22 +42,18 @@ pub(crate) fn plus(p: P) -> P {
     P::Rep(Box::new(p), 1, usize::MAX)
 }
 
-/// `\s`: ASCII whitespace only.
 pub(crate) fn space(cp: u32) -> bool {
     matches!(cp, 0x20 | 0x09..=0x0D)
 }
 
-/// `\d`: ASCII digits only.
 pub(crate) fn digit(cp: u32) -> bool {
     (0x30..=0x39).contains(&cp)
 }
 
-/// `\s*`, `\s+`.
 pub(crate) fn spaces(min: usize) -> P {
     P::Rep(Box::new(P::One(space)), min, usize::MAX)
 }
 
-/// One match: where, and each group's span.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Found {
     pub start: usize,
@@ -88,7 +62,6 @@ pub(crate) struct Found {
 }
 
 impl Found {
-    /// Group `n`'s units, or empty when it took no part.
     pub(crate) fn group<'a>(&self, text: &'a [u16], n: usize) -> &'a [u16] {
         self.groups
             .get(n)
@@ -101,17 +74,13 @@ impl Found {
 type Groups = Vec<Option<(usize, usize)>>;
 type Next<'k> = &'k mut dyn FnMut(usize, &mut Groups) -> bool;
 
-/// How a pattern's literals match case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Case {
     Exact,
-    /// `(?i)` written in the pattern: ASCII letters only, as `Pattern.compile` with no flags reads it.
     Ascii,
-    /// `CASE_INSENSITIVE | UNICODE_CASE`.
     Unicode,
 }
 
-/// A compiled pattern.
 #[derive(Debug, Clone)]
 pub(crate) struct Regex {
     p: P,
@@ -119,7 +88,6 @@ pub(crate) struct Regex {
     groups: usize,
 }
 
-/// `Character.toUpperCase` and `toLowerCase` on one code point: the one-to-one mappings.
 fn simple_upper(c: char) -> char {
     let mut up = c.to_uppercase();
     match (up.next(), up.next()) {
@@ -139,7 +107,6 @@ fn simple_lower(c: char) -> char {
     }
 }
 
-/// `Character.toLowerCase(Character.toUpperCase(c))` on one unit; a surrogate is its own.
 pub(crate) fn fold(unit: u16) -> u16 {
     char::from_u32(u32::from(unit)).map_or(unit, |c| {
         let folded = simple_lower(simple_upper(c));
@@ -147,7 +114,6 @@ pub(crate) fn fold(unit: u16) -> u16 {
     })
 }
 
-/// Two units equal ignoring case: equal, or equal upper-cased, or equal lower-cased after that.
 pub(crate) fn same_ignoring_case(a: u16, b: u16) -> bool {
     if a == b {
         return true;
@@ -160,7 +126,6 @@ pub(crate) fn same_ignoring_case(a: u16, b: u16) -> bool {
     ua == ub || low(ua) == low(ub)
 }
 
-/// The first index from `from` where `other` starts, units compared by [`same_ignoring_case`].
 pub(crate) fn index_ignoring_case(text: &[u16], other: &[u16], from: usize) -> Option<usize> {
     if other.len() > text.len() {
         return None;
@@ -173,13 +138,11 @@ pub(crate) fn index_ignoring_case(text: &[u16], other: &[u16], from: usize) -> O
     })
 }
 
-/// Whether `other` is in `text`, units compared by [`same_ignoring_case`].
 pub(crate) fn contains_ignoring_case(text: &[u16], other: &[u16]) -> bool {
     index_ignoring_case(text, other, 0).is_some()
 }
 
 impl Regex {
-    /// A pattern with `groups` capturing groups.
     pub(crate) fn new(p: P, groups: usize, case: Case) -> Self {
         Self { p, case, groups }
     }
@@ -256,7 +219,6 @@ impl Regex {
         n >= min && k(i, g)
     }
 
-    /// A class repeated: as many as it takes, then one fewer at a time.
     fn run(class: Class, min: usize, max: usize, t: &[u16], i: usize, g: &mut Groups, k: Next<'_>) -> bool {
         let mut ends = vec![i];
         let mut at = i;
@@ -271,7 +233,6 @@ impl Regex {
         ends.iter().enumerate().rev().any(|(n, &end)| n >= min && k(end, g))
     }
 
-    /// The match starting at `i`, if any.
     pub(crate) fn at(&self, t: &[u16], i: usize) -> Option<Found> {
         let mut g: Groups = vec![None; self.groups + 1];
         let mut end = None;
@@ -291,17 +252,14 @@ impl Regex {
         }
     }
 
-    /// `find` from `from`: the leftmost match.
     pub(crate) fn find(&self, t: &[u16], from: usize) -> Option<Found> {
         (from..=t.len()).find_map(|i| self.at(t, i))
     }
 
-    /// `containsMatchIn`.
     pub(crate) fn contains(&self, t: &[u16]) -> bool {
         self.find(t, 0).is_some()
     }
 
-    /// `findAll`: each match, the next searched from its end (one further after an empty one).
     pub(crate) fn find_all(&self, t: &[u16]) -> Vec<Found> {
         let mut out = Vec::new();
         let mut from = 0;
@@ -317,7 +275,6 @@ impl Regex {
         out
     }
 
-    /// `replace(text) { … }`.
     pub(crate) fn replace(&self, t: &[u16], mut with: impl FnMut(&Found) -> Vec<u16>) -> Vec<u16> {
         let mut out = Vec::with_capacity(t.len());
         let mut last = 0;
@@ -331,7 +288,6 @@ impl Regex {
     }
 }
 
-/// A one-class look-behind as `Pattern` makes it: the unit before `i`, read as a code point from there.
 fn after(t: &[u16], i: usize, class: Class) -> bool {
     if i == 0 {
         return false;
@@ -351,7 +307,6 @@ mod tests {
 
     #[test]
     fn alternation_and_repetition_backtrack_as_java_does() {
-        // `\b(?:seven|seventeen)\b` finds "seventeen" by backtracking past "seven".
         let r = Regex::new(
             P::Seq(vec![
                 P::Bound,
@@ -364,7 +319,6 @@ mod tests {
         let text = units("chapter seventeen");
         let found = r.find(&text, 0).unwrap();
         assert_eq!(found.group(&text, 1), units("seventeen").as_slice());
-        // `\b\d{1,4}\b` never matches inside a longer number.
         let d = Regex::new(
             P::Seq(vec![P::Bound, P::Rep(Box::new(P::One(digit)), 1, 4), P::Bound]),
             0,

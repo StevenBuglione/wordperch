@@ -1,19 +1,3 @@
-//! `wordperch-plugin`: packs, checks and signs WordPerch plugin packages (#269), and makes signing keys.
-//!
-//!   wordperch-plugin pack [--fixture] [--unchecked] <module.wasm> <plugin.json> <package.wasm>
-//!       Makes a package: the module `cargo build --release --target wasm32-unknown-unknown` made (or a component) as a
-//!       component, with plugin.json in its `wordperch-plugin` section. Refuses anything the server would refuse;
-//!       `--unchecked` writes it anyway and prints what the server will refuse, for fixtures that test the refusal.
-//!   wordperch-plugin check [--fixture] <plugin.json, plugin folder or package.wasm>...
-//!       Checks manifests and packages with the server's rules and the kit's advice.
-//!   wordperch-plugin keygen <private-key-file>
-//!       Makes an ed25519 key pair for a registry, in the retired `SignPluginPackage.java`'s key format.
-//!   wordperch-plugin sign [--any-file] <private-key-file> <package.wasm>
-//!       Prints the package's `package` and `signature` index entry fields. Checks the package first.
-//!
-//! `--fixture` allows the `testing` import, which only the server's own test fixtures may use. Exits 0 when all is
-//! well, 1 when something was refused, 2 for a usage mistake.
-
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -83,7 +67,6 @@ fn read(path: &str) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|error| format!("{path}: {error}"))
 }
 
-/// Prints `problems` as a refusal of `path`, or returns the value.
 fn or_refuse<T>(path: &str, result: Result<T, Vec<String>>) -> Option<T> {
     match result {
         Ok(value) => Some(value),
@@ -130,7 +113,6 @@ fn run_pack(module: &str, manifest: &str, out: &str, fixture: bool, unchecked: b
     Ok(true)
 }
 
-/// Checks each target: a package, a manifest, or a folder with a `plugin.json`.
 fn run_check(targets: &[String], fixture: bool) -> bool {
     let mut all_ok = true;
     for target in targets {
@@ -163,7 +145,6 @@ fn run_keygen(file: &str) -> Result<bool, Usage> {
             return Ok(false);
         }
     };
-    // Owner-only, and never over an existing key.
     let written = OpenOptions::new()
         .write(true)
         .create_new(true)

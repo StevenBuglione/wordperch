@@ -1,6 +1,8 @@
 import '../../ui/wp_glyph.dart';
 import '../../domain/proposal/local.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../domain/note_facts.dart';
 import '../../kit.dart';
 import '../components.dart';

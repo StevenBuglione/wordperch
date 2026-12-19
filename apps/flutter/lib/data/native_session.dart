@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'api.dart';
 
-/// Implement with platform-protected storage. The key is per server origin.
-/// The application never handles an upstream provider session here.
 abstract interface class CookieVault {
   Future<String?> read(String origin);
   Future<void> write(String origin, String? value);

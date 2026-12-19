@@ -1,11 +1,3 @@
-//! A reader's phone and their paired TV: the word the phone puts on the TV and its moves, the TV reading it, the TV's
-//! reports of what it shows, and the phone's requests as the TV's remote.
-//!
-//! Every piece of this lives in rows (`display_reader_session`, `display_command_receipt`, `display_now`,
-//! `display_remote_command`) whose leases and lapses are read from their times on the next request. None of it is
-//! kept in memory or tied to a boot, so a restart loses none of it. A book the TV names, or the phone asks it to open,
-//! is checked as every book route checks it ([`super::book::with_book`]).
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -26,7 +18,6 @@ use super::catalog::{Reader, reader};
 use super::reading::private_no_content;
 use super::support::private;
 
-/// One route, by method and path.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Share(String),
@@ -36,7 +27,6 @@ pub(super) enum Route {
     Request(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local) {
         (&Method::GET, "display/reading") => return Some(Route::Reading),
@@ -54,7 +44,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -68,7 +57,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// `DisplayReadingInput`, read strictly (no unknown keys, nothing missing).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ShareBody {
@@ -77,7 +65,6 @@ struct ShareBody {
     offset: i32,
 }
 
-/// `DisplayCommand`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct MoveBody {
@@ -89,7 +76,6 @@ struct MoveBody {
     offset: i32,
 }
 
-/// A section's name as the display routes take it: 1 to 1024 UTF-16 units.
 pub(super) fn href_fits(href: &str) -> bool {
     (1..=1024).contains(&utf16::utf16_len(href))
 }
@@ -98,7 +84,6 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_display_request"))
 }
 
-/// `POST /editions/{edition}/display`: the phone puts the word at its place in the edition on one of its TVs.
 async fn share(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -112,7 +97,6 @@ async fn share(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Respo
     let opened = checked_edition(api, &reader, &edition, false).await?;
     let (grant, epoch) = (reader.grant.clone(), wordperch_accounts::uuid()?);
     let revision = in_edition(api, &reader, move |db, user, now| {
-        // `grant.session`, which a reader's script key has none of.
         let session = grant.session()?;
         let place = Share {
             device: &body.device_id,
@@ -125,7 +109,6 @@ async fn share(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Respo
     Ok(ok(&revision))
 }
 
-/// `PUT /editions/{edition}/display`: the phone moves the word by one revision while its lease on the TV holds.
 async fn move_word(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -155,8 +138,6 @@ async fn move_word(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<R
     Ok(ok(&revision))
 }
 
-/// `GET /display/reading`: the word the TV shows, read through the session of the phone that put it there; 204 when
-/// nothing is attached.
 async fn reading(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, true)
         .await?
@@ -199,7 +180,6 @@ async fn reading(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     Ok(shown.map_or_else(private_no_content, |shown| ok(&shown)))
 }
 
-/// The reader whose session put the word on the TV, renewing the session when it's due.
 pub(super) async fn phone(api: &Arc<Api>, session: Vec<u8>) -> Result<Reader, Stop> {
     Ok(api
         .db(move |store| {
@@ -224,7 +204,6 @@ pub(super) async fn phone(api: &Arc<Api>, session: Vec<u8>) -> Result<Reader, St
         .await?)
 }
 
-/// `DisplayNowInput`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ReportBody {
@@ -245,14 +224,11 @@ struct ReportBody {
     playing: Option<bool>,
 }
 
-/// `DisplayNowReply`.
 #[derive(Serialize)]
 struct Requests {
     commands: Vec<remote::Request>,
 }
 
-/// `PUT /display/now`: the TV says what it shows and takes the phone's requests. A book it names other than the one it
-/// named last is checked first, before the report itself. No check that the TV is still paired the same way follows.
 async fn report(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -288,21 +264,18 @@ async fn report(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&Requests { commands }))
 }
 
-/// `RemoteCommandInput`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RequestBody {
     action: String,
 }
 
-/// `POST /devices/{id}/commands`: the phone asks its TV to pause, play, turn a page or open a book. 202 with no body.
 async fn ask(api: &Arc<Api>, call: &mut Call, device: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
     let token = token(api, &call.parts, false).await?;
     let body: RequestBody = call.json(2048, "invalid_display_request").await?;
-    // `displayId()` is an argument of the call, read before the reader.
     if !is_uuid(&device) {
         return Err(invalid());
     }

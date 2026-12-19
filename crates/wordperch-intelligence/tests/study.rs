@@ -1,6 +1,3 @@
-//! Study's tickets, records, saved paragraphs, settings and model step on the real schema, with a scripted provider:
-//! nothing is sent anywhere.
-
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -379,13 +376,11 @@ fn settings_offer_the_passages_the_servers_choice_and_qualified_accounts() {
             refused(1, json!({"localOnly": false}), "invalid_preferences");
             refused(1, json!({"tasks": {"summary": "auto"}}), "invalid_preferences");
             refused(1, json!({"favorites": ["auto"]}), "invalid_preferences");
-            // An account is never the default, and only on a path qualified for the task while it is connected.
             refused(1, json!({"defaultModel": "account:openrouter"}), "invalid_preferences");
             refused(1, json!({"tasks": {"quiz": "account:claude"}}), "invalid_preferences");
             refused(1, json!({"tasks": {"explain": "account:codex"}}), "invalid_preferences");
             let chosen = json!({"tasks": {"quiz": "account:openrouter"}, "favorites": ["account:openrouter"]});
             settings::update(tx, "ann", &change(1, chosen.clone()), &models, 50)?;
-            // A slot keeps an account that is gone, but it can't be copied to another task.
             let kept = json!({"tasks": {"quiz": "account:openrouter"}, "favorites": ["account:openrouter"]});
             settings::update(tx, "ann", &change(2, kept), none, 50)?;
             let copied = json!({"tasks": {"quiz": "account:openrouter", "ask": "account:openrouter"}});
@@ -499,7 +494,6 @@ async fn a_model_writes_a_grounded_study_set_through_the_gate() {
     assert!(off.is_err(), "a provider that may not run sends nothing");
 }
 
-/// A reader's account that writes one study item over the first passage once its receipt lets it send.
 struct Writing;
 
 impl gate::Account for Writing {
@@ -563,7 +557,6 @@ async fn an_account_writes_a_study_set_as_one_task_with_its_receipt() {
     assert!(refused.is_err(), "nothing is sent where this process runs no model");
 }
 
-/// A reader's account that sends, then fails.
 struct Failing;
 
 impl gate::Account for Failing {
@@ -580,8 +573,6 @@ impl gate::Account for Failing {
     }
 }
 
-/// A call with a ticket: the ticket is marked sent as the receipt is written, and the receipt stays open after the
-/// call, answered or failed, for the ticket to settle when its page is kept or its run fails.
 #[tokio::test]
 async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
     let (_dir, store) = store();
@@ -639,7 +630,6 @@ async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
     assert!(open(third).is_some(), "without a ticket the gate settles it");
 }
 
-/// A reader's account that reports its study set as it writes it, twice, then finishes it.
 struct Streaming;
 
 impl gate::Account for Streaming {
@@ -671,8 +661,6 @@ impl gate::Account for Streaming {
     }
 }
 
-/// A study's progress: what the account reports as it writes reaches the caller through the gate, each grounded as the
-/// whole set is.
 #[tokio::test]
 async fn an_accounts_partial_sets_reach_the_page_grounded() {
     let (_dir, store) = store();
@@ -702,7 +690,6 @@ async fn an_accounts_partial_sets_reach_the_page_grounded() {
     assert_eq!(seen[1], draft);
 }
 
-/// A paid OpenRouter route, as a comparison on the reader's own credits runs it.
 fn paid(call: Call) -> Call {
     let mut call = call;
     call.choice.route.id = "openrouter".into();
@@ -712,8 +699,6 @@ fn paid(call: Call) -> Call {
     call
 }
 
-/// Comparisons (#67): a paid comparison is priced against what its first answer cost, goes only once its cost is
-/// confirmed on its ticket, and its receipt names the answer it is compared with.
 #[tokio::test]
 async fn a_comparison_is_priced_confirmed_and_named_on_its_receipt() {
     let (_dir, store) = store();

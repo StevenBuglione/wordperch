@@ -1,7 +1,9 @@
 import '../../ui/wp_glyph.dart';
 import '../study/entry_controls.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../domain/note_facts.dart';
 import '../../domain/study_entry.dart';
@@ -201,8 +203,6 @@ class NoteContent extends StatelessWidget {
   final ValueChanged<Json> related;
   final bool split;
 
-  // A read-only SelectableText exposes an empty disabled textbox on the web.
-  // Keep the selection gestures and provide the same note text to browsers.
   Widget _selectable(
     String value, {
     required TextStyle style,

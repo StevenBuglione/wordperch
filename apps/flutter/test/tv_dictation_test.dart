@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
@@ -7,6 +8,7 @@ import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/tv_note.dart';
 import 'package:wordperch_playground/speech/dictation.dart';
+
 import 'reader_study_test.dart' show fixture, body, reply;
 
 class FakePrompt implements Dictation {
@@ -30,15 +32,12 @@ class FakePrompt implements Dictation {
 const quote = 'The lamp was lit.';
 
 void main() {
-  test(
-    'the introduction is clipped to the same complete passage for save and handoff',
-    () {
-      final words = '${'a' * 550} ${'b' * 80}';
-      expect(tvExcerpt(words), 'a' * 550);
-      expect(tvExcerpt('${'a' * 599}🍎'), 'a' * 599);
-      expect(tvExcerpt(quote), quote);
-    },
-  );
+  test('the introduction is clipped to the same complete passage for save and handoff', () {
+    final words = '${'a' * 550} ${'b' * 80}';
+    expect(tvExcerpt(words), 'a' * 550);
+    expect(tvExcerpt('${'a' * 599}🍎'), 'a' * 599);
+    expect(tvExcerpt(quote), quote);
+  });
 
   for (final mode in ['hand off', 'cancel', 'save', 'retry', 'no speech']) {
     testWidgets('TV note $mode', (t) async {

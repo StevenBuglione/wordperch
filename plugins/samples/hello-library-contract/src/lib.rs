@@ -1,12 +1,3 @@
-//! Hello Library's library provider (#269) as a component of the test-only
-//! `library-plugin` world in `plugins/wit/library-provider.wit`. It is the #94 spike's guest
-//! (`plugins/wasm-samples/hello-library/guest`) with its JSON ABI replaced by the world's typed records, so the library
-//! contract kit can run it the way it runs Kavita. The server opens no library from a plugin yet (#209), so nothing
-//! installs this: the plugin owners install is `hello-library`, beside it.
-//!
-//! It reaches nothing but the world's three imports: the library service (`upstream`, JSON questions and answers),
-//! reading a book file the service handed over, and writing to the reader's sink.
-
 mod provider;
 #[allow(
     dead_code,
@@ -32,7 +23,6 @@ use wordperch::plugin::library_types::{
 };
 use wordperch::plugin::library_upstream;
 
-/// The host's library service, through the world's imports.
 struct Service;
 
 impl Upstream for Service {

@@ -47,9 +47,7 @@ class _VoiceSettingsState extends State<VoiceSettings> {
         voice,
         (_, _) {},
       );
-    } catch (_) {
-      // Device speech may be unavailable even on a supported platform.
-    }
+    } catch (_) {}
     if (mounted && sample == turn) {
       setState(() {
         speaking = false;

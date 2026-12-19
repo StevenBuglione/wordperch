@@ -1,11 +1,3 @@
-//! A reader's place, reading evidence and chapters in an edition: the place a device opens at and its saves, with their
-//! preconditions and receipts; a recovery code that carries the place over a library's replacement; how far the
-//! reader's confirmed reading reaches and their ranges in a section; and the chapters they completed. Each but the
-//! recovery codes and the ranges has its paired-TV twin.
-//!
-//! Every route first checks the reader may read the edition's book ([`super::book`]). The evidence writer's lease and
-//! batches are [`super::writer`]'s, and shared reading with a TV is [`super::shared`]'s.
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -24,45 +16,23 @@ use super::book::{checked_edition, in_edition};
 use super::catalog::{Reader, reader};
 use super::support::{error, private, private_json};
 
-/// One route, by method and path, with its edition. `display` is the paired-TV twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
-    Progress {
-        display: bool,
-        edition: String,
-    },
+    Progress { display: bool, edition: String },
     SaveProgress(String),
     SaveDisplayProgress(String),
-    Recovery {
-        step: Step,
-        edition: String,
-    },
-    Chapters {
-        display: bool,
-        edition: String,
-    },
-    CompleteChapter {
-        display: bool,
-        edition: String,
-    },
-    Reach {
-        display: bool,
-        edition: String,
-    },
+    Recovery { step: Step, edition: String },
+    Chapters { display: bool, edition: String },
+    CompleteChapter { display: bool, edition: String },
+    Reach { display: bool, edition: String },
     Ranges(String),
-    /// An edition's stored text (slice 7b).
     Stored(super::edition::Route),
-    /// The phone and its TV (slice 7e).
     Tv(super::tv::Route),
-    /// The evidence writer's lease and batches (slice 8).
     Writer(super::writer::Route),
-    /// Shared reading with a TV (slice 8).
     Shared(super::shared::Route),
-    /// Preparing a book and reading its file (M6).
     Files(super::prepare::routes::Route),
 }
 
-/// A recovery code's step.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Step {
     Export,
@@ -70,7 +40,6 @@ pub(super) enum Step {
     Restore,
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if let Some(route) = super::tv::route(method, local) {
         return Some(Route::Tv(route));
@@ -117,7 +86,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let route = match route {
         Route::Stored(route) => return super::edition::serve(api, request, route).await,
@@ -151,7 +119,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
             };
             (private, super::writer::serve(api, &mut call, route).await)
         }
-        // Served above.
         Route::Stored(_) | Route::Tv(_) | Route::Shared(_) | Route::Files(_) => {
             (Private::After, Err(super::account::misrouted()))
         }
@@ -159,7 +126,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// A place as the API writes it (`Checkpoint`).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Checkpoint {
@@ -182,27 +148,22 @@ impl From<Place> for Checkpoint {
     }
 }
 
-/// `etag(revision)`.
 fn etag(revision: i32) -> HeaderValue {
     HeaderValue::from_str(&format!("\"{revision}\"")).unwrap_or_else(|_| HeaderValue::from_static("\"0\""))
 }
 
-/// A private reply with no body.
 pub(super) fn private_no_content() -> Response {
     let mut reply = StatusCode::NO_CONTENT.into_response();
     private(reply.headers_mut());
     reply
 }
 
-/// The reader (or a TV's) a request signs in, as `grant(token)` or `displayGrant(token)` find them.
 pub(super) async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool, early_token: bool) -> Result<Reader, Stop> {
     let token = token(api, parts, display).await;
     let token = if early_token { early(token)? } else { token? };
     reader(api, token, display).await
 }
 
-/// `GET /editions/{edition}/progress`: where the reader's device opens the edition, with Kavita's own reader's place
-/// read in the same check (`readCheckpoint`). Private only once the place is known.
 async fn progress(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false, false).await?;
     let opened = checked_edition(api, &reader, &edition, true).await?;
@@ -222,7 +183,6 @@ async fn progress(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Resp
     })
 }
 
-/// `GET /display/editions/{edition}/progress`: the reader's own place, for a TV that has the edition open.
 async fn tv_progress(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, true, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
@@ -233,7 +193,6 @@ async fn tv_progress(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<R
     Ok(place.map_or_else(private_no_content, |place| ok(&Checkpoint::from(place))))
 }
 
-/// A progress save's body (`CheckpointRequest`), read strictly (no unknown keys, nothing missing).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SaveBody {
@@ -243,13 +202,10 @@ struct SaveBody {
     device: Option<String>,
 }
 
-/// A header's first value, each byte one ISO-8859-1 character ([`super::support::header`]).
 fn header_text(parts: &Parts, name: &str) -> Option<String> {
     super::support::header(&parts.headers, name)
 }
 
-/// `PUT /editions/{edition}/progress`: saves the reader's place once the device's revision is still current, with a
-/// receipt for its `Idempotency-Key`. Each refusal before the save is private once; so are the save's own.
 async fn save_progress(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -287,7 +243,6 @@ async fn save_progress(api: &Arc<Api>, call: &mut Call, edition: String) -> Resu
     Ok(saved_reply(saved))
 }
 
-/// What a save did, as `PUT /progress` answers it.
 fn saved_reply(saved: position::Saved) -> Response {
     #[derive(Serialize)]
     struct Stale {
@@ -314,7 +269,6 @@ fn saved_reply(saved: position::Saved) -> Response {
             reply
         }
         position::Saved::Conflict => {
-            // `privateResponse()` and then `call.error`, which makes the reply private again.
             let mut reply = error(StatusCode::CONFLICT, "operation_reused");
             private(reply.headers_mut());
             reply
@@ -322,7 +276,6 @@ fn saved_reply(saved: position::Saved) -> Response {
     }
 }
 
-/// A TV's save (`DisplayProgressSave`).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct TvSave {
@@ -332,14 +285,12 @@ struct TvSave {
     expected_revision: Option<i32>,
 }
 
-/// What a TV's save did (`DisplaySaveReply`).
 #[derive(Serialize)]
 struct TvSaved {
     saved: bool,
     checkpoint: Checkpoint,
 }
 
-/// `PUT /display/editions/{edition}/progress`: where the TV is, under the TV's own name (`saveDisplayProgress`).
 async fn save_tv_progress(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -377,7 +328,6 @@ async fn save_tv_progress(api: &Arc<Api>, call: &mut Call, edition: String) -> R
     }))
 }
 
-/// A recovery code a reader sends (`CheckpointRecoveryInput`).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RecoveryBody {
@@ -399,7 +349,6 @@ struct RecoveryPreview {
     offset: i32,
 }
 
-/// `POST /editions/{edition}/checkpoint-recovery/{export|preview|restore}`.
 async fn recovery(api: &Arc<Api>, call: &mut Call, step: Step, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -469,7 +418,6 @@ fn completed(chapters: Vec<wordperch_domain::reading::chapters::CompletedChapter
     })
 }
 
-/// `GET /editions/{edition}/chapters` and its TV twin: the chapters the reader completed.
 async fn chapters(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
@@ -480,7 +428,6 @@ async fn chapters(api: &Arc<Api>, parts: &Parts, display: bool, edition: String)
     Ok(completed(done))
 }
 
-/// A chapter a reader says they completed (`ChapterCompleteInput`).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CompleteBody {
@@ -488,7 +435,6 @@ struct CompleteBody {
     mode: String,
 }
 
-/// `POST /editions/{edition}/chapters/complete` and its TV twin, where the mode is always `tv`.
 async fn complete(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -512,7 +458,6 @@ struct Reach {
     done: bool,
 }
 
-/// `GET /editions/{edition}/read-ranges/reach` and its TV twin: how far the reader's gap-free reading reaches.
 async fn reach(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
@@ -524,12 +469,10 @@ async fn reach(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) ->
     }))
 }
 
-/// The `href` query parameter.
 pub(super) fn href(parts: &Parts) -> Option<String> {
     param(parts, "href")
 }
 
-/// The first query parameter `wanted`, decoded ([`crate::query`]).
 pub(super) fn param(parts: &Parts, wanted: &str) -> Option<String> {
     super::support::query(&parts.uri, wanted)
 }
@@ -546,7 +489,6 @@ struct Range {
     end: i32,
 }
 
-/// `GET /editions/{edition}/read-ranges?href=`: the reader's confirmed ranges in one section (`getReadingEvidence`).
 async fn ranges(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     early(library(api).await)?;
     let href = href(parts)

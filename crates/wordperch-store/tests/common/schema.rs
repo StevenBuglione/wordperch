@@ -1,6 +1,3 @@
-//! A database's schema and history as recorded in `tests/fixtures/store`, for the
-//! migration tests (`migrate.rs`, `continuity.rs`), which include it with `#[path]`.
-
 use std::path::Path;
 
 use rusqlite::Connection;
@@ -14,7 +11,6 @@ pub(crate) fn fixture(name: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-/// `sqlite_master` without SQLite's own entries, by type and name.
 pub(crate) fn schema(db: &Connection) -> Vec<Value> {
     let mut statement = db
         .prepare(
@@ -31,8 +27,6 @@ pub(crate) fn schema(db: &Connection) -> Vec<Value> {
     rows.unwrap().map(Result::unwrap).collect()
 }
 
-/// The fixture's digest of a schema: each entry's type, name, table and SQL, each followed by NUL, and a newline
-/// after each entry.
 pub(crate) fn digest(schema: &[Value]) -> String {
     let mut sha = Sha256::new();
     for entry in schema {
@@ -49,8 +43,6 @@ pub(crate) fn digest(schema: &[Value]) -> String {
     })
 }
 
-/// Every column of every history row, as `flyway-table.json` records it: what changes with every run is given as
-/// its SQLite type and shape (each digit written `9`).
 pub(crate) fn history(db: &Connection) -> Vec<Value> {
     let mut statement = db
         .prepare(

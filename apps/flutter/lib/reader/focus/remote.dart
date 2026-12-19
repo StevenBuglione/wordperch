@@ -1,8 +1,11 @@
 import 'dart:async';
+
 import 'light.dart';
 import 'listen_transport.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../data/catalog.dart';
 import '../../domain/text_anchor.dart';
 import '../../kit.dart';
@@ -14,8 +17,6 @@ import 'remote_key.dart';
 import 'remote_bar.dart';
 import 'stage.dart';
 
-/// The remote player has two rows and a chapter rail. Give every control
-/// an explicit D-pad destination independent of the title or menu width.
 class RemotePlayer extends StatefulWidget {
   const RemotePlayer(
     this.session,
@@ -169,7 +170,6 @@ class _RemotePlayerState extends State<RemotePlayer> {
         .where((k) => nodes[k]!.hasPrimaryFocus)
         .firstOrNull;
     if (current == null) return KeyEventResult.ignored;
-    // Leave system Back to PopScope. Android also delivers a raw key.
     if (current == PlayerTarget.track) {
       final rewind = left || key == LogicalKeyboardKey.mediaRewind;
       if (rewind || right || key == LogicalKeyboardKey.mediaFastForward) {
@@ -230,9 +230,8 @@ class _RemotePlayerState extends State<RemotePlayer> {
     }
     final w = context.words;
     bool option(String name) =>
-        StyleScope.of(
-          context,
-        )?.settings.chrome.enabled(name, fallback: false) ??
+        StyleScope.of(context)?.settings.chrome
+            .enabled(name, fallback: false) ??
         false;
     final controls = RemoteBar(
       widget.session,

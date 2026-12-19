@@ -1,6 +1,3 @@
-//! Study's types as JSON: every field in a route's reply ([`Mode::Full`]), defaults left out on the study stream's
-//! lines and in `reader_study.state` ([`Mode::Lean`]). Fields keep their declared order.
-
 use serde_json::Value;
 use wordperch_domain::intelligence::study::{
     Challenge, StudyBlock, StudyHistory, StudyPage, StudyRecord, StudyRequest, StudySource,
@@ -119,7 +116,6 @@ impl Wire for StudyRequest {
     }
 }
 
-/// One line of the study stream: the page with defaults left out, and a newline.
 pub fn line(page: &StudyPage) -> String {
     let mut line = page.wire(Mode::Lean).to_string();
     line.push('\n');

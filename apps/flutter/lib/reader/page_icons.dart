@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../ui/wp_glyph.dart';
 import '../kit.dart';
 
-/// The reading controls use the same synchronous paths as the review.
 enum PageIcon {
   bookOpen(Icons.menu_book),
   server(Icons.dns_outlined),

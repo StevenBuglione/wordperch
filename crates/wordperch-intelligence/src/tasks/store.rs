@@ -1,14 +1,3 @@
-//! Every AI task this database records, running or recent (#212): one stream of steps, status and streamed text per
-//! reader, and Stop.
-//!
-//! A running task lives in memory as a [`Handle`], which writes each change to its `ai_task` row and publishes it.
-//! The rows outlive the process: a task still running when the server stopped is failed with `server_restarted` by
-//! [`sweep`] at the next start. Events go to every subscriber of the task's reader; a subscriber that falls behind
-//! loses the oldest, never blocks a task.
-//!
-//! A handle's methods write to the database as they are called; they are short writes, made from whatever thread the
-//! caller runs on.
-
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
@@ -29,24 +18,19 @@ use super::wire::{Mode, text};
 use crate::assistant::{decode, decode_some};
 
 const MAX_STEPS: usize = 24;
-/// How many finished tasks' reasoning and tool calls are kept for their answer (`MAX_TRAILS`).
 pub const MAX_TRAILS: usize = 64;
 pub const MAX_REASONING: usize = 20_000;
 pub const MAX_CALLS: usize = 24;
 const RETENTION: i64 = 30 * 24 * 3600 * 1000;
 const RECENT: i64 = 7 * 24 * 3600 * 1000;
-/// Events kept for subscribers that fall behind (the shared flow's buffer).
 const BUFFER: usize = 512;
 
-/// The time in epoch milliseconds, as `clock.millis()`.
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// At start-up, before anything runs: every task left queued or running is failed with `server_restarted`. Returns how
-/// many were. A database without the table yet (before its migration) has none.
 pub fn sweep(db: &Connection, now: i64) -> Result<usize> {
     let table: Option<i64> = db
         .query_row(
@@ -64,14 +48,12 @@ pub fn sweep(db: &Connection, now: i64) -> Result<usize> {
     )?)
 }
 
-/// An event and the reader it is for (`None` for background work, which no reader sees).
 type Published = (Option<String>, Event);
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The reasoning and tool calls of one task, kept for its answer (`AiTaskStore.Trail`).
 #[derive(Debug, Default)]
 struct Trail {
     reasoning: String,
@@ -134,7 +116,6 @@ impl Trail {
     }
 }
 
-/// The last [`MAX_TRAILS`] trails, oldest first.
 #[derive(Debug, Default)]
 struct Trails(Vec<(String, Trail)>);
 
@@ -161,10 +142,8 @@ impl Trails {
     }
 }
 
-/// What starts a task.
 #[derive(Debug, Clone)]
 pub struct Start {
-    /// The reader it is for, or `None` for background work.
     pub reader: Option<String>,
     pub id: String,
     pub kind: TaskKind,
@@ -180,7 +159,6 @@ pub struct Start {
 }
 
 impl Start {
-    /// A reader's task, running and cancellable, with nothing else set.
     pub fn new(reader: Option<String>, id: impl Into<String>, kind: TaskKind, title: impl Into<String>) -> Self {
         Self {
             reader,
@@ -199,14 +177,12 @@ impl Start {
     }
 }
 
-/// The conversation a task answers (`AiTaskStore.Link`): a task started within its answer joins them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Link {
     pub thread: String,
     pub message: String,
 }
 
-/// `AiTaskStore`: the live tasks, their events and trails, over the database.
 #[derive(Debug)]
 pub struct Tasks {
     store: Arc<Store>,
@@ -216,7 +192,6 @@ pub struct Tasks {
     trails: Mutex<Trails>,
 }
 
-/// A reader's subscription to the task stream: the snapshot of their running tasks, then their events.
 #[derive(Debug)]
 pub struct Subscription {
     pub snapshot: Event,
@@ -225,8 +200,6 @@ pub struct Subscription {
 }
 
 impl Subscription {
-    /// The reader's next event, or `None` once the store is gone. Events lost while the subscriber lagged are
-    /// skipped, as the stream drops the oldest.
     pub async fn next(&mut self) -> Option<Event> {
         loop {
             match self.events.recv().await {
@@ -261,7 +234,6 @@ impl Tasks {
         &self.store
     }
 
-    /// Publishes `event` to `reader`'s stream: a conversation's thread or message (`announce`).
     pub fn announce(&self, reader: &str, event: Event) {
         self.publish(Some(reader.to_owned()), event);
     }
@@ -270,19 +242,15 @@ impl Tasks {
         let _ = self.events.send((reader, event));
     }
 
-    /// The live task `id`, if it runs here (`running`).
     pub fn running(&self, id: &str) -> Option<Arc<Handle>> {
         lock(&self.live).get(id).cloned()
     }
 
-    /// The finished task's reasoning and tool calls, as parts of its answer; forgotten once read (`trail`).
     pub fn trail(&self, id: &str) -> Vec<Part> {
         let trail = lock(&self.trails).remove(id);
         trail.map_or_else(Vec::new, |t| t.parts(self.now()))
     }
 
-    /// `start`: records the task and returns its handle. The same `id` started again by the same reader while it
-    /// runs is the same task; by anyone else, `operation_reused`.
     pub fn start(self: &Arc<Self>, start: Start) -> Result<Arc<Handle>> {
         if start.status.ended() {
             return Err(Error::Internal("Failed requirement."));
@@ -336,9 +304,6 @@ impl Tasks {
         Ok(handle)
     }
 
-    /// `run`: runs `work` as the task's work and ends the task by how it went: done, stopped (when Stop was asked
-    /// for, or the work was stopped), refused or failed with the failure's code (`outcome`), or failed with
-    /// `server_error` for anything else. Stop ends the work at its next await.
     pub async fn run<T>(&self, handle: &Arc<Handle>, work: impl Future<Output = Result<T>>) -> Result<T> {
         let mut stop = handle.stop_signal();
         handle.set_running(true);
@@ -368,8 +333,6 @@ impl Tasks {
         }
     }
 
-    /// `within`: `work` inside the task the caller already runs (taking `provider` on it), or as a task of its own,
-    /// joined to the conversation `link` answers.
     pub async fn within<T, F, W>(
         self: &Arc<Self>,
         current: Option<&Arc<Handle>>,
@@ -396,7 +359,6 @@ impl Tasks {
         self.run(&handle, work(handle.clone())).await
     }
 
-    /// `list`: the reader's tasks of the last week, the running ones as they are now.
     pub fn list(&self, reader: &str) -> Result<TaskList> {
         let since = self.now() - RECENT;
         let all = self.read("principal_id=? AND started_at>=?", &[&reader, &since])?;
@@ -407,7 +369,6 @@ impl Tasks {
         })
     }
 
-    /// `get`: one of the reader's tasks, live or recorded.
     pub fn get(&self, reader: &str, id: &str) -> Result<Option<Task>> {
         if let Some(handle) = self.running(id).filter(|h| h.reader.as_deref() == Some(reader)) {
             return Ok(Some(handle.task()));
@@ -418,7 +379,6 @@ impl Tasks {
             .next())
     }
 
-    /// `cancel`: Stop on one of the reader's tasks; the task as it is then.
     pub fn cancel(&self, reader: &str, id: &str) -> Result<Task> {
         if let Some(handle) = self.running(id).filter(|h| h.reader.as_deref() == Some(reader)) {
             handle.cancel("reader");
@@ -427,7 +387,6 @@ impl Tasks {
         self.get(reader, id)?.ok_or(Error::Failure("ai_task_not_found"))
     }
 
-    /// `admin`: background work of the last week, and how many readers' tasks run now.
     pub fn admin(&self) -> Result<AdminTasks> {
         let since = self.now() - RECENT;
         let background = self.read("origin<>'reader' AND started_at>=?", &[&since])?;
@@ -446,7 +405,6 @@ impl Tasks {
         })
     }
 
-    /// `cancelBackground`: the owner's Stop on background work that runs here.
     pub fn cancel_background(&self, id: &str) -> Result<Task> {
         let handle = self
             .running(id)
@@ -456,7 +414,6 @@ impl Tasks {
         Ok(handle.task())
     }
 
-    /// `events`: subscribes first, then reads the snapshot, so no change between the two is lost.
     pub fn subscribe(&self, reader: &str) -> Result<Subscription> {
         let events = self.events.subscribe();
         let snapshot = Event::Snapshot(self.list(reader)?.running);
@@ -487,8 +444,6 @@ impl Tasks {
         })
     }
 
-    /// One row. A row that can't be read (an unknown status or origin, JSON that doesn't decode) fails with the
-    /// stored-state error.
     fn task(&self, r: &rusqlite::Row<'_>) -> Result<Task> {
         let unread = || Error::Unhandled(NO_MATCH.to_owned());
         let id: String = r.get(0)?;
@@ -525,8 +480,6 @@ impl Tasks {
     }
 }
 
-/// `INSERT … ON CONFLICT(id) DO UPDATE`: a task started again under its id starts afresh. The id must not be another
-/// reader's; finished tasks past their retention go.
 fn insert(tx: &Connection, start: &Start, task: &Task) -> Result<()> {
     let owner: Option<Option<String>> = tx
         .query_row("SELECT principal_id FROM ai_task WHERE id=?", [&start.id], |r| r.get(0))
@@ -564,7 +517,6 @@ fn insert(tx: &Connection, start: &Start, task: &Task) -> Result<()> {
     Ok(())
 }
 
-/// `UPDATE ai_task SET …`: a live task's row, as it is now.
 fn write(store: &Store, task: &Task) -> Result<()> {
     store.write(|tx| {
         tx.execute(
@@ -588,7 +540,6 @@ fn write(store: &Store, task: &Task) -> Result<()> {
     })
 }
 
-/// The conversation mode a kind of task answers in.
 pub const fn mode(kind: TaskKind) -> Option<&'static str> {
     match kind {
         TaskKind::Ask => Some("ask"),
@@ -602,7 +553,6 @@ pub const fn mode(kind: TaskKind) -> Option<&'static str> {
     }
 }
 
-/// `PAST`: the past tense of a step label's first word.
 const PAST: [(&str, &str); 16] = [
     ("Listening", "Listened"),
     ("Answering", "Answered"),
@@ -622,7 +572,6 @@ const PAST: [(&str, &str); 16] = [
     ("Looking", "Looked"),
 ];
 
-/// `past`: what a finished step says it did.
 pub fn past(label: &str) -> String {
     if label == "Writing" {
         return "Wrote the answer".into();
@@ -642,7 +591,6 @@ fn done(step: &Step, at: i64) -> Step {
     }
 }
 
-/// `summary`: "Read 3 passages and 1 note", or nothing when nothing was read.
 pub fn summary(sent: &Sent) -> Option<String> {
     let count = |n: i32, one: &str| {
         if n == 1 {
@@ -659,8 +607,6 @@ pub fn summary(sent: &Sent) -> Option<String> {
     (!parts.is_empty()).then(|| format!("Read {}", parts.join(" and ")))
 }
 
-/// `oneLine`: runs of whitespace (Java's `\\s`, ASCII only) as one space, trimmed, at most `max` characters with an
-/// ellipsis.
 pub fn one_line(text: &str, max: usize) -> String {
     let mut joined = String::with_capacity(text.len());
     let mut space = false;
@@ -686,22 +632,18 @@ pub fn one_line(text: &str, max: usize) -> String {
     }
 }
 
-/// The mutable part of a live task.
 #[derive(Debug)]
 struct State {
     task: Task,
     stopped: bool,
     cancellable: bool,
     stopped_by: Option<String>,
-    /// Whether [`Tasks::run`] runs its work now: Stop then ends the work, not the task itself.
     running: bool,
 }
 
-/// One live task (`AiTaskStore.Handle`).
 #[derive(Debug)]
 pub struct Handle {
     tasks: Weak<Tasks>,
-    /// The reader it is for, or `None` for background work.
     pub reader: Option<String>,
     state: Mutex<State>,
     stop: watch::Sender<bool>,
@@ -727,12 +669,10 @@ impl Handle {
         lock(&self.state).task.id.clone()
     }
 
-    /// The task as it is now.
     pub fn task(&self) -> Task {
         lock(&self.state).task.clone()
     }
 
-    /// Whether Stop was asked for.
     pub fn stopped(&self) -> bool {
         lock(&self.state).stopped
     }
@@ -741,18 +681,14 @@ impl Handle {
         lock(&self.state).cancellable
     }
 
-    /// Whether Stop may end this task: a task past the point of no return turns it off.
     pub fn set_cancellable(&self, cancellable: bool) {
         lock(&self.state).cancellable = cancellable;
     }
 
-    /// Whether work runs for the task now, so Stop signals it ([`Handle::stop_signal`]) rather than ending the task at
-    /// once: [`Tasks::run`] sets it around its work, and a caller that runs its own loop (Talk) sets it itself.
     pub fn set_running(&self, running: bool) {
         lock(&self.state).running = running;
     }
 
-    /// A signal that turns true when Stop is asked for.
     pub fn stop_signal(&self) -> watch::Receiver<bool> {
         self.stop.subscribe()
     }
@@ -767,8 +703,6 @@ impl Handle {
         self.tasks.upgrade().map_or_else(now_ms, |t| t.now())
     }
 
-    /// `update`: applies `change` and writes the task, explained, with whether Stop may still end it. `None` when
-    /// `change` changes nothing.
     fn update(&self, change: impl FnOnce(&Task, i64) -> Option<Task>) -> Option<Task> {
         let now = self.now();
         let mut state = lock(&self.state);
@@ -780,13 +714,11 @@ impl Handle {
         state.task = shown.clone();
         drop(state);
         if let Some(tasks) = self.tasks.upgrade() {
-            // A write that fails leaves the row as it was; the task goes on.
             let _ = write(tasks.store(), &shown);
         }
         Some(shown)
     }
 
-    /// `step`: the task's next step; the open ones before it are done. The same open step again is no change.
     pub fn step(&self, kind: StepKind, label: &str, count: Option<i32>) {
         let changed = self.update(|current, at| {
             if let Some(last) = current.steps.last()
@@ -825,7 +757,6 @@ impl Handle {
         }
     }
 
-    /// `queued`: the task waits, and says why.
     pub fn queued(&self, label: &str, queue: Queue) {
         if self.task().status.ended() {
             return;
@@ -842,7 +773,6 @@ impl Handle {
         self.step(StepKind::Waiting, label, None);
     }
 
-    /// `running`: the task runs, at the step `kind` and `label`.
     pub fn running(&self, kind: StepKind, label: &str, count: Option<i32>) {
         let status = self.task().status;
         if status != Status::Running
@@ -860,7 +790,6 @@ impl Handle {
         self.step(kind, label, count);
     }
 
-    /// `sent`: what the request sent.
     pub fn sent(&self, sent: Sent) {
         let task = self.task();
         if task.sent.as_ref() == Some(&sent) || task.status.ended() {
@@ -876,7 +805,6 @@ impl Handle {
         }
     }
 
-    /// `bookTitle`.
     pub fn book_title(&self, title: &str) {
         if self.task().book_title.as_deref() == Some(title) {
             return;
@@ -892,7 +820,6 @@ impl Handle {
         }
     }
 
-    /// `provider`: who answers.
     pub fn provider(&self, provider: TaskProvider) {
         if self.task().provider.as_ref() == Some(&provider) {
             return;
@@ -907,7 +834,6 @@ impl Handle {
         }
     }
 
-    /// `text`: words of the answer as they arrive; streamed, not stored.
     pub fn text(&self, delta: &str) {
         let task = self.task();
         if delta.is_empty() || task.status.ended() {
@@ -925,7 +851,6 @@ impl Handle {
         });
     }
 
-    /// `reasoning`: the model's thinking, or its summary of it.
     pub fn reasoning(&self, delta: &str, summary: bool) {
         let task = self.task();
         if delta.is_empty() || task.status.ended() {
@@ -947,7 +872,6 @@ impl Handle {
         });
     }
 
-    /// `tool`: a tool the model used, its words on one line.
     pub fn tool(&self, call: ToolCall) {
         let task = self.task();
         if task.status.ended() {
@@ -968,7 +892,6 @@ impl Handle {
         });
     }
 
-    /// `cancel`: Stop, by the reader or the owner. False when the task ended or can't be stopped now.
     pub fn cancel(&self, by: &str) -> bool {
         let running = {
             let mut state = lock(&self.state);
@@ -987,7 +910,6 @@ impl Handle {
         true
     }
 
-    /// `end`: the task ended with `status`, and `problem` for a failure or refusal.
     pub fn end(&self, status: Status, problem: Option<&str>) {
         if !status.ended() {
             return;

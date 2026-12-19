@@ -1,12 +1,3 @@
-//! The reader's no-model Intelligence (#268, M8 slice 1): X-Ray's index, the chapter debrief and the recap scopes,
-//! for the reader and their paired TV; the search of saved study notes; the assistant's rule-based turns; and
-//! clearing the ask history.
-//!
-//! The reader has confirmed the whole of the book's one chapter, where Mara and Jory are named, and has one highlight
-//! on it. `tests/integration/serve.py` seeds the rest (`assistant_rows`): the study notes' search index, with entries
-//! for a note past what they've read, one that is gone and one under another edition; questions and model runs to
-//! clear; and the assistant's turns: a choice that expired, one answered and a reply kept for `seeded-operation`.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -59,7 +50,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The reading aids of `book`, under `/api/v2` or `/api/v2/display`.
 fn aids(base: &str, book: &str) -> [String; 3] {
     [
         format!("{base}/books/{book}/xray"),
@@ -92,7 +82,6 @@ fn reading_aids_on_tv(cx: &Context<'_>) -> anyhow::Result<()> {
     read_aids(cx, As::Cookie(&tv), "/api/v2/display", &href)?;
     for path in aids("/api/v2/display", cx.book) {
         signed_out(cx, &Method::GET, &path, None)?;
-        // A reader's cookie is not a TV's.
         refused(&cx.client.get(cx.reader(), &path)?, 401, "sign_in_required")?;
     }
     for path in aids("/api/v2/display", MISSING) {
@@ -109,7 +98,6 @@ fn reading_aids_on_tv(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
-/// X-Ray in each scope, the debrief of each chapter asked, and the recap, as `who` reads them.
 fn read_aids(cx: &Context<'_>, who: As<'_>, base: &str, href: &str) -> anyhow::Result<()> {
     let book = format!("{base}/books/{}", cx.book);
     let index = cx.client.get(who, &format!("{book}/xray"))?.expect(200)?;
@@ -194,7 +182,6 @@ fn search_notes(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client.get(cx.reader(), "/api/v2/notes/search")?.expect(200)?;
     let long = "a".repeat(201);
     refused(&search(cx, &long)?, 422, "invalid_assistant_turn")?;
-    // Spaces around a query don't count toward its length.
     search(cx, &format!("++{}++", "a".repeat(200)))?.expect(200)?;
     signed_out(cx, &Method::GET, "/api/v2/notes/search?q=lantern", None)?;
     refused(
@@ -205,8 +192,6 @@ fn search_notes(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
-/// `OR`, `AND` and `NOT` are searched for as words, case aside, as their lower-case spelling is (#272). These go
-/// through a client nothing records: the scenario checks each answer against its lower-case spelling itself.
 fn search_operator_words(cx: &Context<'_>) -> anyhow::Result<()> {
     let quiet = cx.client.unrecorded()?;
     for (upper, lower) in [
@@ -239,7 +224,6 @@ fn turn_id(reply: &Reply) -> anyhow::Result<String> {
     text(reply.json()?, "turnId")
 }
 
-/// Asks to open one of two candidates, and the choice the reply offers.
 fn choose(cx: &Context<'_>, screen: i32) -> anyhow::Result<String> {
     let candidates = json!([
         {"optionId": "a", "ordinal": 9, "label": "The Lantern"},
@@ -266,7 +250,6 @@ fn turns(cx: &Context<'_>) -> anyhow::Result<()> {
     turn(cx, &json!({"query": "hi", "assistantName": "  Ada  "}))?.expect(200)?;
     turn(cx, &json!({"query": "hi", "assistantName": " "}))?.expect(200)?;
     turn(cx, &json!({"query": "hi", "assistantName": "a\u{7}"}))?.expect(200)?;
-    // A choice, answered by number; then it is gone.
     let pending = choose(cx, 2)?;
     let second = json!({"query": "the second one", "pendingTurnId": pending, "screenRevision": 2});
     let chosen = turn(cx, &second)?.expect(200)?;
@@ -276,7 +259,6 @@ fn turns(cx: &Context<'_>) -> anyhow::Result<()> {
         chosen.json()?
     );
     refused(&turn(cx, &second)?, 409, "clarification_expired")?;
-    // By label, once the screen is the one it was asked on.
     let pending = choose(cx, 4)?;
     let label = json!({"query": "the lantern", "pendingTurnId": pending, "screenRevision": 4});
     refused(
@@ -296,7 +278,6 @@ fn turns(cx: &Context<'_>) -> anyhow::Result<()> {
         "invalid_clarification_choice",
     )?;
     turn(cx, &label)?.expect(200)?;
-    // Cancelled, whatever the screen.
     let pending = choose(cx, 1)?;
     turn(
         cx,
@@ -313,7 +294,6 @@ fn turns(cx: &Context<'_>) -> anyhow::Result<()> {
     replays(cx)
 }
 
-/// Lookups in what the reader may read, with and without a chapter opened for this turn only.
 fn lookups(cx: &Context<'_>, edition: &str, href: &str) -> anyhow::Result<()> {
     let found = turn(
         cx,
@@ -340,7 +320,6 @@ fn lookups(cx: &Context<'_>, edition: &str, href: &str) -> anyhow::Result<()> {
     )
 }
 
-/// A turn sent again with its operation answers what was kept, even a reply kept before this server started.
 fn replays(cx: &Context<'_>) -> anyhow::Result<()> {
     let kept = turn(cx, &json!({"query": "anything", "operationId": "seeded-operation"}))?.expect(200)?;
     ensure!(
@@ -392,7 +371,6 @@ fn turn_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
             .post_raw(cx.reader(), TURNS, "application/json", large.as_bytes())?,
         413,
     )?;
-    // A body the route's reader refuses is a 400 of its own.
     coded(&turn(cx, &json!({"query": "hello", "more": 1}))?, 400)?;
     coded(&turn(cx, &json!({"text": "hello"}))?, 400)?;
     refused(
@@ -425,13 +403,11 @@ fn turn_permission(cx: &Context<'_>) -> anyhow::Result<()> {
     let refusals = (|| {
         let hello = json!({"query": "hello"});
         refused(&turn(cx, &hello)?, 403, "permission_denied")?;
-        // The permission is checked first, before the Origin.
         let cross = cx
             .client
             .send(Method::POST, cx.reader(), TURNS, Some(&hello), &[NO_ORIGIN])?;
         refused(&cross, 403, "permission_denied")?;
         refused(&cx.client.post(As::Nobody, TURNS, &hello)?, 401, "sign_in_required")?;
-        // The reading aids and the search need no Intelligence.
         for path in aids("/api/v2", cx.book) {
             cx.client.get(cx.reader(), &path)?.expect(200)?;
         }

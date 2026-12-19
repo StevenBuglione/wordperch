@@ -1,10 +1,3 @@
-//! The container shape for each role, the gate that refuses any other shape before the container exists, and the
-//! read-back check that the engine kept every setting.
-//!
-//! The settings follow #154's engine check: non-root, read-only root filesystem, every capability dropped,
-//! `no-new-privileges`, the engine's default seccomp, tmpfs `/work` and `/tmp`, process and memory limits, no host
-//! mounts, no engine socket and no terminal. Bodies are JSON values so the gate reads exactly what is sent.
-
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -19,7 +12,6 @@ pub const PREFIX: &str = "wp-agent-";
 pub const PROFILE: &str = "/profile";
 pub const AGENT_USER: &str = "1000:1000";
 
-/// The fixed preparation step: the reader's volume belongs to the agent's user and nobody else.
 pub const PREPARE_ENTRYPOINT: [&str; 2] = ["/bin/sh", "-c"];
 pub const PREPARE_COMMAND: [&str; 1] = ["chmod 0700 /profile && chown 1000:1000 /profile"];
 
@@ -54,19 +46,14 @@ static USER: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[1-9][0-9]{0,9}:[1-
 #[allow(clippy::expect_used, reason = "fixed patterns")]
 static IPV4: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$").expect("pattern"));
 
-/// The kinds of container the runtime starts. Each has a fixed shape the gate checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
-    /// An agent program: non-root, no capabilities, no network or only an internal one through the proxy.
     Agent,
-    /// The one-time step that gives a new reader volume to the agent's user: root with only `CHOWN`, no network.
     Prepare,
-    /// The egress proxy: non-root, no capabilities, no mounts.
     Proxy,
 }
 
 impl Role {
-    /// The label value and container-name part: `agent`, `prepare`, `proxy`.
     pub fn name(self) -> &'static str {
         match self {
             Self::Agent => "agent",
@@ -75,7 +62,6 @@ impl Role {
         }
     }
 
-    /// The role's name in capitals, as the gate's messages print it.
     fn upper(self) -> &'static str {
         match self {
             Self::Agent => "AGENT",
@@ -92,11 +78,9 @@ impl Role {
     }
 }
 
-/// No network; an internal one whose only way out is the egress proxy; or, for the proxy alone, the egress network.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Network {
     None,
-    /// `direct` are addresses on the same internal network reached without the proxy.
     Internal {
         name: String,
         proxy: String,
@@ -106,7 +90,6 @@ pub enum Network {
 }
 
 impl Network {
-    /// An internal network; every direct address must be IPv4.
     pub fn internal(name: &str, proxy: &str, direct: Vec<String>) -> Result<Self, Refused> {
         if !direct.iter().all(|d| IPV4.is_match(d)) {
             return Err(Refused::new(
@@ -121,8 +104,6 @@ impl Network {
     }
 }
 
-/// One container WordPerch asks for. Everything here comes from WordPerch's own recipe and code, never from a
-/// reader, a device or a model. `image` is a local image id: nothing is pulled.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Run {
     pub role: Role,
@@ -130,15 +111,12 @@ pub struct Run {
     pub command: Vec<String>,
     pub entrypoint: Option<Vec<String>>,
     pub environment: BTreeMap<String, String>,
-    /// The reader's own volume, mounted at `/profile`.
     pub volume: Option<String>,
-    /// Mounts `volume` read-only (#175).
     pub volume_read_only: bool,
     pub network: Network,
     pub memory_mib: i64,
     pub processes: i64,
     pub user: String,
-    /// Which provider the container belongs to, for cleanup. Never a reader identifier.
     pub provider: String,
 }
 
@@ -149,8 +127,6 @@ impl std::fmt::Debug for Run {
 }
 
 impl Run {
-    /// A run with the defaults: no entrypoint, environment or volume, no network, 1024 MiB, 256 processes and
-    /// the agent's user.
     pub fn new(role: Role, image: &str, command: &[&str], provider: &str) -> Self {
         Self {
             role,
@@ -170,7 +146,6 @@ impl Run {
 }
 
 fn tmpfs(kind: EngineKind, size: &str, exec: bool) -> String {
-    // Podman's compatible API refuses uid= and gid=, so there the mount is sticky and only the agent's user writes it.
     let owner = if kind == EngineKind::Docker {
         "uid=1000,gid=1000,mode=0700"
     } else {
@@ -186,7 +161,6 @@ fn strings<S: AsRef<str>>(values: &[S]) -> Value {
     Value::Array(values.iter().map(|v| Value::String(v.as_ref().to_owned())).collect())
 }
 
-/// The create request for `run` on an engine of `kind`, its keys in a fixed order.
 pub fn spec(run: &Run, kind: EngineKind) -> Value {
     let memory = run.memory_mib << 20;
     let network_mode = match &run.network {
@@ -221,7 +195,6 @@ pub fn spec(run: &Run, kind: EngineKind) -> Value {
     }
     body.insert("User".into(), json!(if prepare { "0:0" } else { run.user.as_str() }));
     body.insert("WorkingDir".into(), json!(if agent { "/work" } else { "/" }));
-    // Sorted by UTF-16 code units, which a BTreeMap of UTF-8 strings matches for these names.
     let env: Vec<String> = environment.iter().map(|(k, v)| format!("{k}={v}")).collect();
     body.insert("Env".into(), strings(&env));
     body.insert("AttachStdin".into(), json!(agent));
@@ -258,7 +231,6 @@ fn host_config(run: &Run, kind: EngineKind, network_mode: &str, memory: i64) -> 
             json!({"/work": tmpfs(kind, "32m", false), "/tmp": tmpfs(kind, "256m", true)}),
         );
     }
-    // NoCopy: an engine never copies the image's folder, or its owner, into a reader's volume (#175).
     let mounts: Vec<Value> = run
         .volume
         .iter()
@@ -276,7 +248,6 @@ fn text<'a>(object: &'a Value, key: &str) -> Option<&'a str> {
     object.get(key).and_then(Value::as_str)
 }
 
-/// The array's string items (numbers and booleans as their content), else empty.
 fn list(object: &Value, key: &str) -> Vec<String> {
     object
         .get(key)
@@ -293,7 +264,6 @@ fn content(value: &Value) -> Option<String> {
     }
 }
 
-/// `true`/`false` as a boolean or a string, in any case.
 fn boolean(value: Option<&Value>) -> Option<bool> {
     match value? {
         Value::Bool(b) => Some(*b),
@@ -303,7 +273,6 @@ fn boolean(value: Option<&Value>) -> Option<bool> {
     }
 }
 
-/// A whole number, as a number or a string.
 fn long(value: Option<&Value>) -> Option<i64> {
     match value? {
         Value::Number(n) => n.as_i64(),
@@ -329,7 +298,6 @@ fn need(condition: bool, why: impl FnOnce() -> String) -> Result<(), Refused> {
     }
 }
 
-/// The gate. Any missing or weakened property refuses the container before it exists.
 pub fn check(spec: &Value, role: Role) -> Result<(), Refused> {
     let host = spec
         .get("HostConfig")
@@ -489,9 +457,6 @@ fn caps(values: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Reads the created container back and confirms the engine kept the sandbox. Podman's
-/// compatible API lists dropped capabilities one by one, so for Podman `libpod` (its own inspection) must show the
-/// bounding and effective sets hold nothing beyond what the role adds.
 pub fn verify(inspect: &Value, spec: &Value, kind: EngineKind, libpod: Option<&Value>) -> Result<(), Refused> {
     let host = inspect
         .get("HostConfig")
@@ -535,7 +500,6 @@ pub fn verify(inspect: &Value, spec: &Value, kind: EngineKind, libpod: Option<&V
 }
 
 fn verify_attachments(inspect: &Value, wanted: &Value) -> Result<(), Refused> {
-    // Podman reports a user-defined network as NetworkMode "bridge", so compare the attachments themselves.
     let mode = wanted.get("NetworkMode").and_then(content);
     let mut attached: Vec<String> = inspect
         .get("NetworkSettings")
@@ -578,7 +542,6 @@ fn verify_attachments(inspect: &Value, wanted: &Value) -> Result<(), Refused> {
     engine(mounts == expected, || {
         format!("mounts differ from the request: [{}]", mounts.join(", "))
     })?;
-    // A volume asked for read-only must be read-only as the engine runs it.
     for want in asked {
         if boolean(want.get("ReadOnly")) != Some(true) {
             continue;

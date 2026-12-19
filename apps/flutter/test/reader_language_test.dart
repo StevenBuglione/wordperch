@@ -6,8 +6,10 @@ import 'package:wordperch_playground/data/api/models.g.dart' show Home;
 import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/shelves.dart';
 import 'package:wordperch_playground/reader/home_settings.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -17,6 +19,7 @@ import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/presets.dart';
+
 import 'reader_models_test.dart' show ok;
 import 'reader_ui_test.dart' show fixture;
 
@@ -108,31 +111,28 @@ void main() {
     expect(languageLocale('bad'), isNull);
     expect(const ReaderStrings('en-XA').commonCancel, startsWith('⟦'));
   });
-  test(
-    'old server preferences cannot override an explicit selection or another session',
-    () async {
-      final initial = Completer<void>();
-      final account = ReaderAccount(
-        fixture(
-          intercept: (r) async {
-            if (r.method == 'PUT') return ok(jsonDecode(r.body) as Object);
-            await initial.future;
-            return ok({
-              'values': {'ui.language': 'en'},
-            });
-          },
-        ),
-      );
-      final state = await stored({});
-      final request = state.restoreLanguage(account, () => true);
-      await state.chooseLanguage(account, 'es');
-      initial.complete();
-      await request;
-      expect(state.language, 'es');
-      await state.restoreLanguage(account, () => false);
-      expect(state.language, 'es');
-    },
-  );
+  test('old server preferences cannot override an explicit selection or another session', () async {
+    final initial = Completer<void>();
+    final account = ReaderAccount(
+      fixture(
+        intercept: (r) async {
+          if (r.method == 'PUT') return ok(jsonDecode(r.body) as Object);
+          await initial.future;
+          return ok({
+            'values': {'ui.language': 'en'},
+          });
+        },
+      ),
+    );
+    final state = await stored({});
+    final request = state.restoreLanguage(account, () => true);
+    await state.chooseLanguage(account, 'es');
+    initial.complete();
+    await request;
+    expect(state.language, 'es');
+    await state.restoreLanguage(account, () => false);
+    expect(state.language, 'es');
+  });
 
   for (final d in Display.values) {
     testWidgets(

@@ -1,8 +1,3 @@
-//! `TIFFImageReader` (JDK 17) as far as `getWidth(0)` reads: the header, the first IFD's fields that the baseline
-//! tag set knows (each checked for its type and count, and read where it lies), and the checks
-//! `initializeFromMetadata` makes of them. A picture missing its width or length and holding an old-style JPEG
-//! is sized from that JPEG by Java; here it is not sized (documented).
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -13,7 +8,6 @@ use std::collections::BTreeMap;
 
 use super::{Failed, Input, Read};
 
-/// Baseline tags: number, the types it takes (`1 << type`), and its fixed count (-1: any).
 const TAGS: [(u16, u16, i32); 76] = [
     (254, 16, 1),
     (255, 8, 1),
@@ -93,13 +87,11 @@ const TAGS: [(u16, u16, i32); 76] = [
     (34675, 128, -1),
 ];
 
-/// `TIFFTag.getSizeOfType`, for types 1 to 13.
 const SIZES: [u64; 14] = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4];
 const ASCII: u16 = 2;
 const SHORT: u16 = 3;
 const LONG: u16 = 4;
 
-/// A field as read: its type, its value count, and its first values (as `getAsInt` gives them, for SHORT and LONG).
 #[derive(Debug, Clone)]
 struct Field {
     count: u64,
@@ -112,7 +104,6 @@ impl Field {
     }
 }
 
-/// `readFieldValue`: the values, which must all be there. Only SHORT and LONG values are kept.
 fn values(input: &mut Input<'_>, kind: u16, count: u64) -> Read<Field> {
     let length = if kind == ASCII { count.min(0xFFFF) } else { count };
     let bytes = input.bytes(length * SIZES[usize::from(kind)])?;
@@ -138,8 +129,6 @@ fn values(input: &mut Input<'_>, kind: u16, count: u64) -> Read<Field> {
     Ok(field)
 }
 
-/// `TIFFIFD.initialize` for the first IFD, with no stream length: fields whose values don't fit in an entry are
-/// read after the entries, at their offsets. The last field with a number is the one kept.
 fn fields(input: &mut Input<'_>) -> Read<BTreeMap<u16, Field>> {
     let mut deferred = Vec::new();
     let mut found = Vec::new();
@@ -181,7 +170,6 @@ fn fields(input: &mut Input<'_>) -> Read<BTreeMap<u16, Field>> {
     Ok(found.into_iter().filter_map(|(n, _, _, f)| f.map(|f| (n, f))).collect())
 }
 
-/// `initializeFromMetadata`'s checks, then the width and length.
 fn size_of(fields: &BTreeMap<u16, Field>) -> Read<(i32, i32)> {
     let width = fields.get(&256).map(|f| f.int(0)).transpose()?;
     let height = fields.get(&257).map(|f| f.int(0)).transpose()?;

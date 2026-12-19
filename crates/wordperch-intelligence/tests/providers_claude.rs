@@ -1,6 +1,3 @@
-//! Each reader's Claude plan on the testkit's fake engine: no program runs, no engine or Anthropic host is contacted,
-//! and every sign-in, code and token is synthetic. Containers replay scripted transcripts.
-
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 mod support {
@@ -53,7 +50,6 @@ fn program_sha() -> String {
     "c1".repeat(32)
 }
 
-/// A one-time code in Claude's shape. Not a real one.
 fn code() -> String {
     format!("{}#{}", "5eedc0de".repeat(3), "57a7e".repeat(4))
 }
@@ -62,7 +58,6 @@ fn secret(kind: &str) -> String {
     format!("synthetic-{kind}-{}", "5e".repeat(12))
 }
 
-/// A synthetic sign-in file in Claude's shape.
 fn credentials(access: &str) -> String {
     json!({"claudeAiOauth": {"accessToken": access, "refreshToken": secret("refresh"), "expiresAt": 1_700_000_000_000_i64,
         "scopes": ["user:inference", "user:profile"], "subscriptionType": "max", "rateLimitTier": null}})
@@ -159,12 +154,10 @@ impl World {
             .collect()
     }
 
-    /// Every container settings body, as one text.
     fn created(&self) -> String {
         Value::Array(self.engine.created()).to_string()
     }
 
-    /// The created containers for the Claude image, oldest first.
     fn claude_runs(&self) -> Vec<Value> {
         self.engine
             .created()
@@ -644,7 +637,6 @@ fn file(dir: &std::path::Path, name: &str, bytes: &[u8], mode: u32) -> std::path
     path
 }
 
-/// A tiny 64-bit little-endian ELF whose only program header names `loader` as its interpreter.
 fn elf(loader: &str) -> Vec<u8> {
     let mut bytes = vec![0u8; 0x100];
     bytes[..6].copy_from_slice(&[0x7f, b'E', b'L', b'F', 2, 1]);

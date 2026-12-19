@@ -1,6 +1,3 @@
-//! What this server runs (`/api/v2/release`) and Release Please's changelog as a page (`/release-notes`), each
-//! written byte for byte in a fixed form.
-
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
@@ -9,18 +6,14 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use regex::Regex;
 
-/// The release line and build number this server was built as, and the changelog it shipped with.
 #[derive(Debug, Clone)]
 pub struct Release {
     pub version: String,
-    /// 0 for a development build.
     pub build: u32,
-    /// Release Please's `CHANGELOG.md` at build time, or `None` before the first release.
     pub changelog: Option<String>,
 }
 
 impl Release {
-    /// `{"version":"0.1.0","build":0}`, in that key order.
     pub fn json(&self) -> String {
         serde_json::json!({ "version": self.version, "build": self.build }).to_string()
     }
@@ -43,7 +36,6 @@ impl Release {
         response
     }
 
-    /// The release-notes page.
     pub fn notes(&self) -> String {
         let label = if self.version.starts_with("0.") {
             format!("{} Beta", self.version)
@@ -87,13 +79,11 @@ p.running{{color:#5d554a;margin:0 0 1.5rem}}a{{color:#7a4b1d}}code{{font-size:.9
 
 static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(#{1,4}) +(.*)$").unwrap_or_else(|_| unreachable!()));
 static ITEM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^ {0,3}[*-] +(.*)$").unwrap_or_else(|_| unreachable!()));
-// Java's `\s` is ASCII whitespace.
 static LINK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\[([^\]]+)]\(([^)\t\n\x0B\x0C\r ]+)\)").unwrap_or_else(|_| unreachable!()));
 static STRONG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\*\*([^*]+)\*\*").unwrap_or_else(|_| unreachable!()));
 static CODE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"`([^`]+)`").unwrap_or_else(|_| unreachable!()));
 
-/// Release Please's markdown: headings, list items, bold, code and https links. Everything is escaped first.
 pub(crate) fn render(markdown: &str) -> String {
     let mut out = String::new();
     let mut list = false;
@@ -107,7 +97,6 @@ pub(crate) fn render(markdown: &str) -> String {
         let line = raw.trim_end();
         if let Some(heading) = HEADING.captures(line) {
             close(&mut out, &mut list);
-            // The changelog's own title repeats the page's; its versions become the page's sections.
             let level = heading[1].len();
             if level == 1 {
                 continue;
@@ -131,7 +120,6 @@ pub(crate) fn render(markdown: &str) -> String {
     out
 }
 
-/// Lines split at `\r\n`, `\n` or `\r`.
 fn lines(text: &str) -> impl Iterator<Item = &str> {
     text.split("\r\n").flat_map(|part| part.split(['\n', '\r']))
 }

@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../kit.dart';
 import 'components.dart';
 
-/// Preserve ListTile semantics, shortcuts and touch targets. On TV, show
-/// where Select goes independently of the check on the current chapter.
 class PanelRow extends StatelessWidget {
   const PanelRow(this.tile, {super.key});
   final ListTile tile;

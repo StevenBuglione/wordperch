@@ -1,10 +1,3 @@
-//! Readers' and the owner's AI settings that run nothing (M8 slice 2): a book kept private, model receipts and totals
-//! with a receipt's "Check again" against OpenRouter's record, spending consents, the credential vault, agent tokens,
-//! the owner's totals per reader and `GET`/`PUT /admin/settings`.
-//!
-//! Readers' AI routes (S19) are read from the settings again on every request, so a change to readers' OpenCode
-//! applies at once.
-
 mod admin;
 mod agents;
 mod receipts;
@@ -21,7 +14,6 @@ use serde::de::DeserializeOwned;
 use super::Api;
 use super::account::{Call, Stop, finish};
 
-/// One route, by method and path, with its path parameters.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     BookPrivacy(String),
@@ -41,7 +33,6 @@ pub(super) enum Route {
     RevokeAgent(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local) {
         (&Method::GET, "me/intelligence/usage") => return Some(Route::Usage),
@@ -90,7 +81,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -114,7 +104,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// A body read as `T`, refused with `code`.
 async fn object<T: DeserializeOwned>(call: &mut Call, maximum: usize, code: &str) -> Result<T, Stop> {
     call.json(maximum, code).await
 }

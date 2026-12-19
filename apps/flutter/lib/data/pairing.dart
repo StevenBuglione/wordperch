@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart'
@@ -40,9 +41,8 @@ class Pairing {
         body: DisplayApproval(code: _code(code)),
       );
 
-  Future<List<Json>> devices() async =>
-      (jsonDecode(utf8.decode((await api.call(Operation.listDisplays)).bytes))
-              as List)
-          .cast<Json>();
+  Future<List<Json>> devices() async => (jsonDecode(
+    utf8.decode((await api.call(Operation.listDisplays)).bytes),
+  ) as List).cast<Json>();
   Future<void> revoke(String id) => ApiCalls(api).revokeDisplay(id: id);
 }

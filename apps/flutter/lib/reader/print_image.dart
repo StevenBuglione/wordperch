@@ -1,7 +1,10 @@
 import 'i18n/language.dart';
+
 import 'dart:math' as math;
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+
 import '../data/notes.dart';
 import '../domain/print_layout.dart';
 import '../domain/text_anchor.dart';
@@ -10,8 +13,6 @@ import 'components.dart';
 import 'places.dart';
 import 'reading_session.dart';
 
-/// Fit the image and its normalized word rectangles to the same box, including
-/// after a rotation or when two different aspect ratios share a spread.
 class PrintImage extends StatefulWidget {
   const PrintImage(
     this.reader,
@@ -54,9 +55,7 @@ class _PrintImage extends State<PrintImage> {
           words = result;
         });
       }
-    } catch (_) {
-      /* The page image remains readable without its word layer. */
-    }
+    } catch (_) {}
   }
 
   void choose(Offset at, Size size, bool start) {

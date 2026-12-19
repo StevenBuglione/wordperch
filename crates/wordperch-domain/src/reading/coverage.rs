@@ -1,17 +1,11 @@
-//! Confirmed reading in one section: ranges merge, and only a range from the very start
-//! is a confirmed prefix. A seek is never a range. Pinned by `tests/fixtures/reading.json` `coverage.vectors`.
-
 use super::anchor::valid_offsets;
 
-/// A half-open range of UTF-16 offsets in one section (`ReadRange`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReadRange {
     pub start: i32,
     pub end: i32,
 }
 
-/// `mergeReadRanges`: the ranges sorted and joined where they touch or overlap; `None` when any is empty or has an end
-/// that is not a valid boundary in `text`.
 pub fn merge_read_ranges(text: &[u16], ranges: &[ReadRange]) -> Option<Vec<ReadRange>> {
     if ranges
         .iter()
@@ -31,8 +25,6 @@ pub fn merge_read_ranges(text: &[u16], ranges: &[ReadRange]) -> Option<Vec<ReadR
     Some(merged)
 }
 
-/// `confirmedPrefixEnd`: where the confirmed prefix of `text` ends, from flat pairs of offsets; 0 when nothing from the
-/// start is read and -1 when the input is not valid.
 pub fn confirmed_prefix_end(text: &[u16], offsets: &[i32]) -> i32 {
     if !offsets.len().is_multiple_of(2) {
         return -1;

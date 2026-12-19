@@ -1,6 +1,8 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/offline/notes.dart';
 import 'note_history.dart';
 import 'components.dart';

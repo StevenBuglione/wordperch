@@ -1,4 +1,5 @@
 import '../../ui/wp_glyph.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -61,9 +62,7 @@ class _VersionDetailsState extends State<VersionDetails> {
       )) {
         return;
       }
-    } catch (_) {
-      // Let the reader know if the device could not open a browser.
-    }
+    } catch (_) {}
     if (mounted) toast(context, context.words.clientCouldnTOpenTheLink);
   }
 

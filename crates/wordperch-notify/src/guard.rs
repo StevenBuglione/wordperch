@@ -1,27 +1,15 @@
-//! The one check for every address a device or a reader asks the server to post to: Web Push endpoints and webhooks.
-//!
-//! Resolving a name once to check it and again to connect would let a name that changes between the two (DNS
-//! rebinding) reach an address the check refused. Here the name is resolved once, every address is checked by the same
-//! rules, and the request is pinned to exactly those addresses. Each refusal keeps the code the API sends for it.
-
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use reqwest::{Client, redirect};
 
-/// Which addresses a destination may have.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Policy {
-    /// A push endpoint: public addresses only, or with the owner's `WORDPERCH_PUSH_ALLOW_PRIVATE` the home network
-    /// too, but never this machine, link-local or multicast addresses.
     Push { allow_private: bool },
-    /// A webhook: never this machine, link-local or multicast addresses; the home network only with
-    /// `WORDPERCH_AUTOMATION_ALLOW_PRIVATE`.
     Webhook { allow_private: bool },
 }
 
-/// An address as it is classed: an IPv4-mapped IPv6 address is the IPv4 address it maps.
 fn canonical(ip: IpAddr) -> IpAddr {
     match ip {
         IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(ip, IpAddr::V4),
@@ -67,7 +55,6 @@ fn multicast(ip: IpAddr) -> bool {
     }
 }
 
-/// Whether an address is private: this machine, the home network, Tailscale or reserved ranges.
 pub fn private(ip: IpAddr) -> bool {
     let ip = canonical(ip);
     if loopback(ip) || any_local(ip) || link_local(ip) || site_local(ip) || multicast(ip) {
@@ -76,14 +63,12 @@ pub fn private(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
             let [a, b, ..] = v4.octets();
-            // Carrier-grade NAT, which Tailscale uses, and the benchmark and documentation ranges.
             (a == 100 && (64..=127).contains(&b)) || (a == 198 && (18..=19).contains(&b)) || a == 0 || a >= 240
         }
         IpAddr::V6(v6) => v6.octets()[0] & 0xfe == 0xfc,
     }
 }
 
-/// Whether `policy` lets the server post to `ip`.
 pub fn allowed(policy: Policy, ip: IpAddr) -> bool {
     let ip = canonical(ip);
     match policy {
@@ -99,16 +84,12 @@ pub fn allowed(policy: Policy, ip: IpAddr) -> bool {
     }
 }
 
-/// A destination whose every address passed: the host as the URL names it and the addresses to connect to.
 #[derive(Debug, Clone)]
 pub struct Checked {
     host: String,
     addresses: Vec<SocketAddr>,
 }
 
-/// Resolves `host` once (an address literal, bracketed for IPv6, is taken as it is) and checks every address it
-/// has, IPv4-mapped addresses as IPv4; `None` when the name doesn't resolve or any address
-/// is refused.
 pub async fn check(host: &str, port: u16, policy: Policy) -> Option<Checked> {
     let bare = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).unwrap_or(host);
     let addresses: Vec<SocketAddr> = match bare.parse::<IpAddr>() {
@@ -124,7 +105,6 @@ pub async fn check(host: &str, port: u16, policy: Policy) -> Option<Checked> {
     })
 }
 
-/// The TLS settings every outbound client shares: Mozilla's roots, with *ring*.
 pub(crate) fn tls() -> rustls::ClientConfig {
     static TLS: OnceLock<rustls::ClientConfig> = OnceLock::new();
     TLS.get_or_init(|| {
@@ -144,7 +124,6 @@ pub(crate) fn tls() -> rustls::ClientConfig {
     .clone()
 }
 
-/// A client with these limits: `connect` to connect, `timeout` for the whole request, no redirects, no proxy.
 pub fn client(connect: Duration, timeout: Duration) -> Option<Client> {
     builder(connect, timeout).build().ok()
 }
@@ -158,7 +137,6 @@ fn builder(connect: Duration, timeout: Duration) -> reqwest::ClientBuilder {
         .timeout(timeout)
 }
 
-/// [`client`], connecting only to the addresses `checked` found.
 pub fn pinned(checked: &Checked, connect: Duration, timeout: Duration) -> Option<Client> {
     let mut builder = builder(connect, timeout);
     if checked.host.parse::<IpAddr>().is_err() {

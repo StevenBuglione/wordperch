@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import 'listen_controller.dart';
 
-/// Center the spoken line. Nearby sentences stay quiet and word styling does
-/// not change the measured line height.
 class ListenPassage extends StatelessWidget {
   const ListenPassage(this.player, this.couch, {this.preview, super.key});
   final ListenController player;

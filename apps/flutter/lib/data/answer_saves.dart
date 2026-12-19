@@ -1,10 +1,10 @@
 import 'dart:convert';
+
 import 'package:uuid/uuid.dart';
+
 import 'api.dart';
 import 'notes.dart';
 
-/// Scoped to a single LibrarySession. A lost reply must reuse the same
-/// annotation id, including when the same answer is reopened.
 class AnswerSaves {
   AnswerSaves(this.notes);
   final Annotations notes;

@@ -1,7 +1,3 @@
-//! Kavita's account creation time, read as Java's `ISO_DATE_TIME.parseBest(Instant, LocalDateTime)` reads it and
-//! written as `Instant.toString()` writes it, so it compares with what the server stored.
-
-/// `KavitaAccount.creation()`: the instant, or `None` for anything else (`upstream_contract`).
 pub(crate) fn creation(text: &str) -> Option<String> {
     let (seconds, nanos) = parse(text)?;
     if seconds < 0 {
@@ -35,7 +31,6 @@ fn month_days(y: i64, m: i64) -> i64 {
     }
 }
 
-/// Days from 1970-01-01 (Howard Hinnant's `days_from_civil`).
 fn days(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
@@ -58,7 +53,6 @@ fn civil(z: i64) -> (i64, i64, i64) {
     (if m <= 2 { yoe + era * 400 + 1 } else { yoe + era * 400 }, m, d)
 }
 
-/// `yyyy-MM-ddTHH:mm[:ss[.f{1,9}]][Z|±HH:MM[:SS]]`, strictly; no offset means UTC.
 fn parse(text: &str) -> Option<(i64, u32)> {
     let (year, s) = digits(text, 4)?;
     let (month, s) = digits(expect(s, '-')?, 2)?;
@@ -116,7 +110,6 @@ fn parse(text: &str) -> Option<(i64, u32)> {
     ))
 }
 
-/// `Instant.toString()`: seconds always, the fraction in groups of three digits.
 fn format(seconds: i64, nanos: u32) -> String {
     let (year, month, day) = civil(seconds.div_euclid(86_400));
     let time = seconds.rem_euclid(86_400);

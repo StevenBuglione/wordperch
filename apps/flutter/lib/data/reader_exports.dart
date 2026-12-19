@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 export 'external_download.dart'
     if (dart.library.js_interop) 'web_download.dart';
 import 'api.dart';
@@ -6,8 +7,6 @@ import 'api/calls.g.dart';
 import 'api/models.g.dart';
 import 'catalog.dart';
 
-/// A ticket is for one known download on this server. Don't navigate to an
-/// arbitrary URL from a response or persist the ticket with reader state.
 class ReaderExports {
   const ReaderExports(this.api);
   final Api api;

@@ -10,7 +10,6 @@ import com.nimbusds.openid.connect.sdk.validators.IDTokenValidator
 import kotlinx.serialization.json.*
 import java.time.Instant
 
-/** No API keys, login hints, cookie access or ambient CLI sessions. Scope comes from the exchange. */
 internal class ChatGpt(
     private val vault: Vault, private val http: Transport,
     private val now: () -> Long = { Instant.now().epochSecond },
@@ -40,7 +39,6 @@ internal class ChatGpt(
             if (session.plan) Grant.PLAN else Grant.IDENTITY_ONLY
         } catch (failure: Exception) {
             revokeIssued(client, response)
-            // Only a confirmed cleanup can resolve an interrupted exchange automatically.
             if (reserved?.recovery == Recovery.CHECK_PROVIDER) vault.exclusive {
                 if (vault.connection(account)?.revision == reserved.revision) vault.clearReview(account, reserved)
             }
@@ -75,8 +73,6 @@ internal class ChatGpt(
         Session(response.string("access_token").opaque(16384), now() + lifetime, refresh, plan)
     }
 
-    /** Disarm the previous token before making the network call. A crash or lost response
-     * requires deliberate reauthorization rather than replay of a possibly rotated token. */
     private fun active(account: Account): Session {
         val current = vault.connection(account) ?: throw ProviderFailure(Problem.SIGN_IN)
         val session = current.usableSession ?: throw ProviderFailure(Problem.SIGN_IN)
@@ -115,7 +111,6 @@ internal class ChatGpt(
         vault.exclusive { visibleLocked(account) }
     }
 
-    /** The menu and its authorizing session revision must be read under the same lock. */
     internal fun visibleLocked(account: Account): List<Choice> {
         require(account.route == Route.CHATGPT)
         val token = active(account)
@@ -132,7 +127,6 @@ internal class ChatGpt(
         }
     }
 
-    /** Returns true only for a confirmed remote revocation. Keep the registration for sign-in. */
     fun disconnect(account: Account): Boolean = checked(Problem.STORAGE) {
         require(account.route == Route.CHATGPT)
         vault.exclusive { disconnectLocked(account) }
@@ -144,7 +138,6 @@ internal class ChatGpt(
         val registration = requireNotNull(current.registration)
         if (!account.personal) return try { revoke(registration.client, session.refresh) }
             finally { vault.save(account, Connection(registration)) }
-        // A retry only needs the refresh token. Discard the access token before I/O.
         val closing = Session("", 0, refresh = session.refresh)
         vault.save(account, Connection(registration, closing, recovery = Recovery.CLOSING))
         val confirmed = revoke(registration.client, session.refresh)
@@ -167,7 +160,6 @@ internal class ChatGpt(
             http.send(call).isEmpty()
         } catch (failure: ProviderFailure) {
             if (failure.problem != Problem.NETWORK) return false
-            // Revocation is idempotent. Never retry an exchange, a refresh or a model request.
             try {
                 Thread.sleep(500)
                 http.send(call).isEmpty()

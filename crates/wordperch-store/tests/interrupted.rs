@@ -1,10 +1,3 @@
-//! #11: the process dies partway through an upgrade, at
-//! every migration. The database must still be at the old schema or fully at the new one, and the next start must
-//! finish the upgrade with the reader's data intact.
-//!
-//! A child process migrates with one extra SQL statement spliced into the migration being tested. That statement
-//! calls a function that ends the process at once, as a power cut or `kill -9` would. A second child then migrates
-//! normally, and the test reads what it left.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -25,7 +18,6 @@ use wordperch_store::{DATABASE_FILE, Migration, Migrator, UPGRADE_COPY, checksum
 use readers::Rows;
 
 const CHILD: &str = "WORDPERCH_STORE_TEST_CHILD";
-/// The exit code of a child stopped by `wordperch_test_halt()`.
 const HALTED: i32 = 86;
 const STOP: &str = "SELECT wordperch_test_halt();";
 
@@ -40,9 +32,6 @@ fn number(migration: &Migration) -> u64 {
     migration.version.as_str().parse().unwrap()
 }
 
-/// Where in migration `index` to stop, and the script that stops there. A migration in a transaction rolls back the
-/// same way wherever it stops, so it stops at its end, with all its work done but not committed. Those that commit
-/// their own work also stop after their first statement and just before they commit.
 fn interruptions(migration: &Migration) -> Vec<(&'static str, String)> {
     let text = migration.sql;
     let mut points = vec![("at its end", format!("{}\n{STOP}\n", text.trim_end()))];
@@ -63,7 +52,6 @@ fn interruptions(migration: &Migration) -> Vec<(&'static str, String)> {
     points
 }
 
-/// This build's migrations through `index`, with that one's SQL replaced.
 fn through(index: usize, sql: String) -> Vec<Migration> {
     let sql: &'static str = Box::leak(sql.into_boxed_str());
     migrations()[..=index]
@@ -100,8 +88,6 @@ fn child_process(state: &Path, mode: &str, index: usize, point: &str) -> (i32, S
     (out.status.code().unwrap_or(-1), log)
 }
 
-/// Not a test of its own: the child process. `interrupt` migrates with `wordperch_test_halt()` spliced in, which
-/// exits with [`HALTED`]; `start` migrates normally. It exits with 0, or 1 and the error.
 #[test]
 fn child() {
     let Ok(mode) = std::env::var(CHILD) else { return };
@@ -193,7 +179,6 @@ fn a_process_killed_during_any_migration_restarts_and_finishes() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// Kill one upgrade, migrate again with this build's migrations, and say what went wrong, if anything.
 fn check(trial: &Trial) -> Option<String> {
     let migration = &migrations()[trial.version];
     let place = format!("V{} {}", migration.version, trial.point);

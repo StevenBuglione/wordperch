@@ -1,32 +1,18 @@
-//! Hello Assistant as a reading assistant: study
-//! questions and chapter summaries from a [`Model`]. The server passes one passage at a time, after the owner's grants
-//! and the reader's consent, and checks every quote against the passage again. This never sees the reader, the book's
-//! other text or the library.
-
 use serde_json::{Map, Value, json};
 use wordperch_plugin::text::{blank, trim};
 use wordperch_plugin::{Passage, Question, Summary};
 
-/// The assistant's id: lowercase letters, digits and dashes, up to 40.
 pub(crate) const ID: &str = "hello-assistant";
 
-/// The model can't be reached.
 #[derive(Debug)]
 pub(crate) struct Unreachable;
 
-/// The model the assistant runs on, reduced to the one call it needs: answer `instructions` about `passage` with one
-/// JSON object.
 pub(crate) trait Model {
-    /// The model's name as receipts show it, such as `llama3.1:8b`.
     fn name(&self) -> String;
-    /// Whether the model answers right now.
     fn ready(&self) -> bool;
-    /// One JSON object with the fields `instructions` asks for.
     fn complete(&self, instructions: &str, passage: &str) -> Result<String, Unreachable>;
 }
 
-/// A model that needs no service: it quotes the passage's first sentence. It keeps the plugin working end to end while
-/// the real client is written.
 pub(crate) struct FirstSentence;
 
 impl Model for FirstSentence {
@@ -53,7 +39,6 @@ impl Model for FirstSentence {
     }
 }
 
-/// The passage trimmed, up to its first `". "`, without a final `.`, and trimmed again.
 pub(crate) fn first_sentence(passage: &str) -> &str {
     let text = trim(passage);
     let text = text.split_once(". ").map_or(text, |(before, _)| before);
@@ -95,7 +80,6 @@ impl<M: Model> Assistant<M> {
         })
     }
 
-    /// The model's reply as an object. The errors never carry the passage or the model's output.
     fn ask(&self, instructions: &str, passage: &Passage) -> Result<Map<String, Value>, String> {
         let reply = self
             .model
@@ -108,7 +92,6 @@ impl<M: Model> Assistant<M> {
     }
 }
 
-/// A quote must appear in the passage word for word; the server drops anything else, so it is refused here first.
 fn grounded(quote: String, passage: &Passage) -> Result<String, String> {
     if blank(&quote) || !passage.text.contains(&quote) {
         return Err("The model quoted something the passage doesn't say".into());
@@ -116,8 +99,6 @@ fn grounded(quote: String, passage: &Passage) -> Result<String, String> {
     Ok(quote)
 }
 
-/// A field's text, trimmed: a string's content, a number's or a
-/// boolean's literal; empty for null, an object, a list or a missing field.
 fn text(reply: &Map<String, Value>, key: &str) -> String {
     let content = match reply.get(key) {
         Some(Value::String(content)) => content.clone(),
@@ -143,7 +124,6 @@ mod tests {
         }
     }
 
-    /// The first-sentence model, which can go offline or answer something else.
     struct StandIn {
         offline: bool,
         reply: Option<&'static str>,

@@ -1,5 +1,3 @@
-//! Wire types first used by the `search` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -20,7 +18,7 @@ pub struct PersonResult {
     pub kind: PersonResultKind,
     pub book_id: String,
     pub book_title: String,
-    /// Mentions up to where the reader is in that book.
+    #[wire(description = "Mentions up to where the reader is in that book.")]
     pub mentions: i64,
     pub first_chapter: i64,
 }
@@ -53,7 +51,7 @@ pub struct SearchResults {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub suggestion: Option<String>,
-    /// People and places met so far in the reader's books, never past their place.
+    #[wire(description = "People and places met so far in the reader's books, never past their place.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub people: Option<Vec<PersonResult>>,

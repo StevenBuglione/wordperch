@@ -1,9 +1,3 @@
-//! The Hello Provider contract component passes the AI provider contract as a WebAssembly provider, on the plugin
-//! host's engine. The server registers no AI provider from a plugin (#191), so the adapter from the test-only
-//! `provider-plugin` world to the kit's `Provider` lives here, beside the stand-in model the world imports.
-//!
-//! Each task runs on a fresh instance, so a task dropped mid-call (the contract's cancellation) takes its instance with
-//! it and the next one starts clean.
 #![allow(clippy::expect_used, reason = "tests fail by panicking")]
 
 use std::path::PathBuf;
@@ -33,11 +27,8 @@ use world::wordperch::plugin::provider_types as wit;
 
 const PASSAGE: &str = "Mara left the old iron key with Jory beside the river. Then she walked home.";
 const MODEL: &str = "first-sentence-1";
-/// The most one task may take before the adapter gives up on it.
 const TASK_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// The stand-in model: the first sentence of the passage, which can also go offline, stall, drop a reply or
-/// answer with a quote that isn't in the passage. It counts what reached it.
 #[derive(Debug, Default)]
 struct StandIn {
     offline: AtomicBool,
@@ -62,7 +53,6 @@ impl StandIn {
     }
 }
 
-/// What a store holds: the stand-in the instance's `provider-model` import reaches.
 struct Host(Arc<StandIn>);
 
 impl wit::Host for Host {}
@@ -99,7 +89,6 @@ impl world::wordperch::plugin::provider_model::Host for Host {
     }
 }
 
-/// The component as the kit's `Provider`.
 struct WasmProvider {
     engine: wasmtime::Engine,
     instance: InstancePre<Host>,
@@ -133,7 +122,6 @@ impl WasmProvider {
         provider
     }
 
-    /// A new instance under the plugin host's fuel cap. Nothing ticks the epoch: the adapter bounds each task by time.
     async fn fresh(&self) -> (Store<Host>, ProviderPlugin) {
         let mut store = Store::new(&self.engine, Host(Arc::clone(&self.model)));
         store.set_fuel(10_000_000_000).expect("fuel");
@@ -198,7 +186,6 @@ impl Provider for WasmProvider {
     }
 }
 
-/// A wire code as the contract's problem; an unknown one is a contract failure.
 fn problem(wire: &str) -> Problem {
     use Problem::{
         Account, Cancelled, Credit, Failed, OutcomeUnknown, Quota, SignInCodeFormat, SignInFailed, SignInSetting,
@@ -261,8 +248,6 @@ fn modalities(list: Vec<wit::Modality>) -> Vec<Modality> {
         .collect()
 }
 
-/// The component's declaration; the world carries no recipe, device sign-in, hosts or actions, which a local
-/// in-process provider declares none of.
 fn declaration(d: wit::ProviderDeclaration) -> Declaration {
     Declaration {
         id: d.id,
@@ -343,7 +328,6 @@ fn placeholder() -> Declaration {
     }
 }
 
-/// The component on its stand-in model, steered as the contract's subject.
 struct Hello {
     provider: WasmProvider,
     model: Arc<StandIn>,
@@ -408,8 +392,6 @@ async fn open() -> Arc<dyn Subject> {
 
 wordperch_testkit::provider_contract!(open);
 
-/// What the contract can't see from outside : an unreachable model is unavailable
-/// and repeats no passage.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_unreachable_model_is_unavailable_and_repeats_no_passage() {
     let model = Arc::new(StandIn::default());

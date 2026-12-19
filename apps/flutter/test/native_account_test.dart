@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,41 +36,38 @@ void main() {
     }
   });
 
-  test(
-    'native preview scopes account and cancellation to the active reader and slot',
-    () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      final target = accountPreview(server, tv: false)!;
-      final sent = <MethodCall>[];
-      messenger.setMockMethodCallHandler(channel, (call) async {
-        sent.add(call);
-        return '{"state":"SIGNED_OUT","notice":"CANCELLED"}';
-      });
-      expect(target.supported, PersonalProvider.values.toSet());
-      await target.command(
-        'reader',
-        PersonalProvider.openrouter,
-        PersonalAction.cancel,
-        slot: 1,
-      );
-      expect(sent, isEmpty);
-      final result = await target.command(
-        'reader',
-        PersonalProvider.chatgpt,
-        PersonalAction.cancel,
-        slot: 2,
-      );
-      expect(result.notice, 'CANCELLED');
-      expect(sent.single.method, 'account');
-      expect(sent.single.arguments, {
-        'server': server.toString(),
-        'command': jsonEncode({
-          'reader': 'reader',
-          'provider': 'CHATGPT',
-          'action': 'CANCEL',
-          'slot': 2,
-        }),
-      });
-    },
-  );
+  test('native preview scopes account and cancellation to the active reader and slot', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final target = accountPreview(server, tv: false)!;
+    final sent = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      sent.add(call);
+      return '{"state":"SIGNED_OUT","notice":"CANCELLED"}';
+    });
+    expect(target.supported, PersonalProvider.values.toSet());
+    await target.command(
+      'reader',
+      PersonalProvider.openrouter,
+      PersonalAction.cancel,
+      slot: 1,
+    );
+    expect(sent, isEmpty);
+    final result = await target.command(
+      'reader',
+      PersonalProvider.chatgpt,
+      PersonalAction.cancel,
+      slot: 2,
+    );
+    expect(result.notice, 'CANCELLED');
+    expect(sent.single.method, 'account');
+    expect(sent.single.arguments, {
+      'server': server.toString(),
+      'command': jsonEncode({
+        'reader': 'reader',
+        'provider': 'CHATGPT',
+        'action': 'CANCEL',
+        'slot': 2,
+      }),
+    });
+  });
 }

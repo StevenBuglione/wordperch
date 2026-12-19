@@ -1,6 +1,8 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../domain/note_facts.dart';
 import 'device_style.dart';
@@ -35,9 +37,8 @@ class NoteList extends StatelessWidget {
     final tv = displayOf(context).couch;
     final dense =
         compact ||
-        StyleScope.of(
-              context,
-            )?.settings.chrome.enabled('compactNotes', fallback: false) ==
+        StyleScope.of(context)?.settings.chrome
+                .enabled('compactNotes', fallback: false) ==
             true;
     return ListView.builder(
       key: PageStorageKey((

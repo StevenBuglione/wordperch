@@ -1,5 +1,3 @@
-//! Finding the passages a question is about, cutting them to excerpts, and checking a model's lines against them.
-
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::super::pattern::{Case, P, Regex, alt};
@@ -11,7 +9,6 @@ use super::super::text::{
 use super::terms::{ask_subjects, ask_terms, bounded, is_stopword, is_weak, runs, whole_word};
 use crate::utf16;
 
-/// `compareBy({ it.chapter }, { it.href }, { it.start })`.
 pub(crate) fn reading_order(a: &Passage, b: &Passage) -> std::cmp::Ordering {
     a.chapter
         .cmp(&b.chapter)
@@ -19,7 +16,6 @@ pub(crate) fn reading_order(a: &Passage, b: &Passage) -> std::cmp::Ordering {
         .then(a.start.cmp(&b.start))
 }
 
-/// `askPassages`: indices of the passages most about the question, at most two a chapter, in reading order.
 pub fn ask_passages(scope: &Scope, question: &str, limit: usize, within: Option<&[i32]>) -> Vec<usize> {
     let subjects = ask_subjects(question);
     let terms = ask_terms(question);
@@ -114,7 +110,6 @@ pub fn ask_passages(scope: &Scope, question: &str, limit: usize, within: Option<
     picked
 }
 
-/// `n` indices spread evenly over `len` items, first to last (`List(n) { i -> all[(i * (len - 1) / (n - 1)).roundToInt()] }`).
 fn spread(len: usize, n: usize) -> Vec<usize> {
     let mut out: Vec<usize> = Vec::new();
     for i in 0..n {
@@ -127,7 +122,6 @@ fn spread(len: usize, n: usize) -> Vec<usize> {
     out
 }
 
-/// `askOverview`: an even spread through the pool's chapters.
 fn overview(scope: &Scope, pool: &[usize], limit: usize) -> Vec<usize> {
     let mut by_chapter: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
     for &i in pool {
@@ -162,7 +156,6 @@ fn overview(scope: &Scope, pool: &[usize], limit: usize) -> Vec<usize> {
     out
 }
 
-/// The first place any of `focus` occurs in `text`, or 0.
 fn hit(text: &[u16], focus: &[Vec<u16>]) -> usize {
     focus.iter().find_map(|f| index_of(text, f)).unwrap_or(0)
 }
@@ -171,7 +164,6 @@ fn is_unit_whitespace(c: u16) -> bool {
     crate::reading::unit_is_whitespace(c)
 }
 
-/// `excerptOf`: a passage cut to the sentence or two around the subject, with where the cut starts.
 pub(crate) fn excerpt_of(text: &[u16], focus: &[Vec<u16>]) -> (Vec<u16>, usize) {
     const MAX: usize = 360;
     if text.len() <= MAX {
@@ -183,7 +175,6 @@ pub(crate) fn excerpt_of(text: &[u16], focus: &[Vec<u16>]) -> (Vec<u16>, usize) 
         Some(i) if i < hit => i + 1,
         _ => from,
     };
-    // `sentence` is never past `hit`.
     if hit - sentence < MAX / 2 {
         from = sentence;
     }
@@ -194,7 +185,6 @@ pub(crate) fn excerpt_of(text: &[u16], focus: &[Vec<u16>]) -> (Vec<u16>, usize) 
     (trim_end(&text[from.min(end)..end]).to_vec(), from)
 }
 
-/// `sentenceWith`: the sentence holding the subject, at most 110 units.
 pub(crate) fn sentence_with(text: &[u16], focus: &[Vec<u16>]) -> Vec<u16> {
     let hit = hit(text, focus);
     let start = match last_index_of_any(text, ".!?\n", hit.saturating_sub(1)) {
@@ -206,7 +196,6 @@ pub(crate) fn sentence_with(text: &[u16], focus: &[Vec<u16>]) -> Vec<u16> {
     ellipsis(s, 110)
 }
 
-/// `s` itself, or its first `max - 3` units trimmed with "…".
 pub(crate) fn ellipsis(s: &[u16], max: usize) -> Vec<u16> {
     if s.len() <= max {
         s.to_vec()
@@ -217,7 +206,6 @@ pub(crate) fn ellipsis(s: &[u16], max: usize) -> Vec<u16> {
     }
 }
 
-/// Where a moment's quote sits in its passage: `indexOf(quote.removeSuffix("…").take(40)).coerceAtLeast(0)`.
 pub(crate) fn placed(p: &Passage, quote: &[u16]) -> (i32, i32) {
     let bare = remove_suffix(quote, "…");
     let at = index_of(&p.text, take(bare, 40)).unwrap_or(0);
@@ -229,7 +217,6 @@ const NOT_CONTENT: &[&str] = &[
     "because", "before", "after", "first", "later", "while", "trusts", "earned", "enough",
 ];
 
-/// `contentWords`: the words of a written line the passages must hold for it to stand.
 fn content_words(s: &[u16]) -> Vec<Vec<u16>> {
     let low = lower(s);
     runs(&low, super::super::text::is_letter, 4)
@@ -239,7 +226,6 @@ fn content_words(s: &[u16]) -> Vec<Vec<u16>> {
         .collect()
 }
 
-/// `grounded`: most of a line's content words are in the passages.
 pub(crate) fn grounded(line: &[u16], source: &[u16]) -> bool {
     let words = content_words(line);
     if words.is_empty() {
@@ -267,7 +253,6 @@ const ECHOES: &[&str] = &[
     "the question",
 ];
 
-/// `echoesInstructions`.
 pub(crate) fn echoes_instructions(line: &[u16]) -> bool {
     let low = lower(line);
     ECHOES.iter().any(|e| index_of(&low, &u(e)).is_some())
@@ -280,7 +265,6 @@ const COMMON: &[&str] = &[
     "why", "how",
 ];
 
-/// `endsInFragment`: a short last word that is neither common nor a word of the passages.
 pub(crate) fn ends_in_fragment(line: &[u16], source: &[u16]) -> bool {
     let end = trim_end_by(trim_end(line), any_of(".,;!?…"));
     let after = end
@@ -297,7 +281,6 @@ pub(crate) fn ends_in_fragment(line: &[u16], source: &[u16]) -> bool {
     !bounded(&lower(source), &last)
 }
 
-/// `looselyGrounded`: half a label's content words start a word of its passage.
 pub(crate) fn loosely_grounded(line: &[u16], source: &[u16]) -> bool {
     let words = content_words(line);
     if words.is_empty() {
@@ -328,12 +311,10 @@ fn about_pattern() -> &'static Regex {
     })
 }
 
-/// `aboutTheBook`: lines about the book rather than in it.
 pub(crate) fn about_the_book(line: &[u16]) -> bool {
     about_pattern().contains(line)
 }
 
-/// `wholeSentences`: the text up to its last full stop.
 pub(crate) fn whole_sentences(text: &[u16]) -> Vec<u16> {
     let t = trim(text);
     if t.last().is_none_or(|&c| any_of(".!?\"”")(c)) {
@@ -359,7 +340,6 @@ fn pronouns() -> &'static (Regex, Regex) {
     })
 }
 
-/// `pronounFor`.
 pub(crate) fn pronoun_for(passages: &[Passage], subject: Option<&str>) -> &'static str {
     if subject.is_none() {
         return "Moments so far";
@@ -382,7 +362,6 @@ const TRAILING_SMALL: &[&str] = &[
     "its",
 ];
 
-/// `shortLabel`: a moment's label kept to whole words, never ending on "in the".
 pub(crate) fn short_label(label: &[u16], max: usize) -> Vec<u16> {
     let text = trim_end_by(label, any_of(". "));
     if text.len() <= max {
@@ -401,7 +380,6 @@ pub(crate) fn short_label(label: &[u16], max: usize) -> Vec<u16> {
     trim_end_by(&super::super::text::join(&list, " "), any_of(",;")).to_vec()
 }
 
-/// `clean`: one line of a model's words, or `None` when it is empty or holds control characters.
 pub(crate) fn clean(s: &[u16], max: usize) -> Option<Vec<u16>> {
     let squeezed = squeeze(s);
     let t = trim_by(trim(&squeezed), |c| c == u16::from(b'"'));
@@ -411,7 +389,6 @@ pub(crate) fn clean(s: &[u16], max: usize) -> Option<Vec<u16>> {
     Some(ellipsis_one(t, max))
 }
 
-/// `if (it.length <= max) it else it.take(max - 1).trimEnd() + "…"`.
 pub(crate) fn ellipsis_one(t: &[u16], max: usize) -> Vec<u16> {
     if t.len() <= max {
         t.to_vec()

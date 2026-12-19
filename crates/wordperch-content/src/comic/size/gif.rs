@@ -1,9 +1,5 @@
-//! `GIFImageReader` (JDK 17): the screen descriptor and colour table, then blocks up to the first image
-//! descriptor, whose width and height are the picture's.
-
 use super::{Failed, Input, Read};
 
-/// `concatenateBlocks`: data sub-blocks up to an empty one.
 fn blocks(input: &mut Input<'_>) -> Read<()> {
     loop {
         let length = input.u8()?;
@@ -21,7 +17,6 @@ fn colour_table(input: &mut Input<'_>, packed: u8) -> Read<()> {
     Ok(())
 }
 
-/// One extension block after its introducer.
 fn extension(input: &mut Input<'_>) -> Read<()> {
     match input.u8()? {
         0xF9 => {

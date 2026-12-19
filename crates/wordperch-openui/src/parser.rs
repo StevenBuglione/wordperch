@@ -1,14 +1,8 @@
-//! Statements and expressions (`Statements.split`, `ExpressionParser`), ported so that every token is consumed where
-//! the library consumes it. The parts of the language outside WordPerch's static fragment end the parse with
-//! [`Dynamic`]: an operator, member or index access, a ternary, state, or a builtin or reserved call.
-
 use crate::lexer::{Kind, Token};
 use crate::value::number_text;
 
-/// The library's nesting limit (`DepthKt.NESTING_LIMIT`).
 pub(crate) const NESTING_LIMIT: usize = 128;
 
-/// The library's builtin calls (`Builtins.CALLS`) and its reserved ones.
 const BUILTINS: [&str; 20] = [
     "Count",
     "First",
@@ -33,7 +27,6 @@ const BUILTINS: [&str; 20] = [
 ];
 const RESERVED: [&str; 2] = ["Query", "Mutation"];
 
-/// An expression of the static fragment.
 #[derive(Debug, Clone)]
 pub(crate) enum Node {
     Str(String),
@@ -47,7 +40,6 @@ pub(crate) enum Node {
 }
 
 impl Node {
-    /// The library's `AstNode.height`: 0 for a leaf, one more than the highest child otherwise.
     fn height(&self) -> usize {
         match self {
             Node::Comp(_, children) | Node::Arr(children) => 1 + children.iter().map(Node::height).max().unwrap_or(0),
@@ -57,11 +49,9 @@ impl Node {
     }
 }
 
-/// The program uses a part of the language WordPerch never writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Dynamic;
 
-/// One `name = expression` statement, before its expression is read.
 #[derive(Debug)]
 pub(crate) struct RawStatement {
     pub(crate) id: String,
@@ -69,7 +59,6 @@ pub(crate) struct RawStatement {
     pub(crate) tokens: Vec<Token>,
 }
 
-/// One statement read: its expression, and whether part of it lay past the nesting limit.
 #[derive(Debug)]
 pub(crate) struct Statement {
     pub(crate) id: String,
@@ -85,7 +74,6 @@ fn is_close(kind: Kind) -> bool {
     matches!(kind, Kind::RParen | Kind::RBrack | Kind::RBrace)
 }
 
-/// Splits tokens into statements: a name, `=`, and tokens up to a newline outside brackets and ternaries.
 pub(crate) fn split(tokens: &[Token]) -> Vec<RawStatement> {
     let kind = |i: usize| tokens.get(i).map_or(Kind::Eof, |t| t.kind);
     let skip_line = |mut pos: usize| {
@@ -147,7 +135,6 @@ pub(crate) fn split(tokens: &[Token]) -> Vec<RawStatement> {
     }
 }
 
-/// Reads a statement's expression. Tokens after the first expression are ignored, as the library ignores them.
 pub(crate) fn parse(raw: RawStatement) -> Result<Statement, Dynamic> {
     if raw.state {
         return Err(Dynamic);
@@ -204,7 +191,6 @@ impl Parser<'_> {
         Ok(left)
     }
 
-    /// Past the nesting limit the library skips to the end of the enclosing part and reads `null` there.
     fn cut(&mut self) -> Node {
         self.too_deep = true;
         let (mut nested, mut ternaries) = (0usize, 0usize);
@@ -269,7 +255,6 @@ impl Parser<'_> {
         Ok(node)
     }
 
-    /// The items of an array or the arguments of a call, from the opening token up to its closer.
     fn list(&mut self, depth: usize, close: Kind) -> Result<Vec<Node>, Dynamic> {
         self.pos += 1;
         let mut items = Vec::new();

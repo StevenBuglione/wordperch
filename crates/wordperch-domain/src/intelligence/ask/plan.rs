@@ -1,6 +1,3 @@
-//! The reading planner: what a question asks for and where in the reader's
-//! book to read for it, decided before anything is sent; and a quiz on the chapters asked for.
-
 use serde::Serialize;
 
 use super::super::pattern::{Case, P, Regex, alt, lit, spaces};
@@ -9,7 +6,6 @@ use super::quiz::{SourceRequest, StudySource, challenges, study_sources};
 use super::search::{ask_passages, reading_order};
 use super::terms::{Position, ask_position, ask_subjects, ask_terms, chapters_label, is_weak, whole_word};
 
-/// `ReadingIntent`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Intent {
     Summary,
@@ -20,7 +16,6 @@ pub enum Intent {
 }
 
 impl Intent {
-    /// The intent's stored and wire name.
     pub fn name(self) -> &'static str {
         match self {
             Self::Summary => "SUMMARY",
@@ -32,7 +27,6 @@ impl Intent {
     }
 }
 
-/// `ReadingPlan`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plan {
     pub intent: Intent,
@@ -143,7 +137,6 @@ fn cues() -> &'static Cues {
 
 const REQUEST_WORDS: &[&str] = &["happens", "happening", "quiz", "test", "past", "sum", "story", "plot"];
 
-/// `planReading`: what the question asks for and where to read for it; `None` before the reader has started.
 pub fn plan_reading(scope: &Scope, question: &str) -> Option<Plan> {
     let up_to = scope.up_to?;
     let q = crate::utf16::trim(question);
@@ -187,7 +180,6 @@ pub fn plan_reading(scope: &Scope, question: &str) -> Option<Plan> {
     })
 }
 
-/// `planPassages`: indices of the passages a plan reads, in reading order.
 pub fn plan_passages(scope: &Scope, plan: &Plan, question: &str, limit: usize) -> Vec<usize> {
     if plan.ahead.is_some() {
         return Vec::new();
@@ -205,7 +197,6 @@ pub fn plan_passages(scope: &Scope, plan: &Plan, question: &str, limit: usize) -
     }
 }
 
-/// `whyPassages`: the passages that give a reason, in the chapters that name the subject.
 fn why_passages(scope: &Scope, plan: &Plan, question: &str, limit: usize, within: Option<&[i32]>) -> Vec<usize> {
     let words: Vec<&str> = plan.subject.as_deref().map_or_else(Vec::new, |s| {
         s.split(' ').filter(|w| crate::utf16::utf16_len(w) >= 3).collect()
@@ -258,7 +249,6 @@ fn why_passages(scope: &Scope, plan: &Plan, question: &str, limit: usize, within
     out
 }
 
-/// `AskQuizItem`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct QuizItem {
     pub question: String,
@@ -267,7 +257,6 @@ pub struct QuizItem {
     pub explain: String,
 }
 
-/// `PlannedQuiz`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedQuiz {
     pub chapters: Vec<i32>,
@@ -275,7 +264,6 @@ pub struct PlannedQuiz {
     pub sources: Vec<StudySource>,
 }
 
-/// `planQuiz`: up to five questions from the chapters' own words, never past the reader.
 pub fn plan_quiz(scope: &Scope, plan: &Plan) -> Option<PlannedQuiz> {
     const COUNT: usize = 5;
     if plan.intent != Intent::Quiz || plan.ahead.is_some() || plan.chapters.is_empty() {

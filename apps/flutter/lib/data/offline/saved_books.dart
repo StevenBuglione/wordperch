@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import '../api.dart';
 import '../progress.dart';
 import 'book_files.dart';
@@ -18,9 +19,6 @@ Future<String?> lastReader(QueueStore store, Uri server) async {
       : null;
 }
 
-/// The files and the small preference index occupy different stores.
-/// Serialize changes across tabs. Publish new entries only after the entire
-/// book is readable and keep the previous copy on a failed index write.
 class SavedBooks {
   SavedBooks(this.store, this.files, this.owner);
   final QueueStore store;
@@ -50,8 +48,6 @@ class SavedBooks {
     return entries;
   }
 
-  /// SavedEntry predates reader-specific queues. Never reassign a pending
-  /// position (including one from before the index migration) at sign-in.
   Future<bool> connect() async {
     var restored = false;
     await store.sendInTurn('books', () async {
@@ -63,7 +59,6 @@ class SavedBooks {
             (bucket[_listed] == null || entries.any((e) => e.waiting))) {
           return;
         }
-        // The legacy search list has no owner field. Clear before switching readers.
         bucket['search.recent'] = null;
         bucket[_reader] = owner;
       });

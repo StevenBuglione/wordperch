@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'voice_wire.dart';
 
-/// A socket upgrade must never forward the server's cookie on a redirect.
-/// WebSocket.connect uses openUrl for the upgrade, then owns the socket.
 class _Upgrade implements HttpClient {
   final client = HttpClient();
   @override

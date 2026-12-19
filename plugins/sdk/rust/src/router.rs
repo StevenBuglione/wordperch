@@ -1,16 +1,10 @@
-//! Endpoints: a [`Router`] declares them once, for [`Plugin::start`](crate::Plugin::start) and for dispatching
-//! [`Plugin::handle`](crate::Plugin::handle), and helpers read requests and write responses.
-
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::{Access, BookQuery, Caller, Endpoint, Method, Request, Response, ViewAction, ViewRequest};
 
-/// What answers one endpoint: the plugin and the request.
 pub type Handler<P> = fn(&P, &Request) -> Result<Response, String>;
 
-/// A plugin's endpoints and their handlers. The server matches the URL, checks the caller's access and fills in the
-/// path parameters; the router only picks the handler for the declared method and path.
 pub struct Router<P> {
     routes: Vec<(Endpoint, Handler<P>)>,
 }
@@ -26,8 +20,6 @@ impl<P> Router<P> {
         Self::default()
     }
 
-    /// Adds an endpoint. `path` is lowercase segments with `{name}` placeholders, such as `hello/{name}`, served at
-    /// `/api/v2/plugins/<plugin id>/api/<path>`.
     pub fn route(mut self, method: Method, path: &str, access: Access, handler: Handler<P>) -> Self {
         self.routes.push((
             Endpoint {
@@ -56,13 +48,10 @@ impl<P> Router<P> {
         self.route(Method::Delete, path, access, handler)
     }
 
-    /// The endpoints, for [`Contributions::routes`](crate::Contributions::routes).
     pub fn endpoints(&self) -> Vec<Endpoint> {
         self.routes.iter().map(|(endpoint, _)| endpoint.clone()).collect()
     }
 
-    /// Runs the handler for the request's declared method and path. A request for an endpoint the router doesn't
-    /// declare is an error, which the server sends as 502 `plugin_failed`.
     pub fn handle(&self, plugin: &P, request: Request) -> Result<Response, String> {
         let found = self
             .routes
@@ -79,8 +68,6 @@ impl<P> Router<P> {
     }
 }
 
-/// The path parameters of `path` if it matches the endpoint path `pattern`, as the server matches them: each
-/// `{name}` takes one non-empty segment.
 pub fn match_path(pattern: &str, path: &str) -> Option<Vec<(String, String)>> {
     let wanted: Vec<&str> = pattern.split('/').collect();
     let given: Vec<&str> = path.split('/').collect();
@@ -109,7 +96,6 @@ pub(crate) fn method_name(method: Method) -> &'static str {
 }
 
 impl Caller {
-    /// The server's owner.
     pub fn owner() -> Self {
         Self {
             role: Access::Owner,
@@ -117,7 +103,6 @@ impl Caller {
         }
     }
 
-    /// A reader, by id.
     pub fn reader(id: impl Into<String>) -> Self {
         Self {
             role: Access::Reader,
@@ -131,7 +116,6 @@ impl Caller {
 }
 
 impl Request {
-    /// A request as the server makes it, for tests: the declared `path` that matched, with no parameters.
     pub fn new(method: Method, path: &str, caller: Caller) -> Self {
         Self {
             method,
@@ -161,7 +145,6 @@ impl Request {
         self
     }
 
-    /// A path parameter, such as `name` for `hello/{name}`.
     pub fn param(&self, name: &str) -> Option<&str> {
         self.path_parameters
             .iter()
@@ -169,12 +152,10 @@ impl Request {
             .map(|(_, value)| value.as_str())
     }
 
-    /// The first value of a query parameter.
     pub fn query_value(&self, name: &str) -> Option<&str> {
         self.query_values(name).first().map(String::as_str)
     }
 
-    /// Every value of a query parameter, in order.
     pub fn query_values(&self, name: &str) -> &[String] {
         self.query
             .iter()
@@ -182,7 +163,6 @@ impl Request {
             .map_or(&[], |(_, values)| values.as_slice())
     }
 
-    /// The JSON body read as `T`.
     pub fn json<T: DeserializeOwned>(&self) -> Result<T, String> {
         let body = self.body.as_deref().ok_or("the request has no body")?;
         serde_json::from_str(body).map_err(|error| format!("the body isn't what this endpoint takes: {error}"))
@@ -190,7 +170,6 @@ impl Request {
 }
 
 impl Response {
-    /// `status` with `value` as its JSON body.
     pub fn json<T: Serialize + ?Sized>(status: u16, value: &T) -> Self {
         Self {
             status,
@@ -198,19 +177,16 @@ impl Response {
         }
     }
 
-    /// 200 with `value` as its JSON body.
     pub fn ok<T: Serialize + ?Sized>(value: &T) -> Self {
         Self::json(200, value)
     }
 
-    /// `status` with no body.
     pub fn empty(status: u16) -> Self {
         Self { status, body: None }
     }
 }
 
 impl ViewRequest {
-    /// A request for a view with no book, as for the home and settings slots.
     pub fn new(caller: Caller) -> Self {
         Self {
             caller,
@@ -220,14 +196,12 @@ impl ViewRequest {
         }
     }
 
-    /// The book a `book-detail` or `reader` view is shown for.
     pub fn with_book(mut self, id: &str, book: Option<BookQuery>) -> Self {
         self.book_id = Some(id.into());
         self.book = book;
         self
     }
 
-    /// The chapter open in the reader, for `reader` views.
     pub fn with_href(mut self, href: &str) -> Self {
         self.href = Some(href.into());
         self
@@ -244,13 +218,11 @@ impl ViewAction {
         }
     }
 
-    /// A switch's new state.
     pub fn with_on(mut self, on: bool) -> Self {
         self.on = Some(on);
         self
     }
 
-    /// A choice's picked value.
     pub fn with_value(mut self, value: &str) -> Self {
         self.value = Some(value.into());
         self

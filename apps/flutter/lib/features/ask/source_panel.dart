@@ -1,12 +1,11 @@
 import 'turn_widgets.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../../presets.dart';
 import 'citation.dart';
 
-/// The passage sits alongside the thread at desktop widths. The same text
-/// occupies a centered tablet dialog, a draggable phone sheet or a TV stage.
 class SourcePanel extends StatelessWidget {
   const SourcePanel(this.d, this.citation, this.close, this.read, {super.key});
   final Display d;

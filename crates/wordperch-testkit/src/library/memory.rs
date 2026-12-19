@@ -1,7 +1,3 @@
-//! A library provider over the contract's library, held in memory. It implements
-//! every optional capability but annotations, so the kit's own branches run; the capabilities can be narrowed to see
-//! how a provider without one must fail, and its IDs can be text.
-
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -15,7 +11,6 @@ use wordperch_library_protocol::{
 
 use super::data::{self, Account, ContractIds, Series};
 
-/// Every capability but annotations.
 pub const ALL: [Capability; 4] = [
     Capability::PasswordExchange,
     Capability::ProgressWrite,
@@ -30,7 +25,6 @@ struct State {
     next: i32,
 }
 
-/// The in-memory library.
 #[derive(Debug)]
 pub struct InMemoryLibraryProvider {
     capabilities: Vec<Capability>,
@@ -45,7 +39,6 @@ fn ready<'a, T: Send + 'a>(value: Result<T>) -> Call<'a, T> {
 }
 
 impl InMemoryLibraryProvider {
-    /// A library with `capabilities` whose IDs are spelled as `ids` say.
     #[must_use]
     pub fn new(capabilities: &[Capability], ids: ContractIds) -> Self {
         let positions = data::PROGRESS
@@ -469,7 +462,6 @@ impl LibraryProvider for InMemoryLibraryProvider {
     }
 
     fn changes<'a>(&'a self, link: &'a str, since: Option<&'a str>) -> Call<'a, ChangePage> {
-        // The data never changes, so the first answer is everything and later ones are empty.
         ready(self.need(Capability::ChangeFeed).and_then(|()| {
             let a = who(link)?;
             let changes = match since {

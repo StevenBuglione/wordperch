@@ -1,11 +1,3 @@
-//! Readers' own OpenRouter keys (#17, #68, #172): the key sign-in, the checks made before anything is sent, and
-//! OpenRouter's own record of what a request cost. Readers' tasks run only through OpenCode ([`super::opencode`],
-//! #157), never in process.
-//!
-//! The key comes from the reader's vault through [`ReaderKeys`] and goes only into that reader's requests to
-//! OpenRouter. It never reaches a failure, a result or a log. Removing it here doesn't disable it at OpenRouter: the
-//! reader does that on OpenRouter's keys page.
-
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
@@ -24,11 +16,8 @@ use super::{
 };
 use crate::gate::Usage;
 
-/// Where a reader creates, limits, disables and deletes their keys. WordPerch can't disable a key itself.
 pub const KEYS_PAGE: &str = "https://openrouter.ai/settings/keys";
-/// The request parameters an endpoint must list, so `require_parameters` holds it to them.
 pub const REQUIRED_PARAMETERS: [&str; 2] = ["max_tokens", "structured_outputs"];
-/// Every tool-free reading task, as single drafts or, for recap, quiz and Explain, study sets (#183).
 pub const TASKS: [&str; 6] = ["explain", "ask", "recap", "quiz", "xray", "word"];
 const MAX_PASSAGES: usize = 8;
 const MAX_PASSAGE_BYTES: usize = 24 * 1024;
@@ -43,7 +32,6 @@ mod patterns {
         Regex::new(&format!("^(?:{pattern})$")).expect("pattern")
     }
 
-    /// OpenRouter's API keys: `sk-or-v1-` and 64 hex digits.
     pub(super) static KEY: LazyLock<Regex> = LazyLock::new(|| whole("sk-or-v1-[0-9a-f]{64}"));
     pub(super) static GENERATION: LazyLock<Regex> = LazyLock::new(|| whole("gen-[A-Za-z0-9_-]{1,128}"));
     pub(super) static LANGUAGE: LazyLock<Regex> = LazyLock::new(|| whole("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?"));
@@ -54,15 +42,10 @@ mod patterns {
         LazyLock::new(|| whole("[0-9]{1,9}([.][0-9]{1,18})?([eE][-+]?[0-9]{1,2})?"));
 }
 
-/// Whether `id` is OpenRouter's generation id.
 pub fn generation_shaped(id: &str) -> bool {
     patterns::GENERATION.is_match(id)
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Exact decimals, as prices are held.
-
-/// A non-negative decimal: `digits` × 10^-`scale`, kept without trailing zeros.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Decimal {
     digits: u128,
@@ -87,7 +70,6 @@ impl Decimal {
         Self::new(u128::try_from(value.max(0)).unwrap_or(0), 0)
     }
 
-    /// A price's decimal: `[0-9]{1,9}([.][0-9]{1,18})?([eE][-+]?[0-9]{1,2})?`, nothing else.
     pub fn parse(text: &str) -> Option<Self> {
         if !patterns::NUMBER.is_match(text) {
             return None;
@@ -95,7 +77,6 @@ impl Decimal {
         Self::lenient(text)
     }
 
-    /// Any plain or scientific non-negative decimal, as `toBigDecimalOrNull` reads a setting. A sign is refused.
     pub fn lenient(text: &str) -> Option<Self> {
         let text = text.strip_prefix('+').unwrap_or(text);
         let (mantissa, exponent) = match text.split_once(['e', 'E']) {
@@ -118,7 +99,6 @@ impl Decimal {
         i32::from(self.digits != 0)
     }
 
-    /// Both at one scale, or `None` past 128 bits.
     fn aligned(self, other: Self) -> Option<(u128, u128, i32)> {
         let scale = self.scale.max(other.scale);
         let up = |d: Self| {
@@ -141,13 +121,11 @@ impl Decimal {
         ))
     }
 
-    /// Moves the decimal point `places` to the right (left when negative).
     #[must_use]
     pub fn shifted(self, places: i32) -> Self {
         Self::new(self.digits, self.scale - places)
     }
 
-    /// The whole part, as `toLong` truncates.
     pub fn truncated(self) -> Option<i64> {
         if self.scale <= 0 {
             let value = 10_u128
@@ -161,7 +139,6 @@ impl Decimal {
         i64::try_from(self.digits / div).ok()
     }
 
-    /// A count: a whole number below `Long.MAX_VALUE`.
     pub fn count(self) -> Option<i64> {
         if self.scale > 0 {
             return None;
@@ -169,7 +146,6 @@ impl Decimal {
         self.truncated().filter(|v| *v < i64::MAX)
     }
 
-    /// Millionths, rounded up so a receipt never shows less than was charged; `None` past a `Long`.
     pub fn millionths(self) -> Option<i64> {
         let shifted = self.shifted(6);
         let whole = shifted.truncated()?;
@@ -177,7 +153,6 @@ impl Decimal {
         if exact { Some(whole) } else { whole.checked_add(1) }
     }
 
-    /// The plain text written for these prices, as `BigDecimal.toString` writes it.
     pub fn plain(self) -> String {
         let digits = self.digits.to_string();
         if self.scale <= 0 {
@@ -208,7 +183,6 @@ impl Ord for Decimal {
         if let Some((a, b, _)) = self.aligned(*other) {
             return a.cmp(&b);
         }
-        // Past 128 bits the magnitudes differ by far more than the digits can make up.
         let magnitude = |d: &Self| i64::try_from(d.digits.to_string().len()).unwrap_or(0) - i64::from(d.scale);
         (self.digits != 0)
             .cmp(&(other.digits != 0))
@@ -216,10 +190,6 @@ impl Ord for Decimal {
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// JSON read by its literal text: a primitive's text, exactly.
-
-/// An object whose values keep their text.
 pub(crate) type Object = HashMap<String, Box<RawValue>>;
 
 pub(crate) fn object(raw: &str) -> Option<Object> {
@@ -234,13 +204,11 @@ pub(crate) fn array(raw: &str) -> Option<Vec<Box<RawValue>>> {
     serde_json::from_str(raw).ok()
 }
 
-/// A string's text; nothing for any other value.
 pub(crate) fn text(o: &Object, name: &str) -> Option<String> {
     let raw = o.get(name)?.get().trim();
     raw.starts_with('"').then(|| serde_json::from_str(raw).ok()).flatten()
 }
 
-/// Every item a string, or `None`.
 pub(crate) fn strings(o: &Object, name: &str) -> Option<Vec<String>> {
     array(o.get(name)?.get())?
         .iter()
@@ -259,7 +227,6 @@ pub(crate) fn literal(o: &Object, name: &str, value: &str) -> bool {
     o.get(name).is_some_and(|v| v.get().trim() == value)
 }
 
-/// A price's decimal: a number or a string holding only a non-negative decimal.
 pub(crate) fn decimal(o: &Object, name: &str) -> Option<Decimal> {
     let raw = o.get(name)?.get().trim();
     if raw.starts_with('"') {
@@ -273,19 +240,12 @@ pub(crate) fn count(o: &Object, name: &str) -> Option<i64> {
     decimal(o, name)?.count()
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// The route.
-
-/// What the named endpoint may keep of the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Retention {
-    /// Data collection denied and zero data retention required.
     ZeroData,
-    /// A free endpoint that may log prompts: every price must be zero.
     FreeSample,
 }
 
-/// The one route the server names for OpenRouter (#68): a model on one endpoint, `*` for a reader's own model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RouterRoute {
     pub model: String,
@@ -294,11 +254,9 @@ pub struct RouterRoute {
     pub retention: Retention,
 }
 
-/// Any endpoint: a `:free` model takes the first whose every price is zero, any other the cheapest.
 pub const ANY: &str = "*";
 
 impl RouterRoute {
-    /// The route, or the name of the rule it breaks: `model`, `endpoint`, `ceiling` or the retention rule.
     pub fn new(model: &str, endpoint: &str, ceiling_usd: Decimal, retention: Retention) -> Result<Self, &'static str> {
         let lower = model.to_lowercase();
         if !patterns::MODEL.is_match(model) || lower.starts_with("openrouter/") || lower.ends_with("latest") {
@@ -321,12 +279,10 @@ impl RouterRoute {
         })
     }
 
-    /// Whether OpenRouter's reply or record names this route's model, or its catalog's dated slug.
     pub fn names(&self, slug: Option<&str>) -> bool {
         crate::generation::names(&self.model, slug)
     }
 
-    /// The operator's one route from the environment, or why it can't run.
     pub fn from_env(env: &dyn Fn(&str) -> Option<String>) -> Result<Self, String> {
         let need = |name: &str| {
             env(name)
@@ -365,7 +321,6 @@ impl RouterRoute {
     }
 }
 
-/// How long to wait for OpenRouter's generation record after an answer: it lagged one to three minutes in #68.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reconciliation {
     pub reads: u32,
@@ -381,10 +336,6 @@ impl Default for Reconciliation {
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Readers' keys.
-
-/// A key, printed redacted.
 #[derive(Clone)]
 pub struct Secret(Zeroizing<String>);
 
@@ -404,24 +355,16 @@ impl std::fmt::Debug for Secret {
     }
 }
 
-/// Where each reader's own OpenRouter key lives. Every call names one reader and touches only that reader's key. A
-/// failure is the vault's reason, never the key.
 pub trait ReaderKeys: Send + Sync {
-    /// Whether the reader has a key the provider hasn't refused and that hasn't expired.
     fn has(&self, reader: &str) -> Result<bool, String>;
-    /// The usable key, counted as a use.
     fn key(&self, reader: &str) -> Result<Option<Secret>, String>;
     fn link(&self, reader: &str, key: &str) -> Result<(), String>;
-    /// OpenRouter refused the key: Settings asks the reader to link it again.
     fn refused(&self, reader: &str) -> Result<(), String>;
-    /// Removes the key from this server only.
     fn remove(&self, reader: &str) -> Result<(), String>;
 }
 
-/// The installation's vault key, once setup has made one.
 pub type AeadFn = Arc<dyn Fn() -> Option<Arc<wordperch_crypto::tink::Aead>> + Send + Sync>;
 
-/// Each reader's key in their own vault slot (#91).
 #[derive(Clone)]
 pub struct VaultKeys {
     store: Arc<wordperch_store::Store>,
@@ -521,10 +464,6 @@ impl ReaderKeys for VaultKeys {
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// The provider.
-
-/// The named endpoint, from OpenRouter's own listing, with prices that are complete and known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Endpoint {
     pub provider: String,
@@ -537,16 +476,13 @@ pub struct Endpoint {
     pub tag: String,
 }
 
-/// A read of OpenRouter's JSON API: the status and, when the body fit, its top-level object.
 struct Reply {
     status: u16,
     json: Option<Object>,
 }
 
-/// The network failed before an answer came.
 struct Lost;
 
-/// OpenRouter refused the key (401 or 403 on `/key`).
 enum Refusal {
     Key,
     Other(Failure),
@@ -566,7 +502,6 @@ fn unknown(detail: impl Into<String>) -> Failure {
     Failure::with(Problem::OutcomeUnknown, detail)
 }
 
-/// Readers' OpenRouter keys: the checks, the key and the reconciliation.
 #[derive(Clone)]
 pub struct OpenRouter {
     keys: Arc<dyn ReaderKeys>,
@@ -584,7 +519,6 @@ impl std::fmt::Debug for OpenRouter {
     }
 }
 
-/// What OpenRouter's own declaration says (`OpenRouterProvider.DECLARATION`).
 pub fn declaration() -> Declaration {
     Declaration {
         id: "openrouter",
@@ -608,8 +542,6 @@ pub fn declaration() -> Declaration {
 }
 
 impl OpenRouter {
-    /// `base` is the API root from [`crate::openrouter::Addresses`]. With `free_only` (readers' route through
-    /// OpenCode) an endpoint with any price above zero is refused before sending.
     pub fn new(keys: Arc<dyn ReaderKeys>, route: RouterRoute, base: &str, free_only: bool) -> Self {
         let root = base.trim_end_matches('/');
         let host = root
@@ -630,7 +562,6 @@ impl OpenRouter {
         }
     }
 
-    /// How long to wait for a generation record; tests only.
     #[must_use]
     pub fn reconciliation(mut self, reconciliation: Reconciliation) -> Self {
         self.reconciliation = reconciliation;
@@ -641,7 +572,6 @@ impl OpenRouter {
         &self.route
     }
 
-    /// The API's host, as a receipt names its destination.
     pub fn host(&self) -> &str {
         &self.host
     }
@@ -650,7 +580,6 @@ impl OpenRouter {
         self.free_only
     }
 
-    /// The reader's vault, which can't be opened without the installation key.
     async fn vault<T: Send + 'static>(
         &self,
         action: impl FnOnce(&dyn ReaderKeys) -> Result<T, String> + Send + 'static,
@@ -690,14 +619,12 @@ impl OpenRouter {
         Ok(Reply { status, json })
     }
 
-    /// A read before anything is sent: a network failure here is simply unavailable.
     async fn read(&self, path: &str, key: &Secret, limit: usize) -> Result<Reply, Failure> {
         self.exchange(path, key, limit)
             .await
             .map_err(|Lost| unavailable("OpenRouter can't be reached"))
     }
 
-    /// A refused key is marked for linking again, and the reader is signed out.
     async fn refusing<T>(&self, reader: &str, result: Result<T, Refusal>) -> Result<T, Failure> {
         match result {
             Ok(value) => Ok(value),
@@ -710,7 +637,6 @@ impl OpenRouter {
         }
     }
 
-    /// OpenRouter's record of the key. Only the reader's own inference key pays.
     async fn key_record(&self, key: &Secret) -> Result<Object, Refusal> {
         let reply = self.read("key", key, MAX_REPLY_BYTES).await?;
         match reply.status {
@@ -732,7 +658,6 @@ impl OpenRouter {
         Ok(data)
     }
 
-    /// OpenRouter's own filter of its catalog by the account's privacy settings.
     async fn permitted(&self, key: &Secret) -> Result<(), Failure> {
         let reply = self.read("models/user", key, MAX_CATALOG_BYTES).await?;
         if reply.status != 200 {
@@ -832,7 +757,6 @@ impl OpenRouter {
         }))
     }
 
-    /// One endpoint of the listing, `tag` exactly, when it is up and its prices are complete and known.
     fn listing(&self, item: &Object, tag: &str) -> Option<Endpoint> {
         if text(item, "tag").as_deref() != Some(tag) || decimal(item, "status").map(Decimal::signum) != Some(0) {
             return None;
@@ -855,7 +779,6 @@ impl OpenRouter {
             None
         };
         let pricing = field_object(item, "pricing")?;
-        // A discount is a rate, not a price.
         let mut prices: Vec<(String, Decimal)> = Vec::new();
         for name in pricing.keys().filter(|k| *k != "discount") {
             prices.push((name.clone(), decimal(&pricing, name)?));
@@ -888,7 +811,6 @@ impl OpenRouter {
     }
 }
 
-/// What the key may still spend. A key without a credit limit is refused, so every task has a bound.
 fn limit_remaining(record: &Object) -> Result<Decimal, Failure> {
     let remaining = decimal(record, "limit_remaining")
         .ok_or_else(|| Failure::with(Problem::Credit, "the key has no credit limit"))?;
@@ -898,7 +820,6 @@ fn limit_remaining(record: &Object) -> Result<Decimal, Failure> {
     Ok(remaining)
 }
 
-/// The one completion request a task may send, keys in this order.
 fn packet(route: &RouterRoute, format: &RouterFormat, request: &TaskRequest, endpoint: &Endpoint) -> Value {
     let mut packet = Map::new();
     packet.insert("model".into(), json!(route.model));
@@ -952,7 +873,6 @@ fn packet(route: &RouterRoute, format: &RouterFormat, request: &TaskRequest, end
             provider.insert("data_collection".into(), json!("allow"));
         }
     }
-    // Endpoint prices are per token; routing limits are dollars per million tokens.
     let number = |d: Decimal| serde_json::from_str::<Value>(&d.shifted(6).plain()).unwrap_or(Value::Null);
     provider.insert(
         "max_price".into(),
@@ -962,17 +882,14 @@ fn packet(route: &RouterRoute, format: &RouterFormat, request: &TaskRequest, end
     Value::Object(packet)
 }
 
-/// What [`OpenRouter::prepare`] checked before anything is sent, and the one completion it may send.
 pub struct Prepared {
     pub request: TaskRequest,
     pub format: RouterFormat,
     pub key: Secret,
     pub endpoint: Endpoint,
-    /// The most the task may cost, in dollars.
     pub ceiling: Decimal,
     pub packet: Value,
     pub model: String,
-    /// Whether this route runs only free endpoints.
     pub free_only: bool,
 }
 
@@ -983,7 +900,6 @@ impl std::fmt::Debug for Prepared {
 }
 
 impl Prepared {
-    /// The fields every completion for this task must carry, whatever the harness sends: all but the text.
     pub fn pinned(&self) -> Value {
         let mut pinned = self.packet.as_object().cloned().unwrap_or_default();
         for name in ["model", "stream", "messages"] {
@@ -992,7 +908,6 @@ impl Prepared {
         Value::Object(pinned)
     }
 
-    /// The packet's instructions and passages as one prompt, for a harness that writes its own messages.
     pub fn prompt(&self) -> String {
         self.packet["messages"]
             .as_array()
@@ -1004,7 +919,6 @@ impl Prepared {
     }
 }
 
-/// A completion another harness sent, as the reply reported it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer {
     pub id: String,
@@ -1016,7 +930,6 @@ pub struct Answer {
 }
 
 impl OpenRouter {
-    /// Every check before sending. A failure here means nothing was sent.
     pub async fn prepare(&self, request: &TaskRequest) -> Result<Prepared, Failure> {
         let format = RouterFormat::of(request)
             .filter(|_| TASKS.contains(&request.task.as_str()))
@@ -1068,7 +981,6 @@ impl OpenRouter {
         })
     }
 
-    /// The task's price ceiling, checked against the endpoint, the route, the reader's bound and the key's credit.
     fn ceiling(
         &self,
         format: &RouterFormat,
@@ -1084,7 +996,6 @@ impl OpenRouter {
                 "the passages exceed the endpoint's context",
             ));
         }
-        // A token covers at least one byte, so the packet's size bounds the prompt tokens.
         let ceiling = endpoint
             .prompt
             .times(Decimal::from_int(input_bound))
@@ -1111,7 +1022,6 @@ impl OpenRouter {
         Ok(ceiling)
     }
 
-    /// The task's result from a completion another harness sent (#157), once OpenRouter's own record of it matches.
     pub async fn settle(&self, prepared: &Prepared, answer: &Answer) -> Result<TaskResult, Failure> {
         let record = self.generation(&prepared.key, &answer.id).await?;
         if !self.matches(&record, answer, &prepared.endpoint) {
@@ -1138,8 +1048,6 @@ impl OpenRouter {
         })
     }
 
-    /// Whether OpenRouter's record matches the answer. OpenRouter records `streamed` for its own upstream call, so it
-    /// isn't matched.
     fn matches(&self, record: &Object, answer: &Answer, endpoint: &Endpoint) -> bool {
         let cost = decimal(record, "total_cost");
         text(record, "id").as_deref() == Some(answer.id.as_str())
@@ -1155,7 +1063,6 @@ impl OpenRouter {
             && text(record, "finish_reason").is_none_or(|f| f == "stop")
     }
 
-    /// The record's usage: native counts, and the cost in millionths rounded up.
     fn usage_of(&self, id: &str, record: &Object) -> Result<Usage, Failure> {
         let cost = match decimal(record, "total_cost") {
             Some(cost) => Some(
@@ -1175,7 +1082,6 @@ impl OpenRouter {
         })
     }
 
-    /// OpenRouter's own record of the generation, read until it appears. A missing record is an unknown outcome.
     async fn generation(&self, key: &Secret, id: &str) -> Result<Object, Failure> {
         let path = format!("generation?id={id}");
         for attempt in 0..self.reconciliation.reads {
@@ -1200,8 +1106,6 @@ impl OpenRouter {
         Err(unknown(format!("{id}: OpenRouter has no record of the generation")))
     }
 
-    /// What OpenRouter recorded for a request sent for `reader`, read with that reader's key and without sending
-    /// anything. `None` while OpenRouter has no record yet.
     pub async fn recorded(&self, reader: &str, reference: &str) -> Result<Option<Usage>, Failure> {
         if !super::valid_reader(reader) {
             return Err(Failure::with(Problem::Failed, "Failed requirement."));
@@ -1242,7 +1146,6 @@ impl OpenRouter {
     }
 }
 
-/// The key a reader pastes once, checked with OpenRouter before it is kept.
 struct KeySignIn {
     router: OpenRouter,
     reader: String,
@@ -1255,7 +1158,6 @@ impl std::fmt::Debug for KeySignIn {
     }
 }
 
-/// A refused paste is described by its shape only, never repeated.
 fn describe(key: &str) -> String {
     let lines = utf16::lines(key).len();
     if lines > 1 {
@@ -1338,7 +1240,6 @@ impl AccountProvider for OpenRouter {
         })
     }
 
-    /// The reader creates a key with a credit limit on OpenRouter's own page and pastes it here once.
     fn begin_sign_in<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>> {
         Box::pin(async move {
             connection(reader)?;
@@ -1351,7 +1252,6 @@ impl AccountProvider for OpenRouter {
         })
     }
 
-    /// Removes the key from this server only; it still works at OpenRouter until the reader disables it there.
     fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
         Box::pin(async move {
             connection(reader)?;
@@ -1361,7 +1261,6 @@ impl AccountProvider for OpenRouter {
         })
     }
 
-    /// Readers' tasks run only through OpenCode ([`super::opencode::OpenCodeProvider`]); this route signs in only.
     fn run(&self, _request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {
         Box::pin(async { Err(unavailable("OpenRouter runs readers' tasks only through OpenCode")) })
     }
@@ -1371,8 +1270,6 @@ impl AccountProvider for OpenRouter {
     }
 }
 
-/// The chat's model menu's fetch of OpenRouter's public catalogue: no key, nothing about a reader, 10 s to connect and
-/// 20 s in all, no redirects, a 200 under 8,000,000 characters.
 pub fn catalogue(url: String) -> crate::catalog::Fetch {
     let url: Arc<str> = url.into();
     Box::new(move || {

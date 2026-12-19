@@ -1,5 +1,3 @@
-//! Storing a prepared edition, carrying the reader over to it, and writing a `-2` PDF place through to `-1`, against
-//! the real schema.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -51,7 +49,6 @@ fn section(href: &str, text: &str) -> Section {
     }
 }
 
-/// Stores an edition of `book` with one section, as the server does when it prepares it.
 fn stored(db: &Connection, id: &str, version: &str, text: &str) -> String {
     let sections = [section(HREF, text)];
     let blocks = reading_blocks(sections.iter().map(|s| (s.href.as_str(), s.text.as_str())));
@@ -114,8 +111,6 @@ fn an_edition_is_stored_once_and_reused_only_for_text_read_the_current_way() {
         .unwrap();
 }
 
-/// The reader's place on the `-1` text comes to the `-2` text on the same words, and every place saved on `-2` is
-/// written back to `-1` while it exists.
 #[test]
 fn a_place_on_pdf_text_2_is_written_through_to_pdf_text_1() {
     let (_dir, store) = store();
@@ -164,7 +159,6 @@ fn a_place_on_pdf_text_2_is_written_through_to_pdf_text_1() {
         .unwrap();
 }
 
-/// Without a `-1` edition of the file, and for any other text version, nothing is written anywhere else.
 #[test]
 fn only_pdf_text_2_writes_through_and_only_to_its_own_file() {
     let (_dir, store) = store();
@@ -192,8 +186,6 @@ fn only_pdf_text_2_writes_through_and_only_to_its_own_file() {
         .unwrap();
 }
 
-/// The originals' rows as preparing and eviction keep them: a file on disk without a row joins as the least
-/// recently read, the least recently read goes first, a protected one never, and one read since it was chosen stays.
 #[test]
 fn originals_are_evicted_least_recently_read_first() {
     use wordperch_library::offline;

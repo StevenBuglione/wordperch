@@ -1,9 +1,3 @@
-//! The reader's own highlights across every book (#143): searched, filtered and paged here, and exported as Markdown or
-//! CSV.
-//!
-//! Search and tags read text this way: `\s` (ASCII whitespace) splits words, full Unicode lower-casing folds them, and
-//! a tag is `#` then a letter or digit, not after a word, `_` or `&`.
-
 use std::fmt::Write as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
@@ -11,12 +5,9 @@ use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::{java, utf16};
 
-/// A page of highlights.
 pub const PAGE: usize = 50;
-/// A reader with more highlights than this has the newest searched and exported.
 const MOST: i64 = 50_000;
 
-/// `HighlightFilter`: what the reader is looking for. `from` and `to` are epoch seconds, `from` included.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Filter {
@@ -33,7 +24,6 @@ pub struct Filter {
 }
 
 impl Filter {
-    /// The filter checked and normalised: `q` trimmed, the tag without its `#`, lower-cased.
     pub fn checked(&self) -> Result<Self> {
         let tag = self.tag.as_deref().map(|t| t.strip_prefix('#').unwrap_or(t));
         let refused = utf16::utf16_len(&self.q) > 200
@@ -56,7 +46,6 @@ impl Filter {
     }
 }
 
-/// `HighlightExportRequest`: `markdown` or `csv`, and which highlights.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ExportRequest {
@@ -77,7 +66,6 @@ impl ExportRequest {
     }
 }
 
-/// `HighlightEntry`, its fields in the order the API writes them.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Highlight {
@@ -85,7 +73,6 @@ pub struct Highlight {
     pub book_id: String,
     pub book_title: String,
     pub chapter: Option<i32>,
-    /// `resource#offset`; absent while the note waits for its passage in a changed file.
     pub href: Option<String>,
     pub quote: String,
     pub note: String,
@@ -94,7 +81,6 @@ pub struct Highlight {
     pub updated_at: i64,
 }
 
-/// `HighlightBookCount`.
 #[derive(Debug, Clone, Serialize)]
 pub struct BookCount {
     pub id: String,
@@ -102,7 +88,6 @@ pub struct BookCount {
     pub count: usize,
 }
 
-/// `HighlightPage`.
 #[derive(Debug, Clone, Serialize)]
 pub struct Page {
     pub highlights: Vec<Highlight>,
@@ -116,8 +101,6 @@ fn tag_char(c: char) -> bool {
     utf16::is_letter(c) || utf16::is_number(c)
 }
 
-/// The tags in a note's words (Java's `(?<![\p{L}\p{N}_&])#([\p{L}\p{N}][\p{L}\p{N}_-]{0,39})`), lower-cased, each
-/// once, in the order written.
 pub fn tags_of(body: &str) -> Vec<String> {
     let chars: Vec<char> = body.chars().collect();
     let mut out: Vec<String> = Vec::new();
@@ -141,14 +124,12 @@ pub fn tags_of(body: &str) -> Vec<String> {
     out
 }
 
-/// Words split at runs of Java's `\s`, empty ones dropped.
 fn words(text: &str) -> Vec<&str> {
     text.split([' ', '\t', '\n', '\u{0B}', '\u{0C}', '\r'])
         .filter(|w| !w.is_empty())
         .collect()
 }
 
-/// Every highlight of the reader's that `filter` (checked) matches, newest first.
 pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::Result<Vec<Highlight>> {
     let mut sql = String::from(
         "SELECT n.id, n.book_id, n.href, n.start_offset, n.quote, n.body, n.chapter, n.created_at, n.updated_at, n.placement,
@@ -214,7 +195,6 @@ pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::
         .collect())
 }
 
-/// A cursor from the page before: `<createdAt>.<id>`.
 fn cursor(text: &str) -> Result<(i64, String)> {
     let (at, id) = text.split_once('.').unwrap_or((text, ""));
     match utf16::to_long(at) {
@@ -223,8 +203,6 @@ fn cursor(text: &str) -> Result<(i64, String)> {
     }
 }
 
-/// A page of `filter`'s highlights after `after` (a cursor from the page before), with the filters' books and tags on
-/// the first page.
 pub fn page(db: &Connection, principal: &str, filter: &Filter, after: Option<&str>) -> Result<Page> {
     let after = after.map(cursor).transpose()?;
     let all = matching(db, principal, filter)?;
@@ -247,7 +225,6 @@ pub fn page(db: &Connection, principal: &str, filter: &Filter, after: Option<&st
             tags: Vec::new(),
         });
     }
-    // The filters offer every book and tag the reader has, whatever this search narrowed to.
     let everything = if *filter == Filter::default() {
         all
     } else {
@@ -284,13 +261,11 @@ pub fn page(db: &Connection, principal: &str, filter: &Filter, after: Option<&st
     })
 }
 
-/// `LocalDate` of an epoch second in UTC: `2026-03-07`.
 fn day(at: i64) -> String {
     let (year, month, day) = java::civil(java::day_of(at, 0));
     format!("{year:04}-{month:02}-{day:02}")
 }
 
-/// `Instant.toString()` of an epoch second: `2026-03-07T23:30:00Z`.
 fn instant(at: i64) -> String {
     let seconds = at.rem_euclid(86_400);
     format!(
@@ -302,12 +277,10 @@ fn instant(at: i64) -> String {
     )
 }
 
-/// Runs of `\s` as one space, then [`utf16::trim`].
 fn one_line(text: &str) -> String {
     utf16::trim(&words(text).join(" ")).to_owned()
 }
 
-/// `highlights` as Markdown: a section per book, each passage quoted with the reader's words and tags under it.
 pub fn markdown(highlights: &[Highlight], filter: &Filter, now: i64) -> String {
     let mut out = String::from("# Highlights\n\n");
     let mut about = Vec::new();
@@ -368,7 +341,6 @@ pub fn markdown(highlights: &[Highlight], filter: &Filter, now: i64) -> String {
     out
 }
 
-/// One CSV cell (RFC 4180). A cell a spreadsheet would read as a formula starts with a quote mark instead.
 fn cell(value: &str) -> String {
     let guarded = value.starts_with(['=', '+', '-', '@', '\t', '\r']);
     let safe = if guarded { format!("'{value}") } else { value.to_owned() };
@@ -379,7 +351,6 @@ fn cell(value: &str) -> String {
     }
 }
 
-/// `highlights` as CSV, one row each, for a spreadsheet.
 pub fn csv(highlights: &[Highlight]) -> String {
     let mut out = String::from("Book,Chapter,Highlight,Note,Tags,Created,Updated\r\n");
     for h in highlights {
@@ -399,7 +370,6 @@ pub fn csv(highlights: &[Highlight]) -> String {
     out
 }
 
-/// The export file for `request` (checked): its bytes and name, dated `now` in UTC.
 pub fn file(db: &Connection, principal: &str, request: &ExportRequest, now: i64) -> Result<(Vec<u8>, String)> {
     let active = db
         .query_row(

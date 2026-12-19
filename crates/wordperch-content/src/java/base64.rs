@@ -1,18 +1,7 @@
-//! `Base64.getMimeDecoder().decode(String)` as JDK 17 does it, which FB2 pictures are read with.
-//!
-//! The string is taken as ISO-8859-1 bytes (a character above U+00FF is `?`). Bytes outside the alphabet are
-//! skipped, wherever they are. The first `=` ends the data: it must come after two or three characters of a
-//! four-character unit, and after two it must be followed at once by a second `=`. After the padding only bytes
-//! outside the alphabet may follow. One character left alone in its unit, or a misplaced `=`, refuses the whole
-//! string, as `IllegalArgumentException`. Missing padding is accepted. The `base64` crate's lenient modes differ
-//! from this in where they allow padding and junk.
-
-/// Why the JDK refuses the input (an `IllegalArgumentException`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("not MIME base64")]
 pub struct Malformed;
 
-/// The value of a base64 alphabet byte, `None` for `=` and every byte outside the alphabet.
 const fn value(b: u8) -> Option<u32> {
     Some(match b {
         b'A'..=b'Z' => (b - b'A') as u32,
@@ -24,13 +13,11 @@ const fn value(b: u8) -> Option<u32> {
     })
 }
 
-/// `Base64.getMimeDecoder().decode(text)`.
 pub fn mime_decode(text: &str) -> Result<Vec<u8>, Malformed> {
     let bytes: Vec<u8> = text.chars().map(|c| u8::try_from(c).unwrap_or(b'?')).collect();
     mime_decode_bytes(&bytes)
 }
 
-/// `Base64.getMimeDecoder().decode(bytes)`.
 pub fn mime_decode_bytes(src: &[u8]) -> Result<Vec<u8>, Malformed> {
     let mut out = Vec::with_capacity(src.len() / 4 * 3);
     let mut bits = 0u32;
@@ -40,7 +27,6 @@ pub fn mime_decode_bytes(src: &[u8]) -> Result<Vec<u8>, Malformed> {
         let b = src[at];
         at += 1;
         if b == b'=' {
-            // `=` with nothing in the unit, `x=`, or `xx=` not followed by a second `=`.
             if shift == 18 || shift == 12 || (shift == 6 && src.get(at) != Some(&b'=')) {
                 return Err(Malformed);
             }
@@ -66,7 +52,6 @@ pub fn mime_decode_bytes(src: &[u8]) -> Result<Vec<u8>, Malformed> {
         12 => return Err(Malformed),
         _ => {}
     }
-    // After the end only bytes outside the alphabet (or more `=`) may follow.
     if src[at.min(src.len())..].iter().any(|&b| value(b).is_some()) {
         return Err(Malformed);
     }

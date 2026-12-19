@@ -1,6 +1,3 @@
-//! `BMPImageReader.readHeader` (JDK 17): the file and info headers, the palette, an embedded colour profile, and
-//! the sample and colour models it builds before answering, each of which can refuse the picture.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -16,7 +13,6 @@ const EMBEDDED: i32 = 0x4D42_4544;
 const JPEG: u32 = 4;
 const PNG: u32 = 5;
 
-/// What the header says, as far as the models depend on it.
 #[derive(Debug, Default)]
 struct Header {
     file_size: u32,
@@ -28,14 +24,12 @@ struct Header {
     compression: u32,
     masks: [i32; 4],
     palette: Vec<u8>,
-    /// `metadata.paletteSize`, 0 where no palette was read.
     palette_size: i32,
     colour_space: i32,
     profile_data: i32,
     profile_size: i32,
 }
 
-/// `readColorPalette`: `(int)` entries of the bytes between the headers and the bitmap.
 fn palette(input: &mut Input<'_>, header: &mut Header, entry: i64) -> Read<()> {
     let entries = ((i64::from(header.offset) - 14 - i64::from(header.size)) / entry) as i32;
     read_palette(input, header, entries.wrapping_mul(entry as i32))?;
@@ -56,7 +50,6 @@ fn masks(input: &mut Input<'_>, header: &mut Header, count: usize) -> Read<()> {
     Ok(())
 }
 
-/// The masks a 16- or 32-bit picture without bit fields has.
 fn default_masks(header: &mut Header) {
     match header.bits {
         16 => header.masks[..3].copy_from_slice(&[0x7C00, 0x3E0, 0x1F]),
@@ -65,7 +58,6 @@ fn default_masks(header: &mut Header) {
     }
 }
 
-/// The version 3 header (40 bytes): its compression decides what follows.
 fn info_40(input: &mut Input<'_>, header: &mut Header, colours_used: u32) -> Read<()> {
     match header.compression {
         JPEG | PNG => {}
@@ -94,7 +86,6 @@ fn info_40(input: &mut Input<'_>, header: &mut Header, colours_used: u32) -> Rea
     Ok(())
 }
 
-/// The bit depths the 52-, 56-, 108- and 124-byte headers allow, with their default masks for no compression.
 fn extended_bits(header: &mut Header) -> Read<()> {
     if matches!(header.compression, JPEG | PNG) {
         return Ok(());
@@ -108,7 +99,6 @@ fn extended_bits(header: &mut Header) -> Read<()> {
     Ok(())
 }
 
-/// The version 4 and 5 headers: masks, colour space, end points and gamma, and for version 5 the profile.
 fn info_v4(input: &mut Input<'_>, header: &mut Header) -> Read<()> {
     masks(input, header, 4)?;
     let colour_space = input.u32()?;
@@ -175,7 +165,6 @@ fn read_header(input: &mut Input<'_>) -> Read<Header> {
     Ok(header)
 }
 
-/// The embedded or linked profile is read; an embedded one becomes the colour space (`None`: sRGB).
 fn colour_space(input: &mut Input<'_>, header: &Header) -> Read<Option<Profile>> {
     if header.colour_space != LINKED && header.colour_space != EMBEDDED {
         return Ok(None);
@@ -185,7 +174,6 @@ fn colour_space(input: &mut Input<'_>, header: &Header) -> Read<Option<Profile>>
     let bytes = input.bytes(u64::try_from(header.profile_size).map_err(|_| Failed)?)?;
     input.seek(i64::try_from(mark).map_err(|_| Failed)?)?;
     if header.colour_space == LINKED {
-        // Linked profiles are only loaded with sun.imageio.bmp.enableLinkedProfiles set.
         return Ok(None);
     }
     let profile = icc::profile(bytes).ok_or(Failed)?;
@@ -196,7 +184,6 @@ fn colour_space(input: &mut Input<'_>, header: &Header) -> Read<Option<Profile>>
     }
 }
 
-/// `Integer.bitCount` of a contiguous mask, or -1 for a mask with a gap (`PackedColorModel.countBits`).
 fn count_bits(mask: i32) -> i32 {
     if mask == 0 {
         return 0;
@@ -213,7 +200,6 @@ fn sample_model(width: i32, height: i32) -> bool {
     width > 0 && height > 0 && i64::from(width) * i64::from(height) <= i64::from(i32::MAX)
 }
 
-/// `SinglePixelPackedSampleModel` and `DirectColorModel` for packed pixels of `bits` bits.
 fn packed(header: &Header, profile: Option<Profile>, bits: i32, alpha: bool) -> bool {
     let masks = &header.masks[..if alpha { 4 } else { 3 }];
     let element = if bits == 16 { 0xFFFF } else { -1 };
@@ -229,7 +215,6 @@ fn packed(header: &Header, profile: Option<Profile>, bits: i32, alpha: bool) -> 
         })
 }
 
-/// The models `readHeader` builds last; any constructor that throws refuses the picture.
 fn models(header: &Header, profile: Option<Profile>) -> bool {
     let (width, height) = (header.width, header.height);
     match header.bits {

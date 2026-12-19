@@ -1,7 +1,9 @@
 import '../../ui/wp_glyph.dart';
 import '../library/covers.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
@@ -144,9 +146,7 @@ class PrivateHandoff extends StatelessWidget {
                 ),
                 gap(20),
                 text(
-                  denied
-                      ? 'Ask the owner of your library for help.'
-                      : 'Your private details stay on your phone. You can keep reading here.',
+                  denied ? 'Ask the owner of your library for help.' : 'Your private details stay on your phone. You can keep reading here.',
                   d.meta,
                   height: 1.45,
                   color: muted,

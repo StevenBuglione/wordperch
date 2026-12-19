@@ -1,20 +1,11 @@
-//! The package (#269): one WebAssembly component of the `wordperch-plugin` world, with its `plugin.json` in one
-//! top-level custom section named `wordperch-plugin`. The server reads the manifest, imports and exports without
-//! running anything; [`inspect`] makes the same checks so an author sees a refusal before uploading.
-
 use wasmparser::{Chunk, Parser, Payload, Validator};
 use wordperch_plugin::manifest::{self, Manifest, Report};
 
-/// The custom section that carries `plugin.json`.
 pub const SECTION: &str = "wordperch-plugin";
-/// The largest package the server takes.
 pub const MAX_PACKAGE: usize = 64 * 1024 * 1024;
-/// The largest manifest section.
 pub const MAX_MANIFEST: usize = 64 * 1024;
-/// The WIT package and version every import and export names.
 pub const PACKAGE: &str = "wordperch:plugin";
 pub const VERSION: &str = "2.0.0";
-/// The interfaces a plugin may import.
 pub const IMPORTS: [&str; 8] = [
     "types",
     "log",
@@ -25,9 +16,7 @@ pub const IMPORTS: [&str; 8] = [
     "http",
     "library",
 ];
-/// The interface only the server's test fixtures may import.
 pub const FIXTURE_IMPORT: &str = "testing";
-/// The interfaces every plugin exports.
 pub const EXPORTS: [&str; 7] = [
     "plugin",
     "endpoints",
@@ -45,7 +34,6 @@ fn interface(name: &str) -> String {
     format!("{PACKAGE}/{name}@{VERSION}")
 }
 
-/// What [`inspect`] found in a package.
 #[derive(Debug, Default)]
 pub struct Inspection {
     pub manifest: Option<Manifest>,
@@ -54,7 +42,6 @@ pub struct Inspection {
     pub exports: Vec<String>,
 }
 
-/// Checks a package as the server will. `fixture` allows the test-only `testing` import.
 pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
     let mut found = Inspection::default();
     if let Err(problem) = component(bytes) {
@@ -95,7 +82,6 @@ pub fn inspect(bytes: &[u8], fixture: bool) -> Inspection {
     found
 }
 
-/// The size and preamble: a component, not a core module or anything else.
 fn component(bytes: &[u8]) -> Result<(), String> {
     if bytes.len() > MAX_PACKAGE {
         return Err("The package is larger than 64 MiB.".into());
@@ -109,7 +95,6 @@ fn component(bytes: &[u8]) -> Result<(), String> {
     }
 }
 
-/// The top level's imports, exports and manifest sections; nested modules and components are skipped.
 fn walk<'a>(bytes: &'a [u8], found: &mut Inspection, sections: &mut Vec<&'a [u8]>) -> wasmparser::Result<()> {
     let mut parser = Parser::new(0);
     let mut offset = 0;
@@ -131,7 +116,6 @@ fn walk<'a>(bytes: &'a [u8], found: &mut Inspection, sections: &mut Vec<&'a [u8]
                 }
             }
             Payload::CustomSection(custom) if custom.name() == SECTION => sections.push(custom.data()),
-            // The parser has stepped over a nested module or component; its bytes are skipped here.
             Payload::ModuleSection { unchecked_range, .. } | Payload::ComponentSection { unchecked_range, .. } => {
                 offset += unchecked_range.len();
             }
@@ -180,7 +164,6 @@ fn import_problem(name: &str, fixture: bool) -> Option<String> {
     ))
 }
 
-/// An import the manifest doesn't ask permission for is linked to a stub that stops the plugin when called.
 fn permission_advice(manifest: &Manifest, imports: &[String]) -> Vec<String> {
     let needs = [
         ("storage", manifest.asks(manifest::STORAGE), "storage"),
@@ -204,8 +187,6 @@ fn permission_advice(manifest: &Manifest, imports: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Makes a package from `wasm` (the core module `cargo build --target wasm32-unknown-unknown` makes, or a component)
-/// and `plugin.json`'s text, then checks it as [`inspect`] does. `fixture` allows the test-only `testing` import.
 pub fn pack(wasm: &[u8], manifest_json: &str, fixture: bool) -> Result<Vec<u8>, Vec<String>> {
     let package = encode(wasm, manifest_json)?;
     let checked = inspect(&package, fixture);
@@ -216,8 +197,6 @@ pub fn pack(wasm: &[u8], manifest_json: &str, fixture: bool) -> Result<Vec<u8>, 
     }
 }
 
-/// [`pack`] without checking the component: only the manifest must be valid. For test fixtures the server must
-/// refuse, such as one that imports an interface outside the plugin API.
 pub fn encode(wasm: &[u8], manifest_json: &str) -> Result<Vec<u8>, Vec<String>> {
     let (manifest, report) = manifest::check(manifest_json);
     let Some(manifest) = manifest.filter(|_| report.ok()) else {
@@ -251,7 +230,6 @@ pub fn encode(wasm: &[u8], manifest_json: &str) -> Result<Vec<u8>, Vec<String>> 
     Ok(package)
 }
 
-/// Appends a top-level custom section: id 0, its size, then its name and contents.
 fn append_section(wasm: &mut Vec<u8>, name: &str, data: &[u8]) {
     let mut payload = leb128(name.len());
     payload.extend_from_slice(name.as_bytes());

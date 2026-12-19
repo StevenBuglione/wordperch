@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -11,6 +12,7 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/intelligence/activity_panel.dart';
 import 'package:wordperch_playground/reader/intelligence/book_privacy.dart';
+
 import 'reader_models_test.dart' show ok;
 import 'reader_ui_test.dart' show fixture;
 
@@ -81,17 +83,15 @@ void main() {
     expect(ActivityJob(refused).action(true), JobAction.review);
     expect(ActivityJob(refused).refusal.fix, JobFix.book);
     expect(
-      ActivityJob({
-        ...refused,
-        'problem': 'openrouter_spend_limits_required',
-      }).refusal.fix,
+      ActivityJob({...refused, 'problem': 'openrouter_spend_limits_required'})
+          .refusal
+          .fix,
       JobFix.consent,
     );
     expect(
-      ActivityJob({
-        ...refused,
-        'problem': 'openrouter_free_consent_required',
-      }).refusal.fix,
+      ActivityJob({...refused, 'problem': 'openrouter_free_consent_required'})
+          .refusal
+          .fix,
       JobFix.terms,
     );
     expect(
@@ -99,11 +99,8 @@ void main() {
       JobAction.open,
     );
     expect(
-      ActivityJob({
-        ...refused,
-        'problem': 'unknown',
-        'thread': null,
-      }).action(true),
+      ActivityJob({...refused, 'problem': 'unknown', 'thread': null})
+          .action(true),
       isNull,
     );
   });

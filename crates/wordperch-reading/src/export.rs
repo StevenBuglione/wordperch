@@ -1,8 +1,3 @@
-//! A reader's export: everything WordPerch keeps for them, as files they can open anywhere. "zip" is notes, reading,
-//! questions and `wordperch.json`; "markdown" is one file per note; "json" is `wordperch.json` alone.
-//!
-//! Every file's text is written to a fixed format, so the unzipped files are the same byte for byte every time.
-
 use std::collections::HashSet;
 use std::fmt::Write as _;
 
@@ -27,7 +22,6 @@ fn word_perch() -> String {
     "WordPerch".into()
 }
 
-/// What an export holds (`ExportOptions`), as the reader chose it.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Options {
@@ -59,8 +53,6 @@ impl Default for Options {
 }
 
 impl Options {
-    /// `ExportOptions.checked()`: a known format, a book ID of 1 to 64 characters, and a folder name a file system
-    /// takes (characters it can't hold become spaces, cut to 60, `WordPerch` when nothing is left).
     pub fn checked(&self) -> Result<Self> {
         let book_ok = self
             .book
@@ -91,7 +83,6 @@ impl Options {
     }
 }
 
-/// An export's bytes, the name to save it as, and whether it is a ZIP (`ExportFile`).
 #[derive(Debug, Clone)]
 pub struct File {
     pub bytes: Vec<u8>,
@@ -99,7 +90,6 @@ pub struct File {
     pub zip: bool,
 }
 
-/// `fileName`: a title a file system takes, at most 80 characters, `Untitled` when nothing is left.
 pub fn file_name(title: &str) -> String {
     let cleaned: String = title
         .chars()
@@ -118,7 +108,6 @@ pub fn file_name(title: &str) -> String {
     if name.is_empty() { "Untitled".into() } else { name }
 }
 
-/// `NoteSuggestionStore.tags`: `#tag` words in a note, lowercased, each once, in order.
 pub fn tags(body: &str) -> Vec<String> {
     let word = |c: char| text::char_letter_or_digit(c) || c == '_' || c == '-';
     let chars: Vec<char> = body.chars().collect();
@@ -154,7 +143,6 @@ fn failed(_: serde_json::Error) -> Error {
     Error::Internal("the export could not be written")
 }
 
-/// `ReaderAccountStore.export`: the reader's export at `now`, as `options` choose.
 pub fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &Options) -> Result<File> {
     let o = options.checked()?;
     let mut names = archive::Names::new(db);
@@ -356,7 +344,6 @@ fn reading_csv(db: &Connection, principal: &str, o: &Options, names: &mut archiv
     Ok(csv)
 }
 
-/// JDBC's `getString(...).orEmpty()`: a column's text, numbers as Java writes them, nothing for NULL.
 fn jdbc_string(value: rusqlite::types::ValueRef<'_>) -> String {
     match value {
         rusqlite::types::ValueRef::Null => String::new(),
@@ -459,7 +446,6 @@ fn intelligence(
     Ok(out)
 }
 
-/// When the wording of OpenRouter's free-model disclosure last changed (`Intelligence.FREE_TERMS_SINCE`).
 const FREE_TERMS_SINCE: i64 = 1_797_268_027;
 
 #[derive(Deserialize)]
@@ -474,7 +460,6 @@ fn auto() -> String {
     "auto".into()
 }
 
-/// `IntelligencePreferences`, read strictly.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 #[allow(clippy::struct_excessive_bools, reason = "the reader's switches, as they are stored")]
@@ -499,8 +484,6 @@ struct Preferences {
     chat_favorites: Vec<ModelChoice>,
 }
 
-/// The reader's stored model settings, re-encoded as `Json.encodeToString(settings)` writes them (defaults left out),
-/// or `None` before they changed any.
 fn preferences(db: &Connection, principal: &str) -> Result<Option<Value>> {
     use rusqlite::OptionalExtension as _;
     let row: Option<(i64, String)> = db
@@ -557,7 +540,6 @@ fn preferences(db: &Connection, principal: &str) -> Result<Option<Value>> {
     Ok(Some(Value::Object(out)))
 }
 
-/// `markdown`: each note as a Markdown file under `folder/<book>/`, and `folder/<book>.md` listing them.
 fn markdown(
     db: &Connection,
     principal: &str,
@@ -614,7 +596,6 @@ fn markdown(
     crate::zip::write(&entries, now).map_err(|_| Error::Internal("the export is too large"))
 }
 
-/// A note's file name in its book's folder: its chapter and first words, made unique with its ID's start.
 fn note_file(
     title: &str,
     chapter: Option<i32>,
@@ -646,7 +627,6 @@ fn note_file(
     file
 }
 
-/// `replace(Regex("#[\\p{L}\\p{N}_-]+"), "")`.
 fn strip_tags(text: &str) -> String {
     let tagged = |c: char| text::letter(c) || text::number(c) || c == '_' || c == '-';
     let chars: Vec<char> = text.chars().collect();

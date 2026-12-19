@@ -1,5 +1,7 @@
 import '../../ui/wp_glyph.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../page_icons.dart';
 import 'transport.dart';
@@ -20,8 +22,6 @@ enum PlayerTarget {
   page,
 }
 
-/// The TV player uses a solid focus fill. Text buttons keep their width
-/// whether or not the remote is pointing at them.
 class RemoteKey extends StatelessWidget {
   const RemoteKey(
     this.target,

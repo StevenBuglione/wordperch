@@ -1,7 +1,6 @@
 import '../features/notebook/note.dart';
 import 'sample_books.dart';
 
-/// The frozen journal uses one entry per chapter in 24 fictional books.
 List<Note> researchShelf() {
   const themes = [
     'Time',

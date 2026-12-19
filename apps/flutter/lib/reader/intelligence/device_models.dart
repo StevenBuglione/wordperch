@@ -1,11 +1,11 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/personal.dart';
 import 'device_controller.dart';
 
-/// Choices are opaque tokens scoped to one list. Always ask the device to
-/// save a preference before changing the displayed model.
 class DeviceModels extends StatelessWidget {
   const DeviceModels(this.controller, this.reply, {super.key});
   final DeviceController controller;

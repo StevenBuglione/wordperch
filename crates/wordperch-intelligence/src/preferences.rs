@@ -1,6 +1,3 @@
-//! A reader's model settings (`IntelligencePreferences` in `ai_preference`), read strictly, an acceptance of
-//! OpenRouter's free-model terms older than their wording dropped, written with defaults left out.
-
 use rusqlite::{Connection, OptionalExtension as _};
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -12,7 +9,6 @@ use crate::assistant::unreadable;
 use crate::tasks::model::ModelChoice;
 use crate::tasks::wire::{Mode, Wire};
 
-/// When the wording of OpenRouter's free-model disclosure last changed (`Intelligence.FREE_TERMS_SINCE`).
 pub const FREE_TERMS_SINCE: i64 = 1_797_268_027;
 
 fn auto() -> String {
@@ -23,7 +19,6 @@ const fn yes() -> bool {
     true
 }
 
-/// `IntelligencePreferences`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 #[allow(clippy::struct_excessive_bools, reason = "the reader's switches, as they are stored")]
@@ -65,7 +60,6 @@ impl Default for Preferences {
 }
 
 impl Preferences {
-    /// `Json.encodeToString(settings)`: defaults left out.
     pub fn encode(&self) -> String {
         let mut out = Map::new();
         if self.default_model != "auto" {
@@ -99,14 +93,12 @@ impl Preferences {
     }
 }
 
-/// `IntelligenceChange`: the settings and their revision (0 before the reader changed any).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stored {
     pub revision: i64,
     pub settings: Preferences,
 }
 
-/// The reader's settings. Settings that can't be read fail with the stored-state error the route answers with.
 pub fn read(db: &Connection, reader: &str) -> Result<Stored> {
     let row: Option<(i64, String)> = db
         .query_row(
@@ -131,7 +123,6 @@ pub fn read(db: &Connection, reader: &str) -> Result<Stored> {
     Ok(Stored { revision, settings })
 }
 
-/// `favorChatModels`: keeps the models the reader starred in the chat (#241), whatever else their settings hold.
 pub fn favor_chat_models(db: &Connection, reader: &str, favorites: &[ModelChoice]) -> Result<()> {
     let current = read(db, reader)?;
     let settings = Preferences {

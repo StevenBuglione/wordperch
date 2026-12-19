@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/domain/book_search.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+
 import 'reader_ui_test.dart' show fixture;
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
@@ -136,8 +138,6 @@ void main() {
       await t.pumpAndSettle();
       await click(t, 'Ask');
       expect(find.text('What is River?'), findsOneWidget);
-      // No eligible account in this fixture. Dismissing the model picker
-      // returns to the unsent question over the same chapter.
       expect(find.text('Model for this chat'), findsOneWidget);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
@@ -148,8 +148,6 @@ void main() {
         await t.pumpAndSettle();
       }
       if (d.couch) {
-        // The TV searches via X-Ray mentions. Returning from Ask must
-        // restore the reading surface and its remote focus.
         expect(find.text('Select for controls'), findsOneWidget);
         await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await t.pumpAndSettle();

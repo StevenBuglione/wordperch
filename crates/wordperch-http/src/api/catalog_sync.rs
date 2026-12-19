@@ -1,14 +1,3 @@
-//! The server's runner for catalogue syncs (S7, S14, M10 slice 4). Readers' requests queue each reader's sync, and the
-//! owner lists and controls it in Admin → Jobs.
-//!
-//! The runner takes every queued `catalog_sync` job, in the queue's order and eight at once. A job for a library that
-//! isn't the one readers sign in to fails with `library_changed`: a replaced source's syncs, and those of a library
-//! beside the first, which this build never serves.
-//!
-//! A run finds the reader's key as a scheduled grant ([`with_upstream`]), then writes the catalogue statement by
-//! statement and transaction by transaction, telling Home to drop what it built from the catalogue after each one. A
-//! pause or cancel from the owner clears the run's token: the next progress report sees it, and the run stops.
-
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -25,25 +14,18 @@ use zeroize::Zeroizing;
 use super::Api;
 
 const KIND: &str = "catalog_sync";
-/// The kind's lanes: several readers' syncs at once.
 const LANES: usize = 8;
-/// How often the runner looks for queued syncs: it isn't told when one is queued.
 const POLL: Duration = Duration::from_secs(1);
 const STOPPED_BY_OWNER: &str = "cancelled";
 const KEY_REJECTED: &str = "upstream_key_rejected";
 
-/// Why a run ended without finishing.
 #[derive(Debug)]
 enum Stop {
-    /// A `JobFailure`: the job fails with this reason.
     Failed(String),
-    /// The owner paused or cancelled it, or it was replaced: it stops where it is.
     Superseded,
-    /// Anything else, which the queue records as `unexpected_error`.
     Unexpected,
 }
 
-/// What a sync stopped by: a library failure's code, or the name of the exception class the queue records.
 #[derive(Debug)]
 enum SyncStop {
     Superseded,
@@ -69,7 +51,6 @@ impl From<Failure> for SyncStop {
     }
 }
 
-/// Starts the runner once the queue has started; it takes nothing while no library is served.
 pub(super) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
@@ -87,7 +68,6 @@ pub(super) fn spawn(api: &Arc<Api>) {
     });
 }
 
-/// One look at the queue: waiting syncs start while a lane is free.
 async fn round(api: &Arc<Api>, running: &Arc<Mutex<HashSet<String>>>) -> wordperch_accounts::Result<()> {
     let Some(connection) = api
         .db(|store| store.read(wordperch_accounts::reader::active_connection))
@@ -123,7 +103,6 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Runs a claimed sync and records how it ended (`Jobs.launch`).
 async fn launch(api: &Arc<Api>, connection: &str, run: &Run) {
     let ended = match run_job(api, connection, run).await {
         Ok(()) => Some(("done", None)),
@@ -137,8 +116,6 @@ async fn launch(api: &Arc<Api>, connection: &str, run: &Run) {
             store.write(|tx| {
                 match &ended {
                     Some((state, failure)) => wordperch_jobs::finish(tx, &run, state, failure.as_deref(), now())?,
-                    // Stopped by something other than the owner: it waits again (here, a no-op once the owner's
-                    // pause or cancel cleared the token).
                     None => wordperch_jobs::release(tx, &run)?,
                 }
                 Ok(())
@@ -150,7 +127,6 @@ async fn launch(api: &Arc<Api>, connection: &str, run: &Run) {
     }
 }
 
-/// The reader's key, libraries and whether an age limit applies, then the sync (`Catalog.runJob`).
 async fn run_job(api: &Arc<Api>, connection: &str, run: &Run) -> Result<(), Stop> {
     let subject_connection = run.subject.rsplit_once('/').map(|(c, _)| c);
     if subject_connection != Some(connection) {
@@ -164,7 +140,6 @@ async fn run_job(api: &Arc<Api>, connection: &str, run: &Run) -> Result<(), Stop
     match sync_now(api, &kavita, connection, &principal, &key, &libraries, restricted, run).await {
         Ok(()) => Ok(()),
         Err(SyncStop::Superseded) => {
-            // Paused, cancelled or replaced: readers stop seeing it as under way.
             let (c, p, subject) = (connection.to_owned(), principal.clone(), run.subject.clone());
             let _ = write(api, move |tx| {
                 let open = wordperch_jobs::open_state(tx, KIND, &subject)?;
@@ -195,11 +170,9 @@ async fn run_job(api: &Arc<Api>, connection: &str, run: &Run) -> Result<(), Stop
 
 type Inputs = (Kavita, Zeroizing<String>, Vec<String>, bool);
 
-/// Finds the reader's key and libraries as a scheduled grant, mapping what goes wrong to the job's failure.
 async fn resolve(api: &Arc<Api>, connection: &str, principal: &str) -> Result<Inputs, Stop> {
     match with_upstream(api, connection, principal).await {
         Ok(Some(inputs)) => Ok(inputs),
-        // Without any of this library's sections, nothing asked for a sync.
         Ok(None) | Err(Reach::Reader) => Err(Stop::Failed("reader_signed_out".into())),
         Err(Reach::Library(code)) => Err(Stop::Failed(
             if code == KEY_REJECTED {
@@ -213,7 +186,6 @@ async fn resolve(api: &Arc<Api>, connection: &str, principal: &str) -> Result<In
     }
 }
 
-/// How reaching the library for a reader failed: the reader's failure, the library's, or anything else.
 #[derive(Debug)]
 pub(super) enum Reach {
     Reader,
@@ -230,11 +202,6 @@ impl From<Error> for Reach {
     }
 }
 
-/// `withUpstream` for a scheduled grant: the reader's account and libraries, the account's creation time kept, and
-/// a reader whose key Kavita refused signed out. Returns the key, the sections of this library the reader may read
-/// and whether an age limit applies, or `None` when they may read none of its sections.
-///
-/// The reader's other libraries' catalogues aren't refreshed here; the runner leaves that to their next request.
 pub(super) async fn with_upstream(api: &Arc<Api>, connection: &str, principal: &str) -> Result<Option<Inputs>, Reach> {
     let aead = api.aead().ok_or(Reach::Reader)?;
     let (c, p) = (connection.to_owned(), principal.to_owned());
@@ -271,7 +238,6 @@ pub(super) async fn with_upstream(api: &Arc<Api>, connection: &str, principal: &
     }
 }
 
-/// The account and its libraries at once; the account's failure is the one reported.
 async fn reach(
     api: &Arc<Api>,
     kavita: &Kavita,
@@ -312,7 +278,6 @@ async fn write<T: Send + 'static>(
     api.db(move |store| store.write(work)).await
 }
 
-/// A catalogue write, then Home told to drop what it built from the catalogue (`Catalog.version`).
 async fn catalog_write<T: Send + 'static>(
     api: &Arc<Api>,
     work: impl FnOnce(&Transaction<'_>) -> wordperch_accounts::Result<T> + Send + 'static,
@@ -322,7 +287,6 @@ async fn catalog_write<T: Send + 'static>(
     Ok(result)
 }
 
-/// Progress for Admin → Jobs; a run the owner paused, cancelled or replaced stops here.
 async fn progress(api: &Arc<Api>, run: &Run, done: usize, total: usize) -> Result<(), SyncStop> {
     let run = run.clone();
     let current = write(api, move |tx| {
@@ -342,7 +306,6 @@ fn millis() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// `Catalog.syncNow`: every series listed, those that changed read again six at a time, and what's gone removed.
 #[expect(clippy::too_many_arguments, reason = "the sync's inputs, as the job resolved them")]
 async fn sync_now(
     api: &Arc<Api>,
@@ -389,8 +352,6 @@ async fn sync_now(
     catalog_write(api, move |tx| {
         let now = now();
         sync::finish(tx, &p, &c, generation, restricted, &l, now)?;
-        // The job ends in the same write: a request between the two would find the sync neither under way nor
-        // finished and queue another.
         wordperch_jobs::finish(tx, &r, "done", None, now)?;
         Ok(())
     })
@@ -399,7 +360,6 @@ async fn sync_now(
     Ok(())
 }
 
-/// Reads the stale series' books, 48 at a time and six at once, storing each series in the order listed.
 #[expect(clippy::too_many_arguments, reason = "the sync's state, passed along")]
 async fn read_again(
     api: &Arc<Api>,
@@ -432,7 +392,6 @@ async fn read_again(
                     handles.for_each(|h| h.abort());
                     return Err(SyncStop::Reason(KEY_REJECTED.into()));
                 }
-                // A series Kavita can't list now is read again next time.
                 Err(_) => books.push(None),
                 Ok(found) => books.push(Some(found)),
             }

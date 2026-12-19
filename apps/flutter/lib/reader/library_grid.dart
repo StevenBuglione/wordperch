@@ -5,11 +5,15 @@ import '../data/api.dart';
 import 'collections/shelf_index.dart';
 import 'download_controls.dart';
 import '../data/offline/saved_copy.dart';
+
 import 'dart:async';
+
 import '../data/browse.dart';
 import 'cover_grid.dart';
 import 'search_groups.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'components.dart';
@@ -39,7 +43,6 @@ class _LibraryGrid extends State<LibraryGrid> {
   Json? syncing;
   int? total;
 
-  // Optional collections can fail independently of the catalogue page.
   Future<void> facets() async {
     final run = ++facetsVersion;
     Future<void> read(
@@ -49,9 +52,7 @@ class _LibraryGrid extends State<LibraryGrid> {
       try {
         final count = await query();
         if (mounted && run == facetsVersion) setState(() => commit(count));
-      } on Exception {
-        /* Keep the last successful count. */
-      }
+      } on Exception catch (_) {}
     }
 
     final local = widget.session.downloads;
@@ -113,7 +114,6 @@ class _LibraryGrid extends State<LibraryGrid> {
       reset();
       return;
     }
-    // Keep the old grid and its scroll extent until a replacement page arrives.
     generation++;
     load(replace: true);
   }

@@ -1,12 +1,11 @@
 import 'dart:math' as math;
+
 import '../domain/text_anchor.dart';
 import 'api.dart';
 import 'progress.dart';
 
 typedef Location = ({String href, int offset});
 
-/// The page the reader chose is independent of ranges they actually read.
-/// Serialize acks, commits and release so a timer cannot overtake a save.
 class ReadingJournal {
   ReadingJournal(this.progress, this.initial, {Duration Function()? clock})
     : _clock = clock ?? _elapsed,
@@ -35,7 +34,6 @@ class ReadingJournal {
     return result;
   }
 
-  /// Record only an explicitly played or read range, never a position jump.
   Future<void> observe(String href, String text, int start, int end) => _run(
     () async {
       if (conflicted || end <= start || !validOffsets(text, start, end)) return;
@@ -51,8 +49,6 @@ class ReadingJournal {
     },
   );
 
-  /// Drain only the observations the reader actually made. A page turn
-  /// or a seek to the end does not certify the skipped text.
   Future<bool> flush(String chapter) => _run(() async {
     if (conflicted) return false;
     if (_href != chapter || _accepted >= _observed) return true;
@@ -101,9 +97,7 @@ class ReadingJournal {
     if (writer != null) {
       try {
         await writer.stop();
-      } on ApiFailure {
-        /* The lease will expire. */
-      }
+      } on ApiFailure catch (_) {}
     }
   }
 
@@ -122,7 +116,6 @@ class ReadingJournal {
   Future<bool> save(Location place) => _run(() async {
     if (conflicted) return false;
     await _step();
-    // Resolve a lost reply with the same key before writing a later place.
     while (true) {
       final attempt = _save ??= (place: place, key: operationId());
       final result = await progress.save(
@@ -158,8 +151,6 @@ class ReadingJournal {
   });
 }
 
-/// Mirrors the server's minimum evidence interval. The server
-/// still validates timestamps, text boundaries and the lease independently.
 Duration? readingDwell(String text) {
   final runs = RegExp(r'\S+').allMatches(text).length;
   if (runs == 0) return null;

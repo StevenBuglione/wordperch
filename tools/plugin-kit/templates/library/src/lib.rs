@@ -1,17 +1,8 @@
-//! __label__, a WordPerch library plugin, made by `tools/plugin-kit/new library __name__`. Read `AGENTS.md` beside
-//! this crate first.
-//!
-//! Plugin API 2 has no extension point for a library yet: the server connects libraries only through its built-in
-//! kinds until setup can open one from a plugin (#209). So the plugin owners install only starts and says so. The
-//! library provider itself is a component of the test-only `library-plugin` world (`plugins/wit/library-provider.wit`);
-//! `plugins/samples/hello-library-contract` is the one to copy, and the library contract kit runs it.
 
 use wordperch_plugin::{Contributions, Plugin, log};
 
-/// The name owners see, as in plugin.json.
 const LABEL: &str = "__label__";
 
-/// The line the plugin logs when it starts.
 fn installed() -> String {
     format!("{LABEL} is installed; libraries connect through setup once #209 lands.")
 }
@@ -44,7 +35,6 @@ mod tests {
         assert_eq!(host.logs(), [Logged::Info(installed())]);
     }
 
-    /// The manifest passes the server's rules and asks only for the library service's hosts.
     #[test]
     fn the_manifest_passes_the_kits_check() {
         let (manifest, report) = manifest::check(MANIFEST);

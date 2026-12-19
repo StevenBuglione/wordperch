@@ -1,9 +1,12 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../data/ai_accounts.dart';
 import '../../kit.dart';
 import '../../ui/scan_code.dart';
@@ -75,9 +78,7 @@ Future<void> openProvider(BuildContext c, Uri url) async {
     )) {
       return;
     }
-  } catch (_) {
-    /* The browser may block a new window. */
-  }
+  } catch (_) {}
   if (c.mounted) toast(c, c.words.clientCouldnTOpenTheSignInPage);
 }
 

@@ -1,7 +1,3 @@
-//! A kept original sent with one range at most: the whole file with `Accept-Ranges: bytes`, or the one range asked
-//! for (several are merged into the one that covers them) as a 206 with its `Content-Range`, or a 416 when none of
-//! it is in the file. An `If-Range` that doesn't name the file's tag sends the whole file.
-
 use std::io::SeekFrom;
 use std::path::Path;
 
@@ -15,26 +11,20 @@ use wordperch_accounts::Error;
 use crate::api::account::Stop;
 use crate::api::support::private;
 
-/// The file to send.
 pub(in crate::api) struct File<'a> {
     pub(in crate::api) path: &'a Path,
     pub(in crate::api) size: u64,
-    /// The original's digest, its tag.
     pub(in crate::api) tag: &'a str,
     pub(in crate::api) media: &'static str,
     pub(in crate::api) name: &'a str,
 }
 
-/// What a `Range` header asks for.
 #[derive(Debug, PartialEq, Eq)]
 enum Asked {
-    /// The one range covering every range asked for.
     Span(u64, u64),
-    /// None of it is in the file.
     Outside,
 }
 
-/// The one range `Range` asks for within `size` bytes: `None` for no usable header.
 fn range(header: &str, size: u64) -> Option<Asked> {
     let specs = header.trim().strip_prefix("bytes=")?;
     let mut merged: Option<(u64, u64)> = None;
@@ -49,7 +39,6 @@ fn range(header: &str, size: u64) -> Option<Asked> {
             (size.saturating_sub(last), size.saturating_sub(1))
         } else {
             let start = from.parse::<u64>().ok()?;
-            // An open range starting past the end is outside the file, not malformed.
             let end = if to.is_empty() {
                 u64::MAX
             } else {
@@ -71,7 +60,6 @@ fn range(header: &str, size: u64) -> Option<Asked> {
     Some(merged.map_or(Asked::Outside, |(a, b)| Asked::Span(a, b)))
 }
 
-/// The reply: its headers, then the body.
 pub(in crate::api) async fn reply(parts: &Parts, file: &File<'_>) -> Result<Response, Stop> {
     let tag = format!("\"{}\"", file.tag);
     let asked = parts

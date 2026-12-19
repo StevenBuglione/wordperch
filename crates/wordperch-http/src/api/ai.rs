@@ -1,11 +1,3 @@
-//! The reader's AI tasks and saved conversations (M8 slices 7a and 7b): the task list, one task, its NDJSON stream and
-//! Stop; conversations listed, made, read, changed, deleted, stopped and sent a message; the chat's model menu and its
-//! favourites; the owner's background tasks. A paired TV has the reader's routes under `/api/v2/display`.
-//!
-//! The menu lists the reader's own AI accounts (slice 6's [`super::ai_accounts`]) with OpenRouter's public list, and a
-//! message is answered with the account it names, each model call one task through the gate ([`super::ask`],
-//! [`super::running`]).
-
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -37,12 +29,9 @@ use super::account::{Call, Private, Stop, act, early, finish, id_in, token, trus
 use super::reading::param;
 use super::support::private;
 
-/// How often the stream says it is still there (`AI_TASK_PING_MS`).
 const PING: Duration = Duration::from_secs(25);
-/// The lines a slow reader may fall behind by before the oldest go (the stream's `Channel(256, DROP_OLDEST)`).
 const BEHIND: usize = 256;
 
-/// One route; `display` for a paired TV's twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Tasks { display: bool },
@@ -62,7 +51,6 @@ pub(super) enum Route {
     AdminCancel { id: String },
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local.strip_prefix("admin/ai/tasks")) {
         (&Method::GET, Some("")) => return Some(Route::Admin),
@@ -117,7 +105,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -146,8 +133,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(if ndjson_only { refused_json(reply) } else { reply })
 }
 
-/// Whether a reader may have AI accounts of their own: the operator lists a provider, or the owner turned on readers'
-/// OpenCode (`ServerSettings.readerOpenCode`, a strict `true`). Otherwise they have no account routes.
 pub(super) async fn accounts_possible(api: &Arc<Api>) -> bool {
     if api.config.intelligence.ai_providers {
         return true;
@@ -168,14 +153,12 @@ pub(super) async fn accounts_possible(api: &Arc<Api>) -> bool {
     match setting {
         Ok(value) => value.as_deref() == Some("true"),
         Err(error) => {
-            // A setting that can't be read counts as on: the accounts are read next, and their own failure answers.
             tracing::warn!(%error, "readers' OpenCode setting couldn't be read");
             true
         }
     }
 }
 
-/// Whether the request accepts only NDJSON: content negotiation then has no type for a JSON reply.
 pub(super) fn ndjson_only(parts: &Parts) -> bool {
     let Some(accept) = parts.headers.get(header::ACCEPT).and_then(|v| v.to_str().ok()) else {
         return false;
@@ -191,8 +174,6 @@ pub(super) fn ndjson_only(parts: &Parts) -> bool {
         })
 }
 
-/// A JSON reply to a request that accepts no JSON: `406 Not Acceptable`, empty, with the
-/// headers the route set first. Streams and empty replies are unaffected.
 pub(super) fn refused_json(reply: Response) -> Response {
     let json = reply
         .headers()
@@ -208,7 +189,6 @@ pub(super) fn refused_json(reply: Response) -> Response {
     Response::from_parts(parts, Body::empty())
 }
 
-/// A reply the route made after its reply was made private gets the private headers again.
 pub(super) fn again(stop: Stop) -> Stop {
     match stop {
         Stop::Reply(mut reply) => {
@@ -219,7 +199,6 @@ pub(super) fn again(stop: Stop) -> Stop {
     }
 }
 
-/// `trustedMutation`, after `privateResponse()`.
 pub(super) fn trust(api: &Api, parts: &Parts) -> Result<(), Stop> {
     if trusted(api, parts) {
         Ok(())
@@ -228,19 +207,16 @@ pub(super) fn trust(api: &Api, parts: &Parts) -> Result<(), Stop> {
     }
 }
 
-/// `library.aiTaskReader(cookie, display)`: the reader, still signed in the same way.
 async fn reader_id(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<(String, Option<String>), Stop> {
     let token = token(api, parts, display).await?;
     let id = act(api, token.clone(), display, false, |_, grant, _| Ok(grant.id.clone())).await?;
     Ok((id, token))
 }
 
-/// `reader()` before the reply is private: its refusal carries the private headers once.
 async fn early_reader(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<(String, Option<String>), Stop> {
     early(reader_id(api, parts, display).await)
 }
 
-/// The conversations, built on the shared store the first time they're needed.
 async fn on_threads<T: Send + 'static>(
     api: &Arc<Api>,
     work: impl FnOnce(&Arc<Threads>) -> wordperch_accounts::Result<T> + Send + 'static,
@@ -251,7 +227,6 @@ async fn on_threads<T: Send + 'static>(
         .unwrap_or_else(|_| Err(Error::Internal("the request's database work failed")))?)
 }
 
-/// `aiAccounts(reader)`: the choice ids of the accounts `reader` may pick, and their default model.
 fn accounts(
     reader: String,
     ids: Vec<String>,
@@ -259,13 +234,11 @@ fn accounts(
     move |db| ReaderAccounts::read(db, &reader, ids.clone())
 }
 
-/// The choice ids of the account routes `reader` may pick (`routesFor`).
 async fn account_ids(api: &Arc<Api>, reader: &str) -> Result<Vec<String>, Stop> {
     let routes = super::running::routes_for(api, reader).await?;
     Ok(routes.iter().map(|r| r.choice_id()).collect())
 }
 
-/// A JSON reply in the routes' encoding, private.
 fn reply(value: &impl Wire) -> Response {
     let mut response = (StatusCode::OK, Body::from(wire::text(value, Mode::Full))).into_response();
     response
@@ -275,14 +248,12 @@ fn reply(value: &impl Wire) -> Response {
     response
 }
 
-/// `GET …/ai/tasks`: what is running and what ran this week.
 async fn tasks_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
     let list = on_threads(api, move |t| t.tasks().list(&reader)).await?;
     Ok(reply(&list))
 }
 
-/// `GET …/ai/tasks/{id}`.
 async fn task_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
     early(id_in(&id, 1..=64, "ai_task_not_found"))?;
@@ -290,7 +261,6 @@ async fn task_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) ->
     Ok(reply(&task.ok_or(Error::Failure("ai_task_not_found"))?))
 }
 
-/// `POST …/ai/tasks/{id}/cancel`: Stop. A conversation's answer stops too.
 async fn cancel_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
     trust(api, parts)?;
     let (reader, _) = reader_id(api, parts, display).await?;
@@ -304,7 +274,6 @@ async fn cancel_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) 
     Ok(reply(&task))
 }
 
-/// `GET …/ai/tasks/events`: one NDJSON stream of the reader's tasks, the snapshot first, a ping after 25 quiet seconds.
 async fn events_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
     let mut feed = on_threads(api, move |t| t.tasks().subscribe(&reader)).await?;
@@ -339,7 +308,6 @@ async fn events_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Re
     Ok(response)
 }
 
-/// `GET …/ai/threads?book=&mode=&q=&archived=`.
 async fn threads_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
     let filter = Filter {
@@ -358,7 +326,6 @@ async fn threads_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<R
     Ok(reply(&list))
 }
 
-/// `POST …/ai/threads`: a new conversation, about a book the reader may open when it names one.
 async fn create_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, token) = reader_id(api, &call.parts, display).await?;
@@ -385,9 +352,6 @@ async fn create_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<
     Ok(reply(&thread))
 }
 
-/// `GET …/ai/models`: the chat's model menu: the reader's accounts, each as connected as its provider says (asking
-/// never sends book text), with the models it lets them pick (OpenRouter's from its public list), and their
-/// settings, choices and recent models.
 async fn models_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let (reader, token) = early_reader(api, parts, display).await?;
     let routes = super::running::routes_for(api, &reader).await?;
@@ -438,8 +402,6 @@ async fn models_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Re
     Ok(reply(&models))
 }
 
-/// OpenRouter's public model list for the menu (`AiModelCatalog.openRouter`), made the first time a menu needs it
-/// from `WORDPERCH_OPENROUTER_MODELS` (`router::catalogue`); an address the router refuses lists none.
 #[derive(Default)]
 pub(super) struct OpenRouterModels(std::sync::OnceLock<catalog::OpenRouterList>);
 
@@ -462,7 +424,6 @@ impl OpenRouterModels {
     }
 }
 
-/// `PUT …/ai/models/favorites`: the models the reader starred, echoed back.
 async fn favorites_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, _) = reader_id(api, &call.parts, display).await?;
@@ -472,7 +433,6 @@ async fn favorites_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Resu
     Ok(reply(&input))
 }
 
-/// `GET …/ai/threads/{id}`: the conversation and its messages.
 async fn thread_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
@@ -486,7 +446,6 @@ async fn thread_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) 
     Ok(reply(&page))
 }
 
-/// `PATCH …/ai/threads/{id}`: its title, pin, archive or model.
 async fn change_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, _) = reader_id(api, &call.parts, display).await?;
@@ -500,7 +459,6 @@ async fn change_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool
     Ok(reply(&thread))
 }
 
-/// `DELETE …/ai/threads/{id}`: 204, private.
 async fn delete_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
     trust(api, parts)?;
     let (reader, _) = reader_id(api, parts, display).await?;
@@ -515,7 +473,6 @@ async fn delete_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) 
     Ok(response)
 }
 
-/// `POST …/ai/threads/{id}/stop`: the answer being written stops.
 async fn stop_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
     trust(api, parts)?;
     let (reader, _) = reader_id(api, parts, display).await?;
@@ -528,8 +485,6 @@ async fn stop_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) ->
     Ok(reply(&thread))
 }
 
-/// `POST …/ai/threads/{id}/messages`: the reader's message saved, and its answer started in the background. Ask,
-/// Explain and Words answer as their own screens do ([`super::ask`]); a TV has no Words.
 async fn send_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, token) = reader_id(api, &call.parts, display).await?;
@@ -542,7 +497,6 @@ async fn send_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool) 
     Ok(reply(&sent))
 }
 
-/// `threadAnswers`: how a conversation's message is answered, for the reader the cookie belongs to.
 fn answers(api: Arc<Api>, token: Option<String>, display: bool) -> Answerer {
     Arc::new(move |question: Question| {
         let (api, token) = (api.clone(), token.clone());
@@ -550,8 +504,6 @@ fn answers(api: Arc<Api>, token: Option<String>, display: bool) -> Answerer {
     })
 }
 
-/// A route's stop, as a conversation's answer shows it: a failure's own code, and anything else as the server's
-/// error.
 fn failed(stop: Stop) -> Error {
     match stop {
         Stop::Fail(error) => error,
@@ -560,8 +512,6 @@ fn failed(stop: Stop) -> Error {
     }
 }
 
-/// The answer to one message: Ask and Explain ask about the book with the previous question and the passage the
-/// reader attached; Words looks the message up as a word.
 async fn thread_answer(
     api: &Arc<Api>,
     token: Option<String>,
@@ -627,14 +577,12 @@ async fn thread_answer(
     }
 }
 
-/// `GET /admin/ai/tasks`: the owner's view of background tasks, and how many readers' tasks are running.
 async fn admin_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     super::account::owner(api, parts).await?;
     let tasks = on_threads(api, |t| t.tasks().admin()).await?;
     Ok(reply(&tasks))
 }
 
-/// `POST /admin/ai/tasks/{id}/cancel`: the owner stops a background task.
 async fn admin_cancel_route(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
     trust(api, parts)?;
     super::account::owner(api, parts).await.map_err(again)?;
@@ -643,9 +591,6 @@ async fn admin_cancel_route(api: &Arc<Api>, parts: &Parts, id: String) -> Result
     Ok(reply(&task))
 }
 
-/// The task sweep's place (S9): once the database is migrated and before the server listens, so no task of this
-/// start is swept. `true` when it ran, or there was nothing to sweep; when it can't run (a failure), [`sweep_late`]
-/// runs when the task store is first made.
 pub(super) fn sweep_before_start(state: &std::path::Path) -> bool {
     let file = state.join(wordperch_store::DATABASE_FILE);
     if !file.exists() {
@@ -664,7 +609,6 @@ pub(super) fn sweep_before_start(state: &std::path::Path) -> bool {
     }
 }
 
-/// Marks every task left queued or running failed (`server_restarted`); `false` if it failed.
 pub(super) fn sweep_late(store: &wordperch_store::Store) -> bool {
     let swept = store
         .write(|tx| wordperch_intelligence::tasks::store::sweep(tx, wordperch_intelligence::tasks::store::now_ms()));

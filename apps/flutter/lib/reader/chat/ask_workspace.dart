@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../data/conversations.dart';
 import '../../kit.dart';
 import '../ask.dart';
@@ -7,8 +8,6 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import 'chats.dart';
 
-/// History is a secondary surface. Keep the active composer mounted while
-/// reading a saved conversation, changing tabs or rotating a tablet.
 class AskWorkspace extends StatelessWidget {
   const AskWorkspace(
     this.session, {

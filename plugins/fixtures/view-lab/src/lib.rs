@@ -1,16 +1,3 @@
-//! A test plugin with views (#269, views from #107). Four views:
-//!
-//! - `counter` (Settings): a count kept for each reader in memory, with an "Add one" button. Its action `add` counts
-//!   one; its action `break` answers with a button naming `fly`, an action the view never declared, so the server
-//!   must refuse to show it.
-//! - `unsafe` (Settings): a plain `http` link, which the server must drop.
-//! - `owner` (Settings, owner only): "For the owner".
-//! - `where` (the reader's More menu): what the server told it, the book's title only with `library:read`, which
-//!   this plugin doesn't ask for.
-//!
-//! It asks for no permissions. Each reader has an instance
-//! of their own, so each instance keeps its readers' counts. Both are lost when the plugin restarts.
-
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
@@ -21,7 +8,6 @@ struct ViewLab {
     counts: RefCell<BTreeMap<String, i32>>,
 }
 
-/// Whose count a request is: the reader's id, or `owner`.
 fn whose(caller: &Caller) -> String {
     caller.reader_id.clone().unwrap_or_else(|| "owner".into())
 }
@@ -74,7 +60,6 @@ impl Plugin for ViewLab {
 
     fn act(&self, view: &str, action: ViewAction) -> Result<Option<ViewNode>, String> {
         if view != "counter" {
-            // The default: the view as it is now.
             return self.render(view, action.request);
         }
         if action.action == "add" {

@@ -1,9 +1,3 @@
-//! Installation-wide request limits: a fixed limit per refill period, one bucket per name for every caller, filled
-//! whole at the first request after its window ends.
-//!
-//! The buckets live in this process's memory, so a restart fills them again; the limits guard against floods, not a
-//! count.
-
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -12,20 +6,15 @@ use axum::response::Response;
 
 use super::support::private_json;
 
-/// One named bucket.
 #[derive(Debug)]
 pub(crate) struct Bucket {
     limit: u32,
     period_ms: i64,
-    /// Tokens left and when the window began, in milliseconds; `None` before the first request.
     state: Mutex<Option<(u32, i64)>>,
 }
 
-/// What a request may do.
 pub(crate) enum Spend {
-    /// Go ahead; the reply carries these headers.
     Allowed(HeaderMap),
-    /// Refused with the 429 `request_rate_limited`.
     Refused(Response),
 }
 
@@ -35,7 +24,6 @@ fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// A header's seconds: milliseconds rounded up to whole seconds.
 fn seconds(ms: i64) -> HeaderValue {
     HeaderValue::from((ms + 999) / 1000)
 }
@@ -61,7 +49,6 @@ impl Bucket {
         };
         if tokens == 0 {
             *state = Some((tokens, start));
-            // The 429 carries the JSON code and the private headers once.
             let mut reply = private_json(
                 StatusCode::TOO_MANY_REQUESTS,
                 &serde_json::json!({ "code": "request_rate_limited" }),
@@ -89,7 +76,6 @@ impl Bucket {
     }
 }
 
-/// Adds a bucket's headers to a reply, keeping any the reply already has.
 pub(crate) fn with_headers(mut reply: Response, headers: &HeaderMap) -> Response {
     for (name, value) in headers {
         if !reply.headers().contains_key(name) {

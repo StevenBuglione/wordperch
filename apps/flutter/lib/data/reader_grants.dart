@@ -50,7 +50,6 @@ class GrantSummary {
       item['revokedAt'] == null && item['expired'] != true;
 }
 
-/// Never retained in a list snapshot, account preferences or route.
 class NewGrant {
   NewGrant(ReaderGrant kind, Json reply)
     : secret = reply['secret'] as String,

@@ -4,7 +4,9 @@ import 'i18n/language.dart';
 import 'spacing_options.dart';
 import '../data/reading_settings.dart';
 import '../ui/reader_slider.dart';
+
 import 'package:flutter/material.dart';
+
 import '../kit.dart';
 import 'reading_session.dart';
 import 'components.dart';

@@ -1,9 +1,3 @@
-//! Ask, Word and X-Ray's person view (M8 slice 7b, with the TV's twins), and the answers a conversation's Ask,
-//! Explain and Words modes write with them.
-//!
-//! A reader's own AI account writes the answer when they chose it, each model call one AI task through the gate
-//! ([`super::running`]); otherwise the answer is the book's own: the passages, the built views and the dictionary.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -34,7 +28,6 @@ use super::edition::permitted;
 use super::reading::param;
 use super::running::{self, Calls};
 
-/// One route; `display` for a paired TV's twin. A TV has no Word.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Ask { book: String, display: bool },
@@ -43,7 +36,6 @@ pub(super) enum Route {
     Describe { book: String, display: bool },
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     let (display, rest) = match local.strip_prefix("display/") {
         Some(rest) => (true, rest),
@@ -60,7 +52,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -73,7 +64,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::Before, result))
 }
 
-/// `AskRequest`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(super) struct AskInput {
@@ -90,7 +80,6 @@ pub(super) struct AskInput {
     pub model: Option<String>,
 }
 
-/// `WordRequest`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub(super) struct WordRequest {
@@ -115,7 +104,6 @@ const fn yes() -> bool {
     true
 }
 
-/// `WordLocation`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Location {
@@ -125,7 +113,6 @@ pub(super) struct Location {
     end: i32,
 }
 
-/// `XrayDescription`: the offer the person view made, taken up.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Description {
@@ -138,7 +125,6 @@ fn refused(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-/// `trustedMutation`, the library and a TV's cookie, then the body: all before the reply is private.
 async fn write_request<T: serde::de::DeserializeOwned>(
     api: &Arc<Api>,
     call: &mut Call,
@@ -153,7 +139,6 @@ async fn write_request<T: serde::de::DeserializeOwned>(
     Ok((token, input))
 }
 
-/// `block` on a read of the store, once the reader is still signed in the same way (`stillCurrent`).
 async fn read_current<T: Send + 'static>(
     api: &Arc<Api>,
     reader: &Reader,
@@ -172,7 +157,6 @@ async fn read_current<T: Send + 'static>(
         .await?)
 }
 
-/// `block` in a transaction, once the reader is still signed in the same way.
 async fn write_current(
     api: &Arc<Api>,
     reader: &Reader,
@@ -192,7 +176,6 @@ async fn write_current(
         .await?)
 }
 
-/// The book's title, the reader's edition of it (prepared now if they have none) and their scope in it.
 async fn scope_of(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(String, String, Scope), Stop> {
     let title = with_book_titled(api, reader, book).await?;
     let edition = super::books::edition(api, reader, book).await?;
@@ -201,8 +184,6 @@ async fn scope_of(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(String
     Ok((title, edition, scope))
 }
 
-/// `modelChoice(...)?.picking(reader, picked)`: the reader's account for `task` on `book`, as `requested` names it or
-/// their settings say, on the model they picked for this answer; `None` for the book's own answer.
 async fn choose(
     api: &Arc<Api>,
     reader: &Reader,
@@ -220,8 +201,6 @@ async fn choose(
     Ok(choice.map(|c| c.picking(&reader.grant.id, picked)))
 }
 
-/// The checks after a model answered: the reader still signed in the same way, their choice still standing and the
-/// scope the answer was made from still theirs (`requireChoice`, `checkScope`).
 async fn checked(api: &Arc<Api>, calls: &Calls, choice: Option<&Choice>) -> Result<(), Stop> {
     let (book, edition, scope, choice) = (
         calls.book.clone(),
@@ -236,8 +215,6 @@ async fn checked(api: &Arc<Api>, calls: &Calls, choice: Option<&Choice>) -> Resu
     .await
 }
 
-/// `answerQuestion`: the answer, written by `choice`'s model when it is pending and one was chosen. `task` is the
-/// capability it runs as and `subject` the person X-Ray describes.
 async fn answered(
     calls: &Calls,
     tasks: Option<&Arc<Tasks>>,
@@ -257,8 +234,6 @@ async fn answered(
     Ok(models::finish(pending, drafted, false)?)
 }
 
-/// A conversation's strict Ask on the reader's account: the whole answer is one task joining the
-/// conversation, the model's call within it. In prose where the account writes prose; a structured answer otherwise.
 async fn conversation(
     calls: &Calls,
     tasks: &Arc<Tasks>,
@@ -300,9 +275,6 @@ async fn conversation(
     Ok(answer)
 }
 
-/// `Library.ask`: the question checked, the book's built view, or the passages' answer written by the reader's account
-/// when they chose one, and the question kept in the reader's Ask history. `link` is the conversation a strict answer
-/// (the model's words or nothing) runs in.
 pub(super) async fn ask(
     api: &Arc<Api>,
     reader: &Reader,
@@ -391,7 +363,6 @@ pub(super) async fn ask(
     Ok(answer)
 }
 
-/// `POST /books/{id}/ask` and its TV twin.
 async fn ask_route(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     let (token, input): (_, AskInput) = write_request(api, call, display, "invalid_question").await?;
@@ -399,9 +370,6 @@ async fn ask_route(api: &Arc<Api>, call: &mut Call, book: String, display: bool)
     Ok(ok(&ask(api, &reader, &book, input, None).await?))
 }
 
-/// `LocalDictionary.at(WORDPERCH_DICTIONARY)`: the operator's dictionary, read once, before the word's own checks. One
-/// that can't be read fails with the bare 500 and is read again next time: bytes that aren't UTF-8 are
-/// `MalformedInputException` (`Input length = n`), a file that won't open names its path.
 pub(super) fn dictionary() -> Result<Option<Arc<Dictionary>>, Stop> {
     static LOADED: Mutex<Option<HashMap<String, Option<Arc<Dictionary>>>>> = Mutex::new(None);
     let Some(path) = std::env::var("WORDPERCH_DICTIONARY")
@@ -431,8 +399,6 @@ pub(super) fn dictionary() -> Result<Option<Arc<Dictionary>>, Stop> {
     Ok(read)
 }
 
-/// `wordForReader`: the word's places in what the reader has read, the dictionary's definition when it has one, and
-/// the reader's account's definition and translation when they chose one. `link` is the conversation it answers.
 pub(super) async fn word(
     api: &Arc<Api>,
     reader: &Reader,
@@ -490,7 +456,6 @@ pub(super) async fn word(
         models::looked_up(|r| lookup.defined(r), reply)?;
     }
     if let Some((word, sentence, language)) = lookup.translate(true) {
-        // A combined lookup performs two tasks: the translation never reuses the definition's receipt.
         let operation = key.as_deref().map(|key| {
             if define {
                 wordperch_domain::java::name_uuid(format!("translate:{key}").as_bytes())
@@ -508,7 +473,6 @@ pub(super) async fn word(
     Ok(lookup.out)
 }
 
-/// `POST /books/{id}/word`: Define and Translate a word the reader picked.
 async fn word_route(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
     let (token, input): (_, WordRequest) = write_request(api, call, false, "invalid_word").await?;
     let dictionary = dictionary()?;
@@ -516,9 +480,6 @@ async fn word_route(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Res
     Ok(ok(&word(api, &reader, &book, input, dictionary, None).await?))
 }
 
-/// `xrayPerson`: the name checked, then their mentions up to the reader's place, with the offer to describe them
-/// when the reader's account would. `describe` takes up an offer: only one this process made for the same session,
-/// person, reading and choice is, and the description is the account's answer to "Who is …?".
 async fn person(
     api: &Arc<Api>,
     token: Option<String>,
@@ -570,7 +531,6 @@ async fn person(
     Ok(out)
 }
 
-/// The offer for the person named `clean`, bound to the reader's session, their reading and their choice.
 fn offer_for(calls: &Calls, choice: &Choice, clean: &str) -> Result<Offer, Stop> {
     let last = calls
         .scope
@@ -593,7 +553,6 @@ fn offer_for(calls: &Calls, choice: &Choice, clean: &str) -> Result<Offer, Stop>
     Ok(offer::offer(choice.model(), &bound))
 }
 
-/// The description an offer was taken up for: the account's answer about them, or nothing when there is none.
 async fn described(
     api: &Arc<Api>,
     calls: &Calls,
@@ -625,7 +584,6 @@ async fn described(
     })
 }
 
-/// `GET /books/{id}/xray/person?name=` and its TV twin.
 async fn person_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
     permitted(api, parts, |p| p.intelligence).await?;
     let token = early(token(api, parts, display).await)?;
@@ -633,7 +591,6 @@ async fn person_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool
     Ok(ok(&person(api, token, display, &book, &name, None).await?))
 }
 
-/// `POST /books/{id}/xray/person` and its TV twin: the person described, as the view offered.
 async fn describe_route(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     let (token, input): (_, Description) = write_request(api, call, display, "invalid_xray").await?;

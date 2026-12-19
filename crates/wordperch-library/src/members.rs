@@ -1,15 +1,7 @@
-//! The owner's list of libraries: the library readers sign in to, always first, then the others in the owner's order;
-//! and a reader's own accounts on those others.
-//!
-//! Production builds no kind of library beside the first (`LibraryWiring.shared = SharedLibraries.NONE`), so no
-//! other library is ever served: each is "disabled" or "unavailable", none can be added, and no reader links an
-//! account. The rows the owner already has can still be ordered, turned off and removed.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use wordperch_accounts::{Error, Result};
 
-/// A library as the owner sees it (`AdminLibrary`, every field written).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AdminLibrary {
@@ -25,14 +17,12 @@ pub struct AdminLibrary {
     pub linked_readers: i32,
 }
 
-/// Every library in the owner's order, and the kinds that can be added: none in production.
 #[derive(Debug, Serialize)]
 pub struct AdminLibraries {
     pub libraries: Vec<AdminLibrary>,
     pub kinds: [(); 0],
 }
 
-/// A library beside the first, enabled or not.
 #[derive(Debug)]
 struct Member {
     connection: String,
@@ -64,7 +54,6 @@ fn members(db: &Connection) -> rusqlite::Result<Vec<Member>> {
     rows.collect()
 }
 
-/// The first library: its connection and where it is.
 fn active_source(db: &Connection) -> rusqlite::Result<Option<(String, String)>> {
     db.query_row(
         "SELECT c.id,c.base_url FROM library_connection c JOIN library_active_source a ON a.connection_id=c.id
@@ -75,7 +64,6 @@ fn active_source(db: &Connection) -> rusqlite::Result<Option<(String, String)>> 
     .optional()
 }
 
-/// The library's book count, or `None` before any reader's sync of it finished.
 fn books(db: &Connection, connection: &str) -> rusqlite::Result<Option<i32>> {
     db.query_row(
         "SELECT EXISTS(SELECT 1 FROM catalog_sync WHERE connection_id=?1 AND finished_at IS NOT NULL),
@@ -85,7 +73,6 @@ fn books(db: &Connection, connection: &str) -> rusqlite::Result<Option<i32>> {
     )
 }
 
-/// Every library in the owner's order. `served` is whether the server serves the first one now.
 pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibraries> {
     let mut libraries = Vec::new();
     if let Some((id, origin)) = active_source(db)? {
@@ -107,7 +94,6 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
             books: books(db, &m.connection)?,
             id: m.connection,
             name: m.name,
-            // No kind is built in, so a library is named by its provider and has no accounts of its own.
             kind: m.provider,
             location: m.location,
             first: false,
@@ -120,7 +106,6 @@ pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibrari
     Ok(AdminLibraries { libraries, kinds: [] })
 }
 
-/// Each library's connection and name, in the owner's order, for naming works.
 pub fn names(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
     Ok(libraries(db, false)?
         .libraries
@@ -146,7 +131,6 @@ fn renumber(db: &Connection, ids: &[String]) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Puts the libraries beside the first in `ids`' order; `ids` must name each of them once.
 pub fn order(db: &Connection, ids: &[String], now: i64) -> Result<()> {
     let current: Vec<String> = members(db)?.into_iter().map(|m| m.connection).collect();
     let wanted: std::collections::HashSet<&String> = ids.iter().collect();
@@ -165,7 +149,6 @@ fn first(db: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Turns a library on or off, or whether its readers link their own accounts.
 pub fn change(db: &Connection, id: &str, enabled: Option<bool>, reader_accounts: Option<bool>, now: i64) -> Result<()> {
     first(db, id)?;
     if enabled.is_none() && reader_accounts.is_none() {
@@ -176,7 +159,6 @@ pub fn change(db: &Connection, id: &str, enabled: Option<bool>, reader_accounts:
             .into_iter()
             .find(|m| m.connection == id)
             .ok_or(Error::Failure("library_not_found"))?;
-        // No kind with accounts of its own is built in.
         if on {
             return Err(Error::Failure("invalid_library"));
         }
@@ -201,20 +183,16 @@ pub fn change(db: &Connection, id: &str, enabled: Option<bool>, reader_accounts:
     Ok(())
 }
 
-/// Takes a library off the list. Its connection, catalog and everything readers made with its books stay.
 pub fn remove(db: &Connection, id: &str, now: i64) -> Result<()> {
     first(db, id)?;
     if db.execute("DELETE FROM library_member WHERE connection_id=?", [id])? == 0 {
         return Err(Error::Failure("library_not_found"));
     }
-    // Close the gap, so the next library added goes last and positions stay 1 to n.
     let ids: Vec<String> = members(db)?.into_iter().map(|m| m.connection).collect();
     renumber(db, &ids)?;
     Ok(audit(db, "library-removed", now)?)
 }
 
-/// Unlinks `reader`'s account on the library with `key`: its row and the key in their vault go. 404 `library_not_found`
-/// when there was neither.
 pub fn unlink_account(db: &Connection, reader: &str, key: &str, now: i64) -> Result<()> {
     let shaped = (1..=16).contains(&key.len()) && key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
     if !shaped {

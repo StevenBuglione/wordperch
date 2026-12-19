@@ -1,7 +1,10 @@
 import 'i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../kit.dart';
 import '../ui/reader_slider.dart';
 import 'components.dart';

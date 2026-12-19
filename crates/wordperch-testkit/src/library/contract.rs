@@ -1,8 +1,3 @@
-//! What every library provider must do (19 checks), against the contract's library.
-//! A provider's test runs them all with [`crate::library_contract!`], given a [`Subject`] serving that library directly
-//! or through a stand-in of its upstream. Optional operations are checked when the provider declares their capability,
-//! and must fail with `upstream_unsupported` when it doesn't.
-
 #![allow(clippy::expect_used, reason = "the checks fail a test by panicking")]
 
 use std::any::Any;
@@ -16,7 +11,6 @@ use wordperch_library_protocol::{
 
 use super::data::{self, ContractIds, OWNER, READER, RESTRICTED, UNKNOWN_SECRET};
 
-/// One provider under test, with whatever it needs kept alive (a stand-in server, a temporary folder).
 pub struct Subject {
     provider: Box<dyn LibraryProvider>,
     kept: Vec<Box<dyn Any + Send>>,
@@ -38,7 +32,6 @@ impl Subject {
         }
     }
 
-    /// Keeps `value` alive as long as the provider.
     #[must_use]
     pub fn keeping(mut self, value: impl Any + Send) -> Self {
         self.kept.push(Box::new(value));
@@ -62,7 +55,6 @@ async fn failure<T: std::fmt::Debug>(code: LibraryFailure, call: impl Future<Out
     }
 }
 
-/// A sink that keeps what it is given and counts the writes.
 #[derive(Default)]
 struct Received {
     bytes: Vec<u8>,
@@ -77,8 +69,6 @@ impl ContentSink for Received {
     }
 }
 
-/// An ISO 8601 instant as (seconds part, fraction in nanoseconds), so `…05Z` and `…05.000Z` compare equal, as
-/// `Instant.parse` makes them.
 fn instant(text: &str) -> (String, u32) {
     let text = text
         .strip_suffix('Z')
@@ -193,7 +183,6 @@ pub async fn catalog_rows_carry_their_section_name_and_a_revision(p: &dyn Librar
         assert_eq!(row.name, series.name);
         assert_ne!(row.revision, "");
     }
-    // The same series answers with the same revision until it changes.
     let again = p.catalog(OWNER.secret, page(1, 50)).await.expect("the catalog").rows;
     let revisions = |rows: &[wordperch_library_protocol::SeriesListing]| -> Vec<(String, String)> {
         let mut r: Vec<_> = rows.iter().map(|r| (r.id.clone(), r.revision.clone())).collect();
@@ -230,7 +219,6 @@ pub async fn books_come_in_reading_order_with_their_metadata(p: &dyn LibraryProv
 }
 
 pub async fn nothing_outside_the_accounts_view_is_reachable(p: &dyn LibraryProvider, ids: ContractIds) {
-    // Old Ledger is in a section the reader can't see; Riverside Tales is above the restricted account's age limit.
     failure(LibraryFailure::NOT_FOUND, p.series_detail(READER.secret, &ids.of(12))).await;
     failure(LibraryFailure::NOT_FOUND, p.books(READER.secret, &ids.of(12))).await;
     failure(
@@ -486,14 +474,6 @@ pub async fn failures_use_only_the_contracts_codes(p: &dyn LibraryProvider, ids:
     );
 }
 
-/// Runs the 19 checks, each as its own `#[tokio::test]`, against `$subject`: an expression (it may `.await`) that
-/// gives a [`Subject`], made fresh for each check. `$ids` is how that provider spells the library's IDs.
-///
-/// ```ignore
-/// wordperch_testkit::library_contract!(ContractIds::Numbers, async {
-///     Subject::new(InMemoryLibraryProvider::new(&ALL, ContractIds::Numbers))
-/// });
-/// ```
 #[macro_export]
 macro_rules! library_contract {
     ($ids:expr, $subject:expr) => {
@@ -530,5 +510,4 @@ macro_rules! library_contract {
     };
 }
 
-/// The number of checks [`crate::library_contract!`] runs.
 pub const CASES: usize = 19;

@@ -13,8 +13,6 @@ final freeModelId = RegExp(
   r'^[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*:free$',
 );
 
-/// Mirrors the Android host's study/providers/Capabilities.kt. A familiar label or
-/// task alone never makes a personal account eligible for Automatic.
 class ReadingModel {
   ReadingModel(wire.ModelOption v)
     : id = v.id,
@@ -50,7 +48,6 @@ class ReadingModel {
 }
 
 class ModelSettings {
-  /// Decodes a reply of the reader's intelligence settings strictly.
   ModelSettings(Json value) : this.from(wire.IntelligenceState.fromJson(value));
   ModelSettings.from(wire.IntelligenceState value)
     : revision = value.revision ?? 0,

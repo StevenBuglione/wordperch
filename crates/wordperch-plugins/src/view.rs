@@ -1,18 +1,9 @@
-//! Plugin views as the server checks and sends them.
-//!
-//! A plugin answers a view's `render` or `act` with its tree as JSON text. The routes read it into a [`ViewNode`], drop
-//! it when it has [`ViewNode::problems`] (a view a reader would never see, an action that fails) and send it written
-//! with every field in the catalogue's order, defaults and nulls included, and numbers in Java's `Double.toString` form
-//! ([`ViewNode::to_json`]). `tests/fixtures/plugins/views.json` is the reference for both. The SDK runs the same rules
-//! in the guest (`plugins/sdk/rust/src/view.rs`), so a plugin's own tests agree with the server.
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_json::value::RawValue;
 use wordperch_domain::java::double_to_string;
 use wordperch_domain::utf16::{is_blank, utf16_len};
 
-/// One view as the routes send it (`PluginViewOut`): the plugin, its name, the view and its checked tree.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ViewOut {
@@ -22,21 +13,14 @@ pub struct ViewOut {
     pub node: Box<RawValue>,
 }
 
-/// The size limits [`ViewNode::problems`] applies (`ViewLimits`).
 pub mod limits {
-    /// Parts in one tree.
     pub const PARTS: usize = 200;
-    /// How deep sections nest.
     pub const DEPTH: usize = 3;
-    /// Parts in one section.
     pub const CHILDREN: usize = 50;
-    /// Characters of text, in UTF-16 code units.
     pub const TEXT: usize = 2000;
-    /// Characters of a label.
     pub const LABEL: usize = 120;
 }
 
-/// How a text part looks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum TextStyle {
@@ -46,7 +30,6 @@ pub enum TextStyle {
     Footnote,
 }
 
-/// How a button or an action looks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum ButtonStyle {
@@ -55,14 +38,12 @@ pub enum ButtonStyle {
     Secondary,
 }
 
-/// One option of a [`ViewNode::Choice`].
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct ChoiceOption {
     pub value: String,
     pub label: String,
 }
 
-/// A part of a view, from the closed catalogue every client draws (`tools/plugin-kit/view.schema.json`).
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ViewNode {
@@ -128,19 +109,16 @@ pub enum ViewNode {
 }
 
 impl ViewNode {
-    /// Reads a plugin's tree. A tree that isn't the catalogue's JSON is the plugin's failure.
     pub fn from_json(json: &str) -> Result<Self, String> {
         serde_json::from_str(json).map_err(|error| error.to_string())
     }
 
-    /// The tree as the server sends it, byte for byte as the vectors record it.
     pub fn to_json(&self) -> String {
         let mut out = String::new();
         self.write(&mut out);
         out
     }
 
-    /// The tree as raw JSON, to embed in a reply unchanged: a view's numbers keep Java's form (`1.0E-7`).
     pub fn to_raw(&self) -> Box<RawValue> {
         RawValue::from_string(self.to_json()).unwrap_or_default()
     }
@@ -307,8 +285,6 @@ const fn button_style(style: ButtonStyle) -> &'static str {
 }
 
 impl ViewNode {
-    /// Why the server drops this tree, in the words the owner sees, or nothing when it is fine. `actions` are the
-    /// view's declared actions: interactive parts may name only those.
     pub fn problems(&self, actions: &[String]) -> Vec<String> {
         let mut check = Check {
             actions,
@@ -482,7 +458,6 @@ impl Check<'_> {
     }
 }
 
-/// `[a-z0-9-]+(/[A-Za-z0-9_-]+)*`: a path to one of the plugin's endpoints, placeholders filled in.
 fn button_endpoint(path: &str) -> bool {
     let mut segments = path.split('/');
     let first = segments.next().unwrap_or_default();

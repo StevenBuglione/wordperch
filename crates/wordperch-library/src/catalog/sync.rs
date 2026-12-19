@@ -1,9 +1,3 @@
-//! What a catalogue sync writes, statement by statement and in order. The caller runs each step in its own transaction
-//! and talks to the library between them.
-//!
-//! A failure is [`Error::Failure`] with the reason recorded in `catalog_sync.failure`: a library contract code such as
-//! `upstream_contract`, or the name of the exception class the failure is recorded as.
-
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -15,9 +9,6 @@ use super::text::{self, FORMAT, WHOLE_SERIES};
 use crate::copies::{self, Copy};
 use crate::{events, matching};
 
-/// `Catalog.fillIsbn13`, run once at start for the library readers sign in to: entries of `connection` stored
-/// before #187 get their checked ISBN-13, so new copies can match them. An ISBN that isn't one stays without.
-/// Returns how many entries were filled.
 pub fn fill_isbn13(db: &Connection, connection: &str) -> rusqlite::Result<usize> {
     let found: Vec<(i64, String)> = {
         let mut query = db.prepare(
@@ -37,7 +28,6 @@ pub fn fill_isbn13(db: &Connection, connection: &str) -> rusqlite::Result<usize>
     Ok(found.len())
 }
 
-/// A reader's last sync of a library (`SyncState`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyncState {
     pub started_at: i64,
@@ -48,13 +38,11 @@ pub struct SyncState {
 }
 
 impl SyncState {
-    /// A sync is under way: none has finished, or one started after the last finished.
     pub fn running(&self) -> bool {
         self.failure.is_none() && self.finished_at.is_none_or(|f| self.started_at > f)
     }
 }
 
-/// `Catalog.syncState`.
 pub fn state(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<Option<SyncState>> {
     db.query_row(
         "SELECT started_at, finished_at, series_total, series_done, failure FROM catalog_sync WHERE principal_id=? AND connection_id=?",
@@ -72,12 +60,10 @@ pub fn state(db: &Connection, principal: &str, connection: &str) -> rusqlite::Re
     .optional()
 }
 
-/// Whether the reader's catalogue is ready: a sync finished with some series (`Catalog.ready`).
 pub fn ready(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<bool> {
     Ok(state(db, principal, connection)?.is_some_and(|s| s.finished_at.is_some() && s.series_total > 0))
 }
 
-/// Whether any series was read in an older way than [`FORMAT`] (`Catalog.outdated`).
 pub fn outdated(db: &Connection, connection: &str) -> rusqlite::Result<bool> {
     Ok(db
         .query_row(
@@ -89,7 +75,6 @@ pub fn outdated(db: &Connection, connection: &str) -> rusqlite::Result<bool> {
         .is_some())
 }
 
-/// The sync starts: a new row, or the last one restarted with nothing done and no failure.
 pub fn begin(db: &Connection, principal: &str, connection: &str, now: i64) -> rusqlite::Result<()> {
     db.execute(
         "INSERT INTO catalog_sync(principal_id, connection_id, started_at, finished_at, series_total, series_done, failure)
@@ -101,7 +86,6 @@ pub fn begin(db: &Connection, principal: &str, connection: &str, now: i64) -> ru
     Ok(())
 }
 
-/// Records why a sync stopped; the last finished sync, if any, keeps answering (`Catalog.stopped`).
 pub fn stopped(db: &Connection, principal: &str, connection: &str, reason: &str) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE catalog_sync SET failure=? WHERE principal_id=? AND connection_id=? AND (finished_at IS NULL OR started_at > finished_at)",
@@ -116,14 +100,11 @@ fn contract(id: &str) -> Result<String> {
         .ok_or(Error::Failure("upstream_contract"))
 }
 
-/// A series' name as the catalogue keeps it.
 fn series_name(raw: &str) -> String {
     let title = text::reader_title(utf16::trim(raw));
     if utf16::is_blank(&title) { raw.to_owned() } else { title }
 }
 
-/// Stores every listed series, with the reader's progress in each, and returns the ones whose books must be read
-/// again: new, changed, read in an older way, or (with several books) read further since.
 pub fn store_listed(
     db: &Connection,
     principal: &str,
@@ -139,7 +120,6 @@ pub fn store_listed(
         Ok((r.get::<_, String>(0)?, r.get(1)?, r.get::<_, Option<i64>>(3)?))
     })? {
         let (id, detail, books) = row?;
-        // `getInt` reads NULL as 0.
         previous.insert(id, (detail, books.unwrap_or(0)));
     }
     let mut old_progress: HashMap<String, i64> = HashMap::new();
@@ -198,7 +178,6 @@ pub fn store_listed(
             row.last_read_at.as_deref().filter(|_| row.pages_read > 0)
         ])?;
         let before = previous.get(id);
-        // A series with several books is read again when its reading moved, for each book's own progress.
         let moved = before.is_some_and(|b| b.1 > 1) && old_progress.get(id) != Some(&i64::from(row.pages_read));
         let current = format!("{FORMAT}:{}", row.revision);
         if before.is_none_or(|b| b.0.as_deref() != Some(current.as_str())) || moved {
@@ -208,7 +187,6 @@ pub fn store_listed(
     Ok(stale)
 }
 
-/// How many series were listed, and how many of them needed nothing read.
 pub fn totals(db: &Connection, principal: &str, connection: &str, total: usize, done: usize) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE catalog_sync SET series_total=?, series_done=? WHERE principal_id=? AND connection_id=?",
@@ -217,7 +195,6 @@ pub fn totals(db: &Connection, principal: &str, connection: &str, total: usize, 
     Ok(())
 }
 
-/// How many series are done so far.
 pub fn done(db: &Connection, principal: &str, connection: &str, done: usize) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE catalog_sync SET series_done=? WHERE principal_id=? AND connection_id=?",
@@ -230,7 +207,6 @@ fn count(n: usize) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
 }
 
-/// The end: series this reader no longer sees are gone, unless an age limit could hide them, and the sync is done.
 pub fn finish(
     db: &Connection,
     principal: &str,
@@ -257,7 +233,6 @@ pub fn finish(
     Ok(())
 }
 
-/// IDs as an SQL list of text literals (`sqlList`).
 pub fn sql_list(ids: &[String]) -> String {
     ids.iter()
         .map(|id| format!("'{}'", id.replace('\'', "''")))
@@ -265,7 +240,6 @@ pub fn sql_list(ids: &[String]) -> String {
         .join(",")
 }
 
-/// A writer worth naming: one whose name has a letter, by their ID; each writer once, in the book's order.
 fn writers(book: &BookListing) -> Result<Vec<(String, String)>> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -281,7 +255,6 @@ fn writers(book: &BookListing) -> Result<Vec<(String, String)>> {
     Ok(out)
 }
 
-/// The book's title: the series' for its only book, else its own, else the series' with its number or place.
 fn title(book: &BookListing, series: &str, single: bool, index: usize) -> String {
     if single {
         return series.to_owned();
@@ -298,7 +271,6 @@ fn title(book: &BookListing, series: &str, single: bool, index: usize) -> String
     }
 }
 
-/// `distinctBy { it.lowercase() }.take(limit)` of the names worth showing, as JSON.
 fn names_json(raw: &[String], limit: usize) -> String {
     let mut seen = HashSet::new();
     let names: Vec<String> = raw
@@ -310,7 +282,6 @@ fn names_json(raw: &[String], limit: usize) -> String {
     serde_json::Value::from(names).to_string()
 }
 
-/// The first four UTF-16 units of `releaseDate` as a year from 2 to 9999, digits of any script read.
 fn release_year(date: Option<&str>) -> Option<i64> {
     let head = utf16::take(date?, 4);
     let (negative, digits) = match head.strip_prefix(['+', '-']) {
@@ -322,7 +293,6 @@ fn release_year(date: Option<&str>) -> Option<i64> {
     }
     let mut value: i64 = 0;
     for c in digits.chars() {
-        // Half a surrogate pair is no digit.
         if c.len_utf16() > 1 {
             return None;
         }
@@ -332,7 +302,6 @@ fn release_year(date: Option<&str>) -> Option<i64> {
     (2..=9999).contains(&value).then_some(value)
 }
 
-/// `Character.digit(c, 10)`: a decimal digit of any script, by its place in its run of ten.
 fn digit(c: char) -> Option<i64> {
     use unicode_general_category::{GeneralCategory, get_general_category};
     let decimal = |c: char| get_general_category(c) == GeneralCategory::DecimalNumber;
@@ -350,8 +319,6 @@ fn blank_to_none(value: Option<&str>) -> Option<&str> {
     value.map(utf16::trim).filter(|v| !utf16::is_blank(v))
 }
 
-/// The work a new copy with ISBN-13 `isbn` belongs to: the only work in the catalogue with it, when this library
-/// holds no copy of it (`identifiedWork`).
 fn identified_work(db: &Connection, connection: &str, isbn: &str) -> rusqlite::Result<Option<String>> {
     let works: Vec<String> = db
         .prepare("SELECT DISTINCT book_id FROM catalog_book WHERE isbn13=? LIMIT 2")?
@@ -369,7 +336,6 @@ fn identified_work(db: &Connection, connection: &str, isbn: &str) -> rusqlite::R
     Ok((!here).then(|| work.clone()))
 }
 
-/// What a series' books are stored with.
 struct Series<'a> {
     principal: &'a str,
     connection: &'a str,
@@ -379,7 +345,6 @@ struct Series<'a> {
     now: i64,
 }
 
-/// This library's copy of each book in a series, and through it the book's work (`bookIds`).
 fn book_ids(
     db: &Connection,
     series: &Series<'_>,
@@ -396,7 +361,6 @@ fn book_ids(
     };
     let create =
         |chapter: &str, book: &str| copies::find_or_create(db, connection, id, chapter, now, || identified(book));
-    // A copy listed live before the catalogue read it joins the identified work the first time the catalogue lists it.
     let adopt = |copy: Copy, book: &str| -> Result<Copy> {
         let listed = db
             .query_row(
@@ -423,7 +387,6 @@ fn book_ids(
         return Ok(vec![(only.clone(), adopt(create(WHOLE_SERIES, only)?, only)?)]);
     }
     if let Some(whole) = copies::at(db, connection, id, WHOLE_SERIES)? {
-        // Which book the series' only-book copy stood for: the one the catalogue had, or before the catalogue, the first.
         let was: Option<String> = db
             .query_row(
                 "SELECT c.upstream_chapter FROM catalog_book c WHERE c.copy_id=?",
@@ -453,9 +416,6 @@ fn book_ids(
     chapters.iter().map(|c| Ok((c.clone(), create(c, c)?))).collect()
 }
 
-/// Stores a series' books in place of what the catalogue had, with their copies, writers and the reader's progress
-/// in each; raises `book.added` for works no library listed before (except on a library's first sync) and sums the
-/// series up (`storeBooks`).
 pub fn store_books(
     db: &Connection,
     principal: &str,
@@ -518,7 +478,6 @@ fn distinct(items: impl Iterator<Item = String>) -> Vec<String> {
     items.filter(|i| seen.insert(i.clone())).collect()
 }
 
-/// Every book, then every writer, in two batches.
 fn insert_books(
     db: &Connection,
     series: &Series<'_>,
@@ -575,7 +534,6 @@ fn insert_books(
     Ok(())
 }
 
-/// The reader's progress in each book of a series with several.
 fn store_progress(db: &Connection, series: &Series<'_>, books: &[BookListing], chapters: &[String]) -> Result<()> {
     let mut progress = db.prepare(
         "INSERT INTO catalog_progress(principal_id, connection_id, upstream_series, upstream_chapter, pages_read, last_read_at)
@@ -596,8 +554,6 @@ fn store_progress(db: &Connection, series: &Series<'_>, books: &[BookListing], c
     Ok(())
 }
 
-/// The series' count, format mark, first book and author: the writer of most of its books, earliest named first on
-/// a tie.
 fn sum_up(
     db: &Connection,
     series: &Series<'_>,
@@ -605,7 +561,6 @@ fn sum_up(
     chapters: &[String],
     ids: &HashMap<&str, &Copy>,
 ) -> Result<()> {
-    // Per writer, in first-seen order: their name, how many books name them, and the earliest place they're named.
     let mut tally: Vec<(String, String, usize, usize)> = Vec::new();
     for book in books {
         for (at, (person, name)) in writers(book)?.into_iter().enumerate() {

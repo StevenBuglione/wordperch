@@ -1,6 +1,9 @@
 import 'i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../data/pairing.dart';
 import '../data/reader_link.dart';
@@ -33,15 +36,11 @@ class _PairScreen extends State<PairScreen> {
   Future<void> discard(Json value) async {
     try {
       await pairing.cancel(value);
-    } on ApiFailure {
-      /* The server also expires unused codes. */
-    }
+    } on ApiFailure catch (_) {}
   }
 
   Future<void> start() async {
     if (requesting) return;
-    // An approved exchange sets a device cookie. Wait for it before
-    // issuing a replacement so that two devices can't be claimed.
     if (exchanging) {
       renew = true;
       return;
@@ -189,8 +188,7 @@ class _PairScreen extends State<PairScreen> {
                       child: Semantics(
                         liveRegion: true,
                         child: text(
-                          error ??
-                              'Waiting for your phone. The code refreshes every few minutes.',
+                          error ?? 'Waiting for your phone. The code refreshes every few minutes.',
                           24,
                           color: muted,
                         ),

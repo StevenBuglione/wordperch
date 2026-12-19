@@ -1,10 +1,3 @@
-//! Talk (#170): the operator's ChatGPT voice through Codex App Server, about one passage the reader has already read.
-//! Who may talk ([`refusal`]), the session's opening frame ([`opening`]), the passage taken from the server's own copy
-//! of the book ([`passage`]), and the session itself, its task and its receipt ([`session`]).
-//!
-//! Nothing is recorded: audio passes through in memory. The reader's history keeps one receipt with its start and
-//! end, and Activity shows the session as a Talk task whose Stop ends it.
-
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 use wordperch_accounts::{Error, Result};
@@ -22,19 +15,13 @@ pub use session::{Incoming, Outgoing, Socket, Talk, deny, talk};
 pub const OFF: &str = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray.";
 pub const UNAVAILABLE: &str = "Talking with ChatGPT isn't available on this server's version.";
 pub const SIGNED_OUT: &str = "Connect ChatGPT in Settings, Your AI accounts, then try Talk again.";
-/// What the reader's history names a voice session.
 pub const MODEL: &str = "ChatGPT voice";
-/// What the session is called before it opens: the account it talks through.
 pub const ACCOUNT: &str = "ChatGPT";
 
-/// The most of the passage the voice is given, in UTF-16 units (`VOICE_PASSAGE_CHARS`).
 const PASSAGE_CHARS: usize = 4_000;
-/// The passage's place: a section's `href` and an offset in it (`voicePassage`'s checks).
 const MAX_HREF: usize = 512;
 const MAX_OFFSET: i32 = 50_000_000;
 
-/// Why `reader` can't talk now, as a code and the words to show; `None` when they can. Only the reader who operates the
-/// server, and only while the owner has both the plan and its voice on, read each time.
 pub fn refusal(db: &Connection, reader: &str) -> Result<Option<(&'static str, &'static str)>> {
     if settings::codex_operator(db)?.as_deref() != Some(reader) {
         return Ok(Some(("codex_operator_only", CODEX_NOT_FOR_YOU)));
@@ -45,7 +32,6 @@ pub fn refusal(db: &Connection, reader: &str) -> Result<Option<(&'static str, &'
     Ok(None)
 }
 
-/// The words for a passage the fence refused (`VoiceSocket.WORDS`).
 pub fn passage_words(code: &str) -> &'static str {
     match code {
         "book_private" => "You keep this book private from AI. Change that in the book's AI settings to talk about it.",
@@ -55,27 +41,21 @@ pub fn passage_words(code: &str) -> &'static str {
     }
 }
 
-/// The session's first frame, `{"type":"open","bookId","href","offset","replies"}`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Open {
     pub book: String,
     pub href: String,
     pub offset: i32,
-    /// Whether the voice's speech is sent, not only its words (`replies` other than `text`).
     pub spoken: bool,
 }
 
-/// What the first frame asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Opening {
     Open(Open),
-    /// Refused with a code and the words to show.
     Denied(&'static str, &'static str),
-    /// A frame whose `offset` is an object or a list: the connection ends without a close frame.
     Dropped,
 }
 
-/// Reads the first frame: `None` when it was not text.
 pub fn opening(frame: Option<&str>) -> Opening {
     let first = "Open the session with the passage first.";
     let Some(open) = frame.and_then(parse) else {
@@ -100,7 +80,6 @@ pub fn opening(frame: Option<&str>) -> Opening {
     })
 }
 
-/// A text frame as a JSON object, or `None` (`parse`).
 pub fn parse(text: &str) -> Option<Map<String, Value>> {
     match serde_json::from_str::<Value>(text) {
         Ok(Value::Object(map)) => Some(map),
@@ -108,12 +87,10 @@ pub fn parse(text: &str) -> Option<Map<String, Value>> {
     }
 }
 
-/// `string(name)`: a field's primitive content, `None` for null, an object, a list or no field.
 pub fn string(object: &Map<String, Value>, name: &str) -> Option<String> {
     primitive(object.get(name))
 }
 
-/// A whole number in the signed 32-bit range.
 fn int_or_null(content: &str) -> Option<i32> {
     let digits = content.strip_prefix('-').unwrap_or(content);
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -122,14 +99,10 @@ fn int_or_null(content: &str) -> Option<i32> {
     content.parse::<i64>().ok().and_then(|n| i32::try_from(n).ok())
 }
 
-/// `voicePassage`'s first check, before the book is opened.
 pub fn place_valid(href: &str, offset: i32) -> bool {
     (1..=MAX_HREF).contains(&utf16::utf16_len(href)) && (0..=MAX_OFFSET).contains(&offset)
 }
 
-/// The passage Talk is about (`voicePassage` once the book opened): the passage at `href` and `offset` with up to two
-/// before it, all within what the reader has read, from the edition they read. A book they keep private from AI, a
-/// book with no edition yet, or a place past their reach is refused.
 pub fn passage(db: &Connection, reader: &str, book: &str, href: &str, offset: i32) -> Result<String> {
     if usage::privacy(db, reader, book)?.private {
         return Err(Error::Failure("book_private"));
@@ -148,7 +121,6 @@ pub fn passage(db: &Connection, reader: &str, book: &str, href: &str, offset: i3
         joined.extend_from_slice(&p.text);
     }
     let kept = &joined[joined.len().saturating_sub(PASSAGE_CHARS)..];
-    // A pair cut in half leaves half a character, which is written out as `?`.
     Ok(char::decode_utf16(kept.iter().copied())
         .map(|c| c.unwrap_or('?'))
         .collect())

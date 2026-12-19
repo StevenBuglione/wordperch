@@ -1,7 +1,3 @@
-//! A prepared edition's stored text: its blocks, one block with its text, its publication metadata and one section's
-//! text, read as preparing stored them. Nothing here opens a book's file: preparing writes an edition's rows once, in
-//! one transaction, so these reads never see half an edition and still answer after the original was evicted.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use serde_json::Value;
@@ -9,8 +5,6 @@ use wordperch_accounts::{Error, Result};
 use wordperch_domain::thrown::{self, Start};
 use wordperch_domain::utf16;
 
-/// One block of a section (`BlockDescriptor`): its ID, section, the section's place in reading order, its UTF-16
-/// range and the SHA-256 of its text.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BlockDescriptor {
@@ -22,7 +16,6 @@ pub struct BlockDescriptor {
     pub sha256: String,
 }
 
-/// An edition's blocks in reading order (`ReadingManifest`).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Manifest {
@@ -32,14 +25,12 @@ pub struct Manifest {
     pub blocks: Vec<BlockDescriptor>,
 }
 
-/// One block with its text (`TextBlock`).
 #[derive(Debug, Serialize)]
 pub struct TextBlock {
     pub descriptor: BlockDescriptor,
     pub text: String,
 }
 
-/// The book's own description of itself (`PublicationMetadata`), every field written.
 #[derive(Debug, Serialize)]
 pub struct Publication {
     pub title: Option<String>,
@@ -48,7 +39,6 @@ pub struct Publication {
     pub publisher: Option<String>,
 }
 
-/// The metadata as a reader exports it (`PublicationMetadataExport`).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PublicationExport {
@@ -58,15 +48,12 @@ pub struct PublicationExport {
     pub publication: Publication,
 }
 
-/// What a publication read found.
 #[derive(Debug)]
 pub enum Metadata {
     Found(PublicationExport),
-    /// The edition has no metadata row: 204.
     None,
 }
 
-/// One section's text, for a TV (`DisplaySectionContent`).
 #[derive(Debug, Serialize)]
 pub struct Section {
     pub href: String,
@@ -74,7 +61,6 @@ pub struct Section {
     pub sha256: String,
 }
 
-/// The low 32 bits of the stored integer, as a 32-bit column read takes them.
 #[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
 const fn int(value: i64) -> i32 {
     value as i32
@@ -91,7 +77,6 @@ fn descriptor(row: &rusqlite::Row<'_>) -> rusqlite::Result<BlockDescriptor> {
     })
 }
 
-/// `manifest`: the edition's blocks by section order and offset; 409 `edition_requires_prepare` when it has none.
 pub fn manifest(db: &Connection, edition: &str) -> Result<Manifest> {
     let (source_sha256, text_version): (String, String) = db
         .query_row(
@@ -119,8 +104,6 @@ pub fn manifest(db: &Connection, edition: &str) -> Result<Manifest> {
     })
 }
 
-/// `block`: one block and its text, cut from its section in UTF-16 units and checked against its digest; 404
-/// `book_not_found` for a block the edition doesn't have.
 pub fn block(db: &Connection, edition: &str, id: &str) -> Result<TextBlock> {
     let found = db
         .query_row(
@@ -133,7 +116,6 @@ pub fn block(db: &Connection, edition: &str, id: &str) -> Result<TextBlock> {
         .optional()?;
     let (descriptor, text) = found.ok_or(Error::Failure("book_not_found"))?;
     let units: Vec<u16> = text.encode_utf16().collect();
-    // `substring` throws outside the text; half a surrogate pair at either end is written as `?`, so its digest fails.
     let range = usize::try_from(descriptor.start)
         .ok()
         .zip(usize::try_from(descriptor.end).ok())
@@ -149,7 +131,6 @@ pub fn block(db: &Connection, edition: &str, id: &str) -> Result<TextBlock> {
     Ok(TextBlock { descriptor, text })
 }
 
-/// `publicationPackage`: the edition's identity with the metadata kept when it was prepared.
 pub fn publication(db: &Connection, edition: &str) -> Result<Metadata> {
     let row: Option<(String, String, String)> = db
         .query_row(
@@ -173,8 +154,6 @@ pub fn publication(db: &Connection, edition: &str) -> Result<Metadata> {
     })
 }
 
-/// The stored fields read strictly as `PublicationMetadata`: every key present, none other, and the last of a repeated
-/// key winning. Anything else is `None`.
 fn read_publication(fields: &str) -> Option<Publication> {
     let Value::Object(map) = serde_json::from_str::<Value>(fields).ok()? else {
         return None;
@@ -202,7 +181,6 @@ fn read_publication(fields: &str) -> Option<Publication> {
     })
 }
 
-/// `displaySection`: one section's whole text for a TV; 404 `book_not_found` for a section the edition lacks.
 pub fn section(db: &Connection, edition: &str, href: &str) -> Result<Section> {
     db.query_row(
         "SELECT text, sha256 FROM reading_resource WHERE edition_id=? AND href=?",
@@ -254,7 +232,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(block(&db, "e", "b1").unwrap().text, "😀 lantern");
-        // Half a surrogate pair is written as `?`, so the digest fails; a range past the text throws.
         assert!(matches!(
             block(&db, "e", "b2"),
             Err(Error::Internal("Stored block digest mismatch."))

@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+
 import '../../catalog/samples.dart';
 import 'catalog_index.dart';
 import 'reading_list.dart';
@@ -16,7 +17,6 @@ bool _contains(String text, List<String> terms) {
       terms.every((t) => fields.any((w) => w.startsWith(t)));
 }
 
-/// The history and passage evidence here is deliberately limited to the review fixtures.
 class Recall {
   Recall(this.index, this.reading);
   final CatalogIndex index;
@@ -167,9 +167,8 @@ class Recall {
               )) {
             continue;
           }
-          final evidence = tokens(
-            b.summary,
-          ).firstWhereOrNull((w) => terms.any((term) => w.startsWith(term)));
+          final evidence = tokens(b.summary)
+              .firstWhereOrNull((w) => terms.any((term) => w.startsWith(term)));
           out.add(
             index
                 .book(i)

@@ -1,11 +1,3 @@
-//! Ask, Word, X-Ray and a conversation with a reader's own account (#268, M8 slice 7b, part 2): the model menu lists
-//! it, each step resolves it, and each run stops at the reader's own refusal.
-//!
-//! Only stand-ins: the owner turns on readers' OpenRouter through OpenCode, the reader's key is checked against
-//! `tests/integration/router.py`, and the reader never accepts free models' terms, so every run is refused before
-//! anything is sent and no agent program or engine is reached. An answer falls back to the book's own; a
-//! conversation's strict Ask fails. X-Ray's offer is sealed with each server's own key, so its proof is masked.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -34,7 +26,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The reader's settings with `tasks` changed, written over the revision they hold.
 fn set_tasks(cx: &Context<'_>, tasks: &Value) -> anyhow::Result<()> {
     let state = cx.client.get(cx.reader(), SETTINGS)?.expect(200)?;
     let state = state.json()?;
@@ -66,7 +57,6 @@ fn disconnect(cx: &Context<'_>) -> anyhow::Result<()> {
 
 fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
     owner_change(cx, true)?;
-    // Signed out, the account is listed but can't answer: Ask falls back to the book.
     cx.client.get(cx.reader(), "/api/v2/me/ai/models")?.expect(200)?;
     let ask = format!("/api/v2/books/{}/ask", cx.book);
     let question = json!({"question": "Who is Mara?", "choice": ACCOUNT, "operationId": operation(1)});
@@ -89,14 +79,12 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
         body["operationId"] = json!(operation(n));
         cx.client.post(cx.reader(), &ask, &body)?.expect(200)?;
     }
-    // A model the route can't take is compared as each server answers it.
     cx.client.post(
         cx.reader(),
         &ask,
         &json!({"question": "Who is Mara?", "choice": ACCOUNT, "model": "not a model"}),
     )?;
     explain(cx, &ask)?;
-    // A model the route doesn't accept, and a provider the reader has no account with.
     refused(
         &cx.client.post(
             cx.reader(),
@@ -118,7 +106,6 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
     disconnect(cx)
 }
 
-/// A highlight explained with the account: one passage, refused like the rest.
 fn explain(cx: &Context<'_>, ask: &str) -> anyhow::Result<()> {
     let (_, href) = cx.chapter()?;
     let id = "5eedd100-0000-4000-8000-0000000000e1";
@@ -142,7 +129,6 @@ fn explain(cx: &Context<'_>, ask: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A conversation's Ask is strict: the refusal is its answer.
 fn conversation(cx: &Context<'_>) -> anyhow::Result<()> {
     let thread = cx
         .client
@@ -166,7 +152,6 @@ fn offered(cx: &Context<'_>) -> anyhow::Result<()> {
     let mara = cx.client.get(cx.reader(), &format!("{path}?name=Mara"))?.expect(200)?;
     let offer = mara.json()?["offer"].clone();
     ensure!(offer["model"].is_string(), "an offer is made: {:?}", mara.body);
-    // Nobody is counted, so nobody is offered.
     cx.client
         .get(cx.reader(), &format!("{path}?name=Nobody%20Here"))?
         .expect(200)?;
@@ -181,7 +166,6 @@ fn offered(cx: &Context<'_>) -> anyhow::Result<()> {
         409,
         "intelligence_conflict",
     )?;
-    // Another name than the one offered.
     refused(
         &cx.client.post(
             cx.reader(),

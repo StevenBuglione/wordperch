@@ -2,8 +2,6 @@ import AVFoundation
 import Flutter
 import UIKit
 
-/// Talk uses a separate, short-lived audio graph. No audio is persisted.
-/// Playback alone never touches the input node or requests record permission.
 final class VoiceBridge {
   private let events: FlutterMethodChannel
   private var input: AVAudioEngine?

@@ -1,6 +1,3 @@
-//! WOFF2's transformed `glyf` table, rebuilt into plain `glyf` and `loca` with a fixed
-//! layout, including how it writes each glyph's points (so the bytes, and so the font's hash, are the same).
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -13,8 +10,6 @@ use super::{MAX_SFNT, Refusal};
 
 type Read<T> = Result<T, Refusal>;
 
-/// The rebuilt tables, each glyph's left edge (for a transformed `hmtx`), and whether `loca` had to be made long
-/// though the font asked for short offsets.
 #[derive(Debug)]
 pub(crate) struct Rebuilt {
     pub(crate) glyf: Vec<u8>,
@@ -23,7 +18,6 @@ pub(crate) struct Rebuilt {
     pub(crate) forced_long: bool,
 }
 
-/// The streams the transformed table is split into.
 struct Streams<'a> {
     contours: Reader<'a>,
     points: Reader<'a>,
@@ -110,7 +104,6 @@ pub(crate) fn rebuild(data: &[u8]) -> Read<Rebuilt> {
     })
 }
 
-/// One glyph: empty, simple (contours of points) or composite (other glyphs placed).
 fn glyph(s: &mut Streams<'_>, i: usize, x_min: &mut i32, out: &mut Vec<u8>) -> Read<()> {
     let n = s.contours.s16()?;
     let has_box = bit(s.box_bitmap, i);
@@ -215,7 +208,6 @@ const fn sign(flag: i32, value: i32) -> i32 {
     if flag & 1 != 0 { value } else { -value }
 }
 
-/// A point's move, from its flag and the bytes it says follow.
 fn triplet(flag: i32, s: &mut Reader<'_>) -> Read<(i32, i32)> {
     Ok(match flag {
         ..10 => (0, sign(flag, ((flag & 0x0E) << 7) + s.u8()?)),
@@ -245,7 +237,6 @@ fn triplet(flag: i32, s: &mut Reader<'_>) -> Read<(i32, i32)> {
     })
 }
 
-/// One axis of a point's move as TrueType stores it: nothing, a byte with the sign in the flag, or two bytes.
 fn delta(d: i32, same: i32, short: i32, bytes: &mut Vec<u8>) -> i32 {
     if d == 0 {
         same
@@ -258,7 +249,6 @@ fn delta(d: i32, same: i32, short: i32, bytes: &mut Vec<u8>) -> i32 {
     }
 }
 
-/// Points as TrueType stores them: a flag per point (runs of the same flag repeated), then x and y deltas.
 fn write_points(out: &mut Vec<u8>, on: &[bool], xs: &[i32], ys: &[i32], overlap_first: bool) {
     let (mut flags, mut xb, mut yb) = (Vec::with_capacity(on.len()), Vec::new(), Vec::new());
     let (mut px, mut py) = (0i32, 0i32);

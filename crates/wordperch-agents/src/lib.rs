@@ -1,10 +1,3 @@
-//! Sandboxed agent programs (#154, #268): the container engine, the sandbox every container must pass, readers'
-//! volumes, recipe images and their updates, the egress proxies and the owner's runtime view: the
-//! server's agent host.
-//!
-//! Nothing here starts a host process: every program runs in a container that passed [`sandbox::check`] before it
-//! existed and [`sandbox::verify`] after the engine created it. Without a usable rootless engine nothing starts.
-
 pub mod discovery;
 pub mod egress;
 pub mod engine;
@@ -21,10 +14,8 @@ pub mod supervisor;
 pub mod tar;
 pub mod updates;
 
-// Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
-/// A refusal whose message is safe to show.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refused(pub String);
 
@@ -42,8 +33,6 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-/// Why something could not run: a refusal or an engine that failed or refused a request. Both messages are safe to show
-/// an operator.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     Refused(String),
@@ -80,7 +69,6 @@ impl From<Refused> for Error {
     }
 }
 
-/// Lowercase hex, two digits a byte.
 pub(crate) fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
@@ -89,13 +77,11 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// The SHA-256 of `bytes` in lowercase hex.
 pub fn sha256(bytes: &[u8]) -> String {
     use sha2::Digest as _;
     hex(&sha2::Sha256::digest(bytes))
 }
 
-/// The first `n` UTF-16 units, never splitting a character.
 pub(crate) fn take(text: &str, n: usize) -> String {
     let mut units = 0;
     let mut out = String::new();

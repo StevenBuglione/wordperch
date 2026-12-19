@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../../presets.dart';
 import '../../ui/wp_glyph.dart';
@@ -80,7 +81,6 @@ class TurnAction extends StatelessWidget {
   }
 }
 
-/// The reading link in the review controls.
 class TurnLink extends StatelessWidget {
   const TurnLink(this.label, this.icon, this.run, {super.key});
   final String label;

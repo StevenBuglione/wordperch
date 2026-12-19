@@ -1,7 +1,3 @@
-//! The plugin kit's `tools/plugin-kit/plugin.schema.json` (#269) lists exactly the fields `wordperch-plugin check`
-//! accepts, in the order `pack` writes them, and requires exactly those a manifest can't be read without. The host's
-//! own test (`crates/wordperch-plugins/tests/kit_schema.rs`) checks its patterns against the server's.
-
 use serde_json::{Value, json};
 use wordperch_plugin::manifest::{self, API_MAJOR, FIELDS, Manifest};
 

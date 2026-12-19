@@ -1,11 +1,3 @@
-//! Putting back a reader's archive: the export's `wordperch.json`, read with unknown keys ignored, and what it holds
-//! written back for the books the reader can open here. Nothing already on the server changes.
-//!
-//! An upload is read as a ZIP the way the JDK's `ZipInputStream` reads one ([`crate::unzip`]), whose exceptions reach
-//! the reader as plain-text 500s ([`Unpacked::Thrown`]); anything else as text, a bad UTF-8 sequence becoming U+FFFD.
-//! The text is read with the request-body JSON reader with unknown keys ignored (`wordperch_domain::json`), and
-//! anything it refuses is `invalid_archive`.
-
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -18,7 +10,6 @@ use wordperch_library::{notes, shelves};
 use crate::archive::FORMAT;
 use crate::{position, stats};
 
-/// The most notes, bookmarks, places, marks, ratings and chapters an archive may hold (`MAX_ITEMS`).
 const MAX_ITEMS: usize = 50_000;
 
 fn format() -> String {
@@ -29,7 +20,6 @@ const fn first_version() -> i32 {
     1
 }
 
-/// `ReaderArchive` as an import reads it.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Incoming {
@@ -169,7 +159,6 @@ pub struct Shelf {
     pub name: String,
     #[serde(default)]
     pub description: Option<String>,
-    /// Read with unknown keys dropped, as the archive's `Json` reads `ShelfRules` ([`rules`]).
     #[serde(default, deserialize_with = "rules")]
     pub rules: Option<shelves::Rules>,
     #[serde(default = "added")]
@@ -182,7 +171,6 @@ pub struct Shelf {
     pub books: Vec<String>,
 }
 
-/// `ShelfRules` as the archive's `Json` reads it: members it doesn't have are skipped, not refused.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ArchiveRules {
@@ -208,7 +196,6 @@ struct ArchiveRules {
     libraries: Vec<String>,
 }
 
-/// A shelf's rules, read as [`ArchiveRules`].
 fn rules<'de, D: serde::Deserializer<'de>>(deserializer: D) -> std::result::Result<Option<shelves::Rules>, D::Error> {
     Ok(
         Option::<ArchiveRules>::deserialize(deserializer)?.map(|r| shelves::Rules {
@@ -226,19 +213,13 @@ fn rules<'de, D: serde::Deserializer<'de>>(deserializer: D) -> std::result::Resu
     )
 }
 
-/// An upload's archive text (`importArchive`'s first step).
 #[derive(Debug)]
 pub enum Unpacked {
     Text(String),
-    /// A ZIP without a `wordperch.json`: `invalid_archive`.
     Missing,
-    /// A ZIP `ZipInputStream` throws on: a 500, with the exception's message as plain text, or with no body for one
-    /// without a message.
     Thrown(Option<String>),
 }
 
-/// The text of an upload: an export's ZIP holding `wordperch.json` (the first entry of that name in any folder), or
-/// `wordperch.json` itself, decoded as `decodeToString` decodes it.
 pub fn unpack(upload: &[u8]) -> Unpacked {
     if !(upload.len() > 4 && upload.starts_with(b"PK")) {
         return Unpacked::Text(wordperch_domain::java::utf8::lossy(upload));
@@ -250,7 +231,6 @@ pub fn unpack(upload: &[u8]) -> Unpacked {
     }
 }
 
-/// The archive, once the JSON reader reads it and its format, version and size are right; `invalid_archive` if not.
 pub fn parse(text: &str) -> Result<Incoming> {
     let invalid = || Error::Failure("invalid_archive");
     let archive: Incoming = wordperch_domain::json::from_str_ignoring_unknown_keys(text).map_err(|_| invalid())?;
@@ -267,7 +247,6 @@ pub fn parse(text: &str) -> Result<Incoming> {
 }
 
 impl Incoming {
-    /// The books with a place in their text (notes, bookmarks, places and chapters), in the archive's order.
     pub fn with_places(&self) -> Vec<String> {
         let ids = self.notes.iter().map(|n| &n.anchor.book_id);
         let ids = ids.chain(self.bookmarks.iter().map(|b| &b.anchor.book_id));
@@ -275,7 +254,6 @@ impl Incoming {
         distinct(ids.chain(self.chapters.iter().map(|c| &c.book_id)))
     }
 
-    /// Every book the archive names, those with places first: at most 500, with IDs of 1 to 64 units.
     pub fn books(&self) -> Vec<String> {
         let placed = self.with_places();
         let others = self.marks.iter().map(|m| &m.book_id);
@@ -298,7 +276,6 @@ fn distinct<'a>(ids: impl Iterator<Item = &'a String>) -> Vec<String> {
     ids.filter(|id| seen.insert(id.as_str())).cloned().collect()
 }
 
-/// `ImportReport`: what an import put back, and what it couldn't.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Report {
@@ -317,19 +294,16 @@ pub struct Report {
     pub unplaced: Vec<String>,
 }
 
-/// `textOf`: the edition's text of `href`, if it has that section.
 fn text_of(db: &Connection, edition: &str, href: &str) -> Result<Option<Vec<u16>>> {
     Ok(position::section_text(db, edition, href)?.map(|text| text.encode_utf16().collect()))
 }
 
-/// `hrefs`: the edition's sections, in the order SQLite gives them without an `ORDER BY`.
 fn hrefs(db: &Connection, edition: &str) -> rusqlite::Result<Vec<String>> {
     db.prepare("SELECT href FROM reading_resource WHERE edition_id=?")?
         .query_map([edition], |r| r.get(0))?
         .collect()
 }
 
-/// A place found for an anchor: its section, and the start and end of the range (`start until end`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Spot {
     pub href: String,
@@ -337,7 +311,6 @@ pub struct Spot {
     pub end: i32,
 }
 
-/// The words searched for: trimmed, without a closing `…`, at most 400 units, trimmed again.
 fn needle(words: &str) -> Vec<u16> {
     let mut units: Vec<u16> = utf16::trim(words).encode_utf16().collect();
     if units.last() == Some(&0x2026) {
@@ -354,8 +327,6 @@ fn len_i32(units: &[u16]) -> i32 {
     i32::try_from(units.len()).unwrap_or(i32::MAX)
 }
 
-/// `place`: where `anchor` is in `edition`. As it was when the file is the same one; otherwise where `words` are found,
-/// first in the same section and then anywhere in the book. `None` when they are gone.
 pub fn place(db: &Connection, edition: &str, same_file: bool, anchor: &Anchor, words: &str) -> Result<Option<Spot>> {
     let length = anchor.end.wrapping_sub(anchor.start).max(0);
     let spot = |href: &str, start: i32, end: i32| Spot {
@@ -393,15 +364,12 @@ pub fn place(db: &Connection, edition: &str, same_file: bool, anchor: &Anchor, w
     Ok(None)
 }
 
-/// What [`restore`] puts back for: the books the reader can open here, and for each with a reading copy its edition
-/// and that file's hash.
 #[derive(Debug)]
 pub struct Here<'a> {
     pub visible: &'a HashSet<String>,
     pub editions: &'a HashMap<String, (String, String)>,
 }
 
-/// Counts and lists as `restore` keeps them.
 #[derive(Default)]
 struct Tally {
     report: Report,
@@ -428,9 +396,6 @@ impl Tally {
     }
 }
 
-/// `restore`: puts back what `archive` holds for `principal`. Nothing already here changes: a note with the same ID,
-/// a bookmark at the same place, a place in a book already started, a mark or rating already set, a chapter already
-/// completed. A completed chapter goes back to the same section of the reader's copy; a copy without it skips it.
 pub fn restore(db: &Connection, principal: &str, archive: &Incoming, here: &Here<'_>, now: i64) -> Result<Report> {
     let mut tally = Tally::default();
     restore_notes(db, principal, archive, here, now, &mut tally)?;
@@ -447,7 +412,6 @@ pub fn restore(db: &Connection, principal: &str, archive: &Incoming, here: &Here
     Ok(report)
 }
 
-/// `edition(anchor)`: the book's reading copy here, or the book's title noted as missing.
 fn copy<'a>(here: &'a Here<'_>, anchor: &Anchor, tally: &mut Tally) -> Option<&'a (String, String)> {
     let found = here.editions.get(&anchor.book_id);
     if found.is_none() {
@@ -561,7 +525,6 @@ fn restore_places(
             tally.report.already_here += 1;
             continue;
         }
-        // A place in a different file of the book keeps its chapter, from the chapter's start.
         let Some(text) = text_of(db, edition, &p.anchor.href)? else {
             continue;
         };
@@ -582,7 +545,6 @@ fn restore_places(
     Ok(())
 }
 
-/// Marks, then ratings: each for a book the reader can open, unless already set.
 fn restore_marks(
     db: &Connection,
     principal: &str,
@@ -650,7 +612,6 @@ fn restore_chapters(
     Ok(())
 }
 
-/// Reading time by hour, then finishes.
 fn restore_time(
     db: &Connection,
     principal: &str,
@@ -716,7 +677,6 @@ fn restore_goals(db: &Connection, principal: &str, archive: &Incoming, now: i64,
     Ok(())
 }
 
-/// A shelf the reader already has by that name and kind stays as it is; a collection keeps books not here yet.
 fn restore_shelves(db: &Connection, principal: &str, archive: &Incoming, now: i64, tally: &mut Tally) -> Result<()> {
     let mut have: HashSet<(String, String)> = shelves::list(db, principal, "", None)?
         .mine

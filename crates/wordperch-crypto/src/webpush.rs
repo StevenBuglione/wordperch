@@ -1,11 +1,3 @@
-//! Web Push message encryption (RFC 8291, `aes128gcm` from RFC 8188) and VAPID (RFC 8292). Browsers' push services
-//! and `UnifiedPush` distributors both take these messages; only the device can read them.
-//!
-//! Everything runs on *ring*: P-256 ECDH for the message key, AES-128-GCM for the record and ECDSA P-256 for the VAPID
-//! token. The `web-push` and `ece` crates are not used, because they bring OpenSSL, which the workspace refuses.
-//! `tests/fixtures/crypto/webpush.json` holds fixed test messages and tokens, which [`encrypt`] must reproduce and
-//! [`verify_vapid`] must accept, and a `rust` section of ones this module made.
-
 use std::fmt::Write as _;
 
 use base64::Engine as _;
@@ -17,20 +9,13 @@ use sha2::{Digest as _, Sha256};
 
 use crate::Error;
 
-/// Room for one record of 4096 octets: the 86-octet header, the delimiter and the 16-octet tag leave 3993.
 pub const MAX_PLAINTEXT: usize = 3993;
-/// The record size every message names (`putInt(4096)`).
 const RECORD_SIZE: u32 = 4096;
-/// An uncompressed P-256 point: `0x04`, then X and Y.
 const POINT: usize = 65;
-/// The header before the ciphertext: salt, record size, key ID length and the sender's public key.
 const HEADER: usize = 16 + 4 + 1 + POINT;
-/// How long a VAPID token is good for: twelve hours.
 const VAPID_SECONDS: i64 = 12 * 3600;
-/// The JOSE header of every VAPID token, byte for byte.
 const JWT_HEADER: &str = r#"{"typ":"JWT","alg":"ES256"}"#;
 
-/// Java's URL-safe decoder: no padding (it was trimmed), and the unused bits of a last partial group ignored.
 const URL_SAFE_LENIENT: GeneralPurpose = GeneralPurpose::new(
     &base64::alphabet::URL_SAFE,
     GeneralPurposeConfig::new()
@@ -38,30 +23,25 @@ const URL_SAFE_LENIENT: GeneralPurpose = GeneralPurpose::new(
         .with_decode_allow_trailing_bits(true),
 );
 
-/// Unpadded base64url, as `WebPush.b64`.
 pub fn b64(bytes: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
-/// `WebPush.unb64`: the text trimmed of whitespace and trailing `=`, then base64url; `None` where Java's decoder throws.
 pub fn unb64(text: &str) -> Option<Vec<u8>> {
     let trimmed = wordperch_domain::utf16::trim(text).trim_end_matches('=');
     URL_SAFE_LENIENT.decode(trimmed).ok()
 }
 
-/// A push `Topic`: the first 32 characters of the base64url SHA-256 of the message's ID (`PushSender.topic`).
 pub fn topic(id: &str) -> String {
     let mut text = b64(&Sha256::digest(id.as_bytes()));
     text.truncate(32);
     text
 }
 
-/// Whether `raw` is a public key `WebPush.publicKey` takes: 65 octets, `0x04`, X and Y positive, below p and on P-256.
 pub fn valid_public_key(raw: &[u8]) -> bool {
     if raw.len() != POINT || raw[0] != 4 {
         return false;
     }
-    // ring checks the range and the curve; a zero coordinate, which ring would allow for X, is refused too.
     if raw[1..33].iter().all(|b| *b == 0) || raw[33..].iter().all(|b| *b == 0) {
         return false;
     }
@@ -76,24 +56,20 @@ pub fn valid_public_key(raw: &[u8]) -> bool {
     .is_ok()
 }
 
-/// The sender's key for one message: fresh for every message, or made from a fixed source to reproduce a vector.
 #[derive(Debug)]
 pub struct Sender(agreement::EphemeralPrivateKey);
 
 impl Sender {
-    /// A fresh key from the operating system's random source.
     pub fn new() -> Result<Self, Error> {
         Self::from_random(&rand::SystemRandom::new())
     }
 
-    /// A key whose 32-octet scalar is the first draw from `random`.
     pub fn from_random(random: &dyn rand::SecureRandom) -> Result<Self, Error> {
         agreement::EphemeralPrivateKey::generate(&agreement::ECDH_P256, random)
             .map(Self)
             .map_err(|_| Error::Random)
     }
 
-    /// The public key as 65 octets.
     pub fn public(&self) -> Result<Vec<u8>, Error> {
         Ok(self
             .0
@@ -113,16 +89,12 @@ impl Sender {
     }
 }
 
-/// Encrypts `plaintext` for a subscription with public key `ua_public` and secret `auth` (`WebPush.encrypt`), with a
-/// fresh sender key and salt.
 pub fn encrypt_fresh(plaintext: &[u8], ua_public: &[u8], auth: &[u8]) -> Result<Vec<u8>, Error> {
     let mut salt = [0; 16];
     crate::random(&mut salt)?;
     encrypt(plaintext, ua_public, auth, Sender::new()?, &salt)
 }
 
-/// `WebPush.encrypt` with the given `sender` and `salt`: the header, then one record of the plaintext, its `0x02`
-/// delimiter and tag.
 pub fn encrypt(
     plaintext: &[u8],
     ua_public: &[u8],
@@ -160,8 +132,6 @@ pub fn encrypt(
     Ok(sealed)
 }
 
-/// Reads a message sent to the holder of `ua` (whose public key is `ua_public`) and `auth`, as a device does
-/// (`WebPush.decrypt`), for tests and the conformance suite's stand-in push service.
 pub fn decrypt(body: &[u8], ua: Sender, auth: &[u8]) -> Result<Vec<u8>, Error> {
     if body.len() <= 21 {
         return Err(Error::Push("too short"));
@@ -191,7 +161,6 @@ pub fn decrypt(body: &[u8], ua: Sender, auth: &[u8]) -> Result<Vec<u8>, Error> {
     Ok(padded[..end].to_vec())
 }
 
-/// The content key and nonce (RFC 8291 sections 3.3 and 3.4, `WebPush.contentKeys`).
 pub fn content_keys(
     shared: &[u8],
     auth: &[u8],
@@ -212,7 +181,6 @@ pub fn content_keys(
     (out.0, out.1)
 }
 
-/// HKDF-Expand for one block: HMAC(prk, info ‖ 0x01), cut by the caller.
 fn expand(prk: &[u8], info: &[u8]) -> [u8; 32] {
     let mut data = info.to_vec();
     data.push(1);
@@ -225,14 +193,12 @@ fn hmac(key: &[u8], data: &[u8]) -> [u8; 32] {
     mac.finalize().into_bytes().into()
 }
 
-/// The server's VAPID key pair: the public point and the signing key.
 #[derive(Debug)]
 pub struct VapidKey {
     public: Vec<u8>,
     pair: signature::EcdsaKeyPair,
 }
 
-/// The PKCS#8 v1 document *ring* makes for a P-256 key: this prefix, the 32-octet scalar, five octets, the point.
 const PKCS8_PREFIX: [u8; 36] = [
     0x30, 0x81, 0x87, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08,
     0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x04, 0x6d, 0x30, 0x6b, 0x02, 0x01, 0x01, 0x04, 0x20,
@@ -240,8 +206,6 @@ const PKCS8_PREFIX: [u8; 36] = [
 const PKCS8_MIDDLE: [u8; 5] = [0xa1, 0x44, 0x03, 0x42, 0x00];
 
 impl VapidKey {
-    /// The key pair stored as `push.vapid.public` (the raw point) and the raw 32-octet scalar sealed in
-    /// `push.vapid.private`.
     pub fn new(public: &[u8], private: &[u8]) -> Result<Self, Error> {
         let pair = signature::EcdsaKeyPair::from_private_key_and_public_key(
             &signature::ECDSA_P256_SHA256_FIXED_SIGNING,
@@ -256,7 +220,6 @@ impl VapidKey {
         })
     }
 
-    /// A new key pair (`WebPush.newKeys`): the pair, and its private scalar for the caller to seal.
     pub fn generate() -> Result<(Self, zeroize::Zeroizing<Vec<u8>>), Error> {
         let random = rand::SystemRandom::new();
         let document = signature::EcdsaKeyPair::generate_pkcs8(&signature::ECDSA_P256_SHA256_FIXED_SIGNING, &random)
@@ -270,12 +233,10 @@ impl VapidKey {
         Ok((Self::new(&bytes[point], &private)?, private))
     }
 
-    /// The public point, 65 octets.
     pub fn public(&self) -> &[u8] {
         &self.public
     }
 
-    /// The `Authorization` header for a push service at `audience` (`WebPush.vapid`): `vapid t=<jwt>, k=<key>`.
     pub fn header(&self, audience: &str, subject: &str, now: i64) -> Result<String, Error> {
         let claims = format!(
             r#"{{"aud":{},"exp":{},"sub":{}}}"#,
@@ -296,7 +257,6 @@ impl VapidKey {
     }
 }
 
-/// What a push service reads from a VAPID header: the signed part (`header.claims`), the claims and the key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Vapid {
     pub header: String,
@@ -304,7 +264,6 @@ pub struct Vapid {
     pub key: Vec<u8>,
 }
 
-/// Checks a `vapid t=…, k=…` header as a push service does: the token's ES256 signature under the key it names.
 pub fn verify_vapid(header: &str) -> Result<Vapid, Error> {
     let bad = Error::Push("not a VAPID header");
     let rest = header.strip_prefix("vapid t=").ok_or(bad)?;
@@ -326,8 +285,6 @@ pub fn verify_vapid(header: &str) -> Result<Vapid, Error> {
     })
 }
 
-/// A JSON string in WordPerch's compact form: `"` and `\` escaped, control characters as
-/// `\b \t \n \f \r` or `\u00xx` in lower case, everything else as it is.
 fn json_string(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
@@ -350,7 +307,6 @@ fn json_string(text: &str) -> String {
     out
 }
 
-/// Standard padded base64, as the sealed private key is stored (`Base64.getEncoder()`).
 pub fn standard_b64(bytes: &[u8]) -> String {
     general_purpose::STANDARD.encode(bytes)
 }
@@ -363,7 +319,6 @@ mod tests {
         unb64(text).expect("base64url")
     }
 
-    /// RFC 8291 Appendix A, as `WebPushTest.theRfcIntermediateKeysMatch`.
     #[test]
     fn the_rfc_intermediate_keys_match() {
         let (cek, nonce) = content_keys(

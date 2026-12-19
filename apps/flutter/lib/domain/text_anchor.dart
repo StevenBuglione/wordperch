@@ -1,7 +1,5 @@
 import 'dart:math' as math;
 
-/// Offsets in an edition are half-open UTF-16 code unit ranges. Never derive
-/// them from visible pages, reflowed whitespace, glyphs or the RSVP word index.
 typedef ReadRange = ({int start, int end});
 
 bool validOffsets(String text, int start, int end) {
@@ -41,8 +39,6 @@ List<ReadRange>? mergeReadRanges(String text, Iterable<ReadRange> spans) {
   return out;
 }
 
-/// Spoilers are bounded by the contiguous acknowledged prefix. A jump alone
-/// supplies no evidence that any of the skipped content has been read.
 int confirmedPrefixEnd(String text, List<int> pairs) {
   if (pairs.length.isOdd) return -1;
   final ranges = mergeReadRanges(text, [

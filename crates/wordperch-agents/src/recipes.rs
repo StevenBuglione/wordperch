@@ -1,6 +1,3 @@
-//! The recipes WordPerch builds agent images from (#88, #176, #177): the built-in Claude, Codex and OpenCode
-//! declarations, the image recipe and tag each gives, and the hosts each provider's proxy admits.
-
 use std::sync::{Arc, LazyLock};
 
 use regex::Regex;
@@ -40,7 +37,6 @@ fn is_256(value: &i64) -> bool {
     *value == 256
 }
 
-/// A provider's harness recipe as compact JSON: fields at their default are left out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HarnessRecipe {
@@ -66,7 +62,6 @@ pub struct HarnessRecipe {
     pub processes: i64,
 }
 
-/// What one agent program's image is built from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageRecipe {
     pub program: String,
@@ -77,7 +72,6 @@ pub struct ImageRecipe {
 }
 
 impl ImageRecipe {
-    /// One tag per program, version and recipe revision.
     pub fn tag(&self) -> String {
         format!(
             "localhost/wordperch-{}:{}-{}",
@@ -87,13 +81,10 @@ impl ImageRecipe {
 }
 
 impl HarnessRecipe {
-    /// The recipe's compact JSON, whose digest is the image revision.
     pub fn json(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
 
-    /// The image recipe core builds from this one (#177). The revision is the first 12 hex digits of the SHA-256 of
-    /// the whole recipe, so any change gives a new tag. A recipe that publishes only a signature is refused.
     pub fn image_recipe(&self) -> Result<ImageRecipe, Refused> {
         let published = self.sha256.clone().ok_or_else(|| {
             Refused::new(format!(
@@ -112,7 +103,6 @@ impl HarnessRecipe {
     }
 }
 
-/// A provider that runs an agent program: its id, its label and its recipe.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declaration {
     pub id: String,
@@ -142,7 +132,6 @@ fn recipe(program: &str, version: &str, source: &str, sha256: &str, launch: Laun
     }
 }
 
-/// Claude's declaration.
 pub fn claude() -> Declaration {
     let mut recipe = recipe(
         "claude",
@@ -166,7 +155,6 @@ pub fn claude() -> Declaration {
     }
 }
 
-/// The operator's Codex.
 pub fn codex() -> Declaration {
     let mut recipe = recipe(
         "codex",
@@ -184,7 +172,6 @@ pub fn codex() -> Declaration {
     }
 }
 
-/// Readers' OpenRouter keys through OpenCode.
 pub fn open_code() -> Declaration {
     let mut recipe = recipe(
         "opencode",
@@ -201,12 +188,10 @@ pub fn open_code() -> Declaration {
     }
 }
 
-/// The providers WordPerch itself runs as agent programs (#88).
 pub fn built_in() -> Vec<Declaration> {
     vec![claude(), codex(), open_code()]
 }
 
-/// The programs the owner's status lists: only Claude's for now.
 pub fn harnesses() -> Vec<crate::status::Harness> {
     let claude = claude();
     claude
@@ -225,11 +210,8 @@ static HOOK_HOST: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 pub type DeclarationsFn = Arc<dyn Fn() -> Vec<Declaration> + Send + Sync>;
-/// The `network:` hosts granted to a provider's own plugin hooks.
 pub type HookHostsFn = Arc<dyn Fn(&str) -> Vec<String> + Send + Sync>;
 
-/// Which hosts each agent program's proxy admits: the provider's declared hosts plus the
-/// `network:` hosts granted to that same provider's plugin hooks, and the owner's open web choice.
 #[derive(Clone)]
 pub struct EgressPlans {
     declarations: DeclarationsFn,
@@ -252,12 +234,10 @@ impl EgressPlans {
         }
     }
 
-    /// WordPerch's own providers, which have no hooks.
     pub fn built_in(open_web: bool) -> Self {
         Self::new(Arc::new(built_in), open_web)
     }
 
-    /// The providers that run an agent program, and so may need a proxy.
     pub fn providers(&self) -> Vec<String> {
         (self.declarations)()
             .into_iter()
@@ -292,7 +272,6 @@ impl EgressPlans {
     }
 }
 
-/// `WORDPERCH_AGENT_OPEN_WEB=on` lets agent tasks reach any public host beside their declared ones.
 pub fn open_web(value: Option<&str>) -> Result<bool, String> {
     match value.map_or("", str::trim) {
         "" | "off" => Ok(false),

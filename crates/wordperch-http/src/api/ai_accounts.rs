@@ -1,11 +1,3 @@
-//! A reader's own AI accounts (M8 slice 6): which providers they may connect and how each stands, the provider's own
-//! sign-in (a pasted code, a device code or an API key checked by the provider), the QR handoff a TV shows and the same
-//! reader's phone redeems, and sign-out. A paired TV only sees whether each is connected and makes the QR code; it
-//! never starts a sign-in.
-//!
-//! Sign-ins and handoffs live in this process's memory (S24): a restart ends them. No answer carries a token, a code or
-//! a key.
-
 use std::sync::{Arc, Weak};
 
 use axum::http::request::Parts;
@@ -24,9 +16,7 @@ use super::support::{cookie, error};
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
 
-/// OpenRouter's API when the environment names no other.
 const OPENROUTER_API: &str = "https://openrouter.ai/api/v1";
-/// The trust store the key relay's image is built with.
 const TRUST_STORE: &str = "/etc/ssl/certs/ca-certificates.crt";
 
 #[derive(Debug, Clone)]
@@ -41,7 +31,6 @@ pub(super) enum Route {
     Disconnect(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if local == "me/ai" {
         return (*method == Method::GET).then_some(Route::List);
@@ -67,7 +56,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// The accounts this server offers, made once the agent host is known.
 #[derive(Debug, Default)]
 pub(super) struct Held(tokio::sync::OnceCell<Arc<Accounts>>);
 
@@ -99,7 +87,6 @@ pub(super) async fn accounts(api: &Arc<Api>) -> Result<Arc<Accounts>, Stop> {
     Ok(Arc::clone(held))
 }
 
-/// Answers an account route.
 pub(super) async fn serve(
     api: &Arc<Api>,
     request: axum::extract::Request,
@@ -124,7 +111,6 @@ fn surface(parts: &Parts) -> Surface {
     Surface::of(parts.headers.get("X-WordPerch-Surface").and_then(|v| v.to_str().ok()))
 }
 
-/// The reader behind `token` (a reader's session, or with `display` the TV's).
 pub(super) async fn reader(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<String, Stop> {
     let token = token(api, parts, display).await?;
     let grant = api
@@ -133,7 +119,6 @@ pub(super) async fn reader(api: &Arc<Api>, parts: &Parts, display: bool) -> Resu
     Ok(grant.id)
 }
 
-/// `signer()`: the signed-in reader on a device that may sign in. A TV is told to use another device.
 async fn signer(api: &Arc<Api>, parts: &Parts) -> Result<(String, Surface), Stop> {
     if cookie(&parts.headers, READER_COOKIE).is_none() {
         let (status, code) = if cookie(&parts.headers, DISPLAY_COOKIE).is_some() {
@@ -181,7 +166,6 @@ struct Connections {
     sign_in_here: bool,
 }
 
-/// `GET /me/ai`: each provider and how it stands for this reader. A paired TV reads it for the reader who approved it.
 async fn list(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let mine = cookie(&parts.headers, READER_COOKIE).is_some();
     if !mine && cookie(&parts.headers, DISPLAY_COOKIE).is_none() {
@@ -275,14 +259,12 @@ async fn begin(api: &Arc<Api>, parts: &Parts, provider: &str) -> Result<Response
     Ok(ok(&Started::from(pending)))
 }
 
-/// The provider's one-time code, passed once to the reader's own sign-in. Never logged or echoed.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Code {
     code: String,
 }
 
-/// `POST /me/ai/{provider}/sign-in/{flow}`.
 async fn complete(api: &Arc<Api>, call: &mut Call, provider: &str, flow: &str) -> Result<Response, Stop> {
     guarded(trusted(api, &call.parts))?;
     let (reader, surface) = signer(api, &call.parts).await?;
@@ -319,7 +301,6 @@ struct Handoff {
     expires_at: i64,
 }
 
-/// The QR code: made on any of the reader's devices, the TV included, for the reader who approved it.
 async fn handoff(api: &Arc<Api>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
     guarded(trusted(api, parts))?;
     let (reader, surface) = if cookie(&parts.headers, READER_COOKIE).is_some() {

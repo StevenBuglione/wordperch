@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:ui_web' as ui_web;
+
 import 'package:web/web.dart' as web;
+
 import 'location.dart';
 
 class WebHistory implements BrowserHistory {
   WebHistory() {
-    // Only one history writer. Flutter's single-entry web default would
-    // otherwise compete with the existing depth-aware WordPerch URLs.
     ui_web.urlStrategy = null;
   }
   StreamSubscription<web.PopStateEvent>? _changes;
@@ -19,8 +19,6 @@ class WebHistory implements BrowserHistory {
         : web.window.onPopState.listen((event) {
             final target = event.state.dartify();
             change(
-              // Wasm exposes JavaScript numbers as doubles even for depths
-              // written with int.toJS. Preserve Back's overlay-first behavior.
               target is num &&
                       target.isFinite &&
                       target > 0 &&

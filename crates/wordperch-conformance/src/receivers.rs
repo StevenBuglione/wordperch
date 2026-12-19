@@ -1,11 +1,3 @@
-//! The stand-in services a server posts to on its own (`tests/integration/receivers.py`), and reading what they got:
-//! a Web Push message opened with the device's keys (RFC 8291) and its VAPID token checked (RFC 8292).
-//!
-//! The device's keys are fixed here, so the suite can open every message. What a server sends at random (the
-//! message's salt and its own one-time key, the ECDSA signature's nonce) is checked, then left out of what is
-//! compared; what depends on the clock (a test message's ID, the token's expiry) is compared against the time it
-//! names.
-
 use std::time::Duration;
 
 use anyhow::{Context as _, bail, ensure};
@@ -16,22 +8,18 @@ use serde_json::{Value, json};
 
 use crate::Receivers;
 
-/// The device's private key for every Web Push device the suite registers: a fixed P-256 scalar.
 const DEVICE_SCALAR: [u8; 32] = [
     0x2a, 0x71, 0x0c, 0x5e, 0x93, 0x44, 0x18, 0xd7, 0x6b, 0x02, 0xf9, 0x3c, 0x81, 0x57, 0xae, 0x10, 0x46, 0xcd, 0x29,
     0x7f, 0xb8, 0x05, 0x63, 0xe4, 0x1a, 0x9d, 0x30, 0x72, 0xc6, 0x0b, 0x58, 0x21,
 ];
-/// The device's authentication secret.
 pub const DEVICE_AUTH: [u8; 16] = *b"conformance-auth";
 
-/// One request a stand-in recorded.
 #[derive(Debug, Clone)]
 pub struct Received {
     pub method: String,
     pub path: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
-    /// When it arrived, in Unix seconds.
     pub at: f64,
 }
 
@@ -44,7 +32,6 @@ impl Received {
     }
 }
 
-/// The stand-ins' control interface.
 #[derive(Debug)]
 pub struct Stand {
     pub receivers: Receivers,
@@ -61,7 +48,6 @@ impl Stand {
         })
     }
 
-    /// The next `count` requests to `path` are answered `status` with `body`.
     pub fn answer(&self, path: &str, status: u16, body: &str, count: u32) -> anyhow::Result<()> {
         let asked = json!({"path": path, "status": status, "body": body, "count": count});
         self.http
@@ -72,7 +58,6 @@ impl Stand {
         Ok(())
     }
 
-    /// Forgets what reached paths under `prefix`, and the answers waiting there.
     pub fn clear(&self, prefix: &str) -> anyhow::Result<()> {
         self.http
             .post(format!("{}/clear", self.receivers.control))
@@ -82,11 +67,9 @@ impl Stand {
         Ok(())
     }
 
-    /// Every request recorded under `prefix`, oldest first.
     pub fn requests(&self, prefix: &str) -> anyhow::Result<Vec<Received>> {
         let list: Vec<Value> = self
             .http
-            // Prefixes are plain paths, which a query may hold as they are.
             .get(format!("{}/requests?prefix={prefix}", self.receivers.control))
             .send()?
             .error_for_status()?
@@ -94,7 +77,6 @@ impl Stand {
         list.iter().map(received).collect()
     }
 
-    /// The requests under `prefix` once there are at least `count`, waiting up to `seconds`.
     pub fn wait(&self, prefix: &str, count: usize, seconds: u64) -> anyhow::Result<Vec<Received>> {
         let deadline = std::time::Instant::now() + Duration::from_secs(seconds);
         loop {
@@ -135,12 +117,10 @@ fn unb64(text: &str) -> anyhow::Result<Vec<u8>> {
     Ok(URL_SAFE_NO_PAD.decode(text.trim_end_matches('='))?)
 }
 
-/// A push Topic: the first 32 characters of the message ID's SHA-256 in base64url.
 pub fn topic(id: &str) -> String {
     b64(digest::digest(&digest::SHA256, id.as_bytes()).as_ref())[..32].to_owned()
 }
 
-/// A fresh copy of the device's private key (ring uses each one once).
 #[allow(
     deprecated,
     reason = "ring's fixed-bytes source is the only way to give it a known ECDH key"
@@ -150,7 +130,6 @@ fn device_key() -> anyhow::Result<agreement::EphemeralPrivateKey> {
     agreement::EphemeralPrivateKey::generate(&agreement::ECDH_P256, &fixed).map_err(|_| anyhow::anyhow!("device key"))
 }
 
-/// The device's public key, as it registers it (`p256dh`).
 pub fn device_public() -> anyhow::Result<Vec<u8>> {
     Ok(device_key()?
         .compute_public_key()
@@ -175,7 +154,6 @@ fn expand(prk: &hkdf::Prk, info: &[&[u8]], len: usize) -> anyhow::Result<Vec<u8>
     Ok(out)
 }
 
-/// An `aes128gcm` message opened with the device's keys: its record size, and its text with the padding taken off.
 pub fn open(body: &[u8]) -> anyhow::Result<(u32, Vec<u8>)> {
     ensure!(body.len() > 21, "a Web Push body of {} bytes", body.len());
     let salt = &body[..16];
@@ -215,8 +193,6 @@ pub fn open(body: &[u8]) -> anyhow::Result<(u32, Vec<u8>)> {
     Ok((rs, plain[..end].to_vec()))
 }
 
-/// A VAPID `Authorization` header (`vapid t=<JWT>, k=<key>`) checked: the key signs the token, ES256. Gives the key
-/// and the claims.
 pub fn vapid(header: &str) -> anyhow::Result<(String, Value)> {
     let rest = header.strip_prefix("vapid t=").context("not a VAPID header")?;
     let (token, key) = rest.split_once(", k=").context("no k=")?;

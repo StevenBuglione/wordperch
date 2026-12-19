@@ -1,6 +1,3 @@
-//! A reader's catalogue sync: queued by a request, run by the server's catalogue-sync runner for the active library,
-//! and read back.
-
 use anyhow::{bail, ensure};
 use serde_json::Value;
 
@@ -14,15 +11,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     }]
 }
 
-/// The reader admitted earlier opens a series before anything else: that request queues their sync, and their
-/// catalogue isn't ready yet, so one series or writer can't be opened and the lists of them come live from Kavita.
-/// The sync runs, and the owner sees it done in Admin → Jobs. Their shelf holds only their own library (the
-/// stand-in's Archive).
 fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(other) = cx.state.get("other") else {
         bail!("the admission scenario admitted no second reader");
     };
-    // The request that queues the sync, then the run, which each server starts on its own schedule.
     for path in ["/api/v2/series/2", "/api/v2/authors/13"] {
         refused(&cx.client.get(As::Cookie(&other), path)?, 503, "catalog_not_ready")?;
     }
@@ -35,7 +27,6 @@ fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
                 })
             })
         })?;
-    // Read once more now that nothing runs, so both servers' last replies are alike.
     let shelf = cx.client.get(As::Cookie(&other), "/api/v2/books")?.expect(200)?;
     ensure!(
         shelf.json()?["books"]

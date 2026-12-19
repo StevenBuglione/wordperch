@@ -1,25 +1,17 @@
-//! A reader's own agent tokens as `/mcp` reads them: finding the reader a token opens, recording what an agent did,
-//! and how much book text a token quoted. Settings makes, lists and revokes them
-//! (`wordperch_intelligence::agent_tokens`), with the same verifier.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::Result;
 use wordperch_crypto::tokens::{AGENT_TOKEN_PREFIX, TURN_TOKEN_PREFIX, verifier, verifier_matches};
 use wordperch_domain::utf16;
 
-/// A reader proven by one of their agent tokens (`AgentAccess`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentAccess {
     pub principal: String,
-    /// The token's row.
     pub token: String,
     pub allow_changes: bool,
     pub label: String,
-    /// False while the server's owner has AI turned off for the reader.
     pub permitted: bool,
 }
 
-/// Whether `secret` is `prefix` and 43 characters of unpadded base64url (`AgentTokens.TOKEN`, `TurnTokens.TOKEN`).
 fn shaped(secret: &str, prefix: &str) -> bool {
     secret.strip_prefix(prefix).is_some_and(|rest| {
         rest.len() == 43
@@ -29,8 +21,6 @@ fn shaped(secret: &str, prefix: &str) -> bool {
     })
 }
 
-/// The token in a `Bearer` `Authorization` value when it is `prefix`'s in form (`bearer`): at most 200 characters,
-/// `Bearer ` in any case, then the token, trimmed.
 fn bearer<'a>(header: &'a str, prefix: &str) -> Option<&'a str> {
     if utf16::utf16_len(header) > 200 || !header.get(..7).is_some_and(|b| b.eq_ignore_ascii_case("Bearer ")) {
         return None;
@@ -38,23 +28,18 @@ fn bearer<'a>(header: &'a str, prefix: &str) -> Option<&'a str> {
     Some(utf16::trim(&header[7..])).filter(|t| shaped(t, prefix))
 }
 
-/// `AgentTokens.bearer`.
 pub fn agent_bearer(header: &str) -> Option<&str> {
     bearer(header, AGENT_TOKEN_PREFIX)
 }
 
-/// `TurnTokens.bearer`.
 pub fn turn_bearer(header: &str) -> Option<&str> {
     bearer(header, TURN_TOKEN_PREFIX)
 }
 
-/// Whether `secret` is a turn token in form.
 pub fn turn_shaped(secret: &str) -> bool {
     shaped(secret, TURN_TOKEN_PREFIX)
 }
 
-/// The reader and token a valid, unrevoked token belongs to, for an active reader of `connection`; use is recorded at
-/// most once a minute. Run in a write transaction.
 pub fn authenticate(db: &Connection, token: &str, connection: &str, now: i64) -> Result<Option<AgentAccess>> {
     let digest = verifier(token);
     let row = db
@@ -84,7 +69,6 @@ pub fn authenticate(db: &Connection, token: &str, connection: &str, now: i64) ->
     if now - last >= 60 {
         db.execute("UPDATE api_key SET last_used_at=? WHERE id=?", params![now, id])?;
     }
-    // The owner can turn AI off for a reader; their agents stop with it, though the token stays.
     let permitted = wordperch_accounts::permissions::read(db, &principal)?.intelligence;
     Ok(Some(AgentAccess {
         principal,
@@ -95,7 +79,6 @@ pub fn authenticate(db: &Connection, token: &str, connection: &str, now: i64) ->
     }))
 }
 
-/// `AgentTokens.log`: what an agent did. `chars` counts quoted book text; a change records none.
 pub fn log(
     db: &Connection,
     access: &AgentAccess,
@@ -120,14 +103,12 @@ pub fn log(
     Ok(())
 }
 
-/// `AgentTokens.quoted`: book text the token quoted from `book` since `since`.
 pub fn quoted(db: &Connection, token: &str, book: &str, since: i64) -> Result<i32> {
     let total: i64 = db.query_row(
         "SELECT COALESCE(SUM(chars),0) FROM agent_activity WHERE token_id=? AND book_id=? AND at>=?",
         params![token, book, since],
         |r| r.get(0),
     )?;
-    // The sum is read as a 32-bit integer: its low 32 bits, wrapping.
     #[allow(clippy::cast_possible_truncation)]
     Ok(total as i32)
 }

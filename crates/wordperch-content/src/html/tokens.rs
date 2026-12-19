@@ -1,21 +1,3 @@
-//! Between html5ever's tokenizer and its tree builder: the two places where jsoup's tree differs from the HTML
-//! standard's in text the EPUB code reads.
-//!
-//! - **Line breaks.** The standard turns every CR and CRLF into LF before tokenizing; jsoup keeps them. Each LF in
-//!   a text token that stands for a line break in the source is given back the break as written. The tokenizer
-//!   counts lines as it consumes them, so the breaks a token holds are the ones consumed since the last token
-//!   whose breaks were all accounted for. An LF from a reference (`&#10;`) consumes no break and stays. The first
-//!   line break after `<pre>`, `<listing>` or `<textarea>` stays LF, so html5ever drops it as jsoup drops CR, LF
-//!   or CRLF there. In attribute values an LF is given back the source break only when every break inside the tag
-//!   was written the same way; a tag that mixes them keeps LF (a documented difference).
-//! - **Whitespace after `</body>` and `</html>`.** The standard reads it with the "in body" rules, into the body;
-//!   jsoup appends it to the `html` element (after `</body>`) or the document (after `</html>`). The whitespace
-//!   html5ever appends in those modes is moved there once the mode is known: the next token that is not
-//!   whitespace or a comment raises html5ever's "unexpected token in insertion mode `AfterBody`" error, which says
-//!   the run really was after the body.
-//! - **`<noscript>`.** jsoup reads its contents as markup ([`super::island`]); the tree builder only learns where
-//!   the island ends.
-
 use std::cell::{Cell, RefCell};
 
 use html5ever::tendril::StrTendril;
@@ -28,7 +10,6 @@ use super::island::{Island, Outcome};
 use super::sink::{After, Sink};
 use super::{DOCUMENT, NodeId};
 
-/// How one line break was written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Break {
     Lf,
@@ -46,7 +27,6 @@ impl Break {
     }
 }
 
-/// The line breaks of `input` in order, counted as html5ever counts lines.
 fn breaks(input: &str) -> Vec<Break> {
     let bytes = input.as_bytes();
     let mut found = Vec::new();
@@ -66,20 +46,16 @@ fn breaks(input: &str) -> Vec<Break> {
     found
 }
 
-/// Which after-body mode the tree builder is in, as far as the tokens show, and since which appended text run.
 #[derive(Debug, Clone, Copy)]
 struct AfterRun {
     after: After,
     since: usize,
 }
 
-/// The tree builder, wrapped.
 pub(super) struct Jsoup {
     pub(super) builder: TreeBuilder<NodeId, Sink>,
     breaks: Vec<Break>,
-    /// How many of `breaks` belong to tokens already processed.
     used: Cell<usize>,
-    /// The last token was a `pre`, `listing` or `textarea` start tag.
     after_pre: Cell<bool>,
     run: RefCell<Option<AfterRun>>,
     island: RefCell<Option<Island>>,
@@ -97,7 +73,6 @@ impl Jsoup {
         }
     }
 
-    /// Breaks consumed by the tokenizer by the time a token on `line` is emitted.
     fn consumed(&self, line: u64) -> usize {
         usize::try_from(line.saturating_sub(1))
             .unwrap_or(usize::MAX)
@@ -106,7 +81,6 @@ impl Jsoup {
 
     fn text(&self, text: &StrTendril, line: u64) -> StrTendril {
         let consumed = self.consumed(line);
-        // Only the tree builder drops the first break, and an island never reaches it.
         let after_pre = self.after_pre.get() && self.island.borrow().is_none();
         if !text.contains('\n') || self.used.get() >= consumed {
             return text.clone();
@@ -119,7 +93,6 @@ impl Jsoup {
             }
             let form = self.breaks[self.used.get()];
             self.used.set(self.used.get() + 1);
-            // html5ever drops a leading LF after `<pre>`; jsoup drops the break, however it was written.
             out.push_str(if after_pre && i == 0 { "\n" } else { form.text() });
         }
         StrTendril::from(out)
@@ -141,7 +114,6 @@ impl Jsoup {
         }
     }
 
-    /// Gives back line breaks, then hands the token on.
     fn rewrite(&self, token: Token, line: u64) -> Token {
         let token = match token {
             Token::CharacterTokens(text) => Token::CharacterTokens(self.text(&text, line)),
@@ -164,7 +136,6 @@ impl Jsoup {
         token
     }
 
-    /// Whether `token` leaves an after-body mode as it is: whitespace, comments, doctypes, `<html>`, errors.
     fn keeps_mode(token: &Token) -> bool {
         match token {
             Token::CharacterTokens(text) => text.chars().all(|c| matches!(c, '\t' | '\n' | '\x0C' | '\r' | ' ')),
@@ -181,7 +152,6 @@ impl Jsoup {
         }
     }
 
-    /// After a token: moves the whitespace an after-body run put in the body, and follows the mode.
     fn follow(&self, keeps_mode: bool, end_tag: Option<LocalName>, errors_before: usize) {
         let sink = &self.builder.sink;
         let errors: Vec<_> = sink.unexpected.borrow()[errors_before..].to_vec();
@@ -189,13 +159,11 @@ impl Jsoup {
         if let Some(run) = run
             && !keeps_mode
         {
-            // The token left the mode, or was never in it: only html5ever's error says which.
             if let Some(&(_, at)) = errors.iter().find(|(after, _)| *after == Some(run.after)) {
                 self.move_run(run, at);
             }
             *self.run.borrow_mut() = None;
         }
-        // An end tag the tree builder ignored (in a table, say) left the mode as it was.
         let ignored = errors.iter().any(|(after, _)| after.is_none());
         let now = sink.appended.borrow().len();
         match end_tag {
@@ -257,7 +225,6 @@ impl TokenSink for Jsoup {
         let result = self.builder.process_token(token, line_number);
         self.follow(keeps_mode, end_tag, errors_before);
         if noscript && matches!(result, TokenSinkResult::RawData(RawKind::Rawtext)) {
-            // The tree builder made the element and waits for its raw text; jsoup reads markup instead.
             *self.island.borrow_mut() = Some(Island::new(self.builder.sink.last_element.get()));
             return TokenSinkResult::Continue;
         }

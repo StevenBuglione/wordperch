@@ -1,11 +1,3 @@
-//! A prepared edition's stored text: its blocks, one block with its text, its publication metadata and its export, and
-//! a section's whole text for a TV.
-//!
-//! Every route first checks the reader may read the edition's book ([`super::book`]), then reads only the rows
-//! preparing stored ([`wordperch_reading::edition`]). Nothing here opens a book's file, so none of it waits for the
-//! book formats (M6). A stored block range outside its text or metadata that doesn't decode answers the bare plain-text
-//! 500 with the exception's message (M10 decision D5).
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -23,7 +15,6 @@ use super::book::{checked_edition, in_edition};
 use super::reading::{href, private_no_content, signed_in};
 use super::support::{cookie, error};
 
-/// One route, by method and path, with its edition.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Manifest(String),
@@ -33,7 +24,6 @@ pub(super) enum Route {
     Section(String),
 }
 
-/// `action` is the path after `editions/{edition}/`; `display` whether it was under `/display`.
 pub(super) fn route(method: &Method, display: bool, edition: &str, action: &str) -> Option<Route> {
     if method != Method::GET {
         return None;
@@ -52,7 +42,6 @@ pub(super) fn route(method: &Method, display: bool, edition: &str, action: &str)
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -66,7 +55,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// `GET /editions/{edition}/manifest`: the edition's blocks. Private before the reader is read.
 async fn manifest(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
@@ -74,7 +62,6 @@ async fn manifest(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Resp
     Ok(ok(&manifest))
 }
 
-/// `GET /editions/{edition}/blocks/{id}`: one block with its text. Private before the reader is read.
 async fn block(api: &Arc<Api>, parts: &Parts, edition: String, id: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
@@ -82,8 +69,6 @@ async fn block(api: &Arc<Api>, parts: &Parts, edition: String, id: String) -> Re
     Ok(ok(&block))
 }
 
-/// `GET /editions/{edition}/publication` and `…/publication/export`: the book's own metadata, 204 when it has none.
-/// Private once the answer is known. Exporting needs the download permission, checked before anything else.
 async fn publication(api: &Arc<Api>, parts: &Parts, edition: String, export: bool) -> Result<Response, Stop> {
     if export {
         permitted(api, parts, |p| p.download).await?;
@@ -109,13 +94,6 @@ async fn publication(api: &Arc<Api>, parts: &Parts, edition: String, export: boo
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
 
-/// The reader permission check, run before anything else of the route: the reader a session cookie names, else the one
-/// a TV's names, must have the permission `allows` reads (403 `permission_denied`). A request that names nobody passes,
-/// and is refused later. A script's key in `Authorization` names its reader (the owner's names nobody); one in the
-/// reader cookie isn't a session, so it names nobody here and the TV's cookie is read instead.
-///
-/// A request whose path the routing reads another way had the check for the path as sent before its route
-/// (`Api::serve`), and passes here.
 pub(super) async fn permitted(
     api: &Arc<Api>,
     parts: &Parts,
@@ -127,7 +105,6 @@ pub(super) async fn permitted(
     checked(api, parts, allows).await
 }
 
-/// [`permitted`]'s check itself.
 pub(super) async fn checked(
     api: &Arc<Api>,
     parts: &Parts,
@@ -163,7 +140,6 @@ pub(super) async fn checked(
     .ok_or_else(|| Stop::Reply(error(StatusCode::FORBIDDEN, "permission_denied")))
 }
 
-/// `principalFor`'s lookup: the principal a well-formed token names through `sql`.
 fn principal(db: &Connection, sql: &str, token: Option<&str>, now: i64) -> wordperch_accounts::Result<Option<String>> {
     let Some(token) = token.filter(|t| wordperch_accounts::token_shaped(t)) else {
         return Ok(None);
@@ -173,8 +149,6 @@ fn principal(db: &Connection, sql: &str, token: Option<&str>, now: i64) -> wordp
         .optional()?)
 }
 
-/// `GET /display/editions/{edition}/section?href=`: a section's whole text for a TV. The library, the TV's cookie and
-/// the `href` are checked before the reply is private; the rest after.
 async fn section(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     let token = early(token(api, parts, true).await)?;
     let wanted = early(

@@ -1,22 +1,14 @@
 use std::fmt;
 
-/// Why a cryptographic operation failed. The messages never include key material, plaintext or tokens.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {
-    /// The key file is not an owner-only (mode 0600) regular file of 1 to 4096 bytes.
     KeyFile,
-    /// The key file could not be read or written.
     Io(std::io::Error),
-    /// The keyset is malformed, or holds no usable AES-GCM key. The text says which rule it broke.
     Keyset(&'static str),
-    /// The ciphertext does not open: a different key, different associated data, or damaged bytes.
     Decrypt,
-    /// The plaintext or associated data is too long for AES-GCM.
     Encrypt,
-    /// The operating system's random source failed.
     Random,
-    /// A Web Push message, key or VAPID token was refused; the text says which rule it broke.
     Push(&'static str),
 }
 

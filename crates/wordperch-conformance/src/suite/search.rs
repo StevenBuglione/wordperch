@@ -1,11 +1,3 @@
-//! The catalogue search (#270, M10 slice 5b), as a reader and as their paired TV: books, series and writers that
-//! match, the nearest spelling when nothing does, and the people met so far in the books they have started.
-//!
-//! The Archive's reader searches the synthetic catalogue, accents, writers' names in any order and words that match
-//! nothing; their started books are Kavita's progress only, so each search with a word of three letters reads them
-//! through the library. The first reader has read The Lantern's chapter, where Mara and Jory are named. Each refusal
-//! is asked in the order the server checks: a reader's too long query before their cookie, a TV's cookie first.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 
@@ -26,7 +18,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// Searches of the Archive's synthetic catalogue: titles, accents, series, writers, nothing and near misses.
 const ARCHIVE: &[&str] = &[
     "query=",
     "query=%20%20",
@@ -51,7 +42,6 @@ const ARCHIVE: &[&str] = &[
     "query=%FF",
 ];
 
-/// The TVs paired for the search scenarios: the Archive reader's and the first reader's.
 fn tvs(cx: &Context<'_>) -> anyhow::Result<(String, String)> {
     Ok((
         cx.state
@@ -122,7 +112,6 @@ fn people_and_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
             "the people met: {}",
             met.json()?
         );
-        // Exactly 100 UTF-16 units, also with spaces trimmed and with letters of two bytes, is a search.
         for query in [
             "a".repeat(100),
             format!("%20{}%20", "a".repeat(100)),
@@ -137,7 +126,6 @@ fn people_and_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         signed_out(cx, &Method::GET, path, None)?;
     }
     let long = format!("query={}", "a".repeat(101));
-    // An emoji is two UTF-16 units: 51 of them are too many.
     let wide = format!("query={}", "%F0%9F%98%80".repeat(51));
     for query in [&long, &wide] {
         for who in [cx.reader(), As::Nobody, As::Cookie(&tv)] {
@@ -161,7 +149,6 @@ fn people_and_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
             )?;
         }
     }
-    // A TV's cookie is no reader's, and a reader's no TV's.
     refused(
         &cx.client.get(As::Cookie(&tv), "/api/v2/search?query=mara")?,
         401,

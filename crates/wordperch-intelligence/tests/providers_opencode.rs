@@ -1,8 +1,3 @@
-//! Readers' OpenRouter keys run through OpenCode on the testkit's fake engine, with a stand-in for OpenRouter's JSON
-//! API on the loopback. No program runs, no real engine or host is contacted, and every key is synthetic and built from
-//! pieces. The relay and OpenCode replay transcripts; the relay's standard input and OpenCode's ACP requests are read
-//! at the transcripts' read points.
-
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 mod support {
@@ -113,7 +108,6 @@ impl World {
             .collect()
     }
 
-    /// The ACP messages OpenCode read, in order.
     fn acp(&self) -> Vec<Value> {
         self.engine
             .inputs()
@@ -148,8 +142,6 @@ fn completion(id: &str, status: i64) -> String {
     )
 }
 
-/// The relay: it reads the key, says it started, logs `log` and runs until it is stopped. Without `late`, it never
-/// drains: the engine kills it.
 fn relay_draining(log: &[String], late: Option<&[String]>) -> Transcript {
     let mut transcript = Transcript::new(0)
         .input()
@@ -166,7 +158,6 @@ fn relay_draining(log: &[String], late: Option<&[String]>) -> Transcript {
     transcript.held()
 }
 
-/// The relay: it logs `log`, and when it is stopped says it drained.
 fn relay(log: &[String]) -> Transcript {
     relay_draining(log, Some(&[]))
 }
@@ -188,7 +179,6 @@ fn chunk(text: &str) -> String {
     )
 }
 
-/// OpenCode over ACP: it answers initialize and session/new, then `turn` after reading the prompt.
 fn agent(session: &Value, turn: &[String]) -> Transcript {
     let mut transcript = Transcript::new(0)
         .input()
@@ -241,7 +231,6 @@ async fn a_task_runs_through_the_relay_and_settles_on_openrouters_record() {
     assert_eq!(*references.lock().unwrap(), std::slice::from_ref(&id));
     assert_eq!(world.outcomes(), ["completed"]);
 
-    // The key reached the relay on its standard input, and only there.
     let inputs = world.relay_inputs();
     assert_eq!(inputs.len(), 1);
     assert_eq!(
@@ -269,7 +258,6 @@ async fn a_task_runs_through_the_relay_and_settles_on_openrouters_record() {
     assert_eq!(body["provider"]["only"], json!(["synthetic"]));
     assert!(body.get("messages").is_none());
 
-    // OpenCode reaches only the relay, with the placeholder in place of a key.
     let agent = &created[1];
     assert_eq!(agent["Entrypoint"], json!([opencode::BINARY]));
     assert_eq!(agent["Cmd"], json!(["acp"]));
@@ -285,7 +273,6 @@ async fn a_task_runs_through_the_relay_and_settles_on_openrouters_record() {
     );
     assert!(env.iter().any(|e| e.contains("http://10.89.")));
 
-    // ACP: initialize, a session in /work without MCP servers, and the one prompt holding the passage.
     let acp = world.acp();
     let methods: Vec<&str> = acp.iter().map(|m| m["method"].as_str().unwrap()).collect();
     assert_eq!(methods, ["initialize", "session/new", "session/prompt"]);
@@ -390,8 +377,6 @@ async fn a_second_completion_leaves_the_outcome_unknown() {
     );
 }
 
-/// #270: the relay writes a completion's line just after OpenCode has its response, so OpenCode can answer before the
-/// line of its second completion exists. Here that line comes only as the relay drains.
 #[tokio::test]
 async fn a_completion_logged_as_the_relay_drains_still_counts() {
     let world = world().await;
@@ -409,7 +394,6 @@ async fn a_completion_logged_as_the_relay_drains_still_counts() {
     let failure = world.provider().run(explain()).await.unwrap_err();
     assert_eq!(failure.problem, Problem::OutcomeUnknown);
     assert_eq!(failure.detail.as_deref(), Some("OpenCode sent 2 completions, not one"));
-    // The relay was stopped, not killed: the engine's stop, with its grace period.
     let stops: Vec<String> = world
         .engine
         .requests()
@@ -422,8 +406,6 @@ async fn a_completion_logged_as_the_relay_drains_still_counts() {
     assert_eq!(world.engine.containers(), 0);
 }
 
-/// A relay that doesn't drain in time is killed, and its log can't show every completion: never a receipt, and never
-/// a rate limit on every completion.
 #[tokio::test]
 async fn a_relay_that_does_not_drain_leaves_the_outcome_unknown() {
     let world = world().await;
@@ -569,14 +551,12 @@ async fn the_plan_waits_for_the_owners_archive_and_builds_the_image_from_it() {
     ] {
         assert!(paths.contains(&path), "{path}");
     }
-    // Anything but exactly one program is refused.
     let two = archive(&[
         TarEntry::new("opencode", Some(program.clone()), 0x1ed).unwrap(),
         TarEntry::new("extra", Some(program), 0x1ed).unwrap(),
     ]);
     assert!((plan.layout)(&two).is_err());
 
-    // The check before an image goes live: OpenCode must report the recipe's version, with no network.
     world.engine.script(&id(OPENCODE), Transcript::new(0).stdout("2.5.1\n"));
     assert_eq!((plan.smoke)(id(OPENCODE)).await, Vec::<String>::new());
     let version = world.engine.created().pop().unwrap();

@@ -1,6 +1,3 @@
-//! The agent runtime against the testkit's fake engine, playing rootless Podman and rootless Docker (#268). No
-//! program runs and no real engine is contacted: containers replay recorded transcripts.
-
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 use std::collections::BTreeMap;
@@ -28,7 +25,6 @@ fn image() -> String {
     format!("sha256:{}", "a1".repeat(32))
 }
 
-/// A runtime on a fake engine in a fresh folder; only that folder's rootless places are looked at.
 async fn on_fake(kind: Kind) -> (tempfile::TempDir, FakeEngine, AgentRuntime) {
     let dir = tempfile::tempdir().unwrap();
     let engine = FakeEngine::start(kind, dir.path()).unwrap();
@@ -43,7 +39,6 @@ fn kinds() -> [(Kind, &'static str); 2] {
     [(Kind::Podman, "podman"), (Kind::Docker, "docker")]
 }
 
-/// The fixture's create body for the run named `name` on `engine`.
 fn vector(name: &str, engine: &str) -> Value {
     let vectors = fixture("intelligence/sandbox.json");
     vectors["specs"]
@@ -73,7 +68,6 @@ async fn an_agent_runs_from_its_transcript_and_is_removed() {
         assert_eq!(process.wait().await, 3);
         assert!(stdout.contains("Mara left the key by the river."), "{stdout}");
         assert_eq!(stderr, "synthetic warning\n");
-        // Byte for byte the body the gate checked.
         assert_eq!(
             engine.created()[0].to_string(),
             vector("agent, no network", name).to_string()
@@ -293,7 +287,6 @@ async fn the_egress_proxy_joins_both_networks_and_its_log_is_counted() {
     assert_eq!((states[0].admitted, states[0].refused), (1, 1));
     assert_eq!(states[0].refusals[0].host.as_deref(), Some("example.com"));
     assert_eq!(states[1].status, EgressStatus::Stopped);
-    // A healthy proxy with the same policy is kept.
     supervisor.check().await;
     assert_eq!(supervisor.url("claude").await.unwrap(), url);
     assert_eq!(engine.created().len(), 1);
@@ -330,10 +323,8 @@ async fn the_host_on_a_rootless_engine_reports_it_and_queues_the_owners_update()
     let dir = tempfile::tempdir().unwrap();
     let _engine = FakeEngine::start(Kind::Podman, dir.path()).unwrap();
     let run = dir.path().to_owned();
-    let env: wordperch_agents::host::Env = Arc::new(move |name: &str| {
-        // Only this folder's rootless places come before the fixed rootful ones, so nothing else is contacted.
-        (name == "XDG_RUNTIME_DIR").then(|| run.display().to_string())
-    });
+    let env: wordperch_agents::host::Env =
+        Arc::new(move |name: &str| (name == "XDG_RUNTIME_DIR").then(|| run.display().to_string()));
     let plans: wordperch_agents::host::PlanSource =
         Arc::new(|_, env, hosting| wordperch_agents::host::waiting_plans(env, hosting));
     let state = tempfile::tempdir().unwrap();
@@ -379,7 +370,6 @@ async fn the_host_on_a_rootless_engine_reports_it_and_queues_the_owners_update()
     assert_eq!(host.images.rollback("nobody").await.unwrap(), None);
 }
 
-/// Only `dir`'s rootless places come before the fixed rootful ones, so no other engine is used.
 fn env_in(dir: &std::path::Path) -> wordperch_agents::host::Env {
     let run = dir.to_owned();
     Arc::new(move |name: &str| (name == "XDG_RUNTIME_DIR").then(|| run.display().to_string()))
@@ -389,8 +379,6 @@ fn waiting() -> wordperch_agents::host::PlanSource {
     Arc::new(|_, env, hosting| wordperch_agents::host::waiting_plans(env, hosting))
 }
 
-/// The server's start (S9): first the containers an earlier start left are removed, then the host starts as `system`
-/// does. With no rootless engine found, nothing is asked of any engine.
 #[tokio::test]
 async fn the_front_doors_start_removes_what_the_last_start_left() {
     for (kind, _) in kinds() {

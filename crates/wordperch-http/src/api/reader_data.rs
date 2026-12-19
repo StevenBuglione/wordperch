@@ -1,18 +1,3 @@
-//! A reader's data taken away or put back: `DELETE /me/books/{id}` forgets one book's private reading data,
-//! `DELETE /me` deletes the reader's WordPerch profile and signs them out everywhere, and `POST /me/import` puts back
-//! an export's `wordperch.json`.
-//!
-//! Both deletes end the study work kept in memory first: the tickets and drafts, with the unfinished `ai_operation`
-//! rows of the tickets that ended. Then the rows go in one transaction, once the reader is still signed in the same
-//! way. Nothing else of the reader's is held in memory: their AI tasks,
-//! conversations, voice sessions and plugin instances write through rows the deletes take away too.
-//!
-//! An import reads the upload's text, asks the library which of the archive's books the reader may open, prepares the
-//! ones with places that have no reading copy yet, and writes everything in one transaction. The upload is read by
-//! `restore::unpack` and `parse`: a broken ZIP gets a plain-text 500 with the message Java's `ZipInputStream` gives
-//! for it, and JSON the lenient reader refuses `invalid_archive`, before anything is written. A book another reader
-//! lent this one counts as one they may open, as `withBook` has it.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -34,10 +19,8 @@ use super::book::with_book;
 use super::catalog::{Reader, reader};
 use super::support::{Cookie, failure};
 
-/// The largest upload an import reads (32 MiB).
 const MAX_UPLOAD: usize = 32 << 20;
 
-/// One route, by method and path.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     DeleteProfile,
@@ -45,7 +28,6 @@ pub(super) enum Route {
     Import,
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local) {
         (&Method::DELETE, "me") => Some(Route::DeleteProfile),
@@ -55,7 +37,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -67,8 +48,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// Ends the reader's study work in memory, about `book` or all of it: the tickets and drafts, whose unfinished
-/// receipts go in a transaction of their own.
 async fn forget_study(api: &Arc<Api>, reader: &str, book: Option<&str>) -> Result<(), Stop> {
     let removed = api.study.forget(reader, book);
     let reader = reader.to_owned();
@@ -77,8 +56,6 @@ async fn forget_study(api: &Arc<Api>, reader: &str, book: Option<&str>) -> Resul
     Ok(())
 }
 
-/// `DELETE /me/books/{id}`: the reader's private data about a book they may open, and the jobs that could make it
-/// again. Never private.
 async fn forget_book(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -95,8 +72,6 @@ async fn forget_book(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Resp
     Ok(no_content())
 }
 
-/// `DELETE /me`: the reader's WordPerch profile goes and their cookie is cleared. Their Kavita account, its progress
-/// and every book stay.
 async fn delete_profile(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -127,7 +102,6 @@ async fn delete_profile(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop>
     Ok(reply)
 }
 
-/// `POST /me/import`: the origin and the size are refused before the reply is private, the rest after.
 async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let invalid = || Stop::Reply(failure(&Error::Failure("invalid_archive")));
     if !trusted(api, &call.parts) {
@@ -155,7 +129,6 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         Unpacked::Missing => return Err(Stop::Fail(Error::Failure("invalid_archive"))),
         Unpacked::Thrown(Some(message)) => return Err(Stop::Fail(Error::Unhandled(message))),
         Unpacked::Thrown(None) => {
-            // An exception without a message: the bare 500, with no body at all.
             let mut reply = StatusCode::INTERNAL_SERVER_ERROR.into_response();
             super::support::private(reply.headers_mut());
             return Err(Stop::Reply(reply));
@@ -182,7 +155,6 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&report))
 }
 
-/// The archive's books the reader may open here (`withBook`, any refusal leaving the book out).
 async fn visible(api: &Arc<Api>, reader: &Reader, books: &[String]) -> Result<HashSet<String>, Stop> {
     let mut visible = HashSet::new();
     for book in books {
@@ -193,8 +165,6 @@ async fn visible(api: &Arc<Api>, reader: &Reader, books: &[String]) -> Result<Ha
     Ok(visible)
 }
 
-/// For each visible book with places, its reading copy and that file's hash: the reader's edition
-/// (`loadEditionSummaries`), else one prepared now; a book that can't be prepared has none.
 async fn editions(
     api: &Arc<Api>,
     reader: &Reader,

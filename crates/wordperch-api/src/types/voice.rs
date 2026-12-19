@@ -1,53 +1,51 @@
-//! The text messages of the live voice session, the WebSocket at `/api/v2/me/voice/live`
-//! (`x-wordperch-websockets`). Each is a JSON object told apart by its `type`; speech travels both ways
-//! as binary frames beside them.
-
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::wire::{Registry, Value, Wire, tagged};
 
-/// How the voice answers: aloud as well as in words, or in words only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "snake_case")]
+#[wire(description = "How the voice answers: aloud as well as in words, or in words only.")]
 pub enum VoiceReplies {
     Spoken,
     Text,
 }
 
-/// Opens the session on the reader's place: the server takes the passage from its own copy of the book,
-/// within what the reader has read. The first message, sent within 10 seconds of connecting.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(
+    description = "Opens the session on the reader's place: the server takes the passage from its own copy of the book, within what the reader has read. The first message, sent within 10 seconds of connecting."
+)]
 pub struct VoiceOpen {
     #[wire(constant = "open")]
     pub r#type: String,
     #[wire(min_length = 1, max_length = 128)]
     pub book_id: String,
-    /// The chapter, as the book names it. Missing reads as an empty href.
+    #[wire(description = "The chapter, as the book names it. Missing reads as an empty href.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub href: Option<String>,
-    /// Where in the chapter the reader is. Missing reads as -1.
+    #[wire(description = "Where in the chapter the reader is. Missing reads as -1.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub offset: Option<i32>,
-    /// Spoken unless `text`.
+    #[wire(description = "Spoken unless `text`.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub replies: Option<VoiceReplies>,
 }
 
-/// Opens one listening window: only then is the reader's speech passed on. It closes when their words are
-/// heard in full, on `cancel`, or after 30 seconds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "Opens one listening window: only then is the reader's speech passed on. It closes when their words are heard in full, on `cancel`, or after 30 seconds."
+)]
 pub struct VoiceListen {
     #[wire(constant = "listen")]
     pub r#type: String,
 }
 
-/// A typed question, at most 2000 characters. Missing or blank text is ignored.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(description = "A typed question, at most 2000 characters. Missing or blank text is ignored.")]
 pub struct VoiceText {
     #[wire(constant = "text")]
     pub r#type: String,
@@ -56,15 +54,15 @@ pub struct VoiceText {
     pub text: Option<String>,
 }
 
-/// Closes the listening window and silences the answer under way.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(description = "Closes the listening window and silences the answer under way.")]
 pub struct VoiceCancel {
     #[wire(constant = "cancel")]
     pub r#type: String,
 }
 
-/// Changes how the voice answers from now on: spoken unless `text`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(description = "Changes how the voice answers from now on: spoken unless `text`.")]
 pub struct VoiceChooseReplies {
     #[wire(constant = "replies")]
     pub r#type: String,
@@ -73,23 +71,24 @@ pub struct VoiceChooseReplies {
     pub mode: Option<VoiceReplies>,
 }
 
-/// Ends the session.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(description = "Ends the session.")]
 pub struct VoiceEnd {
     #[wire(constant = "end")]
     pub r#type: String,
 }
 
-/// The voice has started: the reader may speak or type.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(description = "The voice has started: the reader may speak or type.")]
 pub struct VoiceConnected {
     #[wire(constant = "connected")]
     pub r#type: String,
 }
 
-/// The reader's words as the voice hears them: pieces as they come, then the whole line with `final`. A
-/// listening window that closes unheard sends an empty final line.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "The reader's words as the voice hears them: pieces as they come, then the whole line with `final`. A listening window that closes unheard sends an empty final line."
+)]
 pub struct VoiceHeard {
     #[wire(constant = "heard")]
     pub r#type: String,
@@ -97,8 +96,8 @@ pub struct VoiceHeard {
     pub r#final: bool,
 }
 
-/// The voice's answer in words: pieces as they come, then the whole line with `final`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(description = "The voice's answer in words: pieces as they come, then the whole line with `final`.")]
 pub struct VoiceAnswer {
     #[wire(constant = "answer")]
     pub r#type: String,
@@ -106,19 +105,22 @@ pub struct VoiceAnswer {
     pub r#final: bool,
 }
 
-/// The voice stopped on its own (`codex_voice_dropped`) or lost its account (`signed_out`); `ended` follows.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "The voice stopped on its own (`codex_voice_dropped`) or lost its account (`signed_out`); `ended` follows."
+)]
 pub struct VoiceDropped {
     #[wire(constant = "dropped")]
     pub r#type: String,
     pub code: String,
-    /// The words to show.
+    #[wire(description = "The words to show.")]
     pub reason: String,
 }
 
-/// The session can't start, as a safe code (such as `sign_in_required`, `codex_voice_off` or
-/// `passage_out_of_reach`) and the words to show. The socket closes after it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "The session can't start, as a safe code (such as `sign_in_required`, `codex_voice_off` or `passage_out_of_reach`) and the words to show. The socket closes after it."
+)]
 pub struct VoiceDenied {
     #[wire(constant = "denied")]
     pub r#type: String,
@@ -126,9 +128,10 @@ pub struct VoiceDenied {
     pub reason: String,
 }
 
-/// The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle` or `time_limit`, after so many
-/// seconds. The socket closes after it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[wire(
+    description = "The session is over: `closed`, `ended`, `stopped`, `dropped`, `idle` or `time_limit`, after so many seconds. The socket closes after it."
+)]
 pub struct VoiceEnded {
     #[wire(constant = "ended")]
     pub r#type: String,
@@ -136,10 +139,8 @@ pub struct VoiceEnded {
     pub seconds: i64,
 }
 
-/// One text message of a tagged union: the variant its `type` names, written as that variant alone.
 macro_rules! voice_union {
     ($description:literal $name:ident { $($tag:literal => $variant:ident($inner:ty)),* $(,)? }) => {
-        #[doc = $description]
         #[derive(Debug, Clone, PartialEq, Serialize)]
         #[serde(untagged)]
         pub enum $name {

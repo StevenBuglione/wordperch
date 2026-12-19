@@ -1,22 +1,15 @@
-//! What library setup asks Kavita (the contract's `installation`, `libraries` and `series`): who the
-//! owner's key belongs to and its installation, the libraries it sees, and a first page of series for the Preview.
-
 use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
 
 use super::{Failure, Kavita, is_text_whitespace, reply, reply_with_header};
 
-/// The installation behind a key (`LibraryInstallation`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Installation {
-    /// Kavita's installation ID, read only with an administrator's key.
     pub install_id: Option<String>,
-    /// The version the account reports, as written (`v0.9.1.4` or `0.9.1.4`).
     pub version: String,
     pub administrator: bool,
 }
 
-/// What the key could see, for setup's Preview (`SetupFound`): library names, the number of series and a few titles.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
     pub libraries: Vec<String>,
@@ -55,15 +48,10 @@ struct Pagination {
     total_items: Option<i32>,
 }
 
-/// The newest series first, as the library's "Recently added" (`Kavita.series` without a filter).
 const NEWEST: &str =
     r#"{"statements":[],"combination":1,"entityType":0,"sortOptions":{"sortField":2,"isAscending":false}}"#;
 
 impl Kavita {
-    /// The account `key` belongs to, checked as a reader's is, and its installation when it is an administrator's.
-    ///
-    /// # Errors
-    /// The library contract's code for what went wrong.
     pub async fn installation(&self, key: &str) -> Result<Installation, Failure> {
         let (account, _) = self.checked_account(key).await?;
         let administrator = account.roles.iter().any(|r| r == "Admin");
@@ -96,10 +84,6 @@ impl Kavita {
         }
     }
 
-    /// The names of the libraries `key` may read, in Kavita's order.
-    ///
-    /// # Errors
-    /// The library contract's code for what went wrong.
     pub async fn library_names(&self, key: &str) -> Result<Vec<String>, Failure> {
         let sent = self
             .http
@@ -111,7 +95,6 @@ impl Kavita {
         Ok(sections.into_iter().map(|s| s.name).collect())
     }
 
-    /// One page of series, newest first: their titles and Kavita's total, when its `Pagination` header gives one.
     async fn newest(&self, key: &str, page: u32, size: u32) -> Result<(Vec<String>, Option<i32>), Failure> {
         let sent = self
             .http
@@ -135,10 +118,6 @@ impl Kavita {
         Ok((rows.into_iter().map(|r| book_title(&r.name)).collect(), total))
     }
 
-    /// What `LibrarySetup.configure` shows the owner: the libraries, then (when there are any) the first six series.
-    ///
-    /// # Errors
-    /// The library contract's code for what went wrong.
     pub async fn found(&self, key: &str) -> Result<Found, Failure> {
         let libraries = self.library_names(key).await?;
         if libraries.is_empty() {
@@ -157,18 +136,14 @@ impl Kavita {
     }
 }
 
-/// Java's `\s`: ASCII whitespace only.
 const fn java_space(b: u8) -> bool {
     matches!(b, b' ' | b'\t' | b'\n' | 0x0B | 0x0C | b'\r')
 }
 
-/// Java's `\w`: ASCII letters, digits and `_`.
 const fn java_word(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
-/// A title as a reader would write it (`bookTitle`): no leading `(1999) `, and `Dune--The Heir` as `Dune: The Heir`.
-/// A title that would be left blank stays as it was.
 #[must_use]
 pub fn book_title(name: &str) -> String {
     let titled = joined(without_year(name));
@@ -179,7 +154,6 @@ pub fn book_title(name: &str) -> String {
     }
 }
 
-/// `^\(\d{4}\)\s+` removed.
 fn without_year(name: &str) -> &str {
     let b = name.as_bytes();
     if b.len() > 6 && b[0] == b'(' && b[1..5].iter().all(u8::is_ascii_digit) && b[5] == b')' && java_space(b[6]) {
@@ -188,7 +162,6 @@ fn without_year(name: &str) -> &str {
     name
 }
 
-/// `(?<=\w)\s*-{2,}\s*(?=\w)` replaced by `: `, leftmost first, each match after the last.
 fn joined(text: &str) -> String {
     let b = text.as_bytes();
     let mut out = String::with_capacity(text.len());
@@ -209,7 +182,6 @@ fn joined(text: &str) -> String {
     out
 }
 
-/// Where `\s*-{2,}\s*` starting at `start` ends, when a word character follows it.
 fn dash_run(b: &[u8], start: usize) -> Option<usize> {
     let skip = |mut j: usize, f: fn(u8) -> bool| {
         while j < b.len() && f(b[j]) {

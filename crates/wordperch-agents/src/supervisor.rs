@@ -1,9 +1,3 @@
-//! The server's egress proxies, one per provider (#176). A proxy starts the first time a
-//! provider's agent needs one ([`EgressSupervisor::url`]); from then on [`EgressSupervisor::check`] looks at each
-//! proxy every 30 seconds: one that stopped, left its two networks or whose policy changed is replaced. A failed
-//! start is retried after a growing pause, up to five minutes. A provider without a policy gets no proxy, so its
-//! agents have no way out. The owner sees counts and refusals (method, host, port, reason), never content.
-
 use std::collections::{BTreeMap, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
@@ -15,7 +9,6 @@ use crate::Error;
 use crate::egress::{self, EgressEvent, EgressPolicy, EgressProxy, PORT};
 use crate::runtime::AgentRuntime;
 
-/// One request the proxy refused, as the owner sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EgressRefusal {
     pub time: Option<String>,
@@ -25,7 +18,6 @@ pub struct EgressRefusal {
     pub reason: Option<String>,
 }
 
-/// `Stopped`: no agent has needed it yet. `Restarting`: it stopped and the server is starting it again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EgressStatus {
     Stopped,
@@ -34,25 +26,21 @@ pub enum EgressStatus {
     Failed,
 }
 
-/// One provider's proxy as the owner sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EgressState {
     pub provider: String,
     pub status: EgressStatus,
     pub hosts: Vec<String>,
     pub open_web: bool,
-    /// When the running proxy started, or when the last start failed.
     pub since: Option<SystemTime>,
     pub restarts: i64,
     pub problem: Option<String>,
     pub admitted: i64,
     pub refused: i64,
-    /// Most recent first.
     pub refusals: Vec<EgressRefusal>,
 }
 
 impl EgressState {
-    /// A provider whose proxy no agent has asked for.
     pub fn stopped(provider: &str, planned: Option<&EgressPolicy>) -> Self {
         Self {
             provider: provider.to_owned(),
@@ -70,9 +58,7 @@ impl EgressState {
 }
 
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
-/// Builds (or returns the built) proxy image.
 pub type ImageFn = Arc<dyn Fn() -> BoxFuture<Result<String, Error>> + Send + Sync>;
-/// The policy for one provider: its declared hosts and the owner's open web choice, or none.
 pub type PolicyFn = Arc<dyn Fn(&str) -> Option<EgressPolicy> + Send + Sync>;
 pub type Clock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
 
@@ -116,7 +102,6 @@ impl std::fmt::Debug for EgressSupervisor {
     }
 }
 
-/// The pause after `failures` failed starts: 1, 2, 4 … seconds, at most five minutes.
 pub fn pause(failures: u32) -> Duration {
     Duration::from_secs(300u64.min(1u64 << failures.saturating_sub(1).min(9)))
 }
@@ -154,7 +139,6 @@ impl EgressSupervisor {
         }))
     }
 
-    /// The proxy's address for `provider`'s agents. Starts the proxy, or replaces one that is not healthy.
     pub async fn url(&self, provider: &str) -> Result<String, Error> {
         let entry = self.entry(provider);
         let mut slot = entry.slot.lock().await;
@@ -169,7 +153,6 @@ impl EgressSupervisor {
         }
     }
 
-    /// Looks at every proxy started so far and replaces any that stopped, left its networks or changed policy.
     pub async fn check(&self) {
         let entries: Vec<(String, Arc<Entry>)> = {
             let slots = self.slots.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -181,7 +164,6 @@ impl EgressSupervisor {
         }
     }
 
-    /// Every provider whose proxy has been asked for, plus any in `known` that has not, as stopped.
     pub async fn states(&self, known: &[String]) -> Vec<EgressState> {
         let mut providers: Vec<String> = known.to_vec();
         let started: Vec<(String, Arc<Entry>)> = {
@@ -222,7 +204,6 @@ impl EgressSupervisor {
         states
     }
 
-    /// Health checks every `every`, on the runtime this is called from.
     pub fn start(self: &Arc<Self>, every: Duration) {
         let mut health = self.health.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if health.is_some() || self.closed.load(Ordering::SeqCst) {
@@ -238,7 +219,6 @@ impl EgressSupervisor {
         }));
     }
 
-    /// Stops the checks and every proxy.
     pub async fn close(&self) {
         self.closed.store(true, Ordering::SeqCst);
         if let Some(health) = self
@@ -329,7 +309,6 @@ impl EgressSupervisor {
         egress::start(&self.runtime, provider, &image, policy, listener).await
     }
 
-    /// Why a running proxy is not healthy, or `None`.
     async fn health(&self, proxy: &EgressProxy) -> Option<String> {
         if !proxy.running() {
             return Some("The proxy stopped".into());
@@ -337,7 +316,6 @@ impl EgressSupervisor {
         let addresses = match self.runtime.addresses(proxy.container()).await {
             Ok(addresses) => addresses,
             Err(failure) => {
-                // Docker answers 404 for a removed container; Podman, while still removing it, 500 "no such container".
                 let message = failure.message();
                 return Some(
                     if message.contains("returned 404") || message.contains("no such container") {
@@ -351,7 +329,6 @@ impl EgressSupervisor {
         let Ok(internal) = self.runtime.internal_network(&proxy.provider).await else {
             return Some("The container engine did not answer".into());
         };
-        // A stopped container keeps its networks but loses its addresses, before its output ends.
         if !addresses.is_empty() && addresses.values().all(|a| a.trim().is_empty()) {
             return Some("The proxy stopped".into());
         }

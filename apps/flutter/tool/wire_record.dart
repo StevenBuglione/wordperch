@@ -3,8 +3,6 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-/// An HTTP client that appends each JSON reply, and each line of a JSON-lines reply, to WORDPERCH_WIRE_LOG
-/// (when set) for tool/wire_check.dart.
 class WireRecorder extends http.BaseClient {
   WireRecorder(this._inner) : _log = Platform.environment['WORDPERCH_WIRE_LOG'];
   final http.Client _inner;

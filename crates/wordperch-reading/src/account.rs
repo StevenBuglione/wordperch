@@ -1,6 +1,3 @@
-//! What the server keeps for a reader on every device: their settings, what they have here for Settings, Your data, and
-//! what the server's AI read for them.
-
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -14,8 +11,6 @@ const QUIET: &[&str] = &["off", "21-7", "22-7", "23-8"];
 const REMINDER: &[&str] = &["off", "19:00", "20:00", "21:00", "22:00"];
 const LANGUAGES: &[&str] = &["device", "en", "es", "en-XA"];
 
-/// Every setting the server keeps for a reader, its default and the values it accepts, in the order of the reply's
-/// keys.
 pub const DEFAULTS: &[(&str, &str, &[&str])] = &[
     ("notify.newBooks", "inbox", ROUTES),
     ("notify.xray", "inbox", ROUTES),
@@ -28,7 +23,6 @@ pub const DEFAULTS: &[(&str, &str, &[&str])] = &[
     ("library.missingVolumes", "show", &["show", "hide"]),
 ];
 
-/// `ReaderPreferences`: each named setting's value, defaults filled in.
 #[derive(Debug, Clone, Serialize)]
 pub struct Preferences {
     pub values: Map<String, Value>,
@@ -40,14 +34,12 @@ impl Preferences {
     }
 }
 
-/// `ReaderPreferencesChange`: settings to change, in the order the request names them.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Change {
     pub values: Values,
 }
 
-/// A JSON object of strings, in its order; a key named twice keeps its first place and its last value.
 #[derive(Debug, Clone)]
 pub struct Values(pub Vec<(String, String)>);
 
@@ -112,7 +104,6 @@ fn keep_days(db: &Connection, principal: &str) -> rusqlite::Result<i64> {
     Ok(preferences(db, principal)?.value("ask.keepDays").parse().unwrap_or(90))
 }
 
-/// Removes questions older than the reader keeps them; 0 keeps them until the reader clears them.
 pub fn prune(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<()> {
     let days = keep_days(db, principal)?;
     if days == 0 {
@@ -125,7 +116,6 @@ pub fn prune(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<()>
     Ok(())
 }
 
-/// `ReaderData`: what the server keeps for a reader, for Settings, Your data.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Data {
@@ -141,7 +131,6 @@ fn count(db: &Connection, sql: &str, principal: &str) -> rusqlite::Result<i64> {
     Ok(db.query_row(sql, [principal], |r| r.get(0)).optional()?.unwrap_or(0))
 }
 
-/// The books a reader has started here or in Kavita, by WordPerch book ID.
 fn started_books(db: &Connection, principal: &str) -> rusqlite::Result<usize> {
     let mut books: HashSet<String> = db
         .prepare(
@@ -196,13 +185,10 @@ pub fn data(db: &Connection, principal: &str) -> rusqlite::Result<Data> {
     })
 }
 
-/// A Kavita time in epoch seconds: an ISO instant, else a local date and time read as UTC, else 0
-/// ([`wordperch_domain::reading::kavita::kavita_time`]).
 pub fn kavita_time(value: &str) -> i64 {
     wordperch_domain::reading::kavita::kavita_time(Some(value))
 }
 
-/// One time the server's AI read part of a book for this reader, and why (`AiReadEntry`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiRead {
@@ -214,7 +200,6 @@ pub struct AiRead {
     pub why: String,
 }
 
-/// `AiReadLog`.
 #[derive(Debug, Clone, Serialize)]
 pub struct AiLog {
     pub entries: Vec<AiRead>,
@@ -227,7 +212,6 @@ fn title_of(db: &Connection, book: Option<&str>) -> rusqlite::Result<String> {
     }
 }
 
-/// What X-Ray and Ask read for this reader, newest first.
 pub fn ai_log(db: &Connection, principal: &str) -> rusqlite::Result<AiLog> {
     const LIMIT: i64 = 200;
     let asks: Vec<(Option<String>, String, Option<i64>, i64)> = db

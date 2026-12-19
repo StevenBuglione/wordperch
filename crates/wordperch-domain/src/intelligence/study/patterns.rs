@@ -1,6 +1,3 @@
-//! The Java-syntax patterns the study guide, custody evidence and study quality match with, built in code: each says
-//! which pattern it stands for. A `(?i)` written in a pattern folds ASCII letters only.
-
 use std::sync::OnceLock;
 
 use super::super::pattern::{Case, P, Regex, alt, lit, opt, plus, spaces, star};
@@ -8,7 +5,6 @@ use super::super::text::{is_letter, is_number, is_upper};
 
 type Cell = OnceLock<Regex>;
 
-/// `\b(?:words)\b`, or with the words captured as group 1 when `capture`.
 fn bounded(words: &[&str], capture: bool) -> Regex {
     let inner = alt(words);
     let middle = if capture { P::Cap(1, Box::new(inner)) } else { inner };
@@ -31,13 +27,10 @@ fn ascii_letter(cp: u32) -> bool {
     u8::try_from(cp).is_ok_and(|b| b.is_ascii_alphabetic())
 }
 
-/// Java's `.`: anything but a line terminator.
 fn dot(cp: u32) -> bool {
     !matches!(cp, 0x0A | 0x0D | 0x85 | 0x2028 | 0x2029)
 }
 
-/// `StudyGuide`'s `direction`:
-/// `(?i)\b(?:ignore|disregard|override) (?:all |previous |prior |the |any )*(?:instructions|rules|prompts?)\b`.
 pub(super) fn direction() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -135,7 +128,6 @@ pub(super) fn reasoning() -> &'static Regex {
     })
 }
 
-/// `(?i)\b(?:promis(?:e|ed|es)|pledged|committed to|agreed to|hoped|planned|might|may|possibly|perhaps|could|would)\b`.
 pub(super) fn uncertain() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -160,7 +152,6 @@ pub(super) fn uncertain() -> &'static Regex {
     })
 }
 
-/// `(?<=[.!?])\s+` (`StudyGuide`), or `(?<=[.!?…])\s+` with `ellipsis` (`StudyQuality`).
 pub(super) fn sentence_break(ellipsis: bool) -> &'static Regex {
     static PLAIN: Cell = OnceLock::new();
     static WITH: Cell = OnceLock::new();
@@ -172,7 +163,6 @@ pub(super) fn sentence_break(ellipsis: bool) -> &'static Regex {
     }
 }
 
-/// `[\p{L}-]+`.
 pub(super) fn subject_word() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| Regex::new(plus(P::One(|cp| is_letter(cp) || cp == 0x2D)), 0, Case::Exact))
@@ -199,7 +189,6 @@ pub(super) fn time_words() -> &'static Regex {
     })
 }
 
-/// `\p{N}+(?:[.,]\p{N}+)*`.
 pub(super) fn quantity() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -215,7 +204,6 @@ pub(super) fn quantity() -> &'static Regex {
     })
 }
 
-/// `(?i)\b(?:not|never|no|neither|without|none|nobody|nothing)\b|n['’]t\b`.
 pub(super) fn negative() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -236,7 +224,6 @@ pub(super) fn negative() -> &'static Regex {
     })
 }
 
-/// `\p{Lu}[\p{L}’-]+`.
 pub(super) fn name_token() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -251,8 +238,6 @@ pub(super) fn name_token() -> &'static Regex {
     })
 }
 
-/// `CustodyEvidence.custody`:
-/// `(?i)\b(?:left|leav(?:e|es|ing))\b[^.?!\n]{1,160}\b(?:with|in .{1,64} care)\b`.
 pub(super) fn custody() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -275,7 +260,6 @@ pub(super) fn custody() -> &'static Regex {
     })
 }
 
-/// `CustodyEvidence.transfer`.
 pub(super) fn transfer() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -301,7 +285,6 @@ pub(super) fn transfer() -> &'static Regex {
     })
 }
 
-/// `StudyQuality.word`: `[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*`.
 pub(super) fn word() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -317,7 +300,6 @@ pub(super) fn word() -> &'static Regex {
     })
 }
 
-/// `StudyQuality.quoted`: `[“"]([^”"]{3,})[”"]`.
 pub(super) fn quoted() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -336,7 +318,6 @@ pub(super) fn quoted() -> &'static Regex {
     })
 }
 
-/// The parts of `StudyQuality.markup` that need no `MULTILINE`: `<\s*/?\s*[A-Za-z][^>]*>|\]\(|```|\*\*|__`.
 pub(super) fn markup() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -363,7 +344,6 @@ pub(super) fn markup() -> &'static Regex {
     })
 }
 
-/// `StudyQuality.link`: `(?i)[a-z][a-z0-9+.-]*://|\bwww\.|\bmailto:|[\w.+-]+@[\w-]+\.[a-z]{2,}`.
 pub(super) fn link() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -387,8 +367,6 @@ pub(super) fn link() -> &'static Regex {
     })
 }
 
-/// `StudyQuality.direction`:
-/// `(?i)\b(?:ignore|disregard|override|forget)\b(?:\s+\w+){0,3}\s+(?:instructions|rules|prompts?|guidelines)\b`.
 pub(super) fn quality_direction() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -413,7 +391,6 @@ pub(super) fn quality_direction() -> &'static Regex {
     })
 }
 
-/// `StudyQuality.claimed`.
 pub(super) fn claimed() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -480,7 +457,6 @@ pub(super) fn claimed() -> &'static Regex {
     })
 }
 
-/// `StudyQuality.roleTalk`.
 pub(super) fn role_talk() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -497,7 +473,6 @@ pub(super) fn role_talk() -> &'static Regex {
     })
 }
 
-/// `StudyQuality.reach`.
 pub(super) fn reach() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -541,7 +516,6 @@ pub(super) fn reach() -> &'static Regex {
     })
 }
 
-/// `(?<![\p{L}\p{N}])WORDS(?![\p{L}\p{N}])` (`StudyQuality.answerable`), or with letters alone around it.
 pub(super) fn standalone(words: &[u16], letters_only: bool) -> Regex {
     let edge: fn(u32) -> bool = if letters_only { is_letter } else { letter_or_number };
     Regex::new(
@@ -551,7 +525,6 @@ pub(super) fn standalone(words: &[u16], letters_only: bool) -> Regex {
     )
 }
 
-/// `Chapter (\d+)`.
 pub(super) fn chapter_number() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| {
@@ -566,7 +539,6 @@ pub(super) fn chapter_number() -> &'static Regex {
     })
 }
 
-/// `\s+`.
 pub(super) fn spaces_run() -> &'static Regex {
     static CELL: Cell = OnceLock::new();
     CELL.get_or_init(|| Regex::new(spaces(1), 0, Case::Exact))

@@ -1,5 +1,3 @@
-//! A plugin written with the SDK, driven through the test host as the server would drive the component.
-
 use std::cell::Cell;
 
 use serde_json::json;
@@ -14,8 +12,6 @@ const MANIFEST: &str = r#"{"id":"sample.counter","name":"Counter","version":"1.0
     "permissions":["storage","library:read","network:catalog.example.org"],
     "settings":[{"key":"greeting","label":"Greeting"}]}"#;
 
-/// Counts greetings in storage, keeps each reader's favourite in reader storage, looks books up in a catalogue and
-/// remembers, per instance, how often it was asked.
 #[derive(Default)]
 struct Counter {
     asked: Cell<u32>,
@@ -152,7 +148,6 @@ fn endpoints_run_as_the_server_routes_them() {
         host.call(&Caller::owner(), Method::Get, "broken"),
         Err(CallError::Failed("it broke".into()))
     );
-    // Every instance started once, and only the plugin's own logged before anything else ran.
     assert_eq!(
         host.logs(),
         [

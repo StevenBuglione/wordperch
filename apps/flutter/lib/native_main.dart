@@ -4,14 +4,18 @@ import 'native/account_preview.dart';
 import 'native/background_inbox.dart';
 import 'data/reading_settings.dart';
 import 'reader/device_style.dart';
+
 import 'package:flutter_localizations/flutter_localizations.dart';
+
 import 'native/server_field.dart';
 import 'reader/i18n/language.dart';
 import 'reader/server_step.dart';
 import 'reader/television.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+
 import 'data/api.dart';
 import 'data/native_session.dart';
 import 'kit.dart';
@@ -116,8 +120,6 @@ class _NativeReader extends State<NativeReader> {
         waiting = link;
         return;
       }
-      // Manual reconnection must not restore the previous reader's offline
-      // identity. Keep their book files and queued work under the original key.
       if (platformStore() case final store?) await rememberOwner(store, null);
       await installations.remember(address);
       if (!mounted) return;

@@ -1,8 +1,3 @@
-//! The HTTP status for each failure code.
-//!
-//! A code missing here answers 401.
-
-/// The status for `code`, or `None` for a code nobody mapped (answered 401).
 #[expect(clippy::too_many_lines, reason = "one arm per status, one table")]
 pub(crate) fn failure_status(code: &str) -> Option<u16> {
     Some(match code {

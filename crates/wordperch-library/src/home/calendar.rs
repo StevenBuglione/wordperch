@@ -1,11 +1,5 @@
-//! Home's calendar (#99): US holidays and seasons, and the dates the owner adds, each with the library words that match
-//! it. A holiday ramps up: it shows from the start of its window, leads Home's themed rows from its peak, and is gone
-//! the day after. A season has no peak. Nothing here reads a book: a theme matches only what the library already says
-//! about a book (its genres and tags) or a tag the household model once chose.
-
 use super::date::Date;
 
-/// When a theme shows: from `from` to `to`, leading the themed rows from `peak` when it has one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Window {
     pub from: Date,
@@ -23,7 +17,6 @@ impl Window {
     }
 }
 
-/// A theme in the calendar, with its "Why this row" line and one of the design tokens' theme accents.
 #[derive(Debug)]
 pub struct Theme {
     pub id: &'static str,
@@ -33,7 +26,6 @@ pub struct Theme {
     pub accent: &'static str,
 }
 
-/// A date the owner added, such as a book club meeting: it shows and leads for its whole window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OwnerDate {
     pub id: String,
@@ -43,7 +35,6 @@ pub struct OwnerDate {
     pub words: Vec<String>,
 }
 
-/// A theme on a given day. `tag` is the model's tag for it; an owner's date has none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Active {
     pub id: String,
@@ -166,12 +157,10 @@ const fn theme(
 
 fn thanksgiving(year: i64) -> Date {
     let first = Date::of(year, 11, 1);
-    // `dayOfWeekInMonth(4, THURSDAY)`: the first Thursday on or after the 1st, three weeks on.
     first.after((4 - first.day_of_week()).rem_euclid(7) + 21)
 }
 
 impl Theme {
-    /// The theme's window in `year`.
     pub fn window(&self, y: i64) -> Window {
         let md = Date::of;
         let (from, peak, to) = match self.id {
@@ -189,7 +178,6 @@ impl Theme {
         Window { from, peak, to }
     }
 
-    /// The "Why this row" line for the theme in `window`.
     pub fn why(&self, window: &Window) -> String {
         match self.id {
             "halloween" => "Halloween is on October 31".into(),
@@ -210,7 +198,6 @@ impl Theme {
     }
 }
 
-/// `theme`'s window that covers `day`, if any: this year's, or one that began last year and crosses New Year.
 pub fn window(theme: &Theme, day: Date) -> Option<Window> {
     let y = day.year();
     [y, y - 1, y + 1]
@@ -219,7 +206,6 @@ pub fn window(theme: &Theme, day: Date) -> Option<Window> {
         .find(|w| w.covers(day))
 }
 
-/// The next window of `theme` that ends on or after `day`, for the owner's list.
 pub fn upcoming(theme: &Theme, day: Date) -> Window {
     let y = day.year();
     [y - 1, y, y + 1]
@@ -229,7 +215,6 @@ pub fn upcoming(theme: &Theme, day: Date) -> Window {
         .unwrap_or_else(|| theme.window(y + 1))
 }
 
-/// Every theme showing on `day`, holidays and the owner's dates first, without the ones the owner turned `off`.
 pub fn active(day: Date, owner: &[OwnerDate], off: &[String]) -> Vec<Active> {
     let mut out: Vec<Active> = owner
         .iter()
@@ -274,7 +259,6 @@ pub fn active(day: Date, owner: &[OwnerDate], off: &[String]) -> Vec<Active> {
     out
 }
 
-/// A theme the owner pinned shows every day, whether or not it is in season.
 pub fn pinned(id: &str, day: Date, owner: &[OwnerDate]) -> Option<Active> {
     const PINNED: &str = "Pinned by your server's owner";
     if let Some(d) = owner.iter().find(|d| d.id == id) {
@@ -307,8 +291,6 @@ pub fn pinned(id: &str, day: Date, owner: &[OwnerDate]) -> Option<Active> {
     })
 }
 
-/// `normal`: lower case, runs of anything but `a` to `z` as one space, a plural `s` off words of four letters or
-/// more, with a space at each end.
 fn normal(text: &str) -> String {
     let lower = text.to_lowercase();
     let mut words: Vec<String> = Vec::new();
@@ -336,8 +318,6 @@ fn normal(text: &str) -> String {
     format!(" {} ", words.join(" "))
 }
 
-/// Whether a book with these library `labels` (genres and tags) and `model_tags` belongs to a theme: a whole word or
-/// phrase of `words` in a label, so "Winter" and "Snow Stories" match winter, and "Fallout" matches nothing.
 pub fn matches(words: &[String], tag: Option<&str>, labels: &[String], model_tags: &[String]) -> bool {
     if tag.is_some_and(|t| model_tags.iter().any(|m| m == t)) {
         return true;

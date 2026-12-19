@@ -1,5 +1,3 @@
-//! Pairing a TV and its sessions.
-
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::Serialize;
 use wordperch_crypto::tokens::verifier;
@@ -7,14 +5,10 @@ use wordperch_crypto::tokens::verifier;
 use crate::permissions::ReaderPermissions;
 use crate::{Error, Result, secret_token};
 
-/// How long a pairing code lasts.
 const PAIRING_SECONDS: i64 = 600;
-/// How long a TV may repeat its exchange after its answer was lost, and get the same device back.
 const REPLAY_SECONDS: i64 = 120;
-/// A paired TV's session: thirty days from the exchange, never renewed.
 pub const SESSION_SECONDS: i64 = 30 * 24 * 3600;
 
-/// `POST /pairings`' answer.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Code {
@@ -24,7 +18,6 @@ pub struct Code {
     pub expires_at: i64,
 }
 
-/// A pairing a reader's phone is about to approve.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Candidate {
@@ -33,7 +26,6 @@ pub struct Candidate {
     pub expires_at: i64,
 }
 
-/// A paired TV. `permissions` is only filled in on the TV's own view of itself, and is written as `null` otherwise.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Device {
@@ -47,7 +39,6 @@ fn failure(code: &'static str) -> Error {
     Error::Failure(code)
 }
 
-/// A new pairing for a TV called `name`.
 pub fn create(db: &Transaction<'_>, name: &str, now: i64) -> Result<Code> {
     prune(db, now)?;
     let pending: i64 = db.query_row("SELECT count(*) FROM display_pairing", [], |row| row.get(0))?;
@@ -80,7 +71,6 @@ pub fn create(db: &Transaction<'_>, name: &str, now: i64) -> Result<Code> {
     Err(failure("display_pairing_limit"))
 }
 
-/// The unapproved pairing a code names.
 pub fn inspect(db: &Connection, code: &str, now: i64) -> Result<Candidate> {
     db.query_row(
         "SELECT id,name,expires_at FROM display_pairing WHERE code_digest=? AND expires_at>? AND principal_id IS NULL",
@@ -97,7 +87,6 @@ pub fn inspect(db: &Connection, code: &str, now: i64) -> Result<Candidate> {
     .ok_or(failure("display_pairing_invalid"))
 }
 
-/// The reader `user` approves pairing `id`, which `code` must name.
 pub fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, now: i64) -> Result<()> {
     if inspect(db, code, now)?.id != id {
         return Err(failure("display_pairing_invalid"));
@@ -109,7 +98,6 @@ pub fn approve(db: &Transaction<'_>, user: &str, id: &str, code: &str, now: i64)
     Ok(())
 }
 
-/// A TV approved from an identity-provider sign-in ends when that sign-in does.
 pub fn record_provider_sign_in(db: &Transaction<'_>, reader_token: &str, pairing: &str) -> Result<()> {
     db.execute(
         "INSERT INTO oidc_sign_in_display(device_id,sign_in)
@@ -120,8 +108,6 @@ pub fn record_provider_sign_in(db: &Transaction<'_>, reader_token: &str, pairing
     Ok(())
 }
 
-/// The TV exchanges its proof for a session once its pairing is approved. Repeating it soon after gives a new token
-/// for the same device.
 pub fn redeem(db: &Transaction<'_>, id: &str, proof: &str, now: i64) -> Result<(Device, String)> {
     let row = db
         .query_row(
@@ -171,7 +157,6 @@ pub fn redeem(db: &Transaction<'_>, id: &str, proof: &str, now: i64) -> Result<(
     Ok((device, token))
 }
 
-/// The TV drops its unapproved code.
 pub fn cancel(db: &Transaction<'_>, id: &str, proof: &str) -> Result<()> {
     db.execute(
         "DELETE FROM display_pairing WHERE id=? AND proof_digest=? AND principal_id IS NULL",
@@ -180,7 +165,6 @@ pub fn cancel(db: &Transaction<'_>, id: &str, proof: &str) -> Result<()> {
     Ok(())
 }
 
-/// The reader's paired TVs, newest session first.
 pub fn list(db: &Connection, user: &str, now: i64) -> Result<Vec<Device>> {
     let mut query =
         db.prepare("SELECT id,name,expires_at FROM display_device WHERE principal_id=? AND expires_at>? ORDER BY expires_at DESC,id")?;
@@ -195,7 +179,6 @@ pub fn list(db: &Connection, user: &str, now: i64) -> Result<Vec<Device>> {
     Ok(rows.collect::<std::result::Result<_, _>>()?)
 }
 
-/// The reader removes one of their TVs.
 pub fn revoke(db: &Transaction<'_>, user: &str, id: &str) -> Result<()> {
     if db.execute(
         "DELETE FROM display_device WHERE principal_id=? AND id=?",
@@ -208,7 +191,6 @@ pub fn revoke(db: &Transaction<'_>, user: &str, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// The TV's view of itself, with its reader's permissions.
 pub fn current(db: &Connection, token: &str, now: i64) -> Result<Device> {
     let digest = verifier(token);
     let mut device = db
@@ -239,7 +221,6 @@ pub fn current(db: &Connection, token: &str, now: i64) -> Result<Device> {
     Ok(device)
 }
 
-/// The TV signs out.
 pub fn sign_out(db: &Transaction<'_>, token: &str) -> Result<()> {
     let digest = verifier(token);
     db.execute(

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -13,6 +14,7 @@ import 'package:wordperch_playground/reader/ask_controller.dart';
 import 'package:wordperch_playground/reader/chat/transcript.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/presets.dart';
+
 import 'library_test.dart' show click;
 import 'reader_chats_test.dart' show saved;
 
@@ -69,18 +71,17 @@ void main() {
       final parts = utf8.encode(
         'bad frame\n\n{"type":"text","delta":"É 🌊"}\n{"type":"ping"}',
       );
-      final lines = await splitLines(
-        Stream.fromIterable(parts.map((v) => [v])),
-      ).map(utf8.decode).toList();
+      final lines = await splitLines(Stream.fromIterable(parts.map((v) => [v])))
+          .map(utf8.decode)
+          .toList();
       expect(lines, [
         'bad frame',
         '{"type":"text","delta":"É 🌊"}',
         '{"type":"ping"}',
       ]);
       await expectLater(
-        splitLines(
-          Stream.value(List.filled(1024 * 1024 + 1, 98)),
-        ).drain<void>(),
+        splitLines(Stream.value(List.filled(1024 * 1024 + 1, 98)))
+            .drain<void>(),
         throwsA(isA<ApiFailure>()),
       );
     },
@@ -204,7 +205,6 @@ void main() {
       final actions = <String>[];
       void emit(Json event) =>
           events.add(utf8.encode('${jsonEncode(event)}\n'));
-      // Lines the contract doesn't describe are skipped, not a lost connection.
       events.add(utf8.encode('bad frame\n{"type":"surprise"}\n'));
       emit({
         'type': 'snapshot',

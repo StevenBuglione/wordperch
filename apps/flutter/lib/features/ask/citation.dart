@@ -6,8 +6,6 @@ import '../../kit.dart';
 import '../../presets.dart';
 import 'conversations.dart';
 
-/// Reading an excerpt is temporary. It never starts playback, changes books
-/// or writes the cited chapter into the reading list.
 class Citation {
   const Citation(
     this.book,

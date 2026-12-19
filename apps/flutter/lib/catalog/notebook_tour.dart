@@ -9,8 +9,6 @@ import '../features/notebook/references.dart';
 import '../features/notebook/evidence_grid.dart';
 import 'ask_tour.dart';
 
-/// Seeking a stop creates the same local document and review session as the
-/// controls. A shared display may show only the standard fictional card.
 void seekNotebook(int i, AppNavigation nav, {required bool couch}) {
   final data = nav.data;
   if (i == 24 || i == 25 || i == 26 || i == 31) {

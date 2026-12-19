@@ -1,10 +1,3 @@
-//! #8: a synthetic household library is written the way
-//! readers would have built it up, each piece on the first schema that could hold it, then carried through every
-//! later migration one at a time by `migrate`. After each step, everything a reader made must read back the same,
-//! and the schema must be the recorded one for that step (`tests/fixtures/store/schema.json`).
-//!
-//! Restoring a snapshot at the newest schema keeps it all too, less what a restore drops (M10 slice S2a, with
-//! `backup restore`); an older build refusing a newer snapshot is in `tests/snapshot.rs`.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -37,7 +30,6 @@ fn number(version: &wordperch_store::SchemaVersion) -> u64 {
     version.as_str().parse().unwrap()
 }
 
-/// Start at V1 and take each migration on its own, writing the reader's history as the schema allows it.
 fn walk() -> Walk {
     let dir = tempfile::tempdir().unwrap();
     let (state, assets) = (dir.path().join("state"), dir.path().join("assets"));
@@ -92,7 +84,6 @@ fn walk() -> Walk {
     }
 }
 
-/// #182: a new table either joins the walk or says why it holds nothing a reader or the owner keeps.
 #[test]
 fn every_table_is_checked_or_says_why_not() {
     let dir = tempfile::tempdir().unwrap();
@@ -131,7 +122,6 @@ fn every_table_is_checked_or_says_why_not() {
 fn every_migration_keeps_what_readers_made() {
     let walk = walk();
     let some = |values: &[&str]| vec![values.iter().map(|v| Some((*v).to_owned())).collect::<Vec<_>>()];
-    // The finish recorded by V43 came from Bob's earlier mark, and the flashcard got its review from V50's trigger.
     assert_eq!(
         walk.facts["finished books"],
         some(&["bob", "harbor", "1700000401", "mark"])
@@ -140,7 +130,6 @@ fn every_migration_keeps_what_readers_made() {
         walk.facts["card reviews"],
         some(&["alice", "card-1", "1", "2", "2", "1700086400"])
     );
-    // The server opens the walked database without further changes: nothing to apply, the installation row kept.
     let migrated = migrate(&walk.state, &walk.assets).unwrap();
     assert_eq!(migrated.applied, 0);
     let db = Connection::open(walk.state.join(DATABASE_FILE)).unwrap();
@@ -196,7 +185,6 @@ fn restore_at_the_newest_schema_keeps_what_readers_made() {
     migrate(&restored, &root.join("restored-assets")).unwrap();
     let db = Connection::open(restored.join(DATABASE_FILE)).unwrap();
     assert_eq!(readers::read(&db, walk.newest), walk.facts);
-    // What restore deliberately drops: sign-ins, queued grades, and the review rows' IDs.
     assert_eq!(
         readers::rows(
             &db,

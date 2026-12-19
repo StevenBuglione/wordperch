@@ -4,12 +4,9 @@ import '../presets.dart';
 import '../books.dart';
 import '../features/ask/conversations.dart';
 
-/// Seeking rebuilds the requested checkpoint with the same turns as the manual
-/// controls. Never simulate a click on behalf of the reader or touch a provider.
 void seekAsk(int i, AppNavigation nav) {
   final s = nav.data;
   final chats = nav.messages!;
-  // The frozen Chats sample starts with the first conversation pinned.
   chats.current.pinned = true;
   final page = switch (i) {
     4 || 15 => Destination.page,

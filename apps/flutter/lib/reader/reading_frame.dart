@@ -1,16 +1,16 @@
 import 'artwork.dart';
 import 'focus/remote.dart';
 import 'focus/frame.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../data/catalog.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
 
-/// Keyboard commands are scoped to the active reading surface. Modal sheets
-/// and the in-book conversation have their own focus and back handling.
 class ReadingFrame extends StatelessWidget {
   const ReadingFrame(
     this.r,

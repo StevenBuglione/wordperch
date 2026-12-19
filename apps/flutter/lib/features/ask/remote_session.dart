@@ -1,4 +1,3 @@
-/// Simulates the phone boundary. Only the exact previewed question can cross it.
 class RemoteSession {
   String _draft = '';
   String? _preview;

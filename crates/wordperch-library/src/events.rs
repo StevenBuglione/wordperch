@@ -1,24 +1,13 @@
-//! Readers' automation events the library raises, for one reader or for all. The automations runner delivers them; this
-//! only records them.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, Result};
 
-/// A book a library listed for the first time (`ReaderEvents.BOOK_ADDED`).
 pub const BOOK_ADDED: &str = "book.added";
-/// A reader completed a chapter (`ReaderEvents.CHAPTER_COMPLETED`).
 pub const CHAPTER_COMPLETED: &str = "chapter.completed";
-/// A reader marked a book finished (`ReaderEvents.BOOK_FINISHED`).
 pub const BOOK_FINISHED: &str = "book.finished";
-/// A reader kept a highlight with no words of their own (`ReaderEvents.HIGHLIGHT_CREATED`).
 pub const HIGHLIGHT_CREATED: &str = "highlight.created";
-/// A reader kept a note (`ReaderEvents.NOTE_CREATED`).
 pub const NOTE_CREATED: &str = "note.created";
-/// The events that carry a reader's own text, held back for a book they keep private (`Automations.TEXT_EVENTS`).
 const TEXT_EVENTS: [&str; 2] = [HIGHLIGHT_CREATED, NOTE_CREATED];
 
-/// Records `kind` about `book` for every reader with an automation that takes it, for events that are no one
-/// reader's own. `kind` is never one of the text events, so no reader's privacy setting holds it back.
 pub fn emit_to_all(db: &Connection, kind: &str, subject: &str, book: &str, now: i64) -> Result<()> {
     let readers: Vec<String> = db
         .prepare("SELECT DISTINCT principal_id FROM automation WHERE events LIKE ?")?
@@ -30,9 +19,6 @@ pub fn emit_to_all(db: &Connection, kind: &str, subject: &str, book: &str, now: 
     Ok(())
 }
 
-/// Records that `principal` did `kind` to `book`, once per `subject`, for each of their automations that takes it.
-/// `data` is the event's JSON object as it is stored. A text event about a book the reader keeps private records
-/// nothing.
 pub fn emit(
     db: &Connection,
     principal: &str,
@@ -80,7 +66,6 @@ pub fn emit(
             now
         ],
     )? == 1;
-    // An event that already happened is not sent again, even to an automation made since.
     if !inserted {
         return Ok(());
     }
@@ -94,7 +79,6 @@ pub fn emit(
     Ok(())
 }
 
-/// A JSON primitive's content: a string's text, any other primitive's JSON text, nothing for `null` or a structure.
 fn primitive(value: &serde_json::Value) -> Option<String> {
     match value {
         serde_json::Value::String(s) => Some(s.clone()),
@@ -105,7 +89,6 @@ fn primitive(value: &serde_json::Value) -> Option<String> {
     }
 }
 
-/// Whether the reader keeps `book` private from the AI and automations (`Intelligence.privacy(...).private`).
 pub fn private_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<bool> {
     Ok(db
         .query_row(

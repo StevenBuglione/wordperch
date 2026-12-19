@@ -1,28 +1,3 @@
-//! A JSON request body read in the WordPerch API's JSON dialect: strict (unknown keys refused), into the serde type
-//! that describes the body.
-//!
-//! The dialect is not standard JSON, and a body it reads where `serde_json` wouldn't (or refuses where `serde_json`
-//! wouldn't) must get the API's answer. The differences this module keeps:
-//!
-//! - **Numbers** for `Int`, `Long`, `Short` and `Byte` may be quoted (`"12"`), have leading zeros (`007`) or a
-//!   whole exponent (`1e2`); `1.0` is refused. `Double` and `Float` read a quoted or unquoted run with Java's
-//!   `Double.parseDouble` (`0x1p3`, `1d`, `" 1.5 "`), and refuse anything not finite.
-//! - **Booleans** may be quoted and in any case (`"TRUE"`).
-//! - **Strings** must be quoted, may hold raw control characters, and a `\u` escape may leave half a surrogate pair,
-//!   which is written out as `?`.
-//! - **Objects** read as a class need no commas between members, and a member named twice keeps its last value;
-//!   as a map, they need commas. Neither takes a leading or trailing comma, and arrays take neither either.
-//! - **Anything** (`JsonElement`, here only through [`Literal`]) is read by the tree reader, where an unquoted run
-//!   (`hello`) is a literal and an array goes on reading after its `]`.
-//!
-//! [`from_str_ignoring_unknown_keys`] reads the same dialect with unknown keys allowed: a member no class has is
-//! stepped over (`Lexer::skip_element`), which reads an object or array token by token, only checking that
-//! each bracket closes the one it should and that strings are well formed (`{"x":{a b}}`), and any other value as an
-//! unquoted run (`{"x":hello}`).
-//!
-//! Two corners the dialect leaves as they are: a map's repeated key keeps its last value, lists included (they are not
-//! merged); and inside an earlier copy of a repeated member, a member repeated more often than any other is read once.
-
 mod de;
 mod lexer;
 mod tree;
@@ -32,7 +7,6 @@ pub use tree::Element;
 
 use serde::de::DeserializeOwned;
 
-/// Why a body was refused. Every refusal is the same to the server: `sourceRequest`'s 400 with its route's code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error(pub String);
 
@@ -50,22 +24,16 @@ impl serde::de::Error for Error {
     }
 }
 
-/// What a body is to `sourceRequest`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
-    /// Not UTF-8, which no route's refusal covers.
     NotUtf8,
-    /// The dialect refused it.
     Invalid(Error),
 }
 
-/// `Json.decodeFromString<T>(text)`.
 pub fn from_str<T: DeserializeOwned>(text: &str) -> Result<T, Error> {
     decode(text, false)
 }
 
-/// `Json { ignoreUnknownKeys = true }.decodeFromString<T>(text)`: members `T` doesn't have are skipped as
-/// `skipElement` skips them.
 pub fn from_str_ignoring_unknown_keys<T: DeserializeOwned>(text: &str) -> Result<T, Error> {
     decode(text, true)
 }
@@ -89,13 +57,11 @@ fn decode<T: DeserializeOwned>(text: &str, ignore_unknown: bool) -> Result<T, Er
     }
 }
 
-/// A body's bytes, decoded as UTF-8 and then read as `T`.
 pub fn from_slice<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, Refusal> {
     let text = std::str::from_utf8(bytes).map_err(|_| Refusal::NotUtf8)?;
     from_str(text).map_err(Refusal::Invalid)
 }
 
-/// `parseToJsonElement`-style reading of one element, as a type that takes any JSON reads it.
 pub fn element(text: &str) -> Result<Element, Error> {
     let mut lexer = lexer::Lexer::new(text);
     let element = tree::read(&mut lexer)?;
@@ -103,8 +69,6 @@ pub fn element(text: &str) -> Result<Element, Error> {
     Ok(element)
 }
 
-/// A literal's content as a whole number, as the lexer reads one (`lexer::numeric`), the exponent
-/// included (`1e2` is 100, `1e` is 1), and nothing after it.
 pub fn long_or_null(content: &str) -> Option<i64> {
     let mut lexer = lexer::Lexer::new(content);
     let value = lexer::numeric(&mut lexer).ok()?;
@@ -112,13 +76,10 @@ pub fn long_or_null(content: &str) -> Option<i64> {
     Some(value)
 }
 
-/// `JsonPrimitive.intOrNull`: [`long_or_null`] when it fits an `Int`.
 pub fn int_or_null(content: &str) -> Option<i32> {
     long_or_null(content).and_then(|n| i32::try_from(n).ok())
 }
 
-/// `JsonPrimitive.booleanOrNull`: `true` or `false` in any case, as `String.equals(ignoreCase = true)` compares
-/// (`falſe` is `false`).
 pub fn boolean_or_null(content: &str) -> Option<bool> {
     let same = |word: &str| {
         content.chars().count() == word.len()
@@ -136,18 +97,13 @@ pub fn boolean_or_null(content: &str) -> Option<bool> {
     }
 }
 
-/// A case mapping's one character, as Java's simple mapping gives it.
 fn single(mut chars: impl Iterator<Item = char>) -> Option<char> {
     let c = chars.next()?;
     chars.next().is_none().then_some(c)
 }
 
-/// The name that asks [`de::Decoder`] for a primitive's content.
 const LITERAL: &str = "$wordperch::json::Literal";
 
-/// A JSON primitive's content, as a field that takes any primitive (a library ID) reads it:
-/// a string's text, any other primitive as written (`1.50`, `TRUE`, `hello`), `"null"` for a bare `null`. An array or
-/// an object is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Literal(pub String);
 
@@ -190,14 +146,11 @@ impl<'de> serde::de::Visitor<'de> for LiteralVisitor {
         Ok(Literal("null".into()))
     }
 
-    /// Another format's reader (stored JSON read with `serde_json`): the primitive as that reader gives it.
     fn visit_newtype_struct<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<Literal, D::Error> {
         deserializer.deserialize_any(self)
     }
 }
 
-/// A JSON object read as an ordered map: the entries in the order first seen, a key given again keeping its first
-/// place and taking the last value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entries<V>(pub Vec<(String, V)>);
 
@@ -226,12 +179,10 @@ impl<'de, V: serde::Deserialize<'de>> serde::Deserialize<'de> for Entries<V> {
     }
 }
 
-/// Text from UTF-16 code units as it is written out: half a surrogate pair becomes `?`.
 fn text(units: &[u16]) -> String {
     crate::utf16::from_units(units)
 }
 
-/// Standard JSON's number grammar.
 fn is_json_number(text: &str) -> bool {
     let rest = text.strip_prefix('-').unwrap_or(text);
     let digits = |s: &str| s.bytes().take_while(u8::is_ascii_digit).count();

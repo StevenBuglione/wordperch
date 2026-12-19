@@ -123,16 +123,12 @@ void _checkComparison(StudyPage original, StudyPage page) {
   }
 }
 
-/// One explicit action owns one operation ID. An interrupted stream may be
-/// reattached once to that same operation after checking its server status.
 class StudyRun {
   StudyRun._(this._study);
   final Study _study;
   final id = const Uuid().v4();
   final _cancel = Completer<void>();
   bool _started = false, _finished = false;
-  // Only pre-Study servers may fall through. A request that had a plan,
-  // delivered even one preview, or was cancelled has already been served.
   bool _unserved = false;
   bool get unserved => _unserved && !stopped;
 
@@ -154,9 +150,8 @@ class StudyRun {
     final choice = request['choice'] as String?;
     if (request['compareTo'] != null ||
         choice != null &&
-            RegExp(
-              r'^(practice|notes-sample|notes-chatgpt|passage-plan):',
-            ).hasMatch(choice)) {
+            RegExp(r'^(practice|notes-sample|notes-chatgpt|passage-plan):')
+                .hasMatch(choice)) {
       throw _approval;
     }
     final body = {...request, 'operationId': id};
@@ -261,9 +256,8 @@ class StudyRun {
             e.status != 0) {
           rethrow;
         }
-        final status = await ApiCalls(
-          _study.api,
-        ).readerStudyStatus(id: id, reader: _study.reader);
+        final status = await ApiCalls(_study.api)
+            .readerStudyStatus(id: id, reader: _study.reader);
         if (status.operation != id ||
             !{'running', 'completed'}.contains(status.status)) {
           rethrow;
@@ -298,8 +292,6 @@ class StudyRun {
         reader: _study.reader,
         requestTimeout: const Duration(seconds: 2),
       );
-    } on ApiFailure {
-      // A disconnected server also expires abandoned preparations.
-    }
+    } on ApiFailure catch (_) {}
   }
 }

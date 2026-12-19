@@ -1,5 +1,3 @@
-//! Loans against the real schema, every migration applied in order: the store's rules underneath the loan routes
-//! (`POST /books/{id}/loans` and the renew and end routes), which the conformance suite checks over HTTP.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -46,7 +44,6 @@ fn inbox(db: &Connection, reader: &str) -> Vec<(String, String)> {
 #[test]
 fn a_loan_is_lent_renewed_once_and_ends_when_due() {
     let (_dir, store) = store();
-    // 2026-03-01T12:00:00Z.
     let now = 1_772_366_400;
     store
         .write(|db| {
@@ -78,7 +75,6 @@ fn a_loan_is_lent_renewed_once_and_ends_when_due() {
                 "INSERT INTO offline_access(principal_id, work_id, title, confirmed_at) VALUES('bob','book-1','A book',?)",
                 [now],
             )?;
-            // Any read after the due date ends it, telling both readers and taking back offline access.
             let later = renewed.due_at;
             assert_eq!(loans::borrowed(db, "bob", later)?, Vec::new());
             let (reason, offline): (String, i64) = db.query_row(

@@ -1,9 +1,3 @@
-//! SHA-256 (FIPS 180-4) without dependencies, for plugins that key a cache or a receipt by a digest, such as Open
-//! Library's `search:<digest of the URL>` rows. [`hex`] digests a whole value; [`Sha256`] digests a stream.
-//!
-//! A guest of another world (the library contract's) can't depend on the SDK, whose bindings are for the plugin
-//! world, so it includes this file as a module of its own.
-
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
     0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
@@ -19,14 +13,12 @@ const START: [u32; 8] = [
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 ];
 
-/// The lowercase hex SHA-256 of `data`.
 pub fn hex(data: &[u8]) -> String {
     let mut digest = Sha256::new();
     digest.update(data);
     digest.hex()
 }
 
-/// A SHA-256 digest fed a piece at a time.
 #[derive(Clone)]
 pub struct Sha256 {
     state: [u32; 8],
@@ -66,7 +58,6 @@ impl Sha256 {
         }
     }
 
-    /// The digest of everything given, in lowercase hex.
     pub fn hex(mut self) -> String {
         let bits = self.total.wrapping_mul(8);
         self.update(&[0x80]);

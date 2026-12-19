@@ -1,7 +1,3 @@
-//! The chat's model menu (#211, #241): each of the reader's AI accounts with its models, a default per answered mode,
-//! the reader's starred models and the ones they used lately; and OpenRouter's public model list, fetched at most every
-//! six hours.
-
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -14,10 +10,8 @@ use crate::tasks::model::ModelChoice;
 use crate::tasks::wire::{Mode, Obj, Wire};
 use crate::threads::{ACCOUNT_PREFIX, ANSWERED};
 
-/// Why a paid model can't be picked while Free models only is on (`PAID_OFF`).
 pub const PAID_OFF: &str = "Turn off Free models only in Settings to use paid models";
 
-/// `ModelOption`: one model choice Settings offers the reader.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelOption {
     pub id: String,
@@ -29,7 +23,6 @@ pub struct ModelOption {
     pub billing: String,
 }
 
-/// `AiModel`: one model of an account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[allow(
     clippy::struct_excessive_bools,
@@ -85,7 +78,6 @@ impl Wire for Model {
     }
 }
 
-/// `AiModelAccount`: one of the reader's accounts in the menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelAccount {
     pub id: String,
@@ -115,11 +107,9 @@ impl Wire for ModelAccount {
     }
 }
 
-/// `AiModels`: the menu.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Models {
     pub accounts: Vec<ModelAccount>,
-    /// By mode, in `ANSWERED`'s order.
     pub defaults: Vec<(String, ModelChoice)>,
     pub favorites: Vec<ModelChoice>,
     pub recent: Vec<ModelChoice>,
@@ -138,7 +128,6 @@ impl Wire for Models {
     }
 }
 
-/// `AiModelFavorites`: the reader's starred models, as `PUT …/models/favorites` takes and answers them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Favorites {
@@ -152,7 +141,6 @@ impl Wire for Favorites {
     }
 }
 
-/// Who a provider sends to, in the reader's words.
 pub fn destination(recipient: &str) -> String {
     match recipient.to_lowercase().as_str() {
         "anthropic" => "Anthropic".into(),
@@ -170,7 +158,6 @@ fn capitalized(text: &str) -> String {
         .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
 
-/// Whose allowance a charge draws on.
 pub fn account_of(charge: &str) -> &'static str {
     match charge {
         "allowance" => "your plan",
@@ -191,7 +178,6 @@ fn monogram(service: &str) -> String {
     utf16::take(service, 1).to_uppercase()
 }
 
-/// `account`: an account with the one model Settings chose for it.
 pub fn account(option: &ModelOption) -> ModelAccount {
     let free = option.label.ends_with(":free");
     let provider = option.destination.to_lowercase();
@@ -234,7 +220,6 @@ pub fn account(option: &ModelOption) -> ModelAccount {
     }
 }
 
-/// `openRouterAccount`: a reader's OpenRouter key, with OpenRouter's whole list (`listed`) and their own model first.
 pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed: &[Model]) -> ModelAccount {
     let free_only = settings.open_router_free_only;
     let own = settings
@@ -290,26 +275,18 @@ pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed:
     }
 }
 
-/// What the menu is made from (`IntelligenceState` and the routes' extras).
 #[derive(Debug, Clone, Default)]
 pub struct Inputs<'a> {
-    /// The reader's choices, as Settings lists them.
     pub options: &'a [ModelOption],
     pub settings: Option<&'a Preferences>,
-    /// The model Settings' automatic choice would run, if any.
     pub automatic: Option<&'a str>,
-    /// The latest choice per mode ([`crate::threads::chosen`]).
     pub chosen: &'a [(String, ModelChoice)],
     pub recent: &'a [ModelChoice],
-    /// Accounts whose models come from OpenRouter's list.
     pub choosers: &'a [String],
-    /// Other accounts' own model lists.
     pub listed: Option<&'a HashMap<String, Vec<Model>>>,
-    /// OpenRouter's list, when a chooser needs it.
     pub open_router: &'a [Model],
 }
 
-/// The model menu from its inputs.
 pub fn of(inputs: &Inputs<'_>) -> Models {
     let default_settings = Preferences::default();
     let settings = inputs.settings.unwrap_or(&default_settings);
@@ -397,10 +374,8 @@ pub fn of(inputs: &Inputs<'_>) -> Models {
     }
 }
 
-/// A fetch of OpenRouter's public list: its body, or nothing.
 pub type Fetch = Box<dyn Fn() -> Pin<Box<dyn Future<Output = Option<String>> + Send>> + Send + Sync>;
 
-/// `OpenRouterModels`: the public list, kept for six hours; a failed or empty fetch keeps the last good one.
 pub struct OpenRouterList {
     fetch: Fetch,
     fresh_ms: i64,
@@ -430,7 +405,6 @@ impl OpenRouterList {
         }
     }
 
-    /// `all`: the list, fetched again once it is six hours old.
     pub async fn all(&self) -> Option<Vec<Model>> {
         let mut state = self.state.lock().await;
         let now = (self.clock)();
@@ -448,8 +422,6 @@ impl OpenRouterList {
     }
 }
 
-/// `parse`: OpenRouter's list as the menu shows it, free models first, then by name. A body without `data` lists
-/// nothing; one that isn't an object, or whose `data` isn't a list, is refused.
 #[allow(
     clippy::result_unit_err,
     reason = "a list that can't be read is refused without a reason the caller uses"
@@ -475,7 +447,6 @@ pub fn parse(body: &str) -> Result<Vec<Model>, ()> {
     Ok(models)
 }
 
-/// A primitive's content: a string's text, a number's or boolean's literal; nothing for null, a list or an object.
 fn content(value: Option<&Value>) -> Option<String> {
     match value? {
         Value::String(s) => Some(s.clone()),
@@ -540,7 +511,6 @@ fn model(o: &serde_json::Map<String, Value>) -> Option<Model> {
     })
 }
 
-/// `[text](link)` as `text`, as `LINK` replaces it.
 fn unlink(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -564,7 +534,6 @@ fn unlink(text: &str) -> String {
     out
 }
 
-/// `firstSentence`: the description's first sentence, plain, at most 140 characters.
 fn first_sentence(text: &str) -> Option<String> {
     let plain = unlink(text).replace("**", "").replace('\n', " ");
     let plain = utf16::trim(&plain);
@@ -589,7 +558,6 @@ fn first_sentence(text: &str) -> Option<String> {
     })
 }
 
-/// A `BigDecimal`: `unscaled × 10^-scale`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Decimal {
     unscaled: i128,
@@ -597,7 +565,6 @@ struct Decimal {
 }
 
 impl Decimal {
-    /// `toBigDecimalOrNull()`: an optional sign, digits with an optional point, an optional exponent.
     fn parse(text: &str) -> Option<Self> {
         let (mantissa, exponent) = match text.find(['e', 'E']) {
             Some(at) => (&text[..at], text[at + 1..].parse::<i32>().ok()?),
@@ -632,7 +599,6 @@ impl Decimal {
         self.unscaled < 0
     }
 
-    /// `setScale(scale, HALF_UP)`.
     fn rescale(self, scale: i32) -> Option<Self> {
         let diff = scale - self.scale;
         if diff >= 0 {
@@ -649,7 +615,6 @@ impl Decimal {
         Some(Self { unscaled: q, scale })
     }
 
-    /// `stripTrailingZeros()`.
     fn stripped(mut self) -> Self {
         if self.unscaled == 0 {
             return Self { unscaled: 0, scale: 0 };
@@ -661,7 +626,6 @@ impl Decimal {
         self
     }
 
-    /// `this >= 1`.
     fn at_least_one(self) -> bool {
         match u32::try_from(self.scale) {
             Ok(scale) => 10_i128.checked_pow(scale).is_none_or(|one| self.unscaled >= one),
@@ -669,7 +633,6 @@ impl Decimal {
         }
     }
 
-    /// `toPlainString()`.
     fn plain(self) -> String {
         let sign = if self.unscaled < 0 { "-" } else { "" };
         let digits = self.unscaled.unsigned_abs().to_string();
@@ -686,7 +649,6 @@ impl Decimal {
     }
 }
 
-/// `perMillion`: a price per token as dollars per million tokens: three places under a dollar, two above.
 fn per_million(per_token: Decimal) -> Option<String> {
     let m = Decimal {
         scale: per_token.scale - 6,

@@ -37,8 +37,6 @@ class FontCatalog {
   final families = <String, List<ReaderFont>>{};
   int get used => faces.fold(0, (sum, f) => sum + f.size);
 
-  /// A saved name may now belong to someone else's replacement typeface.
-  /// Follow original file IDs across renames and fall back if all disappeared.
   String current(String choice) {
     if (!choice.startsWith('font:')) return choice;
     final parts = choice.split('|');

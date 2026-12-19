@@ -1,7 +1,5 @@
 use super::*;
 
-/// What zlib (1.3.2, the JDK's) made of a stream, written as the vectors below write it: `ok:<bytes used>:<crc>:<size>`,
-/// `eof`, or `err:<message>`.
 fn outcome(input: &[u8]) -> String {
     let mut out = Output::new(None);
     match inflate(input, &mut out) {
@@ -26,8 +24,6 @@ fn hex(text: &str) -> Vec<u8> {
         .collect()
 }
 
-/// Streams and what zlib made of each, one for every message it has for a raw stream (recorded with Python's `zlib`
-/// on the JDK's zlib, `m10-s8c` lane).
 const VECTORS: &str = "\
 - eof
 0300 ok:2:00000000:0
@@ -64,7 +60,6 @@ fn inflates_as_zlib_does() {
     }
 }
 
-/// Vectors from a file (`WORDPERCH_INFLATE_VECTORS`), for checking against zlib at length; skipped without one.
 #[test]
 fn inflates_recorded_vectors() {
     let Ok(path) = std::env::var("WORDPERCH_INFLATE_VECTORS") else {

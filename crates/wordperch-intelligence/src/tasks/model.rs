@@ -1,15 +1,8 @@
-//! The shared types of AI tasks and conversations read from the stored JSON and written in either encoding
-//! ([`super::wire`]).
-//!
-//! Reading the stored columns is lenient about keys: unknown keys are skipped, a missing field takes its default, and a
-//! value of the wrong kind is an error.
-
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::wire::{Mode, Obj, Wire, strings};
 
-/// An enum written as its wire name.
 macro_rules! wire_enum {
     ($(#[$meta:meta])* $name:ident { $($variant:ident => $text:literal),+ $(,)? }) => {
         $(#[$meta])*
@@ -19,7 +12,6 @@ macro_rules! wire_enum {
         }
 
         impl $name {
-            /// Its wire name, which is also the database's `wire()` name.
             pub const fn as_str(self) -> &'static str {
                 match self {
                     $(Self::$variant => $text),+
@@ -50,7 +42,6 @@ macro_rules! wire_enum {
 }
 
 wire_enum!(
-    /// `AiTaskKind`.
     TaskKind {
         Ask => "ask", Explain => "explain", Recap => "recap", Quiz => "quiz", Compare => "compare", Word => "word",
         Describe => "describe", Talk => "talk", PrepareBooks => "prepare_books", HomeEdition => "home_edition",
@@ -59,24 +50,20 @@ wire_enum!(
 );
 
 wire_enum!(
-    /// `AiTaskStatus`.
     Status { Queued => "queued", Running => "running", Done => "done", Stopped => "stopped", Failed => "failed", Refused => "refused" }
 );
 
 impl Status {
-    /// Neither queued nor running.
     pub const fn ended(self) -> bool {
         !matches!(self, Self::Queued | Self::Running)
     }
 }
 
 wire_enum!(
-    /// `AiTaskOrigin`.
     Origin { Reader => "reader", Background => "background", Preview => "preview" }
 );
 
 wire_enum!(
-    /// `AiStepKind`.
     StepKind {
         Waiting => "waiting", Finding => "finding", Reading => "reading", CheckingNotes => "checking_notes",
         Sending => "sending", Writing => "writing", Listening => "listening", Speaking => "speaking",
@@ -85,22 +72,18 @@ wire_enum!(
 );
 
 wire_enum!(
-    /// `AiRole`.
     Role { Reader => "reader", Assistant => "assistant" }
 );
 
 wire_enum!(
-    /// `AiReasoningState`.
     ReasoningState { Streaming => "streaming", Done => "done" }
 );
 
 wire_enum!(
-    /// `AiReasoningSource`.
     ReasoningSource { Raw => "raw", Summary => "summary" }
 );
 
 wire_enum!(
-    /// `AiToolState`.
     ToolState { Running => "running", Done => "done", Failed => "failed", Refused => "refused" }
 );
 
@@ -125,7 +108,6 @@ impl Default for ToolState {
     }
 }
 
-/// `AiTaskProvider`: who answers a task.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskProvider {
@@ -156,7 +138,6 @@ impl Wire for TaskProvider {
     }
 }
 
-/// `AiQueue`: why a task waits.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Queue {
@@ -176,7 +157,6 @@ impl Wire for Queue {
     }
 }
 
-/// `AiSent`: what a request sent, and where.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Sent {
@@ -197,7 +177,6 @@ impl Wire for Sent {
     }
 }
 
-/// `AiTaskError`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaskError {
     pub code: String,
@@ -213,7 +192,6 @@ impl Wire for TaskError {
     }
 }
 
-/// `AiRefusal`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
     pub reason: String,
@@ -237,7 +215,6 @@ impl Wire for Refusal {
     }
 }
 
-/// `AiStep`: one thing a task did.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Step {
@@ -265,7 +242,6 @@ impl Wire for Step {
     }
 }
 
-/// `AiTask`: one piece of AI work, running or recent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Task {
     pub id: String,
@@ -294,7 +270,6 @@ pub struct Task {
 }
 
 impl Task {
-    /// Queued or running.
     pub const fn running(&self) -> bool {
         !self.status.ended()
     }
@@ -330,7 +305,6 @@ impl Wire for Task {
     }
 }
 
-/// `AiTasks`: a reader's running and recent tasks.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Tasks {
     pub running: Vec<Task>,
@@ -346,7 +320,6 @@ impl Wire for Tasks {
     }
 }
 
-/// `AdminAiTasks`: background work, and how many readers' tasks run.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AdminTasks {
     pub running: Vec<Task>,
@@ -364,7 +337,6 @@ impl Wire for AdminTasks {
     }
 }
 
-/// `AiModelChoice`: an account, and the model picked on it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModelChoice {
@@ -391,7 +363,6 @@ impl Wire for ModelChoice {
     }
 }
 
-/// `AiThread`: a saved conversation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thread {
     pub id: String,
@@ -429,7 +400,6 @@ impl Wire for Thread {
     }
 }
 
-/// `AiScope`: how far an answer read.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Scope {
@@ -443,7 +413,6 @@ impl Wire for Scope {
     }
 }
 
-/// `AiContext`: what the reader attached to a question.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Context {
@@ -472,7 +441,6 @@ impl Wire for Context {
     }
 }
 
-/// `AiAction`: a change the answer proposes.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Action {
@@ -508,7 +476,6 @@ impl Wire for Action {
     }
 }
 
-/// `AiPart.ToolCall`: a tool the model used. On its own (a `tool` event's `call`) it carries no `type`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolCall {
@@ -550,7 +517,6 @@ impl Wire for ToolCall {
     }
 }
 
-/// `AiPart`: one piece of a message.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 pub enum Part {
@@ -608,7 +574,6 @@ pub enum Part {
 }
 
 impl Part {
-    /// What `ai_message.text` keeps of this part, for search.
     pub fn searchable(&self) -> String {
         match self {
             Self::Text { text } => text.clone(),
@@ -678,7 +643,6 @@ impl Wire for Part {
     }
 }
 
-/// `AiMessage`: one turn of a conversation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Message {
     pub id: String,
@@ -712,7 +676,6 @@ impl Wire for Message {
     }
 }
 
-/// `AiThreads`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Threads {
     pub threads: Vec<Thread>,
@@ -724,7 +687,6 @@ impl Wire for Threads {
     }
 }
 
-/// `AiThreadPage`: a conversation and its messages.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ThreadPage {
     pub thread: Thread,
@@ -740,7 +702,6 @@ impl Wire for ThreadPage {
     }
 }
 
-/// `AiSendResult`: the reader's saved message, its thread, and the task that answers it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SendResult {
     pub message: Message,
@@ -758,7 +719,6 @@ impl Wire for SendResult {
     }
 }
 
-/// `AiTaskEvent`: one line of the task stream.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     Snapshot(Vec<Task>),

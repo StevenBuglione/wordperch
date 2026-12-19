@@ -2,6 +2,7 @@ include: package:flutter_lints/flutter.yaml
 
 analyzer:
   exclude:
+    - lib/data/api/*.g.dart
     - build/**
     - web/**
     - android/**

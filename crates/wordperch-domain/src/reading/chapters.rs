@@ -1,15 +1,7 @@
-//! Chapters the reader completed (#181). A chapter must have been read through first:
-//! confirmed reading from its first character to its last, so a seek or a jump from Contents never completes one. A
-//! chapter read through without the step counts as completed too. A comic issue completes at its last page. Pinned by
-//! `tests/fixtures/reading-rules/chapters.json`.
-
 use super::{ConfirmedRange, Failure, at, is_blank, length, units};
 
-/// The ways a chapter is completed; `coverage` marks one read through without the step.
 pub const COMPLETION_MODES: [&str; 4] = ["page", "focus", "listen", "tv"];
 
-/// One section of an edition, in reading order (`reading_resource` by rowid), with where its reading blocks end
-/// (`MAX(end_utf16)`; `None` when it has no blocks).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChapterSection {
     pub href: String,
@@ -17,7 +9,6 @@ pub struct ChapterSection {
     pub end: Option<i32>,
 }
 
-/// A completed chapter (`CompletedChapter`, a `reader_chapter_completion` row): when, in Unix seconds, and how.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompletedChapter {
     pub href: String,
@@ -25,18 +16,12 @@ pub struct CompletedChapter {
     pub mode: String,
 }
 
-/// What kind of edition the chapter is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditionKind<'a> {
-    /// Text, completed when read through.
     Text,
-    /// A comic issue (`wp-comic-1`), one chapter, completed at its last page while the reader's saved place
-    /// (`place`: its section) is on that page.
     Comic { place: Option<&'a str> },
 }
 
-/// `readThrough`: whether the reader's confirmed reading covers `section` from its start to the end of its blocks,
-/// ignoring trailing blank text. A section without text never is.
 pub fn read_through(section: &ChapterSection, ranges: &[ConfirmedRange]) -> bool {
     let Some(end) = section.end.filter(|end| *end > 0) else {
         return false;
@@ -58,8 +43,6 @@ pub fn read_through(section: &ChapterSection, ranges: &[ConfirmedRange]) -> bool
     is_blank(&text[at(prefix.min(len))..at(end.min(len))])
 }
 
-/// `completedChapters`: in reading order, the recorded completions and every other section read through (as
-/// `coverage`, at 0). Recorded ones for sections the edition hasn't are left out.
 pub fn completed_chapters(
     sections: &[ChapterSection],
     ranges: &[ConfirmedRange],
@@ -84,19 +67,12 @@ pub fn completed_chapters(
         .collect()
 }
 
-/// What completing a chapter does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Completion {
-    /// The row upserted into `reader_chapter_completion`, when it changed: a new completion or one only counted by
-    /// coverage. `None` keeps the first completion; only a change emits `chapter.completed`.
     pub changed: Option<CompletedChapter>,
-    /// The chapters completed afterwards, as [`completed_chapters`] lists them.
     pub chapters: Vec<CompletedChapter>,
 }
 
-/// `completeChapter`: records `href` as completed in `mode` at `now`. Refused `invalid_completion` for another mode or
-/// an href that is empty or over 1024 UTF-16 units, `invalid_anchor` for a section the edition hasn't, and
-/// `chapter_not_read` until it is read through (or, in a comic, the place is on its last page).
 pub fn complete_chapter(
     sections: &[ChapterSection],
     ranges: &[ConfirmedRange],

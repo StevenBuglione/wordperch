@@ -1,10 +1,3 @@
-//! A book's own routes, for the reader and a paired TV (M10 S5c): the book as a shelf lists it, its page, the issue
-//! after it, a TV opening it, and counting everything before the reader's place as read.
-//!
-//! A book is prepared here when its page or a TV needs it ([`prepare::prepare`]). A book another reader lent this one
-//! is read through the lender's access (`withLoan`, S4, S8b).
-//! Every route refuses in a fixed order, with the private headers once or twice as [`Private`] says.
-
 mod next;
 mod open;
 mod page;
@@ -30,7 +23,6 @@ use super::prepare;
 
 pub(in crate::api) use page::book_detail;
 
-/// One route, by method and path. `display` is the paired-TV twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Shelf(String),
@@ -40,7 +32,6 @@ pub(super) enum Route {
     ReadToPlace { display: bool, book: String },
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     let (display, rest) = match local.strip_prefix("display/") {
         Some(rest) => (true, rest),
@@ -64,7 +55,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -79,14 +69,11 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::Before, result))
 }
 
-/// The library must be served and a TV's cookie well formed before the reply is private, then `grant(token)` or
-/// `displayGrant(token)`.
 async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Reader, Stop> {
     let token = early(token(api, parts, display).await)?;
     reader(api, token, display).await
 }
 
-/// A book as a shelf lists it (`ShelfBook`): no series, number or year here.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Shelf {
@@ -102,7 +89,6 @@ struct Shelf {
     status: &'static str,
 }
 
-/// `GET /books/{id}` (`detail`): the book's title in its library, its author and where the reader is in it.
 async fn shelf(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false).await?;
     let own = any_copy(api, &reader, &book).await?;
@@ -129,19 +115,16 @@ async fn shelf(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, 
     }))
 }
 
-/// `GET /books/{id}/detail` and the TV's `GET /display/books/{id}/detail` (`readerBookDetail`, `displayBookDetail`).
 async fn detail(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     Ok(ok(&book_detail(api, &reader, &book, display).await?))
 }
 
-/// `GET /books/{id}/next-issue` and its TV twin.
 async fn next_issue(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     Ok(ok(&next::next_issue(api, &reader, &book).await?))
 }
 
-/// `POST /display/books/{id}/open`: an Origin, the library and the TV's cookie, then the book opened.
 async fn open_book(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -150,8 +133,6 @@ async fn open_book(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Respon
     Ok(ok(&open::open(api, &reader, &book).await?))
 }
 
-/// `POST /books/{id}/read-to-place` and its TV twin (`countReadToPlace`): Intelligence's permission, an Origin, the
-/// library (and a TV's cookie), then everything before the reader's saved place counts as read.
 async fn read_to_place(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
     permitted(api, parts, |p| p.intelligence).await?;
     if !trusted(api, parts) {

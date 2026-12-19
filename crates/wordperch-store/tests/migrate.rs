@@ -1,5 +1,3 @@
-//! `migrate` against the recorded schema history (`tests/fixtures/store`), and what it does when the
-//! database or its folder is in a state it must refuse or recover from.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -21,7 +19,6 @@ use wordperch_store::{
     migrate, migrations,
 };
 
-/// A state and an assets folder in a temporary folder.
 struct Install {
     _dir: tempfile::TempDir,
     state: PathBuf,
@@ -39,8 +36,6 @@ impl Install {
         }
     }
 
-    /// A state folder holding a database migrated through the first `count` migrations, with the recorded history
-    /// rows (`common::migrated`).
     fn flyway(count: usize) -> Self {
         let install = Self::new();
         std::fs::create_dir_all(&install.state).unwrap();
@@ -71,12 +66,10 @@ fn scalar(db: &Connection, sql: &str) -> String {
         .unwrap()
 }
 
-/// The migrations an older build carried: this build's first `count`.
 fn older(count: usize) -> &'static [Migration] {
     &migrations()[..count]
 }
 
-/// This build's migrations with `version`'s SQL replaced, leaked for the life of the test.
 fn replaced(version: &str, sql: impl Fn(&str) -> String) -> Vec<Migration> {
     migrations()
         .iter()
@@ -137,7 +130,6 @@ fn a_new_database_is_what_flyway_makes() {
         "Flyway's rows, column by column"
     );
 
-    // The installation row, a random UUID as Java writes it, made once.
     let id = scalar(&db, "SELECT id FROM installation WHERE singleton=1");
     assert_eq!(id.len(), 36, "{id}");
     assert_eq!(scalar(&db, "SELECT owner IS NULL FROM installation"), "1");
@@ -154,8 +146,6 @@ fn a_new_database_is_what_flyway_makes() {
     );
 }
 
-/// Every database Flyway left at an older version, the empty one included, is finished to the same schema and
-/// history as a new one, and keeps the history Flyway wrote. Several at once, without waiting for the disk.
 #[test]
 fn every_database_flyway_left_at_an_older_version_is_finished() {
     let expected = schema::fixture("schema.json");
@@ -249,13 +239,10 @@ fn a_migration_changed_since_it_was_applied_is_refused() {
         scalar(&install.db(), "SELECT max(installed_rank) FROM flyway_schema_history"),
         "40"
     );
-    // The copy from before the upgrade is kept; putting it back changes nothing.
     assert!(install.state.join(UPGRADE_COPY).exists());
     assert!(install.migrate().is_err());
 }
 
-/// The copy from before an upgrade that stopped partway is put back over whatever the upgrade left, then the
-/// upgrade runs again.
 #[test]
 fn a_copy_left_by_an_interrupted_upgrade_is_put_back_first() {
     let install = Install::flyway(40);
@@ -264,7 +251,6 @@ fn a_copy_left_by_an_interrupted_upgrade_is_put_back_first() {
         .execute("INSERT INTO installation(singleton, id) VALUES (1, 'kept')", [])
         .unwrap();
     std::fs::copy(install.database(), install.state.join(UPGRADE_COPY)).unwrap();
-    // What a stopped upgrade could leave: some of the next migration's work, and changes after the copy was made.
     install
         .db()
         .execute_batch("CREATE TABLE half_done(v); UPDATE installation SET id = 'changed';")
@@ -284,8 +270,6 @@ fn a_copy_left_by_an_interrupted_upgrade_is_put_back_first() {
     assert!(!install.state.join(format!("{UPGRADE_COPY}.partial")).exists());
 }
 
-/// A migration outside a transaction that fails is undone and recorded as failed, as Flyway records it; the copy
-/// stays, and the next start puts it back and finishes.
 #[test]
 fn a_failed_migration_outside_a_transaction_is_recorded_and_the_next_start_finishes() {
     let install = Install::flyway(7);
@@ -313,7 +297,6 @@ fn a_failed_migration_outside_a_transaction_is_recorded_and_the_next_start_finis
         "0"
     );
     assert!(install.state.join(UPGRADE_COPY).exists());
-    // Flyway's rule refuses to migrate past a failed row, but the next start puts the copy back first.
     let migrated = install.migrate().unwrap();
     assert!(migrated.restored);
     assert_eq!(
@@ -329,8 +312,6 @@ fn a_failed_migration_outside_a_transaction_is_recorded_and_the_next_start_finis
     );
 }
 
-/// A database that fills up mid-migration (`SQLITE_FULL`) rolls that migration back, keeps its copy, and the next
-/// start finishes.
 #[test]
 fn a_full_disk_stops_the_migration_and_the_next_start_finishes() {
     let install = Install::flyway(20);
@@ -360,7 +341,6 @@ fn a_full_disk_stops_the_migration_and_the_next_start_finishes() {
     );
 }
 
-/// Whether this process can write where its permissions say it can't (root can).
 fn permissions_hold(folder: &Path) -> bool {
     std::fs::write(folder.join("probe"), b"").is_err()
 }
@@ -409,7 +389,6 @@ fn a_database_that_cannot_be_written_is_left_as_it_was() {
 
 const CHILD: &str = "WORDPERCH_STORE_TEST_CHILD";
 
-/// Runs the test `child` below in a process of its own.
 fn spawn(mode: &str, state: &Path, wrap: Option<&str>) -> Command {
     let exe = std::env::current_exe().unwrap();
     let mut command = match wrap {
@@ -427,8 +406,6 @@ fn spawn(mode: &str, state: &Path, wrap: Option<&str>) -> Command {
     command
 }
 
-/// Not a test of its own: the other process some tests need. `lock` holds the schema lock for two seconds; `migrate`
-/// migrates. It exits with 0, or 1 and the error.
 #[test]
 fn child() {
     let Ok(mode) = std::env::var(CHILD) else { return };
@@ -453,8 +430,6 @@ fn child() {
     }
 }
 
-/// The schema lock is a POSIX record lock: another process holding it
-/// holds up the migration until it lets go.
 #[test]
 fn the_schema_lock_waits_for_another_process() {
     let install = Install::flyway(10);
@@ -474,9 +449,6 @@ fn the_schema_lock_waits_for_another_process() {
     assert!(holder.wait().unwrap().success());
 }
 
-/// No room for the copy from before the upgrade: nothing changes, no copy is left, and the next start upgrades.
-/// The disk is "full" for the child process only: its files may not grow past 64 KiB (`ulimit -f`), which the
-/// database already has.
 #[test]
 fn no_room_for_the_copy_changes_nothing() {
     let install = Install::flyway(50);

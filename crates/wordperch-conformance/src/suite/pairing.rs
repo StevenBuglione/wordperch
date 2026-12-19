@@ -1,6 +1,3 @@
-//! A TV pairs with a reader's account: it asks for a code, the reader reviews and approves it, the TV exchanges its
-//! proof for a display session; then the reader removes it, or the TV signs itself out, or it gives up the code.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -10,7 +7,6 @@ use crate::client::{As, NO_ORIGIN, Reply};
 
 const PAIRINGS: &str = "/api/v2/pairings";
 
-/// The pairing-bucket requests the scenario makes, with room to spare.
 const REQUESTS: u32 = 40;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -20,9 +16,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     }]
 }
 
-/// Run last. A paired TV's pairing row stays for its two-minute replay window and goes when the next TV asks to
-/// pair after it; whether a late one has gone by the end would depend on each server's pace. Once the window of the
-/// last pairing has passed, a TV asks and gives up, so both servers clear every pairing that has ended.
 pub(super) fn cleared_scenario() -> Scenario {
     Scenario {
         name: "pairings past their replay window are cleared",
@@ -31,7 +24,6 @@ pub(super) fn cleared_scenario() -> Scenario {
 }
 
 fn cleared(cx: &Context<'_>) -> anyhow::Result<()> {
-    // The window ends 120 whole seconds after the exchange's second.
     let window = std::time::Duration::from_secs(122);
     if let Some(wait) = cx.client.since_exchange().and_then(|d| window.checked_sub(d)) {
         std::thread::sleep(wait);
@@ -48,7 +40,6 @@ fn cleared(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// What a TV is given when it asks to pair.
 struct Pending {
     id: String,
     code: String,
@@ -135,7 +126,6 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
 fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = request(cx, "Living room TV")?;
     ensure!(tv.code.len() == 8 && tv.proof.len() == 43, "unexpected pairing shape");
-    // Reviewing needs the reader, a code in form, and a code that is pending.
     refused(
         &cx.client
             .post(As::Nobody, &format!("{PAIRINGS}/review"), &json!({"code": tv.code}))?,
@@ -150,7 +140,6 @@ fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
         "review found {}",
         candidate.json()?
     );
-    // The TV can't have a session until the reader approves.
     refused(&exchange(cx, &tv)?, 409, "display_pairing_pending")?;
     refused(
         &cx.client.post(
@@ -171,7 +160,6 @@ fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
         "invalid_display_request",
     )?;
     approve(cx, &tv)?.expect(204)?;
-    // Approved, it is no longer offered for review.
     refused(&review(cx, &tv.code)?, 404, "display_pairing_invalid")?;
     let first = exchange(cx, &tv)?.expect(200)?;
     let first_cookie = cookie(&first, "wordperch-display")?;
@@ -180,7 +168,6 @@ fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
         "the TV became {}",
         first.json()?
     );
-    // A TV that lost the answer asks again: the same device, a new session that replaces the first.
     let again = exchange(cx, &tv)?.expect(200)?;
     let display = cookie(&again, "wordperch-display")?;
     ensure!(
@@ -220,7 +207,6 @@ fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
         401,
         "sign_in_required",
     )?;
-    // Its pairing went with it: no way back through the replay window.
     refused(&exchange(cx, &tv)?, 404, "display_pairing_invalid")?;
     Ok(())
 }
@@ -261,7 +247,6 @@ fn signed_out_by_the_tv(cx: &Context<'_>) -> anyhow::Result<()> {
         "a TV is still listed: {}",
         devices.json()?
     );
-    // With no session it still clears the cookie.
     cx.client
         .send(Method::DELETE, As::Nobody, "/api/v2/display", None, &[])?
         .expect(204)?;

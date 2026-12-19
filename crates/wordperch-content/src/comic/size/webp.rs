@@ -1,7 +1,3 @@
-//! `TwelveMonkeys` 3.12's `WebPImageReader` (the plugin on the server's class path): the RIFF header, the first
-//! chunk, and for an animation its first frame, read through its `LSBBitReader` exactly as that reader moves the
-//! stream.
-
 use super::icc;
 use super::{Failed, Input, Read};
 
@@ -11,7 +7,6 @@ const VP8X: u32 = u32::from_le_bytes(*b"VP8X");
 const ICCP: u32 = u32::from_le_bytes(*b"ICCP");
 const ANMF: u32 = u32::from_le_bytes(*b"ANMF");
 
-/// `WebPImageReaderSpi.canDecode`: RIFF, a length, WEBP and a chunk it knows.
 pub(super) fn can_decode(data: &[u8]) -> bool {
     data.len() >= 16
         && data.starts_with(b"RIFF")
@@ -22,8 +17,6 @@ pub(super) fn can_decode(data: &[u8]) -> bool {
         )
 }
 
-/// `LSBBitReader`: a 64-bit window on the stream, least significant bit first, that keeps the stream at the byte
-/// its next bit is in.
 struct Bits {
     buffer: u64,
     offset: u32,
@@ -79,7 +72,6 @@ impl Bits {
     }
 }
 
-/// The first chunk: its kind, where its data starts, its length, and the size it gives (animations aside).
 struct Header {
     animated: bool,
     start: i64,
@@ -105,7 +97,6 @@ fn extended(input: &mut Input<'_>, bits: &mut Bits, header: &mut Header) -> Read
     header.width = 1 + bits.read(input, 24)? as i32;
     header.height = 1 + bits.read(input, 24)? as i32;
     if profile {
-        // Chunks are scanned for the profile until one is read; a profile that can't be read refuses the picture.
         while i64::try_from(input.pos()).map_err(|_| Failed)? < header.file_size {
             let fourcc = input.u32()?;
             let length = input.u32()?;
@@ -170,7 +161,6 @@ fn read_header(input: &mut Input<'_>, bits: &mut Bits) -> Read<Header> {
     Ok(header)
 }
 
-/// `readFrame(0)`: the chunks after the header up to the first animation frame, whose size the picture has.
 #[allow(clippy::cast_possible_truncation, reason = "readBits(24).toInt()")]
 fn first_frame(input: &mut Input<'_>, bits: &mut Bits, header: &Header) -> Read<(i32, i32)> {
     input.seek(header.start + header.length)?;

@@ -1,13 +1,3 @@
-//! Signing in with an OpenID Connect provider: the owner's settings, the browser round trip, linking, and the
-//! provider ending sign-ins from its own server (back-channel logout).
-//!
-//! These run only when the descriptor has the stand-in (`tests/integration/serve.py --oidc`), which every server
-//! of a comparison shares. The browser's redirects are followed by hand: the server's replies through the recording
-//! client, the provider's through a plain one. The comparer doesn't look at headers, so each step checks its own:
-//! cookie attributes, `Cache-Control` and the `Location` targets. Every sign-in a scenario makes is ended with a
-//! back-channel logout before it returns, so both databases end alike, and the whole set stays well inside the
-//! 60-a-minute `oidc-sign-in` bucket (about 40 calls).
-
 use std::collections::HashMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -57,20 +47,17 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 const START: &str = "/api/v2/auth/oidc/start";
 const CALLBACK: &str = "/api/v2/auth/oidc/callback";
 const LOGOUT: &str = "/api/v2/auth/oidc/backchannel-logout";
-/// The binding cookie's path. The fixture serves WordPerch at the root, so there is no base path in front.
 const BINDING_PATH_ATTRIBUTE: &str = "Path=/api/v2/auth/oidc";
 const BINDING: &str = "wordperch-oidc";
 const READER_EMAIL: &str = "conformance-reader@example.test";
 const READER_GROUP: &str = "conformance-readers";
 
-/// The stand-in, and a client for its side of the browser's round trip.
 struct Provider<'a> {
     oidc: &'a Oidc,
     http: reqwest::blocking::Client,
 }
 
 impl<'a> Provider<'a> {
-    /// None when the servers have no provider: the scenario has nothing to check.
     fn of(cx: &Context<'a>) -> anyhow::Result<Option<Self>> {
         let Some(oidc) = cx.descriptor.oidc.as_ref() else {
             return Ok(None);
@@ -93,7 +80,6 @@ impl<'a> Provider<'a> {
         Ok(reply.json()?)
     }
 
-    /// The account the next authorizations sign in.
     fn user(&self, sub: &str, email: Option<&str>, groups: &[&str], sid: &str) -> anyhow::Result<()> {
         self.control(
             "user",
@@ -102,13 +88,11 @@ impl<'a> Provider<'a> {
         .map(drop)
     }
 
-    /// A signed logout token. The `jti` is fixed by the scenario, so both servers record the same one.
     fn logout_token(&self, sub: Option<&str>, sid: Option<&str>, jti: &str) -> anyhow::Result<String> {
         let reply = self.control("logout-token", &json!({"sub": sub, "sid": sid, "jti": jti}))?;
         text(&reply, "logout_token")
     }
 
-    /// What the owner saves in Admin to use this provider.
     fn settings(&self, secret: bool) -> Value {
         let mut body = json!({
             "issuer": self.oidc.issuer, "clientId": self.oidc.client_id, "name": self.oidc.name,
@@ -120,8 +104,6 @@ impl<'a> Provider<'a> {
         body
     }
 
-    /// The provider's half: it signs the current user in and sends the browser back to the server's callback.
-    /// Returns the callback's path and query on [`Context::client`]'s server.
     fn authorize(&self, cx: &Context<'_>, started: &Started) -> anyhow::Result<String> {
         let reply = self.http.get(started.location.clone()).send()?;
         ensure!(
@@ -145,11 +127,9 @@ impl<'a> Provider<'a> {
     }
 }
 
-/// A sign-in the server started: where it sent the browser and the binding cookie it set.
 struct Started {
     location: Url,
     query: HashMap<String, String>,
-    /// `wordperch-oidc=...`, for the callback.
     binding: String,
 }
 
@@ -173,7 +153,6 @@ fn query(url: &Url) -> HashMap<String, String> {
         .collect()
 }
 
-/// A `Set-Cookie` header: the value and its attributes, in order.
 #[derive(Debug)]
 struct Cookie {
     value: String,
@@ -197,7 +176,6 @@ impl Cookie {
             })
     }
 
-    /// The attributes must include all of `wanted` and none of `Secure` or `Domain` (the fixture is plain HTTP).
     fn has(&self, name: &str, wanted: &[&str]) -> anyhow::Result<()> {
         for attribute in wanted {
             ensure!(
@@ -217,7 +195,6 @@ impl Cookie {
         Ok(())
     }
 
-    /// A session token: 32 random bytes, base64url without padding.
     fn token(&self) -> anyhow::Result<&str> {
         ensure!(
             self.value.len() == 43
@@ -238,7 +215,6 @@ fn no_store(reply: &Reply) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The server's database, to see the pending sign-in a start writes.
 fn database(cx: &Context<'_>) -> anyhow::Result<Connection> {
     let server = cx
         .descriptor
@@ -254,7 +230,6 @@ fn database(cx: &Context<'_>) -> anyhow::Result<Connection> {
     Ok(db)
 }
 
-/// The pending sign-in for a nonce: `(code_verifier, principal_id, expires_at, state and binding verifier lengths)`.
 type Pending = (String, Option<String>, i64, i64, i64);
 
 fn pending(cx: &Context<'_>, nonce: &str) -> anyhow::Result<Option<Pending>> {
@@ -268,7 +243,6 @@ fn pending(cx: &Context<'_>, nonce: &str) -> anyhow::Result<Option<Pending>> {
         .optional()?)
 }
 
-/// `GET /auth/oidc/start`: a redirect to the provider's authorization endpoint with PKCE, and the binding cookie.
 fn start(cx: &Context<'_>, p: &Provider<'_>, who: As<'_>, link: bool) -> anyhow::Result<Started> {
     let target = if link {
         format!("{START}?intent=link")
@@ -318,7 +292,6 @@ fn start(cx: &Context<'_>, p: &Provider<'_>, who: As<'_>, link: bool) -> anyhow:
     })
 }
 
-/// Where a callback (or a refused start) sent the browser: `/reader/?signin=<result>`.
 fn result(reply: &Reply) -> anyhow::Result<String> {
     ensure!(reply.status == 302, "expected a redirect, got HTTP {}", reply.status);
     no_store(reply)?;
@@ -329,7 +302,6 @@ fn result(reply: &Reply) -> anyhow::Result<String> {
         .with_context(|| format!("the sign-in ended at {location}"))
 }
 
-/// The callback, with the binding cookie or without. Every callback clears the binding cookie first.
 fn callback(cx: &Context<'_>, target: &str, binding: Option<&str>) -> anyhow::Result<(String, Reply)> {
     let reply = cx.client.get(binding.map_or(As::Nobody, As::Cookie), target)?;
     let cleared = Cookie::of(&reply, BINDING).context("the callback didn't clear the binding cookie")?;
@@ -347,14 +319,12 @@ fn callback(cx: &Context<'_>, target: &str, binding: Option<&str>) -> anyhow::Re
     Ok((result(&reply)?, reply))
 }
 
-/// A whole sign-in: start, the provider, the callback. Returns the result code and the callback's reply.
 fn sign_in(cx: &Context<'_>, p: &Provider<'_>, who: As<'_>, link: bool) -> anyhow::Result<(String, Reply)> {
     let started = start(cx, p, who, link)?;
     let target = p.authorize(cx, &started)?;
     callback(cx, &target, Some(&started.binding))
 }
 
-/// The `wordperch-reader` cookie a callback set, checked, as `name=value`.
 fn reader_cookie(reply: &Reply) -> anyhow::Result<String> {
     let cookie = Cookie::of(reply, "wordperch-reader").context("no reader cookie")?;
     cookie.has(
@@ -364,7 +334,6 @@ fn reader_cookie(reply: &Reply) -> anyhow::Result<String> {
     Ok(format!("wordperch-reader={}", cookie.token()?))
 }
 
-/// The back-channel logout POST with a raw body and content type.
 fn logout_post(cx: &Context<'_>, content_type: &str, body: String) -> anyhow::Result<Reply> {
     cx.client.send(
         Method::POST,
@@ -375,7 +344,6 @@ fn logout_post(cx: &Context<'_>, content_type: &str, body: String) -> anyhow::Re
     )
 }
 
-/// A back-channel logout the server accepts: 200, an empty text body, not cached.
 fn logout(cx: &Context<'_>, token: &str) -> anyhow::Result<()> {
     let reply = logout_post(cx, "application/x-www-form-urlencoded", format!("logout_token={token}"))?.expect(200)?;
     no_store(&reply)?;
@@ -404,7 +372,6 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
         ("hasSecret", json!(true)),
         ("adminGroups", json!([p.oidc.admin_group])),
         ("readerGroups", json!([])),
-        // The owner-set provider calls back on the first trusted origin, 127.0.0.1 (inventory 2.1).
         ("redirectUri", json!(callback)),
         ("logoutUri", json!(format!("{}{LOGOUT}", cx.client.origin))),
         ("passwordSignIn", json!(true)),
@@ -435,7 +402,6 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
     wrong["issuer"] = json!("ftp://provider.invalid");
     ensure!(coded(&cx.client.put(owner(), "/api/v2/admin/sign-in", &wrong)?, 422)? == "oidc_misconfigured");
 
-    // Password sign-in off: the sign-in screen offers only the provider, and the provider can't be removed.
     let off = cx
         .client
         .put(owner(), "/api/v2/admin/sign-in/password", &json!({"on": false}))?
@@ -512,7 +478,6 @@ fn removal(cx: &Context<'_>) -> anyhow::Result<()> {
         mine.json()?
     );
 
-    // Set up again, as an owner does in Admin; a later save without a secret keeps the one kept.
     let saved = cx
         .client
         .put(
@@ -550,7 +515,6 @@ fn email_link(cx: &Context<'_>) -> anyhow::Result<()> {
         .expect(200)?;
     ensure!(named.json()?["signInEmail"] == READER_EMAIL);
 
-    // The provider's email differs only in case; WordPerch compares it in lower case.
     p.user(
         "conformance-reader",
         Some(&READER_EMAIL.to_uppercase()),
@@ -592,7 +556,6 @@ fn email_link(cx: &Context<'_>) -> anyhow::Result<()> {
         "not linked: {}",
         mine.json()?
     );
-    // The group mapping set the reader's permissions at sign-in.
     let page = cx
         .client
         .get(
@@ -646,7 +609,6 @@ fn owner_group(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(As::Cookie(&owner), "/api/v2/admin/sign-in")?
         .expect(200)?;
 
-    // The provider ends the session it named; the owner's other sessions stay.
     logout(cx, &p.logout_token(None, Some(sid), "conformance-owner-group")?)?;
     coded(&cx.client.get(As::Cookie(&owner), "/api/v2/admin/sign-in")?, 403)?;
     cx.client
@@ -657,7 +619,6 @@ fn owner_group(cx: &Context<'_>) -> anyhow::Result<()> {
 
 fn callbacks(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(p) = Provider::of(cx)? else { return Ok(()) };
-    // Linked by the scenario before last, so a good callback signs the reader in.
     p.user(
         "conformance-reader",
         Some(READER_EMAIL),
@@ -667,7 +628,6 @@ fn callbacks(cx: &Context<'_>) -> anyhow::Result<()> {
     let started = start(cx, &p, As::Nobody, false)?;
     let target = p.authorize(cx, &started)?;
 
-    // A state this server never issued, with the right browser: refused, and the real one is still pending.
     let mut forged = Url::parse(&format!("{}{target}", cx.client.origin))?;
     let pairs: Vec<(String, String)> = forged
         .query_pairs()
@@ -692,7 +652,6 @@ fn callbacks(cx: &Context<'_>) -> anyhow::Result<()> {
     let (outcome, reply) = callback(cx, &target, Some(&started.binding))?;
     ensure!(outcome == "signed_in", "the sign-in ended with {outcome}");
     let cookie = reader_cookie(&reply)?;
-    // The same callback again: the state was used once.
     let (outcome, reply) = callback(cx, &target, Some(&started.binding))?;
     ensure!(outcome == "oidc_state_invalid", "a replayed state ended with {outcome}");
     ensure!(
@@ -700,7 +659,6 @@ fn callbacks(cx: &Context<'_>) -> anyhow::Result<()> {
         "a replayed state signed in"
     );
 
-    // Without the browser that started it, the state is refused, and spent: the right browser can't use it after.
     let started = start(cx, &p, As::Nobody, false)?;
     let target = p.authorize(cx, &started)?;
     let (outcome, _) = callback(cx, &target, None)?;
@@ -714,11 +672,9 @@ fn callbacks(cx: &Context<'_>) -> anyhow::Result<()> {
         "a state refused once worked after: {outcome}"
     );
 
-    // The provider's token endpoint refuses the code.
     p.control("token-failure", &json!({"status": 503, "count": 1}))?;
     let (outcome, _) = sign_in(cx, &p, As::Nobody, false)?;
     ensure!(outcome == "oidc_code_rejected", "a refused code ended with {outcome}");
-    // An ID token that has already expired.
     p.control("expire", &json!({"id_tokens": true}))?;
     let expired = sign_in(cx, &p, As::Nobody, false);
     p.control("expire", &json!({"id_tokens": false}))?;
@@ -739,7 +695,6 @@ fn callbacks(cx: &Context<'_>) -> anyhow::Result<()> {
 fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(p) = Provider::of(cx)? else { return Ok(()) };
     let reader = reader_id(cx)?;
-    // Linking needs a signed-in reader; without one the start goes straight back to the reader app.
     let refused = cx.client.get(As::Nobody, &format!("{START}?intent=link"))?;
     ensure!(result(&refused)? == "sign_in_required");
     ensure!(
@@ -747,7 +702,6 @@ fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
         "a refused start set the binding cookie"
     );
 
-    // An account with no email the owner named: only the reader's own link ties it to them.
     p.user("conformance-reader-2", None, &[], "conformance-reader-2-session")?;
     let started = start(cx, &p, cx.reader(), true)?;
     let (_, principal, ..) = pending(cx, &started.query["nonce"])?.context("no pending link")?;
@@ -768,7 +722,6 @@ fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
         "me/sign-in: {}",
         mine.json()?
     );
-    // The link replaced the account linked by email, and now signs the reader in.
     let (outcome, reply) = sign_in(cx, &p, As::Nobody, false)?;
     ensure!(
         outcome == "signed_in",
@@ -799,7 +752,6 @@ fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
         "an unlinked account's sign-in ended with {outcome}"
     );
 
-    // Back as the install started: no email named, no group mapping.
     let cleared = cx
         .client
         .put(
@@ -838,7 +790,6 @@ fn back_channel(cx: &Context<'_>) -> anyhow::Result<()> {
     logout(cx, &token)?;
     coded(&cx.client.get(As::Cookie(&first), "/api/v2/admin/sign-in")?, 403)?;
 
-    // A replayed token is answered alike but acts no more: the sign-in made since it was first used stays.
     let (outcome, reply) = sign_in(cx, &p, As::Nobody, false)?;
     ensure!(outcome == "owner_signed_in", "signing in again ended with {outcome}");
     let second = owner_cookie(&reply)?;
@@ -853,7 +804,6 @@ fn back_channel(cx: &Context<'_>) -> anyhow::Result<()> {
     let oversized = logout_post(cx, form, format!("logout_token={}", "a".repeat(40_000)))?;
     ensure!(coded(&oversized, 413)? == "request_too_large");
     ensure!(coded(&logout_post(cx, form, "token=nothing".into())?, 400)? == "invalid_request");
-    // A token whose signature doesn't match its claims.
     let fresh = p.logout_token(Some("conformance-owner"), None, "conformance-back-channel-2")?;
     let Some((signed, signature)) = fresh.rsplit_once('.') else {
         bail!("not a JWT: {fresh}")

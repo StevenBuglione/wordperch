@@ -1,8 +1,3 @@
-//! `FontBox`'s `GlyphSubstitutionTable.read`: the script, feature and lookup lists with the subtables `FontBox`
-//! understands. What `FontBox` only logs is skipped the same way; what it throws on (the end of the file, a
-//! substitution format it requires, a coverage that doesn't match its count, a long ligature) refuses the font.
-//! Extracting the substitution data afterwards can't throw, so it isn't ported.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -67,7 +62,6 @@ fn script(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     for _ in 0..count {
         let tag = tag(s)?;
         let at = s.u16()?;
-        // An implausible offset or tags out of order leave the script empty, without reading on.
         if i64::from(at) < s.position() as i64 - offset || previous.is_some_and(|p| tag < p) {
             return Ok(());
         }
@@ -92,7 +86,6 @@ fn lang_sys(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     Ok(())
 }
 
-/// Java's `\w{4}`: four ASCII letters, digits or underscores.
 fn word(tag: [u8; 4]) -> bool {
     tag.iter().all(|&b| b.is_ascii_alphanumeric() || b == b'_')
 }
@@ -104,7 +97,6 @@ fn feature_list(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     let mut previous: Option<[u8; 4]> = None;
     for _ in 0..count {
         let tag = tag(s)?;
-        // Out of order: tolerated between two word-like tags, otherwise the list is dropped unread.
         if let Some(p) = previous
             && tag < p
             && !(word(tag) && word(p))
@@ -205,7 +197,6 @@ fn single(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     }
 }
 
-/// Multiple (2) and alternate (3) substitution share their layout: sets of glyph lists, one per covered glyph.
 fn sequences(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     s.seek(offset)?;
     if s.u16()? != 1 {
@@ -253,8 +244,6 @@ fn ligatures(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     Ok(())
 }
 
-/// How many glyphs a coverage table lists: a list, or ranges (each from its first to its last glyph, none when
-/// they're reversed). Only the count is ever compared.
 fn coverage_table(s: &mut Stream<'_>, offset: i64) -> Read<u64> {
     s.seek(offset)?;
     match s.u16()? {

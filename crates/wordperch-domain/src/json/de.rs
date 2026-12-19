@@ -1,23 +1,14 @@
-//! A serde `Deserializer` that reads the API's JSON dialect for the type serde asks for: a class from
-//! an object (commas between members optional, a member named twice keeping its last value), a list from an array, a
-//! map from an object, and each primitive by its own rule.
-
 use serde::de::{self, DeserializeSeed, IntoDeserializer as _, Visitor};
 
 use super::lexer::{self, Class, Lexer, fail};
 use super::tree::{self, Element};
 use super::{Error, LITERAL};
 
-/// The reader serde drives. A class's member named more than once is read in several passes over the whole text:
-/// pass `n` reads each member's `n`th copy (or its last), so every copy is read and checked as its type, and the last
-/// pass's value, made of the last copies, is the one kept.
 #[derive(Debug)]
 pub(super) struct Decoder<'a> {
     pub(super) lexer: Lexer<'a>,
     pub(super) pass: usize,
-    /// The most copies of one member seen so far: the passes needed.
     pub(super) passes: usize,
-    /// `ignoreUnknownKeys`: a member the class doesn't have is skipped ([`Lexer::skip_element`]), not refused.
     pub(super) ignore_unknown: bool,
 }
 
@@ -30,7 +21,6 @@ impl Decoder<'_> {
         Ok(value)
     }
 
-    /// `decodeDouble` and `decodeFloat`: Java's parsing of the lenient string, then only a finite value.
     fn floating(&mut self, single: bool) -> Result<f64, Error> {
         let (text, _) = self.lexer.lenient()?;
         let text = super::text(&text);
@@ -46,7 +36,6 @@ impl Decoder<'_> {
         }
     }
 
-    /// `beginStructure`: the opening token, then no comma.
     fn begin(&mut self, open: u8) -> Result<(), Error> {
         self.lexer.expect(open)?;
         if self.lexer.peek() == Class::Comma {
@@ -55,7 +44,6 @@ impl Decoder<'_> {
         Ok(())
     }
 
-    /// `endStructure`: no comma, then the closing token.
     fn end(&mut self, close: u8) -> Result<(), Error> {
         if self.lexer.try_comma() {
             return fail("trailing comma");
@@ -76,7 +64,6 @@ macro_rules! whole {
 impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
     type Error = Error;
 
-    /// A type that takes any JSON reads a `JsonElement`.
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         tree::read(&mut self.lexer)?
             .into_deserializer()
@@ -129,7 +116,6 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
         visitor.visit_f64(self.floating(false)?)
     }
 
-    /// `decodeChar`: a lenient string of one UTF-16 unit.
     fn deserialize_char<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         let (units, _) = self.lexer.lenient()?;
         match units.as_slice() {
@@ -154,7 +140,6 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
         fail("bytes aren't JSON")
     }
 
-    /// `decodeNotNullMark`: a `null` is consumed and is none.
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         if self.lexer.try_null() {
             visitor.visit_none()
@@ -235,7 +220,6 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
         Ok(value)
     }
 
-    /// `decodeEnum`: a quoted name.
     fn deserialize_enum<V: Visitor<'de>>(
         self,
         _name: &'static str,
@@ -250,8 +234,6 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
         self.deserialize_str(visitor)
     }
 
-    /// A member serde has no field for: with `ignoreUnknownKeys`, `skipElement`; otherwise read as any JSON (serde
-    /// refuses the member itself where the type denies unknown fields).
     fn deserialize_ignored_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         if self.ignore_unknown {
             self.lexer.skip_element()?;
@@ -262,10 +244,6 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
     }
 }
 
-/// The keys of an object's members in order, read from just inside its `{` with each value read as any JSON; with
-/// `ignoreUnknownKeys`, a member not in `known` has its value skipped as `skipElement` skips it, and no key (it is
-/// handed to serde, which skips it, however often it appears). `None` where that reading fails (the read as the type
-/// then decides).
 fn member_keys(lexer: &Lexer<'_>, known: Option<&[&str]>) -> Option<Vec<Option<String>>> {
     let mut scan = lexer.clone();
     let mut keys = Vec::new();
@@ -286,7 +264,6 @@ fn member_keys(lexer: &Lexer<'_>, known: Option<&[&str]>) -> Option<Vec<Option<S
     }
 }
 
-/// `decodeListIndex`: values with a comma between each.
 struct Items<'a, 'b> {
     de: &'b mut Decoder<'a>,
     index: usize,
@@ -311,7 +288,6 @@ impl<'de> de::SeqAccess<'de> for Items<'_, '_> {
     }
 }
 
-/// `decodeMapIndex`: a key, a colon, a value, and a comma before every key but the first.
 struct Entries<'a, 'b> {
     de: &'b mut Decoder<'a>,
     first: bool,
@@ -344,8 +320,6 @@ impl<'de> de::MapAccess<'de> for Entries<'_, '_> {
     }
 }
 
-/// `decodeObjectIndex`: members with or without commas between them. Of a member named more than once, only the copy
-/// this pass reads is handed to serde; the others are read as any JSON.
 struct Members<'a, 'b> {
     de: &'b mut Decoder<'a>,
     keys: Option<Vec<Option<String>>>,
@@ -396,8 +370,6 @@ impl de::IntoDeserializer<'_, Error> for Element {
     }
 }
 
-/// A `JsonElement` already read, handed to a type that takes any JSON. Only standard JSON literals have a serde
-/// form; another unquoted literal (`TRUE`, `01`, `hello`) is refused.
 #[derive(Debug)]
 pub struct ElementReader(Element);
 
@@ -427,7 +399,6 @@ impl<'de> de::Deserializer<'de> for ElementReader {
     }
 }
 
-/// An unquoted literal that is standard JSON: `true`, `false` or a number.
 fn literal<'de, V: Visitor<'de>>(content: &str, visitor: V) -> Result<V::Value, Error> {
     match content {
         "true" => return visitor.visit_bool(true),

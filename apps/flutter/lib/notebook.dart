@@ -8,9 +8,13 @@ import 'features/notebook/journal_index.dart';
 import 'features/notebook/document_view.dart';
 import 'features/notebook/editing.dart';
 import 'features/ask/conversations.dart';
+
 import 'package:provider/provider.dart';
+
 import 'app/destination.dart';
+
 import 'package:flutter/material.dart';
+
 import 'books.dart';
 import 'kit.dart';
 import 'presets.dart';
@@ -187,8 +191,6 @@ class _NotebookState extends State<Notebook> {
   Widget index(Display d) => JournalIndex(d, data, select, create, study);
 
   Widget editor(Display d) {
-    // The active visit owns the buffer's selection, scroll and keyboard
-    // services. Retained history pages must not mount a second editor.
     if (!widget.present) return const SizedBox.shrink();
     final compact = !d.split;
     final blocks = editing.blocks, style = editing.format;

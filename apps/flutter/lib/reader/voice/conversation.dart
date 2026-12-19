@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../../data/voice_wire.dart';
 import 'audio.dart';
 
@@ -19,8 +21,6 @@ enum TalkPhase {
 typedef VoiceLine = ({bool reader, String text, bool stopped});
 typedef Passage = ({String bookId, String href, int offset});
 
-/// One deliberate Talk session. This never owns the book text, a stored
-/// transcript, a provider key or an automatic reconnect policy.
 class Conversation extends ChangeNotifier {
   Conversation(this._open, this._audio, this.account);
   final Future<VoiceWire> Function() _open;
@@ -102,7 +102,6 @@ class Conversation extends ChangeNotifier {
   void _lost({bool denied = false}) {
     denied = denied || phase == TalkPhase.connecting;
     _disconnect();
-    // An account refusal never enables typing, even after a mic refusal.
     if (denied) microphoneDenied = false;
     _enter(denied ? TalkPhase.denied : TalkPhase.dropped);
   }
@@ -245,7 +244,6 @@ class Conversation extends ChangeNotifier {
         }
       case VoiceAnswer(:final text, final_: final done):
         if (!answering) return;
-        // Final frames repeat the full line; do not append it twice.
         final before = _partial ? lines.removeLast().text : '';
         final words = done && _partial ? before : before + text;
         lines.add((reader: false, text: _limit(words, 4000), stopped: false));

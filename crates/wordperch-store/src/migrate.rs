@@ -1,22 +1,3 @@
-//! Creates and migrates the database at every start, keeping `flyway_schema_history` in the schema-history format
-//! (Flyway 13.13.0's, with its defaults).
-//!
-//! The order, step for step:
-//!
-//! 1. The state and assets folders are created and must be writable, and the state may not be on a network file
-//!    system.
-//! 2. The schema lock: this process's turn for the folder (one thread at a time), then a POSIX record lock (`fcntl`)
-//!    on `<state>/.schema.lock`, so two processes exclude each other.
-//! 3. The upgrade: a leftover `.partial` copy is deleted; if the copy from before an upgrade exists, the last
-//!    upgrade stopped partway and the copy is put back over the database; a database a newer build migrated is
-//!    refused ([`SchemaError::Newer`]); if a migration is pending, the database is copied first; then the history is
-//!    validated as Flyway validates it and each pending migration runs, each in its own transaction unless its
-//!    `.sql.conf` turns that off, with a history row as Flyway writes it; then the copy is deleted.
-//! 4. The installation row, if there is none.
-//!
-//! A failure leaves the copy, and the next start puts it back and tries again: the database is never served
-//! half-migrated.
-
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions};
@@ -34,14 +15,10 @@ use crate::history;
 use crate::migration::{Migration, SchemaVersion, migrations};
 use crate::store::{DATABASE_FILE, Role, StoreOptions, UPGRADE_COPY, connect};
 
-/// The lock file in the state folder that one migrating process holds.
 pub const SCHEMA_LOCK: &str = ".schema.lock";
 
-/// File systems SQLite's locking can't be trusted on, which the store refuses.
 const NETWORK_FILE_SYSTEMS: [&str; 7] = ["cifs", "smb", "smbfs", "nfs", "nfs4", "9p", "fuse.sshfs"];
 
-/// Flyway's history table on SQLite, as Flyway 13 creates it (`tests/fixtures/store/flyway-table.json`). SQLite keeps
-/// the text as written, so it must stay byte for byte.
 const HISTORY_TABLE: &str = "CREATE TABLE \"flyway_schema_history\" (
     \"installed_rank\" INT NOT NULL PRIMARY KEY,
     \"version\" VARCHAR(50),
@@ -56,12 +33,9 @@ const HISTORY_TABLE: &str = "CREATE TABLE \"flyway_schema_history\" (
 )";
 const HISTORY_INDEX: &str = "CREATE INDEX \"flyway_schema_history_s_idx\" ON \"flyway_schema_history\" (\"success\")";
 
-/// The state folders this process is migrating. A record lock doesn't exclude two threads of one process, so one
-/// thread at a time takes it for each folder.
 static MIGRATING: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 static MIGRATED: Condvar = Condvar::new();
 
-/// This process's turn to migrate the database in one state folder, until dropped.
 struct Turn(PathBuf);
 
 impl Turn {
@@ -87,61 +61,36 @@ impl Drop for Turn {
     }
 }
 
-/// Why the database could not be migrated. Each message is fixed for its failure; a command prints it after "WordPerch
-/// could not start or run the command: " and exits with 1.
 #[derive(Debug, thiserror::Error)]
 pub enum MigrateError {
-    /// A folder could not be created or isn't writable.
     #[error("Grant the service write access to {}.", .0.display())]
     Folder(PathBuf),
-    /// The state folder is on a network file system.
     #[error("Move the active SQLite state from {} to a local filesystem.", .0.display())]
     Network(PathBuf),
-    /// The copy from before an interrupted upgrade could not be put back.
     #[error(
         "Could not put back the database from before an interrupted upgrade (SQLite {code}). It is kept at {}.",
         copy.display()
     )]
-    Restore {
-        /// SQLite's result code.
-        code: i32,
-        /// The copy.
-        copy: PathBuf,
-    },
-    /// The database could not be copied before the upgrade.
+    Restore { code: i32, copy: PathBuf },
     #[error("Could not copy the database before upgrading it (SQLite {code}). Check free space in {}.", state.display())]
-    Copy {
-        /// SQLite's result code.
-        code: i32,
-        /// The state folder.
-        state: PathBuf,
-    },
-    /// The database has tables but no migration history, which Flyway refuses without a baseline.
+    Copy { code: i32, state: PathBuf },
     #[error(
         "Found non-empty schema(s) \"main\" but no schema history table. Use baseline() or set baselineOnMigrate to \
          true to initialize the schema history table."
     )]
     Unrecorded,
-    /// A migration failed. One that runs in a transaction changed nothing; one that doesn't is recorded as failed.
     #[error("Migration {script} failed: {source}")]
     Migration {
-        /// The migration's file.
         script: String,
-        /// What SQLite reported.
         #[source]
         source: rusqlite::Error,
     },
-    /// The history doesn't match this build's migrations, or SQLite failed.
     #[error(transparent)]
     Store(#[from] StoreError),
-    /// A file next to the database could not be written or removed.
     #[error("Could not {action} {}: {source}", path.display())]
     File {
-        /// What was being done.
         action: &'static str,
-        /// The file.
         path: PathBuf,
-        /// What the file system reported.
         #[source]
         source: io::Error,
     },
@@ -160,7 +109,6 @@ impl From<rusqlite::Error> for MigrateError {
 }
 
 impl MigrateError {
-    /// The schema error, if the history is what was refused.
     pub fn schema(&self) -> Option<&SchemaError> {
         match self {
             Self::Store(StoreError::Schema(error)) => Some(error),
@@ -169,35 +117,24 @@ impl MigrateError {
     }
 }
 
-/// What a migration did.
 #[derive(Debug)]
 pub struct Migrated {
-    /// The newest applied migration's version afterwards; `None` only for a build that carries no migration.
     pub version: Option<SchemaVersion>,
-    /// How many migrations this run applied.
     pub applied: usize,
-    /// Whether the copy from an interrupted upgrade was put back first.
     pub restored: bool,
 }
 
-/// The state and assets folders: `WORDPERCH_STATE_DIR` (default `data/state`) and
-/// `WORDPERCH_ASSETS_DIR` (default `data/assets`), made absolute and normalized. A command that needs the database
-/// calls `migrate(&folders.state, &folders.assets)` with these; it needs no other server setting.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Folders {
-    /// The database's folder.
     pub state: PathBuf,
-    /// The originals' folder.
     pub assets: PathBuf,
 }
 
 impl Folders {
-    /// Reads both folders from the process environment.
     pub fn from_env() -> io::Result<Self> {
         Self::read(&|name| std::env::var(name).ok())
     }
 
-    /// Reads both folders with `var`: each variable or its default, made absolute and normalized.
     pub fn read(var: &dyn Fn(&str) -> Option<String>) -> io::Result<Self> {
         let folder = |name: &str, default: &str| {
             std::path::absolute(var(name).unwrap_or_else(|| default.into())).map(|path| normalized(&path))
@@ -209,7 +146,6 @@ impl Folders {
     }
 }
 
-/// `..` and `.` removed without reading the file system, as Java's `Path.normalize()` does.
 pub(crate) fn normalized(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for part in path.components() {
@@ -224,14 +160,10 @@ pub(crate) fn normalized(path: &Path) -> PathBuf {
     out
 }
 
-/// Creates the database in `state` if it is missing and brings it to this build's newest migration. See the module
-/// documentation for the order of work.
 pub fn migrate(state: &Path, assets: &Path) -> Result<Migrated, MigrateError> {
     Migrator::new(state, assets).run()
 }
 
-/// A migration with other settings than [`migrate`]'s: another build's migrations, a target version, or a hook on the
-/// connection. Tests use it to stand in for an older build and to stop a migration partway.
 #[derive(Clone, Copy)]
 pub struct Migrator<'a> {
     state: &'a Path,
@@ -241,7 +173,6 @@ pub struct Migrator<'a> {
     connected: Option<&'a Connected>,
 }
 
-/// A hook on the migration's connection ([`Migrator::on_connection`]).
 pub type Connected = dyn Fn(&Connection) -> rusqlite::Result<()>;
 
 impl std::fmt::Debug for Migrator<'_> {
@@ -256,7 +187,6 @@ impl std::fmt::Debug for Migrator<'_> {
 }
 
 impl<'a> Migrator<'a> {
-    /// [`migrate`]'s settings: this build's migrations, all of them.
     pub fn new(state: &'a Path, assets: &'a Path) -> Self {
         Self {
             state,
@@ -267,13 +197,11 @@ impl<'a> Migrator<'a> {
         }
     }
 
-    /// Migrates with `migrations` in place of this build's, in version order: what another build carries.
     #[must_use]
     pub fn migrations(self, migrations: &'a [Migration]) -> Self {
         Self { migrations, ..self }
     }
 
-    /// Stops after `version`, as Flyway's `target`. Like Flyway alone, it then writes no installation row.
     #[must_use]
     pub fn target(self, version: &'a SchemaVersion) -> Self {
         Self {
@@ -282,7 +210,6 @@ impl<'a> Migrator<'a> {
         }
     }
 
-    /// Calls `connected` on the migration's connection once it is open, before anything is read.
     #[must_use]
     pub fn on_connection(self, connected: &'a Connected) -> Self {
         Self {
@@ -291,7 +218,6 @@ impl<'a> Migrator<'a> {
         }
     }
 
-    /// Migrates. See [`migrate`].
     pub fn run(self) -> Result<Migrated, MigrateError> {
         writable(self.state)?;
         writable(self.assets)?;
@@ -320,8 +246,6 @@ impl<'a> Migrator<'a> {
         Ok(migrated)
     }
 
-    /// The upgrade, step 3 of the module documentation: so that a process stopped partway leaves a database the next
-    /// start can finish.
     fn upgrade_from_copy(&self, db: &mut Connection) -> Result<Migrated, MigrateError> {
         let copy = self.state.join(UPGRADE_COPY);
         let partial = self.state.join(format!("{UPGRADE_COPY}.partial"));
@@ -348,7 +272,6 @@ impl<'a> Migrator<'a> {
         })
     }
 
-    /// Flyway's `migrate()`: the history table if it is missing, validation, then each pending migration.
     fn flyway_migrate(&self, db: &mut Connection) -> Result<(Option<SchemaVersion>, usize), MigrateError> {
         let rows = if let Some(rows) = history::history(db)? {
             rows
@@ -383,7 +306,6 @@ impl<'a> Migrator<'a> {
     }
 }
 
-/// Runs one migration as Flyway runs it and records it in the history.
 fn apply(db: &mut Connection, migration: &Migration) -> Result<(), MigrateError> {
     let failed = |source| MigrateError::Migration {
         script: migration.script.to_owned(),
@@ -400,9 +322,6 @@ fn apply(db: &mut Connection, migration: &Migration) -> Result<(), MigrateError>
     match db.execute_batch(migration.sql) {
         Ok(()) => Ok(record(db, migration, started, true)?),
         Err(error) => {
-            // The migration's own transaction (its SAVEPOINT) may still be open: undo it, then record the failure,
-            // as Flyway records a migration that ran outside its transaction. The copy from before the upgrade
-            // stays, and the next start puts it back.
             if !db.is_autocommit() {
                 let _ = db.execute_batch("ROLLBACK");
             }
@@ -413,8 +332,6 @@ fn apply(db: &mut Connection, migration: &Migration) -> Result<(), MigrateError>
     }
 }
 
-/// The history row Flyway writes: the next rank, `installed_by` empty (Flyway's user on SQLite), `installed_on` by
-/// the table's default, the time taken in milliseconds and `success` as an integer.
 fn record(db: &Connection, migration: &Migration, started: Instant, success: bool) -> rusqlite::Result<()> {
     let rank: i64 = db.query_row(
         "SELECT coalesce(max(\"installed_rank\"), 0) + 1 FROM \"flyway_schema_history\"",
@@ -438,10 +355,8 @@ fn record(db: &Connection, migration: &Migration, started: Instant, success: boo
     Ok(())
 }
 
-/// The copy from before the upgrade: written beside it, made private, synced, then moved into place in one step.
 fn keep_copy(db: &Connection, state: &Path, partial: &Path, copy: &Path) -> Result<(), MigrateError> {
     if let Err(error) = db.backup(MAIN_DB, partial, None::<fn(Progress)>) {
-        // Otherwise the next start deletes it; nothing reads a partial copy either way.
         let _ = fs::remove_file(partial);
         return Err(MigrateError::Copy {
             code: result_code(&error),
@@ -453,7 +368,6 @@ fn keep_copy(db: &Connection, state: &Path, partial: &Path, copy: &Path) -> Resu
         path: partial.to_owned(),
         source,
     };
-    // Best effort: the state folder is the service's own.
     let _ = fs::set_permissions(partial, fs::Permissions::from_mode(0o600));
     OpenOptions::new()
         .write(true)
@@ -461,12 +375,10 @@ fn keep_copy(db: &Connection, state: &Path, partial: &Path, copy: &Path) -> Resu
         .and_then(|f| f.sync_all())
         .map_err(|e| file("sync", e))?;
     fs::rename(partial, copy).map_err(|e| file("move", e))?;
-    // Syncing the folder keeps the copy's name across a power cut too.
     let _ = File::open(state).and_then(|folder| folder.sync_all());
     Ok(())
 }
 
-/// SQLite's primary result code, as the messages give it.
 fn result_code(error: &rusqlite::Error) -> i32 {
     error.sqlite_error().map_or(1, |e| e.extended_code.get() & 0xff)
 }
@@ -482,7 +394,6 @@ fn remove_if_present(path: &Path) -> Result<(), MigrateError> {
     }
 }
 
-/// A writable folder: created if missing, then a folder this process may write in.
 fn writable(path: &Path) -> Result<(), MigrateError> {
     let refused = || MigrateError::Folder(path.to_owned());
     fs::create_dir_all(path).map_err(|_| refused())?;
@@ -492,8 +403,6 @@ fn writable(path: &Path) -> Result<(), MigrateError> {
     Ok(())
 }
 
-/// The type of the file system `path` is on, from the mount table, as Java's `Files.getFileStore(path).type()`
-/// finds it: the last mount whose folder holds the path's real location. `None` if the table can't be read.
 fn file_system(path: &Path) -> Option<String> {
     let real = fs::canonicalize(path).ok()?;
     let table = fs::read_to_string("/proc/self/mounts").ok()?;
@@ -512,7 +421,6 @@ fn file_system(path: &Path) -> Option<String> {
     found.map(|(_, kind)| kind)
 }
 
-/// The mount table's escapes (`\040` for a space and so on) turned back into their bytes.
 fn unescape(field: &str) -> String {
     let bytes = field.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -532,7 +440,6 @@ fn unescape(field: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// A random UUID (version 4) as Java's `UUID.randomUUID().toString()` writes it.
 fn random_uuid() -> Result<String, MigrateError> {
     let mut b = [0u8; 16];
     getrandom::fill(&mut b).map_err(|e| MigrateError::File {
@@ -556,11 +463,9 @@ fn random_uuid() -> Result<String, MigrateError> {
     ))
 }
 
-/// The schema lock, held until dropped. Closing the file releases it.
 struct SchemaLock(#[expect(dead_code, reason = "held for its lock")] File);
 
 impl SchemaLock {
-    /// Waits for the lock on `<state>/.schema.lock`, creating the file if needed.
     fn take(state: &Path) -> Result<Self, MigrateError> {
         let path = state.join(SCHEMA_LOCK);
         let failed = |source| MigrateError::File {

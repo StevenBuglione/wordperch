@@ -1,6 +1,3 @@
-//! What Ask, Word and X-Ray's person view read and write around their answers, where no model answers: this server runs
-//! none and the reader has no AI account.
-
 use rusqlite::{Connection, params};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::intelligence::scope::Scope;
@@ -10,7 +7,6 @@ use super::read_scope;
 use crate::preferences;
 use crate::threads::ACCOUNT_PREFIX;
 
-/// The tasks a reader picks a model for (`IntelligenceTask`).
 const TASKS: [&str; 9] = [
     "explain",
     "ask",
@@ -23,8 +19,6 @@ const TASKS: [&str; 9] = [
     "conversation",
 ];
 
-/// The model choice with no model of this server's and no account of the reader's: `Ok` is no model. A reader whose
-/// settings or request name an account is refused, as is one that asks for a model by name.
 pub fn no_model(db: &Connection, reader: &str, task: &str, requested: Option<&str>) -> Result<()> {
     let stored = preferences::read(db, reader)?;
     let selection = stored.settings.tasks.get(task).and_then(|v| v.as_str());
@@ -44,8 +38,6 @@ pub fn no_model(db: &Connection, reader: &str, task: &str, requested: Option<&st
     Ok(())
 }
 
-/// `checkScope`: the reader's edition of `book` and their scope in it are still the ones the answer was made from,
-/// and so is `note` when it is about one.
 pub fn check_scope(
     db: &Connection,
     reader: &str,
@@ -67,8 +59,6 @@ pub fn check_scope(
     Ok(())
 }
 
-/// `recordAsk`: the question (its first 500 characters) and how far the answer could read, for Your data; then
-/// questions older than the reader keeps them go.
 pub fn record_ask(
     db: &Connection,
     reader: &str,

@@ -1,30 +1,20 @@
-//! The query string, decoded by the rules of Netty's `QueryStringDecoder` (UTF-8, at most 1024 parameters, `;` an
-//! ordinary character). Every name and value is percent-decoded with `+` as a space, bytes that aren't UTF-8 becoming
-//! U+FFFD as the JDK replaces them, and a name without `=` has the value `""`. An escape that isn't two hex digits
-//! fails the whole query, and every route that matches answers [`refused`] before any of its own code runs.
-
 use axum::body::Body;
 use axum::http::{HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 
-/// The most parameters Netty decodes; the rest of the query is never read.
 const LIMIT: usize = 1024;
 
-/// A query with an escape Netty can't decode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Undecodable;
 
-/// A decoded query: each name once, in the order first seen, with all its values.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct Query(Vec<(String, Vec<String>)>);
 
 impl Query {
-    /// The query of `uri` (everything after its first `?`).
     pub(crate) fn of(uri: &Uri) -> Result<Self, Undecodable> {
         Self::parse(uri.query().unwrap_or_default())
     }
 
-    /// `QueryStringDecoder.decodeParams`.
     pub(crate) fn parse(raw: &str) -> Result<Self, Undecodable> {
         let mut query = Self::default();
         let bytes = raw.as_bytes();
@@ -55,7 +45,6 @@ impl Query {
         Ok(query)
     }
 
-    /// `addParam`: the pair from `name` to `end`, its value from `value` if it has one.
     fn add(&mut self, raw: &str, name: usize, value: Option<usize>, end: usize) -> Result<bool, Undecodable> {
         if name >= end {
             return Ok(false);
@@ -74,12 +63,10 @@ impl Query {
         Ok(true)
     }
 
-    /// `call.parameters[name]`: the first value.
     pub(crate) fn get(&self, name: &str) -> Option<&str> {
         self.all(name).first().map(String::as_str)
     }
 
-    /// `getAll(name)`, empty when it's absent.
     pub(crate) fn all(&self, name: &str) -> &[String] {
         self.0
             .iter()
@@ -87,14 +74,11 @@ impl Query {
             .map_or(&[], |(_, values)| values.as_slice())
     }
 
-    /// Every name with its values, in order.
     pub(crate) fn entries(&self) -> &[(String, Vec<String>)] {
         &self.0
     }
 }
 
-/// `QueryStringDecoder.decodeComponent`: `+` is a space, and each run of `%XX` escapes is one byte string, decoded
-/// as `new String(bytes, UTF_8)` does.
 fn decode(text: &str) -> Result<String, Undecodable> {
     if !text.contains(['%', '+']) {
         return Ok(text.to_owned());
@@ -127,7 +111,6 @@ fn decode(text: &str) -> Result<String, Undecodable> {
     Ok(out)
 }
 
-/// The reply to a query that can't be decoded: a plain-text 400, `Unable to decode query parameters`.
 pub(crate) fn refused() -> Response {
     let mut response = (StatusCode::BAD_REQUEST, Body::from("Unable to decode query parameters")).into_response();
     response.headers_mut().insert(

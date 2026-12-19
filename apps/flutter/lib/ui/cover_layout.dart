@@ -1,6 +1,5 @@
 import '../presets.dart';
 
-/// The same jacket geometry drives real covers and the design fixtures.
 extension CoverLayout on Display {
   double get homeWidth => couch
       ? (w * .1125).clamp(135.0, 216.0)

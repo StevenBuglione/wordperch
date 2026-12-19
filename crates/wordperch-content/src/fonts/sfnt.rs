@@ -1,5 +1,3 @@
-//! The plain OpenType container, read and written in a fixed table order and layout.
-
 #![allow(
     clippy::cast_possible_truncation,
     reason = "the format's integer arithmetic: its narrowing casts truncate exactly as `as` does"
@@ -9,11 +7,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use super::Refusal;
 
-/// A table's place in the file.
 pub(crate) type Span = std::ops::Range<usize>;
 
-/// Every table by tag (the last of a tag listed twice). A list that's empty, longer than 200 or past
-/// the end, or a table past the end, refuses the font.
 pub(crate) fn tables(sfnt: &[u8]) -> Result<HashMap<[u8; 4], Span>, Refusal> {
     if sfnt.len() < 12 {
         return Err(Refusal::Unreadable);
@@ -40,8 +35,6 @@ pub(crate) fn u32_at(bytes: &[u8], at: usize) -> u32 {
     u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
 }
 
-/// One font file from its `flavor` and tables, in tag order, each padded to four bytes and with its
-/// checksum, and `head`'s checksum adjustment set for the whole file.
 pub(crate) fn write(flavor: u32, mut tables: BTreeMap<[u8; 4], Vec<u8>>) -> Vec<u8> {
     let n = tables.len();
     let (mut pow, mut log) = (1usize, 0u16);
@@ -86,7 +79,6 @@ pub(crate) fn write(flavor: u32, mut tables: BTreeMap<[u8; 4], Vec<u8>>) -> Vec<
     out
 }
 
-/// The sum of the big-endian words, the last padded with zeros.
 fn checksum(data: &[u8]) -> u32 {
     data.chunks(4).fold(0u32, |sum, word| {
         let mut padded = [0u8; 4];

@@ -1,12 +1,8 @@
-//! The fake provider passes the provider contract and drives every steered check, as it is, as a household model and
-//! with account models, so the kit itself is known to pass a provider that does everything right.
-
 use std::sync::Arc;
 
 use wordperch_testkit::provider::fake::{self, Fake, FakeProvider};
 use wordperch_testkit::provider::{AccountModel, Destination, ModelDiscovery, ModelSource, Provider, Steer, Subject};
 
-/// The fake, steered directly.
 struct Steered {
     fake: Fake,
     good: Option<&'static str>,
@@ -85,7 +81,6 @@ mod fake_provider {
     wordperch_testkit::provider_contract!(open);
 }
 
-/// A household model with no accounts passes the contract too: the per-reader checks don't apply.
 mod household_fake {
     use super::*;
 
@@ -110,7 +105,6 @@ mod household_fake {
     wordperch_testkit::provider_contract!(open);
 }
 
-/// A provider whose models come from each reader's own account lists them only for a reader who is signed in.
 mod account_models_fake {
     use super::*;
 

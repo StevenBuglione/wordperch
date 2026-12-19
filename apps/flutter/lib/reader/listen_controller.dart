@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../domain/narration.dart';
 import '../domain/text_anchor.dart';
 import '../speech/speaker.dart';
@@ -27,7 +29,6 @@ class ListenController extends ChangeNotifier {
   String? get voice => r.look.voice;
   double get position => track.fraction(r.offset);
 
-  // The listen rail steps through ten seconds of speech at the chosen rate.
   double get seekStep {
     final total = track.words.length;
     return total == 0 ? 1 : (170 * rate / (6 * total)).clamp(1 / total, 1.0);
@@ -207,9 +208,7 @@ class ListenController extends ChangeNotifier {
   Future<void> _complete() async {
     try {
       await r.complete('listen', automatic: true);
-    } catch (_) {
-      /* Completion is separate from progress. */
-    }
+    } catch (_) {}
   }
 
   Future<void> advance() async {

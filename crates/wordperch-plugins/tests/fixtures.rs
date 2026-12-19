@@ -1,7 +1,3 @@
-//! The test plugins rewritten as WebAssembly components on the SDK (#269, slice 4), in the host: `greeter-v1` and
-//! `greeter-v2`, `broken`, `hook-recorder`, `view-lab` and `boundary-lab` under `plugins/fixtures`, each a small
-//! plugin with one job. Each test checks a fixture's behaviour in the host (lifecycle, endpoints, hooks, views and
-//! boundaries), so the conformance suite can expect the same answers from the server.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
@@ -20,7 +16,6 @@ use wordperch_plugins::http::{Answer, MAX_BODY, Method};
 use wordperch_plugins::{CALL_TIMEOUT, CallError, Caller, HostError, Options, RENDER_TIMEOUT, Running};
 
 const GREETER: &str = "fixture.greeter";
-/// Readers' ids for these tests (the `5eef4000-` seed prefix).
 const ADA: &str = "5eef4000-0000-4000-8000-00000000000a";
 const BEA: &str = "5eef4000-0000-4000-8000-00000000000b";
 
@@ -36,7 +31,6 @@ fn strings(list: &[&str]) -> Vec<String> {
     list.iter().map(|p| (*p).to_owned()).collect()
 }
 
-/// Installs fixture `name` and approves exactly `permissions`; the running plugin.
 async fn running(lab: &Lab, name: &str, id: &str, permissions: &[&str]) -> Arc<Running> {
     lab.host.install(fixture(name)).await.unwrap();
     let info = lab.host.approve(id, &strings(permissions)).await.unwrap();
@@ -119,7 +113,6 @@ async fn the_greeter_greets_counts_and_keeps_its_storage_across_an_upgrade() {
     assert_eq!(lab.row(GREETER, "calls"), None);
 }
 
-/// `slow` waits on the server's clock until it has moved two seconds on.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_slow_call_finishes_on_version_1_after_the_upgrade() {
     let clock = Arc::new(|| {
@@ -174,7 +167,6 @@ async fn a_failing_plugin_is_listed_with_the_jars_problem_and_contained() {
         (PluginStatus::Failed, Some(problem))
     );
     assert!(lab.host.plugin("fixture.broken").is_none());
-    // Remembered for this file, so the host doesn't retry it in a loop.
     let listed = lab.host.reconcile().await.unwrap();
     assert_eq!(
         (listed[0].status, listed[0].problem.as_deref()),
@@ -238,7 +230,6 @@ async fn the_hook_recorder_takes_only_its_granted_events_and_retries_a_busy_one(
     );
     assert_eq!(lab.row(hooks, "greedy-refused").as_deref(), Some("true"));
 
-    // The plugin's own answer: delivered, or its failure as (message, retry, retry after).
     let deliver = async |event: &ReaderEvent| {
         let delivered = recorder
             .deliver(&Caller::Plugin, "recorder", event, CALL_TIMEOUT)
@@ -336,8 +327,6 @@ async fn probe(running: &Running) -> serde_json::Value {
     serde_json::from_str(body).unwrap()
 }
 
-/// The boundary checks: the test host lets plugins use plain http to loopback, where the recorded answers
-/// stand in for its local server.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_boundary_lab_gets_only_what_the_owner_granted() {
     let lab = Lab::new(|_| {});
@@ -384,8 +373,6 @@ async fn the_boundary_lab_gets_only_what_the_owner_granted() {
     );
 }
 
-/// What a server answers outside its tests, and so what the conformance suite sees: plain http is refused even to
-/// 127.0.0.1, so nothing is sent. No fixture needs the test-only imports.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn on_a_production_host_every_fixture_installs_and_the_boundary_lab_is_refused_everything() {
     let lab = Lab::new(|options| {
@@ -395,7 +382,6 @@ async fn on_a_production_host_every_fixture_installs_and_the_boundary_lab_is_ref
         options.settle = settle;
     });
     assert!(!lab.host.allows_loopback_http());
-    // Every fixture installs on a server without the test-only imports, as the conformance suite needs.
     for name in [
         "greeter-v1",
         "greeter-v2",

@@ -1,13 +1,3 @@
-//! `java.net.URI(origin).host`, which the cross-site check compares with `Host` (JDK 17 `URI.Parser`): the host
-//! of a server-based authority, or `None` where Java's is null, either because the URI has no such authority (an
-//! opaque URI such as `null`, a registry-based authority) or because the constructor throws.
-//!
-//! Only what decides the host is followed: the scheme, the authority's user information, an IPv6 reference (its
-//! brackets and characters, not its groups), an IPv4 address, a host name and the port, then the characters of the
-//! path, query and fragment, whose escapes must be whole. A character outside ASCII is Java's "other" character,
-//! allowed wherever an escape is.
-
-/// The host Java reads from `origin`, as written (not lower-cased), or `None`.
 pub fn host(origin: &str) -> Option<String> {
     let s: Vec<char> = origin.chars().collect();
     let n = s.len();
@@ -24,7 +14,6 @@ pub fn host(origin: &str) -> Option<String> {
         }
         p = colon + 1;
         if s[p] != '/' {
-            // Opaque: no authority.
             return None;
         }
     }
@@ -63,10 +52,8 @@ const USERINFO: &str = "-_.!~*'();:&=+$,";
 const REG_NAME: &str = "-_.!~*'()$,;:@&=+";
 const SERVER: &str = "-_.!~*'();:&=+$,@[]";
 
-/// The URI constructor's `URISyntaxException`.
 struct Thrown;
 
-/// `parseAuthority`: the host of a server-based authority, `None` for a registry-based one.
 fn authority(a: &[char]) -> Result<Option<String>, Thrown> {
     if checked(a, SERVER)
         && let Some(host) = server(a)
@@ -76,7 +63,6 @@ fn authority(a: &[char]) -> Result<Option<String>, Thrown> {
     if checked(a, REG_NAME) { Ok(None) } else { Err(Thrown) }
 }
 
-/// `parseServer`: user information, the host, then the port, ending the authority; `None` when it fails.
 fn server(a: &[char]) -> Option<String> {
     let n = a.len();
     let mut p = 0;
@@ -111,7 +97,6 @@ fn server(a: &[char]) -> Option<String> {
     (p == n).then_some(host)
 }
 
-/// An IPv6 reference's characters, an optional `%` scope id after them: hex digits, colons and dots.
 fn ipv6(inside: &[char]) -> bool {
     let (address, scope) = match inside.iter().position(|&c| c == '%') {
         Some(at) => (&inside[..at], Some(&inside[at + 1..])),
@@ -123,7 +108,6 @@ fn ipv6(inside: &[char]) -> bool {
         && scope.is_none_or(|s| !s.is_empty() && s.iter().all(|c| c.is_ascii_alphanumeric() || "-_.~".contains(*c)))
 }
 
-/// `parseIPv4Address`: four decimal bytes (any number of digits, each at most 255), followed by the end or `:`.
 fn ipv4(a: &[char], start: usize) -> Option<usize> {
     let m = start
         + a[start..]
@@ -148,8 +132,6 @@ fn ipv4(a: &[char], start: usize) -> Option<usize> {
     (p == m && (p == a.len() || a[p] == ':')).then_some(p)
 }
 
-/// `parseHostname`: labels of letters, digits and inner dashes, separated by dots (one may end it), followed by the
-/// end or `:`. With more than one label the last must start with a letter.
 fn hostname(a: &[char], start: usize) -> Option<usize> {
     let n = a.len();
     let mut p = start;
@@ -182,7 +164,6 @@ fn hostname(a: &[char], start: usize) -> Option<usize> {
     (last == start || a[last].is_ascii_alphabetic()).then_some(p)
 }
 
-/// Whether every character is a letter, a digit, one of `allowed`, a whole `%` escape or an "other" character.
 fn checked(part: &[char], allowed: &str) -> bool {
     let mut i = 0;
     while i < part.len() {
@@ -207,12 +188,10 @@ fn checked(part: &[char], allowed: &str) -> bool {
     true
 }
 
-/// The first position at or after `p` holding one of `stops`, else `end`.
 fn scan_to(s: &[char], p: usize, end: usize, stops: &str) -> usize {
     p + s[p..end].iter().take_while(|c| !stops.contains(**c)).count()
 }
 
-/// The position of `target` at or after `p`, unless one of `stops` comes first: then that stop's position.
 fn scan_until(s: &[char], p: usize, end: usize, stops: &str, target: char) -> usize {
     p + s[p..end]
         .iter()
@@ -228,8 +207,6 @@ fn at(s: &[char], p: usize, c: char) -> bool {
 mod tests {
     use super::host;
 
-    /// What `java.net.URI(origin).host` gave on JDK 17.
-    /// Each expected host is what JDK 17's `URI(origin).host` gave, `None` for null or a thrown exception.
     #[test]
     fn hosts_are_read_as_java_reads_them() {
         for (origin, expected) in [

@@ -1,11 +1,3 @@
-//! What a provider shows outside its results while a check runs: every `tracing` event and span field at every level,
-//! and every result and failure the check saw. After each check none of it may hold a secret: a sign-in code, a key or
-//! a token.
-//!
-//! Standard output isn't captured: the workspace denies printing (`print_stdout`, `print_stderr`), so `tracing` is the
-//! only place a Rust provider can write. The capture is process-wide, which suits nextest's process per test; under
-//! `cargo test` it also sees other tests' events, which can only make the check stricter.
-
 #![allow(clippy::expect_used, reason = "a poisoned capture is a failed test")]
 
 use std::fmt::Write as _;
@@ -30,7 +22,6 @@ impl Visit for Fields<'_> {
     }
 }
 
-/// Records every event and span field into [`LOGGED`].
 struct Capture;
 
 impl Capture {
@@ -73,16 +64,13 @@ impl Subscriber for Capture {
     fn exit(&self, _: &Id) {}
 }
 
-/// Everything a check saw, logs included, checked at the end for secrets.
 #[derive(Debug, Default)]
 pub struct SecretWatch {
     seen: Mutex<String>,
-    /// Whether this process's events reach [`LOGGED`]; another global subscriber would keep them.
     capturing: bool,
 }
 
 impl SecretWatch {
-    /// Starts watching: installs the capture once per process.
     pub fn new() -> Self {
         let capturing = *INSTALLED.get_or_init(|| tracing::subscriber::set_global_default(Capture).is_ok());
         Self {
@@ -91,20 +79,17 @@ impl SecretWatch {
         }
     }
 
-    /// Something the provider returned or failed with, as text.
     pub fn saw(&self, value: impl std::fmt::Debug) {
         let mut seen = self.seen.lock().expect("watch");
         let _ = writeln!(seen, "{value:?}");
     }
 
-    /// Text the provider returned.
     pub fn saw_text(&self, value: &str) {
         let mut seen = self.seen.lock().expect("watch");
         seen.push_str(value);
         seen.push('\n');
     }
 
-    /// Fails the check if any secret of six characters or more reached a log, a failure or a result.
     pub fn check(&self, secrets: &[String]) {
         let mut all = self.seen.lock().expect("watch").clone();
         all.push_str(&LOGGED.lock().expect("capture"));
@@ -116,7 +101,6 @@ impl SecretWatch {
         }
     }
 
-    /// Whether logs are watched in this process.
     pub const fn capturing(&self) -> bool {
         self.capturing
     }

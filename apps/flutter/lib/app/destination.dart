@@ -1,5 +1,3 @@
-/// Names are stable review links, independent of the wording shown to the reader.
-/// These rows describe the reference inventory, not a claim of implementation.
 enum Area {
   live("Live exploration"),
   browse("Home & library"),

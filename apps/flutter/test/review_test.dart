@@ -72,7 +72,6 @@ void main() {
         );
         if (s == Scene.playing) {
           final bar = t.getRect(find.byType(LinearProgressIndicator));
-          // Dimensions of the Focus preview, before the rounded stroke caps.
           final width = switch (d.name) {
             'phone' => 370.0,
             'small' => 328.0,

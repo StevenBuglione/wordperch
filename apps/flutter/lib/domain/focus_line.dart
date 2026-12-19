@@ -2,8 +2,6 @@ import 'package:flutter/widgets.dart' show StringCharacters;
 
 typedef FocusPiece = ({int start, int end, String text});
 
-/// Like the source reader, positions are offsets into the original UTF-16
-/// text. A discretionary hyphen belongs only to the display.
 class FocusLine {
   FocusLine(this.text, {bool Function(String)? fits}) {
     final measured = <String, bool>{};
@@ -36,7 +34,6 @@ class FocusLine {
       cursor += glyph.length;
       breaks.add(cursor);
     }
-    // Try the fewest even groups first. Skip repeated sizes for long tokens.
     int previous = word.length;
     for (var n = 2; n <= 2 || n <= word.length ~/ 3; n++) {
       final width = (word.length / n).ceil();
@@ -123,7 +120,6 @@ class FocusLine {
   }
 }
 
-/// Anchor the whole glyph containing the reader's recognition point.
 ({int start, int end}) focusPivot(String word) {
   final target = switch (word.length) {
     <= 1 => 0,

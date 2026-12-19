@@ -1,7 +1,6 @@
 import AVFoundation
 import Flutter
 
-/// Preserve AVSpeech voice identifiers and UTF-16 ranges across the UI upgrade.
 final class SpeechBridge: NSObject, AVSpeechSynthesizerDelegate {
   private let synth = AVSpeechSynthesizer()
   private var active: AVSpeechUtterance?

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -12,6 +13,7 @@ import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/intelligence/sign_in.dart';
 import 'package:wordperch_playground/reader/intelligence/sign_in_controller.dart';
 import 'package:wordperch_playground/ui/scan_code.dart';
+
 import 'reader_models_test.dart' show ok;
 import 'reader_ui_test.dart' show fixture;
 

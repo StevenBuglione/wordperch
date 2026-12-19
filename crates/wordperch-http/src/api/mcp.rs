@@ -1,21 +1,3 @@
-//! WordPerch's MCP server for readers' own agents (#109) at `{base}/mcp`: the protocol is `wordperch_mcp`'s, the
-//! library work behind each tool is [`tools`]'.
-//!
-//! **`Authorization`** is read as its first value, as ISO-8859-1. The API-key check, before routing, acts only on a
-//! `wpk_` key (`script_keys`); any other value, a `Basic` one included, reaches the route, which opens only for an
-//! agent token (`Bearer wpa_…`) or a chat turn's (`Bearer wpt_…`) and answers anything else with its 401 and realm.
-//!
-//! **`Origin`**, when sent, must name the request's own host as `java.net.URI` reads it (`wordperch_mcp::origin`),
-//! else 403.
-//!
-//! **The `agents` bucket**, 300 requests a minute for the installation: every request here spends from it before
-//! anything else.
-//!
-//! **Bodies** are read by the lenient JSON reader, but one nested more than 256 deep (`wordperch_mcp::json`), which the
-//! reader would recurse through and no client sends, is answered as a body that isn't JSON. A catalogue not ready yet
-//! is searched and listed live from Kavita, and a book the catalogue doesn't list is checked with the library. Chat
-//! turns' tokens are held here, but nothing mints one yet, so a `wpt_` token is refused with the 401.
-
 mod tools;
 
 use std::sync::Arc;
@@ -33,11 +15,9 @@ use super::Api;
 use super::account::{Private, Stop, finish};
 use super::support::private;
 
-/// `{base}/mcp`.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Post,
-    /// `GET` or `DELETE`: no event stream, no session to end.
     NotAllowed,
 }
 
@@ -54,7 +34,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 
 const MCP_PROTOCOL_VERSION: HeaderName = HeaderName::from_static("mcp-protocol-version");
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     if matches!(route, Route::NotAllowed) {
         let mut reply = respond(405, Some(rpc::POST_ONLY.to_owned()));
@@ -81,7 +60,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::Before, result))
 }
 
-/// The headers the route reads.
 struct Headers {
     origin: Option<String>,
     host: Option<String>,
@@ -90,8 +68,6 @@ struct Headers {
 }
 
 impl Headers {
-    /// The first value of each, as ISO-8859-1. A script's key in the first `Authorization` was checked before
-    /// routing (`script_keys`).
     fn read(headers: &HeaderMap) -> Self {
         Self {
             origin: super::support::header(headers, header::ORIGIN),
@@ -102,7 +78,6 @@ impl Headers {
     }
 }
 
-/// From the token check on: the caller's token, then the protocol, then the call.
 async fn answer(
     api: &Arc<Api>,
     served: bool,
@@ -138,7 +113,6 @@ async fn answer(
     Ok(respond(status, body))
 }
 
-/// `library.agentAccess(token)`, in one transaction.
 async fn agent_access(api: &Arc<Api>, token: &str) -> Result<Option<AgentAccess>, Stop> {
     let token = token.to_owned();
     Ok(api
@@ -159,7 +133,6 @@ fn unauthorized() -> Response {
     reply
 }
 
-/// A private reply: `application/json`, nothing at all for 202, or plain text for the 500 of an exception.
 fn respond(status: u16, body: Option<String>) -> Response {
     let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let mut reply = match body {

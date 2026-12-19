@@ -20,8 +20,6 @@ class AccountList {
   AiAccount? find(String id) => all.where((a) => a.id == id).firstOrNull;
 }
 
-/// Only the WordPerch server owns sign-in state. A display can read the
-/// roster and request a phone handoff, never read or submit a credential.
 class AiAccounts {
   const AiAccounts(this.api, this.reader);
   final Api api;
@@ -36,18 +34,14 @@ class AiAccounts {
       try {
         final state = await ApiCalls(api).readerIntelligence(reader: reader);
         freeOnly = state.settings!.openRouterFreeOnly;
-      } catch (_) {
-        /* Do not assume a billing mode until the server confirms it. */
-      }
+      } catch (_) {}
     }
     List<VaultEntry> retired = const [];
     if (withVault) {
       try {
         final vault = await ReaderVault(api, reader).list();
         retired = vault.retired(data.connections);
-      } catch (_) {
-        /* Older servers do not have a vault. Keep the offered roster. */
-      }
+      } catch (_) {}
     }
     return AccountList(
       all,
@@ -127,9 +121,8 @@ class AiAccounts {
   )).decode(wire.AiSignInProgress.fromJson).state.wire;
   Future<void> cancel(AiAccount a, String flow) async {
     if (api.isDisplay) throw const ApiFailure(403, 'reader_required');
-    await ApiCalls(
-      api,
-    ).cancelAiSignIn(reader: reader, provider: a.id, flow: flow);
+    await ApiCalls(api)
+        .cancelAiSignIn(reader: reader, provider: a.id, flow: flow);
   }
 
   Future<String> complete(

@@ -1,9 +1,3 @@
-//! Opening a font as `FontBox` 3.0.8 (`TTFParser`, or `OTFParser` for a CFF-flavoured font) does, which is the
-//! server's test of whether a font is readable. `FontBox` reads every table it knows when it opens a font,
-//! and a font is refused when any of those reads throws, so each reader here follows `FontBox`'s reads and checks
-//! exactly (including reading past a table into the next one, which `FontBox` allows up to the end of the file).
-//! What `FontBox` then answers (glyph count, cmap, names) is kept for the server's own checks.
-
 mod cff;
 pub(crate) mod cmap;
 mod glyph;
@@ -16,7 +10,6 @@ use std::collections::HashMap;
 
 use stream::{Fail, Read, Stream};
 
-/// A table directory entry.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Entry {
     pub(crate) offset: u64,
@@ -24,14 +17,12 @@ pub(crate) struct Entry {
 }
 
 impl Entry {
-    /// The table's bytes. The directory keeps only tables within the file.
     fn of(self, sfnt: &[u8]) -> &[u8] {
         let at = |n: u64| usize::try_from(n).unwrap_or(usize::MAX).min(sfnt.len());
         &sfnt[at(self.offset)..at(self.offset + self.length)]
     }
 }
 
-/// What a font that opened answers.
 #[derive(Debug)]
 pub(crate) struct Font<'a> {
     pub(crate) glyphs: u32,
@@ -42,7 +33,6 @@ pub(crate) struct Font<'a> {
 }
 
 impl<'a> Font<'a> {
-    /// `getUnicodeCmapImpl(false)`: the first Unicode subtable in `FontBox`'s order of preference, else the first.
     pub(crate) fn unicode_cmap(&self) -> Option<&cmap::Subtable<'a>> {
         [(0, 4), (3, 10), (0, 3), (3, 1), (3, 0), (0, 1)]
             .iter()
@@ -50,19 +40,16 @@ impl<'a> Font<'a> {
             .or_else(|| self.cmaps.first())
     }
 
-    /// `getGlyph().getGlyph(0)` on a TrueType font.
     pub(crate) fn glyph_zero(&self) -> Read<()> {
         glyph::zero(self.glyf, &self.loca, self.glyphs)
     }
 }
 
-/// `TTFParser.parse` (`otf`: `OTFParser.parse`).
 pub(crate) fn open(sfnt: &[u8], otf: bool) -> Read<Font<'_>> {
     let tables = directory(sfnt)?;
     let at = |tag: &[u8; 4]| {
         tables.get(tag).map(|&e| {
             let mut s = Stream::new(sfnt);
-            // Every table's offset is within the file: the directory skipped the others.
             let _ = s.seek(i64::try_from(e.offset).unwrap_or(i64::MAX));
             (s, e)
         })
@@ -118,8 +105,6 @@ pub(crate) fn open(sfnt: &[u8], otf: bool) -> Read<Font<'_>> {
     })
 }
 
-/// The table directory: a table with no length (but `glyf`) or one past the end of the file is left out, and a
-/// tag listed twice keeps its last entry.
 fn directory(sfnt: &[u8]) -> Read<HashMap<[u8; 4], Entry>> {
     let mut s = Stream::new(sfnt);
     s.fixed()?;
@@ -142,8 +127,6 @@ fn directory(sfnt: &[u8]) -> Read<HashMap<[u8; 4], Entry>> {
     Ok(tables)
 }
 
-/// The tables `FontBox` requires: TrueType outlines need `loca` and `glyf`, and a TrueType font may not have CFF
-/// outlines.
 fn mandatory(tables: &HashMap<[u8; 4], Entry>, otf: bool) -> Read<()> {
     let has = |tag: &[u8; 4]| tables.contains_key(tag);
     if !(has(b"head") && has(b"hhea") && has(b"maxp") && has(b"post")) {

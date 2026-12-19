@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
@@ -8,7 +9,9 @@ import '../../ui/tool_page.dart';
 import '../../ui/controls.dart';
 import '../library/covers.dart';
 import '../../catalog/samples.dart';
+
 import 'dart:async';
+
 import 'practice.dart';
 import 'quiz.dart' show Steps;
 

@@ -1,5 +1,3 @@
-//! Wire types first used by the `highlights` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -27,20 +25,20 @@ pub struct HighlightEntry {
     pub id: String,
     pub book_id: String,
     pub book_title: String,
-    /// The chapter's number in reading order.
+    #[wire(description = "The chapter's number in reading order.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub chapter: Option<i64>,
-    /// resource#offset of the passage; absent while it waits for its passage in a changed file.
+    #[wire(description = "resource#offset of the passage; absent while it waits for its passage in a changed file.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub href: Option<String>,
     pub quote: String,
-    /// The reader's own words on it; empty for a plain highlight.
+    #[wire(description = "The reader's own words on it; empty for a plain highlight.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub note: Option<String>,
-    /// The note's #tags, lower-cased.
+    #[wire(description = "The note's #tags, lower-cased.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub tags: Option<Vec<String>>,
@@ -90,19 +88,19 @@ pub struct HighlightFilter {
 #[serde(rename_all = "camelCase")]
 pub struct HighlightPage {
     pub highlights: Vec<HighlightEntry>,
-    /// Pass back as cursor for the next page; absent on the last.
+    #[wire(description = "Pass back as cursor for the next page; absent on the last.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub next: Option<String>,
-    /// Every highlight the filter matches, on all pages.
+    #[wire(description = "Every highlight the filter matches, on all pages.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub total: Option<i64>,
-    /// First page only.
+    #[wire(description = "First page only.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub books: Option<Vec<HighlightBookCount>>,
-    /// First page only, most used first.
+    #[wire(description = "First page only, most used first.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub tags: Option<Vec<String>>,

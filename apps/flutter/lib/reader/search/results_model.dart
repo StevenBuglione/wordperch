@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
@@ -32,8 +34,6 @@ class SearchResults {
   bool get empty => best == null && counts.length == 1;
 }
 
-/// Keep one projected note index for the lifetime of a search. Slow note
-/// pages must neither delay the catalogue nor resurrect a previous query.
 class ResultsModel extends ChangeNotifier {
   ResultsModel(this.browse, this.index, this.canAsk, this.recent) {
     index.addListener(_project);

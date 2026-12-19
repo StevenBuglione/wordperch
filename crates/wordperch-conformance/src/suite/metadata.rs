@@ -1,11 +1,3 @@
-//! A reader's metadata work and an edition's fields: batches, jobs and
-//! schedules, the fields readers add and their bundles, and the owner's view of every job and of who curates.
-//!
-//! The install holds the rows `tests/integration/serve.py` seeds (`metadata_rows`): batch 1 with jobs 10 to 13 (job 13
-//! stopped mid-run, which the start-up sweep blocks), shared batch 3 with job 14, schedule 41 running at `+01:00` with batch 2 and job 15,
-//! schedule 42 shared and paused, schedule 43 a one-off in a region's zone; and the edition's fields. The reader may
-//! use the local model `ollama` but curates nothing until the owner says so.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -24,8 +16,6 @@ fn op(n: u8) -> String {
 }
 
 pub(super) fn scenarios() -> Vec<Scenario> {
-    // The owner's list of every job comes first, while each job still has the time it was seeded with: later, jobs
-    // changed by different scenarios within one second would list in either order.
     vec![
         Scenario {
             name: "the owner's metadata jobs and curators",
@@ -188,9 +178,6 @@ fn schedules(cx: &Context<'_>) -> anyhow::Result<()> {
         403,
         "curator_grant_required",
     )?;
-    // A paused schedule keeps its next run, written in the new zone: one `ZoneId.of` refuses fails with the bare
-    // 500 and the exception's message, with nothing changed; a region's writes it in that zone.
-    // That 500 is a reply the contract leaves out, so it is compared but not judged.
     for zone in ["Mars/Olympus", "+25:00", "Europe/Paris "] {
         let body = json!({"etag": etag, "zoneId": zone});
         cx.client
@@ -199,7 +186,6 @@ fn schedules(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let howe = patch(cx, &one, &json!({"etag": etag, "zoneId": "Australia/Lord_Howe"}))?.expect(200)?;
     etag = text(howe.json()?, "etag")?;
-    // A region's zone, then back to an offset from it.
     let region = patch(
         cx,
         &one,
@@ -235,8 +221,6 @@ fn schedules(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Making a batch or a schedule with no reading provider (no plugin is one): the registry
-/// refuses once the body and the reader are read, whatever the books, rule or zone, and nothing is written.
 fn creating(cx: &Context<'_>) -> anyhow::Result<()> {
     let (batches, schedules) = ("/api/v2/metadata/batches", "/api/v2/metadata/schedules");
     let items = json!([{"seriesId": MISSING}, {"seriesId": MISSING, "editionId": null}]);
@@ -269,7 +253,6 @@ fn creating(cx: &Context<'_>) -> anyhow::Result<()> {
         400,
         "invalid_metadata_schedule",
     )?;
-    // The lenient JSON reader's own reading: no comma between members, a quoted boolean in capitals, a member named twice.
     let quirky = br#"{"operationId":"5ef05800-0000-4000-8000-000000000004" "items":[],"remoteConsent":"TRUE","providerId":null,"providerId":"p"}"#;
     refused(
         &cx.client.post_raw(cx.reader(), batches, "application/json", quirky)?,
@@ -295,7 +278,6 @@ fn creating(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// How many batches and schedules the reader has.
 fn made(cx: &Context<'_>) -> anyhow::Result<(Option<usize>, Option<usize>)> {
     let batches = cx.client.get(cx.reader(), "/api/v2/metadata/batches")?.expect(200)?;
     let schedules = cx.client.get(cx.reader(), "/api/v2/metadata/schedules")?.expect(200)?;
@@ -305,7 +287,6 @@ fn made(cx: &Context<'_>) -> anyhow::Result<(Option<usize>, Option<usize>)> {
     ))
 }
 
-/// The reader's ID and the page where the owner sets their permissions.
 fn permissions_page(cx: &Context<'_>) -> anyhow::Result<(String, String)> {
     let me = cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?;
     let reader = text(me.json()?, "id")?;
@@ -422,9 +403,6 @@ fn fields(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A trailing slash is one more, empty segment of the key (these once reached the fallback's bare 500): `ab/` is a key
-/// of the right shape that no field has, `x/` and the empty key are too short. The contract names no such path, so
-/// these are compared but not judged.
 fn slashed_keys(cx: &Context<'_>, base: &str, summary: &str, fresh: &Value) -> anyhow::Result<()> {
     let slashed = |path: String| {
         cx.client
@@ -439,7 +417,6 @@ fn slashed_keys(cx: &Context<'_>, base: &str, summary: &str, fresh: &Value) -> a
     Ok(())
 }
 
-/// `crc32`, as ZIP headers keep it.
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = !0_u32;
     for &byte in data {
@@ -455,7 +432,6 @@ fn crc32(data: &[u8]) -> u32 {
     !crc
 }
 
-/// A ZIP of stored (uncompressed) entries, for bundles the servers never wrote.
 fn stored_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let (mut out, mut central) = (Vec::new(), Vec::new());
     for (name, data) in entries {
@@ -545,7 +521,6 @@ fn bundles(cx: &Context<'_>) -> anyhow::Result<()> {
     imports(cx, &export, &href)
 }
 
-/// Bundles imported: one for an edition the server hasn't prepared, the reader's own, and refusals.
 fn imports(cx: &Context<'_>, export: &Reply, href: &str) -> anyhow::Result<()> {
     let manifest = |sha: &str, format: &str| {
         json!({"format": format, "mode": "filtered", "sourceSha256": sha, "textVersion": "t", "fields": [
@@ -609,8 +584,6 @@ fn imports(cx: &Context<'_>, export: &Reply, href: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The reader's own export, back: one field unchanged, one over a protected field, one new and one whose quote
-/// isn't the book's.
 fn reimport(cx: &Context<'_>, export: &Reply, href: &str) -> anyhow::Result<()> {
     let line = export.json()?["zip"][0]["lines"][0]
         .as_str()

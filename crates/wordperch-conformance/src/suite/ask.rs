@@ -1,10 +1,3 @@
-//! Ask, Word and X-Ray's person view, and a conversation's answers (#268, M8 slice 7b), for the reader and their
-//! paired TV.
-//!
-//! No model is set up and no reader has an AI account (these run before `ai_accounts` turns readers' OpenCode on),
-//! so every answer is the book's own: the passages, the built views, and refusals for a model or account asked
-//! for. The reader has read the book's one chapter, where Mara and Jory are named.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -93,7 +86,6 @@ fn ask(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         refused(&cx.client.post(cx.reader(), &path, &body)?, status, code)?;
     }
-    // A built view needs no model, so the model asked for is never resolved.
     cx.client
         .post(
             cx.reader(),
@@ -120,7 +112,6 @@ fn ask(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A highlight explained, from the passage it is in.
 fn explain(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
     let (_, href) = cx.chapter()?;
     let id = "00000000-0000-4000-8000-00000000d7b1";
@@ -213,7 +204,6 @@ fn person(cx: &Context<'_>) -> anyhow::Result<()> {
             "invalid_xray",
         )?;
     }
-    // Describing someone takes up an offer only a model makes.
     let offer = json!({"name": "Mara", "offer": {"model": "synthetic/a", "proof": "p"}, "operationId": operation(3)});
     refused(
         &cx.client.post(cx.reader(), &path, &offer)?,
@@ -255,7 +245,6 @@ fn on_tv(cx: &Context<'_>) -> anyhow::Result<()> {
         409,
         "intelligence_conflict",
     )?;
-    // A reader's cookie is not a TV's.
     refused(
         &cx.client.post(
             cx.reader(),
@@ -273,8 +262,6 @@ fn on_tv(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Waits, unrecorded, until conversation `id` holds `count` messages and its task has ended: its answers are written
-/// in the background, and the task ends a moment after its answer is saved.
 pub(super) fn answered(cx: &Context<'_>, who: As<'_>, id: &str, count: usize) -> anyhow::Result<()> {
     let quiet = cx.client.unrecorded()?;
     for _ in 0..200 {
@@ -305,7 +292,6 @@ fn messages(cx: &Context<'_>) -> anyhow::Result<()> {
     };
     let ask = made("ask")?;
     let one = format!("{THREADS}/{ask}/messages");
-    // With no account of the reader's, a message names none and isn't answered.
     refused(
         &cx.client.post(
             cx.reader(),
@@ -319,7 +305,6 @@ fn messages(cx: &Context<'_>) -> anyhow::Result<()> {
     let table = json!({"text": "Show me a table of the characters", "operationId": operation(11), "choice": choice});
     send(cx, cx.reader(), &ask, &table)?;
     answered(cx, cx.reader(), &ask, 2)?;
-    // The same send again is the same message.
     send(cx, cx.reader(), &ask, &table)?;
     send(
         cx,
@@ -353,7 +338,6 @@ fn messages(cx: &Context<'_>) -> anyhow::Result<()> {
     answered(cx, cx.reader(), &words, 2)?;
     pair_tv(cx, cx.reader(), "ask-tv-chat", "ask-tv-chat-id")?;
     let tv = cx.state.get("ask-tv-chat").context("no TV paired")?;
-    // A TV has no Words: its message is saved and answered with the refusal.
     let display = format!("/api/v2/display/me/ai/threads/{words}/messages");
     cx.client
         .post(
@@ -397,7 +381,6 @@ fn background(cx: &Context<'_>) -> anyhow::Result<()> {
             "ai_task_not_found",
         )?;
     }
-    // A reader is no owner.
     cx.client.get(cx.reader(), base)?;
     cx.client.get(As::Nobody, base)?;
     cx.client

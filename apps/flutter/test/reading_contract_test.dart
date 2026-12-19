@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/text_anchor.dart';
 import 'package:wordperch_playground/domain/edition_map.dart';
@@ -8,9 +9,9 @@ import 'package:wordperch_playground/domain/shelf_rules.dart';
 
 typedef Json = Map<String, dynamic>;
 void main() {
-  final inputs =
-      jsonDecode(File('../../tests/fixtures/reading.json').readAsStringSync())
-          as Json;
+  final inputs = jsonDecode(
+    File('../../tests/fixtures/reading.json').readAsStringSync(),
+  ) as Json;
   Iterable<Json> rows(Json map, String key) => (map[key] as List).cast<Json>();
   Map<String, String> texts(Json m, String key) => {
     for (final row in rows(m, key))

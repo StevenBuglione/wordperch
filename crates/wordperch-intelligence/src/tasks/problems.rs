@@ -1,12 +1,7 @@
-//! What a reader is told about a task that failed or was refused (and about the AI account chosen for it), and which
-//! problems a retry may fix.
-
 use super::model::{Refusal, Status, Task, TaskError};
 
-/// The problem of a task the reader stopped (`AiTaskStore.STOPPED`).
 pub const STOPPED: &str = "ai_task_stopped";
 
-/// Problems a retry may fix (`AiTaskStore.RETRYABLE`).
 pub const RETRYABLE: [&str; 8] = [
     "local_provider_unavailable",
     "provider_outcome_unknown",
@@ -18,10 +13,8 @@ pub const RETRYABLE: [&str; 8] = [
     "ai_answer_empty",
 ];
 
-/// Refusals that clear by themselves (`AiTaskStore.BUSY`).
 pub const BUSY: [&str; 2] = ["local_provider_busy", "openrouter_free_busy"];
 
-/// Refusals, not failures (`AiTaskStore.REFUSALS`).
 const REFUSALS: [&str; 14] = [
     "intelligence_limit_daily",
     "intelligence_limit_monthly",
@@ -39,7 +32,6 @@ const REFUSALS: [&str; 14] = [
     "study_schedule_grant_required",
 ];
 
-/// How a task that stopped with `reason` ends.
 pub fn outcome(reason: &str) -> Status {
     if reason == STOPPED {
         Status::Stopped
@@ -52,7 +44,6 @@ pub fn outcome(reason: &str) -> Status {
     }
 }
 
-/// `accountProblem`: what a reader is told when the AI account chosen for a task can't answer (#207).
 pub fn account_problem(reason: &str) -> Option<&'static str> {
     Some(match reason {
         STOPPED => "Stopped. Nothing more will be sent.",
@@ -89,7 +80,6 @@ pub fn account_problem(reason: &str) -> Option<&'static str> {
     })
 }
 
-/// The reader's words for `code`.
 pub fn words(code: &str) -> &'static str {
     if let Some(words) = account_problem(code) {
         return words;
@@ -130,7 +120,6 @@ pub fn words(code: &str) -> &'static str {
     }
 }
 
-/// The kind of refusal `code` is.
 pub fn refusal(code: &str) -> &'static str {
     if code == "intelligence_book_private" || code == "ai_book_private" {
         "book_private"
@@ -157,7 +146,6 @@ pub fn refusal(code: &str) -> &'static str {
     }
 }
 
-/// A failed task with its error, a refused one with its refusal.
 pub fn explained(mut task: Task) -> Task {
     let Some(code) = task.problem.clone() else {
         return task;

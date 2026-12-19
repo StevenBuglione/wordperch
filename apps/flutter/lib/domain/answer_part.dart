@@ -1,12 +1,11 @@
 import 'package:collection/collection.dart';
+
 import '../data/api.dart';
 import '../data/discovery.dart' show items;
 
 List<String> _strings(Object? values) =>
     List<String>.from(values as List? ?? []);
 
-/// The built-in views supplied by the existing book endpoint. Pinned views
-/// retain the original wire object for use by either version of the reader.
 class AnswerPart {
   AnswerPart(this.raw)
     : id = raw['id'] as String,

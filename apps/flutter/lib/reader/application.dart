@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import '../data/reader_account.dart';
 import 'i18n/language.dart';
 import '../domain/ai_account.dart';
@@ -10,11 +11,13 @@ import 'setup_page.dart';
 import 'session_host.dart';
 import 'television.dart';
 import 'pair_screen.dart';
+
 import 'package:appflowy_editor/appflowy_editor.dart'
     show AppFlowyEditorLocalizations;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+
 import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';

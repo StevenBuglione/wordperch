@@ -1,13 +1,8 @@
-//! Works and copies (`docs/v2.0/platform/library-identity.md`). A book ID names a work, the row in `library_series`
-//! that notes, places and editions hang off; each library's item for it is a copy in `library_copy`, keyed by the
-//! library's own series and book IDs as text.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::Result;
 
 const COLUMNS: &str = "id, work_id, upstream_series, upstream_chapter, connection_id";
 
-/// One library's item for a work (`LibraryCopy`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Copy {
     pub id: String,
@@ -30,7 +25,6 @@ fn one(db: &Connection, sql: &str, args: &[&str]) -> rusqlite::Result<Option<Cop
     .optional()
 }
 
-/// A work's copy in a library, the one still there and linked first (`Copies.of`).
 pub fn of(db: &Connection, connection: &str, work: &str) -> rusqlite::Result<Option<Copy>> {
     one(
         db,
@@ -41,7 +35,6 @@ pub fn of(db: &Connection, connection: &str, work: &str) -> rusqlite::Result<Opt
     )
 }
 
-/// Every copy in a library (`Copies.all`).
 pub fn all(db: &Connection, connection: &str) -> rusqlite::Result<Vec<Copy>> {
     db.prepare(&format!("SELECT {COLUMNS} FROM library_copy WHERE connection_id=?"))?
         .query_map([connection], |r| {
@@ -56,7 +49,6 @@ pub fn all(db: &Connection, connection: &str) -> rusqlite::Result<Vec<Copy>> {
         .collect()
 }
 
-/// The copy at this place in a library (`Copies.at`).
 pub fn at(db: &Connection, connection: &str, series: &str, chapter: &str) -> rusqlite::Result<Option<Copy>> {
     one(
         db,
@@ -67,7 +59,6 @@ pub fn at(db: &Connection, connection: &str, series: &str, chapter: &str) -> rus
     )
 }
 
-/// The first book of a series in a library: its only book, or the lowest-numbered (`Copies.firstOf`).
 pub fn first_of(db: &Connection, connection: &str, series: &str) -> rusqlite::Result<Option<Copy>> {
     one(
         db,
@@ -78,8 +69,6 @@ pub fn first_of(db: &Connection, connection: &str, series: &str) -> rusqlite::Re
     )
 }
 
-/// The copy at this place, created when the library has none there: a copy of the work `identified` names, linked
-/// as `identifier`, or else a new work's only copy under one ID (`Copies.findOrCreate`).
 pub fn find_or_create(
     db: &Connection,
     connection: &str,
@@ -109,7 +98,6 @@ pub fn find_or_create(
             now
         ],
     )?;
-    // Another writer may have placed a copy here first; the new work is then unused.
     let copy = at(db, connection, series, chapter)?.ok_or(wordperch_accounts::Error::Internal("Check failed."))?;
     if copy.id != id && joined.is_none() {
         db.execute("DELETE FROM library_series WHERE id=?", [&id])?;
@@ -117,8 +105,6 @@ pub fn find_or_create(
     Ok(copy)
 }
 
-/// Moves `copy`, its work's only copy, to work `joined` as `identifier` when nothing at all refers to its own work;
-/// the unused work is then removed. False when it stays (`Copies.join`).
 pub fn join(db: &Connection, copy: &Copy, joined: &str, now: i64) -> rusqlite::Result<bool> {
     let own = ["library_copy", "library_series", "catalog_book"];
     let names = ["book_id", "work_id", "series_id", "work_a", "work_b", "alias"];
@@ -165,7 +151,6 @@ pub fn join(db: &Connection, copy: &Copy, joined: &str, now: i64) -> rusqlite::R
     Ok(true)
 }
 
-/// Moves a copy to another book of its series (`Copies.moveTo`).
 pub fn move_to(db: &Connection, copy: &str, chapter: &str) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE library_copy SET upstream_chapter=? WHERE id=?",

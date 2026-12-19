@@ -1,11 +1,11 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
+
 import '../domain/text_anchor.dart';
 import 'page_layout.dart';
 
-/// Lay out only the parts of a chapter needed for the viewport. Display
-/// coordinates are disposable. Only the original text offset is saved.
 class _ChapterGeometry {
   _ChapterGeometry(this.layout);
   final PageLayout layout;

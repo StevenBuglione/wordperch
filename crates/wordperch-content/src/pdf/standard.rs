@@ -1,16 +1,9 @@
-//! The standard 14 fonts' metrics as `PDFBox` reads them from its AFM files, for a font a PDF names but does not
-//! embed. pdfium draws such a font with a substitute whose ascent and descent differ, so the two numbers `PDFBox`'s
-//! stripper depends on come from here instead: the glyph height (`LegacyPDFStreamEngine.computeFontHeight`, half
-//! the font's bounding box, or its cap height when that is smaller) and the width of a space (`getSpaceWidth`).
-
-/// A standard font's metrics, in thousandths of the font size.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Standard {
     pub height: f32,
     pub space: f32,
 }
 
-/// `(name, bounding box bottom, top, cap height, space width)` from the Adobe AFM files.
 const FONTS: &[(&str, f32, f32, f32, f32)] = &[
     ("Courier", -250.0, 805.0, 562.0, 600.0),
     ("Courier-Bold", -250.0, 801.0, 562.0, 600.0),
@@ -28,7 +21,6 @@ const FONTS: &[(&str, f32, f32, f32, f32)] = &[
     ("ZapfDingbats", -143.0, 820.0, 0.0, 278.0),
 ];
 
-/// The other names `PDFBox` maps to a standard font (`Standard14Fonts`).
 const ALIASES: &[(&str, &str)] = &[
     ("Arial", "Helvetica"),
     ("Arial,Bold", "Helvetica-Bold"),
@@ -49,7 +41,6 @@ const ALIASES: &[(&str, &str)] = &[
     ("Symbol,BoldItalic", "Symbol"),
 ];
 
-/// The metrics of the standard font `name` names, if it names one.
 pub fn standard(name: &str) -> Option<Standard> {
     let name = ALIASES
         .iter()

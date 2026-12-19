@@ -1,9 +1,3 @@
-//! Study pages: a recap, an explanation or a quiz built from the passages the reader has read, with whatever lines a
-//! model wrote about them kept only where the passages support them, and the quiz's grades and record.
-//!
-//! Text is compared in UTF-16 code units. The JSON these types are written in belongs to the caller, which writes
-//! them in two ways (every field, or defaults left out).
-
 mod guide;
 mod history;
 mod patterns;
@@ -21,7 +15,6 @@ use super::scope::Scope;
 use super::text::u;
 use crate::utf16;
 
-/// `StudyRequest`: what a reader may ask for. Only these actions cross the reader/display boundary.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", default)]
 pub struct StudyRequest {
@@ -38,11 +31,8 @@ pub struct StudyRequest {
     pub choice: Option<String>,
     pub operation_id: Option<String>,
     pub compare_to: Option<String>,
-    /// Return the existing authorized quiz or fail.
     pub resume_only: bool,
-    /// A recap's first chapter (#61).
     pub from: Option<i32>,
-    /// A recap from one person's side (#61).
     pub person: Option<String>,
 }
 
@@ -70,7 +60,6 @@ impl Default for StudyRequest {
 }
 
 impl StudyRequest {
-    /// `excerptCount`: how many passages a run sends.
     pub fn excerpt_count(&self, page: &StudyPage) -> usize {
         if self.mode == "explain" && self.lens != "context" {
             1
@@ -79,7 +68,6 @@ impl StudyRequest {
         }
     }
 
-    /// The parts that choose the passages.
     pub fn sources(&self) -> super::ask::SourceRequest {
         super::ask::SourceRequest {
             mode: self.mode.clone(),
@@ -92,7 +80,6 @@ impl StudyRequest {
     }
 }
 
-/// `StudyBlock`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudyBlock {
@@ -114,7 +101,6 @@ impl StudyBlock {
         }
     }
 
-    /// `canSave`: a model's explanation of one passage, which the reader may keep as a note.
     pub fn can_save(&self, mode: &str) -> bool {
         (mode == "explain" || mode == "recap")
             && self.ai
@@ -124,7 +110,6 @@ impl StudyBlock {
     }
 }
 
-/// `StudyRecord`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StudyRecord {
@@ -137,7 +122,6 @@ pub struct StudyRecord {
     pub total: i32,
 }
 
-/// `StudyPage`: one complete snapshot.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudyPage {
@@ -170,12 +154,10 @@ pub struct StudyPage {
     pub from: Option<i32>,
     #[serde(default)]
     pub person: Option<String>,
-    /// Lines a model wrote that the passages don't support, left out of the page.
     #[serde(default)]
     pub withheld: i32,
 }
 
-/// `StudyPage.components`.
 pub const COMPONENTS: [&str; 16] = [
     "Meaning",
     "Detail",
@@ -195,7 +177,6 @@ pub const COMPONENTS: [&str; 16] = [
     "Motivation",
 ];
 
-/// `StudyPage.quizTypes`.
 pub const QUIZ_TYPES: [&str; 9] = [
     "Choice",
     "Recall",
@@ -208,7 +189,6 @@ pub const QUIZ_TYPES: [&str; 9] = [
     "Motivation",
 ];
 
-/// `StudyQuality.explanatory`: the blocks that explain, which a reader may save.
 pub const EXPLANATORY: [&str; 8] = [
     "Meaning",
     "Context",
@@ -221,7 +201,6 @@ pub const EXPLANATORY: [&str; 8] = [
 ];
 
 impl StudyPage {
-    /// A page of `mode` with nothing else.
     pub fn of(mode: &str) -> Self {
         Self {
             mode: mode.to_owned(),
@@ -229,7 +208,6 @@ impl StudyPage {
         }
     }
 
-    /// `valid()`.
     pub fn valid(&self) -> bool {
         if self.requested.is_some_and(|r| !(1..=10).contains(&r)) {
             return false;
@@ -280,7 +258,6 @@ impl StudyPage {
         self.questions.iter().all(|q| valid_question(q, count))
     }
 
-    /// `authorized(scope)`: valid, no further than the reader's place, and every source exactly where it was read.
     pub fn authorized(&self, scope: &Scope) -> bool {
         if !self.valid() || scope.up_to.unwrap_or(0) < self.up_to.unwrap_or(0) {
             return false;
@@ -317,7 +294,6 @@ fn contains(text: &[u16], other: &[u16]) -> bool {
     super::text::contains(text, other)
 }
 
-/// `StudyLine`: one point or question a model wrote, citing one of the passages by its index.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudyLine {
     pub source: usize,
@@ -327,13 +303,11 @@ pub struct StudyLine {
     pub answer: String,
 }
 
-/// `StudyDraft`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StudyDraft {
     pub items: Vec<StudyLine>,
 }
 
-/// `clipped(max)`: at most `max` UTF-16 units, cut at a word, ending in an ellipsis whenever anything was left out.
 pub fn clipped(text: &str, max: usize) -> String {
     let units = u(text);
     if units.len() <= max {

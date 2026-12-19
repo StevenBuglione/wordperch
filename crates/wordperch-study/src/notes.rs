@@ -1,7 +1,3 @@
-//! A reader's saved study questions and their reflections: saving a finished job's question, the list for an edition,
-//! one note's history, a new reflection or a restored one, and the Markdown copy. Each change is indexed for the
-//! reader's note search (`note_search_fts`).
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
@@ -9,7 +5,6 @@ use wordperch_domain::utf16;
 
 use crate::jobs;
 
-/// `StudyNote`, as the API writes it.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
@@ -24,7 +19,6 @@ pub struct Note {
     pub reflection: String,
 }
 
-/// `StudyNoteRevision`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Revision {
@@ -34,7 +28,6 @@ pub struct Revision {
     pub restored_from: Option<i32>,
 }
 
-/// `StudyNoteChange`: a new reflection, or an earlier revision restored. Stored without a `null` it defaults to.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Change {
@@ -47,8 +40,6 @@ pub struct Change {
 }
 
 impl Change {
-    /// The route's own checks: a UUID operation, a revision, and either a reflection (at most 1800 UTF-16 units, no
-    /// NUL) or a revision to restore.
     pub fn valid(&self) -> bool {
         crate::is_uuid(&self.operation_id)
             && self.revision >= 1
@@ -75,7 +66,6 @@ fn note(id: String, content: &str, created_at: i64, revision: i32, reflection: S
     })
 }
 
-/// A note's latest revision and reflection, as the projection reads them.
 const PROJECTION: &str = "SELECT n.id,n.content,n.created_at,r.revision,coalesce(r.reflection,n.original_reflection)
     FROM saved_study_note n LEFT JOIN study_note_revision r ON r.note_id=n.id AND r.revision=(
         SELECT MAX(revision) FROM study_note_revision WHERE note_id=n.id
@@ -97,7 +87,6 @@ fn from_row((id, content, created_at, revision, reflection): Row) -> Result<Note
     )
 }
 
-/// `listStudyNotes`: the reader's newest hundred notes in the edition.
 pub fn list(db: &Connection, reader: &str, edition: &str) -> Result<Vec<Note>> {
     let rows: Vec<Row> = db
         .prepare(&format!("{PROJECTION} ORDER BY n.created_at DESC,n.id LIMIT 100"))?
@@ -106,7 +95,6 @@ pub fn list(db: &Connection, reader: &str, edition: &str) -> Result<Vec<Note>> {
     rows.into_iter().map(from_row).collect()
 }
 
-/// `readStudyNote`.
 pub fn read(db: &Connection, reader: &str, edition: &str, id: &str) -> Result<Note> {
     let found = db
         .query_row(&format!("{PROJECTION} AND n.id=?"), [reader, edition, id], row)
@@ -115,7 +103,6 @@ pub fn read(db: &Connection, reader: &str, edition: &str, id: &str) -> Result<No
     from_row(found)
 }
 
-/// `saveStudyNote`: the job's question kept as a note, once per job.
 pub fn save(db: &Connection, reader: &str, edition: &str, job: &str, now: i64) -> Result<Note> {
     let kept: Option<String> = db
         .query_row(
@@ -151,7 +138,6 @@ fn original_reflection(db: &Connection, id: &str) -> Result<String> {
     .ok_or(Error::Internal("Check failed."))
 }
 
-/// `studyNoteHistory`: the note's last hundred revisions, newest first, then the first.
 pub fn history(db: &Connection, reader: &str, edition: &str, id: &str) -> Result<Vec<Revision>> {
     let base = read(db, reader, edition, id)?;
     let original = original_reflection(db, id)?;
@@ -178,8 +164,6 @@ pub fn history(db: &Connection, reader: &str, edition: &str, id: &str) -> Result
     Ok(out)
 }
 
-/// `changeStudyNote`: a new revision with the reflection given or restored. The same operation again answers the
-/// revision it made; with another request it is `operation_reused`.
 pub fn change(db: &Connection, reader: &str, edition: &str, id: &str, change: &Change, now: i64) -> Result<Note> {
     let mut current = read(db, reader, edition, id)?;
     let input = serde_json::to_string(change).map_err(|_| Error::Internal("a change didn't write"))?;
@@ -236,7 +220,6 @@ pub fn change(db: &Connection, reader: &str, edition: &str, id: &str, change: &C
     Ok(current)
 }
 
-/// `indexNoteInFts`: the note as the reader's note search finds it.
 fn index(db: &Connection, principal: &str, edition: &str, note: &Note) -> Result<()> {
     db.execute("DELETE FROM note_search_fts WHERE note_id=?", [note.id.as_str()])?;
     db.execute(
@@ -255,7 +238,6 @@ fn index(db: &Connection, principal: &str, edition: &str, note: &Note) -> Result
     Ok(())
 }
 
-/// `studyNoteMarkdown`: front matter naming the note and its revision, the question, the quote and the reflection.
 pub fn markdown(note: &Note) -> String {
     let mut out = format!(
         "---\nwordperch_id: {}\nwordperch_revision: {}\n---\n\n# Study note\n\n{}\n\n",

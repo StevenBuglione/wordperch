@@ -1,5 +1,3 @@
-//! Wire types first used by the `providers` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,

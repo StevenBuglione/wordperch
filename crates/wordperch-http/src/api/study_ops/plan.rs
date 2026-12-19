@@ -1,7 +1,3 @@
-//! `planStudy` and what runs a plan: `finish` (the reader's account asked, or a draft it wrote before, then the page
-//! committed), `recheckStudy` and a ticket's `execute`. This server runs no model of its own: a page is the passages'
-//! own unless the reader chose one of their accounts, which never falls back to the passages when it can't answer.
-
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -28,46 +24,31 @@ use crate::api::book::{with_book, with_book_titled};
 use crate::api::catalog::Reader;
 use crate::api::running;
 
-/// Where a stream's partial pages go as the reader's account writes (`emit`).
 pub(super) type Emit = tokio::sync::mpsc::UnboundedSender<StudyPage>;
 
-/// What a request will answer with: its study plan.
 pub(super) struct Planned {
-    /// The first page: the preview, `preparing` while the reader's account writes.
     pub(super) preview: StudyPage,
     pub(super) edition: String,
     pub(super) proof: String,
-    /// Whether running it sends the passages to the reader's account (no draft of theirs is kept for it).
     pub(super) dispatch: bool,
-    /// The reader's account that writes it, or `None` for the passages alone.
     choice: Option<Choice>,
-    /// The rest of `finish`, for a plan whose page is committed when it runs; `None` when the preview is the answer.
     work: Option<Work>,
-    /// Whether the reader may compare this answer with a second model's (`allowComparison`).
     comparison_allowed: bool,
-    /// What a comparison on the reader's own account may cost them, priced when it is prepared (#67).
     cost: Option<operations::StudyCost>,
-    /// The first answer a comparison is made with (`original`).
     original: Option<Arc<Ticket>>,
 }
 
-/// What `finish` commits: the request, its passages and the quiz record it was planned from.
 struct Work {
     input: StudyRequest,
     sources: Vec<StudySource>,
     history: StudyHistory,
-    /// The page without a model's writing.
     page: StudyPage,
-    /// How far the reader had read (`reading.upTo`).
     up_to: Option<i32>,
-    /// What a draft is kept under (`studyCache`'s key).
     key: String,
-    /// The draft the account wrote for this before, if it is still kept.
     cached: Option<StudyDraft>,
 }
 
 impl Planned {
-    /// The plan as a ticket keeps it.
     pub(super) fn ticket(&self) -> operations::Plan {
         operations::Plan {
             preview: self.preview.clone(),
@@ -88,7 +69,6 @@ impl Planned {
     }
 }
 
-/// `validate(db, ticket)`: what a plan's page is checked against before the account is asked and when it is kept.
 #[derive(Clone)]
 struct Check {
     reader: Reader,
@@ -104,8 +84,6 @@ struct Check {
 }
 
 impl Check {
-    /// Still signed in the same way and reading the same edition, the choice still standing, the passages still those
-    /// read, and a ticket's quiz not moved on. `live` checks the ticket too (its `publish` does when it keeps a page).
     fn validate(&self, db: &Connection, live: bool) -> Result<()> {
         if let Some(original) = &self.original {
             original_holds(db, &self.reader.grant.id, &self.book, original, self.choice.is_some())?;
@@ -132,7 +110,6 @@ impl Check {
     }
 }
 
-/// The reader's library as the gate checks it for a study run: the book opened again, and [`Check::validate`].
 struct Studying {
     api: Arc<Api>,
     check: Check,
@@ -160,7 +137,6 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_question"))
 }
 
-/// `planStudy`'s checks of the request itself.
 fn check(input: &StudyRequest) -> std::result::Result<(), Stop> {
     let len = |s: &str| wordperch_domain::utf16::utf16_len(s);
     let resume = input.resume_only
@@ -191,10 +167,8 @@ fn check(input: &StudyRequest) -> std::result::Result<(), Stop> {
     }
 }
 
-/// `lenses`' names.
 const LENSES: [&str; 7] = ["meaning", "simple", "context", "people", "reason", "analogy", "terms"];
 
-/// `stillCurrent`, or `sign_in_required`.
 pub(super) fn require_current(db: &Connection, reader: &Reader, now: i64) -> Result<()> {
     if accounts::still_current(db, &reader.grant, &reader.connection, now)? {
         Ok(())
@@ -203,7 +177,6 @@ pub(super) fn require_current(db: &Connection, reader: &Reader, now: i64) -> Res
     }
 }
 
-/// `current(db)`: still signed in the same way, and still reading `edition`.
 fn current(db: &Connection, reader: &Reader, book: &str, edition: &str) -> Result<()> {
     require_current(db, reader, now())?;
     if notes::edition_for(db, &reader.grant.id, book)?.as_deref() == Some(edition) {
@@ -217,7 +190,6 @@ fn encoded(value: &impl Wire) -> String {
     value.wire(Mode::Lean).to_string()
 }
 
-/// `immediate(page)`: a page that is the answer as it is, sealed with what it was made from.
 fn immediate(
     operations: &Operations,
     reader: &Reader,
@@ -247,7 +219,6 @@ fn immediate(
     }
 }
 
-/// `planStudy`: the page the request answers with, or what it is refused with.
 pub(super) async fn plan(
     api: &Arc<Api>,
     reader: &Reader,
@@ -258,7 +229,6 @@ pub(super) async fn plan(
 ) -> std::result::Result<Planned, Stop> {
     check(input)?;
     with_book(api, reader, book).await?;
-    // Only an explicit, second model may reuse a completed answer's scope; the answer itself is never sent again.
     let original = match &input.compare_to {
         Some(anchor) => Some(original(api, reader, book, input, anchor, operations)?),
         None => None,
@@ -322,8 +292,6 @@ pub(super) async fn plan(
     }
 }
 
-/// `planStudy`'s `original`: the first answer `anchor` names, which a second model of the reader's may answer again
-/// when Study's comparisons are allowed (`WORDPERCH_MODEL_COMPARISON`); otherwise the request is stale.
 fn original(
     api: &Arc<Api>,
     reader: &Reader,
@@ -355,8 +323,6 @@ fn original(
     }
 }
 
-/// Whether `input` asks `first`'s question again of a second model: the first allowed it, was answered by a model,
-/// and the request is the same but for the model, its operation and the answer it compares with.
 pub(super) fn comparable(first: &Ticket, input: &StudyRequest, anchor: &str) -> bool {
     let Some(account) = &first.account else {
         return false;
@@ -372,8 +338,6 @@ pub(super) fn comparable(first: &Ticket, input: &StudyRequest, anchor: &str) -> 
         && again == *input
 }
 
-/// `checkOriginal`: the first answer's ticket still live, its account's choice still standing, and a model of the
-/// reader's answering again about a book not private from AI.
 fn original_holds(db: &Connection, reader: &str, book: &str, original: &Ticket, chosen: bool) -> Result<()> {
     original.ensure_live(now())?;
     if let Some(account) = &original.account {
@@ -385,8 +349,6 @@ fn original_holds(db: &Connection, reader: &str, book: &str, original: &Ticket, 
     Ok(())
 }
 
-/// `allowComparison` and the comparison's `cost`: a first answer may be compared when another of the reader's
-/// accounts takes the task and the book isn't private; a comparison on a paid account is priced as it is prepared.
 async fn compared(
     api: &Arc<Api>,
     reader: &Reader,
@@ -433,7 +395,6 @@ async fn compared(
     Ok(())
 }
 
-/// `planStudy`'s `grade`: the answer graded and kept; the last one completes the quiz (#108).
 async fn grade(
     api: &Arc<Api>,
     reader: &Reader,
@@ -476,7 +437,6 @@ async fn grade(
     Ok(planned)
 }
 
-/// `planStudy` for a recap, quiz or Explain: the round in progress, a page to catch up, or the passages' page.
 async fn plan_page(
     api: &Arc<Api>,
     reader: &Reader,
@@ -500,7 +460,6 @@ async fn plan_page(
         && !input.restart
         && let Some(active) = history.active.as_ref().filter(|a| a.authorized(&reading))
     {
-        // One active quiz per edition. Never replace a different scope without a choice.
         let different = input.note_id.is_some() || input.chapter.is_some() && input.chapter != active.chapter;
         let page = StudyPage {
             mode: if different { "resume" } else { "quiz" }.into(),
@@ -549,7 +508,6 @@ async fn plan_page(
     if wordperch_domain::intelligence::study::source_only_question(input, &sources).is_some() {
         return Ok(immediate(operations, reader, book, edition, input, preview));
     }
-    // `modelChoice`: the reader's account for the task, or the passages alone.
     let routes = running::routes(api).await?;
     let (r, b, mode, requested) = (
         reader.clone(),
@@ -582,7 +540,6 @@ async fn plan_page(
     ))
 }
 
-/// A comparison's first answer: a model wrote it, over the same passages, read as far, in the same edition.
 fn compares_with(
     original: &Ticket,
     input: &StudyRequest,
@@ -603,15 +560,12 @@ fn compares_with(
     Ok(())
 }
 
-/// What the reader had read when a page was planned.
 struct Read {
     sources: Vec<StudySource>,
     history: StudyHistory,
     up_to: Option<i32>,
 }
 
-/// The plan `finish` completes, sealed with everything it was made from (`key`, then `proof`), and the draft the
-/// reader's account wrote for exactly that before, if it is kept.
 #[allow(clippy::too_many_arguments, reason = "the key seals each of them")]
 fn sealed(
     operations: &Operations,
@@ -708,7 +662,6 @@ fn sealed(
     }
 }
 
-/// `plan.start(ticket)`'s `finish`: the preview, or the page the reader's account wrote (or wrote before), committed.
 pub(super) async fn start(
     api: &Arc<Api>,
     reader: &Reader,
@@ -734,7 +687,6 @@ pub(super) async fn start(
     };
     let draft = match (&work.cached, &planned.choice) {
         (Some(cached), _) => Some(cached.clone()),
-        // A reader's own account never falls back to the passages alone: they see why it didn't run (#191).
         (None, Some(choice)) => Some(Box::pin(written(api, &check, work, choice, emit)).await?),
         (None, None) => None,
     };
@@ -762,12 +714,10 @@ pub(super) async fn start(
         with_book(api, reader, book).await?;
     }
     let fresh = planned.choice.is_some() && work.cached.is_none();
-    // Read before `publish` takes the ticket's lock, which its commit runs under.
     let dispatched = check.ticket.as_ref().is_some_and(|t| t.dispatched());
     let history = work.history.clone();
     let published = api
         .db(move |store| {
-            // A ticket's `publish` checks it is still live, under its lock, before committing.
             let commit = || {
                 store.write(|tx| {
                     check.validate(tx, false)?;
@@ -800,9 +750,6 @@ pub(super) async fn start(
     Ok(published)
 }
 
-/// `ContractTasks.study` run on the reader's account, as one task through the gate.
-/// With `emit`, each grounded partial set the account reports (`progress`) is shown as it arrives, while the set is
-/// still being written.
 async fn written(
     api: &Arc<Api>,
     check: &Check,
@@ -831,7 +778,6 @@ async fn written(
         choice: choice.gate.clone(),
         operation: work.input.operation_id.clone(),
         title: None,
-        // A comparison names the answer it is compared with, and goes only once a paid one's cost is confirmed.
         compares: check.ticket.as_ref().and_then(|t| {
             let ticket = gate::Ticket {
                 needs_confirmation: t.needs_confirmation(),
@@ -839,7 +785,6 @@ async fn written(
             };
             t.request.compare_to.clone().map(|id| (id, ticket))
         }),
-        // A ticket's receipt stays open until its page is kept (`start`) or its run fails (`execute`).
         study: check.ticket.clone(),
     };
     let Some(emit) = emit else {
@@ -859,7 +804,6 @@ async fn written(
             biased;
             Some(partial) = partials.recv() => shown = show(api, check, work, &partial, shown, emit).await?,
             written = &mut run => {
-                // What the account reported before it finished is shown first, in the order it arrived.
                 while let Ok(partial) = partials.try_recv() {
                     shown = show(api, check, work, &partial, shown, emit).await?;
                 }
@@ -869,8 +813,6 @@ async fn written(
     }
 }
 
-/// `finish`'s `onItems`: a partial set, shown (`preparing`) once it adds a model's block, after the book, the request
-/// and the ticket are checked again and the page against what the reader may read; the blocks shown so far.
 async fn show(
     api: &Arc<Api>,
     check: &Check,
@@ -918,8 +860,6 @@ async fn show(
     Ok(count)
 }
 
-/// `finish`'s `commit`: the page checked against what the reader may read now, then `kept` (the receipt and the Ask
-/// history, given how far the reader had read); a quiz's new round kept, unless another device moved the quiz on.
 fn commit(
     tx: &Connection,
     check: &Check,
@@ -939,7 +879,6 @@ fn commit(
         return Ok(page);
     }
     let latest = kept::load(tx, reader, book, edition)?;
-    // A slower generation must never overwrite a newer answer or session.
     if latest.revision != history.revision {
         return Ok(latest
             .active
@@ -965,7 +904,6 @@ fn commit(
     Ok(fresh)
 }
 
-/// `recheckStudy`: a finished page, still what the reader may read; with `review`, a quiz's round as it stands now.
 pub(super) async fn recheck(
     api: &Arc<Api>,
     reader: &Reader,
@@ -1033,8 +971,6 @@ fn rechecked(db: &Connection, reader: &Reader, ticket: &Ticket, page: StudyPage,
     }
 }
 
-/// `ticket.execute(plan, …)`: the one request that runs the ticket commits its page; any other waits
-/// for that page and checks it again for itself.
 pub(super) async fn execute(
     api: &Arc<Api>,
     reader: &Reader,
@@ -1061,7 +997,6 @@ pub(super) async fn execute(
     if let Err(stop) = &ran {
         let stopped = matches!(stop, Stop::Fail(Error::Failure(code)) if *code == wordperch_intelligence::tasks::problems::STOPPED);
         let state = ticket.fail(stopped);
-        // `onFailure`: a receipt written for this run ends as the ticket did, unless the provider already ended it.
         if state != "completed"
             && ticket.dispatched()
             && let Some(operation) = ticket.request.operation_id.clone()
@@ -1075,8 +1010,6 @@ pub(super) async fn execute(
     ran
 }
 
-/// `accountProblem`: what a reader is told when the AI account chosen for a task can't answer (#207), else that their
-/// reading moved on.
 pub(super) fn account_problem(code: &str) -> &'static str {
     match code {
         "ai_task_stopped" => "Stopped. Nothing more will be sent.",

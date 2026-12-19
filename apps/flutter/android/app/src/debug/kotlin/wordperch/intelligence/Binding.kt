@@ -16,7 +16,6 @@ internal fun decode(s: String): ByteArray {
 }
 fun nonce(): String = encode(ByteArray(32).also(random::nextBytes))
 
-// Length-prefix every value. No map ordering, locale, JSON number or delimiter ambiguity.
 internal fun bytes(vararg fields: String): ByteArray {
     val buffer = ByteArrayOutputStream()
     DataOutputStream(buffer).use { out ->

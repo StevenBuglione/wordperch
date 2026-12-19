@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../domain/focus_line.dart';
 import '../../kit.dart';
 import '../components.dart';
@@ -49,8 +52,6 @@ class _FocusStageState extends State<FocusStage> {
   @override
   Widget build(BuildContext context) {
     final r = widget.r, d = displayOf(context);
-    // The browser does not treat enabling the semantic tree as
-    // Android touch exploration. Keep the word view in accessible web.
     final accessible = !kIsWeb && MediaQuery.accessibleNavigationOf(context);
     final scaler = MediaQuery.textScalerOf(context);
     final p = r.playback;

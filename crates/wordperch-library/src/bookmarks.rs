@@ -1,18 +1,12 @@
-//! A reader's bookmarks: listing them in one book, marking a place, and removing one. Marking a place needs the book's
-//! edition, which the server may prepare first (M6); the caller finds it.
-
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::utf16;
 
-/// Bookmarks one reader may keep in one book.
 const MAX_PER_BOOK: i64 = 500;
 
-/// How far down a scanned page a bookmark may sit, in ten-thousandths (`SCAN_PAGE_DEPTH`).
 pub const SCAN_PAGE_DEPTH: usize = 10_000;
 
-/// `ReaderBookmark`, its fields in the order the API writes them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Bookmark {
@@ -25,7 +19,6 @@ pub struct Bookmark {
     pub created_at: i64,
 }
 
-/// `ReaderBookmarkInput`, read strictly: unknown keys are refused.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Input {
@@ -48,7 +41,6 @@ fn read(r: &Row<'_>) -> rusqlite::Result<Bookmark> {
     })
 }
 
-/// A section named in 1 to 1,024 units, a place in it, and an excerpt of at most 400 with no NUL.
 pub fn validate(input: &Input) -> Result<()> {
     let ok = (1..=1024).contains(&utf16::utf16_len(&input.href))
         && input.offset >= 0
@@ -62,8 +54,6 @@ pub fn validate(input: &Input) -> Result<()> {
     }
 }
 
-/// A scanned PDF's or a comic's page (`pdf-page-\d{4,}|comic-page-\d{4,}`, whole): no text, so a bookmark on it
-/// says how far down the page it is.
 pub fn scan_page(href: &str) -> bool {
     ["pdf-page-", "comic-page-"].iter().any(|prefix| {
         href.strip_prefix(prefix)
@@ -71,7 +61,6 @@ pub fn scan_page(href: &str) -> bool {
     })
 }
 
-/// The reader's bookmarks in `book`, in reading order.
 pub fn for_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Vec<Bookmark>> {
     db.prepare(&format!(
         "SELECT {COLUMNS} FROM reader_bookmark WHERE principal_id=? AND book_id=? ORDER BY href, utf16_offset"
@@ -80,7 +69,6 @@ pub fn for_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Resul
     .collect()
 }
 
-/// Java's `\s+` replaced by one space: runs of ASCII whitespace only.
 fn one_line(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut run = false;
@@ -98,7 +86,6 @@ fn one_line(text: &str) -> String {
     out
 }
 
-/// Marks a place in the reader's copy of `book`; the same place again answers with the bookmark already there.
 pub fn insert(
     db: &Connection,
     principal: &str,
@@ -145,7 +132,6 @@ pub fn insert(
     })
 }
 
-/// Removes one of the reader's bookmarks.
 pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
     let gone = db.execute(
         "DELETE FROM reader_bookmark WHERE id=? AND principal_id=?",

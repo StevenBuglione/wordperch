@@ -1,5 +1,3 @@
-//! A WordPerch client that records every exchange and judges each reply against the contract.
-
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -14,26 +12,19 @@ use crate::contract::Contract;
 mod live;
 pub use live::{Frame, PING};
 
-/// One request and its reply, as both servers in a comparison saw it. It serialises as a recording keeps it
-/// ([`crate::golden`]).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Exchange {
     pub scenario: String,
     pub method: String,
-    /// The request path and query, without the origin.
     pub target: String,
     pub operation: Option<String>,
     pub status: u16,
-    /// The headers the comparison looks at ([`COMPARED`]), lower-cased, in the order they came, duplicates kept.
     pub headers: Vec<(String, String)>,
     pub body: Option<Value>,
-    /// A body that isn't JSON: its length and a hash, compared in place of `Content-Length`.
     pub raw: Option<(usize, u64)>,
     pub problems: Vec<String>,
 }
 
-/// The reply headers a comparison checks. `Date`, `Content-Length` (the body is compared instead), `Connection`
-/// and `Transfer-Encoding` legitimately differ and are left out.
 pub const COMPARED: &[&str] = &[
     "set-cookie",
     "cache-control",
@@ -50,8 +41,6 @@ pub const COMPARED: &[&str] = &[
     "vary",
 ];
 
-/// A rate-limit window as the server last described it: requests left, and when it ends (Unix seconds, rounded
-/// up, as `X-RateLimit-Reset` gives it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Window {
     pub limit: u32,
@@ -59,13 +48,10 @@ pub struct Window {
     pub reset: u64,
 }
 
-/// The rate-limit bucket a request counts against, if any. Buckets are installation-wide: every request to the
-/// route counts, refused or not.
 pub fn bucket(method: &str, path: &str) -> Option<&'static str> {
     match (method, path) {
         ("POST", "/api/v2/auth/kavita") => Some("reader-sign-in"),
         ("POST", p) if p == "/api/v2/pairings" || p.starts_with("/api/v2/pairings/") => Some("display-pairing"),
-        // A study ticket's state and cancel share the pairing bucket, the TV's included.
         ("GET" | "POST", p)
             if [
                 "/api/v2/intelligence/operations/",
@@ -85,23 +71,19 @@ pub fn bucket(method: &str, path: &str) -> Option<&'static str> {
     }
 }
 
-/// A reply: its status and, when it is JSON, its body.
 #[derive(Debug)]
 pub struct Reply {
     pub status: u16,
     pub body: Option<Value>,
     pub headers: HeaderMap,
-    /// A body that isn't JSON: its length and FNV-1a hash, as the comparison records it.
     pub raw: Option<(usize, u64)>,
 }
 
 impl Reply {
-    /// The JSON body, or an error naming what was expected.
     pub fn json(&self) -> anyhow::Result<&Value> {
         self.body.as_ref().context("expected a JSON reply")
     }
 
-    /// Every value of a header, in order.
     pub fn header_values(&self, name: &str) -> Vec<&str> {
         self.headers
             .get_all(name)
@@ -110,7 +92,6 @@ impl Reply {
             .collect()
     }
 
-    /// The `name=value` pair of a cookie this reply sets.
     pub fn cookie(&self, name: &str) -> Option<String> {
         self.header_values("set-cookie")
             .into_iter()
@@ -131,7 +112,6 @@ impl Reply {
     }
 }
 
-/// Who is asking: cookies (`name=value`, several joined with `; `), a script's API key, or nobody.
 #[derive(Debug, Clone, Copy)]
 pub enum As<'a> {
     Nobody,
@@ -139,31 +119,22 @@ pub enum As<'a> {
     Bearer(&'a str),
 }
 
-/// What a request carries.
 #[derive(Debug, Clone, Copy)]
 pub enum Payload<'a> {
     None,
     Json(&'a Value),
-    /// Bytes with their content type.
     Raw(&'a str, &'a [u8]),
 }
 
-/// How an exchange is judged against the contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Judge {
-    /// Its status and body.
     Whole,
-    /// Its status only: a stream's lines or a socket's frames aren't the declared body.
     Status,
-    /// Not at all: a request the contract deliberately leaves out, which only the web framework answers
-    /// ([`Client::unlisted`]).
     Nothing,
 }
 
-/// Pass as a header to send no `Origin` at all.
 pub const NO_ORIGIN: (&str, &str) = ("Origin", "");
 
-/// A client bound to one server.
 #[derive(Debug)]
 pub struct Client {
     pub origin: String,
@@ -172,11 +143,8 @@ pub struct Client {
     log: Mutex<Vec<Exchange>>,
     scenario: Mutex<String>,
     windows: Mutex<std::collections::HashMap<&'static str, Window>>,
-    /// When a TV last exchanged its pairing proof here: its pairing row stays for a replay window after.
     exchanged: Mutex<Option<std::time::Instant>>,
-    /// Off for load: no recording and no judging, so the client costs as little as possible.
     record: bool,
-    /// JSON bodies are decoded even when nothing is recorded: load needs the IDs that writes return.
     decode: bool,
 }
 
@@ -199,7 +167,6 @@ impl Client {
         })
     }
 
-    /// A client for load: it neither records nor judges.
     pub fn lean(origin: &str, contract: Arc<Contract>) -> anyhow::Result<Self> {
         Ok(Self {
             record: false,
@@ -208,7 +175,6 @@ impl Client {
         })
     }
 
-    /// A client for load that still decodes JSON replies, for the IDs that writes return.
     pub fn lean_json(origin: &str, contract: Arc<Contract>) -> anyhow::Result<Self> {
         Ok(Self {
             record: false,
@@ -216,13 +182,10 @@ impl Client {
         })
     }
 
-    /// A client to the same server whose exchanges go to a log of its own that nothing compares or reports: for
-    /// settling a server's state before the exchanges a scenario compares, where the number of tries may differ.
     pub fn unrecorded(&self) -> anyhow::Result<Self> {
         Self::new(&self.origin, Arc::clone(&self.contract))
     }
 
-    /// The last rate-limit window this server described for a bucket.
     pub fn window(&self, bucket: &str) -> Option<Window> {
         self.windows
             .lock()
@@ -231,7 +194,6 @@ impl Client {
             .copied()
     }
 
-    /// How long ago a TV last exchanged its pairing proof on this server, if one has.
     pub fn since_exchange(&self) -> Option<Duration> {
         self.exchanged
             .lock()
@@ -239,7 +201,6 @@ impl Client {
             .map(|at| at.elapsed())
     }
 
-    /// Forgets a bucket's window, once it is known to have ended.
     pub fn forget_window(&self, bucket: &str) {
         self.windows
             .lock()
@@ -247,8 +208,6 @@ impl Client {
             .remove(bucket);
     }
 
-    /// Notes the window a reply describes when `method` `target` counts against a bucket. Every way of sending
-    /// calls this: a request the client doesn't see would start a server's window unnoticed.
     fn counted(&self, method: &str, target: &str, status: u16, headers: &HeaderMap) {
         let path = target.split('?').next().unwrap_or(target);
         if let Some(bucket) = bucket(method, path) {
@@ -282,7 +241,6 @@ impl Client {
                     },
                 );
             }
-            // A refusal for the rate carries no window headers, only `Retry-After`.
             _ if status == 429 => {
                 if let Some(window) = windows.get_mut(bucket) {
                     window.remaining = 0;
@@ -292,9 +250,6 @@ impl Client {
         }
     }
 
-    /// Records what a stand-in service received from the server (`suite::push`), as an exchange of its own: status
-    /// 0, `target` naming the service and path, and `body` what the scenario read from the request, with only its
-    /// random parts masked. Both servers of a comparison must send the same.
     pub fn observe(&self, target: &str, body: Value) {
         let scenario = self
             .scenario
@@ -321,7 +276,6 @@ impl Client {
         scenario.clone_into(&mut self.scenario.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
     }
 
-    /// Everything sent so far, in order.
     pub fn exchanges(&self) -> Vec<Exchange> {
         self.log
             .lock()
@@ -345,9 +299,6 @@ impl Client {
         self.send(Method::DELETE, who, target, None, &[])
     }
 
-    /// Any request with a body or none. The browser-like `Origin` header goes on every request, as the reader's does;
-    /// pass [`NO_ORIGIN`] to leave it out, or another `Origin` to replace it. A string body sent with its own
-    /// `Content-Type` header goes as it is (a form, say); any other body is sent as JSON.
     pub fn send(
         &self,
         method: Method,
@@ -359,14 +310,10 @@ impl Client {
         self.send_payload(method, who, target, body.map_or(Payload::None, Payload::Json), headers)
     }
 
-    /// A POST with a body that may not be JSON at all, to check how a route refuses it.
     pub fn post_raw(&self, who: As<'_>, target: &str, content_type: &str, body: &[u8]) -> anyhow::Result<Reply> {
         self.send_payload(Method::POST, who, target, Payload::Raw(content_type, body), &[])
     }
 
-    /// A request no operation of the contract describes, recorded and compared but not judged: an unknown path or
-    /// method, `HEAD`, `OPTIONS`, a redirect or a reader file, which the web framework answers on its own, or a reply
-    /// the contract doesn't declare because it is the framework's answer to an exception (#270).
     pub fn unlisted(
         &self,
         method: Method,
@@ -377,7 +324,6 @@ impl Client {
         self.unlisted_payload(method, who, target, Payload::None, headers)
     }
 
-    /// [`Client::unlisted`] with a body.
     pub fn unlisted_payload(
         &self,
         method: Method,
@@ -394,8 +340,6 @@ impl Client {
         Ok(reply)
     }
 
-    /// [`Client::unlisted`] with a body, for an exception's reply the contract doesn't declare: the bare 500 with
-    /// the exception's message, which the server answers for stored state that doesn't read (decision D5).
     pub fn thrown(&self, method: Method, who: As<'_>, target: &str, payload: Payload<'_>) -> anyhow::Result<Reply> {
         let name = method.as_str().to_owned();
         let reply = self.exchange(method, who, target, payload, &[], false)?;
@@ -405,7 +349,6 @@ impl Client {
         Ok(reply)
     }
 
-    /// Any request, with any body.
     pub fn send_payload(
         &self,
         method: Method,
@@ -417,9 +360,6 @@ impl Client {
         self.exchange(method, who, target, payload, headers, self.record)
     }
 
-    /// GETs `target` without recording, until `done` accepts the reply or `seconds` pass: for work a server
-    /// finishes after it answered, such as logging a key's use. The number of polls may differ between servers,
-    /// so none of them is compared.
     pub fn wait_for(
         &self,
         who: As<'_>,
@@ -485,8 +425,6 @@ impl Client {
         Ok(reply)
     }
 
-    /// A request with the browser-like `Origin` (unless `headers` names one; an empty one sends none), the caller's
-    /// credentials and `headers`.
     fn request(&self, method: Method, who: As<'_>, target: &str, headers: &[(&str, &str)]) -> RequestBuilder {
         let mut request = self.http.request(method, format!("{}{target}", self.origin));
         if !headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("origin")) {
@@ -498,17 +436,14 @@ impl Client {
             As::Bearer(key) => request = request.header("Authorization", format!("Bearer {key}")),
         }
         for (name, value) in headers {
-            // An empty Origin means none at all, as a non-browser client sends.
             if name.eq_ignore_ascii_case("origin") && value.is_empty() {
                 continue;
             }
-            // As bytes: a value outside ASCII goes as its UTF-8 bytes, which a server reads as ISO-8859-1.
             request = request.header(*name, value.as_bytes());
         }
         request
     }
 
-    /// Logs one exchange, judged against the contract as `judge` says.
     fn record(&self, method: &str, target: &str, reply: &Reply, judge: Judge) {
         let path = target.split('?').next().unwrap_or(target);
         let operation = self
@@ -523,7 +458,6 @@ impl Client {
         let problems = match operation {
             Some(op) => self.contract.judge(op, reply.status, judged),
             None if judge == Judge::Nothing => Vec::new(),
-            // OpenAPI doesn't describe WebSockets; a socket's refusal is compared, not judged.
             None if method == "WEBSOCKET" => Vec::new(),
             None if path.starts_with("/api/") => vec![format!("{method} {path} is not in the contract")],
             None => Vec::new(),
@@ -550,10 +484,6 @@ impl Client {
             .push(exchange);
     }
 
-    /// A reply with the server's own origin in it (the OIDC callback address) is recorded with `<origin>` instead,
-    /// so two servers on different ports compare alike.
-    /// Text with this server's origin, plain or form-encoded (as in an OIDC `redirect_uri`), as `<origin>`.
-    /// The headers an exchange records ([`COMPARED`]), with this server's origin taken out.
     fn recorded_headers(&self, headers: &HeaderMap) -> Vec<(String, String)> {
         headers
             .iter()
@@ -580,7 +510,6 @@ impl Client {
     }
 }
 
-/// The OIDC callback's `state` and `code` are new on every sign-in; the record keeps only their names.
 fn recorded_target(target: &str) -> String {
     let Some((path, query)) = target.split_once('?') else {
         return target.to_owned();
@@ -595,8 +524,6 @@ fn recorded_target(target: &str) -> String {
     format!("{path}?{}", query.join("&"))
 }
 
-/// A reply's body as it is compared: JSON when it is wanted, a ZIP's entries, an OPDS feed's lines ([`xml_lines`]),
-/// otherwise nothing (its length and hash stand for it).
 fn decoded(headers: &HeaderMap, bytes: &[u8], json: bool) -> Option<Value> {
     if json && !bytes.is_empty() {
         serde_json::from_slice(bytes).ok()
@@ -609,8 +536,6 @@ fn decoded(headers: &HeaderMap, bytes: &[u8], json: bool) -> Option<Value> {
     }
 }
 
-/// An OPDS feed as `{"xml": [...]}`, one element per line, so a difference names its element. It is recorded
-/// with [`masked_xml`] and otherwise compared exactly, its identifiers as everywhere else.
 pub fn xml_lines(text: &str) -> Value {
     let lines: Vec<Value> = text
         .replace("><", ">\n<")
@@ -620,8 +545,6 @@ pub fn xml_lines(text: &str) -> Value {
     serde_json::json!({ "xml": lines })
 }
 
-/// A feed's lines ([`xml_lines`]) as they are recorded: times masked ([`mask_times`]) and a sealed cursor in a link
-/// (fresh on every server) as `cursor=<cursor>`. Any other body as it is.
 fn masked_xml(body: &Value) -> std::borrow::Cow<'_, Value> {
     let Some(lines) = body.get("xml").and_then(Value::as_array) else {
         return std::borrow::Cow::Borrowed(body);
@@ -633,14 +556,12 @@ fn masked_xml(body: &Value) -> std::borrow::Cow<'_, Value> {
     std::borrow::Cow::Owned(serde_json::json!({ "xml": masked }))
 }
 
-/// `cursor=` followed by a sealed cursor, as `cursor=<cursor>`.
 fn mask_link_cursors(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut rest = line;
     while let Some(at) = rest.find("cursor=") {
         out.push_str(&rest[..at + 7]);
         rest = &rest[at + 7..];
-        // A live cursor keeps its prefix in view.
         if let Some(sealed) = rest.strip_prefix("live.") {
             out.push_str("live.");
             rest = sealed;
@@ -655,9 +576,6 @@ fn mask_link_cursors(line: &str) -> String {
     out
 }
 
-/// A ZIP reply as its entries, in order: `{"zip": [{"name", "lines"}]}`, each file's text split into lines with its
-/// times masked ([`mask_times`]). Two servers' archives differ in their bytes (compression, entry times) but must
-/// hold the same files, in the same order, with the same text. `None` when it isn't a ZIP this reads.
 pub fn unzipped(zip: &[u8]) -> Option<Value> {
     let le16 =
         |at: usize| -> Option<usize> { Some(usize::from(u16::from_le_bytes(zip.get(at..at + 2)?.try_into().ok()?))) };
@@ -694,8 +612,6 @@ pub fn unzipped(zip: &[u8]) -> Option<Value> {
     Some(serde_json::json!({ "zip": entries }))
 }
 
-/// A line of an exported file with what depends on the moment masked: ISO instants (`<instant>`), dates written
-/// `2026-03-04` or `2026/03/04` (`<date>`), and a JSON number under a key named like a time (`<time>`).
 pub fn mask_times(line: &str) -> String {
     let b = line.as_bytes();
     let digits = |from: usize, n: usize| b.get(from..from + n).is_some_and(|d| d.iter().all(u8::is_ascii_digit));
@@ -742,12 +658,10 @@ pub fn mask_times(line: &str) -> String {
     timed_numbers(&out)
 }
 
-/// `"startedAt": 1772625600` or `"startedAt":1772625600` with the number as `<time>`, for keys named like a time.
 fn timed_numbers(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(open) = rest.find('"') {
-        // The string's end, past any escaped quote.
         let bytes = rest.as_bytes();
         let mut close = open + 1;
         while close < bytes.len() && bytes[close] != b'"' {
@@ -774,7 +688,6 @@ fn timed_numbers(text: &str) -> String {
     out
 }
 
-/// Whether a reply's `Content-Type` starts with `kind`.
 fn typed(headers: &HeaderMap, kind: &str) -> bool {
     headers
         .get(reqwest::header::CONTENT_TYPE)
@@ -782,7 +695,6 @@ fn typed(headers: &HeaderMap, kind: &str) -> bool {
         .is_some_and(|v| v.starts_with(kind))
 }
 
-/// FNV-1a, for comparing bodies that aren't JSON.
 pub fn fnv(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
         (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)

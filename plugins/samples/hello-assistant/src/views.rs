@@ -1,16 +1,7 @@
-//! What Hello Assistant adds to WordPerch's screens: a page in Settings → Plugins, a
-//! card on a book's Details and a sheet in the reader's More menu. Each is a tree of the view catalog's parts, which
-//! the apps draw with their own components. A switch, choice or button names one of its view's actions; the server
-//! runs that action here, for the reader who asked, and shows the tree it returns. Each reader's choices are kept
-//! apart in reader storage, under `reader/<their id>/` (`reader/owner/` for the owner).
-
 use wordperch_plugin::{ChoiceOption, TextStyle, ViewAction, ViewNode, ViewRequest, reader_storage};
 
-/// Settings → Plugins → Study style: two choices that are this reader's alone.
 pub(crate) const SETTINGS: &str = "study-style";
-/// A book's Details: whether this reader studies the book.
 pub(crate) const BOOK: &str = "book-study";
-/// The reader's More menu: mark the chapter that's open to come back to.
 pub(crate) const READER: &str = "chapter-review";
 
 const DEPTHS: [(&str, &str); 3] = [
@@ -122,14 +113,12 @@ fn sheet(request: &ViewRequest) -> Result<Option<ViewNode>, String> {
     )))
 }
 
-/// The chapter open in the reader: `review/<book>/<the href's Java `String.hashCode` in hex>`.
 fn place(request: &ViewRequest) -> Option<String> {
     let book = request.book_id.as_deref()?;
     let chapter = request.href.as_deref()?;
     Some(format!("review/{book}/{:x}", java_hash(chapter)))
 }
 
-/// Java's `String.hashCode()` read as an unsigned 32-bit number.
 pub(crate) fn java_hash(text: &str) -> u32 {
     text.encode_utf16()
         .fold(0i32, |hash, unit| hash.wrapping_mul(31).wrapping_add(i32::from(unit)))
@@ -144,7 +133,6 @@ mod tests {
     use super::*;
     use crate::HelloAssistant;
 
-    /// Synthetic readers only (the `5eef5000-` seed prefix).
     const ADA: &str = "5eef5000-0000-4000-8000-0000000000ad";
     const BEN: &str = "5eef5000-0000-4000-8000-0000000000be";
 
@@ -202,7 +190,6 @@ mod tests {
         .expect("acted");
         assert_eq!(selected(&host), "searching", "an unknown value changes nothing");
 
-        // The rows the plugin writes, in their fixed layout.
         let rows = host.storage();
         assert_eq!(rows[&format!("reader/{ADA}/summaries")], "true");
         assert_eq!(rows[&format!("reader/{ADA}/depth")], "searching");
@@ -265,11 +252,9 @@ mod tests {
 
     #[test]
     fn java_hash_codes_match_javas() {
-        // "chapter-2.xhtml".hashCode() and friends, as the JDK computes them.
         assert_eq!(java_hash(""), 0);
         assert_eq!(java_hash("a"), 97);
         assert_eq!(java_hash("hello"), 99_162_322);
-        // A negative Java hash reads as its unsigned bits: "polygenelubricants".hashCode() is Integer.MIN_VALUE.
         assert_eq!(java_hash("polygenelubricants"), 0x8000_0000);
         assert_eq!(java_hash("📚"), (0xd83d_u32 * 31) + 0xdcda);
     }

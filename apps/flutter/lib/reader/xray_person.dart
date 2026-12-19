@@ -1,8 +1,11 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+
 import '../data/api.dart';
 import '../data/discovery.dart';
 import '../data/notes.dart';

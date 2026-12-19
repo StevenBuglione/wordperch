@@ -6,8 +6,6 @@ import UIKit
   private var alerts: AlertBridge?
   private let inbox = InboxRefresh()
 
-  // FlutterAppDelegate advertises these two optional methods only when
-  // a plugin handles them. Our reader handles both directly.
   override func responds(to selector: Selector!) -> Bool {
     if selector == #selector(UIApplicationDelegate.application(_:didReceiveRemoteNotification:fetchCompletionHandler:)) ||
        selector == #selector(UIApplicationDelegate.application(_:performFetchWithCompletionHandler:)) {
@@ -50,9 +48,6 @@ import UIKit
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  // An update can reconnect the SwiftUI WindowGroup from an earlier release.
-  // UIKit reuses that session without asking for a new scene configuration.
-  // Bind only its empty application window to our normal Flutter storyboard.
   @objc private func restoreReaderWindow(_ notification: Notification) {
     guard let scene = notification.object as? UIWindowScene,
           scene.session.role == .windowApplication,

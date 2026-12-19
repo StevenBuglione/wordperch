@@ -1,7 +1,10 @@
 import '../../ui/wp_glyph.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../../data/offline/platform_store.dart';
@@ -84,9 +87,7 @@ class _LibrarySearch extends State<LibrarySearch> {
           titles = value.titles;
         });
       }
-    } catch (_) {
-      /* Suggestions are independent of catalogue availability. */
-    }
+    } catch (_) {}
   }
 
   void refresh() => unawaited(model.find(input.text.trim(), refresh: true));
@@ -356,9 +357,8 @@ class _LibrarySearch extends State<LibrarySearch> {
                               : w.librarySearchPlaceholder,
                           filled: true,
                           isDense: true,
-                          fillColor: Tones.of(
-                            context,
-                          ).ink.withValues(alpha: .06),
+                          fillColor: Tones.of(context).ink
+                              .withValues(alpha: .06),
                           prefixIcon: const WpGlyph(Icons.search, size: 20),
                           prefixIconConstraints: const BoxConstraints(
                             minHeight: 44,

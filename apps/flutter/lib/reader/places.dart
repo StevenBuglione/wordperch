@@ -4,8 +4,11 @@ import 'i18n/language.dart';
 import 'panel_row.dart';
 import 'plugins/views.dart';
 import '../domain/print_layout.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../data/bookmarks.dart';
 import '../kit.dart';
 import 'components.dart';

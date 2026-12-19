@@ -1,5 +1,3 @@
-//! Kavita passes the library provider contract against a stand-in Kavita on
-//! loopback serving the contract's library through Kavita's own API.
 #![allow(clippy::expect_used, reason = "tests fail by panicking")]
 
 use wordperch_kavita::{Kavita, KavitaLibraryProvider};

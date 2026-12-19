@@ -1,7 +1,9 @@
 import '../domain/personalization.dart';
 import '../domain/home_rows.dart';
 import '../domain/reading_pace.dart';
+
 import 'dart:async';
+
 import 'native_settings.dart'
     if (dart.library.js_interop) 'web_settings.dart'
     as host;
@@ -9,8 +11,6 @@ import 'native_settings.dart'
 typedef SettingMap = Map<String, String>;
 typedef Changes = Map<String, String?>;
 
-/// The existing reader's display preferences. A book overrides only the
-/// page settings it changes. Session credentials are kept separately.
 enum ReadingWay {
   focus('focus', 'Focus'),
   listen('listen', 'Listen'),

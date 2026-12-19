@@ -8,7 +8,9 @@ import 'collections/shelf_index.dart';
 import 'collections/arrange.dart';
 import 'device_style.dart';
 import 'on_tv.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/catalog.dart';
 import '../data/api.dart';
 import '../data/discovery.dart';
@@ -58,9 +60,7 @@ class DiscoveryView extends StatelessWidget {
           session.refresh();
           try {
             await session.home;
-          } on ApiFailure {
-            /* Pending renders the connection error. */
-          }
+          } on ApiFailure catch (_) {}
         },
         child: ListView(
           key: const PageStorageKey('discovery'),

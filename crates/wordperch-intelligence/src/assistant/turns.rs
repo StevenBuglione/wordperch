@@ -1,7 +1,3 @@
-//! The assistant's rule-based turns: a choice between editions and its answer, a reading pace, and a lookup in what the
-//! reader may read. No model is asked. Each turn is kept in `assistant_turn`, its reply with its defaults left out, and
-//! an operation sent again answers the kept reply.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -16,7 +12,6 @@ use wordperch_reading::evidence;
 
 use super::decode;
 
-/// `AssistantCandidateOption`: as a request names it, as a reply writes it, and as a pending choice keeps it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct CandidateOption {
@@ -37,7 +32,6 @@ fn jeff() -> String {
     "Jeff".to_owned()
 }
 
-/// `AssistantTurnRequest`, read strictly: unknown fields are refused.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct TurnRequest {
@@ -64,7 +58,6 @@ pub struct TurnRequest {
     pub available_candidates: Vec<CandidateOption>,
 }
 
-/// `AssistantActionReceipt`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Receipt {
@@ -83,7 +76,6 @@ pub struct Receipt {
     pub cancelled: bool,
 }
 
-/// `AssistantCitation`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Citation {
@@ -94,7 +86,6 @@ pub struct Citation {
     pub quote: String,
 }
 
-/// `AssistantTurnResponse`, written with every field, and read back from what a turn kept.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct TurnResponse {
@@ -130,8 +121,6 @@ impl TurnResponse {
     }
 }
 
-/// `value` with its defaults left out: an object without its `null`s, `false`s and empty lists, which are all the
-/// defaults these classes have.
 fn without_defaults<T: Serialize>(value: &T) -> Value {
     match serde_json::to_value(value).unwrap_or(Value::Null) {
         Value::Object(fields) => Value::Object(
@@ -151,7 +140,6 @@ fn without_defaults<T: Serialize>(value: &T) -> Value {
     }
 }
 
-/// One turn, read and kept for `principal` at `now`.
 struct Turn<'a> {
     db: &'a Connection,
     principal: &'a str,
@@ -162,7 +150,6 @@ struct Turn<'a> {
     now: i64,
 }
 
-/// `executeAssistantTurn`.
 pub fn run_turn(db: &Connection, principal: &str, request: &TurnRequest, now: i64) -> Result<TurnResponse> {
     let query = utf16::trim(&request.query);
     if query.is_empty() || utf16::utf16_len(query) > 1000 || query.chars().any(utf16::is_iso_control) {
@@ -215,7 +202,6 @@ fn owned_display(db: &Connection, principal: &str, display: &str) -> Result<()> 
 }
 
 impl Turn<'_> {
-    /// A turn with no pending choice: several editions to choose from, a pace, a lookup, or nothing to do.
     fn decide(&self) -> Result<TurnResponse> {
         let query = units(self.query);
         let wpm = turns::pace(&query);
@@ -283,7 +269,6 @@ impl Turn<'_> {
         )
     }
 
-    /// The answer to a pending choice: cancelled, or one of its options by number, ID or label.
     fn resolve(&self, pending: &str) -> Result<TurnResponse> {
         let (screen, kept, expires): (i32, Option<String>, Option<i64>) = self
             .db
@@ -341,7 +326,6 @@ impl Turn<'_> {
         self.keep(response, None, None)
     }
 
-    /// The pending choice is answered: it can't be answered again.
     fn settle(&self, pending: &str) -> Result<()> {
         self.db.execute(
             "UPDATE assistant_turn SET pending_options_json=NULL, pending_expires_at=NULL WHERE id=?",
@@ -350,7 +334,6 @@ impl Turn<'_> {
         Ok(())
     }
 
-    /// `persistTurn`, then the reply.
     fn keep(&self, response: TurnResponse, options: Option<&str>, expires: Option<i64>) -> Result<TurnResponse> {
         let r = self.request;
         self.db.execute(
@@ -382,8 +365,6 @@ impl Turn<'_> {
     }
 }
 
-/// `findPermittedCitations`: for each section with blocks, in reading order, the sentence holding the first search
-/// word found in what the reader has confirmed (or in all of `temporary`, for this turn only). At most five.
 fn citations(
     db: &Connection,
     principal: &str,
@@ -446,8 +427,6 @@ fn citations(
     Ok(found)
 }
 
-/// The sentence of `permitted` around the first of `terms` its lower case holds: the term's place is in the lower-cased
-/// text, which `İ` makes longer.
 fn sentence(permitted: &[u16], terms: &[String]) -> Result<Option<(usize, usize)>> {
     let lowered = String::from_utf16_lossy(permitted).to_lowercase();
     let Some(byte) = terms.iter().find_map(|t| lowered.find(t.as_str())) else {

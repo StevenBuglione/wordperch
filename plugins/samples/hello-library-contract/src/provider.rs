@@ -1,7 +1,3 @@
-//! The Hello Library provider: it turns the library service's answers into the contract. Core
-//! decides who may read what and parses every book; this only answers for the account a link names and moves bytes.
-//! The service is behind [`Upstream`], so the same code runs in the component and in the native tests.
-
 use base64::Engine as _;
 use serde_json::{Value, json};
 
@@ -12,7 +8,6 @@ use crate::wordperch::plugin::library_types::{
     SeriesRef,
 };
 
-/// One of the library contract's failure codes.
 pub(crate) type Failure = String;
 
 pub(crate) const UNAVAILABLE: &str = "upstream_unavailable";
@@ -23,20 +18,14 @@ pub(crate) const DOWNLOAD_DENIED: &str = "download_denied";
 pub(crate) const BOOK_NOT_FOUND: &str = "book_not_found";
 pub(crate) const TOO_LARGE: &str = "epub_size_limit";
 
-/// How much of a book is read at a time.
 const CHUNK: u32 = 32 * 1024;
 
-/// The library service: the world's `library-upstream` imports.
 pub(crate) trait Upstream {
-    /// Asks the service `op` with `input`; the answer is JSON. "unavailable" when it can't be reached.
     fn upstream(&self, op: &str, input: &Value) -> Result<String, String>;
-    /// The next bytes of a file the service handed over; empty at its end.
     fn read(&self, handle: i32, max: u32) -> Result<Vec<u8>, String>;
-    /// Hands bytes to the reader's sink.
     fn sink(&self, bytes: &[u8]) -> Result<(), String>;
 }
 
-/// A JSON answer's fields, read as the spike reads them: a missing or mistyped field is empty, zero or false.
 trait Fields {
     fn text(&self, key: &str) -> String;
     fn int(&self, key: &str) -> i64;
@@ -84,8 +73,6 @@ impl<U: Upstream> Provider<U> {
         &self.upstream
     }
 
-    /// Runs one service call. Only the contract's own codes leave: a service that can't be reached is
-    /// `upstream_unavailable`, anything else it does wrong `upstream_contract`; neither carries the credential.
     fn ask(&self, op: &str, input: Value) -> Result<Value, Failure> {
         match self.upstream.upstream(op, &input) {
             Ok(answer) => serde_json::from_str(&answer).map_err(|_| CONTRACT.into()),
@@ -94,7 +81,6 @@ impl<U: Upstream> Provider<U> {
         }
     }
 
-    /// The account behind a link. A credential the library doesn't know is `upstream_key_rejected`.
     fn who(&self, link: &str) -> Result<Value, Failure> {
         let account = self.ask("account", json!({ "credential": link }))?;
         if account.is_null() {
@@ -133,7 +119,6 @@ impl<U: Upstream> Provider<U> {
         let account = self.who(link)?;
         let installation = self.ask("installation", json!({}))?;
         let administrator = account.flag("administrator");
-        // Only an administrator may learn which library this is.
         Ok(LibraryInstallation {
             install_id: administrator.then(|| installation.text("id")),
             version: installation.text("version"),
@@ -170,7 +155,6 @@ impl<U: Upstream> Provider<U> {
 
     pub(crate) fn catalog(&self, link: &str, page: i32, size: i32) -> Result<CatalogPage, Failure> {
         let account = self.who(link)?;
-        // A stable order, so core's mirror can page through it.
         let mut all = self.visible(&account)?;
         all.sort_by_key(|s| s.text("id"));
         let (rows, has_more) = page_of(&all, page, size);
@@ -265,7 +249,6 @@ impl<U: Upstream> Provider<U> {
             _ => Vec::new(),
         };
         let mut all = self.visible(&account)?;
-        // Newest first; a stable sort keeps the library's own order for ties.
         all.sort_by_key(|s| std::cmp::Reverse(s.text("createdAt")));
         all.retain(|s| match filter {
             None => true,
@@ -366,7 +349,6 @@ impl<U: Upstream> Provider<U> {
         if image.is_null() {
             return Err(NOT_FOUND.into());
         }
-        // The service sends the bytes as base64, since its answers are JSON.
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(image.text("bytes"))
             .map_err(|_| Failure::from(CONTRACT))?;
@@ -376,8 +358,6 @@ impl<U: Upstream> Provider<U> {
         })
     }
 
-    /// Streams the book to the sink a chunk at a time, never holding it whole, and stops at `limit`. The receipt's
-    /// hash is of exactly what was written; core checks it again.
     pub(crate) fn content(&self, link: &str, book: &str, limit: i64) -> Result<ContentReceipt, Failure> {
         let account = self.who(link)?;
         if !self.holds(&account, book)? {
@@ -445,7 +425,6 @@ fn series_ref(s: &Value) -> SeriesRef {
     }
 }
 
-/// One page of `all`, counting pages from 1, and whether more follow.
 fn page_of<T: Clone>(all: &[T], page: i32, size: i32) -> (Vec<T>, bool) {
     let (page, size) = (i64::from(page), i64::from(size));
     let from = usize::try_from(((page - 1) * size).max(0)).unwrap_or(usize::MAX);

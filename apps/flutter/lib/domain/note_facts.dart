@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+
 import '../data/api.dart';
 import 'study_entry.dart';
 import 'study_shortcuts.dart';
@@ -57,8 +58,6 @@ const _skip = {
 };
 const _markers = {'flashcard', 'reflection', 'explanation', 'recap'};
 
-/// Inline `#tags` in a note body, with their punctuation rules,
-/// character limits, and exclusion of HTML entities.
 Set<String> noteTags(String body) {
   final tags = <String>{};
   for (final match in _tag.allMatches(body)) {
@@ -79,7 +78,6 @@ String readingCopy(String value) =>
 
 typedef PassageKey = (String, String, String);
 
-/// Read-only projection. Never strip tags or saved study markers on write.
 class NoteFacts {
   NoteFacts(this.note);
   final Json note;

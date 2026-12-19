@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../books.dart';
 import '../../kit.dart';
 import '../library/reading_list.dart';
@@ -34,7 +36,6 @@ class ReaderPreferences extends ChangeNotifier {
   }
 }
 
-/// One controller per open reader. The shelf, bookmarks and lookup tools share the same position.
 class ReadingController extends ChangeNotifier {
   ReadingController(
     this.session,

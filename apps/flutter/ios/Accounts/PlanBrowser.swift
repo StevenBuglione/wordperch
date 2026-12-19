@@ -32,7 +32,6 @@ final class SystemSignIn: NSObject, PlanBrowser, ASWebAuthenticationPresentation
             do {
                 let listener = try PlanLoopback(request, launch: { [weak self] url in
                     guard let self, self.state == request.state else { throw PlanFailure.interrupted }
-                    // The provider redirects to the listener. No custom URL scheme handles credentials.
                     let flow = ASWebAuthenticationSession(url: url, callbackURLScheme: nil) { [weak self] _, _ in
                         Task { @MainActor in self?.cancel(state: request.state) }
                     }

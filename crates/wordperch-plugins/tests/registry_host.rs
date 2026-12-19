@@ -1,6 +1,3 @@
-//! The registries (slice 3) driving the real host (slice 2) against the loopback stand-in: a signed package installs,
-//! starts with exactly the listed permissions and is listed as installed; a package that isn't a component is refused
-//! with the host's reason, and one whose manifest differs from its listing installs nothing.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;

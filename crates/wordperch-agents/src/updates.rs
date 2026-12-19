@@ -1,9 +1,3 @@
-//! The owner's update schedule (#154): once a day, and only while the program is idle.
-//! Each check builds the recipe's image if it changed, verifies it and runs its smoke test through
-//! [`RecipeImages`]; a failed check keeps the working image and is recorded for the owner. While a program has a
-//! container running its check waits and is retried every 15 minutes, so an update never replaces an image under a
-//! reader's request.
-
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
@@ -13,8 +7,6 @@ use crate::images::{ImageUpdate, LayoutFn, ProgramImages, ProgramSource, RecipeI
 use crate::recipes::ImageRecipe;
 use crate::supervisor::{BoxFuture, Clock};
 
-/// One agent program the server keeps an image for: its recipe, where its bytes come from, the files around it and
-/// the smoke test a new image must pass. `unmanaged` marks a program the owner installed themselves.
 #[derive(Clone)]
 pub struct HarnessPlan {
     pub recipe: ImageRecipe,
@@ -31,7 +23,6 @@ impl std::fmt::Debug for HarnessPlan {
 }
 
 impl HarnessPlan {
-    /// A plan whose program is not available here: every step refuses with `reason`.
     pub fn waiting(recipe: ImageRecipe, reason: &str) -> Self {
         let (layout, smoke) = (reason.to_owned(), reason.to_owned());
         Self {
@@ -55,7 +46,6 @@ pub enum Outcome {
     WaitingForIdle,
 }
 
-/// The last check of one program: when, what it did, and why it failed when it did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateRecord {
     pub at: SystemTime,
@@ -64,7 +54,6 @@ pub struct UpdateRecord {
     pub reasons: Vec<String>,
 }
 
-/// Whether a program has a container running.
 pub type BusyFn = Arc<dyn Fn(String) -> BoxFuture<bool> + Send + Sync>;
 pub type PlansFn = Arc<dyn Fn() -> Vec<HarnessPlan> + Send + Sync>;
 
@@ -77,7 +66,6 @@ pub struct ImageUpdates {
     pub retry: Duration,
     records: Mutex<BTreeMap<String, UpdateRecord>>,
     due: Mutex<BTreeMap<String, SystemTime>>,
-    /// One check, rollback or tick at a time.
     turn: tokio::sync::Mutex<()>,
 }
 
@@ -102,7 +90,6 @@ impl ImageUpdates {
         }
     }
 
-    /// The last check of each program.
     pub fn last(&self) -> BTreeMap<String, UpdateRecord> {
         self.records
             .lock()
@@ -110,7 +97,6 @@ impl ImageUpdates {
             .clone()
     }
 
-    /// Checks every program that is due and idle, and returns what it did this time.
     pub async fn tick(&self) -> BTreeMap<String, UpdateRecord> {
         let _turn = self.turn.lock().await;
         let now = (self.clock)();
@@ -131,7 +117,6 @@ impl ImageUpdates {
         done
     }
 
-    /// The owner's manual update for one program; it still waits for idle.
     pub async fn check_now(&self, program: &str) -> Result<UpdateRecord, Error> {
         let _turn = self.turn.lock().await;
         let plan = (self.plans)()
@@ -173,13 +158,11 @@ impl ImageUpdates {
         record
     }
 
-    /// The owner's rollback (#177), never at the same time as an update. Returns the image now in use.
     pub async fn rollback(&self, program: &str) -> Result<String, Error> {
         let _turn = self.turn.lock().await;
         self.images.rollback(program).await
     }
 
-    /// Each program's current and previous image, for the owner.
     pub async fn images(&self) -> BTreeMap<String, ProgramImages> {
         let mut all = BTreeMap::new();
         for plan in (self.plans)() {
@@ -189,12 +172,10 @@ impl ImageUpdates {
         all
     }
 
-    /// The recipe ids this schedule knows.
     pub fn programs(&self) -> Vec<String> {
         (self.plans)().into_iter().map(|p| p.recipe.program).collect()
     }
 
-    /// The schedule: a first check after `delay`, then every `every` for what is due.
     pub fn start(self: &Arc<Self>, delay: Duration, every: Duration) -> tokio::task::JoinHandle<()> {
         let me = Arc::downgrade(self);
         tokio::spawn(async move {

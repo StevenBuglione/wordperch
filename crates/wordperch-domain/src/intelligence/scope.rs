@@ -1,15 +1,10 @@
-//! The reader's scope in one edition (`askScope`): every passage before their place, cut
-//! at it, numbered by chapter, and the notes that sit inside what they've read.
-
 use std::collections::HashMap;
 
 use super::text::{index_of, int, is_space, trim, trimmed};
 use crate::reading::{at, is_blank, units};
 
-/// Sections shorter than this are front or back matter, not chapters.
 pub const CHAPTER_MIN_CHARS: i32 = 1000;
 
-/// `AskPassage`: one paragraph read, trimmed, in UTF-16 offsets of its section.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Passage {
     pub chapter: i32,
@@ -19,7 +14,6 @@ pub struct Passage {
     pub text: Vec<u16>,
 }
 
-/// The parts of a `ReaderNote` the scope keeps.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
     pub id: String,
@@ -29,11 +23,9 @@ pub struct Note {
     pub quote: String,
     pub body: String,
     pub chapter: Option<i32>,
-    /// Set when the note couldn't be placed in this edition ("left", "review"): it is not explained as a passage.
     pub placement: Option<String>,
 }
 
-/// `AskScope`. `up_to` is `None` when nothing is read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Scope {
     pub up_to: Option<i32>,
@@ -41,12 +33,9 @@ pub struct Scope {
     pub notes: Vec<Note>,
 }
 
-/// A scope that can't be cut: a block that starts before its section's text. The message is the out-of-range
-/// substring message the API answers with ([`crate::thrown::substring`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Throws(pub String);
 
-/// `paragraphsOf`: `\n\s*\n|\n` splits a section with no blocks.
 pub fn paragraphs(text: &[u16]) -> Vec<(i32, i32)> {
     let mut out = Vec::new();
     let (mut start, mut i) = (0, 0);
@@ -72,9 +61,6 @@ pub fn paragraphs(text: &[u16]) -> Vec<(i32, i32)> {
     out
 }
 
-/// `askScope`, from the edition's `sections` (`reading_resource` by rowid), its `blocks` by section (by spine index,
-/// then start), the reader's place (`href`, and its offset or `Int.MAX_VALUE` for a finished book) and their notes in
-/// the book (by href, then start).
 pub fn ask_scope<S: std::hash::BuildHasher>(
     sections: &[(String, String)],
     blocks: &HashMap<String, Vec<(i32, i32)>, S>,
@@ -132,7 +118,6 @@ pub fn ask_scope<S: std::hash::BuildHasher>(
     })
 }
 
-/// The notes inside what's been read, each moved onto its trimmed quote.
 fn read_notes(sections: &[(String, String)], texts: &[Vec<u16>], passages: &[Passage], notes: &[Note]) -> Vec<Note> {
     let mut read: HashMap<&str, i32> = HashMap::new();
     for p in passages {

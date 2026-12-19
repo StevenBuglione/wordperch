@@ -41,8 +41,6 @@ String? _label(DeviceAccount value) {
   return value.state == 'SIGNED_OUT' ? null : summarize([value]).label;
 }
 
-/// Bound the whole device check. Each status runs serially. A timeout leaves
-/// unresolved slots visible for review and starts no further commands.
 Future<List<ReviewItem>> reviewAccounts(
   PersonalAccounts accounts,
   String reader, {

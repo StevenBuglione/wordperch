@@ -1,11 +1,11 @@
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../data/model_usage.dart';
 import '../../kit.dart';
 import '../components.dart';
 
-/// Reading a receipt must never start, repeat or reattach to a study run.
 class AnswerReceipt extends StatefulWidget {
   const AnswerReceipt(this.store, this.operation, {super.key});
   final ModelUsage store;

@@ -1,7 +1,3 @@
-//! One chapter's reading text and markup: the chapter's text gathered, normalised and its links resolved.
-//!
-//! Text is gathered in UTF-16 units, so every offset is a stored offset (UTF-16 units).
-
 use std::collections::HashMap;
 
 use wordperch_domain::utf16;
@@ -12,11 +8,9 @@ use crate::html::{Dom, NodeId};
 use crate::java::text::is_regex_z_or_space;
 use crate::java::uri::url_decode_units;
 
-/// The elements a chapter drops before it is read.
 const REMOVED: &[&str] = &[
     "script", "style", "template", "noscript", "svg", "math", "iframe", "object",
 ];
-/// Tags that end one block of text and start the next.
 const BLOCK_TAGS: &[&str] = &[
     "p",
     "h1",
@@ -33,14 +27,12 @@ const BLOCK_TAGS: &[&str] = &[
     "article",
 ];
 
-/// A mark on a chapter's text, offsets in UTF-16 units. Strings are measured in UTF-16 units.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Mark {
     pub start: usize,
     pub end: usize,
     pub kind: &'static str,
     pub level: Option<u32>,
-    /// A note reference's `href`, until its note's words replace it.
     pub target: Option<Vec<u16>>,
     pub note: Option<Vec<u16>>,
     pub image: Option<Vec<u16>>,
@@ -62,7 +54,6 @@ impl Mark {
     }
 }
 
-/// Markup found in the block being gathered, at raw offsets into it.
 struct Raw {
     kind: &'static str,
     start: usize,
@@ -70,7 +61,6 @@ struct Raw {
     target: Option<Vec<u16>>,
 }
 
-/// A chapter's text and, when asked for, its marks.
 pub(crate) struct Chapter {
     pub text: Vec<u16>,
     pub marks: Vec<Mark>,
@@ -80,8 +70,6 @@ fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
-/// Reads the chapter in `dom` (parsed from `archive_path`), as `chapter(archivePath, withMarkup)` does after
-/// `Jsoup.parse`.
 pub(crate) fn read(mut dom: Dom, archive_path: &str, with_markup: bool) -> Result<Chapter, Failure> {
     dom.remove_matching(REMOVED, &["hidden"]);
     let mut walk = Walk {
@@ -124,7 +112,6 @@ struct Walk<'a> {
     blocks: Vec<Vec<u16>>,
     current: Vec<u16>,
     raws: Vec<Raw>,
-    /// Indices into `raws` of the marks in the block being gathered.
     raw: Vec<usize>,
     open: HashMap<NodeId, usize>,
     marks: Vec<Mark>,
@@ -133,7 +120,6 @@ struct Walk<'a> {
     epigraph: Option<NodeId>,
     prose: usize,
     at: usize,
-    /// The first failure inside the traversal, which stops the chapter.
     error: Option<Failure>,
 }
 
@@ -293,7 +279,6 @@ impl Walk<'_> {
                 marks: Vec::new(),
             };
         }
-        // A picture sits where the block after it begins, or at the chapter's end.
         let mut offset = 0;
         let starts: Vec<usize> = self
             .blocks
@@ -319,7 +304,6 @@ impl Walk<'_> {
     }
 }
 
-/// [`utf16::is_whitespace`] on one UTF-16 unit.
 fn is_whitespace_unit(unit: u16) -> bool {
     char::from_u32(u32::from(unit)).is_some_and(utf16::is_whitespace)
 }
@@ -328,7 +312,6 @@ fn is_space_unit(unit: u16) -> bool {
     char::from_u32(u32::from(unit)).is_some_and(is_regex_z_or_space)
 }
 
-/// `normalize`: runs of `[\p{Z}\s]` as one space, one space trimmed from each end, and where each raw unit landed.
 pub(crate) fn normalize(raw: &[u16]) -> (Vec<u16>, Vec<usize>) {
     let mut out = Vec::with_capacity(raw.len());
     let mut map = vec![0; raw.len() + 1];
@@ -357,8 +340,6 @@ pub(crate) fn normalize(raw: &[u16]) -> (Vec<u16>, Vec<usize>) {
     (text, map)
 }
 
-/// `resolve(from, src)`: the archive path `src` names from the chapter at `from`, `None` when it leaves the book.
-/// A bad escape is `URLDecoder`'s `IllegalArgumentException`.
 pub(crate) fn resolve(from: &str, src: &[u16]) -> Result<Option<Vec<u16>>, Failure> {
     let colon = u16::from(b':');
     if src.iter().all(|&u| is_whitespace_unit(u)) || src.contains(&colon) {

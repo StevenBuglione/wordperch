@@ -4,11 +4,6 @@ import 'dart:io';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/calls.g.dart';
 
-/// Decodes every recorded exchange (WORDPERCH_WIRE_LOG, one JSON object per line with method, path,
-/// status and body, and line for one line of a JSON-lines reply) with the generated model for its operation, so the contract and the strict models
-/// are checked against what the server really sends.
-///
-/// Run `dart run tool/wire_check.dart LOG...`.
 void main(List<String> logs) {
   var checked = 0;
   final failures = <String, String>{};

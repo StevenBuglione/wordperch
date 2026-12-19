@@ -1,10 +1,3 @@
-//! `wp-pdf-text-2` (#266), built from pdfium's recorded answers (`formats/pdfium/`, written by the helper's tests),
-//! against the recorded `wp-pdf-text-1` vectors (`formats/books/pdf/`). The text itself may differ; the chapter plan,
-//! the pages, the scan rule, the metadata, the markup and the failures may not. The `-2` vectors are recorded in
-//! `formats/pdf-2/` (`WORDPERCH_WRITE_PDF_VECTORS=1` rewrites them), with how many of a reader's notes, places and
-//! ranges on the `-1` text the edition map carries to the right place in the `-2` text, which must stay at or above
-//! [`GATE`].
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,8 +10,6 @@ use wordperch_domain::reading::edition_map::{Texts, locate, place, range};
 
 use super::{SplitMix, fixture, root, sha256_hex, str_of};
 
-/// The least share of notes, places and ranges that must carry to the right place, over all the PDFs; and for each
-/// PDF whose `-1` and `-2` words are the same, all of them.
 const GATE: f64 = 0.98;
 
 fn recordings() -> Vec<(String, Value)> {
@@ -59,7 +50,6 @@ fn book(recording: &Value) -> Result<PdfBook, String> {
     pdf::build(&source(&recording["read"])?).map_err(|e| e.code().to_owned())
 }
 
-/// The words of every page, as the recorded vector keys them (from 1).
 fn words(recording: &Value, book: &PdfBook) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     if !book.layout.text {
@@ -75,7 +65,6 @@ fn words(recording: &Value, book: &PdfBook) -> BTreeMap<String, String> {
     out
 }
 
-/// What preparing the PDF stores and serves, in the shape of a recorded book vector.
 fn vector(input: &str, recording: &Value) -> Value {
     let book = match book(recording) {
         Ok(book) => book,
@@ -107,7 +96,6 @@ fn vector(input: &str, recording: &Value) -> Value {
         "markup": markup,
         "layout": book.layout.to_json(),
     });
-    // A scan has no words, as in the recorded vectors.
     if book.layout.text {
         vector["words"] = json!(words(recording, &book));
     }
@@ -127,7 +115,6 @@ fn texts(vector: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The layout's pages without their offsets: what the reader lays out, which `-2` must keep.
 fn pages(vector: &Value) -> Option<Value> {
     let layout: Value = serde_json::from_str(vector["layout"].as_str()?).unwrap();
     let mut layout = layout;
@@ -156,7 +143,6 @@ fn pdf_text_2_keeps_the_recorded_plan_pages_metadata_and_failures() {
     }
 }
 
-/// A chapter's words (runs between whitespace) with their UTF-16 starts and ends.
 fn tokens(text: &str) -> Vec<(String, usize, usize)> {
     let mut out = Vec::new();
     let mut at = 0;
@@ -177,7 +163,6 @@ fn tokens(text: &str) -> Vec<(String, usize, usize)> {
     out
 }
 
-/// Each `-1` word's `-2` word, where the longest common subsequence of the two chapters' words pairs them.
 fn align(old: &[(String, usize, usize)], new: &[(String, usize, usize)]) -> Vec<Option<usize>> {
     let (n, m) = (old.len(), new.len());
     let mut table = vec![vec![0u32; m + 1]; n + 1];
@@ -206,7 +191,6 @@ fn align(old: &[(String, usize, usize)], new: &[(String, usize, usize)]) -> Vec<
     pairs
 }
 
-/// How many of each kind carried to the right place, of how many.
 #[derive(Debug, Default, Clone, Copy)]
 struct Tally {
     notes: (u32, u32),
@@ -243,9 +227,6 @@ fn units(at: usize) -> i32 {
     i32::try_from(at).unwrap()
 }
 
-/// A reader's notes (a quote of 1 to 12 words from every word), places (every word's start) and ranges (the notes'
-/// spans) on chapter `href` of the `-1` text, carried to the `-2` texts as `NoteCarryOver` carries them: right when
-/// they land on the words the `-1` words pair with.
 fn carry(href: &str, old: &str, new: &str, texts: &Texts, random: &mut SplitMix) -> Tally {
     let (from, to) = (tokens(old), tokens(new));
     let pairs = align(&from, &to);

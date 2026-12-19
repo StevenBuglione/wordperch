@@ -1,6 +1,3 @@
-//! `FontBox`'s `NamingTable`: every name record, decoded with the charset `FontBox` picks for its platform, in a
-//! lookup where the last record of a key wins (even one whose string was out of range and so is null).
-
 use std::collections::HashMap;
 
 use super::Entry;
@@ -9,19 +6,15 @@ use crate::java::text::decode_latin1;
 
 type Key = (u32, u32, u32, u32);
 
-/// The names, by (name ID, platform, encoding, language), still undecoded: a font may hold thousands, and only two
-/// are ever read.
 #[derive(Debug, Default)]
 pub(crate) struct Names<'a>(HashMap<Key, Option<&'a [u8]>>);
 
 impl Names<'_> {
-    /// `getName`.
     pub(crate) fn get(&self, name: u32, platform: u32, encoding: u32, language: u32) -> Option<String> {
         let bytes = (*self.0.get(&(name, platform, encoding, language))?)?;
         Some(decode(bytes, platform, encoding))
     }
 
-    /// `getEnglishName`: Unicode (encodings 4 to 0), then Windows US English, then Macintosh Roman.
     pub(crate) fn english(&self, name: u32) -> Option<String> {
         (0..=4)
             .rev()
@@ -42,7 +35,6 @@ pub(crate) fn read<'a>(s: &mut Stream<'a>, table: Entry) -> Read<Names<'a>> {
     }
     let mut names = Names::default();
     for [platform, encoding, language, name, length, offset] in records {
-        // The strings are found from the record count, whatever the table's storage offset says.
         let text = if u64::from(offset) > table.length {
             None
         } else {
@@ -55,7 +47,6 @@ pub(crate) fn read<'a>(s: &mut Stream<'a>, table: Entry) -> Read<Names<'a>> {
     Ok(names)
 }
 
-/// `NamingTable.getCharset`.
 fn decode(bytes: &[u8], platform: u32, encoding: u32) -> String {
     match (platform, encoding) {
         (3, 0 | 1) | (0, _) => utf16(bytes, true),
@@ -68,9 +59,6 @@ fn decode(bytes: &[u8], platform: u32, encoding: u32) -> String {
     }
 }
 
-/// `String(bytes, UTF_16)` (`bom`: a leading byte-order mark picks the order, big-endian otherwise) or
-/// `UTF_16BE`, with the JDK's replacements: a reversed mark or a lone low surrogate is one U+FFFD, a high
-/// surrogate not followed by a low one is one U+FFFD for both units, and whatever is left at the end is one more.
 fn utf16(bytes: &[u8], bom: bool) -> String {
     let mut units = Vec::with_capacity(bytes.len() / 2);
     let mut big = true;

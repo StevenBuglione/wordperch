@@ -1,5 +1,3 @@
-//! Snapshots of a migrated database: what `backup create-with-originals` and a backup job write, checked as
-//! `backup verify` checks them, and the manifest's recorded bytes.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -24,8 +22,6 @@ fn sha(bytes: &[u8]) -> String {
     })
 }
 
-/// A migrated database whose editions name `originals`, kept under `assets/originals`, and one more original
-/// evicted under the owner's cap, which a snapshot leaves out.
 fn install(dir: &Path, originals: &[&[u8]]) -> (Store, Vec<String>) {
     let path = common::migrated(dir, usize::MAX);
     let db = Connection::open(&path).unwrap();
@@ -104,14 +100,12 @@ fn a_snapshot_with_originals_verifies_and_counts_each_step() {
             & 0o777,
         0o600
     );
-    // Nothing is left beside it but the snapshot.
     let names: Vec<String> = fs::read_dir(dir.path())
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .filter(|n| n.starts_with(snapshot::STAGING_PREFIX))
         .collect();
     assert!(names.is_empty(), "{names:?}");
-    // A second snapshot can't take the same folder.
     let again = snapshot::write(&store, &target, None, &mut |_, _| true, &captured);
     assert!(matches!(again, Err(SnapshotError::Check(_))));
 }
@@ -174,7 +168,6 @@ fn a_damaged_database_copy_fails_its_checksum() {
     assert!(matches!(snapshot::verify(&target), Err(SnapshotError::Check(_))));
 }
 
-/// The recorded manifests for these values.
 #[test]
 fn manifests_are_written_byte_for_byte() {
     for name in [
@@ -197,7 +190,6 @@ fn manifests_are_written_byte_for_byte() {
     assert!(Manifest::parse(r#"{"format":1,"schema":1,"sha256":"a","bytes":1,"capturedAt":"x","extra":1}"#).is_err());
 }
 
-/// `backup create|verify|restore` print the manifest as one line of compact JSON.
 #[test]
 fn the_commands_print_the_manifest_on_one_line() {
     let two = Manifest::parse(&fs::read_to_string(common::fixtures().join("backup-manifest-2.json")).unwrap()).unwrap();
@@ -215,9 +207,6 @@ fn the_commands_print_the_manifest_on_one_line() {
     );
 }
 
-/// A snapshot verifies and restores to a new state folder, and the restore resets what belongs to the old server: the
-/// copy is a new state folder without the old server's sign-ins, codes and job queue, in a single-file
-/// journal, with its originals; a folder that exists, or a damaged snapshot, is refused and leaves nothing.
 #[test]
 fn a_restore_is_a_new_state_without_the_old_servers_sessions() {
     let dir = tempfile::tempdir().unwrap();
@@ -267,7 +256,6 @@ fn a_restore_is_a_new_state_without_the_old_servers_sessions() {
     let mode: String = db.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
     assert_eq!(mode, "delete");
     drop(db);
-    // The live database is untouched.
     assert_eq!(
         store
             .read(|db| {
@@ -292,8 +280,6 @@ fn a_restore_is_a_new_state_without_the_old_servers_sessions() {
     assert!(!damaged.exists());
 }
 
-/// A build restores only snapshots it can read: one with a migration newer than all of its own is refused with the
-/// sentence the start uses, and no folder is left.
 #[test]
 fn an_older_build_refuses_a_newer_snapshot() {
     let dir = tempfile::tempdir().unwrap();
@@ -327,13 +313,10 @@ fn an_older_build_refuses_a_newer_snapshot() {
         })
         .count();
     assert_eq!(left, 0);
-    // The build that made it restores it.
     let restored = snapshot::restore(&snap, &dir.path().join("restored"), all).unwrap();
     assert_eq!(restored.schema, manifest.schema);
 }
 
-/// A snapshot at schema 48, with a compact manifest, restores without the local
-/// model grants, and the restored state then migrates to the newest schema.
 #[test]
 fn a_restore_drops_local_model_grants_from_an_old_snapshot() {
     let dir = tempfile::tempdir().unwrap();
@@ -387,8 +370,6 @@ fn a_restore_drops_local_model_grants_from_an_old_snapshot() {
     );
 }
 
-/// A model run the snapshot
-/// caught unfinished is restored as `unknown` and finished, so the restored server never resumes it.
 #[test]
 fn a_restore_ends_unfinished_model_runs_as_unknown() {
     let dir = tempfile::tempdir().unwrap();

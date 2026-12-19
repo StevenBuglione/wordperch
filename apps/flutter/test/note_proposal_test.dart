@@ -215,9 +215,10 @@ void main() {
     ]);
     expect(check([tag, tag]).rejected.single.reason, InvalidPart.repeat);
     expect(
-      check([
-        const ProposalPart('Tag', 'a', text: '#recap'),
-      ]).rejected.single.reason,
+      check([const ProposalPart('Tag', 'a', text: '#recap')])
+          .rejected
+          .single
+          .reason,
       InvalidPart.tagShape,
     );
     expect(

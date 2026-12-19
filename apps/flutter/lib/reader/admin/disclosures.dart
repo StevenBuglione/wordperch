@@ -1,4 +1,3 @@
-// The operator disclosures follow the shipping reader. Keep them visible before changing a grant.
 const claudeTerms = [
   "Anthropic’s terms. Running Claude in a hosted service may need Anthropic’s Commercial Terms. You run this server, so you decide whether they apply to your own use.",
   "The one-time code. Each reader’s device passes Claude’s sign-in code once to their own sign-in on your server. WordPerch never keeps or reads it.",

@@ -1,19 +1,11 @@
-//! A reader's place in an edition, the TV's save and the place a book opens at: reading it, saving it with its receipt,
-//! a TV's save, and carrying it over a library's replacement with a recovery code. The decisions are
-//! `wordperch_domain::reading::checkpoint`'s; this reads and writes the rows, statement for statement.
-//!
-//! `reading_checkpoint.saved_at` comes from SQLite's own clock.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::reading::checkpoint::{self, Checkpoint, CheckpointRequest, Receipt, Save};
 use wordperch_domain::reading::kavita::{self, KavitaProgress, ProgressLocator};
 use wordperch_library::catalog::sync;
 
-/// How long a recovery code is good for.
 pub const RECOVERY_SECONDS: i64 = 30 * 24 * 3600;
 
-/// The reader's own place in `edition` (`checkpoint`).
 pub fn checkpoint(db: &Connection, user: &str, edition: &str) -> Result<Option<Checkpoint>> {
     Ok(db
         .query_row(
@@ -32,7 +24,6 @@ pub fn checkpoint(db: &Connection, user: &str, edition: &str) -> Result<Option<C
         .optional()?)
 }
 
-/// A section's text, if the edition has it.
 pub fn section_text(db: &Connection, edition: &str, href: &str) -> Result<Option<String>> {
     Ok(db
         .query_row(
@@ -43,7 +34,6 @@ pub fn section_text(db: &Connection, edition: &str, href: &str) -> Result<Option
         .optional()?)
 }
 
-/// The edition's sections, in reading order (`sectionHrefs`).
 pub fn section_hrefs(db: &Connection, edition: &str) -> Result<Vec<String>> {
     Ok(db
         .prepare("SELECT href FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
@@ -51,7 +41,6 @@ pub fn section_hrefs(db: &Connection, edition: &str) -> Result<Vec<String>> {
         .collect::<rusqlite::Result<_>>()?)
 }
 
-/// The book an edition was prepared from (`bookOfEdition`).
 pub fn book_of(db: &Connection, edition: &str) -> Result<Option<String>> {
     Ok(db
         .query_row("SELECT series_id FROM reading_edition WHERE id=?", [edition], |r| {
@@ -60,19 +49,13 @@ pub fn book_of(db: &Connection, edition: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
-/// What a save did (`CheckpointWrite`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Saved {
-    /// Saved now, or saved before by this operation.
     Saved(Checkpoint),
-    /// Another device moved on: the current place, if any.
     Stale(Option<Checkpoint>),
-    /// The operation was used for another save.
     Conflict,
 }
 
-/// `saveCheckpoint`: saves `request` as the reader's place once `expected` is still its revision, with a receipt for
-/// `operation`, so the same save sent again answers the same.
 pub fn save(
     db: &Connection,
     user: &str,
@@ -147,9 +130,6 @@ pub fn save(
     })
 }
 
-/// `saveTvPlace`: a TV's place, clamped to its section's length in code points (SQLite's `LENGTH`). With
-/// `expected_revision`, a place another device saved since is kept and answered unsaved. Refused `book_not_found` for
-/// a section the edition hasn't.
 pub fn save_tv(
     db: &Connection,
     user: &str,
@@ -196,9 +176,6 @@ pub fn save_tv(
     Ok((true, saved))
 }
 
-/// `readCheckpoint`'s answer: where a reader's device opens `edition`: their own place, or Kavita's when Kavita saved
-/// later in another section. `live` is Kavita's own reader's place read just now, if any; the synced page comes from
-/// the catalogue of `connection` once the reader's first sync finished.
 pub fn opening(
     db: &Connection,
     user: &str,
@@ -211,7 +188,6 @@ pub fn opening(
     let theirs = match book_of(db, edition)? {
         None => None,
         Some(book) => {
-            // The synced progress is read on its own, and any failure counts as none.
             let stored = kavita_progress(db, user, connection, &book).ok().flatten();
             kavita::kavita_place_from(&hrefs, stored.as_ref(), live, |href| section_text(db, edition, href))?
         }
@@ -219,8 +195,6 @@ pub fn opening(
     Ok(checkpoint::opening_checkpoint(ours, theirs))
 }
 
-/// `openingPlace`: where a TV opens `edition`, the place saved most recently here or in Kavita's reader (with `live`,
-/// Kavita's own reader's place read just now).
 pub fn opening_place(
     db: &Connection,
     user: &str,
@@ -240,7 +214,6 @@ pub fn opening_place(
     Ok(kavita::latest_place(ours, theirs))
 }
 
-/// Kavita's synced progress for `user` in `book` (`kavitaProgressFor`): none until their first sync finished.
 pub fn kavita_progress(db: &Connection, user: &str, connection: &str, book: &str) -> Result<Option<KavitaProgress>> {
     if !sync::ready(db, user, connection)? {
         return Ok(None);
@@ -252,7 +225,6 @@ pub fn kavita_progress(db: &Connection, user: &str, connection: &str, book: &str
             WHERE p.principal_id=? AND p.connection_id=? AND p.pages_read > 0",
     )?;
     let mut rows = statement.query(params![user, connection])?;
-    // A map by book: the last row for the book wins.
     while let Some(r) = rows.next()? {
         if r.get::<_, String>(0)? == book {
             found = Some(KavitaProgress {
@@ -265,16 +237,12 @@ pub fn kavita_progress(db: &Connection, user: &str, connection: &str, book: &str
     Ok(found)
 }
 
-/// A recovery code as the reader sees it (`CheckpointRecoveryCode`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecoveryCode {
     pub code: String,
     pub expires_at: i64,
 }
 
-/// `exportCheckpointRecovery`: a code that carries the reader's place in `edition` to the same book in a library
-/// that replaces this one. Ends expired codes, and this reader's unused ones for the edition. `code` is a fresh
-/// [`wordperch_crypto::tokens::secret_token`] and `operation` a fresh UUID.
 pub fn export_recovery(
     db: &Connection,
     reader: &str,
@@ -308,7 +276,6 @@ pub fn export_recovery(
     })
 }
 
-/// What a recovery code would restore (`CheckpointRecoveryPreview`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecoveryPreview {
     pub source_generation: i32,
@@ -376,13 +343,10 @@ fn recovery(db: &Connection, reader: &str, edition: &str, code: &str, now: i64) 
     })
 }
 
-/// `previewCheckpointRecovery`: where a code would put the reader in `edition`.
 pub fn preview_recovery(db: &Connection, reader: &str, edition: &str, code: &str, now: i64) -> Result<RecoveryPreview> {
     Ok(recovery(db, reader, edition, code, now)?.preview)
 }
 
-/// `restoreCheckpointRecovery`: saves the code's place as the reader's first in `edition`, through the code's own
-/// receipt, so restoring again answers the same. The first restore marks the code used and audits it.
 pub fn restore_recovery(db: &Connection, reader: &str, edition: &str, code: &str, now: i64) -> Result<Checkpoint> {
     let position = recovery(db, reader, edition, code, now)?;
     let request = CheckpointRequest {

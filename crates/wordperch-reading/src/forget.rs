@@ -1,14 +1,7 @@
-//! Taking a reader's data away: one book's private reading data, or the reader's whole WordPerch profile. Kavita's own
-//! account, files and progress are never touched, and shared results (published metadata, the admin's records) stay.
-//!
-//! Both run in the caller's transaction, statement by statement in a fixed order. A table without the column named is
-//! skipped.
-
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 use wordperch_accounts::Result;
 use wordperch_library::suggestions;
 
-/// `tableHas`: whether `table` has `column`.
 fn table_has(db: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {
     Ok(db
         .query_row(
@@ -20,8 +13,6 @@ fn table_has(db: &Connection, table: &str, column: &str) -> rusqlite::Result<boo
         .is_some())
 }
 
-/// `deleteWhere`: `DELETE FROM table WHERE column=? tail`, with `args` bound in order; nothing when the table
-/// lacks the column.
 fn delete_where(db: &Connection, table: &str, column: &str, tail: &str, args: &[&str]) -> rusqlite::Result<usize> {
     if !table_has(db, table, column)? {
         return Ok(0);
@@ -32,7 +23,6 @@ fn delete_where(db: &Connection, table: &str, column: &str, tail: &str, args: &[
     )
 }
 
-/// `removeLegacyReceipts`: imports' receipts point at saved study notes without `ON DELETE CASCADE`.
 fn remove_legacy_receipts(db: &Connection, principal: &str, book: Option<&str>) -> rusqlite::Result<()> {
     db.execute(
         "DELETE FROM legacy_note_receipt WHERE note_id IN (
@@ -43,7 +33,6 @@ fn remove_legacy_receipts(db: &Connection, principal: &str, book: Option<&str>) 
     Ok(())
 }
 
-/// `forgetMetadata`: the book leaves the reader's schedules and batches; a changed schedule's open editor goes stale.
 fn forget_metadata(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE metadata_schedule SET etag=lower(hex(randomblob(16))), updated_at=unixepoch()
@@ -88,7 +77,6 @@ fn forget_metadata(db: &Connection, principal: &str, book: &str) -> rusqlite::Re
     Ok(())
 }
 
-/// Tables keyed by the book's editions, in `forgetBook`'s first loop.
 const BY_EDITION: [&str; 8] = [
     "reading_evidence_writer",
     "study_prompt_job",
@@ -100,7 +88,6 @@ const BY_EDITION: [&str; 8] = [
     "reader_note_revision",
 ];
 
-/// Tables keyed by the book's editions, after the notebook's accept results.
 const BY_EDITION_AFTER: [&str; 4] = [
     "reading_checkpoint_receipt",
     "reading_checkpoint",
@@ -108,7 +95,6 @@ const BY_EDITION_AFTER: [&str; 4] = [
     "reader_chapter_completion",
 ];
 
-/// Tables keyed by `book_id`, after the reader's notes.
 const BY_BOOK: [&str; 7] = [
     "voice_bookmark_turn",
     "reader_bookmark",
@@ -119,7 +105,6 @@ const BY_BOOK: [&str; 7] = [
     "ai_thread",
 ];
 
-/// Tables keyed by `book_id`, after the conversations.
 const BY_BOOK_AFTER: [&str; 10] = [
     "reader_book_mark",
     "reading_app_download",
@@ -133,8 +118,6 @@ const BY_BOOK_AFTER: [&str; 10] = [
     "note_draft",
 ];
 
-/// `forgetBook`: forgets the reader's private reading data about `book` and the jobs that could make it again.
-/// Shared results stay published.
 pub fn forget_book(db: &Connection, principal: &str, book: &str) -> Result<()> {
     const EDITIONS: &str = "AND edition_id IN (SELECT id FROM reading_edition WHERE series_id=?)";
     const NOTES: &str = "(SELECT id FROM reader_note WHERE book_id=?)";
@@ -162,7 +145,6 @@ pub fn forget_book(db: &Connection, principal: &str, book: &str) -> Result<()> {
     }
     delete_where(db, "reader_note", "principal_id", "AND book_id=?", &[principal, book])?;
     for table in BY_BOOK {
-        // Conversations about the book (#211): their messages, then the threads.
         let tail = if table == "ai_message" {
             "AND thread_id IN (SELECT id FROM ai_thread WHERE book_id=?)"
         } else {
@@ -187,7 +169,6 @@ pub fn forget_book(db: &Connection, principal: &str, book: &str) -> Result<()> {
     Ok(())
 }
 
-/// The reader's own records, children first (`personal`). Shared metadata, the admin's records and Kavita stay.
 const PERSONAL: [&str; 71] = [
     "metadata_schedule",
     "metadata_batch",
@@ -243,33 +224,25 @@ const PERSONAL: [&str; 71] = [
     "reader_oidc_identity",
     "oidc_pending",
     "oidc_sign_in",
-    // The vault: deleting the reader's data key leaves any copy of their ciphertext unopenable. The audit stays.
     "reader_credential",
     "reader_vault_key",
-    // Reading apps (#129): their download log first, then the passwords it names.
     "reading_app_download",
     "reading_app_password",
-    // AI agents over MCP (#109) and scripts' API keys (#149): their logs first, then the keys. Plugins' choices.
     "agent_activity",
     "api_key_use",
     "api_key",
     "plugin_reader_choice",
-    // Automations (#108): their deliveries went first; then the events and the automations with their secrets.
     "automation_event",
     "automation",
-    // Fonts (#144); collections and smart shelves (#135), a collection's books first.
     "reader_font",
     "reader_shelf_book",
     "reader_shelf",
-    // Server jobs (#150) run for this reader; AI conversations (#211), messages first, and AI tasks (#212).
     "server_job",
     "ai_message",
     "ai_thread",
     "ai_task",
 ];
 
-/// `deleteProfile`: deletes the reader's WordPerch profile and signs them out everywhere, foreign keys checked at
-/// the end of the transaction. Their Kavita account and books stay.
 pub fn delete_profile(db: &Connection, principal: &str) -> Result<()> {
     db.execute_batch("PRAGMA defer_foreign_keys=ON")?;
     remove_legacy_receipts(db, principal, None)?;

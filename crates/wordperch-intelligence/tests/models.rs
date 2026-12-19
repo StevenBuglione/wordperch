@@ -1,6 +1,3 @@
-//! A reader's own account answering Ask, Explain and Word through the gate, with a scripted provider on the real
-//! schema: nothing runs a program or reaches a network.
-
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 mod support {
@@ -31,7 +28,6 @@ const MODEL: &str = "synthetic/lantern-small:free";
 const PASSAGE: &str = "Mara rowed to the lighthouse before the storm, carrying the brass key.";
 const OP: &str = "5eedd100-0000-4000-8000-000000000001";
 
-/// What the scripted account saw of one request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Seen {
     task: String,
@@ -42,7 +38,6 @@ struct Seen {
     prose: bool,
 }
 
-/// An account that answers each task as its contract asks, and keeps what it was sent.
 struct Scripted {
     declaration: Declaration,
     seen: Mutex<Vec<Seen>>,
@@ -178,7 +173,6 @@ fn settings(store: &Store, revision: i64, json: &str) {
         .unwrap();
 }
 
-/// The reader accepted the free models' terms.
 fn accepted(store: &Store) {
     settings(store, 1, r#"{"openRouterFreeAcceptedAt":1797268100}"#);
 }
@@ -287,7 +281,6 @@ fn an_account_is_resolved_from_the_readers_choice() {
     assert_eq!(code(resolve(None, "word")), "intelligence_book_private");
 }
 
-/// The reader's choice of the OpenRouter account for `task`, as it resolves.
 fn resolved(store: &Store, route: &Arc<AccountRoute>, task: &str) -> models::Choice {
     store
         .read(|db| models::resolve(db, "ann", "b1", task, Some("account:openrouter"), &[Arc::clone(route)]))
@@ -501,7 +494,6 @@ fn a_conversations_answer_is_the_models_words_or_fails() {
     assert_eq!(code(silent), UNANSWERED);
 }
 
-/// A receipt for the Explain-only route's own tests: it sends at once and keeps nothing.
 struct Plain(Arc<wordperch_intelligence::tasks::store::Handle>);
 
 impl Receipt for Plain {
@@ -593,8 +585,6 @@ async fn an_explain_only_route_answers_a_plain_explain_as_one_item() {
     );
 }
 
-/// The minute sweep: a request still open after 15 minutes ends `unknown`, its charge too unless it had none; one the
-/// rule doesn't name stays open; ended receipts past a month go.
 #[test]
 fn the_minute_sweep_ends_abandoned_requests_and_drops_old_receipts() {
     let (_dir, store) = store();

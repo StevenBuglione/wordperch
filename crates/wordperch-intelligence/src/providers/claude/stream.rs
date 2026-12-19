@@ -1,6 +1,3 @@
-//! What Claude prints, checked before anything leaves it: the answer, the sign-in's code and address, the redacted
-//! transcript and the report on its credentials.
-
 use std::sync::LazyLock;
 
 use base64::Engine as _;
@@ -22,7 +19,6 @@ static ESCAPES: LazyLock<Regex> = LazyLock::new(|| pattern("\u{1b}\\[[0-9;?]*[A-
 static ADDRESSES: LazyLock<Regex> = LazyLock::new(|| pattern("https?://[^ \t\n\u{0B}\u{0C}\r]+"));
 static TOKENS: LazyLock<Regex> = LazyLock::new(|| pattern("[A-Za-z0-9_\\-.~#+/=%]{16,}"));
 
-/// The largest sign-in file written back (`ClaudeCredentials.LIMIT`).
 pub const CREDENTIALS_LIMIT: usize = 64 << 10;
 
 fn text<'a>(json: &'a Map<String, Value>, name: &str) -> Option<&'a str> {
@@ -33,7 +29,6 @@ fn fail(problem: ClaudeProblem) -> ClaudeFailure {
     ClaudeFailure::new(problem)
 }
 
-/// The account category in `claude auth status --json`: `None` when it isn't a JSON object.
 pub fn account(reply: &str) -> Option<super::ClaudeAccount> {
     let Ok(Value::Object(status)) = serde_json::from_str::<Value>(reply) else {
         return None;
@@ -50,7 +45,6 @@ pub fn account(reply: &str) -> Option<super::ClaudeAccount> {
     })
 }
 
-/// A primitive's content, `None` for null; anything else is not one.
 fn primitive(value: &Value) -> Option<String> {
     match value {
         Value::String(s) => Some(s.clone()),
@@ -60,9 +54,6 @@ fn primitive(value: &Value) -> Option<String> {
     }
 }
 
-/// Validates the whole event stream before anything is shown. The session must have had no tool except the
-/// structured-output channel, no MCP server, skill or command, only built-in plugins, no API key and the qualified
-/// build.
 pub fn answer(
     stream: &str,
     passage: &str,
@@ -102,7 +93,6 @@ impl Events {
         working_directory: &str,
     ) -> Result<(), ClaudeFailure> {
         let kind = text(event, "type");
-        // 2.1.337 sends a display-only system frame before init. Nothing else may precede it.
         if kind != Some("system") {
             if !self.initialized {
                 return Err(fail(ClaudeProblem::Isolation));
@@ -147,7 +137,6 @@ impl Events {
                 self.initialized = true;
                 Ok(())
             }
-            // Display-only status frames. Anything about hooks, tools, plugins or files is refused.
             Some(subtype)
                 if !["hook", "tool", "plugin", "mcp", "file", "permission"]
                     .iter()
@@ -186,7 +175,6 @@ impl Events {
         Ok(())
     }
 
-    /// Only the acknowledgment of a structured answer may come back into the conversation.
     fn user(&self, event: &Map<String, Value>) -> Result<(), ClaudeFailure> {
         let message = event
             .get("message")
@@ -204,7 +192,6 @@ impl Events {
     }
 }
 
-/// A message's content parts; a part that isn't an object fails the read.
 fn parts(message: &Map<String, Value>) -> Result<Vec<&Map<String, Value>>, ClaudeFailure> {
     match message.get("content") {
         None | Some(Value::Null) => Ok(Vec::new()),
@@ -269,19 +256,14 @@ fn isolated(init: &Map<String, Value>, version: &str, working_directory: &str) -
     }
 }
 
-/// Claude's page shows one line of printable ASCII, such as `code#state`. Spaces, control characters and anything
-/// longer never reach the process, so the code cannot add a second line.
 pub fn valid_code(code: &str) -> bool {
     (8..=2048).contains(&utf16::utf16_len(code)) && code.chars().all(|c| ('\u{21}'..='\u{7e}').contains(&c))
 }
 
-/// What a reader pasted, minus what a terminal or clipboard adds around it: surrounding whitespace and the
-/// bracketed-paste markers. Inner characters are kept, so a damaged code is still refused.
 pub fn clean_code(pasted: &str) -> String {
     utf16::trim(&pasted.replace("\u{1b}[200~", "").replace("\u{1b}[201~", "")).to_owned()
 }
 
-/// The shape of a refused code, for the reader to fix it. Never its characters.
 pub fn describe_code(code: &str) -> String {
     let mut parts = vec![format!("{} characters", utf16::utf16_len(code))];
     if code.chars().any(utf16::is_iso_control) {
@@ -299,8 +281,6 @@ pub fn describe_code(code: &str) -> String {
     parts.join(", ")
 }
 
-/// Only Anthropic's authorization page on claude.ai, as `java.net.URI` reads it: `https`, host `claude.ai`, no port,
-/// user or fragment, path `/oauth/authorize` and a query.
 pub fn valid_authorize_url(text: &str) -> bool {
     let Some(query) = text.strip_prefix("https://claude.ai/oauth/authorize?") else {
         return false;
@@ -313,8 +293,6 @@ pub fn valid_authorize_url(text: &str) -> bool {
         && uri_query(query)
 }
 
-/// A URI query as Java's parser accepts it: unreserved and reserved characters (no `#`), valid escapes, and the
-/// non-ASCII "other" characters.
 fn uri_query(query: &str) -> bool {
     let bytes: Vec<char> = query.chars().collect();
     let mut i = 0;
@@ -337,8 +315,6 @@ fn uri_query(query: &str) -> bool {
     true
 }
 
-/// A line Claude printed during sign-in, with escape codes removed and any address or run of 16 or more token-like
-/// characters made `…`, so no code, token or address survives.
 pub fn redact(raw: &str) -> String {
     let line = ESCAPES.replace_all(raw, "");
     let line = ADDRESSES.replace_all(&line, "…");
@@ -347,8 +323,6 @@ pub fn redact(raw: &str) -> String {
     utf16::take(utf16::trim(&kept), 240).into_owned()
 }
 
-/// A changed sign-in file the launcher reported from a read-only run: the SHA-256 of the file the run started from,
-/// the new file, and the account recorded in the reader's volume and in the run's copy. Never logged or printed.
 #[derive(Clone, PartialEq, Eq)]
 pub struct CredentialsReport {
     pub from: String,
@@ -364,7 +338,6 @@ impl std::fmt::Debug for CredentialsReport {
 }
 
 impl CredentialsReport {
-    /// The launcher's Base64 report, or `None`.
     pub fn parse(encoded: &str) -> Option<Self> {
         let engine = base64::engine::GeneralPurpose::new(
             &base64::alphabet::STANDARD,
@@ -389,7 +362,6 @@ impl CredentialsReport {
         })
     }
 
-    /// Why this file may not replace the reader's, or `None` when it may.
     pub fn problem(&self) -> Option<&'static str> {
         if !SHA256.is_match(&self.from) {
             Some("The run started without a sign-in")
@@ -403,9 +375,6 @@ impl CredentialsReport {
     }
 }
 
-/// Only `{"claudeAiOauth": {...}}` with a non-empty access and refresh token and a numeric `expiresAt`. Besides those,
-/// `scopes` may be a list of names, and `subscriptionType` and `rateLimitTier` may be text or null. Anything else is
-/// refused, so nothing but a sign-in can reach the reader's volume.
 pub fn expected(text: &str) -> bool {
     if utf16::utf16_len(text) > CREDENTIALS_LIMIT {
         return false;

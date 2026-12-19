@@ -1,6 +1,3 @@
-//! Who a request is from: a reader cookie, even a bad one, before the owner's; signing out; the display
-//! client's API version.
-
 use anyhow::ensure;
 use reqwest::Method;
 use serde_json::json;
@@ -29,7 +26,6 @@ fn precedence(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let me = cx.client.get(As::Cookie(&owner), "/api/v2/me")?.expect(200)?;
     ensure!(me.json()?["role"] == "instance_administrator", "{}", me.json()?);
-    // A malformed reader cookie, and a well-formed one no server issued: either way the reader branch answers.
     for reader in [
         "wordperch-reader=forged",
         "wordperch-reader=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -41,7 +37,6 @@ fn precedence(cx: &Context<'_>) -> anyhow::Result<()> {
             "sign_in_required",
         )?;
     }
-    // A good reader cookie wins too, beside the owner's.
     let both = format!("{}; {owner}", cx.reader);
     let me = cx.client.get(As::Cookie(&both), "/api/v2/me")?.expect(200)?;
     ensure!(me.json()?["role"] == "reader", "{}", me.json()?);
@@ -60,9 +55,7 @@ fn logout(cx: &Context<'_>) -> anyhow::Result<()> {
         &[("Origin", "https://elsewhere.example")],
     )?;
     refused(&elsewhere, 403, "untrusted_origin")?;
-    // The refused sign-outs left the session alone.
     cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?;
-    // Signing out with no session still clears the cookie.
     let anyone = cx.client.send(Method::POST, As::Nobody, path, None, &[])?.expect(204)?;
     ensure!(
         anyone.cookie("wordperch-reader").as_deref() == Some("wordperch-reader="),

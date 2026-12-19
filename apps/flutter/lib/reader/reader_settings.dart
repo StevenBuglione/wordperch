@@ -21,7 +21,9 @@ import 'accessibility.dart';
 import 'pending_notes.dart';
 import 'device_style.dart';
 import 'settings/reading.dart';
+
 import 'package:flutter/material.dart';
+
 import 'account_preferences.dart';
 import 'components.dart';
 import 'inbox.dart';

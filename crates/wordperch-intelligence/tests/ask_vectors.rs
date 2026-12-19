@@ -1,8 +1,3 @@
-//! Ask, Word and X-Ray's person view against the recorded answers in `tests/fixtures/assistant/ask.json`: the scope's
-//! questions with no model, with a model's drafts and in prose; built views; a note explained; words looked up with and
-//! without a model; one person's mentions. Answers kept only as a digest are checked by digesting this server's the
-//! same way: SHA-256 of the compact JSON.
-
 #![allow(clippy::unwrap_used, reason = "a vector that doesn't parse fails the test")]
 
 use std::collections::HashMap;
@@ -75,7 +70,6 @@ fn digest(value: &Value) -> String {
     format!("sha256:{}", hex.concat())
 }
 
-/// `got` against the recorded value, or its digest when that is all the vectors keep.
 fn check(got: &Value, expected: &Value, what: &str) {
     match expected.as_str().filter(|s| s.starts_with("sha256:")) {
         Some(d) => assert_eq!(digest(got), d, "{what}: got {got}"),
@@ -103,7 +97,6 @@ fn answer(result: Result<AskAnswer, String>) -> Value {
     }
 }
 
-/// The answer once a model's `draft` comes back.
 fn finished(asked: &Asked, draft: Result<Option<Draft>, String>, strict: bool) -> Result<AskAnswer, String> {
     match asked {
         Asked::Done(a) => Ok(a.as_ref().clone()),
@@ -236,10 +229,8 @@ fn lookup(result: Result<WordLookup, String>) -> Value {
     }
 }
 
-/// A model answering a word: the word, its sentence and the language to translate into.
 type Model<'a> = dyn FnMut(&str, &str, Option<&str>) -> Result<WordDraft, String> + 'a;
 
-/// A lookup with `model` answering each question it is asked (`None`: no model).
 fn look_up(
     scope: &Scope,
     input: &WordInput,
@@ -374,8 +365,6 @@ fn ask_word_and_people_answer_as_the_vectors_say() {
     }
 }
 
-/// The layouts Ask offers a model, and the ones an explanation uses, are each one WordPerch shows, with the blocks the
-/// domain gives them.
 #[test]
 fn answer_layouts_are_shown() {
     for layout in wordperch_domain::intelligence::ask::ANSWER_LAYOUTS {

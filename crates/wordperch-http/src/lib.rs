@@ -1,15 +1,3 @@
-//! WordPerch's HTTP server.
-//!
-//! One handler answers every request: live health, the release and its notes, the web reader's files, then the routes
-//! in [`api`], then what the routing tree answers without a route of its own (`api::fallback`: a 404, a 405, a
-//! redirect, readiness). The API-key check, which runs on every path, runs first: a script's key (`Bearer wpk_…`) is
-//! refused or logged, and any other `Authorization` is left to the route: OPDS under `{base}/opds` reads a reading-app
-//! password from a `Basic` one, `{base}/mcp` an agent or chat-turn token (`Bearer wpa_…`, `Bearer wpt_…`) ([`api`]).
-//!
-//! Every route in the routing tree has a handler here; one that didn't would get the bare 500, and a warning naming
-//! it. The conformance suite (`crates/wordperch-conformance`) checks the replies.
-
-// Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
 pub mod api;
@@ -33,37 +21,28 @@ pub use wordperch_intelligence::settings::AiOptions;
 pub use wordperch_notify::automations::Options as AutomationOptions;
 pub use wordperch_notify::sender::{Options as PushOptions, round_every as push_round_every};
 
-/// What the server needs to answer.
 #[derive(Debug)]
 pub struct FrontDoor {
-    /// `WORDPERCH_BASE_PATH`: empty, or a path such as `/wordperch` that every route but health sits under.
     pub base: String,
-    /// `WORDPERCH_WEB_DIR`: the built web reader.
     pub web: PathBuf,
     pub release: Release,
-    /// The installation's settings.
     pub api: api::ApiConfig,
-    /// What the server did for Intelligence before it started listening ([`api::Startup::before_serving`]).
     pub startup: api::Startup,
 }
 
-/// The server as an axum router: one handler that answers every request.
 pub fn router(front: FrontDoor) -> Router {
     serving(front).0
 }
 
-/// What the server runs beside its routes, to stop when the server stops.
 #[derive(Debug)]
 pub struct Closer(Arc<api::Api>);
 
 impl Closer {
-    /// Stops the plugin host on shutdown, within ten seconds.
     pub async fn close(self) {
         self.0.close_plugins().await;
     }
 }
 
-/// [`router`], with the [`Closer`] the server calls once it has stopped taking requests.
 pub fn serving(front: FrontDoor) -> (Router, Closer) {
     let api = Arc::new(api::Api::new(front.api, front.base.clone(), front.startup));
     api.start();
@@ -87,7 +66,6 @@ struct Shared {
 
 async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
     let api = &state.api;
-    // A path the routing reads another way (`/api/v2//me`) is answered as the path it reads (`api::fallback`).
     let request = api.respell(request);
     let request = match fixed(&state, request).await {
         Ok(response) => return response,
@@ -101,13 +79,9 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
     } else {
         request
     };
-    // What no route takes gets the fallback's answer: a 404, 405, redirect, readiness or bad path (S3b).
     Box::pin(api.fallback(request)).await
 }
 
-/// Live health, the release, its notes and the web reader's files, a script's key refused first, as the API-key
-/// check does on every path (any other `Authorization` changes nothing). Any other request, a reader file that isn't
-/// there included, comes back.
 async fn fixed(state: &Shared, request: Request) -> Result<Response, Box<Request>> {
     if request.method() != Method::GET || !fixed_path(&state.base, request.uri().path()) {
         return Err(Box::new(request));
@@ -116,7 +90,6 @@ async fn fixed(state: &Shared, request: Request) -> Result<Response, Box<Request
         Ok(request) => request,
         Err(refusal) => return Ok(refusal),
     };
-    // A query that can't be decoded is refused on every route that matches, before the route runs.
     if query::Query::of(request.uri()).is_err() {
         return Ok(query::refused());
     }
@@ -146,8 +119,6 @@ async fn fixed(state: &Shared, request: Request) -> Result<Response, Box<Request
     Err(Box::new(request))
 }
 
-/// The paths Rust answers outside the API: live health, and below the base path the release, its notes and the
-/// web reader's files.
 fn fixed_path(base: &str, path: &str) -> bool {
     path == "/health/live"
         || path.strip_prefix(base).is_some_and(|local| {
@@ -155,7 +126,6 @@ fn fixed_path(base: &str, path: &str) -> bool {
         })
 }
 
-/// A JSON reply: `application/json`, no charset.
 fn json(status: StatusCode, body: String) -> Response {
     let mut response = (status, Body::from(body)).into_response();
     response

@@ -1,12 +1,3 @@
-//! Saved AI conversations (#211), answered as tasks in [`Tasks`].
-//!
-//! A conversation is one row of `ai_thread` and its messages in `ai_message`. While an answer is being written the
-//! conversation is *writing*: one answer at a time, kept in memory, so a restart forgets it (its task is swept as
-//! `server_restarted`). Every change is announced on the reader's task stream as a `thread` or `message` event.
-//!
-//! A conversation remembers the account and model it answers with. One whose account the reader no longer has shows
-//! the reader's default for its mode instead ([`Threads::resolved`]); with no accounts at all, none.
-
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -29,13 +20,9 @@ use crate::tasks::problems::{STOPPED, words};
 use crate::tasks::store::{Link, Tasks};
 use crate::tasks::wire::{Mode, text};
 
-/// The modes a conversation's message is answered in (`ANSWERED`).
 pub const ANSWERED: [&str; 3] = ["ask", "explain", "words"];
-/// Every mode a conversation may have (`MODES`).
 pub const MODES: [&str; 8] = ["ask", "explain", "words", "xray", "recap", "study", "notes", "talk"];
-/// A new conversation's title until its first question names it.
 pub const UNTITLED: &str = "New conversation";
-/// Problems a retry may fix, on an answer's problem part (`AiThreadStore.RETRYABLE`).
 const RETRYABLE: [&str; 9] = [
     "local_provider_busy",
     "local_provider_unavailable",
@@ -48,10 +35,8 @@ const RETRYABLE: [&str; 9] = [
     "ai_answer_empty",
 ];
 
-/// `AccountRoute.PREFIX`: the choice id of a reader's own AI account.
 pub const ACCOUNT_PREFIX: &str = "account:";
 
-/// `modeLabel`: X-Ray, or the mode with a capital.
 pub fn mode_label(mode: &str) -> String {
     if mode == "xray" {
         return "X-Ray".into();
@@ -62,7 +47,6 @@ pub fn mode_label(mode: &str) -> String {
         .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
 
-/// `ReaderAccounts`: the reader's own AI accounts, by choice id, and their default model in Settings.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ReaderAccounts {
     pub ids: Vec<String>,
@@ -70,19 +54,15 @@ pub struct ReaderAccounts {
 }
 
 impl ReaderAccounts {
-    /// `ids`, the reader's routes, with their default model from their settings.
     pub fn read(db: &Connection, reader: &str, ids: Vec<String>) -> Result<Self> {
         let settings_default = Some(preferences::read(db, reader)?.settings.default_model);
         Ok(Self { ids, settings_default })
     }
 }
 
-/// Where the reader's accounts come from: called only when a conversation's choice needs checking.
 pub type AccountsOf<'a> = &'a dyn Fn(&Connection) -> Result<ReaderAccounts>;
-/// The same, kept for an answer written in the background.
 pub type SharedAccounts = Arc<dyn Fn(&Connection) -> Result<ReaderAccounts> + Send + Sync>;
 
-/// `NewAiThread`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NewThread {
@@ -95,7 +75,6 @@ pub struct NewThread {
     pub choice: Option<ModelChoice>,
 }
 
-/// `AiThreadChange`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ThreadChange {
@@ -109,7 +88,6 @@ pub struct ThreadChange {
     pub choice: Option<ModelChoice>,
 }
 
-/// `AiSend`: the reader's message to a conversation.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Outgoing {
@@ -121,7 +99,6 @@ pub struct Outgoing {
     pub choice: Option<ModelChoice>,
 }
 
-/// `GET …/threads`' filters.
 #[derive(Debug, Clone, Default)]
 pub struct Filter {
     pub book: Option<String>,
@@ -130,7 +107,6 @@ pub struct Filter {
     pub archived: bool,
 }
 
-/// `AiAnswer`: what an answerer wrote, how far it read, and the line the list shows.
 #[derive(Debug, Clone, Default)]
 pub struct Answer {
     pub parts: Vec<Part>,
@@ -138,31 +114,24 @@ pub struct Answer {
     pub line: Option<String>,
 }
 
-/// What an answer is asked for (`AiAnswerer`'s parameters).
 #[derive(Debug, Clone)]
 pub struct Question {
-    /// The conversation, with the choice the answer uses.
     pub thread: Thread,
     pub message: Message,
     pub earlier: Vec<Message>,
     pub choice: ModelChoice,
-    /// The operation id: the answer's task id.
     pub operation: String,
-    /// The conversation and message a task started for this answer joins ([`Tasks::within`]).
     pub link: Link,
 }
 
-/// `AiAnswerer`: writes the answer to a question, as AI tasks of its own. A failure becomes a problem part.
 pub type Answerer = Arc<dyn Fn(Question) -> Pin<Box<dyn Future<Output = Result<Answer>> + Send>> + Send + Sync>;
 
-/// The answer being written in one conversation (`Writing`).
 #[derive(Debug)]
 struct Writing {
     task: String,
     stop: watch::Sender<bool>,
 }
 
-/// `AiThreadStore`.
 #[derive(Debug)]
 pub struct Threads {
     tasks: Arc<Tasks>,
@@ -173,8 +142,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// `usable`: a choice worth keeping. A blank account is none; one that isn't an account route, or too long, is
-/// refused.
 fn usable(choice: Option<&ModelChoice>) -> Result<Option<ModelChoice>> {
     let Some(choice) = choice.filter(|c| !utf16::is_blank(&c.account)) else {
         return Ok(None);
@@ -188,7 +155,6 @@ fn usable(choice: Option<&ModelChoice>) -> Result<Option<ModelChoice>> {
     Ok(Some(choice.clone()))
 }
 
-/// `cleanTitle`: the first line, without control characters, at most 80 characters.
 fn clean_title(text: &str) -> Result<String> {
     let first = utf16::lines(utf16::trim(text)).into_iter().next().unwrap_or_default();
     let line: String = first.chars().filter(|c| !utf16::is_iso_control(*c)).collect();
@@ -222,12 +188,10 @@ impl Threads {
         &self.tasks
     }
 
-    /// The task writing the answer in conversation `id`, if one is.
     fn live(&self, id: &str) -> Option<String> {
         lock(&self.writing).get(id).map(|w| w.task.clone())
     }
 
-    /// `resolved`: each conversation whose account the reader no longer has, with their default for its mode.
     fn resolved(db: &Connection, reader: &str, threads: Vec<Thread>, accounts: AccountsOf<'_>) -> Result<Vec<Thread>> {
         if threads.is_empty() {
             return Ok(threads);
@@ -267,7 +231,6 @@ impl Threads {
             .collect())
     }
 
-    /// `create`: a new conversation in `input.mode`, about a book the caller checked the reader may open.
     pub fn create(
         &self,
         reader: &str,
@@ -315,14 +278,11 @@ impl Threads {
         Ok(thread)
     }
 
-    /// `favor`: the models the reader starred, at most 24, each once and each a usable choice.
     pub fn favor(&self, reader: &str, favorites: &[ModelChoice]) -> Result<()> {
         let refused = Err(Error::Failure("invalid_preferences"));
         if favorites.len() > 24 || favorites.iter().enumerate().any(|(i, f)| favorites[..i].contains(f)) {
             return refused;
         }
-        // In order, to the first refusal: an account that isn't offered is `invalid_ai_thread`, a blank one isn't
-        // usable.
         for favorite in favorites {
             if usable(Some(favorite))?.as_ref() != Some(favorite) {
                 return refused;
@@ -333,7 +293,6 @@ impl Threads {
             .write(|tx| preferences::favor_chat_models(tx, reader, favorites))
     }
 
-    /// `list`: the reader's conversations that match, pinned first, then the latest.
     pub fn list(&self, db: &Connection, reader: &str, filter: &Filter, accounts: AccountsOf<'_>) -> Result<ThreadList> {
         let mut clause = String::from("t.principal_id=? AND t.archived=?");
         let archived = i64::from(filter.archived);
@@ -370,7 +329,6 @@ impl Threads {
         })
     }
 
-    /// `page`: a conversation and its messages.
     pub fn page(&self, db: &Connection, reader: &str, id: &str, accounts: AccountsOf<'_>) -> Result<ThreadPage> {
         let thread = self.thread(db, reader, id, accounts)?;
         Ok(ThreadPage {
@@ -379,7 +337,6 @@ impl Threads {
         })
     }
 
-    /// `change`: renames, pins, archives or changes the model of one of the reader's conversations.
     pub fn change(&self, reader: &str, id: &str, change: &ThreadChange, accounts: AccountsOf<'_>) -> Result<Thread> {
         self.tasks.store().read(|db| self.thread(db, reader, id, accounts))?;
         self.tasks.store().write(|tx| {
@@ -408,7 +365,6 @@ impl Threads {
         Ok(thread)
     }
 
-    /// `delete`: the conversation and its messages; an answer being written stops.
     pub fn delete(&self, reader: &str, id: &str, accounts: AccountsOf<'_>) -> Result<()> {
         self.tasks.store().read(|db| self.thread(db, reader, id, accounts))?;
         if let Some(writing) = lock(&self.writing).remove(id) {
@@ -420,7 +376,6 @@ impl Threads {
         })
     }
 
-    /// `stop`: Stop on the answer being written, if one is; the conversation.
     pub fn stop(&self, reader: &str, id: &str, accounts: AccountsOf<'_>) -> Result<Thread> {
         let thread = self.tasks.store().read(|db| self.thread(db, reader, id, accounts))?;
         let writing = lock(&self.writing).get(id).map(|w| (w.task.clone(), w.stop.clone()));
@@ -438,7 +393,6 @@ impl Threads {
         Ok(thread)
     }
 
-    /// `stopTask`: Stop on a task that writes one of the reader's answers. False when none does.
     pub fn stop_task(&self, reader: &str, task: &str, accounts: AccountsOf<'_>) -> Result<bool> {
         let id = lock(&self.writing)
             .iter()
@@ -462,7 +416,6 @@ impl Threads {
         Ok(true)
     }
 
-    /// `thread`: one of the reader's conversations, or `ai_thread_not_found`.
     pub fn thread(&self, db: &Connection, reader: &str, id: &str, accounts: AccountsOf<'_>) -> Result<Thread> {
         let found = self.read(db, "t.principal_id=? AND t.id=?", &[&reader, &id])?;
         let thread = Self::resolved(db, reader, found, accounts)?;
@@ -507,7 +460,6 @@ impl Threads {
     }
 }
 
-/// `chosen`: the latest choice per mode, in the order the modes were last used.
 pub fn chosen(db: &Connection, reader: &str) -> Result<Vec<(String, ModelChoice)>> {
     let mut statement = db.prepare(
         "SELECT mode, choice FROM ai_thread WHERE principal_id=? AND choice IS NOT NULL ORDER BY updated_at DESC",
@@ -526,7 +478,6 @@ pub fn chosen(db: &Connection, reader: &str) -> Result<Vec<(String, ModelChoice)
     Ok(out)
 }
 
-/// `recent`: the choices of the reader's last 40 conversations with one, each once.
 pub fn recent(db: &Connection, reader: &str) -> Result<Vec<ModelChoice>> {
     let mut statement = db.prepare(
         "SELECT choice FROM ai_thread WHERE principal_id=? AND choice IS NOT NULL ORDER BY updated_at DESC LIMIT 40",
@@ -543,8 +494,6 @@ pub fn recent(db: &Connection, reader: &str) -> Result<Vec<ModelChoice>> {
     Ok(out)
 }
 
-/// `messages`: a conversation's first 500 messages, in order. A message that can't be read fails with the stored-state
-/// error.
 pub fn messages(db: &Connection, thread: &str) -> Result<Vec<Message>> {
     let mut statement = db.prepare(
         "SELECT id,role,parts,task_id,provider,sent,elapsed_ms,scope,created_at,context FROM ai_message
@@ -575,7 +524,6 @@ pub fn messages(db: &Connection, thread: &str) -> Result<Vec<Message>> {
     Ok(out)
 }
 
-/// `insert`: a message, after the conversation's last.
 pub fn insert(db: &Connection, reader: &str, message: &Message) -> Result<()> {
     let searchable: Vec<String> = message.parts.iter().map(Part::searchable).collect();
     db.execute(
@@ -601,7 +549,6 @@ pub fn insert(db: &Connection, reader: &str, message: &Message) -> Result<()> {
     Ok(())
 }
 
-/// The operation id a send names: a UUID.
 fn uuid_shaped(id: &str) -> bool {
     let groups: Vec<&str> = id.split('-').collect();
     groups.len() == 5
@@ -612,8 +559,6 @@ fn uuid_shaped(id: &str) -> bool {
 }
 
 impl Threads {
-    /// `send`: saves the reader's message and starts its answer in the background, as the task named by the
-    /// operation id. A retry with the same operation id is the same send; one answer is written at a time.
     pub fn send(
         self: &Arc<Self>,
         reader: &str,
@@ -702,7 +647,6 @@ impl Threads {
         })
     }
 
-    /// Marks the conversation as being answered by `task`; one answer at a time.
     fn claim(&self, id: &str, task: &str) -> Result<watch::Sender<bool>> {
         let mut writing = lock(&self.writing);
         if writing.contains_key(id) {
@@ -719,7 +663,6 @@ impl Threads {
         Ok(stop)
     }
 
-    /// The answer, written in the background; Stop or a deleted conversation ends it with the stopped problem.
     fn spawn_answer(
         self: &Arc<Self>,
         reader: &str,
@@ -747,7 +690,6 @@ impl Threads {
         });
     }
 
-    /// `finish`: the answer, after the task's reasoning and tool calls, saved if the conversation still exists.
     fn finish(&self, reader: &str, id: &str, operation: &str, reply: Answer, elapsed: i64, accounts: &SharedAccounts) {
         let task = self.tasks.get(reader, operation).ok().flatten();
         let mut parts = self.tasks.trail(operation);
@@ -802,7 +744,6 @@ impl Threads {
     }
 }
 
-/// An answer that failed, as the problem part the conversation shows.
 fn problem_answer(failure: &Error) -> Answer {
     let (code, retryable) = match failure {
         Error::Failure(code) => (*code, RETRYABLE.contains(code)),
@@ -819,7 +760,6 @@ fn problem_answer(failure: &Error) -> Answer {
     }
 }
 
-/// The reader's question, trimmed, if it may be sent.
 fn question_of(input: &Outgoing) -> Result<String> {
     let question = utf16::trim(&input.text).to_owned();
     if question.is_empty()

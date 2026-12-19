@@ -1,10 +1,3 @@
-//! A reader's library before their first catalogue sync finishes, listed live from Kavita. `serve.py` signed the
-//! Kavita account `third` in and held its first sync back: a paused `Seeded: …` job on its subject, which no server
-//! runs and no request replaces, and which the owner cancels at the end. Their catalogue is never ready, so every
-//! list comes from the stand-in's Archive: the shelf a page at a time with `live.` cursors, filters Kavita can't
-//! apply, one writer's series, a search, the same for a paired TV, Home and its searches, Kavita's writers and
-//! collections, and a reading app's feeds.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -14,9 +7,7 @@ use super::opds::{basic, feed, get, links, password};
 use super::{Context, Scenario, cookie, refused, text};
 use crate::client::As;
 
-/// The held-back reader's Kavita key (`intelligence_demo.KAVITA_ACCOUNTS["third"]`).
 const LIVE: &str = "synthetic-third";
-/// The paused sync that holds the reader's first one back (`serve.py`'s `LIVE_SYNC`).
 const HELD: &str = "5ef04000-0000-4000-8000-000000000001";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -36,7 +27,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The held-back reader's session, signed in once.
 fn reader(cx: &Context<'_>) -> anyhow::Result<String> {
     if let Some(session) = cx.state.get("live") {
         return Ok(session);
@@ -55,8 +45,6 @@ fn books(page: &Value) -> usize {
     page["books"].as_array().map_or(0, Vec::len)
 }
 
-/// The shelf as the reader and as their TV: Kavita's newest series a page at a time, the second page from the first
-/// one's `live.` cursor, which neither another list nor the other device may continue.
 fn shelf(cx: &Context<'_>) -> anyhow::Result<()> {
     let me = reader(cx)?;
     pair_tv(cx, As::Cookie(&me), "live-tv", "live-tv-id")?;
@@ -91,7 +79,6 @@ fn shelf(cx: &Context<'_>) -> anyhow::Result<()> {
         filters(cx, who, path)?;
         cursors.push(next);
     }
-    // Each device's cursor is its own.
     refused(
         &cx.client
             .get(As::Cookie(&tv), &format!("/api/v2/display/books?cursor={}", cursors[0]))?,
@@ -106,7 +93,6 @@ fn shelf(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
-/// What Kavita can't filter is an empty first page; a writer's series and a search are Kavita's.
 fn filters(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<()> {
     for query in ["status=reading", "series=2", "status=finished&sort=title"] {
         let empty = cx.client.get(who, &format!("{path}?{query}"))?.expect(200)?;
@@ -158,8 +144,6 @@ fn filters(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Home for the reader and their TV: Kavita's newest series; and Home's searches, which a reader may make 100
-/// characters long and a TV longer.
 fn home(cx: &Context<'_>) -> anyhow::Result<()> {
     let me = reader(cx)?;
     let tv = cx.state.get("live-tv").context("no TV paired")?;
@@ -169,7 +153,6 @@ fn home(cx: &Context<'_>) -> anyhow::Result<()> {
         books(page) == 40 && page["shelves"] == json!([]) && page["libraryOffline"] == false,
         "the live Home: {page}"
     );
-    // Nothing can be prepared before the sync, so the newest series leads.
     let book = text(&page["books"][0], "id")?;
     for (who, path) in [
         (As::Cookie(&me), "/api/v2/home"),
@@ -206,14 +189,12 @@ fn home(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Home's searches: Kavita's matches in the reader's libraries, with nothing but the books, the places and the notes.
 fn searches(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<()> {
     for (query, found) in [
         ("harbour", 3),
         ("+lantern+", 2),
         ("nothing+like+it", 0),
         ("+", 40),
-        // Escapes, a byte that isn't UTF-8, whitespace escaped and digits of another script, as Netty decodes them.
         ("harb%6Fur", 3),
         ("%09lantern%20&wpm=%D9%A2%D9%A5%D9%A0", 2),
         ("%C3%96lberg", 1),
@@ -230,7 +211,6 @@ fn searches(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Kavita's writers and collections stand for the catalogue's, and a reading app's feeds come live too.
 fn lists(cx: &Context<'_>) -> anyhow::Result<()> {
     let me = reader(cx)?;
     let tv = cx.state.get("live-tv").context("no TV paired")?;
@@ -276,8 +256,6 @@ fn lists(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         feed(get(cx, app, path)?)?;
     }
-    // The owner cancels the held-back sync, so Admin → Jobs holds only its own seeded jobs to move; nothing asks for
-    // this reader's library again.
     cx.client
         .post(
             As::Cookie(&cx.owner_cookie()),

@@ -1,9 +1,3 @@
-//! The reader's notebook and flashcard reviews: saved study notes, notes imported from a vault and the reader's own
-//! highlights and notes, newest first, each flashcard with its review; and grading a card on the server's schedule.
-//!
-//! A review's ID is SQLite's random value, renewed by a trigger each time its note changes, so an edit starts the
-//! card's schedule again.
-
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
@@ -14,7 +8,6 @@ use wordperch_domain::utf16;
 
 use crate::notes::{self, Note};
 
-/// `CardReview`: where a flashcard is in its schedule.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Review {
@@ -37,7 +30,6 @@ impl Review {
         })
     }
 
-    /// Days until a card recalled now comes back.
     const fn days_if_recalled(&self) -> i64 {
         match self.streak {
             0 => 1,
@@ -48,7 +40,6 @@ impl Review {
         }
     }
 
-    /// The schedule after a grade: recalled cards come back later each time, a missed one in ten minutes.
     fn after(&self, recalled: bool, now: i64) -> Self {
         Self {
             id: self.id.clone(),
@@ -65,7 +56,6 @@ impl Review {
     }
 }
 
-/// `CardGrade`: one grade, kept on a device while it is offline, so it carries its own operation ID.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Grade {
@@ -88,8 +78,6 @@ fn operation_id(id: &str) -> bool {
             .all(|(p, n)| p.len() == n && p.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
-/// Grades a card, inside the reader's write transaction. The same grade sent again (a lost reply, another device)
-/// returns the card as it is; an operation ID reused for another grade is refused.
 pub fn grade(db: &Connection, principal: &str, input: &Grade, now: i64) -> Result<Review> {
     if !operation_id(&input.operation_id) || !hex_id(&input.review_id) || !(0..i32::MAX).contains(&input.revision) {
         return Err(Error::Failure("invalid_card_grade"));
@@ -144,7 +132,6 @@ pub fn grade(db: &Connection, principal: &str, input: &Grade, now: i64) -> Resul
     Ok(next)
 }
 
-/// `DisplayCinemaNote`, its fields in the order the API writes them.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
@@ -182,7 +169,6 @@ impl Entry {
         }
     }
 
-    /// A reader's highlight or note as the Notebook lists it.
     fn own(n: Note, book_title: String, review: Option<Review>) -> Self {
         let chapter = n.chapter.map(|c| format!("Chapter {c}"));
         Self {
@@ -203,16 +189,13 @@ impl Entry {
     }
 }
 
-/// `NotebookPage`.
 #[derive(Debug, Clone, Serialize)]
 pub struct Page {
     pub notes: Vec<Entry>,
     pub more: bool,
-    /// The note forms, on a reader's first page only; `{}` otherwise.
     pub forms: serde_json::Value,
 }
 
-/// The note forms a reader's app offers, in the order the app shows them.
 pub fn forms() -> serde_json::Value {
     serde_json::json!({
         "note": ["Thought", "Tags"],
@@ -221,14 +204,11 @@ pub fn forms() -> serde_json::Value {
     })
 }
 
-/// `text`, or `fallback` when it is empty, cut to 80 UTF-16 units as a title.
 fn title(text: &str, fallback: &str) -> String {
     let text = if text.is_empty() { fallback } else { text };
     utf16::take(text, 80).into_owned()
 }
 
-/// The `title` of an edition's metadata: a string's text, any other primitive's JSON (`null` included); nothing for an
-/// object, an array or JSON that doesn't parse.
 fn metadata_title(fields: &str) -> Option<String> {
     let object: HashMap<String, Box<RawValue>> = serde_json::from_str(fields).ok()?;
     let raw = object.get("title")?.get();
@@ -239,7 +219,6 @@ fn metadata_title(fields: &str) -> Option<String> {
     }
 }
 
-/// A study or vault note's body: whole in the Notebook, the first 360 UTF-16 units on Home.
 fn body(text: String, full: bool) -> String {
     if full {
         text
@@ -306,7 +285,6 @@ fn vault_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: b
     .collect()
 }
 
-/// The reader's own notes, most recently changed first.
 fn recent(db: &Connection, principal: &str, limit: i64, before: i64, after: &str) -> rusqlite::Result<Vec<Note>> {
     db.prepare(&format!(
         "SELECT {} FROM reader_note WHERE principal_id=? AND (updated_at < ? OR (updated_at = ? AND id > ?))
@@ -319,7 +297,6 @@ fn recent(db: &Connection, principal: &str, limit: i64, before: i64, after: &str
     .collect()
 }
 
-/// The reviews of the flashcards among `own`, by note and the note's revision they belong to.
 fn reviews(
     db: &Connection,
     principal: &str,
@@ -341,19 +318,14 @@ fn reviews(
     .collect()
 }
 
-/// Up to `limit` notebook entries changed before `before` (or at it, with an ID after `after`), newest first, ties
-/// by ID; each of the reader's flashcards with its review.
 pub fn entries(db: &Connection, principal: &str, limit: i64, before: i64, after: &str, now: i64) -> Result<Vec<Entry>> {
     collect(db, principal, (limit, before, after), Some(now))
 }
 
-/// The newest notebook entries as Home lists them (`loadDisplayNotes` without `full`): study and vault notes cut to
-/// 360 characters, and no reviews.
 pub fn brief(db: &Connection, principal: &str, limit: i64) -> Result<Vec<Entry>> {
     collect(db, principal, (limit, i64::MAX, ""), None)
 }
 
-/// `loadDisplayNotes`; `full` (with the time reviews are due against) for the Notebook.
 fn collect(db: &Connection, principal: &str, page: (i64, i64, &str), full: Option<i64>) -> Result<Vec<Entry>> {
     let (limit, before, after) = page;
     let mut out = study_notes(db, principal, page, full.is_some())?;

@@ -1,22 +1,13 @@
-//! Reading while the library is down (#93): which books each reader may still open. A book the library confirmed a
-//! reader may read stays readable for [`GRACE_SECONDS`] while it can't be asked. The originals kept for them
-//! (`offline_original`) stay under the owner's size cap: the least recently read go first.
-
 use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 
-/// How long a book stays readable without the library confirming the reader may still read it.
 pub const GRACE_SECONDS: i64 = 30 * 24 * 3600;
 
-/// The library didn't answer at all (`OfflineCopies.DOWN`); anything else it says is an answer.
 pub const DOWN: [&str; 2] = ["upstream_unavailable", "upstream_dns_error"];
 
-/// Refusals the library gave for one reader and one book (`OfflineCopies.REFUSALS`): that reader's offline access to it
-/// ends.
 pub const REFUSALS: [&str; 2] = ["book_not_found", "download_denied"];
 
-/// The library confirmed `principal` may read `work`, called `title`, at `now`.
 pub fn confirm(db: &Connection, principal: &str, work: &str, title: &str, now: i64) -> rusqlite::Result<()> {
     db.execute(
         "INSERT INTO offline_access(principal_id,work_id,title,confirmed_at) VALUES(?,?,?,?)
@@ -26,7 +17,6 @@ pub fn confirm(db: &Connection, principal: &str, work: &str, title: &str, now: i
     Ok(())
 }
 
-/// `principal` may no longer read `work` offline.
 pub fn revoke(db: &Connection, principal: &str, work: &str) -> rusqlite::Result<()> {
     db.execute(
         "DELETE FROM offline_access WHERE principal_id=? AND work_id=?",
@@ -35,7 +25,6 @@ pub fn revoke(db: &Connection, principal: &str, work: &str) -> rusqlite::Result<
     Ok(())
 }
 
-/// The book's title when `principal` may still read it offline.
 pub fn title(db: &Connection, principal: &str, work: &str, now: i64) -> rusqlite::Result<Option<String>> {
     db.query_row(
         "SELECT title FROM offline_access WHERE principal_id=? AND work_id=? AND confirmed_at>=?",
@@ -45,7 +34,6 @@ pub fn title(db: &Connection, principal: &str, work: &str, now: i64) -> rusqlite
     .optional()
 }
 
-/// Every book `principal` may still read offline, most recently confirmed first, as (work, title).
 pub fn books(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<Vec<(String, String)>> {
     db.prepare(
         "SELECT work_id,title FROM offline_access WHERE principal_id=? AND confirmed_at>=? ORDER BY confirmed_at DESC",
@@ -54,12 +42,10 @@ pub fn books(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<Vec
     .collect()
 }
 
-/// Whether `sha` names an original by its lowercase hex SHA-256 (`DIGEST`).
 pub fn is_digest(sha: &str) -> bool {
     sha.len() == 64 && sha.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// Where the original `sha` is kept under `originals`: every original keeps the `.epub` name backups look for.
 pub fn original(originals: &Path, sha: &str) -> std::path::PathBuf {
     originals.join(format!("{sha}.epub"))
 }
@@ -68,9 +54,6 @@ fn is_file(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_file())
 }
 
-/// The newest prepared copy of `work` whose original is still on disk, as (edition, digest, text version): one this
-/// server reads the pages of before a `wp-pdf-text-1` edition, an older text version whose pages it doesn't read
-/// (#266).
 pub fn copy(db: &Connection, work: &str, originals: &Path) -> rusqlite::Result<Option<(String, String, String)>> {
     let mut statement = db.prepare(
         "SELECT e.id,e.source_sha256,e.text_version FROM reading_edition e
@@ -87,7 +70,6 @@ pub fn copy(db: &Connection, work: &str, originals: &Path) -> rusqlite::Result<O
     Ok(None)
 }
 
-/// An original was just put in place, or read: it counts toward the cap and is the last to go (`kept`).
 pub fn kept(db: &Connection, sha: &str, bytes: i64, now: i64) -> rusqlite::Result<()> {
     db.execute(
         "INSERT INTO offline_original(sha256,bytes,last_read_at,evicted_at) VALUES(?,?,?,NULL)
@@ -97,7 +79,6 @@ pub fn kept(db: &Connection, sha: &str, bytes: i64, now: i64) -> rusqlite::Resul
     Ok(())
 }
 
-/// A kept original was read again; written at most once a minute per original (`read`).
 pub fn read(db: &Connection, sha: &str, now: i64) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE offline_original SET last_read_at=? WHERE sha256=? AND evicted_at IS NULL AND last_read_at<?",
@@ -106,8 +87,6 @@ pub fn read(db: &Connection, sha: &str, now: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Gives every original on disk without a row a row, as the least recently read, and marks rows whose file went
-/// missing evicted, so the cap and backups agree with the disk (`reconcile`).
 pub fn reconcile(db: &Connection, originals: &Path, now: i64) -> rusqlite::Result<()> {
     let known: std::collections::HashSet<String> = db
         .prepare("SELECT sha256 FROM offline_original WHERE evicted_at IS NULL")?
@@ -140,7 +119,6 @@ pub fn reconcile(db: &Connection, originals: &Path, now: i64) -> rusqlite::Resul
     Ok(())
 }
 
-/// Bytes of the originals kept on disk (`used`).
 pub fn used(db: &Connection) -> rusqlite::Result<i64> {
     db.query_row(
         "SELECT COALESCE(SUM(bytes),0) FROM offline_original WHERE evicted_at IS NULL",
@@ -149,7 +127,6 @@ pub fn used(db: &Connection) -> rusqlite::Result<i64> {
     )
 }
 
-/// An original that may go (`Candidate`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate {
     pub sha256: String,
@@ -157,7 +134,6 @@ pub struct Candidate {
     pub last_read_at: i64,
 }
 
-/// Originals that may go, least recently read first; none in `protected` (`candidates`).
 pub fn candidates<S: std::hash::BuildHasher>(
     db: &Connection,
     protected: &std::collections::HashSet<String, S>,
@@ -177,7 +153,6 @@ pub fn candidates<S: std::hash::BuildHasher>(
     Ok(all.into_iter().filter(|c| !protected.contains(&c.sha256)).collect())
 }
 
-/// Marks `candidate` evicted unless it was read again since it was chosen; true when it was marked (`evict`).
 pub fn evict(db: &Connection, candidate: &Candidate, now: i64) -> rusqlite::Result<bool> {
     Ok(db.execute(
         "UPDATE offline_original SET evicted_at=? WHERE sha256=? AND evicted_at IS NULL AND last_read_at=?",

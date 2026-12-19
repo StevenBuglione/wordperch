@@ -1,8 +1,10 @@
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/focus/word.dart';
 import 'package:wordperch_playground/reader/focus/speed.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +14,7 @@ import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 

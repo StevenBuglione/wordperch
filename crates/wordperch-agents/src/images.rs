@@ -1,9 +1,3 @@
-//! Agent images built from recipes (#177). Every image is built locally through
-//! [`AgentRuntime::build_image`], `FROM scratch` or from an approved base already on the engine; nothing is pulled.
-//! A candidate replaces the working image only after its bytes match the recipe and it passes the smoke test. Each
-//! image is recorded by its content-addressed id with what it was built from, in the ledger
-//! `<state>/agent-images.json`.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -24,7 +18,6 @@ pub const VERSION_LABEL: &str = "dev.wordperch.harness.version";
 pub const REVISION_LABEL: &str = "dev.wordperch.harness.revision";
 pub const SHA256_LABEL: &str = "dev.wordperch.harness.sha256";
 
-/// What an image was built from, recorded when it was built.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImageFacts {
     pub image: String,
@@ -34,13 +27,11 @@ pub struct ImageFacts {
     pub sha256: String,
 }
 
-/// Which image a program runs, the one before it for rollback, and their build records by image id.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LedgerEntry {
     pub current: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous: Option<String>,
-    /// The new image's record first.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub facts: IndexMap<String, ImageFacts>,
 }
@@ -71,8 +62,6 @@ impl ImageLedger for MemoryLedger {
     }
 }
 
-/// The ledger as one private JSON file, replaced atomically on every change. Entries keep the file's order and new
-/// programs go last.
 #[derive(Debug)]
 pub struct FileLedger {
     file: PathBuf,
@@ -112,7 +101,6 @@ impl ImageLedger for FileLedger {
         let mut all = self.read()?;
         let value = serde_json::to_value(&entry).map_err(|e| Error::refused(e.to_string()))?;
         all.insert(program.to_owned(), value);
-        // Re-encode each entry so unknown keys from a newer file are dropped.
         let mut next = serde_json::Map::new();
         for (name, value) in all {
             let entry: LedgerEntry = serde_json::from_value(value).map_err(|e| Error::refused(e.to_string()))?;
@@ -144,7 +132,6 @@ fn random() -> [u8; 8] {
     bytes
 }
 
-/// The files around the program, how to start it and any labels of the program's own.
 #[derive(Debug, Clone)]
 pub struct ImageLayout {
     pub files: Vec<TarEntry>,
@@ -164,7 +151,6 @@ impl ImageLayout {
     }
 }
 
-/// Where a program's bytes come from: a program already on this server, or a refusal saying why it waits.
 #[derive(Debug, Clone)]
 pub enum ProgramSource {
     Local(PathBuf),
@@ -185,12 +171,9 @@ impl ProgramSource {
     }
 }
 
-/// The files around the program, from its bytes; an error says why they are not available here.
 pub type LayoutFn = Arc<dyn Fn(&[u8]) -> Result<ImageLayout, String> + Send + Sync>;
-/// The qualification a candidate image must pass: what failed, or nothing.
 pub type SmokeFn = Arc<dyn Fn(String) -> BoxFuture<Vec<String>> + Send + Sync>;
 
-/// What an update did. A failed update never touches the working image.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImageUpdate {
     Updated { image: String, previous: Option<String> },
@@ -198,7 +181,6 @@ pub enum ImageUpdate {
     Failed { reasons: Vec<String>, kept: Option<String> },
 }
 
-/// One image as the owner sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageReport {
     pub facts: Option<ImageFacts>,
@@ -212,7 +194,6 @@ pub struct ProgramImages {
     pub previous: Option<ImageReport>,
 }
 
-/// Builds, verifies, updates and rolls back agent images from recipes.
 pub struct RecipeImages {
     runtime: AgentRuntime,
     ledger: Arc<dyn ImageLedger>,
@@ -238,7 +219,6 @@ impl RecipeImages {
         }
     }
 
-    /// The image `program` runs now, only while it still matches its build record.
     pub async fn current(&self, program: &str) -> Option<String> {
         let entry = self.ledger.get(program)?;
         let facts = entry.facts.get(&entry.current);
@@ -248,7 +228,6 @@ impl RecipeImages {
             .then_some(entry.current)
     }
 
-    /// The image to start `program` from, checked just before use; refused with the reason otherwise.
     pub async fn verified(&self, program: &str) -> Result<String, Error> {
         let entry = self
             .ledger
@@ -263,7 +242,6 @@ impl RecipeImages {
         Ok(entry.current)
     }
 
-    /// The current and previous image of `program`, for the owner.
     pub async fn describe(&self, program: &str) -> ProgramImages {
         let Some(entry) = self.ledger.get(program) else {
             return ProgramImages::default();
@@ -290,7 +268,6 @@ impl RecipeImages {
         }
     }
 
-    /// Builds the recipe's image if it changed, checks it and switches to it only when it passes.
     pub async fn update(
         &self,
         recipe: &ImageRecipe,
@@ -404,7 +381,6 @@ impl RecipeImages {
         })
     }
 
-    /// Switches `program` back to its previous image, verified first; the image it ran becomes the previous one.
     pub async fn rollback(&self, program: &str) -> Result<String, Error> {
         let entry = self
             .ledger
@@ -433,7 +409,6 @@ impl RecipeImages {
         Ok(previous)
     }
 
-    /// Removes a failed candidate, trying for ten seconds while its smoke-test container lets go of it.
     async fn discard(&self, image: &str) {
         let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
         while !self.runtime.remove_image(image).await.unwrap_or(true) && tokio::time::Instant::now() < deadline {
@@ -441,7 +416,6 @@ impl RecipeImages {
         }
     }
 
-    /// `None` when `image` is still the image recorded in `facts`; otherwise what is wrong with it.
     async fn verify(&self, image: &str, program: &str, facts: Option<&ImageFacts>) -> Option<String> {
         let labels = match self.runtime.image(image).await {
             Ok(id) if id != image => return Some("The image on the engine is not the one recorded".into()),
@@ -467,7 +441,6 @@ impl RecipeImages {
         }
     }
 
-    /// Removes the program's other images. One still used by a container stays until the next update.
     async fn prune(&self, program: &str, keep: &[&str]) {
         for image in self.runtime.images(PROGRAM_LABEL, program).await.unwrap_or_default() {
             if !keep.contains(&image.as_str()) {

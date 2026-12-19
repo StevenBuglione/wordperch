@@ -1,8 +1,3 @@
-//! The account routes a reader's task may run on (#191): each account the operator or owner turned on, with the model
-//! it is fixed to, what a request costs before the provider reports it, whether the reader may pick its model per
-//! answer (#241), and the Explain-only wrapping of an agent program that makes one grounded explanation rather than
-//! study sets (#170, #175).
-
 use std::sync::{Arc, LazyLock};
 
 use regex::Regex;
@@ -19,37 +14,25 @@ use crate::gate::{self, Receipt};
 use crate::tasks::model::TaskProvider;
 use crate::threads::ACCOUNT_PREFIX;
 
-/// Whether a reader may pick a model on an account for one answer.
 pub type AcceptsFn = Arc<dyn Fn(&str, &str) -> bool + Send + Sync>;
-/// Every model an account offers a reader for the chat's menu, its own first.
 pub type ModelsFn = Arc<dyn Fn(&str) -> Vec<Model> + Send + Sync>;
 
-/// What a study task's provider failure is reported as.
 const UNAVAILABLE: &str = "local_provider_unavailable";
-/// What the chat's model menu calls Codex's own choice (`CODEX_DEFAULT_LABEL`).
 pub const CODEX_DEFAULT_LABEL: &str = "Codex's choice";
-/// `CODEX_DEFAULT_ABOUT`.
 pub const CODEX_DEFAULT_ABOUT: &str = "Codex picks the model for your plan.";
 
-/// An OpenRouter model id: `vendor/model`, optionally with a variant such as `:free` (`OPENROUTER_MODEL`).
 #[allow(clippy::expect_used, reason = "fixed pattern")]
 static OPENROUTER_MODEL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}/[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$").expect("pattern")
 });
 
-/// One reader-account provider a task can run on.
 #[derive(Clone)]
 pub struct AccountRoute {
     pub entry: Entry,
-    /// The model the route runs unless the reader picks another.
     pub model: String,
-    /// `allowance`, `unknown` or `none`: what a request costs before the provider reports it.
     pub charge: &'static str,
-    /// The provider makes one grounded explanation rather than study sets, as an agent program does.
     pub explains_only: bool,
-    /// Readers' OpenRouter keys through OpenCode: Free models only, and its acceptance is the consent to send.
     pub free_terms: bool,
-    /// The reader may pick this account's model for each chat answer.
     pub chooses_model: bool,
     accepts: AcceptsFn,
     models: ModelsFn,
@@ -66,7 +49,6 @@ impl AccountRoute {
         self.entry.id
     }
 
-    /// `account:<id>`, the choice a reader names it by.
     pub fn choice_id(&self) -> String {
         format!("{ACCOUNT_PREFIX}{}", self.entry.id)
     }
@@ -79,32 +61,26 @@ impl AccountRoute {
         self.entry.connections.declaration()
     }
 
-    /// The tasks the provider declares, in declared order.
     pub fn tasks(&self) -> Vec<String> {
         self.declaration().task_names()
     }
 
-    /// Whether `reader` may pick `model` on this account for one answer.
     pub fn accepts(&self, reader: &str, model: &str) -> bool {
         (self.accepts)(reader, model)
     }
 
-    /// Every model this account offers `reader` for the chat's menu; empty when it lists only its own.
     pub fn models(&self, reader: &str) -> Vec<Model> {
         (self.models)(reader)
     }
 
-    /// A `:free` model costs the reader nothing: a comparison on it is named, never confirmed.
     pub fn free(&self) -> bool {
         self.model.ends_with(":free")
     }
 
-    /// Whether a comparison on this route costs the reader: their credits or their plan's quota.
     pub fn paid(&self) -> bool {
         self.declaration().payer != "local" && !self.free()
     }
 
-    /// The picker's option for a reader whose account is `state` (`connected`, `needs_sign_in` or `offline`).
     pub fn option(&self, state: &str) -> ModelOption {
         let declaration = self.declaration();
         let mut tasks = self.tasks();
@@ -120,7 +96,6 @@ impl AccountRoute {
         }
     }
 
-    /// Who answers, as Activity shows it, running `model`.
     pub fn provider(&self, model: &str) -> TaskProvider {
         let declared = self.declaration();
         let free = model.ends_with(":free");
@@ -142,7 +117,6 @@ impl AccountRoute {
         }
     }
 
-    /// The route as the gate records and settles a call on it, running `model`.
     pub fn gate(&self, model: &str) -> gate::Route {
         gate::Route {
             id: self.id().to_owned(),
@@ -154,16 +128,12 @@ impl AccountRoute {
         }
     }
 
-    /// `run`: `request` for `reader` on this route. An Explain-only provider is asked for its one explanation of a
-    /// plain Explain's passages, handed back as a one-item set that core grounds again; any other lens is a set it
-    /// doesn't make.
     pub async fn run(&self, reader: &str, request: TaskRequest, receipt: &dyn Receipt) -> Result<TaskResult> {
         let connections = self.connections();
         let explaining = self.explains_only && request.task == "explain";
         let Some(study) = request.study.as_ref().filter(|_| explaining) else {
             return connections.run(reader, request, receipt).await;
         };
-        // A provider's own failure here reads as a study task reports it.
         let lens = study.lens.as_deref().unwrap_or("meaning");
         if study.mode != "explain" || lens != "meaning" || request.passages.is_empty() {
             return Err(Error::Failure(UNAVAILABLE));
@@ -180,7 +150,6 @@ impl AccountRoute {
         let Draft::Explanation { meaning, evidence } = result.draft else {
             return Err(Error::Failure(UNAVAILABLE));
         };
-        // Evidence that runs across two passages is still the reader's text, but no one passage holds it: no quote.
         let held = request.passages.iter().position(|p| p.contains(&evidence));
         let item = StudyItem {
             passage: held.map_or(0, |i| i64::try_from(i).unwrap_or(0)),
@@ -238,7 +207,6 @@ fn model(id: &str, label: &str, description: Option<&str>) -> Model {
     }
 }
 
-/// Claude's families as the chat's model menu lists them, Haiku first as the route's own (`claudeModels`).
 pub fn claude_models() -> Vec<Model> {
     ClaudeModel::ALL
         .into_iter()
@@ -251,7 +219,6 @@ pub fn claude_models() -> Vec<Model> {
         .collect()
 }
 
-/// Each reader's own Claude plan: Haiku unless they pick Sonnet or Opus, on the plan's own limits.
 pub fn claude(entry: Entry) -> AccountRoute {
     AccountRoute {
         explains_only: true,
@@ -262,8 +229,6 @@ pub fn claude(entry: Entry) -> AccountRoute {
     }
 }
 
-/// What the chat's menu lists for a ChatGPT plan (`codexModels`): Codex's own choice, then every model Codex listed
-/// for the plan; nothing until Codex has run once for this reader.
 pub fn codex_models(provider: &CodexProvider, reader: &str) -> Vec<Model> {
     let listed = provider.choices(reader);
     if listed.is_empty() {
@@ -283,7 +248,6 @@ pub fn codex_models(provider: &CodexProvider, reader: &str) -> Vec<Model> {
     .collect()
 }
 
-/// The operator's own ChatGPT plan through Codex: Codex picks the model unless the reader picks one its plan lists.
 pub fn codex(entry: Entry, provider: &CodexProvider) -> AccountRoute {
     let (picks, menu) = (provider.clone(), provider.clone());
     AccountRoute {
@@ -295,8 +259,6 @@ pub fn codex(entry: Entry, provider: &CodexProvider) -> AccountRoute {
     }
 }
 
-/// Readers' OpenRouter keys through OpenCode (`readersOpenCode`), on `model`, the owner's free model: billed to the
-/// reader's own key, so its charge is unknown until OpenRouter reports it.
 pub fn open_router(entry: Entry, model: String) -> AccountRoute {
     AccountRoute {
         free_terms: true,

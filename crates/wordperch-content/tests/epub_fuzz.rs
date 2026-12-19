@@ -1,11 +1,6 @@
-//! Seeded random inputs for the EPUB readers. What the readers make of random books is checked by the fuzz corpus in
-//! `tests/fixtures/formats.py` (`epub/fuzz-*.epub`, through `vectors.rs`); these runs check that no input, however
-//! broken, makes the HTML or XML reader panic or lose track of the line breaks it gives back.
-
 use wordperch_content::html::{self, text};
 use wordperch_content::xml;
 
-/// xorshift64*: the same inputs on every run.
 struct Rng(u64);
 
 impl Rng {
@@ -43,7 +38,6 @@ fn random_html_parses_and_keeps_every_line_break() {
         let dom = html::parse(&input);
         let Some(body) = dom.body() else { continue };
         let units = text::element_text(&dom, body);
-        // Text comes only from the input: never more CRs than it held (references aside).
         let crs = |s: &[u16]| s.iter().filter(|&&u| u == u16::from(b'\r')).count();
         let written = input.matches('\r').count() + input.matches("&#13;").count();
         assert!(crs(&units) <= written, "{input:?}");

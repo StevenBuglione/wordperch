@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+
 import '../api.dart';
 import '../api/calls.g.dart';
 import '../api/models.g.dart';
@@ -7,13 +8,10 @@ import 'device.dart';
 
 String newPushId() {
   final random = Random.secure();
-  return base64UrlEncode(
-    List.generate(16, (_) => random.nextInt(256)),
-  ).replaceAll('=', '');
+  return base64UrlEncode(List.generate(16, (_) => random.nextInt(256)))
+      .replaceAll('=', '');
 }
 
-/// All server operations use the current WordPerch reader. Never register
-/// a TV, expose push key material to the UI, or issue a test on startup.
 class AlertRegistration {
   const AlertRegistration(this.api, this.reader);
   final Api api;

@@ -2,8 +2,6 @@
 import Foundation
 import Network
 
-/// One IPv4 loopback port per attempt. A late network or browser callback cannot complete
-/// the next attempt. The local page never receives any reader data or provider responses.
 @MainActor
 final class PlanLoopback {
     private let attempt: PlanAuthorization

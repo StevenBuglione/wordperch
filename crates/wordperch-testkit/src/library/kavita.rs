@@ -1,7 +1,3 @@
-//! Kavita 0.9.1.4's REST API over the contract's library, as far as WordPerch uses it. Like
-//! Kavita, it answers each request only with what the calling key's account may see: its libraries, under its age
-//! limit, and downloads only with the Download role. It listens on 127.0.0.1 for as long as it lives.
-
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -33,7 +29,6 @@ impl Lists {
     }
 }
 
-/// The stand-in Kavita. Dropping it stops it.
 #[derive(Debug)]
 pub struct FakeKavita {
     address: SocketAddr,
@@ -41,10 +36,6 @@ pub struct FakeKavita {
 }
 
 impl FakeKavita {
-    /// Starts one on a free loopback port.
-    ///
-    /// # Panics
-    /// When no loopback port can be bound.
     #[must_use]
     pub fn start() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap_or_else(|e| panic!("a loopback port: {e}"));
@@ -69,7 +60,6 @@ impl FakeKavita {
         Self { address, stopped }
     }
 
-    /// Its base URL, `http://127.0.0.1:<port>/`.
     #[must_use]
     pub fn base(&self) -> String {
         format!("http://{}/", self.address)
@@ -87,7 +77,6 @@ fn lock(lists: &Mutex<Lists>) -> MutexGuard<'_, Lists> {
     lists.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// One request as the routes see it.
 struct Request {
     route: String,
     query: HashMap<String, String>,
@@ -149,7 +138,6 @@ fn read(reader: &mut BufReader<TcpStream>) -> Option<Request> {
     })
 }
 
-/// Java's `URLDecoder.decode` in UTF-8: `+` is a space and `%XX` a byte.
 fn decode(text: &str) -> String {
     let mut out = Vec::new();
     let bytes = text.as_bytes();
@@ -315,7 +303,6 @@ fn series_routes(request: &Request, account: &Account, visible: &[Series]) -> Op
     })
 }
 
-/// `Series/v2`: newest first or in ID order, filtered by writer (17) or collection (7), one page, with `Pagination`.
 fn page(request: &Request, account: &Account, visible: &[Series]) -> Answer {
     let statements = request.body["statements"].as_array().cloned().unwrap_or_default();
     let newest = request.body["sortOptions"]["sortField"].as_i64() == Some(2);
@@ -383,7 +370,6 @@ fn book_routes(request: &Request, account: &Account, visible: &[Series]) -> Opti
             if book().is_none() {
                 return Some(status(404));
             }
-            // Kavita answers an unopened book with an empty position rather than a 404.
             let saved = progress(account, id);
             let mut answer = json!({
                 "chapterId": if saved.is_some() { id } else { 0 },
@@ -477,7 +463,6 @@ fn list_routes(request: &Request, account: &Account, visible: &[Series], lists: 
     })
 }
 
-/// `Series/{id}`, or 404 for any other route.
 fn detail(request: &Request, visible: &[Series]) -> Answer {
     let Some(id) = request
         .route
@@ -494,7 +479,6 @@ fn detail(request: &Request, visible: &[Series]) -> Answer {
         })
 }
 
-/// Kavita's name for a numbered volume: "Volume 2".
 fn volume(number: f64) -> String {
     format!("Volume {number}")
 }

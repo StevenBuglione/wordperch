@@ -1,13 +1,8 @@
-//! What the owner sees and sets for the readers of the active library: Admin's overview and reader list
-//! (`GET /admin/overview` and `GET /admin/readers`), a reader's name and last provider groups, and the email each
-//! reader is expected to sign in with.
-
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::Serialize;
 
 use crate::Result;
 
-/// The active library's connection and the address it reaches its library at.
 pub fn active_source(db: &Connection) -> Result<Option<(String, String)>> {
     Ok(db
         .query_row(
@@ -19,21 +14,14 @@ pub fn active_source(db: &Connection) -> Result<Option<(String, String)>> {
         .optional()?)
 }
 
-/// The counts Admin's overview shows (`AdminOverview`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Counts {
-    /// The active library's address, if there is one.
     pub origin: Option<String>,
-    /// The catalogue size the last time a reader opened the whole library, as `ServerSettings.catalogTotal` reads
-    /// it (`toIntOrNull`, digits of every script included).
     pub books: Option<i32>,
-    /// Active readers of the active library.
     pub readers: i64,
-    /// Paired TVs that haven't expired, of every library.
     pub devices: i64,
 }
 
-/// Admin's overview counts at `now`.
 pub fn counts(db: &Connection, now: i64) -> Result<Counts> {
     let source = active_source(db)?;
     let readers = match &source {
@@ -63,7 +51,6 @@ pub fn counts(db: &Connection, now: i64) -> Result<Counts> {
     })
 }
 
-/// A paired TV as Admin lists it under its reader (`AdminDevice`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Device {
@@ -72,7 +59,6 @@ pub struct Device {
     pub expires_at: i64,
 }
 
-/// A secret a reader keeps in the vault: which one and its state, never a value or handle (`AdminCredential`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Credential {
@@ -82,7 +68,6 @@ pub struct Credential {
     pub updated_at: i64,
 }
 
-/// One reader as Admin lists them (`AdminReader`, every field written).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Reader {
@@ -95,13 +80,11 @@ pub struct Reader {
     pub credentials: Vec<Credential>,
 }
 
-/// Admin's readers (`AdminReaders`).
 #[derive(Debug, Clone, Serialize)]
 pub struct Readers {
     pub readers: Vec<Reader>,
 }
 
-/// Every reader of the active library, active ones first, then by name; none without an active library.
 pub fn list(db: &Connection, now: i64) -> Result<Readers> {
     let Some((source, _)) = active_source(db)? else {
         return Ok(Readers { readers: Vec::new() });
@@ -152,7 +135,6 @@ pub fn list(db: &Connection, now: i64) -> Result<Readers> {
     Ok(Readers { readers })
 }
 
-/// Every reader's vault entries, by kind and provider.
 fn credentials(db: &Connection, now: i64) -> Result<Vec<(String, Credential)>> {
     let mut query = db.prepare(
         "SELECT principal_id,kind,provider,state,expires_at,updated_at FROM reader_credential ORDER BY kind,provider",
@@ -174,7 +156,6 @@ fn credentials(db: &Connection, now: i64) -> Result<Vec<(String, Credential)>> {
     Ok(out)
 }
 
-/// The name of reader `id` of the active library, or `None`.
 pub fn name(db: &Connection, id: &str) -> Result<Option<String>> {
     let Some((source, _)) = active_source(db)? else {
         return Ok(None);
@@ -188,7 +169,6 @@ pub fn name(db: &Connection, id: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
-/// Whether the reader linked an account at any identity provider.
 pub fn oidc_linked(db: &Connection, id: &str) -> Result<bool> {
     Ok(db
         .query_row("SELECT 1 FROM reader_oidc_identity WHERE principal_id=?", [id], |_| {
@@ -198,8 +178,6 @@ pub fn oidc_linked(db: &Connection, id: &str) -> Result<bool> {
         .is_some())
 }
 
-/// The groups the provider named at the reader's last sign-in, each once, in the order first named; none when they
-/// don't read as a list of strings.
 pub fn last_groups(db: &Connection, id: &str) -> Result<Vec<String>> {
     let text: Option<String> = db
         .query_row(
@@ -218,7 +196,6 @@ pub fn last_groups(db: &Connection, id: &str) -> Result<Vec<String>> {
     Ok(groups)
 }
 
-/// The email the owner expects the reader to sign in with.
 pub fn sign_in_email(db: &Connection, id: &str) -> Result<Option<String>> {
     Ok(db
         .query_row(
@@ -229,7 +206,6 @@ pub fn sign_in_email(db: &Connection, id: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
-/// Sets or clears the reader's email; `false` when another reader has it.
 pub fn set_sign_in_email(tx: &Transaction<'_>, id: &str, email: Option<&str>, now: i64) -> Result<bool> {
     let Some(email) = email else {
         tx.execute("DELETE FROM reader_sign_in_email WHERE principal_id=?", [id])?;

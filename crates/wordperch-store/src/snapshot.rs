@@ -1,12 +1,3 @@
-//! Verified snapshots of the database and the originals: the folder `backup
-//! create`, `backup create-with-originals` and a backup job write, and `backup verify` and `backup restore` read.
-//!
-//! A snapshot is a folder holding `wordperch.sqlite3`, `originals/<sha256>.epub` for each original the database's
-//! editions name (format 2), and `manifest.json`. It is staged in a hidden folder beside its destination and moved
-//! into place in one step, so a snapshot that stopped partway leaves only that staging folder. The checks run in a
-//! fixed order, and the manifest's bytes match the recorded manifests (`tests/fixtures/store/backup-manifest-*`), so
-//! [`restore`] accepts every snapshot an earlier WordPerch wrote.
-
 use std::fs::{self, DirBuilder, File};
 use std::io::{self, Read as _, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
@@ -21,33 +12,24 @@ use crate::history;
 use crate::migration::Migration;
 use crate::store::{DATABASE_FILE, Store};
 
-/// The snapshot's manifest file.
 pub const MANIFEST_FILE: &str = "manifest.json";
-/// The staging folders a snapshot is written in start with this, beside the destination.
 pub const STAGING_PREFIX: &str = ".wordperch-snapshot-";
-/// A digest's lowercase hex digits.
 const HEX: &[u8; 16] = b"0123456789abcdef";
 
-/// The largest original a snapshot copies. A larger one, such as a comic of up to 2 GiB, fails the snapshot.
 pub const MAX_ORIGINAL_BYTES: u64 = 512 * 1024 * 1024;
 
-/// What a snapshot holds (`DatabaseBackupManifest`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Manifest {
-    /// 1: the database alone; 2: with the originals.
     pub format: i32,
-    /// The newest migration that succeeded, as a number.
     pub schema: i32,
     pub sha256: String,
     pub bytes: u64,
-    /// When it was taken, as Java's `Instant.toString()` writes it.
     pub captured_at: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub originals: Vec<Original>,
 }
 
-/// One original in a snapshot (`OriginalBackup`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Original {
@@ -55,23 +37,16 @@ pub struct Original {
     pub bytes: u64,
 }
 
-/// Why a snapshot failed.
 #[derive(Debug, thiserror::Error)]
 pub enum SnapshotError {
-    /// The file system failed (an `IOException`).
     #[error("the snapshot could not be written: {0}")]
     Io(#[from] io::Error),
-    /// A check failed (an `IllegalArgumentException` from `require`): a missing or changed original, or a copy
-    /// that doesn't match its manifest.
     #[error("{0}")]
     Check(&'static str),
-    /// SQLite failed (an `SQLException`).
     #[error("SQLite failed: {0}")]
     Sqlite(String),
-    /// A newer build made the snapshot, so this build may not restore it (`requireKnownSchema`).
     #[error(transparent)]
     Schema(#[from] SchemaError),
-    /// The caller stopped it between steps.
     #[error("the snapshot was stopped")]
     Stopped,
 }
@@ -96,8 +71,6 @@ fn check(ok: bool, message: &'static str) -> Result<(), SnapshotError> {
 }
 
 impl Manifest {
-    /// The manifest as pretty-printed JSON (four-space indent), with its final line break. `originals` is
-    /// left out when empty, as a default value is.
     pub fn to_text(&self) -> String {
         let mut text = format!(
             "{{\n    \"format\": {},\n    \"schema\": {},\n    \"sha256\": {},\n    \"bytes\": {},\n    \"capturedAt\": {}",
@@ -127,26 +100,19 @@ impl Manifest {
         text
     }
 
-    /// The manifest as the commands print it: one line of compact JSON, with
-    /// `originals` left out when empty.
     pub fn to_line(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
 
-    /// A manifest as `backup verify` reads it: its fields, and no other.
     pub fn parse(text: &str) -> Result<Self, SnapshotError> {
         serde_json::from_str(text).map_err(|_| SnapshotError::Check("Invalid database backup manifest."))
     }
 }
 
-/// A JSON string, quoted and escaped.
 fn quoted(text: &str) -> String {
     serde_json::Value::String(text.to_owned()).to_string()
 }
 
-/// Writes a verified snapshot to `destination`, with the originals from `assets` (format 2) when given.
-/// `step(done, total)` hears each step done: the database, then each original. It returns false to stop, and then
-/// nothing is left at `destination`. `captured_at` is the time to record, as Java's `Instant.toString()` writes it.
 pub fn write(
     store: &Store,
     destination: &Path,
@@ -185,7 +151,6 @@ pub fn write(
     })
 }
 
-/// Checks the snapshot in `source` as `backup verify` does, and returns its manifest.
 pub fn verify(source: &Path) -> Result<Manifest, SnapshotError> {
     let file = source.join(DATABASE_FILE);
     let manifest = source.join(MANIFEST_FILE);
@@ -225,10 +190,6 @@ pub fn verify(source: &Path) -> Result<Manifest, SnapshotError> {
     Ok(info)
 }
 
-/// Restores the snapshot in `source` into `destination`, a new state folder, as `backup restore` does: the
-/// snapshot is verified, copied with its originals and checked again, a snapshot a newer build made (one with a
-/// migration newer than all of `migrations`) is refused, and what belongs only to the running server is reset. The
-/// folder appears only once all of that succeeded.
 pub fn restore(source: &Path, destination: &Path, migrations: &[Migration]) -> Result<Manifest, SnapshotError> {
     let info = verify(source)?;
     publish(destination, |staging| {
@@ -245,8 +206,6 @@ pub fn restore(source: &Path, destination: &Path, migrations: &[Migration]) -> R
                 "An EPUB changed during restore.",
             )?;
         }
-        // A snapshot from a newer build needs that build: this one would start on it and write through a schema it
-        // does not know.
         let rows = history::history(&open_immutable(&file)?)?.unwrap_or_default();
         history::newer(&rows, migrations)?;
         reset(&file)?;
@@ -255,8 +214,6 @@ pub fn restore(source: &Path, destination: &Path, migrations: &[Migration]) -> R
     })
 }
 
-/// The restored copy's resets, in one transaction, then its journal back to a single file. A plain connection
-/// opens it, so foreign keys aren't enforced.
 fn reset(file: &Path) -> Result<(), SnapshotError> {
     let mut db = Connection::open(file)?;
     let tx = db.transaction()?;
@@ -271,7 +228,6 @@ fn reset(file: &Path) -> Result<(), SnapshotError> {
             .optional()?
             .is_some())
     };
-    // What belongs to the server the snapshot was taken from: sign-ins, devices, pairings and work in flight.
     for name in [
         "admin_session",
         "bootstrap_challenge",
@@ -297,12 +253,10 @@ fn reset(file: &Path) -> Result<(), SnapshotError> {
             [],
         )?;
     }
-    // Keep the reader's review dates, but never replay grades queued against the library before the restore.
     if table("ai_card_review")? {
         tx.execute("DELETE FROM ai_card_action", [])?;
         tx.execute("UPDATE ai_card_review SET id=lower(hex(randomblob(16)))", [])?;
     }
-    // A snapshot may predate activity receipts. V26 already had schedules and jobs.
     if table("metadata_schedule")? {
         tx.execute(
             "UPDATE metadata_schedule SET paused=1,etag=lower(hex(randomblob(16)))",
@@ -314,7 +268,6 @@ fn reset(file: &Path) -> Result<(), SnapshotError> {
             [],
         )?;
     }
-    // The restored server starts with an empty job queue (#150): nothing half-run from the snapshot resumes.
     if table("server_job")? {
         tx.execute("DELETE FROM server_job", [])?;
     }
@@ -330,7 +283,6 @@ fn reset(file: &Path) -> Result<(), SnapshotError> {
     Ok(())
 }
 
-/// `Files.copy`: a new file with `from`'s bytes.
 fn copy_new(from: &Path, to: &Path) -> Result<(), SnapshotError> {
     let mut input = File::open(from)?;
     let mut output = fs::OpenOptions::new().write(true).create_new(true).open(to)?;
@@ -338,8 +290,6 @@ fn copy_new(from: &Path, to: &Path) -> Result<(), SnapshotError> {
     Ok(())
 }
 
-/// Inspects a database copy: SQLite's integrity and foreign-key checks pass, and the newest migration that
-/// succeeded, as a number. The copy is opened read-only and immutable, so nothing is written beside it.
 pub fn inspect(path: &Path) -> Result<i32, SnapshotError> {
     let db = open_immutable(path)?;
     let integrity: Vec<String> = db
@@ -359,7 +309,6 @@ pub fn inspect(path: &Path) -> Result<i32, SnapshotError> {
     version.ok_or(SnapshotError::Check("The snapshot has no WordPerch migrations."))
 }
 
-/// `jdbc:sqlite:<uri>?mode=ro&immutable=1`.
 fn open_immutable(path: &Path) -> Result<Connection, SnapshotError> {
     let absolute = std::path::absolute(path)?;
     let mut uri = String::from("file:");
@@ -378,7 +327,6 @@ fn open_immutable(path: &Path) -> Result<Connection, SnapshotError> {
     )?)
 }
 
-/// The originals the database's editions name, in order, less those evicted under the owner's cap.
 fn original_digests(database: &Path) -> Result<Vec<String>, SnapshotError> {
     let db = open_immutable(database)?;
     let table = |name: &str| -> Result<bool, SnapshotError> {
@@ -435,7 +383,6 @@ fn check_original(path: &Path, sha: &str) -> Result<u64, SnapshotError> {
     Ok(size)
 }
 
-/// Copies each original the database names from `source/originals` to `staging/originals`, checking each copy.
 fn copy_originals(
     database: &Path,
     source: &Path,
@@ -465,7 +412,6 @@ fn copy_originals(
     Ok(originals)
 }
 
-/// Copies `from` to `to` in 32 KiB pieces, refusing an original that grows past the limit while it is read.
 fn copy_bounded(from: &Path, to: &Path) -> Result<(), SnapshotError> {
     let mut input = File::open(from)?;
     let mut output = File::create(to)?;
@@ -487,7 +433,6 @@ fn copy_bounded(from: &Path, to: &Path) -> Result<(), SnapshotError> {
     Ok(())
 }
 
-/// A file's SHA-256 in lower-case hex.
 pub fn file_digest(path: &Path) -> io::Result<String> {
     let mut file = File::open(path)?;
     let mut sha = Sha256::new();
@@ -507,10 +452,7 @@ pub fn file_digest(path: &Path) -> io::Result<String> {
         .collect())
 }
 
-/// Runs `action` in a new staging folder beside `destination` and moves it there once it succeeds; the staging
-/// folder is removed whatever happens.
 fn publish<T>(destination: &Path, action: impl FnOnce(&Path) -> Result<T, SnapshotError>) -> Result<T, SnapshotError> {
-    // `toAbsolutePath().normalize()`: an empty path is the working folder.
     let destination = if destination.as_os_str().is_empty() {
         Path::new(".")
     } else {
@@ -526,7 +468,6 @@ fn publish<T>(destination: &Path, action: impl FnOnce(&Path) -> Result<T, Snapsh
         .ok_or(SnapshotError::Check("Choose a new destination directory."))?;
     let staging = staging_folder(parent)?;
     let result = action(&staging).and_then(|value| {
-        // The empty directory reserves the name against another writer; the staging folder then replaces it.
         DirBuilder::new().mode(0o700).create(&target)?;
         if let Err(error) = fs::rename(&staging, &target) {
             let _ = fs::remove_dir(&target);
@@ -543,7 +484,6 @@ fn publish<T>(destination: &Path, action: impl FnOnce(&Path) -> Result<T, Snapsh
     result
 }
 
-/// A new, owner-only folder named `.wordperch-snapshot-<number>` in `parent` (`Files.createTempDirectory`).
 fn staging_folder(parent: &Path) -> Result<PathBuf, SnapshotError> {
     let seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

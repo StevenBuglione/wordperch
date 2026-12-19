@@ -1,6 +1,3 @@
-//! Signing in with a Kavita account (its key, or its username and password through Kavita's login), and admitting a
-//! new reader with the owner's invitation. Then the owner's setup checklist, which counts readers and invitations.
-
 use anyhow::ensure;
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -12,7 +9,6 @@ const SIGN_IN: &str = "/api/v2/auth/kavita";
 const INVITE: &str = "/api/v2/admin/reader-invitations";
 const SETUP: &str = "/api/v2/admin/setup";
 
-/// How many invitations may be outstanding for other accounts.
 const INVITATION_LIMIT: usize = 20;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -85,7 +81,6 @@ fn password(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     let large = json!({"key": reader.key, "username": "x".repeat(600)});
     refused(&cx.client.post(As::Nobody, SIGN_IN, &large)?, 413, "request_too_large")?;
-    // The extra session ends here, so later scenarios see one session per reader as before.
     cx.client
         .send(Method::POST, As::Cookie(&session), "/api/v2/auth/logout", None, &[])?
         .expect(204)?;
@@ -105,7 +100,6 @@ fn invitations(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let other = cx.descriptor.account("other")?;
     let closed = cx.descriptor.reader_admission == "closed";
-    // The body is read before the owner is checked.
     refused(
         &cx.client.post_raw(As::Nobody, INVITE, "application/json", b"{")?,
         422,
@@ -192,14 +186,12 @@ fn invitations(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     let session = cookie(&admitted, "wordperch-reader")?;
     cx.client.get(As::Cookie(&session), "/api/v2/me")?.expect(200)?;
-    // An invitation admits once.
     refused(&with(Some(&code))?, 403, "invitation_invalid_or_expired")?;
     cx.state.set("other", session);
     Ok(())
 }
 
 fn invitation_limit(cx: &Context<'_>) -> anyhow::Result<()> {
-    // `someone-else`'s invitation is still outstanding; the expired one doesn't count.
     for n in 1..INVITATION_LIMIT {
         invite(cx, &format!("guest-{n:02}"))?;
     }
@@ -210,7 +202,6 @@ fn invitation_limit(cx: &Context<'_>) -> anyhow::Result<()> {
         409,
         "invitation_limit",
     )?;
-    // Inviting an account again replaces its invitation, so it is never refused for the limit.
     invite(cx, "someone-else")?;
     Ok(())
 }

@@ -1,9 +1,3 @@
-//! Everything a reader keeps that WordPerch can put back: the export's `wordperch.json`, and the Goodreads list made
-//! from the same rows.
-//!
-//! The structs keep the archive format's field order, and [`pretty`] writes them with four spaces, every default and
-//! every null written.
-
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -12,7 +6,6 @@ use serde::Serialize;
 use wordperch_domain::java;
 use wordperch_library::shelves::{self, Rules};
 
-/// `ReaderArchive.FORMAT`.
 pub const FORMAT: &str = "wordperch-reader-archive";
 
 #[derive(Debug, Clone, Serialize)]
@@ -33,7 +26,6 @@ pub struct Archive {
     pub shelves: Vec<Shelf>,
 }
 
-/// Where something sits: the book, the file it was made in (by its hash), and the place in it.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Anchor {
@@ -140,7 +132,6 @@ pub struct Shelf {
 }
 
 impl Archive {
-    /// This archive narrowed to one book, as a one-book export holds it: goals left out, shelves kept.
     #[must_use]
     pub fn only(mut self, book: &str) -> Self {
         self.notes.retain(|n| n.anchor.book_id == book);
@@ -156,13 +147,11 @@ impl Archive {
     }
 }
 
-/// JDBC's `getInt` on an integer column: the low 32 bits.
 #[allow(clippy::cast_possible_truncation, reason = "JDBC's getInt narrows the same way")]
 pub(crate) const fn int(value: i64) -> i32 {
     value as i32
 }
 
-/// The titles and file hashes an archive names, each read once.
 pub(crate) struct Names<'a> {
     db: &'a Connection,
     titles: HashMap<String, String>,
@@ -215,7 +204,6 @@ impl<'a> Names<'a> {
     }
 }
 
-/// `noteTagsOf`: `#tag` words not run on from a letter, digit, `_` or `&`, lowercased, each once.
 pub fn note_tags(body: &str) -> Vec<String> {
     let chars: Vec<char> = body.chars().collect();
     let mut found: Vec<String> = Vec::new();
@@ -247,7 +235,6 @@ pub fn note_tags(body: &str) -> Vec<String> {
     found
 }
 
-/// `ReaderArchiveStore.archive`: everything the reader keeps, at `now`.
 pub fn archive(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<Archive> {
     let mut names = Names::new(db);
     let notes = notes(db, &mut names, principal)?;
@@ -443,7 +430,6 @@ fn time(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Re
     Ok((reading, finishes))
 }
 
-/// One CSV cell, quoted, with quotes doubled.
 pub(crate) fn cell(text: &str) -> String {
     format!("\"{}\"", text.replace('"', "\"\""))
 }
@@ -455,7 +441,6 @@ struct Shelved {
     added: Option<i64>,
 }
 
-/// Books in the order first seen.
 #[derive(Default)]
 struct Listed {
     rows: Vec<(String, Shelved)>,
@@ -481,7 +466,6 @@ impl Listed {
     }
 }
 
-/// `ReaderArchiveStore.goodreads`: finished, current and up-next books as Goodreads' importer reads them.
 pub fn goodreads(db: &Connection, principal: &str) -> rusqlite::Result<String> {
     let mut rows = Listed::default();
     let mut statement = db.prepare(
@@ -554,7 +538,6 @@ fn goodreads_rows(db: &Connection, rows: &[(String, Shelved)]) -> rusqlite::Resu
     Ok(out)
 }
 
-/// `value` pretty-printed: four spaces, `": "` between a key and its value, `[]` and `{}` for an empty list or object.
 pub fn pretty<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
     let mut out = Vec::new();
     let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");

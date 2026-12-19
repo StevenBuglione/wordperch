@@ -1,15 +1,3 @@
-//! A book read page by page, a PDF or a comic (#124, #125, #150): its layout, kept beside the original; each page
-//! drawn once at a width the reader picks and kept; and a text PDF's words on each page, found a chapter at a time
-//! and kept as `words-<page>-2.json`.
-//!
-//! A PDF's files are `layout-2.json` and `<page>-<width>-2.png` (a scan's `.jpg`): the `-2` in every name and tag
-//! is the text version they belong to, so they never stand for the `<page>-<width>.png` pages of a `wp-pdf-text-1`
-//! edition. A comic's edition is `wp-comic-1`, so its layout is `layout-1.json`, and its pages are
-//! `<page>-<width>-2.jpg` with the pages' version (`comic::PAGES_VERSION`) in the tag.
-//!
-//! At most two pages are drawn at once, by the content helper ([`wordperch_content::pdf`], [`comic`]). A page drawn on demand
-//! queues the `pdf_pages` job, which draws the rest ahead of the reader; this server runs those jobs.
-
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -25,24 +13,16 @@ use super::format::{self, Format, Unread};
 use super::lock;
 use crate::api::Api;
 
-/// The job kind that draws a book's pages ahead of the reader; its subject is `<digest>/<width>`.
 pub(in crate::api) const PDF_PAGES_JOB: &str = "pdf_pages";
-/// A page drawn on demand queues the rest at most once a day.
 pub(in crate::api) const PAGES_JOB_SECONDS: i64 = 86_400;
 
-/// A book's pages as the reader is sent them (`PdfLayout`).
 #[derive(Debug)]
 pub(in crate::api) struct Layout {
-    /// The layout file's JSON, which is the reply.
     pub(in crate::api) json: String,
-    /// A text PDF: drawn as PNG, with words. A scan's pages are JPEG, with none.
     pub(in crate::api) text: bool,
-    /// A comic's pages, drawn by [`comic::render`].
     pub(in crate::api) comic: bool,
-    /// Each page's chapter.
     pub(in crate::api) pages: Vec<String>,
     pub(in crate::api) name: &'static str,
-    /// The series and issue number a comic's ComicInfo.xml gives, when it has one.
     series: Option<String>,
     number: Option<String>,
 }
@@ -74,17 +54,14 @@ impl Layout {
         })
     }
 
-    /// The version a drawn page carries in its name and tag: the text version for a PDF, the pages' for a comic.
     fn version(&self) -> u32 {
         if self.comic { comic::PAGES_VERSION } else { 2 }
     }
 
-    /// The page's tag: the original, the page, the width and the version it was drawn at.
     pub(in crate::api) fn tag(&self, digest: &str, page: usize, width: u32) -> String {
         format!("\"{digest}-{page}-{width}-{}\"", self.version())
     }
 
-    /// Where page `page` (from 1) drawn `width` pixels wide is kept.
     pub(in crate::api) fn kept(&self, dirs: &Dirs, digest: &str, page: usize, width: u32) -> PathBuf {
         let extension = if self.text { "png" } else { "jpg" };
         dirs.pages(digest)
@@ -96,7 +73,6 @@ impl Layout {
     }
 }
 
-/// A small map that forgets the entry used longest ago once it is full.
 #[derive(Debug)]
 struct Lru<V> {
     cap: usize,
@@ -137,13 +113,10 @@ impl<V: Clone> Lru<V> {
     }
 }
 
-/// What reading pages keeps in memory.
 #[derive(Debug)]
 pub(in crate::api) struct Caches {
     layouts: Mutex<Lru<Arc<Layout>>>,
-    /// Chapters' markup by `digest\nhref`.
     markups: Mutex<Lru<Arc<String>>>,
-    /// At most two pages are drawn at once (`pageGate`).
     gate: tokio::sync::Semaphore,
 }
 
@@ -158,7 +131,6 @@ impl Default for Caches {
 }
 
 impl Caches {
-    /// `keepLayout`: remembered, and kept beside the original; a file that can't be written is made again later.
     pub(in crate::api) fn keep_layout(&self, dirs: &Dirs, digest: &str, json: &str) {
         let parsed = Layout::parse(json);
         let comic = parsed.as_ref().is_some_and(|l| l.comic);
@@ -179,12 +151,10 @@ impl Caches {
     }
 }
 
-/// The layout file in `pages/<sha>/`: a PDF's `-2` one, or a comic's, which both servers write alike.
 fn layout_file(comic: bool) -> &'static str {
     if comic { COMIC_LAYOUT_FILE } else { pdf::LAYOUT_FILE }
 }
 
-/// A comic's layout file (`keepLayout`'s `layout-1.json`).
 const COMIC_LAYOUT_FILE: &str = "layout-1.json";
 
 fn helper(api: &Api) -> Result<&wordperch_content::helper::Helper, Unread> {
@@ -194,7 +164,6 @@ fn helper(api: &Api) -> Result<&wordperch_content::helper::Helper, Unread> {
         .ok_or(Unread::Internal("no content helper".into()))
 }
 
-/// Runs `work` on a blocking thread while holding one of the two drawing permits.
 async fn gated<T: Send + 'static>(api: &Arc<Api>, work: impl FnOnce(&Api) -> T + Send + 'static) -> Result<T, Unread> {
     let _permit = api
         .prepare
@@ -209,8 +178,6 @@ async fn gated<T: Send + 'static>(api: &Arc<Api>, work: impl FnOnce(&Api) -> T +
         .map_err(|e| Unread::Internal(e.to_string()))
 }
 
-/// `layoutOf`: the book's layout, from memory, its file, or the original read again. Only a PDF or a comic has
-/// one.
 pub(in crate::api) async fn layout(api: &Arc<Api>, digest: &str) -> Result<Arc<Layout>, Unread> {
     if let Some(layout) = lock(&api.prepare.pages.layouts).get(digest) {
         return Ok(layout);
@@ -256,8 +223,6 @@ pub(in crate::api) async fn layout(api: &Arc<Api>, digest: &str) -> Result<Arc<L
         .ok_or_else(|| Unread::Internal("unreadable layout".into()))
 }
 
-/// The series and issue number of the book with original `digest`, as its ComicInfo.xml gives them (`nextIssue`'s
-/// `layoutOf`): `None` without an original, for a book that isn't a comic or a PDF, or for one with no series.
 pub(in crate::api) async fn comic_issue(
     api: &Arc<Api>,
     digest: &str,
@@ -273,7 +238,6 @@ pub(in crate::api) async fn comic_issue(
     }
 }
 
-/// Draws page `page` (from 1) `width` pixels wide into `target`, through a temporary file beside it.
 fn draw(api: &Api, digest: &str, layout: &Layout, page: usize, width: u32, target: &Path) -> Result<Vec<u8>, Unread> {
     let helper = helper(api)?;
     let original = api.prepare.dirs.original(digest);
@@ -296,7 +260,6 @@ fn draw(api: &Api, digest: &str, layout: &Layout, page: usize, width: u32, targe
     std::fs::read(target).map_err(|e| Unread::Internal(e.to_string()))
 }
 
-/// Page `page` drawn `width` wide, from its file or drawn now: whether it was drawn now, and its bytes.
 pub(in crate::api) async fn page(
     api: &Arc<Api>,
     digest: &str,
@@ -318,7 +281,6 @@ pub(in crate::api) async fn page(
     .await?
 }
 
-/// The words on page `page` (from 1), found a chapter at a time and kept (`pdfWords`).
 pub(in crate::api) async fn words(api: &Arc<Api>, digest: &str, page: usize) -> Result<String, Unread> {
     let dir = api.prepare.dirs.pages(digest);
     let read = move |dir: &Path| {
@@ -348,8 +310,6 @@ pub(in crate::api) async fn words(api: &Arc<Api>, digest: &str, page: usize) -> 
     .await?
 }
 
-/// A page drawn on demand: the rest are queued, once a day at most, so a job the owner cancelled isn't started again
-/// by the next page turn.
 pub(in crate::api) async fn queue_rest(
     api: &Arc<Api>,
     principal: &str,
@@ -397,7 +357,6 @@ pub(in crate::api) async fn queue_rest(
     }
 }
 
-/// Starts the `pdf_pages` runner once the queue has started: one job at a time, in a single lane.
 pub(in crate::api) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
@@ -429,7 +388,6 @@ pub(in crate::api) fn spawn(api: &Arc<Api>) {
     });
 }
 
-/// Why a pages job ended without finishing.
 enum Ended {
     Failed(&'static str),
     Superseded,
@@ -458,7 +416,6 @@ async fn launch(api: &Arc<Api>, run: &Run) {
     }
 }
 
-/// Reports progress; a run the owner paused or cancelled stops here.
 async fn report(api: &Arc<Api>, run: &Run, done: usize, total: usize, checkpoint: Option<String>) -> Result<(), Ended> {
     let run = run.clone();
     let count = |n: usize| i64::try_from(n).unwrap_or(i64::MAX);
@@ -480,7 +437,6 @@ async fn report(api: &Arc<Api>, run: &Run, done: usize, total: usize, checkpoint
     if kept { Ok(()) } else { Err(Ended::Superseded) }
 }
 
-/// The job: every page of the book at the subject's width, those already drawn skipped.
 async fn draw_all(api: &Arc<Api>, run: &Run) -> Result<(), Ended> {
     let (digest, width) = run.subject.split_once('/').unwrap_or((&run.subject, ""));
     let width = width
@@ -497,7 +453,6 @@ async fn draw_all(api: &Arc<Api>, run: &Run) -> Result<(), Ended> {
     }
     let layout = match layout(api, &digest).await {
         Ok(layout) => layout,
-        // Not a book read page by page: it has none to draw.
         Err(Unread::Reader("not_a_pdf")) => return Ok(()),
         Err(_) => return Err(Ended::Failed("unexpected_error")),
     };

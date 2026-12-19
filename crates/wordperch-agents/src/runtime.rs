@@ -1,11 +1,3 @@
-//! The one way WordPerch starts an agent program (#154). Every container passes
-//! [`sandbox::check`] before it exists and [`sandbox::verify`] after the engine creates it, or it is removed
-//! unstarted. Without a usable engine nothing starts: there is no host-process fallback.
-//!
-//! Each reader has a volume of their own per provider, named from a keyed digest of the reader so the engine's lists
-//! never show who it belongs to. A networked agent sits on an internal network whose only way out is the egress
-//! proxy. Images are local: the runtime never pulls one.
-
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -41,11 +33,8 @@ static LABEL_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z0-9.-]{1,
 #[allow(clippy::expect_used, reason = "fixed patterns")]
 static LABEL_VALUE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[A-Za-z0-9._-]{1,80}$").expect("pattern"));
 
-/// The name of the file in the state folder whose key names readers' volumes.
 pub const VOLUME_KEY: &str = "agent-volume.key";
 
-/// The key that names readers' volumes, kept so a restart finds the same volumes:
-/// 32 random bytes, created once, owner-only. A link or a file of another size is refused.
 pub fn volume_key(state: &Path) -> Result<Vec<u8>, Error> {
     use std::os::unix::fs::OpenOptionsExt as _;
     let file = state.join(VOLUME_KEY);
@@ -87,7 +76,6 @@ fn check_reference(reference: &str) -> Result<(), Refused> {
     }
 }
 
-/// The name of `reader`'s volume for `provider` under `key`: stable for one key, and reveals nothing of the reader.
 pub fn volume_name(key: &[u8], provider: &str, reader: &str) -> Result<String, Refused> {
     check_provider(provider)?;
     let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(key)
@@ -120,7 +108,6 @@ fn labels_of(value: Option<&Value>) -> BTreeMap<String, String> {
     })
 }
 
-/// The agent runtime over one engine status. `Clone` shares the engine connection.
 #[derive(Clone)]
 pub struct AgentRuntime {
     status: EngineStatus,
@@ -134,7 +121,6 @@ impl std::fmt::Debug for AgentRuntime {
 }
 
 impl AgentRuntime {
-    /// `volume_key` is the server's own secret for volume names; keep it stable or readers lose their sign-ins.
     pub fn new(status: EngineStatus, volume_key: &[u8]) -> Result<Self, Refused> {
         if volume_key.len() < 16 {
             return Err(Refused::new("the volume key needs at least 16 bytes"));
@@ -145,7 +131,6 @@ impl AgentRuntime {
         })
     }
 
-    /// The engine to use, or the reason nothing can start.
     pub fn ready(&self) -> Result<(&EngineFacts, &Engine), Error> {
         match &self.status {
             EngineStatus::Ready { facts, engine, .. } => Ok((facts, engine)),
@@ -161,7 +146,6 @@ impl AgentRuntime {
         Ok(self.ready()?.0.kind)
     }
 
-    /// The local image id for `reference`. A missing image is refused; nothing is downloaded.
     pub async fn image(&self, reference: &str) -> Result<String, Error> {
         check_reference(reference)?;
         let reply = self
@@ -175,20 +159,16 @@ impl AgentRuntime {
         Ok(image_id(&id))
     }
 
-    /// The labels of a local image, for checking what it was built from.
     pub async fn labels(&self, image: &str) -> Result<BTreeMap<String, String>, Error> {
         check_reference(image)?;
         let found = self.api()?.json("GET", &format!("/images/{image}/json"), None).await?;
         Ok(labels_of(found.get("Config").and_then(|c| c.get("Labels"))))
     }
 
-    /// The name of `reader`'s volume for `provider`.
     pub fn volume_name(&self, provider: &str, reader: &str) -> Result<String, Refused> {
         volume_name(&self.key, provider, reader)
     }
 
-    /// `reader`'s volume for `provider`, created and given to the agent's user on first use. `image` is a local
-    /// image id whose `/bin/sh` runs only the fixed ownership step.
     pub async fn volume(&self, provider: &str, reader: &str, image: &str) -> Result<String, Error> {
         let name = self.volume_name(provider, reader)?;
         let api = self.api()?;
@@ -219,7 +199,6 @@ impl AgentRuntime {
         prepared
     }
 
-    /// Whether `reader` has a volume for `provider`.
     pub async fn has_volume(&self, provider: &str, reader: &str) -> Result<bool, Error> {
         let name = self.volume_name(provider, reader)?;
         let reply = self
@@ -229,8 +208,6 @@ impl AgentRuntime {
         Ok(reply.status == 200)
     }
 
-    /// Creates `reader`'s volume for `provider` holding `archive`, unpacked inside the sandbox by the agent's own
-    /// user (`image` has `/bin/tar`). An existing volume is never overwritten.
     pub async fn import_volume(
         &self,
         provider: &str,
@@ -274,8 +251,6 @@ impl AgentRuntime {
         )))
     }
 
-    /// Reads the regular file at `path` (relative to the volume) from `reader`'s volume for `provider`, or `None`
-    /// when there is none. Nothing runs: the archive API reads it through a created, never-started container.
     pub async fn read_file(
         &self,
         provider: &str,
@@ -326,8 +301,6 @@ impl AgentRuntime {
         Ok(Some(file.bytes))
     }
 
-    /// Builds a local image from `files` alone (`FROM scratch`, or a pinned base already on the engine), so nothing
-    /// is downloaded. Files keep their modes and belong to root; the image runs as `user`. Returns the image id.
     pub async fn build_image(
         &self,
         tag: &str,
@@ -388,7 +361,6 @@ impl AgentRuntime {
         self.image(tag).await
     }
 
-    /// Local images carrying `label` with `value`, as their ids.
     pub async fn images(&self, label: &str, value: &str) -> Result<Vec<String>, Error> {
         if !LABEL_NAME.is_match(label) || !LABEL_VALUE.is_match(value) {
             return Err(Error::refused("sandbox: not a label"));
@@ -407,7 +379,6 @@ impl AgentRuntime {
             .collect())
     }
 
-    /// Removes a local image WordPerch built. False when a container still uses it. Never forced.
     pub async fn remove_image(&self, image: &str) -> Result<bool, Error> {
         check_reference(image)?;
         if self.labels(image).await?.get(LABEL).map(String::as_str) != Some("image") {
@@ -420,8 +391,6 @@ impl AgentRuntime {
         Ok(reply.status != 409)
     }
 
-    /// Copies `archive` into a running agent container's `/work`, for files a task may read (#157). Podman only:
-    /// Docker refuses any copy into a container whose root filesystem is read-only.
     pub async fn stage(&self, container: &str, archive: Vec<u8>) -> Result<(), Error> {
         if self.kind()? != EngineKind::Podman {
             return Err(Error::refused(
@@ -435,7 +404,6 @@ impl AgentRuntime {
         self.api()?.tar("PUT", &path, archive, &[200]).await.map(|_| ())
     }
 
-    /// Joins a running container to `network`.
     pub async fn connect(&self, network: &str, container: &str) -> Result<(), Error> {
         let body = json!({"Container": container});
         let path = format!("/networks/{network}/connect");
@@ -445,7 +413,6 @@ impl AgentRuntime {
             .map(|_| ())
     }
 
-    /// Every network the container is attached to, with its address there.
     pub async fn addresses(&self, container: &str) -> Result<BTreeMap<String, String>, Error> {
         let found = self
             .api()?
@@ -462,7 +429,6 @@ impl AgentRuntime {
             .collect())
     }
 
-    /// Removes `reader`'s volume for `provider`, with any sign-in it holds.
     pub async fn remove_volume(&self, provider: &str, reader: &str) -> Result<(), Error> {
         let name = self.volume_name(provider, reader)?;
         self.api()?
@@ -471,12 +437,10 @@ impl AgentRuntime {
             .map(|_| ())
     }
 
-    /// The internal network for `provider`'s agents: no route out except through the egress proxy.
     pub async fn internal_network(&self, provider: &str) -> Result<String, Error> {
         self.network(provider, true).await
     }
 
-    /// The network the egress proxy uses to reach the internet. Agents never join it.
     pub async fn egress_network(&self, provider: &str) -> Result<String, Error> {
         self.network(provider, false).await
     }
@@ -487,7 +451,6 @@ impl AgentRuntime {
         let api = self.api()?;
         let existing = api.call("GET", &format!("/networks/{name}"), None, &[200, 404]).await?;
         if existing.status == 200 {
-            // The flag is read as text, and only `true`/`false` is accepted.
             let flag = match existing.json()?.get("Internal") {
                 Some(Value::Bool(b)) => Some(*b),
                 Some(Value::String(s)) if s == "true" || s == "false" => Some(s == "true"),
@@ -506,7 +469,6 @@ impl AgentRuntime {
         Ok(name)
     }
 
-    /// Starts `run` attached to its standard streams. The process removes the container when it ends.
     pub async fn start(&self, run: &Run) -> Result<ContainerProcess, Error> {
         let id = self.create(run).await?;
         let started = async {
@@ -525,7 +487,6 @@ impl AgentRuntime {
         }
     }
 
-    /// Runs a container without attaching and returns its exit code. Used for preparation.
     async fn run_to_end(&self, run: &Run, limit: Duration) -> Result<i64, Error> {
         let id = self.create(run).await?;
         let ran = async {
@@ -545,7 +506,6 @@ impl AgentRuntime {
         code
     }
 
-    /// Creates `run`'s container after the gate, then reads it back; any difference removes it unstarted.
     pub async fn create(&self, run: &Run) -> Result<String, Error> {
         check_provider(&run.provider)?;
         let kind = self.kind()?;
@@ -597,7 +557,6 @@ impl AgentRuntime {
         }
     }
 
-    /// How many `role` containers of `provider` the engine holds, running or not.
     pub async fn count(&self, provider: &str, role: Role) -> Result<usize, Error> {
         check_provider(provider)?;
         let name = role.name();
@@ -620,10 +579,6 @@ impl AgentRuntime {
             .count())
     }
 
-    /// Removes containers WordPerch left behind, for example after the server stopped mid-run.
-    ///
-    /// Call at startup only, and only when no other server could be running agents on this engine. The server calls
-    /// it through [`crate::host::AgentHost::system_swept`] before it listens (S9).
     pub async fn sweep(&self) -> Result<usize, Error> {
         let filter = encode(&format!("{{\"label\":[\"{LABEL}\"]}}"));
         let found = self

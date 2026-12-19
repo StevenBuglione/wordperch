@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
+
 import '../data/bookmarks.dart';
 import '../data/notes.dart';
 import '../domain/print_layout.dart';
@@ -80,7 +82,7 @@ class PrintController extends ChangeNotifier {
       return await reader.save();
     } catch (_) {
       return false;
-    } // The reader retries and offers conflict resolution on close.
+    }
   }
 
   Future<void> finish() async {
@@ -93,9 +95,7 @@ class PrintController extends ChangeNotifier {
     if (!await _save() || _disposed || !end) return;
     try {
       await reader.journal.progress.complete(layout.pages.last.href, 'page');
-    } catch (_) {
-      /* Completion is best effort, independent of the saved place. */
-    }
+    } catch (_) {}
   }
 
   Future<void> toggleMark() async {
@@ -120,9 +120,7 @@ class PrintController extends ChangeNotifier {
         for (final note in [...saved, ...highlights]) note.id: note,
       }.values.toList();
       notifyListeners();
-    } catch (_) {
-      /* An unavailable annotation list must not block page images. */
-    }
+    } catch (_) {}
   }
 
   Future<void> highlight(int index, ReadRange range) async {

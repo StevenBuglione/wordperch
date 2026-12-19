@@ -1,8 +1,6 @@
 import 'api.dart';
 import 'api/calls.g.dart';
 
-/// The release scripts inject the same values as the server and native hosts.
-/// A direct developer run without a build number cannot claim to be current.
 const appVersion = String.fromEnvironment(
   'WORDPERCH_VERSION',
   defaultValue: 'dev',

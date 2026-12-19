@@ -1,12 +1,3 @@
-//! The checks every model call passes before anything leaves the server, and its receipt: one AI task per call, a
-//! receipt written at the dispatch boundary after the reader's limits, consent and spend bound are checked in the same
-//! transaction, and settled by how the call went.
-//!
-//! Only a reader's own account route is gated here ([`Choice`]); this server runs no models of its own. A [`Provider`]
-//! runs the call. It calls [`Receipt::sending`] at the moment it would send, which is where the gate checks and
-//! records; nothing is recorded for a call that never got that far. [`scripted`] is a provider that sends nothing, for
-//! tests.
-
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -26,80 +17,57 @@ pub const DAY: i64 = 86_400;
 pub const MONTH: i64 = 30 * DAY;
 const RETENTION: i64 = MONTH;
 pub const CURRENCY: &str = "USD";
-/// `ReaderOpenCode.FREE_TERMS_REQUIRED`.
 pub const FREE_TERMS_REQUIRED: &str = "openrouter_free_consent_required";
-/// `ReaderOpenCode.SPEND_LIMITS_REQUIRED`.
 pub const SPEND_LIMITS_REQUIRED: &str = "openrouter_spend_limits_required";
 const CHARGES: [&str; 5] = ["none", "allowance", "estimate", "confirmed", "unknown"];
 
-/// The providers that send text off the server on the reader's own key, and whether each is metered.
 const KNOWN: [(&str, bool); 2] = [("openrouter", true), ("openai", false)];
 
 fn metered(provider: &str) -> Option<bool> {
     KNOWN.iter().find(|(p, _)| *p == provider).map(|(_, m)| *m)
 }
 
-/// A reader's own account route (`AccountRoute`), as the gate needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Route {
-    /// The provider's id: `openrouter`, `claude`, `codex`. Its receipts' destination and provider.
     pub id: String,
-    /// What a call costs if it runs: `none`, `allowance` or `unknown` until the provider reports usage.
     pub charge: String,
-    /// Whether the reader pays for a call (a comparison then needs their confirmation).
     pub paid: bool,
-    /// Readers' OpenCode route: Free models only, and its own missing step named.
     pub free_terms: bool,
-    /// How Activity shows who answers.
     pub provider: TaskProvider,
-    /// Who it sends to, for "sent to …" (`declaration.recipient`).
     pub recipient: String,
 }
 
-/// `LocalChoice` for an account: the route, the model the reader picked (#241), and the revisions of their settings
-/// and the book's privacy the choice was made under.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {
     pub route: Route,
     pub model: String,
     pub preferences: i64,
     pub book: i64,
-    /// The capability's task: `ask`, `explain`, …
     pub task: String,
 }
 
-/// A comparison's ticket: whether its cost needs the reader's confirmation, and whether they gave it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ticket {
     pub needs_confirmation: bool,
     pub confirmed: bool,
 }
 
-/// One call through the gate.
 #[derive(Debug, Clone)]
 pub struct Call {
     pub reader: String,
     pub book: String,
     pub task: String,
     pub choice: Choice,
-    /// The operation id: the task's id and the receipt's. A fresh one when `None`.
     pub operation: Option<String>,
-    /// What Activity calls it: the question, the word or the person.
     pub title: Option<String>,
-    /// The receipt this call is compared with, and its ticket.
     pub compares: Option<(String, Ticket)>,
-    /// The study ticket the call runs for (`ticket`). Its receipt then stays open past the call, whatever happens: the
-    /// ticket settles it when its page is kept (`completed`, or `sources` when none of the set was accepted) or when
-    /// its run fails. The ticket is marked sent as the receipt is written.
     pub study: Option<Arc<crate::study::operations::Ticket>>,
 }
 
-/// What a provider reports a call cost (`ReportedUsage`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Usage {
     pub input_units: Option<i64>,
     pub output_units: Option<i64>,
-    /// In millionths of the currency.
     pub cost: Option<i64>,
     pub currency: Option<String>,
     pub estimated: bool,
@@ -107,52 +75,35 @@ pub struct Usage {
     pub model: Option<String>,
 }
 
-/// How a provider's call ended, for its receipt (`TaskReceipt.Outcome`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
-    /// Answered, with what it cost; the receipt stays open until the answer is published.
     Finished(Usage),
-    /// The provider ran it and it failed.
     Rejected(Usage),
-    /// Cancelled or unclear, billed as the provider's own record says.
     Reconciled(Usage),
-    /// The provider said it didn't run it.
     Refused,
-    /// Nothing was sent.
     Unsent,
-    /// Nobody knows whether it ran.
     Unknown,
 }
 
-/// What a request sends, as the task records it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub passages: i32,
-    /// The model it asks for.
     pub model: String,
 }
 
-/// The receipt a provider holds while it runs a call (`TaskReceipt`).
 pub trait Receipt: Send + Sync {
-    /// Checks and records the call, at the moment it would be sent. Fails when it may not be.
     fn sending(&self) -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>>;
-    /// The reader's spend bound reserved for this call, in millionths, once [`Receipt::sending`] passed.
     fn ceiling(&self) -> Option<i64>;
-    /// The provider's own id for the request, kept as soon as it is known.
     fn reference(&self, id: &str);
-    /// How the call ended.
     fn settle(&self, outcome: Outcome);
-    /// The task the call runs as: its text, reasoning and tool calls stream onto it.
     fn task(&self) -> &Arc<Handle>;
 }
 
-/// The text a provider answered with.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Reply {
     pub text: String,
 }
 
-/// A reader's AI account's runner: sends `request` once the receipt allows it.
 pub trait Provider: Send + Sync {
     fn run<'a>(
         &'a self,
@@ -162,7 +113,6 @@ pub trait Provider: Send + Sync {
     ) -> Pin<Box<dyn Future<Output = Result<Reply>> + Send + 'a>>;
 }
 
-/// The request limit that stops every request now.
 fn stopped_by(db: &Connection, reader: &str, now: i64) -> Result<Option<&'static str>> {
     let limits = wordperch_accounts::permissions::read(db, reader)?;
     let (day, month): (i64, i64) = db.query_row(
@@ -180,7 +130,6 @@ fn stopped_by(db: &Connection, reader: &str, now: i64) -> Result<Option<&'static
     })
 }
 
-/// What the reader's calls through `provider` since `since` cost or may cost.
 pub fn spent(db: &Connection, reader: &str, provider: &str, since: i64) -> Result<i64> {
     Ok(db.query_row(
         "SELECT COALESCE(SUM(CASE
@@ -193,7 +142,6 @@ pub fn spent(db: &Connection, reader: &str, provider: &str, since: i64) -> Resul
     )?)
 }
 
-/// What the call a comparison compares with cost, or may cost.
 fn first(db: &Connection, reader: &str, id: &str) -> Result<i64> {
     Ok(db
         .query_row(
@@ -207,8 +155,6 @@ fn first(db: &Connection, reader: &str, id: &str) -> Result<i64> {
         .unwrap_or(0))
 }
 
-/// The reader's consent to `provider`, and for a metered one their per-call bound, reserved against their daily bound.
-/// The reserved ceiling, or `None` for an unmetered provider.
 pub fn reserve(
     db: &Connection,
     reader: &str,
@@ -242,13 +188,10 @@ pub fn reserve(
     Ok(Some(ceiling))
 }
 
-/// Whether requests through `provider` need the reader's consent.
 pub fn consent_required(provider: &str) -> bool {
     metered(provider).is_some()
 }
 
-/// What a comparison of `compares` on `provider` may cost the reader, priced before anything is sent: the ceiling
-/// [`reserve`] would hold, and the average reported cost of their recent `task` requests there.
 pub fn quote(
     db: &Connection,
     reader: &str,
@@ -279,7 +222,6 @@ pub fn quote(
     })
 }
 
-/// The book's privacy revision, and whether it is private from AI.
 pub fn privacy(db: &Connection, reader: &str, book: &str) -> Result<(i64, bool)> {
     Ok(db
         .query_row(
@@ -291,8 +233,6 @@ pub fn privacy(db: &Connection, reader: &str, book: &str) -> Result<(i64, bool)>
         .unwrap_or((0, false)))
 }
 
-/// The check for an account: the settings and the book's privacy as they were when the choice was made, and the book
-/// not private.
 pub fn check(db: &Connection, reader: &str, book: &str, choice: &Choice) -> Result<()> {
     let (revision, private) = privacy(db, reader, book)?;
     if preferences::read(db, reader)?.revision != choice.preferences || revision != choice.book || private {
@@ -301,7 +241,6 @@ pub fn check(db: &Connection, reader: &str, book: &str, choice: &Choice) -> Resu
     Ok(())
 }
 
-/// What [`record`] writes.
 #[derive(Debug, Clone)]
 pub struct Record<'a> {
     pub reader: &'a str,
@@ -316,8 +255,6 @@ pub struct Record<'a> {
     pub free_terms: bool,
 }
 
-/// The receipt, just before the call is sent, after the reader's request limits, their consent and their spend bound.
-/// Returns the reserved ceiling.
 pub fn record(db: &Connection, r: &Record<'_>, now: i64) -> Result<Option<i64>> {
     if !CHARGES.contains(&r.charge) {
         return Err(Error::Internal("Failed requirement."));
@@ -365,15 +302,8 @@ pub fn record(db: &Connection, r: &Record<'_>, now: i64) -> Result<Option<i64>> 
     Ok(ceiling)
 }
 
-/// How long a started request may go without its provider's answer before the sweep marks it `unknown`.
 const ABANDONED: i64 = 15 * 60;
 
-/// From the minute sweep: expired voice-bookmark turns go (the lab is retired, but a database may still hold them), a
-/// request still open after 15 minutes ends `unknown` (a charge `unknown` unless it had none), and ended receipts older
-/// than the retention window go.
-///
-/// # Errors
-/// The database's.
 pub fn expire_receipts(db: &Connection, now: i64) -> Result<()> {
     db.execute("DELETE FROM voice_bookmark_turn WHERE expires_at<=?", [now])?;
     db.execute(
@@ -391,7 +321,6 @@ pub fn expire_receipts(db: &Connection, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// Records the provider's reference for a receipt, cut to 200 characters, once.
 pub fn reference(db: &Connection, reader: &str, id: &str, reference: &str) -> Result<()> {
     db.execute(
         "UPDATE ai_operation SET reference=? WHERE principal_id=? AND id=? AND reference IS NULL",
@@ -400,7 +329,6 @@ pub fn reference(db: &Connection, reader: &str, id: &str, reference: &str) -> Re
     Ok(())
 }
 
-/// Records what the provider reported; `state` and `now` end the receipt, `None` leaves it open.
 pub fn report(db: &Connection, reader: &str, id: &str, end: Option<(&str, i64)>, usage: &Usage) -> Result<bool> {
     let row: Option<(String, String)> = db
         .query_row(
@@ -441,7 +369,6 @@ pub fn report(db: &Connection, reader: &str, id: &str, end: Option<(&str, i64)>,
     Ok(changed == 1)
 }
 
-/// Removes the receipt of a call stopped before anything was sent.
 pub fn withdraw(db: &Connection, reader: &str, id: &str) -> Result<bool> {
     Ok(db.execute(
         "DELETE FROM ai_operation WHERE principal_id=? AND id=? AND finished_at IS NULL",
@@ -449,7 +376,6 @@ pub fn withdraw(db: &Connection, reader: &str, id: &str) -> Result<bool> {
     )? == 1)
 }
 
-/// Ends the receipt of a call the provider said it did not run.
 pub fn refuse(db: &Connection, reader: &str, id: &str, now: i64) -> Result<bool> {
     Ok(db.execute(
         "UPDATE ai_operation SET state='refused',charge='none',finished_at=? WHERE principal_id=? AND id=? AND finished_at IS NULL",
@@ -457,7 +383,6 @@ pub fn refuse(db: &Connection, reader: &str, id: &str, now: i64) -> Result<bool>
     )? == 1)
 }
 
-/// Ends the receipt in `state`.
 pub fn settle(db: &Connection, reader: &str, id: &str, state: &str, now: i64) -> Result<bool> {
     Ok(db.execute(
         "UPDATE ai_operation SET state=?,finished_at=?,charge=CASE WHEN charge='none' THEN 'none' WHEN ?='unknown' THEN 'unknown' ELSE charge END
@@ -466,7 +391,6 @@ pub fn settle(db: &Connection, reader: &str, id: &str, state: &str, now: i64) ->
     )? == 1)
 }
 
-/// The receipt's state for a call that failed with `reason` (`dispatchLocal`'s `catch`).
 pub fn failed_state(reason: &str, stopped: bool) -> &'static str {
     if stopped {
         return "cancelled";
@@ -482,7 +406,6 @@ pub fn failed_state(reason: &str, stopped: bool) -> &'static str {
     }
 }
 
-/// The task kind a call for `task` runs as.
 pub fn kind(task: &str, compares: bool) -> TaskKind {
     if compares {
         return TaskKind::Compare;
@@ -500,7 +423,6 @@ pub fn kind(task: &str, compares: bool) -> TaskKind {
     }
 }
 
-/// What Activity calls a kind of task with no title of its own.
 pub const fn title(kind: TaskKind) -> &'static str {
     match kind {
         TaskKind::Ask => "Question",
@@ -519,20 +441,15 @@ pub const fn title(kind: TaskKind) -> &'static str {
     }
 }
 
-/// The checks the gate makes with the reader's library before it records a call (`authorize`'s `withBook` and
-/// `evidence`): may the reader still open the book, and is what the call was built from still so. The book's title,
-/// for the task.
 pub trait Library: Send + Sync {
     fn book_title<'a>(
         &'a self,
         reader: &'a str,
         book: &'a str,
     ) -> Pin<Box<dyn Future<Output = Result<String>> + Send + 'a>>;
-    /// Runs in the receipt's transaction, before it is written.
     fn evidence(&self, db: &Connection) -> Result<()>;
 }
 
-/// The receipt of one call.
 struct Gate<'a> {
     tasks: &'a Arc<Tasks>,
     library: &'a dyn Library,
@@ -540,7 +457,6 @@ struct Gate<'a> {
     operation: String,
     handle: Arc<Handle>,
     request: Request,
-    /// Whether sending passed, and the ceiling it reserved.
     reserved: Mutex<(bool, Option<i64>)>,
 }
 
@@ -549,7 +465,6 @@ impl Gate<'_> {
         self.reserved.lock().unwrap_or_else(PoisonError::into_inner).0
     }
 
-    /// `authorize`: the book, the choice and the evidence, the comparison's confirmation, then the receipt.
     async fn authorize(&self) -> Result<()> {
         let call = self.call;
         let title = self.library.book_title(&call.reader, &call.book).await?;
@@ -636,9 +551,6 @@ impl Receipt for Gate<'_> {
     }
 }
 
-/// `runLocal` for a reader's account: one model call as one AI task (or within the task `current` runs), through
-/// the gate, settled by how it went. `runs` is whether this process runs models (`intelligence-runs`); when it
-/// doesn't, the call is refused with the provider's own `*_unavailable` before anything starts.
 pub async fn run_local(
     tasks: &Arc<Tasks>,
     current: Option<&Arc<Handle>>,
@@ -667,8 +579,6 @@ pub async fn run_local(
     run_with(&gated, &call, request, &plain).await
 }
 
-/// Where a call runs: the task store, the task the caller already runs if any (or else the conversation a task of
-/// its own joins), the reader's library and whether this process runs models.
 #[derive(Clone, Copy)]
 pub struct Gated<'a> {
     pub tasks: &'a Arc<Tasks>,
@@ -686,8 +596,6 @@ impl std::fmt::Debug for Gated<'_> {
     }
 }
 
-/// A reader's own account as a call runs it: one task with the reader's account, `receipt` written just before it is
-/// sent and settled however it ends.
 pub trait Account: Send + Sync {
     fn run<'a>(
         &'a self,
@@ -697,8 +605,6 @@ pub trait Account: Send + Sync {
     ) -> Pin<Box<dyn Future<Output = Result<TaskResult>> + Send + 'a>>;
 }
 
-/// [`run_local`] for one of the plugin API's tasks (`TaskRequest` in, `TaskResult` out), on the reader's `account`.
-/// With `stream`, the answer's words and reasoning stream onto the task as they arrive (a conversation's prose).
 pub async fn run_task(
     gated: &Gated<'_>,
     account: &dyn Account,
@@ -719,12 +625,10 @@ pub async fn run_task(
     run_with(gated, &call, counted, &tasked).await
 }
 
-/// What a call sends once its receipt is open.
 trait Sender<T>: Sync {
     fn send<'a>(&'a self, receipt: &'a dyn Receipt) -> Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 }
 
-/// A [`Provider`]'s text call.
 struct Plain<'a> {
     provider: &'a dyn Provider,
     reader: &'a str,
@@ -737,7 +641,6 @@ impl Sender<Reply> for Plain<'_> {
     }
 }
 
-/// An [`Account`]'s task.
 struct Tasked<'a> {
     account: &'a dyn Account,
     reader: &'a str,
@@ -757,7 +660,6 @@ impl Sender<TaskResult> for Tasked<'_> {
     }
 }
 
-/// `runLocal`: the call as a task of its own or within `current`, then settled.
 async fn run_with<T: Send>(gated: &Gated<'_>, call: &Call, request: Request, sender: &dyn Sender<T>) -> Result<T> {
     let tasks = gated.tasks;
     if !gated.runs {
@@ -791,7 +693,6 @@ async fn run_with<T: Send>(gated: &Gated<'_>, call: &Call, request: Request, sen
         })
         .await;
     if call.study.is_none() && matches!(result, Err(Error::Failure(STOPPED))) {
-        // Stop ended the call where it was: a receipt still open is settled as cancelled.
         let now = wordperch_accounts::now();
         let _ = tasks
             .store()
@@ -800,7 +701,6 @@ async fn run_with<T: Send>(gated: &Gated<'_>, call: &Call, request: Request, sen
     result
 }
 
-/// `dispatchLocal`: the provider's run, and the receipt settled by how it went.
 async fn dispatch<T>(
     gated: &Gated<'_>,
     call: &Call,
@@ -835,7 +735,6 @@ async fn dispatch<T>(
         Err(Error::Failure(reason)) => Some(failed_state(reason, gate.handle.stopped())),
         Err(_) => Some("failed"),
     };
-    // A study ticket's receipt is the ticket's to settle (the gate leaves it to the ticket).
     let settles = gate.started() && call.study.is_none();
     if let Some(state) = state.filter(|_| settles) {
         let now = wordperch_accounts::now();
@@ -852,7 +751,6 @@ async fn dispatch<T>(
     checked
 }
 
-/// The code a model call is refused with where models don't run.
 pub fn run_refusal(account: Option<&str>) -> &'static str {
     match account {
         None => "local_provider_unavailable",

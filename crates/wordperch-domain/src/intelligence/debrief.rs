@@ -1,6 +1,3 @@
-//! The end of a chapter: who was met for the first time, the passage where the most
-//! of them are together, and the reader's own notes, all from what they've read. Nothing is written by a model.
-
 use std::collections::HashMap;
 
 use serde::Serialize;
@@ -11,7 +8,6 @@ use super::text::{index_of, int, string, take, trim, trim_end};
 use super::xray::tally;
 use crate::utf16;
 
-/// `DebriefMoment`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DebriefMoment {
@@ -24,7 +20,6 @@ pub struct DebriefMoment {
     pub names: Vec<String>,
 }
 
-/// `ChapterDebrief`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChapterDebrief {
@@ -37,7 +32,6 @@ pub struct ChapterDebrief {
 const STOPS: [u16; 4] = [b'.' as u16, b'!' as u16, b'?' as u16, b'\n' as u16];
 const ELLIPSIS: u16 = 0x2026;
 
-/// `sentenceAround`: the sentence holding `at`, trimmed of spaces and then of quotation marks.
 pub fn sentence_around(text: &[u16], at: usize) -> Vec<u16> {
     let from = at.saturating_sub(1).min(text.len().saturating_sub(1));
     let before = if text.is_empty() {
@@ -68,7 +62,6 @@ pub fn sentence_around(text: &[u16], at: usize) -> Vec<u16> {
     line.to_vec()
 }
 
-/// A quote of at most `limit` units around `at` in `p`, with where it sits in the section.
 pub(crate) fn quoted(p: &Passage, at: usize, limit: usize) -> (Vec<u16>, i32, i32) {
     let whole = sentence_around(&p.text, at);
     let line = if whole.len() <= limit {
@@ -108,7 +101,6 @@ fn empty(chapter: i32) -> ChapterDebrief {
     }
 }
 
-/// `chapterDebrief`: empty past the reader's place.
 pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
     let Some(up_to) = scope.up_to else {
         return empty(chapter);
@@ -179,7 +171,6 @@ pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
     }
 }
 
-/// The passage in the chapter with the most names together, the first such when several tie.
 fn together(scope: &Scope, hits: &[&Hit], here: &dyn Fn(&Hit) -> bool) -> Option<DebriefMoment> {
     let mut passages: Vec<(usize, Vec<&str>)> = Vec::new();
     for h in hits.iter().filter(|h| here(h)) {

@@ -1,9 +1,6 @@
-//! The parser never panics and always reads a program the same way.
-
 use proptest::prelude::*;
 use wordperch_openui::{answer, parse, tree};
 
-/// Pieces of programs, so that generated text looks like the language often enough to get past the lexer.
 const PIECES: &[&str] = &[
     "root",
     " = ",

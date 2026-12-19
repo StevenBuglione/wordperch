@@ -1,7 +1,10 @@
 import '../i18n/language.dart';
 import '../../data/task_feed.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../data/conversations.dart';
 import '../../domain/chat_history.dart';
@@ -93,9 +96,7 @@ class _ChatsState extends State<Chats> {
           jobs = widget.feed?.connected == true
               ? widget.feed!.state.tasks
               : await widget.remote.tasks();
-        } catch (_) {
-          /* The server's preview is still usable. */
-        }
+        } catch (_) {}
       }
       if (version != request) return;
       setState(() {

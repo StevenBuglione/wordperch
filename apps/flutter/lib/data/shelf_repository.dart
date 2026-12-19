@@ -6,8 +6,6 @@ import 'catalog.dart';
 import 'decode.dart';
 import 'discovery.dart';
 
-/// WordPerch collections and Kavita reading lists have separate APIs and
-/// identifier formats. A shared display can browse both and order Up next.
 class ShelfRepository {
   const ShelfRepository(this.api);
   final Api api;
@@ -95,9 +93,8 @@ class ShelfRepository {
     ).where((s) => s['home'] == true).take(8)) {
       final id = row['id'] as String;
       try {
-        final page = await Catalog(
-          api,
-        ).page(shelf: id, sort: 'shelf', wpm: wpm);
+        final page = await Catalog(api)
+            .page(shelf: id, sort: 'shelf', wpm: wpm);
         if (page.books.isNotEmpty) {
           result[id] = (
             builtIn: null,
@@ -106,9 +103,7 @@ class ShelfRepository {
             reason: null,
           );
         }
-      } on ApiFailure {
-        /* An unavailable shelf cannot block Home. */
-      }
+      } on ApiFailure catch (_) {}
     }
     return result;
   }
@@ -117,9 +112,8 @@ class ShelfRepository {
     final books = <CatalogBook>[];
     String? cursor;
     do {
-      final next = await Catalog(
-        api,
-      ).page(shelf: id, sort: 'shelf', cursor: cursor, wpm: wpm);
+      final next = await Catalog(api)
+          .page(shelf: id, sort: 'shelf', cursor: cursor, wpm: wpm);
       books.addAll(next.books);
       if (next.cursor == cursor || next.books.isEmpty) break;
       cursor = next.cursor;

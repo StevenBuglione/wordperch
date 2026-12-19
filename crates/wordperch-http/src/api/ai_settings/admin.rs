@@ -1,8 +1,3 @@
-//! The owner's totals per reader (`GET /admin/intelligence/usage`) and server-wide choices (`GET`/`PUT
-//! /admin/settings`).
-//!
-//! A change to readers' OpenCode applies at once: readers' AI routes (S19) read the settings again on every request.
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;
@@ -20,7 +15,6 @@ const READER_COOKIE: &str = "wordperch-reader";
 
 type Answer = (Private, Result<Response, Stop>);
 
-/// `GET /admin/intelligence/usage`: counts and reported costs per reader of the active library, never their own spend.
 pub(super) async fn usage(api: &Arc<Api>, parts: &Parts) -> Answer {
     let answer = async {
         owner(api, parts).await?;
@@ -37,7 +31,6 @@ async fn current(api: &Arc<Api>) -> Result<settings::Body, Stop> {
         .await?)
 }
 
-/// `GET /admin/settings`.
 pub(super) async fn settings(api: &Arc<Api>, parts: &Parts) -> Answer {
     let answer = async {
         owner(api, parts).await?;
@@ -50,8 +43,6 @@ fn conflict(code: &str) -> Stop {
     Stop::Reply(error(StatusCode::CONFLICT, code))
 }
 
-/// The reader session the owner turns ChatGPT through Codex on from (`setup.active?.readerId` on the reader cookie,
-/// a reader's script key in it acting as its reader), or `None` when there is none.
 async fn operator(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop> {
     if !api.serves_library().await {
         return Ok(None);
@@ -63,8 +54,6 @@ async fn operator(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop>
     Ok(grant.ok().map(|g| g.id))
 }
 
-/// `PUT /admin/settings`, in this order: the owner, the change, the environment's fixed OpenRouter route, the
-/// operator's session, the voice's rule, then the values themselves.
 pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> Answer {
     (Private::Before, change_settings(api, call).await)
 }
@@ -101,9 +90,6 @@ async fn change_settings(api: &Arc<Api>, call: &mut Call) -> Result<Response, St
         return Err(Stop::Reply(error(StatusCode::BAD_REQUEST, "invalid_settings")));
     }
     if names_open_code {
-        // Readers' routes are built again from what was just written: a route that can't be built (OpenRouter's own
-        // router named as the free model, a refused address) answers the bare 500 with the exception's message before
-        // the reply is private; the change stays written.
         let after = api.db(|store| store.read(settings::reader_open_code)).await?;
         if let Some(refused) = api.config.ai.open_code_refusal(&after) {
             return Err(Stop::Reply(failure(&Error::Unhandled(refused.to_owned()))));

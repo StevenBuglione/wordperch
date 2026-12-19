@@ -1,15 +1,17 @@
 import 'package:http/http.dart' as http;
+
 import '../data/reader_link.dart';
+
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import '../data/native_session.dart';
 import '../data/api.dart';
 
-/// A person can enter the short host printed on the connect screen. Stored
-/// addresses and cookie origins still require an explicit, validated scheme.
 Uri enteredServer(
   String input, {
   bool allowLoopback = false,
@@ -59,9 +61,6 @@ Uri normalizeServer(
   return server.replace(pathSegments: path);
 }
 
-/// Before choosing a server, perform the same public checks on every device.
-/// No cookie source, account bridge or display session participates. A display
-/// must still use the restricted operation set after pairing.
 Future<String?> setupLink(Uri address, http.Client transport) async {
   final probe = Api(address, client: transport);
   try {
@@ -84,13 +83,11 @@ Future<String?> setupLink(Uri address, http.Client transport) async {
 
 class Vault implements CookieVault {
   Vault();
-  // iOS Keychain items can outlive an uninstall. Scope the lookup to the
-  // current installation's preferences, which are removed with the app.
   late final Future<String> _prefix =
       defaultTargetPlatform == TargetPlatform.iOS
-      ? const MethodChannel(
-          'wordperch/installation',
-        ).invokeMethod<String>('namespace').then((v) => v!)
+      ? const MethodChannel('wordperch/installation')
+            .invokeMethod<String>('namespace')
+            .then((v) => v!)
       : Future.value('');
   static const _storage = FlutterSecureStorage();
   Future<String> _key(String origin) async =>
@@ -116,8 +113,6 @@ class Installations {
   final MethodChannel channel;
   final CookieVault vault;
   final bool allowLoopback;
-  // Only the separately built TV client may reuse the paired local forward.
-  // Never let a stored URL or a phone turn this on.
   final bool householdTv;
   Uri entered(String input, {required bool tv}) => enteredServer(
     input,
@@ -148,8 +143,6 @@ class Installations {
     final raw = state?['cookies'] as String?;
     final transferred = state?['transferred'] == true;
     if (transferred && raw == null) {
-      // A rollback cleared the old cookie jar (sign out / forget server).
-      // Consume the event only after invalidating the protected session.
       if (saved != null && saved.isNotEmpty) {
         await vault.write(_restored(saved, tv).origin, null);
       }
@@ -168,8 +161,6 @@ class Installations {
     if (raw != null && previous != null && previous == address) {
       final validated = validatedCookies(raw, server);
       if (validated != null) {
-        // A newly written legacy jar after rollback supersedes the old
-        // encrypted copy. Never merge sessions from two different readers.
         await vault.write(server.origin, validated);
         if (await vault.read(server.origin) != validated) {
           throw StateError('Session migration could not be verified.');

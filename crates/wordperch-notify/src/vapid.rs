@@ -1,12 +1,3 @@
-//! The server's VAPID key: `server_setting` `push.vapid.public` holds the raw point in
-//! unpadded base64url, `push.vapid.private` the raw scalar sealed with the installation key (associated data
-//! `wordperch.push.vapid`) in padded base64.
-//!
-//! Both halves are read and, when missing, written in one transaction, so two processes making the key at once can't
-//! pair one's public half with the other's private half (S18). A stored pair is used unchanged, so the subscriptions
-//! made with it keep working. A lone half, which only an interrupted write could leave and which signs nothing a push
-//! service accepts, is replaced with a new pair.
-
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use rusqlite::{Connection, OptionalExtension as _};
@@ -22,7 +13,6 @@ fn read(db: &Connection, name: &str) -> rusqlite::Result<Option<String>> {
         .optional()
 }
 
-/// The stored pair, opened, or `None` while it isn't complete.
 pub fn stored(db: &Connection, aead: &Aead) -> Result<Option<VapidKey>> {
     let (Some(public), Some(private)) = (read(db, PUBLIC)?, read(db, PRIVATE)?) else {
         return Ok(None);
@@ -40,7 +30,6 @@ pub fn stored(db: &Connection, aead: &Aead) -> Result<Option<VapidKey>> {
     ))
 }
 
-/// The stored pair, or a new one written in the same transaction `tx` (call it inside `BEGIN IMMEDIATE`).
 pub fn get_or_create(tx: &Connection, aead: &Aead) -> Result<VapidKey> {
     if let Some(key) = stored(tx, aead)? {
         return Ok(key);
@@ -79,7 +68,6 @@ mod tests {
             .query_row("SELECT value FROM server_setting WHERE name=?", [PUBLIC], |r| r.get(0))
             .unwrap();
         assert_eq!(public, webpush::b64(made.public()));
-        // A lone half, which an interrupted write could leave, is replaced by a whole pair.
         db.execute("DELETE FROM server_setting WHERE name=?", [PRIVATE])
             .unwrap();
         let replaced = get_or_create(&db, &aead).unwrap();
@@ -87,7 +75,6 @@ mod tests {
         assert_eq!(stored(&db, &aead).unwrap().unwrap().public(), replaced.public());
     }
 
-    /// A stored pair is used as it is: its public half is what devices subscribed with.
     #[test]
     fn a_stored_pair_is_reused_unchanged() {
         let aead = wordperch_crypto::Keyset::generate().unwrap().aead().unwrap();

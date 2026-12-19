@@ -1,19 +1,12 @@
-//! WordPerch's own checks on top of the parser: answer layouts, study pages and forms.
-
 use std::fmt::Write as _;
 use std::sync::LazyLock;
 
 use crate::catalog::{BLOCKS, EVIDENCE, FORMS, QUIZ_TYPES, STUDY_COMPONENTS, is_field};
 use crate::tree;
 
-/// The longest answer layout read, in UTF-16 units.
 const ANSWER_LIMIT: usize = 160;
-/// The most parts a study page may have.
 const COMPOSE_LIMIT: usize = 46;
 
-/// The blocks of an answer layout a model chose, or nothing when the layout isn't one WordPerch shows: two to four
-/// distinct answer blocks under one `Stack`, a `Summary` and exactly one piece of evidence among them, `Recall`
-/// first if present, `Practice` last and never with `Recall`.
 pub fn answer(source: Option<&str>) -> Vec<String> {
     let Some(source) = source.filter(|s| s.len() <= ANSWER_LIMIT && answer_shape(s)) else {
         return Vec::new();
@@ -36,8 +29,6 @@ pub fn answer(source: Option<&str>) -> Vec<String> {
     names.into_iter().map(str::to_owned).collect()
 }
 
-/// The answer layout's shape, the whole of `source`:
-/// `root\s*=\s*Stack\(\[\s*[A-Za-z]+\(\)(?:\s*,\s*[A-Za-z]+\(\)){1,3}\s*]\)` with Java's `\s`.
 fn answer_shape(source: &str) -> bool {
     let mut rest = source.as_bytes();
     let space = |rest: &mut &[u8]| {
@@ -87,21 +78,15 @@ fn answer_shape(source: &str) -> bool {
     (1..=3).contains(&more) && rest == b"])"
 }
 
-/// A study page's parts in the order the program lays them out: indices into the blocks and the questions given
-/// to [`compose`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Composed {
     pub blocks: Vec<usize>,
     pub questions: Vec<usize>,
 }
 
-/// [`compose`] was given more than 46 parts, a block that isn't a study component or a question that isn't a
-/// question type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Refused;
 
-/// Lays out a study page from its blocks' and questions' kinds: one program binds each part
-/// to its slot, and the page comes back in the program's order. Text, actions and locators never enter the program.
 pub fn compose(blocks: &[&str], questions: &[&str]) -> Result<Composed, Refused> {
     let kinds: Vec<&str> = blocks.iter().chain(questions).copied().collect();
     if kinds.len() > COMPOSE_LIMIT
@@ -139,14 +124,12 @@ pub fn compose(blocks: &[&str], questions: &[&str]) -> Result<Composed, Refused>
     })
 }
 
-/// A form WordPerch declares: its name and its fields in order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Form {
     pub name: String,
     pub fields: Vec<String>,
 }
 
-/// The forms: note, reflection and card, read from the same program the server declares.
 pub fn forms() -> &'static [Form] {
     static FORMS_READ: LazyLock<Vec<Form>> = LazyLock::new(|| {
         let Ok(children) = tree(FORMS) else { return Vec::new() };

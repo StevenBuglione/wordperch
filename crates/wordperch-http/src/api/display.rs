@@ -1,5 +1,3 @@
-//! Pairing a TV and the TV's session.
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -12,7 +10,6 @@ use wordperch_domain::utf16;
 use super::Api;
 use super::support::{Cookie, body, cookie, error, failure, private, private_json, text};
 
-/// `wordperch-display` and `wordperch-reader` hold 43-character tokens; anything else signs nobody in.
 const DISPLAY_COOKIE: &str = "wordperch-display";
 const READER_COOKIE: &str = "wordperch-reader";
 
@@ -24,12 +21,10 @@ fn origin(request: &Request) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// `trustedMutation`: the request comes from one of the installation's own origins.
 fn untrusted(api: &Api, request: &Request) -> Option<Response> {
     (!api.trusted(origin(request).as_deref())).then(|| error(StatusCode::FORBIDDEN, "untrusted_origin"))
 }
 
-/// A TV's ID: a lower-case UUID, else 422 `invalid_display_request`.
 fn display_id(id: &str) -> Result<&str, Error> {
     let parts: Vec<_> = id.split('-').collect();
     let shaped = parts.iter().map(|p| p.len()).eq([8, 4, 4, 4, 12])
@@ -43,7 +38,6 @@ fn display_id(id: &str) -> Result<&str, Error> {
     }
 }
 
-/// A JSON body of type `T`: at most 2048 bytes of UTF-8, then 400 `invalid_display_request` when it doesn't read.
 async fn input<T: for<'de> Deserialize<'de>>(request: Request) -> Result<T, Response> {
     let bytes = body(request, 2048).await?;
     serde_json::from_str(text(&bytes)?).map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_display_request"))
@@ -82,7 +76,6 @@ fn pairing_code(code: &str) -> Result<(), Error> {
     }
 }
 
-/// The library must be served, else 503 `reader_unavailable`.
 async fn require_library(api: &Api) -> Result<(), Response> {
     if api.serves_library().await {
         Ok(())
@@ -91,7 +84,6 @@ async fn require_library(api: &Api) -> Result<(), Response> {
     }
 }
 
-/// Managing TVs: the reader the cookie signs in, still signed in the same way inside the write.
 async fn manage<T: Send + 'static>(
     api: &Arc<Api>,
     token: Option<String>,
@@ -121,7 +113,6 @@ fn reply(result: wordperch_accounts::Result<Response>) -> Response {
     result.unwrap_or_else(|e| failure(&e))
 }
 
-/// `POST /api/v2/pairings`: a TV asks for a code.
 pub(super) async fn create(api: &Arc<Api>, request: Request) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
@@ -146,7 +137,6 @@ pub(super) async fn create(api: &Arc<Api>, request: Request) -> Response {
     reply(code.map(|code| private_json(StatusCode::CREATED, &code)))
 }
 
-/// `POST /api/v2/pairings/review`: the reader's phone looks up the code the TV shows.
 pub(super) async fn review(api: &Arc<Api>, request: Request) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
@@ -166,7 +156,6 @@ pub(super) async fn review(api: &Arc<Api>, request: Request) -> Response {
     reply(found.map(|candidate| private_json(StatusCode::OK, &candidate)))
 }
 
-/// `POST /api/v2/pairings/{id}/approve`.
 pub(super) async fn approve(api: &Arc<Api>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
@@ -194,7 +183,6 @@ pub(super) async fn approve(api: &Arc<Api>, request: Request, id: String) -> Res
     reply(done.map(|()| no_content()))
 }
 
-/// `POST /api/v2/pairings/{id}/cancel`: the TV drops its code. Needs no library.
 pub(super) async fn cancel(api: &Arc<Api>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
@@ -212,7 +200,6 @@ pub(super) async fn cancel(api: &Arc<Api>, request: Request, id: String) -> Resp
     reply(done.map(|()| no_content()))
 }
 
-/// `POST /api/v2/pairings/{id}/exchange`: the approved TV takes its session.
 pub(super) async fn exchange(api: &Arc<Api>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
@@ -244,7 +231,6 @@ pub(super) async fn exchange(api: &Arc<Api>, request: Request, id: String) -> Re
     }))
 }
 
-/// `GET /api/v2/display`: the TV's view of itself.
 pub(super) async fn current(api: &Arc<Api>, request: Request) -> Response {
     let Some(token) = cookie(request.headers(), DISPLAY_COOKIE)
         .filter(|t| token_shaped(t))
@@ -258,7 +244,6 @@ pub(super) async fn current(api: &Arc<Api>, request: Request) -> Response {
     reply(found.map(|device| private_json(StatusCode::OK, &device)))
 }
 
-/// `DELETE /api/v2/display`: the TV signs out. Its cookie is cleared without `Expires`, unlike a reader's.
 pub(super) async fn disconnect(api: &Arc<Api>, request: Request) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
@@ -289,7 +274,6 @@ pub(super) async fn disconnect(api: &Arc<Api>, request: Request) -> Response {
     reply
 }
 
-/// `GET /api/v2/devices`: the reader's TVs.
 pub(super) async fn list(api: &Arc<Api>, request: Request) -> Response {
     let token = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
     if let Err(refused) = require_library(api).await {
@@ -299,7 +283,6 @@ pub(super) async fn list(api: &Arc<Api>, request: Request) -> Response {
     reply(devices.map(|devices| private_json(StatusCode::OK, &devices)))
 }
 
-/// `DELETE /api/v2/devices/{id}`: the reader removes a TV.
 pub(super) async fn revoke(api: &Arc<Api>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;

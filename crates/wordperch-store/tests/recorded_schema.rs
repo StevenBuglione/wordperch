@@ -1,5 +1,3 @@
-//! The crate against the recorded schema history in `tests/fixtures/store`: the history rows and table in the
-//! `flyway_schema_history` format, the schema the migrations make, and a connection's settings.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -78,7 +76,6 @@ fn fixture(name: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(common::fixtures().join(name)).unwrap()).unwrap()
 }
 
-/// `sqlite_master` without SQLite's own entries, by type and name, as the fixture records it.
 fn schema(db: &Connection, filter: &str) -> Vec<Value> {
     let sql = format!(
         r"SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite\_%' ESCAPE '\' AND {filter}
@@ -94,7 +91,6 @@ fn schema(db: &Connection, filter: &str) -> Vec<Value> {
     rows.unwrap().map(Result::unwrap).collect()
 }
 
-/// The fixture's digest: each entry's type, name, table and SQL, each followed by NUL, and a newline after each.
 fn digest(schema: &[Value]) -> String {
     let mut sha = Sha256::new();
     for entry in schema {
@@ -122,7 +118,6 @@ fn the_history_table_and_rows_are_flyways() {
         "the tests' history table is Flyway's"
     );
     for row in table["rows"].as_array().unwrap() {
-        // What the runner must write: the format leaves `installed_by` empty on SQLite, and `success` is an integer.
         assert_eq!(row["installed_by"], "", "{row}");
         assert_eq!(row["success"], "1", "{row}");
         assert_eq!(row["installed_on_shape"], "9999-99-99 99:99:99.999", "{row}");
@@ -135,7 +130,6 @@ fn the_embedded_migrations_make_flyways_schema_at_every_step() {
     let steps = expected["steps"].as_array().unwrap();
     let dir = tempfile::tempdir().unwrap();
     let mut db = Connection::open(common::migrated(dir.path(), 0)).unwrap();
-    // Foreign keys on, as the store's connections have them: a table rename then rewrites the references to it.
     db.pragma_update(None, "foreign_keys", true).unwrap();
     let rows = common::history();
     assert_eq!(steps.len(), migrations().len(), "one digest per migration");

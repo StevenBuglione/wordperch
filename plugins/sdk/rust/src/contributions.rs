@@ -1,6 +1,3 @@
-//! What a plugin contributes, built in [`Plugin::start`](crate::Plugin::start), and the checks the server makes on
-//! it before anything runs.
-
 use crate::manifest::{self, Manifest};
 use crate::router::method_name;
 use crate::{
@@ -8,7 +5,6 @@ use crate::{
     View, ViewSlot,
 };
 
-// wit-bindgen generates the type, so it can't derive Default (its enums have none).
 #[allow(clippy::derivable_impls)]
 impl Default for Contributions {
     fn default() -> Self {
@@ -24,7 +20,6 @@ impl Default for Contributions {
 }
 
 impl Contributions {
-    /// An endpoint, answered in [`Plugin::handle`](crate::Plugin::handle).
     pub fn endpoint(mut self, method: Method, path: &str, access: Access) -> Self {
         self.endpoints.push(Endpoint {
             method,
@@ -34,14 +29,11 @@ impl Contributions {
         self
     }
 
-    /// Every endpoint of a router.
     pub fn routes<P>(mut self, router: &Router<P>) -> Self {
         self.endpoints.extend(router.endpoints());
         self
     }
 
-    /// A view in `slot`, rendered in [`Plugin::render`](crate::Plugin::render). Its interactive parts may name only
-    /// `actions`, which run in [`Plugin::act`](crate::Plugin::act).
     pub fn view(mut self, id: &str, slot: ViewSlot, access: Access, actions: &[&str]) -> Self {
         let actions = actions.iter().map(|a| (*a).to_owned()).collect();
         self.views.push(View {
@@ -53,8 +45,6 @@ impl Contributions {
         self
     }
 
-    /// A hook readers can turn on, delivered in [`Plugin::deliver`](crate::Plugin::deliver). Each event needs its
-    /// `events:<kind>` permission.
     pub fn hook(mut self, id: &str, label: &str, events: &[&str]) -> Self {
         let events = events.iter().map(|e| (*e).to_owned()).collect();
         self.hooks.push(Hook {
@@ -65,7 +55,6 @@ impl Contributions {
         self
     }
 
-    /// A metadata source, answered in [`Plugin::lookup`](crate::Plugin::lookup). Needs `library:read`.
     pub fn metadata_source(mut self, id: &str, label: &str) -> Self {
         self.metadata_sources.push(MetadataSource {
             id: id.into(),
@@ -74,7 +63,6 @@ impl Contributions {
         self
     }
 
-    /// A reading assistant. Needs `text:read`.
     pub fn reading_assistant(mut self, id: &str, model: &str, destination: Destination) -> Self {
         self.reading_assistants.push(ReadingAssistant {
             id: id.into(),
@@ -84,7 +72,6 @@ impl Contributions {
         self
     }
 
-    /// Work the server runs every `every_seconds` seconds (at least 1) in [`Plugin::tick`](crate::Plugin::tick).
     pub fn schedule(mut self, name: &str, every_seconds: u32) -> Self {
         self.schedules.push(Schedule {
             name: name.into(),
@@ -94,9 +81,6 @@ impl Contributions {
     }
 }
 
-/// Why the server would refuse these contributions from a plugin with this manifest, in the server's own words;
-/// empty when it would accept them. The server grants a plugin exactly the permissions
-/// its manifest asks for.
 pub fn contribution_problems(manifest: &Manifest, contributions: &Contributions) -> Vec<String> {
     let mut problems = Vec::new();
     let need = |permission: &str, what: &str, problems: &mut Vec<String>| {
@@ -158,7 +142,6 @@ pub fn contribution_problems(manifest: &Manifest, contributions: &Contributions)
     problems
 }
 
-/// `[a-z0-9-]{1,40}`: a hook's or view's id, or an action.
 fn word(text: &str) -> bool {
     (1..=40).contains(&text.len())
         && text
@@ -166,7 +149,6 @@ fn word(text: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// `[a-z0-9-]+(/[a-z0-9-]+|/\{[a-zA-Z]+})*`: an endpoint's declared path.
 fn endpoint_path(path: &str) -> bool {
     let mut segments = path.split('/');
     let lower = |s: &str| {

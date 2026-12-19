@@ -1,6 +1,9 @@
 import 'i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../data/offline/platform_store.dart';
 import '../data/offline/storage.dart';
 import 'account_controls.dart';

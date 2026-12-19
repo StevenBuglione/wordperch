@@ -1,13 +1,13 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../data/api.dart';
 import '../../data/book_questions.dart';
 import '../../domain/book_answer.dart';
 import '../../domain/study_page.dart';
 
-/// One-shot model selection belongs to the next book question only.
-/// Editing the model, revealing a passage or rebuilding must never resubmit.
 class BookRound extends ChangeNotifier {
   BookRound(this.remote);
   final BookQuestions remote;

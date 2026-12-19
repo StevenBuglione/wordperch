@@ -1,5 +1,3 @@
-//! `/me`, signing out and the server's capabilities.
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -15,12 +13,9 @@ enum Me {
     Reader(reader::Profile),
     Owner(String),
     Nobody,
-    /// The reader cookie didn't sign anyone in. The reply was made private before, so the headers repeat.
     ReaderFailed(wordperch_accounts::Error),
 }
 
-/// `GET /api/v2/me`: a reader cookie wins over an owner cookie, even an invalid one, while a library is served. A
-/// reader's script key in the cookie signs its reader in.
 pub(super) async fn me(api: &Arc<Api>, request: Request) -> Response {
     let reader = cookie(request.headers(), "wordperch-reader").map(str::to_owned);
     let owner = cookie(request.headers(), "wordperch-owner").map(str::to_owned);
@@ -50,7 +45,6 @@ pub(super) async fn me(api: &Arc<Api>, request: Request) -> Response {
     }
 }
 
-/// `POST /api/v2/auth/logout`: ends the reader's session and clears the cookie, signed in or not.
 pub(super) async fn logout(api: &Arc<Api>, request: Request) -> Response {
     let origin = request
         .headers()
@@ -64,7 +58,6 @@ pub(super) async fn logout(api: &Arc<Api>, request: Request) -> Response {
     if let Some(token) = token
         && api.serves_library().await
     {
-        // Signing out also fences the study work the session started (`invalidate_study`).
         let signed_out = token.clone();
         let ended = api
             .db(move |store| store.write(|tx| reader::sign_out(tx, &signed_out)))
@@ -90,11 +83,9 @@ pub(super) async fn logout(api: &Arc<Api>, request: Request) -> Response {
     reply
 }
 
-/// `GET /api/v2/capabilities`.
 pub(super) async fn capabilities(api: &Arc<Api>, request: Request) -> Response {
     let display = query(request.uri(), "displayMajor");
     if display.is_some_and(|major| major != "2") {
-        // The reply is private before this refusal, so the headers repeat.
         return failure_after_private(&wordperch_accounts::Error::Failure("display_client_incompatible"));
     }
     let served = api.serves_library().await;
@@ -104,7 +95,6 @@ pub(super) async fn capabilities(api: &Arc<Api>, request: Request) -> Response {
     )
 }
 
-/// The reader `token` signs in, with their permissions, renewing the session when it's due.
 pub(super) fn reader_profile(store: &Store, token: &str, now: i64) -> wordperch_accounts::Result<reader::Profile> {
     let (grant, permissions) = store.read(|db| -> wordperch_accounts::Result<_> {
         let connection =

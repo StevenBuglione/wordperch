@@ -1,14 +1,3 @@
-//! The installation key: a cleartext Tink keyset of AES-GCM keys, and the Tink AEAD it makes.
-//!
-//! [`initialize_key`] writes the key in Tink's own format, as `TinkProtoKeysetFormat.serializeKeyset` writes a
-//! `KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM)`: Tink's binary `Keyset` proto, unencrypted, with
-//! one AES-256-GCM key whose output prefix is `TINK`. [`read_key`] parses that format and makes Tink's AES-GCM AEAD.
-//!
-//! A Tink AES-GCM ciphertext is `prefix || nonce (12) || ciphertext || tag (16)`. The prefix is `0x01` and the key ID
-//! (big-endian) for `TINK`, `0x00` and the key ID for `CRUNCHY` and `LEGACY` (Tink reads a `LEGACY` AES-GCM key as
-//! `CRUNCHY`), and nothing for `RAW`. Encryption uses the primary key. Decryption tries every enabled key whose prefix
-//! matches the first five bytes, in keyset order, then every enabled `RAW` key on the whole ciphertext.
-
 use std::fmt;
 use std::fs;
 use std::io::{Read, Write};
@@ -21,14 +10,10 @@ use zeroize::Zeroizing;
 use crate::Error;
 use crate::gcm::{Gcm, NONCE, TAG};
 
-/// The type URL of Tink's AES-GCM key proto.
 pub const AES_GCM_TYPE_URL: &str = "type.googleapis.com/google.crypto.tink.AesGcmKey";
 
-/// The largest key file [`read_key`] accepts, in bytes.
 pub const MAX_KEY_FILE: u64 = 4096;
 
-/// Tink's key and keyset protos (`proto/tink.proto` and `proto/aes_gcm.proto`), written out by hand so the build needs
-/// no `protoc`. Enum fields are plain `int32`, which is the same varint on the wire.
 #[allow(clippy::struct_field_names, reason = "the fields keep Tink's proto names")]
 mod proto {
     use std::fmt;
@@ -44,7 +29,6 @@ mod proto {
     pub(super) const CRUNCHY: i32 = 4;
     pub(super) const SYMMETRIC: i32 = 1;
 
-    /// `google.crypto.tink.Keyset`.
     #[derive(Clone, prost::Message)]
     #[prost(skip_debug)]
     pub(super) struct Keyset {
@@ -54,23 +38,19 @@ mod proto {
         pub(super) key: Vec<Key>,
     }
 
-    /// `google.crypto.tink.Keyset.Key`.
     #[derive(Clone, prost::Message)]
     #[prost(skip_debug)]
     pub(super) struct Key {
         #[prost(message, optional, tag = "1")]
         pub(super) key_data: Option<KeyData>,
-        /// `KeyStatusType`: 1 enabled, 2 disabled, 3 destroyed.
         #[prost(int32, tag = "2")]
         pub(super) status: i32,
         #[prost(uint32, tag = "3")]
         pub(super) key_id: u32,
-        /// `OutputPrefixType`: 1 TINK, 2 LEGACY, 3 RAW, 4 CRUNCHY.
         #[prost(int32, tag = "4")]
         pub(super) output_prefix_type: i32,
     }
 
-    /// `google.crypto.tink.KeyData`. Its value is a serialized key proto, so it is zeroized on drop.
     #[derive(Clone, prost::Message)]
     #[prost(skip_debug)]
     pub(super) struct KeyData {
@@ -78,12 +58,10 @@ mod proto {
         pub(super) type_url: String,
         #[prost(bytes = "vec", tag = "2")]
         pub(super) value: Vec<u8>,
-        /// `KeyMaterialType`: 1 symmetric.
         #[prost(int32, tag = "3")]
         pub(super) key_material_type: i32,
     }
 
-    /// `google.crypto.tink.AesGcmKey`. Zeroized on drop.
     #[derive(Clone, prost::Message)]
     #[prost(skip_debug)]
     pub(super) struct AesGcmKey {
@@ -117,8 +95,6 @@ mod proto {
     redacted!(Keyset, Key, KeyData, AesGcmKey);
 }
 
-/// A cleartext Tink keyset, as the server keeps it in `WORDPERCH_KEY_FILE`. Its key material is zeroized when
-/// it is dropped, and its `Debug` output shows only key IDs.
 #[derive(Clone)]
 pub struct Keyset {
     proto: proto::Keyset,
@@ -134,8 +110,6 @@ impl fmt::Debug for Keyset {
 }
 
 impl Keyset {
-    /// Parses Tink's binary keyset format, as `TinkProtoKeysetFormat.parseKeyset` reads it. The keyset is checked as
-    /// [`Keyset::aead`] would use it, so a keyset that parses here also makes an [`Aead`].
     pub fn parse(bytes: &[u8]) -> Result<Self, Error> {
         let proto = proto::Keyset::decode(bytes).map_err(|_| Error::Keyset("not a Tink binary keyset"))?;
         let keyset = Self { proto };
@@ -143,8 +117,6 @@ impl Keyset {
         Ok(keyset)
     }
 
-    /// A new keyset with one random AES-256-GCM key and the `TINK` output prefix, as Tink makes one with
-    /// `PredefinedAeadParameters.AES256_GCM`. The key ID is random, non-zero and below 2³¹, as Tink's are.
     pub fn generate() -> Result<Self, Error> {
         let mut key_value = vec![0; 32];
         crate::random(&mut key_value)?;
@@ -173,18 +145,14 @@ impl Keyset {
         Ok(Self { proto })
     }
 
-    /// The keyset in Tink's binary format, as `TinkProtoKeysetFormat.serializeKeyset` writes it.
     pub fn to_bytes(&self) -> Zeroizing<Vec<u8>> {
         Zeroizing::new(self.proto.encode_to_vec())
     }
 
-    /// The ID of the key that encrypts.
     pub fn primary_key_id(&self) -> u32 {
         self.proto.primary_key_id
     }
 
-    /// Reads the key file. It must be a regular file (not a link), have exactly the
-    /// permissions `rw-------`, and hold 1 to 4096 bytes.
     pub fn read(path: &Path) -> Result<Self, Error> {
         let metadata = fs::symlink_metadata(path).map_err(|_| Error::KeyFile)?;
         if !metadata.file_type().is_file()
@@ -201,8 +169,6 @@ impl Keyset {
         Self::parse(&bytes)
     }
 
-    /// Writes the keyset to a new file with permissions `rw-------`. It never
-    /// replaces an existing file.
     pub fn write_new(&self, path: &Path) -> Result<(), Error> {
         let mut file = fs::OpenOptions::new()
             .write(true)
@@ -214,10 +180,6 @@ impl Keyset {
         Ok(())
     }
 
-    /// The AEAD this keyset makes, as Tink's `getPrimitive(Aead)` does.
-    ///
-    /// The keyset must have an enabled primary key, and every enabled key must be a version-0 AES-GCM key of 16, 24
-    /// or 32 bytes with a known output prefix. Disabled and destroyed keys are left out.
     pub fn aead(&self) -> Result<Aead, Error> {
         let mut entries = Vec::new();
         let mut primary = None;
@@ -247,20 +209,16 @@ impl Keyset {
     }
 }
 
-/// Reads `WORDPERCH_KEY_FILE` and makes its AEAD.
 pub fn read_key(path: &Path) -> Result<Aead, Error> {
     Keyset::read(path)?.aead()
 }
 
-/// Writes a new installation key to `path` (`wordperch admin init-key`).
 pub fn initialize_key(path: &Path) -> Result<(), Error> {
     Keyset::generate()?.write_new(path)
 }
 
-/// One enabled key: its ciphertext prefix and its cipher.
 struct Entry {
     id: u32,
-    /// Five bytes for `TINK`, `CRUNCHY` and `LEGACY`; `None` for `RAW`.
     prefix: Option<[u8; 5]>,
     cipher: Gcm,
 }
@@ -291,7 +249,6 @@ impl Entry {
         })
     }
 
-    /// Opens `body` (nonce, ciphertext and tag, without the prefix).
     fn open(&self, body: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
         if body.len() < NONCE + TAG {
             return Err(Error::Decrypt);
@@ -301,7 +258,6 @@ impl Entry {
     }
 }
 
-/// Tink's AES-GCM AEAD over a keyset, byte for byte as Tink's `Aead` primitive reads and writes it.
 pub struct Aead {
     primary: usize,
     entries: Vec<Entry>,
@@ -317,12 +273,10 @@ impl fmt::Debug for Aead {
 }
 
 impl Aead {
-    /// Parses a binary keyset and makes its AEAD.
     pub fn from_keyset_bytes(bytes: &[u8]) -> Result<Self, Error> {
         Keyset::parse(bytes)?.aead()
     }
 
-    /// Encrypts `plain` under the primary key with a random nonce, bound to `aad`: Tink's `Aead.encrypt`.
     pub fn encrypt(&self, plain: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
         let entry = &self.entries[self.primary];
         let mut nonce = [0; NONCE];
@@ -336,8 +290,6 @@ impl Aead {
         Ok(out)
     }
 
-    /// Decrypts a Tink ciphertext bound to `aad`: Tink's `Aead.decrypt`. Keys whose prefix matches are tried first,
-    /// then the `RAW` keys on the whole ciphertext.
     pub fn decrypt(&self, ciphertext: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
         if ciphertext.len() > 5 {
             let (prefix, body) = ciphertext.split_at(5);
@@ -355,7 +307,6 @@ impl Aead {
         Err(Error::Decrypt)
     }
 
-    /// The ID of the key that encrypts.
     pub fn primary_key_id(&self) -> u32 {
         self.entries[self.primary].id
     }

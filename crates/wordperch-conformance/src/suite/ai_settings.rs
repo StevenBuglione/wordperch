@@ -1,11 +1,3 @@
-//! Settings → AI without running a model (#268, M8 slice 2): the owner's server settings and Intelligence usage, the
-//! reader's receipts with OpenRouter's "Check again", a book kept away from remote models, and spending consents.
-//!
-//! `tests/integration/serve.py` seeds the receipts (`settings_rows`): OpenRouter requests of unknown charge whose
-//! records the scenarios answer through the stand-in (`tests/integration/router.py`), one confirmed, one through
-//! `OpenAI`, and a consent for `OpenAI`'s API. The vault scenarios (`suite::vault`) leave the stand-in's key linked; the
-//! receipts remove it, turn readers' OpenRouter off again and leave every setting as they found it.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -92,7 +84,6 @@ fn server_settings(cx: &Context<'_>) -> anyhow::Result<()> {
         let reply = change(cx, &odd)?;
         ensure!(reply.status >= 400, "{odd}: {}", reply.status);
     }
-    // The owner's session is no reader's, so it can't name itself the Codex operator.
     refused(
         &change(cx, &json!({"codexOperator": true}))?,
         409,
@@ -119,7 +110,6 @@ fn server_settings(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// What `GET /me/ai` offers the reader: the server's routes, rebuilt when the settings change.
 fn offered(cx: &Context<'_>) -> anyhow::Result<Value> {
     Ok(cx
         .client
@@ -131,7 +121,6 @@ fn offered(cx: &Context<'_>) -> anyhow::Result<Value> {
 
 fn open_code(cx: &Context<'_>) -> anyhow::Result<()> {
     let off = offered(cx)?;
-    // Readers' OpenRouter runs free models only.
     refused(
         &change(
             cx,
@@ -188,7 +177,6 @@ fn receipts(cx: &Context<'_>) -> anyhow::Result<()> {
         asked.len() == 1 && asked[0].header("authorization") == Some(&*format!("Bearer {GOOD}")),
         "{asked:?}"
     );
-    // No record, a name OpenRouter never gives, OpenAI's and one settled already: nothing is asked or changed.
     for n in [2, 4, 5, 6] {
         let seen = receipt(cx, n)?;
         ensure!(n == 6 || seen["charge"] == "unknown", "{seen}");
@@ -197,14 +185,12 @@ fn receipts(cx: &Context<'_>) -> anyhow::Result<()> {
         stand.requests("/openrouter/")?.len() == 2,
         "only the record kept is asked"
     );
-    // A key OpenRouter refuses is to be linked again.
     stand.answer(&generation("gen-5eed8000refused"), 401, r#"{"error":{"code":401}}"#, 1)?;
     ensure!(receipt(cx, 3)?["charge"] == "unknown", "a refused key");
     let list = cx.client.get(cx.reader(), LIST)?.expect(200)?;
     let key = credential(list.json()?, "openrouter").context("the key")?;
     ensure!(key["state"] == "needs_relink", "{key}");
     receipt_refusals(cx)?;
-    // Without readers' OpenRouter nothing is asked.
     change(cx, &json!({"readerOpenCode": {"on": false, "freeModel": MODEL}}))?.expect(200)?;
     stand.clear("/openrouter/")?;
     ensure!(receipt(cx, 2)?["charge"] == "unknown", "an unknown charge");
@@ -264,7 +250,6 @@ fn resolve(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let settled = cx.client.put(cx.reader(), &path, &body)?.expect(200)?;
     ensure!(settled.json()?["resolution"] == "not_charged", "{:?}", settled.body);
-    // Settled again, or taken back: the answer is the reader's until OpenRouter has a record.
     let back = cx
         .client
         .put(cx.reader(), &path, &json!({"notCharged": false}))?
@@ -344,7 +329,6 @@ fn book_privacy(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Without the Intelligence permission the book's setting is refused before the Origin is read.
 fn denied(cx: &Context<'_>, path: &str, body: &Value) -> anyhow::Result<()> {
     let me = cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?;
     let page = format!("/api/v2/admin/readers/{}/permissions", text(me.json()?, "id")?);
@@ -357,7 +341,6 @@ fn denied(cx: &Context<'_>, path: &str, body: &Value) -> anyhow::Result<()> {
             .client
             .send(Method::PUT, cx.reader(), path, Some(body), &[NO_ORIGIN])?;
         refused(&cross, 403, "permission_denied")?;
-        // Receipts and consents need no permission.
         cx.client.get(cx.reader(), USAGE)?.expect(200)?;
         cx.client
             .get(cx.reader(), "/api/v2/me/ai/openrouter/consent")?

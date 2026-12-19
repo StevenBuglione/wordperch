@@ -1,5 +1,3 @@
-//! `cargo xtask contract`: writes the OpenAPI contract from the Rust wire types, or checks it is current.
-
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,7 +5,6 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, bail};
 use serde_json::{Map, Value};
 
-/// Where the generated contract lives, relative to the workspace root.
 pub(crate) const CONTRACT: &str = "contracts/v2/setup.openapi.json";
 
 pub(crate) fn root() -> PathBuf {
@@ -16,7 +13,6 @@ pub(crate) fn root() -> PathBuf {
         .map_or_default(Path::to_path_buf)
 }
 
-/// The contract as the Rust types describe it.
 pub(crate) fn generated() -> String {
     wordperch_api::contract::to_text(&wordperch_api::openapi())
 }
@@ -29,8 +25,6 @@ pub(crate) fn run(check: bool, equivalent: Option<&Path>) -> anyhow::Result<()> 
         let ours: Value = serde_json::from_str(&text)?;
         let mut differences = Vec::new();
         compare(&normalize(&ours), &normalize(&theirs), "#", &mut differences);
-        // WordPerch's own annotations (x-wordperch-*) are new in the Rust contract; the API is the same. So are
-        // the schemas only the WebSockets of `x-wordperch-websockets` use.
         let sockets = socket_schemas(&ours);
         differences.retain(|d| {
             let Some(here) = d.strip_suffix(": only in the Rust types") else {
@@ -63,8 +57,6 @@ pub(crate) fn run(check: bool, equivalent: Option<&Path>) -> anyhow::Result<()> 
     Ok(())
 }
 
-/// The component schemas only the sockets use: those `x-wordperch-websockets` refers to, directly or
-/// through each other, and no path does.
 fn socket_schemas(contract: &Value) -> BTreeSet<String> {
     fn refs(value: &Value, out: &mut Vec<String>) {
         match value {
@@ -112,8 +104,6 @@ const ANNOTATIONS: &[&str] = &[
     "title",
 ];
 
-/// A form two schemas share exactly when they mean the same: key order and the order of `required`
-/// don't matter, and the three ways of writing "or null" are one.
 pub(crate) fn normalize(value: &Value) -> Value {
     match value {
         Value::Array(items) => Value::Array(items.iter().map(normalize).collect()),

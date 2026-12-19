@@ -3,8 +3,6 @@ import 'dart:math' as math;
 typedef Place = ({String file, int at});
 typedef LocatedRange = ({String file, int start, int end});
 
-/// Only reattach to the nearest exact quote in the original resource, or
-/// to a single exact match across all resources. Leave ambiguity to the reader.
 class EditionMap {
   const EditionMap(this.texts);
   final Map<String, String> texts;

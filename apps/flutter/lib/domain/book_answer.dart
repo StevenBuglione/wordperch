@@ -1,5 +1,7 @@
 import 'answer_part.dart';
+
 import 'package:collection/collection.dart';
+
 import '../data/api.dart';
 import 'study_entry.dart';
 
@@ -7,8 +9,6 @@ enum AnswerBlock { summary, sources, trail, recall, compare, practice }
 
 const _plain = [AnswerBlock.summary, AnswerBlock.sources];
 
-/// The server may suggest a presentation, never a command. Validate the
-/// complete plan before rendering any of it.
 List<AnswerBlock> answerLayout(
   List<String> names,
   int count, {
@@ -93,9 +93,9 @@ class BookAnswer {
       chapters = List<int>.from(data['chapters'] as List? ?? []),
       components = List<String>.from(data['components'] as List? ?? []),
       moments = List<Json>.from(data['moments'] as List? ?? []),
-      parts = List<Json>.from(
-        data['parts'] as List? ?? [],
-      ).map(AnswerPart.new).toList() {
+      parts = List<Json>.from(data['parts'] as List? ?? [])
+          .map(AnswerPart.new)
+          .toList() {
     if (question != requested) {
       throw const FormatException('Different question');
     }

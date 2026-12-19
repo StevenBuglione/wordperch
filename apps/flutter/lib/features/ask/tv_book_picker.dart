@@ -1,13 +1,14 @@
 import '../../ui/wp_glyph.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/navigation.dart';
 import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import 'exchange.dart';
 
-/// The shared display uses the remote's directional focus, without a text field.
 class TvBookPicker extends StatelessWidget {
   const TvBookPicker({
     super.key,

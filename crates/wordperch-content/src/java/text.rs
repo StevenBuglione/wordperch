@@ -1,13 +1,3 @@
-//! Text decoding and whitespace as the Java platform defines them.
-//!
-//! - [`decode_utf8`] is `String(bytes, UTF_8)`, the UTF-8 `CharsetDecoder` with
-//!   `REPLACE`: one U+FFFD per malformed sequence as the JDK measures it, which is not always one per byte the way
-//!   [`String::from_utf8_lossy`] counts (an encoded surrogate `ED A0 80` is one U+FFFD, not three). Strict decoding
-//!   (`CodingErrorAction.REPORT`) accepts exactly what [`std::str::from_utf8`] accepts.
-//! - [`decode_latin1`] is ISO-8859-1, which the WHATWG encodings Rust crates use map to windows-1252 instead.
-//! - [`is_regex_space`] is a Java regex `\s` (ASCII only); [`is_regex_z_or_space`] is `[\p{Z}\s]`, with the space
-//!   separators of Unicode 13, which JDK 17 uses.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -15,7 +5,6 @@
     reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
 )]
 
-/// Java's lenient UTF-8 decoding.
 pub fn decode_utf8(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len());
     let mut i = 0;
@@ -31,8 +20,6 @@ const fn continuation(b: u8) -> bool {
     b & 0xC0 == 0x80
 }
 
-/// The next character of `bytes` (or `None` for a malformed sequence) and how many bytes it takes, as the JDK's
-/// `UTF_8.Decoder` measures them; a sequence cut off by the end of the input is one malformed sequence.
 fn next_utf8(bytes: &[u8]) -> (Option<char>, usize) {
     let b1 = bytes[0];
     let rest = bytes.len();
@@ -72,7 +59,6 @@ fn next_utf8_3(bytes: &[u8]) -> (Option<char>, usize) {
         return (None, 2);
     }
     let c = (u32::from(b1 & 0x0F) << 12) | (u32::from(b2 & 0x3F) << 6) | u32::from(b3 & 0x3F);
-    // A surrogate is one malformed sequence of three bytes; char::from_u32 refuses it.
     (char::from_u32(c), 3)
 }
 
@@ -112,17 +98,14 @@ fn next_utf8_4(bytes: &[u8]) -> (Option<char>, usize) {
     (char::from_u32(c), 4)
 }
 
-/// ISO-8859-1: every byte is the code point of the same number.
 pub fn decode_latin1(bytes: &[u8]) -> String {
     bytes.iter().map(|&b| char::from(b)).collect()
 }
 
-/// A Java regex `\s`: space, tab, line feed, vertical tab, form feed or carriage return.
 pub fn is_regex_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r')
 }
 
-/// `Character.isSpaceChar`, `\p{Z}` in a Java regex: the Unicode 13 space, line and paragraph separators.
 pub fn is_space_separator(c: char) -> bool {
     matches!(
         c,
@@ -131,12 +114,10 @@ pub fn is_space_separator(c: char) -> bool {
     )
 }
 
-/// `[\p{Z}\s]` in a Java regex.
 pub fn is_regex_z_or_space(c: char) -> bool {
     is_regex_space(c) || is_space_separator(c)
 }
 
-/// Every run of characters matching `matches` replaced by one space.
 pub fn replace_runs(text: &str, matches: impl Fn(char) -> bool) -> String {
     let mut out = String::with_capacity(text.len());
     let mut in_run = false;
@@ -154,7 +135,6 @@ pub fn replace_runs(text: &str, matches: impl Fn(char) -> bool) -> String {
     out
 }
 
-/// `text.replace(Regex("[\\p{Z}\\s]+"), " ").trim()`: how EPUB metadata, note text and PDF text are tidied.
 pub fn collapse_whitespace(text: &str) -> String {
     wordperch_domain::utf16::trim(&replace_runs(text, is_regex_z_or_space)).to_owned()
 }

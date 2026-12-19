@@ -1,6 +1,3 @@
-//! Codex's containers on the agent runtime: the fixed process boundary, and the volumes that each live for one step
-//! only.
-
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -23,7 +20,6 @@ fn pattern(text: &str) -> Regex {
 static IMAGE_ID: LazyLock<Regex> = LazyLock::new(|| pattern("^sha256:[0-9a-f]{64}$"));
 static MODEL: LazyLock<Regex> = LazyLock::new(|| pattern("^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$"));
 
-/// Inside the container. Nothing is inherited: no API key, endpoint or browser. The sandbox adds `HTTPS_PROXY`.
 pub fn environment() -> BTreeMap<String, String> {
     [
         ("HOME", "/tmp"),
@@ -38,10 +34,8 @@ pub fn environment() -> BTreeMap<String, String> {
     .collect()
 }
 
-/// Keeps the sign-in in `auth.json` inside the run's volume, never in a keyring the container doesn't have.
 const STORE: [&str; 2] = ["-c", "cli_auth_credentials_store=\"file\""];
 
-/// `codex login --device-auth`.
 pub fn login_arguments() -> Vec<String> {
     ["login", "--device-auth"]
         .into_iter()
@@ -50,9 +44,6 @@ pub fn login_arguments() -> Vec<String> {
         .collect()
 }
 
-/// One structured answer and nothing else: no saved session, Codex's read-only sandbox, user config and rules
-/// ignored, web search and the shell tool off, the answer held to a fixed schema. The prompt arrives on standard
-/// input (`-`), never on the command line.
 pub fn explain_arguments(model: Option<&str>) -> Result<Vec<String>, CodexFailure> {
     let mut arguments: Vec<&str> = vec![
         "exec",
@@ -80,12 +71,10 @@ pub fn explain_arguments(model: Option<&str>) -> Result<Vec<String>, CodexFailur
     Ok(arguments.into_iter().map(str::to_owned).collect())
 }
 
-/// What Explain sends on standard input.
 pub fn prompt(passage: &str) -> String {
     format!("{}\n\nExcerpt:\n{passage}", stream::INSTRUCTIONS)
 }
 
-/// The answer schema, printed as compact JSON.
 pub fn schema() -> String {
     serde_json::json!({
         "type": "object",
@@ -101,8 +90,6 @@ fn sandboxed(failure: Error) -> CodexFailure {
     CodexFailure::new(CodexProblem::Sandbox, failure.message())
 }
 
-/// Codex's containers on the runtime. `image` runs Codex; `prepare_image` holds `/bin/sh` and `/bin/tar` for the
-/// fixed volume steps. Every reader volume here lives for one step only.
 #[derive(Clone)]
 pub struct CodexContainers {
     runtime: AgentRuntime,
@@ -141,7 +128,6 @@ impl CodexContainers {
         Ok(())
     }
 
-    /// A new, empty volume for `reader`, after removing any a stopped server left behind.
     pub async fn fresh_volume(&self, reader: &str) -> Result<String, CodexFailure> {
         self.clear(reader).await.map_err(sandboxed)?;
         self.runtime
@@ -150,7 +136,6 @@ impl CodexContainers {
             .map_err(sandboxed)
     }
 
-    /// A new volume holding `auth` as `auth.json` (`0600`), unpacked inside the sandbox by the agent's own user.
     pub async fn volume_with(&self, reader: &str, auth: &[u8]) -> Result<String, CodexFailure> {
         self.clear(reader).await.map_err(sandboxed)?;
         let entry = TarEntry::new(AUTH, Some(auth.to_vec()), 0x180)
@@ -162,7 +147,6 @@ impl CodexContainers {
             .map_err(sandboxed)
     }
 
-    /// Codex's `auth.json` in `reader`'s volume, or `None`. Read without running anything.
     pub async fn read_auth(&self, reader: &str) -> Result<Option<Vec<u8>>, CodexFailure> {
         self.runtime
             .read_file(PROVIDER, reader, &self.image, AUTH, MAX_AUTH)
@@ -170,8 +154,6 @@ impl CodexContainers {
             .map_err(sandboxed)
     }
 
-    /// The models Codex listed for this reader's plan, from the `models_cache.json` it keeps beside the sign-in
-    /// after it asks `OpenAI`, or `None`. Read without running anything; it holds no token or account.
     pub async fn read_models(&self, reader: &str) -> Result<Option<Vec<u8>>, CodexFailure> {
         self.runtime
             .read_file(PROVIDER, reader, &self.image, MODELS, MAX_MODELS)
@@ -183,7 +165,6 @@ impl CodexContainers {
         self.clear(reader).await.map_err(sandboxed)
     }
 
-    /// The exact container one step uses. Nothing here comes from a reader or the model.
     pub async fn sandbox_run(&self, volume: &str, arguments: &[String]) -> Result<Run, CodexFailure> {
         let network = self.runtime.internal_network(PROVIDER).await.map_err(sandboxed)?;
         let proxy = (self.proxy)(PROVIDER.to_owned()).await.map_err(sandboxed)?;
@@ -199,7 +180,6 @@ impl CodexContainers {
         Ok(run)
     }
 
-    /// Starts one step, from an image that must be Codex's recipe image.
     pub async fn start(&self, volume: &str, arguments: &[String]) -> Result<ContainerProcess, CodexFailure> {
         let labels = self.runtime.labels(&self.image).await.map_err(sandboxed)?;
         if labels.get(PROGRAM_LABEL).map(String::as_str) != Some(PROVIDER) {

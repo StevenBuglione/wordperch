@@ -1,7 +1,3 @@
-//! The plugin host's lifecycle on the real schema: approval, install, upgrade and uninstall without a restart, a call
-//! in progress finishing on the old version, the folder as the source of truth, schedules stopping with the plugin,
-//! failures contained and reported, refused packages, and the rows it writes. The import allowlist keeps each plugin to
-//! its world.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
@@ -55,7 +51,6 @@ async fn a_plugin_waits_for_the_owners_approval_then_runs() {
             .contains(&"plugin fixture.host-lab 1.0.0 started with 16 extension(s)".to_owned())
     );
 
-    // The row: sorted grants, no settings yet.
     let db = rusqlite::Connection::open(lab.dir.path().join(wordperch_store::DATABASE_FILE)).unwrap();
     let row: (i64, String, String) = db
         .query_row(

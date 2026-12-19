@@ -1,17 +1,9 @@
-//! The sessions each identity-provider sign-in issued, and how the provider ends them: a back-channel logout ends the
-//! sign-ins it names, a refused refresh-token grant ends one, and a sign-in the provider hasn't confirmed within the
-//! confirmed window ends on its own.
-//!
-//! These are the database steps; the round that asks the provider in between runs in the server (`api::oidc`).
-
 use rusqlite::{Connection, Transaction, params};
 use wordperch_crypto::tokens::verifier;
 
 use crate::Result;
 use crate::oidc::{Identity, Logout};
 
-/// Records a sign-in that just issued `reader_token` and/or `owner_token`, and caps them to the confirmed window.
-/// `sealed` is the refresh token sealed with `aad::oidc_refresh_token(id)`, when there is one and a key to seal it.
 #[expect(clippy::too_many_arguments, reason = "the sign-in's columns")]
 pub fn record(
     db: &Transaction<'_>,
@@ -50,7 +42,6 @@ pub fn record(
     apply_window(db, confirmed_seconds)
 }
 
-/// Ends every sign-in a verified logout token names; a replayed token acts no more. Returns how many ended.
 pub fn logout(db: &Transaction<'_>, logout: &Logout, now: i64) -> Result<usize> {
     db.execute("DELETE FROM oidc_logout_token WHERE expires_at<=?", [now])?;
     let fresh = db.execute(
@@ -69,7 +60,6 @@ pub fn logout(db: &Transaction<'_>, logout: &Logout, now: i64) -> Result<usize> 
     Ok(ids.len())
 }
 
-/// A sign-in due a check with the provider.
 #[derive(Debug, Clone)]
 pub struct Due {
     pub id: String,
@@ -78,10 +68,7 @@ pub struct Due {
     pub sealed: Vec<u8>,
 }
 
-/// The first step of a round: ends sign-ins the provider hasn't confirmed in time, forgets those with nothing left to
-/// end, caps what remains, and lists up to `limit` sign-ins due a check, oldest check first.
 pub fn due(db: &Transaction<'_>, now: i64, check_seconds: i64, confirmed_seconds: i64, limit: i64) -> Result<Vec<Due>> {
-    // Ended before forgetting: a lapsed sign-in's sessions expire at the same moment and must go with it.
     let lapsed = ids(
         db,
         "SELECT id FROM oidc_sign_in WHERE checked_at+?<=?",
@@ -105,19 +92,15 @@ pub fn due(db: &Transaction<'_>, now: i64, check_seconds: i64, confirmed_seconds
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// A sign-in whose refresh token can't be opened any more: it ends when the confirmed window runs out.
 pub fn unrefreshable(db: &Transaction<'_>, id: &str) -> Result<()> {
     db.execute("UPDATE oidc_sign_in SET refresh_ciphertext=NULL WHERE id=?", [id])?;
     Ok(())
 }
 
-/// The provider refused the sign-in, or its account no longer has a role: it ends.
 pub fn rejected(db: &Transaction<'_>, id: &str) -> Result<()> {
     end(db, &[id.to_owned()])
 }
 
-/// The provider confirmed the sign-in, with the account's `role` now. An account that is no longer an administrator
-/// loses only the owner session. `sealed` is a new refresh token, when the provider rotated it.
 pub fn confirmed(
     db: &Transaction<'_>,
     id: &str,
@@ -147,7 +130,6 @@ pub fn confirmed(
     apply_window(db, confirmed_seconds)
 }
 
-/// Each credential lasts until its own expiry or the end of the confirmed window, whichever comes first.
 fn apply_window(db: &Connection, window: i64) -> Result<()> {
     db.execute(
         "UPDATE reader_session SET expiry=(SELECT MIN(s.reader_expires_at,s.checked_at+?) FROM oidc_sign_in s WHERE s.reader_session=reader_session.verifier)
@@ -174,7 +156,6 @@ fn apply_window(db: &Connection, window: i64) -> Result<()> {
     Ok(())
 }
 
-/// Sign-ins whose sessions and TVs are all gone need no checking.
 fn forget_signed_out(db: &Connection, now: i64) -> Result<()> {
     db.execute(
         "DELETE FROM oidc_sign_in WHERE
@@ -194,7 +175,6 @@ fn ids(db: &Connection, sql: &str, values: impl rusqlite::Params) -> Result<Vec<
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// Ends sign-ins and everything they issued: the reader and owner sessions and TVs paired from them.
 pub fn end(db: &Connection, ids: &[String]) -> Result<()> {
     for id in ids {
         for sql in [

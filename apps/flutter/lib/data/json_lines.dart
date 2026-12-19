@@ -1,19 +1,8 @@
 part of 'api.dart';
 
-/// The default cap on one line: each UTF-8 JSON line is capped at one MiB.
 const _lineLimit = 1024 * 1024;
 
 extension JsonLines on Api {
-  /// A reply of JSON lines (`application/x-ndjson`), a line at a time, scoped
-  /// to the same session as ordinary requests. The generated stream calls
-  /// decode each line into its model.
-  ///
-  /// Blank lines are skipped. A read that stays silent for 90 seconds ends
-  /// with a timeout, so a server that stops sending heartbeats is noticed.
-  /// [requestTimeout] bounds the whole read, and [limit] the bytes of all its
-  /// lines. Completing [cancellation], or cancelling the subscription, aborts
-  /// the request. As with [Api.call], a timeout also completes
-  /// [cancellation]; nothing else here does.
   Stream<Uint8List> lines(
     Operation op, {
     Map<String, String> path = const {},
@@ -114,9 +103,7 @@ extension JsonLines on Api {
           if (value is String && RegExp(r'^[a-z0-9_]{1,80}$').hasMatch(value)) {
             code = value;
           }
-        } on ApiFailure {
-          /* use the status for a non-JSON response */
-        }
+        } on ApiFailure catch (_) {}
         if (response.statusCode == 401) onUnauthorized?.call();
         throw ApiFailure(response.statusCode, code);
       }
@@ -154,9 +141,6 @@ extension JsonLines on Api {
   }
 }
 
-/// Splits a byte stream into lines without their newline, skipping blank
-/// ones. It splits on the byte delimiter first, since network chunks can end
-/// halfway through a rune; a line longer than [limit] bytes is a failure.
 Stream<Uint8List> splitLines(
   Stream<List<int>> chunks, [
   int limit = _lineLimit,

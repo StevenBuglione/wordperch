@@ -1,4 +1,3 @@
-//! A reader's place, recovery codes, offline access and writer leases against the real schema.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -58,7 +57,6 @@ fn a_save_is_answered_again_for_its_operation_and_refused_for_another() {
                 panic!("a first save is written");
             };
             assert_eq!((first.revision, first.saved_by.as_deref()), (1, Some("Pixel 9")));
-            // The same operation again: the receipt's answer, nothing written.
             let Saved::Saved(again) = position::save(db, "ann", "ed", "operation-0000001", 0, &request(5))? else {
                 panic!("a replay is answered");
             };
@@ -117,7 +115,6 @@ fn a_recovery_code_needs_a_place_and_replaces_the_last() {
             assert_eq!(code.expires_at, NOW + position::RECOVERY_SECONDS);
             let left: i64 = db.query_row("SELECT count(*) FROM checkpoint_recovery", [], |r| r.get(0))?;
             assert_eq!(left, 1, "an unused code for the edition is replaced");
-            // The same library: nothing to recover into.
             assert!(matches!(
                 position::preview_recovery(db, "ann", "ed", &code.code, NOW),
                 Err(Error::Failure("checkpoint_recovery_invalid"))
@@ -144,7 +141,6 @@ fn offline_access_lasts_thirty_days_from_the_last_confirmation() {
         .unwrap();
 }
 
-/// A writer lease is live only under the boot ID it was written in, so a lease from an earlier start is not live.
 #[test]
 fn a_writer_lease_is_live_only_under_its_boot() {
     let (_dir, store) = store();

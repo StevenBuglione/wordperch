@@ -1,5 +1,3 @@
-//! Setup status and the owner's claim.
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -12,7 +10,6 @@ use wordperch_domain::utf16;
 use super::Api;
 use super::support::{Cookie, body, cookie_first, error, failure, private_json, text};
 
-/// `GET /api/v2/setup/status`.
 pub(super) async fn status(api: &Arc<Api>) -> Result<Response, Request> {
     let claimed = api.db(|store| store.read(|db| Ok(owner::name(db)?.is_some()))).await;
     Ok(match claimed {
@@ -31,7 +28,6 @@ struct ClaimRequest {
     name: String,
 }
 
-/// `POST /api/v2/setup/claim`: the first owner, or a recovery, with a code from the command line.
 pub(super) async fn claim(api: &Arc<Api>, request: Request) -> Response {
     let origin = request
         .headers()

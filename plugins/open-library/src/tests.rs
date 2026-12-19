@@ -1,8 +1,3 @@
-//! Open Library against the recorded vectors (`tests/fixtures/plugins/openlibrary/cases.json`), natively in the SDK's
-//! test host: for each of the ten book queries, the requests it sends, the rows it keeps, what it logs, its candidates
-//! and its book-facts view, with `rust.json`'s decided differences. Only recorded synthetic answers: a request with
-//! no recorded answer fails the test, so nothing reaches openlibrary.org.
-
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -15,7 +10,6 @@ use crate::search::{CACHE_SECONDS, cache_key, cache_value, url};
 use crate::{BOOK_FACTS, OpenLibrary, SOURCE, book_facts};
 
 const MANIFEST: &str = include_str!("../plugin.json");
-/// The time the vectors write into every cache row.
 const NOW: i64 = 1_766_000_000;
 
 fn vectors() -> PathBuf {
@@ -52,7 +46,6 @@ struct Stored {
     value: String,
 }
 
-/// One case of `cases.json`, with `rust.json`'s replacements applied.
 #[derive(Deserialize)]
 struct Case {
     name: String,
@@ -71,7 +64,6 @@ struct Case {
     failed: bool,
 }
 
-/// Every case, each with the fields `rust.json` replaces for it.
 fn cases() -> Vec<Case> {
     let vectors: Vectors = serde_json::from_str(&read("cases.json")).expect("cases.json");
     assert_eq!(vectors.cache_seconds, CACHE_SECONDS);
@@ -111,7 +103,6 @@ fn query(case: &Case) -> BookQuery {
     }
 }
 
-/// A candidate as the vectors write it.
 fn candidate(c: &MetadataCandidate) -> Value {
     json!({
         "reference": c.reference, "title": c.title, "authors": c.authors, "description": c.description,
@@ -120,7 +111,6 @@ fn candidate(c: &MetadataCandidate) -> Value {
     })
 }
 
-/// A host whose clock reads [`NOW`], with the case's cached row and its recorded answer.
 fn host(case: &Case) -> (TestHost<OpenLibrary>, BTreeMap<String, String>) {
     let host = TestHost::<OpenLibrary>::new(MANIFEST);
     host.set_clock(NOW);
@@ -216,11 +206,9 @@ fn the_view_shows_the_first_candidate_and_keeps_to_the_limits() {
         .expect("a view");
     assert_eq!(Some(Value::from(node.to_json())), isbn.book_facts);
     assert_eq!(host.problems(BOOK_FACTS, &node), Vec::<String>::new());
-    // The second look is the cache's: one request in all.
     host.render(BOOK_FACTS, reader_request(Some(query(&isbn))))
         .expect("rendered");
     assert_eq!(host.sent().len(), 1);
-    // Without the book's details (no `library:read` row for it) there is nothing to show.
     assert_eq!(host.render(BOOK_FACTS, reader_request(None)), Ok(None));
 }
 
@@ -243,7 +231,6 @@ fn a_match_without_details_says_so() {
     );
 }
 
-/// A row kept for an answer that wasn't JSON, or a row that can't be read, is fetched again and replaced.
 #[test]
 fn an_unreadable_cached_answer_is_fetched_again() {
     let query = BookQuery {

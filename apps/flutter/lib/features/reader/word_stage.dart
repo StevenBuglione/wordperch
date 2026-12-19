@@ -1,6 +1,8 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../kit.dart';
 import '../../presets.dart';
 import 'reading_controller.dart';

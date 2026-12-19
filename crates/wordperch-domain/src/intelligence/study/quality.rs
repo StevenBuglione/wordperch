@@ -1,6 +1,3 @@
-//! `StudyQuality.check` as the server runs it, with nothing known besides the page (#64): whether a finished
-//! explanation, recap or quiz passes every check. Any failure hides what a model wrote.
-
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 
 use super::super::pattern::Regex;
@@ -27,7 +24,6 @@ const WHY_CHARS: usize = 500;
 const EXPLANATION_MIN_WORDS: usize = 4;
 const ECHO_WORDS: usize = 4;
 
-/// `page.quality().passed`.
 pub fn passed(page: &StudyPage) -> bool {
     if page.message.is_some() && page.blocks.is_empty() && page.questions.is_empty() {
         return true;
@@ -41,7 +37,6 @@ pub fn passed(page: &StudyPage) -> bool {
         && page.questions.iter().all(|q| answerable(page, q))
 }
 
-/// `words(text)`.
 fn words(text: &[u16]) -> Vec<Vec<u16>> {
     word()
         .find_all(text)
@@ -54,7 +49,6 @@ fn lowered(text: &[u16]) -> Vec<Vec<u16>> {
     words(text).iter().map(|w| lower(w)).collect()
 }
 
-/// `normal(text)`: lower case, plain apostrophes, single spaces, trimmed.
 fn normal(text: &[u16]) -> Vec<u16> {
     let low: Vec<u16> = lower(text)
         .into_iter()
@@ -63,7 +57,6 @@ fn normal(text: &[u16]) -> Vec<u16> {
     trim(&squeeze(&low)).to_vec()
 }
 
-/// The longest run of consecutive words shared by `a` and `b`.
 fn run(a: &[Vec<u16>], b: &[Vec<u16>]) -> usize {
     let mut best = 0;
     let mut row = vec![0usize; b.len() + 1];
@@ -79,7 +72,6 @@ fn run(a: &[Vec<u16>], b: &[Vec<u16>]) -> usize {
     best
 }
 
-/// The texts a model wrote: its blocks', and its questions' prompts, reasons and options.
 fn texts(page: &StudyPage) -> Vec<Vec<u16>> {
     let mut out: Vec<Vec<u16>> = page.blocks.iter().filter(|b| b.ai).map(|b| u(&b.text)).collect();
     for q in page.questions.iter().filter(|q| q.ai) {
@@ -90,7 +82,6 @@ fn texts(page: &StudyPage) -> Vec<Vec<u16>> {
     out
 }
 
-/// Java's `^` with `MULTILINE` at each line start, then `\s*#{1,6}\s` or `\s*[-*]\s`.
 fn line_markup(text: &[u16]) -> bool {
     let space = |c: u16| matches!(c, 0x20 | 0x09..=0x0D);
     let terminator = |c: u16| matches!(c, 0x0A | 0x0D | 0x85 | 0x2028 | 0x2029);
@@ -158,7 +149,6 @@ fn citations(page: &StudyPage) -> bool {
     })
 }
 
-/// Each quoted span of `text` is in one of `cited`.
 fn quoted_from(text: &[u16], cited: &[Vec<u16>]) -> bool {
     quoted().find_all(text).iter().all(|f| {
         let span = normal(f.group(text, 1));
@@ -166,7 +156,6 @@ fn quoted_from(text: &[u16], cited: &[Vec<u16>]) -> bool {
     })
 }
 
-/// `String.replace(old, new)`.
 fn replace(text: &[u16], old: &[u16], new: &[u16]) -> Vec<u16> {
     let mut out = Vec::with_capacity(text.len());
     let mut i = 0;
@@ -361,7 +350,6 @@ fn answerable(page: &StudyPage, q: &Challenge) -> bool {
     }
 }
 
-/// `trimStart('”', '"', ',', ' ')`.
 fn trim_start(text: &[u16]) -> &[u16] {
     let skipped = text
         .iter()
@@ -370,7 +358,6 @@ fn trim_start(text: &[u16]) -> &[u16] {
     &text[skipped..]
 }
 
-/// `substringBefore(delimiter)`.
 fn before(text: &[u16], delimiter: u16) -> &[u16] {
     text.iter().position(|&c| c == delimiter).map_or(text, |at| &text[..at])
 }

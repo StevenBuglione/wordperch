@@ -1,6 +1,3 @@
-//! What readers send the owner, and the owner's answers: listing, marking, replying and sending. The caller checks a
-//! reader's access to the book their feedback is about.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
@@ -8,7 +5,6 @@ use wordperch_domain::utf16;
 use wordperch_library::catalog::title;
 use wordperch_library::inbox::{Post, post};
 
-/// `FeedbackItem`, every field written.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
@@ -25,20 +21,17 @@ pub struct Item {
     pub reply_up_to: Option<i32>,
 }
 
-/// `FeedbackList`.
 #[derive(Debug, Clone, Serialize)]
 pub struct List {
     pub items: Vec<Item>,
 }
 
-/// `FeedbackChange`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Change {
     pub state: String,
 }
 
-/// `FeedbackReply`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Reply {
@@ -47,7 +40,6 @@ pub struct Reply {
     pub up_to_chapter: Option<i32>,
 }
 
-/// What readers sent the owner, unread first.
 pub fn list(db: &Connection) -> rusqlite::Result<List> {
     let rows: Vec<Item> = db
         .prepare(
@@ -78,7 +70,6 @@ pub fn list(db: &Connection) -> rusqlite::Result<List> {
     Ok(List { items })
 }
 
-/// Marks a reader's feedback new, read or done, stamped with the wall clock (`now`).
 pub fn mark(db: &Connection, id: &str, state: &str, now: i64) -> Result<()> {
     if !["new", "read", "done"].contains(&state) {
         return Err(Error::Failure("invalid_feedback"));
@@ -93,8 +84,6 @@ pub fn mark(db: &Connection, id: &str, state: &str, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// The owner answers what a reader sent. The answer goes to that reader's Inbox, and when it talks about a book up
-/// to chapter `up_to`, it waits there until they reach that chapter.
 pub fn reply(db: &Connection, id: &str, reply: &str, up_to: Option<i32>, now: i64) -> Result<()> {
     let text = utf16::trim(reply);
     if text.is_empty()
@@ -143,7 +132,6 @@ pub fn reply(db: &Connection, id: &str, reply: &str, up_to: Option<i32>, now: i6
     )
 }
 
-/// `FeedbackInput`, read strictly: unknown keys are refused.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Input {
@@ -155,8 +143,6 @@ pub struct Input {
     pub diagnostics: Option<String>,
 }
 
-/// A reader sends the owner an idea, a problem or a report about a book (`ReaderAccountStore.sendFeedback`), under
-/// the name they have now.
 pub fn send(db: &Connection, principal: &str, reader: &str, input: &Input, now: i64) -> Result<Item> {
     let invalid = !["idea", "problem", "book"].contains(&input.kind.as_str())
         || utf16::is_blank(&input.body)

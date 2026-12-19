@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Licensed provider artwork paths. The surrounding
-/// text already names the provider. Server-declared monograms stay separate.
 enum ProviderMark {
   openai,
   openrouter,

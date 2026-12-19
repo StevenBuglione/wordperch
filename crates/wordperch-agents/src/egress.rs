@@ -1,8 +1,3 @@
-//! WordPerch's egress proxy for one provider (#154, #176): the only container on both the
-//! provider's internal network and its egress network, running the Go helper built from `tools/dev/opencode/egress`.
-//! Agents reach the internet only through its URL. The proxy only tunnels CONNECT to port 443 and never terminates
-//! TLS, so its log holds hosts and decisions, never content.
-
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -17,7 +12,6 @@ use crate::tar::TarEntry;
 use crate::{Error, Refused};
 
 pub const PORT: u16 = 3128;
-/// How many recent log lines a proxy keeps.
 pub const KEEP: usize = 1000;
 pub const USER: &str = "65534:65534";
 pub const LABEL: &str = "dev.wordperch.egress.sha256";
@@ -30,8 +24,6 @@ static HOST: LazyLock<Regex> = LazyLock::new(|| {
 #[allow(clippy::expect_used, reason = "fixed patterns")]
 static IPV4: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$").expect("pattern"));
 
-/// One line of the proxy's log: when, what was asked for, what it decided and, when admitted, which mode admitted
-/// it (`allowlist` or `open`). `close` lines carry the request's id and the bytes tunnelled.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EgressEvent {
     pub event: String,
@@ -49,8 +41,6 @@ pub struct EgressEvent {
 }
 
 impl EgressEvent {
-    /// One JSON log line, or `None` when it is not one. Each value is read as its primitive content: a string's text,
-    /// or a number's or a boolean's literal.
     pub fn parse(line: &str, provider: Option<&str>) -> Option<Self> {
         let json: Value = serde_json::from_str(line).ok()?;
         let object = json.as_object()?;
@@ -78,8 +68,6 @@ impl EgressEvent {
     }
 }
 
-/// Which hosts the proxy lets an agent reach on port 443: `hosts`, where `*.example.com` admits names below
-/// `example.com` but not itself, and any other public name too when the owner turned on open web access.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EgressPolicy {
     pub hosts: Vec<String>,
@@ -102,7 +90,6 @@ impl EgressPolicy {
         Ok(Self { hosts, open_web })
     }
 
-    /// The proxy's arguments for this policy.
     pub fn arguments(&self) -> Vec<String> {
         let mut arguments = Vec::new();
         if !self.hosts.is_empty() {
@@ -115,10 +102,8 @@ impl EgressPolicy {
     }
 }
 
-/// What a proxy's log listener receives.
 pub type Listener = Arc<dyn Fn(&EgressEvent) + Send + Sync>;
 
-/// A running proxy. [`EgressProxy::close`] stops and removes it.
 pub struct EgressProxy {
     pub provider: String,
     pub url: String,
@@ -163,7 +148,6 @@ impl EgressProxy {
         }
     }
 
-    /// The recent lines the proxy reported, oldest first.
     pub fn events(&self) -> Vec<EgressEvent> {
         self.log
             .lock()
@@ -186,8 +170,6 @@ impl EgressProxy {
     }
 }
 
-/// Builds the proxy image from a static build of `tools/dev/opencode/egress`, `FROM scratch` with nothing else in
-/// it. The tag and the `dev.wordperch.egress.sha256` label carry the binary's digest.
 pub async fn build_image(runtime: &AgentRuntime, bytes: &[u8]) -> Result<String, Error> {
     let digest = crate::sha256(bytes);
     let tag = format!("localhost/wordperch-egress:{}", &digest[..16]);
@@ -198,14 +180,11 @@ pub async fn build_image(runtime: &AgentRuntime, bytes: &[u8]) -> Result<String,
         .await
 }
 
-/// Builds the proxy image from the helper that ships with the server for the engine's architecture.
 pub async fn build_bundled_image(runtime: &AgentRuntime) -> Result<String, Error> {
     let bytes = crate::helpers::bundled(runtime, "egress", "egress proxy").await?;
     build_image(runtime, &bytes).await
 }
 
-/// Starts `provider`'s proxy from `image`: on the egress network, joined to the internal one, whose address there
-/// becomes the agents' `HTTPS_PROXY`.
 pub async fn start(
     runtime: &AgentRuntime,
     provider: &str,

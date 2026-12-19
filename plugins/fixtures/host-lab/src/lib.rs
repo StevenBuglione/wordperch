@@ -1,10 +1,3 @@
-//! The plugin host's own test plugin (#269). Each endpoint exercises one host import or one limit, so
-//! `crates/wordperch-plugins/tests` can check the host without the SDK: storage, a reader's own storage, settings,
-//! outbound HTTP, the library, the test-only `sleep`, a CPU spin, a memory hog, a trap and a per-instance counter.
-//! It takes `highlight.created` events in its `recorder` hook. Its `mode` setting changes what `start` does: `fail`
-//! fails, `greedy` adds a hook for an event it wasn't granted, `clash` repeats an endpoint, `tick` adds a schedule and
-//! `bare` leaves out the hook, so a copy granted nothing can start.
-
 wit_bindgen::generate!({
     world: "fixture",
     path: "../../wit",
@@ -19,7 +12,6 @@ use wordperch::plugin::{http, library, log, reader_storage, settings, storage, t
 
 struct Lab;
 
-/// Calls this instance has answered on `count`: each (plugin, caller) instance has its own.
 static COUNT: AtomicU32 = AtomicU32::new(0);
 
 const GETS: &[&str] = &[
@@ -197,7 +189,6 @@ impl endpoints::Guest for Lab {
     }
 }
 
-/// Never returns: only the host's fuel or epoch deadline stops it.
 fn spin() -> ! {
     let mut n: u64 = 0;
     loop {
@@ -245,7 +236,6 @@ fn list(values: &[String]) -> String {
     )
 }
 
-/// A JSON string.
 fn quote(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
@@ -263,7 +253,6 @@ fn quote(text: &str) -> String {
 }
 
 impl hooks::Guest for Lab {
-    /// Keeps each event's kind under `event/<id>`; a highlight quoting "busy" asks to be retried in 30 seconds.
     fn deliver(hook: String, event: hooks::ReaderEvent) -> Result<(), hooks::HookFailure> {
         if event
             .highlight
@@ -287,7 +276,6 @@ impl hooks::Guest for Lab {
 }
 
 impl schedules::Guest for Lab {
-    /// Counts its ticks in storage.
     fn tick(name: String) -> Result<(), String> {
         let ticks: u32 = storage::get(&name).and_then(|value| value.parse().ok()).unwrap_or(0);
         storage::put(&name, &(ticks + 1).to_string())

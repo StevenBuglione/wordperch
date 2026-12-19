@@ -1,10 +1,3 @@
-//! Study, its prepared requests and the reader's model settings (M8 slice 7b): the study operations,
-//! `POST /books/{id}/study` and its TV twin, `GET`/`PATCH /me/intelligence` and `GET /display/intelligence`.
-//!
-//! The server runs no model of its own (local models are retired, #271): a recap, quiz or Explain is built from the
-//! passages unless the reader chose one of their AI accounts, which readers have only when [`super::Intelligence`]
-//! names a provider. The prepared tickets and the study drafts live in this process's memory: a restart ends them.
-
 mod plan;
 mod settings;
 
@@ -32,7 +25,6 @@ use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::support::{json, private};
 
-/// The tickets and drafts of this process (`studyOperations`, `studyCache`).
 #[derive(Debug, Default)]
 pub(super) struct State {
     operations: Arc<Operations>,
@@ -44,13 +36,11 @@ impl State {
         Arc::clone(&self.operations)
     }
 
-    /// `clearStudyMemory`: the reader's tickets (for `book`, or all) end and their drafts go; the operations ended.
     pub(super) fn forget(&self, reader: &str, book: Option<&str>) -> Vec<String> {
         self.cache.forget(reader, book);
         self.operations.invalidate(reader, book, None)
     }
 
-    /// `forgetSessionStudy`: the work one reader session started ends with it, at sign-out.
     pub(super) fn forget_session(&self, reader: &str, token: &str) {
         let session = self
             .operations
@@ -59,7 +49,6 @@ impl State {
     }
 }
 
-/// One route; `display` for a paired TV's twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Prepare { book: String, display: bool },
@@ -74,13 +63,11 @@ pub(super) enum Route {
 }
 
 impl Route {
-    /// A ticket's state and its cancel are limited by the `display-pairing` bucket.
     pub(super) const fn paired(&self) -> bool {
         matches!(self, Self::Status { .. } | Self::Cancel { .. })
     }
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local) {
         (&Method::GET, "me/intelligence") => return Some(Route::Settings { display: false }),
@@ -120,11 +107,9 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    // Comparisons between models run here too since S9 (`WORDPERCH_MODEL_COMPARISON`).
     let json_refused = super::ai::ndjson_only(&call.parts);
     let (private, result) = match route {
         Route::Prepare { book, display } => (Private::Before, prepare(api, &mut call, book, display).await),
@@ -149,14 +134,12 @@ pub(super) fn stale() -> Stop {
     Stop::Fail(Error::Failure(STALE))
 }
 
-/// A private JSON reply of a type written with every field.
 fn full(value: &impl Wire) -> Response {
     let mut reply = json(StatusCode::OK, &value.wire(Mode::Full));
     private(reply.headers_mut());
     reply
 }
 
-/// The ticket routes' start: `privateResponse()`, `trustedMutation`, then the body. The reader is found after.
 async fn private_request<T: serde::de::DeserializeOwned>(
     api: &Arc<Api>,
     call: &mut Call,
@@ -166,19 +149,16 @@ async fn private_request<T: serde::de::DeserializeOwned>(
     call.json(maximum, "invalid_question").await.map_err(super::ai::again)
 }
 
-/// `grant(token)` or `displayGrant(token)`: the library, the cookie and the reader signed in with it.
 async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Reader, Stop> {
     let token = token(api, parts, display).await?;
     reader(api, token, display).await
 }
 
-/// The grant's study session, which a reader's script key has none of (a 500).
 fn session(operations: &Operations, reader: &Reader) -> Result<String, Stop> {
     let digest = reader.grant.session()?;
     Ok(operations.session(&reader.grant.id, reader.grant.display, &digest))
 }
 
-/// `POST …/books/{id}/intelligence/prepare`.
 async fn prepare(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     let input: StudyRequest = private_request(api, call, 4096).await?;
     let invalid = !input.operation_id.as_deref().is_some_and(is_uuid)
@@ -207,7 +187,6 @@ async fn prepare(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -
     Ok(full(&prepared))
 }
 
-/// `GET …/intelligence/operations/{id}` and its `cancel`: a ticket of this session, or stale.
 async fn status(api: &Arc<Api>, parts: &Parts, id: String, display: bool, cancel: bool) -> Result<Response, Stop> {
     if cancel && !trusted(api, parts) {
         return Err(super::ai::again(untrusted()));
@@ -220,7 +199,6 @@ async fn status(api: &Arc<Api>, parts: &Parts, id: String, display: bool, cancel
     Ok(full(&ticket.ok_or_else(stale)?.status(cancel)))
 }
 
-/// `studyTicket`: the ticket a run names, still live, with the reader.
 async fn ticket(
     api: &Arc<Api>,
     parts: &Parts,
@@ -246,7 +224,6 @@ async fn ticket(
     Ok((reader, ticket))
 }
 
-/// `POST …/books/{id}/intelligence/save`: one paragraph of a finished result kept as a note.
 async fn save(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     let selection: Save = private_request(api, call, 512).await?;
     if !is_uuid(&selection.operation_id) {
@@ -299,7 +276,6 @@ async fn save(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> R
     Ok(reply)
 }
 
-/// `POST …/books/{id}/intelligence/restore`: a finished result read again, never run again.
 async fn restore(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     let input: Run = private_request(api, call, 512).await?;
     let (reader, ticket) = ticket(api, &call.parts, &book, &input, display).await?;
@@ -325,7 +301,6 @@ async fn restore(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -
     Ok(full(&page))
 }
 
-/// `POST …/books/{id}/intelligence/run`: the prepared request run once, its page streamed; others wait for it.
 async fn run(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     let input: Run = private_request(api, call, 512).await?;
     let (reader, ticket) = ticket(api, &call.parts, &book, &input, display).await?;
@@ -344,12 +319,10 @@ async fn run(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Re
             Box::pin(async move { plan::execute(&api, &reader, &book, ticket, planned, &emit).await })
         })),
     );
-    // The route makes the reply private, and so does the study response: the headers come twice.
     private(reply.headers_mut());
     Ok(reply)
 }
 
-/// `POST /books/{id}/study` and its TV twin: the page, or the preview and then the page the reader's account wrote.
 async fn study(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     if !trusted(api, &call.parts) {
@@ -376,12 +349,9 @@ async fn study(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> 
     ))
 }
 
-/// The work a stream's last line waits for, given where its partial pages go.
 type Work =
     Box<dyn FnOnce(plan::Emit) -> std::pin::Pin<Box<dyn Future<Output = Result<StudyPage, Stop>> + Send>> + Send>;
 
-/// `studyResponse`: the first page at once, then, when there is more to come, the page the work ends with, or what
-/// stopped it. A failure of the server's own (not a reader's) ends the stream without a last line.
 fn stream(first: StudyPage, rest: Option<Work>) -> Response {
     let (mut writer, out) = tokio::io::duplex(64 * 1024);
     tokio::spawn(async move {
@@ -391,7 +361,6 @@ fn stream(first: StudyPage, rest: Option<Work>) -> Response {
         let Some(rest) = rest else { return };
         let (emit, mut partials) = tokio::sync::mpsc::unbounded_channel();
         let mut work = rest(emit);
-        // Partial pages go out as they come, each before the page the work ends with.
         let ended = loop {
             tokio::select! {
                 biased;
@@ -452,8 +421,6 @@ mod tests {
             .collect()
     }
 
-    /// The study response: the first page, each partial page as the account reports it, then the last page; a
-    /// reader's failure is the last line, a failure of the server's own ends the stream without one.
     #[tokio::test]
     async fn a_study_stream_shows_partial_pages_in_order_before_the_last() {
         let work: Work = Box::new(|emit| {
@@ -516,8 +483,6 @@ mod tests {
         }
     }
 
-    /// `planStudy`'s `original`: a comparison asks the first answer's question again, the same in all but its model,
-    /// operation and anchor, of another of the reader's models, and only when the first allowed it.
     #[test]
     fn a_comparison_asks_the_first_question_again_of_another_model() {
         const FIRST: &str = "5eedd200-0000-4000-8000-000000000001";

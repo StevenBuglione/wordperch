@@ -1,7 +1,3 @@
-//! Admin → Jobs and a reader's own jobs (#267): who may see and change them, the owner's controls on the jobs
-//! `serve.py` seeded (`Seeded: …`, of a kind no server runs, so nothing moves them but the owner), and a backup the
-//! owner starts, run by the server's backup runner.
-
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, ensure};
@@ -12,7 +8,6 @@ use super::annotations::{pair_tv, signed_out};
 use super::{Context, Scenario, coded, refused, seeded};
 use crate::client::{As, Reply};
 
-/// The scenarios whose replies show a backup that may still wait or already run (`compare::open_backup`).
 pub const BACKUP: &str = "a backup";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -40,7 +35,6 @@ fn owner(cx: &Context<'_>) -> String {
     cx.owner_cookie()
 }
 
-/// The owner's job, by ID.
 fn job<'r>(reply: &'r Reply, id: &str) -> anyhow::Result<&'r Value> {
     reply.json()?["jobs"]
         .as_array()
@@ -48,7 +42,6 @@ fn job<'r>(reply: &'r Reply, id: &str) -> anyhow::Result<&'r Value> {
         .with_context(|| format!("no job {id} in {}", reply.json().unwrap_or(&Value::Null)))
 }
 
-/// The seeded jobs, in the order the list shows them.
 fn seeded_order(reply: &Reply) -> anyhow::Result<Vec<String>> {
     Ok(reply.json()?["jobs"]
         .as_array()
@@ -67,8 +60,6 @@ fn act(cx: &Context<'_>, id: &str, action: &str) -> anyhow::Result<Reply> {
     )
 }
 
-/// Nobody, a reader, and the owner from another site are refused before anything changes; so are an action that
-/// doesn't exist and one the job's state doesn't allow.
 fn permissions(cx: &Context<'_>) -> anyhow::Result<()> {
     let empty = json!({});
     for who in [As::Nobody, cx.reader()] {
@@ -105,7 +96,6 @@ fn permissions(cx: &Context<'_>) -> anyhow::Result<()> {
     signed_out(cx, &Method::GET, "/api/v2/display/jobs", None)
 }
 
-/// Failures say what to do; waiting jobs move, pause and resume; a failure resumes as new.
 fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
     let listed = cx
         .client
@@ -149,7 +139,6 @@ fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A reader sees their own jobs and the server's, without names or controls, and so does their paired TV.
 fn readers(cx: &Context<'_>) -> anyhow::Result<()> {
     let mine = cx.client.get(cx.reader(), "/api/v2/jobs")?.expect(200)?;
     let jobs = mine.json()?["jobs"].as_array().context("no jobs")?;
@@ -176,8 +165,6 @@ fn readers(cx: &Context<'_>) -> anyhow::Result<()> {
         401,
         "sign_in_required",
     )?;
-    // The owner cancels what waits, paused or failed, so a backup is the only job that can wait. Jobs that end in
-    // one second list by when they were made: newest first, so they list alike however the seconds fall.
     next_second();
     for id in [
         "seeded-third",
@@ -193,7 +180,6 @@ fn readers(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&act(cx, "seeded-first", "cancel")?, 409, "job_action_unavailable")
 }
 
-/// Sleeps into the next second, so what ends next ends after everything before, on both servers.
 pub(super) fn next_second() {
     let into = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -202,8 +188,6 @@ pub(super) fn next_second() {
     std::thread::sleep(Duration::from_millis(1_050).saturating_sub(Duration::from_nanos(into.into())));
 }
 
-/// The owner starts a backup and resumes the one that failed; each runs to the end, one at a time. While it waits
-/// or runs depends on when the runner wakes, which the comparison masks (`compare::open_backup`).
 fn backup(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);
     next_second();
@@ -231,7 +215,6 @@ fn backup(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Waits for backup `id` to end, and fails unless it is done.
 fn finished(cx: &Context<'_>, id: &str) -> anyhow::Result<()> {
     let owner = owner(cx);
     cx.client

@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 import 'page_modes.dart';
 
-/// A common dock for pages, paused Focus and narration. The clock and
-/// playback transport stay outside the pill, centered on the word or text.
 class ReadingDock extends StatefulWidget {
   const ReadingDock(
     this.reader, {

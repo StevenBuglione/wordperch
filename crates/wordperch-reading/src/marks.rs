@@ -1,13 +1,9 @@
-//! The reader's own marks on a book (finished, hidden, up next, a rating), the order of Up next and starting a book
-//! over. Where a mark needs it, the caller checks the reader's access to the book first.
-
 use std::collections::HashSet;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 
-/// `BookMarks`.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Marks {
     pub finished: bool,
@@ -16,7 +12,6 @@ pub struct Marks {
     pub rating: Option<String>,
 }
 
-/// `UpNextOrder`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpNextOrder {
@@ -24,7 +19,6 @@ pub struct UpNextOrder {
 }
 
 impl UpNextOrder {
-    /// At most 200 books, each ID 1 to 64 characters.
     pub fn valid(&self) -> bool {
         self.books.len() <= 200
             && self
@@ -54,20 +48,17 @@ pub fn marks(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<M
     })
 }
 
-/// Every book the reader marked one way, newest first.
 pub fn marked(db: &Connection, principal: &str, mark: &str) -> rusqlite::Result<Vec<String>> {
     db.prepare("SELECT book_id FROM reader_book_mark WHERE principal_id=? AND mark=? ORDER BY at DESC")?
         .query_map(params![principal, mark], |r| r.get(0))?
         .collect()
 }
 
-/// Puts the reader's Up next in `books`' order, first first. Books not up next are left alone.
 pub fn reorder_up_next(db: &Connection, principal: &str, books: &[String], now: i64) -> rusqlite::Result<()> {
     let queued: HashSet<String> = marked(db, principal, "next")?.into_iter().collect();
     let mut seen = HashSet::new();
     let mut update =
         db.prepare("UPDATE reader_book_mark SET at=? WHERE principal_id=? AND book_id=? AND mark='next'")?;
-    // Up next is listed newest mark first, so the first book gets the latest time.
     let order = books
         .iter()
         .filter(|b| seen.insert(b.as_str()))
@@ -78,7 +69,6 @@ pub fn reorder_up_next(db: &Connection, principal: &str, books: &[String], now: 
     Ok(())
 }
 
-/// `BookMarksChange`: each mark to set or clear; a rating of `loved`, `liked` or `not`, or `""` to clear it.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Change {
@@ -92,8 +82,6 @@ pub struct Change {
     pub rating: Option<String>,
 }
 
-/// Marks a book. Each finish is kept, even when the book is read again or unmarked, and automations hear of it; a
-/// finished book is no longer up next. A rating outside the accepted values is `invalid_preferences`.
 pub fn mark(db: &Connection, principal: &str, book: &str, change: &Change, now: i64) -> Result<Marks> {
     match change.rating.as_deref() {
         None => {}
@@ -158,8 +146,6 @@ fn set(db: &Connection, principal: &str, book: &str, name: &str, on: bool, now: 
     Ok(())
 }
 
-/// Starts a book again (`ReaderAccountStore.startOver`): its place goes, with the place's receipts, and it is no
-/// longer finished. Notes, confirmed reading and Kavita stay.
 pub fn start_over(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<()> {
     let editions = "AND edition_id IN (SELECT id FROM reading_edition WHERE series_id=?)";
     for table in ["reading_checkpoint_receipt", "reading_checkpoint"] {

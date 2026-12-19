@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../../data/ai_accounts.dart';
 
 enum ConnectionStep {
@@ -53,9 +55,7 @@ class SignInController extends ChangeNotifier {
     if (previous == null) return;
     try {
       await accounts.cancel(account, previous.flow);
-    } catch (_) {
-      /* A flow may have just expired. */
-    }
+    } catch (_) {}
   }
 
   Future<void> start({bool scan = false}) async {
@@ -127,9 +127,7 @@ class SignInController extends ChangeNotifier {
         state = step == ConnectionStep.qr
             ? (await accounts.connected(account.id) ? 'connected' : 'waiting')
             : await accounts.progress(account, offer!.flow);
-      } catch (_) {
-        /* Retry the status read while the code is valid. */
-      }
+      } catch (_) {}
       if (_closed || version != _generation) return;
       final next = switch (state) {
         'connected' => ConnectionStep.connected,

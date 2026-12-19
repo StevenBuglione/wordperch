@@ -1,32 +1,12 @@
-//! Package signatures (#95): ed25519 over [`DOMAIN`] followed by the package's SHA-256 in
-//! lowercase hex. A registry signs each package it lists; the host installs a package only if a key the owner added
-//! for that registry signed it.
-//!
-//! Verification is ring's, which is stricter than the JDK's by design (R5, decided for M9). Besides everything the
-//! JDK refuses, it refuses:
-//!
-//! - a signature that is not exactly 64 bytes (the JDK accepted 65, ignoring the extra byte);
-//! - a public key of small order (the identity, and points of order 2, 4 and 8), whatever the signature. With such a
-//!   key, `R = identity, S = 0` verifies for every message under the JDK.
-//!
-//! No real key or signature can be either: both can only be crafted. It keeps refusing what the JDK refuses, such as a
-//! non-canonical `S` (`S + L`) and 63-byte signatures, and still accepts a digest written in capitals, because the
-//! message is always built from the lowercase digest. `tests/fixtures/crypto/plugin-signatures.json` records each case
-//! (`jdkAccepts`, `rustAccepts`) and `docs/v2.0/platform/plugin-publishing.md` tells publishers.
-
 use base64::Engine as _;
 use base64::alphabet::STANDARD;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use ring::signature::{ED25519, UnparsedPublicKey};
 
-/// The signed message's prefix (`PluginSignatures.DOMAIN`).
 pub const DOMAIN: &str = "wordperch-plugin-package-v1:";
 
-/// The length of a raw ed25519 public key.
 pub const KEY_BYTES: usize = 32;
 
-/// Java's `Base64.getDecoder()`: the standard alphabet, padding optional but checked when present, trailing bits
-/// ignored, nothing else (no whitespace, no URL-safe characters).
 const JAVA_BASE64: GeneralPurpose = GeneralPurpose::new(
     &STANDARD,
     GeneralPurposeConfig::new()
@@ -34,28 +14,22 @@ const JAVA_BASE64: GeneralPurpose = GeneralPurpose::new(
         .with_decode_allow_trailing_bits(true),
 );
 
-/// The message a registry signs for a package with this digest: [`DOMAIN`] and the digest in lowercase.
 pub fn message(sha256: &str) -> String {
     format!("{DOMAIN}{}", sha256.to_ascii_lowercase())
 }
 
-/// A key's short name: the first 16 hex characters of the SHA-256 of its raw bytes (`PluginSignatures.keyId`).
 pub fn key_id(raw: &[u8]) -> String {
     wordperch_crypto::tokens::plugin_key_id(raw)
 }
 
-/// A key as the owner pastes it: 32 bytes in base64, trimmed
-/// ([`wordperch_domain::utf16::trim`]). `None` when it isn't one.
 pub fn decode_key(text: &str) -> Option<[u8; KEY_BYTES]> {
     decode_base64(wordperch_domain::utf16::trim(text))?.try_into().ok()
 }
 
-/// Base64 as Java's basic decoder reads it, or `None`.
 pub fn decode_base64(text: &str) -> Option<Vec<u8>> {
     JAVA_BASE64.decode(text).ok()
 }
 
-/// Whether `signature` is `key`'s ed25519 signature of [`message`]`(sha256)`, with the stricter rules above.
 pub fn verify(key: &[u8], sha256: &str, signature: &[u8]) -> bool {
     if key.len() != KEY_BYTES || signature.len() != 64 || small_order(key) {
         return false;
@@ -65,8 +39,6 @@ pub fn verify(key: &[u8], sha256: &str, signature: &[u8]) -> bool {
         .is_ok()
 }
 
-/// Whether `key` encodes a point of order 1, 2, 4 or 8, by either sign of x. These are every such encoding: the
-/// y-coordinates 0, 1, -1 and the two of order 8, and the non-canonical p and p + 1 (as libsodium's list).
 fn small_order(key: &[u8]) -> bool {
     const ENCODINGS: [[u8; KEY_BYTES]; 7] = [
         [0; 32],

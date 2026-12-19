@@ -1,4 +1,3 @@
-//! The reader's export against the real schema, every migration applied in order.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -35,7 +34,6 @@ fn store() -> (tempfile::TempDir, Store) {
     (dir, Store::open(&path).unwrap())
 }
 
-/// 2026-03-04T12:00:00Z.
 const NOW: i64 = 1_772_625_600;
 
 fn entries(bytes: &[u8]) -> Vec<(String, String)> {
@@ -56,7 +54,6 @@ fn choices_are_checked_and_the_folder_cleaned() {
     let cleaned = options(json!({"folder": "  My/Notes:\t*here*\\ ..."}))
         .checked()
         .unwrap();
-    // Only spaces before the dots are trimmed, so the space before the dots stays.
     assert_eq!(cleaned.folder, "My Notes here \\ ");
     assert_eq!(options(json!({"folder": "..."})).checked().unwrap().folder, "WordPerch");
     assert_eq!(

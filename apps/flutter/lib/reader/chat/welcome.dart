@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../domain/study_shortcuts.dart';
 import '../../kit.dart';
 import '../artwork.dart';
@@ -7,8 +8,6 @@ import '../components.dart';
 import '../library_session.dart';
 import '../i18n/language.dart';
 
-/// A suggestion only attaches a book after a deliberate choice. Opening
-/// Ask or preparing a question never triggers a provider request.
 class ReaderWelcome extends StatelessWidget {
   const ReaderWelcome(
     this.chat,

@@ -1,6 +1,8 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/alerts/alerts.dart';
 import '../kit.dart';
 import 'account_controls.dart';
@@ -50,8 +52,7 @@ class _Controls extends State<AlertControls> {
             'While WordPerch is closed, this $form checks for news when the system lets it, about every 15 minutes or longer.',
           'unavailable' =>
             'Alerts reach this $form only while WordPerch is open.',
-          'failed' =>
-            "Couldn't reach your server to set up alerts while WordPerch is closed. They work while it's open.",
+          'failed' => "Couldn't reach your server to set up alerts while WordPerch is closed. They work while it's open.",
           'none' =>
             'No kind of news is set to alert on this $form. Choose ${form == "phone" ? "All devices or Phone alerts" : "All devices"} above.',
           _ => 'Alerts are off on this $form. News still waits in your Inbox.',

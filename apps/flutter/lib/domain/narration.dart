@@ -1,11 +1,10 @@
 import 'dart:math' as math;
+
 import 'text_anchor.dart';
 
 const listenRates = [.8, 1.0, 1.2, 1.5, 1.8];
 const listenTimers = [0, -1, 15, 30, 60];
 
-/// Split a chapter into spoken sentences. Keep absolute UTF-16
-/// boundaries even for paragraphs longer than a speech engine accepts.
 List<ReadRange> utterances(String chapter) {
   final out = <ReadRange>[];
   void add(int start, int end) {
@@ -44,9 +43,10 @@ List<ReadRange> utterances(String chapter) {
 class NarrationTrack {
   NarrationTrack(this.text)
     : sentences = utterances(text),
-      words = RegExp(
-        r'\S+',
-      ).allMatches(text).map((m) => (start: m.start, end: m.end)).toList();
+      words = RegExp(r'\S+')
+          .allMatches(text)
+          .map((m) => (start: m.start, end: m.end))
+          .toList();
   final String text;
   final List<ReadRange> sentences, words;
 

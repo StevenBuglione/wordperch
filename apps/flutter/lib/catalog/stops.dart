@@ -1,6 +1,5 @@
 import '../app/destination.dart';
 
-/// Each value links a review entry to a manual task.
 const stops = <Destination, (String, String)>{
   Destination.libraryPage: (
     'Library',

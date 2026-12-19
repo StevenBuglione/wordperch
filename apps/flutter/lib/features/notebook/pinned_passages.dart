@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../../books.dart';
 import '../../kit.dart';
 import 'references.dart';
 
-/// A pin belongs to the draft. Only the explicit insertion edits the manuscript.
 class PinnedPassages extends StatelessWidget {
   const PinnedPassages(this.note, {super.key, required this.short});
 

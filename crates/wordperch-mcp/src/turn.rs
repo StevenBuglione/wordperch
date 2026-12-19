@@ -1,10 +1,3 @@
-//! Short-lived tokens for one chat turn (#215): a harness reaches WordPerch's book tools as one reader, for one book,
-//! during one turn alone, within a budget of calls, characters and time. They live in memory only, by digest, so a
-//! restart revokes them all.
-//!
-//! Nothing mints one yet: chat turns that run agents come later, and mint here. Until then this process holds none,
-//! so a `wpt_` token is refused.
-
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -15,7 +8,6 @@ use wordperch_crypto::tokens::{TURN_TOKEN_PREFIX, prefixed_secret, turn_token_di
 use crate::json::Json;
 use crate::tokens::turn_shaped;
 
-/// What one turn may spend (`TurnBudget`): calls, characters sent to the provider, and seconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TurnBudget {
     pub calls: i32,
@@ -33,8 +25,6 @@ impl Default for TurnBudget {
     }
 }
 
-/// One tool call of a turn as it starts (`running`) and ends (`done` or `failed`) (`AgentToolEvent`). `summary` never
-/// holds book text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolEvent {
     pub call_id: String,
@@ -47,10 +37,8 @@ pub struct ToolEvent {
     pub card: Option<Json>,
 }
 
-/// Who hears a turn's tool events.
 pub type Listener = Box<dyn Fn(ToolEvent) + Send + Sync>;
 
-/// What a turn's token opens (`TurnGrant`).
 pub struct TurnGrant {
     pub reader: String,
     pub book: String,
@@ -72,17 +60,14 @@ impl std::fmt::Debug for TurnGrant {
 }
 
 impl TurnGrant {
-    /// Not revoked and not past its time.
     pub fn live(&self) -> bool {
         !self.revoked.load(Ordering::Acquire) && Instant::now() < self.expires
     }
 
-    /// Characters the turn may still send.
     pub fn chars_left(&self) -> i32 {
         (self.budget.chars - self.chars.load(Ordering::Acquire)).max(0)
     }
 
-    /// A new call's ID, or `None` once the turn has used its calls.
     pub fn begin(&self) -> Option<String> {
         let n = self.calls.fetch_add(1, Ordering::AcqRel) + 1;
         (n <= self.budget.calls).then(|| format!("call-{n}"))
@@ -92,7 +77,6 @@ impl TurnGrant {
         self.chars.fetch_add(sent, Ordering::AcqRel);
     }
 
-    /// Tells the turn; a listener that fails is ignored, as `runCatching` ignores it.
     pub fn emit(&self, event: ToolEvent) {
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (self.listener)(event)));
     }
@@ -102,10 +86,8 @@ impl TurnGrant {
     }
 }
 
-/// How long after the turn's own seconds a token still opens, for a call already on its way.
 const GRACE_SECONDS: u64 = 30;
 
-/// The live turn tokens, by digest (`TurnTokens`).
 #[derive(Debug, Default)]
 pub struct TurnTokens {
     grants: Mutex<HashMap<String, Arc<TurnGrant>>>,
@@ -116,7 +98,6 @@ impl TurnTokens {
         self.grants.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// A new token for `turn` (`mint`): the secret, shown to the harness alone.
     pub fn mint(
         &self,
         reader: &str,
@@ -144,7 +125,6 @@ impl TurnTokens {
         Ok(secret)
     }
 
-    /// Ends `turn`: every token minted for it stops at once.
     pub fn revoke(&self, turn: &str) {
         self.grants().retain(|_, grant| {
             let ends = grant.turn == turn;
@@ -155,7 +135,6 @@ impl TurnTokens {
         });
     }
 
-    /// The grant a live token opens.
     pub fn grant(&self, secret: &str) -> Option<Arc<TurnGrant>> {
         if !turn_shaped(secret) {
             return None;

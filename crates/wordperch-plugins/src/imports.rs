@@ -1,10 +1,3 @@
-//! What the host offers a plugin: the `wordperch-plugin` world's imports, implemented on each instance's [`State`].
-//!
-//! Every import is linked for every plugin, and each checks the owner's grant when it is called: an import whose
-//! permission wasn't granted traps, which is what a stub linked in its place would do, so a component that imports
-//! more than it was granted still starts and fails only if it calls what it may not. `log`, `clock` and `settings` are
-//! always allowed; `storage` and `reader-storage` need `storage`; `http` needs a `network:<host>` grant (and checks the
-//! host per request); `library` needs `library:read`. Storage limits and texts are the plugin API's.
 #![allow(
     clippy::unused_async_trait_impl,
     reason = "the bindings make every import async; the ones that only read the database answer at once"
@@ -23,19 +16,14 @@ use crate::http::{Failure, Method, PluginHttp};
 use crate::manifest::{LIBRARY_READ, NETWORK_PREFIX, STORAGE, length};
 use crate::state;
 
-/// Who an instance serves. Each (plugin, caller) pair has its own instance, so readers' memory is kept apart.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Caller {
-    /// The owner, signed in with the owner cookie.
     Owner,
-    /// A reader, by id. A display acts as its reader.
     Reader(String),
-    /// Calls no one made: schedules, metadata lookups and anything else the server starts itself.
     Plugin,
 }
 
 impl Caller {
-    /// The caller as the plugin sees it in a request. The plugin itself appears as a reader with no id.
     pub fn wit(&self) -> types::Caller {
         match self {
             Self::Owner => types::Caller {
@@ -53,8 +41,6 @@ impl Caller {
         }
     }
 
-    /// Where `reader-storage` keeps this caller's keys: `reader/<reader id or owner>/`, the layout the
-    /// hello-assistant sample writes by hand.
     pub fn storage_prefix(&self) -> Option<String> {
         match self {
             Self::Owner => Some("reader/owner/".into()),
@@ -64,7 +50,6 @@ impl Caller {
     }
 }
 
-/// A book as `library.book` returns it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookFacts {
     pub id: String,
@@ -72,12 +57,10 @@ pub struct BookFacts {
     pub authors: Vec<String>,
 }
 
-/// The server's books, as far as the caller may see them. The routes slice supplies the real one.
 pub trait Library: Send + Sync + Debug {
     fn book(&self, caller: &Caller, id: &str) -> Option<BookFacts>;
 }
 
-/// A library with no books.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoLibrary;
 
@@ -87,12 +70,9 @@ impl Library for NoLibrary {
     }
 }
 
-/// Where the host writes a plugin's log lines and other notes.
 pub type Log = Arc<dyn Fn(&str) + Send + Sync>;
-/// Seconds since 1970 UTC.
 pub type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 
-/// What every plugin's imports reach.
 #[derive(Clone)]
 pub struct Services {
     pub store: Arc<Store>,
@@ -112,7 +92,6 @@ impl Debug for Services {
 }
 
 impl Services {
-    /// The production services: HTTP with reqwest, no library, the log to `tracing`, the system clock.
     pub fn new(store: Arc<Store>) -> Result<Self, reqwest::Error> {
         Ok(Self {
             store,
@@ -128,7 +107,6 @@ impl Services {
     }
 }
 
-/// One running plugin as its imports see it.
 #[derive(Debug)]
 pub(crate) struct Env {
     pub(crate) id: String,
@@ -137,7 +115,6 @@ pub(crate) struct Env {
     pub(crate) loopback_http: bool,
 }
 
-/// One instance's state: its plugin, its caller, its memory limits and the current call's deadline.
 pub(crate) struct State {
     pub(crate) env: Arc<Env>,
     pub(crate) caller: Caller,
@@ -145,7 +122,6 @@ pub(crate) struct State {
     pub(crate) deadline: Instant,
 }
 
-/// A trap: the plugin called something its grants don't allow, or the server failed under it.
 fn trap(message: impl Into<String>) -> wasmtime::Error {
     wasmtime::Error::msg(message.into())
 }
@@ -180,7 +156,6 @@ fn valid_key(key: &str) -> bool {
     (1..=200).contains(&length(key))
 }
 
-/// Storage's `put` rules and their texts.
 fn check_put(key: &str, value: &str) -> Result<(), String> {
     if !valid_key(key) {
         return Err("Keys are 1 to 200 characters.".into());
@@ -304,7 +279,6 @@ impl reader_storage::Host for State {
     }
 }
 
-/// What an `http` import returns.
 type Fetched = wasmtime::Result<Result<http::HttpResult, http::HttpError>>;
 
 impl State {

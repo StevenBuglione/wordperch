@@ -1,7 +1,9 @@
 import '../notes/strip.dart';
 import '../i18n/language.dart';
 import '../../domain/study_shortcuts.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
@@ -10,8 +12,6 @@ import '../library_session.dart';
 import 'layout.dart';
 import 'surface.dart';
 
-/// Leave the editor mounted, including its undo stack and unsaved draft.
-/// Only the persisted note id is used by the Explain tab.
 class NoteTabs extends StatefulWidget {
   const NoteTabs(this.session, this.item, this.child, {this.inset, super.key});
   final LibrarySession session;

@@ -7,6 +7,7 @@ import 'package:wordperch_playground/catalog/tours.dart';
 import 'package:wordperch_playground/features/ask/companion.dart';
 import 'package:wordperch_playground/playground.dart';
 import 'package:wordperch_playground/presets.dart';
+
 import 'library_test.dart' show visit, click;
 import 'review_test.dart' show button, checkpoint;
 
@@ -28,7 +29,6 @@ void main() {
   testWidgets(
     'TV history handoff stays on the private phone even before resize',
     (t) async {
-      // A slow host can report the old TV size during the first phone frame.
       await checkpoint(t, Display.tv, 'ask-53');
       expect(frameFor(Display.tv, 'ask-53'), Display.phone);
       expect(find.text('All chats'), findsOneWidget);

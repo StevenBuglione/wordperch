@@ -1,15 +1,16 @@
 import '../../ui/wp_glyph.dart';
 import 'menu_rows.dart';
+
 import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 
 typedef PlayerAction = (String, VoidCallback);
 
-/// More drops from the header. Display stays attached to the lower tools.
-/// Back first dismisses the list of choices, then the menu.
 Future<void> focusMenu(
   BuildContext context,
   ReadingSession reader, {

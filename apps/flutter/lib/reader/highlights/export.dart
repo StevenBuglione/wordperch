@@ -1,8 +1,10 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../data/highlights.dart';
 import '../../data/reader_exports.dart';
 import '../../kit.dart';
@@ -31,9 +33,8 @@ class _ExportHighlights extends State<ExportHighlights> {
         if (!mounted) return;
         try {
           shared =
-              await const MethodChannel(
-                'wordperch/installation',
-              ).invokeMethod<bool>('shareText', value) ??
+              await const MethodChannel('wordperch/installation')
+                  .invokeMethod<bool>('shareText', value) ??
               false;
         } on MissingPluginException {
           shared = false;

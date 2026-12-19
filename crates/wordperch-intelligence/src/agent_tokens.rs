@@ -1,6 +1,3 @@
-//! Tokens a reader makes for their own AI agents over MCP: listing with each token's latest activity, making one (shown
-//! once, kept as its SHA-256 verifier), letting it make changes, and revoking it. `/mcp` itself checks them elsewhere.
-
 use std::collections::HashMap;
 
 use rusqlite::{Connection, params};
@@ -39,14 +36,12 @@ pub struct List {
     pub tokens: Vec<Token>,
 }
 
-/// A new token: `secret` is shown this once and never stored.
 #[derive(Debug, Clone, Serialize)]
 pub struct Created {
     pub token: Token,
     pub secret: String,
 }
 
-/// `AgentTokenInput`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Input {
@@ -55,14 +50,12 @@ pub struct Input {
     pub allow_changes: bool,
 }
 
-/// `AgentTokenChange`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Change {
     pub allow_changes: bool,
 }
 
-/// The reader's tokens, unrevoked first and newest first, each with its latest ten things done.
 pub fn list(db: &Connection, principal: &str) -> Result<List> {
     let mut recent: HashMap<String, Vec<Activity>> = HashMap::new();
     let mut statement = db.prepare(
@@ -115,7 +108,6 @@ fn listed(db: &Connection, principal: &str, id: &str) -> Result<Token> {
         ))
 }
 
-/// A label of 1 to 60 characters with no control characters, at most ten unrevoked tokens.
 pub fn create(db: &Connection, principal: &str, label: &str, allow_changes: bool, now: i64) -> Result<Created> {
     let name = utf16::trim(label);
     if name.is_empty() || utf16::utf16_len(name) > 60 || name.chars().any(utf16::is_iso_control) {
@@ -151,7 +143,6 @@ pub fn create(db: &Connection, principal: &str, label: &str, allow_changes: bool
     })
 }
 
-/// Turns "Allow changes" on or off for an unrevoked token.
 pub fn allow_changes(db: &Connection, principal: &str, id: &str, allow: bool) -> Result<Token> {
     let changed = db.execute(
         "UPDATE api_key SET allow_changes=? WHERE kind='agent' AND id=? AND principal_id=? AND revoked_at IS NULL",
@@ -163,7 +154,6 @@ pub fn allow_changes(db: &Connection, principal: &str, id: &str, allow: bool) ->
     listed(db, principal, id)
 }
 
-/// Revokes a token; revoking one already revoked changes nothing.
 pub fn revoke(db: &Connection, principal: &str, id: &str, now: i64) -> Result<()> {
     let changed = db.execute(
         "UPDATE api_key SET revoked_at=? WHERE kind='agent' AND id=? AND principal_id=? AND revoked_at IS NULL",

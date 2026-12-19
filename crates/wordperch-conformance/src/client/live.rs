@@ -1,14 +1,3 @@
-//! Replies that aren't one body (#268): an NDJSON stream read line by line, a WebSocket's frames, and the MCP
-//! endpoint's JSON-RPC, each recorded as one exchange so two servers compare alike.
-//!
-//! - [`Client::stream`] records `{"lines": [...]}`: each line as JSON (as text when it isn't), keep-alive pings
-//!   left out because how many arrive depends on timing ([`PING`]).
-//! - [`Client::websocket`] records method `WEBSOCKET`, status 101 (or the refusal's status) and
-//!   `{"frames": [...]}`: text frames as JSON or text, binary frames as their length and SHA-256, and the close
-//!   frame's code and reason.
-//! - [`Client::mcp`] records a `POST /mcp` with an agent's bearer token and no `Origin`, as an agent sends it. The
-//!   server's version in `initialize` is masked by the comparison (`serverInfo.version`).
-
 use std::io::{BufRead, BufReader};
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
@@ -22,10 +11,8 @@ use tungstenite::{Message, WebSocket};
 
 use super::{As, Client, Judge, Reply};
 
-/// A task stream's keep-alive line, which [`Client::stream`] leaves out.
 pub const PING: &str = r#"{"type":"ping"}"#;
 
-/// What a scenario sends on a WebSocket.
 #[derive(Debug, Clone)]
 pub enum Frame {
     Text(String),
@@ -34,8 +21,6 @@ pub enum Frame {
 }
 
 impl Client {
-    /// Reads an NDJSON stream until `until` accepts a line, `lines` lines have come, it ends or `seconds` pass, then
-    /// hangs up. Pings never count. It accepts anything, as a browser's `fetch` does.
     pub fn stream(
         &self,
         who: As<'_>,
@@ -58,7 +43,6 @@ impl Client {
         let mut line = String::new();
         while read.len() < lines && Instant::now() < deadline {
             line.clear();
-            // A timeout ends the stream as the deadline would.
             if reader.read_line(&mut line).unwrap_or(0) == 0 {
                 break;
             }
@@ -85,8 +69,6 @@ impl Client {
         Ok(reply)
     }
 
-    /// POSTs `body` to a route that answers with an NDJSON stream when it accepts the request (a study page), and
-    /// reads the stream to its end, or for `seconds`. A refusal is an ordinary JSON reply, recorded as one.
     pub fn post_stream(&self, who: As<'_>, target: &str, body: &Value, seconds: u64) -> anyhow::Result<Reply> {
         let response = self
             .request(Method::POST, who, target, &[("Accept", "*/*")])
@@ -129,9 +111,6 @@ impl Client {
         Ok(reply)
     }
 
-    /// Opens a WebSocket at `target` with this client's `Origin` (or `origin`; empty sends none) and `who`'s
-    /// credentials, sends `send` in order, and reads until the server closes, `frames` frames have come or `seconds`
-    /// pass.
     pub fn websocket(
         &self,
         who: As<'_>,
@@ -191,8 +170,6 @@ impl Client {
         Ok(reply)
     }
 
-    /// One JSON-RPC message (or any text, to check a refusal) to `POST /mcp`, as an agent sends it: its bearer
-    /// `token` (none when `None`), no `Origin`, JSON or an event stream accepted, plus `headers`.
     pub fn mcp(&self, token: Option<&str>, message: &str, headers: &[(&str, &str)]) -> anyhow::Result<Reply> {
         let mut all = vec![
             ("Origin", ""),
@@ -211,7 +188,6 @@ impl Client {
     }
 }
 
-/// Sends `send`, then reads frames as [`Client::websocket`] records them.
 fn exchange_frames(
     socket: &mut WebSocket<MaybeTlsStream<TcpStream>>,
     send: &[Frame],

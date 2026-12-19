@@ -1,6 +1,3 @@
-//! The task store, conversations and the model-call gate on the real schema, with a scripted provider: nothing is sent
-//! anywhere.
-
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -464,7 +461,6 @@ async fn a_message_is_answered_once_at_a_time() {
     ));
 }
 
-/// A library that lets the reader open every book and finds nothing changed.
 struct Open;
 
 impl Library for Open {

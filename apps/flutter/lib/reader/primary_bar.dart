@@ -1,14 +1,14 @@
 import '../ui/tab_face.dart';
 import '../ui/wp_glyph.dart';
+
 import 'package:flutter/material.dart';
+
 import '../domain/personalization.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'destinations.dart';
 import 'i18n/language.dart';
 
-/// Shared tab order with a side rail for a short phone, a bottom dock on
-/// portrait phones and a compact top bar everywhere else.
 class PrimaryBar extends StatelessWidget {
   const PrimaryBar({
     super.key,

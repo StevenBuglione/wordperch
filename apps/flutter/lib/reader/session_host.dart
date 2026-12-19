@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
+
 import '../data/catalog.dart';
 
-/// Reset the complete route stack when setup or sign-in changes identity.
 class SessionHost extends InheritedWidget {
   const SessionHost(
     this.reset, {

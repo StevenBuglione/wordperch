@@ -1,15 +1,9 @@
-//! One tool-free task as a single structured completion (#172, #183): the JSON schema OpenRouter is asked to follow,
-//! what the model is told, the most it may write, and how its reply becomes a [`Draft`]. Passages are numbered from 1
-//! in the prompt and from 0 in a draft. A reply that doesn't fit is `None`, never repaired.
-
 use serde_json::{Map, Value, json};
 use wordperch_domain::utf16;
 
 use super::task::{Citation, Draft, StudyItem, StudySpec, TaskRequest};
 
-/// A single draft's budget, and the least output an endpoint must allow.
 pub const SINGLE: i64 = 600;
-/// The most a prose answer may say, in characters.
 pub const PROSE_CHARS: usize = 6000;
 const TEXT: usize = 1200;
 const QUOTE: usize = 600;
@@ -17,15 +11,11 @@ const LINE: usize = 300;
 
 type Parse = Box<dyn Fn(&Map<String, Value>) -> Option<Draft> + Send + Sync>;
 
-/// One task's format.
 pub struct RouterFormat {
     pub name: &'static str,
-    /// The most output tokens the task may use: its `max_tokens`, and the bound on its price.
     pub budget: i64,
     pub instruction: String,
-    /// What follows the numbered passages in the reader's message: the question, word or subject.
     pub ask: Option<String>,
-    /// The JSON schema the reply follows, or `None` for a prose answer, which is plain text.
     pub schema: Option<Value>,
     parse: Parse,
 }
@@ -36,7 +26,6 @@ impl std::fmt::Debug for RouterFormat {
     }
 }
 
-/// The lenses an Explain study set may take.
 const LENSES: [(&str, &str); 7] = [
     (
         "meaning",
@@ -68,12 +57,10 @@ fn lens(name: Option<&str>) -> &'static str {
 }
 
 impl RouterFormat {
-    /// A prose answer (#215): plain Markdown, no schema.
     pub fn prose(&self) -> bool {
         self.schema.is_none()
     }
 
-    /// The reply as a draft, or `None` when it doesn't fit.
     pub fn draft(&self, content: &str, reasoning: &str) -> Option<Draft> {
         let Some(schema) = &self.schema else {
             let text = utf16::trim(content);
@@ -93,7 +80,6 @@ impl RouterFormat {
         (self.parse)(&fields)
     }
 
-    /// The format for `request`, or `None` when OpenRouter doesn't serve it.
     pub fn of(request: &TaskRequest) -> Option<Self> {
         let n = request.passages.len();
         if let Some(study) = &request.study {
@@ -143,13 +129,11 @@ impl RouterFormat {
     }
 }
 
-/// A string field trimmed, at most `max` characters.
 fn text(fields: &Map<String, Value>, name: &str, max: usize) -> Option<String> {
     let value = utf16::trim(fields.get(name)?.as_str()?);
     (utf16::utf16_len(value) <= max).then(|| value.to_owned())
 }
 
-/// Up to three short lines; any that isn't a string or is too long refuses the whole list.
 fn lines(fields: &Map<String, Value>, name: &str) -> Option<Vec<String>> {
     let mut out = Vec::new();
     for item in fields.get(name)?.as_array()? {
@@ -162,7 +146,6 @@ fn lines(fields: &Map<String, Value>, name: &str) -> Option<Vec<String>> {
     Some(out.into_iter().filter(|l| !l.is_empty()).take(3).collect())
 }
 
-/// A primitive's content read as a whole 32-bit number, `None` when it isn't one.
 fn int(value: Option<&Value>) -> Option<i64> {
     match value? {
         Value::Number(n) => n.to_string().parse::<i32>().ok().map(i64::from),
@@ -203,7 +186,6 @@ fn many(items: &Value) -> Value {
     json!({"type": "array", "items": items})
 }
 
-/// A strict object: every field required and nothing else allowed, as structured outputs need.
 fn object_of(fields: &[(&str, Value)]) -> Value {
     let properties: Map<String, Value> = fields.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect();
     let required: Vec<&str> = fields.iter().map(|(k, _)| *k).collect();
@@ -279,7 +261,6 @@ fn answer(request: &TaskRequest, n: usize) -> RouterFormat {
     }
 }
 
-/// Ask in prose, for a conversation (#215): passages are cited with their numbers in brackets.
 fn prose(request: &TaskRequest) -> RouterFormat {
     RouterFormat {
         name: "prose",
@@ -376,7 +357,6 @@ fn word(request: &TaskRequest, word: &str) -> RouterFormat {
     }
 }
 
-/// Kinds a study item may take, per mode, as the study page shows them.
 fn kinds(mode: &str) -> Option<&'static [&'static str]> {
     match mode {
         "explain" => Some(&["Meaning", "Definition", "Motivation", "Context", "Analogy", "Reasoning"]),

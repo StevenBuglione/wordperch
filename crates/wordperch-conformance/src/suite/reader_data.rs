@@ -1,12 +1,3 @@
-//! A reader's data taken away and put back (M10 S5e): forgetting one book, importing an export's archive, and
-//! deleting a WordPerch profile. They run last: forgetting the prepared book takes the first reader's notes, places
-//! and conversations about it, and deleting the second reader's profile signs them out everywhere.
-//!
-//! The first reader exports their data as `wordperch.json`, forgets the book, and imports the export to bring it back;
-//! the database comparison then sees every row the import wrote. A second import finds everything already there, and
-//! an archive written here puts back what each kind of entry allows: notes found by their words in a file that
-//! changed, words that are gone, books the reader can't open, marks, goals and shelves, as JSON and as a ZIP.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -43,7 +34,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The first reader's data as `wordperch.json`.
 fn exported(cx: &Context<'_>) -> anyhow::Result<Value> {
     let link = cx
         .client
@@ -69,14 +59,12 @@ fn forget(cx: &Context<'_>) -> anyhow::Result<()> {
     let before = exported(cx)?;
     cx.state.set("reader-data-archive", before.to_string());
     c.delete(cx.reader(), &path)?.expect(204)?;
-    // Everything about the book is gone; the rest stays.
     let after = exported(cx)?;
     let notes = after["notes"].as_array().context("no notes")?;
     ensure!(
         notes.iter().all(|n| n["anchor"]["bookId"] != cx.book),
         "a note about the book stayed"
     );
-    // Forgetting it again finds nothing to forget.
     c.delete(cx.reader(), &path)?.expect(204)?;
     Ok(())
 }
@@ -132,8 +120,6 @@ fn import_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Text the lenient JSON reader reads its own way, unknown keys ignored, and ZIPs Java's `ZipInputStream` throws on
-/// (the bare 500 carries the exception's message, or nothing). Nothing here writes: each archive read is empty.
 fn import_oddities(cx: &Context<'_>) -> anyhow::Result<()> {
     let texts: [(&[u8], u16); 11] = [
         (br#"{"version":"1"}"#, 200),
@@ -193,7 +179,6 @@ fn import_oddities(cx: &Context<'_>) -> anyhow::Result<()> {
     ];
     for (zip, status) in zips {
         if status == 500 {
-            // The bare 500: a reply the contract doesn't declare, compared but not judged by it.
             cx.client
                 .thrown(Method::POST, cx.reader(), IMPORT, Payload::Raw("application/zip", &zip))?
                 .expect(status)?;
@@ -204,8 +189,6 @@ fn import_oddities(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A ZIP's local header and data, written as asked, odd or not: an unsigned data descriptor follows the data when
-/// the flags say so.
 #[derive(Clone, Copy)]
 struct Local<'a> {
     data: &'a [u8],
@@ -277,7 +260,6 @@ fn import(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(again["notes"] == 0 && again["bookmarks"] == 0, "{again}");
     let written = serde_json::to_vec(&written(cx, &serde_json::from_str(&archive)?)?)?;
     report(post(cx, cx.reader(), "application/json", &written, &[])?)?;
-    // The same archive in an export's ZIP, beside other files: stored, then compressed. All of it is here already.
     for compressed in [false, true] {
         let entries = [
             ("WordPerch/README.txt", b"An export".as_slice(), compressed),
@@ -290,7 +272,6 @@ fn import(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// An archive written here for the prepared book: entries of every kind, some refused, some placed by their words.
 fn written(cx: &Context<'_>, export: &Value) -> anyhow::Result<Value> {
     let (_, href) = cx.chapter()?;
     let sha = export["notes"][0]["anchor"]["editionSha256"]
@@ -384,7 +365,6 @@ fn delete_profile(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A ZIP of `entries` (name, bytes, compressed), as an export writes it: local headers, then the central directory.
 fn zip(entries: &[(&str, &[u8], bool)]) -> Vec<u8> {
     let (mut out, mut central) = (Vec::new(), Vec::new());
     for (name, data, compressed) in entries {
@@ -427,7 +407,6 @@ fn zip(entries: &[(&str, &[u8], bool)]) -> Vec<u8> {
     out
 }
 
-/// CRC-32 as ZIP keeps it.
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = !0_u32;
     for byte in bytes {

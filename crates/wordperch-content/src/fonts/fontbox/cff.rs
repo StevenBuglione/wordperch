@@ -1,7 +1,3 @@
-//! `FontBox`'s `CFFParser.parse`, run on an OpenType font's `CFF ` table when it opens: the header, the name, top
-//! DICT, string and global subroutine indexes, then for each font its charset, encoding or CID font dictionaries,
-//! private dictionaries and subroutines. Charstrings are only indexed, never parsed. Only whether it throws counts.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -13,7 +9,6 @@ use std::collections::HashMap;
 
 use super::stream::{Fail, Read};
 
-/// `DataInputByteArray`: every read past the end throws, and so does moving to or past it.
 struct Input<'a> {
     data: &'a [u8],
     at: usize,
@@ -55,7 +50,6 @@ impl<'a> Input<'a> {
         Ok(value)
     }
 
-    /// `readLong` in the header search: two unsigned shorts as one `int`.
     fn long(&mut self) -> Read<i32> {
         Ok((self.u16()? << 16) | self.u16()?)
     }
@@ -76,7 +70,6 @@ impl<'a> Input<'a> {
     }
 }
 
-/// A DICT operand: `Integer` or `Double`.
 #[derive(Debug, Clone, Copy)]
 enum Number {
     Int(i32),
@@ -84,7 +77,6 @@ enum Number {
 }
 
 impl Number {
-    /// `Number.intValue()`: a real is truncated toward zero and saturates, NaN is 0.
     fn int(self) -> i32 {
         match self {
             Self::Int(i) => i,
@@ -93,7 +85,6 @@ impl Number {
     }
 }
 
-/// A DICT: the last entry of each operator `FontBox` knows by name.
 #[derive(Default)]
 struct Dict(HashMap<&'static str, Vec<Number>>);
 
@@ -102,7 +93,6 @@ impl Dict {
         self.0.contains_key(name)
     }
 
-    /// The entry's operands, when it has any.
     fn operands(&self, name: &str) -> Option<&[Number]> {
         self.0.get(name).map(Vec::as_slice).filter(|o| !o.is_empty())
     }
@@ -130,7 +120,6 @@ pub(crate) fn parse(bytes: &[u8]) -> Read<()> {
     Ok(())
 }
 
-/// `skipHeader`: a table that starts like an OpenType font is searched for its own `CFF ` table.
 fn header(mut input: Input<'_>) -> Read<Input<'_>> {
     match input.bytes(4)? {
         b"OTTO" => {
@@ -160,8 +149,6 @@ fn header(mut input: Input<'_>) -> Read<Input<'_>> {
     Ok(input)
 }
 
-/// `readIndexData` (and `readStringIndexData`, which only names its negative-length error): the entries, read
-/// one after another for the lengths their offsets give.
 fn index<'a>(input: &mut Input<'a>) -> Read<Vec<&'a [u8]>> {
     let count = input.u16()?;
     if count == 0 {
@@ -194,7 +181,6 @@ fn dict(bytes: &[u8]) -> Read<Dict> {
     Ok(dict)
 }
 
-/// `readDictData(input, offset, size)`: entries from `offset` while the position is before its (wrapping) end.
 fn dict_at(input: &mut Input<'_>, offset: i32, size: i32) -> Read<Dict> {
     let mut dict = Dict::default();
     if size > 0 {
@@ -234,7 +220,6 @@ fn entry(input: &mut Input<'_>, dict: &mut Dict) -> Read<()> {
     }
 }
 
-/// The operators whose entries the parser looks up (the others it knows change nothing it checks).
 fn operator(b0: i32, b1: i32) -> Option<&'static str> {
     Some(match (b0, b1) {
         (0, _) => "version",
@@ -258,7 +243,6 @@ fn operator(b0: i32, b1: i32) -> Option<&'static str> {
     })
 }
 
-/// `readRealNumber`: nibbles into text (both nibbles of the last byte count), then `Double.valueOf`.
 fn real(input: &mut Input<'_>) -> Read<f64> {
     let mut text = String::new();
     let (mut done, mut exponent_missing, mut has_exponent) = (false, false, false);
@@ -291,8 +275,6 @@ fn real(input: &mut Input<'_>) -> Read<f64> {
     java_double(&text).ok_or(Fail)
 }
 
-/// `Double.valueOf` on text of digits, `.`, `E` and `-`: a sign, digits with at most one point (at least one
-/// digit), then an optional exponent with its own sign and at least one digit.
 fn java_double(text: &str) -> Option<f64> {
     let b = text.as_bytes();
     let mut i = usize::from(b.first() == Some(&b'-'));
@@ -323,7 +305,6 @@ fn java_double(text: &str) -> Option<f64> {
     (i == b.len()).then(|| text.parse().ok()).flatten()
 }
 
-/// `readString(sid)`: only a negative SID throws.
 fn string(sid: Number) -> Read<()> {
     if sid.int() < 0 { Err(Fail) } else { Ok(()) }
 }
@@ -368,7 +349,6 @@ fn font(input: &mut Input<'_>, top: &[u8]) -> Read<()> {
     }
 }
 
-/// Formats 1 and 2 read the same for CID and named charsets: each range covers its count plus one glyph.
 fn charset(input: &mut Input<'_>, glyphs: i32) -> Read<()> {
     let format = input.u8()?;
     let mut gid = 1;
@@ -390,7 +370,6 @@ fn charset(input: &mut Input<'_>, glyphs: i32) -> Read<()> {
     Ok(())
 }
 
-/// The CID font dictionaries and the FD select; answers the length of the first dictionary's `FontMatrix`.
 fn cid_dicts(input: &mut Input<'_>, top: &Dict, glyphs: i32) -> Read<Option<usize>> {
     input.set_position(top.first("FDArray").ok_or(Fail)?.int())?;
     let dicts = index(input)?;
@@ -431,8 +410,6 @@ fn cid_dicts(input: &mut Input<'_>, top: &Dict, glyphs: i32) -> Read<Option<usiz
     Ok(first_matrix)
 }
 
-/// A font's `Private` entry, its dictionary and local subroutines; false when there is none to read (fewer than
-/// two operands).
 fn private(input: &mut Input<'_>, font: &Dict) -> Read<bool> {
     let Some(entry) = font.0.get("Private").filter(|e| e.len() >= 2) else {
         return Ok(false);

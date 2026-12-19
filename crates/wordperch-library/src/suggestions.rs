@@ -1,12 +1,3 @@
-//! What WordPerch suggests for a reader's notebook, and the reader's answers: merge two notes on the same or
-//! neighbouring passages, file a note under the chapter its passage is in, or add a tag the reader already uses to a
-//! note that mentions it.
-//!
-//! Listing them (for the books the reader can see), skipping one and accepting a batch are here. Accepting works the
-//! suggestions out again over all the reader's notes, so it must find exactly what listing found: a suggestion's ID is
-//! a name-based UUID of its evidence, and text is read one way throughout (UTF-16 characters, Java's letters,
-//! ASCII-only case folding).
-
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, params};
@@ -16,10 +7,8 @@ use wordperch_domain::{java, utf16};
 
 use crate::notes::{self, Absorbed, Note};
 
-/// The most suggestions shown at once.
 const MAX: usize = 40;
 
-/// `AcceptSuggestions`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Accept {
@@ -27,7 +16,6 @@ pub struct Accept {
     pub ids: Vec<String>,
 }
 
-/// `SuggestionsAccepted`, its fields in the order the API writes them.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Accepted {
     pub accepted: Vec<String>,
@@ -39,7 +27,6 @@ pub struct Accepted {
 }
 
 impl Accepted {
-    /// As it is kept for a replay, default values left out: no empty `removed` or `stale`.
     fn stored(&self) -> String {
         let mut out = serde_json::Map::new();
         out.insert("accepted".into(), serde_json::json!(self.accepted));
@@ -75,7 +62,6 @@ struct Candidate {
     reason: String,
 }
 
-/// `UUID.nameUUIDFromBytes` of the reader and the evidence, joined with `|`.
 fn id_of(principal: &str, parts: &[&str]) -> String {
     let mut joined = principal.to_owned();
     for part in parts {
@@ -85,15 +71,12 @@ fn id_of(principal: &str, parts: &[&str]) -> String {
     java::name_uuid(joined.as_bytes())
 }
 
-/// Whether a body ends in a study entry's marker paragraph.
 fn studied(body: &str) -> bool {
     ["explanation", "recap", "flashcard", "reflection"]
         .iter()
         .any(|tag| body.ends_with(&format!("\n\n#{tag}")))
 }
 
-/// Tags in a note's words, as the apps find them: `#` then letters, digits, `_` or `-`, not after a word or `&`;
-/// trailing `-` and `_` dropped, and at least one letter. Lower-cased, in the order written, each once.
 pub fn tags(body: &str) -> Vec<String> {
     let units: Vec<u16> = body.encode_utf16().collect();
     let word = |u: u16| utf16::unit_is_letter_or_digit(u) || u == u16::from(b'_') || u == u16::from(b'-');
@@ -129,7 +112,6 @@ fn letter_or_number(c: char) -> bool {
     utf16::is_letter(c) || utf16::is_number(c)
 }
 
-/// `body` with each `#` tag (`#[\p{L}\p{N}_-]+`) replaced by a space.
 fn without_tags(body: &str) -> String {
     let mut out = String::with_capacity(body.len());
     let mut chars = body.chars().peekable();
@@ -145,8 +127,6 @@ fn without_tags(body: &str) -> String {
     out
 }
 
-/// Whether `text` has `words` as a whole word: Java's `(?i)(?<![\p{L}\p{N}])words(?![\p{L}\p{N}])`, whose case
-/// folding is ASCII only.
 fn has_word(text: &str, words: &[char]) -> bool {
     let chars: Vec<char> = text.chars().collect();
     let fold = |c: char| c.to_ascii_lowercase();
@@ -169,7 +149,6 @@ fn mentions(note: &Note, tag: &str) -> bool {
     has_word(&without_tags(&note.body), &words) || has_word(&note.quote, &words)
 }
 
-/// The reader's notes that sit on their book's text, with their editions.
 fn placed(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(Note, String)>> {
     db.prepare(&format!(
         "SELECT {} FROM reader_note WHERE principal_id=? AND placement IS NULL ORDER BY book_id, href, start_offset LIMIT 5000",
@@ -179,7 +158,6 @@ fn placed(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(Note, Strin
     .collect()
 }
 
-/// The books the reader's placed notes are in, each once, in the notes' order.
 pub fn noted_books(db: &Connection, principal: &str) -> rusqlite::Result<Vec<String>> {
     let mut books: Vec<String> = Vec::new();
     for (note, _) in placed(db, principal)? {
@@ -190,7 +168,6 @@ pub fn noted_books(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Str
     Ok(books)
 }
 
-/// Every suggestion the reader's notes give now, in `books` when given.
 fn candidates<S: std::hash::BuildHasher>(
     db: &Connection,
     principal: &str,
@@ -209,10 +186,8 @@ fn candidates<S: std::hash::BuildHasher>(
     Ok(out)
 }
 
-/// Notes on one section of one edition of a book: book, edition, href.
 type Passage<'a> = (&'a str, &'a str, &'a str);
 
-/// Merge: notes on the same passage, or on passages that touch with nothing but spaces or punctuation between.
 fn merges(
     db: &Connection,
     principal: &str,
@@ -284,7 +259,6 @@ fn merges(
     Ok(())
 }
 
-/// File: a note whose chapter isn't the one its passage is in.
 fn files(
     db: &Connection,
     principal: &str,
@@ -328,7 +302,6 @@ fn files(
     Ok(())
 }
 
-/// Tag: a tag on two or more notes, for a note that mentions it without it.
 fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<String>, out: &mut Vec<Candidate>) {
     let mut counts: Vec<(String, usize)> = Vec::new();
     for (n, _) in all {
@@ -348,7 +321,6 @@ fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<String>, out:
             continue;
         }
         let has = tags(&n.body);
-        // The most used; the first of those on a tie.
         let mut best: Option<&(String, usize)> = None;
         for entry in counts.iter().filter(|(t, _)| !has.contains(t) && mentions(n, t)) {
             if best.is_none_or(|b| entry.1 > b.1) {
@@ -372,7 +344,6 @@ fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<String>, out:
     }
 }
 
-/// The note as accepting a merge of `a` and `b` would leave it.
 fn merged(db: &Connection, a: &Note, b: &Note, edition: &str) -> rusqlite::Result<Note> {
     let (start, end) = (a.start.min(b.start), a.end.max(b.end));
     let passage = notes::section(db, edition, &a.href)?.and_then(|text| {
@@ -399,7 +370,6 @@ fn merged(db: &Connection, a: &Note, b: &Note, edition: &str) -> rusqlite::Resul
     })
 }
 
-/// The note with `tag` added at the end of its words.
 fn tagged(note: &Note, tag: &str) -> Note {
     let space = if utf16::is_blank(&note.body) { "" } else { " " };
     let body = format!("{}{space}#{tag}", note.body.trim_end_matches(utf16::is_whitespace));
@@ -409,7 +379,6 @@ fn tagged(note: &Note, tag: &str) -> Note {
     }
 }
 
-/// A suggestion as the notebook shows it (`NoteSuggestion`, every field written).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Suggestion {
@@ -433,7 +402,6 @@ impl Kind {
     }
 }
 
-/// The note as accepting `c` would leave it.
 fn after(db: &Connection, c: &Candidate) -> rusqlite::Result<Note> {
     Ok(match (c.kind, &c.other, &c.value) {
         (Kind::Merge, Some(other), _) => merged(db, &c.note, other, &c.edition)?,
@@ -445,8 +413,6 @@ fn after(db: &Connection, c: &Candidate) -> rusqlite::Result<Note> {
     })
 }
 
-/// The open suggestions for the reader's notebook, in `books` when given (`NoteSuggestionStore.suggestions`): a
-/// full pass also retires open ones whose evidence changed, and each one shown is recorded as open.
 pub fn list<S: std::hash::BuildHasher>(
     db: &Connection,
     principal: &str,
@@ -495,7 +461,6 @@ pub fn list<S: std::hash::BuildHasher>(
         .collect()
 }
 
-/// Skips a suggestion; it stays away until one of its notes changes.
 pub fn skip(db: &Connection, principal: &str, id: &str, now: i64) -> Result<()> {
     let changed = db.execute(
         "UPDATE note_suggestion SET status='skipped', decided_at=? WHERE id=? AND principal_id=? AND status IN ('open','skipped')",
@@ -516,8 +481,6 @@ fn is_operation(id: &str) -> bool {
             .all(|(p, n)| p.len() == n && p.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
-/// Forgets a book's notes in the reader's kept accept results (`forgetBookResults`), so replaying a mixed batch stays
-/// idempotent without showing a forgotten note. A result that doesn't read fails.
 pub fn forget_book_results(db: &Connection, principal: &str, book: &str) -> Result<()> {
     let affected: Vec<(String, String)> = db
         .prepare(
@@ -540,9 +503,6 @@ pub fn forget_book_results(db: &Connection, principal: &str, book: &str) -> Resu
     Ok(())
 }
 
-/// Accepts `ids` together: each note they change gets one new revision, however many of them touch it, and a
-/// suggestion whose notes changed since is left out as stale. Sending the same `operation` again returns the first
-/// result and changes nothing.
 pub fn accept(db: &Connection, principal: &str, request: &Accept, now: i64) -> Result<Accepted> {
     if !is_operation(&request.operation) {
         return Err(Error::Failure("invalid_note"));
@@ -584,7 +544,6 @@ pub fn accept(db: &Connection, principal: &str, request: &Accept, now: i64) -> R
         .filter(|id| !already(id) && find(id).is_none())
         .map(|id| (*id).to_owned())
         .collect();
-    // Merges first, then filing, then tags, each on the note as the earlier ones left it.
     take.sort_by_key(|c| c.kind as u8);
     let applied = apply(db, &take)?;
     let (changed, removed) = write(db, principal, &applied, now)?;
@@ -615,8 +574,6 @@ pub fn accept(db: &Connection, principal: &str, request: &Accept, now: i64) -> R
     Ok(result)
 }
 
-/// Writes what a batch did: one revision for each note it changed, and the notes merged into others gone, in the order
-/// a Java `HashSet` of them iterates.
 fn write(db: &Connection, principal: &str, applied: &Applied, now: i64) -> Result<(Vec<Note>, Vec<String>)> {
     let mut changed = Vec::new();
     for (id, (after, edition)) in &applied.state {
@@ -660,14 +617,11 @@ fn write(db: &Connection, principal: &str, applied: &Applied, now: i64) -> Resul
     Ok((changed, removed))
 }
 
-/// What a batch of suggestions does to the notes, before anything is written.
 #[derive(Default)]
 struct Applied {
-    /// Each changed note as it ends, with its edition, in the order first changed.
     state: Vec<(String, (Note, String))>,
     originals: HashMap<String, Note>,
     reasons: HashMap<String, Vec<&'static str>>,
-    /// A merged note's ID, with the note it took in and that note's edition.
     absorbed: Vec<(String, (Note, String))>,
     removed: Vec<String>,
     accepted: Vec<String>,

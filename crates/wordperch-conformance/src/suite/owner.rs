@@ -1,11 +1,3 @@
-//! The owner's libraries and works, a reader's accounts on other libraries, and the phone's view of what a TV shows.
-//!
-//! `tests/integration/serve.py` adds two libraries beside the first (`owner_libraries`): `Shelf`, and `Attic`, turned
-//! off, where the prepared reader linked an account. Neither is served, as production builds no other kind of library.
-//! For the works view it adds books to the first library that no reader sees: a copy that joined the prepared book by
-//! itself, a book whose title only looks like it, and two that share an ISBN. Every refusal
-//! is asked in the order the server checks.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -17,7 +9,6 @@ const LIBRARIES: &str = "/api/v2/admin/libraries";
 const MATCHES: &str = "/api/v2/admin/works/matches";
 const DECISIONS: &str = "/api/v2/admin/works/decisions";
 const MINE: &str = "/api/v2/me/libraries";
-/// The copy that joined the prepared book by itself, and the book whose title only looks like it.
 const LINKED: &str = "5eed0000-0000-4000-8000-000000000011";
 const LOOKALIKE: &str = "5eed0000-0000-4000-8000-000000000012";
 const UNKNOWN: &str = "00000000-0000-4000-8000-000000000000";
@@ -55,8 +46,6 @@ fn send(cx: &Context<'_>, method: Method, who: As<'_>, path: &str, body: Option<
     cx.client.send(method, who, path, body, &[])
 }
 
-/// An owner's write refused before its body is read: a page from elsewhere, someone not the owner, a body that isn't
-/// JSON or is too long, and JSON that doesn't parse.
 pub(super) fn owner_body_refusals(
     cx: &Context<'_>,
     method: &Method,
@@ -88,7 +77,6 @@ pub(super) fn owner_body_refusals(
     refused(&raw("application/json", b"{")?, 400, code)
 }
 
-/// An owner's write with no body, refused for a page from elsewhere and for someone not the owner.
 fn owner_refusals(cx: &Context<'_>, method: &Method, path: &str) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let elsewhere = cx
@@ -103,7 +91,6 @@ fn owner_refusals(cx: &Context<'_>, method: &Method, path: &str) -> anyhow::Resu
 
 fn device_now(cx: &Context<'_>) -> anyhow::Result<()> {
     let c = cx.client;
-    // The ID is checked before the session, and a TV's ID is a lower-case UUID.
     for id in ["not-a-tv", "AAAAAAAA-0000-4000-8000-000000000000"] {
         refused(
             &c.get(As::Nobody, &format!("/api/v2/devices/{id}/now"))?,
@@ -143,7 +130,6 @@ fn device_now(cx: &Context<'_>) -> anyhow::Result<()> {
         .expect(200)?;
     let tv = cookie(&exchanged, "wordperch-display")?;
     let now = format!("/api/v2/devices/{id}/now");
-    // Nothing reported yet, and a TV's own cookie isn't a reader's.
     let quiet = c.get(cx.reader(), &now)?.expect(200)?;
     ensure!(quiet.json()?["live"] == json!(false), "{}", quiet.json()?);
     refused(&c.get(As::Cookie(&tv), &now)?, 401, "sign_in_required")?;
@@ -191,7 +177,6 @@ fn works(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     refused(&decide(cx.book, UNKNOWN)?, 404, "book_not_found")?;
     decide(LOOKALIKE, cx.book)?.expect(204)?;
-    // Deciding again replaces the answer.
     decide(cx.book, LOOKALIKE)?.expect(204)?;
     let decided = matches(cx)?;
     ensure!(
@@ -205,7 +190,6 @@ fn works(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "decision_not_found",
     )?;
-    // Either order names the pair.
     cx.client
         .delete(As::Cookie(&owner), &reverse(LOOKALIKE, cx.book))?
         .expect(204)?;
@@ -242,7 +226,6 @@ fn accounts(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let listed = c.get(cx.reader(), MINE)?.expect(200)?;
     ensure!(listed.json()? == &json!({"libraries": []}), "{}", listed.json()?);
-    // Linking: the origin, the body and the secret come before the session and the library.
     let attic = format!("{MINE}/attic");
     let secret = json!({"secret": "a long enough key"});
     let elsewhere = c.send(Method::PUT, cx.reader(), &attic, Some(&secret), &[NO_ORIGIN])?;
@@ -260,7 +243,6 @@ fn accounts(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     refused(&c.put(As::Nobody, &attic, &secret)?, 401, "sign_in_required")?;
     refused(&c.put(cx.reader(), &attic, &secret)?, 404, "library_not_found")?;
-    // Unlinking: the origin, the session, then the library's key.
     let elsewhere = c.send(Method::DELETE, cx.reader(), &attic, None, &[NO_ORIGIN])?;
     refused(&elsewhere, 403, "untrusted_origin")?;
     refused(&c.delete(As::Nobody, &attic)?, 401, "sign_in_required")?;
@@ -276,7 +258,6 @@ fn accounts(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&c.delete(cx.reader(), &attic)?, 404, "library_not_found")
 }
 
-/// The libraries' IDs in the owner's order.
 fn listed(reply: &Reply) -> anyhow::Result<Vec<String>> {
     let list = reply.json()?["libraries"].as_array().context("no libraries")?;
     list.iter()
@@ -293,7 +274,6 @@ fn libraries(cx: &Context<'_>) -> anyhow::Result<()> {
     let list = c.get(As::Cookie(&owner), LIBRARIES)?.expect(200)?;
     let ids = listed(&list)?;
     ensure!(ids.len() == 3 && ids[1] == "member-shelf", "{}", list.json()?);
-    // Adding: every library is refused, as no kind beside the first is built in.
     owner_body_refusals(cx, &Method::POST, LIBRARIES, 8_192, "invalid_library")?;
     for body in [
         json!({"provider": "opds", "name": "Annex", "location": "https://annex.example"}),

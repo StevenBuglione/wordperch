@@ -1,10 +1,3 @@
-//! #11: readers keep writing after a snapshot, the server is
-//! rolled back to it, and `backup export-since` and `backup import-writes` carry their later writes over. Where the
-//! restored server changed the same thing again, the newer value stays.
-//!
-//! The library is the synthetic two-reader one `continuity.rs` walks (`common/readers.rs`), built one migration at a
-//! time, and restored with `snapshot::restore` (`backup restore`). `wordperch-server`'s `tests/commands.rs` runs the
-//! commands through the server binary.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -22,7 +15,6 @@ use rusqlite::Connection;
 use wordperch_store::writes::{Counts, ImportedWrites, WritesError, export_since, import_writes};
 use wordperch_store::{DATABASE_FILE, Migrator, Store, migrate, migrations, snapshot};
 
-/// What readers do on the promoted server after the snapshot.
 const AFTER_SNAPSHOT: &[&str] = &[
     "UPDATE reading_checkpoint SET utf16_offset=200, revision=6, saved_at=1700002000, saved_by='phone' WHERE principal_id='alice'",
     "UPDATE confirmed_reading_range SET end_utf16=200 WHERE principal_id='alice'",
@@ -43,7 +35,6 @@ const AFTER_SNAPSHOT: &[&str] = &[
     "UPDATE reader_study SET revision=3, state='{\"phase\":\"done\",\"answered\":5}' WHERE principal_id='alice'",
     "UPDATE ai_card_review SET revision=3, streak=3, due_at=1700172800 WHERE note_id='card-1'",
     "DELETE FROM note_draft WHERE id='draft-1'",
-    // A book that arrived after the snapshot: the rolled-back server has never heard of it.
     "INSERT INTO library_series VALUES('storm')",
     "INSERT INTO library_copy VALUES('storm', 'storm', 'kavita', '3', '0', 'origin', 1700002007, NULL)",
     "INSERT INTO reading_edition VALUES('storm-e', 'storm', 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'epub-text-v1')",
@@ -55,15 +46,12 @@ fn exported_at() -> String {
     "2026-12-18T09:00:00.123456789Z".to_owned()
 }
 
-/// A connection as the store's: foreign keys on.
 fn open(state: &Path) -> Connection {
     let db = Connection::open(state.join(DATABASE_FILE)).unwrap();
     db.pragma_update(None, "foreign_keys", true).unwrap();
     db
 }
 
-/// The whole history written into a new database at `state`, one migration at a
-/// time. Returns the newest schema.
 fn build(state: &Path, assets: &Path) -> u64 {
     let mut newest = 0;
     for migration in migrations() {
@@ -74,7 +62,6 @@ fn build(state: &Path, assets: &Path) -> u64 {
     newest
 }
 
-/// A server and its database: `migrate` is the server's start, which writes the installation row.
 fn store(state: &Path, assets: &Path) -> Store {
     migrate(state, assets).unwrap();
     Store::open(state.join(DATABASE_FILE)).unwrap()
@@ -126,7 +113,6 @@ fn counts(list: &[(&str, usize)]) -> Counts {
 #[test]
 fn writes_after_a_snapshot_survive_a_rollback() {
     let run = rollback();
-    // Readers carry on with the restored server before the import: Alice edits a note again and saves an older place.
     let restored = run.restored();
     restored
         .execute_batch("UPDATE reader_note SET body='Rewritten after the rollback.', revision=2, updated_at=1700009999 WHERE id='note-1'")
@@ -160,7 +146,6 @@ fn writes_after_a_snapshot_survive_a_rollback() {
     let promoted = open(&run.promoted);
     let mut expected = readers::read(&promoted, run.newest);
     let now = readers::read(&restored, run.newest);
-    // The note edited again after the rollback keeps that edit; the note on the unknown book stays behind.
     let notes = "notes and highlights";
     let edited = now[notes]
         .iter()
@@ -204,7 +189,6 @@ fn writes_after_a_snapshot_survive_a_rollback() {
     );
     assert_eq!(text("PRAGMA foreign_key_check"), readers::Rows::new());
 
-    // A second import changes nothing.
     let again = ImportedWrites {
         kept_newer: counts(&[("notes", 1)]),
         skipped: counts(&[("notes: its book is not on this server", 1)]),
@@ -259,7 +243,6 @@ fn message<T: std::fmt::Debug>(result: Result<T, WritesError>) -> String {
     result.unwrap_err().to_string()
 }
 
-/// The checks before an import reads anything, with their messages, and a file it would not read.
 #[test]
 fn refusals_name_what_is_wrong() {
     let run = rollback();
@@ -318,7 +301,6 @@ fn refusals_name_what_is_wrong() {
         message(import_writes(&run.restored, &file)),
         "This build reads writes format 1, not 2."
     );
-    // A value no column holds stops the whole import, and nothing is written.
     let before = readers::read(&run.restored(), run.newest);
     fs::write(&file, writes(1, r#"{"principal_id":"alice","edition_id":true}"#)).unwrap();
     assert_eq!(
@@ -333,7 +315,6 @@ fn refusals_name_what_is_wrong() {
     assert_eq!(before, readers::read(&run.restored(), run.newest));
 }
 
-/// A row the database refuses is skipped with SQLite's reason, and the rest of the import goes on.
 #[test]
 fn a_refused_row_is_skipped_with_the_reason() {
     let run = rollback();

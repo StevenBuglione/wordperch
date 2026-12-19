@@ -1,21 +1,3 @@
-//! Native code out of the server's process: the protocol and launcher of `wordperch-content-helper`.
-//!
-//! pdfium (PDF text and pages) and unRAR (CBR comics) are C and C++ libraries that read whatever a library holds. A
-//! crafted file that crashes or hijacks one must not take the server, its keys or its database with it. So the server
-//! never links them: for each such job it starts the helper program, which does that one job and exits.
-//!
-//! - **One job per process.** The server writes one [`Request`] as JSON on the helper's standard input and closes
-//!   it; the helper writes one [`Reply`] as JSON on its standard output and exits 0. Anything else (no reply, a
-//!   reply that isn't JSON, a signal) is a [`HelperError`], never a partial result.
-//! - **Limits.** Before it reads the request, the helper caps its own address space, CPU time, size of any file it
-//!   writes and core dumps ([`Limits::arguments`]); the launcher kills it at a wall-clock timeout and stops reading
-//!   once its output passes [`Limits::output_bytes`]. Its environment is empty except for what [`Helper::env`] adds.
-//! - **Versioned.** [`PROTOCOL`] is sent with every request and a helper refuses any other, so a server and a helper
-//!   from different builds fail cleanly instead of misreading each other.
-//!
-//! The format slices add their jobs to [`Job`] and [`JobResult`]: PDF text, words and pages ([`crate::pdf`]); a RAR's
-//! entries and an entry's bytes. The server calls [`Helper::run`] from a blocking thread (`spawn_blocking`).
-
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -25,45 +7,37 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-/// The protocol version both sides must agree on.
 pub const PROTOCOL: u32 = 1;
 
-/// The helper program's file name, installed next to the server's executable.
 pub const PROGRAM: &str = "wordperch-content-helper";
 
-/// The environment variable that names the helper program instead (development and tests).
 pub const PROGRAM_ENV: &str = "WORDPERCH_CONTENT_HELPER";
 
-/// The environment variable that names the pdfium library (`libpdfium.so`). The helper falls back on the one its
-/// build named (Nix's pdfium); [`Helper::locate`] passes the server's own setting on.
 pub const PDFIUM_ENV: &str = "WORDPERCH_PDFIUM_LIBRARY";
 
-/// The most a request may be: requests carry paths and numbers, never a book's bytes.
 pub const MAX_REQUEST_BYTES: u64 = 1 << 20;
 
-/// One job for the helper.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Request {
     pub protocol: u32,
     pub job: Job,
 }
 
-/// What the helper is asked to do. Paths are absolute and name files the server already checked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Job {
-    /// Returns its text: proves the helper starts, reads, answers and exits, with no native code involved.
-    Echo { text: String },
-    /// Reports the limits it runs under, so the server (at start) and the tests can check they took.
+    Echo {
+        text: String,
+    },
     Limits,
-    /// Loads pdfium and reports it: the server runs this at start, so a missing library fails there.
     Pdfium,
-    /// A PDF's pages, outline and metadata, and the text of every page ([`crate::pdf::PdfSource`]).
-    PdfRead { path: PathBuf },
-    /// The text and the word boxes of every page of the chapter page `page` (from 0) is in; the other pages only
-    /// their sizes.
-    PdfWords { path: PathBuf, page: u32 },
-    /// Page `page` (from 0) drawn `width` pixels wide into `output`, PNG when `text`, else JPEG.
+    PdfRead {
+        path: PathBuf,
+    },
+    PdfWords {
+        path: PathBuf,
+        page: u32,
+    },
     PdfRender {
         path: PathBuf,
         page: u32,
@@ -71,10 +45,10 @@ pub enum Job {
         text: bool,
         output: PathBuf,
     },
-    /// A RAR comic's pages and ComicInfo.xml ([`crate::comic::ComicBook`]), each page written to `extract` too.
-    ComicRead { path: PathBuf, extract: Option<PathBuf> },
-    /// Page `page` (from 0) of a comic drawn at most `width` pixels wide into `output` as a JPEG; a 7z or RAR page
-    /// is read from `extracted` when it was kept there.
+    ComicRead {
+        path: PathBuf,
+        extract: Option<PathBuf>,
+    },
     ComicRender {
         path: PathBuf,
         page: u32,
@@ -84,21 +58,18 @@ pub enum Job {
     },
 }
 
-/// What a job produced.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum JobResult {
     Echo {
         text: String,
     },
-    /// Each limit's soft value; `None` where it is unlimited.
     Limits {
         memory_bytes: Option<u64>,
         cpu_seconds: Option<u64>,
         file_bytes: Option<u64>,
         core_bytes: Option<u64>,
     },
-    /// The pdfium library the helper loaded.
     Pdfium {
         library: String,
     },
@@ -108,36 +79,23 @@ pub enum JobResult {
     ComicPage(crate::pdf::DrawnPage),
 }
 
-/// The helper's one answer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "kebab-case")]
 pub enum Reply {
-    Done {
-        result: JobResult,
-    },
-    /// The job could not be done for a reason the server reports as it is, such as `invalid_pdf`.
-    Failed {
-        code: String,
-    },
+    Done { result: JobResult },
+    Failed { code: String },
 }
 
-/// Resource limits for one run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    /// Killed after this long, whatever it is doing.
     pub timeout: Duration,
-    /// Address space (`RLIMIT_AS`).
     pub memory_bytes: u64,
-    /// CPU time (`RLIMIT_CPU`), in seconds.
     pub cpu_seconds: u64,
-    /// The largest file it may write (`RLIMIT_FSIZE`): a page it draws, an entry it extracts.
     pub file_bytes: u64,
-    /// The most of its standard output that is read; more is a failure.
     pub output_bytes: usize,
 }
 
 impl Default for Limits {
-    /// Enough for a 5000-page PDF's text or a 2160-pixel page; far below what a runaway job would take.
     fn default() -> Self {
         Self {
             timeout: Duration::from_secs(120),
@@ -150,7 +108,6 @@ impl Default for Limits {
 }
 
 impl Limits {
-    /// The command line that tells the helper its limits, which it applies before reading anything.
     pub fn arguments(&self) -> Vec<String> {
         vec![
             format!("--memory-bytes={}", self.memory_bytes),
@@ -160,7 +117,6 @@ impl Limits {
     }
 }
 
-/// Why a run gave no reply.
 #[derive(Debug, thiserror::Error)]
 pub enum HelperError {
     #[error("the content helper could not start: {0}")]
@@ -177,7 +133,6 @@ pub enum HelperError {
     Io(#[from] std::io::Error),
 }
 
-/// How to start the helper.
 #[derive(Debug, Clone)]
 pub struct Helper {
     program: PathBuf,
@@ -194,8 +149,6 @@ impl Helper {
         }
     }
 
-    /// The installed helper: [`PROGRAM_ENV`] when set, else [`PROGRAM`] next to the running executable; with the
-    /// server's [`PDFIUM_ENV`], when set.
     pub fn locate(limits: Limits) -> std::io::Result<Self> {
         let program = match std::env::var_os(PROGRAM_ENV) {
             Some(path) => PathBuf::from(path),
@@ -208,7 +161,6 @@ impl Helper {
         })
     }
 
-    /// Adds a variable to the helper's otherwise empty environment (pdfium's library path, for one).
     #[must_use]
     pub fn env(mut self, name: &str, value: &str) -> Self {
         self.env.push((name.to_owned(), value.to_owned()));
@@ -219,7 +171,6 @@ impl Helper {
         &self.program
     }
 
-    /// Runs one job to its reply.
     pub fn run(&self, job: Job) -> Result<Reply, HelperError> {
         let request = serde_json::to_vec(&Request {
             protocol: PROTOCOL,
@@ -230,7 +181,6 @@ impl Helper {
         serde_json::from_slice(&output).map_err(HelperError::Unreadable)
     }
 
-    /// Starts the program, sends `input`, and returns its standard output once it has exited 0.
     pub fn exchange(&self, input: &[u8]) -> Result<Vec<u8>, HelperError> {
         let mut child = Command::new(&self.program)
             .args(self.limits.arguments())
@@ -243,7 +193,6 @@ impl Helper {
             .map_err(HelperError::Start)?;
         let result = self.supervise(&mut child, input);
         if result.is_err() {
-            // Already gone or killed here; either way it is reaped so no zombie is left.
             let _ = child.kill();
             let _ = child.wait();
         }
@@ -255,7 +204,6 @@ impl Helper {
         let stdout = child.stdout.take().ok_or_else(|| std::io::Error::other("no stdout"))?;
         let stderr = child.stderr.take().ok_or_else(|| std::io::Error::other("no stderr"))?;
         let input = input.to_vec();
-        // A helper that doesn't read its input must not block the server: write from a thread of its own.
         let writer = std::thread::spawn(move || {
             let _ = stdin.write_all(&input);
         });
@@ -289,8 +237,6 @@ impl Helper {
         Ok(output)
     }
 
-    /// Waits for the child to exit, killing it at the timeout. Polls: a job takes milliseconds to minutes, so a
-    /// few milliseconds of lag at the end costs nothing and needs no signal handling.
     fn wait(&self, child: &mut Child, overflow: &AtomicBool) -> Result<ExitStatus, HelperError> {
         let deadline = Instant::now() + self.limits.timeout;
         let mut pause = Duration::from_millis(1);
@@ -314,9 +260,6 @@ impl Helper {
     }
 }
 
-/// Reads `source` to its end, keeping at most `limit` bytes. Past that it raises `overflow`, when given, and stops
-/// (closing the pipe, so a writer that goes on gets `EPIPE`); without one it drains the rest, so diagnostics never
-/// block the helper.
 fn read_capped(mut source: impl Read, limit: usize, overflow: Option<&AtomicBool>) -> std::io::Result<Vec<u8>> {
     let mut kept = Vec::new();
     let mut buf = [0u8; 1 << 14];

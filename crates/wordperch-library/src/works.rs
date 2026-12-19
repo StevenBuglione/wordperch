@@ -1,6 +1,3 @@
-//! What the owner sees and decides about books that may be one work in several libraries: the automatic links, likely
-//! pairs, and every decision. This splits an automatic link and records or reverses a decision.
-
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
@@ -10,7 +7,6 @@ use wordperch_accounts::{Error, Result};
 
 use crate::matching::{self, Entry, utf16_cmp};
 
-/// One library's entry for a work, as the owner reads it.
 #[derive(Debug, Clone, Serialize)]
 pub struct MatchBook {
     pub work: String,
@@ -19,7 +15,6 @@ pub struct MatchBook {
     pub writers: Vec<String>,
 }
 
-/// Two works that may be one book, and why.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Suggestion {
@@ -29,7 +24,6 @@ pub struct Suggestion {
     pub same_library: bool,
 }
 
-/// A copy that joined another library's work by itself.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AutoLink {
@@ -42,7 +36,6 @@ pub struct AutoLink {
     pub linked_at: i64,
 }
 
-/// The owner's answer about two works. A null `decided_by` is the owner's own.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Decision {
@@ -53,7 +46,6 @@ pub struct Decision {
     pub decided_at: i64,
 }
 
-/// `GET /api/v2/admin/works/matches`.
 #[derive(Debug, Serialize)]
 pub struct Matches {
     pub suggestions: Vec<Suggestion>,
@@ -69,7 +61,6 @@ struct Row {
     writers: Vec<String>,
 }
 
-/// Every entry of the catalog, one per copy, with its writers' names.
 fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
     let mut writers: HashMap<(String, String, String), Vec<String>> = HashMap::new();
     let mut query = db.prepare(
@@ -98,7 +89,6 @@ fn rows(db: &Connection) -> rusqlite::Result<Vec<Row>> {
     rows.collect()
 }
 
-/// The owner's view, each library named as in `names` (by connection, in the owner's order).
 pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<Matches> {
     let all = rows(db)?;
     let name_of = |connection: &str| -> String {
@@ -107,7 +97,6 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
             .find(|(c, _)| c == connection)
             .map_or_else(|| connection.to_owned(), |(_, n)| n.clone())
     };
-    // A work reads as its first entry: the first library's in the owner's order (a stable sort).
     let rank = |connection: &str| names.iter().position(|(c, _)| c == connection).unwrap_or(usize::MAX);
     let mut ordered: Vec<&Row> = all.iter().collect();
     ordered.sort_by_key(|row| rank(&row.connection));
@@ -142,7 +131,6 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
             },
         )
     };
-    // The library a copy joined: the work's first library in the owner's order other than the copy's own.
     let joined_to = |work: &str, connection: &str| -> String {
         ordered
             .iter()
@@ -229,8 +217,6 @@ fn auto_links(
     rows.collect()
 }
 
-/// Splits copy `copy` out of work `work` into a work of its own, and records that the two are different books. Only a
-/// copy that joined by itself can be split. Returns the new work, which takes the copy's ID.
 pub fn split(db: &Connection, work: &str, copy: &str, now: i64) -> Result<String> {
     let link: Option<String> = db
         .query_row(
@@ -261,7 +247,6 @@ fn ordered<'a>(a: &'a str, b: &'a str) -> (&'a str, &'a str) {
     }
 }
 
-/// Records the owner's answer about works `a` and `b`, replacing any earlier one.
 pub fn decide(db: &Connection, a: &str, b: &str, decision: &str, now: i64) -> rusqlite::Result<()> {
     let (low, high) = ordered(a, b);
     db.execute(
@@ -272,7 +257,6 @@ pub fn decide(db: &Connection, a: &str, b: &str, decision: &str, now: i64) -> ru
     Ok(())
 }
 
-/// The owner's "different books" for `a` and `b`: both must be works (404 `book_not_found`).
 pub fn decide_different(db: &Connection, a: &str, b: &str, now: i64) -> Result<()> {
     let known: i64 = db.query_row(
         "SELECT count(*) FROM library_series WHERE id IN (?, ?)",
@@ -285,7 +269,6 @@ pub fn decide_different(db: &Connection, a: &str, b: &str, now: i64) -> Result<(
     Ok(decide(db, a, b, "different", now)?)
 }
 
-/// Takes back the decision about works `a` and `b`, so the pair may be suggested again.
 pub fn reverse(db: &Connection, a: &str, b: &str) -> Result<()> {
     let (low, high) = ordered(a, b);
     let removed = db.execute(

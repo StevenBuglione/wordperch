@@ -1,11 +1,3 @@
-//! Connecting the first library and replacing its source, with the Kavita stand-in's administrators' keys.
-//!
-//! On the prepared install, which already has its library, every refusal is asked in the order the server checks,
-//! a reconnect records the installation, and a replacement is reviewed but never activated, so later scenarios keep
-//! their readers. The fresh install (`serve.py` starts one per server, with no library) connects the stand-in,
-//! replaces it with the same Kavita under another address, and shows that the reads that need the served library
-//! (the reader's shelf, their Home) follow it to the new source.
-
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, ensure};
@@ -19,16 +11,12 @@ use crate::client::As;
 const CONNECT: &str = "/api/v2/admin/library";
 const PREVIEW: &str = "/api/v2/admin/library/replacement/preview";
 const ACTIVATE: &str = "/api/v2/admin/library/replacement/activate";
-/// An administrator of the stand-in's installation, and one of another installation at the same address
-/// (`intelligence_demo.KAVITA_ADMINS`).
 const ADMIN: &str = "synthetic-admin";
 const MOVED: &str = "synthetic-admin-moved";
 const READER: &str = "synthetic-reader";
-/// Nothing listens here, so Kavita is unavailable.
 const NOWHERE: &str = "http://127.0.0.1:1";
 const UNKNOWN: &str = "00000000-0000-4000-8000-000000000000";
 
-/// Scenarios on the prepared install.
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
         Scenario {
@@ -42,7 +30,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// Scenarios on the fresh install, in order.
 pub(super) fn fresh() -> Vec<Scenario> {
     vec![
         Scenario {
@@ -60,14 +47,10 @@ fn configuration(origin: &str, key: &str) -> Value {
     json!({"origin": origin, "authKey": key})
 }
 
-/// The stand-in's address under another name: the same Kavita, another source.
 fn elsewhere(cx: &Context<'_>) -> String {
     cx.descriptor.kavita.replace("127.0.0.1", "localhost")
 }
 
-/// The refusals the three routes share once the body is read: an address too long and a key of the wrong shape (422
-/// `invalid_library_configuration`), then an address that isn't a plain Kavita origin
-/// (`invalid_kavita_origin`).
 fn shape_refusals(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let post = |body: Value| cx.client.post(As::Cookie(&owner), path, &body);
@@ -108,7 +91,6 @@ fn connect_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         409,
         "kavita_origin_already_bound",
     )?;
-    // The same address again: a reader's key sees the libraries, and an administrator's records the installation.
     let again = post(configuration(&format!("{kavita}//"), &format!("\t{READER} ")))?.expect(200)?;
     ensure!(again.json()?["version"] == json!("0.9.1.4"), "{}", again.json()?);
     let found = json!({"libraries": ["Stories"], "books": 1, "titles": ["The Lantern"]});
@@ -116,7 +98,6 @@ fn connect_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     let admin = post(configuration(kavita, ADMIN))?.expect(200)?;
     ensure!(admin.json()?["version"] == json!("v0.9.1.4"), "{}", admin.json()?);
     post(configuration(kavita, ADMIN))?.expect(200)?;
-    // Another installation now answers there: the source changed under it.
     refused(&post(configuration(kavita, MOVED))?, 409, "source_changed")
 }
 
@@ -152,11 +133,9 @@ fn replacement_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     refused(&activate(UNKNOWN, ADMIN)?, 409, "source_review_expired")?;
     refused(&activate(&id, READER)?, 403, "kavita_admin_required")?;
-    // The address now answers for another installation than the one reviewed.
     refused(&activate(&id, MOVED)?, 409, "source_review_target_changed")
 }
 
-/// The owner invites the stand-in's reader, who signs in with the invitation: their cookie.
 fn sign_in(cx: &Context<'_>) -> anyhow::Result<String> {
     let owner = cx.owner_cookie();
     let invited = cx
@@ -180,7 +159,6 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<String> {
     cookie(&signed, "wordperch-reader")
 }
 
-/// Reads that need the library the server serves: once the reader's shelf is indexed, their Home.
 fn library_reads(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
     let deadline = Instant::now() + Duration::from_secs(30);
     cx.client.wait_for(As::Cookie(reader), "/api/v2/books", 30, |reply| {
@@ -191,8 +169,6 @@ fn library_reads(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The sign-in wall as a fresh install shows it: empty, with no slot, before its library is connected and once it is
-/// served (its catalogue has no book to open a cover of).
 fn empty_wall(cx: &Context<'_>) -> anyhow::Result<()> {
     let wall = cx.client.get(As::Nobody, "/api/v2/showcase")?.expect(200)?;
     ensure!(wall.json()?["covers"] == json!([]), "{}", wall.json()?);
@@ -213,7 +189,6 @@ fn connect_fresh(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let post = |path: &str, body: Value| cx.client.post(As::Cookie(&owner), path, &body);
     let kavita = &cx.descriptor.kavita;
-    // Kavita is asked before the server finds there is nothing to replace.
     refused(
         &post(PREVIEW, configuration(kavita, ADMIN))?,
         409,
@@ -257,9 +232,7 @@ fn replace(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&activate(MOVED)?, 409, "source_review_target_changed")?;
     let done = activate(ADMIN)?.expect(200)?;
     ensure!(done.json()? == &json!({"generation": 2}), "{}", done.json()?);
-    // Activating it again answers with the source it made.
     ensure!(activate(ADMIN)?.expect(200)?.json()? == &json!({"generation": 2}));
-    // Everyone signed in through the old source is signed out.
     let old = cx.state.get("fresh reader").unwrap_or_default();
     refused(&cx.client.get(As::Cookie(&old), "/api/v2/me")?, 401, "sign_in_required")?;
     let libraries = cx
@@ -271,7 +244,6 @@ fn replace(cx: &Context<'_>) -> anyhow::Result<()> {
         "{}",
         libraries.json()?
     );
-    // The reader comes back through the new source, and the server serves it.
     let reader = sign_in(cx)?;
     library_reads(cx, &reader)?;
     empty_wall(cx)?;

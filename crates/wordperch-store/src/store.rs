@@ -1,5 +1,3 @@
-//! Connections, the reader pool, the writer and its transactions.
-
 use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
@@ -11,22 +9,15 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, Transactio
 use crate::error::StoreError;
 use crate::history::{self, SchemaReport};
 
-/// The database file's name in the server's state directory.
 pub const DATABASE_FILE: &str = "wordperch.sqlite3";
 
-/// The copy of the database kept while it is upgraded. If it exists, an upgrade
-/// stopped partway and the next start puts it back: nothing should serve from the database until then.
 pub const UPGRADE_COPY: &str = "wordperch.before-upgrade.sqlite3";
 
-/// The busy timeout: how long a write waits for another connection's write lock.
 pub const BUSY_TIMEOUT: Duration = Duration::from_millis(5_000);
 
-/// How a [`Store`] opens its connections.
 #[derive(Clone, Copy, Debug)]
 pub struct StoreOptions {
-    /// The most read connections open at once.
     pub readers: usize,
-    /// How long a connection waits for a lock another connection holds: [`BUSY_TIMEOUT`] by default.
     pub busy_timeout: Duration,
 }
 
@@ -39,26 +30,6 @@ impl Default for StoreOptions {
     }
 }
 
-/// The server's SQLite database.
-///
-/// Every connection gets the same settings: foreign keys on, a busy timeout of 5 seconds and the WAL journal. The
-/// other settings keep SQLite's defaults, which the test `connection_pragmas` checks against the recorded pragmas
-/// (`tests/fixtures/store`).
-///
-/// - **Reads** run on a small pool of connections that are also `query_only`, so a read can never write.
-/// - **Writes** run on one writer connection, one transaction at a time, each started with `BEGIN IMMEDIATE`. That
-///   takes SQLite's write lock at the start, so two connections' writes never
-///   deadlock: one waits up to the busy timeout for the other. Keep each write short: a write waiting longer than
-///   5 seconds fails with `storage_unavailable`.
-///
-/// The API is synchronous. The HTTP layer calls it through `tokio::task::spawn_blocking`.
-///
-/// [`crate::migrate`] creates and migrates the database first; this store only checks the schema, with
-/// [`Store::verify`], and never creates a database: [`Store::open`] refuses a file that doesn't exist.
-///
-/// The pool is a `Mutex` and a `Condvar` from the standard library rather than a pool crate: it only has to hand
-/// out at most [`StoreOptions::readers`] connections, keep the ones given back cleanly and drop the rest, which
-/// takes a few dozen lines and no dependency.
 #[derive(Debug)]
 pub struct Store {
     path: PathBuf,
@@ -75,13 +46,10 @@ struct Readers {
 }
 
 impl Store {
-    /// Opens the database file at `path` with the default options. The file must exist.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, StoreError> {
         Self::open_with(path, StoreOptions::default())
     }
 
-    /// Opens the database file at `path`. The file must exist. The writer connection is opened at once, so a
-    /// missing or unreadable database fails here; read connections are opened when first needed.
     pub fn open_with(path: impl AsRef<Path>, options: StoreOptions) -> Result<Self, StoreError> {
         let path = path.as_ref().to_owned();
         let writer = connect(&path, &options, Role::Writer)?;
@@ -97,15 +65,10 @@ impl Store {
         })
     }
 
-    /// The database file.
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// Runs `read` on a read connection. It waits for one if all [`StoreOptions::readers`] are in use.
-    ///
-    /// The connection is `query_only`. It goes back to the pool only if `read` left no transaction open; otherwise
-    /// it is closed, so no connection keeps an old snapshot of the database.
     pub fn read<T, E>(&self, read: impl FnOnce(&Connection) -> Result<T, E>) -> Result<T, E>
     where
         E: From<StoreError>,
@@ -114,21 +77,12 @@ impl Store {
         read(lease.connection())
     }
 
-    /// Runs `write` in a transaction on the writer connection, started with `BEGIN IMMEDIATE`. It commits if
-    /// `write` returns `Ok` and rolls back if it returns `Err` or panics.
-    ///
-    /// Writes from this process run one at a time. Against another process's writes (a command line's), SQLite's
-    /// lock and the busy timeout decide: if it holds the lock past the timeout, this returns [`StoreError::Busy`].
-    ///
-    /// This is not reentrant: calling `write` again from inside `write` blocks
-    /// forever. Use the transaction you were given.
     pub fn write<T, E>(&self, write: impl FnOnce(&Transaction<'_>) -> Result<T, E>) -> Result<T, E>
     where
         E: From<StoreError>,
     {
         let mut writer = lock(&self.writer);
         if !writer.is_autocommit() {
-            // A rollback that failed after an earlier write left its transaction open: end it before starting another.
             writer.execute_batch("ROLLBACK").map_err(StoreError::from)?;
         }
         let transaction = writer
@@ -139,8 +93,6 @@ impl Store {
         Ok(value)
     }
 
-    /// Whether the database answers and has its installation row, which `/health/ready` checks. `Ok(false)` means the
-    /// row is missing; `Err` means SQLite failed. The server answers both with `503 storage_unavailable`.
     pub fn healthy(&self) -> Result<bool, StoreError> {
         self.read(|db| {
             Ok(db
@@ -150,14 +102,10 @@ impl Store {
         })
     }
 
-    /// Checks the database's schema history (`flyway_schema_history`) against the migrations this build carries, and
-    /// reports its schema version. It writes nothing. See [`SchemaReport`] for what passes.
     pub fn verify(&self) -> Result<SchemaReport<'static>, StoreError> {
         self.read(history::verify)
     }
 
-    /// Copies the database to `destination`, a new file readable only by its owner, with SQLite's online backup.
-    /// The copy is one consistent snapshot. In WAL mode it doesn't hold up writers.
     pub fn backup(&self, destination: impl AsRef<Path>) -> Result<(), StoreError> {
         let destination = destination.as_ref();
         create_private(destination).map_err(|source| StoreError::Backup {
@@ -179,7 +127,6 @@ impl Store {
                 })
             });
         if copied.is_err() {
-            // Leave no partial copy that could pass for a backup. Removing it is best effort: the error says what failed.
             let _ = std::fs::remove_file(destination);
         }
         copied
@@ -227,14 +174,12 @@ impl Store {
         self.returned.notify_one();
     }
 
-    /// The number of read connections open, idle or in use.
     #[cfg(test)]
     fn readers_open(&self) -> usize {
         lock(&self.readers).open
     }
 }
 
-/// A read connection on loan. Dropping it gives the connection back, or closes it if its caller panicked.
 struct Lease<'a> {
     store: &'a Store,
     connection: Option<Connection>,
@@ -261,24 +206,17 @@ impl Drop for Lease<'_> {
     }
 }
 
-/// A poisoned lock only means another caller panicked. The pool's counts and the writer's connection stay valid:
-/// a panicking write's transaction was rolled back when it was dropped.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// What a connection is for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Role {
-    /// A read connection of the pool: `query_only`.
     Reader,
-    /// The writer.
     Writer,
-    /// The migration's connection, the only one that creates the database if it is missing.
     Migrator,
 }
 
-/// Opens a connection with the store's settings. Only [`Role::Migrator`] creates the database.
 pub(crate) fn connect(path: &Path, options: &StoreOptions, role: Role) -> Result<Connection, StoreError> {
     let open = |source| StoreError::Open {
         path: path.to_owned(),
@@ -289,7 +227,6 @@ pub(crate) fn connect(path: &Path, options: &StoreOptions, role: Role) -> Result
         flags |= OpenFlags::SQLITE_OPEN_CREATE;
     }
     let connection = Connection::open_with_flags(path, flags).map_err(open)?;
-    // Foreign keys on, the busy timeout and the WAL journal; the writer starts each transaction with BEGIN IMMEDIATE.
     connection.busy_timeout(options.busy_timeout).map_err(open)?;
     connection.pragma_update(None, "foreign_keys", true).map_err(open)?;
     let journal: String = connection
@@ -307,7 +244,6 @@ pub(crate) fn connect(path: &Path, options: &StoreOptions, role: Role) -> Result
     Ok(connection)
 }
 
-/// Creates `path` as a new, empty file only its owner can read and write. Fails if it exists.
 fn create_private(path: &Path) -> std::io::Result<()> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -457,7 +393,6 @@ mod tests {
                 busy_timeout: Duration::from_millis(50),
             },
         )?;
-        // Another process's write, holding SQLite's write lock.
         let other = Connection::open(dir.path().join(DATABASE_FILE))?;
         other.execute_batch("BEGIN IMMEDIATE; INSERT INTO t VALUES (1);")?;
         let blocked: Result<usize> = store.write(|tx| Ok(tx.execute("INSERT INTO t VALUES (2)", [])?));

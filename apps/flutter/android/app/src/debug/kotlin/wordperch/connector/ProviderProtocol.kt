@@ -8,7 +8,6 @@ internal enum class Problem {
     ORDER, RESPONSE, MODEL, OUTPUT, EVIDENCE, EVENT,
 }
 
-/** No response, URL, exception chain or credential can become a diagnostic. */
 internal class ProviderFailure(val problem: Problem) : Exception(problem.name)
 
 internal inline fun <T> checked(problem: Problem, action: () -> T): T = try {
@@ -52,7 +51,6 @@ internal fun JsonObject.number(key: String) = getValue(key).jsonPrimitive.also {
     require(!it.isString && it.content.length <= 32)
 }.content.toBigDecimal().also { require(it.scale() in -10..18) }
 
-/** Model metadata is an upper bound. Absent provider metadata never makes a route eligible. */
 internal fun JsonObject.modalities(): Modalities {
     fun values(field: String) = this[field]?.jsonArray.orEmpty().mapNotNull {
         when (it.jsonPrimitive.contentOrNull) {
@@ -65,10 +63,6 @@ internal fun JsonObject.modalities(): Modalities {
     return Modalities(values("input_modalities"), values("output_modalities"))
 }
 
-/** OpenAI's Sign in with ChatGPT catalog does not require input/output modality
- * arrays. Their Responses example documents this exact model for text. Never
- * widen an explicit restriction, another slug, or another provider's catalog.
- * https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference */
 internal fun JsonObject.chatGptModel(): Choice? {
     if (optional("visibility") != "list") return null
     val slug = string("slug")

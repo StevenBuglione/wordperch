@@ -1,4 +1,3 @@
-// Built separately from WordPerch. No real login, provider traffic or user library.
 import CryptoKit
 import Foundation
 import Security
@@ -49,7 +48,6 @@ private func loopback() async throws {
                 verify(!url.absoluteString.contains(request.verifier))
                 let redirect = field("redirect_uri")
                 verify(redirect.hasPrefix("http://127.0.0.1:") && redirect.hasSuffix("/auth/callback"))
-                // Exercise the real socket without opening the provider URL.
                 let local = URL(string: redirect + "?state=" + field("state") + "&code=test&client_id=local")!
                 response = Task {
                     let client = URLSession(configuration: .ephemeral)
@@ -397,7 +395,6 @@ private func modelSelection() async throws {
 }
 
 #if targetEnvironment(simulator)
-// This app has its own identifier on a disposable simulator. No device sign-in or credentials.
 @MainActor
 private func nativeStorage(stage: String) async throws {
     let slot = try PlanSlot(server: "https://demo.invalid", reader: "fixture", slot: 1)

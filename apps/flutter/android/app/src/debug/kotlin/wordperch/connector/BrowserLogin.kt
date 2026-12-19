@@ -42,7 +42,6 @@ internal fun interface Browser {
     fun open(url: URI)
 }
 
-/** One short-lived IPv4 listener. No forwarded headers, remote redirect target or caller-specified port. */
 internal class BrowserLogin(
     private val browser: Browser,
     private val timeoutSeconds: Long = 180,
@@ -107,8 +106,6 @@ internal class BrowserLogin(
             return Authorization(requireNotNull(fields["code"]).opaque(), verifier.value, oidcNonce, redirect, client)
         }
 
-        // The same bounded HTTP loopback receiver on Android and desktop. A request can
-        // only finish the one pending exchange. No cookies, redirects, bodies or logging.
         val worker = kotlin.concurrent.thread(isDaemon = true, name = "WordPerch sign-in") {
             try {
                 server.accept().use { socket ->
@@ -117,8 +114,6 @@ internal class BrowserLogin(
                     val status = if (auth == null) "400 Bad Request" else "200 OK"
                     val message = if (auth == null) "Sign-in cancelled. Return to WordPerch."
                         else "Return to WordPerch to check the result. You can close this tab."
-                    // Replace this one history entry before drawing the result. Never interpolate
-                    // request fields or callback data into the document, even for denial.
                     val proof = nonce()
                     val html = """<!doctype html><html lang="en"><head><meta charset="utf-8">
                         <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -136,7 +131,6 @@ internal class BrowserLogin(
                     if (auth != null) result.complete(auth)
                 }
             } catch (_: Exception) {
-                // Timeout, cancelled listener or malformed request. No callback data leaves the process.
             } finally { result.completeExceptionally(ProviderFailure(Problem.CALLBACK)) }
         }
         try {

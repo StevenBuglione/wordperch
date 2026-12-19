@@ -1,7 +1,9 @@
 import '../ui/wp_glyph.dart';
 import 'focus/progress.dart';
 import 'page_icons.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'page_heading.dart';
@@ -16,8 +18,6 @@ import 'places.dart';
 import 'reading_session.dart';
 import 'reading_tools.dart';
 
-/// Page mode on phone, tablet and desktop. Keep the passage mounted in a
-/// fixed rectangle while showing controls, so a tap never causes reflow.
 class PageControls extends StatelessWidget {
   const PageControls(
     this.session,
@@ -161,8 +161,6 @@ class PageControls extends StatelessWidget {
     final background = Tones.of(context).canvas;
     final actions = FutureBuilder<String?>(
       future: ask == null ? null : account,
-      // Hiding the dock disposes this builder. X-Ray must return mentions
-      // and Ask to the longer-lived page context.
       builder: (_, s) => ReadingDock(
         r,
         contents: () => open(contents),
@@ -340,7 +338,6 @@ class PageControls extends StatelessWidget {
   }
 }
 
-/// Animate the overlay independently from the paginated text.
 class _RevealControls extends StatefulWidget {
   const _RevealControls({required this.child});
   final Widget child;

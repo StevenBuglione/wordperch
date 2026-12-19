@@ -1,6 +1,3 @@
-//! `GET`/`PATCH /me/intelligence` and `GET /display/intelligence`: the reader's model settings and totals, their
-//! accounts as each provider says it is connected, and a change to them for the revision the reader saw.
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;
@@ -17,7 +14,6 @@ use crate::api::book::with_book;
 use crate::api::edition::permitted;
 use crate::api::reading::param;
 
-/// The reader the device expects (`X-WordPerch-Reader`), when it names one.
 fn expected(parts: &Parts) -> Option<Vec<u8>> {
     parts.headers.get("X-WordPerch-Reader").map(|v| v.as_bytes().to_vec())
 }
@@ -28,7 +24,6 @@ fn answer(state: &Value) -> Response {
     reply
 }
 
-/// The reader's accounts as options, each as connected as its provider says (asking never sends book text).
 async fn options(api: &Arc<Api>, reader: &str) -> Result<Vec<ModelOption>, Stop> {
     let routes = crate::api::running::routes_for(api, reader).await?;
     let states = futures_util::future::join_all(routes.iter().map(|route| async move {
@@ -42,8 +37,6 @@ async fn options(api: &Arc<Api>, reader: &str) -> Result<Vec<ModelOption>, Stop>
     Ok(routes.iter().zip(states).map(|(r, state)| r.option(state)).collect())
 }
 
-/// `library.intelligence(…)` once the route has the reader's cookie: the reader, the device's expectation, the
-/// book, then the settings read (or changed and read) in one go.
 async fn intelligence_state(
     api: &Arc<Api>,
     parts: &Parts,
@@ -74,7 +67,6 @@ async fn intelligence_state(
     Ok(answer(&state))
 }
 
-/// `GET /me/intelligence` and `GET /display/intelligence`: the library is checked before the reply is private.
 pub(super) async fn show(api: &Arc<Api>, parts: &Parts, display: bool) -> (Private, Result<Response, Stop>) {
     let shown = async {
         early(token(api, parts, false).await)?;
@@ -84,7 +76,6 @@ pub(super) async fn show(api: &Arc<Api>, parts: &Parts, display: bool) -> (Priva
     (Private::Before, shown.await)
 }
 
-/// `PATCH /me/intelligence`: trusted, the library, then the change, all before the reply is private.
 pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> (Private, Result<Response, Stop>) {
     let changed = async {
         permitted(api, &call.parts, |p| p.intelligence).await?;
@@ -94,7 +85,6 @@ pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> (Private, Result<
         early(token(api, &call.parts, false).await)?;
         let change: Change = call.json(4096, "invalid_preferences").await?;
         if change.settings.tasks.values().any(|v| !v.is_string()) {
-            // A task's model is a string: anything else is refused.
             return Err(Stop::Reply(crate::api::support::error(
                 axum::http::StatusCode::BAD_REQUEST,
                 "invalid_preferences",

@@ -1,17 +1,3 @@
-//! Each reader's own ChatGPT plan through `OpenAI`'s unmodified Codex CLI, run only in the agent runtime's sandbox
-//! (#170, #154). Off until its inference path qualifies: `ReaderConnection` serves it to the operator alone.
-//!
-//! Sign-in is Codex's own `codex login --device-auth`: the reader opens `OpenAI`'s page on their own device and types
-//! the code shown, and pastes nothing back. The tokens Codex leaves live only in that reader's vault slot. Every step
-//! uses a new volume: the sign-in goes in, Codex runs once, the file Codex may have refreshed is written back to the
-//! vault ([`Step::close`]), and the volume is removed. One step per reader at a time, so a refresh is never lost.
-//!
-//! Nothing here has run against `OpenAI`. The device sign-in's printed form, the shape of `auth.json` and Codex's
-//! wording for a refused token come from `OpenAI`'s documentation and must be confirmed by a live sandboxed run.
-//!
-//! The operator's live voice (#170) opens one [`Step`] with App Server's arguments ([`realtime`]), talks to the process
-//! it holds, and ends with [`Step::close`], which writes any refresh back by the same rules ([`CodexProvider::voice`]).
-
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -53,19 +39,15 @@ pub const BINARY: &str = "/opt/codex/codex";
 pub const SCHEMA: &str = "/opt/codex/explain.schema.json";
 pub const LABEL: &str = "dev.wordperch.codex.sha256";
 pub const AUTH: &str = "auth.json";
-/// Fits the vault's largest secret.
 pub const MAX_AUTH: usize = 8192;
 pub const MODELS: &str = "models_cache.json";
 pub const MAX_MODELS: usize = 1 << 20;
 const MAX_OUTPUT: usize = 1 << 20;
-/// What a route calls Codex's own default model: no `-m` is passed, and the receipt keeps what Codex reports.
 pub const DEFAULT_MODEL: &str = "Codex";
-/// Where an account or workspace turns device code sign-in on, as `OpenAI`'s Codex sign-in page names it.
 pub const SETTING_OFF: &str = "Device code sign-in is off for this ChatGPT account. Turn on device code login in \
 ChatGPT's security settings, or for a workspace account ask its admin to allow it in the workspace's permissions, \
 then try again.";
 
-/// What went wrong with Codex.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodexProblem {
     Sandbox,
@@ -77,12 +59,10 @@ pub enum CodexProblem {
     Failed,
     Cancelled,
     Timeout,
-    /// The ChatGPT account or workspace hasn't turned on device code sign-in.
     SignInSetting,
 }
 
 impl CodexProblem {
-    /// The category's stored name, as a failure's message prints it.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Sandbox => "SANDBOX",
@@ -99,7 +79,6 @@ impl CodexProblem {
     }
 }
 
-/// `detail` is safe for an operator: it never holds a token, code, passage or model output.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CodexFailure {
     pub problem: CodexProblem,
@@ -123,7 +102,6 @@ impl std::fmt::Display for CodexFailure {
 
 impl std::error::Error for CodexFailure {}
 
-/// A step's failure as the provider reports it.
 pub fn failure(problem: &CodexFailure) -> Failure {
     let category = match problem.problem {
         CodexProblem::Sandbox | CodexProblem::Timeout => Problem::Unavailable,
@@ -137,7 +115,6 @@ pub fn failure(problem: &CodexFailure) -> Failure {
     Failure::with(category, problem.detail.clone())
 }
 
-/// A sign-in's failure: the sandbox is unavailable, the setting is off, or the sign-in failed.
 fn sign_in_failure(problem: &CodexFailure) -> Failure {
     let category = match problem.problem {
         CodexProblem::Sandbox => Problem::Unavailable,
@@ -147,16 +124,11 @@ fn sign_in_failure(problem: &CodexFailure) -> Failure {
     Failure::with(category, problem.detail.clone())
 }
 
-/// How long each step may take.
 #[derive(Debug, Clone, Copy)]
 pub struct Times {
-    /// Until Codex shows the device code.
     pub prompt: Duration,
-    /// Until the reader finishes at `OpenAI`.
     pub sign_in: Duration,
-    /// One Explain.
     pub run: Duration,
-    /// Waiting for a running step before signing out.
     pub disconnect: Duration,
 }
 
@@ -171,7 +143,6 @@ impl Default for Times {
     }
 }
 
-/// The declaration routes show.
 pub fn declaration() -> Declaration {
     Declaration {
         id: "codex",
@@ -196,7 +167,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 struct Inner {
     hosting: Hosting,
     vault: Vault,
-    /// The qualified model, or `None` for Codex's own default. A request naming any other model is refused.
     model: Option<String>,
     times: Times,
     declaration: Declaration,
@@ -204,7 +174,6 @@ struct Inner {
     listed: Mutex<HashMap<String, Vec<CodexModel>>>,
 }
 
-/// The operator's ChatGPT plan through Codex.
 #[derive(Clone)]
 pub struct CodexProvider(Arc<Inner>);
 
@@ -227,18 +196,14 @@ impl CodexProvider {
         }))
     }
 
-    /// The model a route names in its requests: the qualified one, or [`DEFAULT_MODEL`] for Codex's own choice.
     pub fn route_model(&self) -> &str {
         self.0.model.as_deref().unwrap_or(DEFAULT_MODEL)
     }
 
-    /// The models Codex last listed for `reader`'s plan (#241), read from its own model list after each step.
-    /// Empty until the reader's first step; they hold no token or account.
     pub fn choices(&self, reader: &str) -> Vec<CodexModel> {
         lock(&self.0.listed).get(reader).cloned().unwrap_or_default()
     }
 
-    /// The route's own model, then every model Codex listed for this reader's plan, as (id, label).
     pub fn models(&self, reader: &str) -> Vec<(String, String)> {
         let route = self.route_model();
         let own = (route.to_owned(), wordperch_domain::utf16::take(route, 60).into_owned());
@@ -247,8 +212,6 @@ impl CodexProvider {
             .collect()
     }
 
-    /// Opens one Codex step for `reader` (slice 8's App Server voice): their sign-in in a new volume, `arguments`
-    /// started in Codex's sandbox, and the reader's step held until [`Step::close`]. A refused sign-in marks the slot.
     pub async fn step(&self, reader: &str, arguments: &[String]) -> Result<Step, Failure> {
         let stored = self
             .0
@@ -271,7 +234,6 @@ impl CodexProvider {
 }
 
 impl Inner {
-    /// One step's containers: the image verified now, kept for the whole step. A refusal says why Codex can't run.
     async fn pinned(&self) -> Result<CodexContainers, CodexFailure> {
         let found = async {
             let runtime = self
@@ -295,7 +257,6 @@ impl Inner {
         CodexContainers::new(runtime, &image, &prepare, Arc::clone(&self.hosting.proxy))
     }
 
-    /// Holds `reader`'s single step, or fails at once when one is already running.
     fn claim(&self, reader: &str) -> Result<OwnedMutexGuard<()>, Failure> {
         let step = Arc::clone(lock(&self.steps).entry(reader.to_owned()).or_default());
         step.try_lock_owned()
@@ -306,7 +267,6 @@ impl Inner {
         self.hosting.runs.credentials(PROVIDER, outcome, reason);
     }
 
-    /// Keeps what Codex listed in `reader`'s volume, if it listed anything.
     async fn remember(&self, containers: &CodexContainers, reader: &str) {
         if let Ok(Some(bytes)) = containers.read_models(reader).await {
             let listed = models(&bytes);
@@ -316,10 +276,6 @@ impl Inner {
         }
     }
 
-    /// Hands back the sign-in a run may have refreshed, by #175's rules. The run's volume is a scratch copy that only
-    /// this server reads back; the vault copy is the one that counts. The new file must be a ChatGPT sign-in for the
-    /// same account, and it replaces the vault copy only if that is still exactly the one the run started from, in
-    /// one transaction: a sign-in, a disconnect or the reader's own removal since then wins. Nothing is logged.
     async fn write_back(&self, containers: &CodexContainers, reader: &str, stored: &Zeroizing<String>) {
         let read = match containers.read_auth(reader).await {
             Ok(Some(read)) => Zeroizing::new(read),
@@ -351,8 +307,6 @@ impl Inner {
     }
 }
 
-/// One Codex step for one reader: a volume holding their sign-in, at most one container, and the reader's step held
-/// until [`Step::close`].
 pub struct Step {
     inner: Arc<Inner>,
     containers: CodexContainers,
@@ -386,7 +340,6 @@ impl Step {
         }
     }
 
-    /// The running container, once started.
     pub fn process(&self) -> Option<&Arc<ContainerProcess>> {
         self.process.as_ref()
     }
@@ -401,22 +354,18 @@ impl Step {
         Ok(process)
     }
 
-    /// When Codex reported the sign-in was refused, marks the reader's slot so Settings asks them to sign in again.
     pub async fn refused(&self, problem: &CodexFailure) {
         if problem.problem == CodexProblem::SignedOut {
             self.inner.vault.needs_relink(&self.reader).await;
         }
     }
 
-    /// Ends the step: the container stopped (at once when `kill`, otherwise after 10 seconds), any refreshed sign-in
-    /// written back, the listed models kept, the volume removed and the reader's step released.
     pub async fn close(mut self, kill: bool) {
         if let Some(process) = self.process.take()
             && (kill || process.wait_for(Duration::from_secs(10)).await.is_none())
         {
             process.destroy().await;
         }
-        // Codex may have refreshed its tokens, even in a run that failed or was cancelled. Keep the newest.
         self.inner
             .write_back(&self.containers, &self.reader, &self.stored)
             .await;
@@ -426,7 +375,6 @@ impl Step {
     }
 }
 
-/// One Explain: the prompt in, the event stream out, within `limit`.
 async fn explain(
     step: &mut Step,
     arguments: &[String],
@@ -459,7 +407,6 @@ async fn explain(
 impl Inner {
     async fn run(self: Arc<Self>, request: TaskRequest, route: String) -> Result<TaskResult, Failure> {
         let reader = request.reader.clone();
-        // A model the reader picked (#241) must be one Codex listed for their plan; the route's own runs as before.
         let picked = request.model.clone().filter(|m| *m != route);
         let listed = lock(&self.listed).get(&reader).cloned().unwrap_or_default();
         if picked.as_ref().is_some_and(|p| !listed.iter().any(|m| m.slug == *p)) {
@@ -478,7 +425,6 @@ impl Inner {
         let containers = self.pinned().await.map_err(|f| failure(&f))?;
         let guard = self.claim(&reader)?;
         let step = Step::new(Arc::clone(&self), containers, &reader, stored, guard);
-        // The step runs on its own task, so a reader's Stop (this future dropped) still writes back and cleans up.
         let (_stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let passage = request.passages[0].clone();
         let limit = self.times.run;
@@ -523,12 +469,10 @@ async fn stepped(
     if let Err(problem) = &answer {
         step.refused(problem).await;
     }
-    // Stopping the container ends the read, so nothing is left running upstream.
     step.close(ended).await;
     answer
 }
 
-/// One reader's device sign-in in progress: its container, the volume it writes, and the reader's step.
 struct Session {
     inner: Arc<Inner>,
     containers: CodexContainers,
@@ -557,7 +501,6 @@ impl Session {
         lock(&self.output).clone()
     }
 
-    /// Keeps what Codex prints on `stream`, up to 64 KiB.
     fn collect(&self, stream: Option<tokio::io::DuplexStream>) {
         let Some(stream) = stream else { return };
         let output = Arc::clone(&self.output);
@@ -574,7 +517,6 @@ impl Session {
         lock(&self.readers).push(reading);
     }
 
-    /// Waits a moment for the reading tasks to take the last of a stopped container's output.
     async fn drained(&self) {
         let readers: Vec<_> = lock(&self.readers).drain(..).collect();
         for reading in readers {
@@ -582,7 +524,6 @@ impl Session {
         }
     }
 
-    /// Starts `codex login --device-auth` and waits for its address and code.
     async fn prompt(&self) -> Result<DevicePrompt, CodexFailure> {
         let volume = self.containers.fresh_volume(&self.reader).await?;
         let process = Arc::new(self.containers.start(&volume, &login_arguments()).await?);
@@ -618,7 +559,6 @@ impl Session {
         }
     }
 
-    /// The sign-in finishes by itself when Codex exits: the file it left, checked and linked in the vault.
     async fn complete(&self) -> Result<AccountStatus, CodexFailure> {
         let Some(process) = lock(&self.process).clone() else {
             return Err(CodexFailure::new(CodexProblem::SignIn, "the sign-in ended"));
@@ -657,7 +597,6 @@ impl Session {
     }
 }
 
-/// The reader typed the code at `OpenAI`; nothing pasted is ever passed on.
 struct DeviceSignIn {
     prompt: DevicePrompt,
     session: Arc<Session>,
@@ -701,7 +640,6 @@ impl SignIn for DeviceSignIn {
     }
 
     fn finished(&self) -> Option<bool> {
-        // Cancelled reads as ended at once, while the container is still being stopped.
         if self.cancelled.load(Ordering::SeqCst) {
             return Some(false);
         }
@@ -755,7 +693,6 @@ impl Inner {
         }))
     }
 
-    /// Removes the vault copy and any volume. Ending the session at `OpenAI` is the reader's step in ChatGPT.
     async fn disconnect(&self, reader: &str) -> Result<Disconnection, Failure> {
         let step = Arc::clone(lock(&self.steps).entry(reader.to_owned()).or_default());
         let held = tokio::time::timeout(self.times.disconnect, step.lock_owned())

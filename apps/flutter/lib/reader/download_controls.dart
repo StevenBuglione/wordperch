@@ -1,5 +1,7 @@
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
@@ -52,11 +54,9 @@ class _KeepBook extends State<KeepBook> {
       }
     } on ApiFailure catch (e) {
       message = switch (e.code) {
-        'scan' =>
-          "A scanned PDF can't be saved for offline reading yet. Open it while connected to your server.",
+        'scan' => "A scanned PDF can't be saved for offline reading yet. Open it while connected to your server.",
         'saved_change' => unsentPlace,
-        _ =>
-          "It couldn't be saved. Check the connection to your server and try again.",
+        _ => "It couldn't be saved. Check the connection to your server and try again.",
       };
     } catch (_) {
       message =

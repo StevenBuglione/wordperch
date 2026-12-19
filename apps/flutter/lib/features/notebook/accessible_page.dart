@@ -1,8 +1,6 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/widgets.dart';
 
-/// The page is inside AppFlowy's gesture and focus services. A label outside
-/// the editor's overlay would leave the actual tap target unnamed.
 class AccessiblePageBuilder extends af.PageBlockComponentBuilder {
   @override
   af.BlockComponentWidget build(

@@ -1,4 +1,5 @@
 import "package:uuid/uuid.dart";
+
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
@@ -29,8 +30,6 @@ Json encodePlace(Checkpoint value) => {
 
 typedef SaveResult = ({bool moved, Checkpoint? current});
 
-/// Captures one reader, one edition and the last revision actually observed.
-/// A 412 is a choice for the reader, never an instruction to overwrite.
 class Progress {
   Progress(this.api, this.edition, this.reader);
   final Api api;
@@ -38,7 +37,6 @@ class Progress {
   Map<String, String> get path => {'edition': edition};
   ApiCalls get _calls => ApiCalls(api);
 
-  /// The generated call can't read the 204 the server sends for no place.
   Future<Checkpoint?> current() async {
     final response = await api.call(Operation.getCheckpoint, path: path);
     return response.status == 204
@@ -117,8 +115,6 @@ class Progress {
   }
 }
 
-/// A seek requires a fresh writer. Only confirmed reading advances evidence.
-/// Retain the same sequence and operation key after an uncertain network result.
 class Writer {
   Writer._(this.api, this.edition, this.epoch, this.end);
   final Api api;

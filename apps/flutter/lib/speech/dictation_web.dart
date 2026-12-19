@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:js_interop';
+
 import 'package:web/web.dart' as web;
+
 import 'dictation.dart';
 
 @JS('SpeechRecognition')
@@ -69,8 +71,6 @@ class _SpeechPrompt implements Dictation {
     _pending = null;
     try {
       active?.abort();
-    } catch (_) {
-      /* The system prompt may already be closed. */
-    }
+    } catch (_) {}
   }
 }

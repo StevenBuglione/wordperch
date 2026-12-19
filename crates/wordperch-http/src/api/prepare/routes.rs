@@ -1,11 +1,3 @@
-//! The routes that open a book's file (`prepare`, `markup`, `image`, `pages`, `content-link` and `content`, and
-//! their paired-TV twins): preparing a book, a chapter's markup, a picture, a PDF's layout, pages and words, and the
-//! original itself, by the reader's session or a one-time link.
-//!
-//! Each refuses in a fixed order, with the private headers once or twice. An edition whose PDF text is the older
-//! `wp-pdf-text-1`, which this server doesn't read, answers `edition_requires_prepare`, so the reader prepares the
-//! book again and opens a `wp-pdf-text-2` edition. A comic's `wp-comic-1` edition is served as it is.
-
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -28,7 +20,6 @@ use crate::api::catalog::{Reader, reader};
 use crate::api::reading::param;
 use crate::api::support::private;
 
-/// One route, by method and path. `display` is the paired-TV twin.
 #[derive(Debug, Clone)]
 pub(in crate::api) enum Route {
     Prepare(String),
@@ -58,13 +49,11 @@ pub(in crate::api) enum Route {
     Content(String),
 }
 
-/// `POST books/{id}/prepare`; `local` is the path after `/api/v2/`.
 pub(in crate::api) fn book_route(method: &Method, local: &str) -> Option<Route> {
     let book = local.strip_prefix("books/")?.strip_suffix("/prepare")?;
     (method == Method::POST).then(|| crate::api::segment(book).map(Route::Prepare))?
 }
 
-/// The routes under `editions/{edition}/`; `action` is the path after it.
 pub(in crate::api) fn edition_route(method: &Method, display: bool, edition: &str, action: &str) -> Option<Route> {
     let edition = edition.to_owned();
     Some(match (method, action) {
@@ -93,7 +82,6 @@ pub(in crate::api) fn edition_route(method: &Method, display: bool, edition: &st
     })
 }
 
-/// Answers a route.
 pub(in crate::api) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -118,7 +106,6 @@ fn unread(stop: Unread) -> Stop {
     }
 }
 
-/// `POST /books/{id}/prepare`: the Origin must be one of the server's own, then the library must be served.
 async fn prepare(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -129,14 +116,12 @@ async fn prepare(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response
     Ok(ok(&copy))
 }
 
-/// What a route reads a prepared book through (`preparedFile`).
 struct Prepared {
     reader: Reader,
     digest: String,
     title: String,
 }
 
-/// `preparedFile`: the reader may read the edition, which this server reads, and its original is kept.
 async fn prepared_file(api: &Arc<Api>, reader: Reader, edition: &str) -> Result<Prepared, Stop> {
     let opened = checked_edition(api, &reader, edition, false).await?;
     let e = edition.to_owned();
@@ -164,21 +149,16 @@ async fn prepared_file(api: &Arc<Api>, reader: Reader, edition: &str) -> Result<
     })
 }
 
-/// The reader, by the reader's token or the TV's, read after the route's own checks.
 async fn signed(api: &Arc<Api>, token: Option<String>, display: bool) -> Result<Reader, Stop> {
     reader(api, token, display).await
 }
 
-/// A query value the route takes: not blank and at most 512 UTF-16 units, else `invalid_markup`, refused before the
-/// reply is private.
 fn bounded(parts: &Parts, name: &str) -> Result<String, Stop> {
     param(parts, name)
         .filter(|v| !utf16::is_blank(v) && utf16::utf16_len(v) <= 512)
         .ok_or_else(|| Stop::Reply(crate::api::support::failure(&Error::Failure("invalid_markup"))))
 }
 
-/// `GET /editions/{edition}/markup?href=`: a chapter's headings, emphasis, notes and pictures, kept for the books
-/// read lately.
 async fn markup(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let href = bounded(parts, "href")?;
@@ -198,8 +178,6 @@ async fn markup(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -
     Ok(json_body(found.as_str().to_owned()))
 }
 
-/// `readable`: the EPUB to read a kept original through, the original itself or the EPUB made from a KEPUB or FB2.
-/// One that has gone (a restore, a cleared cache) is made again; the conversion gives the same bytes every time.
 fn readable(api: &Api, digest: &str, kind: Format) -> Result<std::path::PathBuf, Unread> {
     let original = api.prepare.dirs.original(digest);
     let Format::Ebook(ebook) = kind else {
@@ -215,8 +193,6 @@ fn readable(api: &Api, digest: &str, kind: Format) -> Result<std::path::PathBuf,
     Ok(target)
 }
 
-/// A chapter's markup as the route answers it: every field of every mark, a null for one it lacks (the reply writes
-/// defaults and nulls), where the stored form leaves them out.
 #[derive(serde::Deserialize, serde::Serialize)]
 struct MarkupReply {
     href: String,
@@ -234,8 +210,6 @@ struct MarkReply {
     alt: Option<String>,
 }
 
-/// A book's layout as the route answers it (`PdfLayout`): a PDF's with `comic` false and no direction, series or
-/// number, as nulls. The text, widths and pages are kept as written.
 #[derive(serde::Deserialize, serde::Serialize)]
 struct LayoutReply<'a> {
     #[serde(borrow)]
@@ -251,19 +225,16 @@ struct LayoutReply<'a> {
     number: Option<String>,
 }
 
-/// The stored layout `json` as the route answers it ([`LayoutReply`]).
 fn layout_reply(json: &str) -> Result<String, Unread> {
     let reply: LayoutReply<'_> = serde_json::from_str(json).map_err(|e| Unread::Internal(e.to_string()))?;
     serde_json::to_string(&reply).map_err(|e| Unread::Internal(e.to_string()))
 }
 
-/// A chapter's markup, written as it is stored, as the route answers it ([`MarkupReply`]).
 fn markup_reply(json: &str) -> Result<String, Unread> {
     let reply: MarkupReply = serde_json::from_str(json).map_err(|e| Unread::Internal(e.to_string()))?;
     serde_json::to_string(&reply).map_err(|e| Unread::Internal(e.to_string()))
 }
 
-/// `Pdf.markup` or `Epub.markup`, as the reply's JSON. A comic is no EPUB, so it has no marks.
 fn chapter_markup(api: &Api, digest: &str, href: &str) -> Result<String, Unread> {
     markup_reply(&stored_markup(api, digest, href)?)
 }
@@ -289,7 +260,6 @@ fn stored_markup(api: &Api, digest: &str, href: &str) -> Result<String, Unread> 
     }
 }
 
-/// A JSON body already written, sent private.
 fn json_body(body: String) -> Response {
     let mut reply = (StatusCode::OK, Body::from(body)).into_response();
     reply
@@ -299,7 +269,6 @@ fn json_body(body: String) -> Response {
     reply
 }
 
-/// `GET /editions/{edition}/image?path=`: a picture the book lists, private once found.
 async fn image(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let entry = bounded(parts, "path")?;
@@ -323,7 +292,6 @@ async fn image(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) ->
     Ok(reply)
 }
 
-/// `GET /editions/{edition}/pages`: a PDF's pages, for reading it in its original layout.
 async fn layout(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let reader = signed(api, token, display).await?;
@@ -332,14 +300,11 @@ async fn layout(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -
     Ok(json_body(layout_reply(&layout.json).map_err(unread)?))
 }
 
-/// A page or a width as a 32-bit integer (an optional sign, then decimal digits); anything else is
-/// `invalid_page_request`.
 fn number(raw: Option<&str>) -> Result<i32, Stop> {
     raw.and_then(|r| r.parse::<i32>().ok())
         .ok_or_else(|| refused("invalid_page_request"))
 }
 
-/// `GET /editions/{edition}/pages/{page}?width=`: the page drawn once and kept; a reader that has it gets a 304.
 async fn page_image(
     api: &Arc<Api>,
     parts: &Parts,
@@ -376,7 +341,6 @@ async fn page_image(
     Ok(page_reply(StatusCode::OK, &tag, Some((bytes, layout.media_type()))))
 }
 
-/// `respondPage`: kept a week by the reader's own device, tagged by its page.
 fn page_reply(status: StatusCode, tag: &str, body: Option<(Vec<u8>, &'static str)>) -> Response {
     let mut reply = match body {
         Some((bytes, media)) => {
@@ -400,7 +364,6 @@ fn page_reply(status: StatusCode, tag: &str, body: Option<(Vec<u8>, &'static str
     reply
 }
 
-/// `GET /editions/{edition}/pages/{page}/words`: the words on a page and where each is in its chapter.
 async fn words(api: &Arc<Api>, parts: &Parts, display: bool, edition: String, page: &str) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let page = number(Some(page))?;
@@ -422,13 +385,11 @@ async fn words(api: &Arc<Api>, parts: &Parts, display: bool, edition: String, pa
     Ok(json_body(found))
 }
 
-/// The original as it is downloaded (`OriginalEpub`).
 pub(in crate::api) struct Original {
     pub(in crate::api) path: std::path::PathBuf,
     pub(in crate::api) digest: String,
     pub(in crate::api) size: u64,
     pdf: bool,
-    /// A KEPUB or FB2, downloaded as it came rather than as the EPUB made from it.
     ebook: Option<ebooks::Format>,
     comic: Option<comic::Kind>,
     title: Option<String>,
@@ -446,7 +407,6 @@ impl Original {
         }
     }
 
-    /// A file name from the book's title, safe on every system, with the format's own extension.
     fn file_name(&self) -> String {
         let kept: String = self
             .title
@@ -484,7 +444,6 @@ impl Original {
     }
 }
 
-/// `originalFor`: a borrowed book is read here, never downloaded; the kept original must still be whole.
 pub(in crate::api) async fn original_for(api: &Arc<Api>, reader: &Reader, edition: &str) -> Result<Original, Stop> {
     let (p, e) = (reader.grant.id.clone(), edition.to_owned());
     let borrowed = api
@@ -548,7 +507,6 @@ pub(in crate::api) async fn original_for(api: &Arc<Api>, reader: &Reader, editio
     })
 }
 
-/// The kept original's size and format when it is there, at most the largest original, and still has its digest.
 fn whole(api: &Api, digest: &str) -> Option<(u64, Format)> {
     use sha2::Digest as _;
     use std::io::Read as _;
@@ -576,8 +534,6 @@ fn whole(api: &Api, digest: &str) -> Option<(u64, Format)> {
     Some((size, format::kept(&path).ok()?))
 }
 
-/// `POST /editions/{edition}/content-link`: a one-time link to the original for the next five minutes, for a
-/// device's own browser, which doesn't share the app's sign-in. The reader must be able to open the book now.
 async fn content_link(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -597,7 +553,6 @@ async fn content_link(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<
     ))
 }
 
-/// `GET /editions/{edition}/content`: the original, by a link's ticket or the reader's session, one range at most.
 async fn content(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     library(api).await.map_err(|stop| match stop {
         Stop::Fail(e) => Stop::Reply(crate::api::support::failure(&e)),

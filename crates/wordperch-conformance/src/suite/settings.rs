@@ -1,10 +1,3 @@
-//! What the server keeps for a reader on every device: settings, Your data, statistics and goals, fonts,
-//! collections and smart shelves, marks and Up next, the Inbox's seen mark, the AI's read log, and the owner's view
-//! of feedback. Each route is asked as the reader and, where it has one, as a paired TV; each refusal is asked in
-//! the order the server checks.
-//!
-//! A TV is paired once for these scenarios and removed by the last of them.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -60,7 +53,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The paired TV's cookie, or the reader's when no TV could pair, so later scenarios still run.
 fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
     cx.state
         .get("account-tv")
@@ -114,8 +106,6 @@ fn unpair(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
-/// A write's refusals before its body is read: a page from elsewhere, a body that isn't JSON or is too long, and
-/// JSON that doesn't parse.
 pub(super) fn body_refusals(
     cx: &Context<'_>,
     who: As<'_>,
@@ -156,7 +146,6 @@ pub(super) fn body_refusals(
     )
 }
 
-/// Who may read: nobody signed in, a forged cookie, a well-formed one nobody issued.
 fn signed_out(cx: &Context<'_>, method: &Method, path: &str, body: Option<&Value>) -> anyhow::Result<()> {
     let display = path.starts_with(TV);
     let name = if display {
@@ -209,7 +198,6 @@ fn preferences(cx: &Context<'_>) -> anyhow::Result<()> {
                 "invalid_preferences",
             )?;
         }
-        // A changed keep limit prunes the reader's Ask history at once. A setting named twice keeps its last value.
         let twice = br#"{"values":{"notify.quiet":"23-8","ask.keepDays":"30","notify.quiet":"off"}}"#;
         let changed = cx
             .client
@@ -249,8 +237,6 @@ fn statistics(cx: &Context<'_>) -> anyhow::Result<()> {
     for (who, base) in [(cx.reader(), ME), (As::Cookie(&tv), TV)] {
         let path = format!("{base}/stats");
         signed_out(cx, &Method::GET, &path, None)?;
-        // Fixed offsets in each form `ZoneId.of` reads, then names it doesn't, then regions: half-hour and 14-hour
-        // offsets, the JDK's own `SystemV` and linked names, and names the JDK refuses.
         for zone in [
             "",
             "%2B02:00",
@@ -432,8 +418,6 @@ fn add_font(
     cx.client.send_payload(Method::POST, who, &target, payload, headers)
 }
 
-/// The font with its `post` table's underline position set to `n`: the same font to a reader, another file to
-/// the server.
 fn variant(font: &[u8], n: u16) -> anyhow::Result<Vec<u8>> {
     let tables = usize::from(u16::from_be_bytes([font[4], font[5]]));
     let post = (0..tables)
@@ -446,8 +430,6 @@ fn variant(font: &[u8], n: u16) -> anyhow::Result<Vec<u8>> {
     Ok(font)
 }
 
-/// Uploads in the order the server refuses them (origin, size, sign-in, the file), every format, the same font
-/// twice, file names, a paired TV (which can't add) and the 40-font limit. Every font added is removed again.
 fn adding_fonts(cx: &Context<'_>) -> anyhow::Result<()> {
     let ttf = fixture("fonts/inter-latin.ttf")?;
     let large = vec![0_u8; 10 * 1024 * 1024 + 1];
@@ -499,7 +481,6 @@ fn adding_fonts(cx: &Context<'_>) -> anyhow::Result<()> {
         let added = add_font(cx, cx.reader(), &format!("?name={name}"), &fixture(file)?, &[])?.expect(200)?;
         ids.push(text(added.json()?, "id")?.clone());
     }
-    // WOFF2 with and without a transformed hmtx is one plain font, so the second is the first again.
     ensure!(ids[2] == ids[3], "{ids:?}");
     let again = add_font(cx, cx.reader(), "?name=again.ttf", &ttf, &[])?.expect(200)?;
     ensure!(
@@ -507,16 +488,12 @@ fn adding_fonts(cx: &Context<'_>) -> anyhow::Result<()> {
         "{}",
         again.json()?
     );
-    // A paired TV only reads fonts: it has no route to add one, and its cookie isn't a reader's.
     let tv = tv(cx)?;
     refused(&add_font(cx, As::Cookie(&tv), "", &ttf, &[])?, 401, "sign_in_required")?;
     ids.dedup();
     font_names_and_limit(cx, ids)
 }
 
-/// File names as the query decoder reads and the server cleans them, then fonts up to the limit, then removes every font.
-/// `ids` are the fonts already added. Fonts of one family, slant and weight list in the order of their random IDs,
-/// so the scenario keeps the IDs it was given rather than listing them.
 fn font_names_and_limit(cx: &Context<'_>, mut ids: Vec<String>) -> anyhow::Result<()> {
     let base = fixture("formats/corpus/fonts/composite.ttf")?;
     let long = format!("?name={}%F0%9F%90%A6.ttf", "a".repeat(199));
@@ -537,7 +514,6 @@ fn font_names_and_limit(cx: &Context<'_>, mut ids: Vec<String>) -> anyhow::Resul
         ensure!(expected.is_empty() || name == expected, "{query}: {name}");
         ids.push(text(added.json()?, "id")?.clone());
     }
-    // A query the decoder refuses or reads its own way: whatever the answer, a font it adds is kept.
     for (query, n) in [("?name=%zz", 100), ("?name=%FF.ttf", 101)] {
         let reply = add_font(cx, cx.reader(), query, &variant(&base, n)?, &[])?;
         if reply.status == 200 {
@@ -553,7 +529,6 @@ fn font_names_and_limit(cx: &Context<'_>, mut ids: Vec<String>) -> anyhow::Resul
         409,
         "font_limit",
     )?;
-    // The same font again is still the one kept, even at the limit.
     let again = add_font(cx, cx.reader(), "", &variant(&base, 1)?, &[])?.expect(200)?;
     ensure!(again.json()?["id"] == ids[first_named], "{}", again.json()?);
     for id in &ids {
@@ -650,7 +625,6 @@ fn shelf_reads(cx: &Context<'_>, later: &str) -> anyhow::Result<()> {
             )?;
         }
     }
-    // Another reader of the household reads a shared collection, but can't change it.
     if let Some(other) = cx.state.get("other") {
         let path = format!("{ME}/shelves/{later}");
         let theirs = cx.client.get(As::Cookie(&other), &path)?.expect(200)?;
@@ -842,7 +816,6 @@ fn shelf_order(cx: &Context<'_>, later: &str, smart: &str) -> anyhow::Result<()>
             "invalid_shelf_order",
         )?;
     }
-    // The list names the reader's libraries; it shows the new order.
     let listed = cx.client.get(cx.reader(), &format!("{ME}/shelves"))?.expect(200)?;
     let mine: Vec<Value> = listed.json()?["mine"]
         .as_array()
@@ -922,8 +895,6 @@ fn marks(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn feedback(cx: &Context<'_>) -> anyhow::Result<()> {
-    // Both servers keep whole seconds, and an Inbox item is unread only when it is newer than the reader's last
-    // look (the scenario before marks it seen). Start in a new second, so the owner's replies always count as unread.
     next_second();
     let sent = |body: Value| -> anyhow::Result<String> {
         let reply = cx
@@ -933,8 +904,6 @@ fn feedback(cx: &Context<'_>) -> anyhow::Result<()> {
         text(reply.json()?, "id")
     };
     let idea = sent(json!({"kind": "idea", "body": "A darker night mode"}))?;
-    // In a second of its own: Admin lists feedback newest first by the second alone, so two in one second on one
-    // server and across two on the other would list in another order.
     next_second();
     let report = sent(json!({"kind": "book", "body": "Chapter 2 is missing", "bookId": cx.book}))?;
     let owner = cx.owner_cookie();
@@ -976,7 +945,6 @@ fn feedback(cx: &Context<'_>) -> anyhow::Result<()> {
     )?
     .expect(204)?;
     cx.client.get(As::Cookie(&owner), list)?.expect(200)?;
-    // The answers wait in the reader's Inbox.
     let inbox = cx.client.get(cx.reader(), &format!("{ME}/inbox"))?.expect(200)?;
     ensure!(
         inbox.json()?.to_string().contains("Your admin replied to your idea"),
@@ -986,8 +954,6 @@ fn feedback(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The owner's changes refuse a page from elsewhere, a reader, an ID of the wrong shape, a bad body and an unknown
-/// item, in that order; then what they say.
 fn feedback_refusals(cx: &Context<'_>, owner: &str, one: &str, idea: &str) -> anyhow::Result<()> {
     for (method, path, body) in [
         (Method::PATCH, one.to_owned(), json!({"state": "done"})),
@@ -1041,7 +1007,6 @@ fn feedback_refusals(cx: &Context<'_>, owner: &str, one: &str, idea: &str) -> an
     Ok(())
 }
 
-/// Waits for the wall clock's next whole second.
 pub(crate) fn next_second() {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

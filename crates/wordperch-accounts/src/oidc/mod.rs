@@ -1,11 +1,3 @@
-//! An OpenID Connect relying party for the authorization-code flow with PKCE: discovery, the authorization request,
-//! the code exchange, refresh-token grants and back-channel logout tokens. Its refusals are the API's codes, checked
-//! in a fixed order.
-//!
-//! Each [`Client`] keeps the provider's discovery document and keys for an hour, and fetches the keys again (at most
-//! once a minute) when a token names a key it doesn't know. Requests use rustls with the web's root
-//! certificates, never follow redirects, and give up after 10 seconds connecting or 15 seconds in all.
-
 pub mod jwt;
 
 use std::fmt::Write as _;
@@ -22,7 +14,6 @@ use wordperch_domain::utf16;
 
 pub use jwt::Logout;
 
-/// A refusal, with its reason code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Failure(pub &'static str);
 
@@ -30,19 +21,14 @@ const CACHE: Duration = Duration::from_hours(1);
 const REFRESH: Duration = Duration::from_secs(60);
 const MAX_RESPONSE: usize = 256 * 1024;
 
-/// Who the provider says signed in, and the role their claims map to.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Identity {
     pub issuer: String,
     pub subject: String,
-    /// "administrator", "reader", or `None` when the claims grant neither.
     pub role: Option<&'static str>,
-    /// The provider's session ID, for a back-channel logout that names the session.
     pub sid: Option<String>,
     pub refresh_token: Option<String>,
-    /// The account's email, only when the provider verified it, in lower case.
     pub email: Option<String>,
-    /// The role claim's values, such as the account's groups.
     pub groups: Vec<String>,
 }
 
@@ -56,21 +42,16 @@ impl std::fmt::Debug for Identity {
     }
 }
 
-/// What the provider said when a sign-in's refresh token was used.
 #[derive(Debug)]
 pub enum Refresh {
-    /// The provider no longer honours the sign-in.
     Rejected,
-    /// The provider couldn't be asked just now.
     Unavailable,
-    /// Still valid; `claims` is `None` when no new ID token came to read the role from.
     Renewed {
         refresh_token: Option<String>,
         claims: Option<Object>,
     },
 }
 
-/// Where to send the browser, with the values the callback must find again.
 #[derive(Debug)]
 pub struct Authorization {
     pub url: String,
@@ -93,14 +74,12 @@ struct Cache {
     keys: Option<(Vec<Value>, Instant)>,
 }
 
-/// One provider's relying party.
 #[derive(Debug)]
 pub struct Client {
     pub settings: OidcSettings,
     cache: Mutex<Cache>,
 }
 
-/// The HTTP client every provider shares: rustls with ring and the web's roots, no redirects, no proxies.
 fn http() -> Result<&'static reqwest::Client, Failure> {
     static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
     CLIENT
@@ -130,8 +109,6 @@ fn http() -> Result<&'static reqwest::Client, Failure> {
         .ok_or(Failure("oidc_unavailable"))
 }
 
-/// Java's `URLEncoder.encode(value, UTF_8)`: letters, digits and `.-*_` as they are, a space as `+`, the rest
-/// percent-encoded in upper case.
 pub fn form_encode(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for b in value.bytes() {
@@ -154,7 +131,6 @@ fn form(fields: &[(&str, &str)]) -> String {
         .join("&")
 }
 
-/// A JSON object in strict UTF-8, or `oidc_unavailable`.
 fn parse(bytes: &[u8]) -> Result<Object, Failure> {
     let text = std::str::from_utf8(bytes).map_err(|_| Failure("oidc_unavailable"))?;
     match serde_json::from_str::<Value>(text) {
@@ -188,7 +164,6 @@ async fn get_json(url: &str) -> Result<Object, Failure> {
     parse(&body)
 }
 
-/// A new random value: 32 bytes, unpadded base64url.
 fn random_token() -> Result<String, Failure> {
     wordperch_crypto::tokens::secret_token().map_err(|_| Failure("oidc_unavailable"))
 }
@@ -201,7 +176,6 @@ impl Client {
         }
     }
 
-    /// The provider's discovery document, checked against the configured issuer (OpenID Connect Discovery 4.3).
     async fn discovery(&self) -> Result<Discovery, Failure> {
         let mut cache = self.cache.lock().await;
         if let Some((found, at)) = &cache.discovered
@@ -243,12 +217,10 @@ impl Client {
         Ok(found)
     }
 
-    /// Asks the provider for its discovery document now, as saving the owner's settings does.
     pub async fn check(&self) -> Result<(), Failure> {
         self.discovery().await.map(drop)
     }
 
-    /// Where to send the browser to sign in.
     pub async fn authorization(&self) -> Result<Authorization, Failure> {
         let endpoint = self.discovery().await?.authorization;
         let state = random_token()?;
@@ -282,7 +254,6 @@ impl Client {
             .header("Content-Type", "application/x-www-form-urlencoded")
             .header("Accept", "application/json");
         if let Some(secret) = &self.settings.client_secret {
-            // client_secret_basic: both parts are form-encoded before joining (RFC 6749 2.3.1).
             let pair = format!("{}:{}", form_encode(&self.settings.client_id), form_encode(secret));
             request = request.header(
                 "Authorization",
@@ -294,7 +265,6 @@ impl Client {
         send(request.body(form(&fields))).await
     }
 
-    /// Trades the one-time code for an ID token and returns who it names, after every check passes.
     pub async fn complete(
         &self,
         code: &str,
@@ -346,7 +316,6 @@ impl Client {
         })
     }
 
-    /// Uses a sign-in's refresh token (RFC 6749 6). A new ID token must name the same account (OIDC Core 12.2).
     pub async fn refresh(&self, token: &str, subject: &str, now: impl Fn() -> i64) -> Refresh {
         let Ok(endpoints) = self.discovery().await else {
             return Refresh::Unavailable;
@@ -361,7 +330,6 @@ impl Client {
             let error = parse(&body)
                 .ok()
                 .and_then(|b| b.get("error").and_then(primitive_content));
-            // invalid_grant: the refresh token was revoked or expired, or the account was disabled (RFC 6749 5.2).
             return if error.is_none() || error.as_deref() == Some("invalid_grant") || status == 401 {
                 Refresh::Rejected
             } else {
@@ -378,7 +346,6 @@ impl Client {
             Some(token) => match self.verify(&token, &endpoints, None, &now).await {
                 Ok(claims) if claims.get("sub").and_then(primitive_content).as_deref() == Some(subject) => Some(claims),
                 Err(Failure("oidc_unavailable")) => return Refresh::Unavailable,
-                // Another account's token, or one that fails a check: the sign-in no longer stands.
                 Ok(_) | Err(_) => return Refresh::Rejected,
             },
             None => None,
@@ -389,14 +356,12 @@ impl Client {
         }
     }
 
-    /// Checks a back-channel logout token (OpenID Connect Back-Channel Logout 1.0, 2.6).
     pub async fn verify_logout(&self, token: &str, now: impl Fn() -> i64) -> Result<Logout, Failure> {
         let endpoints = self.discovery().await?;
         let parsed = self.verify_signed(token, &endpoints, &now).await?;
         jwt::check_logout(&parsed.header, &parsed.claims, &endpoints.issuer, now())
     }
 
-    /// "administrator", "reader", or `None` when the claims grant neither.
     pub fn role(&self, claims: &Object) -> Option<&'static str> {
         let values = jwt::claim_values(claims, &self.settings.role_claim);
         if !self.settings.admin_roles.is_empty() && values.iter().any(|v| self.settings.admin_roles.contains(v)) {
@@ -409,7 +374,6 @@ impl Client {
         }
     }
 
-    /// An ID token's claims after every check (OIDC Core 3.1.3.7). A `None` nonce is for a refresh's ID token.
     async fn verify(
         &self,
         token: &str,
@@ -440,8 +404,6 @@ impl Client {
         Ok(parsed)
     }
 
-    /// The provider's keys that could have signed `parsed`. A rotation shows up as an unknown key: `refresh` fetches
-    /// again, but not more than once a minute.
     async fn signing_keys(&self, parsed: &jwt::Parsed, refresh: bool) -> Result<Vec<jwt::Key>, Failure> {
         let mut cache = self.cache.lock().await;
         let fresh = cache
@@ -466,7 +428,6 @@ impl Client {
         Ok(jwt::candidates(&keys, parsed.kid.as_deref(), parsed.algorithm))
     }
 
-    /// For tests: keys and discovery as if fetched now.
     #[cfg(test)]
     async fn prime(&self, issuer: &str, keys: Vec<Value>) {
         let mut cache = self.cache.lock().await;
@@ -489,7 +450,6 @@ fn refresh_token(body: &Object) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The email the provider verified (`email_verified` true, as a boolean or the string "true"), or `None`.
 fn verified_email(claims: &Object) -> Option<String> {
     let verified = claims.get("email_verified").and_then(primitive_content).as_deref() == Some("true");
     let email = text(claims, "email").filter(|_| verified)?;

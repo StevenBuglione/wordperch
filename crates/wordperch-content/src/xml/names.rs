@@ -1,8 +1,3 @@
-//! XML 1.0 name characters as Xerces reads them: the tables of the XML 1.0 fourth edition (Appendix B), narrower
-//! than the fifth edition's roxmltree checks. Generated from `XMLChar.isNameStart` and `XMLChar.isName` of
-//! the JDK 17; characters beyond the Basic Multilingual Plane are never name characters.
-
-/// Characters a name may start with, as inclusive ranges.
 const START: &[(u16, u16)] = &[
     (0x003A, 0x003A),
     (0x0041, 0x005A),
@@ -212,7 +207,6 @@ const START: &[(u16, u16)] = &[
     (0xAC00, 0xD7A3),
 ];
 
-/// Characters a name may hold, as inclusive ranges.
 const NAME: &[(u16, u16)] = &[
     (0x002D, 0x002E),
     (0x0030, 0x003A),
@@ -511,7 +505,6 @@ fn within(ranges: &[(u16, u16)], c: char) -> bool {
     ranges.get(at).is_some_and(|&(start, _)| start <= unit)
 }
 
-/// Whether Xerces reads `name` as an XML 1.0 name.
 pub(super) fn is_name(name: &str) -> bool {
     let mut chars = name.chars();
     chars.next().is_some_and(|c| within(START, c)) && chars.all(|c| within(NAME, c))

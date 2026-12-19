@@ -1,12 +1,3 @@
-//! The parts of `java.net.URI` and `java.net.URLDecoder` that book hrefs go through.
-//!
-//! [`Uri::parse`] follows `URI.Parser` (RFC 2396 with Java's deviations: an empty path and an empty authority
-//! before a path are allowed, and a non-ASCII character that is neither a space nor a control counts as a legal
-//! "other" character). An authority is kept as a registry name; an IPv6 literal (`[...]`) is refused rather than
-//! parsed, which never matters for an EPUB href because `[` and `]` are escaped before it is parsed.
-//! [`Uri::path`] is `getPath()`: percent-escapes decoded as UTF-8 with replacement. [`url_decode`] is
-//! `URLDecoder.decode(s, UTF_8)`, `+` included.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -17,17 +8,14 @@
 use super::chars::hex_digit;
 use super::text::{decode_utf8, is_space_separator};
 
-/// Why a string is not a URI (`URISyntaxException`).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct UriError(pub &'static str);
 
-/// A parsed URI's raw components; `None` where the URI has no such component.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Uri {
     pub scheme: Option<String>,
     pub raw_authority: Option<String>,
-    /// The raw path; [`Uri::path`] decodes it. An opaque URI (`mailto:x`) has none.
     pub raw_path: Option<String>,
     pub raw_query: Option<String>,
     pub raw_fragment: Option<String>,
@@ -38,7 +26,6 @@ const ALPHA: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const MARK: &str = "-_.!~*'()";
 const RESERVED: &str = ";/?:@&=+$,[]";
 
-/// Which characters a component allows, and whether escapes and "other" characters are allowed too.
 #[derive(Clone, Copy)]
 struct Class {
     chars: &'static [&'static str],
@@ -89,7 +76,6 @@ impl Parser<'_> {
         self.input.get(p) == Some(&u16::from(c))
     }
 
-    /// The first index from `start` holding one of `stop`, or the end.
     fn scan_to(&self, start: usize, stop: &str) -> usize {
         let mut p = start;
         while p < self.input.len() && !stop.encode_utf16().any(|s| s == self.input[p]) {
@@ -98,7 +84,6 @@ impl Parser<'_> {
         p
     }
 
-    /// The end of the run from `start` that `class` allows (with escapes when it allows them).
     fn scan_class(&self, start: usize, end: usize, class: Class) -> Result<usize, UriError> {
         let mut p = start;
         while p < end {
@@ -143,7 +128,6 @@ impl Parser<'_> {
             p += 2;
             let q = self.scan_to(p, "/?#");
             if q > p {
-                // Every character a registry name allows, else not an authority this port accepts.
                 self.check(p, q, REG_NAME, "Illegal character in authority")?;
                 uri.raw_authority = Some(self.text(p, q));
                 p = q;
@@ -165,7 +149,6 @@ impl Parser<'_> {
         Ok(p)
     }
 
-    /// `Parser.scan(0, n, "/?#", ":")`: the index of a `:` that comes before any `/`, `?` or `#`.
     fn scheme_end(&self) -> Option<usize> {
         for (p, &c) in self.input.iter().enumerate() {
             if "/?#".encode_utf16().any(|s| s == c) {
@@ -215,19 +198,16 @@ impl Parser<'_> {
 }
 
 impl Uri {
-    /// `new URI(text)`.
     pub fn parse(text: &str) -> Result<Self, UriError> {
         let input: Vec<u16> = text.encode_utf16().collect();
         Parser { input: &input }.parse()
     }
 
-    /// `getPath()`: the path with its escapes decoded.
     pub fn path(&self) -> Option<String> {
         self.raw_path.as_deref().map(decode_escapes)
     }
 }
 
-/// `URI.decode(s, true)`: runs of `%XX` decoded together as UTF-8 with replacement; a `%` inside `[...]` is kept.
 fn decode_escapes(raw: &str) -> String {
     if !raw.contains('%') {
         return raw.to_owned();
@@ -261,7 +241,6 @@ fn decode_escapes(raw: &str) -> String {
             i += 3;
         }
         if bytes.is_empty() {
-            // Not an escape (parsing refuses one, so only a hand-made Uri gets here): kept as it is.
             out.push('%');
             i += 1;
             continue;
@@ -271,12 +250,10 @@ fn decode_escapes(raw: &str) -> String {
     out
 }
 
-/// Why `URLDecoder.decode` refused a string (`IllegalArgumentException`).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("URLDecoder: {0}")]
 pub struct UrlDecodeError(pub &'static str);
 
-/// `Integer.parseInt(s, i, i + 2, 16)` on two UTF-16 units: an optional sign, then digits of any script.
 fn parse_hex_pair(first: u16, second: u16) -> Result<i32, UrlDecodeError> {
     let digit = |u: u16| hex_digit(u32::from(u)).ok_or(UrlDecodeError("Illegal hex characters in escape (%) pattern"));
     match first {
@@ -287,13 +264,11 @@ fn parse_hex_pair(first: u16, second: u16) -> Result<i32, UrlDecodeError> {
     }
 }
 
-/// `URLDecoder.decode(text, UTF_8)`.
 pub fn url_decode(text: &str) -> Result<String, UrlDecodeError> {
     let units: Vec<u16> = text.encode_utf16().collect();
     Ok(String::from_utf16_lossy(&url_decode_units(&units)?))
 }
 
-/// [`url_decode`] on UTF-16 units, as Java holds strings: a lone surrogate passes through unchanged.
 pub fn url_decode_units(units: &[u16]) -> Result<Vec<u16>, UrlDecodeError> {
     let n = units.len();
     let mut out: Vec<u16> = Vec::with_capacity(n);

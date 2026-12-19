@@ -1,12 +1,3 @@
-//! What every modality provider passes (#71, 13 checks): the seven any modality passes, whatever it takes in, and two
-//! more each for speech ([`Speech`]), transcription ([`Transcription`]) and image description ([`ImageDescriptions`]).
-//! Live voice adds its own in [`super::voice`].
-//!
-//! The provider interfaces ([`SpeechProvider`], [`TranscriptionProvider`], [`ImageDescriptionProvider`]) live here,
-//! since the server has no such interface of its own: no server provider speaks, transcribes or describes figures, so
-//! the kits run on their stand-ins ([`super::standin`]). Requests check what they require when they are made, and
-//! refuse with [`Invalid`]. A result's [`Receipt`] is the server's own `Usage` plus the hosts the request reached.
-
 #![allow(clippy::expect_used, reason = "the checks fail a test by panicking")]
 
 use std::fmt::Debug;
@@ -19,19 +10,15 @@ use wordperch_intelligence::providers::task::Citation;
 use super::declaration::{IMAGE_DESCRIPTION, SPEECH, TRANSCRIPTION, modality_io};
 use super::{Accounts, BoxFuture, Declaration, Failure, Modality, ModelInfo, Problem, SecretWatch, Usage};
 
-/// What a request costs and where it went.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Receipt {
     pub usage: Usage,
     pub destinations: Vec<String>,
 }
 
-/// A request that breaks what its kind requires, refused when it is made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Invalid(pub &'static str);
 
-/// The reader's own choice of a modality on a surface, such as their voice for dictation. Only such a choice sends
-/// audio or an image; text needs none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ReaderChoice {
@@ -40,8 +27,6 @@ pub struct ReaderChoice {
 }
 
 impl ReaderChoice {
-    /// # Errors
-    /// For text, or a blank surface.
     pub fn new(modality: Modality, surface: &str) -> Result<Self, Invalid> {
         if modality == Modality::Text || utf16::is_blank(surface) {
             return Err(Invalid("a reader's choice is of voice or an image, on a named surface"));
@@ -60,13 +45,11 @@ fn bound(max_cost: Option<i64>) -> Result<(), Invalid> {
     }
 }
 
-/// What every modality provider is.
 pub trait ModalityProvider: Send + Sync {
     fn declaration(&self) -> &Declaration;
     fn accounts(&self) -> Option<&dyn Accounts> {
         None
     }
-    /// The models `reader` may choose now; listing sends nothing.
     fn models<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Vec<ModelInfo>, Failure>> {
         let _ = reader;
         let declared = self
@@ -78,7 +61,6 @@ pub trait ModalityProvider: Send + Sync {
     }
 }
 
-/// One voice a speech provider reads with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Voice {
     pub id: String,
@@ -86,13 +68,11 @@ pub struct Voice {
     pub languages: Vec<String>,
 }
 
-/// Reads one segment aloud for Listen (#104).
 pub trait SpeechProvider: ModalityProvider {
     fn voices(&self) -> &[Voice];
     fn speak(&self, request: SpeechRequest) -> BoxFuture<'_, Result<SpeechResult, Failure>>;
 }
 
-/// One segment to read.
 #[derive(Clone, PartialEq)]
 #[non_exhaustive]
 pub struct SpeechRequest {
@@ -101,7 +81,6 @@ pub struct SpeechRequest {
     pub text: String,
     pub voice: String,
     pub language: String,
-    /// From half to three times normal speed.
     pub rate: f64,
     pub max_cost: Option<i64>,
 }
@@ -113,10 +92,6 @@ impl Debug for SpeechRequest {
 }
 
 impl SpeechRequest {
-    /// `text` in English at normal speed.
-    ///
-    /// # Errors
-    /// For empty text or a bound that isn't positive.
     pub fn new(reader: &str, segment: &str, text: &str, voice: &str, max_cost: Option<i64>) -> Result<Self, Invalid> {
         if text.is_empty() {
             return Err(Invalid("a segment has text"));
@@ -133,8 +108,6 @@ impl SpeechRequest {
         })
     }
 
-    /// # Errors
-    /// For a rate outside half to three times normal speed.
     pub fn at_rate(mut self, rate: f64) -> Result<Self, Invalid> {
         if !(0.5..=3.0).contains(&rate) {
             return Err(Invalid("a rate is from 0.5 to 3"));
@@ -144,7 +117,6 @@ impl SpeechRequest {
     }
 }
 
-/// Where one word of a segment is said: its UTF-16 range in the text, and its time in the audio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WordTiming {
     pub start: usize,
@@ -153,7 +125,6 @@ pub struct WordTiming {
     pub duration_millis: i64,
 }
 
-/// A segment's audio, and its words placed in it when the provider knows where.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SpeechResult {
     pub audio: Vec<u8>,
@@ -168,9 +139,7 @@ impl Debug for SpeechResult {
     }
 }
 
-/// Turns the reader's recording into text for dictation.
 pub trait TranscriptionProvider: ModalityProvider {
-    /// The audio types it takes.
     fn media_types(&self) -> &[String];
     fn transcribe(&self, request: TranscriptionRequest) -> BoxFuture<'_, Result<TranscriptionResult, Failure>>;
 }
@@ -193,8 +162,6 @@ impl Debug for TranscriptionRequest {
 }
 
 impl TranscriptionRequest {
-    /// # Errors
-    /// For no audio, a choice that isn't the reader's voice, or a bound that isn't positive.
     pub fn new(
         reader: &str,
         audio: Vec<u8>,
@@ -229,14 +196,12 @@ impl Debug for TranscriptionResult {
     }
 }
 
-/// Describes a figure the reader chose (#72).
 pub trait ImageDescriptionProvider: ModalityProvider {
     fn media_types(&self) -> &[String];
     fn max_image_bytes(&self) -> usize;
     fn describe(&self, request: ImageRequest) -> BoxFuture<'_, Result<ImageDescription, Failure>>;
 }
 
-/// One figure, with only the context the reader approved: alt text, caption and nearby text.
 #[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ImageRequest {
@@ -256,8 +221,6 @@ impl Debug for ImageRequest {
 }
 
 impl ImageRequest {
-    /// # Errors
-    /// For no image, a choice that isn't the reader's image, or a bound that isn't positive.
     pub fn new(
         reader: &str,
         image: Vec<u8>,
@@ -285,7 +248,6 @@ impl ImageRequest {
 #[derive(Clone, PartialEq, Eq)]
 pub struct ImageDescription {
     pub description: String,
-    /// Each cites an entry of the request's context, by its index.
     pub citations: Vec<Citation>,
     pub receipt: Receipt,
 }
@@ -296,55 +258,41 @@ impl Debug for ImageDescription {
     }
 }
 
-/// What every modality subject gives the kit.
 pub trait Subject: Send + Sync {
-    /// How many requests reached the stand-in since the subject opened.
     fn sent(&self) -> usize;
-    /// Makes the next request wait for cancellation instead of answering.
     fn stall_next(&self);
-    /// Signs `reader` in at the stand-in, for a provider with per-reader accounts.
     fn connect(&self, _reader: &str) {}
-    /// Every secret the stand-in uses, such as a synthetic key. None may reach a log or a result.
     fn secrets(&self) -> Vec<String> {
         Vec::new()
     }
-    /// A local provider's configured address, which it may report as its destination.
     fn configured_hosts(&self) -> Vec<String> {
         Vec::new()
     }
 }
 
-/// One request the provider supports ran: its receipt, and the text it returned, for the secrets check.
 #[derive(Debug, Clone)]
 pub struct Supported {
     pub receipt: Receipt,
     pub said: Vec<String>,
 }
 
-/// A request the provider must refuse as unsupported before anything is sent, and what is wrong with it.
 pub type Unsupported<'a> = (&'static str, BoxFuture<'a, Result<(), Failure>>);
 
-/// What one kind of modality provider adds to the shared checks.
 pub trait Kind: Send + Sync + 'static {
     type Subject: ?Sized + Subject;
-    /// The modality task this kind of provider declares.
     const TASK: &'static str;
     fn provider(subject: &Self::Subject) -> &dyn ModalityProvider;
-    /// Runs one request the provider supports for `reader`.
     fn supported<'a>(
         subject: &'a Self::Subject,
         reader: &'a str,
         max_cost: Option<i64>,
     ) -> BoxFuture<'a, Result<Supported, Failure>>;
     fn unsupported<'a>(subject: &'a Self::Subject, reader: &'a str) -> Vec<Unsupported<'a>>;
-    /// Text in the requests or the stand-in's answers that a failure must never repeat.
     fn private_text(subject: &Self::Subject) -> Vec<String>;
 }
 
-/// Opens a fresh subject of kind `K`.
 pub type Open<K> = Box<dyn Fn() -> BoxFuture<'static, Arc<<K as Kind>::Subject>> + Send + Sync>;
 
-/// The subjects one check opened, and what it saw.
 pub struct Kit<K: Kind> {
     open: Open<K>,
     opened: Vec<Arc<K::Subject>>,
@@ -376,13 +324,11 @@ impl<K: Kind> Kit<K> {
         &self.watch
     }
 
-    /// After a check: no subject's secrets reached anything the check saw.
     pub fn finish(self) {
         let secrets: Vec<String> = self.opened.iter().flat_map(|s| s.secrets()).collect();
         self.watch.check(&secrets);
     }
 
-    /// Runs a supported request, which must succeed, and records what it returned.
     async fn supported(&self, subject: &K::Subject, max_cost: Option<i64>) -> Result<Receipt, Failure> {
         let ran = K::supported(subject, A, max_cost).await;
         match ran {
@@ -401,7 +347,6 @@ impl<K: Kind> Kit<K> {
 
 pub(crate) const A: &str = "reader-a";
 
-/// The failure `call` must end in, recorded for the secrets check.
 pub(crate) async fn failure<T: Debug>(watch: &SecretWatch, call: impl Future<Output = Result<T, Failure>>) -> Failure {
     match call.await {
         Err(failure) => {
@@ -442,7 +387,6 @@ pub async fn the_declaration_is_one_task_with_exactly_its_modalities<K: Kind>(ki
         provider.accounts().is_some(),
         "reader accounts exactly when each reader has one"
     );
-    // Core draws its badge and lists its models from what it declares (#202).
     assert!(
         declaration.branding.is_some() && declaration.models.is_some(),
         "declare branding and where models come from"
@@ -546,9 +490,7 @@ pub async fn failures_carry_no_text<K: Kind>(kit: &mut Kit<K>) {
     }
 }
 
-/// The longest segment a speech provider must take in one request, in UTF-16 units.
 pub const MAX_SEGMENT: usize = 5000;
-/// The standard audio types a segment may come back as.
 pub const AUDIO: [&str; 7] = [
     "audio/mpeg",
     "audio/ogg",
@@ -559,13 +501,11 @@ pub const AUDIO: [&str; 7] = [
     "audio/webm",
 ];
 
-/// A speech subject: a provider and a synthetic segment to read.
 pub trait SpeechSubject: Subject {
     fn provider(&self) -> &dyn SpeechProvider;
     fn text(&self) -> &str;
 }
 
-/// What a speech provider for Listen passes (#104).
 #[derive(Debug)]
 pub struct Speech;
 
@@ -663,7 +603,6 @@ pub async fn a_segment_comes_back_as_audio_with_its_words_placed(kit: &mut Kit<S
         "{} is a standard audio type",
         result.media_type
     );
-    // Without timings core estimates them; with them, each places one word of the text, in order.
     let Some(timings) = result.timings else {
         return;
     };
@@ -685,7 +624,6 @@ pub async fn a_segment_comes_back_as_audio_with_its_words_placed(kit: &mut Kit<S
     }
 }
 
-/// A transcription subject: a synthetic recording and the words it says.
 pub trait TranscriptionSubject: Subject {
     fn provider(&self) -> &dyn TranscriptionProvider;
     fn audio(&self) -> Vec<u8>;
@@ -693,7 +631,6 @@ pub trait TranscriptionSubject: Subject {
     fn words(&self) -> &str;
 }
 
-/// What a transcription provider for dictation passes.
 #[derive(Debug)]
 pub struct Transcription;
 
@@ -763,7 +700,6 @@ pub async fn only_the_readers_own_choice_of_voice_sends_audio(kit: &mut Kit<Tran
     assert!(ReaderChoice::new(Modality::Text, "dictation").is_err());
 }
 
-/// An image description subject: a synthetic figure and its approved context.
 pub trait ImageSubject: Subject {
     fn provider(&self) -> &dyn ImageDescriptionProvider;
     fn image(&self) -> Vec<u8>;
@@ -771,7 +707,6 @@ pub trait ImageSubject: Subject {
     fn context(&self) -> Vec<String>;
 }
 
-/// What an image description provider for figures passes (#72).
 #[derive(Debug)]
 pub struct ImageDescriptions;
 
@@ -856,8 +791,6 @@ pub async fn only_the_readers_own_choice_of_image_sends_it(kit: &mut Kit<ImageDe
     assert!(request.is_err());
 }
 
-/// Runs one modality kit's checks, one test each: `$kind` is the [`Kind`], `$open` an
-/// `async fn() -> Arc<<$kind as Kind>::Subject>`, and each case is `module::check`, under `$crate::provider`.
 #[macro_export]
 macro_rules! modality_cases {
     ($kind:ty, $open:path; $($module:ident :: $case:ident),* $(,)?) => {
@@ -878,7 +811,6 @@ macro_rules! modality_cases {
     };
 }
 
-/// The seven checks every modality kit runs, for [`modality_cases!`].
 #[macro_export]
 macro_rules! modality_contract {
     ($kind:ty, $open:path; $($module:ident :: $case:ident),* $(,)?) => {
@@ -895,7 +827,6 @@ macro_rules! modality_contract {
     };
 }
 
-/// Runs the speech kit (9 checks) on subjects `$open` opens.
 #[macro_export]
 macro_rules! speech_contract {
     ($open:path) => {
@@ -906,7 +837,6 @@ macro_rules! speech_contract {
     };
 }
 
-/// Runs the transcription kit (9 checks) on subjects `$open` opens.
 #[macro_export]
 macro_rules! transcription_contract {
     ($open:path) => {
@@ -917,7 +847,6 @@ macro_rules! transcription_contract {
     };
 }
 
-/// Runs the image description kit (9 checks) on subjects `$open` opens.
 #[macro_export]
 macro_rules! image_description_contract {
     ($open:path) => {
@@ -928,5 +857,4 @@ macro_rules! image_description_contract {
     };
 }
 
-/// The modality checks: 7 shared, and 2 each for speech, transcription and figures.
 pub const CASES: usize = 13;

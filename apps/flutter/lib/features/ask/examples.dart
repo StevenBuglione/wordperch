@@ -1,4 +1,3 @@
-// Fictional review responses. The presenter and keyboard both use these turns.
 enum Example {
   recap(
     "Catch me up before I read on.",

@@ -1,16 +1,3 @@
-//! The web reader's files, served under `/reader/`.
-//!
-//! - A gzip copy (`name.gz`) is sent when the client accepts gzip, with `Content-Encoding: gzip` and `Vary`.
-//! - Files named by their content hash are cached for a year as immutable. `index.html`, scripts, Wasm, JSON and
-//!   `.bin` files are revalidated (`no-cache`) by an ETag: the SHA-256 of the representation sent. Everything else
-//!   is cached for a day.
-//! - `If-None-Match` and `If-Modified-Since` answer 304; ranges are ignored: there is no partial content.
-//!
-//! - The path's segments are decoded, `.` and `..` resolved without leaving the folder, and a folder answered with
-//!   its `index.html`. Any other type follows the server's file-type table ([`crate::mimes`]).
-//!
-//! `None` means there is no such file: the empty 404, which the fallback gives (`api::fallback`).
-
 use std::collections::HashMap;
 use std::io::Read as _;
 use std::os::unix::fs::MetadataExt as _;
@@ -25,21 +12,11 @@ use regex::Regex;
 use sha2::{Digest as _, Sha256};
 use tokio_util::io::ReaderStream;
 
-/// A build output named by its content hash, such as `6c56c39d16176f79727d.wasm`.
 static HASHED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[0-9a-f]{16,}\.[a-z0-9.]+$").unwrap_or_else(|_| unreachable!()));
 
-/// ETags already computed, by everything that identifies the file's contents. The real path differs between
-/// releases, since each release is its own folder behind the `current` link, so a switch never reuses a tag.
 type Tags = HashMap<(PathBuf, u64, u64, u64, SystemTime), String>;
 
-/// The reader bundle's check, made before the server starts: `web` must hold the Flutter reader
-/// (the voice lab's bundle only for a loopback voice trial, never the Playground) with its assets and a valid
-/// `CanvasKit` module, or a rollback bundle with `wordperch.js`, `sw.js` and only valid Wasm modules.
-///
-/// # Errors
-///
-/// A message naming how to build the reader.
 pub fn require_client(web: &Path, voice_trial: bool) -> Result<(), &'static str> {
     let present = |name: &str| std::fs::metadata(web.join(name)).is_ok_and(|m| m.is_file() && m.len() > 0);
     let page = if present("index.html") {
@@ -88,7 +65,6 @@ pub fn require_client(web: &Path, voice_trial: bool) -> Result<(), &'static str>
     )
 }
 
-/// A file that starts as a WebAssembly 1 module does.
 fn wasm_module(path: &Path) -> bool {
     let mut head = [0_u8; 8];
     path.is_file()
@@ -102,10 +78,8 @@ pub(crate) struct Reader {
     tags: Mutex<Tags>,
 }
 
-/// One file to send.
 struct Found {
     path: PathBuf,
-    /// The name the rules use: the file's name without a `.gz` the server chose.
     name: String,
     content_type: String,
     gzip: bool,
@@ -119,7 +93,6 @@ impl Reader {
         }
     }
 
-    /// The reply for `/reader/{relative}`, `relative` as the request spells it, or `None` when there is no such file.
     pub(crate) async fn serve(&self, relative: &str, request: &HeaderMap) -> Option<Response> {
         let found = self.find(relative, accepts_gzip(request))?;
         let metadata = tokio::fs::metadata(&found.path).await.ok()?;
@@ -154,9 +127,6 @@ impl Reader {
         Some((StatusCode::OK, headers, Body::from_stream(ReaderStream::new(file))).into_response())
     }
 
-    /// The file a request names: the decoded segments (a decoded `/` separating too) normalized, a `..` above the
-    /// folder dropped; a folder's `index.html`; the `.gz` beside it when the client takes gzip, whether or not the
-    /// plain file is there. A file whose real path leaves the folder is refused.
     fn find(&self, relative: &str, gzip: bool) -> Option<Found> {
         let mut parts: Vec<String> = Vec::new();
         for segment in relative.split('/').filter(|s| !s.is_empty()) {
@@ -196,7 +166,6 @@ impl Reader {
         })
     }
 
-    /// The SHA-256 of a file's bytes, computed once per version of the file.
     async fn tag(&self, path: &Path, metadata: &std::fs::Metadata, modified: SystemTime) -> Option<String> {
         let key = (
             path.to_path_buf(),
@@ -234,7 +203,6 @@ impl Reader {
     }
 }
 
-/// Lower-case hexadecimal, as the reader's ETag writes the digest.
 fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
@@ -259,7 +227,6 @@ fn accepts_gzip(headers: &HeaderMap) -> bool {
         })
 }
 
-/// Whether the client's copy is current: its ETag matches, or, without `If-None-Match`, the file hasn't changed since.
 fn not_modified(request: &HeaderMap, tag: Option<&str>, modified: SystemTime) -> bool {
     if let Some(none_match) = request.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok()) {
         return tag.is_some_and(|tag| {
@@ -279,7 +246,6 @@ fn not_modified(request: &HeaderMap, tag: Option<&str>, modified: SystemTime) ->
         })
 }
 
-/// Index, scripts, Wasm and JSON keep fixed names across builds, so clients revalidate them.
 fn revalidated(name: &str) -> bool {
     name == "index.html"
         || matches!(
@@ -298,7 +264,6 @@ fn cache_control(name: &str) -> &'static str {
     }
 }
 
-/// The type a reader file is sent with: fixed for Wasm and web manifests, else the file-type table's for the name.
 fn content_type(name: &str) -> String {
     match name.rsplit_once('.').map(|(_, e)| e) {
         Some("wasm") => "application/wasm".to_owned(),
@@ -374,7 +339,6 @@ mod tests {
 
     const MODULE: [u8; 8] = [0, 97, 115, 109, 1, 0, 0, 0];
 
-    /// Start-up refuses a legacy or incomplete web bundle.
     #[test]
     fn startup_rejects_legacy_or_incomplete_web_bundles() {
         let folder = tempfile::tempdir().unwrap();
@@ -396,7 +360,6 @@ mod tests {
         assert_eq!(require_client(root, false), Ok(()));
     }
 
-    /// Start-up refuses the Playground and an incomplete Flutter build.
     #[test]
     fn rejects_playground_and_incomplete_flutter_builds() {
         let folder = tempfile::tempdir().unwrap();
@@ -431,8 +394,6 @@ mod tests {
         assert!(require_client(root, false).is_err());
     }
 
-    /// Paths as the reader's files resolve them: `.` and `..` resolved inside the folder, a folder's `index.html` or
-    /// else nothing, dotfiles and unknown types served, a `.gz` without its plain file.
     #[tokio::test]
     async fn paths_resolve_inside_the_folder() {
         let folder = tempfile::tempdir().unwrap();

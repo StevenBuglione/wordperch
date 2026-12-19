@@ -1,10 +1,3 @@
-//! Codex App Server's experimental realtime voice, over its JSON-RPC standard input and output (Codex 0.177.4,
-//! `codex-rs/app-server-protocol` v2 `realtime.rs`). App Server keeps the connection to `OpenAI` itself
-//! (`transport: websocket`), inside the sandbox, so the device never talks to `OpenAI` and no WebRTC is involved.
-//!
-//! The thread is ephemeral and read-only, with no tools, no startup context and no model fallback. Handoffs are left
-//! to this client, which never makes one, so the voice never starts a Codex turn. The only context is the passage.
-
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -21,19 +14,14 @@ use crate::providers::lines::{self, Lines};
 
 pub const PREFIX: &str = "thread/realtime/";
 pub const RATE: i64 = 24_000;
-/// Half a second of speech, the most one call appends.
 pub const MAX_CHUNK: usize = 24_000;
-/// The longest typed question, in UTF-16 units.
 pub const MAX_TEXT: usize = 2_000;
-/// The longest line App Server may send, in UTF-16 units.
 const MAX_LINE: usize = 1 << 20;
 
-/// The voice's role. The passage arrives separately, as the session's only context.
 pub const PROMPT: &str = "You are WordPerch's reading companion, talking with the reader about the passage they chose. \
 Answer from that passage only, briefly and in the reader's language. If the passage doesn't say, say so. Never take \
 actions, hand off, or claim to have done anything. No greeting or follow-up question unless asked.";
 
-/// The arguments that start App Server in Codex's sandbox: standard input and output only, sign-in from the volume.
 pub fn arguments() -> Vec<String> {
     [
         "-c",
@@ -51,23 +39,12 @@ pub fn arguments() -> Vec<String> {
     .collect()
 }
 
-/// What a live voice session reports (`RealtimeEvent`). Audio is 24 kHz 16-bit mono PCM.
 #[derive(Clone, PartialEq, Eq)]
 pub enum Event {
-    /// The session is live and listening for appended audio.
     Started,
-    /// What the reader said, as the realtime model transcribed it.
-    Heard {
-        text: String,
-        last: bool,
-    },
-    /// What the voice is saying.
-    Answer {
-        text: String,
-        last: bool,
-    },
+    Heard { text: String, last: bool },
+    Answer { text: String, last: bool },
     Audio(Vec<u8>),
-    /// The session ended: by [`Realtime::stop`], by `OpenAI`, or because App Server exited.
     Closed(Option<String>),
     Failed(CodexProblem, String),
 }
@@ -85,15 +62,12 @@ impl std::fmt::Debug for Event {
     }
 }
 
-/// Where a session's events go. Called from App Server's reading task until the session closes.
 pub type EventFn = Arc<dyn Fn(Event) + Send + Sync>;
 
 type Reply = Result<Value, CodexFailure>;
 
 enum Pending {
-    /// A call whose caller waits for its result.
     Call(oneshot::Sender<Reply>),
-    /// A request whose reply only matters if it is an error, which ends the session.
     Notice,
 }
 
@@ -112,7 +86,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// One App Server's realtime session, from [`Realtime::open`] until it closes.
 pub struct Realtime {
     shared: Arc<Shared>,
     started: tokio::sync::Mutex<Option<oneshot::Receiver<Result<(), CodexFailure>>>>,
@@ -126,7 +99,6 @@ impl std::fmt::Debug for Realtime {
 }
 
 impl Realtime {
-    /// Talks to App Server in `process`, reading its standard output from now on. Each call waits `reply` at most.
     pub fn new(process: Arc<ContainerProcess>, events: EventFn, reply: Duration) -> Self {
         let (ready, started) = oneshot::channel();
         let stdout = process.stdout();
@@ -148,8 +120,6 @@ impl Realtime {
         }
     }
 
-    /// Signs nothing in: the sign-in is already in the volume. Checks it is a ChatGPT account, starts the thread and
-    /// the realtime session for `passage` from `title`, and returns once `OpenAI` accepted it.
     pub async fn open(&self, title: &str, passage: &str) -> Result<(), CodexFailure> {
         let info = json!({"clientInfo": {"name": "wordperch", "title": "WordPerch", "version": "2"},
             "capabilities": {"experimentalApi": true}});
@@ -197,8 +167,6 @@ impl Realtime {
         }
     }
 
-    /// Appends the reader's speech: 24 kHz 16-bit mono PCM, 2 to [`MAX_CHUNK`] bytes, an even number. A chunk of any
-    /// other size is refused: whether it was taken.
     pub async fn audio(&self, pcm: &[u8]) -> bool {
         if !(2..=MAX_CHUNK).contains(&pcm.len()) || !pcm.len().is_multiple_of(2) {
             return false;
@@ -211,7 +179,6 @@ impl Realtime {
         true
     }
 
-    /// A typed question, as the reader's own turn.
     pub async fn text(&self, question: &str) {
         let Some(id) = self.thread() else { return };
         let question = wordperch_domain::utf16::take(question, MAX_TEXT);
@@ -219,7 +186,6 @@ impl Realtime {
         self.notice(&format!("{PREFIX}appendText"), params).await;
     }
 
-    /// Ends the realtime session. App Server stays up until its input closes.
     pub async fn stop(&self) {
         let Some(id) = self.thread() else { return };
         if self.shared.closed.load(Ordering::SeqCst) {
@@ -232,7 +198,6 @@ impl Realtime {
         lock(&self.shared.thread).clone()
     }
 
-    /// One request and its result, an object or `None`.
     async fn call(&self, method: &str, params: Value) -> Result<Option<Map<String, Value>>, CodexFailure> {
         let id = self.shared.ids.fetch_add(1, Ordering::SeqCst) + 1;
         let (tx, rx) = oneshot::channel();
@@ -354,7 +319,6 @@ impl Shared {
         }
     }
 
-    /// A reply to one of this client's requests.
     fn answered(&self, id: i64, packet: &Map<String, Value>) {
         let Some(pending) = lock(&self.pending).remove(&id) else {
             return;
@@ -368,7 +332,6 @@ impl Shared {
             (Pending::Call(reply), Some(failure)) => {
                 let _ = reply.send(Err(failure));
             }
-            // The failure's message is classified again, `PROBLEM: detail`.
             (Pending::Notice, Some(failure)) => self.fail(classify(&failure.to_string())),
             (Pending::Notice, None) => {}
         }
@@ -410,7 +373,6 @@ fn transcript(done: bool, params: &Map<String, Value>, events: &EventFn) {
     }
 }
 
-/// The voice's speech, when it is 24 kHz mono: anything else is dropped rather than played wrongly.
 fn audio(params: &Map<String, Value>) -> Option<Vec<u8>> {
     let audio = params.get("audio")?.as_object()?;
     let int = |name: &str| primitive(audio.get(name)).and_then(|v| v.parse::<i64>().ok());
@@ -422,7 +384,6 @@ fn audio(params: &Map<String, Value>) -> Option<Vec<u8>> {
     (!pcm.is_empty() && pcm.len() <= MAX_LINE).then_some(pcm)
 }
 
-/// Java's basic Base64 decoder: the standard alphabet, padding optional.
 fn decode(data: &str) -> Option<Vec<u8>> {
     use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
     const JAVA: GeneralPurpose = GeneralPurpose::new(
@@ -434,7 +395,6 @@ fn decode(data: &str) -> Option<Vec<u8>> {
     JAVA.decode(data).ok()
 }
 
-/// A primitive's content: a string, number or boolean as its text; null or anything else `None`.
 pub fn primitive(value: Option<&Value>) -> Option<String> {
     match value? {
         Value::String(s) => Some(s.clone()),

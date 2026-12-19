@@ -1,4 +1,5 @@
 import '../ui/wp_glyph.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,8 +12,6 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'notes/suggestion_preview.dart';
 
-/// Suggestions calculated by the server from the reader's own notes. The
-/// separate, selection-based proposal editor never calls these endpoints.
 class NoteSuggestions extends StatefulWidget {
   const NoteSuggestions(
     this.repository, {
@@ -48,7 +47,6 @@ class _NoteSuggestions extends State<NoteSuggestions> {
         await widget.repository.skip(skip);
         done.add(skip);
       } else {
-        // Reuse an operation after a lost reply only for the exact same set.
         final key = jsonEncode(ids!);
         final result = await widget.repository.accept(
           ids,

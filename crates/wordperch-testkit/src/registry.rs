@@ -1,19 +1,3 @@
-//! A stand-in plugin registry on loopback HTTP (#269), for the plugin host's registry tests and the server's routes.
-//!
-//! It serves an index in the `wordperch-registry-1` format at `/index.json` and each package at `/packages/<n>`. Its
-//! ed25519 key is made fresh for each stand-in and never written anywhere; [`Registry::public_key`] is what an owner
-//! would paste. Each [`Entry`] can be made to fail one way: signed by another key, a flipped signature, no signature,
-//! tampered bytes, a redirect, or a missing package. The index itself can be replaced with any bytes for the index
-//! refusals. Only code under test reaches it: it listens on 127.0.0.1, and
-//! the plugin host must be told to allow loopback HTTP, which only a test can do.
-//!
-//! ```no_run
-//! # use wordperch_testkit::registry::{Entry, Registry};
-//! let registry = Registry::start(vec![Entry::new("fixture.greeter", "1.0.0", b"\0asm...".to_vec())]).unwrap();
-//! // add registry.index_url() with key registry.public_key(), list it, install from it, then:
-//! let asked: Vec<String> = registry.requests();
-//! ```
-
 use ring::rand::SystemRandom;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::{Value, json};
@@ -22,36 +6,24 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-/// The signed message's prefix, which every plugin signature covers.
 pub const DOMAIN: &str = "wordperch-plugin-package-v1:";
 
-/// How an entry's signature is made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Signing {
-    /// By the registry's own key: what an owner who added this registry trusts.
     Registry,
-    /// By a key the owner never added, named as that key.
     Foreign,
-    /// By the registry's key, with one bit of the signature flipped.
     Flipped,
-    /// No signature at all.
     Unsigned,
 }
 
-/// How an entry's package is served.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Serving {
-    /// The bytes the index describes.
     Exact,
-    /// The same length with one byte changed, so the digest no longer matches.
     Tampered,
-    /// A redirect to the exact bytes, which the host must not follow.
     Redirect,
-    /// 404.
     Missing,
 }
 
-/// One plugin package the registry lists.
 #[derive(Debug, Clone)]
 pub struct Entry {
     pub id: String,
@@ -59,18 +31,15 @@ pub struct Entry {
     pub version: String,
     pub description: String,
     pub publisher: String,
-    /// `pluginApi.min` and `pluginApi.max`.
     pub api: (String, Option<String>),
     pub permissions: Vec<String>,
     pub bytes: Vec<u8>,
-    /// The size the index claims; the package's length when `None`.
     pub size: Option<u64>,
     pub signing: Signing,
     pub serving: Serving,
 }
 
 impl Entry {
-    /// A well-formed entry for plugin API 2.0 and later, signed by the registry and served as listed.
     pub fn new(id: &str, version: &str, bytes: Vec<u8>) -> Self {
         Self {
             id: id.into(),
@@ -87,13 +56,11 @@ impl Entry {
         }
     }
 
-    /// The SHA-256 of the package bytes, lowercase hex, as the index lists it.
     pub fn sha256(&self) -> String {
         hex(&Sha256::digest(&self.bytes))
     }
 }
 
-/// The running stand-in. It stops when dropped.
 #[derive(Debug)]
 pub struct Registry {
     address: SocketAddr,
@@ -104,14 +71,12 @@ pub struct Registry {
 #[derive(Debug, Default)]
 struct State {
     entries: Vec<Entry>,
-    /// Raw bytes served at /index.json in place of the generated index.
     index: Option<Vec<u8>>,
     requests: Vec<String>,
     stopped: bool,
 }
 
 impl Registry {
-    /// Starts a stand-in on a free loopback port with a fresh key, listing `entries`.
     pub fn start(entries: Vec<Entry>) -> std::io::Result<Self> {
         let rng = SystemRandom::new();
         let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).map_err(|_| std::io::Error::other("no ed25519 key"))?;
@@ -140,47 +105,38 @@ impl Registry {
         Ok(registry)
     }
 
-    /// `http://127.0.0.1:<port>`, without a trailing slash.
     pub fn origin(&self) -> String {
         format!("http://{}", self.address)
     }
 
-    /// The index's address, which the owner adds.
     pub fn index_url(&self) -> String {
         format!("{}/index.json", self.origin())
     }
 
-    /// The registry's public key as the owner pastes it: 32 raw bytes in base64.
     pub fn public_key(&self) -> String {
         base64(self.key.public_key().as_ref())
     }
 
-    /// The key's id: the first 16 hex characters of the SHA-256 of its raw bytes.
     pub fn key_id(&self) -> String {
         key_id(self.key.public_key().as_ref())
     }
 
-    /// Replaces the listed entries.
     pub fn set_entries(&self, entries: Vec<Entry>) {
         lock(&self.state).entries = entries;
     }
 
-    /// Serves these bytes at /index.json instead of the generated index, or the generated one again with `None`.
     pub fn set_index(&self, raw: Option<Vec<u8>>) {
         lock(&self.state).index = raw;
     }
 
-    /// The index the registry serves now, as JSON.
     pub fn index(&self) -> Value {
         index(self.address, &self.key, &lock(&self.state).entries)
     }
 
-    /// Every request so far, as `METHOD /path`, in order.
     pub fn requests(&self) -> Vec<String> {
         lock(&self.state).requests.clone()
     }
 
-    /// The registry's signature of a package with this digest, base64, as its index lists it.
     #[must_use]
     pub fn signature(&self, sha256: &str) -> String {
         base64(
@@ -194,7 +150,6 @@ impl Registry {
 impl Drop for Registry {
     fn drop(&mut self) {
         lock(&self.state).stopped = true;
-        // Wake the accept loop so it sees the flag.
         let _ = TcpStream::connect(self.address);
     }
 }
@@ -203,7 +158,6 @@ fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
     state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// The index for `entries`, each package at `/packages/<position>`.
 fn index(address: SocketAddr, key: &Ed25519KeyPair, entries: &[Entry]) -> Value {
     let plugins: Vec<Value> = entries
         .iter()
@@ -238,7 +192,6 @@ fn index(address: SocketAddr, key: &Ed25519KeyPair, entries: &[Entry]) -> Value 
     json!({"format": "wordperch-registry-1", "name": "Stand-in Registry", "plugins": plugins})
 }
 
-/// A signature by a throwaway key the owner never added, named as that key.
 fn foreign(message: &str) -> Option<(String, Vec<u8>)> {
     let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).ok()?;
     let other = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).ok()?;
@@ -257,7 +210,6 @@ fn serve(stream: TcpStream, address: SocketAddr, key: &Ed25519KeyPair, state: &M
     if reader.read_line(&mut line).is_err() {
         return;
     }
-    // Read and drop the headers; the stand-in answers GETs, which carry no body.
     let mut header = String::new();
     while reader.read_line(&mut header).is_ok_and(|n| n > 2) {
         header.clear();
@@ -336,12 +288,10 @@ fn respond(mut stream: TcpStream, (status, body, headers): Answer) {
     head.push_str("\r\n");
     let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
     let _ = stream.flush();
-    // Let the client read everything before the socket closes.
     let _ = stream.shutdown(std::net::Shutdown::Write);
     let _ = stream.read(&mut [0; 1]);
 }
 
-/// The id of a raw ed25519 public key: the first 16 hex characters of its SHA-256.
 pub fn key_id(raw: &[u8]) -> String {
     hex(&Sha256::digest(raw))[..16].to_owned()
 }
@@ -355,7 +305,6 @@ fn hex(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// Standard base64 with padding.
 pub(crate) fn base64(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
@@ -432,7 +381,6 @@ mod tests {
         assert_eq!(base64(b"f"), "Zg==");
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
-        // RFC 8032's first test key, whose id tests/fixtures/crypto/plugin-signatures.json records.
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../tests/fixtures/crypto/plugin-signatures.json"

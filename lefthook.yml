@@ -16,3 +16,5 @@ pre-push:
     migrations:
       runner: sh
       use_stdin: true
+    comments:
+      runner: sh

@@ -1,22 +1,16 @@
-//! The values a program evaluates to.
-
 use std::sync::Arc;
 
-/// A value: what a component's prop holds.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Null,
     Bool(bool),
-    /// A JavaScript number: `NaN` and the infinities included.
     Number(f64),
     String(Arc<str>),
     Array(Arc<[Value]>),
-    /// An object's entries in the order they were first written.
     Object(Arc<[(String, Value)]>),
     Element(Arc<Element>),
 }
 
-/// A component and its props, in the order its catalogue entry lists them. A prop the program left out is absent.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Element {
     pub name: String,
@@ -24,12 +18,10 @@ pub struct Element {
 }
 
 impl Element {
-    /// A prop's value, `None` when the program left it out.
     pub fn prop(&self, name: &str) -> Option<&Value> {
         self.props.iter().find(|(key, _)| key == name).map(|(_, value)| value)
     }
 
-    /// A prop that holds a string.
     pub fn text(&self, name: &str) -> Option<&str> {
         match self.prop(name) {
             Some(Value::String(s)) => Some(s),
@@ -37,7 +29,6 @@ impl Element {
         }
     }
 
-    /// The components in the `children` prop, or `None` when it holds something else. No `children` is no children.
     pub fn children(&self) -> Option<Vec<Arc<Element>>> {
         match self.prop("children") {
             Some(Value::Array(items)) => items
@@ -52,7 +43,6 @@ impl Element {
     }
 }
 
-/// JavaScript's `String(number)` (`JsCoercion.numToStr`): the shortest digits that read back as the same number.
 pub(crate) fn number_text(d: f64) -> String {
     if d.is_nan() {
         return "NaN".to_owned();
@@ -66,7 +56,6 @@ pub(crate) fn number_text(d: f64) -> String {
     if d < 0.0 {
         return format!("-{}", number_text(-d));
     }
-    // Rust's `{:e}` writes the shortest round-trip digits, as Java's search over BigDecimal precisions finds them.
     let scientific = format!("{d:e}");
     let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
     let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();

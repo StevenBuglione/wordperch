@@ -1,6 +1,5 @@
 typedef ChapterTime = ({int? chapter, int? book});
 
-/// Page reading estimates are independent of Focus and speech playback.
 class ReadingPace {
   const ReadingPace([this.wpm = 250]);
   final int wpm;

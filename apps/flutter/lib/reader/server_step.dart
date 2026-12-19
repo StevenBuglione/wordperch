@@ -1,11 +1,11 @@
 import 'page_icons.dart';
+
 import 'package:flutter/material.dart';
+
 import '../kit.dart';
 import '../ui/scan_code.dart';
 import 'i18n/language.dart';
 
-/// The two first-run steps share the same device metrics, margins and heading.
-/// Let the whole step scroll when a keyboard or increased text reduces space.
 class ServerStep extends StatelessWidget {
   const ServerStep({
     required this.tv,

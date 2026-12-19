@@ -1,7 +1,10 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../data/personal.dart';
 import '../../kit.dart';
 import '../library_session.dart';
@@ -131,9 +134,8 @@ class _AccountReviewState extends State<AccountReview> {
           ModalBarrier(
             color: Colors.black54,
             onDismiss: cancel,
-            semanticsLabel: MaterialLocalizations.of(
-              context,
-            ).modalBarrierDismissLabel,
+            semanticsLabel: MaterialLocalizations.of(context)
+                .modalBarrierDismissLabel,
           ),
           SafeArea(
             child: Dialog(

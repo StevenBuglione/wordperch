@@ -115,7 +115,6 @@ Map<String, PlayerChoice> menuRows(
         };
 }
 
-/// Presets shown in the Page menu are the same keys used by Display Options.
 Map<String, (String, String, Map<String, String>)> layoutChoices(
   ReadingSession r,
   ReaderStrings w,

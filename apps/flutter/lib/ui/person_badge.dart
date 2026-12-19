@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../kit.dart';
 import 'wp_symbol.dart';
 
-/// Original role illustrations from the reference Playground's PersonBadge.
-/// These describe known roles, never an inferred likeness.
 enum StoryMark {
   quill(
     'Author',
@@ -38,7 +37,6 @@ enum StoryMark {
       values.where((value) => value.name == mark).firstOrNull ?? book;
 }
 
-/// Names and actions belong to the enclosing control, outside the artwork.
 class PersonBadge extends StatelessWidget {
   const PersonBadge(this.mark, this.diameter, {super.key});
   final StoryMark mark;

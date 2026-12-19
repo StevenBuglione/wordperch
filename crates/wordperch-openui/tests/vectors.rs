@@ -1,6 +1,3 @@
-//! Checks the parser against the vectors recorded from the reference library (`tests/fixtures/openui/vectors.json`).
-//! A program the vectors mark `dynamic` must be refused; every other program must be read exactly as the library
-//! read it: the decision, the step that refused it, the diagnostics and every value.
 #![allow(clippy::unwrap_used)]
 
 use std::path::Path;
@@ -18,7 +15,6 @@ fn vectors() -> Json {
     Json::deserialize(&mut reader).unwrap()
 }
 
-/// A value as the vectors write it. With `short`, a string over 64 UTF-16 units is written as its length.
 fn encode(value: &Value, short: bool) -> Json {
     match value {
         Value::Null => Json::Null,
@@ -41,7 +37,6 @@ fn element(e: &Element, short: bool) -> Json {
     json!({ "component": e.name, "props": props })
 }
 
-/// Numbers compare by value; `-0.0` and `0.0` are the same JSON.
 fn same(a: &Json, b: &Json) -> bool {
     match (a, b) {
         (Json::Number(x), Json::Number(y)) => x.as_f64() == y.as_f64(),
@@ -53,7 +48,6 @@ fn same(a: &Json, b: &Json) -> bool {
     }
 }
 
-/// What the parser makes of one program, in the vectors' shape, or `None` when it refused it as outside the fragment.
 fn outcome(program: &str) -> Option<Json> {
     let parsed = parse(program).ok()?;
     let meta = &parsed.meta;
@@ -71,7 +65,6 @@ fn outcome(program: &str) -> Option<Json> {
     Some(out)
 }
 
-/// Checks one recorded program, returning a description of the difference.
 fn check(case: &Json) -> Result<(), String> {
     let program = case["program"].as_str().unwrap();
     let dynamic = case.get("dynamic").and_then(Json::as_bool).unwrap_or(false);

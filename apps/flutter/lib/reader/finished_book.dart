@@ -1,6 +1,9 @@
 import 'i18n/language.dart';
+
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
@@ -11,8 +14,6 @@ import 'components.dart';
 import 'device_style.dart';
 import 'library_session.dart';
 
-/// Only the explicit book menu and chapter actions may write the finished
-/// mark. Returning by browser history or sharing a URL only reads it.
 Future<void> finishBook(
   BuildContext context,
   LibrarySession session,

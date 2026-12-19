@@ -1,14 +1,3 @@
-//! The WebAssembly plugin host: wasmtime components, WIT contracts, registries, signatures, views and hooks.
-//!
-//! Plugins are WebAssembly components of the `wordperch:plugin@2.0.0` world (`plugins/wit`, the source of truth). The
-//! [`Host`] keeps the plugins folder and the running set in line with the owner's decisions; each running plugin has an
-//! instance per caller under fuel, deadline and memory limits ([`running`]); the imports each plugin reaches check its
-//! grants ([`imports`], [`http`]). Plugin state lives in the database's plugin tables ([`state`]). Package [`signing`]
-//! and the owner's [`registry`]s (slice 3) install through the host. The host is also the [`hooks`] seam readers'
-//! automations deliver through (slice 7c), and [`view`] checks the trees its views answer with. The server builds it
-//! and serves the plugin routes over it (slice 6).
-
-// Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
 pub mod bindings;

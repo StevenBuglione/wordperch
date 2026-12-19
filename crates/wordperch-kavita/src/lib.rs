@@ -1,7 +1,3 @@
-//! The Kavita library provider: the calls the server makes to a reader's Kavita account. Pinned to Kavita 0.9.1.4.
-//! Every failure is one of the library contract's codes, which the HTTP layer answers with its `LibraryFailure`
-//! replies.
-
 mod browse;
 mod catalog;
 mod cover;
@@ -26,36 +22,28 @@ pub use cover::{COVER_TYPES, Cover, MAX_COVER};
 pub use download::{MAX_ORIGINAL_BYTES, Receipt};
 pub use provider::KavitaLibraryProvider;
 
-// Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
-/// The only Kavita version WordPerch reads.
 pub const VERSION: &str = "0.9.1.4";
 const MAX_REPLY: usize = 1_048_576;
 
-/// A library failure with the contract's code, such as `upstream_key_rejected`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct Failure(pub &'static str);
 
-/// Why a Kavita client couldn't be made: the CA bundle is unusable.
 #[derive(Debug, thiserror::Error)]
 #[error("invalid Kavita CA bundle: {0}")]
 pub struct TrustError(String);
 
-/// Whether a Kavita API key looks like one (`Kavita.KEY_FORMAT`: `[A-Za-z0-9._~-]{8,128}`).
 #[must_use]
 pub fn is_key(value: &str) -> bool {
     (8..=128).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_alphanumeric() || b"._~-".contains(&b))
 }
 
-/// A linked account, as the library contract's `LinkedAccount` has it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
-    /// Kavita's user id, as text.
     pub id: String,
     pub name: String,
-    /// When Kavita made the account, as Java's `Instant.toString()` writes it.
     pub created: String,
 }
 
@@ -83,7 +71,6 @@ struct Login {
     api_key: Option<String>,
 }
 
-/// One Kavita server.
 #[derive(Debug, Clone)]
 pub struct Kavita {
     base: String,
@@ -91,11 +78,6 @@ pub struct Kavita {
 }
 
 impl Kavita {
-    /// A client for the Kavita at `base` (the stored, checked base URL). An `https` base trusts only the CA bundle at
-    /// `ca` when one is given (`kavitaTrust`), else the usual public roots.
-    ///
-    /// # Errors
-    /// The CA bundle can't be read, or isn't 1–16 certificates in at most 64 KiB.
     pub fn new(base: &str, ca: Option<&Path>) -> Result<Self, TrustError> {
         let https = base.starts_with("https:");
         let mut roots = rustls::RootCertStore::empty();
@@ -145,10 +127,6 @@ impl Kavita {
         format!("{}/api/{route}", self.base)
     }
 
-    /// The account `key` belongs to (`Kavita.account` with `KavitaLibraryProvider.account`).
-    ///
-    /// # Errors
-    /// The library contract's code for what went wrong.
     pub async fn account(&self, key: &str) -> Result<Account, Failure> {
         let (account, created) = self.checked_account(key).await?;
         Ok(Account {
@@ -158,7 +136,6 @@ impl Kavita {
         })
     }
 
-    /// `Kavita.account`: the account `key` belongs to, checked, with its creation time as the server stores it.
     async fn checked_account(&self, key: &str) -> Result<(KavitaAccount, String), Failure> {
         let account: KavitaAccount = reply(
             self.http
@@ -183,10 +160,6 @@ impl Kavita {
         Ok((account, created))
     }
 
-    /// Trades a username and password for the account's API key, once; nothing keeps the password.
-    ///
-    /// # Errors
-    /// `upstream_credentials_rejected` when Kavita refuses them, else the contract's code.
     pub async fn login(&self, username: &str, password: &str) -> Result<String, Failure> {
         let sent = self
             .http
@@ -209,7 +182,6 @@ impl Kavita {
     }
 }
 
-/// Whitespace as the provider's blank and trim checks count it: Unicode whitespace and U+001C to U+001F.
 fn is_text_whitespace(c: char) -> bool {
     c.is_whitespace() || matches!(c, '\u{1C}'..='\u{1F}')
 }
@@ -218,12 +190,10 @@ fn trim(s: &str) -> &str {
     s.trim_matches(is_text_whitespace)
 }
 
-/// `Kavita.response`: the status decides first, then the body must be JSON of the expected shape.
 async fn reply<T: DeserializeOwned>(sent: reqwest::Result<reqwest::Response>) -> Result<T, Failure> {
     reply_with_header(sent, "").await.map(|(value, _)| value)
 }
 
-/// [`reply`], with the reply's first `name` header read as ISO-8859-1, if it has one.
 async fn reply_with_header<T: DeserializeOwned>(
     sent: reqwest::Result<reqwest::Response>,
     name: &str,
@@ -249,13 +219,11 @@ async fn reply_with_header<T: DeserializeOwned>(
             return Err(Failure("upstream_contract"));
         }
     }
-    // Decoded strictly: text that isn't UTF-8 fails outside the parser, as an unavailable upstream.
     let text = std::str::from_utf8(&data).map_err(|_| Failure("upstream_unavailable"))?;
     let value = serde_json::from_str(text).map_err(|_| Failure("upstream_contract"))?;
     Ok((value, header))
 }
 
-/// What a failed exchange means: a TLS or DNS failure, else an unavailable upstream.
 fn transport(error: &(dyn std::error::Error + 'static)) -> Failure {
     let mut source = Some(error);
     while let Some(e) = source {
@@ -265,7 +233,6 @@ fn transport(error: &(dyn std::error::Error + 'static)) -> Failure {
         if e.to_string().contains("dns error") {
             return Failure("upstream_dns_error");
         }
-        // `io::Error::source` skips the error it wraps, and that is where a refused certificate sits.
         source = match e.downcast_ref::<std::io::Error>().and_then(std::io::Error::get_ref) {
             Some(wrapped) => Some(wrapped as &(dyn std::error::Error + 'static)),
             None => e.source(),

@@ -1,12 +1,10 @@
 import 'dart:math' as math;
+
 import 'text_anchor.dart';
 
 typedef SearchReach = ({String? href, int offset, bool done});
 typedef TextHit = ({String before, String match, String after, int start});
 
-/// How much of the book search may cover. Never let a later checkpoint extend a
-/// confirmed reading boundary. Without a reach response, only earlier blocks
-/// are eligible, excluding the one containing the saved place.
 int searchableLength({
   required int chapter,
   required int start,

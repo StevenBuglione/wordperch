@@ -1,18 +1,9 @@
-//! What the server reads from a request that doesn't parse plainly (#270): a JSON body by the lenient JSON reader
-//! (its leniency, a key given twice, text that isn't UTF-8), a query string as Netty's `QueryStringDecoder` decodes
-//! it, headers as ISO-8859-1, an MCP body as a lenient JSON element, a metadata bundle as Java's `ZipInputStream`
-//! walks it, and a slot of the sign-in wall written in another script's digits.
-//!
-//! A comparison checks the replies byte for byte. Replies the contract doesn't declare (the plain-text 400 and 500,
-//! an MCP reply whose `id` is a bare word) are compared but not judged ([`crate::client::Client::unlisted`]).
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 
 use super::{Context, Scenario, refused};
 use crate::client::{As, NO_ORIGIN, Payload, Reply};
 
-/// A key for a bundle's dry run, sent first of two.
 const KEY: &str = "5ef03c00-0000-4000-8000-000000000001";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -57,8 +48,6 @@ fn bodies(cx: &Context<'_>) -> anyhow::Result<()> {
     let who = As::Cookie(&other);
     let goals = "/api/v2/me/stats/goals";
     let put = Method::PUT;
-    // The reader refuses these: a fraction for an `Int`, a key it doesn't know, a second copy of a key that isn't the
-    // member's type, a trailing comma, an unquoted word, a top-level array.
     for body in [
         r#"{"revision":0,"booksPerYear":1.5}"#,
         r#"{"revision":0,"pagesPerDay":1}"#,
@@ -70,8 +59,6 @@ fn bodies(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         refused(&json_body(cx, who, &put, goals, body.as_bytes())?, 400, "invalid_goals")?;
     }
-    // And reads these: a quoted number, an exponent, a key given twice (the last copy counts), `null` for a number
-    // that may be left out.
     for body in [
         r#"{"revision":"0","booksPerYear":"12"}"#,
         r#"{"revision":0,"minutesPerDay":3e1}"#,
@@ -81,7 +68,6 @@ fn bodies(cx: &Context<'_>) -> anyhow::Result<()> {
         let reply = json_body(cx, who, &put, goals, body.as_bytes())?;
         ensure!(reply.status != 400, "{body}: refused as {}", reply.status);
     }
-    // Text that isn't UTF-8 fails the reader: the bare 500, with the decoder's message.
     for body in [&b"{\"revision\":\"\xff\"}"[..], b"{\"revision\":\"\xe2\x82\"}"] {
         let reply = cx
             .client
@@ -92,7 +78,6 @@ fn bodies(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn queries(cx: &Context<'_>) -> anyhow::Result<()> {
-    // A query that doesn't decode fails any route that matches, before anything else is asked: the plain 400.
     for (who, target) in [
         (As::Nobody, "/api/v2/me?x=%zz"),
         (As::Nobody, "/health/live?%"),
@@ -104,8 +89,6 @@ fn queries(cx: &Context<'_>) -> anyhow::Result<()> {
         let reply = cx.client.unlisted(Method::GET, who, target, &[])?;
         ensure!(reply.status == 400, "GET {target}: {}", reply.status);
     }
-    // A byte that isn't UTF-8 decodes leniently; a name without `=` has an empty value; `+` is a space and the first
-    // of two values counts; digits of another script are digits.
     for target in [
         "/api/v2/search?q=%e9",
         "/api/v2/search?q=lantern+keeper&q=other",
@@ -123,7 +106,6 @@ fn queries(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
-/// A dry run of a bundle no edition holds.
 fn bundle() -> Vec<u8> {
     let manifest = manifest(r#""quoteStart": 0"#);
     entry(
@@ -146,13 +128,11 @@ fn import(cx: &Context<'_>, query: &str, bundle: &[u8], headers: &[(&str, &str)]
 }
 
 fn headers(cx: &Context<'_>) -> anyhow::Result<()> {
-    // A key outside ASCII is no key: the import needs one to be kept.
     refused(
         &import(cx, "?dryRun=false", &bundle(), &[("Idempotency-Key", "clé")])?,
         422,
         "invalid_enrichment_import",
     )?;
-    // Of two keys, the first counts.
     import(
         cx,
         "",
@@ -160,7 +140,6 @@ fn headers(cx: &Context<'_>) -> anyhow::Result<()> {
         &[("Idempotency-Key", KEY), ("Idempotency-Key", "not a key")],
     )?
     .expect(200)?;
-    // An `Origin` whose host isn't ASCII has no host to match.
     let Some(token) = cx.state.get("agent") else {
         anyhow::bail!("the MCP scenarios made no token");
     };
@@ -196,19 +175,16 @@ fn mcp(cx: &Context<'_>) -> anyhow::Result<()> {
         )
     };
     let bodies = [
-        // A bare word is a literal, sent back as written; a lone surrogate is half a character.
         r#"{"jsonrpc":"2.0","id":hello,"method":"ping"}"#.to_owned(),
         r#"{"jsonrpc":"2.0","id":"\ud800","method":"ping"}"#.to_owned(),
         r#"{"jsonrpc":2.0,"id":1,"method":"ping"}"#.to_owned(),
         r#"{"jsonrpc":"2.0","id":1,"method":"ping",}"#.to_owned(),
         r#"[{"jsonrpc":"2.0","id":1,"method":"ping"}]x"#.to_owned(),
-        // A literal is written back as a `Double`, `1E2` included; one that isn't finite throws.
         r#"{"jsonrpc":"2.0","id":1E2,"method":"ping"}"#.to_owned(),
         r#"{"jsonrpc":"2.0","id":1e400,"method":"ping"}"#.to_owned(),
         r#"{"jsonrpc":"2.0","id":NaN}"#.to_owned(),
         r#"{"jsonrpc":"1.0","id":-Infinity}"#.to_owned(),
         r#"{"jsonrpc":"2.0","id":1e999,"method":"tools/call","params":{"name":"get_study_cards"}}"#.to_owned(),
-        // Numbers and flags as the lenient reader reads a literal: an exponent, `1e` (one), a fraction, `TRUE`, `falſe`.
         call(r#"{"limit":1e1}"#),
         call(r#"{"limit":1e}"#),
         call(r#"{"limit":10e-1}"#),
@@ -249,7 +225,6 @@ fn len(data: &[u8]) -> u32 {
     u32::try_from(data.len()).unwrap_or(u32::MAX)
 }
 
-/// A manifest for an edition no server holds, with `quote` where the first field's `quoteStart` goes.
 fn manifest(quote: &str) -> String {
     format!(
         r#"{{"format":"wordperch-metadata-bundle-v1","mode":"filtered","sourceSha256":"{}","textVersion":"t","fields":[
@@ -260,7 +235,6 @@ fn manifest(quote: &str) -> String {
     )
 }
 
-/// A local header and its data: `flags`, `method`, the CRC and sizes it gives, the name and the bytes.
 fn entry(flags: u16, method: u16, sums: (u32, u32, u32), name: &[u8], data: &[u8]) -> Vec<u8> {
     let mut out = b"PK\x03\x04".to_vec();
     for half in [20, flags, method, 0, 0] {
@@ -282,7 +256,6 @@ fn words(out: &mut Vec<u8>, words: &[u32]) {
     }
 }
 
-/// Bundles the JDK reads a manifest from, and bundles it refuses.
 fn walks() -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
     let text = manifest(r#""quoteStart":0"#).into_bytes();
     let (crc, size) = (crc32fast(&text), len(&text));
@@ -305,7 +278,6 @@ fn walks() -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
         described(&[0x0807_4b50, crc, plen, size]),
         described(&[crc, plen, size, 0]),
         [entry(0, 0, (7, 3, 0), b"a", b""), stored.clone()].concat(),
-        // The lenient reader reads a quoted number, and every copy of a key, keeping the last.
         lenient(r#""quoteStart":"0""#),
         lenient(r#""quoteStart":1,"quoteStart":0"#),
     ];

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 import '../listen_controller.dart';
 
-/// Focus on the track reveals the preview. Only a confirmed seek affects
-/// reading progress. A screen reader adjustment is itself a confirmation.
 class RemoteTrack extends StatelessWidget {
   const RemoteTrack(
     this.r,

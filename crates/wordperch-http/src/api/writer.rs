@@ -1,10 +1,3 @@
-//! The evidence writer, for the reading routes and their paired-TV twins: a device takes the reader's one writer lease
-//! on an edition, reports its reading in numbered batches, and lets the lease go.
-//!
-//! A lease is a row (`reading_evidence_writer`) that holds only under the boot it was written in (this start's boot
-//! ID), so none survives a restart. The browser's lease is its session's; a TV's is its own pairing's, starting from
-//! the place's current revision.
-
 use std::sync::Arc;
 
 use axum::http::request::Parts;
@@ -23,7 +16,6 @@ use super::reading::private_no_content;
 use super::tv::href_fits;
 use wordperch_domain::reading::shared::is_uuid;
 
-/// One route, by method and path, with its edition. `display` is the paired-TV twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Start {
@@ -42,13 +34,11 @@ pub(super) enum Route {
 }
 
 impl Route {
-    /// Whether the route made its reply private before the step that may fail later: all but a TV's release.
     pub(super) const fn private_before(&self) -> bool {
         !matches!(self, Self::Release { display: true, .. })
     }
 }
 
-/// The action after `editions/{edition}/`.
 pub(super) fn route(method: &axum::http::Method, display: bool, edition: &str, action: &str) -> Option<Route> {
     use axum::http::Method;
     let edition = edition.to_owned();
@@ -67,7 +57,6 @@ pub(super) fn route(method: &axum::http::Method, display: bool, edition: &str, a
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Response, Stop> {
     match route {
         Route::Start { display, edition } => start(api, call, display, edition).await,
@@ -84,7 +73,6 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_reading_batch"))
 }
 
-/// The cookie: a TV's must be well formed (401) before its body is read. Each refusal so far is answered once.
 async fn cookie(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -92,7 +80,6 @@ async fn cookie(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Option<S
     early(token(api, parts, display).await)
 }
 
-/// `ReadingWriterInput`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct StartBody {
@@ -101,7 +88,6 @@ struct StartBody {
     base_revision: i32,
 }
 
-/// `ReadingWriter`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Writer {
@@ -110,8 +96,6 @@ struct Writer {
     offset: i32,
 }
 
-/// `POST …/read-ranges/writer`: the device takes the reader's writer lease on the edition. A TV starts from the
-/// place's revision now, whatever it sent.
 async fn start(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) -> Result<Response, Stop> {
     let token = cookie(api, &call.parts, display).await?;
     let body: StartBody = call.json(2048, "invalid_reading_batch").await?;
@@ -124,7 +108,6 @@ async fn start(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) 
     let grant = reader.grant.clone();
     let (boot, epoch) = (api.config.boot.clone(), wordperch_accounts::uuid()?);
     let lease = in_edition(api, &reader, move |db, user, _| {
-        // `grant.session`, which a reader's script key has none of.
         let session = tv.map_or_else(|| grant.session(), Ok)?;
         let base_revision = if display {
             position::checkpoint(db, user, &edition)?.map_or(0, |c| c.revision)
@@ -146,7 +129,6 @@ async fn start(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) 
     }))
 }
 
-/// `ReadingBatch`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct BatchBody {
@@ -156,7 +138,6 @@ struct BatchBody {
     operation_id: String,
 }
 
-/// `ReadingAck`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Ack {
@@ -165,7 +146,6 @@ struct Ack {
     expires_at: i64,
 }
 
-/// `POST …/read-ranges`: the next batch of the device's lease.
 async fn batch(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) -> Result<Response, Stop> {
     let token = cookie(api, &call.parts, display).await?;
     let body: BatchBody = call.json(2048, "invalid_reading_batch").await?;
@@ -195,8 +175,6 @@ async fn batch(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) 
     }))
 }
 
-/// `DELETE …/read-ranges/writer/{epoch}`: the device lets its lease go, if it holds it. Neither the book nor whether
-/// the reader is still signed in the same way is checked; a TV's reply is made private only once it's done.
 async fn release(
     api: &Arc<Api>,
     parts: &Parts,

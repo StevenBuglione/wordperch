@@ -1,4 +1,3 @@
-//! `Store::verify` on migrated databases, from the embedded files and the recorded history (`tests/fixtures/store`).
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -170,7 +169,6 @@ fn an_applied_migration_this_build_lacks_is_reported() {
     let path = common::migrated(dir.path(), usize::MAX);
     let mut gap = common::history().pop().unwrap();
     gap.installed_rank += 1;
-    // V18 is a gap in the files: no build carries it.
     gap.version = Some("18".into());
     gap.description = "removed".into();
     gap.script = "V18__removed.sql".into();

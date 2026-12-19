@@ -1,14 +1,9 @@
-//! Each reader's one-time consent to a provider that sends their passages off this server through their own key, with
-//! their spend bounds: the consent screen's terms, accepting, changing and withdrawing, and the spend the reader's own
-//! totals show.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 
 pub use crate::gate::CURRENCY;
 
-/// A provider whose reader key sends text off the server (`SpendConsents.Known`), with its declaration's words.
 struct Known {
     id: &'static str,
     label: &'static str,
@@ -20,8 +15,6 @@ struct Known {
     limits_page: Option<&'static str>,
 }
 
-/// Readers' OpenRouter keys through OpenCode (`OpenCodeProvider.DECLARATION`, under OpenRouter's id), and keys for
-/// `OpenAI`'s API (`OpenAiKeyProvider.DECLARATION`), which report no cost per request.
 const KNOWN: [Known; 2] = [
     Known {
         id: "openrouter",
@@ -55,7 +48,6 @@ fn known(provider: &str) -> Result<&'static Known> {
         .ok_or(Error::Failure("ai_provider_not_found"))
 }
 
-/// Spend bounds in millionths of the currency (`SpendBounds`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Bounds {
@@ -63,12 +55,10 @@ pub struct Bounds {
     pub daily: i64,
 }
 
-/// Two cents a task, twenty cents a day.
 const DEFAULT: Bounds = Bounds {
     per_task: 20_000,
     daily: 200_000,
 };
-/// One dollar a task, ten dollars a day.
 const MAXIMUM: Bounds = Bounds {
     per_task: 1_000_000,
     daily: 10_000_000,
@@ -84,7 +74,6 @@ impl Bounds {
     }
 }
 
-/// The reader's consent (`SpendConsent`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Consent {
@@ -96,7 +85,6 @@ pub struct Consent {
     pub revision: i64,
 }
 
-/// What the consent screen shows (`ConsentTerms`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Terms {
@@ -113,7 +101,6 @@ pub struct Terms {
     pub consent: Option<Consent>,
 }
 
-/// The reader's answer on the consent screen (`ConsentChange`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Change {
@@ -162,7 +149,6 @@ pub fn read(db: &Connection, reader: &str, provider: &str) -> Result<Option<Cons
         .optional()?)
 }
 
-/// Gives consent, or changes its bounds, from the revision the reader saw.
 pub fn accept(db: &Connection, reader: &str, provider: &str, change: &Change, now: i64) -> Result<Consent> {
     let entry = known(provider)?;
     let bounds = match (change.per_task, change.daily) {
@@ -203,7 +189,6 @@ pub fn withdraw(db: &Connection, reader: &str, provider: &str) -> Result<()> {
     Ok(())
 }
 
-/// One provider's spend against the reader's own bounds (`UsageSpend`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Spend {
@@ -214,7 +199,6 @@ pub struct Spend {
     pub daily: i64,
 }
 
-/// The reader's spend against each bound they set, for providers WordPerch knows.
 pub fn windows(db: &Connection, reader: &str, since: i64) -> Result<Vec<Spend>> {
     let mut statement = db.prepare(
         "SELECT provider,per_task,daily,currency FROM reader_spend_consent

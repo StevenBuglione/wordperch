@@ -1,8 +1,12 @@
 import 'progress.dart';
 import 'light.dart';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../device_style.dart';
@@ -18,8 +22,6 @@ import 'speed.dart';
 import 'stage.dart';
 import 'transport.dart';
 
-/// Pausing reveals the controls around the fixed word. No part of the
-/// control layer participates in measuring or positioning that word.
 class FocusFrame extends StatefulWidget {
   const FocusFrame(
     this.session,
@@ -67,8 +69,6 @@ class _FocusFrameState extends State<FocusFrame> {
     final r = widget.r, w = context.words;
     final visible = !hidden && !r.playing;
     final style = StyleScope.of(context)?.settings.chrome;
-    // The browser does not treat enabling the semantic tree as
-    // Android touch exploration. Keep the word view in accessible web.
     final accessible = !kIsWeb && MediaQuery.accessibleNavigationOf(context);
     final elapsed = style?.enabled('playerProgress', fallback: false) ?? false;
     final sentence = style?.enabled('sentence', fallback: false) ?? false;

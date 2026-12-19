@@ -1,14 +1,7 @@
-//! What __label__ adds to WordPerch's screens: a page in Settings → Plugins. A view is a tree of the view catalog's
-//! parts (`tools/plugin-kit/view.schema.json`), which the apps draw with their own components. A switch or choice
-//! names one of the view's declared actions; the server runs that action here, for the reader who asked, and shows
-//! the tree it returns. Each reader's choices are kept apart in reader storage, under `reader/<their id>/`
-//! (`reader/owner/` for the owner).
 
 use wordperch_plugin::{ChoiceOption, ViewAction, ViewNode, ViewRequest, reader_storage};
 
-/// Settings → Plugins → Study style: two choices that are each reader's alone.
 pub(crate) const SETTINGS: &str = "study-style";
-/// The actions the page's parts name. The server refuses a tree that names any other.
 pub(crate) const SETTINGS_ACTIONS: [&str; 2] = ["summaries", "depth"];
 
 const DEPTHS: [(&str, &str); 3] = [
@@ -68,7 +61,6 @@ mod tests {
     use super::*;
     use crate::__Name__;
 
-    /// Synthetic readers only.
     const ADA: &str = "00000000-0000-4000-8000-0000000000ad";
     const BEN: &str = "00000000-0000-4000-8000-0000000000be";
 

@@ -1,6 +1,3 @@
-//! A book's page: the book with where the reader is in it, its sections, enrichments and notes, what the library says
-//! about it and the series it is part of. A book nobody prepared yet is prepared first, as a nicety.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -26,7 +23,6 @@ use super::super::browse::{ShelfBook, provider_json, shelf_book};
 use super::super::catalog::{Reader, with_upstream};
 use super::super::prepare;
 
-/// A book as the home and detail screens show it (`DisplayCinemaBook`, every field written).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(in crate::api) struct CinemaBook {
@@ -48,7 +44,6 @@ pub(in crate::api) struct CinemaBook {
     note: Option<String>,
 }
 
-/// One section of an edition on the book's page (`DisplaySectionInfo`).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(in crate::api) struct SectionInfo {
@@ -63,7 +58,6 @@ pub(in crate::api) struct SectionInfo {
 }
 
 impl SectionInfo {
-    /// A section as a TV's open lists it: its length alone.
     pub(super) fn plain(href: String, index: i32, length: i32) -> Self {
         Self {
             href,
@@ -78,7 +72,6 @@ impl SectionInfo {
     }
 }
 
-/// `DisplayEnrichmentItem`.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct EnrichmentItem {
@@ -90,7 +83,6 @@ struct EnrichmentItem {
     quote_href: String,
 }
 
-/// A study note or one of the reader's highlights and notes, as the page lists it (`DisplayCinemaNote`).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CinemaNote {
@@ -109,7 +101,6 @@ struct CinemaNote {
     placement: Option<String>,
 }
 
-/// What the library says about a book (`DisplayBookAbout`): never from its text.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(in crate::api) struct About {
@@ -123,7 +114,6 @@ pub(in crate::api) struct About {
     words: Option<i64>,
 }
 
-/// The Kavita series a book is part of, when it holds several, with each of its books (`DisplayBookSeries`).
 #[derive(Debug, Serialize)]
 pub(in crate::api) struct BookSeries {
     #[serde(serialize_with = "provider_json")]
@@ -133,7 +123,6 @@ pub(in crate::api) struct BookSeries {
     books: Vec<ShelfBook>,
 }
 
-/// `DisplayBookDetail`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(in crate::api) struct BookDetail {
@@ -146,16 +135,12 @@ pub(in crate::api) struct BookDetail {
     pub(in crate::api) series: Option<BookSeries>,
 }
 
-/// What the catalogue knows of a book (`catalogFacts`): its row and, for a series of several, each book of the series
-/// the reader may see, in the series' order, as rows and as shelf books.
 pub(super) struct Facts {
     pub(super) book: Book,
     pub(super) rows: Vec<Book>,
     pub(super) shelf: Vec<ShelfBook>,
 }
 
-/// `catalogFacts`: `None` for a book the catalogue doesn't list. The series' books need the reader's library
-/// (`readerView`), asked of Kavita only for a series of several.
 pub(super) async fn facts(api: &Arc<Api>, reader: &Reader, id: &str) -> Result<Option<Facts>, Stop> {
     let (c, b) = (reader.connection.clone(), id.to_owned());
     let listed = api
@@ -201,7 +186,6 @@ pub(super) async fn facts(api: &Arc<Api>, reader: &Reader, id: &str) -> Result<O
     Ok(Some(Facts { book, rows, shelf }))
 }
 
-/// `aboutOf(CatalogBook)`.
 fn about_of_book(book: &Book) -> About {
     About {
         summary: book.summary.clone(),
@@ -215,7 +199,6 @@ fn about_of_book(book: &Book) -> About {
     }
 }
 
-/// `aboutOf(SeriesMetadata)`: `None` when the library says nothing of use.
 fn about_of_series(meta: &wordperch_library_protocol::SeriesMetadata) -> Option<About> {
     let summary = meta
         .summary
@@ -251,8 +234,6 @@ fn about_of_series(meta: &wordperch_library_protocol::SeriesMetadata) -> Option<
     })
 }
 
-/// What `withBook`'s action gives the page: the title, the library's label, whether the reader may read the book,
-/// and what the library says about it.
 struct Opened {
     title: String,
     label: String,
@@ -260,9 +241,6 @@ struct Opened {
     about: Option<About>,
 }
 
-/// `withBook` with the page's action: a book the catalogue hasn't read yet is described by its series' metadata,
-/// asked of Kavita, as a nicety. A borrowed book is asked with the lender's account, which also says whether it may
-/// be read.
 async fn opened(api: &Arc<Api>, reader: &Reader, id: &str, facts: Option<&Facts>) -> Result<Opened, Stop> {
     let (own, loan) = book_copy(api, reader, id).await?;
     let meta = match facts {
@@ -285,7 +263,6 @@ async fn opened(api: &Arc<Api>, reader: &Reader, id: &str, facts: Option<&Facts>
     })
 }
 
-/// `bookDetail`: the book's page, for a TV (`display`, whose covers are its own) or the reader.
 pub(in crate::api) async fn book_detail(
     api: &Arc<Api>,
     reader: &Reader,
@@ -298,7 +275,6 @@ pub(in crate::api) async fn book_detail(
     let prepared = api
         .db(move |store| store.read(|db| Ok(states::summaries(db, &p, std::slice::from_ref(&b))?.contains_key(&b))))
         .await?;
-    // Chapters, lengths and the book's own author come from the prepared copy. A failure leaves it as it was.
     if !prepared && opened.can_read {
         let _ = prepare::prepare(api, reader, id, true).await;
     }
@@ -328,7 +304,6 @@ pub(in crate::api) async fn book_detail(
     Ok(detail)
 }
 
-/// The page once the reader is still signed in, on one transaction.
 fn page(
     tx: &Connection,
     reader: &Reader,
@@ -339,12 +314,10 @@ fn page(
     let p = reader.grant.id.as_str();
     let summary = states::summaries(tx, p, &[id.to_owned()])?.remove(id);
     let mut book = cinema_book(id, &opened.title, &opened.label, summary.as_ref(), cover);
-    // Kavita's writer list is the book's own; the EPUB's creator is the fallback.
     if let Some(writer) = opened.about.as_ref().and_then(|a| a.writers.first()) {
         book.author = Some(writer.clone());
     }
     kavita_progress(tx, reader, id, summary.as_ref(), &mut book)?;
-    // A borrowed book says whose it is and until when (#100).
     if let Some(loan) = loans::open(tx, p, id, now())? {
         book.loan = Some(Borrowed {
             lender: loans::reader_name(tx, &loan.lender)?,
@@ -358,8 +331,6 @@ fn page(
     Ok(detail)
 }
 
-/// A book read only in Kavita's own reader shows that place, as Home does, so its page offers "Resume". So does one
-/// read more recently there than here.
 fn kavita_progress(
     tx: &Connection,
     reader: &Reader,
@@ -397,7 +368,6 @@ fn kavita_progress(
     Ok(())
 }
 
-/// `cinemaBook`: a book with its reading position when there is one.
 fn cinema_book(id: &str, title: &str, library: &str, summary: Option<&Summary>, cover: String) -> CinemaBook {
     let position = summary.map(|s| s.position);
     CinemaBook {
@@ -420,7 +390,6 @@ fn cinema_book(id: &str, title: &str, library: &str, summary: Option<&Summary>, 
     }
 }
 
-/// `enrichmentCategory`.
 fn category(key: &str) -> &'static str {
     let key = key.to_lowercase();
     if key.contains("recap") || key.contains("summary") {
@@ -434,7 +403,6 @@ fn category(key: &str) -> &'static str {
     }
 }
 
-/// `fieldKey.replace('_', ' ').replaceFirstChar { it.uppercase() }`.
 fn field_title(key: &str) -> String {
     let spaced = key.replace('_', " ");
     let mut chars = spaced.chars();
@@ -443,7 +411,6 @@ fn field_title(key: &str) -> String {
         .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
 
-/// `loadBookDetail`: the book's sections, enrichments and notes, from its edition when it has one.
 fn load_book_detail(
     db: &Connection,
     principal: &str,
@@ -489,7 +456,6 @@ fn load_book_detail(
     })
 }
 
-/// Each section with its chapter number, reading time, notes, words and whether the reader completed it.
 fn sections(
     db: &Connection,
     principal: &str,
@@ -502,7 +468,6 @@ fn sections(
             "SELECT href, COUNT(*) FROM saved_study_note WHERE principal_id = ? AND edition_id = ? GROUP BY href",
             edition,
         ),
-        // The reader's own highlights and notes count in their chapter too.
         (
             "SELECT href, COUNT(*) FROM reader_note WHERE principal_id = ? AND book_id = ? GROUP BY href",
             book,
@@ -545,7 +510,6 @@ fn sections(
     Ok(out)
 }
 
-/// The reader's saved study notes in the edition, newest first, at most 24.
 fn study_notes(
     db: &Connection,
     principal: &str,
@@ -594,7 +558,6 @@ fn study_notes(
         .collect())
 }
 
-/// `readerNoteCard`: one of the reader's highlights and notes.
 fn note_card(note: &Note, title: &str) -> CinemaNote {
     let chapter = note.chapter.map(|c| format!("Chapter {c}"));
     CinemaNote {

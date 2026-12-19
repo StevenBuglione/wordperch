@@ -1,6 +1,5 @@
 import '../api.dart';
 
-/// Push subscription and local scheduling stay on the reader's own device.
 abstract interface class AlertDevice {
   String get form;
   String get name;

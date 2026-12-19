@@ -1,6 +1,3 @@
-//! A provider that sends nothing anywhere: it plays a script onto the call's task and receipt, for tests of the gate
-//! and of whatever runs calls through it. No account, network or agent program is involved.
-
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Mutex, PoisonError};
@@ -11,43 +8,30 @@ use wordperch_accounts::{Error, Result};
 use super::{Outcome, Provider, Receipt, Reply, Request};
 use crate::tasks::model::ToolCall;
 
-/// One thing the script does while it "answers".
 #[derive(Debug, Clone)]
 pub enum Beat {
-    /// Words of the answer.
     Text(String),
-    /// Thinking, raw or a summary.
     Reasoning { text: String, summary: bool },
-    /// A tool call, in whatever state.
     Tool(ToolCall),
-    /// The provider's own id for the request.
     Reference(String),
-    /// A pause, so a test can stop the call part-way.
     Wait(Duration),
 }
 
-/// How the script ends.
 #[derive(Debug, Clone)]
 pub enum Ending {
-    /// Answers with the text it streamed, reporting `usage`'s outcome.
     Answer(Outcome),
-    /// Fails with `reason`, settling the receipt with `outcome` first.
     Fail { reason: &'static str, outcome: Outcome },
 }
 
-/// A scripted provider.
 #[derive(Debug)]
 pub struct Scripted {
-    /// Whether it reaches the point of sending; a script that refuses before it never calls [`Receipt::sending`].
     pub sends: bool,
     pub beats: Vec<Beat>,
     pub ending: Ending,
-    /// The requests it was asked to run, in order.
     pub asked: Mutex<Vec<Request>>,
 }
 
 impl Scripted {
-    /// A provider that sends, streams `text` and answers with it.
     pub fn answering(text: &str) -> Self {
         Self {
             sends: true,
@@ -57,7 +41,6 @@ impl Scripted {
         }
     }
 
-    /// A provider that ends with `reason` after `beats`.
     pub fn failing(beats: Vec<Beat>, reason: &'static str, outcome: Outcome) -> Self {
         Self {
             sends: true,

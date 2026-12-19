@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../../data/personal.dart';
 
 typedef Summary = ({String label, int slot, String? preferred});

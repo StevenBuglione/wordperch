@@ -1,6 +1,3 @@
-//! The SDK's view trees against the recorded vectors (`tests/fixtures/plugins/views.json`): every tree reads and
-//! writes back byte for byte as the server sends it, and `problems()` finds exactly what the vectors list.
-
 use serde_json::Value;
 use wordperch_plugin::{ChoiceOption, ViewNode, view_limits};
 

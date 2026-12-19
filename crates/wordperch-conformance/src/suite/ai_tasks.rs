@@ -1,11 +1,3 @@
-//! The reader's AI tasks and saved conversations (#268, M8 slice 7a): the task list, one task, its stream and Stop;
-//! conversations listed, made, read, changed, stopped and deleted; the chat's model menu and its favourites; each for
-//! the reader and their paired TV.
-//!
-//! `tests/integration/serve.py` seeds finished work only (`ai_rows`, `ai_task_rows`), so no server runs a model and
-//! the start-up sweep changes nothing. No account of the reader's is set up: every conversation's model resolves to
-//! none, and the menu lists no account.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::json;
@@ -70,7 +62,6 @@ fn tasks(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     for path in [base.to_owned(), format!("{base}/events"), format!("{base}/{}", ai(21))] {
         signed_out(cx, &Method::GET, &path, None)?;
-        // A request that takes only NDJSON gets no JSON, refusal or reply.
         cx.client
             .send(Method::GET, As::Nobody, &path, None, &[NDJSON])?
             .expect(406)?;
@@ -89,7 +80,6 @@ fn tasks(cx: &Context<'_>) -> anyhow::Result<()> {
         "the stream opens with a snapshot: {:?}",
         stream.body
     );
-    // Stop on a task that already ended changes nothing; another's background task isn't the reader's.
     let stop = |id: &str| format!("{base}/{id}/cancel");
     cx.client.post(cx.reader(), &stop(&ai(21)), &json!({}))?.expect(200)?;
     cx.client
@@ -245,8 +235,6 @@ fn models(cx: &Context<'_>) -> anyhow::Result<()> {
         echoed.body
     );
     cx.client.get(cx.reader(), menu)?.expect(200)?;
-    // Checked in a fixed order: too many or twice, then each in turn, an account not offered refused as a
-    // conversation's choice would be.
     for (bad, code) in [
         (
             json!({"favorites": [{"account": "account:claude"}, {"account": "account:claude"}]}),
@@ -298,7 +286,6 @@ fn on_tv(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         cx.client.get(As::Cookie(&tv), &path)?.expect(200)?;
         signed_out(cx, &Method::GET, &path, None)?;
-        // A reader's cookie is not a TV's.
         refused(&cx.client.get(cx.reader(), &path)?, 401, "sign_in_required")?;
     }
     cx.client

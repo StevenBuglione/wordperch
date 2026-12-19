@@ -1,11 +1,3 @@
-//! What every agent program on this server runs on (#170, #175, #176, #177): one rootless engine with readers' volumes
-//! named by the key in the state folder, the volume helper that ships with the server, the images the update schedule
-//! verified and each program's egress proxy. [`AgentHost::runtime`] is `None` when no rootless engine is ready; every
-//! program is then refused with [`NO_ENGINE`]. Nothing ever falls back to a host process.
-//!
-//! The image plans (each program's source, layout and smoke test) come from the providers (S6); until a provider
-//! supplies one, its plan waits with the reason the owner is shown.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
@@ -30,18 +22,13 @@ pub const CODEX_WAITING: &str =
     "Place OpenAI's Codex 0.177.4 archive on your server and set WORDPERCH_CODEX_ARCHIVE to it";
 pub const OPENCODE_WAITING: &str =
     "Place OpenCode's 2.5.1 archive on your server and set WORDPERCH_OPENCODE_ARCHIVE to it";
-/// Why a managed program's vendor download waits.
 pub const VENDOR_WAITING: &str = "Automatic downloads of this program aren't turned on yet";
-/// Why a program whose files the owner placed still waits in this build: its layout and qualification are S6's.
 pub const NOT_PORTED: &str = "This server can't build this program's image yet";
 
 pub type Env = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
-/// A provider's egress proxy address, started when first asked for.
 pub type ProxyFn = Arc<dyn Fn(String) -> crate::supervisor::BoxFuture<Result<String, Error>> + Send + Sync>;
-/// The plans for one runtime: each program's recipe, source, layout and smoke test.
 pub type PlanSource = Arc<dyn Fn(&AgentRuntime, &Env, &Hosting) -> Vec<HarnessPlan> + Send + Sync>;
 
-/// What a program's smoke test may use besides the runtime: the volume helper image and each provider's egress proxy.
 #[derive(Clone)]
 pub struct Hosting {
     pub prepare: ImageFn,
@@ -55,7 +42,6 @@ impl std::fmt::Debug for Hosting {
 }
 
 impl Hosting {
-    /// Nothing available: every step is refused with [`NO_ENGINE`].
     pub fn none() -> Self {
         Self {
             prepare: Arc::new(|| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
@@ -64,7 +50,6 @@ impl Hosting {
     }
 }
 
-/// The update schedule the operator chose, `WORDPERCH_AGENT_UPDATES=daily|manual`. Anything else is refused.
 pub fn schedule(value: Option<&str>) -> Result<&'static str, String> {
     match value.map_or("", str::trim) {
         "" | "daily" => Ok("daily"),
@@ -73,7 +58,6 @@ pub fn schedule(value: Option<&str>) -> Result<&'static str, String> {
     }
 }
 
-/// The built-in plans as they stand without the providers' layouts: each waits with its reason.
 pub fn waiting_plans(env: &Env, _hosting: &Hosting) -> Vec<HarnessPlan> {
     let set = |name: &str| env(name).is_some_and(|v| !v.trim().is_empty());
     let mut plans = Vec::new();
@@ -93,7 +77,6 @@ pub fn waiting_plans(env: &Env, _hosting: &Hosting) -> Vec<HarnessPlan> {
     plans
 }
 
-/// Builds an image once, the first time it is needed; a failure is retried at the next use.
 pub fn lazy_image<F, Fut>(build: F) -> ImageFn
 where
     F: Fn() -> Fut + Send + Sync + 'static,
@@ -115,7 +98,6 @@ where
     })
 }
 
-/// The agent images and their update schedule. `None` has no engine or no recipes.
 pub enum Images {
     None {
         schedule: &'static str,
@@ -135,8 +117,6 @@ impl std::fmt::Debug for Images {
 }
 
 impl Images {
-    /// Updated only when asked, with the ledger in `state` and `plans` for the images (as with
-    /// `WORDPERCH_AGENT_UPDATES=manual`, which is how `wordperch agents check` makes them).
     pub fn manual(runtime: AgentRuntime, state: &Path, plans: PlanSource, env: Env, hosting: Hosting) -> Self {
         managed(runtime, state, plans, env, "manual", hosting, Arc::new(SystemTime::now))
     }
@@ -154,7 +134,6 @@ impl Images {
         }
     }
 
-    /// The owner's manual update: queued, so the request returns at once. False when no recipe has that id.
     pub fn request(&self, program: &str) -> bool {
         match self {
             Self::None { .. } => false,
@@ -175,7 +154,6 @@ impl Images {
         }
     }
 
-    /// The owner's rollback: `Ok(None)` when no recipe has that id, a refusal when there is nothing to go back to.
     pub async fn rollback(&self, program: &str) -> Result<Option<String>, Error> {
         match self {
             Self::None { .. } => Ok(None),
@@ -188,7 +166,6 @@ impl Images {
         }
     }
 
-    /// What `program`'s current image was built from, checked just before use.
     pub async fn verified(&self, program: &str) -> Result<ImageFacts, Error> {
         let Self::Managed { images, .. } = self else {
             return Err(Error::refused(NO_ENGINE));
@@ -208,7 +185,6 @@ impl Images {
     }
 }
 
-/// The server's egress proxies.
 pub enum Egress {
     None,
     Supervised {
@@ -224,7 +200,6 @@ impl std::fmt::Debug for Egress {
 }
 
 impl Egress {
-    /// The proxies for `plans`' providers on `runtime`, from `image`, health-checked every 30 seconds.
     pub fn supervised(runtime: AgentRuntime, plans: EgressPlans, image: ImageFn, clock: Clock) -> Self {
         let policy_plans = plans.clone();
         let supervisor = Arc::new(EgressSupervisor::new(
@@ -237,14 +212,12 @@ impl Egress {
         Self::Supervised { supervisor, plans }
     }
 
-    /// Stops the health checks and every proxy.
     pub async fn close(&self) {
         if let Self::Supervised { supervisor, .. } = self {
             supervisor.close().await;
         }
     }
 
-    /// The proxy address for `provider`'s agents.
     pub async fn url(&self, provider: &str) -> Result<String, Error> {
         match self {
             Self::None => Err(Error::refused(discovery::NONE)),
@@ -252,7 +225,6 @@ impl Egress {
         }
     }
 
-    /// The proxy addresses as a function, for programs' smoke tests.
     pub fn proxy(&self) -> ProxyFn {
         match self {
             Self::None => Arc::new(|_| Box::pin(async { Err(Error::refused(discovery::NONE)) })),
@@ -266,7 +238,6 @@ impl Egress {
         }
     }
 
-    /// Each provider's proxy, with its label, for the owner.
     pub async fn states(&self) -> Vec<(String, EgressState)> {
         match self {
             Self::None => Vec::new(),
@@ -280,14 +251,12 @@ impl Egress {
     }
 }
 
-/// The agent host: the runtime (when a rootless engine is ready), images, proxies, runs and the owner's probe.
 pub struct AgentHost {
     pub runtime: Option<AgentRuntime>,
     pub images: Images,
     pub egress: Egress,
     pub runs: Arc<AgentRuns>,
     pub probe: Probe,
-    /// The volume helper image, built once when a program first needs it.
     pub prepare: ImageFn,
 }
 
@@ -304,22 +273,14 @@ fn random_key() -> Vec<u8> {
 }
 
 impl AgentHost {
-    /// The server's own: the rootless engine at its standard place (`env` is read only to find this user's
-    /// folders), the key and ledger in `state`, and `plans` for the images. Call inside a Tokio runtime: the update
-    /// schedule and the proxies' health checks start here. A mistyped setting stops it here.
     pub async fn system(env: Env, state: &Path, plans: PlanSource) -> Result<Self, String> {
         Self::open(env, state, plans, false).await
     }
 
-    /// As [`AgentHost::system`], but first removes every container an earlier start left on the engine
-    /// ([`AgentRuntime::sweep`]), before any update or proxy starts. Only for the server's own start (S9). With no
-    /// rootless engine it does nothing; a sweep that fails is logged and the host starts anyway.
     pub async fn system_swept(env: Env, state: &Path, plans: PlanSource) -> Result<Self, String> {
         Self::open(env, state, plans, true).await
     }
 
-    /// The host with no runtime, images or proxies, reporting `schedule`:
-    /// what the owner sees when the server's own host can't be built. The owner's probe still looks for an engine.
     pub fn unavailable(env: Env, schedule: &'static str) -> Self {
         Self {
             runtime: None,
@@ -350,7 +311,6 @@ impl AgentHost {
                 Err(error) => tracing::warn!(error = error.message(), "the container sweep failed"),
             }
         }
-        // Only smoke-test volumes and the proxy are named with these keys; readers' volumes use the server's own.
         let images_runtime = AgentRuntime::new(status.clone(), &random_key()).map_err(|e| e.0)?;
         let egress_runtime = AgentRuntime::new(status, &random_key()).map_err(|e| e.0)?;
         let image = bundled_egress_image(&egress_runtime);
@@ -376,7 +336,6 @@ impl AgentHost {
         })
     }
 
-    /// The owner's view of the runtime (`GET /api/v2/admin/agent-runtime`).
     pub async fn view(&self) -> t::AgentRuntimeStatus {
         let report = self.probe.report().await;
         let engine = report.engine.is_some();
@@ -433,7 +392,6 @@ fn managed(
     }
 }
 
-/// The proxy image built from the helper that ships with the server, once, when a proxy first needs it.
 pub fn bundled_egress_image(runtime: &AgentRuntime) -> ImageFn {
     let helper = runtime.clone();
     lazy_image(move || {
@@ -442,7 +400,6 @@ pub fn bundled_egress_image(runtime: &AgentRuntime) -> ImageFn {
     })
 }
 
-/// The volume helper image built from the helper that ships with the server, once, when a program first needs it.
 pub fn bundled_prepare_image(runtime: &AgentRuntime) -> ImageFn {
     let helper = runtime.clone();
     lazy_image(move || {

@@ -1,28 +1,3 @@
-//! XML as the JDK's Xerces reads it (`DocumentBuilderFactory`, namespace-aware, secure
-//! processing on, DOCTYPE refused): the EPUB container and package files now, FB2 next.
-//!
-//! The bytes are decoded as `XMLEntityManager` and `XMLEntityScanner` decode them, then parsed by roxmltree:
-//! - a byte order mark or the first four bytes pick the reader for the declaration (UTF-8, UTF-16 or UCS-4); the
-//!   declared encoding picks the reader for everything after `?>`, unless it is exactly the one detected, or the
-//!   document is UTF-16 and says `UTF-16`;
-//! - UTF-8 is Xerces's own strict reader; US-ASCII and its aliases refuse any byte from 0x80 up; every single-byte
-//!   charset Xerces names ([`charsets`]: ISO-8859-x, windows-125x, KOI8-R, the IBM PC and EBCDIC code pages) is
-//!   Java's table, U+FFFD where it has no character; EBCDIC is recognised from its first four bytes; a declared
-//!   `UTF-16`, `UTF-16BE` or `UTF-16LE` after an 8-bit declaration is Java's decoder, which reads a byte order
-//!   mark and replaces broken surrogates with U+FFFD;
-//! - the multi-byte Java charsets Xerces names (`Shift_JIS`, `windows-31j`, EUC-JP, EUC-KR, GB2312, GBK, GB18030,
-//!   Big5, ISO-2022-JP, -KR and -CN, JIS X 0208 and 0212) are Java's decoders ([`multibyte`]);
-//! - a name Xerces's map lacks goes to Java as it is (the JDK's Xerces allows Java encoding names): any name or
-//!   alias of a Java charset ([`java_names`]) reads the document in it, UTF-8 and US-ASCII included, with Java's
-//!   replacements. The Java charsets with no decoder here are refused ([`XmlError::Encoding`]) where the JDK reads
-//!   them: Big5-HKSCS, EUC-TW, ISO-2022-JP-2 and the other `x-` multi-byte charsets, the IBM double-byte code
-//!   pages, UTF-32 and CESU-8;
-//! - XML 1.1 documents have NEL and U+2028 as line ends, refuse the restricted control characters written out and
-//!   accept them as character references;
-//! - XML 1.0 names follow the fourth edition's character tables ([`names`]), as Xerces's do;
-//! - names longer than 1000 characters and elements with more than 10 000 attributes are refused, as secure
-//!   processing refuses them, and so is a processing instruction named `xml` in any case.
-
 use roxmltree::{Document, Node, ParsingOptions};
 
 mod charsets;
@@ -30,7 +5,6 @@ mod java_names;
 mod multibyte;
 mod names;
 
-/// Why Xerces would not read a document (a `SAXException` or an `IOException`).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum XmlError {
     #[error("malformed {0} input")]
@@ -43,42 +17,27 @@ pub enum XmlError {
     Parse(String),
 }
 
-/// How the bytes after the declaration (or the whole document) are read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Reader {
-    /// Xerces's `UTF8Reader`.
     Utf8,
-    /// Xerces's `UTF16Reader`: an unpaired surrogate is an error.
     Utf16 { big_endian: bool },
-    /// Java's `UTF-16` decoders: broken surrogates replaced, and, unless the charset fixes the order
-    /// (`UTF-16BE`, `UTF-16LE`), a byte order mark read.
     JavaUtf16 { big_endian: bool, bom: bool },
-    /// Java's `UTF-8` decoder (a Java name such as `UTF8`), bad sequences replaced.
     JavaUtf8,
-    /// Java's `US-ASCII` decoder (a Java name such as `ascii7`): U+FFFD for each byte from 0x80 up.
     JavaAscii,
-    /// A multi-byte Java charset.
     Multi(multibyte::Charset),
-    /// Xerces's `UCSReader` for UCS-4: each four bytes truncated to one UTF-16 unit.
     Ucs4 { big_endian: bool },
-    /// Xerces's `ASCIIReader`: any byte from 0x80 up is an error.
     Ascii,
-    /// A single-byte Java charset.
     Single(&'static charsets::Table),
 }
 
-/// A parsed document, and whether XML 1.1 control characters stand in for themselves as private-use characters.
 #[derive(Debug)]
 pub struct Xml<'a, 'input> {
     pub document: &'a Document<'input>,
     stand_ins: bool,
 }
 
-/// Where XML 1.1 character references to C0 controls (which roxmltree refuses) are parked: U+10FF00 plus the
-/// control's code.
 const STAND_IN: u32 = 0x10_FF00;
 
-/// Parses `bytes` and hands the document to `read`.
 pub fn with_document<T>(bytes: &[u8], read: impl FnOnce(&Xml<'_, '_>) -> T) -> Result<T, XmlError> {
     let (text, version) = decode(bytes)?;
     let (text, stand_ins) = if version.as_deref() == Some("1.1") {
@@ -98,9 +57,6 @@ pub fn with_document<T>(bytes: &[u8], read: impl FnOnce(&Xml<'_, '_>) -> T) -> R
     }))
 }
 
-/// Parses `bytes` as Xerces does with namespaces off (`ComicInfo.xml`): a prefix no one declares is only part of a
-/// name, so it is declared here, on the document element, for roxmltree. A colon Xerces would take in other places
-/// (`a:b:c`, `xmlns:p=""`) is still refused.
 pub fn with_document_without_namespaces<T>(bytes: &[u8], read: impl FnOnce(&Xml<'_, '_>) -> T) -> Result<T, XmlError> {
     let (text, version) = decode(bytes)?;
     let xml11_document = version.as_deref() == Some("1.1");
@@ -117,7 +73,6 @@ pub fn with_document_without_namespaces<T>(bytes: &[u8], read: impl FnOnce(&Xml<
     Err(XmlError::Parse("too many undeclared prefixes".into()))
 }
 
-/// One parse: the answer, or the prefix no one declared.
 fn attempt<T, F: FnOnce(&Xml<'_, '_>) -> T>(
     text: &str,
     xml11_document: bool,
@@ -142,7 +97,6 @@ fn attempt<T, F: FnOnce(&Xml<'_, '_>) -> T>(
     }
 }
 
-/// `text` with `prefix` declared on its document element, after the element's name.
 fn declare(text: &str, prefix: &str) -> Option<String> {
     let mut at = 0;
     let start = loop {
@@ -167,8 +121,6 @@ fn declare(text: &str, prefix: &str) -> Option<String> {
 }
 
 impl<'a, 'input> Xml<'a, 'input> {
-    /// `getElementsByTagName(name)` on the document element with namespaces off: its descendants whose name, as
-    /// written with any prefix, is `name`.
     pub fn elements_by_tag_name(&self, name: &'a str) -> impl Iterator<Item = Node<'a, 'input>> {
         let input = self.document.input_text();
         self.document
@@ -178,7 +130,6 @@ impl<'a, 'input> Xml<'a, 'input> {
             .filter(move |n| n.is_element() && qualified_name(input, *n) == name)
     }
 
-    /// `getElementsByTagNameNS(namespace, local)` on the document element: its descendants, in document order.
     pub fn elements_by_tag_name_ns(
         &self,
         namespace: &'a str,
@@ -189,7 +140,6 @@ impl<'a, 'input> Xml<'a, 'input> {
         })
     }
 
-    /// `Element.getAttribute(name)`: an attribute without a namespace, or the empty string.
     pub fn attribute(&self, node: Node<'_, '_>, name: &str) -> String {
         let value = node
             .attributes()
@@ -198,7 +148,6 @@ impl<'a, 'input> Xml<'a, 'input> {
         self.restore(value)
     }
 
-    /// `Node.getTextContent()`: every text and CDATA node under `node`, in order.
     pub fn text_content(&self, node: Node<'_, '_>) -> String {
         let text: String = node
             .descendants()
@@ -208,13 +157,10 @@ impl<'a, 'input> Xml<'a, 'input> {
         self.restore(&text)
     }
 
-    /// `Node.getNodeValue()` of a text or CDATA node.
     pub fn text(&self, node: Node<'_, '_>) -> String {
         self.restore(node.text().unwrap_or_default())
     }
 
-    /// An element's attributes as Xerces's `NamedNodeMap` lists them, namespace declarations included: sorted by
-    /// qualified name, as `(qualified name, local name, value)`.
     pub fn dom_attributes(&self, node: Node<'_, '_>) -> Vec<(String, String, String)> {
         let input = self.document.input_text();
         let mut all: Vec<(String, String, String)> = node
@@ -253,8 +199,6 @@ impl<'a, 'input> Xml<'a, 'input> {
     }
 }
 
-/// The namespace declarations (`xmlns` and `xmlns:p`) written in the start tag `tag` begins with, which roxmltree
-/// keeps apart from the attributes. The tag is well formed: roxmltree has parsed it.
 fn declarations(tag: &str) -> Vec<&str> {
     let is_space = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
     let mut found = Vec::new();
@@ -282,7 +226,6 @@ fn declarations(tag: &str) -> Vec<&str> {
     }
 }
 
-/// An element's name as written: the text after its `<` up to a space, `/` or `>`.
 fn qualified_name<'i>(input: &'i str, node: Node<'_, '_>) -> &'i str {
     let tag = &input[node.range().start + 1..];
     &tag[..tag
@@ -290,7 +233,6 @@ fn qualified_name<'i>(input: &'i str, node: Node<'_, '_>) -> &'i str {
         .unwrap_or(tag.len())]
 }
 
-/// What Xerces refuses that roxmltree takes: over-long names, too many attributes, `<?XML ...?>`.
 fn check(document: &Document<'_>, xml11: bool) -> Result<(), XmlError> {
     const MAX_NAME: usize = 1000;
     const MAX_ATTRIBUTES: usize = 10_000;
@@ -315,8 +257,6 @@ fn check(document: &Document<'_>, xml11: bool) -> Result<(), XmlError> {
     Ok(())
 }
 
-/// Whether the names `node` carries are XML 1.0 names to Xerces: its own, its attributes' and the prefixes in
-/// scope (each declared by an attribute somewhere above).
 fn fourth_edition_names(node: Node<'_, '_>) -> bool {
     if let Some(pi) = node.pi() {
         return names::is_name(pi.target);
@@ -329,9 +269,6 @@ fn fourth_edition_names(node: Node<'_, '_>) -> bool {
         && node.namespaces().all(|ns| ns.name().is_none_or(names::is_name))
 }
 
-/// XML 1.1: line ends (`#xD #x85`, `#x85`, `#x2028`) as line feeds, restricted characters written out refused, and
-/// character references to C0 controls parked as stand-ins. Without room for stand-ins the references stay, and
-/// roxmltree refuses them.
 fn xml11(text: &str) -> Result<(String, bool), XmlError> {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
@@ -355,8 +292,6 @@ fn xml11(text: &str) -> Result<(String, bool), XmlError> {
     Ok((park_control_references(&out), true))
 }
 
-/// `&#N;` and `&#xN;` naming U+0001 to U+001F (except tab, line feed and carriage return) as stand-ins. Outside
-/// markup a reference is only ever text or an attribute value, so every match is one.
 fn park_control_references(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -384,8 +319,6 @@ fn park_control_references(text: &str) -> String {
     out
 }
 
-/// The document as text, and the version its declaration gives. The declaration itself becomes one space, so
-/// roxmltree refuses a second one as Xerces does.
 fn decode(bytes: &[u8]) -> Result<(String, Option<String>), XmlError> {
     let (first, skip, detected) = detect(bytes)?;
     let body = &bytes[skip..];
@@ -402,8 +335,6 @@ fn decode(bytes: &[u8]) -> Result<(String, Option<String>), XmlError> {
     Ok((text, Some(fields.version)))
 }
 
-/// `getEncodingInfo`: the reader the first bytes call for, how many bytes of byte order mark to skip, and the
-/// encoding name Xerces records for the entity.
 fn detect(bytes: &[u8]) -> Result<(Reader, usize, &'static str), XmlError> {
     let utf16 = |big_endian| Reader::Utf16 { big_endian };
     let ucs4 = |big_endian| Reader::Ucs4 { big_endian };
@@ -428,7 +359,6 @@ fn detect(bytes: &[u8]) -> Result<(Reader, usize, &'static str), XmlError> {
     })
 }
 
-/// `XMLEntityScanner.setEncoding` and its `createReader`: the reader for what follows the declaration.
 fn switch(current: Reader, detected: &str, declared: &str) -> Result<Reader, XmlError> {
     let upper = declared.to_ascii_uppercase();
     let unsupported = || Err(XmlError::Encoding(declared.to_owned()));
@@ -436,7 +366,6 @@ fn switch(current: Reader, detected: &str, declared: &str) -> Result<Reader, Xml
         return Ok(current);
     }
     if matches!(current, Reader::Utf16 { .. }) && (upper == "UTF-16" || upper == "ISO-10646-UCS-2") {
-        // A UCS-2 reader in the same byte order reads the same units.
         return Ok(current);
     }
     match upper.as_str() {
@@ -454,7 +383,6 @@ fn switch(current: Reader, detected: &str, declared: &str) -> Result<Reader, Xml
     Ok(match upper.as_str() {
         "ISO-IR-6" | "ANSI_X3.4-1968" | "ANSI_X3.4-1986" | "ASCII" | "CSASCII" | "ISO646-US" | "US" | "IBM367"
         | "CP367" | "IBM-367" => Reader::Ascii,
-        // `UTF-16`, `UnicodeBig` and `UnicodeLittle`.
         "UTF-16" | "UTF-16BE" => Reader::JavaUtf16 {
             big_endian: true,
             bom: true,
@@ -465,7 +393,6 @@ fn switch(current: Reader, detected: &str, declared: &str) -> Result<Reader, Xml
         },
         name => match charsets::single_byte(name) {
             Some(table) => Reader::Single(table),
-            // A multi-byte charset Xerces names, or, past its map, the name as the document gives it.
             None => match java_reader(xerces_multi_byte(name).unwrap_or(declared)) {
                 Some(reader) => reader,
                 None => return unsupported(),
@@ -474,7 +401,6 @@ fn switch(current: Reader, detected: &str, declared: &str) -> Result<Reader, Xml
     })
 }
 
-/// The Java name `EncodingMap` gives a multi-byte IANA name (upper-cased).
 fn xerces_multi_byte(name: &str) -> Option<&'static str> {
     Some(match name {
         "BIG5" | "CSBIG5" => "Big5",
@@ -493,13 +419,11 @@ fn xerces_multi_byte(name: &str) -> Option<&'static str> {
         "GBK" | "CP936" | "MS936" | "WINDOWS-936" => "GBK",
         "SHIFT_JIS" | "CSSHIFTJIS" | "MS_KANJI" => "SJIS",
         "WINDOWS-31J" | "CSWINDOWS31J" => "MS932",
-        // Java has no `CP924`.
         "IBM00924" | "CP00924" | "CCSID00924" | "EBCDIC-LATIN9--EURO" | "IBM-924" => "CP924",
         _ => return None,
     })
 }
 
-/// The reader for what `Charset.forName(name)` finds, when it is a charset decoded here.
 fn java_reader(name: &str) -> Option<Reader> {
     let canonical = java_names::canonical(&name.to_ascii_uppercase())?;
     Some(match canonical {
@@ -531,8 +455,6 @@ fn java_reader(name: &str) -> Option<Reader> {
     })
 }
 
-/// `bytes` decoded by the Java charset of this name or alias, as an `InputStreamReader` decodes them; `None` for a
-/// charset not decoded here.
 pub fn java_decode(name: &str, bytes: &[u8]) -> Option<String> {
     Some(match java_reader(name)? {
         Reader::Multi(charset) => multibyte::decode(charset, bytes),
@@ -540,12 +462,10 @@ pub fn java_decode(name: &str, bytes: &[u8]) -> Option<String> {
     })
 }
 
-/// The canonical name of the Java charset a name or alias stands for, whether or not it is decoded here.
 pub fn java_charset(name: &str) -> Option<&'static str> {
     java_names::canonical(&name.to_ascii_uppercase())
 }
 
-/// The XML declaration, read with the first reader, and how many bytes it takes; `None` without one.
 fn read_declaration(body: &[u8], reader: Reader) -> Result<Option<(String, usize)>, XmlError> {
     let width = match reader {
         Reader::Utf16 { .. } => 2,
@@ -564,7 +484,6 @@ fn read_declaration(body: &[u8], reader: Reader) -> Result<Option<(String, usize
         })
     };
     let starts = "<?xml".chars().enumerate().all(|(i, c)| unit(i) == Some(u32::from(c)));
-    // `<?xml` then a space: anything else is a processing instruction, or broken.
     if !starts || !matches!(unit(5), Some(0x20 | 0x9 | 0xA | 0xD)) {
         return Ok(None);
     }
@@ -579,7 +498,6 @@ fn read_declaration(body: &[u8], reader: Reader) -> Result<Option<(String, usize
     Err(XmlError::Declaration("unterminated"))
 }
 
-/// The pseudo-attributes of an XML declaration, in the order and form `scanXMLDeclOrTextDecl` requires.
 struct Declaration {
     version: String,
     encoding: Option<String>,
@@ -621,7 +539,6 @@ impl Declaration {
         })
     }
 
-    /// `name = 'value'` pairs, each after at least one space.
     fn fields(inner: &str) -> Result<Vec<(&str, &str)>, XmlError> {
         let mut rest = inner;
         let mut fields = Vec::new();
@@ -660,7 +577,6 @@ fn read(reader: Reader, bytes: &[u8]) -> Result<String, XmlError> {
                 return Err(XmlError::Malformed("UTF-16"));
             }
             let units = bytes.as_chunks::<2>().0.iter().map(|b| unit16(b, big_endian));
-            // An unpaired surrogate is an invalid character to Xerces's scanner.
             char::decode_utf16(units)
                 .collect::<Result<String, _>>()
                 .map_err(|_| XmlError::Malformed("UTF-16"))
@@ -674,10 +590,8 @@ fn read(reader: Reader, bytes: &[u8]) -> Result<String, XmlError> {
         Reader::Multi(charset) => Ok(multibyte::decode(charset, bytes)),
         Reader::Ucs4 { big_endian } => {
             if !bytes.len().is_multiple_of(4) {
-                // `UCSReader` pads the last character with NULs, which no document may hold.
                 return Err(XmlError::Malformed("UCS-4"));
             }
-            // The low two bytes, as Java's `(char)` cast keeps them.
             let units = bytes.as_chunks::<4>().0.iter().map(|b| {
                 if big_endian {
                     u16::from_be_bytes([b[2], b[3]])
@@ -700,10 +614,6 @@ fn unit16(b: &[u8], big_endian: bool) -> u16 {
     }
 }
 
-/// Java's `UTF-16` decoders with replacement (`sun.nio.cs.UnicodeDecoder`): for `UTF-16` (`UnicodeBig`) and
-/// `UnicodeLittle` a leading byte order mark decides the order, `UTF-16BE` and `UTF-16LE` keep it; a high surrogate not followed by a low one is replaced together
-/// with what follows it, as one four-byte malformed sequence; a stray low surrogate or a last odd byte is one
-/// U+FFFD.
 fn java_utf16(bytes: &[u8], default_big_endian: bool, bom: bool) -> String {
     let mut big_endian = default_big_endian;
     let mut i = 0;
@@ -742,7 +652,6 @@ fn java_utf16(bytes: &[u8], default_big_endian: bool, bom: bool) -> String {
     String::from_utf16_lossy(&units)
 }
 
-/// Xerces's `UTF8Reader`: no overlong forms, no encoded surrogates, nothing past U+10FFFF.
 fn xerces_utf8(bytes: &[u8]) -> Result<String, XmlError> {
     let bad = || XmlError::Malformed("UTF-8");
     let byte = |at: usize| bytes.get(at).copied().ok_or_else(bad);

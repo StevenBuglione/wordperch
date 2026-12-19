@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../components.dart';
 
-/// The notebook switcher and per-note tabs use the same quiet selection.
 class NoteStrip extends StatelessWidget {
   const NoteStrip(
     this.labels,

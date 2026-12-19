@@ -1,10 +1,3 @@
-//! A reader's Inbox: books new on the server, the admin's answers to feedback, replies held back until the reader
-//! reaches their chapter, loan notes and notes started on a TV, each kind turned off and on again in Notifications,
-//! asked as the reader and as a paired TV.
-//!
-//! Items made here start in a new second each: the Inbox sorts by whole seconds, and two items of one second keep
-//! the order they were found in, so both servers must see the same seconds apart.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -30,7 +23,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The Inbox of `who` through `base` (`/api/v2/me` or the TV's `/api/v2/display/me`).
 fn inbox(cx: &Context<'_>, who: As<'_>, base: &str) -> anyhow::Result<Value> {
     Ok(cx
         .client
@@ -40,7 +32,6 @@ fn inbox(cx: &Context<'_>, who: As<'_>, base: &str) -> anyhow::Result<Value> {
         .clone())
 }
 
-/// The items of one kind.
 fn of_kind<'v>(inbox: &'v Value, kind: &str) -> Vec<&'v Value> {
     inbox["items"]
         .as_array()
@@ -50,7 +41,6 @@ fn of_kind<'v>(inbox: &'v Value, kind: &str) -> Vec<&'v Value> {
         .collect()
 }
 
-/// Turns one kind of news off or back on.
 fn notify(cx: &Context<'_>, who: As<'_>, name: &str, value: &str) -> anyhow::Result<()> {
     send(
         cx,
@@ -63,7 +53,6 @@ fn notify(cx: &Context<'_>, who: As<'_>, name: &str, value: &str) -> anyhow::Res
     Ok(())
 }
 
-/// Nobody, a malformed cookie and a well-formed one that signs nobody in, on the reader's Inbox and the TV's.
 fn signed_out(cx: &Context<'_>) -> anyhow::Result<()> {
     for (base, name) in [(ME, "wordperch-reader"), (TV, "wordperch-display")] {
         for who in [
@@ -82,8 +71,6 @@ fn feedback(cx: &Context<'_>, who: As<'_>, body: &Value) -> anyhow::Result<Strin
     text(sent.json()?, "id")
 }
 
-/// The owner reads one idea and deals with a problem report; a TV starts two notes. Each shows on the reader's
-/// Inbox and the TV's, the answers go when the reader turns the admin's news off, and the seen mark reads them all.
 fn answers_and_drafts(cx: &Context<'_>) -> anyhow::Result<()> {
     signed_out(cx)?;
     pair_tv(cx, cx.reader(), "inbox-tv", "inbox-tv-id")?;
@@ -92,7 +79,6 @@ fn answers_and_drafts(cx: &Context<'_>) -> anyhow::Result<()> {
     let admin = "/api/v2/admin/feedback";
     next_second();
     let idea = feedback(cx, cx.reader(), &json!({"kind": "idea", "body": "A quieter page turn"}))?;
-    // Cut at 120 UTF-16 units, in the middle of the emoji.
     let long = format!("{}\u{1F600} and more", "x".repeat(119));
     let problem = feedback(cx, cx.reader(), &json!({"kind": "problem", "body": long}))?;
     send(
@@ -135,7 +121,6 @@ fn answers_and_drafts(cx: &Context<'_>) -> anyhow::Result<()> {
         of_kind(&quiet, "admin").is_empty() && of_kind(&quiet, "reply").is_empty(),
         "{quiet}"
     );
-    // The loans scenario left the lender a note that the book came back.
     ensure!(
         cx.state.get("other").is_none() || !of_kind(&quiet, "loan").is_empty(),
         "a loan note went with the admin's news: {quiet}"
@@ -158,9 +143,6 @@ fn answers_and_drafts(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The second reader's Archive gained books lately: four on one day are one piece of news. Then the reader lends
-/// them a book they can't otherwise open; the borrower's report about it is answered up to Chapter 1, which waits
-/// until the borrower has read that far here, and goes when the loan ends, while the loan's own note stays.
 fn news_and_loans(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(other) = cx.state.get("other") else {
         return Ok(());
@@ -176,7 +158,6 @@ fn news_and_loans(cx: &Context<'_>) -> anyhow::Result<()> {
         "{quiet}"
     );
     notify(cx, them, "notify.newBooks", "inbox")?;
-    // Mine (not to be confused with the Archive's books, which the lender can't see either).
     ensure!(
         of_kind(&inbox(cx, cx.reader(), ME)?, "book").is_empty(),
         "the Archive's news reached the lender"
@@ -225,8 +206,6 @@ fn news_and_loans(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The reply waits for Chapter 1: first with nothing read, then with the borrower's place saved there but not read,
-/// and opens once they count what is before their place as read.
 fn held(cx: &Context<'_>, them: As<'_>, borrower: &str) -> anyhow::Result<()> {
     let waiting = |words: &str| -> anyhow::Result<()> {
         let read = inbox(cx, them, ME)?;

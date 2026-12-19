@@ -1,8 +1,3 @@
-//! The owner's server-wide choices and which AI providers the environment lists, read the way
-//! `GET`/`PUT /admin/settings` read them.
-//!
-//! Readers' AI routes are not kept in memory: the `ai.*` settings are read on every request.
-
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::Result;
@@ -21,10 +16,8 @@ const CODEX_VOICE: &str = "ai.codex_voice";
 pub const DEFAULT_SERVER_NAME: &str = "Home Library";
 pub const DEFAULT_OFFLINE_CACHE_GB: i64 = 5;
 pub const OFFLINE_CACHE_CHOICES: [i64; 7] = [1, 2, 5, 10, 20, 50, 100];
-/// The free model #17 verified live.
 pub const DEFAULT_FREE_MODEL: &str = "meta/muse-ember-1.1:free";
 
-/// Readers' own OpenCode (`ReaderOpenCode`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReaderOpenCode {
@@ -33,7 +26,6 @@ pub struct ReaderOpenCode {
     pub fixed: bool,
 }
 
-/// What `GET /admin/settings` answers (`ServerSettingsBody`).
 #[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -52,7 +44,6 @@ pub struct Body {
     pub codex_voice: bool,
 }
 
-/// `ReaderOpenCodeChange`.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct OpenCodeChange {
@@ -64,7 +55,6 @@ pub struct OpenCodeChange {
     pub fixed: Option<bool>,
 }
 
-/// `ServerSettingsChange`: each value left out stays as it is.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Change {
@@ -102,7 +92,6 @@ fn put(db: &Connection, name: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
-/// `true` or `false` exactly, else `None`.
 #[expect(clippy::needless_pass_by_value, reason = "read straight from `value`")]
 fn strict_bool(text: Option<String>) -> Option<bool> {
     match text.as_deref() {
@@ -116,7 +105,6 @@ pub fn codex_operator(db: &Connection) -> Result<Option<String>> {
     value(db, CODEX_OPERATOR)
 }
 
-/// The operator, while the owner also has their ChatGPT voice through Codex on (#170); otherwise `None`.
 pub fn codex_voice(db: &Connection) -> Result<Option<String>> {
     let Some(operator) = codex_operator(db)? else {
         return Ok(None);
@@ -124,7 +112,6 @@ pub fn codex_voice(db: &Connection) -> Result<Option<String>> {
     Ok((strict_bool(value(db, CODEX_VOICE)?) == Some(true)).then_some(operator))
 }
 
-/// The owner's choice for readers' own OpenCode: off, on the default free model, on a fresh server.
 pub fn reader_open_code(db: &Connection) -> Result<ReaderOpenCode> {
     Ok(ReaderOpenCode {
         on: strict_bool(value(db, READER_OPENCODE)?).unwrap_or(false),
@@ -140,7 +127,6 @@ fn offline_cache_gb(db: &Connection) -> Result<i64> {
         .unwrap_or(DEFAULT_OFFLINE_CACHE_GB))
 }
 
-/// The owner's settings, with what the environment offers and its OpenRouter route.
 pub fn read(db: &Connection, providers: &Providers) -> Result<Body> {
     let operator = codex_operator(db)?;
     let operator_name: Option<String> = match &operator {
@@ -178,7 +164,6 @@ pub fn read(db: &Connection, providers: &Providers) -> Result<Body> {
     })
 }
 
-/// `isFreeModel`: a model's exact OpenRouter name with the `:free` variant.
 pub fn is_free_model(id: &str) -> bool {
     let Some(name) = id.strip_suffix(":free") else {
         return false;
@@ -194,7 +179,6 @@ pub fn is_free_model(id: &str) -> bool {
     part(vendor) && part(model)
 }
 
-/// `cleanName`: Java's `\s+` as one space, trimmed, 1 to 60 characters with no control characters.
 pub fn clean_name(raw: &str) -> Option<String> {
     let mut tidied = String::with_capacity(raw.len());
     let mut space = false;
@@ -214,7 +198,6 @@ pub fn clean_name(raw: &str) -> Option<String> {
         .then(|| name.to_owned())
 }
 
-/// The readers' OpenCode the change asks for, or `None` when it leaves it as it is.
 pub fn open_code_after(db: &Connection, change: &Change) -> Result<Option<ReaderOpenCode>> {
     let Some(asked) = &change.reader_open_code else {
         return Ok(None);
@@ -234,8 +217,6 @@ pub fn open_code_after(db: &Connection, change: &Change) -> Result<Option<Reader
     }))
 }
 
-/// Applies `change`, or returns false at the first value that isn't allowed, keeping what it wrote before that.
-/// `reader` is the reader session turning ChatGPT through Codex on.
 pub fn write(tx: &Transaction<'_>, change: &Change, reader: Option<&str>, now: i64) -> Result<bool> {
     let name = change.name.as_deref().map(clean_name);
     if matches!(name, Some(None)) {
@@ -298,8 +279,6 @@ pub fn write(tx: &Transaction<'_>, change: &Change, reader: Option<&str>, now: i
     Ok(true)
 }
 
-/// What `WORDPERCH_AI_PROVIDERS` and the OpenRouter route make of the environment: whether Claude and Codex are
-/// listed (`offers`), and the operator's OpenRouter model when OpenRouter is listed with a route that runs.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Providers {
     pub claude: bool,
@@ -324,13 +303,10 @@ impl Providers {
     }
 }
 
-/// What the environment says about readers' AI for the routes: the providers it lists, and OpenRouter's API for
-/// receipts (`WORDPERCH_OPENROUTER_BASE` in tests), `None` when that address is refused.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AiOptions {
     pub providers: Providers,
     pub openrouter_api: Option<String>,
-    /// Why `WORDPERCH_OPENROUTER_BASE` is refused once a readers' route is built with it, in the words the reply uses.
     pub openrouter_refused: Option<&'static str>,
 }
 
@@ -343,9 +319,6 @@ impl AiOptions {
         }
     }
 
-    /// Why readers' OpenRouter route through OpenCode can't be built from the owner's `open_code` while it is on: the
-    /// free model it starts with isn't a route's (`RouterRoute`'s `model`), or OpenRouter's address is refused. The
-    /// change that turned it on is answered with that refusal.
     pub fn open_code_refusal(&self, open_code: &ReaderOpenCode) -> Option<&'static str> {
         if !open_code.on {
             return None;
@@ -363,7 +336,6 @@ impl AiOptions {
     }
 }
 
-/// The readers' route's model, or `None` when the route can't run (OpenRouter then stays off).
 fn route_model(var: &impl Fn(&str) -> Option<String>) -> Option<String> {
     let need = |name: &str| var(name).map(|v| utf16::trim(&v).to_owned()).filter(|v| !v.is_empty());
     let model = need("WORDPERCH_OPENROUTER_MODEL")?;
@@ -377,7 +349,6 @@ fn route_model(var: &impl Fn(&str) -> Option<String>) -> Option<String> {
     runs.then_some(model)
 }
 
-/// `RouterRoute`'s model rule: `vendor/model` with an optional variant, not OpenRouter's own router, not `latest`.
 pub fn route_model_allowed(model: &str) -> bool {
     let Some((vendor, rest)) = model.split_once('/') else {
         return false;
@@ -400,7 +371,6 @@ pub fn route_model_allowed(model: &str) -> bool {
         && !model.to_lowercase().ends_with("latest")
 }
 
-/// `RouterRoute.TAG`: one to three lowercase segments.
 fn endpoint_tag(tag: &str) -> bool {
     let parts: Vec<&str> = tag.split('/').collect();
     parts.len() <= 3
@@ -411,7 +381,6 @@ fn endpoint_tag(tag: &str) -> bool {
         })
 }
 
-/// Whether `raw` is a Java `BigDecimal` more than 0 and at most 1.
 fn ceiling_allowed(raw: &str) -> bool {
     let (negative, body) = match raw.strip_prefix('-') {
         Some(rest) => (true, rest),
@@ -442,7 +411,6 @@ fn ceiling_allowed(raw: &str) -> bool {
     }
     let length = i64::try_from(significant.len()).unwrap_or(i64::MAX);
     let fraction_length = i64::try_from(fraction.len()).unwrap_or(i64::MAX);
-    // The power of ten of the leading significant digit.
     let top = length - 1 + exponent - fraction_length;
     top < 0 || (top == 0 && significant.trim_end_matches('0') == "1")
 }
@@ -498,7 +466,6 @@ mod tests {
             options(None).open_code_refusal(&open_code(true, "openrouter/auto:free")),
             Some("model")
         );
-        // A model that isn't free starts from the default one.
         assert_eq!(
             options(None).open_code_refusal(&open_code(true, "openrouter/auto")),
             None

@@ -1,16 +1,3 @@
-//! A running plugin: its compiled component, its contributions and its instances, one per caller.
-//!
-//! Instances come from one `InstancePre` per plugin version. Each (plugin, [`Caller`]) pair gets its own, made on its
-//! first call and started with `start`. At most [`Limits::instances`] live per plugin; past that the least recently
-//! used one is stopped, and any left idle for [`Limits::idle`] is stopped too. Calls to one instance run one at a time.
-//!
-//! Every call runs under three limits: a deadline (the epoch ticks every 10 ms; past the deadline the guest traps,
-//! and the whole call, host imports included, is also under a tokio timeout of the same length, since a guest blocked
-//! in an import never reaches an epoch check, R7), fuel (a CPU cap a host sleep doesn't spend) and memory. A call
-//! that traps, runs out of time or fuel, or is cancelled drops its instance, and the caller's next call starts a
-//! fresh one; other callers' instances are untouched. An upgrade starts a new [`Running`]: calls already holding the
-//! old one finish on the old code.
-
 use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
@@ -26,26 +13,16 @@ use crate::bindings::exports::wordperch::plugin::{assistants, endpoints, views};
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Caller, Env, State};
 
-/// How long a call may take: endpoints, view actions, hook deliveries, schedules.
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
-/// How long each view may take to render.
 pub const RENDER_TIMEOUT: Duration = Duration::from_secs(5);
-/// How long each metadata source may take to look up.
 pub const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
-/// How long `stop` may take when the host drops an instance.
 const STOP_TIMEOUT: Duration = Duration::from_secs(1);
 
-/// The limits each instance runs under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    /// Bytes of linear memory per instance.
     pub memory: usize,
-    /// Fuel per call: the CPU cap. 10^10, about half a second of a tight loop on the workstation (`timings` in
-    /// `tests/limits.rs` measured 10^8 in 5 ms), well past what any real call needs and far below the deadline.
     pub fuel: u64,
-    /// Live instances per plugin.
     pub instances: usize,
-    /// An instance idle this long is stopped.
     pub idle: Duration,
 }
 
@@ -60,22 +37,16 @@ impl Default for Limits {
     }
 }
 
-/// Why a call into a plugin got no answer.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CallError {
-    /// The plugin is stopping or was removed: treat it as gone.
     #[error("the plugin is not running")]
     Unavailable,
-    /// The call ran past its deadline or its fuel. The routes answer 504 `plugin_timeout`.
     #[error("the plugin took too long")]
     Timeout,
-    /// The plugin trapped, could not start, or returned an error. The routes answer 502 `plugin_failed`; the text is
-    /// for the log.
     #[error("the plugin failed: {0}")]
     Failed(String),
 }
 
-/// A live instance and its store.
 struct Live {
     store: Store<State>,
     plugin: WordperchPlugin,
@@ -88,7 +59,6 @@ struct Slot {
     used: Instant,
 }
 
-/// A running plugin.
 pub struct Running {
     pub(crate) env: Arc<Env>,
     name: String,
@@ -101,7 +71,6 @@ pub struct Running {
     limits: Limits,
     pool: Mutex<HashMap<Caller, Slot>>,
     closing: AtomicBool,
-    /// Wakes the schedules out of their wait when the plugin stops.
     stopping: tokio::sync::watch::Sender<bool>,
     schedules: Mutex<Vec<JoinHandle<()>>>,
 }
@@ -120,16 +89,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// What a failed wasmtime call means for the caller.
 fn classify(error: &wasmtime::Error) -> CallError {
     match error.downcast_ref::<Trap>() {
         Some(Trap::Interrupt | Trap::OutOfFuel) => CallError::Timeout,
-        // The root cause: a trap's own description, or what a host import refused, without wasmtime's backtrace.
         _ => CallError::Failed(error.root_cause().to_string()),
     }
 }
 
-/// The arguments [`Running::start`] needs.
 pub(crate) struct Start {
     pub(crate) env: Arc<Env>,
     pub(crate) name: String,
@@ -142,8 +108,6 @@ pub(crate) struct Start {
 }
 
 impl Running {
-    /// Makes the plugin's own instance, starts it, checks its contributions and starts its schedules. An error is the
-    /// problem shown after "Could not start: ".
     pub(crate) async fn start(start: Start) -> Result<Arc<Self>, String> {
         let Start {
             env,
@@ -207,39 +171,32 @@ impl Running {
         &self.version
     }
 
-    /// The package's digest.
     pub fn sha256(&self) -> &str {
         &self.sha256
     }
 
-    /// The package's file name in the plugins folder.
     pub fn file(&self) -> &str {
         &self.file
     }
 
-    /// The permissions it runs with: those granted when it started.
     pub fn granted(&self) -> &BTreeSet<String> {
         &self.env.granted
     }
 
-    /// What `start` contributed, checked.
     pub fn contributions(&self) -> &Contributions {
         &self.contributions
     }
 
-    /// Whether it is being stopped: new calls get [`CallError::Unavailable`].
     pub fn closing(&self) -> bool {
         self.closing.load(Ordering::Acquire)
     }
 
-    /// The callers with a live instance, for tests and the log.
     pub fn instances(&self) -> Vec<Caller> {
         let mut callers: Vec<Caller> = lock(&self.pool).keys().cloned().collect();
         callers.sort();
         callers
     }
 
-    /// Calls `endpoint` for `caller`. The request's caller is set from `caller`.
     pub async fn handle(
         &self,
         caller: &Caller,
@@ -254,7 +211,6 @@ impl Running {
         .and_then(flatten)
     }
 
-    /// Renders `view` for `caller`: its `ViewNode` JSON, or `None` to show nothing.
     pub async fn render(
         &self,
         caller: &Caller,
@@ -270,7 +226,6 @@ impl Running {
         .and_then(flatten)
     }
 
-    /// Runs one of `view`'s actions for `caller` and returns its tree as it is now.
     pub async fn act(
         &self,
         caller: &Caller,
@@ -286,7 +241,6 @@ impl Running {
         .and_then(flatten)
     }
 
-    /// Delivers a reader's event to `hook`. The inner error is the plugin's own [`HookFailure`].
     pub async fn deliver(
         &self,
         caller: &Caller,
@@ -300,7 +254,6 @@ impl Running {
         .await
     }
 
-    /// Asks metadata source `source`, on the plugin's own instance.
     pub async fn lookup(
         &self,
         source: &str,
@@ -317,7 +270,6 @@ impl Running {
         .and_then(flatten)
     }
 
-    /// Whether reading assistant `assistant` can answer now.
     pub async fn ready(&self, caller: &Caller, assistant: &str, limit: Duration) -> Result<bool, CallError> {
         self.call(caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_assistants().call_ready(store, assistant).await
@@ -325,7 +277,6 @@ impl Running {
         .await
     }
 
-    /// A study question about `passage` from reading assistant `assistant`.
     pub async fn study_question(
         &self,
         caller: &Caller,
@@ -343,7 +294,6 @@ impl Running {
         .and_then(flatten)
     }
 
-    /// A summary of `passage` in `language` from reading assistant `assistant`.
     pub async fn chapter_summary(
         &self,
         caller: &Caller,
@@ -362,7 +312,6 @@ impl Running {
         .and_then(flatten)
     }
 
-    /// Runs schedule `name` once, on the plugin's own instance.
     pub async fn tick(&self, name: &str) -> Result<(), CallError> {
         self.call(&Caller::Plugin, CALL_TIMEOUT, async |store, plugin| {
             plugin.wordperch_plugin_schedules().call_tick(store, name).await
@@ -371,7 +320,6 @@ impl Running {
         .and_then(flatten)
     }
 
-    /// Runs `call` on `caller`'s instance, making and starting one if it has none, under `limit` and the fuel cap.
     async fn call<R>(
         &self,
         caller: &Caller,
@@ -385,7 +333,6 @@ impl Running {
         let deadline = Instant::now() + limit;
         let outcome = tokio::time::timeout(limit, async {
             let mut guard = slot.lock().await;
-            // Taken out while it runs: if this future is dropped or the call fails, the instance goes with it.
             let mut live = match guard.take() {
                 Some(live) => live,
                 None => self.fresh(caller, deadline).await?,
@@ -404,7 +351,6 @@ impl Running {
         outcome.await.unwrap_or(Err(CallError::Timeout))
     }
 
-    /// A new instance for `caller`, started.
     async fn fresh(&self, caller: &Caller, deadline: Instant) -> Result<Live, CallError> {
         let mut live = new_live(&self.engine, &self.pre, &self.env, caller, self.limits)
             .await
@@ -421,7 +367,6 @@ impl Running {
         }
     }
 
-    /// `caller`'s slot, made if it has none; evicts idle and surplus instances.
     fn checkout(&self, caller: &Caller) -> Cell {
         let now = Instant::now();
         let mut stopped = Vec::new();
@@ -459,7 +404,6 @@ impl Running {
         cell
     }
 
-    /// Stops idle instances past [`Limits::idle`]: the host calls this periodically.
     pub(crate) fn sweep(&self) {
         let now = Instant::now();
         let stale: Vec<Slot> = {
@@ -485,7 +429,6 @@ impl Running {
             let mut stopping = self.stopping.subscribe();
             handles.push(tokio::spawn(async move {
                 loop {
-                    // Only the wait is cut short: a tick already running finishes, so stopping never leaves a write behind.
                     tokio::select! {
                         () = tokio::time::sleep(every) => {}
                         _ = stopping.wait_for(|stop| *stop) => return,
@@ -505,8 +448,6 @@ impl Running {
         }
     }
 
-    /// Stops taking calls, ends the schedules and stops idle instances. Calls in progress finish, and a tick in
-    /// progress finishes before this returns, so nothing the plugin runs writes after it is turned off.
     pub(crate) async fn unload(&self) {
         self.closing.store(true, Ordering::Release);
         self.stopping.send_replace(true);
@@ -529,7 +470,6 @@ impl Drop for Running {
     }
 }
 
-/// Calls `stop` on an idle instance, briefly, and drops it. A busy one is left to finish and dropped after.
 async fn stop(cell: Cell) {
     let Ok(mut guard) = cell.try_lock() else { return };
     let Some(mut live) = guard.take() else { return };
@@ -554,15 +494,12 @@ fn describe(error: &CallError) -> String {
     }
 }
 
-/// Gives the next call `limit` and `fuel`.
 fn arm(store: &mut Store<State>, limit: Duration, fuel: u64) {
     store.data_mut().deadline = Instant::now() + limit;
-    // Fuel is on in the engine's settings, so setting it can't fail.
     let _ = store.set_fuel(fuel);
     store.set_epoch_deadline(1);
 }
 
-/// A new store and instance for `caller`, not yet started.
 async fn new_live(
     engine: &Engine,
     pre: &WordperchPluginPre<State>,

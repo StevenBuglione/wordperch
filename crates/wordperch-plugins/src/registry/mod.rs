@@ -1,13 +1,3 @@
-//! The owner's plugin registries, their listings, installs from them, and each reader's choice to use what was approved
-//! (#95). Slice 3 of M9 (#269), built before its routes (slice 6).
-//!
-//! A registry is a static index (`wordperch-registry-1`) at an HTTPS address, and the ed25519 keys whose signatures the
-//! owner trusts for it. [`Registries`] reads and writes the registry tables (`V63__plugin_registries.sql`). It needs
-//! the plugin host for what is installed and to install: the [`Host`] trait, which the host implements.
-//!
-//! Plain HTTP is refused everywhere except to loopback in tests ([`Registries::allowing_loopback_http_for_tests`],
-//! which no setting reaches).
-
 mod assess;
 mod fetch;
 mod rows;
@@ -36,18 +26,11 @@ use wire::{
 
 use crate::signing;
 
-/// The index format a registry serves.
 pub const FORMAT: &str = "wordperch-registry-1";
-/// The plugin API this host provides, as `(major, minor)`: `wordperch:plugin@2.0.0`.
 pub const API: (u32, u32) = (2, 0);
-/// The largest package downloaded: 64 MiB, as `PluginArchive.MAX_BYTES`.
 pub const MAX_PACKAGE: u64 = 64 * 1024 * 1024;
-/// WordPerch's own registry keys, trusted for packages from any registry the owner adds. Empty until WordPerch runs a
-/// registry; then its public key ships here, base64 like the keys owners paste (`DEFAULT_REGISTRY_KEYS`).
 pub const DEFAULT_REGISTRY_KEYS: &[&str] = &[];
 
-/// A refusal an owner or reader can act on, answered as `{"code","detail"}` with [`Failure::status`]
-/// (`RegistryFailure`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Failure {
     pub code: &'static str,
@@ -66,7 +49,6 @@ impl Failure {
     }
 }
 
-/// Why a registry call failed: a refusal, or the database.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("{} ({}): {}", .0.code, .0.status, .0.detail)]
@@ -87,34 +69,27 @@ impl From<wordperch_store::rusqlite::Error> for Error {
     }
 }
 
-/// An installed plugin as the registry needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Installed {
     pub id: String,
     pub name: String,
     pub version: String,
     pub description: String,
-    /// The permissions the owner approved.
     pub granted: Vec<String>,
-    /// Whether it runs now (`PluginStatus.ACTIVE`).
     pub active: bool,
-    /// The package file's SHA-256, lowercase hex, when the host knows it.
     pub sha256: Option<String>,
 }
 
-/// A listing's fields, checked as a manifest's would be.
 #[derive(Debug, Clone, Copy)]
 pub struct ListingFields<'a> {
     pub id: &'a str,
     pub name: &'a str,
     pub version: &'a str,
     pub description: &'a str,
-    /// The manifest's `author`.
     pub publisher: &'a str,
     pub permissions: &'a [String],
 }
 
-/// What the registry compares between a downloaded package and its listing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackageManifest {
     pub id: String,
@@ -122,22 +97,15 @@ pub struct PackageManifest {
     pub permissions: Vec<String>,
 }
 
-/// What the registry needs from the plugin host.
 pub trait Host: Sync {
-    /// The installed plugin as the host describes it, which an install answers with.
     type Info: Send;
 
-    /// Every installed plugin (`host.list()`).
     fn plugins(&self) -> Vec<Installed>;
 
-    /// The problems the host's manifest check finds in a listing's fields, as if they were a manifest of this plugin
-    /// API (`PluginManifest(...).problems()`); empty when there are none.
     fn listing_problems(&self, listing: &ListingFields<'_>) -> Vec<String>;
 
-    /// The manifest of a downloaded package, or why it isn't a plugin (`InvalidPlugin`'s message).
     fn manifest(&self, package: &[u8]) -> Result<PackageManifest, String>;
 
-    /// Installs the package, then approves exactly `permissions` (`host.install`, then `host.approve`).
     fn install(
         &self,
         package: Vec<u8>,
@@ -145,15 +113,12 @@ pub trait Host: Sync {
     ) -> impl Future<Output = Result<Self::Info, Failure>> + Send;
 }
 
-/// Where a registry plugin came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Origin {
     pub registry: String,
     pub publisher: String,
 }
 
-/// Which plugins may serve one caller (`gate`): everything the owner installed directly and, of the plugins from a
-/// registry, only those the reader turned on. The owner sees every plugin.
 #[derive(Debug, Clone)]
 pub struct Gate {
     everything: bool,
@@ -162,7 +127,6 @@ pub struct Gate {
 }
 
 impl Gate {
-    /// Whether `plugin` may serve the caller.
     pub fn serves(&self, plugin: &str) -> bool {
         self.everything || !self.registry.contains(plugin) || self.on.contains(plugin)
     }
@@ -170,7 +134,6 @@ impl Gate {
 
 type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
 
-/// The registries, over the shared database.
 #[derive(Clone)]
 pub struct Registries {
     store: Arc<Store>,
@@ -187,7 +150,6 @@ impl std::fmt::Debug for Registries {
 }
 
 impl Registries {
-    /// Registries over `store`, fetching over HTTPS only.
     pub fn new(store: Arc<Store>) -> Result<Self, Failure> {
         Ok(Self {
             store,
@@ -200,14 +162,12 @@ impl Registries {
         })
     }
 
-    /// The same, with this clock in epoch seconds.
     #[must_use]
     pub fn with_clock(mut self, now: impl Fn() -> i64 + Send + Sync + 'static) -> Self {
         self.now = Arc::new(now);
         self
     }
 
-    /// Tests only: also allows plain HTTP to loopback, for the stand-in registry. No setting reaches this.
     #[doc(hidden)]
     #[must_use]
     pub fn allowing_loopback_http_for_tests(mut self) -> Self {
@@ -215,7 +175,6 @@ impl Registries {
         self
     }
 
-    /// Every registry, oldest first, and how many shipped keys are trusted (`registries`).
     pub fn registries(&self) -> Result<RegistryList, Error> {
         Ok(RegistryList {
             registries: self.store.read(|db| rows::registries(db).map_err(Error::from))?,
@@ -223,7 +182,6 @@ impl Registries {
         })
     }
 
-    /// Adds a registry and its keys (`add`).
     pub fn add(&self, input: &RegistryInput) -> Result<RegistryOut, Error> {
         let refuse = |code, detail| Error::Refused(Failure::new(code, 422, detail));
         let label = utf16::trim(&input.label);
@@ -280,14 +238,11 @@ impl Registries {
         Ok(registry)
     }
 
-    /// Forgets a registry and its keys (`remove`). Plugins installed from it keep running; they can't be updated
-    /// from it.
     pub fn remove(&self, id: &str) -> Result<bool, Error> {
         self.store
             .write(|db| rows::remove_registry(db, id).map_err(Error::from))
     }
 
-    /// What a registry lists now, with whether each package may be installed here and why not (`listing`).
     pub async fn listing(&self, id: &str, host: &impl Host) -> Result<Listing, Error> {
         let (registry, keys) = self
             .blocking({
@@ -323,8 +278,6 @@ impl Registries {
         })
     }
 
-    /// Installs or updates `request`'s package after checking it end to end, and approves exactly the permissions
-    /// the owner saw (`install`). Nothing runs before every check has passed.
     pub async fn install<H: Host>(&self, id: &str, request: &InstallRequest, host: &H) -> Result<H::Info, Error> {
         let (registry, keys) = self
             .blocking({
@@ -401,7 +354,6 @@ impl Registries {
         Ok(info)
     }
 
-    /// The package's bytes, at most its listed size, and their digest, which must be the one the registry signed.
     async fn download(&self, registry: &RegistryOut, entry: &RegistryEntry) -> Result<(Vec<u8>, String), Failure> {
         let url = fetch::resolve(&registry.url, &entry.package.url)?;
         let limit = u64::try_from(entry.package.size).unwrap_or(0).min(MAX_PACKAGE);
@@ -417,15 +369,11 @@ impl Registries {
         Ok((package, digest))
     }
 
-    /// After the owner uninstalls a plugin: its origin goes, and readers' choices go only with its data
-    /// (`uninstalled`).
     pub fn uninstalled(&self, plugin: &str, delete_data: bool) -> Result<(), Error> {
         self.store
             .write(|db| rows::uninstalled(db, plugin, delete_data).map_err(Error::from))
     }
 
-    /// Plugins from a registry that the owner approved and that run now, with whether `reader` turned each on
-    /// (`forReader`).
     pub fn for_reader(&self, reader: &str, host: &impl Host) -> Result<ReaderPlugins, Error> {
         let (origins, on) = self
             .store
@@ -450,7 +398,6 @@ impl Registries {
         Ok(ReaderPlugins { plugins })
     }
 
-    /// Turns a registry plugin on or off for `reader` (`choose`).
     pub fn choose(&self, reader: &str, plugin: &str, on: bool, host: &impl Host) -> Result<ReaderPluginOut, Error> {
         let mut chosen = self
             .for_reader(reader, host)?
@@ -465,8 +412,6 @@ impl Registries {
         Ok(chosen)
     }
 
-    /// Which plugins may serve a caller: the owner, or the reader (a display's reader for a display), or nobody
-    /// (`gate`).
     pub fn gate(&self, owner: bool, reader: Option<&str>) -> Result<Gate, Error> {
         self.store.read(|db| -> Result<_, Error> {
             let registry: HashSet<String> = rows::installs(db)?.into_keys().collect();
@@ -504,7 +449,6 @@ impl Registries {
     }
 }
 
-/// The owned `plugin_registry_install` row, moved to the writer.
 struct InstallRow {
     plugin: String,
     registry: String,
@@ -533,7 +477,6 @@ impl InstallRow {
     }
 }
 
-/// A registry and the keys trusted for it: the shipped keys, then its own (`registry`).
 fn registry_and_keys(db: &Connection, id: &str) -> Result<(RegistryOut, BTreeMap<String, Vec<u8>>), Error> {
     let registry = rows::registries(db)?
         .into_iter()
@@ -548,7 +491,6 @@ fn registry_and_keys(db: &Connection, id: &str) -> Result<(RegistryOut, BTreeMap
     Ok((registry, keys))
 }
 
-/// The refusal for an entry that can't be installed: 422 for what the listing itself gets wrong, 409 otherwise.
 fn refusal(check: &Check) -> Failure {
     let code = check.code.unwrap_or("plugin_installed");
     let status = if matches!(code, "package_unsigned" | "plugin_api_mismatch" | "invalid_listing") {
@@ -593,7 +535,6 @@ fn set(items: &[String]) -> HashSet<&str> {
     items.iter().map(String::as_str).collect()
 }
 
-/// A registry's id: 9 random bytes in unpadded base64url (`token`).
 fn token() -> Result<String, Failure> {
     let mut bytes = [0u8; 9];
     SystemRandom::new()

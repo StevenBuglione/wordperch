@@ -1,10 +1,3 @@
-//! The owner's agent runtime (#268, M8 slice 5): the engine and each agent program's readiness, the manual update
-//! and the rollback. The servers start without `XDG_RUNTIME_DIR` (`tests/integration/intelligence_demo.py` gives them
-//! only `HOME`, `PATH` and `LANG`), so they look only at the rootful places. What they find there is the machine's:
-//! nothing on the workstation, a rootful Docker on venus, which both servers accept with a warning. Either way no
-//! agent program is installed, nothing is updated or rolled back, and both servers must give the same view. The views
-//! with each kind of engine are checked against the vectors in `tests/fixtures/intelligence/runtime.json`.
-
 use anyhow::ensure;
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -35,7 +28,6 @@ fn runtime(cx: &Context<'_>) -> anyhow::Result<()> {
         ensure!(view["unavailable"].is_string(), "no engine, and why: {view}");
         ensure!(claude["state"] == "needs_engine", "Claude needs an engine: {view}");
     } else {
-        // A rootful engine is used with a warning; a rootless one has none.
         let rootless = view["engine"]["rootless"] == json!(true);
         ensure!(
             view["warning"].is_string() != rootless,
@@ -51,7 +43,6 @@ fn runtime(cx: &Context<'_>) -> anyhow::Result<()> {
             refused(&cx.client.post(owner, &target, &json!({}))?, 404, "harness_not_found")?;
         }
     }
-    // Encoded names are decoded before they are checked; another site's page is not refused by these routes.
     let target = format!("{RUNTIME}/cl%61ude/update");
     refused(&cx.client.post(owner, &target, &json!({}))?, 404, "harness_not_found")?;
     let foreign = [("Origin", "https://elsewhere.example")];

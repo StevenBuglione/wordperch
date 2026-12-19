@@ -1,10 +1,3 @@
-//! Metadata batches, jobs and schedules: reading them, cancelling or retrying a job, changing or removing a schedule,
-//! the owner's view of every job, and the sweep that settles abandoned runs. Making a batch or a schedule needs a
-//! reading provider; with none, [`no_provider`] is the registry's refusal.
-//!
-//! A schedule's next run is written in its zone, a region's (`Europe/Paris`) from the system's time-zone database
-//! ([`java::zone_of`]). A zone `ZoneId.of` refuses, which a paused schedule can be given, is [`Zoned::Unreadable`].
-
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
@@ -12,7 +5,6 @@ use wordperch_domain::java;
 
 use crate::grants;
 
-/// `MetadataJobSummary`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Job {
@@ -58,7 +50,6 @@ fn job_row(r: &Row<'_>) -> rusqlite::Result<Job> {
     })
 }
 
-/// `MetadataBatchStatus`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Batch {
@@ -78,13 +69,11 @@ pub struct Batch {
     pub created_at: i64,
 }
 
-/// `MetadataBatchList`.
 #[derive(Debug, Clone, Serialize)]
 pub struct Batches {
     pub batches: Vec<Batch>,
 }
 
-/// `getMetadataBatch`.
 pub fn batch(db: &Connection, principal: &str, id: &str) -> Result<Batch> {
     type Head = (String, String, String, String, Option<String>, i64);
     let head: Head = db
@@ -121,7 +110,6 @@ pub fn batch(db: &Connection, principal: &str, id: &str) -> Result<Batch> {
     })
 }
 
-/// `listMetadataBatches`: the reader's newest twenty batches, each with its jobs.
 pub fn batches(db: &Connection, principal: &str) -> Result<Batches> {
     let ids: Vec<String> = db
         .prepare("SELECT id FROM metadata_batch WHERE principal_id=? ORDER BY created_at DESC, id LIMIT 20")?
@@ -131,7 +119,6 @@ pub fn batches(db: &Connection, principal: &str) -> Result<Batches> {
     Ok(Batches { batches })
 }
 
-/// `getMetadataJob`.
 pub fn job(db: &Connection, principal: &str, id: &str) -> Result<Job> {
     db.query_row(
         &format!("SELECT {JOB} FROM metadata_job WHERE id=? AND principal_id=?"),
@@ -142,14 +129,12 @@ pub fn job(db: &Connection, principal: &str, id: &str) -> Result<Job> {
     .ok_or(Error::Failure("metadata_job_not_found"))
 }
 
-/// `metadataJobOwner`: the reader a job belongs to, for the owner acting as them.
 pub fn job_owner(db: &Connection, id: &str) -> Result<String> {
     db.query_row("SELECT principal_id FROM metadata_job WHERE id=?", [id], |r| r.get(0))
         .optional()?
         .ok_or(Error::Failure("metadata_job_not_found"))
 }
 
-/// `cancelMetadataJob`: a waiting or running job stops; any other answers as it is.
 pub fn cancel(db: &Connection, principal: &str, id: &str, now: i64) -> Result<Job> {
     let mut current = job(db, principal, id)?;
     if current.state != "queued" && current.state != "running" {
@@ -164,7 +149,6 @@ pub fn cancel(db: &Connection, principal: &str, id: &str, now: i64) -> Result<Jo
     Ok(current)
 }
 
-/// `retryMetadataJob`: an ended job waits again, if the reader may still use its model.
 pub fn retry(db: &Connection, principal: &str, id: &str, now: i64) -> Result<Job> {
     let current = job(db, principal, id)?;
     if !["failed", "partial", "blocked", "cancelled"].contains(&current.state.as_str()) {
@@ -186,8 +170,6 @@ pub fn retry(db: &Connection, principal: &str, id: &str, now: i64) -> Result<Job
     job(db, principal, id)
 }
 
-/// `requireMetadataGrant`: a scheduled batch needs its schedule running and the scheduling grant, any batch the
-/// model's grant, and a shared one a curator.
 fn require_grant(db: &Connection, batch: &str, principal: &str, profile: &str, visibility: &str) -> Result<()> {
     let row: Option<(Option<String>, Option<String>, Option<bool>)> = db
         .query_row(
@@ -217,7 +199,6 @@ fn require_grant(db: &Connection, batch: &str, principal: &str, profile: &str, v
     Ok(())
 }
 
-/// `AdminMetadataJob`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AdminJob {
@@ -236,7 +217,6 @@ pub struct AdminJob {
     pub updated_at: i64,
 }
 
-/// `AdminMetadataJobs`.
 #[derive(Debug, Clone, Serialize)]
 pub struct AdminJobs {
     pub jobs: Vec<AdminJob>,
@@ -245,7 +225,6 @@ pub struct AdminJobs {
     pub failed: i64,
 }
 
-/// `adminMetadataJobs`: the hundred most recent jobs of every reader, running then waiting first.
 pub fn admin_jobs(db: &Connection) -> Result<AdminJobs> {
     let jobs = db
         .prepare(
@@ -286,8 +265,6 @@ pub fn admin_jobs(db: &Connection) -> Result<AdminJobs> {
     })
 }
 
-/// `expireMetadataJobs`: a run whose lease ran out is blocked with its outcome unknown, so only an explicit retry
-/// runs it again.
 pub fn expire(db: &Connection, now: i64) -> Result<()> {
     db.execute(
         "UPDATE metadata_job SET state='blocked', reason='provider_outcome_unknown', fence=NULL, updated_at=?
@@ -297,15 +274,12 @@ pub fn expire(db: &Connection, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// A schedule's answer, or, for a next run in a zone `ZoneId.of` refuses, the message of that refusal, answered with a
-/// 500 and nothing written.
 #[derive(Debug)]
 pub enum Zoned<T> {
     Done(T),
     Unreadable(String),
 }
 
-/// `MetadataSelectionItem`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Item {
@@ -316,7 +290,6 @@ pub struct Item {
     pub pinned_source_sha256: Option<String>,
 }
 
-/// `MetadataScheduleView`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Schedule {
@@ -339,7 +312,6 @@ pub struct Schedule {
     pub updated_at: i64,
 }
 
-/// `UpdateMetadataScheduleRequest`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Update {
@@ -354,7 +326,6 @@ pub struct Update {
     pub zone_id: Option<String>,
 }
 
-/// `getMetadataSchedule`.
 pub fn schedule(db: &Connection, principal: &str, id: &str) -> Result<Zoned<Schedule>> {
     let items = db
         .prepare(
@@ -408,7 +379,6 @@ pub fn schedule(db: &Connection, principal: &str, id: &str) -> Result<Zoned<Sche
     Ok(Zoned::Done(view))
 }
 
-/// `listMetadataSchedules`: newest first.
 pub fn schedules(db: &Connection, principal: &str) -> Result<Zoned<Vec<Schedule>>> {
     let ids: Vec<String> = db
         .prepare("SELECT id FROM metadata_schedule WHERE principal_id=? ORDER BY created_at DESC, id")?
@@ -424,8 +394,6 @@ pub fn schedules(db: &Connection, principal: &str) -> Result<Zoned<Vec<Schedule>
     Ok(Zoned::Done(out))
 }
 
-/// `nextRecurringInstantUtc`: the first `localTime` in `zone` after `after`, daily or on `day_of_week`. A day whose
-/// `localTime` falls in a gap is skipped; one it falls in twice runs at the earlier.
 pub fn next_run(rule: &str, local_time: &str, day_of_week: Option<i32>, zone: &str, after: i64) -> Result<i64> {
     let invalid = || Error::Failure("invalid_metadata_schedule");
     let zone = java::zone_of(zone).map_err(|_| invalid())?;
@@ -460,9 +428,6 @@ pub fn next_run(rule: &str, local_time: &str, day_of_week: Option<i32>, zone: &s
     Err(invalid())
 }
 
-/// `updateMetadataScheduleForReader` with `updateMetadataSchedule`: the schedule as the reader last saw it (its
-/// `etag`), paused, resumed, or moved to another time or zone. Resuming needs the scheduling grant, and a curator for
-/// a shared schedule. Pausing cancels the work it started.
 pub fn update(db: &Connection, principal: &str, id: &str, change: &Update, now: i64) -> Result<Zoned<Schedule>> {
     let current = match schedule(db, principal, id)? {
         Zoned::Done(current) => current,
@@ -489,7 +454,6 @@ pub fn update(db: &Connection, principal: &str, id: &str, change: &Update, now: 
     if next.is_some()
         && let Err(refusal) = java::zone_of(&zone)
     {
-        // The schedule written can't be read back, so the change is rolled back.
         return Ok(Zoned::Unreadable(refusal.message().to_owned()));
     }
     let etag = wordperch_accounts::uuid()?;
@@ -524,7 +488,6 @@ pub fn update(db: &Connection, principal: &str, id: &str, change: &Update, now: 
     schedule(db, principal, id)
 }
 
-/// `DeletedScheduleView`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Deleted {
@@ -533,7 +496,6 @@ pub struct Deleted {
     pub active_jobs: Vec<Job>,
 }
 
-/// `deleteMetadataSchedule`: the schedule goes; the work it started and still runs is listed.
 pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<Zoned<Deleted>> {
     if let Zoned::Unreadable(message) = schedule(db, principal, id)? {
         return Ok(Zoned::Unreadable(message));
@@ -572,7 +534,6 @@ fn private() -> String {
     "private".into()
 }
 
-/// `CreateMetadataBatchRequest`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewBatch {
@@ -592,7 +553,6 @@ pub struct NewBatch {
     pub remote_consent: bool,
 }
 
-/// `CreateMetadataScheduleRequest`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewSchedule {
@@ -618,9 +578,6 @@ pub struct NewSchedule {
     pub remote_consent: bool,
 }
 
-/// The provider lookup with no reading provider, which is the first thing creating a batch or a schedule asks after the
-/// reader: a provider named is `provider_not_found`, and none named finds no local one. Nothing is checked or written
-/// before it, so the request's books, rule and zone never matter.
 pub fn no_provider(provider_id: Option<&str>) -> Error {
     Error::Failure(if provider_id.is_some() {
         "provider_not_found"
@@ -635,7 +592,6 @@ mod tests {
 
     #[test]
     fn next_runs_and_their_local_text_read_as_java_writes_them() {
-        // 2026-12-17T10:00:00Z is a Thursday (4).
         let after = 1_797_501_600;
         assert_eq!(
             next_run("daily", "09:30", None, "+01:00", after).unwrap(),

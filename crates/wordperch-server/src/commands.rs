@@ -1,17 +1,3 @@
-//! The server's command lines: `admin claim|recover|init-key`, `backup create|create-with-originals|verify|restore`,
-//! `backup export-since|import-writes`, `relay` and `agents check`.
-//!
-//! Each command line is matched exactly: the exact words and number of arguments, nothing else. Each
-//! reads only what its command needs: the state and assets folders ([`wordperch_store::Folders`]) and, for
-//! `init-key`, `WORDPERCH_KEY_FILE`. None needs the server's settings. A command that uses the database creates and
-//! migrates it first; `backup verify`, `restore` and `export-since` never migrate it, and an unknown command line
-//! answers the usage without touching anything.
-//!
-//! The answer goes to standard output: one line of compact JSON for a backup, the code for a claim
-//! or recovery, nothing for a new key. A failure prints "WordPerch could not start or run the command: " and the
-//! reason on standard error and exits with 1. Every check the command makes itself has its own fixed reason; a file
-//! system or SQLite failure names the operating system's or SQLite's error in its own words.
-
 use std::ffi::OsString;
 use std::io;
 use std::os::unix::fs::OpenOptionsExt as _;
@@ -20,13 +6,11 @@ use std::path::{Path, PathBuf};
 use wordperch_store::snapshot::{self, SnapshotError};
 use wordperch_store::{DATABASE_FILE, Folders, Store};
 
-/// The answer to a command line the server doesn't know.
 pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin init-key|agents check|\
 backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
 backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|\
 backup import-writes <writes.json>]";
 
-/// A command line, told apart by its exact words.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Line {
     Verify(PathBuf),
@@ -64,7 +48,6 @@ impl Line {
     }
 }
 
-/// Runs a command line and ends the process with its answer.
 pub(crate) fn run(line: Line) -> ! {
     let answer = match line {
         Line::Relay => crate::relay::command(),
@@ -85,7 +68,6 @@ pub(crate) fn run(line: Line) -> ! {
     finish(answer)
 }
 
-/// Prints the answer, or the failure with the refusal's prefix on standard error, and exits.
 #[expect(
     clippy::print_stdout,
     clippy::print_stderr,
@@ -106,8 +88,6 @@ fn finish(answer: Result<Option<String>, String>) -> ! {
     }
 }
 
-/// `wordperch agents check` (#208): which listed AI providers this host can offer, as one JSON line, with its
-/// progress on standard error.
 #[expect(clippy::print_stderr, reason = "the check's progress goes to standard error")]
 fn agents_check() -> Result<Option<String>, String> {
     let check = wordperch_intelligence::providers::check::Check::system();
@@ -119,7 +99,6 @@ fn agents_check() -> Result<Option<String>, String> {
         .map(Some)
 }
 
-/// The database, created and migrated before any command that uses it.
 fn store() -> Result<(Store, Folders), String> {
     let folders = Folders::from_env().map_err(|e| e.to_string())?;
     wordperch_store::migrate(&folders.state, &folders.assets).map_err(|e| e.to_string())?;
@@ -127,8 +106,6 @@ fn store() -> Result<(Store, Folders), String> {
     Ok((store, folders))
 }
 
-/// `backup create` and `backup create-with-originals`: a verified snapshot in a new folder, with the originals of
-/// the assets folder for the second.
 fn backup(target: &Path, originals: bool) -> Result<Option<String>, String> {
     let (store, folders) = store()?;
     let assets = originals.then_some(folders.assets.as_path());
@@ -136,8 +113,6 @@ fn backup(target: &Path, originals: bool) -> Result<Option<String>, String> {
     Ok(Some(manifest.to_line()))
 }
 
-/// `backup export-since`: the reader writes since a snapshot, read from the server's database without migrating it
-/// (`wordperch_store::writes`).
 fn export_since(snapshot: &Path, target: &Path) -> Result<Option<String>, String> {
     let folders = Folders::from_env().map_err(|e| e.to_string())?;
     let writes =
@@ -145,19 +120,16 @@ fn export_since(snapshot: &Path, target: &Path) -> Result<Option<String>, String
     Ok(Some(writes.summary()))
 }
 
-/// `backup import-writes`: replays a writes file on the migrated database, in one transaction.
 fn import_writes(file: &Path) -> Result<Option<String>, String> {
     let (store, _) = store()?;
     let imported = wordperch_store::writes::import_writes(&store, file).map_err(|e| e.to_string())?;
     Ok(Some(imported.to_json()))
 }
 
-/// `capturedAt` and `exportedAt`: now, in Java's `Instant.toString` format, with the clock's nanoseconds.
 fn now() -> String {
     wordperch_domain::java::instant_of(std::time::SystemTime::now())
 }
 
-/// `admin claim` and `admin recover`: a new one-time code for the owner's first sign-in or recovery.
 fn issue(recovery: bool) -> Result<Option<String>, String> {
     let (store, _) = store()?;
     store
@@ -166,8 +138,6 @@ fn issue(recovery: bool) -> Result<Option<String>, String> {
         .map_err(|e| e.to_string())
 }
 
-/// `admin init-key`: a new installation key (a Tink AES-256-GCM keyset) in a new owner-only file. It never replaces
-/// a file and never opens the database. Without `WORDPERCH_KEY_FILE`, `Required value was null.`
 fn init_key(file: Option<OsString>) -> Result<(), String> {
     let path = PathBuf::from(file.ok_or("Required value was null.")?);
     let keyset = wordperch_crypto::tink::Keyset::generate().map_err(|e| e.to_string())?;
@@ -180,8 +150,6 @@ fn init_key(file: Option<OsString>) -> Result<(), String> {
     written.map_err(|error| file_error(&path, &error))
 }
 
-/// A file failure in the words of Java's `FileSystemException`: the path alone when it exists, is missing or isn't
-/// allowed, otherwise the path and the system's reason.
 fn file_error(path: &Path, error: &io::Error) -> String {
     let path = path.display();
     match error.kind() {
@@ -194,7 +162,6 @@ fn file_error(path: &Path, error: &io::Error) -> String {
     }
 }
 
-/// A snapshot's failure as the command reports it: a fixed message for every check.
 fn said(error: SnapshotError) -> String {
     match error {
         SnapshotError::Check(message) => message.to_owned(),
@@ -213,7 +180,6 @@ mod tests {
         Line::parse(&words.iter().map(OsString::from).collect::<Vec<_>>())
     }
 
-    /// Only the exact command lines run; anything else, a near miss or an extra word, is the usage.
     #[test]
     fn command_lines_are_matched_exactly() {
         assert_eq!(line(&["backup", "verify", "s"]), Line::Verify("s".into()));
@@ -260,7 +226,6 @@ mod tests {
         }
     }
 
-    /// Java's `FileSystemException` messages: the bare path for the three common failures.
     #[test]
     fn file_failures_read_as_java_reports_them() {
         let path = Path::new("/x/key");

@@ -1,9 +1,3 @@
-//! A prepared edition's stored text (`manifest`, `blocks`, `publication` and a TV's `section`): the blocks, one
-//! block's text, the book's metadata and its export, and a section's text for a TV. Each refusal is asked in the order the server checks, and the export's download
-//! permission once the owner turns downloads off for the reader (handed back to the provider's groups at the end).
-//!
-//! It pairs the TV the display word scenarios use ([`super::tv`]), which the last of them removes.
-
 use anyhow::{Context as _, ensure};
 use serde_json::json;
 
@@ -130,7 +124,6 @@ fn section(cx: &Context<'_>) -> anyhow::Result<()> {
             "sign_in_required",
         )?;
     }
-    // The reader's own cookie isn't a TV's.
     refused(
         &cx.client.get(cx.reader(), &format!("{path}?href={href}"))?,
         401,
@@ -138,7 +131,6 @@ fn section(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
-/// The reader's permissions without downloads, the rest allowed.
 fn no_downloads() -> serde_json::Value {
     json!({"libraries": null, "download": false, "upload": true, "metadata": true, "intelligence": true,
         "dailyRequests": null, "monthlyRequests": null})
@@ -154,7 +146,6 @@ fn export_permission(cx: &Context<'_>) -> anyhow::Result<()> {
     let export = format!("/api/v2/editions/{edition}/publication/export");
     let refusals = (|| {
         refused(&cx.client.get(cx.reader(), &export)?, 403, "permission_denied")?;
-        // Without downloads the book can't be read either, and its offline access goes.
         refused(
             &cx.client
                 .get(cx.reader(), &format!("/api/v2/editions/{edition}/manifest"))?,
@@ -167,10 +158,8 @@ fn export_permission(cx: &Context<'_>) -> anyhow::Result<()> {
             403,
             "download_denied",
         )?;
-        // Nobody signed in passes the permission check, and is refused after it.
         refused(&cx.client.get(As::Nobody, &export)?, 401, "sign_in_required")
     })();
-    // Handing the reader back to the provider's groups allows everything again, as a sign-in's groups expect.
     cx.client.delete(As::Cookie(&owner), &page)?.expect(200)?;
     refusals?;
     let after = cx.client.get(cx.reader(), &export)?;

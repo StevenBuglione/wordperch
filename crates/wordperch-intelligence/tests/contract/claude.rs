@@ -1,7 +1,3 @@
-//! Each reader's Claude plan on the fake engine. A stand-in Claude program answers each container as the real one
-//! would: `auth status` from the reader's volume, `auth login` accepting one code on standard input, `auth logout`, and
-//! a grounded Explain in Claude's event stream.
-
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -21,7 +17,6 @@ use super::common::{self, Bench, EVIDENCE, MEANING, PASSAGE, UNGROUNDED, command
 const VERSION: &str = "2.1.337";
 const URL: &str = "https://claude.ai/oauth/authorize?code=true&client_id=5eedc000-client&state=s";
 
-/// A one-time code in Claude's shape, and another it refuses. Neither is real.
 fn good() -> String {
     format!("{}#{}", "5eedc0de".repeat(3), "57a7e".repeat(4))
 }
@@ -30,7 +25,6 @@ fn refused() -> String {
     format!("{}#{}", "0dd0dd0d".repeat(3), "57a7e".repeat(4))
 }
 
-/// `ClaudeProvider.DECLARATION`, restated.
 fn declaration() -> Declaration {
     let mut recipe = common::recipe(
         "claude",
@@ -71,7 +65,6 @@ fn declaration() -> Declaration {
             site: Some("claude.ai".into()),
             via: None,
         }),
-        // Claude's own default for the reader's plan: requests name no model (#202).
         models: Some(ModelDiscovery {
             source: ModelSource::Default,
             models: Vec::new(),
@@ -80,7 +73,6 @@ fn declaration() -> Declaration {
     }
 }
 
-/// The stand-in Claude: which volumes are signed in, and how the next Explain goes.
 #[derive(Default)]
 struct StandIn {
     signed_in: Mutex<BTreeSet<String>>,
@@ -153,7 +145,6 @@ impl Program for StandIn {
         })
     }
 
-    /// Claude's login accepts only the one good code; any other ends it with an error.
     fn read(&self, spec: &Value, line: &[u8]) -> Reaction {
         if !command(spec).iter().any(|a| a == "login") {
             return Reaction::default();
@@ -237,7 +228,6 @@ impl Subject for ClaudeSubject {
         true
     }
 
-    /// Signing out everywhere at claude.ai leaves the program logged out.
     fn revoke(&self, _reader: &str) -> bool {
         lock(&self.stand_in.signed_in).clear();
         true

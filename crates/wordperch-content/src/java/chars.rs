@@ -1,9 +1,3 @@
-//! Character rules of JDK 17 (Unicode 13): digits, simple case mapping and `String.compareToIgnoreCase`.
-//!
-//! Rust's own tables follow a newer Unicode and its case mapping is the full one (`ß` upper-cases to `SS`), so the
-//! JDK's simple mappings are rebuilt here from Rust's tables plus the exceptions in [`CASE_EXCEPTIONS`] and
-//! [`DIGIT_ZEROS`], which the vectors in `tests/fixtures/formats/java-text.json` check for every code point.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -13,8 +7,6 @@
 
 use std::cmp::Ordering;
 
-/// Code points whose Java 17 simple case mapping is not the one Rust's tables give: `(code point, upper, lower)`,
-/// sorted. Letters Unicode added after 13 map to themselves; title-case-adjusted Greek and `İ` have single mappings.
 #[rustfmt::skip]
 const CASE_EXCEPTIONS: &[(u32, u32, u32)] = &[
     (0x130, 0x130, 0x69), (0x19B, 0x19B, 0x19B), (0x264, 0x264, 0x264), (0x277, 0x277, 0x277), (0x27C, 0x27C, 0x27C),
@@ -100,8 +92,6 @@ const CASE_EXCEPTIONS: &[(u32, u32, u32)] = &[
     (0x1DF7F, 0x1DF7F, 0x1DF7F),
 ];
 
-/// The first code point of every run of ten decimal digits (`Nd`) in Unicode 13, which Java 17 uses. Rust's tables
-/// are newer and have more, so the digits are fixed here.
 const DIGIT_ZEROS: &[u32] = &[
     0x30, 0x660, 0x6F0, 0x7C0, 0x966, 0x9E6, 0xA66, 0xAE6, 0xB66, 0xBE6, 0xC66, 0xCE6, 0xD66, 0xDE6, 0xE50, 0xED0,
     0xF20, 0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90, 0x1B50, 0x1BB0, 0x1C40, 0x1C50, 0xA620,
@@ -110,15 +100,12 @@ const DIGIT_ZEROS: &[u32] = &[
     0x16B50, 0x1D7CE, 0x1D7D8, 0x1D7E2, 0x1D7EC, 0x1D7F6, 0x1E140, 0x1E2F0, 0x1E950, 0x1FBF0,
 ];
 
-/// The digit's value when `cp` is a Unicode 13 decimal digit.
 fn decimal(cp: u32) -> Option<u32> {
     let run = DIGIT_ZEROS.partition_point(|&zero| zero <= cp).checked_sub(1)?;
     let value = cp - DIGIT_ZEROS[run];
     (value < 10).then_some(value)
 }
 
-/// Code points Rust's newer tables call letters or decimal digits that Unicode 13 (JDK 17) does not: `(first,
-/// last)` runs, sorted. Everything else agrees, as `tests/fixtures/formats/kepub.json` checks for every code point.
 #[rustfmt::skip]
 const NOT_LETTER_OR_DIGIT_IN_13: &[(u32, u32)] = &[
     (0x870, 0x887), (0x889, 0x88E), (0x8B5, 0x8B5), (0x8C8, 0x8C9), (0xC5D, 0xC5D), (0xCDD, 0xCDD), (0x170D, 0x170D),
@@ -140,8 +127,6 @@ const NOT_LETTER_OR_DIGIT_IN_13: &[(u32, u32)] = &[
     (0x2A6DE, 0x2A6DF), (0x2B735, 0x2B739), (0x2EBF0, 0x2EE5D), (0x31350, 0x323AF),
 ];
 
-/// Code points Rust's tables call non-spacing marks (`Mn`) that Unicode 13 does not; U+1734 and U+1171E were `Mn`
-/// in 13 and are `Mc` now.
 #[rustfmt::skip]
 const NOT_MARK_IN_13: &[(u32, u32)] = &[
     (0x897, 0x89F), (0x8CA, 0x8D2), (0xC3C, 0xC3C), (0xECE, 0xECE), (0x180F, 0x180F), (0x1AC1, 0x1ACE),
@@ -159,13 +144,11 @@ fn in_runs(runs: &[(u32, u32)], cp: u32) -> bool {
         .is_some_and(|at| cp <= runs[at].1)
 }
 
-/// `Character.isLetterOrDigit(int)` on JDK 17.
 pub fn is_letter_or_digit(cp: u32) -> bool {
     char::from_u32(cp).is_some_and(wordperch_domain::utf16::is_letter_or_digit)
         && !in_runs(NOT_LETTER_OR_DIGIT_IN_13, cp)
 }
 
-/// `Character.getType(int) == NON_SPACING_MARK` on JDK 17.
 pub fn is_non_spacing_mark(cp: u32) -> bool {
     use unicode_general_category::{GeneralCategory, get_general_category};
     if cp == 0x1734 || cp == 0x1171E {
@@ -175,13 +158,10 @@ pub fn is_non_spacing_mark(cp: u32) -> bool {
         && !in_runs(NOT_MARK_IN_13, cp)
 }
 
-/// `Character.isDigit(char)`: a decimal digit of any script.
 pub fn is_digit_unit(unit: u16) -> bool {
     decimal(u32::from(unit)).is_some()
 }
 
-/// `Character.digit(code point, 16)`: 0 to 9 for a decimal digit of any script, 10 to 15 for `A`–`F` and `a`–`f`,
-/// ASCII or full width.
 pub fn hex_digit(cp: u32) -> Option<u32> {
     match cp {
         0x41..=0x46 => Some(cp - 0x41 + 10),
@@ -213,17 +193,14 @@ fn either(iter: impl Iterator<Item = char>) -> Vec<char> {
     iter.collect()
 }
 
-/// `Character.toUpperCase(int)`: the simple (one to one) mapping.
 pub fn to_upper(cp: u32) -> u32 {
     simple(cp, true)
 }
 
-/// `Character.toLowerCase(int)`: the simple (one to one) mapping.
 pub fn to_lower(cp: u32) -> u32 {
     simple(cp, false)
 }
 
-/// `compareCodePointCI`: equal ignoring case, else the difference of the lower-cased upper cases.
 fn compare_code_point_ci(a: u32, b: u32) -> i32 {
     let (ua, ub) = (to_upper(a), to_upper(b));
     if ua == ub {
@@ -233,7 +210,6 @@ fn compare_code_point_ci(a: u32, b: u32) -> i32 {
     if la == lb { 0 } else { la as i32 - lb as i32 }
 }
 
-/// The per-`char` comparison of `StringLatin1.compareToCI` and `compareToCI_UTF16`: mappings cut to 16 bits.
 fn compare_unit_ci(a: u16, b: u16) -> i32 {
     let (ua, ub) = (to_upper(u32::from(a)) as u16, to_upper(u32::from(b)) as u16);
     if ua == ub {
@@ -251,8 +227,6 @@ const fn is_low(unit: u16) -> bool {
     matches!(unit, 0xDC00..=0xDFFF)
 }
 
-/// `StringUTF16.codePointIncluding`: the code point a surrogate at `index` is half of, negated when the pair starts
-/// there (the caller then skips its second half).
 fn code_point_including(units: &[u16], index: usize) -> i64 {
     let unit = units[index];
     if is_low(unit) && index > 0 && is_high(units[index - 1]) {
@@ -268,9 +242,6 @@ fn pair(high: u16, low: u16) -> u32 {
     0x1_0000 + ((u32::from(high) - 0xD800) << 10) + (u32::from(low) - 0xDC00)
 }
 
-/// `String.compareToIgnoreCase` on JDK 17, over UTF-16 code units. A string of only U+0000–U+00FF is stored as
-/// Latin-1 and compared char by char; two strings with other characters go through `StringUTF16.compareToCI`, which
-/// compares a surrogate pair as one code point.
 pub fn compare_to_ignore_case(a: &[u16], b: &[u16]) -> i32 {
     let latin1 = |s: &[u16]| s.iter().all(|&u| u <= 0xFF);
     if latin1(a) || latin1(b) {
@@ -309,7 +280,6 @@ pub fn compare_to_ignore_case(a: &[u16], b: &[u16]) -> i32 {
     a.len() as i32 - b.len() as i32
 }
 
-/// `String.compareTo`: UTF-16 code units in order, then length.
 pub fn compare_units(a: &[u16], b: &[u16]) -> Ordering {
     a.cmp(b)
 }

@@ -1,10 +1,3 @@
-//! Whether two catalog entries are likely the same book: a shared ISBN, the same file, or the same title and author
-//! once spelling details are set aside. It only ever suggests; the owner decides.
-//!
-//! The text rules follow Java 17's: Unicode normalisation (NFKC, then NFD), `\p{M}`, `\p{L}` and `\p{N}` by
-//! general category, `\b` around a letter, digit or `_`, `\s` as ASCII whitespace, and `lowercase()` as
-//! `Locale.ROOT`.
-
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
@@ -13,10 +6,8 @@ use unicode_general_category::{GeneralCategory as G, get_general_category};
 use unicode_normalization::UnicodeNormalization as _;
 use wordperch_domain::utf16;
 
-/// How sure a suggestion is, strongest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Confidence {
-    /// Both works were read from the same file.
     File,
     Isbn,
     TitleAndAuthor,
@@ -24,7 +15,6 @@ pub enum Confidence {
 }
 
 impl Confidence {
-    /// The reason the owner's view gives.
     pub const fn reason(self) -> &'static str {
         match self {
             Self::File => "file",
@@ -35,7 +25,6 @@ impl Confidence {
     }
 }
 
-/// One catalog entry, as matching sees it.
 #[derive(Debug, Clone)]
 pub struct Entry {
     pub work: String,
@@ -44,7 +33,6 @@ pub struct Entry {
     pub writers: Vec<String>,
 }
 
-/// A likely pair: `a` sorts before `b`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pair {
     pub a: String,
@@ -52,15 +40,11 @@ pub struct Pair {
     pub confidence: Confidence,
 }
 
-/// Compares by UTF-16 code unit.
 pub fn utf16_cmp(a: &str, b: &str) -> Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }
 
-/// `raw` as an ISBN-13 with a valid check digit: an ISBN-10 is converted, and hyphens and spaces are dropped. Anything
-/// else, including a number whose check digit is wrong, is `None`.
 pub fn isbn13(raw: Option<&str>) -> Option<String> {
-    // `isDigit()` is a decimal digit of any script; `uppercase()` only changes the `x`.
     let s: Vec<char> = raw?
         .chars()
         .filter(|&c| is_digit(c) || c == 'X' || c == 'x')
@@ -78,7 +62,6 @@ pub fn isbn13(raw: Option<&str>) -> Option<String> {
             if sum % 11 != 0 {
                 return None;
             }
-            // The digits stay as written; only the check digit is ASCII.
             let body: Vec<char> = "978".chars().chain(s[..9].iter().copied()).collect();
             let check = check13(&body)?;
             Some(body.iter().collect::<String>() + &check.to_string())
@@ -92,17 +75,14 @@ pub fn isbn13(raw: Option<&str>) -> Option<String> {
     }
 }
 
-/// A decimal digit in the Basic Multilingual Plane (one UTF-16 unit).
 fn is_digit(c: char) -> bool {
     c.len_utf16() == 1 && get_general_category(c) == G::DecimalNumber
 }
 
-/// A decimal digit's value in any script, as `digitToInt()` reads it.
 fn digit_value(c: char) -> Option<u32> {
     if !is_digit(c) {
         return None;
     }
-    // Each script's digits are a run of ten from its zero, and no two runs touch.
     let mut zero = u32::from(c);
     while u32::from(c) - zero < 9
         && char::from_u32(zero - 1).is_some_and(|p| get_general_category(p) == G::DecimalNumber)
@@ -141,7 +121,6 @@ fn mark(c: char) -> bool {
     )
 }
 
-/// Java 17's word character for `\b`: a letter, a decimal digit or `_`.
 fn word(c: char) -> bool {
     c == '_' || letter(c) || get_general_category(c) == G::DecimalNumber
 }
@@ -151,7 +130,6 @@ static FORMAT: LazyLock<regex::Regex> = LazyLock::new(|| {
         .unwrap_or_else(|_| unreachable!("a fixed pattern"))
 });
 
-/// `replace(Regex("\\band\\b"), " ")`.
 fn without_and(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
@@ -170,8 +148,6 @@ fn without_and(text: &str) -> String {
     out
 }
 
-/// A title with its spelling details set aside: compatibility forms and accents, case, a leading article,
-/// punctuation, and a trailing format label such as "(EPUB)". Series numbers stay, so "Book 2" never matches "Book 3".
 pub fn title_key(title: &str) -> String {
     let plain: String = title.nfkc().collect::<String>().nfd().filter(|&c| !mark(c)).collect();
     let plain = plain.to_lowercase();
@@ -199,7 +175,6 @@ pub fn title_key(title: &str) -> String {
     collapse_spaces(plain)
 }
 
-/// Java's `\s`: ASCII whitespace.
 const fn java_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r')
 }
@@ -221,7 +196,6 @@ fn collapse_spaces(text: &str) -> String {
     out
 }
 
-/// Each writer's family name, written the same way: "Ursula K. Le Guin" and "Le Guin, Ursula" both give "guin".
 pub fn family_names(writers: &[String]) -> HashSet<String> {
     writers
         .iter()
@@ -237,9 +211,6 @@ pub fn family_names(writers: &[String]) -> HashSet<String> {
         .collect()
 }
 
-/// Every likely pair among `entries`, strongest first. Entries of the same work are one book already. A pair in
-/// `settled` (merged, or marked not duplicates) is never suggested again; works in `same_file` were read from one
-/// file.
 pub fn pairs<S: std::hash::BuildHasher>(
     entries: &[Entry],
     settled: &HashSet<(String, String), S>,
@@ -292,7 +263,6 @@ pub fn pairs<S: std::hash::BuildHasher>(
                 if !x.is_empty() && !y.is_empty() && !x.is_disjoint(&y) {
                     offer(same[i], same[j], Confidence::TitleAndAuthor);
                 } else if x.is_empty() || y.is_empty() {
-                    // Different writers under one title are different books; a missing writer can't tell.
                     offer(same[i], same[j], Confidence::Title);
                 }
             }
@@ -311,7 +281,6 @@ pub fn pairs<S: std::hash::BuildHasher>(
     out
 }
 
-/// Groups by key: the entries of each key in order, keys in order of first appearance.
 fn groups<'a>(keyed: impl Iterator<Item = (String, &'a Entry)>) -> Vec<Vec<&'a Entry>> {
     let mut index: HashMap<String, usize> = HashMap::new();
     let mut out: Vec<Vec<&Entry>> = Vec::new();

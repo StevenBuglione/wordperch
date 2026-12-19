@@ -1,6 +1,3 @@
-//! X-Ray's index (`xrayIndex`): the people and places met so far, counted in the page,
-//! the chapter or the book, most mentioned first. Built only from the reader's scope, so nothing past their place.
-
 use std::collections::HashMap;
 
 use serde::Serialize;
@@ -10,7 +7,6 @@ use super::scope::{Passage, Scope};
 use crate::reading::Failure;
 use crate::utf16;
 
-/// `XrayEntry`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XrayEntry {
@@ -21,7 +17,6 @@ pub struct XrayEntry {
     pub first_chapter: i32,
 }
 
-/// `XrayIndex`, as the API writes it (`behind` is set by the caller).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XrayIndex {
@@ -32,7 +27,6 @@ pub struct XrayIndex {
     pub behind: bool,
 }
 
-/// Counts in first-seen order.
 pub(crate) fn tally<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(&'a str, i32)> {
     let mut order: Vec<(&str, i32)> = Vec::new();
     let mut at: HashMap<&str, usize> = HashMap::new();
@@ -47,10 +41,8 @@ pub(crate) fn tally<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(&'a str, i
     order
 }
 
-/// Whether a passage is in the scope asked for.
 type Keep<'a> = Box<dyn Fn(&Passage) -> bool + 'a>;
 
-/// `scopedPassages`' test for one passage, and the chapter the scope is in.
 fn scoped<'a>(
     scope: &'a Scope,
     which: &str,
@@ -75,7 +67,6 @@ fn scoped<'a>(
     )
 }
 
-/// `xrayIndex`: `invalid_xray` for a scope other than `page`, `chapter` or `book`.
 pub fn xray_index(
     scope: &Scope,
     which: &str,
@@ -142,7 +133,6 @@ pub fn xray_index(
     })
 }
 
-/// `PersonResult`: a person or place in one of the reader's books, with mentions up to where they are.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PersonResult {
@@ -154,8 +144,6 @@ pub struct PersonResult {
     pub first_chapter: i32,
 }
 
-/// `peopleMatching`: the people and places met so far in one book (its `scope` ends at the reader's place) whose
-/// names hold `q`, ignoring case unit by unit (`pattern::contains_ignoring_case`).
 pub fn people_matching(scope: &Scope, q: &str, book: &str, title: &str) -> Vec<PersonResult> {
     let wanted: Vec<u16> = q.encode_utf16().collect();
     xray_index(scope, "book", None, None, None)
@@ -176,14 +164,12 @@ pub fn people_matching(scope: &Scope, q: &str, book: &str, title: &str) -> Vec<P
         .collect()
 }
 
-/// `XrayLink`: someone named in the same paragraphs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct XrayLink {
     pub name: String,
     pub together: i32,
 }
 
-/// `XrayMoment`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct XrayMoment {
     pub chapter: i32,
@@ -193,7 +179,6 @@ pub struct XrayMoment {
     pub end: i32,
 }
 
-/// `XrayPerson` without its `about` and `offer`, which the caller adds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XrayPerson {
@@ -207,7 +192,6 @@ pub struct XrayPerson {
     pub moments: Vec<XrayMoment>,
 }
 
-/// `xrayPerson`: mentions chapter by chapter, who they're with, and moments, all up to the reader's place.
 pub fn xray_person(scope: &Scope, name: &str) -> XrayPerson {
     let mut person = XrayPerson {
         name: name.to_owned(),
@@ -321,7 +305,6 @@ mod tests {
         }
     }
 
-    /// `XrayTest`'s reading: up to Chapter 3. "Morrow" is first met in Chapter 4, which isn't here.
     fn passages() -> Vec<Passage> {
         vec![
             passage(
@@ -383,9 +366,7 @@ mod tests {
             (wren[0].book_id.as_str(), wren[0].book_title.as_str()),
             ("b1", "The Lantern")
         );
-        // Morrow is first met in Chapter 4, past the reader's place: not found, and not counted.
         assert_eq!(people_matching(&scope, "Morrow", "b1", "The Lantern"), []);
-        // Once the reader has read Chapter 4, Morrow is there.
         let mut further = scope.passages.clone();
         further.push(passage(
             4,
@@ -401,7 +382,6 @@ mod tests {
         };
         let morrow = people_matching(&further, "morrow", "b1", "The Lantern");
         assert!(!morrow.is_empty() && morrow.iter().all(|p| p.name.ends_with("Morrow")));
-        // No scope, no one.
         assert_eq!(people_matching(&Scope::default(), "wren", "b1", "The Lantern"), []);
     }
 }

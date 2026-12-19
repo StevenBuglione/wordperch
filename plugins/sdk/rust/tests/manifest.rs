@@ -1,6 +1,3 @@
-//! Manifest rules for plugin API 2: the server's problems and the plugin kit's checks, with
-//! `api` 2 and no `main`.
-
 use wordperch_plugin::manifest::{self, Manifest, check};
 
 fn problems(json: &str) -> Vec<String> {

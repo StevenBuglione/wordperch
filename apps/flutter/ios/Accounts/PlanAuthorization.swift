@@ -3,7 +3,6 @@ import Foundation
 import CryptoKit
 import Security
 
-// This adapter implements only the documented personal ChatGPT grant. It has no inference endpoint.
 enum PlanFailure: Error { case invalid, interrupted, storage, unavailable }
 
 func requirePlan(_ condition: Bool) throws {

@@ -1,11 +1,3 @@
-//! Study routes: a reader's saved study questions and their reflections, the study jobs a local model once worked
-//! through, and the owner's view of local models and who may use them.
-//!
-//! Local models are retired (#271, M10 S5h): making a question (`study-prompt`) and queueing a job are gone from the
-//! contract and both servers. Jobs and grants already stored still read; the owner's model list is empty and granting
-//! is refused, as with no model configured, so frozen Admin builds still work. Every route under
-//! `editions/{edition}/study-…` needs the Intelligence permission first.
-
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -23,7 +15,6 @@ use super::catalog::reader;
 use super::edition::permitted;
 use super::reading::{href, private_no_content};
 
-/// One study route, by method and path.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Models,
@@ -39,7 +30,6 @@ pub(super) enum Route {
     CancelJob { edition: String, id: String },
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local) {
         (&Method::GET, "admin/intelligence") => return Some(Route::Models),
@@ -78,7 +68,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a study route.
 pub(super) async fn serve(
     api: &Arc<Api>,
     request: axum::extract::Request,
@@ -95,20 +84,15 @@ pub(super) async fn serve(
     Ok(finish(private, result))
 }
 
-/// `GET /admin/intelligence`: the local models, always none (#271). The route reads the owner cookie itself, so the
-/// owner's key, though key checks let it through, is refused `owner_required`.
 async fn models(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     super::account::owner_session(api, parts).await?;
     Ok(ok(&[(); 0]))
 }
 
-/// The `model` query parameter, which names a local model that isn't there when given.
 fn model(parts: &Parts) -> Option<String> {
     super::reading::param(parts, "model")
 }
 
-/// `GET /admin/local-provider/grants`: with no local model, nobody may use one. A model named is unknown, refused
-/// once the reply is private.
 async fn grants(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     super::account::early(library(api).await)?;
@@ -118,7 +102,6 @@ async fn grants(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     }
 }
 
-/// `PUT /admin/local-provider/grants/{id}`: with no local model there is nothing to grant.
 async fn change_grant(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -131,7 +114,6 @@ async fn change_grant(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     })))
 }
 
-/// `StudyNoteInput`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct SaveBody {
@@ -142,7 +124,6 @@ fn refused(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-/// `studyNoteId()`.
 fn note_id(note: &str) -> Result<(), Stop> {
     if is_uuid(note) {
         Ok(())
@@ -159,8 +140,6 @@ fn job_id(id: &str) -> Result<(), Stop> {
     }
 }
 
-/// The routes on one edition: the Intelligence permission, an Origin for a change, the library, the route's own
-/// checks, then the reader and their book. Each reply is made private only once it is known.
 async fn edition_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     let change = matches!(
@@ -219,7 +198,6 @@ async fn edition_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<
     }
 }
 
-/// The study jobs of one edition: the latest for a section (204 with none), one job, or cancelling one.
 async fn jobs_route(api: &Arc<Api>, parts: &Parts, token: Option<String>, route: Route) -> Result<Response, Stop> {
     match route {
         Route::LatestJob(edition) => {
@@ -252,7 +230,6 @@ async fn jobs_route(api: &Arc<Api>, parts: &Parts, token: Option<String>, route:
     }
 }
 
-/// Runs `block` on the edition once the reader may read its book.
 async fn on_edition<T: Send + 'static>(
     api: &Arc<Api>,
     token: Option<String>,
@@ -264,7 +241,6 @@ async fn on_edition<T: Send + 'static>(
     in_edition(api, &reader, move |db, user, now| block(db, user, &edition, now)).await
 }
 
-/// The note as a Markdown download: private, then named.
 fn markdown(note: &notes::Note) -> Response {
     let mut reply = Response::new(Body::from(notes::markdown(note)));
     let headers = reply.headers_mut();
@@ -279,8 +255,6 @@ fn markdown(note: &notes::Note) -> Response {
     reply
 }
 
-/// The minute sweep (expired study jobs, metadata jobs and receipts, in one transaction): at start, once the database
-/// is migrated, then every minute.
 pub(super) fn spawn_sweep(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {

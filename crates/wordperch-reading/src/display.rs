@@ -1,33 +1,20 @@
-//! The word a reader's phone puts on their paired TV: the phone attaches an edition and a place to the TV, moves the
-//! place with numbered commands, each kept as a receipt so a retry is answered as before, and the TV reads the word at
-//! the place.
-//!
-//! Everything lives in rows (`display_reader_session`, `display_command_receipt`): the phone's lease and the session's
-//! end are times in them, checked on the next request. The server keeps none of it in memory.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::reading::anchor::valid_offsets;
 use wordperch_domain::utf16;
 
-/// How long an attachment lasts after the phone last moved it.
 const SESSION_SECONDS: i64 = 15 * 60;
-/// How long the phone's lease on the TV lasts after its last command.
 const LEASE_SECONDS: i64 = 30;
-/// The last revision a command may name.
 const MAX_REVISION: i32 = 1_000;
-/// The longest run of text a word is looked for in, in UTF-16 units.
 const WORD_WINDOW: usize = 512;
 
-/// The attachment's epoch and the revision the TV shows now (`DisplayRevision`).
 #[derive(Debug, Serialize)]
 pub struct Revision {
     pub epoch: String,
     pub revision: i32,
 }
 
-/// What the TV shows (`DisplayReading`).
 #[derive(Debug, Serialize)]
 pub struct Reading {
     pub title: String,
@@ -35,7 +22,6 @@ pub struct Reading {
     pub revision: i32,
 }
 
-/// The phone's place for the TV (`DisplayReadingInput`).
 #[derive(Debug)]
 pub struct Share<'a> {
     pub device: &'a str,
@@ -43,7 +29,6 @@ pub struct Share<'a> {
     pub offset: i32,
 }
 
-/// A numbered move of the place (`DisplayCommand`).
 #[derive(Debug)]
 pub struct Command<'a> {
     pub device: &'a str,
@@ -54,27 +39,21 @@ pub struct Command<'a> {
     pub offset: i32,
 }
 
-/// A TV's attachment as it reads it (`DisplayAttachment`).
 #[derive(Debug, Clone)]
 pub struct Attachment {
     pub edition: String,
     pub href: String,
     pub offset: i32,
     pub title: String,
-    /// The phone's session verifier.
     pub reader_session: Vec<u8>,
     pub revision: i32,
 }
 
-/// The low 32 bits of the stored integer, as a 32-bit column read takes them.
 #[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
 const fn int(value: i64) -> i32 {
     value as i32
 }
 
-/// `shareReading`: the phone attaches `edition` at its place to one of its reader's TVs, under a new `epoch`. 404
-/// `display_not_found` for a TV not theirs or expired, 409 `shared_writer_busy` while the TV shares a reading, 422
-/// `invalid_anchor` for a place the edition lacks.
 #[expect(clippy::too_many_arguments, reason = "the share's own arguments, with the new epoch")]
 pub fn share(
     db: &Connection,
@@ -130,9 +109,6 @@ pub fn share(
     })
 }
 
-/// `applyDisplayCommand`: moves the place by one revision while the phone's lease holds. A command already applied is
-/// answered as it was; 409 `display_command_expired` without a live lease, `display_command_conflict` for a reused
-/// operation or a revision not the current one.
 pub fn command(
     db: &Connection,
     reader: &str,
@@ -205,7 +181,6 @@ pub fn command(
     })
 }
 
-/// `displaySelf`: the TV the verifier of its cookie names, while it and its reader are live; else 401.
 pub fn display_self(db: &Connection, verifier: &[u8], now: i64) -> Result<String> {
     db.query_row(
         "SELECT d.id FROM display_device d JOIN library_reader r ON r.id=d.principal_id
@@ -218,8 +193,6 @@ pub fn display_self(db: &Connection, verifier: &[u8], now: i64) -> Result<String
     .ok_or(Error::Failure("sign_in_required"))
 }
 
-/// `displayAttachment` after `displaySelf`: what TV `device` was given, while the attachment and the phone's session
-/// last and the phone's reader still owns the TV.
 pub fn attachment(db: &Connection, device: &str, now: i64) -> Result<Option<Attachment>> {
     Ok(db
         .query_row(
@@ -242,8 +215,6 @@ pub fn attachment(db: &Connection, device: &str, now: i64) -> Result<Option<Atta
         .optional()?)
 }
 
-/// `displayWord`: the word at a place, from its first character that isn't whitespace to the next whitespace, looked
-/// for in the next 512 UTF-16 units; 422 `invalid_anchor` for a section the edition lacks or a place not in it.
 pub fn word(db: &Connection, edition: &str, href: &str, offset: i32) -> Result<String> {
     let text: String = db
         .query_row(

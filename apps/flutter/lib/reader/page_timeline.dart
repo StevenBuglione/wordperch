@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
 
-/// The track always refers to this chapter. A tap on the expanded
-/// track shows times. Only a drag (or an accessible adjustment) seeks.
 class PageTimeline extends StatefulWidget {
   const PageTimeline(
     this.reader, {

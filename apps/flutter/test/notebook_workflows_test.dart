@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:wordperch_playground/data/new_note.dart';
 import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
@@ -27,73 +29,70 @@ void main() {
     expect(paragraphAt('$long🎵more', 0)?.quote, long);
   });
 
-  test(
-    'New entry uses just the current verified block and saves absolute UTF-16 offsets',
-    () async {
-      const prior = 'Earlier 🎵.\n\n',
-          block = '  First paragraph.\n\n  Now 🎵.  ';
-      Json descriptor(String id, int start, String value) => {
-        'href': 'a',
-        'id': id,
-        'start': start,
-        'end': start + value.length,
-        'sha256': sha256.convert(utf8.encode(value)).toString(),
-        'spineIndex': 0,
-      };
-      final current = descriptor('c', prior.length, block);
-      final at = prior.length + block.indexOf('Now');
-      int writes = 0;
-      http.Response json(Json v) =>
-          http.Response.bytes(utf8.encode(jsonEncode(v)), 200);
-      final api = fixture(
-        intercept: (r) async {
-          final path = r.url.path;
-          if (path.endsWith('/manifest')) {
-            return json({
-              'editionId': 'e',
-              'sourceSha256': 'hash',
-              'textVersion': '1',
-              'blocks': [descriptor('b', 0, prior), current],
-            });
-          }
-          if (path.endsWith('/progress')) {
-            expect(r.method, 'GET');
-            return json({'href': 'a', 'offset': at + 1, 'revision': 2});
-          }
-          if (path.contains('/blocks/')) {
-            expect(path.endsWith('/c'), isTrue);
-            return json({'text': block, 'descriptor': current});
-          }
-          if (path.endsWith('/notes') && r.method == 'POST') {
-            writes++;
-            return json({
-              ...jsonDecode(r.body) as Json,
-              'id': 'new',
-              'bookId': 'test',
-            });
-          }
-          return null;
-        },
-      );
-      final point = (await noteStart(api, 'reader', 'test'))!;
-      expect(point, (href: 'a', offset: at, quote: 'Now 🎵.', chapter: 1));
-      expect(writes, 0);
-      final created = await Annotations(api, 'reader').create(
-        'test',
-        href: point.href,
-        text: point.quote,
-        start: 0,
-        end: point.quote.length,
-        sectionBase: point.offset,
-        chapter: point.chapter,
-        body: 'Listen',
-      );
-      expect(writes, 1);
-      expect(created.start, at);
-      expect(created.end, at + 'Now 🎵.'.length);
-      expect(created.quote, 'Now 🎵.');
-    },
-  );
+  test('New entry uses just the current verified block and saves absolute UTF-16 offsets', () async {
+    const prior = 'Earlier 🎵.\n\n',
+        block = '  First paragraph.\n\n  Now 🎵.  ';
+    Json descriptor(String id, int start, String value) => {
+      'href': 'a',
+      'id': id,
+      'start': start,
+      'end': start + value.length,
+      'sha256': sha256.convert(utf8.encode(value)).toString(),
+      'spineIndex': 0,
+    };
+    final current = descriptor('c', prior.length, block);
+    final at = prior.length + block.indexOf('Now');
+    int writes = 0;
+    http.Response json(Json v) =>
+        http.Response.bytes(utf8.encode(jsonEncode(v)), 200);
+    final api = fixture(
+      intercept: (r) async {
+        final path = r.url.path;
+        if (path.endsWith('/manifest')) {
+          return json({
+            'editionId': 'e',
+            'sourceSha256': 'hash',
+            'textVersion': '1',
+            'blocks': [descriptor('b', 0, prior), current],
+          });
+        }
+        if (path.endsWith('/progress')) {
+          expect(r.method, 'GET');
+          return json({'href': 'a', 'offset': at + 1, 'revision': 2});
+        }
+        if (path.contains('/blocks/')) {
+          expect(path.endsWith('/c'), isTrue);
+          return json({'text': block, 'descriptor': current});
+        }
+        if (path.endsWith('/notes') && r.method == 'POST') {
+          writes++;
+          return json({
+            ...jsonDecode(r.body) as Json,
+            'id': 'new',
+            'bookId': 'test',
+          });
+        }
+        return null;
+      },
+    );
+    final point = (await noteStart(api, 'reader', 'test'))!;
+    expect(point, (href: 'a', offset: at, quote: 'Now 🎵.', chapter: 1));
+    expect(writes, 0);
+    final created = await Annotations(api, 'reader').create(
+      'test',
+      href: point.href,
+      text: point.quote,
+      start: 0,
+      end: point.quote.length,
+      sectionBase: point.offset,
+      chapter: point.chapter,
+      body: 'Listen',
+    );
+    expect(writes, 1);
+    expect(created.start, at);
+    expect(created.end, at + 'Now 🎵.'.length);
+    expect(created.quote, 'Now 🎵.');
+  });
   test(
     'Display sessions never fetch a reader checkpoint for New note',
     () async {

@@ -2,7 +2,9 @@ import 'explore.dart';
 import '../i18n/language.dart';
 import '../../domain/text_anchor.dart';
 import 'place.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../data/reading_settings.dart';
 import '../../data/study.dart';
@@ -79,8 +81,6 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
       : 0;
   final evidence = GlobalKey<EvidenceState>();
 
-  // The model selector resolves asynchronously above the citation. Its height
-  // can change even when the viewport stays the same after a rotation.
   Widget _columns(Widget main, Widget side) =>
       NotificationListener<SizeChangedLayoutNotification>(
         onNotification: (_) {

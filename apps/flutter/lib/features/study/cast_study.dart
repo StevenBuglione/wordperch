@@ -28,7 +28,6 @@ const _events = [
   [(0, 'Teaches Mara to read the map'), (2, 'Mara remembers her lesson')],
 ];
 
-/// Study uses the brief profile before offering a full biography.
 class _CastStudy extends StatelessWidget {
   const _CastStudy(this.d, this.page, this.i);
   final Display d;
@@ -383,7 +382,6 @@ class _Connections extends StatelessWidget {
   }
 }
 
-/// Family is a solid line. The dashed story link does not imply kinship.
 class _LinkLine extends CustomPainter {
   const _LinkLine(this.wide, this.family);
   final bool wide, family;

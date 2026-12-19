@@ -1,10 +1,3 @@
-//! A stand-in for Apple's push service (APNs), for `wordperch relay`'s tests (M10, #270): never Apple's own servers,
-//! and never a real key.
-//!
-//! [`Apple`] listens on loopback and speaks HTTP/2 without TLS (prior knowledge), as APNs speaks HTTP/2 over TLS. It
-//! records each request and answers with the replies a test queues, or `200` with no body. [`key`] makes a fresh
-//! P-256 key laid out as Apple's `.p8` files are, so no key is ever written into a test as one literal.
-
 use std::collections::VecDeque;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -14,20 +7,16 @@ use std::future::IntoFuture as _;
 use anyhow::Context as _;
 use ring::signature::KeyPair as _;
 
-/// One request the stand-in received.
 #[derive(Debug, Clone)]
 pub struct Seen {
-    /// `HTTP/2.0` for every request the relay sends.
     pub version: String,
     pub method: String,
     pub path: String,
-    /// Header names in lower case, in the order they came.
     pub headers: Vec<(String, String)>,
     pub body: String,
 }
 
 impl Seen {
-    /// The first value of `name`.
     pub fn header(&self, name: &str) -> Option<&str> {
         self.headers.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
     }
@@ -39,7 +28,6 @@ struct Shared {
     replies: VecDeque<(u16, String)>,
 }
 
-/// The stand-in, serving until it is dropped.
 #[derive(Debug)]
 pub struct Apple {
     address: SocketAddr,
@@ -49,7 +37,6 @@ pub struct Apple {
 }
 
 impl Apple {
-    /// Starts the stand-in on a free loopback port, on a thread of its own.
     pub fn start() -> anyhow::Result<Self> {
         let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).context("no loopback port")?;
         listener.set_nonblocking(true)?;
@@ -64,7 +51,6 @@ impl Apple {
                     return;
                 };
                 let app = axum::Router::new().fallback(move |request| answer(Arc::clone(&state), request));
-                // Stopping drops the server and, with the runtime, every connection a client still holds open.
                 tokio::select! {
                     _ = axum::serve(listener, app).into_future() => {}
                     _ = stopped => {}
@@ -79,17 +65,14 @@ impl Apple {
         })
     }
 
-    /// The base address, as the relay's `WORDPERCH_RELAY_APNS_BASE` takes it: `http://127.0.0.1:<port>/`.
     pub fn base(&self) -> String {
         format!("http://{}/", self.address)
     }
 
-    /// Queues the next reply: a status and a body.
     pub fn reply(&self, status: u16, body: &str) {
         self.lock().replies.push_back((status, body.to_owned()));
     }
 
-    /// Every request so far.
     pub fn seen(&self) -> Vec<Seen> {
         self.lock().seen.clone()
     }
@@ -139,19 +122,14 @@ async fn answer(shared: Arc<Mutex<Shared>>, request: axum::extract::Request) -> 
     response
 }
 
-/// A fresh push key in Apple's `.p8` layout, and its public point (65 octets) for checking signatures.
 #[derive(Debug, Clone)]
 pub struct Key {
-    /// PEM armour around the PKCS#8 document, 64 characters a line, as Apple's files are.
     pub pem: String,
     pub public: Vec<u8>,
 }
 
-/// The P-256 curve's object identifier, DER-encoded.
 const P256: [u8; 10] = [0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
 
-/// Makes a key with *ring* and lays it out as Apple does: unlike *ring*'s own document, Apple's names the curve inside
-/// the private key too (`[0] parameters`), so the outer lengths grow by twelve octets.
 pub fn key() -> anyhow::Result<Key> {
     use ring::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair};
     let random = ring::rand::SystemRandom::new();
@@ -178,7 +156,6 @@ pub fn key() -> anyhow::Result<Key> {
     })
 }
 
-/// `-----BEGIN PRIVATE KEY-----`, the base64 in lines of 64, and the end line.
 fn armour(der: &[u8]) -> String {
     use base64::Engine as _;
     use std::fmt::Write as _;

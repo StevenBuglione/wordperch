@@ -1,13 +1,14 @@
 import 'i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../data/reading_journal.dart';
 import 'reading_session.dart';
 import 'components.dart';
 
-/// TvReader saves a settled page after 1.5 s, playback every 10 s,
-/// and checks for further progress from another device every 30 s.
 class TvPlaces {
   TvPlaces(this.reader, this.visible, this.offer) {
     reader.addListener(moved);
@@ -46,8 +47,7 @@ class TvPlaces {
         await reader.save();
       }
       if (!_disposed && visible() && reader.journal.conflicted) await offer();
-    } on ApiFailure {
-      /* Keep the local position for the next save. */
+    } on ApiFailure catch (_) {
     } finally {
       _busy = false;
     }

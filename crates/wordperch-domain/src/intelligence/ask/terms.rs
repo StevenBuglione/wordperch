@@ -1,6 +1,3 @@
-//! What a question names: its subjects, its search terms, the chapters it points at by the
-//! reader's place, and a term as a whole word in its common forms.
-
 use super::super::pattern::{Case, P, Regex, alt, lit, opt, spaces};
 use super::super::text::{
     boundary, cp_at, is_letter, is_number, lower, remove_suffix, string, trim_by, u, unit_is_upper,
@@ -117,7 +114,6 @@ pub(crate) const STOPWORDS: &[&str] = &[
     "outline",
 ];
 
-/// `askWeakTerms`: words that say where or how much rather than what.
 pub(crate) const WEAK: &[&str] = &[
     "last",
     "first",
@@ -193,12 +189,10 @@ pub(crate) fn is_weak(word: &str) -> bool {
     WEAK.contains(&word)
 }
 
-/// `[\p{L}\p{N}]`.
 pub(crate) fn letter_or_number(cp: u32) -> bool {
     is_letter(cp) || is_number(cp)
 }
 
-/// Runs of code points of `class` at least `min` long, as `Regex("[class]{min,}").findAll` finds them.
 pub(crate) fn runs(text: &[u16], class: impl Fn(u32) -> bool, min: usize) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut i = 0;
@@ -226,7 +220,6 @@ fn subject_char(cp: u32) -> bool {
     is_letter(cp) || cp == u32::from('\'') || cp == 0x2019 || cp == u32::from('-')
 }
 
-/// `askSubjects`: capitalised words not opening the question, joined when adjacent ("Duncan Idaho").
 pub fn ask_subjects(question: &str) -> Vec<String> {
     let text = u(question);
     let mut out: Vec<String> = Vec::new();
@@ -257,7 +250,6 @@ pub fn ask_subjects(question: &str) -> Vec<String> {
     out
 }
 
-/// `askTerms`: `[\p{L}\p{N}]{3,}` in the lower-cased question, without stopwords, once each.
 pub fn ask_terms(question: &str) -> Vec<String> {
     terms_of(&lower(&u(question)))
 }
@@ -274,7 +266,6 @@ pub(crate) fn terms_of(low: &[u16]) -> Vec<String> {
     out
 }
 
-/// `wholeWord(term, ignoreCase)`: the term with its plural or possessive, and a longer word's common forms.
 pub(crate) fn whole_word(term: &str, ignore_case: bool) -> Regex {
     let units = u(term);
     let edge = |word: P, tails: &[&str]| {
@@ -312,7 +303,6 @@ pub(crate) fn whole_word(term: &str, ignore_case: bool) -> Regex {
     )
 }
 
-/// `AskPosition`: the chapters a question points at, never past the reader, or one ahead of them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Position {
     pub chapters: Vec<i32>,
@@ -325,7 +315,6 @@ impl Position {
     }
 }
 
-/// "Chapter 3" or "Chapters 3–5", or nothing.
 pub(crate) fn chapters_label(chapters: &[i32]) -> String {
     match chapters {
         [] => String::new(),
@@ -458,7 +447,6 @@ fn patterns() -> &'static Patterns {
     })
 }
 
-/// The latest chapter: "last chapter", "the chapter I just read".
 fn latest() -> P {
     let b = || P::Bound;
     let s = || spaces(1);
@@ -492,7 +480,6 @@ fn latest() -> P {
     ])
 }
 
-/// This chapter: "the chapter I'm on".
 fn this() -> P {
     let b = || P::Bound;
     let s = || spaces(1);
@@ -515,7 +502,6 @@ fn this() -> P {
     ])
 }
 
-/// Everything so far: "up to now", "from the beginning".
 fn so_far() -> P {
     let b = || P::Bound;
     let s = || spaces(1);
@@ -566,7 +552,6 @@ fn number_of(word: &[u16]) -> Option<i32> {
         .map(|&(_, n)| n)
 }
 
-/// `askPosition`: the chapters a question names by the reader's place, or `None` when it names none.
 pub fn ask_position(question: &str, up_to: i32) -> Option<Position> {
     if up_to < 1 {
         return None;
@@ -619,7 +604,6 @@ pub fn ask_position(question: &str, up_to: i32) -> Option<Position> {
     None
 }
 
-/// Whether `word` occurs in `text` at a Java `\b` boundary on both sides (`\bword\b`).
 pub(crate) fn bounded(text: &[u16], word: &[u16]) -> bool {
     if word.is_empty() {
         return false;

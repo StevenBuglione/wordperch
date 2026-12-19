@@ -1,7 +1,3 @@
-//! Claude's image and its qualification (#175): built from the installation the owner chose with
-//! `WORDPERCH_CLAUDE_PROGRAM`, which must be one of Anthropic's published builds, unwrapped and unpatched. Nothing is
-//! downloaded, and the owner updates the program ("Unmanaged"); WordPerch checks, sandboxes and qualifies it.
-
 use std::collections::BTreeMap;
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::os::unix::fs::PermissionsExt as _;
@@ -21,9 +17,6 @@ use wordperch_agents::updates::HarnessPlan;
 use super::containers::{ClaudeContainers, Program};
 use super::{BINARY, ClaudeAccount, LABEL, LAUNCH, LAUNCH_LABEL, Times};
 
-/// Anthropic's published SHA-256 of each qualified Linux x64 build, from
-/// `https://downloads.claude.ai/claude-code-releases/<version>/manifest.json`. A new version is added only after it
-/// passes the isolation and canary checks again.
 pub fn anthropic_builds() -> BTreeMap<String, String> {
     BTreeMap::from([(
         "2.1.337".to_owned(),
@@ -31,12 +24,10 @@ pub fn anthropic_builds() -> BTreeMap<String, String> {
     )])
 }
 
-/// The C library files Claude needs, beside the loader.
 pub const LIBRARIES: [&str; 5] = ["libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1"];
 const LOADERS: [&str; 2] = ["/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1"];
 const TRUST_STORE: &str = "/etc/ssl/certs/ca-certificates.crt";
 
-/// Why a candidate is not Anthropic's unmodified, qualified program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinaryRefusal {
     Missing,
@@ -48,7 +39,6 @@ pub enum BinaryRefusal {
 }
 
 impl BinaryRefusal {
-    /// Safe to show a reader.
     pub const fn reason(self) -> &'static str {
         match self {
             Self::Missing => "No Claude installation was found there.",
@@ -69,7 +59,6 @@ impl BinaryRefusal {
     }
 }
 
-/// A verified official program: the digest is checked on the resolved file.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ClaudeInstall {
     pub binary: PathBuf,
@@ -83,7 +72,6 @@ impl std::fmt::Debug for ClaudeInstall {
     }
 }
 
-/// Checks `candidate` against Anthropic's `published` builds.
 pub fn verify(candidate: &Path, published: &BTreeMap<String, String>) -> Result<ClaudeInstall, BinaryRefusal> {
     let real = std::fs::canonicalize(candidate).map_err(|_| BinaryRefusal::Missing)?;
     let meta = std::fs::symlink_metadata(&real).map_err(|_| BinaryRefusal::Missing)?;
@@ -126,7 +114,6 @@ pub fn verify(candidate: &Path, published: &BTreeMap<String, String>) -> Result<
     })
 }
 
-/// The ELF program interpreter, or `None` if the file is not a 64-bit little-endian ELF with one.
 pub fn interpreter(file: &Path) -> Option<String> {
     let mut f = std::fs::File::open(file).ok()?;
     let mut ident = [0u8; 6];
@@ -166,7 +153,6 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Everything but the program: folders, the loader and libraries, the trust store and the user entry.
 pub fn runtime_files(glibc: &Path, trust_store: &Path) -> Result<Vec<TarEntry>, String> {
     let folders = [
         "lib",
@@ -213,11 +199,8 @@ pub fn runtime_files(glibc: &Path, trust_store: &Path) -> Result<Vec<TarEntry>, 
     Ok(files)
 }
 
-/// The launcher's bytes, read only when the image is built.
 pub type LauncherFn = Arc<dyn Fn() -> Result<Vec<u8>, String> + Send + Sync>;
 
-/// Claude's image around the unmodified `binary`: the runtime files, the program at [`BINARY`] with its digest as
-/// [`LABEL`], and the launcher at [`LAUNCH`] with its digest as [`LAUNCH_LABEL`]. Every run checks both.
 pub fn layout(glibc: PathBuf, trust_store: PathBuf, launcher: LauncherFn) -> LayoutFn {
     Arc::new(move |binary: &[u8]| {
         let mut files = runtime_files(&glibc, &trust_store)?;
@@ -232,8 +215,6 @@ pub fn layout(glibc: PathBuf, trust_store: PathBuf, launcher: LauncherFn) -> Lay
     })
 }
 
-/// The launcher built with the server for the engine's architecture (`claudelaunch-linux-<arch>`, beside the egress
-/// proxy). Refused when this server was built without it.
 pub fn bundled_launcher(runtime: AgentRuntime) -> LauncherFn {
     Arc::new(move || {
         let architecture = runtime
@@ -255,7 +236,6 @@ fn setting(env: &Env, name: &str) -> Option<String> {
     env(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
 }
 
-/// Claude's plan with Anthropic's published builds.
 pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<HarnessPlan> {
     plan_with(
         runtime,
@@ -266,8 +246,6 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<Harn
     )
 }
 
-/// Claude's plan checked against `published`, with `launcher` for the image. It waits, with the reason, until the
-/// owner chose a program and the C library; a refused choice leaves Claude's image as it is.
 pub fn plan_with(
     runtime: &AgentRuntime,
     env: &Env,
@@ -306,8 +284,6 @@ pub fn plan_with(
     })
 }
 
-/// Claude's check before a new image goes live (#154). It needs no account: the image reports the install's version,
-/// and Claude reports signed out in an empty volume.
 pub fn qualification(runtime: AgentRuntime, install: ClaudeInstall, prepare: ImageFn, proxy: ProxyFn) -> SmokeFn {
     Arc::new(move |image: String| {
         let (runtime, install) = (runtime.clone(), install.clone());

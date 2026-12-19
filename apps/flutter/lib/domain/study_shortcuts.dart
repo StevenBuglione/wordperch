@@ -24,8 +24,6 @@ bool placedPassage(Json item) {
       (int.tryParse(anchor.substring(at + 1), radix: 10) ?? -1) >= 0;
 }
 
-/// Only a pointer crosses from Home to Notebook. The current revision must
-/// resolve from the reader's own Notebook before any passage can be opened.
 typedef SavedTarget = ({String id, String book, int revision, String label});
 
 SavedTarget? savedTarget(Json item) {

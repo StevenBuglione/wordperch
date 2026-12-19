@@ -1,16 +1,9 @@
-//! Reading numbers as the Java platform specifies: `Double.parseDouble` and `Float.parseFloat` (JDK 17's
-//! `FloatingDecimal`), and whole numbers whose digits are `Character.digit`'s: any decimal digit of
-//! JDK 17's Unicode (13.0) in the Basic Multilingual Plane, one UTF-16 unit each.
-
-/// The zero of every run of decimal digits (`Nd`) in Unicode 13.0's Basic Multilingual Plane. Digits added since
-/// (Tangsa, Kawi, ...) and those outside the plane (two UTF-16 units each) aren't digits to `Character.digit`.
 const ZEROS: [u32; 37] = [
     0x0030, 0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6, 0x0D66, 0x0DE6,
     0x0E50, 0x0ED0, 0x0F20, 0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90, 0x1B50, 0x1BB0, 0x1C40,
     0x1C50, 0xA620, 0xA8D0, 0xA900, 0xA9D0, 0xA9F0, 0xAA50, 0xABF0, 0xFF10,
 ];
 
-/// `Character.digit(c, 10)`.
 pub fn digit(c: char) -> Option<u32> {
     let code = u32::from(c);
     ZEROS
@@ -19,7 +12,6 @@ pub fn digit(c: char) -> Option<u32> {
         .map(|zero| code - zero)
 }
 
-/// A 64-bit whole number, or `None`: an optional sign, then digits of any script ([`digit`]).
 pub fn to_long_or_null(text: &str) -> Option<i64> {
     let (negative, digits) = match text.as_bytes().first()? {
         b'-' => (true, &text[1..]),
@@ -37,7 +29,6 @@ pub fn to_long_or_null(text: &str) -> Option<i64> {
     if negative { Some(value) } else { value.checked_neg() }
 }
 
-/// An unsigned 64-bit whole number, or `None`: an optional `+`, then digits of any script, up to 2^64 - 1.
 pub fn to_ulong_or_null(text: &str) -> Option<u64> {
     let digits = text.strip_prefix('+').unwrap_or(text);
     if digits.is_empty() {
@@ -48,17 +39,14 @@ pub fn to_ulong_or_null(text: &str) -> Option<u64> {
     })
 }
 
-/// A 32-bit whole number, or `None`: as [`to_long_or_null`], within `i32`.
 pub fn to_int_or_null(text: &str) -> Option<i32> {
     to_long_or_null(text).and_then(|v| i32::try_from(v).ok())
 }
 
-/// `Double.parseDouble`, or `None` where it throws `NumberFormatException`.
 pub fn parse_double(text: &str) -> Option<f64> {
     parse(text, false)
 }
 
-/// `Float.parseFloat`, or `None` where it throws.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "the value was rounded to a Float already"
@@ -67,9 +55,7 @@ pub fn parse_float(text: &str) -> Option<f32> {
     parse(text, true).map(|v| v as f32)
 }
 
-/// `FloatingDecimal.readJavaFormatString`, rounded once to a `Float` when `single`.
 fn parse(text: &str, single: bool) -> Option<f64> {
-    // `String.trim()`: every character up to U+0020 at either end.
     let text = text.trim_matches(|c: char| c <= ' ');
     let (negative, rest) = match text.as_bytes().first()? {
         b'-' => (true, &text[1..]),
@@ -88,8 +74,6 @@ fn parse(text: &str, single: bool) -> Option<f64> {
     decimal(rest, single).map(|v| sign * v)
 }
 
-/// The decimal form: digits with at most one point (at least one digit), an exponent with at least one digit, and
-/// one `f`, `F`, `d` or `D` at the very end.
 fn decimal(text: &str, single: bool) -> Option<f64> {
     let body = text.strip_suffix(['f', 'F', 'd', 'D']).unwrap_or(text);
     let (mantissa, exponent) = match body.find(['e', 'E']) {
@@ -108,7 +92,6 @@ fn decimal(text: &str, single: bool) -> Option<f64> {
             if unsigned.is_empty() || !digits(unsigned) {
                 return None;
             }
-            // Beyond this the value is infinite or zero either way.
             let value = unsigned.parse::<i64>().unwrap_or(i64::MAX).min(1_000_000);
             if e.starts_with('-') { -value } else { value }
         }
@@ -121,7 +104,6 @@ fn decimal(text: &str, single: bool) -> Option<f64> {
     }
 }
 
-/// `parseHexString`: `hex digits[.hex digits]p[sign]digits`, rounded to nearest, ties to even.
 fn hex(text: &str, single: bool) -> Option<f64> {
     let body = text.strip_suffix(['f', 'F', 'd', 'D']).unwrap_or(text);
     let (mantissa, exponent) = body.split_once(['p', 'P'])?;
@@ -151,8 +133,6 @@ fn hex(text: &str, single: bool) -> Option<f64> {
     Some(round(significand, sticky, scale, single))
 }
 
-/// `significand × 2^scale` (with `sticky` set when nonzero bits were dropped below it), rounded to a `Double` or a
-/// `Float`, subnormals included.
 #[expect(clippy::cast_precision_loss, reason = "the kept bits fit a Double exactly")]
 fn round(significand: u128, sticky: bool, scale: i64, single: bool) -> f64 {
     if significand == 0 {
@@ -161,7 +141,6 @@ fn round(significand: u128, sticky: bool, scale: i64, single: bool) -> f64 {
     let (precision, lowest) = if single { (24, -126) } else { (53, -1022) };
     let bits = i64::from(128 - significand.leading_zeros());
     let top = scale + bits - 1;
-    // Below the smallest normal exponent the precision shrinks, one bit per step.
     let kept = if top < lowest {
         precision - (lowest - top)
     } else {
@@ -183,7 +162,6 @@ fn round(significand: u128, sticky: bool, scale: i64, single: bool) -> f64 {
     scaled(value as f64, scale + shift)
 }
 
-/// `value × 2^power`, exactly when the result is a `Double`.
 fn scaled(mut value: f64, mut power: i64) -> f64 {
     while power < -1000 {
         value *= 2f64.powi(-1000);

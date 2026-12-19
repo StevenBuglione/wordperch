@@ -1,16 +1,7 @@
-//! An export's ZIP read as `importArchive` reads it with the JDK's `ZipInputStream`: entry by entry from the local
-//! headers, each one stepped over (`closeEntry`, which reads it to its end and checks it) until the first named
-//! `wordperch.json` in any folder, which is read for at most 32 MiB (`readNBytes`). Whatever Java's reader throws on
-//! the way is [`Thrown`], with the message it carries: a name that isn't UTF-8, an encrypted entry, a data
-//! descriptor on a stored one, another method, a checksum or size that doesn't match, the bytes running out, or
-//! zlib's message for a corrupt stream ([`crate::inflate`]).
-
 use wordperch_domain::java;
 
 use crate::inflate::{End, Halt, Output, inflate};
 
-/// An exception from `ZipInputStream`: its message, or `None` for an `EOFException` without one (the bytes ran out
-/// inside a header or a data descriptor).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Thrown(pub(crate) Option<String>);
 
@@ -21,11 +12,8 @@ impl Thrown {
 }
 
 const LOCAL: &[u8] = b"PK\x03\x04";
-/// A data descriptor's optional signature.
 const DESCRIPTOR: i64 = 0x0807_4b50;
-/// A local header's size that is in the ZIP64 extra field instead.
 const ZIP64_MAGIC: i64 = 0xFFFF_FFFF;
-/// The most `importArchive` reads of its entry.
 const MAX_ENTRY: usize = 32 << 20;
 
 fn u16_at(bytes: &[u8], at: usize) -> usize {
@@ -41,14 +29,12 @@ fn u32_at(bytes: &[u8], at: usize) -> i64 {
     ]))
 }
 
-/// `get64`: eight bytes as Java's signed `long`.
 fn i64_at(bytes: &[u8], at: usize) -> i64 {
     let mut word = [0; 8];
     word.copy_from_slice(&bytes[at..at + 8]);
     i64::from_le_bytes(word)
 }
 
-/// A local header as `readLOC` reads it. Sizes and checksum are Java's `long`s, `-1` until known.
 struct Entry {
     name: String,
     method: usize,
@@ -59,7 +45,6 @@ struct Entry {
     data: usize,
 }
 
-/// The text of `wordperch.json` in `zip` (decoded as `decodeToString` decodes it), `None` without one.
 pub(crate) fn archive_text(zip: &[u8]) -> Result<Option<String>, Thrown> {
     let mut at = 0;
     while let Some(entry) = header(zip, at)? {
@@ -73,7 +58,6 @@ pub(crate) fn archive_text(zip: &[u8]) -> Result<Option<String>, Thrown> {
     Ok(None)
 }
 
-/// `readLOC` at `at`: `None` where the entries end (fewer than 30 bytes, or no local header's signature).
 fn header(zip: &[u8], at: usize) -> Result<Option<Entry>, Thrown> {
     let Some(head) = zip.get(at..at + 30).filter(|h| h.starts_with(LOCAL)) else {
         return Ok(None);
@@ -98,7 +82,6 @@ fn header(zip: &[u8], at: usize) -> Result<Option<Entry>, Thrown> {
     let data = name_end + u16_at(head, 28);
     let extra = zip.get(name_end..data).ok_or(Thrown(None))?;
     if packed == ZIP64_MAGIC || size == ZIP64_MAGIC {
-        // `setExtra0`: a ZIP64 field of at least 16 bytes gives both sizes.
         let mut off = 0;
         while off + 4 < extra.len() {
             let (tag, length) = (u16_at(extra, off), u16_at(extra, off + 2));
@@ -123,7 +106,6 @@ fn header(zip: &[u8], at: usize) -> Result<Option<Entry>, Thrown> {
     }))
 }
 
-/// An entry read through: its bytes when `keep` asks for them (up to that many) and where the next header starts.
 fn read(zip: &[u8], entry: &Entry, keep: Option<usize>) -> Result<(Vec<u8>, usize), Thrown> {
     match entry.method {
         0 => stored(zip, entry, keep),
@@ -132,8 +114,6 @@ fn read(zip: &[u8], entry: &Entry, keep: Option<usize>) -> Result<(Vec<u8>, usiz
     }
 }
 
-/// A stored entry is its header's size in bytes, whatever its compressed size says; one of no size (or a negative
-/// one) isn't read or checked, nor is one cut short by `keep`.
 fn stored(zip: &[u8], entry: &Entry, keep: Option<usize>) -> Result<(Vec<u8>, usize), Thrown> {
     let Ok(size) = usize::try_from(entry.size) else {
         return Ok((Vec::new(), entry.data));
@@ -153,8 +133,6 @@ fn stored(zip: &[u8], entry: &Entry, keep: Option<usize>) -> Result<(Vec<u8>, us
     Ok((bytes, entry.data + wanted))
 }
 
-/// A deflated entry: its stream inflated to its end, then `readEnd`'s checks against the data descriptor or the
-/// header, in Java's order (size, compressed size, checksum).
 fn deflated(zip: &[u8], entry: &Entry, keep: Option<usize>) -> Result<(Vec<u8>, usize), Thrown> {
     let mut out = Output::new(keep);
     let used = match inflate(&zip[entry.data.min(zip.len())..], &mut out) {
@@ -189,9 +167,6 @@ fn deflated(zip: &[u8], entry: &Entry, keep: Option<usize>) -> Result<(Vec<u8>, 
     Ok((bytes, next))
 }
 
-/// `readEnd`'s data descriptor at `next`: checksum, compressed size and size, with or without its signature, in
-/// ZIP64's wider form after more than 4 GiB. Java reads the full length either way, and puts back what an unsigned
-/// one didn't use.
 fn descriptor(zip: &[u8], next: &mut usize, wide: bool) -> Result<(i64, i64, i64), Thrown> {
     let length = if wide { 24 } else { 16 };
     let d = zip.get(*next..*next + length).ok_or(Thrown(None))?;

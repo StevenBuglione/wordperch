@@ -1,7 +1,9 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/material.dart';
+
 import '../../data/conversations.dart';
 import '../../kit.dart';
 import '../components.dart';
@@ -150,9 +152,6 @@ class _ModelMenuState extends State<ModelMenu> {
                       .whereType<PickLine>()
                       .where((p) => p.model.enabled)
                       .firstOrNull;
-              // The collapsed menu only includes the first few models in
-              // each group. Lay those out once to measure the current row
-              // with its actual wrapped labels before TV focus takes over.
               final index = chosen == null ? -1 : lines.indexOf(chosen);
               final reveal = !positioned && (index > 8 || tv && index >= 0);
               if (!positioned) {

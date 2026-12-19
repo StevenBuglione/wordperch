@@ -1,6 +1,3 @@
-//! openui-lang's tokens (`Lexer.tokenize`). Characters it has no token for are skipped, as the library skips them.
-
-/// A token's kind, named as the library names them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Newline,
@@ -41,8 +38,6 @@ pub(crate) enum Kind {
     Eof,
 }
 
-/// A token and its text: the name, the string's value (`None` when a `\u` escape left half a surrogate pair, which
-/// a Rust string can't hold), or the number.
 #[derive(Clone, Debug)]
 pub(crate) struct Token {
     pub(crate) kind: Kind,
@@ -76,7 +71,6 @@ pub(crate) fn is_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
-/// The kinds after which `-` is subtraction rather than a negative number.
 fn ends_value(kind: Kind) -> bool {
     use Kind::{BuiltinCall, False, Ident, Null, Num, RBrack, RParen, StateVar, Str, True, Type};
     matches!(
@@ -217,7 +211,6 @@ fn scan_number(s: &[char], from: usize) -> usize {
     i
 }
 
-/// JavaScript's `Number(text)` for what [`scan_number`] reads: a decimal literal, otherwise `NaN`.
 fn string_to_number(text: &str) -> f64 {
     let s = text.strip_prefix('-').unwrap_or(text);
     let mantissa = s.split(['e', 'E']).next().unwrap_or("");
@@ -228,7 +221,6 @@ fn string_to_number(text: &str) -> f64 {
     text.parse().unwrap_or(f64::NAN)
 }
 
-/// A double-quoted string: its JSON value, or when that isn't valid JSON, the text between the quotes as written.
 fn double_quoted(s: &[char], from: usize, tokens: &mut Vec<Token>) -> usize {
     let mut i = from + 1;
     let mut closed = false;
@@ -248,7 +240,6 @@ fn double_quoted(s: &[char], from: usize, tokens: &mut Vec<Token>) -> usize {
     let inner = if closed { &raw[1..raw.len() - 1] } else { &raw[1..] };
     let text = match json_string(inner) {
         Some(units) => String::from_utf16(&units).ok(),
-        // The text between the quotes, as written; an unclosed string loses a last `"` too (an escaped one).
         None => Some(
             raw[1..if raw.len() > 1 && raw[raw.len() - 1] == '"' {
                 raw.len() - 1
@@ -263,7 +254,6 @@ fn double_quoted(s: &[char], from: usize, tokens: &mut Vec<Token>) -> usize {
     i
 }
 
-/// A JSON string's value as UTF-16, or `None` when it isn't valid JSON (`Lexer.jsonString`).
 fn json_string(inner: &[char]) -> Option<Vec<u16>> {
     let mut out = Vec::with_capacity(inner.len());
     let mut i = 0;

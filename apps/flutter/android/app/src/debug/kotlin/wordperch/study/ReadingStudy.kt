@@ -4,7 +4,6 @@ import wordperch.study.providers.supportsAccount
 import wordperch.study.providers.supportsServer
 import kotlinx.serialization.Serializable
 
-/** Only these actions cross the reader/display boundary. Text answers stay on the device. */
 @Serializable
 data class StudyRequest(
     val mode: String = "recap",
@@ -20,30 +19,22 @@ data class StudyRequest(
     val choice: String? = null,
     val operationId: String? = null,
     val compareTo: String? = null,
-    /** Return the existing authorized quiz or fail. Never replace a round from a stale Home shortcut. */
     val resumeOnly: Boolean = false,
-    /** A recap's first chapter, as [RecapScopes] offered it: "Since you last read" (#61). Never past the reader's place. */
     val from: Int? = null,
-    /** A recap from one person's side: only passages that name them, in the book's order (#61). */
     val person: String? = null,
 )
 
-/** Where a recap could start and end, read from the reader's own history without asking a model (#61). */
 @Serializable
 data class RecapScopes(
     val upTo: Int? = null,
-    /** The chapter the reader is in. */
     val current: RecapBoundary? = null,
-    /** From the first chapter finished in the reader's latest sitting, or null with no history to go on. */
     val since: RecapBoundary? = null,
-    /** People named in what's been read, most often first. */
     val people: List<String> = emptyList(),
 )
 
 @Serializable
 data class RecapBoundary(val from: Int, val to: Int, val title: String? = null)
 
-/** Stable source coordinates belong to the server. The model can only refer to a source by index. */
 @Serializable
 data class StudySource(
     val chapter: Int, val href: String, val start: Int, val end: Int, val quote: String,
@@ -66,7 +57,6 @@ data class StudyRecord(
     val pending: Int = 0, val total: Int = 0,
 )
 
-/** Each line is a complete snapshot. No partial model output is executable or visible. */
 @Serializable
 data class StudyPage(
     val mode: String, val upTo: Int? = null, val chapter: Int? = null,
@@ -75,9 +65,7 @@ data class StudyPage(
     val results: List<Boolean> = emptyList(), val record: StudyRecord = StudyRecord(),
     val preparing: Boolean = false, val cached: Boolean = false, val message: String? = null,
     val requested: Int? = null,
-    /** A recap's scope as asked (#61): its first chapter and the person it follows. */
     val from: Int? = null, val person: String? = null,
-    /** Lines a model wrote that the passages don't support, left out of the page. Counted, never shown. */
     val withheld: Int = 0,
 ) {
     fun valid(): Boolean {
@@ -103,7 +91,6 @@ data class StudyPage(
     }
 }
 
-/** The server owns the source ranges and route. A run accepts only these two identifiers. */
 @Serializable
 data class PreparedStudy(
     val operationId: String, val preparationId: String, val expiresAt: Long, val task: String,
@@ -113,20 +100,13 @@ data class PreparedStudy(
     val supportsSaving: Boolean = false,
     val cachedModel: TrialChoice? = null,
     val comparisonAllowed: Boolean = false, val compareTo: String? = null,
-    /** What a comparison on the reader's own account costs them, shown before anything is sent (#67). */
     val cost: StudyCost? = null,
-    /**
-     * Present only for a comparison the reader pays for, on their key's credits or their plan's quota (#67). The run
-     * carries it back only after the reader pressed the button that names the cost: without it the server sends nothing.
-     */
     val confirmation: String? = null,
 ) {
     override fun toString() = "PreparedStudy(redacted)"
 
-    /** A comparison on the reader's own account rather than this server's model (#67). */
     val onAccount get() = modelId?.startsWith(ACCOUNT_PREFIX) == true
 
-    /** Whether running this needs the reader's confirmation: a comparison they pay for, never a free or local one. */
     val paid get() = onAccount && billing != "none" && cost?.free != true
     fun answerModel(): TrialChoice? =
         if (modelId != null && model != null) TrialChoice(modelId, model) else cachedModel
@@ -134,7 +114,6 @@ data class PreparedStudy(
     fun automaticFor(request: StudyRequest): Boolean =
         request.compareTo == null && compareTo == null && confirmation == null && matchesRoute(request)
 
-    /** A comparison always requires the reader's explicit choice, even on a free local route. */
     fun approvedComparison(request: StudyRequest, original: PreparedStudy, page: StudyPage, selected: ModelOption): Boolean {
         if (!original.comparisonAllowed || original.compareTo != null || original.operationId == operationId ||
             original.operationId != compareTo || request.compareTo != compareTo ||
@@ -142,14 +121,12 @@ data class PreparedStudy(
             page.preparing || page.blocks.none { it.ai } || page.sources.isEmpty() || !page.valid() ||
             selected.id != request.choice || selected.id == (original.answerModel()?.id ?: return false) ||
             answerModel() != TrialChoice(selected.id, selected.label) || throughChapter != page.upTo) return false
-        // Each kind of route names its own account: this server's model, or the reader's provider with its payer.
         val route = if (onAccount) selected.supportsAccount(task) && matchesAccount(request, page, selected)
             else selected.supportsServer(task) && matchesRoute(request) && confirmation == null
         if (!route) return false
         return if (destination == "source") cachedModel != null else preview?.sources == page.sources
     }
 
-    /** The reader's own account, prepared exactly as the option they picked describes it; paid only with a token. */
     private fun matchesAccount(request: StudyRequest, page: StudyPage, selected: ModelOption): Boolean {
         val shown = preview ?: return false
         if (operationId != request.operationId || task != request.mode || preparationId.isBlank() || needs.isNotEmpty() ||
@@ -180,15 +157,9 @@ data class PreparedStudy(
 fun StudyRequest.excerptCount(page: StudyPage): Int =
     if (mode == "explain" && lens != "context") 1 else page.sources.size
 
-/**
- * What a paid comparison may cost, in millionths of [currency] like receipts (#67). [estimate] is what the reader's
- * recent requests on this route cost, if any reported a cost; [ceiling] is the most it may cost, under their spend
- * bound with the first answer counted. A [free] route costs nothing and needs no confirmation.
- */
 @Serializable
 data class StudyCost(val currency: String? = null, val estimate: Long? = null, val ceiling: Long? = null, val free: Boolean = false)
 
-/** [confirmation] is the prepared comparison's token, sent only after the reader confirmed its cost (#67). */
 @Serializable
 data class StudyRun(val operationId: String, val preparationId: String, val confirmation: String? = null) {
     override fun toString() = "StudyRun(redacted)"
@@ -207,7 +178,6 @@ fun StudyBlock.canSave(mode: String) = mode in setOf("explain", "recap") && ai &
     kind in setOf("Meaning", "Context", "Definition", "Motivation", "TurningPoint", "Reasoning", "Analogy", "Recap") &&
     text.isNotBlank()
 
-/** At most [max] characters, cut at a word, ending in an ellipsis whenever anything was left out. */
 fun String.clipped(max: Int): String {
     if (length <= max) return this
     val cut = take(max - 1).dropLastWhile { it.isHighSurrogate() }

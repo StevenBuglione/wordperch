@@ -1,6 +1,8 @@
 import 'package:wordperch_playground/domain/home_rows.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
+
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -11,47 +13,45 @@ import 'package:wordperch_playground/domain/reading_pace.dart';
 import 'package:wordperch_playground/domain/shelf_draft.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+
 import 'reader_ui_test.dart' show fixture;
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
 void main() {
-  test(
-    'device rows keep their stored ordering including hidden, missing and duplicate keys',
-    () async {
-      final saved = {
-        'home.rows': 'recent,-upnext, also,unknown,upnext',
-        'reader.wpm': '300',
-        'reader.focusWpm': '400',
-      };
-      final writes = <String, String?>{};
-      final state = await ReadingSettings.open(
-        null,
-        read: (keys) async => {
-          for (final key in keys)
-            if (saved.containsKey(key)) key: saved[key]!,
-        },
-        write: (m) async {
-          writes.addAll(m);
-        },
-      );
-      final rows = state.homeRows;
-      expect(rows.layout.take(4), ['lead', 'personal', 'recent', 'also']);
-      expect(rows.visible.length, HomeRows.labels.length);
-      expect(rows.visible['upnext'], isFalse);
-      expect(state.pace.wpm, 300);
-      state.setPace(500);
-      state.setHomeRows(
-        rows.show('upnext', true).first('upnext').show('season', false),
-      );
-      expect(state.homeRows.layout.take(3), ['upnext', 'personal', 'recent']);
-      expect(state.homeRows.layout.contains('lead'), isFalse);
-      await Future<void>.delayed(Duration.zero);
-      expect(writes['home.rows'], startsWith('upnext,recent,also,'));
-      expect(writes['reader.wpm'], '500');
-      expect(writes.containsKey('reader.focusWpm'), isFalse);
-    },
-  );
+  test('device rows keep their stored ordering including hidden, missing and duplicate keys', () async {
+    final saved = {
+      'home.rows': 'recent,-upnext, also,unknown,upnext',
+      'reader.wpm': '300',
+      'reader.focusWpm': '400',
+    };
+    final writes = <String, String?>{};
+    final state = await ReadingSettings.open(
+      null,
+      read: (keys) async => {
+        for (final key in keys)
+          if (saved.containsKey(key)) key: saved[key]!,
+      },
+      write: (m) async {
+        writes.addAll(m);
+      },
+    );
+    final rows = state.homeRows;
+    expect(rows.layout.take(4), ['lead', 'personal', 'recent', 'also']);
+    expect(rows.visible.length, HomeRows.labels.length);
+    expect(rows.visible['upnext'], isFalse);
+    expect(state.pace.wpm, 300);
+    state.setPace(500);
+    state.setHomeRows(
+      rows.show('upnext', true).first('upnext').show('season', false),
+    );
+    expect(state.homeRows.layout.take(3), ['upnext', 'personal', 'recent']);
+    expect(state.homeRows.layout.contains('lead'), isFalse);
+    await Future<void>.delayed(Duration.zero);
+    expect(writes['home.rows'], startsWith('upnext,recent,also,'));
+    expect(writes['reader.wpm'], '500');
+    expect(writes.containsKey('reader.focusWpm'), isFalse);
+  });
   test('reading time uses device pace, not Focus speed or speech rate', () {
     expect(ReadingPace.from('1').wpm, 250);
     expect(ReadingPace.from('400').minutes(401, null), 2);

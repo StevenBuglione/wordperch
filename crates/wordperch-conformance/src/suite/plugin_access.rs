@@ -1,6 +1,3 @@
-//! The plugin routes' other callers (#269): scripts' API keys, a reader's key in their cookie, a book another reader
-//! lent, and readers' automations sending to a plugin's hook. Every scenario removes what it made.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -15,7 +12,6 @@ const READER_KEYS: &str = "/api/v2/me/keys";
 const AUTOMATIONS: &str = "/api/v2/me/automations";
 const HELLO: &str = "/api/v2/plugins/fixture.greeter/api/hello/Ada";
 const HOOKS: &str = "fixture.hooks";
-/// The owner may hold this many live keys.
 const KEY_LIMIT: usize = 20;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -39,14 +35,12 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// A new key's id and secret.
 fn created(reply: &Reply) -> anyhow::Result<(String, String)> {
     let body = reply.json()?;
     let id = body["key"]["id"].as_str().context("the new key has no id")?.to_owned();
     Ok((id, text(body, "secret")?))
 }
 
-/// Waits, without recording, until the server has logged `uses` uses of the newest key in `list`.
 fn logged(cx: &Context<'_>, who: As<'_>, list: &str, uses: u64) -> anyhow::Result<()> {
     cx.client.wait_for(who, list, 10, |r| {
         r.body
@@ -55,9 +49,6 @@ fn logged(cx: &Context<'_>, who: As<'_>, list: &str, uses: u64) -> anyhow::Resul
     })
 }
 
-/// Makes room for one more of the owner's keys: the keys scenarios leave the owner at the limit. Keys made in the
-/// same second are listed in their random ids' order, so the list isn't recorded and the key revoked is the live one
-/// with the first label.
 fn room(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
     let list = cx.client.unrecorded()?.get(owner, OWNER_KEYS)?.expect(200)?;
     let mut live: Vec<(&str, &str)> = list.json()?["keys"]
@@ -76,7 +67,6 @@ fn room(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Records the newest key's label, scopes and uses, read without recording the list (see [`room`]).
 fn newest(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
     let list = cx.client.unrecorded()?.get(owner, OWNER_KEYS)?.expect(200)?;
     let key = &list.json()?["keys"][0];
@@ -85,8 +75,6 @@ fn newest(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// An owner's key in `Authorization` gets the API-key refusals on every plugin route, and each is logged; any
-/// other `Authorization` is left alone.
 fn bearer_keys(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);
     let owner = As::Cookie(&owner);
@@ -94,7 +82,6 @@ fn bearer_keys(cx: &Context<'_>) -> anyhow::Result<()> {
     let script = json!({"label": "Plugin report", "scopes": ["admin"]});
     let (id, secret) = created(&cx.client.post(owner, OWNER_KEYS, &script)?.expect(201)?)?;
     let key = As::Bearer(&secret);
-    // No key may call a plugin route, whatever its scopes.
     refused(&cx.client.get(key, ADMIN)?, 403, "api_key_scope")?;
     logged(cx, owner, OWNER_KEYS, 1)?;
     refused(
@@ -106,7 +93,6 @@ fn bearer_keys(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&cx.client.get(key, HELLO)?, 403, "api_key_scope")?;
     logged(cx, owner, OWNER_KEYS, 3)?;
     newest(cx, owner)?;
-    // A `Basic` header, a key out of form and an agent's token are no script key: the route answers the cookie.
     let unformed = format!("Bearer wpk_{}", "A".repeat(42));
     let agent = format!("Bearer wpa_{}", "A".repeat(43));
     for header in ["Basic eDp5", unformed.as_str(), agent.as_str()] {
@@ -121,8 +107,6 @@ fn bearer_keys(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A reader's key in the reader cookie acts as that reader on every plugin route, and in their automations; it isn't
-/// logged, and once revoked it signs nobody in.
 fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
     let script = json!({"label": "Plugin cookie", "scopes": ["library:read"]});
     let (id, secret) = created(&cx.client.post(cx.reader(), READER_KEYS, &script)?.expect(201)?)?;
@@ -177,8 +161,6 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
     remove(cx, VIEW_LAB)
 }
 
-/// A book another reader lent opens through the lender's access for a plugin's views and suggestions, and only while
-/// the loan lasts.
 fn borrowed(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(other) = cx.state.get("other") else {
         return Ok(());
@@ -213,7 +195,6 @@ fn borrowed(cx: &Context<'_>) -> anyhow::Result<()> {
     remove(cx, VIEW_LAB)
 }
 
-/// Hook recorder: offered in the reader's automations once approved, tested, then sent a highlight by the round.
 fn hooked(cx: &Context<'_>) -> anyhow::Result<()> {
     let grants = ["events:book.finished", "events:highlight.created", "storage"];
     ensure!(
@@ -245,7 +226,6 @@ fn hooked(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     let deliveries = format!("{at}/deliveries");
     cx.client.wait_for(cx.reader(), &deliveries, 30, delivered)?;
-    // The round records what it sent just after sending it.
     std::thread::sleep(std::time::Duration::from_millis(1_000));
     cx.client.get(cx.reader(), &deliveries)?.expect(200)?;
     cx.client.get(cx.reader(), AUTOMATIONS)?.expect(200)?;

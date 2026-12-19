@@ -1,12 +1,8 @@
-//! A reader's Inbox: posting news to it and marking it read.
-
 use rusqlite::{Connection, params};
 use wordperch_domain::utf16::take;
 
-/// The preference that holds when the reader last opened their Inbox.
 pub const SEEN: &str = "inbox.seenAt";
 
-/// One piece of news for a reader, replacing an earlier one from the same `source`.
 #[derive(Debug, Clone, Copy)]
 pub struct Post<'a> {
     pub principal: &'a str,
@@ -18,7 +14,6 @@ pub struct Post<'a> {
     pub spoiler_chapter: Option<i32>,
 }
 
-/// Puts one item in a reader's Inbox, replacing an earlier one from the same source.
 pub fn post(db: &Connection, item: &Post<'_>, now: i64) -> wordperch_accounts::Result<()> {
     db.execute(
         "INSERT INTO reader_inbox_item(id, principal_id, kind, title, body, source, book_id, spoiler_chapter, created_at) VALUES(?,?,?,?,?,?,?,?,?)
@@ -39,7 +34,6 @@ pub fn post(db: &Connection, item: &Post<'_>, now: i64) -> wordperch_accounts::R
     Ok(())
 }
 
-/// Everything in the Inbox up to now is read.
 pub fn seen(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<()> {
     db.execute(
         "INSERT INTO reader_preference(principal_id, name, value, updated_at) VALUES(?,?,?,?)

@@ -1,9 +1,3 @@
-//! A `FictionBook` 2 file as an EPUB 3, file for file in the stored `wp-fb2-1` layout.
-//!
-//! A chapter for each top-level section of the main body (or of the one section that holds them all), section
-//! titles as headings, the pictures from the binaries and the notes bodies as footnotes the chapters link to. The
-//! XHTML templates are fixed character for character, since the EPUB reader reads them back as HTML.
-
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
@@ -18,14 +12,11 @@ use crate::xml::{self, Xml};
 
 use super::Failure;
 
-/// The most one picture may hold; a larger one is left out.
 const MAX_BINARY_BYTES: usize = 8 * 1024 * 1024;
 const NOTE_FILE: &str = "notes.xhtml";
 
-/// The pictures and note ids found so far.
 struct Book<'x, 'a, 'input> {
     xml: &'x Xml<'a, 'input>,
-    /// `id → (file name, bytes)`, in the order each id was first seen.
     images: Vec<(String, String, Vec<u8>)>,
     image_at: HashMap<String, usize>,
     note_ids: HashSet<String>,
@@ -33,7 +24,6 @@ struct Book<'x, 'a, 'input> {
 
 type El<'a, 'input> = Node<'a, 'input>;
 
-/// The converted EPUB's files, in order.
 pub(super) fn epub(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, Failure> {
     xml::with_document(bytes, |xml| convert(xml, bytes)).map_err(|_| Failure::InvalidFb2)?
 }
@@ -103,7 +93,6 @@ const CONTAINER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<container 
     xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\"><rootfiles><rootfile full-path=\"OEBPS/content.opf\" \
     media-type=\"application/oebps-package+xml\"/></rootfiles></container>\n";
 
-/// The main body's top-level sections, or the sections inside a single one that holds them all.
 fn chapter_sections<'a, 'input>(main: El<'a, 'input>) -> Vec<El<'a, 'input>> {
     let top = children(main, Some("section"));
     if top.len() == 1 {
@@ -115,7 +104,6 @@ fn chapter_sections<'a, 'input>(main: El<'a, 'input>) -> Vec<El<'a, 'input>> {
     top
 }
 
-/// The table of contents: each chapter's section title, or "Chapter n".
 fn nav(xml: &Xml<'_, '_>, chapters: &[(String, String)], sections: &[El<'_, '_>]) -> String {
     let mut out = String::from("<nav epub:type=\"toc\"><ol>");
     for (i, (file, _)) in chapters.iter().enumerate() {
@@ -134,7 +122,6 @@ fn nav(xml: &Xml<'_, '_>, chapters: &[(String, String)], sections: &[El<'_, '_>]
     out
 }
 
-/// What `description` says about the book.
 struct Info {
     title: String,
     authors: Vec<String>,
@@ -189,12 +176,10 @@ impl Info {
     }
 }
 
-/// The first element child of `el` named `name`.
 fn first<'a, 'input>(el: Option<El<'a, 'input>>, name: &str) -> Option<El<'a, 'input>> {
     el.and_then(|e| children(e, Some(name)).first().copied())
 }
 
-/// `[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*`, the whole string.
 fn language_tag(text: &str) -> bool {
     let mut parts = text.split('-');
     let first = parts.next().unwrap_or_default();
@@ -210,7 +195,6 @@ impl Book<'_, '_, '_> {
             .map(|&at| (self.images[at].1.as_str(), self.images[at].2.as_slice()))
     }
 
-    /// Each binary with an image type, under a name made from its id.
     fn binaries(&mut self, root: El<'_, '_>) -> Result<(), Failure> {
         let mut total = 0usize;
         for bin in children(root, Some("binary")) {
@@ -241,7 +225,6 @@ impl Book<'_, '_, '_> {
                 .take(40)
                 .collect();
             let name = format!("image-{:03}-{safe}.{ext}", self.images.len() + 1);
-            // A second binary of one id keeps the first's place.
             if let Some(&at) = self.image_at.get(&id) {
                 self.images[at] = (id, name, data);
             } else {
@@ -252,7 +235,6 @@ impl Book<'_, '_, '_> {
         Ok(())
     }
 
-    /// The chapters: `(file, XHTML body)`.
     fn chapters(&self, main: El<'_, '_>, sections: &[El<'_, '_>]) -> Vec<(String, String)> {
         if sections.is_empty() {
             let mut html = String::new();
@@ -269,7 +251,6 @@ impl Book<'_, '_, '_> {
         let mut chapters = Vec::with_capacity(sections.len());
         for (index, section) in sections.iter().enumerate() {
             let mut html = String::new();
-            // What comes before the first section (the body's title, its epigraphs) opens the first chapter.
             if index == 0 {
                 for child in &lead {
                     self.block(*child, 1, &mut html);
@@ -281,7 +262,6 @@ impl Book<'_, '_, '_> {
         chapters
     }
 
-    /// The notes bodies as footnotes.
     fn notes(&self, bodies: &[El<'_, '_>]) -> String {
         let mut html = String::new();
         for body in bodies {
@@ -355,7 +335,6 @@ impl Book<'_, '_, '_> {
         out
     }
 
-    /// A section: its id, then its content, its own sections one level deeper.
     fn section(&self, section: El<'_, '_>, depth: usize, out: &mut String) {
         let id = self.xml.attribute(section, "id");
         if id.is_empty() {
@@ -373,7 +352,6 @@ impl Book<'_, '_, '_> {
         out.push_str("</section>\n");
     }
 
-    /// One block element of a section, as XHTML.
     fn block(&self, el: El<'_, '_>, depth: usize, out: &mut String) {
         let level = depth.clamp(1, 6);
         match el.tag_name().name() {
@@ -406,7 +384,6 @@ impl Book<'_, '_, '_> {
                 let _ = writeln!(out, "<p class=\"author\">{}</p>", self.inline(el));
             }
             "poem" => self.poem(el, depth, out),
-            // A table reads a row at a time, its cells apart, since the reading text has no columns.
             "table" => {
                 for row in children(el, Some("tr")) {
                     let cells: Vec<String> = children(row, None)
@@ -459,7 +436,6 @@ impl Book<'_, '_, '_> {
         out.push_str("</div>\n");
     }
 
-    /// A paragraph's words, with emphasis, notes, links and pictures.
     fn inline(&self, el: El<'_, '_>) -> String {
         let mut out = String::new();
         for node in el.children() {
@@ -514,7 +490,6 @@ impl Book<'_, '_, '_> {
     }
 }
 
-/// A chapter page around `body`.
 fn page(title: &str, body: &str) -> String {
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" \
@@ -523,7 +498,6 @@ fn page(title: &str, body: &str) -> String {
     )
 }
 
-/// The first attribute (in DOM order) whose local name is `href`, whatever its prefix.
 fn href(xml: &Xml<'_, '_>, el: El<'_, '_>) -> Option<String> {
     xml.dom_attributes(el)
         .into_iter()
@@ -531,14 +505,12 @@ fn href(xml: &Xml<'_, '_>, el: El<'_, '_>) -> Option<String> {
         .map(|(_, _, value)| value)
 }
 
-/// Element children, all or of one local name.
 fn children<'a, 'input>(el: El<'a, 'input>, name: Option<&str>) -> Vec<El<'a, 'input>> {
     el.children()
         .filter(|c| c.is_element() && name.is_none_or(|n| c.tag_name().name() == n))
         .collect()
 }
 
-/// `getElementsByTagNameNS("*", name)`: descendants, not the element itself, in document order.
 fn descendants<'a, 'input>(el: El<'a, 'input>, name: &str) -> Vec<El<'a, 'input>> {
     el.descendants()
         .skip(1)
@@ -546,12 +518,10 @@ fn descendants<'a, 'input>(el: El<'a, 'input>, name: &str) -> Vec<El<'a, 'input>
         .collect()
 }
 
-/// `s.replace(Regex("\\s+"), " ").trim()`.
 fn clean(s: &str) -> String {
     utf16::trim(&replace_runs(s, is_regex_space)).to_owned()
 }
 
-/// `& < >` escaped, characters below U+0020 other than tab, line feed and carriage return dropped.
 fn text(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {

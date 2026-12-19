@@ -1,11 +1,3 @@
-//! Settings → AI keys: the reader's credential vault (#268, M8 slice 2). Keys are listed by slot, linked, replaced
-//! and removed, as the reader and, for the list, their paired TV. A key's value never leaves the server again: not in
-//! a reply or its headers, and not in plain text in any file of its state folder.
-//!
-//! `tests/integration/serve.py` seeds an `OpenAI` key that has expired (`settings_rows`); the reader's Kavita key is in
-//! the vault already. The scenarios leave an OpenRouter key linked for the receipts (`suite::ai_settings`), which
-//! remove it.
-
 use std::path::Path;
 
 use anyhow::{Context as _, ensure};
@@ -18,12 +10,10 @@ use crate::client::{As, NO_ORIGIN, Payload};
 
 pub(super) const LIST: &str = "/api/v2/me/credentials";
 pub(super) const OPENROUTER: &str = "/api/v2/me/credentials/intelligence/openrouter";
-/// The stand-in OpenRouter's good key (`tests/integration/router.py`).
 pub(super) const GOOD: &str = concat!(
     "sk-or-",
     "v1-5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
 );
-/// Keys only these scenarios link, to look for afterwards.
 const FIRST: &str = concat!(
     "sk-or-",
     "v1-c0ffee00c0ffee11c0ffee22c0ffee33c0ffee44c0ffee55c0ffee66c0ffee77"
@@ -55,7 +45,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The credential in `list` for `provider`.
 pub(super) fn credential<'v>(list: &'v Value, provider: &str) -> Option<&'v Value> {
     list["credentials"]
         .as_array()?
@@ -85,7 +74,6 @@ fn listing(cx: &Context<'_>) -> anyhow::Result<()> {
         shown.body
     );
     signed_out(cx, &Method::GET, "/api/v2/display/me/credentials", None)?;
-    // A TV's cookie is not a reader's, nor the other way round.
     refused(&cx.client.get(As::Cookie(&tv), LIST)?, 401, "sign_in_required")?;
     refused(
         &cx.client.get(cx.reader(), "/api/v2/display/me/credentials")?,
@@ -106,7 +94,6 @@ fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
         .expect(200)?;
     let first = linked.json()?.clone();
     ensure!(first["state"] == "linked" && first["label"] == "Lab key", "{first}");
-    // Spaces around a key are not part of it; the handle stays when the key is replaced.
     let replaced = cx
         .client
         .put(cx.reader(), OPENROUTER, &json!({"secret": format!("  {SECOND}\n")}))?
@@ -122,7 +109,6 @@ fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&cx.client.delete(cx.reader(), &gone)?, 404, "credential_not_found")?;
     let list = cx.client.get(cx.reader(), LIST)?.expect(200)?;
     ensure!(credential(list.json()?, "openrouter").is_none(), "{:?}", list.body);
-    // The receipts read this one.
     cx.client
         .put(cx.reader(), OPENROUTER, &json!({"secret": GOOD, "label": "Stand-in"}))?
         .expect(200)?;
@@ -194,7 +180,6 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Every file under `folder`, read whole.
 fn files(folder: &Path, out: &mut Vec<(String, Vec<u8>)>) -> anyhow::Result<()> {
     for entry in std::fs::read_dir(folder)? {
         let path = entry?.path();
@@ -211,7 +196,6 @@ fn holds(haystack: &[u8], needle: &str) -> bool {
     haystack.windows(needle.len()).any(|w| w == needle.as_bytes())
 }
 
-/// No reply of these scenarios and no file of the server's state holds a key linked here, whole or in part.
 fn no_leaks(cx: &Context<'_>) -> anyhow::Result<()> {
     let readers = cx
         .client
@@ -238,7 +222,6 @@ fn no_leaks(cx: &Context<'_>) -> anyhow::Result<()> {
             );
         }
     }
-    // The state folder: the database, its log and every other file the server keeps.
     let state = cx
         .server
         .database

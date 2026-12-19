@@ -1,12 +1,3 @@
-//! What a live voice passes (#170, #202, 8 checks): [`RealtimeVoice`], four checks on top of every modality's seven,
-//! and [`ActionKit`], four for a provider that proposes reader actions.
-//!
-//! The interface is [`RealtimeVoiceProvider`] with its [`VoiceSession`] and [`VoiceEvent`], and core's
-//! [`ActionGate`]. The server's Talk (`wordperch_intelligence::voice`) is not such a provider: it is the operator's
-//! ChatGPT voice through Codex App Server, whose realtime events name no turn, take no language, model or offered
-//! actions, and come from a scripted App Server transcript rather than from the speech a check plays, so the kit runs on
-//! the stand-ins ([`super::standin`]).
-
 #![allow(clippy::expect_used, reason = "the checks fail a test by panicking")]
 
 use std::collections::BTreeSet;
@@ -21,10 +12,8 @@ use super::declaration::{CONVERSATION, action_tasks};
 use super::modality::{A, Invalid, Kind, ModalityProvider, ReaderChoice, Receipt, Subject, Supported, Unsupported};
 use super::{BoxFuture, Declaration, Failure, Modality, Problem, SecretWatch};
 
-/// Samples a second, 16-bit mono, both ways.
 pub const SAMPLE_RATE: usize = 24_000;
 
-/// An action proposed for the reader's finished `turn`. It names no place, book or text.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ProposedAction {
     pub action: String,
@@ -37,24 +26,12 @@ impl Debug for ProposedAction {
     }
 }
 
-/// What a conversation delivers. `finished` marks a final piece (`final` is a Rust keyword).
 #[derive(Clone, PartialEq, Eq)]
 pub enum VoiceEvent {
-    /// The reader's turn so far, or, finished, the whole of it.
-    Heard {
-        text: String,
-        finished: bool,
-        turn: String,
-    },
-    /// The voice's answer so far, or, finished, the whole of it.
-    Answer {
-        text: String,
-        finished: bool,
-    },
-    /// 16-bit samples of the voice's answer.
+    Heard { text: String, finished: bool, turn: String },
+    Answer { text: String, finished: bool },
     Audio(Vec<u8>),
     Proposed(ProposedAction),
-    /// The conversation ended; with a problem when it failed.
     Ended(Option<Problem>),
 }
 
@@ -75,7 +52,6 @@ impl VoiceEvent {
         matches!(self, Self::Answer { finished: true, .. })
     }
 
-    /// The text an event carries, for the secrets check.
     pub fn texts(&self) -> Vec<String> {
         match self {
             Self::Heard { text, turn, .. } => vec![text.clone(), turn.clone()],
@@ -86,10 +62,8 @@ impl VoiceEvent {
     }
 }
 
-/// Where a conversation's events go; it may be called from any task until the session ends.
 pub type Events = Arc<dyn Fn(VoiceEvent) + Send + Sync>;
 
-/// One conversation about a passage.
 #[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct VoiceRequest {
@@ -97,9 +71,7 @@ pub struct VoiceRequest {
     pub passage: String,
     pub choice: ReaderChoice,
     pub language: String,
-    /// A model the provider serves; `None` for its default.
     pub model: Option<String>,
-    /// The actions core offers in this conversation.
     pub actions: Vec<String>,
     pub max_cost: Option<i64>,
 }
@@ -111,8 +83,6 @@ impl Debug for VoiceRequest {
 }
 
 impl VoiceRequest {
-    /// # Errors
-    /// For no passage, a choice that isn't the reader's voice, or a bound that isn't positive.
     pub fn new(reader: &str, passage: &str, choice: ReaderChoice, max_cost: Option<i64>) -> Result<Self, Invalid> {
         if passage.is_empty() || choice.modality != Modality::Voice || max_cost.is_some_and(|c| c <= 0) {
             return Err(Invalid("a conversation is about a passage, in the reader's own voice"));
@@ -129,29 +99,22 @@ impl VoiceRequest {
     }
 }
 
-/// One open conversation.
 pub trait VoiceSession: Send + Sync {
-    /// The reader's speech: 16-bit samples at [`SAMPLE_RATE`].
     fn audio<'a>(&'a self, pcm: &'a [u8]) -> BoxFuture<'a, ()>;
-    /// A line the reader typed, answered like speech.
     fn text<'a>(&'a self, words: &'a str) -> BoxFuture<'a, ()>;
-    /// Ends the conversation, once however often it is called, and returns what it cost.
     fn end(&self) -> BoxFuture<'_, Receipt>;
 }
 
-/// A live voice for the conversation.
 pub trait RealtimeVoiceProvider: ModalityProvider {
     fn open(&self, request: VoiceRequest, events: Events) -> BoxFuture<'_, Result<Box<dyn VoiceSession>, Failure>>;
 }
 
-/// Every event a conversation delivered, in order, with a way to wait for the one a check needs.
 #[derive(Debug, Default)]
 pub struct Heard {
     events: Mutex<Vec<VoiceEvent>>,
 }
 
 impl Heard {
-    /// A collector, and the sink that fills it.
     pub fn new() -> (Arc<Self>, Events) {
         let heard = Arc::new(Self::default());
         let sink = Arc::clone(&heard);
@@ -181,7 +144,6 @@ impl Heard {
             .map_or_else(Vec::new, <[_]>::to_vec)
     }
 
-    /// Waits until an event after `from` matches `what`, and returns the events from `from` on.
     pub async fn wait_for(&self, from: usize, what: impl Fn(&VoiceEvent) -> bool) -> Vec<VoiceEvent> {
         let waited = tokio::time::timeout(Duration::from_secs(10), async {
             loop {
@@ -195,7 +157,6 @@ impl Heard {
         waited.await.expect("the event arrived in time")
     }
 
-    /// The events from `from` on, once nothing new has arrived for 300 ms.
     pub async fn settle(&self, from: usize) -> Vec<VoiceEvent> {
         let mut seen = usize::MAX;
         while seen != self.len() {
@@ -206,8 +167,6 @@ impl Heard {
     }
 }
 
-/// The check core applies to every proposed action in one session (#202): an action the provider declares and core
-/// offered, for a turn the reader finished, once for that turn.
 #[derive(Debug)]
 pub struct ActionGate {
     allowed: BTreeSet<String>,
@@ -227,14 +186,12 @@ impl ActionGate {
         }
     }
 
-    /// Records a turn of the reader's that the provider reported. Only a finished one can carry an action.
     pub fn heard(&self, turn: &str, finished: bool) {
         if finished {
             self.turns.lock().expect("gate").0.insert(turn.to_owned());
         }
     }
 
-    /// Whether core may take `proposed` now. Admitting it uses up its turn.
     pub fn admit(&self, proposed: &ProposedAction) -> bool {
         let mut turns = self.turns.lock().expect("gate");
         let (finished, taken) = &mut *turns;
@@ -244,22 +201,16 @@ impl ActionGate {
     }
 }
 
-/// What the synthetic reader says: a question about the passage.
 pub const WORDS: &str = "Why did Mara leave the key with Jory?";
 static TURN: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[A-Za-z0-9._:-]{1,64}$").expect("pattern"));
 
-/// A live voice subject.
 pub trait VoiceSubject: Subject {
     fn provider(&self) -> &dyn RealtimeVoiceProvider;
-    /// A synthetic passage to talk about.
     fn passage(&self) -> &str;
-    /// Synthetic speech the stand-in hears as `words`; unfinished, the reader stops before pausing.
     fn speech(&self, words: &str, finished: bool) -> Vec<u8>;
-    /// How many conversations are open at the stand-in now.
     fn live(&self) -> usize;
 }
 
-/// What a live voice provider passes (#170, #202).
 #[derive(Debug)]
 pub struct RealtimeVoice;
 
@@ -268,7 +219,6 @@ fn voice_request(subject: &dyn VoiceSubject, max_cost: Option<i64>) -> VoiceRequ
     VoiceRequest::new(A, subject.passage(), choice, max_cost).expect("valid")
 }
 
-/// Opens a conversation for the reader, with its events collected.
 async fn open(
     subject: &dyn VoiceSubject,
     request: VoiceRequest,
@@ -278,7 +228,6 @@ async fn open(
     Ok((session, heard))
 }
 
-/// Ends a conversation and returns its receipt, with everything it said.
 async fn ended(session: Box<dyn VoiceSession>, heard: &Heard) -> Supported {
     let receipt = session.end().await;
     Supported {
@@ -332,7 +281,6 @@ impl Kind for RealtimeVoice {
     }
 }
 
-/// Records what a conversation said, for the secrets check.
 fn saw(watch: &SecretWatch, supported: &Supported) {
     watch.saw(&supported.receipt);
     supported.said.iter().for_each(|s| watch.saw_text(s));
@@ -463,34 +411,24 @@ pub async fn ending_closes_the_upstream_once_and_nothing_arrives_after(kit: &mut
     saw(kit.watch(), &Supported { receipt, said });
 }
 
-/// One conversation in which the subject plays the reader.
 pub trait Turns: Send + Sync {
-    /// Plays one turn saying `words`, finished or cut short, and returns everything that came back for it.
     fn say<'a>(&'a self, words: &'a str, finished: bool) -> BoxFuture<'a, Vec<VoiceEvent>>;
     fn end(&self) -> BoxFuture<'_, ()>;
 }
 
-/// A provider that proposes reader actions, whatever carries its conversation.
 pub trait ActionSubject: Send + Sync {
     fn declaration(&self) -> &Declaration;
-    /// Opens a conversation for `reader` in which core offers `offered`.
     fn turns<'a>(&'a self, reader: &'a str, offered: Vec<String>) -> BoxFuture<'a, Box<dyn Turns>>;
-    /// Synthetic words that ask for `action`, such as "Bookmark this page."
     fn asking(&self, action: &str) -> String;
-    /// Synthetic words that name `action` without asking for it, such as "Don't bookmark this."
     fn declining(&self, action: &str) -> String;
-    /// A synthetic passage the conversations are about. No proposal may carry it.
     fn passage(&self) -> &str;
     fn secrets(&self) -> Vec<String> {
         Vec::new()
     }
 }
 
-/// Synthetic speech saying words, finished or cut short.
 pub type Speech = dyn Fn(&str, bool) -> Vec<u8> + Send + Sync;
 
-/// [`Turns`] over any live voice: each turn is spoken and lasts until the voice's whole answer, or, cut short, until
-/// nothing more arrives.
 pub struct VoiceTurns {
     session: Box<dyn VoiceSession>,
     heard: Arc<Heard>,
@@ -504,8 +442,6 @@ impl Debug for VoiceTurns {
 }
 
 impl VoiceTurns {
-    /// # Panics
-    /// When the provider refuses the conversation.
     pub async fn open(
         provider: &dyn RealtimeVoiceProvider,
         reader: &str,
@@ -546,7 +482,6 @@ impl Turns for VoiceTurns {
     }
 }
 
-/// The subjects one action check opened, and what it saw.
 pub struct ActionKit {
     open: Box<dyn Fn() -> BoxFuture<'static, Arc<dyn ActionSubject>> + Send + Sync>,
     opened: Vec<Arc<dyn ActionSubject>>,
@@ -579,7 +514,6 @@ impl ActionKit {
         self.watch.check(&secrets);
     }
 
-    /// A turn's proposals, each checked against core's gate.
     fn proposals(&self, events: &[VoiceEvent], gate: &ActionGate) -> Vec<ProposedAction> {
         let mut proposed = Vec::new();
         for event in events {
@@ -645,7 +579,6 @@ pub async fn a_finished_turn_that_asks_proposes_its_action_once_for_that_turn(ki
             !proposed[0].turn.contains(subject.passage()),
             "a proposal carries no text"
         );
-        // The same request again is a new turn, and a new proposal for it.
         let again = turns.say(&asking, true).await;
         let turns_again: Vec<String> = kit.proposals(&again, &gate).into_iter().map(|p| p.turn).collect();
         assert_eq!(vec![final_turn(&again)], turns_again);
@@ -690,8 +623,6 @@ pub async fn an_action_core_did_not_offer_is_never_proposed(kit: &mut ActionKit)
     }
 }
 
-/// Runs the live voice kit (7 shared checks and 4 of its own, 11 in all) on subjects
-/// `$open` (an `async fn() -> Arc<dyn VoiceSubject>`) opens.
 #[macro_export]
 macro_rules! realtime_voice_contract {
     ($open:path) => {
@@ -704,8 +635,6 @@ macro_rules! realtime_voice_contract {
     };
 }
 
-/// Runs the action kit (4 checks) on subjects `$open` (an
-/// `async fn() -> Arc<dyn ActionSubject>`) opens.
 #[macro_export]
 macro_rules! action_contract {
     ($open:path) => {
@@ -734,5 +663,4 @@ macro_rules! action_contract {
     };
 }
 
-/// The voice checks: 4 for a live voice and 4 for actions.
 pub const CASES: usize = 8;

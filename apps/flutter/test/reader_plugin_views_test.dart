@@ -1,8 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:wordperch_playground/reader/application.dart';
+
 import 'reader_ui_test.dart' show fixture;
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

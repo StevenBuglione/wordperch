@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+
 import '../domain/text_anchor.dart';
 import 'api.dart';
 import 'api/models.g.dart' show WordLocation, WordRequest;
@@ -21,8 +22,6 @@ const wordLanguages = {
   'en': 'English',
 };
 
-/// Bind the selected word to the same canonical offsets sent by WordSheet.
-/// A paired display has no word-lookup endpoint.
 class PickedWord {
   const PickedWord._(this.text, this.range);
   final String text;

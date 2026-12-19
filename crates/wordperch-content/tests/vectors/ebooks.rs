@@ -1,7 +1,3 @@
-//! KEPUB and FB2 (#266, slice 3) against their recorded vectors: format sniffing for every book, each converted EPUB
-//! file for file and then read as an EPUB, and the Java rules underneath (MIME Base64, a regex `\b`, KEPUB span
-//! removal, and the multi-byte charsets Xerces decodes).
-
 use std::collections::BTreeMap;
 
 use serde_json::Value;
@@ -190,7 +186,6 @@ fn charset_sweep(charset: &str, name: &str) -> Vec<String> {
     }
 }
 
-/// The Java charsets with no decoder here, which a document may still name (the JDK reads it; this server refuses it).
 const UNDECODED: &[&str] = &[
     "Big5-HKSCS",
     "CESU-8",
@@ -309,7 +304,6 @@ fn documents_in_any_charset_read_as_xerces_reads_them() {
     assert_eq!(refused, expected);
 }
 
-/// Every book's format as [`ebooks::format`] sniffs it, past PDFs and comics.
 #[test]
 fn every_book_is_sniffed_as_recorded() {
     let mut checked = 0;
@@ -340,7 +334,6 @@ fn format_of(book: &Value) -> Option<Format> {
     }
 }
 
-/// The converted EPUB's files, then what reading it gives, as recorded.
 #[test]
 fn every_kepub_and_fb2_converts_as_recorded() {
     let dir = tempfile::tempdir().unwrap();

@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-/// Device-only personalization fields. Preserve fields owned by
-/// other screens when changing the navigation, including unknown keys.
 class Personalization {
   const Personalization._(this._fields);
   static const defaults = Personalization._({});

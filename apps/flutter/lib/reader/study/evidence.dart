@@ -1,6 +1,8 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../domain/study_page.dart';
 import '../../kit.dart';
@@ -98,8 +100,6 @@ class EvidenceState extends State<Evidence> {
 
   Future<void> reveal() async {
     final revision = ++_revision;
-    // A rotation can reparent the card and replace the scroll position.
-    // Wait for the new viewport to lay out before measuring the whole card.
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || group == 'source' || revision != _revision) return;
     if (widget.place.returnToEvidence) {

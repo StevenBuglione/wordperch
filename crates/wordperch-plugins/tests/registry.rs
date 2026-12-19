@@ -1,6 +1,3 @@
-//! The registries against the loopback stand-in (`wordperch_testkit::registry`), where no route is needed (slice 3
-//! of #269): adding registries, listings and their refusals, installs and every check before one, readers' choices and
-//! the gate, over the registry rows.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use std::sync::{Arc, Mutex};
@@ -17,7 +14,6 @@ const NOW: i64 = 1_766_000_000;
 const ANN: &str = "5eef3000-0000-4000-8000-000000000001";
 const BOB: &str = "5eef3000-0000-4000-8000-000000000002";
 
-/// A plugin host stand-in: packages are their manifest as JSON, and installs are kept in memory.
 #[derive(Default)]
 struct FakeHost {
     plugins: Mutex<Vec<Installed>>,
@@ -105,7 +101,6 @@ fn entry(id: &str, version: &str, permissions: &[&str]) -> Entry {
     entry
 }
 
-/// A database with every migration, and two readers.
 fn database(dir: &TempDir) -> Arc<Store> {
     let path = dir.path().join(DATABASE_FILE);
     let db = Connection::open(&path).unwrap();
@@ -554,7 +549,6 @@ async fn updates_go_up_from_the_same_registry_only() {
         w.registries.install(&w.id, &update, &host).await.unwrap().version,
         "1.1.0"
     );
-    // The same id from another registry, or installed another way, is never replaced.
     let other = world(vec![entry("fixture.greeter", "2.0.0", &[])]);
     let refusal = other
         .registries

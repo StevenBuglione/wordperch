@@ -1,5 +1,3 @@
-//! Wire types first used by the `pairings` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -42,7 +40,7 @@ pub struct DisplayDevice {
     pub id: String,
     pub name: String,
     pub expires_at: i64,
-    /// What the owner lets this TV's reader do. Only in the TV's own GET /api/v2/display.
+    #[wire(description = "What the owner lets this TV's reader do. Only in the TV's own GET /api/v2/display.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub permissions: Option<ReaderPermissions>,

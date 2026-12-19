@@ -3,8 +3,6 @@ import Flutter
 import UIKit
 import UserNotifications
 
-/// The reader initiates permission requests. A silent server wake-up never
-/// contains Inbox data and can never prompt for notification permission.
 final class AlertBridge: NSObject, UNUserNotificationCenterDelegate {
   private let center = UNUserNotificationCenter.current()
   private let channel: FlutterMethodChannel

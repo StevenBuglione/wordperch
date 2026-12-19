@@ -1,6 +1,3 @@
-//! The fixed OPDS vectors (`tests/fixtures/opds/vectors.json`): every
-//! rendered feed and `OpenSearch` document byte for byte, the rules beside them, and the headers the routes send.
-
 #![allow(clippy::unwrap_used)]
 
 use std::path::Path;
@@ -103,7 +100,6 @@ fn segments_names_numbers_and_passwords_match_the_vectors() {
     }
 }
 
-/// The served records' headers that are constants of the routes.
 #[test]
 fn served_headers_are_the_routes_constants() {
     let vectors = vectors();

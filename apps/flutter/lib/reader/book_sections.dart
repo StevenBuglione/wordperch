@@ -1,7 +1,10 @@
 import '../ui/rail.dart';
 import '../ui/wp_glyph.dart';
+
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
@@ -81,7 +84,6 @@ class BookTabs extends StatelessWidget {
   }
 }
 
-/// The initial card is centered. Earlier chapters stay reachable.
 class ChapterWindow {
   ChapterWindow(this.detail);
   final Details detail;

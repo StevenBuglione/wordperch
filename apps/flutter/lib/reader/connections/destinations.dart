@@ -1,5 +1,7 @@
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../data/reader_automations.dart';
 import '../account_controls.dart';
@@ -10,8 +12,7 @@ import 'copy.dart';
 String _about(Json target) =>
     target['reason'] as String? ??
     switch (target['target']) {
-      'markdown' =>
-        'A file for each book, with its highlights and notes, in a folder on this server.',
+      'markdown' => 'A file for each book, with its highlights and notes, in a folder on this server.',
       'webhook' => 'Each event as signed JSON to an address you choose.',
       'readwise' => 'Each highlight and note to your Readwise library.',
       _ => 'From the plugin ${target['plugin']}.',
@@ -114,8 +115,7 @@ class _DestinationsState extends State<Destinations> {
             'Signing secret for $label',
             'Secret',
             secret,
-            help:
-                'Shown only once. Your receiver uses this to check each X-WordPerch-Signature.',
+            help: 'Shown only once. Your receiver uses this to check each X-WordPerch-Signature.',
           );
         }
       }

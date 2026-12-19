@@ -1,12 +1,12 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../i18n/language.dart';
 
 enum NextChoice { proceed, stay, review }
 
-/// The modal owns the timer. Only Continue and a visible, uninterrupted
-/// countdown may finish this chapter. Leaving this route defaults to stay.
 class FocusNext extends StatefulWidget {
   const FocusNext(
     this.chapter, {

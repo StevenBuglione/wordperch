@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../kit.dart';
 import '../data/catalog.dart';
 import 'library_session.dart';
@@ -7,8 +9,6 @@ import 'listen_controller.dart';
 import 'focus/remote.dart';
 import 'focus/listen_transport.dart';
 
-/// Only the transport fades out during speech. Opening a menu, examining the
-/// timeline, or moving to the mode row keeps the controls on screen.
 class TvListen extends StatefulWidget {
   const TvListen(this.session, this.book, this.player, {super.key});
   final LibrarySession session;
@@ -39,7 +39,6 @@ class _TvListenState extends State<TvListen> {
   @override
   void didUpdateWidget(TvListen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Word boundaries repaint the passage, but don't restart the idle clock.
     schedule();
   }
 

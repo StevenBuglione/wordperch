@@ -1,5 +1,3 @@
-//! Every Claude program for one reader, each run separate: sign-in, Explain, a run and its transcript.
-
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -17,11 +15,8 @@ use super::{ClaudeAccount, ClaudeFailure, ClaudeModel, ClaudeProblem, Times};
 use crate::providers::codex::Answer;
 use crate::providers::lines::Lines;
 
-/// The most Claude may print for one run.
 const LIMIT: usize = 1 << 20;
 
-/// One bounded run of `arguments`, `input` on standard input. Returns what Claude printed and its working folder.
-/// A dropped call kills the container.
 pub async fn exec(
     program: &Program,
     arguments: &[String],
@@ -76,19 +71,16 @@ async fn bounded(stdout: tokio::io::DuplexStream) -> Result<String, ClaudeFailur
     String::from_utf8(bytes).map_err(|_| ClaudeFailure::new(ClaudeProblem::Response))
 }
 
-/// The account category only. The status output may name the account, so nothing else leaves this function.
 pub async fn account(program: &Program, times: &Times) -> Result<ClaudeAccount, ClaudeFailure> {
     let (reply, _) = exec(program, &status_arguments(), None, times.status, None).await?;
     stream::account(&reply).ok_or_else(|| ClaudeFailure::new(ClaudeProblem::Account))
 }
 
-/// Claude's own sign-out, then a fresh status check. Anything but signed out is unconfirmed.
 pub async fn sign_out(program: &Program, times: &Times) -> Result<ClaudeAccount, ClaudeFailure> {
     exec(program, &sign_out_arguments(), None, times.sign_out, None).await?;
     account(program, times).await
 }
 
-/// One explanation of one approved passage, sent on standard input, after checking the account is a Claude plan.
 pub async fn explain(
     program: &Program,
     times: &Times,
@@ -106,7 +98,6 @@ pub async fn explain(
     stream::answer(&output, passage, &program.version, model, work)
 }
 
-/// The last few lines Claude printed during sign-in, for the failure reason, each redacted.
 #[derive(Default)]
 pub struct Transcript {
     lines: Mutex<VecDeque<String>>,
@@ -144,7 +135,6 @@ impl Transcript {
         }
     }
 
-    /// What Claude said, once its output has been read to the end (for up to five seconds in all).
     pub async fn said_once_read(&self) -> String {
         let reads: Vec<JoinHandle<()>> =
             std::mem::take(&mut *self.reads.lock().unwrap_or_else(PoisonError::into_inner));
@@ -158,9 +148,6 @@ impl Transcript {
     }
 }
 
-/// Anthropic's own sign-in without a terminal: Claude prints its authorization address, the reader opens it on their
-/// own device, and the one-time code Claude's page shows is passed once to this process's standard input. The
-/// address and code are never stored or logged.
 pub struct ClaudeSignIn {
     program: Program,
     times: Times,
@@ -177,7 +164,6 @@ impl std::fmt::Debug for ClaudeSignIn {
 }
 
 impl ClaudeSignIn {
-    /// Starts Claude's own `claude auth login` and waits for its address.
     pub async fn start(program: &Program, times: &Times) -> Result<Self, ClaudeFailure> {
         let run = program.start(&sign_in_arguments()).await?;
         let transcript = Arc::new(Transcript::default());
@@ -209,7 +195,6 @@ impl ClaudeSignIn {
         })
     }
 
-    /// Sends `code` to Claude once. A code not in Claude's format never reaches Claude and keeps the sign-in.
     pub async fn submit(&self, code: &str) -> Result<ClaudeAccount, ClaudeFailure> {
         if !valid_code(code) {
             return Err(ClaudeFailure::with(
@@ -270,8 +255,6 @@ impl ClaudeSignIn {
     }
 }
 
-/// Keeps reading standard output so the process never blocks. Only the first valid address is kept; other lines
-/// are kept redacted, for the reason a sign-in failed.
 async fn addresses(stdout: tokio::io::DuplexStream, found: oneshot::Sender<String>, transcript: Arc<Transcript>) {
     let mut found = Some(found);
     let mut lines = Lines::new(stdout);

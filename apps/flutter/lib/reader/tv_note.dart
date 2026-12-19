@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+
 import '../data/notebook.dart';
 import '../kit.dart';
 import '../speech/dictation.dart';
@@ -108,9 +110,8 @@ class _TvNoteState extends State<TvNote> {
         });
       }
       if (mounted) {
-        Navigator.of(
-          context,
-        ).pop(draft ? context.words.tvNoteSent : context.words.tvNoteSaved);
+        Navigator.of(context)
+            .pop(draft ? context.words.tvNoteSent : context.words.tvNoteSaved);
       }
     } catch (e) {
       if (!mounted) return;

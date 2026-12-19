@@ -1,6 +1,3 @@
-//! `PNGImageReader.readHeader` (JDK 17): the signature, then an IHDR chunk whose fields pass its checks. The CRC
-//! is skipped, never checked.
-
 use super::{Failed, Input, Read};
 
 pub(super) fn size(data: &[u8]) -> Read<(i32, i32)> {

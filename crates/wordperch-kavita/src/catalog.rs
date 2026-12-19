@@ -1,6 +1,3 @@
-//! The calls behind a reader's library and the catalogue sync (`account`, `libraries`, `catalogPage` and
-//! `books`, with their mapping to the library contract).
-
 use std::marker::PhantomData;
 
 use serde::Deserialize;
@@ -11,12 +8,9 @@ use wordperch_library_protocol::{AgeLimit, BookListing, LibrarySection, LinkedAc
 
 use crate::{Failure, Kavita, VERSION, is_text_whitespace, reply, reply_with_header, time};
 
-/// `Series/v2`'s body for the catalogue: every series, in Kavita's ID order.
 const CATALOG_BODY: &str =
     r#"{"statements":[],"combination":1,"entityType":0,"sortOptions":{"sortField":1,"isAscending":true}}"#;
 
-/// A JSON object read into `T`. The provider refuses an array where an object belongs; serde's derive would
-/// read one by position.
 #[derive(Debug, Clone)]
 pub(crate) struct Obj<T>(pub(crate) T);
 
@@ -36,7 +30,6 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Obj<T> {
     }
 }
 
-/// A page of the catalogue: its series, and whether another page follows.
 #[derive(Debug, Clone)]
 pub struct Page {
     pub rows: Vec<SeriesListing>,
@@ -99,7 +92,6 @@ struct CatalogSeries {
     latest_read_date: Option<String>,
 }
 
-/// One of the reader's reading lists (`KavitaReadingList`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReadingList {
@@ -110,12 +102,10 @@ pub struct ReadingList {
     pub item_count: i32,
     #[serde(default)]
     pub promoted: bool,
-    /// Who made it, by account name (`ownerUserName`).
     #[serde(default)]
     pub owner_user_name: Option<String>,
 }
 
-/// One book or series on a reading list (`KavitaReadingListItem`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReadingListItem {
@@ -126,7 +116,6 @@ pub struct ReadingListItem {
     pub series_id: i32,
 }
 
-/// `KavitaMetadata`: a series' summary, genres, year, writers and expected number of books.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Metadata {
@@ -232,7 +221,6 @@ pub(crate) struct Named {
 }
 
 impl Named {
-    /// `it.title ?: it.name`.
     pub(crate) fn text(self) -> Option<String> {
         self.title.or(self.name)
     }
@@ -244,7 +232,6 @@ struct FileInfo {
     extension: Option<String>,
 }
 
-/// `KavitaLibraryProvider.id`: Kavita's IDs are positive integers; anything else names nothing in this library.
 pub(crate) fn id(value: &str) -> Result<i32, Failure> {
     let digits = value.strip_prefix('+').unwrap_or(value);
     let parsed = (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
@@ -254,11 +241,6 @@ pub(crate) fn id(value: &str) -> Result<i32, Failure> {
 }
 
 impl Kavita {
-    /// The account `key` belongs to, with what it may do (`KavitaLibraryProvider.account`): downloads with the
-    /// `Download` or `Admin` role, and its age rating when one is set.
-    ///
-    /// # Errors
-    /// The library contract's code for what went wrong.
     pub async fn linked(&self, key: &str) -> Result<LinkedAccount, Failure> {
         let Obj(account): Obj<Account> = reply(
             self.http
@@ -296,10 +278,6 @@ impl Kavita {
         })
     }
 
-    /// The sections of the library the account may read (`Library/libraries`).
-    ///
-    /// # Errors
-    /// The library contract's code for what went wrong.
     pub async fn libraries(&self, key: &str) -> Result<Vec<LibrarySection>, Failure> {
         let listed: Vec<Obj<Library>> = reply(
             self.http
@@ -318,10 +296,6 @@ impl Kavita {
             .collect())
     }
 
-    /// A page of every series the account can see, in Kavita's ID order (`catalogPage`).
-    ///
-    /// # Errors
-    /// The library contract's code for what went wrong.
     pub async fn catalog_page(&self, key: &str, page: u32, size: u32) -> Result<Page, Failure> {
         let (rows, pagination): (Vec<Obj<CatalogSeries>>, _) = reply_with_header(
             self.http
@@ -352,10 +326,6 @@ impl Kavita {
         })
     }
 
-    /// The reader's reading lists, promoted ones included, unsorted (`Kavita.readingLists`).
-    ///
-    /// # Errors
-    /// The contract's code for what went wrong.
     pub async fn reading_lists(&self, key: &str) -> Result<Vec<ReadingList>, Failure> {
         let listed: Vec<Obj<ReadingList>> = reply(
             self.http
@@ -373,10 +343,6 @@ impl Kavita {
         Ok(listed.into_iter().map(|Obj(l)| l).collect())
     }
 
-    /// The items of reading list `list` (`Kavita.readingListItems`).
-    ///
-    /// # Errors
-    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
     pub async fn reading_list_items(&self, key: &str, list: &str) -> Result<Vec<ReadingListItem>, Failure> {
         let list = id(list)?;
         let items: Vec<Obj<ReadingListItem>> = reply(
@@ -390,10 +356,6 @@ impl Kavita {
         Ok(items.into_iter().map(|Obj(i)| i).collect())
     }
 
-    /// Makes a reading list named `title` for the account (`Kavita.createReadingList`).
-    ///
-    /// # Errors
-    /// The contract's code for what went wrong.
     pub async fn create_reading_list(&self, key: &str, title: &str) -> Result<ReadingList, Failure> {
         let body = serde_json::json!({ "title": title }).to_string();
         let Obj(list): Obj<ReadingList> = reply(
@@ -409,10 +371,6 @@ impl Kavita {
         Ok(list)
     }
 
-    /// Adds one book of a series (`chapter`) or a whole series to reading list `list` (`Kavita.addToReadingList`).
-    ///
-    /// # Errors
-    /// `upstream_not_found` for an ID Kavita can't have, else what Kavita's status says.
     pub async fn add_to_reading_list(
         &self,
         key: &str,
@@ -442,10 +400,6 @@ impl Kavita {
         )
     }
 
-    /// Takes item `item` off reading list `list` (`Kavita.removeFromReadingList`).
-    ///
-    /// # Errors
-    /// `upstream_not_found` for an ID Kavita can't have, else what Kavita's status says.
     pub async fn remove_from_reading_list(&self, key: &str, list: &str, item: &str) -> Result<(), Failure> {
         let (list, item) = (id(list)?, id(item)?);
         accepted(
@@ -459,11 +413,6 @@ impl Kavita {
         )
     }
 
-    /// A series' expected number of books from its metadata, such as a comic's `ComicInfo` Count; `None` when
-    /// Kavita doesn't know it (`Kavita.metadata` and `seriesMetadata(...).totalCount`).
-    ///
-    /// # Errors
-    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
     pub async fn series_total(&self, key: &str, series: &str) -> Result<Option<i32>, Failure> {
         let series = id(series)?;
         let Obj(metadata): Obj<Metadata> = reply(
@@ -477,10 +426,6 @@ impl Kavita {
         Ok(Some(metadata.total_count).filter(|n| *n > 0))
     }
 
-    /// Every book in a series, in reading order, with the metadata Kavita read from each file (`books`).
-    ///
-    /// # Errors
-    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
     pub async fn books(&self, key: &str, series: &str) -> Result<Vec<BookListing>, Failure> {
         let series = id(series)?;
         let Obj(detail): Obj<SeriesDetail> = reply(
@@ -499,11 +444,6 @@ impl Kavita {
 }
 
 impl Kavita {
-    /// The IDs of a series' books in reading order (`readingOrder`: `Kavita.files`, `Series/volumes`): numbered
-    /// volumes by number, then loose chapters and specials, each volume's chapters as Kavita lists them, every ID once.
-    ///
-    /// # Errors
-    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
     pub async fn reading_order(&self, key: &str, series: &str) -> Result<Vec<String>, Failure> {
         let series = id(series)?;
         let volumes: Vec<Volume> = reply(
@@ -517,11 +457,6 @@ impl Kavita {
         Ok(volume_order(volumes).into_iter().map(|(id, _)| id).collect())
     }
 
-    /// A series' books in reading order with each one's own title when Kavita has one (`Kavita.files`, which
-    /// `KavitaLibraryProvider.readingOrder` maps to the contract's `BookRef`).
-    ///
-    /// # Errors
-    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
     pub async fn files(&self, key: &str, series: &str) -> Result<Vec<(String, Option<String>)>, Failure> {
         let series = id(series)?;
         let volumes: Vec<Volume> = reply(
@@ -536,7 +471,6 @@ impl Kavita {
     }
 }
 
-/// `KavitaVolume`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Volume {
@@ -547,7 +481,6 @@ struct Volume {
     min_number: Option<f64>,
 }
 
-/// `KavitaChapter`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct VolumeChapter {
@@ -558,8 +491,6 @@ struct VolumeChapter {
     title: Option<String>,
 }
 
-/// A book's own title (`Kavita.files`): the first of its title name, its volume's name and its title that, trimmed,
-/// is not empty and has a letter, as a reader would write it.
 fn file_title(chapter: &VolumeChapter, volume: Option<&str>) -> Option<String> {
     [chapter.title_name.as_deref(), volume, chapter.title.as_deref()]
         .into_iter()
@@ -569,8 +500,6 @@ fn file_title(chapter: &VolumeChapter, volume: Option<&str>) -> Option<String> {
         .map(crate::setup::book_title)
 }
 
-/// `sortedWith(compareBy({ minNumber == null || <= 0 || >= 100000 }, { minNumber ?: 0 }))`, flattened, distinct by
-/// ID: each book's ID and its own title.
 fn volume_order(mut volumes: Vec<Volume>) -> Vec<(String, Option<String>)> {
     let loose = |n: Option<f64>| n.is_none_or(|n| n <= 0.0 || n >= 100_000.0);
     volumes.sort_by(|a, b| {
@@ -590,8 +519,6 @@ fn volume_order(mut volumes: Vec<Volume>) -> Vec<(String, Option<String>)> {
     files
 }
 
-/// One series as `Series/{id}` reports it (`KavitaSeries`, mapped by `seriesDetail` to the contract's `SeriesRef`): its
-/// IDs as text and its name as a reader would write it ([`crate::setup::book_title`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Series {
     pub id: String,
@@ -607,7 +534,6 @@ struct SeriesRow {
     name: String,
 }
 
-/// `KavitaReaderProgress`: where Kavita's own reader has the account in one book.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ReaderProgress {
@@ -622,10 +548,6 @@ pub(crate) struct ReaderProgress {
 }
 
 impl Kavita {
-    /// One series the account can see (`seriesDetail`: `Series/{id}`).
-    ///
-    /// # Errors
-    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
     pub async fn series(&self, key: &str, series: &str) -> Result<Series, Failure> {
         let series = id(series)?;
         let Obj(row): Obj<SeriesRow> = reply(
@@ -643,10 +565,6 @@ impl Kavita {
         })
     }
 
-    /// Where Kavita's own reader has the account in book `chapter` (`progress`: `Reader/get-progress`): its page and,
-    /// for an EPUB, the scroll anchor. `None` when it hasn't opened the book there, or is on its first page, which
-    /// counts as none; also, as the live place is taken, whenever Kavita can't be asked or answers anything
-    /// else: another book, a malformed reply, an ID Kavita can't have.
     pub async fn reader_progress(&self, key: &str, chapter: &str) -> Option<ProgressLocator> {
         let chapter = id(chapter).ok()?;
         let progress: Obj<ReaderProgress> = reply(
@@ -670,7 +588,6 @@ impl Kavita {
     }
 }
 
-/// `KavitaCatalogSeries.listing()`: the later of Kavita's two change times is the revision.
 fn listing(s: CatalogSeries) -> SeriesListing {
     let revision = if utf16::compare(&s.last_chapter_added, &s.last_folder_scanned).is_ge() {
         s.last_chapter_added
@@ -691,12 +608,10 @@ fn listing(s: CatalogSeries) -> SeriesListing {
     }
 }
 
-/// A number Kavita uses for a real place in a series: above 0 and below 100000.
 fn bounded(n: Option<f64>) -> Option<f64> {
     n.filter(|n| *n > 0.0 && *n < 100_000.0)
 }
 
-/// Numbered volumes first, by number, then loose chapters, then specials; each chapter once (`Kavita.books`).
 fn order(detail: SeriesDetail) -> Vec<(DetailChapter, Option<f64>, Option<String>)> {
     let mut volumes: Vec<DetailVolume> = detail.volumes.into_iter().map(|v| v.0).collect();
     volumes.sort_by(|a, b| {
@@ -756,8 +671,6 @@ fn book(c: DetailChapter, number: Option<f64>, volume_name: Option<String>) -> B
     }
 }
 
-/// `Kavita.accepted`: only the status counts. Any failure to exchange, a redirect included, is an unavailable
-/// upstream; the body isn't read.
 fn accepted(sent: reqwest::Result<reqwest::Response>) -> Result<(), Failure> {
     let Ok(response) = sent else {
         return Err(Failure("upstream_unavailable"));

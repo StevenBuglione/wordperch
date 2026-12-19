@@ -6,8 +6,6 @@ import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 
-/// The book's own spelling and the order of first mention match the recap.
-/// A restored selection past the first six must be visible immediately.
 class EvidencePeople extends StatefulWidget {
   const EvidencePeople(this.people, this.selected, this.pick, {super.key});
 

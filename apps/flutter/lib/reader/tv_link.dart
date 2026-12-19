@@ -1,10 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../data/api.dart';
 import 'reading_session.dart';
 
-/// Paired TVs report visible state, never credentials or passage text.
-/// Commands are returned once by the server on this same transport.
 class TvLink {
   TvLink(this.api, this.open);
   final Api api;
@@ -103,8 +103,7 @@ class TvLink {
           }
         }
       }
-    } on ApiFailure {
-      // A stale pairing is handled by the existing session observer.
+    } on ApiFailure catch (_) {
     } finally {
       _last = state;
       _sent = clock.elapsed;

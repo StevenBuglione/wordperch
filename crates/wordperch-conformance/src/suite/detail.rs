@@ -1,9 +1,3 @@
-//! A book's own routes (M10 S5c): the book as a shelf lists it, its page for the reader and their TV, the issue
-//! after it in its series with the missing ones skipped, a TV opening it, and counting everything before the
-//! reader's place as read. The second reader browses the stand-in's Archive, whose series 2 has volumes 1, 2, 4 and
-//! 5; the first reader's book is the prepared one. Each refusal is asked in the order the server checks. Late, the
-//! first reader lends their book to the second, who reads it through the lender's access (M10 S8b).
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -37,7 +31,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// Late: it counts the first reader's reading, which earlier scenarios read.
 pub(super) fn late_scenario() -> Scenario {
     Scenario {
         name: "everything before the reader's place counts as read",
@@ -45,7 +38,6 @@ pub(super) fn late_scenario() -> Scenario {
     }
 }
 
-/// Late: the second reader has started the borrowed book (`inbox`), and holds an agent token only here.
 pub(super) fn lent_scenario() -> Scenario {
     Scenario {
         name: "a borrowed book is read through the lender's access until the lender loses it",
@@ -53,14 +45,12 @@ pub(super) fn lent_scenario() -> Scenario {
     }
 }
 
-/// The second reader, admitted earlier, whose library is the stand-in's Archive.
 fn browser(cx: &Context<'_>) -> anyhow::Result<String> {
     cx.state
         .get("other")
         .context("the admission scenario admitted no second reader")
 }
 
-/// The second reader as themselves and as their TV, each with the path prefix their routes take.
 fn both(cx: &Context<'_>) -> anyhow::Result<Vec<(String, &'static str)>> {
     let other = browser(cx)?;
     if cx.state.get("detail-tv").is_none() {
@@ -70,7 +60,6 @@ fn both(cx: &Context<'_>) -> anyhow::Result<Vec<(String, &'static str)>> {
     Ok(vec![(other, "/api/v2"), (tv, "/api/v2/display")])
 }
 
-/// The first reader's TV.
 fn reader_tv(cx: &Context<'_>) -> anyhow::Result<String> {
     if cx.state.get("detail-reader-tv").is_none() {
         pair_tv(cx, cx.reader(), "detail-reader-tv", "detail-reader-tv-id")?;
@@ -78,7 +67,6 @@ fn reader_tv(cx: &Context<'_>) -> anyhow::Result<String> {
     cx.state.get("detail-reader-tv").context("no TV paired")
 }
 
-/// The books of the Archive's series `id`, in the series' order.
 fn series(cx: &Context<'_>, id: &str) -> anyhow::Result<Vec<String>> {
     let other = browser(cx)?;
     let detail = cx
@@ -93,7 +81,6 @@ fn series(cx: &Context<'_>, id: &str) -> anyhow::Result<Vec<String>> {
         .collect()
 }
 
-/// `path` asked by nobody, with a forged cookie and with a well-formed one nobody holds.
 fn signed_out(cx: &Context<'_>, method: &Method, path: &str) -> anyhow::Result<()> {
     let name = if path.starts_with("/api/v2/display/") {
         "wordperch-display"
@@ -146,7 +133,6 @@ fn pages(cx: &Context<'_>) -> anyhow::Result<()> {
             )?;
         }
     }
-    // The book as a shelf lists it.
     signed_out(cx, &Method::GET, &format!("/api/v2/books/{}", volumes[0]))?;
     for id in [&volumes[0], &volumes[2], &lone[0]] {
         cx.client
@@ -158,7 +144,6 @@ fn pages(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "book_not_found",
     )?;
-    // The first reader's prepared book, with its sections and notes, and as their TV shows it.
     let mine = cx
         .client
         .get(cx.reader(), &format!("/api/v2/books/{}/detail", cx.book))?
@@ -181,7 +166,6 @@ fn pages(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The next issue's ID and the issues it skips.
 fn next(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<(Option<String>, Value)> {
     let reply = cx.client.get(who, path)?.expect(200)?;
     let body = reply.json()?;
@@ -202,11 +186,9 @@ fn next_issues(cx: &Context<'_>) -> anyhow::Result<()> {
         );
         ensure!(next(cx, who, &path(&volumes[0]))? == (Some(volumes[1].clone()), json!([])));
         ensure!(next(cx, who, &path(&volumes[3]))? == (None, json!([])));
-        // A book alone in its series, never prepared: no ComicInfo to go by.
         ensure!(next(cx, who, &path(&lone[0]))?.0.is_none());
         refused(&cx.client.get(who, &path(MISSING))?, 404, "book_not_found")?;
     }
-    // A reader who hides missing volumes isn't told what reading on skips.
     let other = browser(cx)?;
     let preferences = "/api/v2/me/preferences";
     let hide = json!({"values": {"library.missingVolumes": "hide"}});
@@ -219,7 +201,6 @@ fn next_issues(cx: &Context<'_>) -> anyhow::Result<()> {
     let show = json!({"values": {"library.missingVolumes": "show"}});
     send(cx, Method::PUT, As::Cookie(&other), preferences, &show)?.expect(200)?;
     ensure!(hidden? == (Some(volumes[2].clone()), json!([])));
-    // The first reader's book is prepared, and isn't a comic.
     cx.client
         .get(cx.reader(), &format!("/api/v2/books/{}/next-issue", cx.book))?
         .expect(200)?;
@@ -251,13 +232,11 @@ fn opens(cx: &Context<'_>) -> anyhow::Result<()> {
         body["sections"].as_array().is_some_and(|s| !s.is_empty()) && body["text"].is_string(),
         "a TV opens the book in a section: {body}"
     );
-    // Again, at the same place.
     open(cx, &tv, cx.book, &[])?.expect(200)?;
     refused(&open(cx, &tv, cx.book, &[ELSEWHERE])?, 403, "untrusted_origin")?;
     open(cx, &tv, cx.book, &[NO_ORIGIN])?;
     signed_out(cx, &Method::POST, &format!("/api/v2/display/books/{}/open", cx.book))?;
     refused(&open(cx, &tv, MISSING, &[])?, 404, "book_not_found")?;
-    // A reader's own cookie opens nothing on a TV's route.
     refused(
         &cx.client.send(
             Method::POST,
@@ -269,7 +248,6 @@ fn opens(cx: &Context<'_>) -> anyhow::Result<()> {
         401,
         "sign_in_required",
     )?;
-    // The Archive's books are the library's to give: Kavita has no file for them.
     let volumes = series(cx, "2")?;
     let (archive_tv, _) = both(cx)?.remove(1);
     open(cx, &archive_tv, &volumes[0], &[])?;
@@ -287,7 +265,6 @@ fn read_to_place_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
             "untrusted_origin",
         )?;
         signed_out(cx, &Method::POST, &path)?;
-        // A book never prepared has no place to count up to.
         refused(
             &cx.client.send(Method::POST, who, &path, None, &[])?,
             409,
@@ -305,7 +282,6 @@ fn read_to_place_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
             "book_not_found",
         )?;
     }
-    // The owner turns AI off for the reader: counting read is Intelligence's, refused before anything else.
     let other = browser(cx)?;
     let me = cx.client.get(As::Cookie(&other), "/api/v2/me")?.expect(200)?;
     let page = format!("/api/v2/admin/readers/{}/permissions", text(me.json()?, "id")?);
@@ -343,9 +319,6 @@ fn read_to_place(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The first reader lends their book: the borrower's shelf entry, page, next issue, search, TV and agent read it
-/// through the lender's access. Once the owner hides every library from the lender, the next look ends the loan, and
-/// nothing reads the book any more.
 fn borrowed(cx: &Context<'_>) -> anyhow::Result<()> {
     let book = cx.book;
     let other = browser(cx)?;
@@ -410,7 +383,6 @@ fn borrowed(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The owner hides every library from the lender: the borrower's next look at the book ends the loan.
 fn lender_loses(cx: &Context<'_>, borrower: &str, book: &str) -> anyhow::Result<()> {
     let lender = text(cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?.json()?, "id")?;
     let page = format!("/api/v2/admin/readers/{lender}/permissions");

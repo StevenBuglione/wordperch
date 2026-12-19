@@ -1,5 +1,3 @@
-//! Every Rust test process runs in a sealed temporary home (#163, #268).
-
 use wordperch_testkit::seal;
 
 #[test]
@@ -8,7 +6,6 @@ fn this_test_runs_in_a_sealed_home() {
     assert!(problems.is_empty(), "{problems:#?}");
     assert!(seal::testing());
     let home = seal::home().expect("a sealed home");
-    // A fresh folder of its own, made for this process alone.
     let name = home
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());

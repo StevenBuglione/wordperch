@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
+
 import 'screen_kind.dart' if (dart.library.js_interop) 'screen_kind_web.dart';
 import 'i18n/language.dart';
 import '../data/offline/storage.dart';
 import 'navigation.dart';
 export 'navigation.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../kit.dart';
 import '../presets.dart';
@@ -24,8 +27,6 @@ Display displayOf(BuildContext context) {
   return Display.fromSize(size.width, size.height, tv: tv);
 }
 
-// Only the production reader uses the WebPlatform device boundaries. The
-// Playground has independent fixed review presets.
 Display browserDisplay(Size size, {required bool phoneScreen}) {
   final width = size.width;
   final phone = width < 600 || (phoneScreen && width < 1100);
@@ -175,8 +176,6 @@ void toast(BuildContext context, String label) {
     ..showSnackBar(SnackBar(content: Text(label)));
 }
 
-/// Reuse full pages in the Settings detail column. Routes pushed by the
-/// embedded panel are siblings of this scope and retain their own app bars.
 class DetailHeading extends InheritedWidget {
   const DetailHeading(this.title, {required super.child, super.key});
   final String title;

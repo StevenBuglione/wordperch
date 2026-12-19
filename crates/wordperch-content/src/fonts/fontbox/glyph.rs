@@ -1,6 +1,3 @@
-//! `FontBox`'s `GlyphTable.getGlyph(0)`: glyph 0's own record must read. A composite's parts are read too, but
-//! `FontBox` catches their errors, so they can't refuse a font and aren't read here.
-
 use super::stream::{Fail, Read, Stream};
 
 pub(crate) fn zero(glyf: &[u8], loca: &[u64], glyphs: u32) -> Read<()> {
@@ -24,7 +21,6 @@ pub(crate) fn zero(glyf: &[u8], loca: &[u64], glyphs: u32) -> Read<()> {
     }
 }
 
-/// `GlyfSimpleDescript`: end points, instructions (unchecked), flags with their repeats, then coordinates.
 fn simple(s: &mut Stream<'_>, contours: usize) -> Read<()> {
     if contours == 0 {
         return Ok(());
@@ -68,7 +64,6 @@ fn simple(s: &mut Stream<'_>, contours: usize) -> Read<()> {
     Ok(())
 }
 
-/// `GlyfCompositeDescript`: the components (byte arguments aren't checked), then the last one's instructions.
 fn composite(s: &mut Stream<'_>) -> Read<()> {
     loop {
         let flags = s.s16()?;

@@ -1,6 +1,3 @@
-//! The migrations that move readers' data (V8, V55, V57 and V62): a database migrated to the version before, written
-//! as readers had it, then `migrate`. What the library's and reading's own code does with the result afterwards is
-//! checked in the crates that hold it.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -14,7 +11,6 @@ use rusqlite::Connection;
 use rusqlite::types::Value;
 use wordperch_store::{DATABASE_FILE, migrate, migrations};
 
-/// A database Flyway left at `version` (Flyway's `target`), written with `sql`, then migrated by this build.
 fn upgraded(version: &str, sql: &str) -> (tempfile::TempDir, Connection) {
     let dir = tempfile::tempdir().unwrap();
     let state = dir.path().join("state");
@@ -31,7 +27,6 @@ fn upgraded(version: &str, sql: &str) -> (tempfile::TempDir, Connection) {
     (dir, db)
 }
 
-/// Every row `sql` selects, each value with its SQLite type, as JDBC's `getObject` tells them apart.
 fn rows(db: &Connection, sql: &str) -> Vec<Vec<Value>> {
     let mut statement = db.prepare(sql).unwrap();
     let columns = statement.column_count();
@@ -55,7 +50,6 @@ fn sound(db: &Connection) {
     assert_eq!(rows(db, "PRAGMA integrity_check"), [[t("ok")]]);
 }
 
-/// The source readers sign in to: its ID and generation.
 fn active_source(db: &Connection) -> Vec<Vec<Value>> {
     rows(
         db,
@@ -63,7 +57,6 @@ fn active_source(db: &Connection) -> Vec<Vec<Value>> {
     )
 }
 
-/// A library at V54: a series with one book and a series of two, with a reader's place, note, mark and progress.
 const AT_V54: &str = "INSERT INTO library_connection(id, generation, base_url) VALUES('kavita', 1, 'https://library.test');
          INSERT INTO library_active_source VALUES(1, 'kavita');
          INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('reader','kavita',7,'Reader',X'00',1);
@@ -82,7 +75,6 @@ const AT_V54: &str = "INSERT INTO library_connection(id, generation, base_url) V
          INSERT INTO catalog_writer VALUES('kavita',2,11,40,'Ada Vale',0);
          INSERT INTO catalog_progress VALUES('reader','kavita',2,12,14,'2026-01-03');";
 
-/// V55 (#90) makes every book a work with one copy under the same ID, and stores provider IDs as text.
 #[test]
 fn every_book_becomes_its_own_works_only_copy() {
     let (_dir, db) = upgraded("54", AT_V54);
@@ -112,7 +104,6 @@ fn every_book_becomes_its_own_works_only_copy() {
             copy("tide-2", "2", "12")
         ]
     );
-    // Reading hangs off the same IDs as before.
     assert_eq!(
         rows(&db, "SELECT id, series_id FROM reading_edition ORDER BY id"),
         [[t("lantern-e"), t("lantern")], [t("tide-e"), t("tide-1")]]
@@ -135,7 +126,6 @@ fn every_book_becomes_its_own_works_only_copy() {
         rows(&db, "SELECT book_id, mark FROM reader_book_mark"),
         [[t("tide-2"), t("next")]]
     );
-    // The catalogue keeps its rows; each is the book's copy, and provider IDs are now text.
     assert_eq!(
         rows(
             &db,
@@ -175,7 +165,6 @@ fn every_book_becomes_its_own_works_only_copy() {
     sound(&db);
 }
 
-/// A household at V61 whose library was replaced once: generation 1, then 2, with a reader and a book on the second.
 const AT_V61: &str = "
     INSERT INTO library_connection(id, generation, base_url, kavita_install_id) VALUES
         ('first', 1, 'https://old.library.test', 'install-1'), ('second', 2, 'https://library.test', 'install-1');
@@ -190,7 +179,6 @@ const AT_V61: &str = "
     INSERT INTO catalog_book(connection_id,upstream_series,upstream_chapter,book_id,copy_id,position,title,sort_title,added_at)
         VALUES('second','10','0','lantern','lantern',0,'The Lantern','lantern','2026-01-01');";
 
-/// V62 (#186) keeps the library readers sign in to, its earlier generations and everything that hangs off them.
 #[test]
 fn another_library_keeps_the_library_and_its_generations() {
     let (_dir, db) = upgraded("61", AT_V61);
@@ -220,8 +208,6 @@ fn another_library_keeps_the_library_and_its_generations() {
     sound(&db);
 }
 
-/// V62's schema: a library's key is short lower-case letters and digits, and two libraries never share a key or a
-/// place.
 #[test]
 fn a_librarys_key_and_place_are_its_own() {
     let (_dir, db) = upgraded("61", AT_V61);
@@ -254,7 +240,6 @@ fn a_librarys_key_and_place_are_its_own() {
     sound(&db);
 }
 
-/// V8 makes the one library the active source at generation 1, keeping its readers' places.
 #[test]
 fn the_first_library_becomes_the_active_source() {
     let (_dir, db) = upgraded(
@@ -281,8 +266,6 @@ fn the_first_library_becomes_the_active_source() {
     sound(&db);
 }
 
-/// V57 (#181) counts each chapter already read from its first character to its last as completed, and keeps coverage as
-/// it was.
 #[test]
 fn chapters_already_read_through_count_as_completed() {
     let words = |n: usize, word: &str| vec![word; n].join(" ");
@@ -310,7 +293,6 @@ fn chapters_already_read_through_count_as_completed() {
         .unwrap();
     }
     let (c1, c3) = (sections[0].1.len(), sections[2].1.len());
-    // Chapter 1 read through; Chapter 2 read but for its end; Chapter 3 read only past its start.
     write!(
         sql,
         "INSERT INTO confirmed_reading_range VALUES('ada','edition','c1.xhtml',0,{c1});

@@ -1,10 +1,3 @@
-//! A reader's library as the catalogue holds it, for the reader's routes, the TV's and the account, session and key
-//! routes' reads that reach Kavita.
-//!
-//! Every one of these reads first reaches the reader's Kavita account: the account and its libraries, the account's
-//! creation time kept on first use, the owner's narrowing, and a catalogue sync queued when the reader's is stale
-//! ([`refresh`]). Only then does the route read the catalogue.
-
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -27,13 +20,10 @@ use super::account::{Call, Private, Stop, early, finish, ok, token};
 use super::{Api, browse, lists};
 
 const KEY_REJECTED: &str = "upstream_key_rejected";
-/// How long a finished sync is fresh (`Catalog.refresh`'s `freshSeconds`).
 const FRESH_SECONDS: i64 = 15 * 60;
-/// How long after a failed sync the next waits.
 const RETRY_SECONDS: i64 = 120;
 const STOPPED_BY_OWNER: &str = "cancelled";
 
-/// One catalogue route, by method and path.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     ReaderCapabilities,
@@ -53,7 +43,6 @@ pub(super) enum Route {
     Inbox { display: bool },
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if method == Method::POST && local == "me/shelves/preview" {
         return Some(Route::ShelfPreview);
@@ -96,7 +85,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a catalogue route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -129,23 +117,16 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// The reader a request signs in, as reaching their library needs them.
 #[derive(Clone)]
 pub(super) struct Reader {
     pub(super) grant: Grant,
     pub(super) linked: Linked,
     pub(super) connection: String,
-    /// The paired TV's ID, for a TV's request.
     pub(super) device: Option<String>,
-    /// A reader found with no session, as background work finds them (`grantForSchedule`): `grant` names them and
-    /// holds their key's fence, and nothing else of it is read.
     pub(super) scheduled: bool,
-    /// The libraries an API key was limited to (#149), for a key's grant: only these are reached. `None` for every
-    /// other grant.
     pub(super) key_libraries: Option<Vec<String>>,
 }
 
-/// The reader a token signs in (renewing the session, or a reader's script key as its reader), or a TV's reader.
 pub(super) async fn reader(api: &Arc<Api>, token: Option<String>, display: bool) -> Result<Reader, Stop> {
     Ok(api
         .db(move |store| {
@@ -164,7 +145,6 @@ pub(super) async fn reader(api: &Arc<Api>, token: Option<String>, display: bool)
                 } else {
                     None
                 };
-                // A reader's key reaches only the libraries it was limited to (`keyLibraries`).
                 let key_libraries = grant.key_libraries.clone();
                 Ok(Reader {
                     grant,
@@ -179,7 +159,6 @@ pub(super) async fn reader(api: &Arc<Api>, token: Option<String>, display: bool)
         .await?)
 }
 
-/// `grantForSchedule`: the active reader `principal`, found without a session, or `sign_in_required`.
 pub(super) async fn scheduled(api: &Arc<Api>, principal: &str) -> Result<Reader, Stop> {
     let p = principal.to_owned();
     Ok(api
@@ -210,18 +189,15 @@ pub(super) async fn scheduled(api: &Arc<Api>, principal: &str) -> Result<Reader,
         .await?)
 }
 
-/// What the reader's Kavita account lets them see now (`withUpstream`'s arguments).
 pub(super) struct Upstream {
     pub(super) kavita: Kavita,
     pub(super) key: Zeroizing<String>,
-    /// The sections they may read, by API ID, with their names, in Kavita's order.
     pub(super) libraries: Vec<(String, String)>,
     pub(super) can_download: bool,
     pub(super) age: Option<AgeLimit>,
 }
 
 impl Upstream {
-    /// The catalogue as this reader may see it.
     pub(super) fn view(&self, connection: &str) -> query::View {
         query::View {
             connection: connection.to_owned(),
@@ -235,15 +211,12 @@ impl Upstream {
     }
 }
 
-/// The reader's Kavita account and libraries for a reader's request, up to its action.
 pub(super) async fn with_upstream(api: &Arc<Api>, reader: &Reader) -> Result<Upstream, Stop> {
     with_upstream_and(api, reader, |_, _| std::future::ready(()))
         .await
         .map(|(upstream, ())| upstream)
 }
 
-/// [`with_upstream`], with `also` asked of Kavita alongside the reader's account and libraries, such as a
-/// book's series in the same round trip (#77). Its answer is used only once the account is confirmed.
 pub(super) async fn with_upstream_and<T, F>(
     api: &Arc<Api>,
     reader: &Reader,
@@ -294,8 +267,6 @@ where
     }
 }
 
-/// Notes that the reader's catalogue format was checked once since this process started: whether this is the first
-/// time. The set is kept per process, so after an upgrade the first read checks and queues one sync.
 pub(super) fn format_checked(api: &Api, connection: &str, principal: &str) -> bool {
     api.format_checked
         .lock()
@@ -303,7 +274,6 @@ pub(super) fn format_checked(api: &Api, connection: &str, principal: &str) -> bo
         .insert(format!("{connection}/{principal}"))
 }
 
-/// Kavita refused: a rejected key unlinks the reader, as `withUpstream` does for anything it or its action asked.
 pub(super) async fn library_failed(api: &Arc<Api>, reader: &Reader, code: &'static str) -> Stop {
     if code == KEY_REJECTED {
         let l = reader.linked.clone();
@@ -317,7 +287,6 @@ pub(super) async fn library_failed(api: &Arc<Api>, reader: &Reader, code: &'stat
     Stop::Library(code)
 }
 
-/// The account and its libraries at once; the account's failure is the one reported.
 async fn reach(
     api: &Arc<Api>,
     kavita: &Kavita,
@@ -356,7 +325,6 @@ async fn reach(
     let mut listed: Vec<(String, String)> = Vec::new();
     for section in sections.map_err(|f| Stop::Library(f.0))? {
         let id = query::qualify(&section.id);
-        // `associate`: a section listed twice keeps its first place and its last name.
         match listed.iter_mut().find(|(known, _)| *known == id) {
             Some(entry) => entry.1 = section.name,
             None => listed.push((id, section.name)),
@@ -382,16 +350,11 @@ async fn reach(
     Ok((listed, account.can_download && download, account.age_limit))
 }
 
-/// `Catalog.refresh`: queues the reader's sync unless the last finished within
-/// fifteen minutes or failed within two (a cancelled one waits as long as a finished one), or one is already waiting.
-/// The first request after the library opens syncs at once if any series was read in an older way. The sync finds
-/// the reader's key, libraries and age limit itself, as it does after a restart.
 async fn refresh(api: &Arc<Api>, connection: &str, principal: &str) -> Result<(), Stop> {
     let first = format_checked(api, connection, principal);
     let (c, p) = (connection.to_owned(), principal.to_owned());
     let id = wordperch_accounts::uuid()?;
     api.db(move |store| {
-        // Read and queued in one write, so a sync that ends in between can't be queued again.
         store.write(|tx| {
             let last = sync::state(tx, &p, &c)?;
             let upgraded = first && sync::outdated(tx, &c)?;
@@ -420,7 +383,6 @@ async fn refresh(api: &Arc<Api>, connection: &str, principal: &str) -> Result<()
     Ok(())
 }
 
-/// Whether the reader is still signed in the same way, read on its own (`stillCurrent`).
 pub(super) async fn current(api: &Arc<Api>, reader: &Reader) -> Result<(), Stop> {
     let (g, l, c, scheduled) = (
         reader.grant.clone(),
@@ -454,7 +416,6 @@ struct Capabilities {
     reason: Option<&'static str>,
 }
 
-/// `GET /api/v2/reader/capabilities`.
 async fn capabilities(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
     let reader = reader(api, token, false).await?;
@@ -475,8 +436,6 @@ async fn capabilities(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     }))
 }
 
-/// `GET /api/v2/me/keys`: the reader's keys, and the libraries a new one can be limited to (none when Kavita can't
-/// be reached).
 async fn my_keys(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
     let principal = match reader(api, token.clone(), false).await {
@@ -511,7 +470,6 @@ struct Drafts {
     drafts: Vec<notes::Draft>,
 }
 
-/// `GET /api/v2/note-drafts`: notes started on a TV, in books the reader can still see.
 async fn note_drafts(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
     let reader = reader(api, token, false).await?;
@@ -539,8 +497,6 @@ struct Suggestions {
     suggestions: Vec<suggestions::Suggestion>,
 }
 
-/// `GET /api/v2/notes/suggestions`: what WordPerch suggests in the books the reader can still open; `book` narrows
-/// it to one.
 async fn note_suggestions(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
     let book =
@@ -571,8 +527,6 @@ async fn note_suggestions(api: &Arc<Api>, parts: &Parts) -> Result<Response, Sto
     Ok(ok(&Suggestions { suggestions: shown }))
 }
 
-/// `GET /api/v2/me/inbox` and its TV twin: the reader's news, naming only books they may see now (a book lent to them
-/// counts while the loan lasts). Reading it ends every past-due loan first, any reader's.
 async fn inbox(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;

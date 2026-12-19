@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../domain/study_shortcuts.dart';
 import '../../kit.dart';
@@ -11,8 +12,6 @@ import '../note_list.dart';
 import '../note_history.dart';
 import '../study/note_tabs.dart';
 
-/// Re-resolve a shortcut against the current revision before opening it.
-/// The sidebar can request a second note only after confirming the draft.
 Future<Json?> editExistingNote(
   BuildContext context,
   LibrarySession session,

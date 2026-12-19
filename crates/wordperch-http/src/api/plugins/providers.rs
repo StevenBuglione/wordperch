@@ -1,10 +1,3 @@
-//! `GET /api/v2/providers`: the reading providers plugins' assistants add, each as the
-//! reader may use it (R11, `canUseProvider`).
-//!
-//! A provider the reader holds the owner's grant for (and, for a registry plugin, turned on) is probed: ready when
-//! the plugin says so within `RENDER_TIMEOUT`, with the two tasks plugins run. Any other is listed unready with
-//! `provider_grant_required`. Local models are retired (#271), so no local model is listed beside them.
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;
@@ -21,7 +14,6 @@ use crate::api::Api;
 use crate::api::account::Stop;
 use crate::api::support::{failure_after_private, private_json};
 
-/// A failure once the reply is private carries the private headers twice.
 fn after_private(stop: Stop) -> Stop {
     match stop {
         Stop::Fail(e) => Stop::Reply(failure_after_private(&e)),
@@ -29,7 +21,6 @@ fn after_private(stop: Stop) -> Stop {
     }
 }
 
-/// A plugin's assistant as a provider (`PluginReadingProvider`).
 struct Assistant {
     plugin: String,
     id: String,
@@ -61,7 +52,6 @@ fn valid(id: &str, model: &str) -> bool {
 
 pub(super) async fn serve(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
     let token = reader_token(api, parts).await?;
-    // A reader's key in the cookie acts as its reader (`keyGrant`), checked once the reply is private.
     let key = match token.as_deref() {
         Some(key) if keys::token_shaped(key) => {
             Some(cookie_reader(api, token.clone()).await.map_err(after_private)?.grant.id)
@@ -90,7 +80,6 @@ pub(super) async fn serve(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> R
         })
         .collect();
     let profiles: Vec<String> = assistants.iter().map(Assistant::profile).collect();
-    // Made private before the reader is checked: a failure from here on carries the headers twice.
     let allowed = api
         .db(move |store| {
             let reader = match key {
@@ -129,7 +118,6 @@ pub(super) async fn serve(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> R
     Ok(private_json(StatusCode::OK, &descriptors))
 }
 
-/// Whether the plugin says its assistant is ready; any failure is "not ready".
 async fn probe(plugins: &Plugins, assistant: &Assistant) -> bool {
     let Some(running) = plugins.host.plugin(&assistant.plugin) else {
         return false;

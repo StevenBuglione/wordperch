@@ -1,7 +1,3 @@
-//! Readers' OpenRouter keys through OpenCode on the fake engine, with the stand-in OpenRouter on the loopback. A
-//! stand-in relay logs the one completion it forwarded, OpenRouter keeps the matching record, and a stand-in OpenCode
-//! answers the prompt over ACP in the format the relay was told to hold it to.
-
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
@@ -25,7 +21,6 @@ const OPENCODE: &str = "wp/opencode:test";
 static SUBJECT: LazyLock<Regex> = LazyLock::new(|| Regex::new("Subject: (.+)").unwrap());
 const RELAY: &str = "wp/relay:test";
 
-/// `OpenCodeProvider.DECLARATION`, restated.
 fn declaration() -> Declaration {
     let mut recipe = common::recipe(
         "opencode",
@@ -68,7 +63,6 @@ fn declaration() -> Declaration {
             site: Some("openrouter.ai".into()),
             via: Some("OpenCode".into()),
         }),
-        // One model per session, the one this reader's route names (#160).
         models: Some(ModelDiscovery {
             source: ModelSource::Configured,
             models: Vec::new(),
@@ -77,13 +71,10 @@ fn declaration() -> Declaration {
     }
 }
 
-/// The stand-in relay and OpenCode, and how the next completion goes.
 struct StandIn {
     router: Arc<Router>,
-    /// The request body the relay holds the current completion to: its format's JSON schema.
     body: Mutex<Value>,
     generations: AtomicUsize,
-    /// Prompts that reached the "model".
     prompted: AtomicUsize,
     stall: AtomicBool,
     stalling: AtomicBool,
@@ -100,7 +91,6 @@ fn reply(id: &Value, result: &Value) -> String {
 }
 
 impl StandIn {
-    /// The relay: it reads the key, starts, and logs the one completion it forwarded, which OpenRouter records.
     fn relay(&self, spec: &Value) -> Transcript {
         let arguments = command(spec);
         let body = arguments.windows(2).find(|w| w[0] == "-body").map(|w| w[1].clone());
@@ -127,7 +117,6 @@ impl StandIn {
             .held()
     }
 
-    /// OpenCode over ACP: it answers initialize and session/new, then reads the prompt.
     fn agent(&self) -> Transcript {
         let pinned = format!("wordperch/{MODEL}");
         let session = json!({"sessionId": "ses_5eed", "configOptions": [{"id": "model", "category": "model",
@@ -143,7 +132,6 @@ impl StandIn {
         if stalling { transcript.held() } else { transcript }
     }
 
-    /// The model's reply to `prompt`, in the format the relay was given.
     fn answer(&self, prompt: &str) -> String {
         let evidence = if self.unground.swap(false, Ordering::SeqCst) {
             UNGROUNDED
@@ -153,7 +141,6 @@ impl StandIn {
         let body = lock(&self.body).clone();
         let schema = &body["response_format"]["json_schema"]["schema"];
         if schema.is_null() {
-            // A prose answer, citing the passage by its number.
             return format!("{MEANING} [1]");
         }
         let subject = SUBJECT
@@ -163,7 +150,6 @@ impl StandIn {
     }
 }
 
-/// A value that follows `schema`: quotes copied from the passage, the subject named as asked, the first passage.
 fn fill(name: &str, schema: &Value, evidence: &str, subject: &str) -> Value {
     if let Some(first) = schema["enum"].as_array().and_then(|e| e.first()) {
         return first.clone();
@@ -262,7 +248,6 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     let hosting = engine.hosting(&common::id(OPENCODE), "opencode", opencode::VERSION, &"00".repeat(32));
     let relay = Arc::new(|| Box::pin(async { Ok(common::id(RELAY)) }) as _);
     let provider = OpenCodeProvider::new(openrouter, hosting, relay, None).seconds(10);
-    // The one model this reader's route names.
     let models = Arc::new(|_| Box::pin(async { Ok(vec![ModelInfo::new(MODEL, "Lantern small (free)")]) }) as _);
     Arc::new(OpenCodeSubject {
         _engine: engine,
@@ -305,7 +290,6 @@ impl Subject for OpenCodeSubject {
         true
     }
 
-    /// An endpoint without structured outputs can't write any format, so nothing is sent.
     fn limit_upstream(&self) -> bool {
         let mut endpoints = router::endpoints(MODEL);
         endpoints["data"]["endpoints"][0]["supported_parameters"] =
@@ -321,7 +305,6 @@ impl Subject for OpenCodeSubject {
         true
     }
 
-    /// The stand-in gives every reader the same synthetic key, so revoking it at "OpenRouter" revokes it for all.
     fn revoke(&self, _reader: &str) -> bool {
         let gone = json!({"error": {"code": 401, "message": "User not found."}});
         self.stand_in.router.fix("/key", 401, &gone);

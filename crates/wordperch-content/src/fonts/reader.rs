@@ -1,5 +1,3 @@
-//! A big-endian cursor that refuses the font when it would read past its end.
-
 use super::Refusal;
 
 #[derive(Debug, Clone)]
@@ -28,7 +26,6 @@ impl<'a> Reader<'a> {
         Ok(bytes)
     }
 
-    /// `sub(n)`: the next `n` bytes as a reader of their own.
     pub(crate) fn sub(&mut self, n: usize) -> Read<Self> {
         self.bytes(n).map(Self::new)
     }
@@ -56,7 +53,6 @@ impl<'a> Reader<'a> {
         Ok(u64::from(u32::from_be_bytes([b[0], b[1], b[2], b[3]])))
     }
 
-    /// WOFF2's variable-length 32-bit number: at most five bytes, no leading zeros.
     pub(crate) fn base128(&mut self) -> Read<u64> {
         let mut v = 0u64;
         for i in 0..5 {
@@ -72,7 +68,6 @@ impl<'a> Reader<'a> {
         Err(Refusal::Unreadable)
     }
 
-    /// WOFF2's 255UInt16.
     pub(crate) fn u255(&mut self) -> Read<i32> {
         Ok(match self.u8()? {
             253 => self.u16()?,

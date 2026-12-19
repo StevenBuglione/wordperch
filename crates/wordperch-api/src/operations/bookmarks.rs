@@ -1,5 +1,3 @@
-//! The `bookmarks` routes.
-
 use super::{Display, Location, Method, Operation, Parameter, PathItem, Schema, error, reply};
 
 pub(super) const PATHS: &[PathItem] = &[PathItem {

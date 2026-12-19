@@ -1,5 +1,6 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../../presets.dart';
 import 'manuscript.dart';
@@ -31,8 +32,6 @@ class ManuscriptView extends StatelessWidget {
   final bool large, editable;
   final Widget? header, footer;
 
-  /// The shipping annotation format stores literal text. Only Playground
-  /// documents can persist rich nodes and Markdown conversions.
   final String? plainHint;
   final bool autoFocus;
   @override
@@ -77,8 +76,6 @@ class ManuscriptView extends StatelessWidget {
         if (plainHint == null) af.PageBlockKeys.type: AccessiblePageBuilder(),
         af.ParagraphBlockKeys.type: af.ParagraphBlockComponentBuilder(
           configuration: paragraph,
-          // Empty notebooks show the writing cue before focus. Plain-text
-          // annotations keep the default selection-driven hint.
           showPlaceholder: plainHint != null
               ? null
               : (editor, node) {
@@ -106,8 +103,6 @@ class ManuscriptView extends StatelessWidget {
   }
 }
 
-// Formatting shortcuts would silently remove literal characters when the
-// note is projected to the plain-text server format.
 final _textCommands = [
   af.undoCommand,
   af.redoCommand,

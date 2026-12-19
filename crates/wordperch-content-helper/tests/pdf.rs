@@ -1,9 +1,3 @@
-//! pdfium through the real helper. Every fixture PDF's answers are recorded in `tests/fixtures/formats/pdfium/`
-//! for the pure checks in `wordperch-content`'s vectors, which build `wp-pdf-text-2` from them; this test fails when
-//! pdfium answers differently, which a pdfium upgrade must not do unnoticed. `WORDPERCH_WRITE_PDF_VECTORS=1`
-//! rewrites them. The rest checks how the helper fails: a damaged or encrypted file, too many pages, a missing
-//! page, a timeout, a crash, the memory limit and a missing pdfium.
-
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stderr)]
 
 use std::collections::BTreeMap;
@@ -41,7 +35,6 @@ fn pdfs(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// What the helper answers for one PDF: its text, and the words of every chapter (asked for by its first page).
 fn answers(path: &Path) -> serde_json::Value {
     let helper = helper(Limits::default());
     let read = helper.run(Job::PdfRead { path: path.to_owned() }).unwrap();
@@ -151,7 +144,6 @@ fn what_is_not_a_pdf_is_refused() {
     assert_eq!(refusal(pdf::read(&helper(Limits::default()), &cut)), "invalid_pdf");
 }
 
-/// A PDF of `count` empty pages.
 fn many_pages(count: usize) -> Vec<u8> {
     let mut objects = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
@@ -191,7 +183,6 @@ fn more_than_5000_pages_is_over_the_limit() {
     let path = dir.path().join("ledger.pdf");
     fs::write(&path, many_pages(pdf::MAX_PAGES + 1)).unwrap();
     assert_eq!(refusal(pdf::read(&helper(Limits::default()), &path)), "pdf_text_limit");
-    // Its pages can still be drawn: the limit is on reading text.
     let out = dir.path().join("page.png");
     let drawn = pdf::render(&helper(Limits::default()), &path, pdf::MAX_PAGES, 480, true, out).unwrap();
     assert_eq!((drawn.width, drawn.height), (480, 480));
@@ -229,7 +220,6 @@ fn a_page_bigger_than_the_file_limit_is_not_written() {
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("page.png");
     let error = pdf::render(&helper(limits), &text_pdf(), 0, 2160, true, out.clone()).unwrap_err();
-    // Refused when the write fails; killed (SIGXFSZ) when nothing ignores that signal. Never a page.
     eprintln!("stopped: {error}");
     assert_eq!(error.code(), "invalid_pdf");
     assert!(fs::metadata(&out).map_or(true, |m| m.len() <= 64));
@@ -237,8 +227,6 @@ fn a_page_bigger_than_the_file_limit_is_not_written() {
 
 #[test]
 fn a_page_too_big_for_the_memory_limit_crashes_the_helper_not_the_server() {
-    // Enough to load pdfium, not to draw a 2160-pixel page: pdfium refuses the bitmap, or the helper aborts
-    // when its own copy of the pixels can't be allocated. Either way the server gets an error, not a page.
     for memory_bytes in [72 << 20, 100 << 20] {
         let limits = Limits {
             memory_bytes,
@@ -261,7 +249,6 @@ fn pages_are_drawn_at_the_layout_sizes() {
     let helper = helper(Limits::default());
     let text = dir.path().join("text.png");
     let drawn = pdf::render(&helper, &text_pdf(), 0, 1080, true, text.clone()).unwrap();
-    // 612 x 792 points at 1080 / 612: PDFBox's floor of each side.
     assert_eq!((drawn.width, drawn.height), (1080, 1397));
     let bytes = fs::read(&text).unwrap();
     assert_eq!(bytes.len() as u64, drawn.bytes);

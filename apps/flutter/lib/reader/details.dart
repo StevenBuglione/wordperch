@@ -13,7 +13,9 @@ import '../data/browse.dart';
 import 'book_actions.dart';
 import 'collection_page.dart';
 import 'search_groups.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
@@ -64,9 +66,9 @@ class _BookDetails extends State<BookDetails> {
 
   Future<void> author(String name) async {
     try {
-      final writers = (await widget.session.browse.search(
-        name,
-      )).groups.where((v) => v.type == GroupType.author).toList();
+      final writers = (await widget.session.browse.search(name)).groups
+          .where((v) => v.type == GroupType.author)
+          .toList();
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final exact = writers
           .where((v) => v.name.toLowerCase() == name.toLowerCase())
@@ -107,8 +109,6 @@ class _BookDetails extends State<BookDetails> {
     if (!mounted) return;
     setState(() => menuRevision++);
     if (tv == BookMenuResult.returned) {
-      // The loan just ended. Drop this listener before refreshing
-      // Home so a closing route can't request the lost book.
       widget.session.removeListener(refresh);
       Navigator.pop(context);
       widget.session.refresh();

@@ -1,7 +1,3 @@
-//! What a running plugin can reach and how it is held in: storage and a reader's own storage in the plugin storage
-//! rows, HTTP only through the recorded seam under the host's rules, the library as the caller sees it, ungranted
-//! imports trapping, hooks, a deadline whatever the guest does (a spin, a host call that blocks), fuel, memory, a trap
-//! leaving other readers' instances alone, and the instance pool's cap and idle eviction.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
@@ -340,9 +336,6 @@ async fn instances_are_capped_and_stopped_when_idle() {
     );
 }
 
-/// A benchmark, as a timing test that runs only when asked
-/// (`tools/dev/cargo nextest run -p wordperch-plugins --run-ignored only`): compiling the host lab, a reader's first
-/// call (an instance made and started) and a warm call, to calibrate the fuel cap against.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "a timing measurement, not a check"]
 async fn timings() {

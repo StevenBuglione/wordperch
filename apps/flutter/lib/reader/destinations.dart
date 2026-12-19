@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../domain/personalization.dart';
 import 'i18n/language.dart';
 

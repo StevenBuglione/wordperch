@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../data/note_changes.dart';
 import '../../../domain/proposal/local.dart';
 import '../../../domain/proposal/validation.dart';

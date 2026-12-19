@@ -17,8 +17,11 @@ import 'printed_reader.dart';
 import 'places.dart';
 import '../data/bookmarks.dart';
 import 'note_handoff.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import 'reading_frame.dart';
 import '../data/catalog.dart';
 import '../domain/text_anchor.dart';
@@ -97,8 +100,6 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       downloads: widget.session.downloads,
       offline: widget.session.offline,
     );
-    // A one-off Listen request opens paused. Only the reader's mode
-    // control changes the saved default for this book.
     if (widget.startListening && !r.original) {
       r.focus = false;
       r.listening = true;
@@ -170,8 +171,6 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         return;
       }
       if (result != NextChoice.proceed) {
-        // Stay on the last visible word. Restarting here must not rewind
-        // the whole chapter or report a completed chapter.
         r.seek(r.playback.position);
       }
       if (result == NextChoice.review) {
@@ -387,8 +386,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       }
     },
     child: Scaffold(
-      resizeToAvoidBottomInset:
-          false, // Only Ask moves for the keyboard. Keep the book paginated.
+      resizeToAvoidBottomInset: false,
       backgroundColor: Colors.black,
       body: ReaderAskHost(
         widget.session,

@@ -1,12 +1,3 @@
-//! The owner's readers (`GET /admin/overview`, `GET /admin/readers` and each reader's routes): a reader's
-//! permissions page, the owner's change to it, handing a reader back to the
-//! provider's groups, the email a reader signs in with at the provider, and unlinking their provider account.
-//!
-//! Every route refuses in a fixed order. The owner's pages make their reply private only once the reader is known,
-//! so a reader missing then is refused with the private headers twice; every refusal before that carries them once.
-//! Permissions, groups and sign-in emails are read from the database on every request, so nothing here has a cache
-//! to clear.
-
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -20,9 +11,8 @@ use wordperch_accounts::permissions::{self, ReaderPermissions, Stored};
 use wordperch_accounts::upstream::{self, Linked};
 use wordperch_accounts::{Error, identity, now, oidc_sign_in, owner_readers, reader};
 use wordperch_api::types::PluginStatus;
-use wordperch_domain::utf16;
-// One library ID as the owner sends it: any JSON primitive's content, as written.
 use wordperch_domain::json::Literal as LibraryId;
+use wordperch_domain::utf16;
 use wordperch_library::catalog::query;
 use wordperch_library::showcase::Showcase;
 
@@ -31,22 +21,14 @@ use super::account::{Call, Private, Stop, finish, ok, owner, owner_session, untr
 use super::script_keys;
 use super::support::{error, failure_after_private};
 
-/// One route, by method and path, with the reader it names.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
-    /// `GET /admin/overview`.
     Overview,
-    /// `GET /admin/readers`.
     Readers,
-    /// `GET /admin/readers/{id}/permissions`.
     Permissions(String),
-    /// `PUT /admin/readers/{id}/permissions`.
     ChangePermissions(String),
-    /// `DELETE /admin/readers/{id}/permissions`: back to the provider's groups.
     GroupPermissions(String),
-    /// `PUT /admin/readers/{id}/sign-in`.
     SignInEmail(String),
-    /// `DELETE /admin/readers/{id}/sign-in/oidc`.
     Unlink(String),
 }
 
@@ -68,7 +50,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers an owner's readers route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -84,7 +65,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::After, result))
 }
 
-/// What Admin's overview says (every field written).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Overview {
@@ -100,7 +80,6 @@ struct Overview {
     health: Health,
 }
 
-/// `GET /admin/overview`.
 async fn overview(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     let served = api.serves_library().await;
@@ -147,14 +126,12 @@ async fn overview(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     }))
 }
 
-/// `GET /admin/readers`.
 async fn readers(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     let readers = api.db(|store| store.read(|db| owner_readers::list(db, now()))).await?;
     Ok(ok(&readers))
 }
 
-/// The path's reader must be a UUID, else it is refused as a reader not found.
 fn reader_id(id: &str) -> Result<(), Stop> {
     if wordperch_reading::remote::is_uuid(id) {
         Ok(())
@@ -163,8 +140,6 @@ fn reader_id(id: &str) -> Result<(), Stop> {
     }
 }
 
-/// The owner, then the reader's ID: the owner's script key, or a trusted `Origin` and the owner's
-/// session. Any other key needs the `Origin` as a browser does.
 async fn source_owner(api: &Arc<Api>, parts: &Parts, id: &str) -> Result<(), Stop> {
     if !script_keys::owner_key(parts) {
         let origin = parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
@@ -176,14 +151,12 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts, id: &str) -> Result<(), Sto
     reader_id(id)
 }
 
-/// `readerName(db, id) ?: throw ReaderFailure("provider_reader_not_found")` inside a route's transaction.
 fn known(db: &rusqlite::Connection, id: &str) -> wordperch_accounts::Result<()> {
     owner_readers::name(db, id)?
         .map(drop)
         .ok_or(Error::Failure("provider_reader_not_found"))
 }
 
-/// `GET /admin/readers/{id}/permissions`.
 async fn permissions(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
     owner(api, parts).await?;
     reader_id(&id)?;
@@ -194,7 +167,6 @@ const fn yes() -> bool {
     true
 }
 
-/// `ReaderPermissions` as the owner sends it: unknown keys are refused.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
@@ -215,12 +187,10 @@ struct PermissionsInput {
     monthly_requests: Option<i32>,
 }
 
-/// The longest library ID (`LibraryIds.MAX`) and the largest request limit (`ReaderPermissions.MAX_REQUESTS`).
 const MAX_LIBRARY_ID: usize = 256 + 19;
 const MAX_REQUESTS: i32 = 100_000;
 
 impl PermissionsInput {
-    /// The route's own check: at most 1,000 libraries, each `providerIdParam`, and `limitsValid()`.
     fn valid(&self) -> bool {
         let id = |id: &LibraryId| {
             !id.0.is_empty() && utf16::utf16_len(&id.0) <= MAX_LIBRARY_ID && !id.0.chars().any(utf16::is_iso_control)
@@ -250,7 +220,6 @@ impl PermissionsInput {
     }
 }
 
-/// `PUT /admin/readers/{id}/permissions`: the owner's own choice, kept as theirs.
 async fn change_permissions(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts, &id).await?;
     let input: PermissionsInput = call.json(16_384, "invalid_permissions").await?;
@@ -272,8 +241,6 @@ async fn change_permissions(api: &Arc<Api>, call: &mut Call, id: String) -> Resu
     page(api, id).await
 }
 
-/// `DELETE /admin/readers/{id}/permissions`: the owner's choice dropped, the limits kept, and the rest from the
-/// groups the provider last named (or everything, while no group is mapped).
 async fn group_permissions(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
     source_owner(api, parts, &id).await?;
     let reader = id.clone();
@@ -295,7 +262,6 @@ async fn group_permissions(api: &Arc<Api>, parts: &Parts, id: String) -> Result<
     page(api, id).await
 }
 
-/// `ReaderSignInEmail`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EmailInput {
@@ -303,8 +269,6 @@ struct EmailInput {
     email: Option<String>,
 }
 
-/// `PUT /admin/readers/{id}/sign-in`: the email a provider account must have verified to be this reader's; blank
-/// clears it.
 async fn sign_in_email(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts, &id).await?;
     let input: EmailInput = call.json(1_024, "invalid_email").await?;
@@ -330,7 +294,6 @@ async fn sign_in_email(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Re
     page(api, id).await
 }
 
-/// `DELETE /admin/readers/{id}/sign-in/oidc`: the reader's provider accounts unlinked; either side can link again.
 async fn unlink(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
     source_owner(api, parts, &id).await?;
     let reader = id.clone();
@@ -344,14 +307,12 @@ async fn unlink(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, S
     page(api, id).await
 }
 
-/// A library the reader's Kavita account lists (`ReaderLibrary`).
 #[derive(Serialize)]
 struct Library {
     id: Value,
     name: String,
 }
 
-/// The owner's view of one reader's permissions (every field written).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Page {
@@ -367,7 +328,6 @@ struct Page {
     usage: wordperch_intelligence::usage::Summary,
 }
 
-/// What the permissions page reads from the database, before it asks Kavita.
 struct Facts {
     name: String,
     permissions: ReaderPermissions,
@@ -378,8 +338,6 @@ struct Facts {
     usage: wordperch_intelligence::usage::Summary,
 }
 
-/// The permissions page, made after the reply is private: a reader missing now is refused with the private
-/// headers twice.
 async fn page(api: &Arc<Api>, id: String) -> Result<Response, Stop> {
     let reader = id.clone();
     let read = api
@@ -420,10 +378,6 @@ async fn page(api: &Arc<Api>, id: String) -> Result<Response, Stop> {
     }))
 }
 
-/// The libraries the reader's own Kavita account lists, by name in lower case, or
-/// `None` when they can't be listed now (no library served, the reader not active, no key, Kavita refusing or
-/// unreachable, or another account behind the key). Production builds no library beside the first, so no other
-/// library's sections are added.
 async fn kavita_libraries(api: &Arc<Api>, id: &str) -> Result<Option<Vec<Library>>, Stop> {
     if !api.serves_library().await {
         return Ok(None);
@@ -482,8 +436,6 @@ async fn kavita_libraries(api: &Arc<Api>, id: &str) -> Result<Option<Vec<Library
     Ok(Some(libraries.into_iter().map(|(_, l)| l).collect()))
 }
 
-/// The machine's load as Admin shows it: CPU and memory use from `/proc`, and the state folder's file store from
-/// `statvfs`. Each value is `None` where it can't be read.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Health {
@@ -509,11 +461,8 @@ fn health(state: &Path) -> Health {
     }
 }
 
-/// The last `/proc/stat` sample: busy and total ticks of every CPU.
 static CPU: Mutex<(u64, u64)> = Mutex::new((0, 0));
 
-/// The share of the machine's CPU time spent busy since the last overview (since boot for the first), as the JDK's
-/// `getCpuLoad()` measures it between calls: user, nice, system, IRQ and soft IRQ over those and idle and I/O wait.
 fn cpu_percent() -> Option<i64> {
     let stat = std::fs::read_to_string("/proc/stat").ok()?;
     let ticks: Vec<u64> = stat
@@ -539,7 +488,6 @@ fn cpu_percent() -> Option<i64> {
     i64::try_from(percent).ok()
 }
 
-/// Memory in use as the JDK counts it: all of it but the free pages (`MemTotal` less `MemFree`).
 fn memory_percent() -> Option<i64> {
     let info = std::fs::read_to_string("/proc/meminfo").ok()?;
     let field = |name: &str| -> Option<i64> {
@@ -573,7 +521,6 @@ mod tests {
         ));
         let unlink = format!("admin/readers/{READER}/sign-in/oidc");
         assert!(matches!(route(&Method::DELETE, &unlink), Some(Route::Unlink(_))));
-        // Any ID is the route's: a malformed one is refused as a reader not found.
         assert!(matches!(
             route(&Method::GET, "admin/readers/x/permissions"),
             Some(Route::Permissions(_))
@@ -595,7 +542,6 @@ mod tests {
             ids,
             ["1", "2", "true", "null", "18446744073709551615", "1.50", "-0", "TRUE"]
         );
-        // Refused: an object, an unknown key, a limit that isn't a whole number.
         for body in [r#"{"libraries": [{}]}"#, r#"{"other": 1}"#, r#"{"dailyRequests": 1.0}"#] {
             assert!(input(body).is_err(), "{body}");
         }

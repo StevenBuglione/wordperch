@@ -1,8 +1,3 @@
-//! A reader's own AI account answering Ask, Explain, Word and X-Ray (the account side of the model choice, and the
-//! answer, prose and word tasks). Every call goes through the gate ([`gate::run_task`]) as one AI task, or within the
-//! task a conversation's answer runs. This server runs no model of its own here: only the account the reader chose
-//! answers, and nothing falls back from an account to another route.
-
 use std::sync::Arc;
 
 use rusqlite::Connection;
@@ -19,10 +14,8 @@ use crate::providers::task::{AnswerForm, Draft, TaskRequest, TaskResult};
 use crate::tasks::model::TaskProvider;
 use crate::threads::ACCOUNT_PREFIX;
 
-/// A provider's "cannot run now" code.
 pub const UNAVAILABLE: &str = "local_provider_unavailable";
 
-/// The tasks a reader picks a model for (`IntelligenceTask`).
 const TASKS: [&str; 9] = [
     "explain",
     "ask",
@@ -35,8 +28,6 @@ const TASKS: [&str; 9] = [
     "conversation",
 ];
 
-/// Where one task runs (`LocalChoice` with an account): the reader's route, the gate's choice, and the model the
-/// reader picked for this answer in the chat (#241), if the account lets them.
 #[derive(Debug, Clone)]
 pub struct Choice {
     pub route: Arc<AccountRoute>,
@@ -45,13 +36,10 @@ pub struct Choice {
 }
 
 impl Choice {
-    /// The model shown on the receipt and the result.
     pub fn model(&self) -> &str {
         &self.gate.model
     }
 
-    /// `picking`: this choice with `picked` as its model, when the account lets `reader` pick that one; otherwise as
-    /// it is, on the account's own model.
     #[must_use]
     pub fn picking(self, reader: &str, picked: Option<&str>) -> Self {
         let route = &self.route;
@@ -73,7 +61,6 @@ impl Choice {
         }
     }
 
-    /// Whether the account answers Ask in prose (#215).
     pub fn prose(&self) -> bool {
         self.route
             .declaration()
@@ -82,20 +69,15 @@ impl Choice {
             .any(|c| c.task == "ask" && c.prose)
     }
 
-    /// Who answers, as Activity shows it (`AiTaskProviders.of(choice)`).
     pub fn provider(&self) -> TaskProvider {
         self.route.provider(self.model())
     }
 
-    /// What a sealed offer is bound to: the account's choice (`profile`).
     pub fn profile(&self) -> String {
         self.route.choice_id()
     }
 }
 
-/// The model choice where this server runs no model: the reader's account for `task` on `book`, `None` for none (the
-/// book's own answer), or the refusal. `requested` is the choice the request names; otherwise the reader's setting for
-/// the task applies. `routes` are the accounts readers may use now.
 pub fn resolve(
     db: &Connection,
     reader: &str,
@@ -143,7 +125,6 @@ pub fn resolve(
     Ok(None)
 }
 
-/// `requireChoice`'s check of a choice, again: the reader's settings and the book's privacy as they were.
 pub fn recheck(db: &Connection, reader: &str, book: &str, choice: Option<&Choice>) -> Result<()> {
     match choice {
         Some(choice) => gate::check(db, reader, book, &choice.gate),
@@ -151,7 +132,6 @@ pub fn recheck(db: &Connection, reader: &str, book: &str, choice: Option<&Choice
     }
 }
 
-/// One model call for a reader about a book, through the gate.
 #[derive(Debug, Clone, Copy)]
 pub struct Runner<'a> {
     pub gated: Gated<'a>,
@@ -160,7 +140,6 @@ pub struct Runner<'a> {
 }
 
 impl Runner<'_> {
-    /// `runLocal(grant, book, task, choice, evidence, operation, title = title)`, its request on the picked model.
     async fn run(
         &self,
         choice: &Choice,
@@ -184,8 +163,6 @@ impl Runner<'_> {
         gate::run_task(&self.gated, choice.route.as_ref(), call, request, stream).await
     }
 
-    /// The answer task: Ask (or X-Ray, with `subject`) over the brief's excerpts, as Ask's draft. `task` is the
-    /// capability (`ask`, `explain` or `xray`); an explanation of a note sends only its first excerpt.
     pub async fn answer(
         &self,
         choice: &Choice,
@@ -244,8 +221,6 @@ impl Runner<'_> {
         }
     }
 
-    /// The prose task: a conversation's answer in the model's own words, streamed onto its task. A reply that isn't
-    /// prose, or that OpenRouter's check found ungrounded, is no answer.
     pub async fn prose(&self, choice: &Choice, brief: &Brief, operation: Option<&str>) -> Result<Prose> {
         let request = TaskRequest {
             question: Some(brief.question.clone()),
@@ -266,7 +241,6 @@ impl Runner<'_> {
         }
     }
 
-    /// The word task: `word` as it is used in `sentence`, or its translation into `language`.
     pub async fn word(
         &self,
         choice: &Choice,
@@ -315,7 +289,6 @@ fn moments(citations: Vec<crate::providers::task::Citation>) -> Vec<DraftMoment>
         .collect()
 }
 
-/// The layout's place in [`AnswerForm`]'s wire order.
 const fn layout(form: AnswerForm) -> usize {
     match form {
         AnswerForm::SummarySources => 0,
@@ -327,9 +300,6 @@ const fn layout(form: AnswerForm) -> usize {
     }
 }
 
-/// `composeAnswer` once the model was asked: its draft checked against the passages, or the answer without it. A
-/// conversation's answer (`strict`) fails rather than fall back: with the model's own failure, or [`UNANSWERED`] when
-/// it wrote nothing the passages back up. Stop ends any answer.
 pub fn finish(pending: Pending, drafted: Result<AskDraft>, strict: bool) -> Result<AskAnswer> {
     let draft = match drafted {
         Ok(draft) => Some(draft),
@@ -343,13 +313,10 @@ pub fn finish(pending: Pending, drafted: Result<AskDraft>, strict: bool) -> Resu
         .map_err(|_| Error::Failure(UNANSWERED))
 }
 
-/// `answerInProse` once the model answered in its own words.
 pub fn prose(pending: Pending, written: Result<Prose>) -> Result<AskAnswer> {
     pending.prose(Ok(written?)).map_err(|_| Error::Failure(UNANSWERED))
 }
 
-/// A word lookup's phase ended by `failure`: a reason on the lookup, or the end of the request (`RETHROWN`), the
-/// failure itself. Anything but a reader's failure ends it too.
 pub fn looked_up(
     phase: impl FnOnce(std::result::Result<WordDraft, String>) -> std::result::Result<(), String>,
     reply: Result<WordDraft>,

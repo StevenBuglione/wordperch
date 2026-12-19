@@ -1,11 +1,11 @@
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../device_style.dart';
 import '../library_session.dart';
 
-/// ReaderChrome.PlayerLight uses two quiet pools of the cover's mean colour.
-/// Only sample a 24-pixel thumbnail, once per cached cover.
 class PlayerLight extends StatelessWidget {
   const PlayerLight(this.session, this.bookId, {super.key});
   final LibrarySession session;

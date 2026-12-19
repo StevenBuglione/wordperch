@@ -1,26 +1,16 @@
-//! A plugin's manifest, `plugin.json`, which a package carries in its `wordperch-plugin` custom section. The server
-//! reads it before running any code, so an owner sees what a plugin wants before it runs.
-//!
-//! [`Manifest::problems`] are the server's rules for plugin API 2 (with `api` 2 and no `main`);
-//! [`check`] adds the plugin kit's: no unknown fields, and advice a reviewer would give.
-
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::text::{blank, length};
 
-/// The plugin API this SDK builds for: WIT package `wordperch:plugin@2.0.0`.
 pub const API_MAJOR: i32 = 2;
-/// The newest minor of [`API_MAJOR`] this SDK knows.
 pub const API_MINOR: i32 = 0;
 
-/// The permissions besides `network:<host>` and `events:<kind>`.
 pub const STORAGE: &str = "storage";
 pub const LIBRARY_READ: &str = "library:read";
 pub const TEXT_READ: &str = "text:read";
 pub const NETWORK_PREFIX: &str = "network:";
 pub const EVENTS_PREFIX: &str = "events:";
-/// The kinds of reader event a hook can take, each with its `events:<kind>` permission.
 pub const EVENT_KINDS: [&str; 6] = [
     "book.finished",
     "chapter.completed",
@@ -30,7 +20,6 @@ pub const EVENT_KINDS: [&str; 6] = [
     "book.added",
 ];
 
-/// The fields a manifest may have, in the order `pack` writes them.
 pub const FIELDS: [&str; 9] = [
     "id",
     "name",
@@ -43,30 +32,21 @@ pub const FIELDS: [&str; 9] = [
     "settings",
 ];
 
-/// `plugin.json`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Manifest {
-    /// Lowercase words joined by dots or dashes, such as `anki-export`. Stable for the plugin's life.
     pub id: String,
-    /// What owners see.
     pub name: String,
-    /// A semantic version, such as `1.2.0`. An update must be higher.
     pub version: String,
-    /// The plugin API major: 2.
     pub api: i32,
-    /// The minor of plugin API 2 the plugin was built against. A server older than that refuses it plainly.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub api_minor: i32,
-    /// What the plugin does and what it sends where. Owners read it before granting permissions.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub author: String,
-    /// Everything the plugin may do beyond running. The owner approves exactly these.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub permissions: Vec<String>,
-    /// Values the owner enters in Admin.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settings: Vec<SettingSpec>,
 }
@@ -75,7 +55,6 @@ fn is_zero(value: &i32) -> bool {
     *value == 0
 }
 
-/// A value the owner enters in Admin. A `SECRET` is never shown again once entered.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SettingSpec {
@@ -105,7 +84,6 @@ impl SettingType {
 }
 
 impl Manifest {
-    /// Reads `plugin.json`, refusing unknown fields and wrong types with a plain reason.
     pub fn parse(json: &str) -> Result<Self, String> {
         let fields = match serde_json::from_str::<Value>(json) {
             Ok(Value::Object(fields)) => fields,
@@ -114,13 +92,10 @@ impl Manifest {
         serde_json::from_value(Value::Object(fields.clone())).map_err(|error| plain(&error, &fields))
     }
 
-    /// Compact JSON with the fields in [`FIELDS`] order and those at their defaults left out: what `pack` writes into
-    /// a package.
     pub fn to_json(&self) -> String {
         serde_json::to_string(self).expect("a manifest is JSON")
     }
 
-    /// The reasons the server would refuse this manifest; empty when it is valid.
     pub fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
         if !id(&self.id) {
@@ -163,7 +138,6 @@ impl Manifest {
         problems
     }
 
-    /// Whether the manifest asks for `permission`.
     pub fn asks(&self, permission: &str) -> bool {
         self.permissions.iter().any(|p| p == permission)
     }
@@ -182,8 +156,6 @@ impl SettingSpec {
     }
 }
 
-/// What the kit found in one manifest: `problems` stop the server loading the plugin and `pack` packing it; `advice`
-/// is what a reviewer or registry would ask about and doesn't fail the check.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Report {
     pub problems: Vec<String>,
@@ -196,7 +168,6 @@ impl Report {
     }
 }
 
-/// Checks `plugin.json` with the server's rules and the kit's (`tools/plugin-kit/check`'s for API 2).
 pub fn check(json: &str) -> (Option<Manifest>, Report) {
     let manifest = match Manifest::parse(json) {
         Ok(manifest) => manifest,
@@ -240,7 +211,6 @@ pub fn check(json: &str) -> (Option<Manifest>, Report) {
     (Some(manifest), report)
 }
 
-/// A parse failure in plain words: which field is unknown, missing or of the wrong type.
 fn plain(error: &serde_json::Error, fields: &Map<String, Value>) -> String {
     if fields.contains_key("main") {
         return "'main' names a Java class; a WebAssembly plugin has none, so remove it".into();
@@ -276,8 +246,6 @@ fn repeats<'a>(values: impl Iterator<Item = &'a str>) -> bool {
     seen.len() != all
 }
 
-/// Whether `permission` is one the server knows: `storage`, `library:read`, `text:read`, `events:<kind>` or
-/// `network:<host>` (`*.host` for its subdomains).
 pub fn known_permission(permission: &str) -> bool {
     if [STORAGE, LIBRARY_READ, TEXT_READ].contains(&permission) {
         return true;
@@ -292,7 +260,6 @@ fn lower_digit_dash(b: u8) -> bool {
     b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'
 }
 
-/// `[a-z][a-z0-9-]{1,39}(\.[a-z][a-z0-9-]{0,39}){0,4}`.
 pub fn id(text: &str) -> bool {
     let parts: Vec<&str> = text.split('.').collect();
     parts.len() <= 5
@@ -305,7 +272,6 @@ pub fn id(text: &str) -> bool {
         })
 }
 
-/// `(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?`.
 pub fn version(text: &str) -> bool {
     let (core, pre) = match text.split_once('-') {
         Some((core, pre)) => (core, Some(pre)),
@@ -319,7 +285,6 @@ pub fn version(text: &str) -> bool {
         && pre.is_none_or(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-'))
 }
 
-/// `(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+`.
 pub fn host(text: &str) -> bool {
     let name = text.strip_prefix("*.").unwrap_or(text);
     let labels: Vec<&str> = name.split('.').collect();
@@ -333,7 +298,6 @@ pub fn host(text: &str) -> bool {
         })
 }
 
-/// `[a-z][a-zA-Z0-9_]{0,39}`.
 pub fn setting_key(text: &str) -> bool {
     let bytes = text.as_bytes();
     (1..=40).contains(&bytes.len())

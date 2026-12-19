@@ -1,6 +1,3 @@
-//! Kavita behind the library contract: each operation makes the Kavita requests it needs. Kavita's IDs are integers,
-//! here their decimal strings; a book is a Kavita chapter.
-
 use wordperch_library_protocol::{
     BookListing, BookRef, Call, Capability, CatalogPage, ContentReceipt, ContentSink, Cover, LibraryCollection,
     LibraryFailure, LibraryInstallation, LibraryProvider, LibrarySection, LinkedAccount, PageRequest, Person,
@@ -12,13 +9,11 @@ use crate::catalog::id;
 use crate::{Failure, Kavita};
 
 impl From<Failure> for LibraryFailure {
-    /// Kavita's failures already carry the contract's codes; anything else would be a contract failure.
     fn from(failure: Failure) -> Self {
         Self::of(failure.0).unwrap_or(Self::CONTRACT)
     }
 }
 
-/// Kavita as a [`LibraryProvider`]: sign-in by password and reading lists, no progress write-back or change feed.
 #[derive(Debug, Clone)]
 pub struct KavitaLibraryProvider {
     client: Kavita,
@@ -33,7 +28,6 @@ impl KavitaLibraryProvider {
     }
 }
 
-/// Runs a client call and gives its failure the contract's type.
 fn call<'a, T: Send + 'a>(work: impl Future<Output = Result<T, Failure>> + Send + 'a) -> Call<'a, T> {
     Box::pin(async move { work.await.map_err(LibraryFailure::from) })
 }

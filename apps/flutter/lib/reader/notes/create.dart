@@ -1,7 +1,10 @@
 import '../../ui/wp_glyph.dart';
 import '../notebook_index.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../../data/catalog.dart';
 import '../../data/new_note.dart';
@@ -11,8 +14,6 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../search/result_tiles.dart';
 
-/// Choose the book first. No write or change of reading position is needed
-/// to offer a draft at the reader's current paragraph.
 class CreateNote extends StatefulWidget {
   const CreateNote(
     this.session,
@@ -52,9 +53,7 @@ class _CreateNote extends State<CreateNote> {
               (await session.catalog.details(id))['book']
                   as Map<String, dynamic>,
             );
-          } catch (_) {
-            /* The book may no longer be available. */
-          }
+          } catch (_) {}
         }
         if (scoped != null) books.add(scoped);
       }

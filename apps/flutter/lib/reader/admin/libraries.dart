@@ -1,6 +1,8 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import 'common.dart';
 
 class OwnerLibraries extends StatelessWidget {
@@ -106,143 +108,142 @@ class OwnerLibraries extends StatelessWidget {
   }
 
   @override
-  Widget build(
-    BuildContext context,
-  ) => OwnerSection(api, Operation.adminOverview, (c, overview, p) {
-    if (overview['kavitaOrigin'] == null) {
-      return actions([
-        FilledButton(
-          onPressed: () => kavita(c, p, false),
-          child: Text(context.words.adminConnectKavita),
-        ),
-      ]);
-    }
-    return OwnerSection(api, Operation.adminLibraries, (c, value, page) {
-      final all = items(value, 'libraries'),
-          others = all.where((l) => l['first'] != true).toList();
-      void reorder(int from, int to) {
-        if (from == to || page.busy) return;
-        final ids = others.map((l) => l['id']).toList();
-        ids.insert(to, ids.removeAt(from));
-        page.send(Operation.adminLibraryOrder, body: {'ids': ids});
-      }
+  Widget build(BuildContext context) =>
+      OwnerSection(api, Operation.adminOverview, (c, overview, p) {
+        if (overview['kavitaOrigin'] == null) {
+          return actions([
+            FilledButton(
+              onPressed: () => kavita(c, p, false),
+              child: Text(context.words.adminConnectKavita),
+            ),
+          ]);
+        }
+        return OwnerSection(api, Operation.adminLibraries, (c, value, page) {
+          final all = items(value, 'libraries'),
+              others = all.where((l) => l['first'] != true).toList();
+          void reorder(int from, int to) {
+            if (from == to || page.busy) return;
+            final ids = others.map((l) => l['id']).toList();
+            ids.insert(to, ids.removeAt(from));
+            page.send(Operation.adminLibraryOrder, body: {'ids': ids});
+          }
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final first in all.where((l) => l['first'] == true))
-            panel([_Summary(first)]),
-          if (others.isNotEmpty)
-            ReorderableListView.builder(
-              buildDefaultDragHandles: false,
-              primary: false,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: others.length,
-              onReorderItem: reorder,
-              itemBuilder: (c, i) {
-                final l = others[i];
-                final id = l['id'] as String;
-                final enabled = l['state'] != 'disabled';
-                return KeyedSubtree(
-                  key: ValueKey(id),
-                  child: panel([
-                    Row(
-                      children: [
-                        Expanded(child: _Summary(l)),
-                        ReorderableDragStartListener(
-                          index: i,
-                          child: const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: WpGlyph(Icons.drag_indicator),
-                          ),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final first in all.where((l) => l['first'] == true))
+                panel([_Summary(first)]),
+              if (others.isNotEmpty)
+                ReorderableListView.builder(
+                  buildDefaultDragHandles: false,
+                  primary: false,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: others.length,
+                  onReorderItem: reorder,
+                  itemBuilder: (c, i) {
+                    final l = others[i];
+                    final id = l['id'] as String;
+                    final enabled = l['state'] != 'disabled';
+                    return KeyedSubtree(
+                      key: ValueKey(id),
+                      child: panel([
+                        Row(
+                          children: [
+                            Expanded(child: _Summary(l)),
+                            ReorderableDragStartListener(
+                              index: i,
+                              child: const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: WpGlyph(Icons.drag_indicator),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    if (l['accounts'] == true)
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          context.words.clientReadersLinkTheirOwnAccounts,
-                        ),
-                        value: l['readerAccounts'] == true,
-                        subtitle: Text('${l['linkedReaders'] ?? 0} linked'),
-                        onChanged: (v) => page.send(
-                          Operation.adminLibraryEnable,
-                          id: id,
-                          body: {'readerAccounts': v},
-                        ),
-                      ),
-                    actions([
-                      IconButton(
-                        tooltip: 'Move ${l['name']} up',
-                        onPressed: i > 0 ? () => reorder(i, i - 1) : null,
-                        icon: const WpGlyph(Icons.arrow_upward),
-                      ),
-                      IconButton(
-                        tooltip: 'Move ${l['name']} down',
-                        onPressed: i + 1 < others.length
-                            ? () => reorder(i, i + 1)
-                            : null,
-                        icon: const WpGlyph(Icons.arrow_downward),
-                      ),
-                      TextButton(
-                        onPressed: () => page.send(
-                          Operation.adminLibraryEnable,
-                          id: id,
-                          body: {'enabled': !enabled},
-                        ),
-                        child: Text(
-                          enabled
-                              ? context.words.adminDisable
-                              : context.words.adminEnable,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          if (await confirm(
-                            c,
-                            'Remove ${l['name']}?',
-                            context
-                                .words
-                                .clientReadingPositionsAndNotesWillBeKept,
-                            context.words.commonRemove,
-                          )) {
-                            await page.send(
-                              Operation.adminLibraryRemove,
+                        if (l['accounts'] == true)
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              context.words.clientReadersLinkTheirOwnAccounts,
+                            ),
+                            value: l['readerAccounts'] == true,
+                            subtitle: Text('${l['linkedReaders'] ?? 0} linked'),
+                            onChanged: (v) => page.send(
+                              Operation.adminLibraryEnable,
                               id: id,
-                            );
-                          }
-                        },
-                        child: Text(context.words.commonRemove),
-                      ),
-                    ]),
-                  ]),
-                );
-              },
-            ),
-          actions([
-            for (final kind in items(value, 'kinds'))
-              OutlinedButton.icon(
-                onPressed: () => add(c, page, kind),
-                icon: const WpGlyph(Icons.add),
-                label: Text('Add ${kind['name']}'),
+                              body: {'readerAccounts': v},
+                            ),
+                          ),
+                        actions([
+                          IconButton(
+                            tooltip: 'Move ${l['name']} up',
+                            onPressed: i > 0 ? () => reorder(i, i - 1) : null,
+                            icon: const WpGlyph(Icons.arrow_upward),
+                          ),
+                          IconButton(
+                            tooltip: 'Move ${l['name']} down',
+                            onPressed: i + 1 < others.length
+                                ? () => reorder(i, i + 1)
+                                : null,
+                            icon: const WpGlyph(Icons.arrow_downward),
+                          ),
+                          TextButton(
+                            onPressed: () => page.send(
+                              Operation.adminLibraryEnable,
+                              id: id,
+                              body: {'enabled': !enabled},
+                            ),
+                            child: Text(
+                              enabled
+                                  ? context.words.adminDisable
+                                  : context.words.adminEnable,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              if (await confirm(
+                                c,
+                                'Remove ${l['name']}?',
+                                context
+                                    .words
+                                    .clientReadingPositionsAndNotesWillBeKept,
+                                context.words.commonRemove,
+                              )) {
+                                await page.send(
+                                  Operation.adminLibraryRemove,
+                                  id: id,
+                                );
+                              }
+                            },
+                            child: Text(context.words.commonRemove),
+                          ),
+                        ]),
+                      ]),
+                    );
+                  },
+                ),
+              actions([
+                for (final kind in items(value, 'kinds'))
+                  OutlinedButton.icon(
+                    onPressed: () => add(c, page, kind),
+                    icon: const WpGlyph(Icons.add),
+                    label: Text('Add ${kind['name']}'),
+                  ),
+              ]),
+              section(
+                context.words.adminReplaceKavita,
+                'Review the new connection first. Your current library stays active during review.',
               ),
-          ]),
-          section(
-            context.words.adminReplaceKavita,
-            'Review the new connection first. Your current library stays active during review.',
-          ),
-          actions([
-            OutlinedButton(
-              onPressed: () => kavita(c, page, true),
-              child: Text(context.words.adminReplaceReviewNew),
-            ),
-          ]),
-        ],
-      );
-    });
-  });
+              actions([
+                OutlinedButton(
+                  onPressed: () => kavita(c, page, true),
+                  child: Text(context.words.adminReplaceReviewNew),
+                ),
+              ]),
+            ],
+          );
+        });
+      });
 }
 
 class _Summary extends StatelessWidget {

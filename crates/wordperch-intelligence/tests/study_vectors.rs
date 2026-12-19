@@ -1,8 +1,3 @@
-//! Study's pages against the recorded pages in `tests/fixtures/assistant/study.json`, for the scopes of `ask.json`:
-//! recaps, quizzes and highlights explained, with no model, with a careful model's lines and with lines that must be
-//! dropped; and a quiz answered question by question. Pages kept only as a digest are checked by digesting this
-//! server's the same way: SHA-256 of the compact JSON.
-
 #![allow(clippy::unwrap_used, reason = "a vector that doesn't parse fails the test")]
 
 use std::path::PathBuf;

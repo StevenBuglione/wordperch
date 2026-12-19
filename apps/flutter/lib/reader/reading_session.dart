@@ -13,8 +13,11 @@ import 'chapter_style.dart';
 import '../data/reader_lookup.dart';
 import '../domain/print_layout.dart';
 import '../data/print_pages.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../data/edition.dart';
 import '../data/progress.dart';
@@ -79,9 +82,7 @@ class ReadingSession extends ChangeNotifier {
             .map((e) => e['href'] as String),
       );
       notifyListeners();
-    } on ApiFailure {
-      /* Timing metadata is optional. */
-    }
+    } on ApiFailure catch (_) {}
   }
 
   ReadRange? _visiblePage;
@@ -146,9 +147,7 @@ class ReadingSession extends ChangeNotifier {
         pageFamily = loaded;
         notifyListeners();
       }
-    } catch (_) {
-      /* Keep reading in Newsreader when a face is unavailable. */
-    }
+    } catch (_) {}
   }
 
   late final images = PrintPages(
@@ -347,8 +346,6 @@ class ReadingSession extends ChangeNotifier {
       final section = edition.chapters.indexOf(anchor);
       if (section < 0) throw const ApiFailure(409, 'edition_changed');
       await r.load(section, offset);
-      // Loading a chapter or citation establishes the initial cursor. Only
-      // subsequent reading or an explicit move can change the saved place.
       r.changed = false;
       if (target == null && !r.original) {
         r.focus = r.look.way == ReadingWay.focus;
@@ -556,9 +553,7 @@ class ReadingSession extends ChangeNotifier {
         if (editions.saved == null && book != null) {
           unawaited(storage.keepCurrent(book!, edition, checkpoint));
         }
-      } catch (_) {
-        /* A confirmed server write already saved this position. */
-      }
+      } catch (_) {}
     }
     if (ok && place == (href: href, offset: offset)) changed = false;
     return ok;

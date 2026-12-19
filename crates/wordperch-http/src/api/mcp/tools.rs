@@ -1,11 +1,3 @@
-//! What each agent tool does in the reader's library, and the spoiler fence
-//! on book text: a passage only from what the reader has read gap-free from the start (`confirmedReach`), at most 2,000
-//! characters a call and 12,000 a book a day for each token, summed from `agent_activity`; quotes for a change found
-//! only in that same text; nothing from a book the reader keeps private from AI.
-//!
-//! A reader-facing failure is the tool's error with its explanation; the library not answering is
-//! `library_unavailable`.
-
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -32,7 +24,6 @@ use super::super::browse;
 use super::super::catalog::{Reader, scheduled, with_upstream};
 use super::super::detail::book_detail;
 
-/// Why a tool stopped.
 enum Fail {
     Stop(Stop),
     Bad(Bad),
@@ -60,7 +51,6 @@ fn failure(code: &'static str) -> Fail {
     Fail::Stop(Stop::Fail(Error::Failure(code)))
 }
 
-/// One tool call of a reader's agent: its result, or the reply that stops it.
 pub(super) async fn agent(api: &Arc<Api>, access: &AgentAccess, call: &Call) -> Result<String, Stop> {
     match run(api, access, call).await {
         Ok(result) => Ok(result),
@@ -93,7 +83,6 @@ fn to_json<T: Serialize>(value: &T) -> Result<String, Fail> {
     serde_json::to_string(value).map_err(|_| Fail::Stop(Stop::Fail(Error::Internal("an answer that won't serialize"))))
 }
 
-/// A section of a book for an agent (`AgentSection`): its characters, and how many from the start the reader read.
 #[derive(Serialize)]
 struct AgentSection {
     section: i32,
@@ -103,8 +92,6 @@ struct AgentSection {
     read: i32,
 }
 
-/// A book as an agent sees it (`AgentBook`): what the reader's book page shows, with how far each section was read.
-/// What isn't known is left out (`Mcp.json`).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AgentBook {
@@ -132,7 +119,6 @@ struct AgentBook {
     sections: Vec<AgentSection>,
 }
 
-/// Where the reader is in a book, and how far their confirmed reading reaches (`AgentPosition`).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AgentPosition<'a> {
@@ -152,7 +138,6 @@ struct AgentPosition<'a> {
 }
 
 impl AgentBook {
-    /// `agentPosition`: the last section the reader's confirmed reading reaches into is what an agent may quote up to.
     fn position(&self) -> AgentPosition<'_> {
         let reached = self.sections.iter().rev().find(|s| s.read > 0);
         AgentPosition {
@@ -169,8 +154,6 @@ impl AgentBook {
     }
 }
 
-/// `get_book` (`agentBook`): the reader's book page, then how far they read each section, numbered as
-/// `get_passage` reads them. Nothing is read for a book the reader keeps private from AI.
 async fn agent_book(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<AgentBook, Fail> {
     let id = args.required("book_id", 200)?;
     let reader = scheduled(api, &access.principal).await?;
@@ -234,7 +217,6 @@ async fn agent_book(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) 
     })
 }
 
-/// `search_library`: books matching a query, or the shelf by date added; at most 30.
 async fn search(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let query = args
         .string("query", 100)?
@@ -262,7 +244,6 @@ async fn search(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> R
     Ok(format!(r#"{{"books":[{}]}}"#, listed.join(",")))
 }
 
-/// A note as an agent reads it (`AgentNote`): no title or chapter when there is none.
 fn agent_note(note: &notes::Note, title: Option<String>) -> Value {
     let mut out = Map::new();
     out.insert("id".into(), note.id.clone().into());
@@ -280,8 +261,6 @@ fn agent_note(note: &notes::Note, title: Option<String>) -> Value {
     Value::Object(out)
 }
 
-/// `visibleBooks`: which of `ids` the reader may still see, by the catalogue once it is ready and lists the book;
-/// otherwise the library itself is asked (`withBook`), where any refusal of the reader's is a no.
 async fn visible(api: &Arc<Api>, reader: &Reader, ids: Vec<String>) -> Result<HashSet<String>, Stop> {
     if ids.is_empty() {
         return Ok(HashSet::new());
@@ -326,7 +305,6 @@ async fn visible(api: &Arc<Api>, reader: &Reader, ids: Vec<String>) -> Result<Ha
     Ok(out)
 }
 
-/// The catalogue's title of each book, in order (`catalog.book(id)?.title`).
 async fn titles(api: &Arc<Api>, reader: &Reader, books: Vec<String>) -> Result<Vec<Option<String>>, Stop> {
     let c = reader.connection.clone();
     Ok(api
@@ -341,7 +319,6 @@ async fn titles(api: &Arc<Api>, reader: &Reader, books: Vec<String>) -> Result<V
         .await?)
 }
 
-/// The reader's newest notes first (`ReaderNoteStore.recent` from the start).
 fn recent(db: &Connection, principal: &str, limit: i32) -> rusqlite::Result<Vec<notes::Note>> {
     db.prepare(
         "SELECT id, book_id, chapter, quote, body, created_at, updated_at FROM reader_note WHERE principal_id=?
@@ -366,8 +343,6 @@ fn recent(db: &Connection, principal: &str, limit: i32) -> rusqlite::Result<Vec<
     .collect()
 }
 
-/// `list_notes` (`words`) and `list_highlights`: in one book in reading order, or newest first across the books the
-/// reader may still see; none from a book kept private from AI.
 async fn notes_of(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>, words: bool) -> Result<String, Fail> {
     let book = args.string("book_id", 200)?.filter(|b| !utf16::is_blank(b));
     let limit = args.int("limit", 1, 100)?.unwrap_or(30);
@@ -415,7 +390,6 @@ fn distinct<'a>(ids: impl Iterator<Item = &'a String>) -> Vec<String> {
     out
 }
 
-/// `get_note`: one of the reader's notes, in a book they may see and don't keep private from AI.
 async fn note(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let id = args.required("note_id", 64)?;
     let reader = scheduled(api, &access.principal).await?;
@@ -439,7 +413,6 @@ async fn note(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Res
     Ok(agent_note(&note, title).to_string())
 }
 
-/// `get_study_cards`: the reader's study cards, soonest due first.
 async fn cards(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let due = args.flag("due_only")?.unwrap_or(false);
     let limit = args.int("limit", 1, 100)?.unwrap_or(30);
@@ -480,7 +453,6 @@ async fn cards(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Re
     Ok(json!({ "cards": listed }).to_string())
 }
 
-/// A study card's row: note, book, chapter, quote, words, streak and when it is due.
 type StudyCard = (String, String, Option<i32>, String, String, i32, i64);
 
 fn study_cards(
@@ -517,7 +489,6 @@ fn study_cards(
     Ok(kept)
 }
 
-/// `get_passage`, the fence itself (`agentPassage`).
 async fn passage(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let book = args.required("book_id", 200)?;
     let section = args
@@ -599,7 +570,6 @@ fn quote(
     .to_string())
 }
 
-/// A non-negative UTF-16 offset as an index.
 fn unit(at: i32) -> usize {
     usize::try_from(at).unwrap_or(0)
 }
@@ -608,7 +578,6 @@ const fn is_high_surrogate(u: u16) -> bool {
     matches!(u, 0xD800..=0xDBFF)
 }
 
-/// `findRead`: where `quote` sits in what the reader has read of `edition`, section by section.
 fn find_read(
     db: &Connection,
     principal: &str,
@@ -633,7 +602,6 @@ fn find_read(
     Ok(None)
 }
 
-/// `create_note` (`agentAddNote`): a note with the agent's words on a passage the reader has read, logged.
 async fn create_note(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let book = args.required("book_id", 200)?;
     let quote = args.required("quote", 1000)?;
@@ -690,7 +658,6 @@ async fn create_note(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>)
     Ok(Value::Object(out).to_string())
 }
 
-/// `add_bookmark` (`agentAddBookmark`): at a quote the reader has read, or at their saved place, logged.
 async fn bookmark(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let book = args.required("book_id", 200)?;
     let quote = args.string("quote", 1000)?.filter(|q| !utf16::is_blank(q));
@@ -752,8 +719,6 @@ async fn bookmark(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) ->
     Ok(Value::Object(out).to_string())
 }
 
-/// A bookmark's excerpt: from `offset`, leading space dropped, 120 units, trailing space and half a pair dropped;
-/// the book's title when that leaves nothing.
 fn excerpt(source: &str, offset: i32, title: &str) -> String {
     let units: Vec<u16> = source.encode_utf16().collect();
     let space = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(utf16::is_whitespace);
@@ -774,8 +739,6 @@ fn excerpt(source: &str, offset: i32, title: &str) -> String {
     }
 }
 
-/// One tool call of a chat turn (`turnCall`). Nothing mints a turn's token yet, so no call reaches here in use; the
-/// card is checked as an agent's is, and the tools that read the book's text come with chat turns.
 pub(super) fn turn(grant: &TurnGrant, call: &Call) -> String {
     let event = |id: &str, state: &'static str, summary: Option<String>| ToolEvent {
         call_id: id.to_owned(),
@@ -842,7 +805,6 @@ pub(super) fn turn(grant: &TurnGrant, call: &Call) -> String {
     rpc::result(&answer)
 }
 
-/// `BookTools.card`'s checks: a known kind, and an object of at most 16 KiB as written.
 fn card_data(kind: &str, data: Option<&Json>) -> Option<Json> {
     let data = data.filter(|d| matches!(d, Json::Object(_)))?;
     let fits = data
@@ -858,7 +820,6 @@ fn wrong(grant: &TurnGrant, event: ToolEvent, bad: Bad) -> String {
     }
 }
 
-/// `substringBefore('.')`.
 fn sentence(text: &str) -> String {
     text.split('.').next().unwrap_or_default().to_owned()
 }

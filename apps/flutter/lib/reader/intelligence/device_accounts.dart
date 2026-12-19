@@ -1,15 +1,15 @@
 import '../../ui/wp_glyph.dart';
 import '../../approval/provider_mark.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/personal.dart';
 import '../components.dart';
 import 'device_controller.dart';
 import 'device_controls.dart';
 import 'device_capabilities.dart';
 
-/// The device's own account preview owns only routes absent from the server
-/// and vault.
 class DeviceAccountRow extends StatefulWidget {
   const DeviceAccountRow(
     this.accounts,

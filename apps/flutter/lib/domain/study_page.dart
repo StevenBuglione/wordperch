@@ -41,8 +41,6 @@ const questionKinds = {
   'Motivation',
 };
 
-/// A whole server frame. All source indexes, spoiler limits and challenges
-/// are validated before the first widget can read one.
 class StudyPage {
   StudyPage._(Json value)
     : mode = value['mode'] as String,
@@ -74,9 +72,7 @@ class StudyPage {
     try {
       final value = StudyPage._(data);
       if (value._valid()) return value;
-    } on TypeError {
-      // Same error for an unexpected type and an ungrounded component.
-    }
+    } on TypeError catch (_) {}
     throw const ApiFailure(422, 'study_unchecked');
   }
 

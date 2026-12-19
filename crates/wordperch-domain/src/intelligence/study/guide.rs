@@ -1,5 +1,3 @@
-//! The study guide: which lines a model wrote survive the passages, and the page built from them and the passages.
-
 use std::collections::BTreeSet;
 
 use super::super::ask::quiz::challenges_with;
@@ -14,11 +12,8 @@ use super::patterns::{
 use super::{Challenge, StudyBlock, StudyDraft, StudyLine, StudyPage, StudyRecord, StudyRequest, StudySource};
 use crate::utf16;
 
-/// The study-page layout (`wordperch_openui::compose`): the order a study page's blocks and questions are laid out
-/// in, given their kinds, or `None` when it refuses them.
 pub type Compose = fn(&[&str], &[&str]) -> Option<(Vec<usize>, Vec<usize>)>;
 
-/// `Regex.split(text, limit)`: the pieces between matches, trailing empty ones kept; `limit` 0 for all.
 fn split(r: &Regex, text: &[u16], limit: usize) -> Vec<Vec<u16>> {
     let mut found = r.find_all(text);
     if limit > 0 {
@@ -34,7 +29,6 @@ fn split(r: &Regex, text: &[u16], limit: usize) -> Vec<Vec<u16>> {
     out
 }
 
-/// The text of each match.
 fn values(r: &Regex, text: &[u16]) -> Vec<Vec<u16>> {
     r.find_all(text)
         .into_iter()
@@ -42,13 +36,10 @@ fn values(r: &Regex, text: &[u16]) -> Vec<Vec<u16>> {
         .collect()
 }
 
-/// `String.equals(other, ignoreCase = true)`.
 fn equal_ignoring_case(a: &[u16], b: &[u16]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(&x, &y)| same_ignoring_case(x, y))
 }
 
-/// `CustodyEvidence.preserved`: an answer claims no transfer the passage doesn't, where the passage leaves something
-/// in someone's care.
 fn custody_preserved(source: &[u16], answer: &[u16]) -> bool {
     if !custody().contains(source) {
         return true;
@@ -59,7 +50,6 @@ fn custody_preserved(source: &[u16], answer: &[u16]) -> bool {
         .all(|claim| held.iter().any(|h| equal_ignoring_case(h, claim)))
 }
 
-/// `sourceOnlyQuestion`: an explanation no model may give from this passage alone, asked of the reader instead.
 pub fn source_only_question(request: &StudyRequest, sources: &[StudySource]) -> Option<&'static str> {
     let last = sources.last()?;
     if request.mode != "explain" {
@@ -80,7 +70,6 @@ pub fn source_only_question(request: &StudyRequest, sources: &[StudySource]) -> 
     }
 }
 
-/// `preservesDetails`: no reversed participants, dropped negation, invented quantity or lost hedge.
 fn preserves_details(line: &[u16], quote: &[u16]) -> bool {
     if direction().contains(line) || !custody_preserved(quote, line) {
         return false;
@@ -125,7 +114,6 @@ fn preserves_details(line: &[u16], quote: &[u16]) -> bool {
 
 const SUBJECT_WORDS: [&str; 9] = ["In", "This", "Here", "Which", "What", "Why", "How", "The", "A"];
 
-/// `supportedStudyText`: a model's line the cited passage supports, in its own words and names.
 pub fn supported_study_text(line: &str, quote: &str) -> bool {
     let (l, q) = (u(line), u(quote));
     let question = l.last() == Some(&u16::from(b'?'));
@@ -163,7 +151,6 @@ const TRAILING: [&str; 16] = [
     "of", "the", "a", "an", "to", "and", "on", "with", "by", "in", "for", "was", "were", "before", "after", "until",
 ];
 
-/// `quotedDetail`: the words of the passage a model pointed at, never words it supplied.
 fn quoted_detail(suggestion: &str, quote: &str) -> Option<String> {
     let q = u(quote);
     if direction().contains(&q) {
@@ -225,8 +212,6 @@ fn quoted_detail(suggestion: &str, quote: &str) -> Option<String> {
     None
 }
 
-/// `buildStudyPage`: the page with each of the model's lines that passes the quality bar on its own, or the
-/// passages alone when the page still fails it. A recap counts the lines it left out.
 pub fn build_study_page(
     request: &StudyRequest,
     up_to: Option<i32>,
@@ -273,7 +258,6 @@ pub fn build_study_page(
     shown
 }
 
-/// The lines a page may use: each supported by its passage, one per passage, and no repeats.
 fn approved_lines(request: &StudyRequest, sources: &[StudySource], items: &[StudyLine]) -> Vec<StudyLine> {
     let quiz = request.mode == "quiz";
     let explain = request.mode == "explain";
@@ -331,7 +315,6 @@ fn approved_lines(request: &StudyRequest, sources: &[StudySource], items: &[Stud
     out
 }
 
-/// The questions a model's lines make (`challenges`' first loop): each answered by words of its passage.
 fn written_questions(sources: &[StudySource], lines: &[StudyLine]) -> Vec<Challenge> {
     let mut out = Vec::new();
     for line in lines {
@@ -376,7 +359,6 @@ fn written_questions(sources: &[StudySource], lines: &[StudyLine]) -> Vec<Challe
     out
 }
 
-/// The cards of a recap or explanation.
 fn cards(
     request: &StudyRequest,
     sources: &[StudySource],
@@ -434,7 +416,6 @@ fn cards(
     cards
 }
 
-/// The cards around the explanation: the passages' order, people and highlights, and one question to think about.
 fn supporting(
     cards: &mut Vec<StudyBlock>,
     request: &StudyRequest,
@@ -488,7 +469,6 @@ fn supporting(
     }
 }
 
-/// `composeStudyPage`.
 fn compose_study_page(
     request: &StudyRequest,
     up_to: Option<i32>,

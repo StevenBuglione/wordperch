@@ -1,5 +1,3 @@
-//! What every provider's subject shares: the fake engine with a runtime and its hosting, and the passage.
-
 #![allow(dead_code, reason = "each subject uses part of it")]
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -13,11 +11,9 @@ use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_testkit::engine::{FakeEngine, Kind};
 use wordperch_testkit::provider::{Disclosure, HarnessRecipe, LaunchMode, SignInMethod};
 
-/// Synthetic text the stand-ins explain, and the exact words of it their grounded answers quote.
 pub(crate) const PASSAGE: &str = "Elinor walked to the harbour at dawn because the letter asked her to come alone.";
 pub(crate) const EVIDENCE: &str = "walked to the harbour at dawn";
 pub(crate) const MEANING: &str = "Elinor goes to the harbour early, as the letter told her to.";
-/// Words that are not in the passage, for an ungrounded answer.
 pub(crate) const UNGROUNDED: &str = "rode away from the harbour";
 
 pub(crate) fn id(reference: &str) -> String {
@@ -28,7 +24,6 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The fake engine, a runtime on it and the owner's record of runs.
 pub(crate) struct Bench {
     pub(crate) _dir: tempfile::TempDir,
     pub(crate) engine: FakeEngine,
@@ -53,7 +48,6 @@ pub(crate) async fn engine() -> Bench {
 }
 
 impl Bench {
-    /// Hosting for `program` in the image `image` (its id), as the server's verified plan gives it.
     pub(crate) fn hosting(&self, image: &str, program: &str, version: &str, sha256: &str) -> Hosting {
         let facts = ImageFacts {
             image: image.to_owned(),
@@ -75,7 +69,6 @@ impl Bench {
     }
 }
 
-/// A container's command, its arguments.
 pub(crate) fn command(spec: &Value) -> Vec<String> {
     spec["Cmd"]
         .as_array()
@@ -86,7 +79,6 @@ pub(crate) fn command(spec: &Value) -> Vec<String> {
         .collect()
 }
 
-/// The reader's volume a container mounts.
 pub(crate) fn volume(spec: &Value) -> Option<String> {
     spec["HostConfig"]["Mounts"]
         .as_array()?
@@ -96,7 +88,6 @@ pub(crate) fn volume(spec: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// A harness recipe with the defaults for what it leaves out.
 pub(crate) fn recipe(program: &str, version: &str, source: &str, sha256: &str, launch: LaunchMode) -> HarnessRecipe {
     HarnessRecipe {
         program: program.into(),

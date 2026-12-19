@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+
 import '../data/alerts/host.dart' as host;
 import '../data/alerts/registration.dart';
 import '../data/api.dart';
@@ -10,8 +11,6 @@ import '../data/reader_account.dart';
 import '../domain/alert_policy.dart';
 import 'installation.dart';
 
-/// Background refresh is read-only with respect to the installation. Only
-/// the foreground client can import an old session, sign in or rotate it.
 class _Snapshot implements CookieVault {
   const _Snapshot(this.vault);
   final CookieVault vault;
@@ -74,9 +73,7 @@ Future<void> pollInbox() async {
           values['alerts.pref.$name'] = value;
         }
       }
-    } on Object {
-      /* The device retains its last routes. */
-    }
+    } on Object catch (_) {}
     final items = await account.inbox();
     if (await _inbox.invokeMethod<bool>('active') != true) return;
     final fresh = AlertPolicy(
@@ -90,8 +87,7 @@ Future<void> pollInbox() async {
       await _inbox.invokeMethod<void>('seen', fresh.seen);
     }
     ok = true;
-  } on Object {
-    /* A failed refresh never opens UI or prompts for access. */
+  } on Object catch (_) {
   } finally {
     connection?.close();
     await _inbox.invokeMethod<void>('done', ok);

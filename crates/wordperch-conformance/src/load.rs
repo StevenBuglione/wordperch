@@ -1,6 +1,3 @@
-//! A steady reader load and the numbers the server is measured against: latency per route, throughput, and the
-//! memory of the server's whole process tree (the server with its helper processes counts as one server).
-
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -12,13 +9,11 @@ use crate::Descriptor;
 use crate::client::{As, Client};
 use crate::contract::Contract;
 
-/// One request a reader's session makes, by what the reader does.
 enum Step {
     Read(&'static str, String),
     Bookmark { made: String, href: String },
 }
 
-/// The routes a reader's session makes most: reading and browsing, plus the bookmark it adds and removes.
 fn steps(book: &str, edition: &str, href: &str, block: &str) -> Vec<Step> {
     vec![
         Step::Read("me", "/api/v2/me".into()),
@@ -39,8 +34,6 @@ fn steps(book: &str, edition: &str, href: &str, block: &str) -> Vec<Step> {
     ]
 }
 
-/// The edition the reader's book opens as, its first section and that section's first block, once the reader's
-/// catalogue has synced so every request takes the path a settled library does.
 fn opened(client: &Client, cookie: &str, book: &str) -> anyhow::Result<(String, String, String)> {
     client.wait_for(As::Cookie(cookie), "/api/v2/books", 90, |reply| {
         reply.status == 200 && reply.json().is_ok_and(|b| b["counts"].is_object())
@@ -70,8 +63,6 @@ fn opened(client: &Client, cookie: &str, book: &str) -> anyhow::Result<(String, 
     Ok((edition, href, block))
 }
 
-/// Runs one step, timing each request it makes under its own label. A bookmark goes at an offset of the caller's
-/// own, since adding one where another already is returns that one, which another caller may be removing.
 fn perform(client: &Client, cookie: &str, step: &Step, n: usize, timed: &mut Vec<(&'static str, Option<f64>)>) {
     let ok = |reply: anyhow::Result<crate::client::Reply>| reply.ok().filter(|r| r.status < 400);
     match step {
@@ -102,7 +93,6 @@ fn elapsed(start: Instant) -> f64 {
     start.elapsed().as_secs_f64() * 1000.0
 }
 
-/// Makes `requests` passes through the steps on one connection, for counting the server's work per request.
 pub fn replay(
     descriptor: &Descriptor,
     name: Option<&str>,
@@ -126,7 +116,6 @@ pub fn replay(
     Ok(timed.len())
 }
 
-/// What one load run measured.
 #[derive(Debug, Serialize)]
 pub struct Report {
     pub server: String,
@@ -143,7 +132,6 @@ pub struct Report {
     pub routes: BTreeMap<String, Latency>,
 }
 
-/// Latency of one route, in milliseconds.
 #[derive(Debug, Serialize)]
 pub struct Latency {
     pub count: usize,
@@ -153,7 +141,6 @@ pub struct Latency {
     pub max: f64,
 }
 
-/// Runs `workers` threads for `seconds`, each cycling through the reader routes.
 pub fn run(
     descriptor: &Descriptor,
     name: Option<&str>,
@@ -266,7 +253,6 @@ fn latency(ms: &mut [f64]) -> Latency {
     }
 }
 
-/// The resident memory of a process and all its descendants, from /proc.
 fn tree_rss_kib(root: u32) -> Option<u64> {
     let mut parents: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
     for entry in std::fs::read_dir("/proc").ok()?.flatten() {
@@ -276,7 +262,6 @@ fn tree_rss_kib(root: u32) -> Option<u64> {
         let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
             continue;
         };
-        // The command name may contain spaces; the parent pid is the second field after its closing parenthesis.
         let Some(after) = stat.rfind(')').map(|i| &stat[i + 1..]) else {
             continue;
         };

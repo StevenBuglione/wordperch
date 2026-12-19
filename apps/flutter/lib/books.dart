@@ -127,8 +127,6 @@ class Session {
     ),
   ];
   late final deck = StudyDeck(original, original.links.first);
-  // The TV must never read the editor's drafts, even after a source or
-  // backlink is changed. Give it the same independent samples as publicPrompt.
   final _publicSamples = [
     Note('A promise kept', '', 0, 6, quote),
     Note('A map that tells time', '', 0, 7, passage),
@@ -153,8 +151,7 @@ class Session {
         ),
         Piece(
           BlockKind.paragraph,
-          content:
-              'I thought the key was the important part. Reading it again, I keep coming back to the hour Jory could have spent anywhere else.',
+          content: 'I thought the key was the important part. Reading it again, I keep coming back to the hour Jory could have spent anywhere else.',
         ),
       ]),
     );

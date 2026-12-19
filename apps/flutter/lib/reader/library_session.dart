@@ -9,7 +9,9 @@ import 'tv_link.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/saved_books.dart';
 import '../data/offline/platform_store.dart';
+
 import 'dart:async';
+
 import '../data/offline/notes.dart';
 import '../data/offline/cards.dart';
 import '../data/offline/storage.dart';
@@ -17,14 +19,15 @@ import '../data/reading_settings.dart';
 import '../data/browse.dart';
 import '../data/reader_account.dart';
 import '../data/notebook.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../data/notes.dart';
 
-/// Scoped to a single reader. Drop all presentation caches on account changes.
 class LibrarySession extends ChangeNotifier {
   LibrarySession(this.access, this.reader, {this.offline = false});
   final bool offline;
@@ -41,9 +44,7 @@ class LibrarySession extends ChangeNotifier {
       if (await downloads!.books.connect() && !_disposed) {
         await downloads?.sendPlaces();
       }
-    } catch (_) {
-      /* Server reading is independent of device storage. */
-    }
+    } catch (_) {}
   }
 
   void resumePending(void Function(String) notice) {
@@ -110,8 +111,6 @@ class LibrarySession extends ChangeNotifier {
   late final answerSaves = AnswerSaves(notes);
   late final notes = Annotations(api, reader.id);
   final _covers = <String, Future<MemoryImage?>>{};
-  // Delay a refresh until a mounted Home or refresh gesture can listen.
-  // A local Notebook edit can finish while the server is unreachable.
   final _personal = <int, Future<Map<String, BookRow>>>{};
   Future<Map<String, BookRow>> personal(int wpm) =>
       _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));

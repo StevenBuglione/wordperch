@@ -1,7 +1,3 @@
-//! What the owner's AI page shows about the agent runtime (#178): the engine, the rootful warning and each harness,
-//! with its images, last update check and runs, and each provider's egress proxy. It holds no socket path or account
-//! detail, and only lists images: it never creates, pulls or starts anything.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant, SystemTime};
@@ -20,7 +16,6 @@ use crate::updates::{Outcome, UpdateRecord};
 #[allow(clippy::expect_used, reason = "fixed patterns")]
 static PROGRAM: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z][a-z0-9-]{0,39}$").expect("pattern"));
 
-/// An agent program WordPerch can run, and the version its recipe expects.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Harness {
     pub program: String,
@@ -77,7 +72,6 @@ fn needing(harnesses: &[Harness], reason: &str) -> RuntimeReport {
     }
 }
 
-/// The report over `status`.
 pub async fn report(status: &EngineStatus, harnesses: &[Harness]) -> RuntimeReport {
     let (facts, engine, warning) = match status {
         EngineStatus::Ready { facts, engine, warning } => (facts, engine, warning),
@@ -110,7 +104,6 @@ pub async fn report(status: &EngineStatus, harnesses: &[Harness]) -> RuntimeRepo
     }
 }
 
-/// Each program's installed versions, from the images' labels.
 async fn installed(
     engine: &crate::engine::Engine,
     harnesses: &[Harness],
@@ -149,9 +142,6 @@ async fn installed(
     Ok(found)
 }
 
-/// The owner's probe: looks for an engine at the standard places each time it
-/// is asked, at most every ten seconds. A rootful engine is reported with its warning; whether agents may use it is
-/// the runtime's call, and the runtime never does.
 pub struct Probe {
     env: crate::host::Env,
     harnesses: Vec<Harness>,
@@ -191,7 +181,6 @@ impl Probe {
 fn epoch(time: SystemTime) -> i64 {
     match time.duration_since(SystemTime::UNIX_EPOCH) {
         Ok(d) => i64::try_from(d.as_secs()).unwrap_or(i64::MAX),
-        // A time before 1970 floors to the whole second below.
         Err(e) => {
             let d = e.duration();
             let whole = i64::try_from(d.as_secs()).unwrap_or(i64::MAX);
@@ -227,7 +216,6 @@ fn check_view(record: &UpdateRecord) -> t::HarnessCheck {
     }
 }
 
-/// One provider's proxy as the owner sees it.
 pub fn egress_view(label: &str, state: &EgressState) -> t::EgressView {
     t::EgressView {
         provider: state.provider.clone(),
@@ -259,8 +247,6 @@ pub fn egress_view(label: &str, state: &EgressState) -> t::EgressView {
     }
 }
 
-/// What the view is made of beside the report: the update schedule and last checks, the images (only with an
-/// engine), each proxy with its label (only with an engine) and the runs.
 #[derive(Debug, Default)]
 pub struct ViewParts<'a> {
     pub schedule: &'a str,
@@ -302,7 +288,6 @@ fn harness_view(status: &HarnessStatus, parts: &ViewParts<'_>) -> t::HarnessRead
     }
 }
 
-/// The owner's view, every field written, nulls included.
 pub fn view(report: &RuntimeReport, parts: &ViewParts<'_>) -> t::AgentRuntimeStatus {
     t::AgentRuntimeStatus {
         engine: report.engine.as_ref().map(|e| t::ContainerEngine {

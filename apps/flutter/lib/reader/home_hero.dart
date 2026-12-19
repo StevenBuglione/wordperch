@@ -1,6 +1,8 @@
 import 'book_labels.dart';
 import '../ui/cover_layout.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
@@ -10,8 +12,6 @@ import 'device_style.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 
-/// The server chooses this book. A cover opens its details, while the main
-/// action opens the reader in the last mode chosen for this book.
 class HomeHero extends StatelessWidget {
   const HomeHero(
     this.session,
@@ -112,9 +112,8 @@ class _BookIntroduction extends StatelessWidget {
     final d = displayOf(context);
 
     final words = context.words;
-    final minutes = StyleScope.pace(
-      context,
-    ).minutes(book.wordsLeft, book.minutesLeft);
+    final minutes = StyleScope.pace(context)
+        .minutes(book.wordsLeft, book.minutesLeft);
     final time = switch (minutes) {
       null => null,
       < 60 => words.libraryLeftMinutes(minutes),

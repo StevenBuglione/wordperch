@@ -1,5 +1,3 @@
-//! What the catalogue says about a book, for the stores that name one.
-
 pub mod query;
 pub mod search;
 pub mod states;
@@ -8,7 +6,6 @@ pub mod text;
 
 use rusqlite::{Connection, OptionalExtension as _};
 
-/// A book's title, or the words shown for a book the catalogue no longer has.
 pub fn title(db: &Connection, book: &str) -> rusqlite::Result<String> {
     Ok(db
         .query_row("SELECT title FROM catalog_book WHERE book_id=? LIMIT 1", [book], |r| {

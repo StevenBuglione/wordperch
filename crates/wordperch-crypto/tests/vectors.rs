@@ -1,6 +1,3 @@
-//! The fixed cryptography vectors (`tests/fixtures/crypto/vectors.json`), made with throwaway keys. Every ciphertext
-//! must open, every digest must match, and values this crate makes must open too; the `rust` section records some.
-
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;
@@ -43,7 +40,6 @@ fn installation(vectors: &Value) -> Aead {
     Aead::from_keyset_bytes(&bytes(vectors, "keyset")).unwrap()
 }
 
-/// The associated data for one recorded use, built by this crate's [`aad`] functions.
 fn built_aad(entry: &Value) -> Vec<u8> {
     let c = &entry["context"];
     match text(entry, "use") {
@@ -99,7 +95,6 @@ fn check_vault(aead: &Aead, section: &Value) {
         assert_eq!(sealed[0], vault::VERSION);
         let opened = vault::open_secret(&key, principal, handle, kind, provider, &sealed).unwrap();
         assert_eq!(opened.as_str(), text(secret, "secret"));
-        // Bound to its reader, handle and slot.
         assert!(vault::open_secret(&key, "someone-else", handle, kind, provider, &sealed).is_err());
         assert!(vault::open_secret(&key, principal, handle, kind, "another-provider", &sealed).is_err());
     }
@@ -158,14 +153,12 @@ fn rotated_keyset_opens_tink_raw_and_crunchy_but_not_disabled_keys() {
         u64::from(Aead::from_keyset_bytes(&keyset).unwrap().primary_key_id()),
         primary["keyId"].as_u64().unwrap()
     );
-    // A ciphertext under the TINK primary starts with 0x01 and its key ID.
     let sealed = bytes(primary, "ciphertext");
     assert_eq!(sealed[0], 1);
     assert_eq!(
         u64::from(u32::from_be_bytes(sealed[1..5].try_into().unwrap())),
         primary["keyId"].as_u64().unwrap()
     );
-    // The CRUNCHY key's starts with 0x00.
     assert_eq!(bytes(&entries(rotation, "ciphertexts")[2], "ciphertext")[0], 0);
 }
 
@@ -215,7 +208,6 @@ fn recorded_digests_and_signatures_match() {
             text(entry, "challenge")
         );
     }
-    // RFC 7636 appendix B.
     assert_eq!(
         tokens::pkce_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
         "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
@@ -269,7 +261,6 @@ fn encryption_round_trips_and_refuses_tampering() {
     }
     assert!(aead.decrypt(&[], b"").is_err());
     assert!(aead.decrypt(&[1, 0, 0, 0, 0, 9], b"").is_err());
-    // Two encryptions of the same text differ: the nonce is random.
     assert_ne!(aead.encrypt(b"same", b"").unwrap(), aead.encrypt(b"same", b"").unwrap());
 }
 
@@ -296,7 +287,6 @@ fn vault_round_trips() {
     assert!(vault::open_secret(&key, "reader-z", "h", "intelligence", "openai", &other).is_err());
     assert!(vault::open(&key, &sealed[..13], b"").is_err());
     assert_eq!(format!("{key:?}"), "DataKey(redacted)");
-    // A wrapped value that is not 32 bytes is not a data key.
     let short = aead.encrypt(&[0; 16], &aad::vault_key("reader-z")).unwrap();
     assert!(matches!(
         vault::unwrap_data_key(&aead, "reader-z", &short),
@@ -304,7 +294,6 @@ fn vault_round_trips() {
     ));
 }
 
-/// A scratch folder for one test, removed when dropped.
 struct Scratch(PathBuf);
 
 impl Scratch {
@@ -328,7 +317,6 @@ fn key_files_are_written_and_read_owner_only() {
     let path = scratch.0.join("throwaway.tink");
     tink::initialize_key(&path).unwrap();
     assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
-    // Never replaces an existing key.
     assert!(matches!(tink::initialize_key(&path), Err(Error::Io(_))));
     let keyset = Keyset::read(&path).unwrap();
     assert!(keyset.primary_key_id() != 0 && keyset.primary_key_id() < 1 << 31);
@@ -337,7 +325,6 @@ fn key_files_are_written_and_read_owner_only() {
         aead.decrypt(&aead.encrypt(b"plain", b"aad").unwrap(), b"aad").unwrap(),
         b"plain"
     );
-    // TINK prefix: 0x01 and the key ID.
     assert_eq!(
         aead.encrypt(b"", b"").unwrap()[..5],
         [&[1][..], &keyset.primary_key_id().to_be_bytes()].concat()[..]
@@ -359,7 +346,6 @@ fn key_files_are_written_and_read_owner_only() {
     ));
 }
 
-/// Encodes a protobuf varint.
 fn varint(mut value: u64, out: &mut Vec<u8>) {
     while value >= 0x80 {
         out.push(u8::try_from(value & 0x7f).unwrap() | 0x80);
@@ -379,7 +365,6 @@ fn number(tag: u64, value: u64, out: &mut Vec<u8>) {
     varint(value, out);
 }
 
-/// A keyset written by hand: each key is (type URL, key bytes, status, key ID, prefix type).
 fn keyset(primary: u32, keys: &[(&str, &[u8], u64, u32, u64)]) -> Vec<u8> {
     let mut out = Vec::new();
     number(1, u64::from(primary), &mut out);
@@ -404,15 +389,12 @@ fn keyset(primary: u32, keys: &[(&str, &[u8], u64, u32, u64)]) -> Vec<u8> {
 fn hand_written_keysets_follow_tinks_rules() {
     let url = tink::AES_GCM_TYPE_URL;
     let key = [9; 32];
-    // A RAW primary writes no prefix.
     let raw = Aead::from_keyset_bytes(&keyset(5, &[(url, &key, 1, 5, 3)])).unwrap();
     let sealed = raw.encrypt(b"plain", b"").unwrap();
     assert_eq!(sealed.len(), 12 + 5 + 16);
     assert_eq!(raw.decrypt(&sealed, b"").unwrap(), b"plain");
-    // A LEGACY primary writes 0x00 and the key ID; an AES-192 key works.
     let legacy = Aead::from_keyset_bytes(&keyset(0x0102_0304, &[(url, &[3; 24], 1, 0x0102_0304, 2)])).unwrap();
     assert_eq!(legacy.encrypt(b"", b"").unwrap()[..5], [0, 1, 2, 3, 4]);
-    // The same key under two IDs: the prefix picks the key, and a RAW copy opens the prefixless form.
     let both = Aead::from_keyset_bytes(&keyset(7, &[(url, &key, 1, 7, 1), (url, &key, 1, 5, 3)])).unwrap();
     assert_eq!(both.decrypt(&sealed, b"").unwrap(), b"plain");
 
@@ -438,7 +420,6 @@ fn hand_written_keysets_follow_tinks_rules() {
     ] {
         assert!(matches!(Keyset::parse(&bytes), Err(Error::Keyset(_))), "{why}");
     }
-    // A disabled key of another type is ignored, as Tink ignores it.
     let mixed = keyset(
         7,
         &[
@@ -468,8 +449,6 @@ fn random_tokens_have_their_fixed_shapes() {
     assert!(code.bytes().all(|b| tokens::PAIRING_ALPHABET.contains(&b)));
 }
 
-/// Writes the `rust` section of the fixture: values this crate makes under the fixture's throwaway keys. See
-/// `docs/contributing/rust.md`.
 #[test]
 #[ignore = "writes tests/fixtures/crypto/vectors.json"]
 fn write_rust_vectors() {
@@ -490,7 +469,6 @@ fn write_rust_vectors() {
     fs::write(fixture_path(), serde_json::to_string_pretty(&vectors).unwrap() + "\n").unwrap();
 }
 
-/// A ciphertext under the installation key for each use.
 fn rust_ciphertexts(aead: &Aead) -> Vec<Value> {
     let connection = "5d0c7a31-2b4e-4f6a-8c9d-0e1f2a3b4c5d";
     let session = tokens::verifier(&tokens::secret_token().unwrap());
@@ -562,7 +540,6 @@ fn rust_ciphertexts(aead: &Aead) -> Vec<Value> {
         .collect()
 }
 
-/// A data key wrapped for a reader and two secrets sealed under it.
 fn rust_vault(aead: &Aead) -> Value {
     let principal = "reader-r";
     let key = DataKey::generate().unwrap();
@@ -584,7 +561,6 @@ fn rust_vault(aead: &Aead) -> Value {
     })
 }
 
-/// A ciphertext under the rotated keyset's primary key.
 fn rust_rotation(vectors: &Value) -> Value {
     let rotated = Aead::from_keyset_bytes(&bytes(&vectors["rotation"], "keyset")).unwrap();
     let plain = b"made by rust under the rotated keyset";

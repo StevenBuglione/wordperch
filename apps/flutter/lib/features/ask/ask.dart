@@ -1,5 +1,7 @@
 import 'conversation_frame.dart';
+
 import 'package:flutter/services.dart';
+
 import 'citation.dart';
 import 'source_panel.dart';
 import 'panels.dart';
@@ -7,8 +9,10 @@ import 'conversation_header.dart';
 import 'source_picker.dart';
 import 'workspace.dart';
 import 'keep_answer.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/navigation.dart';
 import '../../app/destination.dart';
 import '../../books.dart';

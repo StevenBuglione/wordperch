@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -12,6 +13,7 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/connections/credentials.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
+
 import 'reader_ui_test.dart' show fixture;
 import 'reader_models_test.dart' show ok;
 
@@ -122,9 +124,9 @@ void main() {
           'role': 'reader',
         }),
       );
-      final retired = VaultList(
-        CredentialList.fromJson(_status),
-      ).retired([]).single;
+      final retired = VaultList(CredentialList.fromJson(_status))
+          .retired([])
+          .single;
       Future<void> mount(bool manage) async {
         await t.pumpWidget(
           MaterialApp(

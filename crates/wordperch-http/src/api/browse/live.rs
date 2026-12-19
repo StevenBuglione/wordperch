@@ -1,7 +1,3 @@
-//! A reader's library before their first catalogue sync finishes: Kavita's own lists, newest first, with what Kavita
-//! can filter. A page that continues one carries a `live.` cursor, so the list stays on Kavita's pages even once the
-//! sync finishes. A series listed here gets its WordPerch ID now.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -23,9 +19,7 @@ use super::super::account::Stop;
 use super::super::catalog::{Reader, Upstream, library_failed, with_upstream};
 use super::{Ask, AuthorRow, CURSOR_SECONDS, SeriesGroup, Shelf, ShelfBook, context, int, int_long};
 
-/// The longest live cursor, after its `live.` (`decodeCursor`).
 const MAX_CURSOR: usize = 200;
-/// How long a series' writer is kept (`writersOf`).
 const WRITER_MILLIS: i64 = 6 * 60 * 60 * 1000;
 const CATALOG_TOTAL: &str = "catalog_total";
 
@@ -33,7 +27,6 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_catalog_cursor"))
 }
 
-/// `encodeCursor` behind its `live.`: the next page's number and when the cursor ends, sealed to the reader.
 fn encode(api: &Api, reader: &Reader, scope: &str, page: i64) -> Result<String, Stop> {
     let aead = api.aead().ok_or_else(crate::api::served::unavailable)?;
     let plain = format!("{page}:{}", now() + CURSOR_SECONDS);
@@ -46,7 +39,6 @@ fn encode(api: &Api, reader: &Reader, scope: &str, page: i64) -> Result<String, 
     ))
 }
 
-/// `decodeCursor`: the page a live cursor continues at, or `invalid_catalog_cursor`.
 fn decode(api: &Api, reader: &Reader, scope: &str, value: &str) -> Result<i64, Stop> {
     let shaped = (24..=MAX_CURSOR).contains(&value.len())
         && value
@@ -67,7 +59,6 @@ fn decode(api: &Api, reader: &Reader, scope: &str, value: &str) -> Result<i64, S
     }
 }
 
-/// A first sync under way: how many of the library's series it has read (`syncing`).
 fn syncing(state: Option<SyncState>) -> Option<Value> {
     state
         .filter(|s| s.running() && s.series_total > 0 && s.finished_at.is_none())
@@ -81,15 +72,12 @@ async fn sync_state(api: &Arc<Api>, reader: &Reader) -> Result<Option<SyncState>
         .await?)
 }
 
-/// The names of the reader's libraries, in order.
 fn names(upstream: &Upstream) -> Vec<String> {
     let mut names: Vec<String> = upstream.libraries.iter().map(|(_, n)| n.clone()).collect();
     names.sort_by(|a, b| utf16::compare(a, b));
     names
 }
 
-/// `liveShelf`: a filter Kavita can't apply (a series, a reading state, a shelf) gives an empty first page while
-/// the catalogue has no books; anything else is Kavita's own list.
 pub(super) async fn shelf(
     api: &Arc<Api>,
     reader: &Reader,
@@ -101,7 +89,6 @@ pub(super) async fn shelf(
         if cursor.is_some() {
             return Err(invalid());
         }
-        // A shelf the reader may not open is missing, even before the catalogue has their books.
         if let Some(id) = ask.shelf.clone() {
             let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
             api.db(move |store| store.read(|db| shelves::get(db, &p, &c, &id).map(|_| ())))
@@ -126,8 +113,6 @@ pub(super) async fn shelf(
     })
 }
 
-/// `kavitaShelf`: one page of Kavita's newest series (one writer's, with `author`), or of its search, with the
-/// WordPerch ID each series has, where the reader is in it, and its writer.
 pub(super) async fn kavita_shelf(
     api: &Arc<Api>,
     reader: &Reader,
@@ -170,14 +155,12 @@ pub(super) async fn kavita_shelf(
     })
 }
 
-/// A page of series from Kavita, in the reader's libraries.
 struct Listed {
     rows: Vec<SeriesRef>,
     more: bool,
     total: Option<i32>,
 }
 
-/// The page asked of Kavita, or the library contract's code for what went wrong.
 async fn listed(upstream: &Upstream, ask: &Ask, page: i64, size: u32) -> Result<Listed, &'static str> {
     let theirs = |row: &SeriesRef| upstream.libraries.iter().any(|(id, _)| *id == row.section);
     if upstream.libraries.is_empty() {
@@ -218,7 +201,6 @@ async fn listed(upstream: &Upstream, ask: &Ask, page: i64, size: u32) -> Result<
     Ok(listed)
 }
 
-/// `SeriesFilter.Author` as Kavita reads it: a writer's ID is a positive whole number.
 fn writer(person: &str) -> Result<Filter, &'static str> {
     let digits = person.strip_prefix('+').unwrap_or(person);
     let id = (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
@@ -234,8 +216,6 @@ fn millis() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// `writersOf`: each series' first writer from Kavita's metadata, six at a time, kept six hours. A lookup that fails
-/// leaves the writer out and is tried again next time. Home's live rows use it too.
 pub(in crate::api) async fn writers_of(
     api: &Arc<Api>,
     upstream: &Upstream,
@@ -276,8 +256,6 @@ pub(in crate::api) async fn writers_of(
     futures_util::stream::iter(lookups).buffer_unordered(6).collect().await
 }
 
-/// `seriesId`: the WordPerch ID of a series listed live, the series' only book or, once the catalogue split it into
-/// books, the first of them.
 fn series_id(db: &Connection, connection: &str, series: &str) -> wordperch_accounts::Result<String> {
     if let Some(first) = copies::first_of(db, connection, series)? {
         return Ok(first.work);
@@ -285,8 +263,6 @@ fn series_id(db: &Connection, connection: &str, series: &str) -> wordperch_accou
     Ok(copies::find_or_create(db, connection, series, WHOLE_SERIES, now(), || Ok(None))?.work)
 }
 
-/// The page's books, each with where the reader is in it: progress only for books prepared here, and the writer
-/// from the edition, else from Kavita.
 fn cards(
     db: &Connection,
     reader: &Reader,
@@ -328,8 +304,6 @@ fn cards(
         .collect())
 }
 
-/// `ServerSettings.rememberCatalogTotal`: the library's size when a reader last opened the whole list. Nothing is
-/// lost if it can't be kept.
 async fn remember_total(api: &Arc<Api>, total: i32) {
     let kept = api
         .db(move |store| {
@@ -352,8 +326,6 @@ async fn remember_total(api: &Arc<Api>, total: i32) {
     }
 }
 
-/// `authorsFor` before the catalogue is ready: Kavita's writers, by name. A name with no letters is a tagging slip,
-/// such as an ISBN in the writer field.
 pub(super) async fn authors(api: &Arc<Api>, reader: &Reader) -> Result<Vec<AuthorRow>, Stop> {
     let upstream = with_upstream(api, reader).await?;
     if upstream.libraries.is_empty() {
@@ -385,7 +357,6 @@ pub(super) async fn authors(api: &Arc<Api>, reader: &Reader) -> Result<Vec<Autho
     Ok(out.into_iter().map(|(_, a)| a).collect())
 }
 
-/// `seriesFor` before the catalogue is ready: Kavita's collections, by title.
 pub(super) async fn series(api: &Arc<Api>, reader: &Reader) -> Result<Vec<SeriesGroup>, Stop> {
     let upstream = with_upstream(api, reader).await?;
     if upstream.libraries.is_empty() {
@@ -417,7 +388,6 @@ pub(super) async fn series(api: &Arc<Api>, reader: &Reader) -> Result<Vec<Series
     Ok(out.into_iter().map(|(_, s)| s).collect())
 }
 
-/// `searchFor` before the catalogue is ready: the first page of Kavita's search.
 pub(super) async fn search(api: &Arc<Api>, reader: &Reader, query: String) -> Result<Vec<ShelfBook>, Stop> {
     let ask = Ask {
         query,

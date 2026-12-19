@@ -1,7 +1,3 @@
-//! The smallest plugin the `wordperch-plugin` SDK makes (#269): it writes only `start`, which contributes nothing and
-//! logs one line. Every other export is the SDK's empty one, so the host's tests can call each export and see the
-//! SDK's default answers.
-
 use wordperch_plugin::{Contributions, Plugin, log};
 
 #[derive(Default)]

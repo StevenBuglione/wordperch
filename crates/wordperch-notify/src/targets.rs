@@ -1,6 +1,3 @@
-//! Where automations send their events: a signed webhook, Readwise's highlights API
-//! and a Markdown file per book. Each answer is fixed, word for word, as the reader sees it in Settings.
-
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -11,12 +8,9 @@ use wordperch_domain::utf16;
 use crate::automations::{Outcome, Record, TEXT_EVENTS};
 use crate::guard::{self, Policy};
 
-/// The longest quote an event carries (`ReaderEvents.QUOTE_CHARS`).
 pub const QUOTE_CHARS: usize = 1000;
-/// The longest note an event carries (`ReaderEvents.NOTE_CHARS`).
 pub const NOTE_CHARS: usize = 4000;
 
-/// `ReaderEvent`, as a webhook receives it (`encodeDefaults = true`, `explicitNulls = false`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Event {
@@ -63,7 +57,6 @@ pub struct Quiz {
     pub total: i32,
 }
 
-/// A sample event for a target's test, with no reader data in it.
 pub fn sample(kind: &str, now: i64) -> Result<Event, wordperch_accounts::Error> {
     Ok(Event {
         id: format!("test-{}", wordperch_accounts::uuid()?),
@@ -81,7 +74,6 @@ pub fn sample(kind: &str, now: i64) -> Result<Event, wordperch_accounts::Error> 
     })
 }
 
-/// Text longer than `limit` UTF-16 units is cut, trimmed and ends in an ellipsis.
 pub fn cap(text: &str, limit: usize) -> String {
     if utf16::utf16_len(text) <= limit {
         return text.to_owned();
@@ -90,8 +82,6 @@ pub fn cap(text: &str, limit: usize) -> String {
     format!("{}…", cut.trim_end_matches(utf16::is_whitespace))
 }
 
-/// An HTTP answer as an outcome: 2xx sent; 408, 425, 429 and 5xx tried again, honouring `Retry-After`; the rest
-/// refused.
 pub fn answer(status: u16, retry_after: Option<&str>, who: &str) -> Outcome {
     let after = retry_after
         .map(utf16::trim)
@@ -118,16 +108,12 @@ async fn call(request: reqwest::RequestBuilder, who: &str) -> Outcome {
                 .map(str::to_owned);
             answer(response.status().as_u16(), after.as_deref(), who)
         }
-        // A timeout is reported as unreachable too.
         Err(_) => Outcome::Retry(format!("{who} couldn't be reached."), None),
     }
 }
 
-/// Why a webhook couldn't be sent before any request: the address refused, as `checkAddress` throws.
 pub const ADDRESS_REFUSED: &str = "invalid_automation";
 
-/// Sends `event` to a webhook: the address is checked again first, then its secret read.
-/// `Err` is the address refused, which the caller reports.
 pub async fn webhook(
     record: &Record,
     event: &Event,
@@ -169,7 +155,6 @@ pub async fn webhook(
     Ok(call(request, "The webhook").await)
 }
 
-/// Readwise's address for `path` (`base.resolve(path)` with an absolute path).
 fn readwise_url(base: &str, path: &str) -> Option<reqwest::Url> {
     reqwest::Url::parse(base).ok()?.join(path).ok()
 }
@@ -178,7 +163,6 @@ fn readwise_client() -> Option<reqwest::Client> {
     guard::client(Duration::from_secs(10), Duration::from_secs(30))
 }
 
-/// Sends a highlight or note to Readwise with the reader's token.
 pub async fn readwise(event: &Event, token: impl FnOnce() -> Option<String>, base: &str) -> Outcome {
     let Some(highlight) = &event.highlight else {
         return Outcome::Skipped("Readwise takes highlights and notes only.".into());
@@ -220,7 +204,6 @@ pub async fn readwise(event: &Event, token: impl FnOnce() -> Option<String>, bas
     call(request, "Readwise").await
 }
 
-/// Readwise's token check, which sends no highlight.
 pub async fn readwise_test(token: impl FnOnce() -> Option<String>, base: &str) -> Outcome {
     let Some(key) = token() else {
         return Outcome::Failed("The Readwise token can't be read.".into());
@@ -235,7 +218,6 @@ pub async fn readwise_test(token: impl FnOnce() -> Option<String>, base: &str) -
     .await
 }
 
-/// A highlight or note as a Markdown file lists it.
 #[derive(Debug, Clone)]
 pub struct Note {
     pub quote: String,
@@ -243,7 +225,6 @@ pub struct Note {
     pub chapter: Option<i32>,
 }
 
-/// The reader's own folder under the export root and the folder they chose in it.
 pub fn markdown_folder(root: Option<&Path>, record: &Record) -> Option<PathBuf> {
     let reader = root?.join(wordperch_crypto::tokens::automation_folder(&record.principal));
     let chosen = record.config("folder")?;
@@ -251,12 +232,10 @@ pub fn markdown_folder(root: Option<&Path>, record: &Record) -> Option<PathBuf> 
     folder.starts_with(&reader).then_some(folder)
 }
 
-/// Whether the reader chose highlights or notes, so the file lists them.
 pub fn lists_notes(record: &Record) -> bool {
     TEXT_EVENTS.iter().any(|k| record.events.iter().any(|e| e == k))
 }
 
-/// The notes of the kinds the reader chose: highlights, notes or both.
 pub fn chosen_notes(record: &Record, notes: Vec<Note>) -> Vec<Note> {
     let takes = |kind: &str| record.events.iter().any(|e| e == kind);
     notes
@@ -271,7 +250,6 @@ pub fn chosen_notes(record: &Record, notes: Vec<Note>) -> Vec<Note> {
         .collect()
 }
 
-/// A Java regex `\p{Cntrl}`: U+0000 to U+001F and U+007F.
 fn control(c: char) -> bool {
     matches!(c, '\u{0}'..='\u{1F}' | '\u{7F}')
 }
@@ -290,7 +268,6 @@ fn yaml(text: &str) -> String {
     out
 }
 
-/// The book's title as a file name, made distinct when another book already has it here.
 fn file(folder: &Path, book: &str, title: &str) -> PathBuf {
     let spaced: String = title
         .chars()
@@ -327,7 +304,6 @@ fn file(folder: &Path, book: &str, title: &str) -> PathBuf {
     folder.join(format!("{name} ({short}).md"))
 }
 
-/// The file's text; `updated` is the time now in seconds.
 pub fn markdown(event: &Event, notes: &[Note], finished: Option<i64>, updated: i64) -> String {
     use std::fmt::Write as _;
     let book = &event.book;
@@ -350,7 +326,6 @@ pub fn markdown(event: &Event, notes: &[Note], finished: Option<i64>, updated: i
         return out;
     }
     out.push_str("\n## Highlights and notes\n");
-    // The chapter starts at -1, so a first note in a chapter numbered -1 gets no heading.
     let mut chapter: Option<i32> = Some(-1);
     for note in notes {
         if chapter != note.chapter {
@@ -373,7 +348,6 @@ pub fn markdown(event: &Event, notes: &[Note], finished: Option<i64>, updated: i
     out
 }
 
-/// A new owner-only file in `folder` named `<prefix><random>.md`, as `Files.createTempFile` makes it.
 fn temp_file(folder: &Path, prefix: &str) -> std::io::Result<(PathBuf, std::fs::File)> {
     use std::os::unix::fs::OpenOptionsExt as _;
     loop {
@@ -393,7 +367,6 @@ fn temp_file(folder: &Path, prefix: &str) -> std::io::Result<(PathBuf, std::fs::
     }
 }
 
-/// Writes the book's file again from what is true now, replacing it in one rename.
 pub fn write_markdown(
     folder: &Path,
     event: &Event,
@@ -415,7 +388,6 @@ pub fn write_markdown(
     Ok(Outcome::Delivered(Some(format!("Wrote {name}."))))
 }
 
-/// The Markdown target's test: the folder can be written.
 pub fn markdown_test(folder: Option<PathBuf>) -> Outcome {
     let Some(folder) = folder else {
         return Outcome::Failed("The owner hasn't set a folder for exports on this server.".into());
@@ -518,7 +490,6 @@ mod tests {
              updated: 2027-01-15T08:01:01Z\ntags: [wordperch]\n---\n\n# A: \"Tide\"?..\n\n*WordPerch*\n\n## Highlights and notes\n\n\
              ### Chapter 1\n\n> First\n> line\n\n### Elsewhere\n\n> Second\n\nMine\n"
         );
-        // Another book with the same title gets its own file.
         let mut other = event("A: \"Tide\"?..");
         other.book.id = "other-book".into();
         assert_eq!(

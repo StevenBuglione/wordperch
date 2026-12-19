@@ -1,11 +1,3 @@
-//! Orders the JDK gives collections, for when a comparator is not a total order.
-//!
-//! The comic page order compares a run of non-ASCII digits as a number but splits names only on ASCII ones, so
-//! for some names it is not transitive. Then the result depends on the sort algorithm and on the order names went
-//! in, so both are fixed: [`tim_sort`] is `java.util.TimSort`, and [`hash_map_order`] is the order a
-//! `java.util.HashMap<String, _>` hands its keys back in (the order pages go into the sort).
-//! For a total order neither matters: every stable sort agrees.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -15,8 +7,6 @@
 
 use std::cmp::Ordering;
 
-/// `IllegalArgumentException("Comparison method violates its general contract!")`, which `TimSort` throws when it
-/// notices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("Comparison method violates its general contract!")]
 pub struct ContractViolation;
@@ -24,8 +14,6 @@ pub struct ContractViolation;
 const MIN_MERGE: usize = 32;
 const MIN_GALLOP: usize = 7;
 
-/// `Arrays.sort(a, c)`: JDK 17's `TimSort`, step for step, so an inconsistent comparator gives the same order (or the
-/// same refusal) as that algorithm.
 pub fn tim_sort<T: Copy>(a: &mut [T], mut compare: impl FnMut(&T, &T) -> Ordering) -> Result<(), ContractViolation> {
     let n = a.len();
     if n < 2 {
@@ -115,7 +103,6 @@ fn min_run_length(mut n: usize) -> usize {
     n + r
 }
 
-/// `gallopLeft`: where `key` goes in the sorted `run`, before any equal element, searching out from `hint`.
 fn gallop_left<T>(key: &T, run: &[T], hint: usize, compare: &mut impl FnMut(&T, &T) -> Ordering) -> usize {
     let len = run.len();
     let (mut last, mut ofs): (isize, isize) = (0, 1);
@@ -150,7 +137,6 @@ fn gallop_left<T>(key: &T, run: &[T], hint: usize, compare: &mut impl FnMut(&T, 
     ofs as usize
 }
 
-/// `gallopRight`: where `key` goes in the sorted `run`, after any equal element, searching out from `hint`.
 fn gallop_right<T>(key: &T, run: &[T], hint: usize, compare: &mut impl FnMut(&T, &T) -> Ordering) -> usize {
     let len = run.len();
     let (mut last, mut ofs): (isize, isize) = (0, 1);
@@ -190,7 +176,6 @@ struct TimSort<'a, T, C> {
     compare: C,
     min_gallop: usize,
     tmp: Vec<T>,
-    /// Pending runs: where each starts and how long it is.
     runs: Vec<(usize, usize)>,
 }
 
@@ -251,7 +236,6 @@ impl<T: Copy, C: FnMut(&T, &T) -> Ordering> TimSort<'_, T, C> {
         }
     }
 
-    /// Merges two adjacent runs, the first no longer than the second, from the low end.
     fn merge_lo(
         &mut self,
         base1: usize,
@@ -344,7 +328,6 @@ impl<T: Copy, C: FnMut(&T, &T) -> Ordering> TimSort<'_, T, C> {
         Ok(())
     }
 
-    /// Merges two adjacent runs, the second no longer than the first, from the high end.
     fn merge_hi(
         &mut self,
         base1: usize,
@@ -354,7 +337,6 @@ impl<T: Copy, C: FnMut(&T, &T) -> Ordering> TimSort<'_, T, C> {
     ) -> Result<(), ContractViolation> {
         self.tmp.clear();
         self.tmp.extend_from_slice(&self.a[base2..base2 + len2]);
-        // Cursors and the destination count down and can pass below zero by one, as in Java: kept signed.
         let (mut c1, mut c2, mut dest) = (
             (base1 + len1) as isize - 1,
             len2 as isize - 1,
@@ -440,7 +422,6 @@ impl<T: Copy, C: FnMut(&T, &T) -> Ordering> TimSort<'_, T, C> {
         Ok(())
     }
 
-    /// `mergeHi`'s ending when one element of the second run is left: the first run's rest moves up past it.
     fn hi_last_of_second(&mut self, dest: isize, c1: isize, len1: usize, c2: isize) {
         let (dest, c1) = (dest - len1 as isize, c1 - len1 as isize);
         self.a
@@ -448,25 +429,17 @@ impl<T: Copy, C: FnMut(&T, &T) -> Ordering> TimSort<'_, T, C> {
         self.a[dest as usize] = self.tmp[c2 as usize];
     }
 
-    /// `mergeHi`'s ending when the first run is used up: the second run's rest goes below `dest`.
     fn hi_rest_of_second(&mut self, dest: isize, len2: usize) {
         let to = (dest - (len2 as isize - 1)) as usize;
         self.a[to..to + len2].copy_from_slice(&self.tmp[..len2]);
     }
 }
 
-/// `String.hashCode`.
 pub fn string_hash(s: &str) -> i32 {
     s.encode_utf16()
         .fold(0i32, |h, u| h.wrapping_mul(31).wrapping_add(i32::from(u)))
 }
 
-/// The order a `HashMap<String, _>` (default capacity and load factor) iterates its keys after `keys` were put in
-/// that order, a repeated key keeping its first place.
-///
-/// Buckets come in index order and keep insertion order inside, across every resize, including the resize that
-/// nine keys in one bucket force while the table is under 64. A bucket that large in a bigger table becomes a tree
-/// whose order differs; that takes nine names whose hashes collide in their low bits and is not modelled.
 pub fn hash_map_order(keys: &[&str]) -> Vec<usize> {
     let mut capacity = 16usize;
     let mut first: Vec<(usize, u32)> = Vec::new();

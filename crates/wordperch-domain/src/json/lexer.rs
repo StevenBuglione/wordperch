@@ -1,12 +1,5 @@
-//! The API JSON dialect's lexer, in strict mode: which characters are tokens, how strings, numbers, booleans and
-//! `null` are read, and where each fails.
-//!
-//! Positions are byte offsets into the text. Every character the dialect treats specially is ASCII, and any other
-//! character is an ordinary one (`TC_OTHER`), so byte offsets stop where UTF-16 offsets would.
-
 use super::Error;
 
-/// A character's token class (`charToTokenClass`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Class {
     Other,
@@ -39,7 +32,6 @@ pub(super) const fn class(byte: u8) -> Class {
     }
 }
 
-/// The text being read and where the reading is.
 #[derive(Debug, Clone)]
 pub(super) struct Lexer<'a> {
     text: &'a [u8],
@@ -62,7 +54,6 @@ impl<'a> Lexer<'a> {
         self.text.get(at).copied()
     }
 
-    /// `skipWhitespaces`: the position of the next character that isn't JSON whitespace.
     pub(super) fn skip_whitespace(&mut self) -> usize {
         while matches!(self.byte(self.at), Some(b' ' | b'\n' | b'\r' | b'\t')) {
             self.at += 1;
@@ -70,13 +61,11 @@ impl<'a> Lexer<'a> {
         self.at
     }
 
-    /// `peekNextToken`.
     pub(super) fn peek(&mut self) -> Class {
         let at = self.skip_whitespace();
         self.byte(at).map_or(Class::Eof, class)
     }
 
-    /// `consumeNextToken()`: the next token's class, stepping over it.
     pub(super) fn next_token(&mut self) -> Class {
         let class = self.peek();
         if class != Class::Eof {
@@ -85,7 +74,6 @@ impl<'a> Lexer<'a> {
         class
     }
 
-    /// `consumeNextToken(expected)`.
     pub(super) fn expect(&mut self, expected: u8) -> Result<(), Error> {
         let at = self.skip_whitespace();
         if self.byte(at) == Some(expected) {
@@ -95,7 +83,6 @@ impl<'a> Lexer<'a> {
         fail(&format!("expected '{}'", char::from(expected)))
     }
 
-    /// `tryConsumeComma`.
     pub(super) fn try_comma(&mut self) -> bool {
         let at = self.skip_whitespace();
         if self.byte(at) == Some(b',') {
@@ -105,13 +92,11 @@ impl<'a> Lexer<'a> {
         false
     }
 
-    /// `canConsumeValue`: whether a value could start here.
     pub(super) fn can_consume_value(&mut self) -> bool {
         let at = self.skip_whitespace();
         !matches!(self.byte(at), None | Some(b'}' | b']' | b':' | b','))
     }
 
-    /// `expectEof`: nothing but whitespace is left.
     pub(super) fn expect_eof(&mut self) -> Result<(), Error> {
         match self.next_token() {
             Class::Eof => Ok(()),
@@ -119,7 +104,6 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// `tryConsumeNull`: a `null` that no ordinary character follows.
     pub(super) fn try_null(&mut self) -> bool {
         let at = self.skip_whitespace();
         if self.text.get(at..at + 4) != Some(b"null") {
@@ -132,7 +116,6 @@ impl<'a> Lexer<'a> {
         true
     }
 
-    /// `consumeString` (and `consumeKeyString`): a quoted string, as UTF-16 code units.
     pub(super) fn string(&mut self) -> Result<Vec<u16>, Error> {
         self.expect(b'"')?;
         let mut units = Vec::new();
@@ -160,7 +143,6 @@ impl<'a> Lexer<'a> {
         units.extend(text.encode_utf16());
     }
 
-    /// `appendEsc` after a backslash.
     fn escape(&mut self, units: &mut Vec<u16>) -> Result<(), Error> {
         let Some(escaped) = self.byte(self.at) else {
             return fail("expected an escape sequence to continue, got EOF");
@@ -180,7 +162,6 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
-    /// `appendHex`: four hex digits, which must leave at least one more character after them.
     fn hex(&mut self, units: &mut Vec<u16>) -> Result<(), Error> {
         let Some(digits) = self.text.get(self.at..self.at + 5) else {
             return fail("unexpected EOF during a unicode escape");
@@ -197,7 +178,6 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
-    /// `consumeStringLenient`: a quoted string, or a run of ordinary characters.
     pub(super) fn lenient(&mut self) -> Result<(Vec<u16>, bool), Error> {
         let at = self.skip_whitespace();
         match self.byte(at).map(class) {
@@ -214,9 +194,6 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// `skipElement(allowLenientStrings = false)`, which `ignoreUnknownKeys` uses for a member no class has: an
-    /// object or array read token by token, strings whole and anything else a character at a time, until its bracket
-    /// closes; a bracket must close the kind that is open. Any other value is `consumeStringLenient`'s.
     pub(super) fn skip_element(&mut self) -> Result<(), Error> {
         if !matches!(self.peek(), Class::BeginObject | Class::BeginList) {
             return self.lenient().map(|_| ());
@@ -250,7 +227,6 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// `consumeBooleanLenient`: `true` or `false` in any case, quoted or not. Nothing checks what follows.
     pub(super) fn boolean(&mut self) -> Result<bool, Error> {
         let mut at = self.skip_whitespace();
         let quoted = self.byte(at) == Some(b'"');
@@ -271,7 +247,6 @@ impl<'a> Lexer<'a> {
         Ok(value)
     }
 
-    /// `consumeBooleanLiteral`: the rest of a boolean's word, ASCII letters in any case.
     fn literal(&mut self, at: usize, rest: &[u8], value: bool) -> Result<bool, Error> {
         let Some(found) = self.text.get(at..at + rest.len()) else {
             return fail("unexpected end of boolean literal");
@@ -284,8 +259,6 @@ impl<'a> Lexer<'a> {
     }
 }
 
-/// A whole number as the dialect reads one for `Long`, `Int`, `Short` and `Byte`, perhaps quoted
-/// and perhaps with an exponent, with `Long`'s arithmetic as it wraps.
 pub(super) fn numeric(lexer: &mut Lexer<'_>) -> Result<i64, Error> {
     let mut at = lexer.skip_whitespace();
     if at >= lexer.text.len() {
@@ -319,7 +292,6 @@ pub(super) fn numeric(lexer: &mut Lexer<'_>) -> Result<i64, Error> {
     number.finish()
 }
 
-/// What [`numeric`] has read so far. The value accumulates negatively, so `Long.MIN_VALUE` reads.
 #[derive(Default)]
 struct Number {
     value: i64,
@@ -330,7 +302,6 @@ struct Number {
 }
 
 impl Number {
-    /// One character: `Ok(false)` where the literal ends.
     fn step(&mut self, byte: u8, first: bool) -> Result<bool, Error> {
         match byte {
             b'e' | b'E' if !self.has_exponent => {

@@ -1,6 +1,8 @@
 import '../notebook/references.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../catalog/samples.dart';
@@ -8,7 +10,6 @@ import '../../books.dart';
 
 import 'conversations.dart';
 
-/// Keep only reviewed text, its source, and the originating conversation.
 class KeepAnswer extends StatefulWidget {
   const KeepAnswer(this.t, this.onSaved, {super.key});
   final Turn t;

@@ -1,6 +1,3 @@
-//! What a model call about one book runs with (M8 slice 7b, part 2): the account routes readers may use now, the
-//! task store, and the reader's library as the gate checks it (the book's access and its reading evidence).
-
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -18,11 +15,8 @@ use super::account::Stop;
 use super::book::with_book_titled;
 use super::catalog::Reader;
 
-/// Whether this process runs models where it answers (`intelligence-runs`): always, as the only server.
 pub(super) const RUNS: bool = true;
 
-/// The account routes readers may use now (`AccountRoutes.routes`): none unless a reader may have an account at all,
-/// so a server without one never builds them.
 pub(super) async fn routes(api: &Arc<Api>) -> std::result::Result<Vec<Arc<AccountRoute>>, Stop> {
     if !super::ai::accounts_possible(api).await {
         return Ok(Vec::new());
@@ -31,20 +25,16 @@ pub(super) async fn routes(api: &Arc<Api>) -> std::result::Result<Vec<Arc<Accoun
     Ok(api.db(move |_| accounts.routes()).await?)
 }
 
-/// The routes `reader` may pick (`routesFor`): ChatGPT through Codex only for the operator.
 pub(super) async fn routes_for(api: &Arc<Api>, reader: &str) -> std::result::Result<Vec<Arc<AccountRoute>>, Stop> {
     let mut routes = routes(api).await?;
     routes.retain(|r| (r.entry.not_for)(reader).is_none());
     Ok(routes)
 }
 
-/// The task store the calls run in.
 pub(super) fn tasks(api: &Arc<Api>) -> std::result::Result<Arc<Tasks>, Stop> {
     Ok(Arc::clone(api.threads()?.tasks()))
 }
 
-/// The reader's library for one call about `book`: the book opened again just before sending, and the reader's
-/// scope in it still the one the answer is made from (`checkScope`, `note` included).
 pub(super) struct Calls {
     pub(super) api: Arc<Api>,
     pub(super) reader: Reader,
@@ -55,7 +45,6 @@ pub(super) struct Calls {
 }
 
 impl Calls {
-    /// The gate for one call: within `current` when the caller runs a task, or a task of its own joining `link`.
     pub(super) fn gated<'a>(
         &'a self,
         tasks: &'a Arc<Tasks>,
@@ -71,7 +60,6 @@ impl Calls {
         }
     }
 
-    /// The runner for this reader and book.
     pub(super) fn runner<'a>(&'a self, gated: Gated<'a>) -> assistant::models::Runner<'a> {
         assistant::models::Runner {
             gated,
@@ -102,7 +90,6 @@ impl gate::Library for Calls {
     }
 }
 
-/// A route's stop as a call's failure. The book checks behind it never make a reply of their own.
 pub(super) fn error(stop: Stop) -> Error {
     match stop {
         Stop::Fail(error) => error,

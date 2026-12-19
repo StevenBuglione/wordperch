@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:js_interop';
+
 import '../api.dart';
 import 'device.dart';
 
 @JS('wordperchAlerts')
 external _Alerts? get _web;
+
 extension type _Alerts(JSObject _) implements JSObject {
   external bool get supported;
   external String get form;

@@ -1,6 +1,8 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/spending.dart';
 import '../components.dart';
 import 'sign_in.dart';
@@ -18,9 +20,7 @@ Future<void> promptForKey(
         !terms.given) {
       await showPanel<void>(context, ConsentPanel(spending, terms));
     }
-  } catch (_) {
-    /* The settings row keeps a retry available. */
-  }
+  } catch (_) {}
 }
 
 class ConsentRow extends StatefulWidget {

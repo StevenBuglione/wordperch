@@ -1,7 +1,3 @@
-//! The browsing calls the library contract makes besides the catalogue (`series`, `writers`, `collections`,
-//! `search`, `metadata` and `readerProgress`): newest series with a filter, writers, collections, search, a series'
-//! metadata and the reader's place in one book, each with the contract's failure mapping.
-
 use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
 use wordperch_library_protocol::{LibraryCollection, Person, ProgressLocator, SeriesMetadata, SeriesRef};
@@ -10,7 +6,6 @@ use crate::catalog::{Metadata, Obj, Pagination, ReaderProgress, id};
 use crate::setup::book_title;
 use crate::{Failure, Kavita, reply, reply_with_header};
 
-/// One of Kavita's series filters (`KavitaFilter`): field 17 is Writers and field 7 is collection tags.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Filter {
     Writer(i32),
@@ -26,12 +21,10 @@ impl Filter {
     }
 }
 
-/// A page of series, newest first (`KavitaPage`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SeriesPage {
     pub rows: Vec<SeriesRef>,
     pub more: bool,
-    /// Kavita's count of every series the filter matches, when its `Pagination` header gives one.
     pub total: Option<i32>,
 }
 
@@ -82,10 +75,6 @@ fn reference(id: i32, library: i32, name: &str) -> SeriesRef {
 }
 
 impl Kavita {
-    /// One page of series, newest first, as the library's "Recently added", narrowed by `filter` (`Kavita.series`).
-    ///
-    /// # Errors
-    /// The library contract's code for what went wrong.
     pub async fn newest_series(
         &self,
         key: &str,
@@ -135,10 +124,6 @@ impl Kavita {
         })
     }
 
-    /// The writers in the libraries the account may read (`Metadata/people-by-role`, role 3).
-    ///
-    /// # Errors
-    /// The library contract's code for what went wrong.
     pub async fn writers(&self, key: &str) -> Result<Vec<Person>, Failure> {
         let people: Vec<Obj<People>> = reply(
             self.http
@@ -157,10 +142,6 @@ impl Kavita {
             .collect())
     }
 
-    /// The collections the account can see: its own and those its server promotes (`Collection`).
-    ///
-    /// # Errors
-    /// The library contract's code for what went wrong.
     pub async fn collections(&self, key: &str) -> Result<Vec<LibraryCollection>, Failure> {
         let listed: Vec<Obj<Collection>> = reply(
             self.http
@@ -180,10 +161,6 @@ impl Kavita {
             .collect())
     }
 
-    /// Series whose text matches `query` (`Search/search`, without chapters and files).
-    ///
-    /// # Errors
-    /// The library contract's code for what went wrong.
     pub async fn search(&self, key: &str, query: &str) -> Result<Vec<SeriesRef>, Failure> {
         let mut url =
             reqwest::Url::parse(&self.endpoint("Search/search")).map_err(|_| Failure("upstream_unavailable"))?;
@@ -198,11 +175,6 @@ impl Kavita {
             .collect())
     }
 
-    /// A series' descriptive metadata (`Kavita.metadata` with `KavitaLibraryProvider.seriesMetadata`): genres by title
-    /// else name, writers by name else title, and a year or count only when above zero.
-    ///
-    /// # Errors
-    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
     pub async fn metadata(&self, key: &str, series: &str) -> Result<SeriesMetadata, Failure> {
         let series = id(series)?;
         let Obj(m): Obj<Metadata> = reply(
@@ -222,13 +194,6 @@ impl Kavita {
         })
     }
 
-    /// Where Kavita's own reader has the account in `book` (`KavitaLibraryProvider.progress`): `None` when it never
-    /// opened the book, is on its first page, or Kavita names another book. Unlike [`Kavita::reader_progress`], a
-    /// failure reaches the caller, as the contract's `readerProgress` lets it: only a malformed reply or a 404 count as
-    /// no place.
-    ///
-    /// # Errors
-    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
     pub async fn progress(&self, key: &str, book: &str) -> Result<Option<ProgressLocator>, Failure> {
         let chapter = id(book)?;
         let sent = self

@@ -1,6 +1,3 @@
-//! The plugin kit's `tools/plugin-kit/plugin.schema.json` (#269, slice 9) says what the host checks in a manifest, so
-//! an author can validate against either: its patterns, permissions, event kinds, setting types, required fields and
-//! API version are the host's (`manifest`). The SDK's own test (`plugins/sdk/cli/tests/schema.rs`) checks its fields.
 #![allow(clippy::expect_used)]
 
 use serde_json::{Value, json};
@@ -14,7 +11,6 @@ fn schema() -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).expect("the schema")).expect("JSON")
 }
 
-/// A schema pattern without the anchors JSON Schema needs and the host adds itself.
 fn pattern(property: &Value) -> &str {
     let text = property["pattern"].as_str().expect("a pattern");
     text.strip_prefix('^')
@@ -57,7 +53,6 @@ fn the_patterns_are_the_hosts() {
         assert!(manifest::known_permission(permission), "{permission}");
     }
 
-    // Every setting type the schema names is one the host reads, and no other.
     let types = texts(&setting["type"]["enum"]);
     assert_eq!(types.len(), 3);
     for kind in types {
@@ -73,7 +68,6 @@ fn the_api_and_the_fields_are_the_hosts() {
     assert_eq!(properties["api"]["const"], json!(API_MAJOR));
     assert!(!properties.contains_key("main"), "a WebAssembly plugin names no class");
 
-    // The required fields are exactly those the host can't read a manifest without.
     let required = texts(&schema["required"]);
     let full = json!({
         "id": "anki-export", "name": "Anki export", "version": "1.0.0", "api": 2, "apiMinor": 0,

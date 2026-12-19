@@ -1,8 +1,3 @@
-//! The AI accounts readers may connect on this server: the operator's list in `WORDPERCH_AI_PROVIDERS`, then, when that
-//! doesn't list OpenRouter, readers' OpenCode as the owner turned it on in Admin. None are on by default. Each entry
-//! holds core's side of the provider's reader accounts ([`ReaderProviders`]), so sign-ins, handoffs and the one task
-//! per reader hold across every route that reaches it.
-
 use std::sync::{Arc, Mutex, PoisonError};
 
 use wordperch_accounts::vault::{self, Slot};
@@ -19,37 +14,26 @@ use super::routes::{self, AccountRoute};
 use super::{Failure, Identity, Problem};
 use crate::settings::{self, ReaderOpenCode};
 
-/// Why a reader who doesn't operate the server can't connect ChatGPT through Codex yet (#170).
 pub const CODEX_NOT_FOR_YOU: &str = "Not available for your account yet. Only the person who runs this server can use \
      their ChatGPT plan here until OpenAI says how other people's accounts may run on a shared server.";
-/// What a reader's OpenRouter key through OpenCode costs, while Free models only is on by default.
 pub const OPENCODE_COST: &str = "With Free models only on, OpenCode uses free models and your key pays nothing. \
      Turned off, a paid model may answer from your own OpenRouter credits, within the limits you set.";
-/// What a reader's OpenRouter key through OpenCode sends.
 pub const OPENCODE_DATA: &str = "OpenCode on your server sends the passage you choose and your question to \
      OpenRouter and the model's provider. Free models may keep and use what you send to improve their service.";
-/// Free models are busy: a rate limit, or no free endpoint up. Nothing ran.
 pub const FREE_BUSY: &str = "openrouter_free_busy";
-/// The reader hasn't accepted free models' terms, or withdrew it.
 pub const FREE_TERMS_REQUIRED: &str = "openrouter_free_consent_required";
 
-/// Why a reader can't connect a listed provider, or `None` when they can.
 pub type NotForFn = Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>;
 
-/// One provider a reader may connect.
 #[derive(Clone)]
 pub struct Entry {
     pub id: &'static str,
     pub label: &'static str,
-    /// Where the reader signs in.
     pub domain: &'static str,
     pub connections: Arc<ReaderProviders>,
-    /// `device_code`, `paste_code` or `api_key`.
     pub method: &'static str,
-    /// Where the vault keeps this reader's token or key, when it keeps one.
     pub slot: Option<Slot>,
     pub not_for: NotForFn,
-    /// The harness that runs this account's requests, such as `opencode`.
     pub harness: Option<&'static str>,
     pub cost: Option<&'static str>,
     pub data_handling: Option<&'static str>,
@@ -61,13 +45,11 @@ impl std::fmt::Debug for Entry {
     }
 }
 
-/// What the providers are built from: the store, the vault's key, the agent host and OpenRouter's API.
 #[derive(Clone)]
 pub struct Wiring {
     pub store: Arc<Store>,
     pub aead: AeadFn,
     pub hosting: Hosting,
-    /// OpenRouter's API root (`WORDPERCH_OPENROUTER_BASE` in tests).
     pub openrouter_api: String,
     pub relay: ImageFn,
 }
@@ -78,8 +60,6 @@ impl std::fmt::Debug for Wiring {
     }
 }
 
-/// Whether readers may use `id` now: Claude by the owner's switch, Codex while an operator is named, the others as
-/// listed.
 pub fn allowed(db: &rusqlite::Connection, id: &str) -> wordperch_accounts::Result<bool> {
     Ok(match id {
         "claude" => settings::value(db, "ai.claude_readers")?.as_deref() == Some("true"),
@@ -88,22 +68,16 @@ pub fn allowed(db: &rusqlite::Connection, id: &str) -> wordperch_accounts::Resul
     })
 }
 
-/// The entries the environment lists, in its order. A provider whose settings are wrong stays off with its reason,
-/// and the others still run.
 pub fn from_environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Vec<Entry> {
     environment(env, wiring).entries
 }
 
-/// What the environment lists: its entries, the Codex provider when it lists Codex, and the free model of the
-/// operator's own OpenRouter route.
 struct Listed {
     entries: Vec<Entry>,
     codex: Option<CodexProvider>,
     open_router: Option<String>,
 }
 
-/// [`from_environment`], with the Codex provider its entry runs when the environment lists Codex: the operator's voice
-/// uses the same one, so the plan and the voice share each reader's single step.
 fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed {
     let named: Vec<String> = env("WORDPERCH_AI_PROVIDERS")
         .unwrap_or_default()
@@ -154,14 +128,12 @@ fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed 
     }
 }
 
-/// Why the `openai` provider may be listed but can't serve a reader yet.
 pub const OPENAI_WAITING: &str = "OpenAI API keys run only once their route qualifies (#170).";
 
 fn off(provider: &str, reason: &str) {
     tracing::warn!(provider, reason, "AI stays off for this provider");
 }
 
-/// Readers' Claude plans (#175): paste-code sign-in, run in the agent runtime.
 pub fn claude(wiring: &Wiring) -> Entry {
     let provider = ClaudeProvider::new(wiring.hosting.clone(), super::claude::Times::default());
     entry(
@@ -173,12 +145,10 @@ pub fn claude(wiring: &Wiring) -> Entry {
     )
 }
 
-/// The operator's own ChatGPT plan through Codex (#170), for the reader the owner's switch names.
 pub fn codex(wiring: &Wiring) -> Entry {
     codex_entry(wiring).0
 }
 
-/// [`codex`], with the provider it runs.
 fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
     let vault = Vault::new(Arc::clone(&wiring.store), Arc::clone(&wiring.aead));
     let provider = CodexProvider::new(wiring.hosting.clone(), vault, None, super::codex::Times::default());
@@ -221,7 +191,6 @@ fn entry(
     }
 }
 
-/// The owner's choice in Admin → AI, when the environment doesn't list OpenRouter (`fromSettings`).
 pub fn from_settings(open_code: &ReaderOpenCode, wiring: &Wiring) -> Vec<Entry> {
     if open_code.on {
         vec![readers_open_code(wiring, None)]
@@ -230,8 +199,6 @@ pub fn from_settings(open_code: &ReaderOpenCode, wiring: &Wiring) -> Vec<Entry> 
     }
 }
 
-/// Readers' OpenRouter keys through OpenCode (#157, #207). `named` is the operator's own route from the
-/// environment, which fixes the free model; otherwise the owner's choice is read on every request.
 pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry {
     let keys: Arc<dyn router::ReaderKeys> =
         Arc::new(VaultKeys::new(Arc::clone(&wiring.store), Arc::clone(&wiring.aead)));
@@ -284,7 +251,6 @@ pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry 
     }
 }
 
-/// Why a reader's key can't run a task through OpenCode now.
 fn refusal(owner: &ReaderOpenCode, preferences: &crate::preferences::Preferences) -> Option<&'static str> {
     if !preferences.open_router_free_only {
         None
@@ -297,7 +263,6 @@ fn refusal(owner: &ReaderOpenCode, preferences: &crate::preferences::Preferences
     }
 }
 
-/// The free model a reader's OpenCode tasks run on, when they asked for free models only.
 fn free_model_for(owner: &ReaderOpenCode, preferences: &crate::preferences::Preferences) -> Option<String> {
     if !preferences.open_router_free_only {
         return None;
@@ -309,7 +274,6 @@ fn free_model_for(owner: &ReaderOpenCode, preferences: &crate::preferences::Pref
         .or_else(|| Some(owner.free_model.clone()).filter(|m| settings::is_free_model(m)))
 }
 
-/// Each reader's OpenRouter route, from their own settings and the owner's.
 #[derive(Clone)]
 struct Routes {
     keys: Arc<dyn router::ReaderKeys>,
@@ -344,7 +308,6 @@ impl Routes {
         OpenRouter::new(Arc::clone(&self.keys), route, &self.api, free_only)
     }
 
-    /// A free model: the operator's own on its named endpoint and ceiling, any other on its first free endpoint.
     fn free(&self, model: &str) -> Result<OpenRouter, Failure> {
         let route = match &self.named {
             Some(named) if named.model == model => {
@@ -367,7 +330,6 @@ impl Routes {
         self.router(route, true)
     }
 
-    /// A paid model, zero-retention only, within the operator's ceiling if one is named.
     fn zero_retention(&self, model: &str) -> Result<OpenRouter, Failure> {
         let ceiling = self
             .named
@@ -378,8 +340,6 @@ impl Routes {
             .map_err(|why| Failure::with(Problem::Unsupported, why))
     }
 
-    /// `ReaderRoute` for one answer: a picked free model on its free endpoint, a picked paid one only once the
-    /// reader turned Free models only off, otherwise their own free model or the owner's.
     fn for_reader(&self, reader: &str, model: Option<&str>) -> Result<OpenRouter, Failure> {
         let settings = self.preferences(reader);
         let owner = self.owner();
@@ -407,15 +367,12 @@ fn free_ceiling() -> Decimal {
     Decimal::parse("0.01").unwrap_or(Decimal::ZERO)
 }
 
-/// The accounts readers may connect now: the environment's list, then the owner's, rebuilt only when the owner's choice
-/// changes (a sign-in under way on the old entries simply ends).
 pub struct Accounts {
     wiring: Wiring,
     listed: Vec<Entry>,
     lists_openrouter: bool,
     owner: Mutex<Option<(ReaderOpenCode, Vec<Entry>)>>,
     voice: Option<CodexProvider>,
-    /// The free model of the operator's own OpenRouter route, when the environment lists OpenRouter.
     named: Option<String>,
 }
 
@@ -443,13 +400,10 @@ impl Accounts {
         }
     }
 
-    /// The operator's ChatGPT voice through Codex (#170), when the environment lists Codex: the provider of its
-    /// entry, so the plan and the voice share each reader's single step.
     pub fn voice(&self) -> Option<&CodexProvider> {
         self.voice.as_ref()
     }
 
-    /// Every entry the operator or owner lists, allowed now or not.
     fn all(&self) -> wordperch_accounts::Result<Vec<Entry>> {
         let mut entries = self.listed.clone();
         if self.lists_openrouter {
@@ -467,7 +421,6 @@ impl Accounts {
         Ok(entries)
     }
 
-    /// The entries readers may use now, in order.
     pub fn entries(&self) -> wordperch_accounts::Result<Vec<Entry>> {
         let all = self.all()?;
         self.wiring.store.read(|db| {
@@ -481,8 +434,6 @@ impl Accounts {
         })
     }
 
-    /// The routes readers' tasks may run on now, in order: each allowed entry with the model it runs. Readers' OpenCode
-    /// runs the operator's free model, or the owner's as Admin last set it.
     pub fn routes(&self) -> wordperch_accounts::Result<Vec<Arc<AccountRoute>>> {
         let mut routes = Vec::new();
         for entry in self.entries()? {
@@ -506,7 +457,6 @@ impl Accounts {
         Ok(routes)
     }
 
-    /// One provider readers may use now, or `ai_provider_not_found`.
     pub fn get(&self, id: &str) -> wordperch_accounts::Result<Entry> {
         self.entries()?
             .into_iter()

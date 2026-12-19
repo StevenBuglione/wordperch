@@ -1,13 +1,3 @@
-//! Connecting the first library and replacing its source: `POST /admin/library`,
-//! `POST /admin/library/replacement/preview` and `POST /admin/library/replacement/activate`.
-//!
-//! Each route refuses in a fixed order and makes its reply private before setup starts, so every refusal after that
-//! carries the private headers twice. Kavita is asked in a fixed order too: the account behind the owner's key (and its
-//! installation, for an administrator), then its libraries and, when connecting, its newest series.
-//!
-//! Connecting a library the server doesn't serve yet, and activating a replacement, mark what Home built from the
-//! libraries stale (`rebuild`), as the libraries are opened again.
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -24,7 +14,6 @@ use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, trusted, untrusted};
 use super::support::{cookie, error, library_failure, private};
 
-/// One library setup route.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Route {
     Connect,
@@ -32,7 +21,6 @@ pub(super) enum Route {
     Activate,
 }
 
-/// `local` is the path after `/api/v2/`; every route is a `POST`.
 pub(super) fn route(local: &str) -> Option<Route> {
     match local {
         "admin/library" => Some(Route::Connect),
@@ -42,7 +30,6 @@ pub(super) fn route(local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a library setup route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -54,7 +41,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::Before, result))
 }
 
-/// `LibraryConfiguration`, read strictly.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Configuration {
@@ -63,7 +49,6 @@ struct Configuration {
     auth_key: String,
 }
 
-/// `SourceReplacementInput`, read strictly.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Replacement {
@@ -73,7 +58,6 @@ struct Replacement {
     auth_key: String,
 }
 
-/// `LibraryConfigured`.
 #[derive(Serialize)]
 struct Connected {
     version: String,
@@ -86,24 +70,20 @@ struct Activated {
     generation: i64,
 }
 
-/// A refusal made before the reply is private.
 fn refuse(status: StatusCode, code: &str) -> Stop {
     Stop::Reply(error(status, code))
 }
 
-/// A failure after the reply was made private.
 fn fail(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-/// A library failure's reply, after the reply was made private.
 fn upstream(failure: wordperch_kavita::Failure) -> Stop {
     let mut reply = library_failure(failure.0);
     private(reply.headers_mut());
     Stop::Reply(reply)
 }
 
-/// The origin's length and the key's shape, checked before setup starts (422 `invalid_library_configuration`).
 fn checked(input: &Configuration) -> Result<String, Stop> {
     let key = utf16::trim(&input.auth_key);
     if utf16::utf16_len(&input.origin) > 768 || !wordperch_kavita::is_key(key) {
@@ -115,7 +95,6 @@ fn checked(input: &Configuration) -> Result<String, Stop> {
     Ok(key.to_owned())
 }
 
-/// The owner's source check for a browser: a trusted origin, then the owner's session, whose token is returned.
 async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -126,17 +105,14 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
         .to_owned())
 }
 
-/// The library's address, checked as every Kavita origin is (`source::origin`).
 fn parsed(api: &Api, origin: &str) -> Result<String, Stop> {
     source::origin(origin, api.config.identity.allow_http).ok_or(fail("invalid_kavita_origin"))
 }
 
-/// A client for `base`, trusting only the installation's CA bundle for HTTPS (`LibrarySetup.trust`).
 fn client(api: &Api, base: &str) -> Result<Kavita, Stop> {
     Kavita::new(base, api.config.kavita_ca.as_deref()).map_err(|_| fail("invalid_kavita_ca"))
 }
 
-/// `LibrarySetup.encryptionKey`: the installation key must load, each time it is needed.
 fn key_loads(api: &Api) -> Result<(), Stop> {
     let loads = api
         .config
@@ -150,7 +126,6 @@ fn key_loads(api: &Api) -> Result<(), Stop> {
     }
 }
 
-/// `administratorInstallation`: the key must be an administrator's, whose installation is known.
 async fn administrator(kavita: &Kavita, key: &str) -> Result<(String, String), Stop> {
     let installation = kavita.installation(key).await.map_err(upstream)?;
     if !installation.administrator {
@@ -162,13 +137,10 @@ async fn administrator(kavita: &Kavita, key: &str) -> Result<(String, String), S
     Ok((id, installation.version))
 }
 
-/// After the libraries change: Home builds from the database's list again.
 fn rebuild(api: &Api) {
     api.home.libraries_changed();
 }
 
-/// `POST /admin/library`: checks the owner's key with Kavita, makes the address the first library (or records its
-/// installation), and keeps what the key could see for setup's Preview.
 async fn connect(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let origin = call.parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
     if !api.trusted(origin) {
@@ -177,7 +149,6 @@ async fn connect(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     owner(api, &call.parts).await?;
     let input: Configuration = call.json(2_048, "invalid_library_configuration").await?;
     let key = checked(&input)?;
-    // Whether a library is served decides whether Home must build again; asked before anything changes.
     let served = api.serves_library().await;
     let _setup = api.library_setup.lock().await;
     let base = parsed(api, &input.origin)?;
@@ -211,8 +182,6 @@ async fn connect(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     }))
 }
 
-/// `POST /admin/library/replacement/preview`: checks an administrator's key at the new address and keeps a review
-/// of the replacement for ten minutes.
 async fn preview(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let token = source_owner(api, &call.parts).await?;
     let input: Configuration = call.json(2_048, "invalid_library_configuration").await?;
@@ -236,7 +205,6 @@ async fn preview(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&preview))
 }
 
-/// A lower-case UUID.
 fn uuid_shaped(id: &str) -> bool {
     id.len() == 36
         && id.bytes().enumerate().all(|(i, b)| {
@@ -248,8 +216,6 @@ fn uuid_shaped(id: &str) -> bool {
         })
 }
 
-/// `POST /admin/library/replacement/activate`: checks the reviewed installation is still the one at its address,
-/// then replaces the source and signs everyone out of the old one.
 async fn activate(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let token = source_owner(api, &call.parts).await?;
     let input: Replacement = call.json(2_048, "invalid_library_configuration").await?;

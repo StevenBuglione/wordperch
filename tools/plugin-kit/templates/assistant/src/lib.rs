@@ -1,9 +1,3 @@
-//! __label__, a WordPerch reading assistant plugin, made by `tools/plugin-kit/new assistant __name__`. Read
-//! `AGENTS.md` beside this crate first.
-//!
-//! - [`assistant`]: the reading assistant `__name__`, which writes study questions and chapter summaries about one
-//!   passage on a [`assistant::Model`], quoting the passage word for word.
-//! - [`views`]: a page in Settings → Plugins with each reader's own study choices, kept in reader storage.
 
 mod assistant;
 mod views;
@@ -17,7 +11,6 @@ use wordperch_plugin::{
 struct __Name__;
 
 impl __Name__ {
-    /// The assistant on its model. Replace [`StandInModel`] with a client for the real model.
     fn assistant(&self, id: &str) -> Result<Assistant<StandInModel>, String> {
         if id == assistant::ID {
             Ok(Assistant::new(StandInModel))
@@ -29,7 +22,6 @@ impl __Name__ {
 
 impl Plugin for __Name__ {
     fn start(&self) -> Result<Contributions, String> {
-        // Destination::Local: passages stay on the owner's server. Say Remote if the model runs anywhere else.
         Ok(Contributions::default()
             .reading_assistant(assistant::ID, &StandInModel.name(), Destination::Local)
             .view(
@@ -72,7 +64,6 @@ mod tests {
 
     const MANIFEST: &str = include_str!("../plugin.json");
 
-    /// The server's own call path: it starts the plugin, checks what it contributes against the manifest, then asks.
     #[test]
     fn the_server_gets_a_question_that_quotes_the_passage() {
         let host = TestHost::<__Name__>::new(MANIFEST);
@@ -89,7 +80,6 @@ mod tests {
         assert!(host.study_question("another-assistant", passage).is_err());
     }
 
-    /// The manifest passes the server's rules and asks for what the assistant and its views use.
     #[test]
     fn the_manifest_passes_the_kits_check() {
         let (manifest, report) = manifest::check(MANIFEST);

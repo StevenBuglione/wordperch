@@ -1,11 +1,11 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../kit.dart';
 import 'components.dart';
 
-/// Account panels share one loading and mutation policy. A failed write leaves
-/// the displayed snapshot intact. A retry is always an explicit action.
 class AccountPanel<T> extends StatefulWidget {
   const AccountPanel(this.title, this.fetch, this.content, {super.key});
   final String title;
@@ -63,7 +63,6 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
           children: [
             SizedBox(
               height: 4,
-              // Stop animating behind a confirmation or one-time secret.
               child: saving && ModalRoute.isCurrentOf(context) != false
                   ? const LinearProgressIndicator()
                   : null,

@@ -1,7 +1,3 @@
-//! The patterns the assistant's rule-based turns read a query with: a reading
-//! pace, a chapter number, a choice by number, and the words a grounded lookup searches for. Each is Java's `find`,
-//! case-insensitive in ASCII only, with its backtracking.
-
 use super::text::{ascii_ci_at, boundary, skip_spaces};
 
 fn digits(text: &[u16], at: usize, most: usize) -> usize {
@@ -13,7 +9,6 @@ fn digits(text: &[u16], at: usize, most: usize) -> usize {
     })
 }
 
-/// `\d{least,most}\b` at `at`, greedy: the digits' end.
 fn number_at(text: &[u16], at: usize, least: usize, most: usize) -> Option<usize> {
     (least..=digits(text, at, most))
         .rev()
@@ -25,7 +20,6 @@ fn value(text: &[u16], from: usize, to: usize) -> Option<i32> {
     String::from_utf16(&text[from..to]).ok()?.parse().ok()
 }
 
-/// `(?:(?:set\s+pace|pace|wpm)\s*(?:to)?\s*(\d{2,4})|(\d{2,4})\s*wpm)\b` at `i`: the number's span.
 fn pace_at(text: &[u16], i: usize) -> Option<(usize, usize)> {
     let keyword = if ascii_ci_at(text, i, "set") {
         let spaced = skip_spaces(text, i + 3);
@@ -55,7 +49,6 @@ fn pace_at(text: &[u16], i: usize) -> Option<(usize, usize)> {
     })
 }
 
-/// The pace a query asks for, within 60 to 2400 words a minute.
 pub fn pace(query: &[u16]) -> Option<i32> {
     let (from, to) = (0..=query.len())
         .filter(|&i| boundary(query, i))
@@ -63,7 +56,6 @@ pub fn pace(query: &[u16]) -> Option<i32> {
     Some(value(query, from, to)?.clamp(60, 2400))
 }
 
-/// `(?i)\bchapter\s+(\d{1,3})\b`.
 pub fn chapter(query: &[u16]) -> Option<i32> {
     (0..=query.len())
         .filter(|&i| boundary(query, i) && ascii_ci_at(query, i, "chapter"))
@@ -88,7 +80,6 @@ const ORDINALS: [(&str, i32); 9] = [
     ("three", 3),
 ];
 
-/// `(first|1st|one|second|2nd|two|third|3rd|three|[1-9])\b` at `at`.
 fn ordinal_at(text: &[u16], at: usize) -> Option<i32> {
     for (word, n) in ORDINALS {
         if ascii_ci_at(text, at, word) && boundary(text, at + word.len()) {
@@ -99,7 +90,6 @@ fn ordinal_at(text: &[u16], at: usize) -> Option<i32> {
     ((0x31..=0x39).contains(&digit) && boundary(text, at + 1)).then(|| i32::from(digit) - 0x30)
 }
 
-/// `(?i)\b(?:the\s+)?(first|…|[1-9])\b`: the option a reader picks by number.
 pub fn ordinal(query: &[u16]) -> Option<i32> {
     (0..=query.len()).filter(|&i| boundary(query, i)).find_map(|i| {
         if ascii_ci_at(query, i, "the") {
@@ -114,8 +104,6 @@ pub fn ordinal(query: &[u16]) -> Option<i32> {
     })
 }
 
-/// A unit equal to an ASCII character ignoring case: its two cases, and the characters
-/// whose upper case is one of them (`ı`, `ſ`) or whose lower case is (`İ`, the Kelvin sign).
 fn same_letter(unit: u16, ascii: u8) -> bool {
     let lower = ascii.to_ascii_lowercase();
     unit == u16::from(lower)
@@ -133,17 +121,14 @@ fn same_at(text: &[u16], at: usize, word: &str) -> bool {
         .is_some_and(|here| here.iter().zip(word.bytes()).all(|(&u, b)| same_letter(u, b)))
 }
 
-/// `contains(word, ignoreCase = true)` for an ASCII `word`.
 pub fn contains_ignoring_case(text: &[u16], word: &str) -> bool {
     (0..=text.len()).any(|at| same_at(text, at, word))
 }
 
-/// `equals(word, ignoreCase = true)` for an ASCII `word`.
 pub fn equals_ignoring_case(text: &[u16], word: &str) -> bool {
     text.len() == word.len() && same_at(text, 0, word)
 }
 
-/// Whether a reply to a pending choice cancels it: "cancel", or "never mind" anywhere.
 pub fn cancels(query: &[u16]) -> bool {
     equals_ignoring_case(query, "cancel") || contains_ignoring_case(query, "never mind")
 }
@@ -153,7 +138,6 @@ const LOOKUP_STOPWORDS: &[&str] = &[
     "from", "with", "that", "this", "chapter", "tell",
 ];
 
-/// The words a grounded lookup searches for: `[A-Za-z0-9]{3,}` in the lower-cased query, without the commonest.
 pub fn lookup_terms(query: &str) -> Vec<String> {
     let lowered = query.to_lowercase();
     let mut terms: Vec<String> = Vec::new();

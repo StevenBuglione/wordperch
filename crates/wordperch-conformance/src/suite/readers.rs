@@ -1,8 +1,3 @@
-//! The owner's readers: Admin's overview, the readers list, a reader's permissions page and the owner's changes to
-//! it, the email a reader signs in with at the provider, and unlinking their provider account. Every refusal is
-//! asked in the order the server checks: the `Origin` (or the owner's key), the owner, the reader's ID, the body,
-//! then whether the reader is known. The scenarios leave the reader as they found them, with everything allowed.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -11,7 +6,6 @@ use super::{Context, Scenario, coded, refused, text};
 use crate::client::{As, Payload, Reply};
 
 const OVERVIEW: &str = "/api/v2/admin/overview";
-/// A well-formed reader ID no install has.
 const UNKNOWN: &str = "5ef05d00-0000-4000-8000-000000000000";
 const ELSEWHERE: (&str, &str) = ("Origin", "https://elsewhere.example");
 
@@ -32,8 +26,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// Admin's overview while a plugin waits for the owner's approval (`suite::plugins`): it counts the plugins the server
-/// runs, that one among those waiting.
 pub(super) fn counts_waiting_plugin(cx: &Context<'_>) -> anyhow::Result<()> {
     let cookie = cx.owner_cookie();
     let page = cx.client.get(As::Cookie(&cookie), OVERVIEW)?.expect(200)?;
@@ -72,7 +64,6 @@ fn overview(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A request to one of a reader's pages, as the owner unless `who` says otherwise.
 fn send(cx: &Context<'_>, method: Method, who: As<'_>, path: &str, body: Option<&Value>) -> anyhow::Result<Reply> {
     cx.client.send(method, who, path, body, &[])
 }
@@ -149,7 +140,6 @@ fn permissions(cx: &Context<'_>) -> anyhow::Result<()> {
             && body["permissions"]["dailyRequests"] == 5,
         "the owner's choice: {body}"
     );
-    // Back to the groups: the limits stay, the rest is allowed while no group is mapped.
     refused(
         &send(cx, Method::DELETE, cx.reader(), &page, None)?,
         403,
@@ -222,7 +212,6 @@ fn sign_in_email(cx: &Context<'_>) -> anyhow::Result<()> {
     let email = set.json()?["signInEmail"].clone();
     ensure!(email.is_string(), "no email kept: {}", set.json()?);
 
-    // Another reader can't have the same email.
     if let Some(other) = cx.state.get("other") {
         let other = text(
             cx.client.get(As::Cookie(&other), "/api/v2/me")?.expect(200)?.json()?,
@@ -233,7 +222,6 @@ fn sign_in_email(cx: &Context<'_>) -> anyhow::Result<()> {
         refused(&taken, 409, "email_in_use")?;
     }
 
-    // Unlinking a reader with no provider account changes nothing, and is refused like the rest.
     let unlink = format!("/api/v2/admin/readers/{reader}/sign-in/oidc");
     refused(
         &cx.client.send(Method::DELETE, owner, &unlink, None, &[ELSEWHERE])?,
@@ -259,7 +247,6 @@ fn sign_in_email(cx: &Context<'_>) -> anyhow::Result<()> {
     let unlinked = send(cx, Method::DELETE, owner, &unlink, None)?.expect(200)?;
     ensure!(unlinked.json()?["oidcLinked"] == false, "{}", unlinked.json()?);
 
-    // A blank email clears it, as does none at all.
     let blank = send(cx, Method::PUT, owner, &page, Some(&json!({"email": "   "})))?.expect(200)?;
     ensure!(blank.json()?["signInEmail"].is_null(), "{}", blank.json()?);
     send(cx, Method::PUT, owner, &page, Some(&named))?.expect(200)?;

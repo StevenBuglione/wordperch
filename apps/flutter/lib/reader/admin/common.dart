@@ -1,6 +1,9 @@
 import '../i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../kit.dart';
 import '../components.dart';
@@ -11,9 +14,10 @@ export '../components.dart';
 
 String dateAt(int? s) => s == null
     ? '—'
-    : DateTime.fromMillisecondsSinceEpoch(
-        s * 1000,
-      ).toLocal().toString().substring(0, 16);
+    : DateTime.fromMillisecondsSinceEpoch(s * 1000)
+          .toLocal()
+          .toString()
+          .substring(0, 16);
 String listText(Object? value) => (value as List? ?? []).join(', ');
 List<String> splitWords(String input) => input
     .split(RegExp(r'[,\n]'))
@@ -82,8 +86,6 @@ Future<bool> confirm(
     ) ??
     false;
 
-/// Keep loaded controls in place on a refresh. Never replay failed writes,
-/// even if the mutation succeeded and only the following reload failed.
 class OwnerSection extends StatefulWidget {
   const OwnerSection(
     this.api,

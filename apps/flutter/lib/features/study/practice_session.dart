@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../../app/destination.dart';
 
 typedef Challenge = ({
@@ -216,7 +217,6 @@ class QuizSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Only a direct review link seeds a completed example.
   void sample(Destination page) {
     reset();
     if ({

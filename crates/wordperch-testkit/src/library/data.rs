@@ -1,16 +1,8 @@
-//! The synthetic library every provider is tested against, with its fixed IDs. A provider's
-//! test serves exactly this: the in-memory provider reads it directly, and a stand-in upstream (such as
-//! [`super::FakeKavita`]) translates it into that library's own API. All names and text are invented.
-
 use sha2::{Digest, Sha256};
 
-/// How a provider under test spells the library's IDs (`ContractIds`). Kavita's are numbers; a folder library's are
-/// names. The contract runs with both (#90).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContractIds {
-    /// "10", as Kavita names things.
     Numbers,
-    /// "item-α10": never a number, and not ASCII.
     Text,
 }
 
@@ -27,7 +19,6 @@ impl ContractIds {
         format!("{}{n}", self.prefix())
     }
 
-    /// The number `id` spells, when it spells one exactly as [`ContractIds::of`] would.
     #[must_use]
     pub fn parse(self, id: &str) -> Option<i32> {
         let n: i32 = id.strip_prefix(self.prefix())?.parse().ok()?;
@@ -35,7 +26,6 @@ impl ContractIds {
     }
 }
 
-/// An account on the library.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
     pub id: i32,
@@ -46,7 +36,6 @@ pub struct Account {
     pub can_download: bool,
     pub sections: &'static [i32],
     pub age_limit: Option<i32>,
-    /// The username and password `secret` can be exchanged for, if any.
     pub password: Option<(&'static str, &'static str)>,
 }
 
@@ -75,14 +64,12 @@ pub struct Book {
 }
 
 impl Book {
-    /// The SHA-256 of [`Book::content`], lowercase hex.
     #[must_use]
     pub fn sha256(&self) -> String {
         hex(&Sha256::digest(&self.content))
     }
 }
 
-/// Lowercase hex, as SHA-256 receipts are written.
 #[must_use]
 pub fn hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
@@ -134,7 +121,6 @@ pub struct Progress {
 
 pub const INSTALL_ID: &str = "contract-library-1";
 pub const VERSION: &str = "0.9.1.4";
-/// A credential no account has.
 pub const UNKNOWN_SECRET: &str = "nobody-key-000000000000000000000000";
 
 pub const SECTIONS: [Section; 2] = [Section { id: 1, name: "Fiction" }, Section { id: 2, name: "Archive" }];
@@ -161,7 +147,6 @@ pub const READER: Account = Account {
     age_limit: None,
     password: None,
 };
-/// Sees no series rated above 9, and may not download.
 pub const RESTRICTED: Account = Account {
     id: 3,
     name: "kit",
@@ -191,7 +176,6 @@ pub const COLLECTIONS: [Collection; 1] = [Collection {
     series: &[10],
 }];
 
-/// The reader is on book 101's second page (counting from 0), at its fourth paragraph.
 pub const PROGRESS: [Progress; 1] = [Progress {
     account: 2,
     book: 101,
@@ -200,7 +184,6 @@ pub const PROGRESS: [Progress; 1] = [Progress {
     updated: "2026-05-01T08:00:00Z",
 }];
 
-/// The owner's reading list "Summer", with book 101 of series 10.
 #[must_use]
 pub fn reading_lists() -> Vec<ReadingList> {
     vec![ReadingList {
@@ -211,7 +194,6 @@ pub fn reading_lists() -> Vec<ReadingList> {
     }]
 }
 
-/// The three series, built once per call; their books and covers are the same bytes every time.
 #[must_use]
 pub fn series() -> Vec<Series> {
     vec![
@@ -260,7 +242,6 @@ pub fn series() -> Vec<Series> {
     ]
 }
 
-/// The series `account` may see: its sections, under its age limit.
 #[must_use]
 pub fn visible(account: &Account) -> Vec<Series> {
     series()
@@ -271,13 +252,11 @@ pub fn visible(account: &Account) -> Vec<Series> {
         .collect()
 }
 
-/// The account a credential belongs to.
 #[must_use]
 pub fn account(secret: &str) -> Option<Account> {
     ACCOUNTS.into_iter().find(|a| a.secret == secret)
 }
 
-/// A book and its series, by the book's number.
 #[must_use]
 pub fn book_of(id: i32) -> Option<(Series, Book)> {
     series().into_iter().find_map(|s| {
@@ -299,9 +278,6 @@ fn book(id: i32, title: &'static str, number: Option<f64>) -> Book {
     }
 }
 
-/// A small valid EPUB with two chapters of synthetic text, the same bytes every run. Each chapter is one page, as
-/// Kavita counts an EPUB's pages, with a heading and 500 numbered paragraphs. Its entries are stored rather than
-/// compressed, so it is several 32 KiB transfers' worth and a provider has to stream it in parts.
 fn epub(id: i32, title: &str) -> Vec<u8> {
     let mut zip = Zip::default();
     zip.entry("mimetype", "application/epub+zip");
@@ -328,7 +304,6 @@ fn epub(id: i32, title: &str) -> Vec<u8> {
     zip.finish()
 }
 
-/// A valid 1×1 PNG with the series' ID in a text chunk, so each cover's bytes differ (fixed bytes).
 fn cover(series: i32) -> Vec<u8> {
     let mut bytes = vec![0x89, b'P', b'N', b'G', 13, 10, 26, 10];
     bytes.extend_from_slice(&[
@@ -339,7 +314,6 @@ fn cover(series: i32) -> Vec<u8> {
     bytes
 }
 
-/// A zip of stored entries, as `ZipOutputStream` writes them with `STORED` and a fixed time.
 #[derive(Default)]
 struct Zip {
     out: Vec<u8>,
@@ -347,7 +321,6 @@ struct Zip {
     count: u16,
 }
 
-/// 2026-01-01 00:00 local time in DOS form (the exact stamp doesn't matter here).
 const DOS_TIME: u16 = 0;
 const DOS_DATE: u16 = ((2026 - 1980) << 9) | (1 << 5) | 1;
 
@@ -399,7 +372,6 @@ impl Zip {
     }
 }
 
-/// CRC-32 (IEEE), as zip uses it.
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = !0u32;
     for &byte in data {

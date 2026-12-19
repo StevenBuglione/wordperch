@@ -1,10 +1,11 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/reading_settings.dart';
 import '../kit.dart';
 
-/// Presets shown in the Page menu are the same keys used by Display Options.
 Map<String, (String, String, Map<String, String>)> spacingChoices(
   ReadingSettings look,
   ReaderStrings w,

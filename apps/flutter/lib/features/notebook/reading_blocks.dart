@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
@@ -7,12 +8,13 @@ import '../../books.dart';
 
 import 'manuscript.dart';
 import 'paper.dart';
+
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+
 import 'editor_codec.dart';
 import 'table_view.dart';
 import 'research_view.dart';
 
-/// Only local renderers registered here can participate in a reading document.
 class ReadingBlockBuilder extends af.BlockComponentBuilder {
   ReadingBlockBuilder(this.manuscript, this.open);
   final Manuscript manuscript;

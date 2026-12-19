@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../presets.dart';
 
 double chatInset(Display d, bool answered) {
@@ -9,8 +10,6 @@ double chatInset(Display d, bool answered) {
   return d.split ? 44 : 20;
 }
 
-/// Header and composer belong to the conversation column. The composer
-/// measures its own height, including attachments and multiline replies.
 class ConversationFrame extends StatelessWidget {
   const ConversationFrame(
     this.d, {

@@ -1,6 +1,9 @@
 import '../i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../data/catalog.dart';
 import '../../data/study.dart';
@@ -91,9 +94,7 @@ class _StudySurfaceState extends State<StudySurface> {
     Json? choices;
     try {
       choices = await study.scopes();
-    } on ApiFailure {
-      /* Older server. */
-    }
+    } on ApiFailure catch (_) {}
     if (!mounted) return;
     if (choices?['upTo'] == null) {
       await change(request);
@@ -203,12 +204,9 @@ class _StudySurfaceState extends State<StudySurface> {
             : switch (e is ApiFailure ? e.code : '') {
                 'intelligence_confirmation_required' =>
                   'This model needs approval before it can use your passages.',
-                'intelligence_conflict' =>
-                  'Your reading or model settings changed. Start again to use the latest version.',
-                'study_unchecked' =>
-                  'This answer didn’t pass WordPerch’s checks, so it isn’t shown.',
-                'provider_grant_required' =>
-                  'You no longer have access to this model. You can still review the original passages.',
+                'intelligence_conflict' => 'Your reading or model settings changed. Start again to use the latest version.',
+                'study_unchecked' => 'This answer didn’t pass WordPerch’s checks, so it isn’t shown.',
+                'provider_grant_required' => 'You no longer have access to this model. You can still review the original passages.',
                 _ => humanError(e),
               };
       });

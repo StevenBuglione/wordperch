@@ -4,8 +4,6 @@ import java.math.BigDecimal
 import java.time.Instant
 import kotlinx.serialization.json.*
 
-/** Suggested limits are editable in the provider's browser. Accept only a confirmed,
- * non-resetting personal key at the selected ceiling. Recheck before each use. */
 internal class OpenRouter(
     private val vault: Vault, private val http: Transport,
     private val now: () -> Long = { Instant.now().epochSecond },
@@ -16,7 +14,6 @@ internal class OpenRouter(
 
     fun connect(account: Account, login: BrowserLogin, limitCents: Long): Balance = checked(Problem.STORAGE) {
         require(account.route == Route.OPENROUTER)
-        // A real key may have been created even if the browser never returns.
         val reserved = vault.beginExchange(account, null)
         if (!account.personal) vault.exclusive { check(vault.connection(account) == null) }
         val auth = login.openRouter(limitCents)
@@ -91,7 +88,6 @@ internal class OpenRouter(
         }
     }
 
-    /** Local erase only. The reader retains exclusive control of provider-side key removal. */
     fun disconnect(account: Account) = checked(Problem.STORAGE) {
         require(account.route == Route.OPENROUTER)
         vault.exclusive {

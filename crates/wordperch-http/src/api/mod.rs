@@ -1,14 +1,3 @@
-//! The `/api/v2` routes, OPDS and `/mcp`.
-//!
-//! [`Api::serve`] takes a request when it matches a route by method and path. A script's API key in
-//! `Authorization` is checked, refused and logged first, before any route
-//! ([`script_keys`]); a key the route allows goes on with the request, and any other `Authorization` is left alone
-//! for the route: OPDS under `{base}/opds` ([`opds`]) reads a reading-app password from a `Basic` one, and
-//! `{base}/mcp` ([`mcp`]) an agent or chat-turn token from a `Bearer` one. A request no route takes goes to
-//! [`Api::fallback`], which answers a request no handled route takes. Every route of the route tree has a handler
-//! here, and a handler answers every request it takes (`fallback::tests`).
-
-// A request given back unanswered is moved once, so its size in `Err` costs nothing worth boxing.
 #![allow(clippy::result_large_err)]
 
 mod account;
@@ -78,79 +67,46 @@ use axum::http::Method;
 use axum::response::Response;
 use wordperch_store::Store;
 
-/// What the account routes need from the installation.
 #[derive(Debug)]
 pub struct ApiConfig {
-    /// `WORDPERCH_STATE_DIR`: the database lives here.
     pub state: PathBuf,
-    /// `WORDPERCH_ASSETS_DIR`: the sign-in wall's covers live under `showcase/` here.
     pub assets: PathBuf,
-    /// `WORDPERCH_BACKUP_DIR`, else `backups` in the state folder: where backup jobs write.
     pub backups: PathBuf,
-    /// The origins writes must come from: `http://127.0.0.1:{local}`, `http://localhost:{local}` and
-    /// `WORDPERCH_PUBLIC_ORIGIN`.
     pub origins: Vec<String>,
-    /// What the environment says about sign-in: its identity provider, if any, and the callback address.
     pub identity: wordperch_accounts::identity::Environment,
-    /// `WORDPERCH_KEY_FILE`: the installation key, read once the server serves a library.
     pub key_file: Option<PathBuf>,
-    /// `WORDPERCH_KAVITA_URL`: the first library when the database has none yet.
     pub kavita_url: Option<String>,
-    /// `WORDPERCH_KAVITA_CA_FILE`: the only CAs an `https` Kavita is trusted with.
     pub kavita_ca: Option<PathBuf>,
-    /// `WORDPERCH_ALLOW_READER_ADMISSION=true`: any Kavita account may join without an invitation.
     pub admit_readers: bool,
-    /// `WORDPERCH_CATALOG_PAGE_SIZE`, 1 to 100, else 30: how many series a page of the live listing asks Kavita for
-    /// before a reader's first sync.
     pub catalog_page_size: u32,
-    /// This start's boot ID. Reading leases (an evidence writer's, a shared session's) are
-    /// live only under the boot they were written in, so none survives a restart.
     pub boot: String,
-    /// How the server delivers push (`WORDPERCH_PUSH_*`), and how often the push round runs: every minute, or
-    /// `WORDPERCH_PUSH_ROUND_SECONDS` in tests.
     pub push: wordperch_notify::sender::Options,
     pub push_round: std::time::Duration,
-    /// What the owner decides about readers' automations (`WORDPERCH_AUTOMATION_*`).
     pub automation: wordperch_notify::automations::Options,
-    /// The AI providers the environment lists and OpenRouter's API (`WORDPERCH_AI_PROVIDERS`, M8 slice 2).
     pub ai: wordperch_intelligence::settings::AiOptions,
-    /// What the environment says about Intelligence.
     pub intelligence: Intelligence,
-    /// Where the WebAssembly plugins are (M9).
     pub plugins: Plugins,
 }
 
-/// The plugin host's folder (M9).
 #[derive(Debug, Clone, Default)]
 pub struct Plugins {
-    /// `WORDPERCH_PLUGINS_DIR`, else `plugins` in the state folder.
     pub folder: PathBuf,
 }
 
-/// Intelligence's settings (M8).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Intelligence {
-    /// `WORDPERCH_AI_PROVIDERS` names a provider: readers may have AI accounts.
     pub ai_providers: bool,
-    /// `WORDPERCH_MODEL_COMPARISON=true`: readers may compare two models' study answers.
     pub comparisons: bool,
 }
 
-/// What the server did for Intelligence before it started serving (S9).
 #[derive(Debug, Default)]
 pub struct Startup {
-    /// The AI tasks the last start left queued or running were marked failed here (`server_restarted`).
     pub ai_swept: bool,
-    /// The agent host, built once the containers the last start left were removed.
     agent_host: Option<Arc<wordperch_agents::host::AgentHost>>,
 }
 
 impl Startup {
-    /// Runs once the database is migrated and before the server listens: the library's start-up writes
-    /// ([`library_start`]), the AI task sweep, then the agent host with its container sweep (`AgentRuntime::sweep`),
-    /// which then starts the image updates and the proxies' supervision.
     pub async fn before_serving(config: &ApiConfig) -> Self {
-        // The served library's key move and ISBN fill come before anything else starts.
         library_start::before_serving(config);
         let ai_swept = ai::sweep_before_start(&config.state);
         let agent_host = agents::before_serving(&config.state).await;
@@ -158,70 +114,39 @@ impl Startup {
     }
 }
 
-/// The routes, and what they share.
 #[derive(Debug)]
 pub struct Api {
     config: ApiConfig,
     base: String,
-    /// The route tree under `base`, for a request no route here takes ([`fallback`]).
     routes: fallback::Tree,
     store: OnceLock<Arc<Store>>,
-    /// `display-pairing`: 180 requests a minute for the whole installation.
     pairing: limit::Bucket,
-    /// `reader-sign-in`: 15 Kavita sign-ins a minute for the whole installation.
     sign_in: limit::Bucket,
-    /// The active library's Kavita client, for its base URL.
     kavita: std::sync::Mutex<Option<(String, wordperch_kavita::Kavita)>>,
-    /// `oidc-sign-in`: 60 requests a minute for the whole installation.
     oidc_limit: limit::Bucket,
-    /// `reading-apps`: 600 OPDS requests a minute for the whole installation.
     reading_apps: limit::Bucket,
-    /// `agents`: 300 MCP requests a minute for the whole installation.
     agents: limit::Bucket,
-    /// Chat turns' tokens for `/mcp` (`TurnTokens`): none is minted yet.
     turns: wordperch_mcp::turn::TurnTokens,
     identity: sign_in::Identity,
-    /// Whether this server has served the library readers sign in to ([`served`]): once it does, it always does.
     served: AtomicBool,
-    /// One-use links to a reader's export, five minutes each (S11).
     exports: export::Tickets,
-    /// One change to the libraries at a time.
     library_setup: tokio::sync::Mutex<()>,
-    /// The readers, by `connection/principal`, whose first request since the
-    /// server started has checked for series read in an older way.
     format_checked: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
-    /// When this process last confirmed each reader's offline access to a book, by
-    /// `principal\nwork` (S9).
     access_written: std::sync::Mutex<std::collections::HashMap<String, i64>>,
-    /// Each series' first writer for the live listing, by `connection/series`, with when
-    /// it was read in milliseconds; kept six hours.
     live_writers: std::sync::Mutex<std::collections::HashMap<String, (i64, Option<String>)>>,
-    /// Preparing books: the files fetched and verified, the originals kept, pages drawn and one-time links (M6).
     prepare: prepare::State,
-    /// The reader's AI tasks and conversations, on the shared store once first needed (M8 slice 7a).
     threads: OnceLock<Arc<wordperch_intelligence::threads::Threads>>,
-    /// The start-up AI task sweep couldn't run before serving (a failure): it runs when the task store is first
-    /// made, before any task of this process exists.
     sweep_pending: bool,
-    /// The agent host, built at start (M8 slice 5).
     agent_host: agents::Agents,
-    /// Readers' own AI accounts, their sign-ins and handoffs (M8 slice 6).
     ai_accounts: ai_accounts::Held,
-    /// OpenRouter's public model list for the chat's menu (M8 slice 7b).
     open_router: ai::OpenRouterModels,
-    /// Study's prepared tickets and drafts in this process (M8 slice 7b).
     study: study_ops::State,
-    /// The WebAssembly plugin host (M9).
     plugins: plugins::Held,
-    /// The job queue's start: runners claim nothing before it put back what the last process left running.
     queue: jobs::Queue,
-    /// Home's catalogue version and what it built from the catalogue (M10 S5a).
     home: home::State,
-    /// When the routes were made: Admin's uptime counts from here.
     started: std::time::Instant,
 }
 
-/// Which of Rust's routes a request names, with its path parameter.
 #[derive(Debug, Clone)]
 enum Route {
     SetupStatus,
@@ -289,7 +214,6 @@ enum Route {
 }
 
 impl Route {
-    /// The `display-pairing` bucket covers the pairing routes, and a study ticket's state and cancel.
     const fn paired(&self) -> bool {
         match self {
             Self::StudyOps(route) => route.paired(),
@@ -304,26 +228,21 @@ impl Route {
         }
     }
 
-    /// The `oidc-sign-in` bucket covers the provider's round trip and back-channel logout.
     const fn oidc(&self) -> bool {
         matches!(self, Self::OidcStart | Self::OidcCallback | Self::OidcLogout)
     }
 }
 
-/// Whether a route here takes `request`: the voice session only with its upgrade headers, without which routing
-/// refuses it (400) before the route runs (see `fallback`).
 fn admits(route: &Route, request: &Request) -> bool {
     !matches!(route, Route::Voice(voice::Route::Live)) || fallback::upgrading(request.headers())
 }
 
-/// Home's routes and a book's own pages.
 fn pages(method: &Method, local: &str) -> Option<Route> {
     home::route(method, local)
         .map(Route::Home)
         .or_else(|| detail::route(method, local).map(Route::BookPage))
 }
 
-/// Intelligence's routes: tasks and conversations, readers' accounts, Talk, Ask, then Study and the model settings.
 fn intelligence(method: &Method, local: &str) -> Option<Route> {
     ai::route(method, local)
         .map(Route::Ai)
@@ -333,7 +252,6 @@ fn intelligence(method: &Method, local: &str) -> Option<Route> {
         .or_else(|| study_ops::route(method, local).map(Route::StudyOps))
 }
 
-/// One path segment as a `{id}` parameter reads it: non-empty and percent-decoded.
 fn segment(raw: &str) -> Option<String> {
     if raw.is_empty() || raw.contains('/') {
         return None;
@@ -381,7 +299,6 @@ impl Api {
         }
     }
 
-    /// The installation key, read once from `WORDPERCH_KEY_FILE`; `None` while it won't load.
     fn aead(&self) -> Option<Arc<wordperch_crypto::tink::Aead>> {
         if let Some(aead) = self.identity.key.get() {
             return Some(aead.clone());
@@ -390,8 +307,6 @@ impl Api {
         Some(self.identity.key.get_or_init(|| aead).clone())
     }
 
-    /// A client for the Kavita at `base`, kept while the active library stays there; `None` when the CA bundle is
-    /// unusable (the server then serves no library either).
     fn kavita(&self, base: &str) -> Option<wordperch_kavita::Kavita> {
         let mut cached = self.kavita.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some((at, client)) = cached.as_ref()
@@ -404,8 +319,6 @@ impl Api {
         Some(client)
     }
 
-    /// Starts the background work that comes with the routes: the identity-provider round, the job queue with its
-    /// runners (catalogue syncs, pages, backups), the minute sweep and the other rounds.
     pub(crate) fn start(self: &Arc<Self>) {
         oidc::spawn_rounds(self);
         catalog_sync::spawn(self);
@@ -419,9 +332,6 @@ impl Api {
         home::spawn(self);
     }
 
-    /// Whether `request` names a route here that may answer it ([`admits`]), or one whose script key is checked
-    /// first. `/mcp` is always looked at, to count it in the `agents` bucket. A path with a malformed escape is the
-    /// fallback's, which refuses it before routing.
     pub(crate) fn owns(&self, request: &Request) -> bool {
         !support::malformed_escape(request.uri().path())
             && self.route(request.method(), request.uri().path()).is_some_and(|route| {
@@ -429,9 +339,6 @@ impl Api {
             })
     }
 
-    /// The API-key check on a request answered outside the routes here (health, the release and the web reader's
-    /// files): no key may call any of them, so a script's key gets its refusal, logged when the key is
-    /// live. Any other request comes back as it was.
     pub(crate) async fn refuse_key(self: &Arc<Self>, request: Request) -> Result<Request, Response> {
         if !Self::keyed(&request) {
             return Ok(request);
@@ -439,12 +346,10 @@ impl Api {
         script_keys::check(self, request).await.map(|(request, _)| request)
     }
 
-    /// Whether `request` carries a script's key in form, which is checked before anything answers it.
     pub(crate) fn keyed(request: &Request) -> bool {
         script_keys::keyed(request.headers())
     }
 
-    /// The rate-limit bucket a route spends from, if any; `signing_in` for a Kavita sign-in.
     fn bucket(&self, route: &Route, signing_in: bool) -> Option<&limit::Bucket> {
         if route.paired() {
             Some(&self.pairing)
@@ -461,8 +366,6 @@ impl Api {
         }
     }
 
-    /// The script-key check, then the refusal of a query that can't be decoded, which every route found gets before
-    /// the route runs.
     async fn checked(self: &Arc<Self>, request: Request) -> Result<(Request, Option<script_keys::KeyUse>), Response> {
         let (request, key) = script_keys::check(self, request).await?;
         if crate::query::Query::of(request.uri()).is_err() {
@@ -471,8 +374,6 @@ impl Api {
         Ok((request, key))
     }
 
-    /// Answers `request` if it names a route here, or gives it back for [`Api::fallback`]: one that names none, or the
-    /// voice session's without its upgrade headers.
     #[allow(clippy::too_many_lines, reason = "the route table: one arm per route")]
     pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
         let Some(route) = self.route(request.method(), request.uri().path()) else {
@@ -483,7 +384,6 @@ impl Api {
             Err(refusal) => return Ok(refusal),
         };
         if request.extensions().get::<Respelled>().is_some() {
-            // The path as sent is checked before routing; the route then checks nothing more (`edition::permitted`).
             let (parts, body) = request.into_parts();
             if let Err(refusal) = self.permitted(&parts).await {
                 return Ok(script_keys::logged(self, key, refusal));
@@ -520,7 +420,6 @@ impl Api {
             Route::DeviceRevoke(id) => Ok(display::revoke(self, request, id).await),
             Route::AdminKeys => Ok(keys::admin_list(self, request).await),
             Route::KavitaSignIn => {
-                // Prepared above for this route: the second preparation is never made.
                 let ready = match ready {
                     Some(ready) => ready,
                     None => admission::prepare(self).await,
@@ -581,7 +480,6 @@ impl Api {
         })
     }
 
-    /// A plugin route (M9 slice 6).
     fn plugin_route(method: &Method, local: &str) -> Option<Route> {
         plugins::route(method, local).map(Route::Plugins)
     }
@@ -694,12 +592,10 @@ impl Api {
         })
     }
 
-    /// Fences the study work of the reader session `token`, as a sign-out does.
     fn invalidate_study(&self, reader: &str, token: &str) {
         self.study.forget_session(reader, token);
     }
 
-    /// The cookie path: the base path, or `/`.
     fn cookie_path(&self) -> &str {
         if self.base.is_empty() { "/" } else { &self.base }
     }
@@ -708,8 +604,6 @@ impl Api {
         origin.is_some_and(|origin| self.config.origins.iter().any(|o| o == origin))
     }
 
-    /// The database, opened on first use. The `wordperch` binary migrated it before it started serving
-    /// (`wordperch_store::migrate`, M10 slice S1).
     fn store(&self) -> Result<Arc<Store>, wordperch_accounts::Error> {
         if let Some(store) = self.store.get() {
             return Ok(store.clone());
@@ -718,13 +612,11 @@ impl Api {
         Ok(self.store.get_or_init(|| store).clone())
     }
 
-    /// The AI task store and conversations, made once on the shared store.
     fn threads(&self) -> Result<Arc<wordperch_intelligence::threads::Threads>, wordperch_accounts::Error> {
         if let Some(threads) = self.threads.get() {
             return Ok(threads.clone());
         }
         let store = self.store()?;
-        // Made once; a second caller waits, so the late sweep runs before any task this process starts.
         Ok(self
             .threads
             .get_or_init(|| {
@@ -737,7 +629,6 @@ impl Api {
             .clone())
     }
 
-    /// Runs `work` on the database from a blocking thread.
     async fn db<T: Send + 'static>(
         self: &Arc<Self>,
         work: impl FnOnce(&Store) -> wordperch_accounts::Result<T> + Send + 'static,

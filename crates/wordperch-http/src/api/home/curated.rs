@@ -1,7 +1,3 @@
-//! Home's curated rows (#99) and what they are worked out from, kept per catalogue version with the book sets and
-//! the snapshot of every book they came from: a reader coming back to Home with the same library, history, day and
-//! hour gets the rows they were shown, without a pass over every book.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -15,7 +11,6 @@ use wordperch_reading::{account, marks};
 use super::page::{Ask, Listed, last_read};
 use super::{BookSet, Curated, Inputs, State, age_key, lock};
 
-/// Every book in every library (`everyBook`), once per catalogue version.
 pub(super) fn every(state: &State, db: &Connection, keeps: bool) -> Result<Arc<Vec<Book>>> {
     let version = state.version.load(Ordering::Acquire);
     if keeps
@@ -31,7 +26,6 @@ pub(super) fn every(state: &State, db: &Connection, keeps: bool) -> Result<Arc<V
     Ok(built)
 }
 
-/// Every book readers with these libraries and age limit may see, as Home's rules read them (`homeBooks`).
 fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookSet> {
     let mut libraries = ask.library_ids();
     libraries.sort();
@@ -42,7 +36,6 @@ fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookS
     {
         return kept.clone();
     }
-    // A work with copies in several libraries the reader sees counts once, as the first library's (#187).
     let active = &ask.reader.connection;
     let mut all: Vec<&Book> = every.iter().filter(|b| b.allowed(&key.0, ask.age)).collect();
     all.sort_by_key(|b| b.connection != *active);
@@ -76,7 +69,6 @@ fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookS
     set
 }
 
-/// What the reader has done, as the rules read it: finished, started and when, hidden or queued, finished last.
 fn history(db: &Connection, ask: &Ask, listed: &Listed) -> Result<History> {
     let principal = &ask.reader.grant.id;
     let mut finished = marks::marked(db, principal, "finished")?;
@@ -92,7 +84,6 @@ fn history(db: &Connection, ask: &Ask, listed: &Listed) -> Result<History> {
             started.push(book.id.clone());
         }
     }
-    // The book finished last: from the reader's own finishes, else Kavita's last reading of a finished book.
     let events: Vec<String> = db
         .prepare("SELECT book_id, at FROM reader_finish_event WHERE principal_id=? ORDER BY at")?
         .query_map([principal], |r| r.get(0))?
@@ -118,7 +109,6 @@ fn history(db: &Connection, ask: &Ask, listed: &Listed) -> Result<History> {
     })
 }
 
-/// `history` as sets compare: without order or repeats.
 fn as_sets(history: &History) -> History {
     let set = |list: &[String]| {
         let mut out = list.to_vec();
@@ -135,7 +125,6 @@ fn as_sets(history: &History) -> History {
     }
 }
 
-/// The reader's curated rows, each with its books' catalogue rows.
 pub(super) fn rows(
     state: &State,
     db: &Connection,

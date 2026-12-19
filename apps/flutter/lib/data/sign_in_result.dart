@@ -1,5 +1,3 @@
-/// The server redirects with a short result code, never a credential.
-/// Never interpolate arbitrary URL text in the signed-in interface.
 String? signInResult(String? code, String provider) {
   if (code == null || !RegExp(r'^[a-z_]{1,40}$').hasMatch(code)) return null;
   return switch (code) {

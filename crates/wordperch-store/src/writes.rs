@@ -1,15 +1,3 @@
-//! What readers wrote after a snapshot, so a rollback to that snapshot can take it back (#11), behind
-//! `backup export-since` and `backup import-writes`.
-//!
-//! [`export_since`] compares a server's database with a snapshot of the same installation and writes every reader
-//! row that is new or changed since, and every one removed, to a JSON file. It reads both read-only and never
-//! migrates them, so a build can export from a database another build made. [`import_writes`] replays the file on
-//! the restored server in one transaction. Where both sides changed the same thing, the newer value stays; a row
-//! whose reader, book, edition or note the server doesn't have is skipped.
-//!
-//! Every statement, check, message and count runs in a fixed order. The file's format is fixed byte for byte but for
-//! `exportedAt`, so any build imports what another exported.
-
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, OpenOptions};
@@ -27,27 +15,18 @@ use crate::migrate::normalized;
 use crate::snapshot::{self, SnapshotError, is_regular};
 use crate::store::{DATABASE_FILE, Store};
 
-/// One reader row: its columns in their selected order, as JSON values.
 pub type Row = Map<String, Json>;
 
-/// The writes file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WritesSince {
-    /// Always 1.
     pub format: i32,
-    /// The installation both databases belong to.
     pub installation: String,
-    /// The snapshot's newest migration.
     pub snapshot_schema: i32,
-    /// The server's newest migration.
     pub source_schema: i32,
-    /// When it was exported, as Java's `Instant.toString()` writes it.
     pub exported_at: String,
-    /// Each kind the server's database has a table for, in replay order.
     pub kinds: Vec<(&'static str, Changes)>,
 }
 
-/// Rows as they are on the newer side, and rows as they were in the snapshot before a reader removed them.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Changes {
@@ -57,8 +36,6 @@ pub struct Changes {
     pub removed: Vec<Row>,
 }
 
-/// What an import did, per kind. Each list keeps the order its names first came up in;
-/// a skip names its kind and why.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ImportedWrites {
     pub applied: Counts,
@@ -67,10 +44,8 @@ pub struct ImportedWrites {
     pub skipped: Counts,
 }
 
-/// Counts by name, in the order the names first came up.
 pub type Counts = Vec<(String, usize)>;
 
-/// The writes file as `import-writes` reads it: every field the format has, and no other.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct WritesFile {
@@ -85,26 +60,18 @@ struct WritesFile {
     kinds: HashMap<String, Changes>,
 }
 
-/// Why an export or import failed. Each message is fixed for its failure; the command prints it after "WordPerch could
-/// not start or run the command: " and exits with 1.
 #[derive(Debug, thiserror::Error)]
 pub enum WritesError {
-    /// A check failed (a requirement, or a missing value).
     #[error("{0}")]
     Check(String),
-    /// The snapshot folder failed `backup verify`.
     #[error(transparent)]
     Snapshot(#[from] SnapshotError),
-    /// SQLite failed.
     #[error("{0}")]
     Sqlite(#[from] rusqlite::Error),
-    /// The store's transaction could not start or commit.
     #[error(transparent)]
     Store(#[from] StoreError),
-    /// A file could not be read or written.
     #[error("{0}")]
     Io(#[from] io::Error),
-    /// The writes file isn't one `export-since` wrote.
     #[error("{0}")]
     Json(#[from] serde_json::Error),
 }
@@ -117,8 +84,6 @@ fn check(ok: bool, message: impl Into<String>) -> Result<(), WritesError> {
     }
 }
 
-/// One kind of reader data. `newer` orders two versions of a row, newest last; without it rows are only ever added.
-/// A removed row is taken away only if the target still has it exactly as the snapshot did.
 struct Kind {
     name: &'static str,
     table: &'static str,
@@ -126,7 +91,6 @@ struct Kind {
     columns: &'static [&'static str],
     newer: &'static [&'static str],
     removable: bool,
-    /// Columns naming a row of another table that must be on the server, after the reader, book and edition.
     requires: &'static [(&'static str, &'static str)],
 }
 
@@ -153,7 +117,6 @@ const fn kind(name: &'static str, table: &'static str, key: &'static [&'static s
     }
 }
 
-/// In replay order: a note comes before its revisions and its flashcard review.
 const KINDS: [Kind; 15] = [
     Kind {
         columns: &["href", "utf16_offset", "revision", "saved_at", "saved_by"],
@@ -303,7 +266,6 @@ const KINDS: [Kind; 15] = [
     },
 ];
 
-/// What a skipped row's missing parent is called.
 fn thing(table: &str) -> &'static str {
     match table {
         "library_reader" => "reader",
@@ -315,7 +277,6 @@ fn thing(table: &str) -> &'static str {
 }
 
 impl WritesSince {
-    /// The kind called `name`, if the export has it.
     pub fn kind(&self, name: &str) -> Option<&Changes> {
         self.kinds
             .iter()
@@ -323,7 +284,6 @@ impl WritesSince {
             .map(|(_, changes)| changes)
     }
 
-    /// The line `export-since` prints: each kind's counts, in compact JSON.
     pub fn summary(&self) -> String {
         let kinds: Map<String, Json> = self
             .kinds
@@ -336,8 +296,6 @@ impl WritesSince {
         Json::Object(kinds).to_string()
     }
 
-    /// The file's text as pretty-printed JSON ([`pretty`]), with its final line break. A list that is empty is
-    /// left out, as a default value is.
     pub fn to_text(&self) -> String {
         let kinds: Map<String, Json> = self
             .kinds
@@ -367,7 +325,6 @@ impl WritesSince {
 }
 
 impl ImportedWrites {
-    /// The line `import-writes` prints, in compact JSON.
     pub fn to_json(&self) -> String {
         let counts = |list: &Counts| -> Json {
             Json::Object(
@@ -397,8 +354,6 @@ fn add(counts: &mut Counts, name: impl Into<String>, count: usize) {
     }
 }
 
-/// `value` as pretty-printed JSON: four spaces, `": "` between a key and its value, `[]` and `{}` for
-/// an empty list or object, and a `Double` as Java's `Double.toString` writes it.
 fn pretty(out: &mut String, value: &Json, depth: usize) {
     let (open, close, items): (char, char, Vec<(Option<&String>, &Json)>) = match value {
         Json::Object(map) if !map.is_empty() => ('{', '}', map.iter().map(|(k, v)| (Some(k), v)).collect()),
@@ -427,8 +382,6 @@ fn pretty(out: &mut String, value: &Json, depth: usize) {
     out.push(close);
 }
 
-/// A WordPerch snapshot folder (checked as `backup verify` checks it), a household snapshot (its `data/state`), or
-/// a database file.
 fn snapshot_database(snapshot: &Path) -> Result<PathBuf, WritesError> {
     let household = snapshot.join("data/state").join(DATABASE_FILE);
     if is_regular(&snapshot.join(DATABASE_FILE)) {
@@ -445,9 +398,6 @@ fn snapshot_database(snapshot: &Path) -> Result<PathBuf, WritesError> {
     }
 }
 
-/// `backup export-since`: the reader writes in the server's database in `state` since `snapshot`, written to
-/// `destination`, a new file readable only by its owner. `exported_at` is the time to record, as Java's
-/// `Instant.toString()` writes it.
 pub fn export_since(
     state: &Path,
     snapshot: &Path,
@@ -505,7 +455,6 @@ fn read_writes(live: &Path, earlier: &Path, exported_at: &dyn Fn() -> String) ->
     })
 }
 
-/// Writes `text` to a hidden file beside `target`, readable only by its owner, and moves it there in one step.
 fn publish(target: &Path, text: &str) -> Result<(), WritesError> {
     let parent = target.parent().unwrap_or(Path::new("/"));
     let (staging, mut file) = loop {
@@ -532,8 +481,6 @@ fn publish(target: &Path, text: &str) -> Result<(), WritesError> {
     Ok(written?)
 }
 
-/// Rows new or changed in `main` since `snap`, and rows of `snap` that `main` no longer has. `None` if the server
-/// has no such table.
 fn changes_since(db: &Connection, kind: &Kind) -> Result<Option<Changes>, WritesError> {
     let live = columns_of(db, "main", kind.table)?;
     if live.is_empty() {
@@ -610,7 +557,6 @@ fn columns_of(db: &Connection, schema: &str, table: &str) -> Result<BTreeSet<Str
     Ok(names.collect::<Result<_, _>>()?)
 }
 
-/// The first column of the first row, as JDBC's `getString` reads it.
 fn single(db: &Connection, sql: &str) -> Result<String, WritesError> {
     let mut statement = db.prepare(sql)?;
     let mut rows = statement.query([])?;
@@ -639,8 +585,6 @@ fn schema_of(db: &Connection, schema: &str) -> Result<i32, WritesError> {
         .map_err(|_| WritesError::Check(format!("For input string: \"{version}\"")))
 }
 
-/// `backup import-writes`: replays the writes file `file` on `store`, a database [`crate::migrate`] has brought to
-/// this build's schema, in one transaction.
 pub fn import_writes(store: &Store, file: &Path) -> Result<ImportedWrites, WritesError> {
     let size = fs::symlink_metadata(file)
         .ok()
@@ -724,7 +668,6 @@ fn replay_changed(db: &Connection, kind: &Kind, values: &Row, counts: &mut Impor
     Ok(())
 }
 
-/// The part of the JDBC message in its parentheses, which is SQLite's own message, up to its first `)`.
 fn reason(error: &rusqlite::Error) -> String {
     let message = match error {
         rusqlite::Error::SqliteFailure(_, Some(message)) => message.clone(),
@@ -808,7 +751,6 @@ fn replay(db: &Connection, kind: &Kind, values: &Row) -> Result<Replay, WritesEr
     Ok(Replay::Applied)
 }
 
-/// The row's key values; a missing one fails the check.
 fn key_of<'a>(kind: &Kind, values: &'a Row) -> Result<Vec<&'a Json>, WritesError> {
     kind.key
         .iter()
@@ -820,7 +762,6 @@ fn key_of<'a>(kind: &Kind, values: &'a Row) -> Result<Vec<&'a Json>, WritesError
         .collect()
 }
 
-/// A value as a whole number, or 0: a whole number, or a string holding one.
 fn long_or_zero(value: Option<&Json>) -> i64 {
     match value {
         Some(Json::Number(n)) => n.as_i64(),
@@ -840,7 +781,6 @@ fn exists(db: &Connection, table: &str, columns: &[&str], values: &[&Json]) -> R
     Ok(found.next()?.is_some())
 }
 
-/// Each value as bound to SQL: text, a whole number, a decimal or `NULL`. Anything else isn't a column's value.
 fn bound<'a>(values: impl IntoIterator<Item = &'a Json>) -> Result<Vec<Value>, WritesError> {
     values
         .into_iter()

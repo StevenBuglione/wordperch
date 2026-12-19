@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Shared by controls on both the page and the nested dark transport surface.
 class AccessScope extends InheritedWidget {
   const AccessScope({
     required this.solid,

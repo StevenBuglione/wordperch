@@ -1,13 +1,6 @@
-//! Where a reader is in a book, from WordPerch's own saved position or from Kavita's reader.
-//!
-//! Kavita saves an EPUB position as the page (spine section) the reader is on, so its place is the start of that
-//! section, or the paragraph its scroll anchor names. Pinned by `tests/fixtures/reading-rules/kavita-place.json`.
-
 use super::is_regex_space;
 use crate::{java, utf16};
 
-/// A place in an edition (`ReadPlace`): `at` is when it was saved, in Unix seconds (0 when unknown); `whole` marks a
-/// book Kavita has as finished.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReadPlace {
     pub href: String,
@@ -17,7 +10,6 @@ pub struct ReadPlace {
 }
 
 impl ReadPlace {
-    /// A place saved at `at`, not a finished book.
     pub fn new(href: impl Into<String>, offset: i32, at: i64) -> Self {
         ReadPlace {
             href: href.into(),
@@ -28,7 +20,6 @@ impl ReadPlace {
     }
 }
 
-/// Kavita's synced progress in a book (`KavitaProgress`): pages read of `pages`, and when.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KavitaProgress {
     pub pages_read: i32,
@@ -36,8 +27,6 @@ pub struct KavitaProgress {
     pub last_read_at: Option<String>,
 }
 
-/// The parts of the library's live report of Kavita's place (`ProgressLocator`) the place uses: the page as the
-/// zero-based `section`, the scroll `anchor` (`//BODY/P[4]`) and when it was saved.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ProgressLocator {
     pub section: Option<i32>,
@@ -45,8 +34,6 @@ pub struct ProgressLocator {
     pub updated_at: Option<String>,
 }
 
-/// `kavitaTime`: Kavita's dates come with or without a zone, and without one they are UTC. An ISO instant, else a
-/// local date and time, as Unix seconds; 0 when blank or not a date. Both parsers ignore case (`t`, `z`).
 pub fn kavita_time(value: Option<&str>) -> i64 {
     let Some(value) = value.filter(|v| !utf16::is_blank(v)) else {
         return 0;
@@ -56,8 +43,6 @@ pub fn kavita_time(value: Option<&str>) -> i64 {
         .unwrap_or(0)
 }
 
-/// `Instant.parse` (`DateTimeFormatter.ISO_INSTANT`): a local date and time with seconds, then `Z` or an offset
-/// `±HH:MM[:SS]`. `24:00:00` is the next midnight and `23:59:60`, a leap second, is `23:59:59`.
 fn instant(value: &str) -> Option<i64> {
     let split = value.rfind(['Z', 'z', '+', '-']).filter(|at| *at > 10)?;
     let (local_part, zone) = value.split_at(split);
@@ -68,7 +53,6 @@ fn instant(value: &str) -> Option<i64> {
     Some(seconds - i64::from(offset_id(zone)?))
 }
 
-/// `appendOffsetId()` as `ISO_INSTANT` parses it: `Z`, or a sign with `HH:MM` and optional `:SS`, at most 18 hours.
 fn offset_id(zone: &str) -> Option<i32> {
     if zone.eq_ignore_ascii_case("z") {
         return Some(0);
@@ -102,7 +86,6 @@ fn days_in(year: i64, month: u32) -> u32 {
     }
 }
 
-/// `yyyy-MM-dd` as an epoch day.
 fn date(date: &str) -> Option<i64> {
     let mut parts = date.split('-');
     let (year, month, day) = (
@@ -118,8 +101,6 @@ fn date(date: &str) -> Option<i64> {
     Some(java::epoch_day(year, month, day))
 }
 
-/// `LocalDateTime.parse` (`yyyy-MM-ddTHH:mm[:ss[.fraction]]`, a fraction of 0 to 9 digits), as Unix seconds at UTC,
-/// and whether it had seconds. `instant` allows what `ISO_INSTANT` allows besides: `24:00:00` and a leap second.
 fn local(value: &str, instant: bool) -> Option<(i64, bool)> {
     let (day, time) = value.split_once(['T', 't'])?;
     let day = date(day)?;
@@ -150,8 +131,6 @@ fn local(value: &str, instant: bool) -> Option<(i64, bool)> {
     ))
 }
 
-/// `kavitaPlace`: Kavita's place in an edition with sections `hrefs`. Kavita counts the same spine sections WordPerch
-/// keeps; when the counts differ (a section Kavita skips), the page is placed proportionally instead.
 pub fn kavita_place(hrefs: &[String], progress: Option<&KavitaProgress>) -> Option<ReadPlace> {
     let progress = progress?;
     let last = hrefs.last()?;
@@ -171,7 +150,6 @@ pub fn kavita_place(hrefs: &[String], progress: Option<&KavitaProgress>) -> Opti
     let index = if i64::from(progress.pages) == count {
         i64::from(progress.pages_read)
     } else {
-        // `(pagesRead.toLong() * size / pages).toInt()`: always below `size` here, since pagesRead < pages.
         i64::from(progress.pages_read) * count / i64::from(progress.pages)
     };
     let index = usize::try_from(index.clamp(0, count - 1)).unwrap_or(0);
@@ -186,8 +164,6 @@ fn order(hrefs: &[String], place: &ReadPlace) -> (i64, i32) {
     (index, if place.whole { i32::MAX } else { place.offset })
 }
 
-/// `latestPlace`: the place to open at, whichever reader saved most recently. Within one section WordPerch's own place
-/// wins, since it knows the paragraph where Kavita knows only the section.
 pub fn latest_place(ours: Option<ReadPlace>, theirs: Option<ReadPlace>) -> Option<ReadPlace> {
     match (ours, theirs) {
         (Some(ours), Some(theirs)) if ours.href == theirs.href || theirs.at <= ours.at => Some(ours),
@@ -195,8 +171,6 @@ pub fn latest_place(ours: Option<ReadPlace>, theirs: Option<ReadPlace>) -> Optio
     }
 }
 
-/// `furthestPlace`: the furthest either reader has reached, for answers that mustn't spoil. A section not in `hrefs`
-/// is before them all, and a finished book is past every offset of its last section.
 pub fn furthest_place(hrefs: &[String], ours: Option<ReadPlace>, theirs: Option<ReadPlace>) -> Option<ReadPlace> {
     match (ours, theirs) {
         (ours, None) => ours,
@@ -209,10 +183,8 @@ pub fn furthest_place(hrefs: &[String], ours: Option<ReadPlace>, theirs: Option<
     }
 }
 
-/// The paragraph number a Kavita scroll anchor ends with (`\[(\d+)]\s*$`), as `toIntOrNull` reads it.
 fn anchor_number(scroll_id: &str) -> Option<i32> {
     let text = utf16::trim(scroll_id);
-    // Java's `$` also matches before one line terminator at the very end; `trim` leaves only NEL as one.
     let text = text.strip_suffix('\u{85}').unwrap_or(text);
     let text = text.trim_end_matches(|c: char| u16::try_from(u32::from(c)).is_ok_and(is_regex_space));
     let inner = text.strip_suffix(']')?;
@@ -223,9 +195,6 @@ fn anchor_number(scroll_id: &str) -> Option<i32> {
     inner[inner.len() - digits..].parse().ok()
 }
 
-/// `anchorOffset`: the paragraph a Kavita scroll anchor names, as an offset in the section's `text`. Kavita anchors the
-/// element at the top of its page view (`…/P[12]`); the paragraph before it is taken, so the place never runs ahead of
-/// what was on screen. 0 when the anchor names no paragraph.
 pub fn anchor_offset(text: &str, scroll_id: Option<&str>) -> i32 {
     let Some(n) = anchor_number(scroll_id.unwrap_or("")) else {
         return 0;
@@ -247,8 +216,6 @@ pub fn anchor_offset(text: &str, scroll_id: Option<&str>) -> i32 {
     i32::try_from(starts[index]).unwrap_or(i32::MAX)
 }
 
-/// `kavitaPlaceFrom`: Kavita's place in an edition with sections `hrefs`: the synced page (`stored`), brought up to
-/// date and to the paragraph by `live`. `text` reads a section's text, only when an anchor needs it.
 pub fn kavita_place_from<E>(
     hrefs: &[String],
     stored: Option<&KavitaProgress>,
@@ -284,8 +251,6 @@ pub fn kavita_place_from<E>(
     }))
 }
 
-/// A reader's own saved place as [`latest_place`] weighs it (`ourPlace`): `saved_at` is 0 for rows saved before it
-/// was kept.
 pub fn our_place(href: &str, offset: i32, saved_at: i64) -> ReadPlace {
     ReadPlace::new(href, offset, saved_at)
 }

@@ -1,4 +1,3 @@
-//! Accounts against the real schema: every migration applied in order, as the server applies them.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -22,7 +21,6 @@ fn store() -> (tempfile::TempDir, Store) {
             db.execute_batch(migration.sql).unwrap();
         }
     }
-    // The store adds the installation's row when it first opens the database.
     db.execute(
         "INSERT OR IGNORE INTO installation(singleton,id) VALUES (1,'test-installation')",
         [],
@@ -76,7 +74,6 @@ fn claims_once_then_recovers() {
         Claim::Unavailable,
         "claimed, and no recovery issued"
     );
-    // Recovery keeps the owner's name and ends every owner session.
     issue(&store, true, now);
     let Claim::Success(recovered) = claim(CODE, "Ignored", now) else {
         panic!()
@@ -102,8 +99,6 @@ fn claims_once_then_recovers() {
     assert_eq!(audit, ["owner-established", "recovery-completed"]);
 }
 
-/// `wordperch admin claim|recover`: a code only for the state it fits, which a claim then
-/// redeems, each issue audited; a new code replaces the last and its attempts.
 #[test]
 fn the_command_issues_codes_a_claim_redeems() {
     let (_dir, store) = store();
@@ -206,7 +201,6 @@ fn a_used_session_moves_its_end_at_most_daily() {
         .unwrap();
     assert_eq!(expiry, later + reader::SESSION_SECONDS);
     assert!(store.read(|db| reader::still_current(db, &grant, "c1", later)).unwrap());
-    // Past its end the session signs nobody in.
     let err = store
         .read(|db| reader::grant(db, Some(&token), "c1", expiry))
         .unwrap_err();
@@ -283,10 +277,8 @@ fn invitations_admit_one_account_each() {
     assert!(matches!(invite("someone", None), Err(Error::Failure("owner_required"))));
     let first = invite("ada", Some(&session)).unwrap();
     assert_eq!(first.expires_at, now + 3600);
-    // Inviting the same account again replaces its code.
     let again = invite("ada", Some(&session)).unwrap();
     assert_ne!(first.code, again.code);
-    // Ada's own counts: nineteen more make twenty outstanding.
     for i in 0..19 {
         invite(&format!("reader{i}"), Some(&session)).unwrap();
     }
@@ -334,7 +326,6 @@ fn invitations_admit_one_account_each() {
         sign_in(Some(&again.code), closed),
         Err(Error::Failure("invitation_invalid_or_expired"))
     ));
-    // Known now: the same account signs in again without an invitation, and its key is in the vault.
     let second = sign_in(None, closed).unwrap();
     assert_ne!(token, second);
     let reader: String = store
@@ -347,7 +338,6 @@ fn invitations_admit_one_account_each() {
         .unwrap()
         .unwrap();
     assert_eq!(kept.as_str(), "kavita-key-1");
-    // Another account claiming the same Kavita id is refused.
     let stranger = kavita::Account {
         created: "2020-01-01T00:00:00Z",
         ..account.clone()
@@ -400,7 +390,6 @@ fn a_kavita_key_is_relinked_for_the_same_account_and_unlinked_with_every_session
         .unwrap()
         .unwrap();
     assert_eq!(kept.as_str(), "kavita-key-2");
-    // A new link generation: the old grant is no longer current, the session still is.
     let relinked = store.write(|tx| kavita::relink(tx, &key, &grant, "c1", "kavita-key-3", now));
     assert!(matches!(relinked, Err(Error::Failure("sign_in_required"))));
     let grant = reader::signed_in(&store, Some(&token), false, now).unwrap();
@@ -459,8 +448,6 @@ fn setup_tracks_the_household() {
     assert_eq!(stored, r#"{"skipped":[],"seen":["preview"],"dismissed":false}"#);
 }
 
-/// The fixed `kavita-key` vector (`tests/fixtures/crypto/vectors.json`, sealed with a throwaway keyset): the
-/// installation key and one key sealed in `library_reader` as servers before #91 sealed it.
 fn recorded_kavita_key() -> (wordperch_crypto::tink::Aead, serde_json::Value) {
     use base64::Engine as _;
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/crypto/vectors.json");
@@ -478,9 +465,6 @@ fn recorded_kavita_key() -> (wordperch_crypto::tink::Aead, serde_json::Value) {
     (wordperch_crypto::tink::Aead::from_keyset_bytes(&keyset).unwrap(), entry)
 }
 
-/// Moving keys into the vault: the recorded vector's sealed key and a freshly sealed one move into their readers'
-/// vaults, audited as the server's, with a random link generation in their place; one that doesn't open stays; a
-/// second start moves nothing.
 #[test]
 fn legacy_kavita_keys_move_into_the_vault_and_unopened_ones_stay() {
     use base64::Engine as _;
@@ -499,7 +483,6 @@ fn legacy_kavita_keys_move_into_the_vault_and_unopened_ones_stay() {
             &wordperch_crypto::aad::kavita_key(connection, "reader-b", "13"),
         )
         .unwrap();
-    // Sealed for another reader: it doesn't open for reader-c.
     let misplaced = aead
         .encrypt(
             b"synthetic-kavita-key-c",

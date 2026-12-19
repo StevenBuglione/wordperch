@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../../data/api.dart';
 import '../../data/highlights.dart';
 
@@ -14,7 +16,6 @@ enum HighlightWhen {
   final int? days;
 }
 
-/// A result belongs to one query, including its continuation and export bounds.
 class HighlightIndex extends ChangeNotifier {
   HighlightIndex(this.repo, {int? epoch})
     : now = epoch ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;

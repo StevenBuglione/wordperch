@@ -1,36 +1,9 @@
-//! The `Wire` derive: the JSON Schema of a WordPerch wire type, read from its fields and serde attributes.
-//!
-//! The generated `wordperch_api::wire::Wire` implementation describes exactly what serde puts on the wire:
-//! field names after `rename`/`rename_all`, `deny_unknown_fields` as `additionalProperties: false`, and
-//! `Option` as a nullable value. Doc comments become descriptions. `#[wire(...)]` adds what serde can't
-//! say: constraints, formats, defaults and which fields may be left out.
-//!
-//! ```ignore
-//! /// A reader's display name.
-//! #[derive(Serialize, Deserialize, Wire)]
-//! #[serde(rename_all = "camelCase", deny_unknown_fields)]
-//! struct Rename {
-//!     #[wire(min_length = 1, max_length = 80)]
-//!     display_name: String,
-//!     #[wire(optional, format = "uuid")]
-//!     reader_id: Option<String>,
-//! }
-//! ```
-//!
-//! On a type: `inline` (no component, the schema appears where the type is used), `name = "..."`,
-//! `schema = "<json>"` (the whole schema, for shapes the derive does not model), `min_properties = n`.
-//! On a field: `optional` (not in `required`), `nullable` (with `optional`: may also be null),
-//! `schema = "<json>"`, `format`, `pattern`, `min_length`, `max_length`, `minimum`, `maximum`,
-//! `exclusive_minimum`, `min_items`, `max_items`, `default = "<json>"`, `constant = "..."`, `read_only`,
-//! `write_only`, `deprecated`.
-
 use proc_macro::TokenStream;
 use proc_macro2::{Span, TokenStream as Tokens};
 use quote::quote;
 use syn::spanned::Spanned;
-use syn::{Attribute, Data, DeriveInput, Expr, ExprLit, Fields, Lit, LitStr, Meta, Type, parse_macro_input};
+use syn::{Attribute, Data, DeriveInput, Expr, Fields, LitStr, Type, parse_macro_input};
 
-/// Derives `wordperch_api::wire::Wire`. See the crate documentation for the attributes.
 #[proc_macro_derive(Wire, attributes(wire))]
 pub fn derive_wire(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -46,6 +19,7 @@ struct TypeOptions {
     rename_all: Option<String>,
     closed: bool,
     transparent: bool,
+    description: Option<String>,
 }
 
 #[derive(Default)]
@@ -54,18 +28,18 @@ struct FieldOptions {
     optional: bool,
     nullable: bool,
     schema: Option<LitStr>,
-    // Keywords copied onto the property's schema, in this order.
     keywords: Vec<(&'static str, Tokens)>,
     rename: Option<String>,
     skip: bool,
     flatten: bool,
+    description: Option<String>,
 }
 
 fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     let options = type_options(&input.attrs)?;
     let ident = &input.ident;
     let name = options.name.clone().unwrap_or_else(|| ident.to_string());
-    let description = doc(&input.attrs);
+    let description = options.description.clone();
     let body =
         if let Some(schema) = &options.schema {
             quote! { ::wordperch_api::wire::raw(#schema) }
@@ -168,7 +142,7 @@ fn struct_schema(options: &TypeOptions, fields: &Fields, description: Option<&st
         }
         let keys = field_options.keywords.iter().map(|(key, _)| *key);
         let values = field_options.keywords.iter().map(|(_, value)| value);
-        let field_description = doc(&field.attrs).into_iter();
+        let field_description = field_options.description.clone().into_iter();
         properties.push(quote! {{
             let mut property = #schema;
             #( ::wordperch_api::wire::annotate(&mut property, "description", #field_description.into()); )*
@@ -203,7 +177,6 @@ fn struct_schema(options: &TypeOptions, fields: &Fields, description: Option<&st
     }})
 }
 
-/// `Option<T>`'s `T`, read from the field's written type.
 fn option_inner(ty: &Type) -> Option<&Type> {
     let Type::Path(path) = ty else { return None };
     let segment = path.path.segments.last()?;
@@ -219,23 +192,6 @@ fn option_inner(ty: &Type) -> Option<&Type> {
     }
 }
 
-/// The doc comment, joined into one line the way the contract writes descriptions.
-fn doc(attrs: &[Attribute]) -> Option<String> {
-    let lines: Vec<String> = attrs
-        .iter()
-        .filter(|a| a.path().is_ident("doc"))
-        .filter_map(|a| match &a.meta {
-            Meta::NameValue(nv) => match &nv.value {
-                Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) => Some(s.value().trim().to_owned()),
-                _ => None,
-            },
-            _ => None,
-        })
-        .collect();
-    let text = lines.join(" ").trim().to_owned();
-    (!text.is_empty()).then_some(text)
-}
-
 fn type_options(attrs: &[Attribute]) -> syn::Result<TypeOptions> {
     let mut options = TypeOptions::default();
     for attr in attrs {
@@ -249,6 +205,8 @@ fn type_options(attrs: &[Attribute]) -> syn::Result<TypeOptions> {
                     options.schema = Some(meta.value()?.parse()?);
                 } else if meta.path.is_ident("min_properties") {
                     options.min_properties = Some(meta.value()?.parse()?);
+                } else if meta.path.is_ident("description") {
+                    options.description = Some(meta.value()?.parse::<LitStr>()?.value());
                 } else {
                     return Err(meta.error("unknown wire option on a type"));
                 }
@@ -291,6 +249,10 @@ fn field_options(attrs: &[Attribute]) -> syn::Result<FieldOptions> {
                     }
                     "schema" => {
                         options.schema = Some(meta.value()?.parse()?);
+                        return Ok(());
+                    }
+                    "description" => {
+                        options.description = Some(meta.value()?.parse::<LitStr>()?.value());
                         return Ok(());
                     }
                     "read_only" | "write_only" | "deprecated" => {
@@ -362,7 +324,6 @@ fn serde_rename(attrs: &[Attribute]) -> syn::Result<Option<String>> {
     Ok(rename)
 }
 
-/// serde's `rename_all` for a field written in `snake_case`.
 fn rename_field(field: &str, rule: Option<&str>) -> String {
     let pascal = || {
         let mut out = String::new();
@@ -393,7 +354,6 @@ fn rename_field(field: &str, rule: Option<&str>) -> String {
     }
 }
 
-/// serde's `rename_all` for a variant written in `PascalCase`.
 fn rename_variant(variant: &str, rule: Option<&str>) -> String {
     let snake = || {
         let mut out = String::new();

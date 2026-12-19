@@ -1,13 +1,3 @@
-//! Importing a metadata bundle: the ZIP is read entry by entry from its local headers, as `ZipInputStream` reads it,
-//! with at most 64 entries and 4 MiB expanded; its `manifest.json` names the edition by its source and text version.
-//! Each field's quote is checked against that edition's text before it is merged; a dry run only counts.
-//!
-//! The walk is the JDK's `ZipInputStream`: a stored entry is its local header's uncompressed size in bytes, a deflated
-//! one runs to the end of its stream, followed by a data descriptor where its flag says so, and anything that reader
-//! refuses (encryption, another method, a bad checksum or size, a name that isn't UTF-8, bytes missing) is
-//! `invalid_enrichment_import`, as is a manifest the strict JSON reader refuses. A stored receipt that can't be read is
-//! an unhandled error, answered with its message ([`wordperch_domain::thrown`]).
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -17,7 +7,6 @@ use wordperch_domain::reading::anchor::valid_offsets;
 use crate::enrichments::{BUNDLE_FORMAT, Manifest, Portable};
 use crate::grants::is_curator;
 
-/// `MetadataImportSummary`. Stored in a receipt without a `null` `unboundId`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Summary {
@@ -33,7 +22,6 @@ pub struct Summary {
     pub unbound_id: Option<String>,
 }
 
-/// The receipt's text: `unboundId` only when there is one.
 fn stored(summary: &Summary) -> Result<String> {
     let mut value = serde_json::to_value(summary).map_err(|_| Error::Internal("a summary didn't write"))?;
     if summary.unbound_id.is_none()
@@ -52,7 +40,6 @@ fn invalid() -> Error {
     Error::Failure("invalid_enrichment_import")
 }
 
-/// A bundle's manifest, read strictly, or `invalid_enrichment_import`.
 fn manifest(zip: &[u8]) -> Result<Manifest> {
     let raw = entries(zip).ok().flatten().ok_or_else(invalid)?;
     let text = std::str::from_utf8(&raw).map_err(|_| invalid())?;
@@ -80,26 +67,19 @@ fn u64_at(b: &[u8], at: usize) -> u64 {
     ])
 }
 
-/// A local header's sizes that don't fit 32 bits.
 const ZIP64_MAGIC: u64 = 0xFFFF_FFFF;
-/// A data descriptor's optional signature.
 const DESCRIPTOR: u64 = 0x0807_4b50;
 
-/// One entry's local header, as `ZipInputStream.readLOC` reads it.
 struct Header<'a> {
     name: &'a str,
     method: usize,
-    /// A data descriptor follows the data (deflated entries only).
     descriptor: bool,
     crc: u64,
     packed: u64,
     size: u64,
-    /// Where the entry's data starts.
     data: usize,
 }
 
-/// `readLOC` at `at`: `Ok(None)` where the entries end (fewer than 30 bytes, or no local header's signature), `Err`
-/// for one Java's reader refuses.
 fn header(zip: &[u8], at: usize) -> std::result::Result<Option<Header<'_>>, ()> {
     let Some(head) = zip.get(at..at + 30).filter(|h| h.starts_with(LOCAL)) else {
         return Ok(None);
@@ -115,7 +95,6 @@ fn header(zip: &[u8], at: usize) -> std::result::Result<Option<Header<'_>>, ()> 
     let data = name_end + u16_at(head, 28);
     let extra = zip.get(name_end..data).ok_or(())?;
     if !descriptor && (packed == ZIP64_MAGIC || size == ZIP64_MAGIC) {
-        // `setExtra0`: a ZIP64 field of at least 16 bytes gives both sizes.
         let mut off = 0;
         while off + 4 < extra.len() {
             let (tag, length) = (u16_at(extra, off), u16_at(extra, off + 2));
@@ -140,8 +119,6 @@ fn header(zip: &[u8], at: usize) -> std::result::Result<Option<Header<'_>>, ()> 
     }))
 }
 
-/// A raw deflate stream at the start of `input`, inflated: its bytes and how many bytes of input it took, or `None`
-/// for one that is corrupt, runs past the input, or expands beyond `limit`.
 fn inflate(input: &[u8], limit: usize) -> Option<(Vec<u8>, usize)> {
     use miniz_oxide::inflate::stream::{InflateState, inflate};
     use miniz_oxide::{DataFormat, MZFlush, MZStatus};
@@ -163,11 +140,9 @@ fn inflate(input: &[u8], limit: usize) -> Option<(Vec<u8>, usize)> {
     }
 }
 
-/// One entry's content and where the next header starts, as `ZipInputStream.read` and `readEnd` check them.
 fn content(zip: &[u8], entry: &Header<'_>, limit: usize) -> Option<(Vec<u8>, usize)> {
     match entry.method {
         0 => {
-            // A stored entry is `size` bytes, whatever its compressed size says; an empty one isn't checked.
             let end = entry.data.checked_add(usize::try_from(entry.size).ok()?)?;
             let bytes = zip.get(entry.data..end)?;
             let crc = u64::from(crc32fast::hash(bytes));
@@ -192,8 +167,6 @@ fn content(zip: &[u8], entry: &Header<'_>, limit: usize) -> Option<(Vec<u8>, usi
     }
 }
 
-/// `parseSafeMetadataBundle`'s walk through the entries: the last `manifest.json`'s bytes (`None` without one), or
-/// `Err` where Java's reader fails.
 fn entries(zip: &[u8]) -> std::result::Result<Option<Vec<u8>>, ()> {
     let (mut at, mut count, mut expanded, mut manifest) = (0, 0, 0, None);
     while let Some(entry) = header(zip, at)? {
@@ -215,9 +188,6 @@ fn entries(zip: &[u8]) -> std::result::Result<Option<Vec<u8>>, ()> {
     Ok(manifest)
 }
 
-/// `importEnrichmentBundle`: the bundle's fields merged into the edition it was made from, as `audience`. With an
-/// operation, a real import answers the same summary again for the same bundle; without a matching edition it is
-/// kept unbound until one appears.
 pub fn import(
     db: &Connection,
     principal: &str,
@@ -280,7 +250,6 @@ pub fn import(
     Ok(summary)
 }
 
-/// A bundle for an edition this server hasn't prepared: kept (unless a dry run) for when it is.
 fn unbound(
     db: &Connection,
     principal: &str,
@@ -314,7 +283,6 @@ fn unbound(
     })
 }
 
-/// Whether `incoming`'s quote is the edition's text at its offsets.
 fn quote_holds(db: &Connection, edition: &str, incoming: &Portable) -> Result<bool> {
     if incoming.quote_href.is_empty() {
         return Ok(true);
@@ -334,8 +302,6 @@ fn quote_holds(db: &Connection, edition: &str, incoming: &Portable) -> Result<bo
     Ok(text[start..end].iter().copied().eq(incoming.quote.encode_utf16()))
 }
 
-/// The fields merged into `edition`: skipped where nothing changed, a candidate over a protected field, created or
-/// merged otherwise, and a conflict where the quote isn't the edition's.
 fn merge(
     db: &Connection,
     principal: &str,
@@ -398,7 +364,6 @@ mod tests {
         wordperch_reading::zip::write(&[(name.to_owned(), data.to_vec())], 0).unwrap()
     }
 
-    /// A local header and its data: `flags`, `method`, the CRC and sizes written, the name and the bytes.
     fn entry(flags: u16, method: u16, sums: (u32, u32, u32), name: &[u8], data: &[u8]) -> Vec<u8> {
         let mut out = LOCAL.to_vec();
         for half in [20, flags, method, 0, 0] {
@@ -414,8 +379,6 @@ mod tests {
         out
     }
 
-    /// The vectors checked against the JDK's `ZipInputStream` (`m10-s3c` lane): each bundle and whether a manifest is
-    /// read from it.
     pub(super) fn walks() -> Vec<(&'static str, Vec<u8>, bool)> {
         let text = br#"{"mode":"filtered","sourceSha256":"s","textVersion":"t","fields":[]}"#;
         let crc = crc32fast::hash(text);

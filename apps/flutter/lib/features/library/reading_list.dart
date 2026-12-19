@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:collection/collection.dart';
+
 import '../../catalog/samples.dart';
 import '../../domain/book.dart';
 
 typedef Position = ({int chapter, int word});
 typedef Completion = ({int book, int rank});
 
-/// Per-profile reading order. Inspecting a cover never starts its book.
 class ReadingList extends ChangeNotifier {
   ReadingList(this.books);
   ReadingList.sample(this.books) {

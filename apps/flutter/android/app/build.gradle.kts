@@ -22,12 +22,9 @@ android {
         versionName = flutter.versionName
     }
 
-    // Only the debug preview contains the platform account runtime (src/debug/kotlin).
-    // Release and profile builds get the empty stand-in instead.
     sourceSets.matching { it.name == "release" || it.name == "profile" }.configureEach {
         java.srcDir("src/noPreview/java")
     }
-    // Flutter selects the app and engine. JNI plugins may still package all three ABIs.
     providers.gradleProperty("wordperchAbi").orNull?.let { abi ->
         val supported = setOf("armeabi-v7a", "arm64-v8a", "x86_64")
         require(abi in supported)
@@ -38,8 +35,6 @@ android {
 
     buildTypes {
         debug {
-            // The phone emulator check (flutter-native emulator-release-id) runs a disposable debug build
-            // under the released application ID, and opts in explicitly.
             if (!providers.gradleProperty("wordperchReleasedId").isPresent) {
                 applicationIdSuffix = ".preview"
             }

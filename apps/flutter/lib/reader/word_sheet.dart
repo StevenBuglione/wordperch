@@ -1,9 +1,12 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'chat/reader_pane.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
+
 import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import 'study_deck.dart';
 
-/// Mirrors JournalRecall's secondary panel. Coaching and checking a source
-/// never rate the card. The TV reads only its sample card and passage.
 class ReviewDetails extends StatefulWidget {
   const ReviewDetails(
     this.d,

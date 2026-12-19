@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../data/answer_pins.dart';
 import '../../domain/answer_part.dart';
 import '../../kit.dart';
@@ -35,7 +36,6 @@ class PinnedViews extends StatelessWidget {
   );
 }
 
-/// Duplicates are independent widgets and live only until this answer closes.
 class AnswerViews extends StatefulWidget {
   const AnswerViews(this.parts, this.pins, this.pin, this.ask, {super.key});
   final List<AnswerPart> parts;

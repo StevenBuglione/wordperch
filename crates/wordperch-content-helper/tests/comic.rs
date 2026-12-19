@@ -1,6 +1,3 @@
-//! The comic jobs through the real helper: every recorded comic vector (`formats/books/**`), CBR included,
-//! read and drawn as the vector records it, and the CBRs the helper must refuse.
-
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;
@@ -19,7 +16,6 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures")
 }
 
-/// Every comic vector: its name and its JSON.
 fn comic_vectors() -> Vec<(String, Value)> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         for entry in fs::read_dir(dir).unwrap() {
@@ -54,8 +50,6 @@ fn input(book: &Value) -> PathBuf {
     }
 }
 
-/// What the helper answers for one comic, in the vector's shape: the reading model, then each page drawn 480
-/// pixels wide (`WxH`, or why not).
 fn answer(path: &Path) -> Value {
     let helper = helper(Limits::default());
     let extracted = tempfile::tempdir().unwrap();
@@ -82,10 +76,6 @@ fn answer(path: &Path) -> Value {
     Value::Object(answer)
 }
 
-/// Pages `ImageIO` sizes but can't decode, which the vectors list and then record as not drawn (`invalid_comic`):
-/// the helper draws them, as far as the image crate decodes them, else blank, at the size the layout gives them. The reverse,
-/// a picture `ImageIO` decodes in part and the image crate not at all (an empty GIF, a JPEG after its tables, a PNG
-/// with a wrong CRC), is drawn blank at its size, as the vectors check.
 const DRAWN_WHERE_THE_VECTORS_FAIL: [&str; 9] = [
     "images.cbz/jpeg-progressive.jpg",
     "images.cbz/png-cut.png",
@@ -98,7 +88,6 @@ const DRAWN_WHERE_THE_VECTORS_FAIL: [&str; 9] = [
     "images.cbz/webp-lossy.webp",
 ];
 
-/// The vectors' drawn pages, with those they record as not drawn that the helper draws at the size the layout gives.
 fn drawn_as_expected(book: &Value, pages: &[String]) -> Value {
     let comic = input(book).file_name().unwrap().to_string_lossy().into_owned();
     let layout: Value = serde_json::from_str(book["layout"].as_str().unwrap()).unwrap();
@@ -156,7 +145,6 @@ fn every_comic_reads_and_draws_as_its_vector_says() {
     );
 }
 
-/// A CRC-32 (IEEE), as RAR stores it.
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = !0u32;
     for &b in bytes {
@@ -172,7 +160,6 @@ fn crc32(bytes: &[u8]) -> u32 {
     !crc
 }
 
-/// A RAR 4 archive of stored entries `(name, bytes, unpacked size)`, as `tests/fixtures/formats.py` writes one.
 fn rar4(files: &[(&str, &[u8], u32)]) -> Vec<u8> {
     fn block(kind: u8, flags: u16, body: &[u8], data: &[u8]) -> Vec<u8> {
         let mut head = vec![kind];
@@ -219,7 +206,6 @@ fn written(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
 #[test]
 fn a_cbr_page_over_64_mib_is_over_the_limit_before_it_is_unpacked() {
     let dir = tempfile::tempdir().unwrap();
-    // The header says 65 MiB; there is nothing to unpack, which is only found out by unpacking it.
     let path = written(dir.path(), "huge.cbr", &rar4(&[("huge.png", b"", 65 << 20)]));
     assert_eq!(refusal(&path, Limits::default()), "comic_page_limit");
 }

@@ -1,5 +1,3 @@
-//! Wire types first used by the `books` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -13,9 +11,11 @@ use serde::{Deserialize, Serialize};
 use super::*;
 use crate::wire::Wire;
 
-/// An answer drawn only from what the reader has read, here or in Kavita's reader, up to Chapter upTo
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(
+    description = "An answer drawn only from what the reader has read, here or in Kavita's reader, up to Chapter upTo"
+)]
 pub struct AskAnswer {
     pub question: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -58,11 +58,11 @@ pub struct AskAnswer {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub open_ui: Option<String>,
-    /// True when the server's reading model wrote it; false when it is the book's passages alone
+    #[wire(description = "True when the server's reading model wrote it; false when it is the book's passages alone")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub written: Option<bool>,
-    /// Why nothing could be answered, in plain words
+    #[wire(description = "Why nothing could be answered, in plain words")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub empty: Option<String>,
@@ -96,7 +96,7 @@ pub struct AskNote {
 #[serde(rename_all = "camelCase")]
 pub struct AskPart {
     pub id: String,
-    /// table, glossary, chart, chapters, notes or quiz; an unknown kind shows as text
+    #[wire(description = "table, glossary, chart, chapters, notes or quiz; an unknown kind shows as text")]
     pub kind: String,
     pub title: String,
     #[serde(default)]
@@ -154,11 +154,13 @@ pub struct AskRequest {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub note_id: Option<String>,
-    /// The question before this one, for a follow-up
+    #[wire(description = "The question before this one, for a follow-up")]
     #[serde(default)]
     #[wire(optional, nullable, max_length = 300)]
     pub previous: Option<String>,
-    /// The model picked in the chat for this answer (#241), on an account that lets the reader pick one.
+    #[wire(
+        description = "The model picked in the chat for this answer (#241), on an account that lets the reader pick one."
+    )]
     #[serde(default)]
     #[wire(optional, nullable, max_length = 200)]
     pub model: Option<String>,
@@ -222,7 +224,7 @@ pub struct BookDetail {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub about: Option<BookAbout>,
-    /// The series the book is part of, when it holds several books, with each of them.
+    #[wire(description = "The series the book is part of, when it holds several books, with each of them.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub series: Option<BookSeries>,
@@ -239,20 +241,20 @@ pub struct BookEnrichment {
     pub quote_href: String,
 }
 
-/// Lending for one book as the reader sees it (#100).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(description = "Lending for one book as the reader sees it (#100).")]
 pub struct BookLoans {
-    /// The owner's switch for the household
+    #[wire(description = "The owner's switch for the household")]
     pub enabled: bool,
-    /// The reader's own loan of the book
+    #[wire(description = "The reader's own loan of the book")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub borrowed: Option<BorrowedLoan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "[]")]
     pub lent: Option<Vec<LentLoan>>,
-    /// Household readers the book may be lent to
+    #[wire(description = "Household readers the book may be lent to")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "[]")]
     pub candidates: Option<Vec<LoanCandidate>>,
@@ -269,9 +271,9 @@ pub struct BookSeries {
     pub books: Vec<ShelfBook>,
 }
 
-/// The reader's first catalog sync, while it runs: series read so far of all.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "The reader's first catalog sync, while it runs: series read so far of all.")]
 pub struct CatalogProgress {
     #[wire(minimum = 0)]
     pub done: i64,
@@ -329,9 +331,9 @@ pub struct LendInput {
     pub borrower: String,
 }
 
-/// A loan as the lender sees it: who has the book and until when, nothing of their reading (#100).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(description = "A loan as the lender sees it: who has the book and until when, nothing of their reading (#100).")]
 pub struct LentLoan {
     #[wire(min_length = 36, max_length = 36)]
     pub id: String,
@@ -350,7 +352,7 @@ pub struct LoanCandidate {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct NextIssue {
-    /// The issue to read next, or null at the end of the series.
+    #[wire(description = "The issue to read next, or null at the end of the series.")]
     pub book: Option<ShelfBook>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(
@@ -421,23 +423,28 @@ pub struct PreparedStudy {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub model_id: Option<String>,
-    /// Attribution for a cache hit with no new inference.
+    #[wire(description = "Attribution for a cache hit with no new inference.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub cached_model: Option<TrialChoice>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub comparison_allowed: Option<bool>,
-    /// Completed operation for the same session, book, recipe and passages. Requires an explicit second model.
+    #[wire(
+        description = "Completed operation for the same session, book, recipe and passages. Requires an explicit second model."
+    )]
     #[serde(default)]
     #[wire(optional, nullable, format = "uuid")]
     pub compare_to: Option<String>,
-    /// What a comparison on the reader's own account may cost them, shown before anything is sent (#67).
+    #[wire(
+        description = "What a comparison on the reader's own account may cost them, shown before anything is sent (#67)."
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub cost: Option<StudyCost>,
-    /// Only for a comparison the reader pays for. The run carries it back once they confirmed its cost; without
-    /// it nothing is sent (#67).
+    #[wire(
+        description = "Only for a comparison the reader pays for. The run carries it back once they confirmed its cost; without it nothing is sent (#67)."
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub confirmation: Option<String>,
@@ -451,7 +458,7 @@ pub struct ReaderBookmark {
     pub href: String,
     #[wire(minimum = 0)]
     pub offset: i64,
-    /// The words the marked place starts with
+    #[wire(description = "The words the marked place starts with")]
     pub excerpt: String,
     #[serde(default)]
     #[wire(optional, nullable)]
@@ -464,8 +471,9 @@ pub struct ReaderBookmark {
 pub struct ReaderBookmarkInput {
     #[wire(min_length = 1, max_length = 1024)]
     pub href: String,
-    /// Where in the chapter's text. On a scanned PDF's page (pdf-page-NNNN), which has no text, how far down
-    /// the page in ten-thousandths, 0 to 10000 (#124).
+    #[wire(
+        description = "Where in the chapter's text. On a scanned PDF's page (pdf-page-NNNN), which has no text, how far down the page in ten-thousandths, 0 to 10000 (#124)."
+    )]
     #[wire(minimum = 0)]
     pub offset: i64,
     #[wire(min_length = 1, max_length = 400)]
@@ -577,17 +585,17 @@ pub struct RecapBoundary {
     pub from: i64,
     #[wire(minimum = 1)]
     pub to: i64,
-    /// The closing chapter's own title, when its heading has one.
+    #[wire(description = "The closing chapter's own title, when its heading has one.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub title: Option<String>,
 }
 
-/// What a recap may cover, from the reader's own completions. No model is asked.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "What a recap may cover, from the reader's own completions. No model is asked.")]
 pub struct RecapScopes {
-    /// The confirmed chapter. Null when nothing is confirmed yet.
+    #[wire(description = "The confirmed chapter. Null when nothing is confirmed yet.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub up_to: Option<i64>,
@@ -597,7 +605,7 @@ pub struct RecapScopes {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub since: Option<RecapBoundary>,
-    /// People named at least twice so far, most often first.
+    #[wire(description = "People named at least twice so far, most often first.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, max_items = 8)]
     pub people: Option<Vec<String>>,
@@ -624,11 +632,11 @@ pub struct SectionInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub notes: Option<i64>,
-    /// Words in the section, for time at the reader's Reading speed
+    #[wire(description = "Words in the section, for time at the reader's Reading speed")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub words: Option<i64>,
-    /// Completed with Complete chapter, at its end in playback, or read through
+    #[wire(description = "Completed with Complete chapter, at its end in playback, or read through")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub completed: Option<bool>,
@@ -643,7 +651,7 @@ pub struct Shelf {
     #[serde(default)]
     #[wire(optional, nullable, minimum = 0)]
     pub total: Option<i64>,
-    /// How many books are in each reading state, on a list's first page.
+    #[wire(description = "How many books are in each reading state, on a list's first page.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub counts: Option<ShelfCounts>,
@@ -665,21 +673,21 @@ pub struct ShelfBook {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 0, maximum = 100)]
     pub progress_percent: Option<i64>,
-    /// The Kavita series the book belongs to, when the series holds more than one book.
+    #[wire(description = "The Kavita series the book belongs to, when the series holds more than one book.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub series: Option<String>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub series_id: Option<ProviderId>,
-    /// The book's number in its series.
+    #[wire(description = "The book's number in its series.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub number: Option<f64>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub year: Option<i64>,
-    /// From reading here, or the reader's progress in Kavita's own reader.
+    #[wire(description = "From reading here, or the reader's progress in Kavita's own reader.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub status: Option<ShelfBookStatus>,
@@ -722,9 +730,9 @@ pub struct StudyBlock {
     pub ai: Option<bool>,
 }
 
-/// What a comparison on the reader's own account may cost, in millionths of currency (#67).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(description = "What a comparison on the reader's own account may cost, in millionths of currency (#67).")]
 pub struct StudyCost {
     #[serde(default)]
     #[wire(optional, nullable)]
@@ -780,15 +788,17 @@ pub struct StudyPage {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub requested: Option<i64>,
-    /// The first chapter a scoped recap covers. Every source lies at or after it.
+    #[wire(description = "The first chapter a scoped recap covers. Every source lies at or after it.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub from: Option<i64>,
-    /// The person a recap follows. Every source quote names them.
+    #[wire(description = "The person a recap follows. Every source quote names them.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub person: Option<String>,
-    /// Generated recap lines left out because no cited passage supports them. Their text is never sent.
+    #[wire(
+        description = "Generated recap lines left out because no cited passage supports them. Their text is never sent."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 0, default = "0")]
     pub withheld: Option<i64>,
@@ -820,10 +830,11 @@ pub struct StudyRecord {
     pub total: Option<i64>,
 }
 
-/// Study only confirmed reading. For grade send session, index and numeric picks. Free text stays on the
-/// client. A new quiz replaces an active one only with restart.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(
+    description = "Study only confirmed reading. For grade send session, index and numeric picks. Free text stays on the client. A new quiz replaces an active one only with restart."
+)]
 pub struct StudyRequest {
     #[serde(default)]
     #[wire(optional, nullable)]
@@ -864,22 +875,27 @@ pub struct StudyRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub restart: Option<bool>,
-    /// Resume the existing authorized quiz only. Requires quiz mode, source choice, no restart, chapter, note
-    /// or comparison. A missing round returns a conflict without generating questions.
+    #[wire(
+        description = "Resume the existing authorized quiz only. Requires quiz mode, source choice, no restart, chapter, note or comparison. A missing round returns a conflict without generating questions."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub resume_only: Option<bool>,
-    /// Completed operation for the same session, book, recipe and passages. Requires an explicit second model.
+    #[wire(
+        description = "Completed operation for the same session, book, recipe and passages. Requires an explicit second model."
+    )]
     #[serde(default)]
     #[wire(optional, nullable, format = "uuid")]
     pub compare_to: Option<String>,
-    /// Recap only, without chapter or note: the first chapter to cover, up to the confirmed position. A value
-    /// past that position returns the source view with no passages.
+    #[wire(
+        description = "Recap only, without chapter or note: the first chapter to cover, up to the confirmed position. A value past that position returns the source view with no passages."
+    )]
     #[serde(default)]
     #[wire(optional, nullable, minimum = 1)]
     pub from: Option<i64>,
-    /// Recap only, without chapter or note: keep passages that name this person as a whole word, in the book's
-    /// order.
+    #[wire(
+        description = "Recap only, without chapter or note: keep passages that name this person as a whole word, in the book's order."
+    )]
     #[serde(default)]
     #[wire(optional, nullable, max_length = 64)]
     pub person: Option<String>,
@@ -890,7 +906,9 @@ pub struct StudyRequest {
 pub struct StudyRun {
     pub operation_id: String,
     pub preparation_id: String,
-    /// The prepared comparison's confirmation, sent only after the reader confirmed its cost (#67).
+    #[wire(
+        description = "The prepared comparison's confirmation, sent only after the reader confirmed its cost (#67)."
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub confirmation: Option<String>,
@@ -966,9 +984,9 @@ pub struct TrialChoice {
     pub label: String,
 }
 
-/// Half-open UTF-16 offsets in the original resource, verified inside confirmed reading progress.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "Half-open UTF-16 offsets in the original resource, verified inside confirmed reading progress.")]
 pub struct WordLocation {
     pub edition: String,
     pub href: String,
@@ -1018,8 +1036,9 @@ pub struct WordLookup {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub moments: Option<Vec<WordMoment>>,
-    /// Defining or translating needs an AI account the reader hasn't connected or chosen for Word (#207); the
-    /// sheet links to connecting one.
+    #[wire(
+        description = "Defining or translating needs an AI account the reader hasn't connected or chosen for Word (#207); the sheet links to connecting one."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub needs_account: Option<bool>,
@@ -1038,7 +1057,7 @@ pub struct WordMoment {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct WordRequest {
-    /// New readers supply a location and operationId and omit sentence.
+    #[wire(description = "New readers supply a location and operationId and omit sentence.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub location: Option<WordLocation>,
@@ -1049,7 +1068,7 @@ pub struct WordRequest {
     #[wire(optional, nullable)]
     pub choice: Option<String>,
     pub word: String,
-    /// Legacy sentence hint. A model receives only text matched to the reader’s confirmed source.
+    #[wire(description = "Legacy sentence hint. A model receives only text matched to the reader’s confirmed source.")]
     #[serde(default)]
     #[wire(optional, nullable, deprecated)]
     pub sentence: Option<String>,
@@ -1059,7 +1078,9 @@ pub struct WordRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub define: Option<bool>,
-    /// The model picked in the chat for this lookup (#241), on an account that lets the reader pick one.
+    #[wire(
+        description = "The model picked in the chat for this lookup (#241), on an account that lets the reader pick one."
+    )]
     #[serde(default)]
     #[wire(optional, nullable, max_length = 200)]
     pub model: Option<String>,
@@ -1132,7 +1153,7 @@ pub struct XrayMoment {
 #[serde(rename_all = "camelCase")]
 pub struct XrayOffer {
     pub model: String,
-    /// Opaque proof of the current session, book, reading scope and granted profile.
+    #[wire(description = "Opaque proof of the current session, book, reading scope and granted profile.")]
     pub proof: String,
 }
 

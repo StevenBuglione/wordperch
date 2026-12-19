@@ -1,7 +1,3 @@
-//! WordPerch's component catalogue, as WordPerch declares it to the parser: every component, its params in
-//! order, and each param's schema. No param is required.
-
-/// The study components and question types (`StudyPage.components`, `StudyPage.quizTypes`).
 pub const STUDY_COMPONENTS: [&str; 16] = [
     "Meaning",
     "Detail",
@@ -32,12 +28,10 @@ pub const QUIZ_TYPES: [&str; 9] = [
     "Motivation",
 ];
 
-/// The answer blocks and the evidence among them.
 pub(crate) const BLOCKS: [&str; 6] = ["Sources", "Trail", "Compare", "Summary", "Recall", "Practice"];
 pub(crate) const EVIDENCE: [&str; 3] = ["Sources", "Trail", "Compare"];
 const FIELDS: [&str; 6] = ["Thought", "Idea", "Reason", "Question", "Answer", "Tags"];
 
-/// What a param accepts besides `null`: a string, or an array of anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Schema {
     String,
@@ -49,7 +43,6 @@ const STUDY: &[(&str, Schema)] = &[("slot", Schema::String)];
 const ENTRY: &[(&str, Schema)] = &[("name", Schema::String), ("children", Schema::Array)];
 const STACK: &[(&str, Schema)] = &[("children", Schema::Array)];
 
-/// A component's params, `None` for a name the catalogue doesn't have.
 pub(crate) fn params(name: &str) -> Option<&'static [(&'static str, Schema)]> {
     match name {
         "Stack" => Some(STACK),
@@ -62,7 +55,6 @@ pub(crate) fn params(name: &str) -> Option<&'static [(&'static str, Schema)]> {
     }
 }
 
-/// The program that declares the forms.
 pub(crate) const FORMS: &str = "root = Stack([note, reflection, card])
 note = Entry(\"note\", [Thought(), Tags()])
 reflection = Entry(\"reflection\", [Idea(), Reason(), Tags()])

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import '../api.dart';
 import '../catalog.dart';
 import '../edition.dart';
@@ -47,8 +48,6 @@ class Downloads {
     Edition edition,
     Checkpoint? place,
   ) async {
-    // Shelf and deep-link summaries omit loan ownership. Recheck the
-    // current server detail before writing either kind of saved copy.
     final details = await Catalog(api).details(book.id);
     if (details['book'] is! Json || details['book']['loan'] != null) {
       throw const ApiFailure(403, 'download_disabled');
@@ -141,8 +140,6 @@ class Downloads {
     );
   }
 
-  /// A network read can keep chapter N and N+1. Never evict a manual
-  /// download or an automatic copy that still owns an unsent position.
   Future<void> keepCurrent(
     CatalogBook book,
     Edition edition,
@@ -189,7 +186,6 @@ class Downloads {
         previous: previous,
       );
     } catch (_) {
-      /* Automatic caching may not interrupt a server read. */
     } finally {
       _keeping = false;
     }
@@ -199,9 +195,7 @@ class Downloads {
     try {
       final copy = await books.open(id);
       if (edition == null || copy?.edition == edition) return copy;
-    } catch (_) {
-      /* Preserve the original read failure. */
-    }
+    } catch (_) {}
     return null;
   }
 
@@ -211,9 +205,7 @@ class Downloads {
       await books.store.sendInTurn('places', () async {
         sent = await _sendPlaces();
       });
-    } catch (_) {
-      /* Storage may be unavailable. Retain the queued place. */
-    }
+    } catch (_) {}
     return sent;
   }
 
@@ -257,9 +249,7 @@ class Downloads {
           await _optional(() => p.complete(mine.href, 'page'));
         }
       }
-    } catch (_) {
-      /* No acknowledgement means leave the position queued. */
-    }
+    } catch (_) {}
     return sent;
   }
 }
@@ -290,6 +280,5 @@ Future<void> _batch<T>(
     }
   }
 
-  // Await all outstanding writes before cleanup, including after failure.
   await Future.wait(List.generate(limit, (_) => worker()));
 }

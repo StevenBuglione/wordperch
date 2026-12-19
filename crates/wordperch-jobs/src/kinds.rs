@@ -1,26 +1,12 @@
-//! The job kinds, with what each says about its jobs: how many run at once, whether a running one can pause, and the
-//! advice for each failure (S14, risk R3).
-//!
-//! Some kinds are registered only while the server serves a library, which changes what Admin → Jobs shows for their
-//! rows: an unregistered kind's running job offers no pause and its failures get the shared advice. [`Registered`]
-//! says which kinds the queue has (those only once the server serves a library), and the lists and controls follow
-//! it.
-
-/// One kind of job.
 #[derive(Debug)]
 pub struct Kind {
-    /// Stored in each row.
     pub id: &'static str,
-    /// How many of its jobs run at once.
     pub lanes: usize,
-    /// Whether a running job can stop and continue later. A waiting one can always be held back.
     pub pausable: bool,
-    /// The advice for this kind's own reasons; any other gets [`advice`].
     reasons: &'static [(&'static str, &'static str)],
 }
 
 impl Kind {
-    /// What the owner can do about `reason`.
     pub fn advice(&self, reason: &str) -> &'static str {
         self.reasons
             .iter()
@@ -29,7 +15,6 @@ impl Kind {
     }
 }
 
-/// Advice for the reasons every kind shares.
 pub fn advice(reason: &str) -> &'static str {
     match reason {
         "interrupted_repeatedly" => {
@@ -42,7 +27,6 @@ pub fn advice(reason: &str) -> &'static str {
     }
 }
 
-/// Catalogue syncs; the subject is `<connection>/<principal>`.
 pub const CATALOG_SYNC: Kind = Kind {
     id: "catalog_sync",
     lanes: 8,
@@ -67,7 +51,6 @@ pub const CATALOG_SYNC: Kind = Kind {
     ],
 };
 
-/// Drawing a book's pages ahead of the reader; the subject is `<digest>/<width>`.
 pub const PDF_PAGES: Kind = Kind {
     id: "pdf_pages",
     lanes: 1,
@@ -78,7 +61,6 @@ pub const PDF_PAGES: Kind = Kind {
     )],
 };
 
-/// A backup the owner starts; the subject is `server`.
 pub const BACKUP: Kind = Kind {
     id: "backup",
     lanes: 1,
@@ -95,20 +77,15 @@ pub const BACKUP: Kind = Kind {
     ],
 };
 
-/// Every kind there is.
 pub const KINDS: [&Kind; 3] = [&CATALOG_SYNC, &PDF_PAGES, &BACKUP];
 
-/// The kinds the queue has registered, which decide what a job of each kind offers and advises, and which kinds run.
 #[derive(Debug, Clone, Copy)]
 pub struct Registered {
-    /// A library is served: `pdf_pages` is registered, and `catalog_sync` unless catalogue syncs are off.
     pub library: bool,
-    /// The server runs catalogue syncs at all.
     pub catalog_syncs: bool,
 }
 
 impl Registered {
-    /// The kind `id` as the queue knows it, or `None` while it has no such kind.
     pub fn kind(self, id: &str) -> Option<&'static Kind> {
         match id {
             "backup" => Some(&BACKUP),
@@ -118,12 +95,10 @@ impl Registered {
         }
     }
 
-    /// Whether a running job of `id` can pause.
     pub fn pausable(self, id: &str) -> bool {
         self.kind(id).is_some_and(|k| k.pausable)
     }
 
-    /// The advice for a job of `id` that failed for `reason`.
     pub fn advice(self, id: &str, reason: &str) -> &'static str {
         self.kind(id).map_or_else(|| advice(reason), |k| k.advice(reason))
     }

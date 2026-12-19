@@ -1,7 +1,3 @@
-//! A reader's own secrets: list, link or replace, and remove. Answers carry a handle and a state, never a value, and
-//! nothing here logs a secret. The Kavita key is checked with Kavita before it is linked (it must be the same
-//! account's), and removing it signs the reader out everywhere.
-
 use std::sync::Arc;
 
 use axum::http::request::Parts;
@@ -16,12 +12,9 @@ use crate::api::support::library_failure;
 
 type Answer = (Private, Result<Response, Stop>);
 
-/// The shortest secret a reader may paste.
 const MIN_SECRET: usize = 8;
-/// `CredentialVault.MAX_SECRET`, and room for the rest of the body.
 const MAX_BODY: usize = 8192 + 512;
 
-/// A slot a reader may link (`CredentialSlot`).
 #[derive(Serialize)]
 struct SlotView {
     kind: &'static str,
@@ -36,7 +29,6 @@ struct List {
     credentials: Vec<vault::Status>,
 }
 
-/// `CredentialInput`: never echoed back, never printed.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Input {
@@ -45,7 +37,6 @@ struct Input {
     label: Option<String>,
 }
 
-/// `active().readerId(cookie)` or, for a TV, `displayReaderId`: every refusal comes before the reply is private.
 async fn principal(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<String, Stop> {
     let token = token(api, parts, display).await?;
     let grant = api
@@ -54,7 +45,6 @@ async fn principal(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Strin
     Ok(grant.id)
 }
 
-/// `GET /me/credentials` and the TV's `GET /display/me/credentials`, which shows the list without changing it.
 pub(super) async fn list(api: &Arc<Api>, parts: &Parts, display: bool) -> Answer {
     let answer = async {
         let principal = principal(api, parts, display).await?;
@@ -76,8 +66,6 @@ pub(super) async fn list(api: &Arc<Api>, parts: &Parts, display: bool) -> Answer
     (Private::After, answer.await)
 }
 
-/// `PUT /me/credentials/{kind}/{provider}`: links a secret in a slot a reader may paste into, or replaces it there
-/// under the same handle.
 pub(super) async fn link(api: &Arc<Api>, call: &mut Call, kind: &str, provider: &str) -> Answer {
     let answer = async {
         if !trusted(api, &call.parts) {
@@ -110,7 +98,6 @@ pub(super) async fn link(api: &Arc<Api>, call: &mut Call, kind: &str, provider: 
     (Private::After, answer.await)
 }
 
-/// `statuses(principal).single { … }` for `slot`.
 fn status_of(
     store: &wordperch_store::Store,
     principal: &str,
@@ -124,8 +111,6 @@ fn status_of(
         .ok_or(Error::Internal(wordperch_domain::thrown::NO_MATCH))
 }
 
-/// `relinkKavita`: the key must belong to the Kavita account the reader signed in with. One Kavita refuses is
-/// `invalid_credential`; any other failure reaching Kavita answers as the library's.
 async fn relink_kavita(api: &Arc<Api>, parts: &Parts, key: zeroize::Zeroizing<String>) -> Result<vault::Status, Stop> {
     let token = token(api, parts, false).await?;
     let (grant, linked, connection, base) = api
@@ -143,7 +128,6 @@ async fn relink_kavita(api: &Arc<Api>, parts: &Parts, key: zeroize::Zeroizing<St
             })
         })
         .await?;
-    // No client for the library (its CA bundle) is 503 `reader_unavailable`, as elsewhere (C10).
     let client = base
         .and_then(|b| api.kavita(&b))
         .ok_or_else(crate::api::served::unavailable)?;
@@ -172,7 +156,6 @@ async fn relink_kavita(api: &Arc<Api>, parts: &Parts, key: zeroize::Zeroizing<St
         .await?)
 }
 
-/// `DELETE /me/credentials/{handle}`: one of the reader's own; a handle that isn't theirs is not found.
 pub(super) async fn unlink(api: &Arc<Api>, parts: &Parts, handle: String) -> Answer {
     let answer = async {
         if !trusted(api, parts) {

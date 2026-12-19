@@ -1,7 +1,3 @@
-//! What the provider does with a small synthetic library, natively. The library contract kit (slice 8) runs the whole
-//! contract against the component; these check the port's own choices: failure codes that carry no credential, the
-//! administrator-only install id, paging, filters and a streamed book's receipt.
-
 use std::cell::RefCell;
 
 use base64::Engine as _;
@@ -17,8 +13,6 @@ const ADA: &str = "5eef5000-ada0-4000-8000-000000000001";
 const BEN: &str = "5eef5000-be00-4000-8000-000000000002";
 const BOOK: &[u8] = b"PK\x03\x04 a synthetic book's bytes, long enough to arrive in more than one read";
 
-/// The Hello Library service with two accounts, two series and one collection. Ben may see only the first series and
-/// may not download.
 #[derive(Default)]
 struct StandIn {
     offline: bool,
@@ -87,7 +81,6 @@ impl Upstream for StandIn {
     fn read(&self, handle: i32, max: u32) -> Result<Vec<u8>, String> {
         assert_eq!(handle, 3);
         let mut at = self.read_at.borrow_mut();
-        // Small reads, so the book arrives in pieces.
         let end = (*at + 16.min(max as usize)).min(BOOK.len());
         let chunk = BOOK[*at..end].to_vec();
         *at = end;

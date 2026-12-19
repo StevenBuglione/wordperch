@@ -1,51 +1,34 @@
-//! The operations of the HTTP API and the OpenAPI document assembled from them and their wire types.
-//!
-//! `cargo xtask contract` writes [`document`] to `contracts/v2/setup.openapi.json` with [`to_text`];
-//! the gate checks the file matches, and the Dart client is generated from it.
-
 use std::fmt::Write as _;
 
 use crate::wire::{Object, Registry, Value, Wire, raw};
 
-/// A path and the operations on it.
 #[derive(Debug)]
 pub struct PathItem {
     pub path: &'static str,
-    /// Parameters shared by every operation on the path.
     pub parameters: &'static [Parameter],
     pub operations: &'static [Operation],
 }
 
-/// One operation of the API.
 #[derive(Debug)]
 pub struct Operation {
     pub method: Method,
     pub id: &'static str,
     pub summary: Option<&'static str>,
     pub description: Option<&'static str>,
-    /// `security: []`: the operation needs no session.
     pub public: bool,
     pub parameters: &'static [Parameter],
     pub body: Option<Body>,
     pub responses: &'static [Response],
-    /// Whether a paired display (TV) may call it, written as `x-wordperch-display`.
     pub display: Display,
 }
 
-/// What a paired display (TV) calls instead of an operation. Display routes (`/api/v2/display/...`)
-/// are the display's own; for the rest, the clients follow this so a display never reaches a reader's
-/// or an administrator's route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Display {
-    /// Not on a display.
     No,
-    /// The display calls the same operation (the server also accepts the display's session there).
     Same,
-    /// The display calls this display operation instead.
     Twin(&'static str),
 }
 
-/// An HTTP method.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Method {
     Get,
@@ -56,7 +39,6 @@ pub enum Method {
 }
 
 impl Method {
-    /// The method's name in an OpenAPI path item.
     #[must_use]
     pub fn key(self) -> &'static str {
         match self {
@@ -69,19 +51,16 @@ impl Method {
     }
 }
 
-/// A path, query or header parameter.
 #[derive(Debug)]
 pub struct Parameter {
     pub name: &'static str,
     pub location: Location,
-    /// `None` leaves `required` out (false, except for path parameters, which are always required).
     pub required: Option<bool>,
     pub description: Option<&'static str>,
     pub deprecated: bool,
     pub schema: Schema,
 }
 
-/// Where a parameter goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Location {
     Path,
@@ -89,7 +68,6 @@ pub enum Location {
     Header,
 }
 
-/// A schema: a wire type's, or JSON for small inline shapes.
 #[derive(Clone, Copy)]
 pub enum Schema {
     Type(fn(&mut Registry) -> Value),
@@ -106,7 +84,6 @@ impl std::fmt::Debug for Schema {
 }
 
 impl Schema {
-    /// The schema of `T`.
     #[must_use]
     pub const fn of<T: Wire>() -> Self {
         Self::Type(T::reference)
@@ -120,31 +97,26 @@ impl Schema {
     }
 }
 
-/// A request body.
 #[derive(Debug)]
 pub struct Body {
     pub required: bool,
     pub content: &'static [Media],
 }
 
-/// A media type and its schema.
 #[derive(Debug)]
 pub struct Media {
     pub media_type: &'static str,
     pub schema: Schema,
 }
 
-/// A response to an operation.
 #[derive(Debug)]
 pub struct Response {
     pub status: &'static str,
     pub kind: Reply,
 }
 
-/// What a response holds.
 #[derive(Debug)]
 pub enum Reply {
-    /// The shared `{"code": ...}` failure body.
     Error,
     Described {
         description: &'static str,
@@ -152,30 +124,20 @@ pub enum Reply {
     },
 }
 
-/// A WebSocket of the API. OpenAPI can't describe one, so the contract lists them under
-/// `x-wordperch-websockets`, by path: the JSON text messages each side sends, as tagged unions, and what its
-/// binary frames hold.
 #[derive(Debug)]
 pub struct WebSocket {
     pub path: &'static str,
-    /// A name for the socket, as an operationId names an operation.
     pub id: &'static str,
     pub summary: &'static str,
-    /// Which pages may open it: browsers don't apply CORS to a WebSocket.
     pub origin: &'static str,
-    /// The text messages the client sends.
     pub client: Schema,
-    /// The text messages the server sends.
     pub server: Schema,
-    /// What binary frames hold, both ways.
     pub binary: &'static str,
 }
 
-/// The contract's title and version.
 pub const TITLE: &str = "WordPerch setup and library";
 pub const VERSION: &str = "2.0.0";
 
-/// The OpenAPI document for `paths`, with every type they use and the `extra` types the clients need.
 #[must_use]
 pub fn document(paths: &[&PathItem], sockets: &[&WebSocket], extra: impl FnOnce(&mut Registry)) -> Value {
     let mut registry = Registry::default();
@@ -320,8 +282,6 @@ fn content(media: &[Media], registry: &mut Registry) -> Value {
     Value::Object(object)
 }
 
-/// The document as the repository keeps it: two-space indents, with any object or array that fits on
-/// its line (up to 120 columns) written on one line, so small schemas stay readable.
 #[must_use]
 pub fn to_text(document: &Value) -> String {
     let mut out = String::new();
@@ -373,7 +333,6 @@ fn is_empty(value: &Value) -> bool {
     }
 }
 
-/// One-line JSON with a space after `:` and `,`.
 fn compact(value: &Value) -> String {
     match value {
         Value::Object(object) => {

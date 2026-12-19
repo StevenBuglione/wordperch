@@ -1,8 +1,3 @@
-//! Finds the SQL in the workspace's shipped Rust sources: each file is read with `syn` on a worker thread
-//! ([`Finder`]), and the statements made of constants are completed once every file is read. Test code
-//! (`#[cfg(test)]`, `#[test]` functions, test modules in their own files) and the test kit are left out: their tests
-//! run them.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -14,7 +9,6 @@ use syn::visit::Visit;
 use super::finder::Finder;
 use super::template::Piece;
 
-/// Where a piece of SQL was found: the file relative to the workspace root, its line, and the function around it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Site {
     pub file: String,
@@ -22,17 +16,13 @@ pub(crate) struct Site {
     pub function: String,
 }
 
-/// A statement written out in the source, to prepare.
 #[derive(Debug, Clone)]
 pub(crate) struct Statement {
     pub site: Site,
     pub sql: String,
-    /// Passed to `execute_batch`, or found outside a statement-taking call: each of its statements is prepared in
-    /// turn. Otherwise it must be one statement, as rusqlite's `prepare` requires.
     pub batch: bool,
 }
 
-/// A statement-taking call whose statement is built at run time (or isn't a literal or constant).
 #[derive(Debug, Clone)]
 pub(crate) struct Dynamic {
     pub site: Site,
@@ -47,23 +37,18 @@ pub(crate) struct Found {
     pub files: usize,
 }
 
-/// A call's statement made of constants: resolved once every file is read. One variant for each text its local
-/// variables may hold.
 pub(super) struct Pending {
     pub site: Site,
     pub variants: Vec<Vec<Piece>>,
     pub batch: bool,
     pub method: String,
     pub argument: String,
-    /// Found outside a statement-taking call: not knowing every piece only means it isn't checked.
     pub quiet: bool,
 }
 
-/// What some files hold, merged and resolved once every file is read.
 #[derive(Default)]
 pub(super) struct Part {
     pub found: Found,
-    /// Each constant's text, with the file that has it.
     pub constants: BTreeMap<String, Vec<(String, String)>>,
     pub pending: Vec<Pending>,
 }
@@ -79,7 +64,6 @@ impl Part {
         self.pending.extend(other.pending);
     }
 
-    /// A call's statement made of constants becomes their text, prepared at the call, once for each variant.
     pub(super) fn resolve(&mut self) {
         for Pending {
             site,
@@ -115,8 +99,6 @@ impl Part {
         }
     }
 
-    /// The text of the constant `name`: in the file of `module` if a path names one, else the one in `file`, else
-    /// the only one of that name.
     fn constant(&self, name: &str, module: Option<&str>, file: &str) -> Option<&str> {
         let all = self.constants.get(name)?;
         let in_module = |f: &str| {
@@ -141,10 +123,8 @@ impl Part {
     }
 }
 
-/// Crates left out: the test kit's code runs only in tests, which run its statements.
 const TEST_SUPPORT: &[&str] = &["wordperch-testkit"];
 
-/// Reads every `crates/*/src/**/*.rs` file under `root`, but the test kit's.
 pub(crate) fn scan(root: &Path) -> anyhow::Result<Found> {
     let mut files = Vec::new();
     for krate in std::fs::read_dir(root.join("crates"))? {
@@ -155,7 +135,6 @@ pub(crate) fn scan(root: &Path) -> anyhow::Result<Found> {
         }
     }
     files.sort();
-    // Each worker takes the next file; spans (and so lines) are only read on the thread that parsed them.
     let next = Mutex::new(files.iter());
     let workers = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
     let read: Vec<anyhow::Result<Vec<Read>>> = std::thread::scope(|scope| {
@@ -187,7 +166,6 @@ pub(crate) fn scan(root: &Path) -> anyhow::Result<Found> {
     Ok(all.found)
 }
 
-/// One file read: what it found, and the test modules it declares.
 struct Read {
     path: PathBuf,
     part: Part,
@@ -234,7 +212,6 @@ fn relative(root: &Path, path: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// The files (without `.rs`) and folders of `#[cfg(test)] mod name;` declarations in `path`.
 fn test_modules(path: &Path, items: &[syn::Item], tests: &mut BTreeSet<PathBuf>) {
     let Some(dir) = path.parent() else { return };
     let owner = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
@@ -253,7 +230,6 @@ fn test_modules(path: &Path, items: &[syn::Item], tests: &mut BTreeSet<PathBuf>)
     }
 }
 
-/// `#[cfg(test)]`, `#[cfg(all(test, …))]`, or a test attribute (`#[test]`, `#[tokio::test]`).
 pub(super) fn is_test(attrs: &[Attribute]) -> bool {
     attrs.iter().any(|attr| {
         let path = attr.path();

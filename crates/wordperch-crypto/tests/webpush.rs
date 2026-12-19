@@ -1,8 +1,3 @@
-//! The fixed Web Push vectors (`tests/fixtures/crypto/webpush.json`), made with throwaway keys: each message must
-//! encrypt to the recorded bytes from the recorded sender key and salt and open with the recorded device key, each
-//! VAPID token must verify and carry the claims this crate writes, and topics, keys and decodings must come out the
-//! same. This file also writes the `rust` section.
-
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;
@@ -36,7 +31,6 @@ fn entries<'a>(value: &'a Value, name: &str) -> &'a Vec<Value> {
         .unwrap_or_else(|| panic!("`{name}` is not a list"))
 }
 
-/// The key whose scalar is `private`, rebuilt from a recorded one.
 fn fixed(private: &[u8]) -> Sender {
     #[allow(
         deprecated,
@@ -53,7 +47,6 @@ fn opens(entry: &Value, body: &[u8]) {
     assert_eq!(b64(&plain), text(entry, "plaintext"), "{}", entry["use"]);
 }
 
-/// A token as a push service reads it, with the signed part this crate writes for the same claims and key.
 fn verifies(entry: &Value, key: &VapidKey) {
     let header = text(entry, "header");
     let read = webpush::verify_vapid(header).unwrap();
@@ -146,8 +139,6 @@ fn the_rust_section_opens_and_verifies() {
     }
 }
 
-/// Writes the `rust` section: messages this crate encrypted with fresh sender keys for the recorded devices, and VAPID
-/// tokens it signed with the recorded key.
 #[test]
 #[ignore = "writes tests/fixtures/crypto/webpush.json"]
 fn write_rust_push_vectors() {

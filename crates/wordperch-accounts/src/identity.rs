@@ -1,14 +1,3 @@
-//! The owner's identity provider, password sign-in and group permissions, and the settings an OpenID Connect sign-in
-//! uses.
-//!
-//! The provider comes from the server's environment when `WORDPERCH_OIDC_ISSUER` is set, and otherwise from the
-//! owner's choice in Admin, kept in `server_setting` (`oidc.*`) with its client secret sealed by the installation key
-//! in `server_secret`. Nothing here is cached: every call reads the rows again, so a change applies at once.
-//!
-//! The installation key is passed as `key`: the key when the server serves a library (an active setup, which seals and
-//! opens secrets there), `None` otherwise. A kept client secret can't be opened without it, and then no owner-set
-//! provider is in use.
-
 use std::cmp::Ordering;
 use std::fmt;
 
@@ -29,12 +18,9 @@ const ADMIN_GROUPS: &str = "oidc.admin_groups";
 const READER_GROUPS: &str = "oidc.reader_groups";
 const PASSWORD: &str = "password_sign_in";
 const CLIENT_SECRET: &str = "oidc.client_secret";
-/// The most groups a mapping or a role list may name.
 const MAX_GROUPS: usize = 50;
-/// The longest qualified library ID.
 const MAX_LIBRARY_ID: usize = 256 + 19;
 
-/// Text in UTF-16 code unit order, which is how sorted lists of names are written.
 pub fn utf16_order(a: &str, b: &str) -> Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }
@@ -44,7 +30,6 @@ fn utf16_sorted(mut list: Vec<String>) -> Vec<String> {
     list
 }
 
-/// The first of each value, in order.
 fn distinct(list: impl IntoIterator<Item = String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for item in list {
@@ -55,31 +40,23 @@ fn distinct(list: impl IntoIterator<Item = String>) -> Vec<String> {
     out
 }
 
-/// Empty, or only [`utf16::is_whitespace`] characters.
 fn blank(text: &str) -> bool {
     text.chars().all(utf16::is_whitespace)
 }
 
-/// A provider WordPerch signs readers in with, every field checked by [`OidcSettings::new`].
 #[derive(Clone, PartialEq, Eq)]
 pub struct OidcSettings {
     pub issuer: String,
     pub client_id: String,
     pub client_secret: Option<String>,
-    /// What the sign-in button calls the provider.
     pub name: String,
     pub redirect_uri: String,
     pub scopes: Vec<String>,
-    /// A claim name, or a dotted path into nested claims.
     pub role_claim: String,
-    /// Sets, as lists in their first-seen order without repeats.
     pub reader_roles: Vec<String>,
     pub admin_roles: Vec<String>,
-    /// Plain HTTP to the provider (`WORDPERCH_ALLOW_PRIVATE_HTTP`); loopback is always allowed.
     pub allow_http: bool,
-    /// How often each sign-in's refresh token is used to ask whether the account still has access.
     pub check_seconds: i64,
-    /// How long a sign-in lasts after the provider last confirmed it.
     pub confirmed_seconds: i64,
 }
 
@@ -93,13 +70,10 @@ impl fmt::Debug for OidcSettings {
     }
 }
 
-/// A sign-in lasts this long after the provider last confirmed it, unless the environment says otherwise.
 pub const CONFIRMED_SECONDS: i64 = 12 * 3600;
-/// Sign-ins are checked this often, unless the environment says otherwise.
 pub const CHECK_SECONDS: i64 = 15 * 60;
 
 impl OidcSettings {
-    /// Checks every field; the error names the first field that is wrong.
     #[expect(clippy::too_many_arguments, reason = "every setting, field for field")]
     pub fn new(
         issuer: String,
@@ -154,14 +128,11 @@ impl OidcSettings {
         })
     }
 
-    /// Where the provider sends back-channel logouts, as the owner's setup page shows it.
     fn logout_uri(&self) -> String {
         self.redirect_uri.replace("/callback", "/backchannel-logout")
     }
 }
 
-/// Whether `value` is an endpoint a provider may use: `java.net.URI` finds a server host in it, it has
-/// no user information or fragment, and it is HTTPS, or HTTP to loopback or with `allow_http`.
 pub fn endpoint(value: &str, allow_http: bool) -> bool {
     let Some((scheme, host)) = java_uri_host(value) else {
         return false;
@@ -169,29 +140,20 @@ pub fn endpoint(value: &str, allow_http: bool) -> bool {
     scheme == "https" || (scheme == "http" && (allow_http || matches!(host, "localhost" | "127.0.0.1" | "[::1]")))
 }
 
-/// `java.net.URI`'s scheme and server host for an absolute hierarchical address with an authority, or `None` when
-/// Java would refuse it, find no server host, or find user information or a fragment.
 fn java_uri_host(value: &str) -> Option<(&str, &str)> {
     java_server_uri(value).map(|uri| (uri.scheme, uri.host))
 }
 
-/// The parts `java.net.URI` finds in an absolute hierarchical address with a server authority.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ServerUri<'a> {
     pub scheme: &'a str,
-    /// The host as written: a name, an IPv4 address or a bracketed IPv6 one.
     pub host: &'a str,
-    /// The digits after `:`, possibly none, or `None` without a `:`.
     pub port: Option<&'a str>,
-    /// The raw path, query and all that follows the authority.
     pub rest: &'a str,
 }
 
-/// [`ServerUri`] for `value`, or `None` when Java would refuse it, find no server host, or find user information or
-/// a fragment.
 pub fn java_server_uri(value: &str) -> Option<ServerUri<'_>> {
     let bytes = value.as_bytes();
-    // Every character must be one java.net.URI allows somewhere; brackets only around an IPv6 host (checked below).
     let mut i = 0;
     for (index, c) in value.char_indices() {
         if index < i {
@@ -204,7 +166,6 @@ pub fn java_server_uri(value: &str) -> Option<ServerUri<'_>> {
                     && bytes.get(index + 1).is_some_and(u8::is_ascii_hexdigit)
                     && bytes.get(index + 2).is_some_and(u8::is_ascii_hexdigit))
         } else {
-            // Java's "other" characters: anything but controls and space separators.
             !utf16::is_iso_control(c) && !c.is_whitespace() && !matches!(c, '\u{A0}' | '\u{2007}' | '\u{202F}')
         };
         if !ok {
@@ -275,8 +236,6 @@ fn ipv4(host: &str) -> bool {
         })
 }
 
-/// Java's `parseHostname`: labels of letters, digits and inner hyphens, an optional final dot, and a rightmost label
-/// that starts with a letter when there is more than one.
 fn hostname(host: &str) -> bool {
     let trimmed = host.strip_suffix('.').unwrap_or(host);
     if trimmed.is_empty() {
@@ -296,24 +255,15 @@ fn hostname(host: &str) -> bool {
                 .is_some_and(|l| l.starts_with(|c: char| c.is_ascii_alphabetic())))
 }
 
-/// What the server's environment says about sign-in, read once at start.
 #[derive(Debug, Clone, Default)]
 pub struct Environment {
-    /// The provider `WORDPERCH_OIDC_*` sets, which wins over the owner's.
     pub provider: Option<OidcSettings>,
-    /// The origin and base path an owner-set provider sends browsers back to: the first trusted HTTPS origin, else
-    /// the first trusted origin (`http://127.0.0.1:{local port}`).
     pub callback_base: String,
-    /// `WORDPERCH_ALLOW_PRIVATE_HTTP=true`.
     pub allow_http: bool,
-    /// `WORDPERCH_PASSWORD_SIGN_IN=on`: password sign-in stays on whatever the owner chose.
     pub password_forced: bool,
 }
 
 impl Environment {
-    /// Reads the environment through `var`, which returns set values unchanged (empty ones included). `origins` are
-    /// the trusted origins in the server's order, `public` the trimmed `WORDPERCH_PUBLIC_ORIGIN` without a trailing
-    /// `/`, `base` the base path and `local_port` the `WORDPERCH_LOCAL_PORT`.
     pub fn read(
         var: &dyn Fn(&str) -> Option<String>,
         origins: &[String],
@@ -342,7 +292,6 @@ impl Environment {
     }
 }
 
-/// The provider `WORDPERCH_OIDC_*` sets, checked as [`OidcSettings::new`] checks it.
 fn environment_provider(
     var: &dyn Fn(&str) -> Option<String>,
     callback_base: &str,
@@ -411,7 +360,6 @@ fn environment_provider(
     })
 }
 
-/// A `server_setting` value.
 pub fn text(db: &Connection, name: &str) -> Result<Option<String>> {
     Ok(db
         .query_row("SELECT value FROM server_setting WHERE name=?", [name], |row| {
@@ -420,7 +368,6 @@ pub fn text(db: &Connection, name: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
-/// A setting holding a JSON list of strings; anything else reads as empty.
 fn list(db: &Connection, name: &str) -> Result<Vec<String>> {
     Ok(text(db, name)?
         .and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok())
@@ -443,7 +390,6 @@ fn put(db: &Connection, name: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
-/// The settings of an owner-set provider from its stored values.
 #[expect(clippy::too_many_arguments, reason = "the stored settings, one by one")]
 fn settings_of(
     env: &Environment,
@@ -471,7 +417,6 @@ fn settings_of(
     )
 }
 
-/// Opens the kept client secret. `Ok(None)` when none is kept; `Err(())` when it can't be opened now.
 fn open_secret(db: &Connection, key: Option<&Aead>) -> Result<std::result::Result<Option<String>, ()>> {
     let Some(sealed) = secret(db, CLIENT_SECRET)? else {
         return Ok(Ok(None));
@@ -483,8 +428,6 @@ fn open_secret(db: &Connection, key: Option<&Aead>) -> Result<std::result::Resul
         .map_err(|_| ()))
 }
 
-/// The provider readers sign in with now: the environment's, else the owner's when its settings are whole and its
-/// kept secret opens, else `None`.
 pub fn provider(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<Option<OidcSettings>> {
     if let Some(settings) = &env.provider {
         return Ok(Some(settings.clone()));
@@ -508,16 +451,10 @@ pub fn provider(db: &Connection, env: &Environment, key: Option<&Aead>) -> Resul
     .ok())
 }
 
-/// Whether readers may sign in with their Kavita password or key:
-/// always while the environment forces it or no provider is in use, otherwise unless the owner turned it off.
-///
-/// `key` is the installation key when the server serves a library, else `None` (see the module notes): an owner-set
-/// provider with a kept secret is only in use while that secret opens.
 pub fn password_sign_in(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<bool> {
     Ok(env.password_forced || provider(db, env, key)?.is_none() || text(db, PASSWORD)?.as_deref() != Some("false"))
 }
 
-/// What a provider group lets its members do. Libraries are kept as qualified library ID strings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
 pub struct GroupPermission {
@@ -529,7 +466,6 @@ pub struct GroupPermission {
     pub intelligence: bool,
 }
 
-/// `GroupPermission` as the owner sends it: strict JSON, so unknown keys and wrong types are refused.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
@@ -551,7 +487,6 @@ const fn yes() -> bool {
     true
 }
 
-/// A library ID as the API reads one: any primitive's content (a number's text, `true`, even `null`).
 #[derive(Debug)]
 pub struct ProviderIdInput(String);
 
@@ -564,8 +499,6 @@ impl<'de> Deserialize<'de> for ProviderIdInput {
     }
 }
 
-/// A JSON primitive's content: a string's text, a number's or a
-/// boolean's literal; `None` for null and for arrays and objects.
 pub fn primitive_content(value: &Value) -> Option<String> {
     match value {
         Value::String(s) => Some(s.clone()),
@@ -608,13 +541,11 @@ impl Serialize for GroupPermission {
     }
 }
 
-/// Whether `name` is a group name a mapping may hold.
 pub fn group_name(name: &str) -> bool {
     let name = utf16::trim(name);
     !name.is_empty() && utf16::utf16_len(name) <= 128 && !name.chars().any(utf16::is_iso_control)
 }
 
-/// Every group mapping, by group name.
 pub fn groups(db: &Connection) -> Result<Vec<GroupPermission>> {
     let mut statement = db.prepare(
         "SELECT group_name,libraries,download,upload,metadata,intelligence FROM oidc_group_permission ORDER BY group_name",
@@ -644,7 +575,6 @@ pub fn groups(db: &Connection) -> Result<Vec<GroupPermission>> {
     Ok(out)
 }
 
-/// Whether a set of group mappings may be kept.
 pub fn groups_valid(groups: &[GroupPermission]) -> bool {
     let names = distinct(groups.iter().map(|g| utf16::trim(&g.group).to_owned()));
     groups.len() <= MAX_GROUPS
@@ -662,7 +592,6 @@ pub fn groups_valid(groups: &[GroupPermission]) -> bool {
         })
 }
 
-/// Replaces every group mapping.
 pub fn replace_groups(db: &Transaction<'_>, groups: &[GroupPermission], now: i64) -> Result<()> {
     db.execute("DELETE FROM oidc_group_permission", [])?;
     for g in groups {
@@ -686,7 +615,6 @@ pub fn replace_groups(db: &Transaction<'_>, groups: &[GroupPermission], now: i64
     Ok(())
 }
 
-/// What `groups` allow together, or `None` when no mapping names any of them.
 fn merged(mappings: &[GroupPermission], groups: &[String]) -> Option<Stored> {
     let matched: Vec<&GroupPermission> = mappings.iter().filter(|m| groups.contains(&m.group)).collect();
     if matched.is_empty() {
@@ -710,8 +638,6 @@ fn merged(mappings: &[GroupPermission], groups: &[String]) -> Option<Stored> {
     })
 }
 
-/// Sets `principal`'s permissions from their provider `groups`, keeping the owner's request limits; leaves a reader
-/// the owner set by hand alone, and does nothing while no group is mapped.
 pub fn apply_groups(db: &Transaction<'_>, principal: &str, groups: &[String], now: i64) -> Result<()> {
     let mappings = self::groups(db)?;
     if mappings.is_empty() || permissions::set_by(db, principal)?.as_deref() == Some("owner") {
@@ -732,7 +658,6 @@ pub fn apply_groups(db: &Transaction<'_>, principal: &str, groups: &[String], no
     )
 }
 
-/// The owner's view of sign-in (`IdentitySetup`), in its field order with nulls written out.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Setup {
@@ -751,7 +676,6 @@ pub struct Setup {
     pub groups: Vec<GroupPermission>,
 }
 
-/// The owner's view of sign-in as the API sends it.
 pub fn setup(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<Setup> {
     let settings = provider(db, env, key)?;
     let stored = text(db, ISSUER)?;
@@ -797,8 +721,6 @@ pub fn setup(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<S
     })
 }
 
-/// The owner's provider as they send it (`IdentitySetupChange`). A missing `clientSecret` keeps the one
-/// kept; an empty one removes it.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Change {
@@ -819,16 +741,13 @@ fn groups_claim() -> String {
     "groups".into()
 }
 
-/// What to do with the kept client secret when saving.
 #[derive(Debug, PartialEq, Eq)]
 pub enum SecretChange {
     Keep,
     Remove,
-    /// Seal and keep this one.
     Set,
 }
 
-/// A change checked up to the provider's answer: the settings to ask the provider about, then to keep.
 #[derive(Debug)]
 pub struct Checked {
     pub settings: OidcSettings,
@@ -837,8 +756,6 @@ pub struct Checked {
     reader_groups: Vec<String>,
 }
 
-/// The first half of saving the owner's provider, before the server asks it for its discovery document.
-/// `Ok(Err(reason))` is a refusal: `oidc_managed_by_environment`, `oidc_misconfigured` or `oidc_secret_unavailable`.
 pub fn check(
     db: &Connection,
     env: &Environment,
@@ -885,8 +802,6 @@ pub fn check(
     }))
 }
 
-/// Keeps a change the provider answered for (the end of saving it). `sealed` is the new secret, sealed with
-/// [`aad::OIDC_CLIENT_SECRET`], when the change sets one.
 pub fn save(db: &Transaction<'_>, checked: &Checked, sealed: Option<&[u8]>, now: i64) -> Result<()> {
     let s = &checked.settings;
     put(db, ISSUER, &s.issuer)?;
@@ -914,8 +829,6 @@ pub fn save(db: &Transaction<'_>, checked: &Checked, sealed: Option<&[u8]>, now:
     Ok(())
 }
 
-/// Removes the owner's provider. Refused while password sign-in is off, so nobody is left
-/// without a way in: `Ok(Err(reason))`.
 pub fn remove(db: &Transaction<'_>, env: &Environment) -> Result<std::result::Result<(), &'static str>> {
     if env.provider.is_some() {
         return Ok(Err("oidc_managed_by_environment"));
@@ -930,7 +843,6 @@ pub fn remove(db: &Transaction<'_>, env: &Environment) -> Result<std::result::Re
     Ok(Ok(()))
 }
 
-/// Turns password sign-in on or off. Off needs a provider in use.
 pub fn set_password_sign_in(
     db: &Transaction<'_>,
     env: &Environment,
@@ -944,14 +856,12 @@ pub fn set_password_sign_in(
     Ok(Ok(()))
 }
 
-/// `PUT /api/v2/admin/sign-in/password`'s body.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PasswordChange {
     pub on: bool,
 }
 
-/// An email in the shape `local@domain`, trimmed and in lower case, or `None`.
 pub fn normal_email(raw: &str) -> Option<String> {
     let email = utf16::trim(raw).to_lowercase();
     let length = utf16::utf16_len(&email);
@@ -967,7 +877,6 @@ pub fn normal_email(raw: &str) -> Option<String> {
     .then_some(email)
 }
 
-/// The reader the owner named by `email`.
 pub fn reader_for_email(db: &Connection, email: &str) -> Result<Option<String>> {
     Ok(db
         .query_row(

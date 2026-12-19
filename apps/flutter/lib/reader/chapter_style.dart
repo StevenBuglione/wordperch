@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../data/notes.dart';
 import '../domain/text_anchor.dart';
@@ -7,8 +9,6 @@ import '../domain/text_anchor.dart';
 typedef Figure = ({int at, String path, String alt});
 typedef InlineNote = ({int start, int end, String body});
 
-/// Decorations are ranges in immutable chapter text. Never inject a footnote,
-/// a picture placeholder or a synthetic newline into the text used for saving.
 class ChapterStyle {
   ChapterStyle(
     this.source,

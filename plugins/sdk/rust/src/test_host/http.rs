@@ -1,11 +1,8 @@
-//! HTTP in the test host: the server's rules for a plugin's requests, answered only from recorded answers.
-
 use super::State;
 use crate::manifest::NETWORK_PREFIX;
 use crate::text::length;
 use crate::{HttpError, HttpResult};
 
-/// A recorded answer to the plugin's request for one exact URL.
 #[derive(Clone, Debug)]
 pub struct Recorded {
     method: &'static str,
@@ -14,12 +11,10 @@ pub struct Recorded {
 }
 
 impl Recorded {
-    /// Answers `GET url` with `status` and `body`.
     pub fn get(url: &str, status: u16, body: &str) -> Self {
         Self::answer("GET", url, status, body)
     }
 
-    /// Answers `POST url` with `status` and `body`.
     pub fn post(url: &str, status: u16, body: &str) -> Self {
         Self::answer("POST", url, status, body)
     }
@@ -37,7 +32,6 @@ impl Recorded {
         }
     }
 
-    /// `GET url` fails as the server reports it: `HttpError::Failed` (unreachable, too large) or `Timeout`.
     pub fn get_fails(url: &str, error: HttpError) -> Self {
         Self {
             method: "GET",
@@ -46,7 +40,6 @@ impl Recorded {
         }
     }
 
-    /// A response header.
     pub fn with_header(mut self, name: &str, value: &str) -> Self {
         if let Ok(result) = &mut self.answer {
             match result.headers.iter_mut().find(|(key, _)| key == name) {
@@ -58,7 +51,6 @@ impl Recorded {
     }
 }
 
-/// A request the plugin sent, with the headers the server adds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sent {
     pub method: &'static str,
@@ -70,7 +62,6 @@ pub struct Sent {
 const MAX_SENT: usize = 1024 * 1024;
 const MAX_BODY: usize = 4 * 1024 * 1024;
 
-/// Headers the server sets itself, which a plugin may not send (`wordperch_plugins::http`).
 const RESERVED: &[&str] = &[
     "host",
     "connection",
@@ -81,8 +72,6 @@ const RESERVED: &[&str] = &[
     "user-agent",
 ];
 
-/// The server's checks in its order and with its texts (`wordperch_plugins::http::allow` and the `http` import),
-/// then the recorded answer.
 pub(super) fn send(
     state: &mut State,
     method: &'static str,
@@ -134,8 +123,6 @@ pub(super) fn send(
     }
 }
 
-/// The URL's host if the server would send to it: a URL with a host, https, no credentials, a host a `network:` grant
-/// names. The SDK has no URL parser, so this reads the authority by hand; the server parses with WHATWG's rules.
 fn allowed(url: &str, grants: &[String]) -> Result<String, String> {
     let (scheme, rest) = url
         .split_once("://")

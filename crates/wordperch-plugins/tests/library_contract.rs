@@ -1,6 +1,3 @@
-//! The Hello Library contract component passes the library provider contract as a WebAssembly provider, asking the
-//! contract's library through the world's one import. The server reaches Kavita directly and opens no library from a
-//! plugin until #209, so these kit runs are the whole flow.
 #![allow(clippy::expect_used, reason = "tests fail by panicking")]
 
 use std::io::{Cursor, Read};
@@ -18,7 +15,6 @@ fn component(dir: &str) -> Vec<u8> {
     std::fs::read(path).expect("the sample component")
 }
 
-/// The contract's library service behind the world's import.
 struct Service(Arc<ContractUpstream>);
 
 impl Upstream for Service {

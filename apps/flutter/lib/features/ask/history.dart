@@ -1,6 +1,8 @@
 import '../../ui/wp_glyph.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
@@ -12,7 +14,6 @@ import 'phone_history.dart';
 import 'conversations.dart';
 
 void history(BuildContext c, Display d) {
-  // A phone handoff can mount before WebKit has resized the TV iframe.
   if (d.mobile) {
     Scaffold.of(c).openDrawer();
   } else if (d.couch) {

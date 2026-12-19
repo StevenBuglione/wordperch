@@ -1,8 +1,3 @@
-//! The plugin kit's samples rewritten as WebAssembly components on the SDK (#269, slice 5), in the host: Hello
-//! Assistant installs, waits for approval and then writes grounded study questions and summaries, and its three views
-//! keep each reader's choices under their own `reader/<id>/` rows; Hello Library and Hello Provider install and start.
-//! The two test-only contract components, Hello Library's library provider and Hello Provider's AI provider, run in
-//! wasmtime against stand-ins of their worlds' imports.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
@@ -17,13 +12,11 @@ use wordperch_plugins::bindings::exports::wordperch::plugin::views::{ViewAction,
 use wordperch_plugins::bindings::wordperch::plugin::types::{Access, Caller as WitCaller};
 use wordperch_plugins::{CALL_TIMEOUT, Caller, RENDER_TIMEOUT, Running};
 
-/// Readers' ids for these tests (the `5eef5000-` seed prefix).
 const ADA: &str = "5eef5000-0000-4000-8000-0000000000ad";
 const BEN: &str = "5eef5000-0000-4000-8000-0000000000be";
 const ASSISTANT: &str = "hello-assistant";
 const TEXT: &str = "Mara left the old iron key with Jory beside the river. Then she walked home.";
 
-/// A committed sample package, checked against the digest `plugins/fixtures/build` recorded.
 fn sample(dir: &str, id: &str) -> Arc<[u8]> {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/fixtures");
     let file = format!("../samples/{dir}/{id}.wasm");
@@ -111,7 +104,6 @@ async fn hello_assistant_quotes_the_passage_and_keeps_each_readers_choices() {
     let sheet = act(&running, &ada(), "chapter-review", "review", None).await;
     assert!(sheet.contains("This chapter is marked for review."), "{sheet}");
 
-    // The sample's rows: a reader's own keys, and the owner's under `reader/owner/`.
     assert_eq!(
         lab.row(ASSISTANT, &format!("reader/{ADA}/summaries")).as_deref(),
         Some("true")
@@ -165,7 +157,6 @@ async fn hello_library_and_hello_provider_install_and_start() {
     }
 }
 
-/// The contract components are no plugins: the host refuses them, as their pack-flags say.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_contract_components_are_refused_as_plugins() {
     let lab = Lab::new(|_| {});
@@ -182,7 +173,6 @@ mod provider {
     wasmtime::component::bindgen!({ world: "provider-plugin", path: "../../plugins/wit" });
 }
 
-/// The library service: Ada's account and one series with one book, which streams in two reads.
 #[derive(Default)]
 struct Upstream {
     read: usize,
@@ -246,7 +236,6 @@ fn hello_librarys_contract_component_answers_for_the_linked_account() {
     assert_eq!(store.data().sunk, BOOK);
 }
 
-/// The model: a first-sentence stand-in.
 struct Model;
 
 impl provider::wordperch::plugin::provider_types::Host for Model {}

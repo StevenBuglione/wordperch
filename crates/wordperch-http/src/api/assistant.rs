@@ -1,11 +1,3 @@
-//! The reader's no-model Intelligence (M8 slice 1, with the TV's twins): X-Ray's index and the chapter debrief, a
-//! book's recap scopes, the search of saved study notes, the assistant's rule-based turns and clearing what the reader
-//! asked. None of them runs a model.
-//!
-//! Some failures answer the bare 500 with the exception's message (`Error::Unhandled`). Notes search quotes every word,
-//! so `OR`, `AND` and `NOT` are searched for rather than refused by FTS5 (#272). Clearing the ask history drops the
-//! reader's study memory first.
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -25,7 +17,6 @@ use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::reading::param;
 
-/// One route, by method and path; `display` for a paired TV's twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Xray { book: String, display: bool },
@@ -36,7 +27,6 @@ pub(super) enum Route {
     ClearHistory,
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local) {
         (&Method::GET, "notes/search") => return Some(Route::SearchNotes),
@@ -59,7 +49,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -78,18 +67,14 @@ fn refused(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-/// `toIntOrNull()` on a query parameter.
 fn int_param(parts: &Parts, name: &str) -> Option<i32> {
     param(parts, name).and_then(|v| wordperch_domain::java::number::to_int_or_null(&v))
 }
 
-/// The route's `active()` check, then a TV's cookie, both before the reply is private. A reader's cookie is read
-/// only once it is.
 async fn early_token(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
     early(token(api, parts, display).await)
 }
 
-/// `block` on a read of the store, once the reader is still signed in the same way (`stillCurrent`).
 async fn read_current<T: Send + 'static>(
     api: &Arc<Api>,
     reader: &Reader,
@@ -108,8 +93,6 @@ async fn read_current<T: Send + 'static>(
         .await?)
 }
 
-/// `readScope`: the book as the reader may open it, their edition of it (prepared now if they have none), and their
-/// scope in it.
 async fn read_scope(api: &Arc<Api>, token: Option<String>, display: bool, book: &str) -> Result<(Reader, Scope), Stop> {
     let reader = reader(api, token, display).await?;
     with_book(api, &reader, book).await?;
@@ -122,8 +105,6 @@ async fn read_scope(api: &Arc<Api>, token: Option<String>, display: bool, book: 
     Ok((reader, scope))
 }
 
-/// `GET /books/{id}/xray` and its TV twin: the people and places of the page, the chapter or the book so far, and
-/// whether the reader's saved place is ahead of what they've read.
 async fn xray_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
     let token = early_token(api, parts, display).await?;
     let which = param(parts, "scope").unwrap_or_else(|| "book".to_owned());
@@ -141,7 +122,6 @@ async fn xray_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) 
     Ok(ok(&index))
 }
 
-/// `GET /books/{id}/debrief?chapter=` and its TV twin: the chapter's moments, as far as the reader has read.
 async fn debrief_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
     let token = early_token(api, parts, display).await?;
     let chapter = early(int_param(parts, "chapter").ok_or(refused("invalid_xray")))?;
@@ -152,7 +132,6 @@ async fn debrief_route(api: &Arc<Api>, parts: &Parts, book: String, display: boo
     Ok(ok(&debrief::chapter_debrief(&scope, chapter)))
 }
 
-/// `GET /books/{id}/recap-scopes` and its TV twin: private from the start, then the reader's book and its scopes.
 async fn recap_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
@@ -161,7 +140,6 @@ async fn recap_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool)
     Ok(ok(&scopes))
 }
 
-/// `GET /notes/search?q=`: the reader's saved study notes that match, inside what they've read.
 async fn search_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = early_token(api, parts, false).await?;
     let query = utf16::trim(&param(parts, "q").unwrap_or_default()).to_owned();
@@ -176,8 +154,6 @@ async fn search_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     Ok(ok(&hits))
 }
 
-/// `POST /assistant/turns`: the Intelligence permission, an Origin, the library, the body, then the turn in the
-/// reader's edition when it names one, or on their account.
 async fn turn_route(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     if !trusted(api, &call.parts) {
@@ -208,8 +184,6 @@ async fn turn_route(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&response))
 }
 
-/// `DELETE /me/ask-history`: the reader's study memory goes, then their finished model work, voice turns and
-/// questions go.
 async fn clear_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());

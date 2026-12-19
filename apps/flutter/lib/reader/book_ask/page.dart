@@ -1,6 +1,9 @@
 import '../speech_prompt.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../data/answer_pins.dart';
 import '../../data/api.dart';
 import '../../data/book_questions.dart';
@@ -21,7 +24,6 @@ import 'round.dart';
 import 'reply.dart';
 import 'start.dart';
 
-/// Book-specific Ask is an original reader address. It has no chat thread.
 class BookAskPage extends StatefulWidget {
   const BookAskPage(this.session, this.book, this.draft, {super.key});
   final LibrarySession session;
@@ -61,9 +63,7 @@ class _BookAskPageState extends State<BookAskPage> {
     try {
       await owner.load();
       if (mounted) setState(() => pins = owner);
-    } catch (_) {
-      /* Keep an unreadable pin list untouched. */
-    }
+    } catch (_) {}
   }
 
   Future<void> pin(AnswerPart p) async {

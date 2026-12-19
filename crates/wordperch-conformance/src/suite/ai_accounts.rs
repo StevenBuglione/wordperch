@@ -1,10 +1,3 @@
-//! A reader's own AI accounts (#268, M8 slice 6): which providers they may connect and how each stands, the
-//! provider's own sign-in, the QR handoff a TV makes and the same reader redeems, cancelling and signing out.
-//!
-//! Only stand-ins: the owner turns on readers' OpenRouter through OpenCode in Admin, and the key a reader gives is
-//! checked against `tests/integration/router.py`, never openrouter.ai. Claude and Codex aren't listed (they need the
-//! agent runtime, which no comparison runs), so they are not found. Each key is synthetic and built from pieces.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -17,7 +10,6 @@ const SETTINGS: &str = "/api/v2/admin/settings";
 const MODEL: &str = "synthetic/lantern-small:free";
 const BASE: &str = "/api/v2/me/ai";
 
-/// A key the stand-in knows (`router.GOOD`), one it refuses (`router.REFUSED`), each built from pieces.
 pub(super) fn key(pair: &str) -> String {
     format!("sk-or-v1-{}", pair.repeat(32))
 }
@@ -122,7 +114,6 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
     let at = format!("{path}/{flow}");
     let progress = cx.client.get(cx.reader(), &at)?.expect(200)?;
     ensure!(progress.json()?["state"] == "waiting", "{:?}", progress.body);
-    // A code in the wrong shape never reaches OpenRouter and keeps the sign-in open.
     refused(
         &complete(cx, &flow, "not-a-key")?,
         422,
@@ -133,7 +124,6 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .send_payload(Method::POST, cx.reader(), &at, Payload::Raw("text/plain", b"{}"), &[])?
         .expect(415)?;
-    // OpenRouter refuses the key: the sign-in ends.
     refused(&complete(cx, &flow, &key("0d"))?, 422, "openrouter_sign_in_failed")?;
     refused(&complete(cx, &flow, &key("5e"))?, 404, "openrouter_sign_in_invalid")?;
     let flow = begin(cx)?;
@@ -147,7 +137,6 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&complete(cx, &flow, &key("5e"))?, 404, "openrouter_sign_in_invalid")?;
     let list = cx.client.get(cx.reader(), BASE)?.expect(200)?;
     ensure!(!list.json()?.to_string().contains("sk-or-"), "a key is never listed");
-    // Cancelling a sign-in: then it is gone.
     let flow = begin(cx)?;
     let at = format!("{path}/{flow}");
     untrusted(cx, Method::DELETE, &at, None)?;
@@ -191,13 +180,11 @@ fn handoff(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = tv(cx)?;
     let made = cx.client.post(As::Cookie(&tv), &path, &json!({}))?.expect(200)?;
     let reference = text(made.json()?, "reference")?;
-    // The TV never redeems; the reader's phone does, once.
     refused(&redeem(cx, As::Cookie(&tv), &reference)?, 403, "ai_sign_in_on_tv")?;
     let started = redeem(cx, cx.reader(), &reference)?.expect(200)?;
     ensure!(started.json()?["domain"] == "openrouter.ai", "{:?}", started.body);
     refused(&redeem(cx, cx.reader(), &reference)?, 404, "openrouter_handoff_invalid")?;
     refused(&redeem(cx, cx.reader(), "nothing")?, 404, "openrouter_handoff_invalid")?;
-    // At most three wait at once.
     for _ in 0..3 {
         cx.client.post(cx.reader(), &path, &json!({}))?.expect(200)?;
     }

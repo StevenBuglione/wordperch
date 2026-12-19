@@ -1,9 +1,3 @@
-//! A study's model step: the recap, quiz or lens over the sources as a study set, sent through the model-call gate and
-//! grounded in the passages before the page's own checks see it.
-//!
-//! A reader's account answers through [`gate::run_task`] and hands back a grounded study set ([`written`]). A plain
-//! provider's reply through [`gate::run_local`] is text, read here with OpenRouter's study-set format ([`draft`]).
-
 use std::sync::Arc;
 
 use wordperch_accounts::{Error, Result};
@@ -15,10 +9,8 @@ use crate::providers::formats::RouterFormat;
 use crate::providers::task::{self, Draft, StudyItem, StudySpec, TaskRequest};
 use crate::tasks::store::{Handle, Tasks};
 
-/// What Study reports when its model can't answer (`"local_provider_unavailable"`).
 pub const UNAVAILABLE: &str = "local_provider_unavailable";
 
-/// The provider task for a study request: the sources' quotes in order, and what to write over them.
 pub fn task_request(reader: &str, request: &StudyRequest, sources: &[StudySource], weak: &[String]) -> TaskRequest {
     let mut task = TaskRequest::new(reader, &request.mode, sources.iter().map(|s| s.quote.clone()).collect());
     task.study = Some(StudySpec {
@@ -31,7 +23,6 @@ pub fn task_request(reader: &str, request: &StudyRequest, sources: &[StudySource
     task
 }
 
-/// `studyDraft(Grounding.check(task, draft))`: the reply as a grounded study set, or [`UNAVAILABLE`].
 pub fn study_draft(task: &TaskRequest, text: &str) -> Result<StudyDraft> {
     let draft = RouterFormat::of(task)
         .and_then(|format| format.draft(text, ""))
@@ -42,8 +33,6 @@ pub fn study_draft(task: &TaskRequest, text: &str) -> Result<StudyDraft> {
     }
 }
 
-/// `progress`'s partial set, grounded as the whole one is (`Grounding.check(task, partial) as? Draft.StudySet`), or
-/// `None` when it isn't a grounded study set yet.
 pub fn partial(task: &TaskRequest, draft: &Draft) -> Option<StudyDraft> {
     match task::check(task, draft.clone()) {
         Ok(Draft::StudySet(items)) => Some(lines(items)),
@@ -51,7 +40,6 @@ pub fn partial(task: &TaskRequest, draft: &Draft) -> Option<StudyDraft> {
     }
 }
 
-/// `studyDraft(set)`.
 fn lines(items: Vec<StudyItem>) -> StudyDraft {
     StudyDraft {
         items: items
@@ -67,8 +55,6 @@ fn lines(items: Vec<StudyItem>) -> StudyDraft {
     }
 }
 
-/// The study task on the reader's own `account`, as one task through the gate: its grounded study set, or
-/// [`UNAVAILABLE`] for any other draft.
 pub async fn written(gated: &Gated<'_>, account: &dyn Account, call: Call, task: TaskRequest) -> Result<StudyDraft> {
     match gate::run_task(gated, account, call, task, false).await?.draft {
         Draft::StudySet(items) => Ok(lines(items)),
@@ -76,7 +62,6 @@ pub async fn written(gated: &Gated<'_>, account: &dyn Account, call: Call, task:
     }
 }
 
-/// The study set for `request`, written by the reader's chosen model through the gate.
 pub async fn draft(
     tasks: &Arc<Tasks>,
     current: Option<&Arc<Handle>>,

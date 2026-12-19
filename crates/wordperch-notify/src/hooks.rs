@@ -1,10 +1,3 @@
-//! Plugins' hooks as automation targets (M9).
-//!
-//! The plugin host is behind the [`Hooks`] seam: the WebAssembly host implements it (`wordperch-plugins`), tests a
-//! stand-in. What a reader sees of each delivery is fixed, word for word: a plugin the reader turned off fails, one
-//! that isn't running is tried again, an event its hook no longer takes is skipped, and a hook's own refusal is shown
-//! as "The plugin said: …" (cut to 200 characters), tried again when the plugin asks to be.
-
 use std::future::Future;
 
 use rusqlite::Connection;
@@ -14,44 +7,33 @@ use wordperch_domain::utf16;
 use crate::automations::{HOOK, KINDS, Outcome, Record, Target};
 use crate::targets::{self, Event};
 
-/// A hook a running plugin contributes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hook {
     pub plugin: String,
     pub id: String,
     pub label: String,
-    /// The events it takes, as the plugin listed them.
     pub events: Vec<String>,
 }
 
-/// What came of handing one event to a hook.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Called {
     Delivered,
-    /// The hook refused it (`HookFailure`): its message for the reader, and whether and when to try again.
     Refused {
         message: String,
         retry: bool,
         retry_after: Option<i64>,
     },
-    /// The plugin is stopping or was removed.
     Unavailable,
-    /// The call ran past its deadline.
     TimedOut,
-    /// The plugin trapped or failed otherwise.
     Failed,
 }
 
-/// The running plugins' hooks, and delivery to one of them.
 pub trait Hooks: Sync {
-    /// Every hook of every running plugin, plugin by plugin.
     fn hooks(&self) -> Vec<Hook>;
 
-    /// Hands `event` to `plugin`'s `hook`.
     fn deliver(&self, plugin: &str, hook: &str, event: &Event) -> impl Future<Output = Called> + Send;
 }
 
-/// No host (it couldn't be built): no hook runs.
 impl<H: Hooks> Hooks for Option<H> {
     fn hooks(&self) -> Vec<Hook> {
         self.as_ref().map_or_else(Vec::new, Hooks::hooks)
@@ -68,8 +50,6 @@ impl<H: Hooks> Hooks for Option<H> {
     }
 }
 
-/// `registryPluginChosen`: a plugin the owner installed directly serves every reader; one from a registry only the
-/// readers who turned it on.
 pub fn chosen(db: &Connection, principal: &str, plugin: &str) -> Result<bool> {
     Ok(db.query_row(
         "SELECT NOT EXISTS (SELECT 1 FROM plugin_registry_install WHERE plugin_id=?)
@@ -79,15 +59,11 @@ pub fn chosen(db: &Connection, principal: &str, plugin: &str) -> Result<bool> {
     )? == 1)
 }
 
-/// Whether the reader of `record` still has its plugin on: of the profile
-/// `plugin:<config plugin>`, the part before any further colon.
 pub fn record_chosen(db: &Connection, record: &Record) -> Result<bool> {
     let plugin = record.config("plugin").unwrap_or_else(|| "null".into());
     chosen(db, &record.principal, plugin.split(':').next().unwrap_or_default())
 }
 
-/// The hook targets `principal` is offered: each running hook of a plugin they may use, its label cut to 60
-/// characters and its events in Settings' order.
 pub fn targets(db: &Connection, principal: &str, running: &[Hook]) -> Result<Vec<Target>> {
     let mut out = Vec::new();
     for hook in running {
@@ -111,7 +87,6 @@ pub fn targets(db: &Connection, principal: &str, running: &[Hook]) -> Result<Vec
     Ok(out)
 }
 
-/// The running hook `record` names.
 fn find(hooks: &impl Hooks, record: &Record) -> Option<Hook> {
     let (plugin, id) = (record.config("plugin")?, record.config("hook")?);
     hooks
@@ -120,7 +95,6 @@ fn find(hooks: &impl Hooks, record: &Record) -> Option<Hook> {
         .find(|hook| hook.plugin == plugin && hook.id == id)
 }
 
-/// Delivers `event` to the automation's hook. `chosen` is [`record_chosen`].
 pub async fn deliver(hooks: &impl Hooks, chosen: bool, record: &Record, event: &Event) -> Outcome {
     if !chosen {
         return Outcome::Failed("You turned this plugin off.".into());
@@ -146,18 +120,15 @@ pub async fn deliver(hooks: &impl Hooks, chosen: bool, record: &Record, event: &
             }
         }
         Called::Unavailable => Outcome::Retry("The plugin isn't running.".into(), None),
-        // A hook that hangs is stopped by the host, and the reader is told this.
         Called::TimedOut => Outcome::Retry("It took too long to answer.".into(), None),
         Called::Failed => Outcome::Retry("The plugin failed.".into(), None),
     }
 }
 
-/// Sends a sample event of the automation's first kind, with no reader data in it.
 pub async fn test(hooks: &impl Hooks, chosen: bool, record: &Record, now: i64) -> Result<Outcome> {
     if find(hooks, record).is_none() {
         return Ok(Outcome::Failed("The plugin isn't running.".into()));
     }
-    // An automation with no events can't send a sample.
     let Some(kind) = record.events.first() else {
         return Ok(Outcome::Retry("It couldn't be sent.".into(), None));
     };
@@ -175,7 +146,6 @@ mod tests {
 
     use super::*;
 
-    /// A host whose one plugin, `lab`, has a `recorder` hook for highlights, and answers each delivery with `next`.
     struct Stand {
         running: bool,
         next: Called,
@@ -331,7 +301,6 @@ mod tests {
             (Some("lab"), Some("recorder"))
         );
         assert!(target.available && target.reason.is_none());
-        // From a registry, only for a reader who turned it on.
         db.execute("INSERT INTO plugin_registry_install VALUES('lab')", [])
             .unwrap();
         assert_eq!(targets(&db, ann, &running).unwrap(), Vec::<Target>::new());

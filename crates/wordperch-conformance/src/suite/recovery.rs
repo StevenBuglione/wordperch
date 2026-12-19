@@ -1,9 +1,3 @@
-//! Claiming the installation: the claim route's refusals in their order, and recovering the owner with a code from
-//! the server's own `admin recover`.
-//!
-//! The install is already claimed, so a claim can only recover. `serve.py` issued one recovery code per server
-//! before it started; recovering ends every owner session, so the new owner cookie goes to [`super::State`].
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::json;
@@ -26,12 +20,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// A code in the right form that no server issued.
 const WRONG: &str = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
 fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     let body = json!({"code": WRONG, "name": "Synthetic"});
-    // The Origin comes first, before the body is even read.
     let elsewhere = cx.client.send(
         Method::POST,
         As::Nobody,
@@ -68,7 +60,6 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         refused(&cx.client.post(As::Nobody, CLAIM, &bad)?, 422, "invalid_claim_request")?;
     }
-    // A recovery code is outstanding, so a wrong one counts as an attempt.
     refused(
         &cx.client.post(As::Nobody, CLAIM, &body)?,
         401,
@@ -89,7 +80,6 @@ fn recover(cx: &Context<'_>) -> anyhow::Result<()> {
         text(status.json()?, "state")? == "owner_exists",
         "the install isn't claimed"
     );
-    // The owner's name is kept: a recovery names no one new.
     let claimed = cx
         .client
         .send_payload(
@@ -123,7 +113,6 @@ fn recover(cx: &Context<'_>) -> anyhow::Result<()> {
         me.json()?
     );
     cx.state.set("owner", owner);
-    // The code is spent, and with no challenge left a claimed install has its owner.
     refused(
         &cx.client
             .post(As::Nobody, CLAIM, &json!({"code": code, "name": "Again"}))?,

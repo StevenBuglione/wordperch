@@ -1,7 +1,3 @@
-//! The smallest WordPerch plugin (#269): it contributes one endpoint, `GET ping/{name}`, and nothing else. The host's
-//! tests load it to prove that a component made with wit-bindgen 0.57 instantiates in wasmtime 51 and that records,
-//! options, lists, tuples, enums and results cross in both directions. It needs no permission.
-
 wit_bindgen::generate!({
     world: "wordperch-plugin",
     path: "../../wit",
@@ -75,7 +71,6 @@ fn caller(caller: &Caller) -> String {
     }
 }
 
-/// Enough JSON string escaping for the probe's own answers.
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {

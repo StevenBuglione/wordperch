@@ -1,7 +1,10 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../data/remote.dart';
 import 'library_session.dart';
 import 'remote_screen.dart';
@@ -36,9 +39,7 @@ class _OnTv extends State<OnTv> {
     try {
       final devices = await RemoteControl(widget.session.api).live();
       live = devices.where((v) => v.reading).firstOrNull;
-    } catch (_) {
-      /* An unavailable TV never blocks the library. */
-    }
+    } catch (_) {}
     requesting = false;
     if (!mounted || !active) return;
     if (current != null || live != null) setState(() => current = live);

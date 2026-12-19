@@ -1,7 +1,3 @@
-//! `wordperch agents check`: the household update's provider check, with no account. Without an agent to check, no
-//! engine is asked anything; with one, only the testkit's fake engine is: no program runs, no real engine is contacted,
-//! and every program and proxy is a synthetic stand-in. The answers without an engine are fixed, recorded lines.
-
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 use std::collections::BTreeMap;
@@ -28,7 +24,6 @@ fn env(pairs: &[(&str, &str)]) -> Env {
     Arc::new(move |name: &str| pairs.get(name).cloned())
 }
 
-/// OpenRouter's route as the server takes it, plus `more`.
 fn router(more: &[(&str, &str)]) -> Vec<(String, String)> {
     let all: Vec<(String, String)> = [
         ("WORDPERCH_OPENROUTER_MODEL", "synthetic/reader:free"),
@@ -47,7 +42,6 @@ fn owned(pairs: &[(String, String)]) -> Env {
     Arc::new(move |name: &str| map.get(name).cloned())
 }
 
-/// The proxy image built from synthetic bytes rather than the helper that ships with the server.
 fn proxy_image() -> ImageMaker {
     Arc::new(|runtime| {
         let runtime = runtime.clone();
@@ -66,7 +60,6 @@ fn tag(program: &str) -> String {
     format!("localhost/wordperch-{program}:{VERSION}-{REVISION}")
 }
 
-/// A synthetic program's plan: its bytes, a one-file layout and `smoke` as its qualification.
 fn plan(program: &str, smoke: Vec<String>) -> HarnessPlan {
     let bytes = format!("synthetic {program}").into_bytes();
     let recipe = ImageRecipe {
@@ -93,7 +86,6 @@ fn plan(program: &str, smoke: Vec<String>) -> HarnessPlan {
     }
 }
 
-/// Plans for `programs`, each qualifying only after its provider's proxy answers, as the real ones do.
 fn plans(programs: &[(&'static str, Vec<String>)]) -> PlanSource {
     let programs = programs.to_vec();
     Arc::new(move |_, _, hosting| {
@@ -118,7 +110,6 @@ fn plans(programs: &[(&'static str, Vec<String>)]) -> PlanSource {
     })
 }
 
-/// Only `dir`'s two rootless places are looked at, so no other engine is ever asked.
 fn check(env: Env, dir: &Path, plans: PlanSource) -> Check {
     Check {
         env,
@@ -135,7 +126,6 @@ async fn run(check: &Check) -> (Result<String, String>, Vec<String>) {
     (answer, lines.into_inner().unwrap())
 }
 
-/// A fake engine of `kind` in a new folder, its proxy image scripted to keep running.
 fn engine(kind: Kind) -> (tempfile::TempDir, FakeEngine) {
     let dir = tempfile::tempdir().unwrap();
     let engine = FakeEngine::start(kind, dir.path()).unwrap();
@@ -223,7 +213,6 @@ async fn without_an_engine_every_agent_provider_stays_off_with_the_reason() {
         "claude": {"ready": false, "reason": NO_ENGINE},
         "gemini": {"ready": false, "reason": "This build of WordPerch doesn't offer gemini"}}});
     assert_eq!(answer.unwrap(), expected.to_string());
-    // Without the archive, OpenRouter waits for it whatever the host.
     let waiting = router(&[("WORDPERCH_AI_PROVIDERS", "openrouter")]);
     let (answer, _) = run(&check(owned(&waiting), nothing.path(), plans(&[]))).await;
     let expected = json!({"ready": false, "providers": {"openrouter": {"ready": false, "reason": OPENCODE_WAITING}}});
@@ -370,7 +359,6 @@ async fn a_proxy_that_cannot_start_leaves_every_provider_off() {
         })
     });
     let (answer, log) = run(&check).await;
-    // The egress supervisor's own words come first.
     let why =
         "The egress proxy did not start: The proxy could not start: This server was built without the egress proxy";
     let expected = json!({"ready": false, "environment": why,

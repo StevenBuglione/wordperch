@@ -1,7 +1,3 @@
-//! A book as Home shows it, with the reader's place in it (`DisplayCinemaBook`, `EditionSummary`, the reading position,
-//! the passage at it and its clip), and Home's own reply (`DisplayCinemaHome`), each field in the API's order with its
-//! nulls written.
-
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -10,24 +6,19 @@ use wordperch_domain::utf16;
 
 use crate::notebook::Entry;
 
-/// A steady reading pace, about 250 words a minute, for time estimates.
 const READING_CHARS_PER_MINUTE: i64 = 1500;
-/// Sections shorter than this are front or back matter, not chapters.
 const CHAPTER_MIN_CHARS: i64 = 1000;
-/// `FOREIGN_PAGES_SQL`: an edition whose PDF pages another version of the server read sorts last.
 const FOREIGN_PAGES: &str = "(e.text_version LIKE 'wp-pdf-text-%' AND e.text_version <> 'wp-pdf-text-1')";
 
 fn minutes_for(chars: i64) -> i32 {
     to_int((chars + READING_CHARS_PER_MINUTE - 1) / READING_CHARS_PER_MINUTE)
 }
 
-/// `Long.toInt()`: the low 32 bits.
 #[expect(clippy::cast_possible_truncation, reason = "toInt keeps the low 32 bits")]
 fn to_int(value: i64) -> i32 {
     value as i32
 }
 
-/// Each section's href, length and words, in spine order (`sectionWords`).
 fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, i64, i64)>> {
     db.prepare(
         "SELECT href, LENGTH(text),
@@ -45,7 +36,6 @@ fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String
     .collect()
 }
 
-/// Where a position sits in an edition (`ReadingPosition`): percent, chapter, and time and words left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Position {
     pub percent: i32,
@@ -57,7 +47,6 @@ pub struct Position {
     pub words: i32,
 }
 
-/// `readingPosition`.
 pub fn position(db: &Connection, edition: &str, href: Option<&str>, offset: i32) -> rusqlite::Result<Position> {
     let sections = section_words(db, edition)?;
     let total: i64 = sections.iter().map(|s| s.1).sum();
@@ -90,7 +79,6 @@ pub fn position(db: &Connection, edition: &str, href: Option<&str>, offset: i32)
         read += length;
         words_read += w;
     }
-    // A scanned PDF has pages but no text: how far in is how many of its pages come before this one (#124).
     let percent = if total <= 0 {
         let index = sections.iter().position(|s| s.0 == href).unwrap_or(0);
         to_int(i64::try_from(index * 100 / sections.len()).unwrap_or(0))
@@ -108,7 +96,6 @@ pub fn position(db: &Connection, edition: &str, href: Option<&str>, offset: i32)
     })
 }
 
-/// What the reader's newest edition of a book says (`EditionSummary`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Summary {
     pub edition: String,
@@ -117,14 +104,11 @@ pub struct Summary {
     pub percent: i32,
     pub checkpoint: bool,
     pub position: Position,
-    /// Larger is more recent: the last saved position's receipt order.
     pub recency: i64,
     pub offset: i32,
-    /// When the position was saved, in Unix seconds; 0 without one.
     pub saved_at: i64,
 }
 
-/// The first creator in an edition's metadata: a string's text, or any other primitive's JSON text.
 fn first_creator(fields: Option<&str>) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(fields?).ok()?;
     match value.get("creators")?.as_array()?.first()? {
@@ -136,10 +120,8 @@ fn first_creator(fields: Option<&str>) -> Option<String> {
     }
 }
 
-/// An edition, its metadata, and the reader's place and when it was saved.
 type EditionRow = (String, Option<String>, Option<String>, Option<i32>, Option<i64>);
 
-/// `loadEditionSummaries`: for each of `books`, the reader's edition with a saved place, else the newest.
 pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite::Result<HashMap<String, Summary>> {
     let mut out = HashMap::new();
     for book in books {
@@ -192,7 +174,6 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
     Ok(out)
 }
 
-/// `BorrowedLoan`: another reader lent the book, until `due_at`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Loan {
@@ -202,7 +183,6 @@ pub struct Loan {
     pub can_renew: bool,
 }
 
-/// `DisplayCinemaBook`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Book {
@@ -225,7 +205,6 @@ pub struct Book {
 }
 
 impl Book {
-    /// `cinemaBook`: a book with its reading position when there is one.
     pub fn cinema(id: &str, title: &str, library: &str, summary: Option<&Summary>, cover_path: String) -> Self {
         let p = summary.map(|s| s.position);
         Self {
@@ -248,7 +227,6 @@ impl Book {
         }
     }
 
-    /// The book at another place: only `href` and `at` change.
     #[must_use]
     pub fn at(self, href: String, at: &Position) -> Self {
         Self {
@@ -265,7 +243,6 @@ impl Book {
     }
 }
 
-/// `DisplayCatchUp`: one card under "Since you last read".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CatchUp {
     pub kind: &'static str,
@@ -273,14 +250,12 @@ pub struct CatchUp {
     pub body: String,
 }
 
-/// `DisplayPassage`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Passage {
     pub text: String,
     pub chapter: Option<i32>,
 }
 
-/// `DisplayCinemaShelf`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Shelf {
     pub id: &'static str,
@@ -292,7 +267,6 @@ pub struct Shelf {
     pub books: Vec<Book>,
 }
 
-/// `DisplayCinemaHome`. `presentation` is always `null`: no TV has a presentation.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Home {
@@ -312,12 +286,10 @@ pub struct Home {
     pub no_library: bool,
 }
 
-/// `Regex("\\s+")` in Java: a space, tab, line feed, vertical tab, form feed or carriage return.
 fn java_space(unit: u16) -> bool {
     matches!(unit, 0x20 | 0x09..=0x0d)
 }
 
-/// `replace(Regex("\\s+"), " ")` over UTF-16 units.
 fn collapse(units: &[u16]) -> Vec<u16> {
     let mut out = Vec::with_capacity(units.len());
     let mut space = false;
@@ -335,7 +307,6 @@ fn collapse(units: &[u16]) -> Vec<u16> {
     out
 }
 
-/// [`utf16::trim`] over UTF-16 units: [`utf16::is_whitespace`] at either end.
 fn trim_units(units: &[u16]) -> &[u16] {
     let white = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(utf16::is_whitespace);
     let start = units.iter().position(|u| !white(u)).unwrap_or(units.len());
@@ -343,13 +314,10 @@ fn trim_units(units: &[u16]) -> &[u16] {
     &units[start..end.max(start)]
 }
 
-/// `substringBeforeLast(' ')`: everything before the last space, or all of it.
 fn before_last_space(units: &[u16]) -> &[u16] {
     units.iter().rposition(|u| *u == 0x20).map_or(units, |at| &units[..at])
 }
 
-/// `passageAt`: the sentence at `offset` in a section, at least a line long and at most a few. The reader has
-/// reached it, so it never spoils what comes next.
 pub fn passage_at(db: &Connection, edition: &str, href: &str, offset: i32) -> rusqlite::Result<Option<String>> {
     let text: Option<String> = db
         .query_row(
@@ -397,7 +365,6 @@ fn passage(t: &[u16], offset: i32) -> Option<String> {
     (passage.len() >= 12).then(|| utf16::from_units(&passage))
 }
 
-/// `clip`: `text` cut to at most `max` characters at a word, with an ellipsis when anything was cut.
 pub fn clip(text: &str, max: usize) -> String {
     let units: Vec<u16> = text.encode_utf16().collect();
     let collapsed = collapse(&units);

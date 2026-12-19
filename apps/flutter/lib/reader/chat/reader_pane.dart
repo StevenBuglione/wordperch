@@ -1,8 +1,11 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'package:flutter/material.dart';
+
 import '../../data/catalog.dart';
 import '../../data/offline/platform_store.dart';
 import '../../domain/reading_question.dart';
@@ -11,7 +14,6 @@ import '../ask.dart';
 import '../components.dart';
 import '../library_session.dart';
 
-/// X-Ray, word lookup and passage actions leave their own modal first.
 Future<void> askFromReading(
   BuildContext context,
   LibrarySession session,
@@ -55,8 +57,6 @@ Future<void> askFromReading(
   );
 }
 
-/// Both the reader and the chat have one stable element through resizing,
-/// minimising and expanding. The layout can never trigger a second launch.
 class ReaderAskHost extends StatefulWidget {
   const ReaderAskHost(
     this.session,
@@ -96,9 +96,7 @@ class ReaderAskHostState extends State<ReaderAskHost> {
         name,
       ], (values) => floating = values[name] == 'floating');
       if (mounted && floating) setState(() => _floating = true);
-    } catch (_) {
-      /* A missing device preference keeps the docked default. */
-    }
+    } catch (_) {}
   }
 
   void open(ReadingQuestion question) {

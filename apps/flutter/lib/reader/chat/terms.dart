@@ -1,6 +1,9 @@
 import '../i18n/language.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../data/free_models.dart';
 import '../../ui/scan_code.dart';
 

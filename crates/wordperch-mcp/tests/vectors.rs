@@ -1,6 +1,3 @@
-//! The recorded `/mcp` exchanges (`tests/fixtures/intelligence/mcp.json`) through the protocol layer: the tool lists
-//! byte for byte, every reply's status and body, and the explanations.
-
 #![allow(clippy::expect_used)]
 
 use std::path::PathBuf;
@@ -23,7 +20,6 @@ fn tool_lists_match_the_vectors() {
     let reader = tools::tool_list(&tools::agent_tools(false));
     let changes = tools::tool_list(&tools::agent_tools(true));
     let turn = tools::tool_list(&tools::turn_tools());
-    // Key order counts: the lists are compared as written.
     assert_eq!(reader.to_string(), lists["reader"].to_string());
     assert_eq!(changes.to_string(), lists["allowChanges"].to_string());
     assert_eq!(turn.to_string(), lists["turn"].to_string());
@@ -35,7 +31,6 @@ fn tool_lists_match_the_vectors() {
     }
 }
 
-/// A recorded request's body.
 fn body(request: &Value) -> Vec<u8> {
     if let Some(text) = request["body"].as_str() {
         return text.as_bytes().to_vec();
@@ -63,7 +58,6 @@ fn header<'a>(request: &'a Value, name: &str) -> Option<&'a str> {
         .and_then(|h| h[1].as_str())
 }
 
-/// The reply Rust gives, with the token checks of the HTTP crate stood in by the vectors' placeholders.
 fn served(name: &str, request: &Value) -> (u16, String) {
     if request["method"] != "POST" {
         return (405, rpc::POST_ONLY.into());

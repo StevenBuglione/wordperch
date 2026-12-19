@@ -1,7 +1,3 @@
-//! The passages a study page or quiz is made from (`studySources`) and the questions made from their own words
-//! without a model (`challenges` with no model lines), drawn with the seeded xorwow generator ([`super::random`]) so
-//! the same passages always make the same quiz.
-
 use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
@@ -15,7 +11,6 @@ use super::cites;
 use super::terms::{letter_or_number, runs, terms_of};
 use crate::utf16;
 
-/// `StudySource`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudySource {
@@ -30,7 +25,6 @@ pub struct StudySource {
     pub highlighted: bool,
 }
 
-/// `Challenge`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Challenge {
@@ -44,7 +38,6 @@ pub struct Challenge {
     pub ai: bool,
 }
 
-/// The parts of a `StudyRequest` that choose its sources.
 #[derive(Debug, Clone, Default)]
 pub struct SourceRequest {
     pub mode: String,
@@ -71,7 +64,6 @@ fn windows_pattern() -> &'static Regex {
     })
 }
 
-/// `excerptWindows`: a long block cut at sentence ends into windows of at most 325 units.
 fn excerpt_windows(p: &Passage) -> Vec<Passage> {
     let text = &p.text;
     if text.len() <= 155 {
@@ -121,14 +113,12 @@ fn excerpt_windows(p: &Passage) -> Vec<Passage> {
     out
 }
 
-/// A highlight the reader made inside `p`.
 fn marked(notes: &HashMap<&str, Vec<(i32, i32)>>, p: &Passage) -> bool {
     notes
         .get(p.href.as_str())
         .is_some_and(|list| list.iter().any(|&(s, e)| s >= p.start && e <= p.end))
 }
 
-/// `studySources`' anchor: a highlight, the passages before it that share its words, and the highlight itself.
 fn anchored(scope: &Scope, passages: &[Passage], id: &str) -> Option<Vec<Passage>> {
     let note = scope.notes.iter().find(|n| n.id == id && n.placement.is_none())?;
     let quote = u(&note.quote);
@@ -180,7 +170,6 @@ fn named(person: &str) -> Regex {
     )
 }
 
-/// `studySources`: the passages a study page or quiz quotes, spread over the window asked for.
 pub fn study_sources(scope: &Scope, request: &SourceRequest) -> Vec<StudySource> {
     let Some(up_to) = scope.up_to else { return Vec::new() };
     if request.chapter.is_some_and(|c| !(1..=up_to).contains(&c)) {
@@ -307,7 +296,6 @@ fn word_char(cp: u32) -> bool {
     is_letter(cp) || cp == 0x2019 || cp == u32::from('\'') || cp == u32::from('-')
 }
 
-/// Each source's quiz words: its terms of four letters or more, once each.
 fn quiz_words(sources: &[StudySource]) -> Vec<Vec<Vec<u16>>> {
     sources
         .iter()
@@ -328,7 +316,6 @@ fn quiz_words(sources: &[StudySource]) -> Vec<Vec<Vec<u16>>> {
         .collect()
 }
 
-/// `contains(other, ignoreCase = true)`.
 fn contains_ci(text: &[u16], other: &[u16]) -> bool {
     super::super::pattern::contains_ignoring_case(text, other)
 }
@@ -511,7 +498,6 @@ fn challenge(
     }
 }
 
-/// `[“"][^”"]+[”"]\s*,?\s*(?:NAME (?:said|asked)|(?:said|asked) NAME)\b`.
 fn says(name: &str) -> Regex {
     let open = |cp: u32| cp == 0x201C || cp == 0x22;
     let inside = |cp: u32| cp != 0x201D && cp != 0x22;
@@ -538,7 +524,6 @@ fn says(name: &str) -> Regex {
     )
 }
 
-/// The score `challenges` ranks a candidate by, against what is already picked.
 fn rank(c: &Challenge, out: &[Challenge], weak: &[String], attempts: i32, correct: i32) -> i32 {
     let first = out.iter().all(|o| o.kind != c.kind);
     let mut score = if c.ai { 12 } else { 0 };
@@ -560,7 +545,6 @@ fn rank(c: &Challenge, out: &[Challenge], weak: &[String], attempts: i32, correc
     score
 }
 
-/// `challenges(sources, emptyList(), count, record, rotation)`: questions from the sources' own words.
 pub fn challenges(
     sources: &[StudySource],
     count: usize,
@@ -572,8 +556,6 @@ pub fn challenges(
     challenges_with(sources, Vec::new(), count, weak, attempts, correct, rotation)
 }
 
-/// `challenges` with the questions a model's lines made first in the pool: `written` comes before any drawn from
-/// the sources' words, and making it uses none of the seeded draws.
 pub(crate) fn challenges_with(
     sources: &[StudySource],
     written: Vec<Challenge>,
@@ -637,7 +619,6 @@ pub(crate) fn challenges_with(
     pick(m.pool, count, weak, attempts, correct)
 }
 
-/// The best-ranked questions, one at a time, alternating kinds and passages.
 fn pick(pool: Vec<Challenge>, count: usize, weak: &[String], attempts: i32, correct: i32) -> Vec<Challenge> {
     let mut prompts: HashSet<String> = HashSet::new();
     let mut ranked: Vec<Challenge> = pool.into_iter().filter(|c| prompts.insert(c.prompt.clone())).collect();

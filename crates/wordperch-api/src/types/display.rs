@@ -1,5 +1,3 @@
-//! Wire types first used by the `display` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -26,7 +24,7 @@ pub struct DisplayBookOpen {
     pub sections: Vec<DisplaySectionInfo>,
     pub text: String,
     pub sha256: String,
-    /// The saved place's revision, which the TV saves against.
+    #[wire(description = "The saved place's revision, which the TV saves against.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub revision: Option<i64>,
@@ -76,8 +74,9 @@ pub struct DisplayNowReply {
 pub struct DisplayProgressSave {
     pub href: String,
     pub offset: i64,
-    /// The revision this TV last saw. When another device has saved since, nothing is written and the reply
-    /// carries that place.
+    #[wire(
+        description = "The revision this TV last saw. When another device has saved since, nothing is written and the reply carries that place."
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub expected_revision: Option<i64>,
@@ -121,11 +120,11 @@ pub struct DisplaySectionInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub notes: Option<i64>,
-    /// Words in the section, for time at the reader's Reading speed
+    #[wire(description = "Words in the section, for time at the reader's Reading speed")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub words: Option<i64>,
-    /// Completed with Complete chapter, at its end in playback, or read through
+    #[wire(description = "Completed with Complete chapter, at its end in playback, or read through")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub completed: Option<bool>,

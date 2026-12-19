@@ -1,24 +1,15 @@
-//! Text rules as the plugin API applies them, so a plugin's checks here agree with the server's: lengths count
-//! UTF-16 code units and "blank" uses [`whitespace`], Java's `Character.isWhitespace` or `isSpaceChar`, not Rust's
-//! `char::is_whitespace`.
-
-/// The length of `text` in UTF-16 code units, so an emoji counts as two.
 pub fn length(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
-/// Whether `text` is empty or only [`whitespace`].
 pub fn blank(text: &str) -> bool {
     text.chars().all(whitespace)
 }
 
-/// `text` without leading and trailing [`whitespace`].
 pub fn trim(text: &str) -> &str {
     text.trim_matches(whitespace)
 }
 
-/// Java's `Character.isWhitespace` or `isSpaceChar`. It differs from Rust's `char::is_whitespace`
-/// in counting U+001C to U+001F and not counting U+0085.
 pub fn whitespace(c: char) -> bool {
     matches!(
         c,
@@ -36,7 +27,6 @@ pub fn whitespace(c: char) -> bool {
     )
 }
 
-/// `text` cut to at most `limit` UTF-16 code units, without splitting a character.
 pub fn take(text: &str, limit: usize) -> &str {
     let mut units = 0;
     for (at, c) in text.char_indices() {
@@ -48,8 +38,6 @@ pub fn take(text: &str, limit: usize) -> &str {
     text
 }
 
-/// A double as Java's `Double.toString` writes it, which is how the server writes a view's numbers: `0.5`, `1.0`,
-/// `1.0E-7`, `1.2345E10`. Plain decimals from 10⁻³ up to 10⁷, the shortest digits that read back the same.
 pub fn java_double(value: f64) -> String {
     if value.is_nan() {
         return "NaN".into();
@@ -65,7 +53,6 @@ pub fn java_double(value: f64) -> String {
     if value == 0.0 {
         return format!("{sign}0.0");
     }
-    // Rust's `{:e}` gives the shortest round-tripping digits: `d.ddde±x`.
     let scientific = format!("{:e}", value.abs());
     let (mantissa, exponent) = scientific.split_once('e').expect("scientific notation");
     let exponent: i32 = exponent.parse().expect("an exponent");

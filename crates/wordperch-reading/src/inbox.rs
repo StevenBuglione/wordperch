@@ -1,10 +1,3 @@
-//! A reader's Inbox, newest first, within the reader's chapter reach: books added in the last month, X-Ray guides
-//! published for books the reader started, the admin's answers to what they sent, what was kept for them (replies held
-//! back until they reach a chapter, loan notes) and notes started on another device. Each kind is left out when the
-//! reader turned it off in Notifications, and only books the caller's `visible` passes are named.
-//!
-//! Everything comes from the database: the X-Ray's readiness is its published `enrichment_field_revision` rows.
-
 use std::collections::HashSet;
 
 use rusqlite::{Connection, OptionalExtension as _};
@@ -20,16 +13,11 @@ use wordperch_library::notes;
 use crate::account;
 
 const DAY: i64 = 86_400;
-/// How far back a new book is news.
 const MONTH: i64 = 30 * DAY;
-/// How many items the Inbox shows.
 const NEWEST: usize = 60;
-/// A day that brought more books than this is one piece of news.
 const MANY: usize = 3;
-/// Sections shorter than this are front or back matter, not chapters.
 const CHAPTER_MIN_CHARS: usize = 1000;
 
-/// `InboxItem`, every field written.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
@@ -40,21 +28,17 @@ pub struct Item {
     pub book_id: Option<String>,
     pub at: i64,
     pub unread: bool,
-    /// The chapter the reader has to reach before the words show.
     pub waits_for: Option<i32>,
 }
 
-/// `Inbox`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Inbox {
     pub items: Vec<Item>,
     pub unread: usize,
 }
 
-/// Of the books asked about, the ones the reader may see now.
 pub type Visible<'a> = dyn FnMut(&[String]) -> Result<HashSet<String>> + 'a;
 
-/// What the Inbox reads for one reader.
 struct News<'a, 'v> {
     db: &'a Connection,
     principal: &'a str,
@@ -78,7 +62,6 @@ impl News<'_, '_> {
     }
 }
 
-/// The reader's news at `now`, newest first, at most 60, with how many are newer than their last look.
 pub fn inbox(db: &Connection, principal: &str, now: i64, visible: &mut Visible<'_>) -> Result<Inbox> {
     let prefs = account::preferences(db, principal)?;
     let on = |name: &str| prefs.values.get(name).and_then(|v| v.as_str()) != Some("off");
@@ -112,17 +95,14 @@ pub fn inbox(db: &Connection, principal: &str, now: i64, visible: &mut Visible<'
     kept(&mut news, admin)?;
     drafts(&mut news)?;
     let mut items = news.items;
-    // A stable sort: items of the same second keep the order they were found in.
     items.sort_by_key(|i| std::cmp::Reverse(i.at));
     items.truncate(NEWEST);
     let unread = items.iter().filter(|i| i.unread).count();
     Ok(Inbox { items, unread })
 }
 
-/// A book added lately: its ID, title and when.
 type Added = (String, String, i64);
 
-/// Books added in the last month; a day that brought many is one item.
 fn new_books(news: &mut News<'_, '_>, now: i64) -> Result<()> {
     let month = now - MONTH;
     let mut added: Vec<Added> = Vec::new();
@@ -140,14 +120,12 @@ fn new_books(news: &mut News<'_, '_>, now: i64) -> Result<()> {
     for (id, name, at) in rows {
         let at = wordperch_domain::reading::kavita::kavita_time(at.as_deref());
         if at >= month {
-            // A missing title is written into the text as `null`.
             added.push((id, name.unwrap_or_else(|| "null".to_owned()), at));
         }
     }
     let ids: Vec<String> = added.iter().map(|b| b.0.clone()).collect();
     let allowed = (news.visible)(&ids)?;
     added.retain(|b| allowed.contains(&b.0));
-    // `groupBy`: each day in the order its first book came.
     let mut days: Vec<(i64, Vec<Added>)> = Vec::new();
     for book in added {
         let day = book.2 / DAY;
@@ -158,7 +136,6 @@ fn new_books(news: &mut News<'_, '_>, now: i64) -> Result<()> {
     }
     for (day, books) in days {
         if books.len() > MANY {
-            // `maxBy`: the first of the newest.
             let first = books
                 .iter()
                 .fold(&books[0], |best, b| if b.2 > best.2 { b } else { best });
@@ -180,7 +157,6 @@ fn new_books(news: &mut News<'_, '_>, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// The books the reader started, here or in Kavita's reader.
 fn started(db: &Connection, principal: &str) -> rusqlite::Result<Vec<String>> {
     let mut books: Vec<String> = Vec::new();
     for sql in [
@@ -199,7 +175,6 @@ fn started(db: &Connection, principal: &str) -> rusqlite::Result<Vec<String>> {
     Ok(books)
 }
 
-/// X-Ray guides published for books the reader started.
 fn xrays(news: &mut News<'_, '_>) -> Result<()> {
     let books = started(news.db, news.principal)?;
     let started = (news.visible)(&books)?;
@@ -233,7 +208,6 @@ fn xrays(news: &mut News<'_, '_>) -> Result<()> {
     Ok(())
 }
 
-/// What the reader sent that the admin read or dealt with without a written answer.
 fn answers(news: &mut News<'_, '_>) -> Result<()> {
     let rows = news
         .db
@@ -275,7 +249,6 @@ fn answers(news: &mut News<'_, '_>) -> Result<()> {
     Ok(())
 }
 
-/// A `reader_inbox_item` row.
 struct Kept {
     id: String,
     kind: String,
@@ -286,8 +259,6 @@ struct Kept {
     at: i64,
 }
 
-/// What was kept for the reader: replies and the like, each held back until they reach its chapter. A note about a
-/// loan always shows; it opens the book only while the reader may.
 fn kept(news: &mut News<'_, '_>, admin: bool) -> Result<()> {
     let kept = news
         .db
@@ -351,8 +322,6 @@ fn kept(news: &mut News<'_, '_>, admin: bool) -> Result<()> {
     Ok(())
 }
 
-/// What a reply held to Chapter `boundary` of `book` says while the reader hasn't reached it here; `None` once they
-/// have.
 fn held(news: &News<'_, '_>, book: &str, boundary: i32) -> Result<Option<(String, String, i32)>> {
     let chapters = chapters(news.db, news.principal, book)?;
     if chapters.is_some_and(|(read, _)| read >= boundary) {
@@ -369,7 +338,6 @@ fn held(news: &News<'_, '_>, book: &str, boundary: i32) -> Result<Option<(String
     Ok(Some((format!("A reply waits for Chapter {boundary}"), why, boundary)))
 }
 
-/// Notes the reader started on another device, such as one spoken to the TV, to finish here.
 fn drafts(news: &mut News<'_, '_>) -> Result<()> {
     let drafts = notes::drafts(news.db, news.principal)?;
     let books: Vec<String> = drafts.iter().map(|d| d.book_id.clone()).collect();
@@ -398,12 +366,7 @@ fn drafts(news: &mut News<'_, '_>) -> Result<()> {
     Ok(())
 }
 
-/// How far the reader has read `book` here, by chapter: the chapter their gap-free reading reaches, and the further of
-/// that and their saved place's. Every chapter (`i32::MAX`) once the whole book is read; `None` when the book has no
-/// edition. A chapter counts chapter-length sections from 1, as an Ask scope's reach does; a place in no section is
-/// chapter 0.
 pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(i32, i32)>> {
-    // `loadEditionSummaries`: the edition with the reader's saved place, else the newest.
     let edition: Option<String> = db
         .query_row(
             "SELECT e.id FROM reading_edition e
@@ -442,7 +405,6 @@ pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(
     Ok(Some((read, read.max(place))))
 }
 
-/// The chapter `href` is in (`askScope(…).upTo`); `None` for a section the edition hasn't.
 fn up_to(sections: &[(String, usize)], href: &str) -> Option<i32> {
     if !sections.iter().any(|(h, _)| h == href) {
         return None;
@@ -459,7 +421,6 @@ fn up_to(sections: &[(String, usize)], href: &str) -> Option<i32> {
     Some(chapter.max(1))
 }
 
-/// `confirmedReach`: how far the reader's gap-free reading of `edition` reaches.
 fn reach(db: &Connection, principal: &str, edition: &str) -> Result<ConfirmedReach> {
     let sections = db
         .prepare(

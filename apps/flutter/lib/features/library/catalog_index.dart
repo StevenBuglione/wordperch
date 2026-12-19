@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+
 import '../../catalog/samples.dart';
 import '../../domain/book.dart';
 
@@ -32,7 +33,6 @@ List<String> tokens(String s) => s
     .where((s) => s.isNotEmpty)
     .toList();
 
-/// Static, public search fields. Private text belongs to a separate, opt-in source.
 class CatalogIndex {
   CatalogIndex(this.books, this.albums, this.order);
   final List<Book> books;

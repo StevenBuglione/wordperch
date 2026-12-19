@@ -1,5 +1,3 @@
-//! A book's original file, streamed from Kavita (the contract's `content`, which a book's acquisition calls).
-
 use std::path::Path;
 
 use reqwest::StatusCode;
@@ -11,17 +9,12 @@ use wordperch_library_protocol::{Call, ContentSink, LibraryFailure};
 use crate::catalog::id;
 use crate::{Failure, Kavita};
 
-/// The largest original the server keeps (`MAX_ORIGINAL_BYTES`), 512 MiB.
 pub const MAX_ORIGINAL_BYTES: u64 = 512 * 1024 * 1024;
 
-/// What a download wrote (the library contract's `ContentReceipt`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Receipt {
-    /// How many bytes were written.
     pub bytes: u64,
-    /// Their SHA-256, lowercase hex.
     pub sha256: String,
-    /// The length Kavita declared, when it sent a `Content-Length` that reads as a whole number.
     pub declared_bytes: Option<i64>,
 }
 
@@ -33,16 +26,13 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// The first `Content-Length` value as a signed 64-bit number, `None` when it isn't one.
 fn declared_length(response: &reqwest::Response) -> Option<i64> {
     let value = response.headers().get(reqwest::header::CONTENT_LENGTH)?;
     std::str::from_utf8(value.as_bytes()).ok()?.parse().ok()
 }
 
-/// How much of a book reaches the sink at a time: a 32 KiB buffer.
 const BUFFER: usize = 32 * 1024;
 
-/// A file being written, as a sink.
 struct FileSink(tokio::fs::File);
 
 impl ContentSink for FileSink {
@@ -52,17 +42,6 @@ impl ContentSink for FileSink {
 }
 
 impl Kavita {
-    /// Streams the book `chapter` into a new file at `path` (created or emptied), at most `limit` bytes, hashing
-    /// what it writes. The caller owns `path` whatever happens, and normally passes a temporary file it renames once
-    /// the receipt checks out; [`MAX_ORIGINAL_BYTES`] is the limit the server uses.
-    ///
-    /// Kavita's whole answer must arrive within the client's 8-second request timeout, which runs until the
-    /// streamed body has been read.
-    ///
-    /// # Errors
-    /// `download_denied` for 401 and 403, `book_not_found` for 404, `upstream_not_found` for an ID Kavita can't have,
-    /// `epub_size_limit` past `limit`, `incomplete_epub` for no bytes or fewer or more than `Content-Length` said, and
-    /// `upstream_unavailable` for anything else: another status, a failed connection or a file that can't be written.
     pub async fn download(&self, key: &str, chapter: &str, path: &Path, limit: u64) -> Result<Receipt, Failure> {
         let response = self.fetch(key, chapter).await?;
         let file = tokio::fs::File::create(path)
@@ -74,11 +53,6 @@ impl Kavita {
         Ok(receipt)
     }
 
-    /// Streams the book `chapter` into `sink`, at most `limit` bytes, in writes of at most 32 KiB, and reports the
-    /// SHA-256 of exactly what it wrote (`Kavita.download` with a `ContentSink`, `KavitaLibraryProvider.content`).
-    ///
-    /// # Errors
-    /// As [`Kavita::download`]; a sink that refuses a write is `upstream_unavailable`.
     pub async fn stream(
         &self,
         key: &str,
@@ -90,7 +64,6 @@ impl Kavita {
         pump(response, limit, sink).await
     }
 
-    /// Asks Kavita for the book, with the contract's statuses for a download.
     async fn fetch(&self, key: &str, chapter: &str) -> Result<reqwest::Response, Failure> {
         let chapter = id(chapter)?;
         let url = format!("{}?chapterId={chapter}", self.endpoint("Download/chapter"));
@@ -110,7 +83,6 @@ impl Kavita {
     }
 }
 
-/// Copies the answer's body into `sink`, hashing it, and checks its length against `limit` and `Content-Length`.
 async fn pump(mut response: reqwest::Response, limit: u64, sink: &mut dyn ContentSink) -> Result<Receipt, Failure> {
     let declared_bytes = declared_length(&response);
     let mut digest = Sha256::new();
@@ -141,7 +113,6 @@ mod tests {
     use tokio::io::AsyncReadExt as _;
     use tokio::net::TcpListener;
 
-    /// A stand-in Kavita that answers one request with `head` and `body`, and hands back the request it got.
     async fn stand_in(head: &'static str, body: Vec<u8>) -> (Kavita, tokio::task::JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
@@ -157,7 +128,6 @@ mod tests {
                 request.extend_from_slice(&buf[..n]);
             }
             socket.write_all(head.as_bytes()).await.unwrap();
-            // A peer that already went away (a refused download) is no failure of the stand-in.
             let _ = socket.write_all(&body).await;
             let _ = socket.shutdown().await;
             String::from_utf8_lossy(&request).into_owned()
@@ -256,7 +226,6 @@ mod tests {
             Failure("incomplete_epub")
         );
         assert_eq!(failure(leak(ok(None)), b"", "9", 100).await, Failure("incomplete_epub"));
-        // Fewer bytes than declared, then the connection closes: a short body, not a transport error.
         let short = failure(leak(ok(Some(50))), &[1; 20], "9", 100).await;
         assert!(
             short == Failure("incomplete_epub") || short == Failure("upstream_unavailable"),

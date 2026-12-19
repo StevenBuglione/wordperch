@@ -1,6 +1,3 @@
-//! Reading a registry over HTTPS (`PluginRegistries.fetch` and `fetchIndex`): no redirects, no proxy, 10 seconds to
-//! connect and 30 for the request, and never more bytes than the caller allows.
-
 use std::net::IpAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,14 +7,10 @@ use reqwest::{Client, Url, redirect};
 use super::wire::RegistryIndex;
 use super::{FORMAT, Failure};
 
-/// The most an index may be: 1 MiB.
 pub(super) const MAX_INDEX: u64 = 1024 * 1024;
-/// The most packages an index may list.
 const MAX_ENTRIES: usize = 500;
-/// What a registry is asked for: its index, or a package, which is a WebAssembly component.
 const ACCEPT: &str = "application/json, application/wasm";
 
-/// The registry client, and whether plain HTTP to loopback is allowed (tests only).
 #[derive(Debug, Clone)]
 pub(super) struct Fetcher {
     http: Client,
@@ -53,11 +46,9 @@ impl Fetcher {
         })
     }
 
-    /// The index at `url`, checked: readable, in [`FORMAT`], and listing at most 500 packages.
     pub(super) async fn index(&self, url: &str) -> Result<RegistryIndex, Failure> {
         let bytes = self.fetch(url, MAX_INDEX).await?;
         let refuse = |detail: &str| Failure::new("invalid_registry_index", 502, detail);
-        // The bytes are decoded as UTF-8, replacing what isn't, before they are parsed.
         let index: RegistryIndex = serde_json::from_str(&String::from_utf8_lossy(&bytes))
             .map_err(|_| refuse("The registry's index isn't readable."))?;
         if index.format != FORMAT {
@@ -69,7 +60,6 @@ impl Fetcher {
         Ok(index)
     }
 
-    /// The body at `url` if it answers 200 with at most `max` bytes.
     pub(super) async fn fetch(&self, url: &str, max: u64) -> Result<Vec<u8>, Failure> {
         if !self.allowed(url) {
             return Err(Failure::new(
@@ -108,7 +98,6 @@ impl Fetcher {
         Ok(body)
     }
 
-    /// `allowedAddress`: https anywhere; plain http only to loopback, and only in tests. No user information.
     pub(super) fn allowed(&self, url: &str) -> bool {
         let Ok(url) = Url::parse(url) else {
             return false;
@@ -136,8 +125,6 @@ fn loopback(host: &str) -> bool {
             .is_ok_and(|ip| ip.is_loopback())
 }
 
-/// A package's address: `package` resolved against the index's address (`resolve`). Java's `URI` refuses spaces,
-/// control characters and other characters a URI can't hold; so does this, before resolving.
 pub(super) fn resolve(index: &str, package: &str) -> Result<String, Failure> {
     let invalid = || Failure::new("invalid_listing", 422, "The package address isn't valid.");
     if package.chars().any(|c| {

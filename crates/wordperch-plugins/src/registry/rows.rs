@@ -1,5 +1,3 @@
-//! The registry tables (`V63__plugin_registries.sql`), read and written.
-
 use std::collections::{BTreeMap, HashSet};
 
 use wordperch_store::rusqlite::{self, Connection, OptionalExtension as _, params};
@@ -7,7 +5,6 @@ use wordperch_store::rusqlite::{self, Connection, OptionalExtension as _, params
 use super::Origin;
 use super::wire::{RegistryKeyOut, RegistryOut};
 
-/// Every registry with its keys, oldest first (`registries`).
 pub(super) fn registries(db: &Connection) -> rusqlite::Result<Vec<RegistryOut>> {
     let mut keys: BTreeMap<String, Vec<RegistryKeyOut>> = BTreeMap::new();
     let mut statement =
@@ -39,14 +36,12 @@ pub(super) fn registries(db: &Connection) -> rusqlite::Result<Vec<RegistryOut>> 
     rows.collect()
 }
 
-/// A registry's trusted keys, raw, by id.
 pub(super) fn keys(db: &Connection, registry: &str) -> rusqlite::Result<BTreeMap<String, Vec<u8>>> {
     let mut statement = db.prepare("SELECT key_id, public_key FROM plugin_registry_key WHERE registry_id=?")?;
     let rows = statement.query_map([registry], |r| Ok((r.get(0)?, r.get(1)?)))?;
     rows.collect()
 }
 
-/// Whether a registry with this index address is already added.
 pub(super) fn url_taken(db: &Connection, url: &str) -> rusqlite::Result<bool> {
     Ok(db
         .query_row("SELECT 1 FROM plugin_registry WHERE url=?", [url], |_| Ok(()))
@@ -76,7 +71,6 @@ pub(super) fn remove_registry(db: &Connection, id: &str) -> rusqlite::Result<boo
     Ok(db.execute("DELETE FROM plugin_registry WHERE id=?", [id])? > 0)
 }
 
-/// Where each plugin installed from a registry came from (`installs`).
 pub(super) fn installs(db: &Connection) -> rusqlite::Result<BTreeMap<String, Origin>> {
     let mut statement = db.prepare("SELECT plugin_id, registry_id, publisher FROM plugin_registry_install")?;
     let rows = statement.query_map([], |r| {
@@ -91,7 +85,6 @@ pub(super) fn installs(db: &Connection) -> rusqlite::Result<BTreeMap<String, Ori
     rows.collect()
 }
 
-/// The `plugin_registry_install` row an install writes.
 #[derive(Debug)]
 pub(super) struct Install<'a> {
     pub plugin: &'a str,
@@ -126,7 +119,6 @@ pub(super) fn upsert_install(db: &Connection, row: &Install<'_>) -> rusqlite::Re
     Ok(())
 }
 
-/// After an uninstall: the origin goes, and readers' choices go only with the plugin's data (`uninstalled`).
 pub(super) fn uninstalled(db: &Connection, plugin: &str, delete_data: bool) -> rusqlite::Result<()> {
     db.execute("DELETE FROM plugin_registry_install WHERE plugin_id=?", [plugin])?;
     if delete_data {
@@ -135,7 +127,6 @@ pub(super) fn uninstalled(db: &Connection, plugin: &str, delete_data: bool) -> r
     Ok(())
 }
 
-/// The plugins `reader` turned on (`choices`).
 pub(super) fn choices(db: &Connection, reader: &str) -> rusqlite::Result<HashSet<String>> {
     let mut statement = db.prepare("SELECT plugin_id FROM plugin_reader_choice WHERE principal_id=?")?;
     let rows = statement.query_map([reader], |r| r.get(0))?;

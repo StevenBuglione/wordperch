@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../speech/dictation.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 
-/// One system prompt, as in AppModel.voice. No subscription or open
-/// microphone is needed for the fallback to a typed question.
 class NavigationAsk extends StatefulWidget {
   const NavigationAsk(this.open, {super.key, this.book});
   final void Function(CatalogBook? book, String? question) open;

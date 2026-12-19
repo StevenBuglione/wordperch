@@ -1,27 +1,17 @@
-//! OpenRouter's own record of a request it already ran (`GET {api}/generation?id=`), read for a receipt's "Check again"
-//! (#17): only a record for this reference and the route's model, with a non-negative cost, bills the receipt. Sending
-//! the request is the caller's.
-//!
-//! Numbers are read from their JSON text as a price's decimal is read from a primitive's content, so `0.000150` and
-//! `"0.000150"` alike, and nothing that isn't plainly a non-negative decimal.
-
 use std::collections::HashMap;
 
 use serde_json::value::RawValue;
 
 use crate::gate::Usage as Reported;
 
-/// The longest reply read (`MAX_REPLY_BYTES`).
 pub const MAX_REPLY: usize = 1 << 20;
 
-/// `GENERATION`: `gen-` and 1 to 128 of `[A-Za-z0-9_-]`.
 pub fn reference_shaped(reference: &str) -> bool {
     reference.strip_prefix("gen-").is_some_and(|id| {
         (1..=128).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
     })
 }
 
-/// The route's model, or the catalog's dated slug of it (`base-YYYYMMDD` and the variant).
 pub fn names(model: &str, slug: Option<&str>) -> bool {
     let Some(slug) = slug else { return false };
     if slug == model {
@@ -35,14 +25,11 @@ pub fn names(model: &str, slug: Option<&str>) -> bool {
         .is_some_and(|date| date.len() == 8 && date.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// A cost too large for a 64-bit count of millionths, whose message is [`OVERFLOW`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Overflow;
 
-/// `BigDecimal.longValueExact`'s message.
 pub const OVERFLOW: &str = wordperch_domain::thrown::OVERFLOW;
 
-/// What a `200` reply bills, or `None` when it is no record for this reference and route.
 pub fn record(body: &[u8], reference: &str, model: &str) -> Result<Option<Reported>, Overflow> {
     if body.len() > MAX_REPLY {
         return Ok(None);
@@ -78,19 +65,16 @@ pub fn record(body: &[u8], reference: &str, model: &str) -> Result<Option<Report
     }))
 }
 
-/// A JSON string's text (`text()`), or `None` for any other value.
 fn string(raw: &str) -> Option<String> {
     raw.starts_with('"').then(|| serde_json::from_str(raw).ok()).flatten()
 }
 
-/// A non-negative decimal: `digits` × 10^`exponent`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Decimal {
     digits: u128,
     exponent: i64,
 }
 
-/// `decimal`: a number or a string whose content is `[0-9]{1,9}([.][0-9]{1,18})?([eE][-+]?[0-9]{1,2})?`.
 fn decimal(raw: &str) -> Option<Decimal> {
     let content = if raw.starts_with('"') {
         string(raw)?
@@ -123,7 +107,6 @@ fn decimal(raw: &str) -> Option<Decimal> {
 }
 
 impl Decimal {
-    /// `count`: a whole number below `Long.MAX_VALUE`, else `None`.
     fn count(self) -> Option<i64> {
         let (mut digits, mut exponent) = (self.digits, self.exponent);
         while digits != 0 && digits % 10 == 0 {
@@ -142,7 +125,6 @@ impl Decimal {
         i64::try_from(value).ok().filter(|v| *v < i64::MAX)
     }
 
-    /// Millionths, rounded up so a receipt never shows less than was charged; `None` past a `Long`.
     fn millionths(&self) -> Option<i64> {
         let shift = self.exponent + 6;
         let value = if shift >= 0 {
@@ -152,7 +134,6 @@ impl Decimal {
         } else {
             match 10_u128.checked_pow(u32::try_from(-shift).ok()?) {
                 Some(unit) => self.digits / unit + u128::from(!self.digits.is_multiple_of(unit)),
-                // A divisor past `u128` is larger than any digits here.
                 None => u128::from(self.digits != 0),
             }
         };

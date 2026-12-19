@@ -1,13 +1,15 @@
 import 'package:collection/collection.dart';
+
 import 'hyphenation.dart';
 import 'paragraph_run.dart';
 import 'chapter_style.dart';
+
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../domain/text_anchor.dart';
 
-/// Page starts are always offsets in the original resource. Reflow never
-/// changes a persisted offset or a citation.
 class PageLayout {
   PageLayout(
     this.source,
@@ -73,8 +75,6 @@ class PageLayout {
   final Size size;
   final List<int> _breaks = [0];
 
-  // Reserve picture space independently of glyph offsets. A figure followed
-  // by text shares a page with its neighbors when both fit.
   int _next(int start) {
     final limit = math.min(source.length, start + 8192);
     final end = validOffsets(source, start, limit) ? limit : limit - 1;

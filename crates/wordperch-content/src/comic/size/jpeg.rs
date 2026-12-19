@@ -1,8 +1,3 @@
-//! The JDK 17 JPEG reader on the system's libjpeg-turbo 3.1: `jpeg_read_header` (turbo's marker reader and
-//! `initial_setup`) fed by the JDK's source manager, which answers the end of the stream with an endless fake EOI;
-//! then the JDK's ICC profile checks. A stream that starts with tables only has them read by Java's
-//! `JPEGMetadata`, approximated here by its marker rules, and the picture after them read the same way.
-
 use super::icc;
 use super::{Failed, Read};
 
@@ -10,7 +5,6 @@ const SOI: u8 = 0xD8;
 const EOI: u8 = 0xD9;
 const APP2: u8 = 0xE2;
 
-/// The JDK's `imageio_fill_input_buffer` over the picture: its bytes from `at`, then `FF D9` for every refill.
 struct Source<'a> {
     data: &'a [u8],
     at: usize,
@@ -35,7 +29,6 @@ impl Source<'_> {
         (i64::from(self.byte()) << 8) | i64::from(self.byte())
     }
 
-    /// `imageio_skip_input_data`: within what is buffered, or past it to a refill.
     fn skip(&mut self, n: i64) {
         let n = usize::try_from(n).unwrap_or(0);
         if self.fake.is_empty() {
@@ -49,14 +42,12 @@ impl Source<'_> {
     }
 }
 
-/// What `jpeg_read_header` found.
 #[derive(Debug)]
 enum Header {
     Image { width: i64, height: i64, icc: Vec<Vec<u8>> },
     TablesOnly,
 }
 
-/// What the frame header said.
 #[derive(Debug, Default)]
 struct Frame {
     seen: bool,
@@ -100,7 +91,6 @@ fn sos(src: &mut Source<'_>, frame: &Frame) -> Read<()> {
     if length != n * 2 + 6 || !(1..=4).contains(&n) {
         return Err(Failed);
     }
-    // `cur_comp_info` is filled by scan slot but tested by component index, as turbo does.
     let mut slots: [Option<usize>; 4] = [None; 4];
     for i in 0..usize::try_from(n).map_err(|_| Failed)? {
         let id = i64::from(src.byte());
@@ -178,7 +168,6 @@ fn dac(src: &mut Source<'_>) -> Read<()> {
     if length == 0 { Ok(()) } else { Err(Failed) }
 }
 
-/// `skip_variable`, and `get_interesting_appn` (APP0, APP14), which only looks at the start.
 fn skip_variable(src: &mut Source<'_>, interesting: bool) {
     let mut length = src.two() - 2;
     if interesting {
@@ -193,7 +182,6 @@ fn skip_variable(src: &mut Source<'_>, interesting: bool) {
     }
 }
 
-/// `save_marker` for APP2, which the JDK keeps whole (up to 65535 bytes) for the ICC profile.
 fn save_app2(src: &mut Source<'_>, saved: &mut Vec<Vec<u8>>) {
     let length = src.two() - 2;
     if length >= 0 {
@@ -202,7 +190,6 @@ fn save_app2(src: &mut Source<'_>, saved: &mut Vec<Vec<u8>>) {
     }
 }
 
-/// `next_marker`: past anything but FF, any run of FF, and stuffed zeros.
 fn next_marker(src: &mut Source<'_>) -> u8 {
     loop {
         while src.byte() != 0xFF {}
@@ -216,7 +203,6 @@ fn next_marker(src: &mut Source<'_>) -> u8 {
     }
 }
 
-/// `jpeg_read_header(cinfo, FALSE)` from `at`, which must be the picture's SOI (`first_marker`).
 fn read_header(data: &[u8], at: usize) -> Read<Header> {
     let mut src = Source { data, at, fake: &[] };
     if src.byte() != 0xFF || src.byte() != SOI {
@@ -225,7 +211,6 @@ fn read_header(data: &[u8], at: usize) -> Read<Header> {
     let (mut frame, mut saved) = (Frame::default(), Vec::new());
     loop {
         match next_marker(&mut src) {
-            // A second image start, or a process the decoder doesn't do (differential, arithmetic hierarchical).
             SOI | 0xC5..=0xC8 | 0xCD..=0xCF => return Err(Failed),
             0xC0 | 0xC1 | 0xC2 | 0xC9 | 0xCA => sof(&mut src, &mut frame, false)?,
             0xC3 | 0xCB => sof(&mut src, &mut frame, true)?,
@@ -255,7 +240,6 @@ fn read_header(data: &[u8], at: usize) -> Read<Header> {
     }
 }
 
-/// `initial_setup`: dimensions, precision, component count and sampling factors.
 fn setup(frame: &Frame) -> Read<()> {
     let precision_ok = if frame.lossless {
         (2..=16).contains(&frame.precision)
@@ -270,7 +254,6 @@ fn setup(frame: &Frame) -> Read<()> {
     if ok { Ok(()) } else { Err(Failed) }
 }
 
-/// `read_icc_profile`: the APP2 `ICC_PROFILE` chunks, numbered and complete, joined; `None` when there are none.
 fn icc_profile(saved: &[Vec<u8>]) -> Read<Option<Vec<u8>>> {
     let mut chunks: Vec<Option<&[u8]>> = vec![None; 256];
     let (mut count, mut found) = (0, 0);
@@ -312,8 +295,6 @@ fn icc_profile(saved: &[Vec<u8>]) -> Read<Option<Vec<u8>>> {
     }
 }
 
-/// `scanForFF`'s view of a tables-only stream as Java's `JPEGMetadata` reads it for the stream metadata: SOI, then
-/// segments that stream metadata may hold, up to an EOI. Where the stream continues after it, or `None`.
 fn stream_tables(data: &[u8]) -> Option<usize> {
     if data.len() < 3 || data[2] != 0xFF {
         return None;
@@ -327,7 +308,6 @@ fn stream_tables(data: &[u8]) -> Option<usize> {
             at += 1;
         }
         let Some(&marker) = data.get(at) else {
-            // A premature end reads as EOI.
             return Some(data.len());
         };
         at += 1;
@@ -347,13 +327,11 @@ fn stream_tables(data: &[u8]) -> Option<usize> {
     }
 }
 
-/// `hasNextImage`: whether an SOI follows; the picture is then read from where the search began.
 fn has_next_image(data: &[u8], from: usize) -> bool {
     data.get(from..)
         .is_some_and(|rest| rest.windows(2).any(|w| w == [0xFF, SOI]))
 }
 
-/// `getWidth(0)` and `getHeight(0)`.
 pub(super) fn size(data: &[u8]) -> Read<(i32, i32)> {
     let header = match read_header(data, 0)? {
         Header::TablesOnly => {
@@ -368,11 +346,10 @@ pub(super) fn size(data: &[u8]) -> Read<(i32, i32)> {
     let Header::Image { width, height, icc } = header else {
         return Err(Failed);
     };
-    if let Some(profile) = icc_profile(&icc)? {
-        // `setImageData`: a profile Java can't read is ignored; a device link can't be a colour space.
-        if icc::profile(&profile).is_some_and(|p| !p.makes_colour_space()) {
-            return Err(Failed);
-        }
+    if let Some(profile) = icc_profile(&icc)?
+        && icc::profile(&profile).is_some_and(|p| !p.makes_colour_space())
+    {
+        return Err(Failed);
     }
     Ok((
         i32::try_from(width).map_err(|_| Failed)?,

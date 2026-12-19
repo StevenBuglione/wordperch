@@ -1,8 +1,3 @@
-//! Where a provider's containers run (the parts of the agent host the Claude, Codex and OpenCode containers use): the
-//! runtime that names readers' volumes with the server's key, the image of each program verified just before use, each
-//! provider's egress proxy, the volume helper, and the owner's ledger of runs. There is no other way to run a program:
-//! without an engine every step is refused with the reason, and nothing falls back to a host process.
-
 use std::sync::Arc;
 
 use wordperch_agents::Error;
@@ -12,13 +7,10 @@ use wordperch_agents::runs::AgentRuns;
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::{BoxFuture, ImageFn};
 
-/// The image of a program, verified just before use.
 pub type VerifiedFn = Arc<dyn Fn(String) -> BoxFuture<Result<ImageFacts, Error>> + Send + Sync>;
 
-/// What a provider runs its containers with.
 #[derive(Clone)]
 pub struct Hosting {
-    /// `None` when no rootless engine is ready.
     pub runtime: Option<AgentRuntime>,
     pub verified: VerifiedFn,
     pub proxy: ProxyFn,
@@ -33,7 +25,6 @@ impl std::fmt::Debug for Hosting {
 }
 
 impl Hosting {
-    /// The server's agent host.
     pub fn of(host: &Arc<AgentHost>) -> Self {
         let images = Arc::clone(host);
         let egress = Arc::clone(host);
@@ -52,7 +43,6 @@ impl Hosting {
         }
     }
 
-    /// No agent host: every step is refused with [`NO_ENGINE`], and nothing runs.
     pub fn unavailable() -> Self {
         Self {
             runtime: None,
@@ -63,7 +53,6 @@ impl Hosting {
         }
     }
 
-    /// The runtime, or the refusal every step without an engine gets.
     pub fn runtime(&self) -> Result<&AgentRuntime, Error> {
         self.runtime.as_ref().ok_or_else(|| Error::refused(NO_ENGINE))
     }

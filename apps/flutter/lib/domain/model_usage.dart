@@ -6,8 +6,6 @@ String groupedCount(int n) => n.toString().replaceAllMapped(
   (m) => '${m[1]},',
 );
 
-/// Receipt amounts are integer millionths. Even the smallest positive
-/// reported cost must never appear as a zero charge.
 String receiptMoney(int amount, String unit) {
   final symbol = const {
     'USD': r'$',

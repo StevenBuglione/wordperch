@@ -1,6 +1,5 @@
 import '../../app/destination.dart';
 
-/// Local review copy. No tool invocation is authorized by an answer.
 const ideas = <Destination, (String, String)>{
   Destination.ideas: (
     "Who does Mara trust?",

@@ -1,20 +1,19 @@
 import '../domain/activity.dart';
+
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../domain/task_state.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'conversations.dart';
 
-/// A line that isn't an event the contract describes is skipped, as
-/// WordPerchClient does.
 bool _skipped(Object? error) =>
     error is ApiFailure &&
     error.status == 502 &&
     error.code == 'invalid_response';
 
-/// A single reader or paired-display connection. The server pings the stream
-/// while idle. A disconnect only retries reads, never a question or action.
 class TaskFeed extends ChangeNotifier {
   TaskFeed(this.remote);
   final Conversations remote;
@@ -52,7 +51,6 @@ class TaskFeed extends ChangeNotifier {
           .handleError((_) {}, test: _skipped);
       await for (final event in events) {
         if (_closed) return;
-        // Pings arrive too: any line shows the connection is alive.
         final e = event.toJson();
         failures = 0;
         final first = !connected;
@@ -67,7 +65,6 @@ class TaskFeed extends ChangeNotifier {
     } on ApiFailure catch (e) {
       terminal = const {401, 403, 404, 405}.contains(e.status);
     } catch (_) {
-      // Reconcile with a new snapshot if the network or response was interrupted.
     } finally {
       if (!cancel.isCompleted) cancel.complete();
       _abort = null;

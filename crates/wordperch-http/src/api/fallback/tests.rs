@@ -1,6 +1,3 @@
-//! Every route of the server's route tree has a handler here that takes the request: no routed request reaches the
-//! fallback's bare 500. Each route is tried with parameters and tails of several shapes, with and without a trailing
-//! slash, as [`Api::respell`] then gives them to the routes.
 #![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
 
 use axum::body::Body;
@@ -9,7 +6,6 @@ use axum::http::{HeaderValue, Method};
 
 use super::tree::{Answer, Resolved};
 
-/// One handled route of `routes.txt`: its method, its path's pieces and the headers it selects on.
 struct Leaf {
     method: Method,
     pieces: Vec<Piece>,
@@ -65,7 +61,6 @@ fn leaves() -> Vec<Leaf> {
     leaves
 }
 
-/// The parameter values tried: plain, an id, escaped, an escaped slash, bytes that aren't UTF-8, a number, a space.
 const VALUES: &[&str] = &[
     "x",
     "5eed0000-0000-0000-0000-000000000001",
@@ -108,7 +103,6 @@ fn paths(pieces: &[Piece]) -> Vec<String> {
     out
 }
 
-/// Whether the front door answers `path` before the API (`lib.rs` `fixed`): health, the release and its notes.
 fn fixed(path: &str) -> bool {
     matches!(path, "/health/live" | "/api/v2/release" | "/release-notes")
 }

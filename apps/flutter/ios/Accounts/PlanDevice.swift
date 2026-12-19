@@ -34,7 +34,6 @@ protocol PlanStorage {
     func save(_ record: PlanRecord, in slot: PlanSlot) throws
 }
 
-// The default access group is private to the signed app. No cloud synchronization or backup migration.
 struct PlanKeychain: PlanStorage {
     private let service = "com.wordperch.app.personal.chatgpt.preview.v1"
 

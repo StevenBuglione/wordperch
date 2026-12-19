@@ -1,5 +1,3 @@
-//! Readers' sessions: who a `wordperch-reader` cookie signs in, the sliding renewal and signing out.
-
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::Serialize;
 use wordperch_crypto::tokens::verifier;
@@ -8,12 +6,9 @@ use wordperch_store::Store;
 use crate::permissions::ReaderPermissions;
 use crate::{Error, Result, token_shaped};
 
-/// A reader's session ends this long after it was last used, renewed at most once a day.
 pub const SESSION_SECONDS: i64 = 30 * 24 * 60 * 60;
-/// The reader cookie's own lifetime: the browser's limit. The server's session end is what counts.
 pub const COOKIE_SECONDS: i64 = 400 * 24 * 60 * 60;
 
-/// The library connection readers sign in to: the active one.
 pub fn active_connection(db: &Connection) -> Result<Option<String>> {
     Ok(db
         .query_row(
@@ -24,33 +19,19 @@ pub fn active_connection(db: &Connection) -> Result<Option<String>> {
         .optional()?)
 }
 
-/// The reader a session cookie signs in.
 #[derive(Debug, Clone)]
 pub struct Grant {
     pub id: String,
     pub name: String,
-    /// The session's verifier, for renewing it.
     pub digest: [u8; 32],
-    /// The reader's sealed key or link generation when the session was read: a change means the reader was
-    /// signed in again elsewhere, and work started on the old grant stops ([`still_current`]).
     pub fence: Vec<u8>,
-    /// Whether this use should move the session's end along.
     pub renew: bool,
-    /// A paired TV's grant: `digest` is the TV's verifier, and the grant is never renewed.
     pub display: bool,
-    /// A reader's script key (`wpk_…`) acting as its reader: there is no session, `digest`
-    /// is empty, and the grant is never renewed.
     pub key: bool,
-    /// The libraries a key grant is limited to (`keyLibraries`); `None` for all the reader's, and for any other grant.
     pub key_libraries: Option<Vec<String>>,
 }
 
 impl Grant {
-    /// The session's verifier, which a key grant doesn't have, so a route that needs it answers 500.
-    ///
-    /// # Errors
-    ///
-    /// A key grant: an internal failure, answered 500 with its message.
     pub fn session(&self) -> Result<[u8; 32]> {
         if self.key {
             Err(Error::Internal("Required value was null."))
@@ -60,8 +41,6 @@ impl Grant {
     }
 }
 
-/// The reader for `token` in `connection`: a reader's script key (`wpk_…`) acts as its reader
-/// ([`key_grant`]), anything else must be a live session.
 pub fn grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -> Result<Grant> {
     if let Some(key) = token.filter(|t| crate::keys::token_shaped(t)) {
         return key_grant(db, key, connection, now);
@@ -72,8 +51,6 @@ pub fn grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -
     for_digest(db, &verifier(token), connection, now)
 }
 
-/// The reader whose session has the verifier `digest`: a TV reads its word through the
-/// session of the phone that put it there.
 pub fn for_digest(db: &Connection, digest: &[u8], connection: &str, now: i64) -> Result<Grant> {
     let Ok(digest) = <[u8; 32]>::try_from(digest) else {
         return Err(Error::Failure("sign_in_required"));
@@ -90,9 +67,6 @@ pub fn for_digest(db: &Connection, digest: &[u8], connection: &str, now: i64) ->
     .ok_or(Error::Failure("sign_in_required"))
 }
 
-/// A live reader's key (checked without touching its last use, and never logged) acts as its reader the way
-/// background work finds them (active, in `connection`), limited to the key's
-/// libraries. The owner's key, or one that isn't live, signs nobody in.
 fn key_grant(db: &Connection, token: &str, connection: &str, now: i64) -> Result<Grant> {
     let access = crate::keys::authenticate(db, token, Some(connection), now, false)?;
     let Some(crate::keys::Access {
@@ -125,7 +99,6 @@ fn key_grant(db: &Connection, token: &str, connection: &str, now: i64) -> Result
     .ok_or(Error::Failure("sign_in_required"))
 }
 
-/// A column's bytes as JDBC's `getBytes` reads them: a blob's or text's bytes, nothing for NULL.
 pub fn column_bytes(value: rusqlite::types::ValueRef<'_>) -> Vec<u8> {
     match value {
         rusqlite::types::ValueRef::Blob(b) | rusqlite::types::ValueRef::Text(b) => b.to_vec(),
@@ -133,8 +106,6 @@ pub fn column_bytes(value: rusqlite::types::ValueRef<'_>) -> Vec<u8> {
     }
 }
 
-/// The reader a paired TV reads for: the TV's session is live, its reader active and in
-/// `connection`. A TV's session is never renewed.
 pub fn display_grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -> Result<Grant> {
     let Some(token) = token.filter(|t| token_shaped(t)) else {
         return Err(Error::Failure("sign_in_required"));
@@ -163,9 +134,6 @@ pub fn display_grant(db: &Connection, token: Option<&str>, connection: &str, now
     .ok_or(Error::Failure("sign_in_required"))
 }
 
-/// Whether the reader of `grant` is still signed in the same way inside a write: still active, in the active
-/// source, with the same key, and the session (or the paired TV) still live. A key grant
-/// has neither, so only the reader is checked.
 pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<bool> {
     let reader = "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
                   WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=?";
@@ -186,9 +154,6 @@ pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64)
     Ok(found.optional()?.is_some())
 }
 
-/// Who a request acts for: the reader a session cookie signs in, renewing the session when it's due, or with
-/// `display`, the reader a paired TV reads for (never renewed). A reader's script key in the reader cookie acts as
-/// its reader ([`grant`]).
 pub fn signed_in(store: &Store, token: Option<&str>, display: bool, now: i64) -> Result<Grant> {
     let grant = store.read(|db| {
         let connection = active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
@@ -204,8 +169,6 @@ pub fn signed_in(store: &Store, token: Option<&str>, display: bool, now: i64) ->
     Ok(grant)
 }
 
-/// Runs `block` for the reader of `grant` once they are still signed in the same way, on a read connection or, with
-/// `write`, inside one transaction.
 pub fn account<T>(
     store: &Store,
     grant: &Grant,
@@ -234,8 +197,6 @@ pub fn account<T>(
     }
 }
 
-/// Moves a used session's end to [`SESSION_SECONDS`] from now when it is still live, isn't an identity-provider
-/// sign-in, and was last renewed more than a day ago. Returns whether it did.
 pub fn renew(db: &Transaction<'_>, digest: &[u8; 32], now: i64) -> Result<bool> {
     Ok(db.execute(
         "UPDATE reader_session SET expiry=? WHERE verifier=? AND expiry>? AND expiry<?
@@ -249,7 +210,6 @@ pub fn renew(db: &Transaction<'_>, digest: &[u8; 32], now: i64) -> Result<bool> 
     )? == 1)
 }
 
-/// Ends a reader session. Returns the reader it belonged to.
 pub fn sign_out(db: &Transaction<'_>, token: &str) -> Result<Option<String>> {
     Ok(db
         .query_row(
@@ -260,7 +220,6 @@ pub fn sign_out(db: &Transaction<'_>, token: &str) -> Result<Option<String>> {
         .optional()?)
 }
 
-/// `GET /api/v2/me` for a reader: `ReaderProfile` in the API's field order.
 #[derive(Debug, Serialize)]
 pub struct Profile {
     pub id: String,
@@ -269,7 +228,6 @@ pub struct Profile {
     pub permissions: ReaderPermissions,
 }
 
-/// Checks that the library the reader belongs to is still the active one.
 pub fn require_active(db: &Connection, connection: &str) -> Result<()> {
     let active = db
         .query_row(

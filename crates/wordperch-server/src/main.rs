@@ -1,6 +1,3 @@
-//! The `wordperch` binary: command line, configuration from the `WORDPERCH_*` environment, and the server.
-
-// Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
 mod commands;
@@ -21,14 +18,12 @@ use wordperch_http::{FrontDoor, Release};
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-/// The release line shared by every WordPerch component, maintained by Release Please.
 const VERSION: &str = include_str!("../../../VERSION");
 
 mod release {
     include!(concat!(env!("OUT_DIR"), "/release.rs"));
 }
 
-/// WordPerch server. Without a command it serves.
 #[derive(Parser)]
 #[command(name = "wordperch", version = VERSION.trim(), about, disable_help_subcommand = true)]
 struct Cli {
@@ -38,31 +33,23 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// The WebAssembly plugins the server runs (M9).
     Plugins {
         #[command(subcommand)]
         action: Plugins,
     },
-    /// The server's other command lines (`commands.rs`): `admin ...`, `backup ...`, `agents check` and `relay`, and
-    /// any other command line answered with the usage.
     #[command(external_subcommand)]
     Line(Vec<OsString>),
 }
 
 #[derive(Subcommand)]
 enum Plugins {
-    /// Installs a WebAssembly plugin and grants it exactly the permissions it requests, with the server stopped. A
-    /// package already installed with those grants is left as it is.
     Install {
-        /// The plugin package (`.wasm`).
         file: PathBuf,
-        /// Every permission the plugin requests, separated by commas.
         #[arg(long, value_delimiter = ',')]
         grant: Vec<String>,
     },
 }
 
-/// The server's settings, with their defaults. Commands read none of them.
 struct Settings {
     bind: SocketAddr,
     base: String,
@@ -101,11 +88,9 @@ fn port(var: &impl Fn(&str) -> Option<String>) -> anyhow::Result<u16> {
         .context("WORDPERCH_PORT")
 }
 
-/// The installation's settings, read from their environment variables.
 fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<ApiConfig> {
     let state = std::path::absolute(var("WORDPERCH_STATE_DIR").unwrap_or_else(|| "data/state".into()))?;
     let assets = std::path::absolute(var("WORDPERCH_ASSETS_DIR").unwrap_or_else(|| "data/assets".into()))?;
-    // The local port is the port unless one is set.
     let local: u16 = var("WORDPERCH_LOCAL_PORT")
         .map_or(Ok(port), |p| p.parse())
         .context("WORDPERCH_LOCAL_PORT")?;
@@ -154,7 +139,6 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
     })
 }
 
-/// `WORDPERCH_PLUGINS_DIR`, else `<state>/plugins`, made absolute and normalised (`..` drops the part before it).
 fn plugins_folder(set: Option<String>, state: &std::path::Path) -> PathBuf {
     use std::path::Component;
     let folder = set.map_or_else(|| state.join("plugins"), PathBuf::from);
@@ -173,8 +157,6 @@ fn plugins_folder(set: Option<String>, state: &std::path::Path) -> PathBuf {
 }
 
 fn main() -> anyhow::Result<()> {
-    // Every rustls connection uses ring: aws-lc-rs isn't allowed by cargo deny. Clients that bring their own TLS
-    // settings name it too; this covers those that don't.
     #[expect(deprecated, reason = "ring is the provider the workspace allows")]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let cli = Cli::parse();
@@ -183,7 +165,6 @@ fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
     match cli.command {
-        // Commands read no server setting (M10 slices S2a, S2b).
         Some(Command::Line(args)) => commands::run(commands::Line::parse(&args)),
         Some(Command::Plugins {
             action: Plugins::Install { file, grant },
@@ -191,7 +172,6 @@ fn main() -> anyhow::Result<()> {
         None => {
             let settings = Settings::from_env()?;
             migrate_store();
-            // The web reader must be there before anything starts.
             wordperch_http::require_reader_client(&settings.web, voice_trial()).map_err(anyhow::Error::msg)?;
             tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
@@ -201,8 +181,6 @@ fn main() -> anyhow::Result<()> {
     }
 }
 
-/// The voice trial: `WORDPERCH_VOICE_TRIAL=1` on an explicit `127.0.0.1`, for a server that is only the
-/// loopback's (`standaloneLoopback`: no public origin or base path, and the local port is the port).
 fn voice_trial() -> bool {
     let env = |name: &str| std::env::var(name).ok();
     let port = |name: &str| env(name).unwrap_or_else(|| "8785".into()).parse::<u16>().ok();
@@ -216,9 +194,6 @@ fn voice_trial() -> bool {
         && port("WORDPERCH_LOCAL_PORT").is_some_and(|local| Some(local) == port("WORDPERCH_PORT"))
 }
 
-/// The database's start-up: `wordperch_store::migrate` creates or upgrades the database, recording each migration in
-/// its schema history (`flyway_schema_history`, with its checksums), and makes the installation row. A database it
-/// must refuse ends the command with the reason on standard error and exit code 1, before anything listens.
 #[expect(clippy::print_stderr, reason = "a refusal is printed on standard error")]
 fn migrate_store() {
     let migrated = wordperch_store::Folders::from_env()
@@ -244,8 +219,6 @@ fn migrate_store() {
     }
 }
 
-/// `wordperch plugins install`: the Preview's release command installs the plugins it ships this way, with the
-/// server stopped. It reads only the installation's settings, and migrates the database first.
 #[expect(
     clippy::print_stdout,
     reason = "the command's answer, for the release command to show"
@@ -265,8 +238,6 @@ fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<(
 }
 
 async fn serve(settings: Settings) -> anyhow::Result<()> {
-    // The AI tasks and containers the last start left are swept, and the agent host started, before anything
-    // listens (#268).
     let startup = wordperch_http::api::Startup::before_serving(&settings.api).await;
     let listener = tokio::net::TcpListener::bind(settings.bind)
         .await
@@ -290,7 +261,6 @@ async fn serve(settings: Settings) -> anyhow::Result<()> {
         let _ = closing_tx.send(true);
     });
     let server = tokio::spawn(async move { server.await });
-    // Streams and WebSockets can stay open indefinitely, so draining is limited to ten seconds.
     let _ = closing.wait_for(|closing| *closing).await;
     tracing::info!("stopping");
     let _ = tokio::time::timeout(Duration::from_secs(10), server).await;
@@ -323,7 +293,6 @@ fn random_hex(bytes: usize) -> anyhow::Result<String> {
 mod tests {
     use super::*;
 
-    /// Every command line but `plugins` reaches the exact matching in `commands.rs`, `help` included.
     #[test]
     fn command_lines_reach_the_exact_matching() {
         for line in [
@@ -340,7 +309,6 @@ mod tests {
         }
     }
 
-    /// Each start has its own boot ID, in the boot ID's format (16 to 128 of `A-Za-z0-9_-`).
     #[test]
     fn every_start_has_its_own_boot_id() {
         let config = |_: &str| None;

@@ -1,7 +1,9 @@
 import '../ui/browse_layout.dart';
 import 'device_style.dart';
 import '../ui/wp_glyph.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/browse.dart';
 import '../kit.dart';
 import 'components.dart';
@@ -100,9 +102,8 @@ class LibraryControls extends StatelessWidget {
     };
     final pinned =
         !d.mobile &&
-        (StyleScope.of(
-              context,
-            )?.settings.chrome.enabled('libraryTabs', fallback: false) ??
+        (StyleScope.of(context)?.settings.chrome
+                .enabled('libraryTabs', fallback: false) ??
             false);
     final filter = PopupMenuButton<String>(
       tooltip: w.libraryMoreFilters,

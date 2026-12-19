@@ -33,8 +33,6 @@ String sentLine(Json sent, {bool short = false}) {
   return '$count sent to ${sent['destination']}';
 }
 
-/// The saved message outlives the activity log. Use the log only for fields
-/// missing on older turns and give screen readers unabridged counts on TV.
 String answerLine(Json message, Json? task, {bool short = false}) {
   final provider = (message['provider'] ?? task?['provider']) as Json?;
   final sent = (message['sent'] ?? task?['sent']) as Json?;

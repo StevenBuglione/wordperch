@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/highlights/index.dart';
 import 'package:wordperch_playground/reader/highlights/passage.dart';
 import 'package:wordperch_playground/presets.dart';
+
 import 'reader_ui_test.dart' show fixture;
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
@@ -136,7 +138,6 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    // Home → Library → Ask → Notebook.
     for (var i = 0; i < 3; i++) {
       await press(LogicalKeyboardKey.arrowRight);
     }

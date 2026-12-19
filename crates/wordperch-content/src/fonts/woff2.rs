@@ -1,6 +1,3 @@
-//! WOFF2, decoded: one Brotli stream of tables, with `glyf` and `loca` (and
-//! sometimes `hmtx`) rewritten into a denser form that is rebuilt into plain TrueType tables.
-
 #![allow(
     clippy::cast_possible_truncation,
     reason = "every length here was checked against MAX_SFNT first"
@@ -13,7 +10,6 @@ use brotli_decompressor::{BrotliDecompressStream, BrotliResult, BrotliState, Sta
 use super::reader::Reader;
 use super::{MAX_SFNT, Refusal, glyf, sfnt};
 
-/// The tags a table's flags can name without spelling them out.
 const KNOWN: [&[u8; 4]; 63] = [
     b"cmap", b"head", b"hhea", b"hmtx", b"maxp", b"name", b"OS/2", b"post", b"cvt ", b"fpgm", b"glyf", b"loca",
     b"prep", b"CFF ", b"VORG", b"EBDT", b"EBLC", b"gasp", b"hdmx", b"kern", b"LTSH", b"PCLT", b"VDMX", b"vhea",
@@ -64,7 +60,6 @@ pub(crate) fn decode(woff2: &[u8]) -> Result<Vec<u8>, Refusal> {
     tables(&entries, raw).map(|tables| sfnt::write(flavor, tables))
 }
 
-/// The table directory, checked in a fixed order.
 fn entries(r: &mut Reader<'_>, n: usize) -> Result<Vec<Entry>, Refusal> {
     let mut entries = Vec::with_capacity(n);
     for _ in 0..n {
@@ -108,8 +103,6 @@ fn entries(r: &mut Reader<'_>, n: usize) -> Result<Vec<Entry>, Refusal> {
     Ok(entries)
 }
 
-/// The plain tables: transformed `glyf` rebuilt (with `head` told when `loca` had to grow long), then a transformed
-/// `hmtx` rebuilt from the glyphs' left edges.
 fn tables(entries: &[Entry], mut raw: HashMap<[u8; 4], Vec<u8>>) -> Result<BTreeMap<[u8; 4], Vec<u8>>, Refusal> {
     let mut tables = BTreeMap::new();
     let mut x_mins = None;
@@ -140,7 +133,6 @@ fn tables(entries: &[Entry], mut raw: HashMap<[u8; 4], Vec<u8>>) -> Result<BTree
     Ok(tables)
 }
 
-/// A transformed `hmtx`: the side bearings the flags say were left out are the glyphs' left edges.
 fn hmtx(data: &[u8], hhea: Option<&Vec<u8>>, maxp: Option<&Vec<u8>>, x_mins: &[i32]) -> Result<Vec<u8>, Refusal> {
     let (Some(hhea), Some(maxp)) = (hhea.filter(|h| h.len() >= 36), maxp.filter(|m| m.len() >= 6)) else {
         return Err(Refusal::Unreadable);
@@ -168,9 +160,6 @@ fn hmtx(data: &[u8], hhea: Option<&Vec<u8>>, maxp: Option<&Vec<u8>>, x_mins: &[i
     Ok(out)
 }
 
-/// The Brotli stream, which must unpack to exactly `expected` bytes and end there. The JDK's decoder (org.brotli
-/// 0.1.2) also refuses bytes left after the stream's end, but only notices them when it has read the whole input
-/// into its 4 KiB window; [`tail_noticed`] says when that happens.
 fn unbrotli(data: &[u8], expected: usize) -> Result<Vec<u8>, Refusal> {
     let mut state = BrotliState::new(
         StandardAlloc::default(),
@@ -200,11 +189,6 @@ fn unbrotli(data: &[u8], expected: usize) -> Result<Vec<u8>, Refusal> {
     Ok(out)
 }
 
-/// Whether org.brotli's bit reader has met the end of its input by the time the stream ends at `used` bytes. It
-/// reads 4096 bytes at first, and refills (keeping the last 32 bytes) whenever fewer than 32 are left unread; it
-/// only learns where the input ends from a read that comes up short. The refill points are where the decoder
-/// asks, which is close to but not exactly every 4064 bytes; a stream that ends within a few bytes of one may be
-/// judged differently.
 const fn tail_noticed(len: usize, used: usize) -> bool {
     let mut base = 0;
     loop {
@@ -222,9 +206,7 @@ const fn tail_noticed(len: usize, used: usize) -> bool {
 mod tests {
     use super::*;
 
-    /// A Brotli stream of one uncompressed metablock holding `bytes`, then the last (empty) one.
     fn stored(bytes: &[u8]) -> Vec<u8> {
-        // WBITS 16 (a single 0 bit), then ISLAST 0, MNIBBLES 4 (00), MLEN-1 in 16 bits, ISUNCOMPRESSED 1.
         let mlen = bytes.len() - 1;
         let mut bits: u64 = 0;
         let mut n = 0;
@@ -239,7 +221,6 @@ mod tests {
         put(1, 1);
         let mut out = bits.to_le_bytes()[..(n as usize).div_ceil(8)].to_vec();
         out.extend(bytes);
-        // ISLAST 1, ISLASTEMPTY 1, padding.
         out.push(0b11);
         out
     }

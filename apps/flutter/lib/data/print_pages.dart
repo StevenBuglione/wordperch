@@ -1,5 +1,7 @@
 import 'offline/saved_copy.dart';
+
 import 'dart:typed_data';
+
 import '../domain/print_layout.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
@@ -70,9 +72,8 @@ class PrintPages {
   }
 
   Future<List<PrintedWord>> _readWords(int index, String href) async {
-    final data = await ApiCalls(
-      api,
-    ).readerPdfWords(edition: edition, page: '${index + 1}');
+    final data = await ApiCalls(api)
+        .readerPdfWords(edition: edition, page: '${index + 1}');
     if (data.href != href) throw const ApiFailure(409, 'edition_changed');
     return [
       for (final w in data.words)

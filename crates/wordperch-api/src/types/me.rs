@@ -1,5 +1,3 @@
-//! Wire types first used by the `me` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -30,9 +28,9 @@ pub struct AgentActivity {
 pub struct AgentToken {
     pub id: String,
     pub label: String,
-    /// The token's last four characters
+    #[wire(description = "The token's last four characters")]
     pub hint: String,
-    /// The agent may add notes and bookmarks
+    #[wire(description = "The agent may add notes and bookmarks")]
     pub allow_changes: bool,
     #[wire(format = "int64")]
     pub created_at: i64,
@@ -42,7 +40,7 @@ pub struct AgentToken {
     #[serde(default)]
     #[wire(optional, nullable, format = "int64")]
     pub revoked_at: Option<i64>,
-    /// Every change made with this token
+    #[wire(description = "Every change made with this token")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "0")]
     pub changes: Option<i64>,
@@ -61,7 +59,7 @@ pub struct AgentTokenChange {
 #[serde(rename_all = "camelCase")]
 pub struct AgentTokenCreated {
     pub token: AgentToken,
-    /// Shown once; never stored or returned again
+    #[wire(description = "Shown once; never stored or returned again")]
     #[wire(pattern = "^wpa_[A-Za-z0-9_-]{43}$")]
     pub secret: String,
 }
@@ -100,16 +98,16 @@ pub enum AiAccountState {
     OtherAccount,
 }
 
-/// A proposed change on a #202 action contract; nothing runs until the reader confirms.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "A proposed change on a #202 action contract; nothing runs until the reader confirms.")]
 pub struct AiAction {
     pub id: String,
     pub contract: String,
     pub title: String,
     pub preview: String,
     pub confirm_label: String,
-    /// proposed, confirmed, running, done, cancelled, failed or undone.
+    #[wire(description = "proposed, confirmed, running, done, cancelled, failed or undone.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = r#""proposed""#)]
     pub state: Option<String>,
@@ -141,32 +139,37 @@ pub struct AiConnection {
     #[serde(default)]
     #[wire(optional, nullable, format = "int64")]
     pub last_used_at: Option<i64>,
-    /// For an api_key provider, the vault slot (kind/provider) its key is pasted into with linkCredential.
+    #[wire(
+        description = "For an api_key provider, the vault slot (kind/provider) its key is pasted into with linkCredential."
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub credential: Option<String>,
-    /// The reading tasks the provider declared it may run for this reader.
+    #[wire(description = "The reading tasks the provider declared it may run for this reader.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub tasks: Option<Vec<String>>,
-    /// Who pays, as the provider declared it for consent screens.
+    #[wire(description = "Who pays, as the provider declared it for consent screens.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub cost: Option<String>,
-    /// What the provider receives and keeps, as it declared it for consent screens.
+    #[wire(description = "What the provider receives and keeps, as it declared it for consent screens.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub data_handling: Option<String>,
-    /// With not_for_you: why this reader can't connect it yet, such as ChatGPT through Codex, which serves only
-    /// the server's operator.
+    #[wire(
+        description = "With not_for_you: why this reader can't connect it yet, such as ChatGPT through Codex, which serves only the server's operator."
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub reason: Option<String>,
-    /// The harness that runs it, such as opencode (#207): Settings lists it under that harness.
+    #[wire(description = "The harness that runs it, such as opencode (#207): Settings lists it under that harness.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub harness: Option<String>,
-    /// The provider's declared badge letters (#202), such as OR: the chat's account picker draws them (#211).
+    #[wire(
+        description = "The provider's declared badge letters (#202), such as OR: the chat's account picker draws them (#211)."
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub monogram: Option<String>,
@@ -204,15 +207,15 @@ pub enum AiConnectionState {
 #[serde(rename_all = "camelCase")]
 pub struct AiConnections {
     pub connections: Vec<AiConnection>,
-    /// False on a TV, which shows Connect from your phone instead.
+    #[wire(description = "False on a TV, which shows Connect from your phone instead.")]
     pub sign_in_here: bool,
 }
 
-/// What a reader attached to a question, drawn as a chip.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "What a reader attached to a question, drawn as a chip.")]
 pub struct AiContext {
-    /// book, selection, chapter or note.
+    #[wire(description = "book, selection, chapter or note.")]
     pub kind: String,
     pub label: String,
     #[serde(default)]
@@ -296,15 +299,15 @@ pub enum AiMessageRole {
 pub struct AiModel {
     pub id: String,
     pub label: String,
-    /// Why it can't be picked now.
+    #[wire(description = "Why it can't be picked now.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub hint: Option<String>,
-    /// One line on what it's good for, from its provider.
+    #[wire(description = "One line on what it's good for, from its provider.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub description: Option<String>,
-    /// How many tokens it reads at once.
+    #[wire(description = "How many tokens it reads at once.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub context: Option<i64>,
@@ -320,11 +323,11 @@ pub struct AiModel {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub free: Option<bool>,
-    /// Per million tokens in and out, for a model the reader pays for.
+    #[wire(description = "Per million tokens in and out, for a model the reader pays for.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub price: Option<String>,
-    /// How an account groups its models: free or paid on OpenRouter.
+    #[wire(description = "How an account groups its models: free or paid on OpenRouter.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub section: Option<String>,
@@ -350,9 +353,9 @@ pub struct AiModelAccount {
     pub models: Option<Vec<AiModel>>,
 }
 
-/// An account, by its choice id, and one of its models.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "An account, by its choice id, and one of its models.")]
 pub struct AiModelChoice {
     pub account: String,
     #[serde(default)]
@@ -377,23 +380,21 @@ pub struct AiModels {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub defaults: Option<BTreeMap<String, AiModelChoice>>,
-    /// Models the reader starred (#241), listed first.
+    #[wire(description = "Models the reader starred (#241), listed first.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub favorites: Option<Vec<AiModelChoice>>,
-    /// The models the reader's latest chats used, newest first, at most five.
+    #[wire(description = "The models the reader's latest chats used, newest first, at most five.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub recent: Option<Vec<AiModelChoice>>,
 }
 
-/// One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end,
-/// n), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole
-/// answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: the model's
-/// own, only as its provider returned it) or tool_call (callId, tool, label, input, state, result, count,
-/// chars, seconds). In a message: reasoning, tool calls, text, citations, cards, problem.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(
+    description = "One part of a message, told apart by type: text (text), citation (label, chapter, quote, href, start, end, n), openui (program, components), action (action), followups (items), card (kind, data: a feature's whole answer), problem (code, message, retryable), reasoning (text, seconds, state, source, startedAt: the model's own, only as its provider returned it) or tool_call (callId, tool, label, input, state, result, count, chars, seconds). In a message: reasoning, tool calls, text, citations, cards, problem."
+)]
 pub struct AiPart {
     pub r#type: AiPartType,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -420,14 +421,14 @@ pub struct AiPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub seconds: Option<i64>,
-    /// reasoning: streaming or done. tool_call: running, done, failed or refused.
+    #[wire(description = "reasoning: streaming or done. tool_call: running, done, failed or refused.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub state: Option<AiPartState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub source: Option<AiPartSource>,
-    /// Epoch milliseconds.
+    #[wire(description = "Epoch milliseconds.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable, format = "int64")]
     pub started_at: Option<i64>,
@@ -437,11 +438,11 @@ pub struct AiPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub tool: Option<String>,
-    /// One short line summing up what the tool was asked.
+    #[wire(description = "One short line summing up what the tool was asked.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub input: Option<String>,
-    /// One short line summing up what it found, or why it was refused.
+    #[wire(description = "One short line summing up what it found, or why it was refused.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub result: Option<String>,
@@ -451,7 +452,7 @@ pub struct AiPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub chars: Option<i64>,
-    /// A citation's marker in the answer's text, such as [2].
+    #[wire(description = "A citation's marker in the answer's text, such as [2].")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, nullable)]
     pub n: Option<i64>,
@@ -470,7 +471,7 @@ pub struct AiPart {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub kind: Option<String>,
-    /// Any JSON: the feature's answer as its own screen reads it.
+    #[wire(description = "Any JSON: the feature's answer as its own screen reads it.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub data: Option<serde_json::Value>,
@@ -532,12 +533,12 @@ pub enum AiPartType {
     ToolCall,
 }
 
-/// A queued task's place in line.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "A queued task's place in line.")]
 pub struct AiQueue {
     pub position: i64,
-    /// model_busy or after_task.
+    #[wire(description = "model_busy or after_task.")]
     pub reason: String,
     #[serde(default)]
     #[wire(optional, nullable)]
@@ -563,9 +564,9 @@ pub struct AiReadLog {
     pub entries: Vec<AiReadEntry>,
 }
 
-/// Why a task never ran; nothing was sent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "Why a task never ran; nothing was sent.")]
 pub struct AiRefusal {
     pub reason: AiRefusalReason,
     pub code: String,
@@ -626,9 +627,9 @@ pub struct AiSendResult {
     pub task: String,
 }
 
-/// What a run sent, and to whom by name.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "What a run sent, and to whom by name.")]
 pub struct AiSent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -665,12 +666,12 @@ pub enum AiSignInProgressState {
 #[serde(rename_all = "camelCase")]
 pub struct AiSignInStarted {
     pub flow: String,
-    /// The provider's own page
+    #[wire(description = "The provider's own page")]
     pub authorize_url: String,
     pub domain: String,
     #[wire(format = "int64")]
     pub expires_at: i64,
-    /// For a device-code sign-in: the code the reader enters on the provider's page.
+    #[wire(description = "For a device-code sign-in: the code the reader enters on the provider's page.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub user_code: Option<String>,
@@ -680,19 +681,21 @@ pub struct AiSignInStarted {
 #[serde(rename_all = "camelCase")]
 pub struct AiStep {
     pub kind: AiStepKind,
-    /// Plain words, ready to show.
+    #[wire(description = "Plain words, ready to show.")]
     pub label: String,
-    /// Epoch milliseconds.
+    #[wire(description = "Epoch milliseconds.")]
     #[wire(format = "int64")]
     pub at: i64,
     #[serde(default)]
     #[wire(optional, nullable, format = "int64")]
     pub ended_at: Option<i64>,
-    /// Once done, what it did in the past tense, such as "Read chapter 3". None for a step cut short.
+    #[wire(
+        description = "Once done, what it did in the past tense, such as \"Read chapter 3\". None for a step cut short."
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub done_label: Option<String>,
-    /// How many the step handled, such as the passages sent.
+    #[wire(description = "How many the step handled, such as the passages sent.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub count: Option<i64>,
@@ -723,9 +726,9 @@ pub enum AiStepKind {
     Other,
 }
 
-/// One run that sends a reader's text, a book's text or audio to a model (#211, #212).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "One run that sends a reader's text, a book's text or audio to a model (#211, #212).")]
 pub struct AiTask {
     pub id: String,
     pub kind: AiTaskKind,
@@ -743,7 +746,7 @@ pub struct AiTask {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub thread: Option<String>,
-    /// The reader's message in the thread that this run answers.
+    #[wire(description = "The reader's message in the thread that this run answers.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub message: Option<String>,
@@ -758,7 +761,7 @@ pub struct AiTask {
     #[serde(default)]
     #[wire(optional, nullable, format = "int64")]
     pub finished_at: Option<i64>,
-    /// The reason code when failed or refused.
+    #[wire(description = "The reason code when failed or refused.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub problem: Option<String>,
@@ -768,14 +771,16 @@ pub struct AiTask {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub refusal: Option<AiRefusal>,
-    /// Who stopped it, when it was stopped.
+    #[wire(description = "Who stopped it, when it was stopped.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub stopped_by: Option<AiTaskStoppedBy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub cancellable: Option<bool>,
-    /// The thread preset: ask, explain, words, xray, recap, study or talk; absent for background work.
+    #[wire(
+        description = "The thread preset: ask, explain, words, xray, recap, study or talk; absent for background work."
+    )]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub mode: Option<String>,
@@ -788,24 +793,25 @@ pub struct AiTask {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub retryable: Option<bool>,
-    /// The collapsed line once it ends, such as "Read 6 passages".
+    #[wire(description = "The collapsed line once it ends, such as \"Read 6 passages\".")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub summary: Option<String>,
 }
 
-/// Why a task failed, in plain words.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "Why a task failed, in plain words.")]
 pub struct AiTaskError {
     pub code: String,
     pub message: String,
 }
 
-/// One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id,
-/// delta), reasoning (id, delta, source), tool (id, call), ping, thread (thread) or message (message).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(
+    description = "One line of the task stream, told apart by type: snapshot (tasks), task (task), step (id, step), text (id, delta), reasoning (id, delta, source), tool (id, call), ping, thread (thread) or message (message)."
+)]
 pub struct AiTaskEvent {
     pub r#type: AiTaskEventType,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -911,26 +917,26 @@ pub enum AiTaskOrigin {
     Preview,
 }
 
-/// Who answers: the provider's declared branding (#202) and a plain account line.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "Who answers: the provider's declared branding (#202) and a plain account line.")]
 pub struct AiTaskProvider {
     pub id: String,
     pub label: String,
-    /// One or two letters core draws as the badge.
+    #[wire(description = "One or two letters core draws as the badge.")]
     pub monogram: String,
-    /// "your plan", "your account" or "your key"; absent for this server's own model.
+    #[wire(description = "\"your plan\", \"your account\" or \"your key\"; absent for this server's own model.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub account: Option<String>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub model: Option<String>,
-    /// The program that carries the requests, such as OpenCode.
+    #[wire(description = "The program that carries the requests, such as OpenCode.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub via: Option<String>,
-    /// A free model, shown as "Free · OpenRouter".
+    #[wire(description = "A free model, shown as \"Free · OpenRouter\".")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub free: Option<bool>,
@@ -973,13 +979,13 @@ pub struct AiTasks {
     pub recent: Option<Vec<AiTask>>,
 }
 
-/// A saved conversation (#211).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "A saved conversation (#211).")]
 pub struct AiThread {
     pub id: String,
     pub title: String,
-    /// ask, explain, words, xray, recap, study or talk.
+    #[wire(description = "ask, explain, words, xray, recap, study or talk.")]
     pub mode: String,
     #[serde(default)]
     #[wire(optional, nullable)]
@@ -1000,11 +1006,11 @@ pub struct AiThread {
     pub created_at: i64,
     #[wire(format = "int64")]
     pub updated_at: i64,
-    /// The mode and the live state or last answer, "Ask · writing".
+    #[wire(description = "The mode and the live state or last answer, \"Ask · writing\".")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub preview: Option<String>,
-    /// The task writing an answer now.
+    #[wire(description = "The task writing an answer now.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub live_task: Option<String>,
@@ -1110,7 +1116,7 @@ pub enum AutomationChangeEventsItem {
 #[serde(rename_all = "camelCase")]
 pub struct AutomationCreated {
     pub automation: Automation,
-    /// A webhook's signing secret, shown once.
+    #[wire(description = "A webhook's signing secret, shown once.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub secret: Option<String>,
@@ -1179,15 +1185,15 @@ pub struct AutomationInput {
     #[wire(min_length = 1, max_length = 60)]
     pub label: String,
     pub events: Vec<AutomationInputEventsItem>,
-    /// A webhook's https address.
+    #[wire(description = "A webhook's https address.")]
     #[serde(default)]
     #[wire(optional, nullable, max_length = 1000)]
     pub url: Option<String>,
-    /// A Markdown export's folder.
+    #[wire(description = "A Markdown export's folder.")]
     #[serde(default)]
     #[wire(optional, nullable, max_length = 60)]
     pub folder: Option<String>,
-    /// A Readwise access token, written once.
+    #[wire(description = "A Readwise access token, written once.")]
     #[serde(default)]
     #[wire(optional, nullable, max_length = 400)]
     pub token: Option<String>,
@@ -1391,7 +1397,7 @@ pub struct BookMarksChange {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub next: Option<bool>,
-    /// loved, liked or not; an empty string clears it.
+    #[wire(description = "loved, liked or not; an empty string clears it.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub rating: Option<String>,
@@ -1404,10 +1410,11 @@ pub struct BookPrivacy {
     pub private: bool,
 }
 
-/// Allows a provider, or changes its bounds: both bounds for a provider that reports a cost, neither for one
-/// that doesn't. revision is the consent the reader saw, null for a first consent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(
+    description = "Allows a provider, or changes its bounds: both bounds for a provider that reports a cost, neither for one that doesn't. revision is the consent the reader saw, null for a first consent."
+)]
 pub struct ConsentChange {
     #[serde(default)]
     #[wire(optional, nullable)]
@@ -1420,23 +1427,24 @@ pub struct ConsentChange {
     pub revision: Option<i64>,
 }
 
-/// What allowing a reader-key provider means: where the text goes, who pays and, where the provider reports a
-/// cost per request, the spend bounds.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(
+    description = "What allowing a reader-key provider means: where the text goes, who pays and, where the provider reports a cost per request, the spend bounds."
+)]
 pub struct ConsentTerms {
     pub provider: String,
     pub label: String,
     pub recipients: Vec<String>,
     pub data_handling: String,
     pub cost: String,
-    /// Where the reader disables or deletes the key. WordPerch can't.
+    #[wire(description = "Where the reader disables or deletes the key. WordPerch can't.")]
     pub keys_page: String,
-    /// The provider reports a cost per request, so spend bounds apply
+    #[wire(description = "The provider reports a cost per request, so spend bounds apply")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub metered: Option<bool>,
-    /// Where to set a spending limit at a provider that reports no cost per request
+    #[wire(description = "Where to set a spending limit at a provider that reports no cost per request")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub limits_page: Option<String>,
@@ -1454,7 +1462,7 @@ pub struct ConsentTerms {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CredentialInput {
-    /// Kept encrypted on the server and never returned.
+    #[wire(description = "Kept encrypted on the server and never returned.")]
     #[wire(min_length = 8, max_length = 8192, write_only)]
     pub secret: String,
     #[serde(default)]
@@ -1500,11 +1508,11 @@ pub enum CredentialSlotMethod {
     Token,
 }
 
-/// A secret the reader keeps in the vault, without its value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(description = "A secret the reader keeps in the vault, without its value.")]
 pub struct CredentialStatus {
-    /// Opaque. It stays the same when the secret is replaced.
+    #[wire(description = "Opaque. It stays the same when the secret is replaced.")]
     pub handle: String,
     pub kind: CredentialStatusKind,
     pub provider: String,
@@ -1557,12 +1565,13 @@ pub enum CredentialStatusState {
     Expired,
 }
 
-/// What an export holds (F-14). An empty request body exports everything, as zip.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[wire(description = "What an export holds (F-14). An empty request body exports everything, as zip.")]
 pub struct ExportOptions {
-    /// zip is everything, with notes, reading and ask chosen; markdown is one file per note with its id and
-    /// revision in frontmatter, under folder; json is wordperch.json alone, which any WordPerch server can import.
+    #[wire(
+        description = "zip is everything, with notes, reading and ask chosen; markdown is one file per note with its id and revision in frontmatter, under folder; json is wordperch.json alone, which any WordPerch server can import."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = r#""zip""#)]
     pub format: Option<ExportOptionsFormat>,
@@ -1575,12 +1584,13 @@ pub struct ExportOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "true")]
     pub ask: Option<bool>,
-    /// The folder a markdown export's notes go under. Characters a file name can't hold become spaces, and it is
-    /// cut to 60 characters; an empty name is WordPerch.
+    #[wire(
+        description = "The folder a markdown export's notes go under. Characters a file name can't hold become spaces, and it is cut to 60 characters; an empty name is WordPerch."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = r#""WordPerch""#)]
     pub folder: Option<String>,
-    /// Narrows the export to one book.
+    #[wire(description = "Narrows the export to one book.")]
     #[serde(default)]
     #[wire(optional, nullable, min_length = 1, max_length = 64)]
     pub book: Option<String>,
@@ -1674,11 +1684,11 @@ pub enum FeedbackItemState {
 #[serde(rename_all = "camelCase")]
 pub struct FinishChange {
     pub book_id: String,
-    /// The finish to move or remove, in epoch seconds
+    #[wire(description = "The finish to move or remove, in epoch seconds")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub at: Option<i64>,
-    /// Its new time, or a finish to add
+    #[wire(description = "Its new time, or a finish to add")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub to: Option<i64>,
@@ -1741,7 +1751,7 @@ pub struct ImportReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub goals: Option<i64>,
-    /// Collections and smart shelves put back.
+    #[wire(description = "Collections and smart shelves put back.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub shelves: Option<i64>,
@@ -1821,12 +1831,13 @@ pub struct IntelligencePreferences {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub local_only: Option<bool>,
-    /// Use the ordered favorites to rank authorized local models for Automatic.
+    #[wire(description = "Use the ordered favorites to rank authorized local models for Automatic.")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub rank_favorites: Option<bool>,
-    /// With the reader's own OpenRouter key, use free models only (#207). While on, a paid endpoint is never
-    /// chosen.
+    #[wire(
+        description = "With the reader's own OpenRouter key, use free models only (#207). While on, a paid endpoint is never chosen."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "true")]
     pub open_router_free_only: Option<bool>,
@@ -1844,8 +1855,9 @@ pub struct IntelligencePreferences {
         schema = r#"{"type": ["integer", "null"], "default": null, "description": "When the reader accepted that OpenRouter's free models may keep and use the text they send (#207), in epoch seconds; null until they do or after they withdraw it. While Free models only is on, nothing runs on OpenRouter without it (openrouter_free_consent_required)."}"#
     )]
     pub open_router_free_accepted_at: Option<i64>,
-    /// The models the reader starred in the chat's model menu (#241), in the order they starred them. Changed
-    /// only by PUT .../ai/models/favorites; a Settings save keeps them.
+    #[wire(
+        description = "The models the reader starred in the chat's model menu (#241), in the order they starred them. Changed only by PUT .../ai/models/favorites; a Settings save keeps them."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, max_items = 24)]
     pub chat_favorites: Option<Vec<AiModelChoice>>,
@@ -1875,15 +1887,17 @@ pub struct IntelligenceState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub book_revision: Option<i64>,
-    /// The reader's own totals. Absent on shared screens.
+    #[wire(description = "The reader's own totals. Absent on shared screens.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub usage: Option<UsageSummary>,
-    /// Matched model evaluations for this reader. Empty on displays or without sufficient evidence.
+    #[wire(
+        description = "Matched model evaluations for this reader. Empty on displays or without sufficient evidence."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub reviews: Option<Vec<ModelReview>>,
-    /// The authorized model Automatic resolves to before dispatch.
+    #[wire(description = "The authorized model Automatic resolves to before dispatch.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub automatic_model_id: Option<String>,
@@ -1892,19 +1906,19 @@ pub struct IntelligenceState {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LibraryAccount {
-    /// The library's key.
+    #[wire(description = "The library's key.")]
     #[wire(pattern = "^[a-z0-9]{1,16}$")]
     pub id: String,
     #[wire(max_length = 80)]
     pub name: String,
-    /// What the library calls the key, as a field label.
+    #[wire(description = "What the library calls the key, as a field label.")]
     pub credential: String,
     pub state: LibraryAccountState,
-    /// The account's name there.
+    #[wire(description = "The account's name there.")]
     #[serde(default)]
     #[wire(optional, nullable, max_length = 200)]
     pub account: Option<String>,
-    /// When it was linked, in seconds since 1970.
+    #[wire(description = "When it was linked, in seconds since 1970.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub linked_at: Option<i64>,
@@ -1934,14 +1948,17 @@ pub struct ModelReceipt {
     pub task: String,
     pub model: String,
     pub destination: String,
-    /// started, completed, sources, cancelled, failed, refused (the provider didn't run it) or unknown
+    #[wire(
+        description = "started, completed, sources, cancelled, failed, refused (the provider didn't run it) or unknown"
+    )]
     pub state: String,
     pub time: i64,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub provider: Option<String>,
-    /// none (this server or a practice sample), allowance (a plan), estimate (provider-estimated credits),
-    /// confirmed (reported usage) or unknown. A missing cost never means free.
+    #[wire(
+        description = "none (this server or a practice sample), allowance (a plan), estimate (provider-estimated credits), confirmed (reported usage) or unknown. A missing cost never means free."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = r#""none""#)]
     pub charge: Option<ModelReceiptCharge>,
@@ -1951,21 +1968,21 @@ pub struct ModelReceipt {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub output_tokens: Option<i64>,
-    /// Millionths of currency
+    #[wire(description = "Millionths of currency")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub cost: Option<i64>,
     #[serde(default)]
     #[wire(optional, nullable)]
     pub currency: Option<String>,
-    /// Set only when the provider answered with a different model
+    #[wire(description = "Set only when the provider answered with a different model")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub requested_model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, schema = r#"{"type": ["string", "null"], "enum": ["not_charged", null]}"#)]
     pub resolution: Option<serde_json::Value>,
-    /// The receipt of the answer this one was compared with (#67).
+    #[wire(description = "The receipt of the answer this one was compared with (#67).")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub compares: Option<String>,
@@ -1986,10 +2003,11 @@ pub enum ModelReceiptCharge {
     Unknown,
 }
 
-/// Reviewed task outcomes and measured completion times for a currently available model revision. Usage and
-/// cost are tracked separately.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(
+    description = "Reviewed task outcomes and measured completion times for a currently available model revision. Usage and cost are tracked separately."
+)]
 pub struct ModelReview {
     pub model_id: String,
     pub task: String,
@@ -2028,7 +2046,7 @@ pub struct Owner {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct PushConfig {
-    /// P-256 public key, base64url, 65 octets
+    #[wire(description = "P-256 public key, base64url, 65 octets")]
     pub web_push_key: String,
     pub relay: bool,
 }
@@ -2039,7 +2057,7 @@ pub struct PushDeviceInput {
     #[wire(max_length = 60)]
     pub name: String,
     pub transport: PushDeviceInputTransport,
-    /// An https push endpoint, or an APNs device token (hex) for relay
+    #[wire(description = "An https push endpoint, or an APNs device token (hex) for relay")]
     #[wire(max_length = 1000)]
     pub endpoint: String,
     #[serde(default)]
@@ -2048,7 +2066,7 @@ pub struct PushDeviceInput {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub auth: Option<String>,
-    /// News the reader routes to phones only reaches phones
+    #[wire(description = "News the reader routes to phones only reaches phones")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = r#""phone""#)]
     pub form: Option<PushDeviceInputForm>,
@@ -2193,11 +2211,9 @@ pub struct ReaderPlugins {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct ReaderPreferences {
-    /// Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray and
-    /// notify.admin are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8;
-    /// notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays
-    /// is 7, 30, 90, 365 or 0; library.missingVolumes is show or hide (#136); ui.language is device, en, es or
-    /// en-XA (the pseudo-locale).
+    #[wire(
+        description = "Every setting the server keeps for the reader, defaults filled in. notify.newBooks, notify.xray and notify.admin are every, phone, inbox or off; notify.quiet is off, 21-7, 22-7 or 23-8; notify.whileReading is hold or alert; notify.reminder is off or 19:00 to 22:00 on the hour; ask.keepDays is 7, 30, 90, 365 or 0; library.missingVolumes is show or hide (#136); ui.language is device, en, es or en-XA (the pseudo-locale)."
+    )]
     pub values: BTreeMap<String, String>,
 }
 
@@ -2316,7 +2332,7 @@ pub struct ReaderSignInLinked {
 #[serde(rename_all = "camelCase")]
 pub struct ReadingAppCreated {
     pub password: ReadingAppPassword,
-    /// Shown once; never stored or returned again
+    #[wire(description = "Shown once; never stored or returned again")]
     pub secret: String,
 }
 
@@ -2347,7 +2363,7 @@ pub struct ReadingAppList {
 pub struct ReadingAppPassword {
     pub id: String,
     pub label: String,
-    /// The Basic username to give the reading app
+    #[wire(description = "The Basic username to give the reading app")]
     #[wire(pattern = "^wp-[a-z2-9]{10}$")]
     pub login: String,
     #[wire(format = "int64")]
@@ -2358,7 +2374,7 @@ pub struct ReadingAppPassword {
     #[serde(default)]
     #[wire(optional, nullable, format = "int64")]
     pub revoked_at: Option<i64>,
-    /// Every book downloaded with this password
+    #[wire(description = "Every book downloaded with this password")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "0")]
     pub downloads: Option<i64>,
@@ -2437,7 +2453,7 @@ pub struct ReadingLists {
 #[serde(rename_all = "camelCase")]
 pub struct ReadingStats {
     pub zone: String,
-    /// Days since 1970-01-01 in zone
+    #[wire(description = "Days since 1970-01-01 in zone")]
     pub today: i64,
     #[serde(default)]
     #[wire(optional, nullable)]
@@ -2491,7 +2507,7 @@ pub struct ReadingStreak {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct ReceiptResolution {
-    /// The reader checked with the provider that an unknown request wasn't charged
+    #[wire(description = "The reader checked with the provider that an unknown request wasn't charged")]
     pub not_charged: bool,
 }
 
@@ -2575,9 +2591,9 @@ pub struct ShelfPreview {
     pub sample: Option<Vec<String>>,
 }
 
-/// Every rule given must match; a list matches any of its values.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "Every rule given must match; a list matches any of its values.")]
 pub struct ShelfRules {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, max_items = 50)]
@@ -2646,18 +2662,19 @@ pub enum ShelfRulesStatesItem {
     Finished,
 }
 
-/// Most per request and per day, in millionths of a US dollar.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(description = "Most per request and per day, in millionths of a US dollar.")]
 pub struct SpendBounds {
     pub per_task: i64,
     pub daily: i64,
 }
 
-/// The reader's one-time consent to a provider that sends text off this server on their own key. Bounds are
-/// null for a provider that reports no cost per request.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
+#[wire(
+    description = "The reader's one-time consent to a provider that sends text off this server on their own key. Bounds are null for a provider that reports no cost per request."
+)]
 pub struct SpendConsent {
     pub provider: String,
     pub per_task: Option<i64>,
@@ -2696,9 +2713,9 @@ pub struct UpNextOrder {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VoiceAvailability {
     pub available: bool,
-    /// The account the voice uses, as the reader knows it.
+    #[wire(description = "The account the voice uses, as the reader knows it.")]
     pub account: String,
-    /// Why not, in words to show the reader.
+    #[wire(description = "Why not, in words to show the reader.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub reason: Option<String>,

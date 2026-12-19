@@ -1,6 +1,3 @@
-//! The agent runtime against its recorded vectors (#268): the sandbox's create bodies and gate,
-//! readers' volume names, the built-in recipes, the owner's view and the image ledger file.
-
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 use std::collections::BTreeMap;
@@ -35,7 +32,6 @@ fn run(role: Role, image: &str, command: &[&str], provider: &str, change: impl F
     run
 }
 
-/// The runs the vectors record, in order.
 fn runs() -> Vec<Run> {
     let i = image();
     let mut list = vec![
@@ -117,7 +113,6 @@ fn create_bodies_and_the_gate_match_the_vectors() {
             let expected = &specs[index];
             index += 1;
             let spec = sandbox::spec(&run, kind);
-            // Byte for byte, key order included: the engine receives exactly this text.
             assert_eq!(spec.to_string(), expected["spec"].to_string(), "{}", expected["name"]);
             assert_eq!(
                 gate(&spec, expected["role"].as_str().unwrap()),

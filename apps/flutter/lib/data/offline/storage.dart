@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:collection/collection.dart';
+
 import '../api.dart';
 
 typedef Bucket = Map<String, String?>;
@@ -23,8 +25,6 @@ String ownerKey(Uri server, String id, {required bool display}) {
 
 const same = DeepCollectionEquality();
 
-/// A corrupt record cannot safely be replaced with an empty list. Reload
-/// while holding the cross-tab lock and remove only the exact operation.
 class StoredQueue {
   StoredQueue(this.store, this.key, this.valid, {this.removed});
   final QueueStore store;
@@ -78,7 +78,5 @@ Future<void> rememberOwner(QueueStore store, String? owner) async {
       }
       bucket['notes.lastReader'] = owner;
     });
-  } catch (_) {
-    // Do not claim or move pending notes if a preference cannot be written.
-  }
+  } catch (_) {}
 }

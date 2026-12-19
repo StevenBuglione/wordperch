@@ -1,8 +1,3 @@
-//! Region time zones against the JDK's (`tests/fixtures/time/zones.json`, recorded from JDK 17 with tzdb 2026b):
-//! what `ZoneId.of` makes of each name, an instant in each zone as `ZonedDateTime.toString` writes it with its day and
-//! offset, and a digest per zone of instants from 1900 to 2100.
-//! The metadata schedules' cases are `wordperch-study`'s.
-
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fmt::Write as _;
@@ -13,10 +8,6 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use wordperch_domain::java::{self, Refusal};
 
-/// Zones whose rules changed in a tzdb release after the JDK's 2026b, where the system's newer data answers otherwise,
-/// as an updated JDK would: Morocco stays on +00 from 20 September 2026 (Nix's tzdb 2026e, read the same by Python's
-/// `zoneinfo`). Alberta and Manitoba (`America/Edmonton`, `America/Winnipeg` and their links), which
-/// stay on daylight time from November 2026, aren't among the vectors' zones.
 const CHANGED_AFTER_2026B: [&str; 1] = ["Africa/Casablanca"];
 
 fn vectors() -> Value {
@@ -60,7 +51,6 @@ fn names_read_as_zone_id_of() {
     }
 }
 
-/// The zones that answer otherwise than the vectors, each with its first difference.
 fn differences(check: impl Fn(&Value) -> Result<(), String>, cases: &[Value]) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     for case in cases {
@@ -109,7 +99,6 @@ fn instants_read_as_zoned_date_time() {
     only_changed_zones(&differences(check, vectors()["instants"].as_array().unwrap()));
 }
 
-/// `JavaRuleVectors.SplitMix`.
 struct SplitMix(u64);
 
 impl SplitMix {
@@ -122,7 +111,6 @@ impl SplitMix {
     }
 }
 
-/// The SHA-256 of `<epoch second> <ZonedDateTime>` lines.
 fn digest(zone: &java::Zone, instants: impl Iterator<Item = i64>) -> String {
     let mut sha = Sha256::new();
     for at in instants {
@@ -134,7 +122,6 @@ fn digest(zone: &java::Zone, instants: impl Iterator<Item = i64>) -> String {
     })
 }
 
-/// `ZoneVectorsTest.sweep`: instants from 1900 to 2100.
 fn sweep(zone: &java::Zone, count: u64) -> String {
     const FIRST: i64 = -2_208_988_800;
     const LAST: i64 = 4_102_444_800;
@@ -156,9 +143,6 @@ fn sweeps_from_1900_to_2100_match() {
     only_changed_zones(&differences(check, vectors()["sweeps"].as_array().unwrap()));
 }
 
-/// The JDK's own `SystemV` zones, which no system database holds, against digests recorded from JDK 17 (tzdb 2026b):
-/// `ZoneVectorsTest.sweep`'s instants, and every half hour of 1899 to 1900 and 1972 to 1977, where daylight time
-/// begins and the 1974 and 1975 dates differ.
 #[test]
 fn system_v_zones_match_the_jdk() {
     for (name, expected) in SYSTEM_V_SWEEPS {

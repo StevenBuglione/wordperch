@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import 'conversation_frame.dart';
 import '../../presets.dart';
 
-/// The transcript, header and composer share one reading width. Only the
-/// accompanying visual scrolls in the other column.
 class FigureCompanion extends StatelessWidget {
   const FigureCompanion(
     this.d, {

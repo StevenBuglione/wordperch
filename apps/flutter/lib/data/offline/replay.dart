@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'storage.dart';
 
-/// One retry loop per signed-in owner and kind. Storage events from another
-/// tab can wake it, but a reply arriving after sign-out cannot acknowledge work.
 abstract class Replay {
   final _events = StreamController<void>.broadcast();
   Stream<void> get events => _events.stream;

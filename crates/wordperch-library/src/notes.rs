@@ -1,16 +1,8 @@
-//! A reader's notes and highlights once they are made: editing, revisions and restoring one, deleting, placing a note
-//! whose passage a new file lost, leaving it unplaced, and dropping a TV's draft.
-//!
-//! Making a note or a TV's draft is here too ([`insert`], [`save_draft`]); the caller has found the edition first,
-//! which the server may prepare (M6). Every function here takes the caller's transaction. The `card_created` and `card_changed` triggers keep flashcard reviews in step with the notes, and
-//! deleting a note removes its reviews through the foreign keys, so the connection must have them on.
-
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::utf16;
 
-/// `ReaderNote`, its fields in the order the API writes them. Offsets are UTF-16 code units in the note's edition.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
@@ -25,8 +17,6 @@ pub struct Note {
     pub chapter: Option<i32>,
     pub created_at: i64,
     pub updated_at: i64,
-    /// `None` while the note sits on its book's text; `review` when a new file lost its passage, `left` once the
-    /// reader leaves it unplaced.
     #[serde(default)]
     pub placement: Option<String>,
     #[serde(default = "first_revision")]
@@ -38,8 +28,6 @@ const fn first_revision() -> i32 {
 }
 
 impl Note {
-    /// The note as it is stored inside other JSON, default values left out: no `chapter` or `placement` when there is
-    /// none, no `revision` while it is 1.
     pub fn stored(&self) -> serde_json::Value {
         let mut out = serde_json::Map::new();
         out.insert("id".into(), self.id.clone().into());
@@ -66,7 +54,6 @@ impl Note {
 
 pub(crate) const COLUMNS: &str = "id, book_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, placement, revision, edition_id";
 
-/// A row of [`COLUMNS`]: the note and the edition its offsets belong to.
 pub(crate) fn read(r: &Row<'_>) -> rusqlite::Result<(Note, String)> {
     Ok((
         Note {
@@ -87,7 +74,6 @@ pub(crate) fn read(r: &Row<'_>) -> rusqlite::Result<(Note, String)> {
     ))
 }
 
-/// One of the reader's notes, with the edition its offsets belong to.
 pub fn one(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Option<(Note, String)>> {
     db.query_row(
         &format!("SELECT {COLUMNS} FROM reader_note WHERE id=? AND principal_id=?"),
@@ -97,7 +83,6 @@ pub fn one(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Optio
     .optional()
 }
 
-/// The reader's notes on `book`, in reading order.
 pub fn for_book(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Vec<Note>> {
     db.prepare(&format!(
         "SELECT {COLUMNS} FROM reader_note WHERE principal_id=? AND book_id=? ORDER BY href, start_offset"
@@ -137,8 +122,6 @@ fn snapshot(
     Ok(())
 }
 
-/// Writes `after` as the next revision of `before`, keeping `before` first if it never was, so history starts from
-/// the note as it was made. `absorbed` is a note a merge took in, kept whole with this revision.
 #[allow(clippy::too_many_arguments)]
 pub fn commit(
     db: &Connection,
@@ -181,8 +164,6 @@ pub fn commit(
     Ok(next)
 }
 
-/// The reader's new words for a note, as its next revision. With `expected`, a note another device changed since
-/// is refused (`note_changed`); the same words again make no new revision, whatever `expected` says.
 pub fn change(db: &Connection, principal: &str, id: &str, body: &str, now: i64, expected: Option<i32>) -> Result<Note> {
     if utf16::utf16_len(body) > 8000 || body.contains('\0') {
         return Err(Error::Failure("invalid_note"));
@@ -202,8 +183,6 @@ pub fn change(db: &Connection, principal: &str, id: &str, body: &str, now: i64, 
     commit(db, principal, &note, &edition, &after, "edit", now, None)
 }
 
-/// Deletes a note with its history, the notes merged into it and its open suggestions. A note that isn't the reader's
-/// is `note_not_found`, after the deletes (which the caller's transaction then undoes).
 pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
     let gone = db.execute("DELETE FROM reader_note WHERE id=? AND principal_id=?", [id, principal])?;
     for (table, column) in [
@@ -222,13 +201,11 @@ pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Drops a TV's draft. A draft that isn't there is no error.
 pub fn discard_draft(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<()> {
     db.execute("DELETE FROM note_draft WHERE id=? AND principal_id=?", [id, principal])?;
     Ok(())
 }
 
-/// `NoteRevision`, its fields in the order the API writes them.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Revision {
@@ -242,13 +219,11 @@ pub struct Revision {
     pub merged: Option<String>,
 }
 
-/// `NoteRevisions`.
 #[derive(Debug, Clone, Serialize)]
 pub struct Revisions {
     pub revisions: Vec<Revision>,
 }
 
-/// A note a merge took in, as a revision keeps it (`Absorbed`).
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct Absorbed {
     pub note: Note,
@@ -256,13 +231,11 @@ pub(crate) struct Absorbed {
 }
 
 impl Absorbed {
-    /// As it is stored: `{"note":…,"edition":…}` without default values.
     pub(crate) fn stored(note: &Note, edition: &str) -> String {
         serde_json::json!({ "note": note.stored(), "edition": edition }).to_string()
     }
 }
 
-/// Every revision of a note, newest first (at most 200). A note never changed has one, made up from the note.
 pub fn revisions(db: &Connection, principal: &str, id: &str) -> Result<Revisions> {
     let (note, _) = one(db, principal, id)?.ok_or(Error::Failure("note_not_found"))?;
     let kept = db
@@ -315,8 +288,6 @@ pub fn revisions(db: &Connection, principal: &str, id: &str) -> Result<Revisions
     Ok(Revisions { revisions })
 }
 
-/// Restores an earlier revision as a new one. Its passage comes back too while the note is on the same edition, and
-/// a note merged in after that revision becomes its own note again.
 pub fn restore(db: &Connection, principal: &str, id: &str, revision: i32, expected: i32, now: i64) -> Result<Note> {
     let (note, edition) = one(db, principal, id)?.ok_or(Error::Failure("note_not_found"))?;
     if expected != note.revision {
@@ -370,7 +341,6 @@ pub fn restore(db: &Connection, principal: &str, id: &str, revision: i32, expect
     commit(db, principal, &note, &edition, &after, "restore", now, None)
 }
 
-/// A merged note back as its own, as it was when it was merged.
 fn unabsorb(db: &Connection, principal: &str, a: &Absorbed) -> Result<()> {
     if one(db, principal, &a.note.id)?.is_some() {
         return Ok(());
@@ -402,15 +372,12 @@ fn unabsorb(db: &Connection, principal: &str, a: &Absorbed) -> Result<()> {
     Ok(())
 }
 
-/// The book a note is on, whoever's it is.
 pub fn book_of(db: &Connection, note: &str) -> Result<String> {
     db.query_row("SELECT book_id FROM reader_note WHERE id=?", [note], |r| r.get(0))
         .optional()?
         .ok_or(Error::Failure("note_not_found"))
 }
 
-/// The edition of `book` `principal` reads: the one with their latest saved place, since a book can have an
-/// edition in each library, else the newest prepared one.
 pub fn newest_edition(db: &Connection, book: &str, principal: &str) -> rusqlite::Result<Option<String>> {
     let latest = db
         .query_row(
@@ -431,11 +398,8 @@ pub fn newest_edition(db: &Connection, book: &str, principal: &str) -> rusqlite:
     .optional()
 }
 
-/// Sections shorter than this are front or back matter, not chapters.
 const CHAPTER_MIN_CHARS: i64 = 1000;
 
-/// The chapter `href` is in, counting chapter-length sections from 1 in spine order, as a reading position's chapter is
-/// counted; `None` for a section the edition doesn't have. SQLite measures the sections.
 pub fn chapter(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<Option<i32>> {
     let sections = db
         .prepare("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
@@ -458,7 +422,6 @@ pub fn chapter(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<O
     Ok(Some(chapter.max(1)))
 }
 
-/// A section's text in an edition, `""` for one stored empty, `None` when the edition hasn't it.
 pub fn section(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<Option<String>> {
     Ok(db
         .query_row(
@@ -481,7 +444,6 @@ fn owned(db: &Connection, principal: &str, note: &str) -> Result<()> {
     }
 }
 
-/// `NotePlace`: the passage of the reader's edition a note goes on.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Place {
@@ -490,7 +452,6 @@ pub struct Place {
     pub end: i32,
 }
 
-/// Whether `[start, end)` lies on whole characters of `text`: no surrogate pair cut.
 fn valid_offsets(units: &[u16], start: usize, end: usize) -> bool {
     let boundary = |at: usize| {
         at == 0
@@ -500,7 +461,6 @@ fn valid_offsets(units: &[u16], start: usize, end: usize) -> bool {
     start <= end && end <= units.len() && boundary(start) && boundary(end)
 }
 
-/// Puts a note on a passage of `edition` the reader chose; its quote becomes that passage. No new revision.
 pub fn place(db: &Connection, principal: &str, note: &str, edition: &str, spot: &Place, now: i64) -> Result<Note> {
     owned(db, principal, note)?;
     let text = section(db, edition, &spot.href)?.ok_or(Error::Failure("invalid_note"))?;
@@ -529,14 +489,12 @@ pub fn place(db: &Connection, principal: &str, note: &str, edition: &str, spot: 
         .ok_or(Error::Failure("note_not_found"))
 }
 
-/// Leaves a note without a place: it stays in the notebook with its old passage and highlights nothing.
 pub fn leave(db: &Connection, principal: &str, note: &str) -> Result<()> {
     owned(db, principal, note)?;
     db.execute("UPDATE reader_note SET placement='left' WHERE id=?", [note])?;
     Ok(())
 }
 
-/// A note started on a paired TV, to finish on another device (`NoteDraft`, every field written).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Draft {
@@ -552,7 +510,6 @@ pub struct Draft {
     pub created_at: i64,
 }
 
-/// The reader's newest 50 drafts, newest first (`ReaderNoteStore.drafts`).
 pub fn drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> {
     db.prepare(
         "SELECT id, book_id, href, start_offset, end_offset, quote, body, chapter, from_device, created_at FROM note_draft WHERE principal_id=? ORDER BY created_at DESC LIMIT 50",
@@ -574,7 +531,6 @@ pub fn drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> 
     .collect()
 }
 
-/// `ReaderNoteInput`, read strictly: unknown keys are refused.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Input {
@@ -586,12 +542,10 @@ pub struct Input {
     pub body: String,
     #[serde(default)]
     pub chapter: Option<i32>,
-    /// Chosen by the device, so a note saved again after a lost reply is kept once.
     #[serde(default)]
     pub id: Option<String>,
 }
 
-/// Whether `id` is a note ID: a UUID in lower-case hex.
 fn note_id(id: &str) -> bool {
     let parts: Vec<&str> = id.split('-').collect();
     parts.len() == 5
@@ -601,8 +555,6 @@ fn note_id(id: &str) -> bool {
             .all(|(p, n)| p.len() == n && p.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
 }
 
-/// `ReaderNoteStore.validate`: a passage of 1 to 20,000 units in a section named in at most 1,024, a quote, words of
-/// at most 8,000 and no NUL; `invalid_note` otherwise.
 pub fn validate(input: &Input) -> Result<()> {
     let span_ok = input.start >= 0 && input.end > input.start && input.end - input.start <= 20_000;
     let ok = (1..=1024).contains(&utf16::utf16_len(&input.href))
@@ -620,13 +572,10 @@ pub fn validate(input: &Input) -> Result<()> {
     }
 }
 
-/// How long a section of an edition is, in UTF-16 units; `None` when the edition hasn't it (`sectionLength`).
 pub fn section_length(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<Option<usize>> {
     Ok(section(db, edition, href)?.map(|text| utf16::utf16_len(&text)))
 }
 
-/// The edition a reader's new note or bookmark goes on (`loadEditionSummaries`' choice): the one with their saved
-/// place, else the newest. `None` when the book has no edition yet, which the caller may prepare.
 pub fn edition_for(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<String>> {
     db.query_row(
         "SELECT e.id FROM reading_edition e
@@ -641,7 +590,6 @@ pub fn edition_for(db: &Connection, principal: &str, book: &str) -> rusqlite::Re
     .optional()
 }
 
-/// Whether the book has any edition at all, anyone's.
 pub fn has_edition(db: &Connection, book: &str) -> rusqlite::Result<bool> {
     Ok(db
         .query_row(
@@ -653,14 +601,10 @@ pub fn has_edition(db: &Connection, book: &str) -> rusqlite::Result<bool> {
         .is_some())
 }
 
-/// Saves a new note on `edition` (`ReaderNoteStore.insert`). An ID the reader used already answers with that note;
-/// another reader's is `invalid_note`; one a merge took in answers with the note it went into. A note saved with a
-/// draft's ID finishes the draft. Automations hear of it, unless the book is private.
 pub fn insert(db: &Connection, principal: &str, book: &str, edition: &str, input: &Input, now: i64) -> Result<Note> {
     insert_as(db, principal, book, edition, input, now, true)
 }
 
-/// [`insert`] without telling automations (`emit = false`): a note an archive import puts back.
 pub fn insert_quietly(
     db: &Connection,
     principal: &str,
@@ -759,8 +703,6 @@ fn draft(r: &Row<'_>) -> rusqlite::Result<Draft> {
     })
 }
 
-/// Keeps a note a TV heard for the reader to finish elsewhere (`ReaderNoteStore.saveDraft`). Its ID is the note's to
-/// be: sending it again keeps one draft, and a note saved already ends it. Another reader's ID is `invalid_note`.
 pub fn save_draft(
     db: &Connection,
     principal: &str,
@@ -814,7 +756,6 @@ pub fn save_draft(
     }))
 }
 
-/// `NoteSpot`: where a note could go in the book's new text, and that text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Spot {
     pub href: String,
@@ -824,14 +765,12 @@ pub struct Spot {
     pub chapter: Option<i32>,
 }
 
-/// `NoteReview`: a note whose passage the book's new file lost, with the closest spot found.
 #[derive(Debug, Clone, Serialize)]
 pub struct Review {
     pub note: Note,
     pub spot: Option<Spot>,
 }
 
-/// An edition's sections in spine order, as UTF-16 text (`NoteCarryOver.texts`).
 fn texts(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, Vec<u16>)>> {
     let rows = db
         .prepare("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
@@ -842,7 +781,6 @@ fn texts(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, Vec<u1
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    // `buildMap { put(…) }`: a section listed twice keeps its first place and its last text.
     let mut out: Vec<(String, Vec<u16>)> = Vec::new();
     for (href, text) in rows {
         let units: Vec<u16> = text.encode_utf16().collect();
@@ -854,7 +792,6 @@ fn texts(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, Vec<u1
     Ok(out)
 }
 
-/// Every place `quote` starts in `text`, in order (`String.indexOf` repeated one unit on).
 fn occurrences(text: &[u16], quote: &[u16]) -> Vec<usize> {
     if quote.is_empty() || quote.len() > text.len() {
         return Vec::new();
@@ -868,9 +805,6 @@ fn unit_is_whitespace(unit: u16) -> bool {
     char::from_u32(u32::from(unit)).is_some_and(utf16::is_whitespace)
 }
 
-/// `NoteCarryOver.suggest`: the longest opening of the passage (at least 24 units, at most 160) found in the new
-/// text, in its own section nearest the old place, else the one place in the book it occurs; spanning about as much
-/// as the old passage did, ending on a whole word, never past its paragraph. The spot's chapter is the caller's.
 fn suggest(texts: &[(String, Vec<u16>)], href: &str, start: i32, quote: &str) -> Option<Spot> {
     let q: Vec<u16> = utf16::trim(quote).encode_utf16().collect();
     if q.len() < 24 {
@@ -880,7 +814,6 @@ fn suggest(texts: &[(String, Vec<u16>)], href: &str, start: i32, quote: &str) ->
     while size >= 24 {
         let head = &q[..size];
         let near = texts.iter().find(|(h, _)| h == href).and_then(|(_, t)| {
-            // `minByOrNull`: the first of the nearest.
             let mut best: Option<usize> = None;
             for at in occurrences(t, head) {
                 let distance = |a: usize| (i64::try_from(a).unwrap_or(i64::MAX) - i64::from(start)).abs();
@@ -905,7 +838,6 @@ fn suggest(texts: &[(String, Vec<u16>)], href: &str, start: i32, quote: &str) ->
     None
 }
 
-/// The spot `suggest` found at `at`, as long as a quote of `length` units, its opening `head` units long.
 fn spot_at(texts: &[(String, Vec<u16>)], href: String, at: usize, length: usize, head: usize) -> Spot {
     let text = texts
         .iter()
@@ -938,8 +870,6 @@ fn spot_at(texts: &[(String, Vec<u16>)], href: String, at: usize, length: usize,
     }
 }
 
-/// `NoteCarryOver.reviews`: the reader's notes on `book` waiting for review, each with the closest spot in
-/// `edition` and that spot's chapter.
 pub fn reviews(db: &Connection, principal: &str, book: &str, edition: &str) -> rusqlite::Result<Vec<Review>> {
     let waiting: Vec<Note> = for_book(db, principal, book)?
         .into_iter()

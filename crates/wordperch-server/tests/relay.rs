@@ -1,6 +1,3 @@
-//! `wordperch relay` as its callers see it: its errors and exit status, and its replies, byte for byte. Wake-ups reach
-//! only the APNs stand-in (`wordperch_testkit::apns`), never Apple.
-
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 use std::io::{Read as _, Write as _};
@@ -19,7 +16,6 @@ fn folder() -> PathBuf {
     folder
 }
 
-/// The binary with only the `WORDPERCH_RELAY_*` settings given.
 fn relay(settings: &[(&str, &str)]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_wordperch"));
     command.arg("relay");
@@ -32,7 +28,6 @@ fn relay(settings: &[(&str, &str)]) -> Command {
     command
 }
 
-/// Exit status and standard error of a relay that stops at once.
 fn fails(command: &mut Command) -> (Option<i32>, String) {
     let output = command.stdin(Stdio::null()).output().unwrap();
     assert_eq!(output.stdout, b"");
@@ -118,7 +113,6 @@ fn settings_are_refused_with_their_messages_in_order() {
     assert_eq!(fails(&mut relay(&set)), failure("Address already in use"));
 }
 
-/// Only `relay` alone is the relay; any longer command line gets the usage.
 #[test]
 fn only_relay_alone_runs_here() {
     let (status, stderr) = fails(relay(&[]).arg("now"));
@@ -129,7 +123,6 @@ fn only_relay_alone_runs_here() {
     );
 }
 
-/// A running relay, killed when dropped.
 struct Running(Child, u16);
 
 impl Drop for Running {
@@ -169,7 +162,6 @@ fn start(apple: &Apple) -> Running {
     running
 }
 
-/// Sends `request` as it is and reads the reply until the relay closes the connection.
 fn exchange(port: u16, request: &[u8]) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stream.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
@@ -260,7 +252,6 @@ fn replies_are_pinned_byte_for_byte() {
         "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n"
     );
     assert_eq!(get("GET", "/v1/w%61ke"), empty("405 Method Not Allowed"));
-    // A connection kept open gets no `Connection` header.
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stream
         .write_all(b"POST /v1/wake HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n")
@@ -289,7 +280,6 @@ fn wake_ups_reach_apns_over_http2() {
     assert_eq!(wake(format!(r#"{{"token":"{device}"}}"#)), empty("410 Gone"));
     apple.reply(503, "");
     assert_eq!(wake(format!(r#"{{"token":"{device}"}}"#)), empty("502 Bad Gateway"));
-    // A number is kept as written, and the body is cut at 2,000 characters before it is read.
     let digits = "1".repeat(64);
     assert_eq!(wake(format!(r#"{{"token":{digits}}}"#)), empty("202 Accepted"));
     let padded = format!(r#"{{"token":"{device}"}}{}garbage"#, " ".repeat(2_000));

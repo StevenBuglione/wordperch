@@ -1,17 +1,3 @@
-//! ZIP archives read exactly as `java.util.zip.ZipFile` (JDK 17.0.20) reads them, which every format the
-//! server reads from a zip (EPUB, KEPUB, FB2 in a zip, CBZ, and format sniffing) went through.
-//!
-//! What that means, and where a general zip crate would differ:
-//! - only the central directory counts; names are UTF-8 whatever the flags say, and a name that isn't valid
-//!   UTF-8 refuses the whole archive, as do an encrypted entry, a method other than stored or deflated, and
-//!   ZIP64 extra fields of the wrong size;
-//! - a zip after a stub (a self-extracting prefix) opens, with offsets relative to the zip or to the file;
-//! - [`ZipFile::entry`] finds the *last* entry of a name, else the last `name/`;
-//! - data is read from where the local header says it starts, for the compressed size the central directory
-//!   gives; a stored entry cut short by the end of the file reads short, without an error;
-//! - deflated data is inflated with one zero byte appended (what `ZipFile`'s inflater stream adds), and the CRC is
-//!   never checked.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -35,7 +21,6 @@ const MAGIC32: u64 = 0xFFFF_FFFF;
 const STORED: u16 = 0;
 const DEFLATED: u16 = 8;
 
-/// Why `ZipFile` refused an archive or an entry's data (a `ZipException` or another `IOException`).
 #[derive(Debug, thiserror::Error)]
 pub enum ZipError {
     #[error("{0}")]
@@ -44,30 +29,24 @@ pub enum ZipError {
     Io(#[from] io::Error),
 }
 
-/// One entry, as `ZipFile.getEntry` and `entries()` report it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     pub name: String,
-    /// The uncompressed size the central directory gives (`ZipEntry.getSize`).
     pub size: u64,
     pub compressed_size: u64,
     pub method: u16,
-    /// Where its central-directory record is, which is how its data is found.
     position: usize,
 }
 
 impl Entry {
-    /// `ZipEntry.isDirectory`: the name ends with `/`.
     pub fn is_directory(&self) -> bool {
         self.name.ends_with('/')
     }
 }
 
-/// An open archive.
 #[derive(Debug)]
 pub struct ZipFile {
     file: File,
-    /// Where the first local header is: non-zero when a stub comes before a zip whose offsets ignore it.
     locpos: u64,
     cen: Vec<u8>,
     entries: Vec<Entry>,
@@ -91,7 +70,6 @@ fn format(message: &'static str) -> ZipError {
     ZipError::Format(message)
 }
 
-/// The end record `findEND` settles on.
 struct End {
     total: u64,
     cen_len: u64,
@@ -99,8 +77,6 @@ struct End {
     record_at: u64,
 }
 
-/// `Source.readFullyAt`: as many of `len` bytes at `pos` as the file has, read a block at a time so that a size
-/// the archive merely claims is never allocated up front.
 fn read_at(file: &File, pos: i64, len: usize) -> io::Result<Vec<u8>> {
     let Ok(pos) = u64::try_from(pos) else {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "negative seek offset"));
@@ -122,7 +98,6 @@ fn signature(file: &File, pos: i64, expected: [u8; 4]) -> bool {
 }
 
 impl ZipFile {
-    /// `new ZipFile(file)`.
     pub fn open(path: &Path) -> Result<Self, ZipError> {
         let file = File::open(path)?;
         let length = file.metadata()?.len();
@@ -158,7 +133,7 @@ impl ZipFile {
         if self.cen.len() != want {
             return Err(format("read CEN tables failed"));
         }
-        let _ = end.total; // ZipFile counts the records itself when ENDTOT is wrong.
+        let _ = end.total;
         let limit = self.cen.len() - ENDHDR;
         let mut pos = 0;
         while pos + CENHDR <= limit {
@@ -174,7 +149,6 @@ impl ZipFile {
         Ok(())
     }
 
-    /// `checkAndAddEntry`: the checks that refuse the whole archive. Returns the name's length.
     fn check_entry(&self, pos: usize) -> Result<usize, ZipError> {
         let cen = &self.cen;
         if &cen[pos..pos + 4] != b"PK\x01\x02" {
@@ -202,7 +176,6 @@ impl ZipFile {
         Ok(name_len)
     }
 
-    /// `checkExtraFields` and `checkZip64ExtraFieldValues`.
     fn check_extra(&self, pos: usize, start: usize, len: usize) -> Result<(), ZipError> {
         let cen = &self.cen;
         let end = start + len;
@@ -240,8 +213,6 @@ impl ZipFile {
         Ok(())
     }
 
-    /// `getZipEntry`: the record at `pos`, named `name` (with a `/` added when the record's name has one) or by
-    /// its own name, with sizes from a ZIP64 extra field as `ZipEntry.setExtra0` reads them.
     fn entry_at(&self, pos: usize, name: Option<&str>) -> Entry {
         let cen = &self.cen;
         let name_len = usize::from(u16_at(cen, pos + 28));
@@ -289,12 +260,10 @@ impl ZipFile {
         }
     }
 
-    /// `entries()`: every entry in central-directory order.
     pub fn entries(&self) -> &[Entry] {
         &self.entries
     }
 
-    /// `getEntry(name)`: the last entry named `name`, else the last named `name/`.
     pub fn entry(&self, name: &str) -> Option<Entry> {
         let exact = self.entries.iter().rev().find(|e| self.raw_name(e) == name.as_bytes());
         let found = exact.or_else(|| {
@@ -312,7 +281,6 @@ impl ZipFile {
         &self.cen[entry.position + CENHDR..entry.position + CENHDR + len]
     }
 
-    /// `getInputStream(entry).readNBytes(limit)`: at most `limit` bytes of the entry's data.
     pub fn read(&self, entry: &Entry, limit: usize) -> Result<Vec<u8>, ZipError> {
         let (data_at, remaining) = self.data_span(entry.position)?;
         if entry.method == STORED {
@@ -327,7 +295,6 @@ impl ZipFile {
         inflate(&mut source, limit)
     }
 
-    /// Where an entry's data starts (after its local header) and how many bytes it has (`ZipFileInputStream`).
     fn data_span(&self, pos: usize) -> Result<(i64, u64), ZipError> {
         let cen = &self.cen;
         let mut remaining = u32_at(cen, pos + 20);
@@ -372,9 +339,6 @@ impl ZipFile {
     }
 }
 
-/// `findEND`: the end record, searched backwards over the last 64 KiB in 128-byte blocks. One whose comment
-/// length doesn't reach the end of the file is only taken when its central directory and first local header are
-/// where it says. A ZIP64 end record, when its locator and values agree, replaces it.
 fn find_end(file: &File, length: u64) -> Result<End, ZipError> {
     let length = length as i64;
     let min_hdr = (length - END_MAXLEN as i64).max(0);
@@ -419,7 +383,6 @@ fn find_end(file: &File, length: u64) -> Result<End, ZipError> {
     Err(format("zip END header not found"))
 }
 
-/// The ZIP64 end record, when a locator points at one that agrees with the plain end record.
 fn zip64_end(file: &File, end: &mut End) {
     if end.record_at < ZIP64_LOCHDR {
         return;
@@ -456,7 +419,6 @@ fn zip64_end(file: &File, end: &mut End) {
     };
 }
 
-/// An entry's compressed bytes, read a block at a time as the inflater asks for them.
 struct Stored<'a> {
     file: &'a File,
     at: i64,
@@ -464,7 +426,6 @@ struct Stored<'a> {
 }
 
 impl Stored<'_> {
-    /// The next block, empty at the end of the entry or of the file.
     fn next(&mut self) -> io::Result<Vec<u8>> {
         let want = usize::try_from(self.remaining.min(1 << 16)).unwrap_or(1 << 16);
         let block = read_at(self.file, self.at, want)?;
@@ -478,8 +439,6 @@ impl Stored<'_> {
     }
 }
 
-/// Raw deflate as `ZipFile`'s inflater stream reads it: one zero byte after the data, at most `limit` bytes out,
-/// an error for bad data or for data that ends before its last block does.
 fn inflate(source: &mut Stored<'_>, limit: usize) -> Result<Vec<u8>, ZipError> {
     use flate2::{Decompress, FlushDecompress, Status};
     let mut inflater = Decompress::new(false);
@@ -498,7 +457,6 @@ fn inflate(source: &mut Stored<'_>, limit: usize) -> Result<Vec<u8>, ZipError> {
             }
             input = source.next()?;
             if input.is_empty() {
-                // The extra byte the inflater needs to finish a stream that ends exactly at the data's end.
                 input = vec![0];
                 ended = true;
             }

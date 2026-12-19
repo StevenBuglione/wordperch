@@ -1,12 +1,12 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 import '../listen_controller.dart';
 
-/// Chapter progress and whole-book progress use the same verified edition
-/// offsets as the player. Moving the tentative seek thumb never updates them.
 class ProgressPopover extends StatefulWidget {
   const ProgressPopover(
     this.r, {
@@ -117,7 +117,6 @@ class _ProgressPopoverState extends State<ProgressPopover> {
   }
 }
 
-/// Keep the transport anchored while the progress panel is visible.
 class ProgressControls extends StatefulWidget {
   const ProgressControls(this.reader, this.builder, {super.key});
   final ReadingSession reader;

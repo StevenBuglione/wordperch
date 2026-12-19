@@ -1,10 +1,3 @@
-//! `GET /api/v2/search` and its TV twin: the books, series and writers of the reader's catalogue that match, the
-//! nearest spelling when nothing does, and the people and places met so far in the books they have started.
-//!
-//! Before the reader's catalogue is ready, the books are Kavita's own search (M10 slice 4). Each started book's people
-//! are read from its catalogue entry and the reader's edition, else through the library, which may prepare the book
-//! first. A book that fails there adds no one.
-
 use std::cmp::Reverse;
 use std::sync::Arc;
 
@@ -26,12 +19,9 @@ use super::browse::{AuthorRow, SeriesGroup, ShelfBook, live_search, series_group
 use super::catalog::{Reader, reader};
 use super::support::{error, failure, query as param};
 
-/// The longest search, in UTF-16 units.
 const MAX_QUERY: usize = 100;
-/// How many of the reader's started books are searched for people.
 const STARTED: usize = 6;
 
-/// `SearchResults`, every field written.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Results {
@@ -58,8 +48,6 @@ impl Results {
     }
 }
 
-/// `GET /api/v2/search` and `GET /api/v2/display/search`: the library served and a TV's cookie, then the query
-/// (a reader's too long one is `invalid_catalog_query`, a TV's `invalid_catalog_cursor`), then the search.
 pub(super) async fn search(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let query = utf16::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
@@ -74,15 +62,12 @@ pub(super) async fn search(api: &Arc<Api>, parts: &Parts, display: bool) -> Resu
     Ok(ok(&search_for(api, &reader, query).await?))
 }
 
-/// `searchFor`: books, series and writers from the catalogue, the best book first, and the people met so far. A
-/// reading app's search ([`super::browse::app_search`]) reads it all too, and keeps the books.
 pub(super) async fn search_for(api: &Arc<Api>, reader: &Reader, q: String) -> Result<Results, Stop> {
     if q.is_empty() {
         return Ok(Results::empty(q));
     }
     let (upstream, view, is_ready) = view(api, reader).await?;
     if !is_ready {
-        // Before the first sync, Kavita's own search: its books, the first one on top.
         let books = live_search(api, reader, q.clone()).await?;
         return Ok(Results {
             top: books.first().cloned(),
@@ -104,7 +89,6 @@ pub(super) async fn search_for(api: &Arc<Api>, reader: &Reader, q: String) -> Re
     Ok(found)
 }
 
-/// The catalogue's part of a search, read in one go (#77), with the books the reader has started.
 fn catalog_results(
     db: &rusqlite::Connection,
     principal: &str,
@@ -144,7 +128,6 @@ fn catalog_results(
             status: "unread",
         })
         .collect();
-    // Nothing matched: offer the nearest spelling among what this reader can see.
     let suggestion = if books.is_empty() && series.is_empty() && authors.is_empty() && utf16::utf16_len(&q) >= 3 {
         search::nearest_spelling(&q, &view.names(db)?)
     } else {
@@ -163,9 +146,6 @@ fn catalog_results(
     Ok((results, started))
 }
 
-/// `peopleNamed`: people and places whose names hold `q`, from the first six books the reader has started, each
-/// counted only up to where they are in that book; the most mentioned eight. A book lent to the reader is read
-/// through the lender's access, as `withBook` reads it.
 async fn people_named(
     api: &Arc<Api>,
     reader: &Reader,
@@ -188,8 +168,6 @@ async fn people_named(
     Ok(hits)
 }
 
-/// One started book's people that match: from the catalogue and the reader's edition when it lists the book and
-/// they have one (`catalogScope`), else through the library, preparing the book if need be (`readScope`).
 async fn people_in(
     api: &Arc<Api>,
     reader: &Reader,

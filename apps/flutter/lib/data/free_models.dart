@@ -2,8 +2,6 @@ import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart';
 
-/// Revisioned reader preferences stored on the server.
-/// A display may observe agreement, but never write it.
 class FreeModels {
   const FreeModels(this.api, this.reader);
   final Api api;

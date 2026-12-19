@@ -1,6 +1,3 @@
-//! The probe fixture end to end (#269, R3 and R4): a component built with wit-bindgen 0.57 from `plugins/wit` loads in
-//! this crate's wasmtime 51 through the generated bindings, with no precompiled cache and no unsafe code, and records,
-//! options, lists, tuples, enums and results cross the boundary both ways.
 #![allow(clippy::expect_used)]
 
 use std::path::PathBuf;
@@ -14,7 +11,6 @@ use wordperch_plugins::bindings::wordperch::plugin::types::{Access, Caller, Meth
 use wordperch_plugins::bindings::wordperch::plugin::{clock, log, types};
 use wordperch_plugins::engine;
 
-/// The host state of one test instance: what the plugin logged, and the clock it reads.
 #[derive(Default)]
 struct Probe {
     logged: Vec<String>,
@@ -23,7 +19,6 @@ struct Probe {
 impl types::Host for Probe {}
 
 impl log::Host for Probe {
-    // The bindings make every host import `async`; these stand-ins answer at once.
     fn info(&mut self, message: String) -> impl Future<Output = wasmtime::Result<()>> {
         self.logged.push(format!("info {message}"));
         std::future::ready(Ok(()))
@@ -45,7 +40,6 @@ fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/fixtures")
 }
 
-/// The committed component, after checking it against the digest `plugins/fixtures/build` recorded.
 fn probe_bytes() -> Vec<u8> {
     let bytes = std::fs::read(fixtures().join("probe/probe.wasm")).expect("the probe fixture");
     let sums = std::fs::read_to_string(fixtures().join("SHA256SUMS")).expect("SHA256SUMS");

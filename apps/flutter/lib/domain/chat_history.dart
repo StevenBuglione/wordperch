@@ -37,7 +37,6 @@ class ChatSummary {
   }
 }
 
-/// Group by epoch-day boundaries even across device time zones.
 Map<String, List<ChatSummary>> chatGroups(Iterable<Json> rows, int now) {
   const day = 86400000;
   final today = now - now % day;

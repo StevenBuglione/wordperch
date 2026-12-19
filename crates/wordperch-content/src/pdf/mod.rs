@@ -1,23 +1,3 @@
-//! PDFs as WordPerch reads them, `wp-pdf-text-2` (#124, #266): chapters, pages, words and drawn pages.
-//!
-//! Earlier PDF editions were read with `PDFBox` as `wp-pdf-text-1`. They are now read with pdfium, in
-//! the helper process ([`crate::helper`]), because pdfium is C++ that reads whatever a library holds. pdfium can't
-//! give `PDFBox`'s text character for character, so this is a new text version; the edition map carries a reader's
-//! notes and places from a book's `-1` edition to its `-2` edition, as for any new edition of a book.
-//!
-//! What stays exactly as in `-1` editions, so that carrying is easy and the reader sees the same book:
-//! - the chapter plan: one chapter per top-level outline entry (and the pages before the first), or groups of
-//!   [`PAGES_PER_GROUP`] pages; the same hrefs (`pdf-pages-0002-0003`), so a note keeps its chapter;
-//! - how a page's text becomes paragraphs (running page numbers dropped, words broken at a line's end hyphen joined,
-//!   the outline title put in front of its chapter), the scan rule, the page sizes, the limits and the metadata;
-//! - the layout and words JSON, byte for byte in form, under versioned names ([`LAYOUT_FILE`], [`words_file`]) so
-//!   a `-1` and a `-2` edition of the same file never read each other's offsets.
-//!
-//! What differs is how a page's characters become lines and words ([`strip`], a port of `PDFBox`'s stripper onto
-//! pdfium's characters). The helper runs that port next to pdfium and sends back each page's text; everything else
-//! here is pure and runs in the server. `tests/vectors.rs` checks it on recorded pdfium output and measures how many
-//! notes and places carry over from the recorded `-1` text.
-
 pub mod standard;
 pub mod strip;
 
@@ -32,64 +12,46 @@ use crate::helper::{Helper, HelperError, Job, JobResult, Reply};
 use crate::java::text::collapse_whitespace;
 pub use strip::{PARAGRAPH, WordBox, WordLine};
 
-/// The text version of a PDF edition read here.
 pub const TEXT_VERSION: &str = "wp-pdf-text-2";
-/// The text version of PDF editions read with `PDFBox`; their files are `layout-1.json` and `words-<n>-1.json`.
 pub const PDFBOX_TEXT_VERSION: &str = "wp-pdf-text-1";
-/// The layout file of a `-2` edition, in `pages/<sha>/`, beside a `-1` edition's `layout-1.json`.
 pub const LAYOUT_FILE: &str = "layout-2.json";
-/// The most characters of reading text a PDF may have (`MAX_PDF_TEXT`).
 pub const MAX_TEXT: usize = 8 * 1024 * 1024;
-/// The most pages a PDF may have (`MAX_PDF_PAGES`).
 pub const MAX_PAGES: usize = 5000;
-/// Pages per chapter when a PDF has no outline (`PDF_PAGES_PER_GROUP`).
 pub const PAGES_PER_GROUP: usize = 10;
-/// The most top-level outline entries read.
 pub const MAX_OUTLINE: usize = 2048;
 const MAX_TITLE: usize = 200;
-/// The widths, in pixels, a page is drawn at (`PDF_PAGE_WIDTHS`).
 pub const PAGE_WIDTHS: [u32; 5] = [480, 720, 1080, 1440, 2160];
-/// A very tall page is drawn no taller than this (`MAX_PAGE_PIXELS_HIGH`).
 pub const MAX_PAGE_PIXELS_HIGH: f32 = 6480.0;
 
-/// The words file of page `page` (from 1) of a `-2` edition, beside a `-1` edition's `words-<n>-1.json`.
 pub fn words_file(page: usize) -> String {
     format!("words-{page}-2.json")
 }
 
-/// `%PDF-` somewhere in the first 1024 bytes.
 pub fn is_pdf(head: &[u8]) -> bool {
     head[..head.len().min(1024)].windows(5).any(|w| w == b"%PDF-")
 }
 
-/// What the helper reads from a PDF with pdfium.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PdfSource {
     pub pages: Vec<SourcePage>,
-    /// The top-level outline entries, in order, at most [`MAX_OUTLINE`].
     pub outline: Vec<OutlineEntry>,
-    /// The document information's title and author, and the catalog's `/Lang`, as written.
     pub title: Option<String>,
     pub author: Option<String>,
     pub language: Option<String>,
 }
 
-/// One page: its crop box (not turned) and `/Rotate`, and what was read from it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SourcePage {
     pub width: f32,
     pub height: f32,
     pub rotation: u16,
-    /// The stripper's text for the page ([`strip::Stripped::text`]), when it was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
-    /// Its lines of words with their boxes, when they were asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lines: Option<Vec<WordLine>>,
 }
 
 impl SourcePage {
-    /// The page as it is shown: its crop box, turned when the page is rotated.
     pub fn size(&self) -> (f32, f32) {
         if self.rotation.is_multiple_of(180) {
             (self.width, self.height)
@@ -99,14 +61,12 @@ impl SourcePage {
     }
 }
 
-/// A top-level outline entry: its title as written, and the page (from 0) it leads to, if any.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OutlineEntry {
     pub title: Option<String>,
     pub page: Option<i64>,
 }
 
-/// One planned chapter: pages `first` to `last` (from 0, inclusive) and the outline's title when it has one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Part {
     pub first: usize,
@@ -120,7 +80,6 @@ impl Part {
     }
 }
 
-/// An outline title as `plan` keeps it: whitespace collapsed, control characters out, at most 200 UTF-16 units.
 fn clean_title(title: &str) -> Option<String> {
     let cleaned: String = collapse_whitespace(title)
         .chars()
@@ -130,7 +89,6 @@ fn clean_title(title: &str) -> Option<String> {
     (!kept.is_empty()).then_some(kept)
 }
 
-/// Chapters from the top-level outline entries that lead to a page, or groups of pages.
 pub fn plan(outline: &[OutlineEntry], pages: usize) -> Vec<Part> {
     let mut starts: BTreeMap<usize, Option<String>> = BTreeMap::new();
     for entry in outline.iter().take(MAX_OUTLINE) {
@@ -171,7 +129,6 @@ pub fn plan(outline: &[OutlineEntry], pages: usize) -> Vec<Part> {
     parts
 }
 
-/// The running page number a page's text drops: `(?i)^(page\s+)?(\d{1,5}|[ivxlcdm]{1,7})(\s+of\s+\d{1,5})?$`.
 pub fn is_page_number(line: &str) -> bool {
     fn spaces(s: &str) -> (usize, &str) {
         let rest = s.trim_start_matches(crate::java::text::is_regex_space);
@@ -196,8 +153,6 @@ pub fn is_page_number(line: &str) -> bool {
             return tail(rest);
         }
         let n = s.bytes().take_while(|b| b"ivxlcdmIVXLCDM".contains(b)).count();
-        // A backtracking regex tries shorter runs of numerals too; a shorter run is followed by a numeral, which
-        // `tail` never accepts, so the longest run decides.
         (1..=7).contains(&n) && tail(&s[n..])
     }
     if number(line) {
@@ -209,7 +164,6 @@ pub fn is_page_number(line: &str) -> bool {
     }
 }
 
-/// Whether a line is blank once its paragraph marks are spaces.
 fn blank(line: &str) -> bool {
     line.chars().all(|c| c == PARAGRAPH || utf16::is_whitespace(c))
 }
@@ -218,7 +172,6 @@ fn lone(line: Option<&String>) -> bool {
     line.is_some_and(|l| is_page_number(utf16::trim(&l.replace(PARAGRAPH, " "))))
 }
 
-/// One page's paragraphs from the stripper's text for it.
 pub fn paragraphs(page_text: &str) -> Vec<String> {
     let mut kept: Vec<String> = page_text
         .split('\n')
@@ -269,8 +222,6 @@ pub fn paragraphs(page_text: &str) -> Vec<String> {
     out
 }
 
-/// "light-" then "house": a letter and a hyphen end the text so far, and the next line starts with a lower-case
-/// letter (both checked on UTF-16 units).
 fn broken_word(text: &str, line: &str) -> bool {
     let units: Vec<u16> = text.encode_utf16().collect();
     let n = units.len();
@@ -285,7 +236,6 @@ fn broken_word(text: &str, line: &str) -> bool {
             .is_some_and(char::is_lowercase)
 }
 
-/// `String.equalsIgnoreCase` on UTF-16 units: equal after upper-casing, or after lower-casing, each unit.
 fn equals_ignore_case(a: &[u16], b: &[u16]) -> bool {
     use crate::java::chars::{to_lower, to_upper};
     a.len() == b.len()
@@ -299,8 +249,6 @@ fn starts_with_ignore_case(text: &[u16], prefix: &[u16]) -> bool {
     text.len() >= prefix.len() && equals_ignore_case(&text[..prefix.len()], prefix)
 }
 
-/// The chapter's paragraphs with its outline title first, unless the page begins with it, and how
-/// many paragraphs that put in front.
 fn with_title(blocks: Vec<String>, title: Option<&str>) -> (Vec<String>, usize) {
     let Some(title) = title else {
         return (blocks, 0);
@@ -327,7 +275,6 @@ fn with_title(blocks: Vec<String>, title: Option<&str>) -> (Vec<String>, usize) 
     }
 }
 
-/// One chapter's text, where each of its pages starts in it, and where each page's own words start.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Chapter {
     pub text: String,
@@ -335,7 +282,6 @@ pub struct Chapter {
     pub words: Vec<usize>,
 }
 
-/// A chapter, from the stripper's text of each of the part's pages.
 pub fn chapter<'a>(pages: impl IntoIterator<Item = &'a str>, title: Option<&str>) -> Chapter {
     let mut raw: Vec<String> = Vec::new();
     let mut first_block = Vec::new();
@@ -364,7 +310,6 @@ pub fn chapter<'a>(pages: impl IntoIterator<Item = &'a str>, title: Option<&str>
         .enumerate()
         .map(|(i, block)| at(if i == 0 { 0 } else { block + added }))
         .collect();
-    // A title the page doesn't print isn't among its words; one it begins with is.
     let inserted = added == 1 && !raw_first_starts_with_title;
     let words = first_block
         .iter()
@@ -374,13 +319,10 @@ pub fn chapter<'a>(pages: impl IntoIterator<Item = &'a str>, title: Option<&str>
     Chapter { text, starts, words }
 }
 
-/// Why a PDF can't be read, as the reader is told (the reader API's failure codes).
 #[derive(Debug, thiserror::Error)]
 pub enum PdfError {
-    /// `invalid_pdf`, `unsupported_pdf_encryption`, `pdf_text_limit` or `page_not_found`.
     #[error("{0}")]
     Refused(String),
-    /// The helper gave no answer: a crash, a timeout, too much output.
     #[error(transparent)]
     Helper(#[from] HelperError),
 }
@@ -390,7 +332,6 @@ impl PdfError {
         Self::Refused(code.to_owned())
     }
 
-    /// The reader's failure code: a helper that gave no answer read no PDF.
     pub fn code(&self) -> &str {
         match self {
             Self::Refused(code) => code,
@@ -399,7 +340,6 @@ impl PdfError {
     }
 }
 
-/// One page as printed: its size in points and where its text begins in the reading text (`PdfPage`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayoutPage {
     pub width: f32,
@@ -408,7 +348,6 @@ pub struct LayoutPage {
     pub offset: usize,
 }
 
-/// A PDF's pages for reading in their original layout (`PdfLayout`). `text` is false for a scan.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layout {
     pub text: bool,
@@ -416,7 +355,6 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// The layout file's JSON (`PdfLayout`; floats as JDK 17's `Float.toString` writes them, defaults left out).
     pub fn to_json(&self) -> String {
         let widths: Vec<String> = PAGE_WIDTHS.iter().map(u32::to_string).collect();
         let pages: Vec<String> = self
@@ -440,7 +378,6 @@ impl Layout {
         )
     }
 
-    /// What a reading copy's pages are for the reader (`layoutName`).
     pub fn name(&self) -> &'static str {
         if self.text { "pdf" } else { "pdf-scan" }
     }
@@ -450,7 +387,6 @@ fn json_string(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_default()
 }
 
-/// A PDF's document metadata (`PublicationMetadata`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Metadata {
     pub title: Option<String>,
@@ -474,21 +410,17 @@ impl Metadata {
         }
     }
 
-    /// `edition_metadata.fields` as stored.
     pub fn to_json(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
 }
 
-/// One chapter of reading text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resource {
     pub href: String,
     pub text: String,
 }
 
-/// A PDF read as WordPerch's reading model: its chapters in spine order, its pages, its metadata, and each
-/// outline chapter's title for its heading.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PdfBook {
     pub resources: Vec<Resource>,
@@ -498,8 +430,6 @@ pub struct PdfBook {
 }
 
 impl PdfBook {
-    /// An outline chapter's heading is its title, which its text begins with. Other chapters, and
-    /// every page of a scan, have no markup.
     pub fn markup_json(&self, href: &str) -> String {
         let marks = self
             .headings
@@ -515,7 +445,6 @@ impl PdfBook {
     }
 }
 
-/// `count(Char::isLetter)`: letters in the BMP (half a surrogate pair is no letter).
 fn letters(text: &str) -> i64 {
     let count = text
         .chars()
@@ -524,7 +453,6 @@ fn letters(text: &str) -> i64 {
     i64::try_from(count).unwrap_or(i64::MAX)
 }
 
-/// The reading text and pages of a PDF from the text of every page.
 pub fn build(source: &PdfSource) -> Result<PdfBook, PdfError> {
     let count = source.pages.len();
     if count == 0 {
@@ -566,7 +494,6 @@ pub fn build(source: &PdfSource) -> Result<PdfBook, PdfError> {
         });
     }
     let metadata = Metadata::read(source);
-    // Outline titles alone are not text to read: a scan with bookmarks still has nothing on its pages.
     if letter_count < 32.max(4 * i64::try_from(count).unwrap_or(i64::MAX)) {
         let pages = sizes
             .iter()
@@ -600,8 +527,6 @@ pub fn build(source: &PdfSource) -> Result<PdfBook, PdfError> {
     })
 }
 
-/// A word on a page as printed (`PdfWord`): the stretch of its chapter's text it is, and its box as fractions of the
-/// page from the top left.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PdfWord {
     pub start: usize,
@@ -613,7 +538,6 @@ pub struct PdfWord {
     pub text: String,
 }
 
-/// The words on one page of a text PDF, in reading order, all in chapter `href` (`PdfWords`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PdfWords {
     pub href: String,
@@ -621,7 +545,6 @@ pub struct PdfWords {
 }
 
 impl PdfWords {
-    /// The words file's JSON (`PdfWords`).
     pub fn to_json(&self) -> String {
         let words: Vec<String> = self
             .words
@@ -647,7 +570,6 @@ impl PdfWords {
     }
 }
 
-/// Clamped to 0..1, then cut to four decimals.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
@@ -657,7 +579,6 @@ fn round(value: f32) -> f32 {
     ((value.clamp(0.0, 1.0) * 10000.0) as i32) as f32 / 10000.0
 }
 
-/// `indexOf` in UTF-16 units from `from`.
 fn index_of(text: &[u16], needle: &[u16], from: usize) -> Option<usize> {
     if needle.is_empty() {
         return Some(from.min(text.len()));
@@ -668,8 +589,6 @@ fn index_of(text: &[u16], needle: &[u16], from: usize) -> Option<usize> {
         .map(|i| i + from)
 }
 
-/// A page's printed words found in its chapter's text in reading order, a short way ahead of the
-/// last one each time, so a running header the text left out is skipped.
 pub fn page_words(page: &SourcePage, lines: &[WordLine], text: &str, from: usize) -> Vec<PdfWord> {
     let (page_w, page_h) = page.size();
     if page_w <= 0.0 || page_h <= 0.0 {
@@ -722,8 +641,6 @@ pub fn page_words(page: &SourcePage, lines: &[WordLine], text: &str, from: usize
     found
 }
 
-/// The words on every page of the chapter page `page` (from 0) is in, by page, from a source that
-/// has the text and lines of those pages ([`Job::PdfWords`]).
 pub fn words(source: &PdfSource, page: usize) -> Result<BTreeMap<usize, PdfWords>, PdfError> {
     if page >= source.pages.len() {
         return Err(PdfError::refused("page_not_found"));
@@ -752,7 +669,6 @@ pub fn words(source: &PdfSource, page: usize) -> Result<BTreeMap<usize, PdfWords
         .collect())
 }
 
-/// A drawn page as the helper wrote it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DrawnPage {
     pub width: u32,
@@ -760,8 +676,6 @@ pub struct DrawnPage {
     pub bytes: u64,
 }
 
-/// The pixel size a page is drawn at for `width` (`PDFRenderer.renderImage`'s sizing): scaled to the
-/// width, no taller than [`MAX_PAGE_PIXELS_HIGH`], at least one pixel each way.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -794,7 +708,6 @@ fn unexpected() -> PdfError {
     PdfError::refused("invalid_pdf")
 }
 
-/// Reads a PDF through the helper: what preparing it stores.
 pub fn read(helper: &Helper, path: &Path) -> Result<PdfBook, PdfError> {
     match reply(helper.run(Job::PdfRead { path: path.to_owned() }))? {
         JobResult::Pdf(source) => build(&source),
@@ -802,7 +715,6 @@ pub fn read(helper: &Helper, path: &Path) -> Result<PdfBook, PdfError> {
     }
 }
 
-/// The words on every page of the chapter page `page` (from 0) is in.
 pub fn read_words(helper: &Helper, path: &Path, page: usize) -> Result<BTreeMap<usize, PdfWords>, PdfError> {
     let page_index = u32::try_from(page).map_err(|_| PdfError::refused("page_not_found"))?;
     match reply(helper.run(Job::PdfWords {
@@ -814,8 +726,6 @@ pub fn read_words(helper: &Helper, path: &Path, page: usize) -> Result<BTreeMap<
     }
 }
 
-/// Draws page `page` (from 0) `width` pixels wide into `output`: a PNG for a text PDF, a JPEG at
-/// quality 0.85 for a scan.
 pub fn render(
     helper: &Helper,
     path: &Path,

@@ -1,4 +1,3 @@
-//! The API's wire types, by the area of the routes that first use them.
 #![allow(
     clippy::doc_markdown,
     reason = "doc comments are the contract's descriptions, word for word"
@@ -67,7 +66,6 @@ pub use setup::*;
 pub use showcase::*;
 pub use voice::*;
 
-/// Registers every named type, including those only the clients use.
 #[allow(clippy::too_many_lines, reason = "one line per type")]
 pub fn register_all(registry: &mut crate::wire::Registry) {
     registry.include::<AcceptSuggestions>();

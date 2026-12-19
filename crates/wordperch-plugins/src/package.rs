@@ -1,11 +1,3 @@
-//! A plugin package: one WebAssembly component with its manifest in a top-level `wordperch-plugin` custom section,
-//! read and checked without running any of its code.
-//!
-//! The checks, in order: the size (64 MiB), the component preamble, exactly one manifest section of at most 64 KiB, the
-//! manifest's [`problems`](crate::manifest::Manifest::problems), compiling the component, imports only from the
-//! `wordperch-plugin` world (the test-only `testing` import only when the host was built for tests), and all seven
-//! exports. Every refusal is an [`InvalidPlugin`] with a reason the owner can act on.
-
 use sha2::{Digest, Sha256};
 use wasmtime::Engine;
 use wasmtime::component::Component;
@@ -13,17 +5,13 @@ use wasmtime::component::Component;
 use crate::engine;
 use crate::manifest::Manifest;
 
-/// A package is at most 64 MiB.
 pub const MAX_BYTES: usize = 64 * 1024 * 1024;
-/// The manifest section is at most 64 KiB.
 pub const MAX_MANIFEST: usize = 64 * 1024;
-/// The custom section that holds `plugin.json`.
 pub const SECTION: &str = "wordperch-plugin";
 
 const COMPONENT: &[u8] = b"\0asm\x0d\0\x01\0";
 const MODULE: &[u8] = b"\0asm\x01\0\0\0";
 const VERSION: &str = "@2.0.0";
-/// The imports a package may use: the `wordperch-plugin` world's.
 pub const IMPORTS: &[&str] = &[
     "types",
     "log",
@@ -34,7 +22,6 @@ pub const IMPORTS: &[&str] = &[
     "http",
     "library",
 ];
-/// The exports a package must offer: every one of the world's.
 pub const EXPORTS: &[&str] = &[
     "plugin",
     "endpoints",
@@ -44,10 +31,8 @@ pub const EXPORTS: &[&str] = &[
     "assistants",
     "schedules",
 ];
-/// The import only the server's own test fixtures may use.
 pub const TESTING: &str = "wordperch:plugin/testing@2.0.0";
 
-/// Why a file is not a plugin this host can run.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
 pub struct InvalidPlugin(pub String);
@@ -56,11 +41,9 @@ fn invalid(reason: impl Into<String>) -> InvalidPlugin {
     InvalidPlugin(reason.into())
 }
 
-/// A checked package: its manifest, the digest of its bytes and the compiled component.
 #[derive(Clone)]
 pub struct Package {
     pub manifest: Manifest,
-    /// Lowercase hex SHA-256 of the whole file, which is what a registry signs.
     pub sha256: String,
     pub component: Component,
 }
@@ -75,7 +58,6 @@ impl std::fmt::Debug for Package {
     }
 }
 
-/// Lowercase hex SHA-256.
 pub fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
@@ -86,7 +68,6 @@ pub fn sha256(bytes: &[u8]) -> String {
         })
 }
 
-/// Reads the manifest without compiling anything: the size, preamble, section and manifest checks.
 pub fn manifest(bytes: &[u8]) -> Result<Manifest, InvalidPlugin> {
     if bytes.len() > MAX_BYTES {
         return Err(invalid("The plugin is larger than 64 MiB."));
@@ -117,7 +98,6 @@ pub fn manifest(bytes: &[u8]) -> Result<Manifest, InvalidPlugin> {
     Ok(manifest)
 }
 
-/// Reads, compiles and checks a package. `testing` lets the server's own fixtures import [`TESTING`].
 pub fn read(engine: &Engine, bytes: &[u8], testing: bool) -> Result<Package, InvalidPlugin> {
     let manifest = manifest(bytes)?;
     let component = engine::compile(engine, bytes).map_err(|error| {
@@ -159,10 +139,8 @@ fn check_interfaces(engine: &Engine, component: &Component, testing: bool) -> Re
     Ok(())
 }
 
-/// A custom section's offset, name and body.
 type Section<'a> = (usize, &'a [u8], &'a [u8]);
 
-/// Every top-level custom section's offset in `rest`, name and body, or `None` when the sections don't parse.
 fn custom_sections(mut rest: &[u8]) -> Option<Vec<Section<'_>>> {
     let total = rest.len();
     let mut out = Vec::new();
@@ -188,7 +166,6 @@ fn custom_sections(mut rest: &[u8]) -> Option<Vec<Section<'_>>> {
     Some(out)
 }
 
-/// An unsigned LEB128 `u32` and the bytes after it.
 fn leb128(bytes: &[u8]) -> Option<(u32, &[u8])> {
     let mut value: u32 = 0;
     for (index, byte) in bytes.iter().take(5).enumerate() {
@@ -200,8 +177,6 @@ fn leb128(bytes: &[u8]) -> Option<(u32, &[u8])> {
     None
 }
 
-/// A component with its manifest section replaced by `manifest` (or added, when it has none): for tests that need
-/// another version or id of the same code. A replaced section must be the last, as `plugins/fixtures/build` writes it.
 pub fn with_manifest(bytes: &[u8], manifest: &str) -> Vec<u8> {
     let body = &bytes[COMPONENT.len().min(bytes.len())..];
     let end = custom_sections(body)

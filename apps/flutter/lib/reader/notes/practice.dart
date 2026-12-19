@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../domain/note_facts.dart';
 import '../../domain/study_entry.dart';
@@ -23,8 +24,6 @@ import '../i18n/language.dart';
   );
 }
 
-/// Review is transient recall of the current selection. The separate
-/// due-card round owns scheduling, grade writes and offline replay.
 class PracticeNotes extends StatefulWidget {
   const PracticeNotes(this.entries, {super.key});
   final List<Json> entries;

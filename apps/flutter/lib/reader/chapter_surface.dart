@@ -1,6 +1,9 @@
 import 'i18n/language.dart';
+
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+
 import '../kit.dart';
 import 'chapter_style.dart';
 import 'page_layout.dart';
@@ -108,8 +111,6 @@ class _PictureState extends State<_Picture> {
   );
 }
 
-/// Keep the marker in the selectable text. Its tap targets follow the
-/// measured glyphs instead of replacing letters with widget placeholders.
 class _Footnotes extends StatelessWidget {
   const _Footnotes(this.layout, this.start, this.end, this.notes, this.child);
   final PageLayout layout;

@@ -1,6 +1,3 @@
-//! WOFF 1.0, decoded to the same tables, each zlib-compressed when that made it
-//! smaller, inflated with `java.util.zip.Inflater` and its loop.
-
 use std::collections::BTreeMap;
 
 use flate2::{Decompress, FlushDecompress, Status};
@@ -47,8 +44,6 @@ pub(crate) fn decode(woff: &[u8]) -> Result<Vec<u8>, Refusal> {
     Ok(sfnt::write(flavor, tables))
 }
 
-/// `Inflater.inflate` in a loop until `length` bytes are out, the stream ends, or it stops for want of input (or a
-/// dictionary). Anything but exactly `length` bytes refuses the table; bytes after them are never looked at.
 fn inflate(data: &[u8], length: usize) -> Result<Vec<u8>, Refusal> {
     let mut inflater = Decompress::new(true);
     let mut out = vec![0; length];
@@ -64,7 +59,6 @@ fn inflate(data: &[u8], length: usize) -> Result<Vec<u8>, Refusal> {
             Err(_) => return Err(Refusal::Unreadable),
         }
         let got = usize::try_from(inflater.total_out() - written).map_err(|_| Refusal::Unreadable)?;
-        // Java would spin here if zlib made no progress with input left; it can't, so this only stops early.
         if got == 0
             && (inflater.total_in() == read || usize::try_from(inflater.total_in()).unwrap_or(usize::MAX) >= data.len())
         {

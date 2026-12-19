@@ -1,14 +1,3 @@
-//! Preparing a book to read (M6): the reader may read and download it, its file is fetched from Kavita within the
-//! size limits and checked against its digest, read in its own format ([`format`]) and kept as the original, and its
-//! edition stored once per book, file and text version. Opening it then brings the reader's notes, bookmarks, place
-//! and confirmed reading over from the book's other editions ([`wordperch_reading::prepared`]).
-//!
-//! An EPUB already prepared from the same file needs no second reading: its edition stands, and for an hour while
-//! the catalogue's revision of its series is unchanged the file fetched then stands for the book too, checked again
-//! behind the reader's back at most every ten seconds (S12). While Kavita can't be reached, a book the reader opened
-//! before opens from the copy kept for it. After an open the next book in the series is prepared ahead
-//! ([`prefetch`]), and the kept originals are held within the owner's cap ([`evict`], S13).
-
 pub(super) mod access;
 mod files;
 mod format;
@@ -30,7 +19,6 @@ use wordperch_reading::prepared::{self, Contents};
 
 pub(in crate::api) use files::Dirs;
 
-/// The series and issue number a prepared comic names (`nextIssue`); a failure of the server's own is internal.
 pub(in crate::api) async fn comic_issue(
     api: &Arc<Api>,
     digest: &str,
@@ -48,11 +36,8 @@ use super::catalog::Reader;
 use access::Readable;
 use format::Unread;
 
-/// How long a book's checked file stands for it while its series is unchanged (`VERIFIED_SECONDS`).
 const VERIFIED_SECONDS: i64 = 3600;
-/// How often a reused copy is checked against the library at most (`COPY_CHECK_SECONDS`).
 const COPY_CHECK: Duration = Duration::from_secs(10);
-/// Failures about the one file, which reach the reader as they are (`LibraryFailure.CONTENT`).
 const CONTENT: [&str; 4] = [
     "download_denied",
     "book_not_found",
@@ -60,7 +45,6 @@ const CONTENT: [&str; 4] = [
     "incomplete_epub",
 ];
 
-/// What the reader opens (`ReadingCopy`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(in crate::api) struct ReadingCopy {
@@ -74,7 +58,6 @@ pub(in crate::api) struct ReadingCopy {
     pub(in crate::api) place_notice: Option<String>,
 }
 
-/// A book's file as last fetched and checked (`VerifiedCopy`).
 #[derive(Debug, Clone)]
 struct Verified {
     edition: String,
@@ -84,26 +67,17 @@ struct Verified {
     text_version: String,
 }
 
-/// What preparing keeps between requests (S11–S13).
 #[derive(Debug)]
 pub(in crate::api) struct State {
     pub(in crate::api) dirs: Dirs,
-    /// The content helper, for the formats read natively (PDF, RAR comics); `None` when it can't be found.
     pub(in crate::api) helper: Option<Helper>,
-    /// The books opened since the start, each as its file was last fetched (`verifiedCopies`).
     verified: Mutex<HashMap<String, Verified>>,
-    /// When each reused copy was last checked behind the reader's back (`copyChecks`).
     checks: Mutex<HashMap<String, Instant>>,
-    /// Putting an original in place and evicting one never overlap (`originalsLock`).
     originals_lock: Mutex<()>,
-    /// Making a KEPUB's or FB2's EPUB again for reading, once at a time (`synchronized(formats)`).
     converting: Mutex<()>,
-    /// One eviction at a time (`evicting`).
     evicting: tokio::sync::Mutex<()>,
-    /// The next books being prepared ahead, by `reader\nbook` (`prefetching`).
     prefetching: Mutex<HashSet<String>>,
     pub(in crate::api) pages: pages::Caches,
-    /// One-time links to an original, five minutes each (`originalTickets`, S11).
     tickets: Mutex<HashMap<String, (Reader, String, i64)>>,
 }
 
@@ -137,21 +111,17 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The file fetched and read, ready to store (`Staged`).
 #[derive(Debug)]
 struct Staged {
     digest: String,
     title: String,
     read: Option<format::Read>,
     text_version: String,
-    /// The edition that stands for the file: one prepared from it already.
     existing: Option<String>,
     revision: Option<String>,
-    /// A copy fetched within the hour stood for the book: no file was fetched now.
     reused: bool,
 }
 
-/// Prepares `book` for `reader` (`prepareForGrant`); with `next`, the next book in its series is prepared after.
 pub(in crate::api) async fn prepare(
     api: &Arc<Api>,
     reader: &Reader,
@@ -211,7 +181,6 @@ fn format_reusable(version: &str) -> bool {
     prepared::REUSABLE_TEXT_VERSIONS.contains(&version)
 }
 
-/// What the store step writes.
 struct StoreInput {
     digest: String,
     title: String,
@@ -220,14 +189,12 @@ struct StoreInput {
     existing: Option<String>,
 }
 
-/// `withReadableBook`, its action fetching and reading the file, and `ownCopy`'s closing checks.
 async fn stage(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Staged, Stop> {
     let mut readable = access::open(api, reader, book).await?;
     let result = fetch(api, reader, book, &mut readable).await;
     access::close(api, reader, book, &readable, result).await
 }
 
-/// The catalogue's revision of the book's series (`Catalog.revision`), for a book read through the reader's own account.
 async fn revision(api: &Arc<Api>, reader: &Reader, readable: &Readable) -> Result<Option<String>, Stop> {
     if !readable.own {
         return Ok(None);
@@ -249,7 +216,6 @@ async fn revision(api: &Arc<Api>, reader: &Reader, readable: &Readable) -> Resul
         .await?)
 }
 
-/// Prepare's action: the copy verified within the hour, or the file fetched, checked and read.
 async fn fetch(api: &Arc<Api>, reader: &Reader, book: &str, readable: &mut Readable) -> Result<Staged, Stop> {
     let revision = revision(api, reader, readable).await?;
     if let Some(staged) = reuse(api, reader, book, readable, revision.as_ref()) {
@@ -286,7 +252,6 @@ fn internal(error: impl std::fmt::Display) -> Stop {
     Stop::Fail(Error::Internal("the book could not be prepared"))
 }
 
-/// `acquire`: the file into `path`, its digest checked; a failure about this one file reaches the reader as it is.
 async fn download(
     api: &Arc<Api>,
     reader: &Reader,
@@ -306,7 +271,6 @@ async fn download(
     }
 }
 
-/// The copy fetched within the hour, while the series is unchanged and its original is on disk (#77).
 fn reuse(
     api: &Arc<Api>,
     reader: &Reader,
@@ -334,8 +298,6 @@ fn reuse(
     })
 }
 
-/// `checkReusedCopy`: fetches the reused copy's file again behind the reader's back, at most every ten seconds a
-/// book; a changed file means the next open fetches it.
 fn check_reused(api: &Arc<Api>, reader: &Reader, book: &str, readable: &Readable, digest: &str) {
     {
         let mut checks = lock(&api.prepare.checks);
@@ -381,7 +343,6 @@ fn check_reused(api: &Arc<Api>, reader: &Reader, book: &str, readable: &Readable
     });
 }
 
-/// The fetched file read in its format and put in place as the original (`prepareForGrant`'s `withContext(IO)`).
 async fn settle(
     api: &Arc<Api>,
     book: &str,
@@ -465,7 +426,6 @@ fn read_file(
     })
 }
 
-/// `stillCurrent` on the caller's connection.
 pub(in crate::api) fn still(db: &Connection, reader: &Reader) -> wordperch_accounts::Result<bool> {
     if reader.scheduled {
         upstream::still_current(db, &reader.linked, &reader.connection)
@@ -474,7 +434,6 @@ pub(in crate::api) fn still(db: &Connection, reader: &Reader) -> wordperch_accou
     }
 }
 
-/// The edition stored, the reader's notes and places brought over, in one transaction.
 async fn store(api: &Arc<Api>, reader: &Reader, book: &str, input: StoreInput) -> Result<ReadingCopy, Stop> {
     let id = wordperch_accounts::uuid()?;
     let (reader, book) = (reader.clone(), book.to_owned());
@@ -526,7 +485,6 @@ async fn store(api: &Arc<Api>, reader: &Reader, book: &str, input: StoreInput) -
         .await?)
 }
 
-/// `offlineCopy`: while the library is down, the newest copy of a book the reader may still read offline.
 async fn offline_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Option<ReadingCopy>, Stop> {
     let (reader, book) = (reader.clone(), book.to_owned());
     let originals = api.prepare.dirs.originals();
@@ -571,8 +529,6 @@ async fn offline_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Opt
     Ok(Some(copy))
 }
 
-/// `prepareNext`: after an open, the next book in the series is prepared, or only the reader's access to it renewed
-/// when its copy is kept already, so it reads while the library is down.
 fn prefetch(api: &Arc<Api>, reader: &Reader, book: &str) {
     let (api, reader, book) = (api.clone(), reader.clone(), book.to_owned());
     tokio::spawn(async move {
@@ -601,7 +557,6 @@ fn prefetch(api: &Arc<Api>, reader: &Reader, book: &str) {
     });
 }
 
-/// The originals of every book an active reader of the library is in the middle of: never evicted.
 fn continuing(db: &Connection, connection: &str) -> wordperch_accounts::Result<HashSet<String>> {
     let readers: Vec<String> = db
         .prepare("SELECT id FROM library_reader WHERE active=1 AND connection_id=?")?
@@ -627,7 +582,6 @@ fn continuing(db: &Connection, connection: &str) -> wordperch_accounts::Result<H
     Ok(digests)
 }
 
-/// The owner's cap on kept originals, a GB counted as 10^9 bytes (`offlineCacheBytes`).
 fn cap(db: &Connection) -> wordperch_accounts::Result<i64> {
     let chosen: Option<String> = db
         .query_row(
@@ -643,8 +597,6 @@ fn cap(db: &Connection) -> wordperch_accounts::Result<i64> {
     Ok(gb * 1_000_000_000)
 }
 
-/// `evictOriginals`: keeps the originals within the owner's cap, the least recently read going first, never one a
-/// reader is in the middle of nor `keep`.
 pub(in crate::api) async fn evict(api: &Arc<Api>, keep: Option<&str>) {
     let _one = api.prepare.evicting.lock().await;
     let (state, keep) = (api.clone(), keep.map(str::to_owned));
@@ -679,8 +631,6 @@ pub(in crate::api) async fn evict(api: &Arc<Api>, keep: Option<&str>) {
     }
 }
 
-/// Starts what comes with preparing: the `pdf_pages` runner, and once the server serves a library, an eviction that
-/// gives originals kept before the cap a row.
 pub(in crate::api) fn start(api: &Arc<Api>) {
     pages::spawn(api);
     let api = api.clone();

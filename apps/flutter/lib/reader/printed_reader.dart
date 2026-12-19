@@ -1,6 +1,8 @@
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/reader_slider.dart';

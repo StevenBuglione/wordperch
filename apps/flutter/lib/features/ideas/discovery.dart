@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import '../../app/destination.dart';
 import '../../catalog/samples.dart';
 import '../../domain/book.dart';
@@ -13,7 +14,6 @@ const privateIdeas = {
 typedef Prompt = (String, Destination, String);
 typedef SavedDiscovery = ({String title, Discovery state});
 
-/// One route owns one exploration step. A saved point copies the entire trail.
 class Discovery {
   Discovery(
     this.page,
@@ -98,13 +98,11 @@ class Discovery {
   String get title =>
       page == Destination.kinship && !family ? 'Why Jory?' : ideas[page]!.$1;
   String get response => switch (page) {
-    Destination.kinship when !family =>
-      'Jory’s watch was over. He could have left, but he chose to wait. Mara may be responding to that small act when she gives him the key.',
+    Destination.kinship when !family => 'Jory’s watch was over. He could have left, but he chose to wait. Mara may be responding to that small act when she gives him the key.',
     Destination.simulate =>
       'Start with 100 subscribers and no new signups. Losing $loss% each month leaves about ${members(6)} after six months. Change the assumptions to see the effect.',
     Destination.lesson when !model => 'What did Elin teach Mara to count?',
-    Destination.anchorIdea when !passage.contains('Mara traced') =>
-      'Which detail stands out to you? Keep the passage here while you compare it with another book.',
+    Destination.anchorIdea when !passage.contains('Mara traced') => 'Which detail stands out to you? Keep the passage here while you compare it with another book.',
     _ => ideas[page]!.$2,
   };
   int get reference => switch (page) {

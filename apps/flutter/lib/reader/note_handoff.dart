@@ -1,7 +1,9 @@
 import '../speech/dictation.dart';
 import 'tv_note.dart';
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/notebook.dart';
 import '../data/notes.dart';
 import '../kit.dart';

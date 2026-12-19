@@ -1,5 +1,3 @@
-//! The fake engine answers the Engine API as a real client (bollard, which the agent runtime uses) speaks it.
-
 use bollard::Docker;
 use bollard::container::LogOutput;
 use bollard::models::{ContainerCreateBody, HostConfig, VolumeCreateRequest};
@@ -54,7 +52,6 @@ async fn a_container_replays_its_recorded_transcript_and_nothing_runs() {
     assert_eq!(frames.len(), 3);
     assert!(matches!(&frames[1], LogOutput::StdErr { message } if &message[..] == b"synthetic warning\n"));
     let waited: Vec<_> = docker.wait_container(&id, None).collect().await;
-    // A non-zero exit is an error to bollard; it carries the recorded code.
     assert!(matches!(
         waited[0],
         Err(bollard::errors::Error::DockerContainerWaitError { code: 3, .. })

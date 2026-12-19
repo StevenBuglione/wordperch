@@ -1,31 +1,21 @@
-//! Reads `flyway_schema_history` and checks it against a build's migrations, as the schema-history format validates it
-//! before migrating.
-
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::error::{SchemaError, StoreError};
 use crate::migration::{Migration, SchemaVersion, migrations};
 
-/// What [`crate::Store::verify`] found: a history this build can serve.
 #[derive(Debug)]
 pub struct SchemaReport<'m> {
-    /// The newest applied version, or `None` for a database Flyway never migrated.
     pub version: Option<SchemaVersion>,
-    /// How many migrations the history records.
     pub applied: usize,
-    /// The migrations this build carries that the database doesn't have yet, oldest first. [`crate::migrate`]
-    /// applies them.
     pub pending: Vec<&'m Migration>,
 }
 
 impl SchemaReport<'_> {
-    /// Whether the database has every migration this build carries.
     pub fn is_current(&self) -> bool {
         self.pending.is_empty()
     }
 }
 
-/// One row of the history, as Flyway wrote it.
 pub(crate) struct Row {
     version: Option<String>,
     description: String,
@@ -35,14 +25,10 @@ pub(crate) struct Row {
     success: bool,
 }
 
-/// [`check`] on the database's history and the embedded migrations. A database without a history has every
-/// migration pending. Reads only.
 pub(crate) fn verify(db: &Connection) -> Result<SchemaReport<'static>, StoreError> {
     check(&history(db)?.unwrap_or_default(), migrations())
 }
 
-/// Refuses a history with a version newer than every migration of
-/// `embedded` that this build doesn't carry ([`SchemaError::Newer`]), and nothing else.
 pub(crate) fn newer(rows: &[Row], embedded: &[Migration]) -> Result<(), StoreError> {
     let versions = versions(rows)?;
     let known = embedded.iter().map(|m| &m.version).max();
@@ -62,8 +48,6 @@ pub(crate) fn newer(rows: &[Row], embedded: &[Migration]) -> Result<(), StoreErr
     Ok(())
 }
 
-/// What Flyway's `info().pending()` lists before it validates: the migrations of `embedded` newer than every
-/// version in the history, up to `target`.
 pub(crate) fn pending<'m>(
     rows: &[Row],
     embedded: &'m [Migration],
@@ -86,16 +70,6 @@ fn versions(rows: &[Row]) -> Result<Vec<Option<SchemaVersion>>, StoreError> {
     Ok(versions)
 }
 
-/// Passes when every applied row matches a migration this build carries: same version, description, type and
-/// checksum, and applied successfully. Refuses, in this order:
-///
-/// 1. a history with a version newer than every embedded migration ([`SchemaError::Newer`]);
-/// 2. a row that isn't a versioned SQL migration, failed partway, has no embedded migration, or whose description
-///    or checksum differs;
-/// 3. an embedded migration older than the newest applied one that was never applied.
-///
-/// Flyway's validation of the same format refuses the same histories before it migrates. It
-/// would also accept rows of other types, such as a baseline, which no WordPerch build writes.
 pub(crate) fn check<'m>(rows: &[Row], embedded: &'m [Migration]) -> Result<SchemaReport<'m>, StoreError> {
     newer(rows, embedded)?;
     let versions = versions(rows)?;
@@ -166,7 +140,6 @@ pub(crate) fn check<'m>(rows: &[Row], embedded: &'m [Migration]) -> Result<Schem
     })
 }
 
-/// The history's rows in the order Flyway applied them, or `None` if the database has no history table.
 pub(crate) fn history(db: &Connection) -> Result<Option<Vec<Row>>, StoreError> {
     let exists = db
         .query_row(

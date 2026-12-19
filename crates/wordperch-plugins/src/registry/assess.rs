@@ -1,6 +1,3 @@
-//! Whether a listed package may be installed here (`PluginRegistries.assess`), the plugin API range check and the
-//! version order (`compareVersions`).
-
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
@@ -10,8 +7,6 @@ use super::wire::{ApiRange, RegistryEntry};
 use super::{API, Installed, ListingFields, Origin};
 use crate::signing;
 
-/// The verdict on one entry: the listing's `action`, the key that signed it, whether this server's plugin API fits,
-/// and the refusal's code and text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Check {
     pub action: &'static str,
@@ -21,8 +16,6 @@ pub(super) struct Check {
     pub problem: Option<String>,
 }
 
-/// What the entry is checked against: the registry's trusted keys by id, the installed plugin with this id and where
-/// it came from, and the registry's own id.
 pub(super) struct Context<'a> {
     pub keys: &'a BTreeMap<String, Vec<u8>>,
     pub installed: Option<&'a Installed>,
@@ -30,7 +23,6 @@ pub(super) struct Context<'a> {
     pub registry: &'a str,
 }
 
-/// `assess`: signature, fields, API range, and what is already installed, in that order.
 pub(super) fn assess(
     entry: &RegistryEntry,
     cx: &Context<'_>,
@@ -113,7 +105,6 @@ pub(super) fn assess(
     }
 }
 
-/// The id of the trusted key whose signature the entry carries, if it verifies.
 fn signed_by(entry: &RegistryEntry, keys: &BTreeMap<String, Vec<u8>>) -> Option<String> {
     let signature = entry.signature.as_ref()?;
     let key = keys.get(&signature.key)?;
@@ -122,7 +113,6 @@ fn signed_by(entry: &RegistryEntry, keys: &BTreeMap<String, Vec<u8>>) -> Option<
         .then(|| signature.key.clone())
 }
 
-/// The `plugin_api_mismatch` sentence.
 fn mismatch(range: &ApiRange) -> String {
     let upper = range
         .max
@@ -134,12 +124,10 @@ fn mismatch(range: &ApiRange) -> String {
     )
 }
 
-/// Sixty-four hex digits, in either case (`[0-9a-fA-F]{64}`).
 pub(super) fn is_sha256(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// Whether this server's plugin API is in `range`: `min`'s major is ours and `min ≤ ours ≤ max`.
 pub(super) fn compatible(range: &ApiRange) -> bool {
     let Some(min) = parse_api(&range.min) else {
         return false;
@@ -154,7 +142,6 @@ pub(super) fn compatible(range: &ApiRange) -> bool {
     min.0 == API.0 && min <= API && max.is_none_or(|max| API <= max)
 }
 
-/// `major.minor`, each one to four ASCII digits.
 fn parse_api(text: &str) -> Option<(u32, u32)> {
     let (major, minor) = text.split_once('.')?;
     let number = |part: &str| {
@@ -165,9 +152,6 @@ fn parse_api(text: &str) -> Option<(u32, u32)> {
     Some((number(major)?, number(minor)?))
 }
 
-/// Semantic version order; a prerelease sorts before its release (`compareVersions`). Each part before `-` is a
-/// number, or 0 when it isn't one; parts beyond the shorter version are ignored; prereleases compare as
-/// strings, by UTF-16 code unit.
 pub fn compare_versions(a: &str, b: &str) -> Ordering {
     fn parts(version: &str) -> impl Iterator<Item = i32> + '_ {
         let release = version.split_once('-').map_or(version, |(release, _)| release);

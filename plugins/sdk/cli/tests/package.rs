@@ -1,13 +1,9 @@
-//! Packages: `pack` writes the manifest section byte for byte as the fixture build always has, and `inspect` refuses
-//! what the server refuses.
-
 use wordperch_plugin_cli::package::{EXPORTS, SECTION, inspect, pack};
 
 fn fixture(path: &str) -> Vec<u8> {
     std::fs::read(format!("{}/../../fixtures/{path}", env!("CARGO_MANIFEST_DIR"))).expect(path)
 }
 
-/// The probe without its manifest section, which the build appends last.
 fn unpacked_probe() -> (Vec<u8>, String) {
     let probe = fixture("probe/probe.wasm");
     let json = String::from_utf8(fixture("probe/plugin.json")).unwrap();
@@ -101,8 +97,6 @@ fn inspect_refuses_modules_and_other_files() {
     );
 }
 
-/// The host's own fixtures: the lab passes with `--fixture` (it imports `testing`), and the foreign one, packed with
-/// `--unchecked`, is refused for the import the host refuses it for.
 #[test]
 fn the_host_fixtures_are_judged_as_the_host_judges_them() {
     let lab = fixture("host-lab/host-lab.wasm");

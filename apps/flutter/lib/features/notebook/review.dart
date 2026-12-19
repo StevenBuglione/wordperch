@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
@@ -122,9 +123,8 @@ class _Activity extends State<NoteActivity> {
             ? (
                 title: p.title.text,
                 text: 'Jory waited, even after his watch ended.',
-                document: Paper.text(
-                  'Jory waited, even after his watch ended.',
-                ).encode(),
+                document: Paper.text('Jory waited, even after his watch ended.')
+                    .encode(),
               )
             : null);
     void editor() {

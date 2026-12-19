@@ -1,6 +1,8 @@
 import '../features/library/covers.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../app/destination.dart';
 import '../app/navigation.dart';
 import '../kit.dart';
@@ -8,7 +10,6 @@ import '../presets.dart';
 import 'tool_page.dart';
 import '../features/accounts/profile.dart';
 
-/// Shared controls keep the settings rail, phone pages and task dialogs in sync.
 class Controls {
   Controls(this.context, this.d, {this.select})
     : profile = context.watch<Profile>(),

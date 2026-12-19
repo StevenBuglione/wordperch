@@ -2,7 +2,6 @@ import 'note.dart';
 import 'paper.dart';
 import 'references.dart';
 
-/// Deterministic rehearsal. No audio, inference or remote write is initiated.
 enum Instruction { heading, question, link, dictate, move }
 
 class Suggestion {
@@ -117,8 +116,7 @@ class WritingSession {
     final buffer = page.manuscript;
     final index = buffer.nodes.indexWhere((n) => n.id == _anchor);
     if (index < 0) {
-      warning =
-          'The original block changed. Select it again and repeat the instruction.';
+      warning = 'The original block changed. Select it again and repeat the instruction.';
       return;
     }
     final before = buffer.content.parts.toList();

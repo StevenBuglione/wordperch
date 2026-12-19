@@ -1,6 +1,3 @@
-//! A plugin that imports `fixture:foreign/env`, an interface outside the WordPerch plugin API (#269). The host must
-//! refuse it when it is installed, before any of its code runs.
-
 wit_bindgen::generate!({
     inline: r"
         package fixture:foreign;

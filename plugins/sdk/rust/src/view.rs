@@ -1,30 +1,16 @@
-//! Plugin views: the closed catalogue of parts a view's tree is made of (`tools/plugin-kit/view.schema.json`), written
-//! as the server writes them, and the limits the server checks every tree against before a client sees it.
-//!
-//! A tree with [`ViewNode::problems`] is dropped by the server: the reader doesn't see the view, and an action that
-//! answers with one fails. Run the same check in a plugin's tests, or use the [`TestHost`](crate::test_host::TestHost),
-//! which runs it with the view's declared actions.
-
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::text::{blank, java_double, length};
 
-/// The size limits [`ViewNode::problems`] applies.
 pub mod limits {
-    /// Parts in one tree.
     pub const PARTS: usize = 200;
-    /// How deep sections nest.
     pub const DEPTH: usize = 3;
-    /// Parts in one section.
     pub const CHILDREN: usize = 50;
-    /// Characters of text, in UTF-16 code units as the server counts them.
     pub const TEXT: usize = 2000;
-    /// Characters of a label.
     pub const LABEL: usize = 120;
 }
 
-/// How a text part looks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum TextStyle {
@@ -34,7 +20,6 @@ pub enum TextStyle {
     Footnote,
 }
 
-/// How a button looks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum ButtonStyle {
@@ -43,7 +28,6 @@ pub enum ButtonStyle {
     Secondary,
 }
 
-/// One option of a [`ViewNode::Choice`].
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct ChoiceOption {
     pub value: String,
@@ -59,12 +43,9 @@ impl ChoiceOption {
     }
 }
 
-/// A part of a view. Each maps to one design-kit component on every client. Build them with the constructors
-/// ([`ViewNode::section`], [`ViewNode::text`], …) and the `with_` methods, or write the variants out.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum ViewNode {
-    /// A titled group: a card on the TV and web, a list section on phones.
     Section {
         title: String,
         children: Vec<ViewNode>,
@@ -76,7 +57,6 @@ pub enum ViewNode {
         #[serde(default)]
         style: TextStyle,
     },
-    /// A settings-style row: a label and its value.
     Row {
         label: String,
         value: String,
@@ -84,12 +64,10 @@ pub enum ViewNode {
     Chips {
         labels: Vec<String>,
     },
-    /// Opens an https address outside the app. Not shown on the TV.
     Link {
         label: String,
         url: String,
     },
-    /// Calls one of the plugin's own endpoints (`endpoint` is its path), then renders the view again.
     Button {
         label: String,
         endpoint: String,
@@ -98,12 +76,10 @@ pub enum ViewNode {
         #[serde(default)]
         style: ButtonStyle,
     },
-    /// A value from 0 to 1, drawn as a progress bar.
     Progress {
         label: String,
         value: f64,
     },
-    /// Runs one of the view's declared actions on the server, which answers with the view's new tree.
     Action {
         label: String,
         action: String,
@@ -112,7 +88,6 @@ pub enum ViewNode {
         #[serde(default, rename = "accessibilityLabel")]
         accessibility_label: Option<String>,
     },
-    /// A switch. Turning it runs `action` with the new state in the view action's `on`.
     Toggle {
         label: String,
         action: String,
@@ -122,7 +97,6 @@ pub enum ViewNode {
         #[serde(default, rename = "accessibilityLabel")]
         accessibility_label: Option<String>,
     },
-    /// One choice among 2 to 12 options. Picking one runs `action` with its value in the view action's `value`.
     Choice {
         label: String,
         action: String,
@@ -133,7 +107,6 @@ pub enum ViewNode {
     },
 }
 
-/// Builders.
 impl ViewNode {
     pub fn section(title: impl Into<String>, children: Vec<ViewNode>) -> Self {
         Self::Section {
@@ -177,7 +150,6 @@ impl ViewNode {
         }
     }
 
-    /// A button that calls the plugin's endpoint at `endpoint`, such as `hello/reader`.
     pub fn button(label: impl Into<String>, endpoint: impl Into<String>) -> Self {
         Self::Button {
             label: label.into(),
@@ -228,7 +200,6 @@ impl ViewNode {
         }
     }
 
-    /// A section's footnote. Other parts are returned unchanged.
     pub fn with_footnote(mut self, text: impl Into<String>) -> Self {
         if let Self::Section { footnote, .. } = &mut self {
             *footnote = Some(text.into());
@@ -236,7 +207,6 @@ impl ViewNode {
         self
     }
 
-    /// The JSON body a button sends. Other parts are returned unchanged.
     pub fn with_body(mut self, value: Value) -> Self {
         if let Self::Button { body, .. } = &mut self {
             *body = Some(value);
@@ -244,7 +214,6 @@ impl ViewNode {
         self
     }
 
-    /// The primary style, for a button or an action. Other parts are returned unchanged.
     pub fn primary(mut self) -> Self {
         if let Self::Button { style, .. } | Self::Action { style, .. } = &mut self {
             *style = ButtonStyle::Primary;
@@ -252,7 +221,6 @@ impl ViewNode {
         self
     }
 
-    /// A switch's description. Other parts are returned unchanged.
     pub fn with_description(mut self, text: impl Into<String>) -> Self {
         if let Self::Toggle { description, .. } = &mut self {
             *description = Some(text.into());
@@ -260,8 +228,6 @@ impl ViewNode {
         self
     }
 
-    /// What VoiceOver and TalkBack read for an action, switch or choice instead of its label. Other parts are
-    /// returned unchanged.
     pub fn with_accessibility_label(mut self, text: impl Into<String>) -> Self {
         if let Self::Action {
             accessibility_label, ..
@@ -279,8 +245,6 @@ impl ViewNode {
     }
 }
 
-/// JSON, byte for byte as the server writes a view: every field in the catalogue's order, defaults and nulls
-/// included, and numbers in Java's form.
 impl ViewNode {
     pub fn to_json(&self) -> String {
         let mut out = String::new();
@@ -288,7 +252,6 @@ impl ViewNode {
         out
     }
 
-    /// Reads a tree in the catalogue's JSON.
     pub fn from_json(json: &str) -> Result<Self, String> {
         serde_json::from_str(json).map_err(|error| error.to_string())
     }
@@ -448,9 +411,6 @@ fn button_style(style: ButtonStyle) -> &'static str {
 }
 
 impl ViewNode {
-    /// Why the server would drop this tree, in its words, or nothing when it is fine. `actions` are the view's
-    /// declared actions: interactive parts may name only those. Links are https, a choice's selection is one of its 2
-    /// to 12 options, and the tree stays small enough for a phone or a TV ([`limits`]).
     pub fn problems(&self, actions: &[&str]) -> Vec<String> {
         let mut check = Check {
             actions,
@@ -622,7 +582,6 @@ impl Check<'_> {
     }
 }
 
-/// `[a-z0-9-]+(/[A-Za-z0-9_-]+)*`: a path to one of the plugin's endpoints, placeholders filled in.
 fn button_endpoint(path: &str) -> bool {
     let mut segments = path.split('/');
     let first = segments.next().unwrap_or_default();

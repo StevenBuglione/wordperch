@@ -7,7 +7,6 @@ struct PlanPreference: Codable, Equatable {
     let slug, title: String
 }
 
-/// Only display labels and short-lived choices cross the native bridge.
 struct PlanMenu: Encodable, Equatable {
     struct Row: Encodable, Equatable {
         let title, choice: String

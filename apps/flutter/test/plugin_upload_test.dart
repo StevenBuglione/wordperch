@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,8 +13,6 @@ import 'package:wordperch_playground/reader/i18n/language.dart';
 final _component = Uint8List.fromList([0, 0x61, 0x73, 0x6d, 0x0d, 0, 1, 0]);
 final _jar = Uint8List.fromList([0x50, 0x4b, 3, 4, 20, 0, 0, 0]);
 
-/// Answers an upload the way the server under test would: the WebAssembly
-/// host (201 or 422 with a reason) or a server that still runs Java plugins (415).
 class _Server {
   _Server(this.answer);
   final http.Response Function(http.Request) answer;

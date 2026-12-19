@@ -1,12 +1,5 @@
-//! A ZIP archive written in one go, for the export: each entry DEFLATE-compressed, with its sizes and CRC in the local
-//! header, then the central directory. Names are UTF-8, flagged as such when they aren't ASCII. Entry times are the
-//! export's own time in UTC.
-//!
-//! No entry carries a data descriptor; the entries, their order and their contents are what the export lists.
-
 use wordperch_domain::java;
 
-/// What the format can hold without ZIP64: fewer than 65 535 entries, and under 4 GiB in all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TooLarge;
 
@@ -18,7 +11,6 @@ fn u32_of(value: usize) -> Result<u32, TooLarge> {
     u32::try_from(value).map_err(|_| TooLarge)
 }
 
-/// The MS-DOS date and time of `seconds` (UTC), as ZIP headers keep them.
 fn dos_time(seconds: i64) -> (u16, u16) {
     let (year, month, day) = java::civil(seconds.div_euclid(86_400));
     let time = seconds.rem_euclid(86_400);
@@ -28,7 +20,6 @@ fn dos_time(seconds: i64) -> (u16, u16) {
     (clock, date)
 }
 
-/// A ZIP of `entries` (name, contents), in order, dated `seconds`.
 pub fn write(entries: &[(String, Vec<u8>)], seconds: i64) -> Result<Vec<u8>, TooLarge> {
     let (clock, date) = dos_time(seconds);
     let mut out = Vec::new();
@@ -53,7 +44,6 @@ pub fn write(entries: &[(String, Vec<u8>)], seconds: i64) -> Result<Vec<u8>, Too
             h.extend_from_slice(&u16_of(name.len())?.to_le_bytes());
             h.extend_from_slice(&0u16.to_le_bytes());
             if central {
-                // Comment length, disk, internal and external attributes, then the local header's offset.
                 h.extend_from_slice(&[0; 10]);
                 h.extend_from_slice(&offset.to_le_bytes());
             }
@@ -80,8 +70,6 @@ pub fn write(entries: &[(String, Vec<u8>)], seconds: i64) -> Result<Vec<u8>, Too
     Ok(out)
 }
 
-/// The entries of a ZIP, in central-directory order: STORED or DEFLATE, as Java and this module write them. `None`
-/// when it isn't one.
 pub fn read(zip: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
     let le16 =
         |at: usize| -> Option<usize> { Some(usize::from(u16::from_le_bytes(zip.get(at..at + 2)?.try_into().ok()?))) };

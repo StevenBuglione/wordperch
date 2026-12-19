@@ -8,7 +8,9 @@ import 'admin/plugins.dart';
 import 'admin/settings.dart';
 import 'admin/readers.dart';
 import 'admin/identity.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/access.dart';
 import 'admin/common.dart';
 import 'admin/home.dart';
@@ -77,9 +79,8 @@ class _OwnerPage extends State<OwnerPage> {
       _Place.overview => '',
       _ => next.name,
     };
-    ReaderNavigation.of(
-      context,
-    )?.current(ReaderLocation(['admin', if (id.isNotEmpty) id], next.title));
+    ReaderNavigation.of(context)
+        ?.current(ReaderLocation(['admin', if (id.isNotEmpty) id], next.title));
   });
   Widget tab(_Place p) => ListTile(
     leading: WpGlyph(p.icon),

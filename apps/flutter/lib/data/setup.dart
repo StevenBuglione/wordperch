@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import 'api.dart';
 import 'api/models.g.dart'
     show InviteReaderRequest, LibraryConfiguration, SetupChange;
@@ -14,8 +15,6 @@ const setupSteps = {
   'read': 'Read',
 };
 
-/// Only the existing setup state is kept on the server. Never write
-/// connection credentials, invitations or claim codes to local storage.
 class SetupSession extends ChangeNotifier {
   SetupSession(this.access, {required this.reading});
   final Access access;

@@ -1,11 +1,3 @@
-//! A reader's notes, notebook, highlights, bookmarks and loans once they exist: editing, restoring, placing and
-//! deleting notes, the notebook's suggestions and flashcard grades, the highlights view and its export, deleting a
-//! bookmark, and renewing or ending a loan. The notebook, highlights, grades and bookmark deletion have their paired-TV
-//! twins.
-//!
-//! Every route refuses in a fixed order, with the private headers once or twice (see [`Private`]). Making a note,
-//! bookmark or draft, and a book's own lists and loans, are the per-book routes (`books.rs`).
-
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -26,7 +18,6 @@ use super::Api;
 use super::account::{Call, Private, Stop, early, finish, id_in, library, no_content, ok, token, trusted, untrusted};
 use super::support::private;
 
-/// One route, by method and path. `display` is the paired-TV twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     ChangeNote(String),
@@ -48,7 +39,6 @@ pub(super) enum Route {
     EndLoan(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     Some(match (method, local) {
         (&Method::GET, "notebook") => Route::Notebook { display: false },
@@ -64,7 +54,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// The routes with an ID in their path.
 fn with_id(method: &Method, local: &str) -> Option<Route> {
     let segment = super::segment;
     if let Some(rest) = local.strip_prefix("notes/") {
@@ -103,7 +92,6 @@ fn with_id(method: &Method, local: &str) -> Option<Route> {
     segment(id).map(|id| Route::DeleteBookmark { display, id })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -129,7 +117,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// A trusted mutation, then a served library: both refuse before a reply is private.
 async fn write_allowed(api: &Api, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -137,27 +124,20 @@ async fn write_allowed(api: &Api, parts: &Parts) -> Result<(), Stop> {
     early(library(api).await)
 }
 
-/// A note, draft, bookmark, suggestion or loan ID in the path: 36 characters, else 404 before anything is read.
 fn path_id(id: &str, code: &'static str) -> Result<(), Stop> {
     early(id_in(id, 36..=36, code))
 }
 
-/// What a route checks between finding the reader and reading or writing for them.
 #[derive(Default)]
 struct Gate {
-    /// The `X-WordPerch-Reader` (or for a TV, `X-WordPerch-Display`) header: the reader (or TV) the device expects.
     expected: Option<Vec<u8>>,
-    /// A refusal made once the reader is found, such as a query that doesn't check.
     refusal: Option<&'static str>,
 }
 
-/// An expected-owner header, if the request has one.
 fn expected(parts: &Parts, name: &str) -> Option<Vec<u8>> {
     parts.headers.get(name).map(|v| v.as_bytes().to_vec())
 }
 
-/// The reader's or TV's grant, the route's [`Gate`], then `block` once the reader is still signed in the
-/// same way: on a read connection, or with `write` in one transaction.
 async fn act<T: Send + 'static>(
     api: &Arc<Api>,
     token: Option<String>,
@@ -198,7 +178,6 @@ async fn act<T: Send + 'static>(
         .await?)
 }
 
-/// A query parameter read as a signed decimal 64-bit integer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Number {
     Absent,
@@ -206,7 +185,6 @@ enum Number {
     Is(i64),
 }
 
-/// A request's query parameters, decoded by [`crate::query`].
 struct Query(crate::query::Query);
 
 impl Query {
@@ -218,7 +196,6 @@ impl Query {
         self.0.get(name)
     }
 
-    /// A signed decimal 64-bit integer, or [`Number::Invalid`] for anything else.
     fn number(&self, name: &str) -> Number {
         match self.get(name).map(utf16::to_long) {
             None => Number::Absent,
@@ -227,7 +204,6 @@ impl Query {
         }
     }
 
-    /// The highlights filter: `from` and `to` must be numbers (422).
     fn filter(&self) -> Result<Filter, Stop> {
         let seconds = |name| match self.number(name) {
             Number::Invalid => Err(Stop::Fail(Error::Failure("invalid_highlight_query"))),
@@ -372,7 +348,6 @@ async fn discard_draft(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Resp
     Ok(no_content())
 }
 
-/// The notebook, a page at a time: `before` and `afterId` come together, from the last entry of the page before.
 async fn notebook(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     early(library(api).await)?;
     let query = Query::of(parts);
@@ -447,17 +422,14 @@ async fn highlights(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Resp
     Ok(ok(&page))
 }
 
-/// One-use links to a highlights export, five minutes each. A ticket not here is refused (`sign_in_required`).
 static TICKETS: LazyLock<Mutex<HashMap<String, Ticket>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// A link's reader, when it expires, and what it exports.
 type Ticket = (String, i64, ExportRequest);
 
 fn tickets() -> std::sync::MutexGuard<'static, HashMap<String, Ticket>> {
     TICKETS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// `ExportLink`.
 #[derive(Serialize)]
 struct ExportLink {
     path: String,
@@ -468,7 +440,6 @@ async fn export_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> 
     let request: ExportRequest = call.json(2_000, "invalid_export").await?;
     let checked = request.checked()?;
     let token = token(api, &call.parts, false).await?;
-    // Only the reader: the link doesn't check the session is still current.
     let reader = api
         .db(move |store| {
             let now = wordperch_accounts::now();
@@ -487,7 +458,6 @@ async fn export_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> 
     }))
 }
 
-/// The export file, by a one-use link or for the signed-in reader with the filter in the query.
 async fn export(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     early(library(api).await)?;
     let query = Query::of(parts);
@@ -531,7 +501,6 @@ async fn export(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
 
 async fn delete_bookmark(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
     write_allowed(api, parts).await?;
-    // A TV's cookie is checked before the ID.
     let token = token(api, parts, display).await?;
     id_in(&id, 36..=36, "bookmark_not_found")?;
     act(api, token, display, Gate::default(), true, move |db, g, _| {
@@ -541,7 +510,6 @@ async fn delete_bookmark(api: &Arc<Api>, parts: &Parts, display: bool, id: Strin
     Ok(no_content())
 }
 
-/// `BorrowedLoan`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Borrowed {

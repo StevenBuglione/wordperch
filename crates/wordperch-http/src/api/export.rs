@@ -1,8 +1,3 @@
-//! A reader's export (`POST /api/v2/me/export-link` and `GET /api/v2/me/export`): the one-use link and the
-//! file. Both live here because the link's ticket is kept in memory (S11): they move together or not at all.
-//!
-//! A ticket this server doesn't hold (used, from before a restart, or made up) is refused with `sign_in_required`.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -19,15 +14,12 @@ use super::Api;
 use super::account::{Call, Private, Stop, act, library, ok, token, trusted, untrusted};
 use super::support::{private, query};
 
-/// How long a link works (`now + 300`).
 const LIFETIME: i64 = 300;
 
-/// The links handed out and not yet used: ticket to (reader, expiry, choices).
 #[derive(Default)]
 pub(super) struct Tickets(Mutex<HashMap<String, (String, i64, Options)>>);
 
 impl std::fmt::Debug for Tickets {
-    /// The count alone: a ticket is a bearer credential until it is used.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let count = self.0.lock().unwrap_or_else(PoisonError::into_inner).len();
         f.debug_struct("Tickets").field("open", &count).finish()
@@ -46,7 +38,6 @@ impl Tickets {
     }
 }
 
-/// `POST /api/v2/me/export-link`: a five-minute, one-use link to the export, for a browser with no session.
 pub(super) async fn link(api: &Arc<Api>, call: &mut Call) -> (Private, Result<Response, Stop>) {
     (Private::After, make_link(api, call).await)
 }
@@ -55,7 +46,6 @@ async fn make_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    // The choices are optional: an empty body exports everything.
     let length = call
         .parts
         .headers
@@ -77,7 +67,6 @@ async fn make_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&json!({"path": format!("api/v2/me/export?ticket={ticket}")})))
 }
 
-/// `GET /api/v2/me/export`: the export, by a link's ticket or the reader's session.
 pub(super) async fn download(api: &Arc<Api>, call: &mut Call) -> (Private, Result<Response, Stop>) {
     (Private::After, export_file(api, call).await)
 }
@@ -108,8 +97,6 @@ async fn export_file(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> 
     Ok(reply.into_response())
 }
 
-/// The export a ticket opens: the ticket is used up whatever follows, then must not have expired, and its reader
-/// must still be active. No session is needed.
 async fn by_ticket(api: &Arc<Api>, ticket: &str) -> Result<export::File, Stop> {
     library(api).await?;
     let (reader, expires, options) = api
@@ -137,8 +124,6 @@ async fn by_ticket(api: &Arc<Api>, ticket: &str) -> Result<export::File, Stop> {
         .await?)
 }
 
-/// The `Content-Disposition: attachment; filename=…` header for a download: the name quoted when it holds a separator
-/// or is empty, each UTF-16 unit as one byte (Latin-1, `?` above it).
 pub(super) fn disposition(name: &str) -> Result<HeaderValue, ()> {
     const SEPARATORS: &[char] = &[
         '\t', '\n', '\r', ' ', '"', '(', ')', ',', '/', ':', ';', '<', '=', '>', '?', '@', '[', '\\', ']', '{', '}',

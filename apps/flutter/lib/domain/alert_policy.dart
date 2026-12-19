@@ -1,7 +1,5 @@
 import '../data/reader_account.dart';
 
-/// Account choices and the device's local clock.
-/// A paired display has no alert policy and never enters these paths.
 class AlertPolicy {
   AlertPolicy(this.form, this.values);
   final String form;
@@ -40,7 +38,6 @@ class AlertPolicy {
     return false;
   }
 
-  /// Held alerts are consumed as well. They stay unread in the Inbox.
   ({List<News> show, int seen})? fresh(
     List<News> items, {
     required bool reading,

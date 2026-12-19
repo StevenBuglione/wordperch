@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/focus/remote.dart';
 import 'package:wordperch_playground/reader/focus/word.dart';
+
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
@@ -52,8 +53,6 @@ void main() {
       await key(LogicalKeyboardKey.mediaFastForward);
       expect(r.offset, before);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'track');
-      // Android delivers both a raw Back key and the route pop.
-      // The test binding has no Android scan code for the system key.
       final keyboard = HardwareKeyboard.instance;
       keyboard.handleKeyEvent(
         const KeyDownEvent(

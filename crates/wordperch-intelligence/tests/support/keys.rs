@@ -1,5 +1,3 @@
-//! The readers' key vault, in memory.
-
 #![allow(dead_code, reason = "each test file uses part of it")]
 
 use std::collections::BTreeMap;
@@ -7,7 +5,6 @@ use std::sync::{Arc, Mutex};
 
 use wordperch_intelligence::providers::router::{ReaderKeys, Secret};
 
-/// The vault, in memory: what each reader linked, and whether OpenRouter refused it.
 #[derive(Default)]
 pub(crate) struct Keys {
     linked: Mutex<BTreeMap<String, (String, bool)>>,

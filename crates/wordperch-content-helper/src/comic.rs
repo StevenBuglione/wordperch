@@ -1,10 +1,3 @@
-//! The comic jobs: a CBR read with RARLAB's `UnRAR` the way junrar 7.5.5 reads it, and any
-//! comic's page drawn at its layout size. `UnRAR` runs only here, under the helper's limits.
-//!
-//! junrar reads every header when it opens an archive, so the headers are listed first and damage anywhere in them
-//! refuses the comic before any page is read. RAR 5, which junrar doesn't read, and encrypted headers or entries are
-//! `unsupported_comic_archive`; an entry split over volumes or failing its CRC is `invalid_comic`.
-
 use std::path::Path;
 
 use image::imageops::FilterType;
@@ -16,7 +9,6 @@ use wordperch_content::comic::{
 use wordperch_content::helper::{JobResult, Reply};
 use wordperch_content::pdf::DrawnPage;
 
-/// The signature of a RAR 5 archive, which junrar refuses (`UnsupportedRarV5Exception`).
 const RAR5: &[u8] = b"Rar!\x1a\x07\x01\x00";
 
 const UNSUPPORTED: &str = "unsupported_comic_archive";
@@ -25,7 +17,6 @@ fn invalid(_: impl std::fmt::Debug) -> ComicError {
     ComicError::invalid()
 }
 
-/// A missing password is an encrypted archive; anything else a damaged one.
 fn refused(error: &UnrarError) -> ComicError {
     match error.code {
         Code::MissingPassword | Code::BadPassword => ComicError::refused(UNSUPPORTED),
@@ -33,13 +24,11 @@ fn refused(error: &UnrarError) -> ComicError {
     }
 }
 
-/// A RAR comic, read through `UnRAR`.
 pub(crate) struct Rar<'p> {
     path: &'p Path,
 }
 
 impl<'p> Rar<'p> {
-    /// Refuses what junrar refuses when it opens the archive: RAR 5, encrypted headers, damaged headers.
     pub(crate) fn open(path: &'p Path) -> Result<Self, ComicError> {
         let mut head = [0u8; 8];
         let read = std::fs::File::open(path)
@@ -59,7 +48,6 @@ impl<'p> Rar<'p> {
     }
 }
 
-/// The name junrar gives an entry: its path with `/` between the parts.
 fn entry_name(header: &unrar::FileHeader) -> String {
     header.filename.to_string_lossy().replace('\\', "/")
 }
@@ -113,7 +101,6 @@ fn reply(result: Result<JobResult, ComicError>) -> Reply {
     }
 }
 
-/// The `comic-read` job: a CBR's pages and ComicInfo.xml.
 pub(crate) fn read(path: &Path, extract: Option<&Path>) -> Reply {
     reply(
         Rar::open(path)
@@ -122,7 +109,6 @@ pub(crate) fn read(path: &Path, extract: Option<&Path>) -> Reply {
     )
 }
 
-/// The `comic-render` job: page `page` drawn at most `width` wide into `output` as a JPEG.
 pub(crate) fn render(path: &Path, page: u32, width: u32, extracted: Option<&Path>, output: &Path) -> Reply {
     reply(draw_page(path, page, width, extracted, output).map(JobResult::ComicPage))
 }
@@ -144,7 +130,6 @@ fn draw_page(
     let (target_w, target_h) = comic::drawn_size(w, h, width)?;
     let drawn = match decode(&bytes, w.cast_unsigned(), h.cast_unsigned()) {
         Some(picture) => scaled(picture, target_w, target_h),
-        // What `ImageIO` decodes in part, or reads where these decoders don't, is drawn as a blank page.
         None => RgbImage::from_pixel(target_w, target_h, Rgb([255, 255, 255])),
     };
     let jpeg = encode(&drawn)?;
@@ -156,7 +141,6 @@ fn draw_page(
     })
 }
 
-/// The picture on white at the size `ImageIO` reads for it (`w` × `h`), or `None` when it can't be decoded.
 fn decode(bytes: &[u8], w: u32, h: u32) -> Option<RgbImage> {
     let picture = if let Some(picture) = wbmp(bytes) {
         DynamicImage::ImageLuma8(picture)
@@ -173,13 +157,11 @@ fn decode(bytes: &[u8], w: u32, h: u32) -> Option<RgbImage> {
     if drawn.dimensions() == (w, h) {
         return Some(drawn);
     }
-    // A GIF decodes to its logical screen; `ImageIO`'s first image is its own size.
     let mut page = RgbImage::from_pixel(w, h, Rgb([255, 255, 255]));
     image::imageops::replace(&mut page, &drawn, 0, 0);
     Some(page)
 }
 
-/// A type 0 WBMP (`WBMPImageReader`), which the image crate doesn't read: one bit a pixel, 1 white, by rows.
 fn wbmp(bytes: &[u8]) -> Option<image::GrayImage> {
     fn multi_byte(bytes: &[u8], at: &mut usize) -> Option<u32> {
         let mut value = 0u32;
@@ -208,7 +190,6 @@ fn wbmp(bytes: &[u8]) -> Option<image::GrayImage> {
     }))
 }
 
-/// Scaled down in halves, then to size, each step bilinear.
 fn scaled(mut image: RgbImage, width: u32, height: u32) -> RgbImage {
     let (mut w, mut h) = (image.width(), image.height());
     while w / 2 >= width && h / 2 >= height {
@@ -219,7 +200,6 @@ fn scaled(mut image: RgbImage, width: u32, height: u32) -> RgbImage {
     image::imageops::resize(&image, width, height, FilterType::Triangle)
 }
 
-/// The picture drawn over white, as onto a `TYPE_INT_RGB` page.
 fn on_white(source: &DynamicImage) -> RgbImage {
     let rgba = source.to_rgba8();
     RgbImage::from_fn(rgba.width(), rgba.height(), |x, y| {

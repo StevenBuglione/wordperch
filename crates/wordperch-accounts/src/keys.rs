@@ -1,8 +1,3 @@
-//! Scripts' API keys: creating, listing and revoking them, and checking one on a request:
-//! [`bearer`] finds a key in `Authorization`, [`authenticate`] checks it, [`scope_for`] says which routes it may call
-//! (`ApiRoutes`) and [`log_use`] keeps the request in its use log. A reader's key also acts as its reader when it is
-//! the reader cookie (`crate::reader::grant`).
-
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
@@ -12,16 +7,13 @@ use wordperch_domain::utf16;
 
 use crate::{Error, Result};
 
-/// The scopes, in the order they are listed and stored.
 const SCOPES: [&str; 5] = ["library:read", "notes:read", "notes:write", "progress:read", "admin"];
 const MAX_ACTIVE: i64 = 20;
 const MAX_LIBRARIES: usize = 50;
 const MAX_DAYS: i64 = 3_650;
 const RECENT: i64 = 20;
-/// How long the use log keeps each request: 90 days.
 const KEEP_USES_SECONDS: i64 = 90 * 86_400;
 
-/// `ApiKeyInput`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Input {
@@ -33,7 +25,6 @@ pub struct Input {
     pub expires_in_days: Option<i32>,
 }
 
-/// One request a key made.
 #[derive(Debug, Serialize)]
 pub struct Use {
     pub method: String,
@@ -42,7 +33,6 @@ pub struct Use {
     pub at: i64,
 }
 
-/// A key as its owner sees it, every field written.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Key {
@@ -60,21 +50,18 @@ pub struct Key {
     pub recent: Vec<Use>,
 }
 
-/// A library a reader's key can be limited to.
 #[derive(Debug, Serialize)]
 pub struct Library {
     pub id: String,
     pub name: String,
 }
 
-/// `ApiKeyList`: the keys, and for a reader the libraries a new key can be limited to.
 #[derive(Debug, Serialize)]
 pub struct List {
     pub keys: Vec<Key>,
     pub libraries: Vec<Library>,
 }
 
-/// A new key; `secret` is shown this once.
 #[derive(Debug, Serialize)]
 pub struct Created {
     pub key: Key,
@@ -85,7 +72,6 @@ fn invalid() -> Error {
     Error::Failure("invalid_api_key")
 }
 
-/// Creates a key for the reader `principal`, or the owner's when it is `None`.
 pub fn create(db: &Transaction<'_>, principal: Option<&str>, input: &Input, now: i64) -> Result<Created> {
     let name = utf16::trim(&input.label);
     if name.is_empty() || utf16::utf16_len(name) > 60 || name.chars().any(utf16::is_iso_control) {
@@ -171,7 +157,6 @@ pub fn create(db: &Transaction<'_>, principal: Option<&str>, input: &Input, now:
     Ok(Created { key, secret })
 }
 
-/// The reader's script keys, or the owner's when `principal` is `None`: live ones first, then expired and revoked.
 pub fn list(db: &Connection, principal: Option<&str>, now: i64) -> Result<List> {
     let mut recent = HashMap::<String, Vec<Use>>::new();
     let mut query = db.prepare(
@@ -226,7 +211,6 @@ pub fn list(db: &Connection, principal: Option<&str>, now: i64) -> Result<List> 
     })
 }
 
-/// Revokes a key the reader `principal`, or the owner, made. Revoking it again changes nothing.
 pub fn revoke(db: &Transaction<'_>, principal: Option<&str>, id: &str, now: i64) -> Result<()> {
     let known = db
         .query_row(
@@ -246,22 +230,16 @@ pub fn revoke(db: &Transaction<'_>, principal: Option<&str>, id: &str, now: i64)
     Ok(())
 }
 
-/// `ApiKeys.TOKEN`: `wpk_` and 43 characters of unpadded base64url.
 pub fn token_shaped(token: &str) -> bool {
     token.strip_prefix(API_KEY_PREFIX).is_some_and(crate::token_shaped)
 }
 
-/// The key in a `Bearer` `Authorization` value (at most 200 characters, the scheme in any case, trimmed with
-/// [`utf16::trim`]), or `None` when it isn't a script key in form.
 pub fn bearer(header: &str) -> Option<&str> {
     let scheme = header.get(..7).filter(|s| s.eq_ignore_ascii_case("bearer "))?;
     let token = utf16::trim(&header[scheme.len()..]);
     (utf16::utf16_len(header) <= 200 && token_shaped(token)).then_some(token)
 }
 
-/// `ApiRoutes`: every route a key may call, by method and path below the base path (`{…}` is one segment), with the
-/// scope it needs. Anything else is refused to every key: signing in, Settings, the keys themselves, Intelligence,
-/// and the parts of Admin that change the server's own setup or need the owner's browser.
 const ROUTES: &[(&str, &str, &str)] = &[
     ("GET", "/api/v2/home", "library:read"),
     ("GET", "/api/v2/books", "library:read"),
@@ -312,8 +290,6 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("DELETE", "/api/v2/admin/home/dates/{id}", "admin"),
 ];
 
-/// `ApiRoutes.scopeFor`: the scope `method` on `path` (below the base path, as sent) needs, or `None` when no key may
-/// call it. `HEAD` is read as `GET`. The first rule that matches decides.
 pub fn scope_for(method: &str, path: &str) -> Option<&'static str> {
     let matches = |pattern: &str| {
         let (mut want, mut got) = (pattern.split('/'), path.split('/'));
@@ -332,32 +308,24 @@ pub fn scope_for(method: &str, path: &str) -> Option<&'static str> {
         .map(|(_, _, scope)| *scope)
 }
 
-/// `ApiKeyAccess`: a request proven by a script's key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Access {
     pub id: String,
-    /// The reader the key acts as; `None` for the owner's key.
     pub principal: Option<String>,
     pub scopes: Vec<String>,
-    /// The libraries the key is limited to; `None` for all the reader's.
     pub libraries: Option<Vec<String>>,
 }
 
 impl Access {
-    /// Whether the key may call a route that needs `scope`, or `false` for one no key may call.
     pub fn may(&self, scope: Option<&str>) -> bool {
         scope.is_some_and(|scope| self.scopes.iter().any(|s| s == scope))
     }
 
-    /// The owner's key with the admin scope, which acts as the owner in Admin.
     pub fn owner(&self) -> bool {
         self.principal.is_none() && self.scopes.iter().any(|s| s == "admin")
     }
 }
 
-/// `ApiKeys.authenticate`: the key behind `token` when it is live (not revoked, not expired, and a reader's key only
-/// while that reader is active in `connection`, the library served), else `None`. With `touch`, its last use is
-/// written at most once a minute.
 pub fn authenticate(
     db: &Connection,
     token: &str,
@@ -391,7 +359,6 @@ pub fn authenticate(
     let Some((id, principal, stored, scopes, libraries, last_used)) = row else {
         return Ok(None);
     };
-    // A reader's key needs a library to act in; the owner's key works without one.
     if !wordperch_crypto::tokens::verifier_matches(token, &stored) || (principal.is_some() && connection.is_none()) {
         return Ok(None);
     }
@@ -414,8 +381,6 @@ pub fn authenticate(
     }))
 }
 
-/// `ApiKeys.logUse`: one request a key made and the status it got (the method cut to 10 characters, the path to
-/// 300), and uses older than 90 days let go.
 pub fn log_use(db: &Connection, access: &Access, method: &str, path: &str, status: u16, now: i64) -> Result<()> {
     db.execute(
         "INSERT INTO api_key_use(key_id,principal_id,method,path,status,at) VALUES(?,?,?,?,?,?)",

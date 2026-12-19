@@ -1,13 +1,7 @@
-//! No AI agent program can start outside the sandbox (#154, #268). The workspace's
-//! shipped sources hold no process launcher except the one that starts a fixed WordPerch program: the content helper
-//! (`wordperch-content/src/helper.rs`). `wordperch-agents`
-//! holds none: it runs every program as a container through the engine's API, whose gate refuses a weakened sandbox.
-
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 
-/// What starts a host process: the standard and Tokio launchers, their Unix extensions and the raw system calls.
 const LAUNCHERS: &[&str] = &[
     "process::Command",
     "Command::new",
@@ -23,7 +17,6 @@ const LAUNCHERS: &[&str] = &[
     "pre_exec",
 ];
 
-/// The only files that may start a process, each a fixed WordPerch program and never an agent.
 const ALLOWED: &[&str] = &["crates/wordperch-content/src/helper.rs"];
 
 fn sources(dir: &Path, found: &mut Vec<PathBuf>) -> anyhow::Result<()> {
@@ -56,7 +49,6 @@ pub(crate) fn check() -> anyhow::Result<()> {
             .replace('\\', "/")
     };
     let names: Vec<String> = files.iter().map(|f| relative(f)).collect();
-    // The scan must see the shipped sources, the agent runtime among them, or it proves nothing.
     for expected in [
         "crates/wordperch-agents/src/runtime.rs",
         "crates/wordperch-agents/src/engine.rs",

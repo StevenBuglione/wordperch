@@ -1,7 +1,3 @@
-//! Sending one message to one device: Web Push to the device's push service, or a wake request to
-//! the owner's relay for an iPhone or iPad. This is only the relay's client; the relay is `wordperch relay`, whose
-//! APNs half is [`crate::apns`].
-
 use std::time::Duration;
 
 use wordperch_crypto::webpush::{self, VapidKey};
@@ -10,8 +6,6 @@ use wordperch_domain::utf16;
 use crate::guard::{self, Policy};
 use crate::push::{Device, Message, collapse_spaces, endpoint_form};
 
-/// How the server delivers push (`PushOptions`): the relay's base address (ending in `/`) and its secret when the
-/// owner runs one, whether push services on the home network are allowed, and how push services reach the owner.
 #[derive(Debug, Clone)]
 pub struct Options {
     pub relay: Option<String>,
@@ -21,8 +15,6 @@ pub struct Options {
 }
 
 impl Options {
-    /// The push settings from `WORDPERCH_PUSH_*`: the relay must be https (or on this machine) and
-    /// needs its secret; push services reach the owner at `WORDPERCH_PUSH_CONTACT`, else the https public origin.
     pub fn read(var: &impl Fn(&str) -> Option<String>, public_origin: &str) -> Result<Self, &'static str> {
         let set = |name: &str| var(name).filter(|v| !utf16::is_blank(v));
         let relay = match set("WORDPERCH_PUSH_RELAY") {
@@ -54,7 +46,6 @@ impl Options {
     }
 }
 
-/// How often the push round runs: every minute, or `WORDPERCH_PUSH_ROUND_SECONDS` (1 to 60) so tests need not wait.
 pub fn round_every(var: &impl Fn(&str) -> Option<String>) -> Result<Duration, &'static str> {
     match var("WORDPERCH_PUSH_ROUND_SECONDS") {
         None => Ok(Duration::from_secs(60)),
@@ -65,7 +56,6 @@ pub fn round_every(var: &impl Fn(&str) -> Option<String>) -> Result<Duration, &'
     }
 }
 
-/// The outcome of one send: delivered, the subscription is gone, or try again later.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     Sent,
@@ -76,7 +66,6 @@ pub enum Outcome {
 const CONNECT: Duration = Duration::from_secs(10);
 const REQUEST: Duration = Duration::from_secs(15);
 
-/// Sends `message`: the outcome and, when it isn't sent, why (for the device's `last_error`).
 pub async fn send(
     options: &Options,
     device: &Device,
@@ -98,7 +87,6 @@ async fn web_push(
     vapid: &VapidKey,
     now: i64,
 ) -> (Outcome, Option<String>) {
-    // Checked again before every send, so a name that later points inside is refused and the device dropped.
     let gone = || (Outcome::Gone, Some("invalid_push_endpoint".to_owned()));
     let Ok(endpoint) = endpoint_form(&device.endpoint, options.allow_private) else {
         return gone();
@@ -129,7 +117,6 @@ async fn web_push(
         .header("Content-Type", "application/octet-stream")
         .header("TTL", "86400")
         .header("Urgency", "normal")
-        // A topic replaces an undelivered message about the same news rather than piling up.
         .header("Topic", webpush::topic(&message.id))
         .header("Authorization", authorization)
         .body(body)
@@ -141,7 +128,6 @@ async fn web_push(
     };
     let status = response.status().as_u16();
     let text = response.bytes().await.unwrap_or_default();
-    // Push services explain a refusal in a line of text; kept short for the log, never shown to readers.
     let why = utf16::take(&collapse_spaces(&String::from_utf8_lossy(&text)), 160).into_owned();
     match status {
         200..=299 => (Outcome::Sent, None),
@@ -157,7 +143,6 @@ async fn web_push(
     }
 }
 
-/// The message as JSON with defaults left out, encrypted for the device.
 fn encrypted(device: &Device, message: &Message) -> Result<Vec<u8>, String> {
     let null = || "Required value was null.".to_owned();
     let p256dh = device.p256dh.as_deref().ok_or_else(null)?;
@@ -175,7 +160,6 @@ fn encrypted(device: &Device, message: &Message) -> Result<Vec<u8>, String> {
     })
 }
 
-/// The relay is told only which device to wake: no title, no book, nothing the reader wrote.
 async fn relay(options: &Options, device: &Device, message: &Message) -> (Outcome, Option<String>) {
     let Some(base) = &options.relay else {
         return (Outcome::Gone, Some("relay is off".into()));

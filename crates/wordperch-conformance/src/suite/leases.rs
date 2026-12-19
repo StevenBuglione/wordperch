@@ -1,11 +1,3 @@
-//! Reporting reading and shared reading (the reading and display routes): a device's writer lease on the reader's reading, its numbered batches
-//! with their dwell, replays and conflicts, and its release; a shared reading the browser starts on its TV, read and
-//! commanded from both sides, handed over and back, and stopped. Each refusal is asked in the order the server checks.
-//!
-//! The waits are fixed and far from the dwell a batch needs either way: a batch sent at once over many words is
-//! always too early, and one over a few words sent after a pause always counts. The TV is paired here and removed at
-//! the end, and every lease and session ends, so the install is left as it was apart from the reading recorded.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -21,7 +13,6 @@ const SECOND: &str = "32222222-2222-4222-8222-222222222222";
 const THIRD: &str = "33333333-3333-4333-8333-333333333333";
 const UNKNOWN_TV: &str = "wordperch-display=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
-/// Long enough for a batch over a few words to count, whatever the server's own timing.
 const PAUSE: std::time::Duration = std::time::Duration::from_millis(700);
 
 pub(super) fn scenarios() -> Vec<Scenario> {
@@ -37,7 +28,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The edition, its first section, the section's text and the TV paired for these scenarios (paired on first use).
 fn setting(cx: &Context<'_>) -> anyhow::Result<(String, String, String, String)> {
     if cx.state.get("lease-tv").is_none() {
         pair_tv(cx, cx.reader(), "lease-tv", "lease-tv-id")?;
@@ -54,7 +44,6 @@ fn setting(cx: &Context<'_>) -> anyhow::Result<(String, String, String, String)>
     Ok((edition, href, text(section.json()?, "text")?, tv))
 }
 
-/// The UTF-16 offset just after the `words`-th word that starts at or after `from`, or the text's end.
 fn after_words(text: &str, from: i64, words: usize) -> i64 {
     let (mut at, mut seen, mut inside) = (0_i64, 0, false);
     for c in text.chars() {
@@ -77,7 +66,6 @@ fn post(cx: &Context<'_>, who: As<'_>, path: &str, body: &Value) -> anyhow::Resu
     cx.client.post(who, path, body)
 }
 
-/// `body` with `key` set to `value`.
 fn with(body: &Value, key: &str, value: Value) -> Value {
     let mut out = body.clone();
     out[key] = value;
@@ -93,11 +81,9 @@ fn writer(cx: &Context<'_>) -> anyhow::Result<()> {
     let lease = post(cx, cx.reader(), &format!("{web}/writer"), &start)?.expect(200)?;
     let epoch = text_of(&lease, "epoch")?;
     let offset = lease.json()?["offset"].as_i64().context("no offset")?;
-    // Sent at once over every word of the section, a batch is far too early to count.
     let far = after_words(&words, offset, 60).min(offset + 2048);
     let early = json!({"epoch": epoch, "sequence": 1, "end": far, "operationId": FIRST});
     refused(&post(cx, cx.reader(), &web, &early)?, 409, "reading_batch_too_early")?;
-    // One lease for the reader: no other device's, and not a second of this one's.
     for (who, path) in [(cx.reader(), &web), (As::Cookie(&tv), &display)] {
         refused(
             &post(cx, who, &format!("{path}/writer"), &start)?,
@@ -113,13 +99,11 @@ fn writer(cx: &Context<'_>) -> anyhow::Result<()> {
         found.json()?
     );
     release(cx, &format!("{web}/writer"), cx.reader(), &epoch)?;
-    // Released, the batch's lease is gone; the TV may take the reader's lease now, from the place as it is.
     let batch = json!({"epoch": epoch, "sequence": 2, "end": offset + 1, "operationId": SECOND});
     refused(&post(cx, cx.reader(), &web, &batch)?, 409, "reading_writer_expired")?;
     tv_writer(cx, &display, &tv, &href, &words)
 }
 
-/// The revision of the reader's place in `edition`, 0 when they have none.
 fn place_revision(cx: &Context<'_>, edition: &str) -> anyhow::Result<i64> {
     let place = cx
         .client
@@ -135,7 +119,6 @@ fn text_of(reply: &Reply, key: &str) -> anyhow::Result<String> {
     text(reply.json()?, key)
 }
 
-/// A lease's start refused in the server's order: the body, its fields, the reader, the book and the place.
 fn start_refusals(cx: &Context<'_>, path: &str, who: As<'_>, start: &Value, edition: &str) -> anyhow::Result<()> {
     body_refusals(cx, who, &Method::POST, path, 2048, "invalid_reading_batch")?;
     for bad in [
@@ -163,7 +146,6 @@ fn start_refusals(cx: &Context<'_>, path: &str, who: As<'_>, start: &Value, edit
     refused(&post(cx, who, path, &ahead)?, 409, "reading_revision_changed")
 }
 
-/// The lease's batches: refused, too early, counted, replayed and conflicting, and another device's.
 fn batches(cx: &Context<'_>, edition: &str, epoch: &str, text: &str, offset: i64, tv: &str) -> anyhow::Result<()> {
     let web = &format!("/api/v2/editions/{edition}/read-ranges");
     let display = &format!("/api/v2/display/editions/{edition}/read-ranges");
@@ -180,7 +162,6 @@ fn batches(cx: &Context<'_>, edition: &str, epoch: &str, text: &str, offset: i64
     refused(&post(cx, As::Nobody, web, &batch)?, 401, "sign_in_required")?;
     let elsewhere = web.replace(edition, MISSING);
     refused(&post(cx, cx.reader(), &elsewhere, &batch)?, 404, "book_not_found")?;
-    // Another epoch, and the right one from another device, aren't this lease's.
     let other = with(&batch, "epoch", json!(MISSING));
     refused(&post(cx, cx.reader(), web, &other)?, 409, "reading_writer_expired")?;
     refused(
@@ -196,7 +177,6 @@ fn batches(cx: &Context<'_>, edition: &str, epoch: &str, text: &str, offset: i64
         "the batch: {}",
         ack.json()?
     );
-    // The same batch again is answered as before; another with its number or its operation is refused.
     let again = post(cx, cx.reader(), web, &counted)?.expect(200)?;
     ensure!(again.json()?["end"] == near, "the replay: {}", again.json()?);
     refused(
@@ -216,7 +196,6 @@ fn batches(cx: &Context<'_>, edition: &str, epoch: &str, text: &str, offset: i64
     )
 }
 
-/// A lease's release refused in the server's order, then released, then released again to no effect.
 fn release(cx: &Context<'_>, path: &str, who: As<'_>, epoch: &str) -> anyhow::Result<()> {
     let at = format!("{path}/{epoch}");
     refused(
@@ -230,14 +209,12 @@ fn release(cx: &Context<'_>, path: &str, who: As<'_>, epoch: &str) -> anyhow::Re
         "invalid_reading_batch",
     )?;
     refused(&cx.client.delete(As::Nobody, &at)?, 401, "sign_in_required")?;
-    // Another device's lease, or one that isn't, goes nowhere.
     cx.client.delete(who, &format!("{path}/{MISSING}"))?.expect(204)?;
     cx.client.delete(who, &at)?.expect(204)?;
     cx.client.delete(who, &at)?.expect(204)?;
     Ok(())
 }
 
-/// The TV's own lease: its cookie first, its place's revision whatever it sends, a batch, and its release.
 fn tv_writer(cx: &Context<'_>, display: &str, tv: &str, href: &str, text: &str) -> anyhow::Result<()> {
     let path = format!("{display}/writer");
     let start = json!({"href": href, "offset": 0, "baseRevision": 99});
@@ -260,7 +237,6 @@ fn tv_writer(cx: &Context<'_>, display: &str, tv: &str, href: &str, text: &str) 
     let offset = lease.json()?["offset"].as_i64().context("no offset")?;
     let near = after_words(text, offset, 3);
     let batch = json!({"epoch": epoch, "sequence": 1, "end": near, "operationId": SECOND});
-    // The reader's own session isn't the TV's.
     refused(
         &post(cx, cx.reader(), display.replace("/display", "").as_str(), &batch)?,
         409,
@@ -316,7 +292,6 @@ fn shared(cx: &Context<'_>) -> anyhow::Result<()> {
     session.ended(&href)
 }
 
-/// Before any session: none to read from either side, its text or a command.
 fn nothing_shared(cx: &Context<'_>, web: &str, tv: &str, href: &str) -> anyhow::Result<()> {
     let display = "/api/v2/display/session";
     cx.client.get(cx.reader(), web)?.expect(204)?;
@@ -345,12 +320,10 @@ fn nothing_shared(cx: &Context<'_>, web: &str, tv: &str, href: &str) -> anyhow::
             "shared_session_missing",
         )?;
     }
-    // Nothing to stop is no failure.
     cx.client.delete(cx.reader(), web)?.expect(204)?;
     Ok(())
 }
 
-/// A session's start refused in the server's order.
 fn shared_start_refusals(cx: &Context<'_>, web: &str, start: &Value, edition: &str) -> anyhow::Result<()> {
     body_refusals(cx, cx.reader(), &Method::POST, web, 2048, "invalid_shared_command")?;
     for bad in [
@@ -382,7 +355,6 @@ fn shared_start_refusals(cx: &Context<'_>, web: &str, start: &Value, edition: &s
     Ok(())
 }
 
-/// The session's text from one side: its section, and no other.
 fn texts(cx: &Context<'_>, who: As<'_>, path: &str, href: &str) -> anyhow::Result<()> {
     let found = cx.client.get(who, &format!("{path}/text?href={href}"))?.expect(200)?;
     ensure!(
@@ -405,7 +377,6 @@ fn texts(cx: &Context<'_>, who: As<'_>, path: &str, href: &str) -> anyhow::Resul
     )
 }
 
-/// Commands refused before the session is read, then by it.
 fn command_refusals(cx: &Context<'_>, web: &str, display: &str, tv: &str, epoch: &str) -> anyhow::Result<()> {
     let play = json!({"epoch": epoch, "revision": 1, "operationId": FIRST, "action": "play"});
     for (who, path) in [
@@ -430,7 +401,6 @@ fn command_refusals(cx: &Context<'_>, web: &str, display: &str, tv: &str, epoch:
             refused(&post(cx, who, &path, &bad)?, 409, "shared_writer_conflict")?;
         }
     }
-    // The TV doesn't write the session yet.
     refused(
         &post(cx, As::Cookie(tv), &format!("{display}/commands"), &play)?,
         409,
@@ -448,7 +418,6 @@ fn command_refusals(cx: &Context<'_>, web: &str, display: &str, tv: &str, epoch:
     )
 }
 
-/// One session as the scenario drives it: its epoch and revision now.
 struct Session<'a, 'b> {
     cx: &'a Context<'b>,
     web: &'a str,
@@ -459,7 +428,6 @@ struct Session<'a, 'b> {
 }
 
 impl Session<'_, '_> {
-    /// A command from the browser (`tv` false) or the TV, numbered by the session; the reply when it was taken.
     fn send(&mut self, tv: bool, operation: &str, action: &str, extra: &Value) -> anyhow::Result<Reply> {
         let (who, path) = if tv {
             (As::Cookie(self.tv), format!("{}/commands", self.display))
@@ -480,10 +448,7 @@ impl Session<'_, '_> {
         Ok(reply)
     }
 
-    /// Playing: a writer lease can't start meanwhile, a heartbeat over many words at once counts nothing, one over a
-    /// few after a pause counts them, and the same heartbeat again is answered as before.
     fn played(&mut self, text: &str) -> anyhow::Result<()> {
-        // Over many words at once, a heartbeat comes far too soon to count them.
         let last = i64::try_from(text.encode_utf16().count())?;
         let (near, far) = (after_words(text, 0, 3), after_words(text, 0, 80).min(last - 1));
         self.send(false, &op(1), "play", &json!({}))?.expect(200)?;
@@ -515,7 +480,6 @@ impl Session<'_, '_> {
             "the heartbeat: {}",
             heartbeat.json()?
         );
-        // The same operation again: answered as before; with another place, refused.
         self.revision = replayed;
         let again = self.send(false, &op(4), "heartbeat", &counted)?.expect(200)?;
         ensure!(
@@ -533,8 +497,6 @@ impl Session<'_, '_> {
         Ok(())
     }
 
-    /// The browser offers the session and the TV takes it; while the TV plays it the browser can neither stop it nor
-    /// start another; the TV offers it back and the browser takes it. An old epoch is refused.
     fn handed_over(&mut self, start: &Value) -> anyhow::Result<()> {
         let offered = self.send(false, &op(6), "offer", &json!({"offset": 4}))?.expect(200)?;
         ensure!(
@@ -597,7 +559,6 @@ impl Session<'_, '_> {
         Ok(())
     }
 
-    /// The browser stops the session; neither side has one after.
     fn ended(&self, href: &str) -> anyhow::Result<()> {
         refused(
             &self
@@ -619,7 +580,6 @@ impl Session<'_, '_> {
     }
 }
 
-/// The `n`-th operation of the shared session.
 fn op(n: u32) -> String {
     format!("4{n:07}-4444-4444-8444-444444444444")
 }

@@ -1,15 +1,7 @@
-//! The messages of the plain-text 500 the API answers when stored state can't be read (#270, M10 decision D5), which
-//! only a damaged or hand-edited database holds. The messages keep the wording of the JDK 17 exceptions and the JSON
-//! decoding errors the API has always sent; the tests below hold recorded messages, and the conformance suite records
-//! whole replies (`suite::thrown`).
-
-/// `NoSuchElementException` for a search that matches nothing, such as an enum's stored name that no entry has.
 pub const NO_MATCH: &str = "Collection contains no element matching the predicate.";
 
-/// `ArithmeticException` from `BigDecimal.longValueExact` on a value a `Long` can't hold.
 pub const OVERFLOW: &str = "Overflow";
 
-/// The token a stored JSON value must start with: a class reads an object, a list an array.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Start {
     Object,
@@ -32,21 +24,16 @@ impl Start {
     }
 }
 
-/// The `JsonDecodingException` message for stored JSON that doesn't decode, where its first token isn't the one the
-/// type expects. Stored text that starts as it should but fails deeper in isn't worded: its message would name the
-/// field and type being read, and `None` is returned.
 pub fn json_start(input: &str, start: Start) -> Option<String> {
     let units: Vec<u16> = input.encode_utf16().collect();
     let first = units.iter().position(|u| !matches!(u, 0x20 | 0x0A | 0x0D | 0x09));
     let Some(at) = first else {
-        // Only whitespace: the lexer's position is gone, so the message has no offset.
         let message = format!("Expected {}, but had 'EOF' instead at path: $", start.describe());
         return Some(with_input(&message, &units, None));
     };
     if units[at] == start.token() {
         return None;
     }
-    // The lexer has consumed the token; at the end of the input it names it EOF.
     let had = if at + 1 == units.len() {
         "EOF".to_owned()
     } else {
@@ -59,8 +46,6 @@ pub fn json_start(input: &str, start: Start) -> Option<String> {
     Some(with_input(&message, &units, Some(at)))
 }
 
-/// What the API answers for stored JSON that doesn't decode: [`json_start`]'s message where it words one, else the
-/// same shape without the reason.
 pub fn unreadable_json(input: &str, start: Start) -> String {
     json_start(input, start).unwrap_or_else(|| {
         let units: Vec<u16> = input.encode_utf16().collect();
@@ -68,13 +53,10 @@ pub fn unreadable_json(input: &str, start: Start) -> String {
     })
 }
 
-/// `JsonDecodingException`'s message: the reason, then the input, shortened around `offset` (`minify`).
 fn with_input(message: &str, units: &[u16], offset: Option<usize>) -> String {
     format!("{message}\nJSON input: {}", minify(units, offset))
 }
 
-/// The input as a decoding message shows it: an input of 200 units or more is cut to 30 units either side of the
-/// offset, or to its last 60 without one, marked `.....` where it was cut.
 fn minify(units: &[u16], offset: Option<usize>) -> String {
     let length = units.len();
     if length < 200 {
@@ -89,13 +71,10 @@ fn minify(units: &[u16], offset: Option<usize>) -> String {
     format!("{prefix}{}{suffix}", crate::utf16::from_units(&units[start..end]))
 }
 
-/// `StringIndexOutOfBoundsException` from `String.substring(begin, end)` on a string of `length` UTF-16 units.
 pub fn substring(begin: i64, end: i64, length: usize) -> String {
     format!("begin {begin}, end {end}, length {length}")
 }
 
-/// `StringIndexOutOfBoundsException` from `String.get(index)` (`charAt`) past the end of `units`. JDK 17 words it by
-/// how the string is stored: Latin-1 when every unit fits a byte, else UTF-16.
 pub fn char_at(index: usize, units: &[u16]) -> String {
     if units.iter().all(|&u| u <= 0xFF) {
         format!("String index out of range: {index}")
@@ -104,9 +83,6 @@ pub fn char_at(index: usize, units: &[u16]) -> String {
     }
 }
 
-/// The length JDK 17's UTF-8 decoder gives the first malformed sequence in `bytes` (`MalformedInputException`'s
-/// `Input length = n`), or `None` when every byte decodes. A sequence cut off by the end of the input is malformed
-/// for all its bytes.
 pub fn malformed_utf8(bytes: &[u8]) -> Option<usize> {
     let mut at = 0;
     while at < bytes.len() {
@@ -123,7 +99,6 @@ const fn continuation(b: u8) -> bool {
     b & 0xC0 == 0x80
 }
 
-/// The length of the sequence `rest` starts with, or the malformed length JDK 17 reports for it (`malformedN`).
 fn sequence(rest: &[u8]) -> Result<usize, usize> {
     let b1 = rest[0];
     let need = match b1 {
@@ -135,7 +110,6 @@ fn sequence(rest: &[u8]) -> Result<usize, usize> {
     };
     let b2 = rest.get(1).copied();
     if rest.len() < need {
-        // Cut off at the end: valid so far is reported whole; a bad second byte is a sequence of one.
         return match b2 {
             Some(b2) if !second_fits(b1, b2) => Err(1),
             Some(_) if need == 4 && rest.len() == 3 && !continuation(rest[2]) => Err(2),
@@ -149,7 +123,6 @@ fn sequence(rest: &[u8]) -> Result<usize, usize> {
     match need {
         2 => Ok(2),
         3 if !continuation(rest[2]) => Err(2),
-        // An encoded surrogate decodes, then is refused whole.
         3 if b1 == 0xED && b2 >= 0xA0 => Err(3),
         3 => Ok(3),
         _ if !continuation(rest[2]) => Err(2),
@@ -158,8 +131,6 @@ fn sequence(rest: &[u8]) -> Result<usize, usize> {
     }
 }
 
-/// Whether `b2` may follow the lead byte `b1`: a continuation byte, and not one that makes an overlong form or a
-/// code point past U+10FFFF.
 const fn second_fits(b1: u8, b2: u8) -> bool {
     continuation(b2) && !(b1 == 0xE0 && b2 < 0xA0) && !(b1 == 0xF0 && b2 < 0x90) && !(b1 == 0xF4 && b2 > 0x8F)
 }

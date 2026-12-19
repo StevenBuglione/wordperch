@@ -1,9 +1,12 @@
 import '../domain/reading_question.dart';
 import '../data/task_feed.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:uuid/uuid.dart';
+
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/conversations.dart';
@@ -63,8 +66,6 @@ class AskController extends ChangeNotifier {
   }
 
   void _merge(List<Json> page) {
-    // An event can beat the response to GET or POST. Keep each id once,
-    // preserving server order for messages with the same timestamp.
     final ids = page.map((v) => v['id']).toSet();
     final extra = messages.where((v) => !ids.contains(v['id'])).toList();
     if (page.length == 1 &&
@@ -106,9 +107,7 @@ class AskController extends ChangeNotifier {
     try {
       final result = await remote.models();
       if (version == _refresh) catalog(result);
-    } catch (_) {
-      // The menu offers an explicit retry. A missing catalog cannot authorize a send.
-    }
+    } catch (_) {}
   }
 
   Json? thread;
@@ -118,7 +117,6 @@ class AskController extends ChangeNotifier {
   bool busy = false;
   bool get responding => thread?['liveTask'] != null;
   bool includeBook = true;
-  // Only change context before creating a thread. Keep its draft and model.
   void selectBook(CatalogBook? next) {
     if (busy || thread != null || origin != null || _closed) return;
     book = next;

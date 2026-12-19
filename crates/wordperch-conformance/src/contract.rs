@@ -1,5 +1,3 @@
-//! The API contract as a judge: which operation a request was for, and whether its reply matches.
-
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
@@ -7,7 +5,6 @@ use std::sync::Mutex;
 use anyhow::Context;
 use serde_json::{Value, json};
 
-/// One operation of the contract, matched by method and path template.
 #[derive(Debug)]
 pub struct Operation {
     pub id: String,
@@ -22,8 +19,6 @@ impl Operation {
             return false;
         }
         let mut parts: Vec<&str> = path.split('/').collect();
-        // A trailing `{path}` is the rest of the path, one or more segments (a plugin's endpoints, a
-        // tailcard `{path...}`), which OpenAPI can't say.
         if self.segments.last().is_some_and(|s| s == "{path}") && parts.len() > self.segments.len() {
             let rest = parts.split_off(self.segments.len() - 1).join("/");
             if rest.split('/').any(str::is_empty) {
@@ -42,16 +37,13 @@ impl Operation {
                 .all(|(t, p)| if t.starts_with('{') { !p.is_empty() } else { t == p })
     }
 
-    /// Literal segments rank above parameters, so `/books/search` wins over `/books/{id}`.
     fn literals(&self) -> usize {
         self.segments.iter().filter(|s| !s.starts_with('{')).count()
     }
 }
 
-/// Compiled response validators by operation and status; `None` where the contract gives no schema.
 type Validators = HashMap<(String, u16), Option<std::sync::Arc<jsonschema::Validator>>>;
 
-/// `contracts/v2/setup.openapi.json`, with a validator per reply compiled on first use.
 #[derive(Debug)]
 pub struct Contract {
     components: Value,
@@ -84,7 +76,6 @@ impl Contract {
         })
     }
 
-    /// The operation a request was for. The path excludes the query.
     pub fn operation(&self, method: &str, path: &str) -> Option<&Operation> {
         self.operations
             .iter()
@@ -92,7 +83,6 @@ impl Contract {
             .max_by_key(|o| o.literals())
     }
 
-    /// What is wrong with a reply, if anything: an undeclared status, or a JSON body its schema rejects.
     pub fn judge(&self, operation: &Operation, status: u16, body: Option<&Value>) -> Vec<String> {
         let declared = operation
             .responses
@@ -133,8 +123,6 @@ impl Contract {
                     None => declared,
                 };
                 let schema = reply.pointer("/content/application~1json/schema")?;
-                // The contract's components sit in the validator's root, so its `#/components/...` references
-                // resolve as they are.
                 let root = json!({"components": self.components, "allOf": [schema]});
                 jsonschema::options()
                     .with_draft(jsonschema::Draft::Draft202012)

@@ -1,7 +1,3 @@
-//! `studyCache`: the drafts a model wrote, kept for the same evidence, edition, reader, model and request (48 at
-//! most, the least recently used going first). No account's text is in a key. Only a run on a model fills it: a
-//! request answered from the passages alone leaves it as it is.
-
 use std::collections::VecDeque;
 use std::sync::{Mutex, PoisonError};
 
@@ -17,12 +13,10 @@ struct Cached {
     draft: StudyDraft,
 }
 
-/// The process's study drafts.
 #[derive(Debug, Default)]
 pub struct Cache(Mutex<VecDeque<Cached>>);
 
 impl Cache {
-    /// The draft kept under `key`, now the most recently used.
     pub fn get(&self, key: &str) -> Option<StudyDraft> {
         let mut entries = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let at = entries.iter().position(|c| c.key == key)?;
@@ -32,7 +26,6 @@ impl Cache {
         Some(draft)
     }
 
-    /// Keeps `draft` under `key` for `reader`'s `book`.
     pub fn put(&self, key: &str, reader: &str, book: &str, draft: StudyDraft) {
         let mut entries = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         entries.retain(|c| c.key != key);
@@ -47,7 +40,6 @@ impl Cache {
         }
     }
 
-    /// Drops `reader`'s drafts, for `book` or all of them.
     pub fn forget(&self, reader: &str, book: Option<&str>) {
         self.0
             .lock()

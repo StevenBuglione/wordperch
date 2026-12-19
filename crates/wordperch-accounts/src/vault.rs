@@ -1,6 +1,3 @@
-//! The credential vault's SQL (linking and peeking at secrets) around the primitives in `wordperch_crypto::vault`:
-//! each reader's data key, wrapped by the installation key, seals their secrets.
-
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tink::Aead;
 use wordperch_crypto::vault::{self, DataKey};
@@ -11,18 +8,15 @@ use crate::{Error, Result};
 
 const MAX_SECRET: usize = 8192;
 
-/// A slot a reader keeps one secret in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Slot {
     pub kind: &'static str,
     pub provider: &'static str,
     pub method: &'static str,
     pub title: &'static str,
-    /// Whether a reader may paste this secret through Settings; otherwise only the provider's own sign-in writes it.
     pub reader_linked: bool,
 }
 
-/// The reader's Kavita account: its API key.
 pub const KAVITA: Slot = Slot {
     kind: "library",
     provider: "kavita",
@@ -30,7 +24,6 @@ pub const KAVITA: Slot = Slot {
     title: "Kavita account",
     reader_linked: true,
 };
-/// A reader's own OpenRouter API key.
 pub const OPENROUTER: Slot = Slot {
     kind: "intelligence",
     provider: "openrouter",
@@ -38,7 +31,6 @@ pub const OPENROUTER: Slot = Slot {
     title: "OpenRouter API key",
     reader_linked: true,
 };
-/// A reader's own API key for the `openai` provider.
 pub const OPENAI: Slot = Slot {
     kind: "intelligence",
     provider: "openai",
@@ -46,7 +38,6 @@ pub const OPENAI: Slot = Slot {
     title: "OpenAI API key",
     reader_linked: true,
 };
-/// The tokens Codex's own device sign-in left: only that sign-in writes them.
 pub const CODEX: Slot = Slot {
     kind: "intelligence",
     provider: "codex",
@@ -55,14 +46,10 @@ pub const CODEX: Slot = Slot {
     reader_linked: false,
 };
 
-/// The fixed slots, in the order Settings lists them.
 pub const SLOTS: [Slot; 4] = [KAVITA, OPENROUTER, OPENAI, CODEX];
 
-/// What starts the provider of another library's slot.
 const MEMBER: &str = "member-";
 
-/// The title of a slot by its kind and provider (`VaultSlot.of(...)?.title`): a fixed slot's, "Library account" for
-/// another library's, or `None`.
 pub fn title(kind: &str, provider: &str) -> Option<&'static str> {
     if let Some(slot) = fixed(kind, provider) {
         return Some(slot.title);
@@ -71,7 +58,6 @@ pub fn title(kind: &str, provider: &str) -> Option<&'static str> {
     (kind == "library" && member.is_some_and(|n| (1..=16).contains(&n))).then_some("Library account")
 }
 
-/// One of the fixed slots by kind and provider.
 pub fn fixed(kind: &str, provider: &str) -> Option<Slot> {
     SLOTS.into_iter().find(|s| s.kind == kind && s.provider == provider)
 }
@@ -87,7 +73,6 @@ fn existing_key(db: &Connection, aead: &Aead, principal: &str) -> Result<Option<
     Ok(wrapped.and_then(|w| vault::unwrap_data_key(aead, principal, &w).ok()))
 }
 
-/// The usable secret in `slot`; with `refused`, also one the provider refused or that expired.
 pub fn peek(
     db: &Connection,
     aead: &Aead,
@@ -114,8 +99,6 @@ pub fn peek(
         .map(|plain| Zeroizing::new(String::from_utf8_lossy(&plain).into_owned())))
 }
 
-/// A secret and its label as `link` checks them, before the installation key is needed: an API key trimmed, 1 to
-/// 8192 characters without control characters; a label trimmed, empty as none, at most 60 characters.
 pub fn checked<'a>(slot: Slot, secret: &'a str, label: Option<&'a str>) -> Result<(&'a str, Option<&'a str>)> {
     let value = if slot.method == "api_key" {
         utf16::trim(secret)
@@ -133,7 +116,6 @@ pub fn checked<'a>(slot: Slot, secret: &'a str, label: Option<&'a str>) -> Resul
     Ok((value, name))
 }
 
-/// Links `secret` in `slot` without a label, or replaces the one there under the same handle. Returns the handle.
 pub fn link(tx: &Transaction<'_>, aead: &Aead, principal: &str, slot: Slot, secret: &str, now: i64) -> Result<String> {
     link_labelled(tx, aead, principal, slot, secret, None, now)
 }
@@ -151,7 +133,6 @@ fn data_key(tx: &Transaction<'_>, aead: &Aead, principal: &str, now: i64) -> Res
     Ok(key)
 }
 
-/// Links a secret: sealed in `slot` with `label`, a new handle or the one there, and the audit row.
 pub fn link_labelled(
     tx: &Transaction<'_>,
     aead: &Aead,
@@ -164,7 +145,6 @@ pub fn link_labelled(
     link_as(tx, aead, principal, (slot, secret, label), "reader", now)
 }
 
-/// [`link`] audited as the server's, for the keys the server moves into the vault itself.
 pub fn link_by_server(
     tx: &Transaction<'_>,
     aead: &Aead,
@@ -176,9 +156,6 @@ pub fn link_by_server(
     link_as(tx, aead, principal, (slot, secret, None), "server", now)
 }
 
-/// Compare-and-swap (#170, #175): replaces `principal`'s secret in `slot` with `secret` only
-/// while it is still exactly `expected` and usable, in the caller's transaction, audited as the server's. Returns
-/// whether it did. A sign-in, a removal or a refusal recorded since `expected` was read wins.
 pub fn replace_if(
     tx: &Transaction<'_>,
     aead: &Aead,
@@ -235,7 +212,6 @@ fn link_as(
     Ok(handle)
 }
 
-/// The handle in `slot` for `principal`, whatever its state.
 fn handle_of(db: &Connection, principal: &str, slot: Slot) -> Result<Option<String>> {
     Ok(db
         .query_row(
@@ -264,7 +240,6 @@ fn audit(
     Ok(())
 }
 
-/// What anyone but the host sees of a credential (`CredentialStatus`): that it exists and its state, never its value.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
@@ -281,7 +256,6 @@ pub struct Status {
     pub last_used_at: Option<i64>,
 }
 
-/// The reader's credentials by kind and provider; one past its expiry is `expired`.
 pub fn statuses(db: &Connection, principal: &str, now: i64) -> Result<Vec<Status>> {
     let mut statement = db.prepare(
         "SELECT handle,kind,provider,method,label,state,expires_at,created_at,updated_at,last_used_at
@@ -313,7 +287,6 @@ pub fn statuses(db: &Connection, principal: &str, now: i64) -> Result<Vec<Status
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// The kind and provider of the reader's `handle`, or `None` when it isn't theirs.
 pub fn slot_of(db: &Connection, principal: &str, handle: &str) -> Result<Option<(String, String)>> {
     Ok(db
         .query_row(
@@ -324,7 +297,6 @@ pub fn slot_of(db: &Connection, principal: &str, handle: &str) -> Result<Option<
         .optional()?)
 }
 
-/// Removes one of the reader's own credentials; a handle that isn't theirs is not found.
 pub fn remove(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> Result<()> {
     let removed: Option<(String, String)> = tx
         .query_row(
@@ -337,7 +309,6 @@ pub fn remove(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> 
     audit(tx, principal, handle, &kind, &provider, "removed", "reader", now)
 }
 
-/// Marks a credential the provider refused (`needsRelink`), so Settings asks the reader to link it again.
 pub fn needs_relink(tx: &Transaction<'_>, principal: &str, slot: Slot, now: i64) -> Result<()> {
     let handle: Option<String> = tx
         .query_row(
@@ -362,10 +333,8 @@ pub fn needs_relink(tx: &Transaction<'_>, principal: &str, slot: Slot, now: i64)
     }
 }
 
-/// How finely the time of last use is kept, in seconds.
 const USE_RESOLUTION: i64 = 300;
 
-/// The usable secret in `slot` as `use` reads it, and whether its time of last use is stale enough to write.
 pub fn opened(
     db: &Connection,
     aead: &Aead,
@@ -386,7 +355,6 @@ pub fn opened(
     Ok(secret.map(|s| (s, last_used.is_none_or(|at| now - at >= USE_RESOLUTION))))
 }
 
-/// Records that the secret in `slot` was used now.
 pub fn mark_used(tx: &Transaction<'_>, principal: &str, slot: Slot, now: i64) -> Result<()> {
     tx.execute(
         "UPDATE reader_credential SET last_used_at=? WHERE principal_id=? AND kind=? AND provider=?",
@@ -439,7 +407,6 @@ mod tests {
             .collect::<rusqlite::Result<_>>()
             .unwrap();
         assert_eq!(actors, ["linked:reader", "replaced:server"]);
-        // A refusal recorded since wins: the slot no longer holds a usable secret.
         needs_relink(&tx, "ann", CODEX, 13).unwrap();
         assert!(!replace_if(&tx, &aead, "ann", CODEX, "second", "third", 14).unwrap());
     }

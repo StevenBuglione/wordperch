@@ -1,10 +1,9 @@
 import 'package:collection/collection.dart';
+
 import '../data/api.dart';
 import 'reading_models.dart';
 import 'study_page.dart';
 
-/// A server preparation is a proposal. Only the matching source or local
-/// route may run without the separate comparison approval flow.
 class StudyPlan {
   StudyPlan(Json data)
     : operation = data['operationId'] as String,

@@ -1,5 +1,3 @@
-//! A book kept away from remote models, the reader's receipts and their "Check again", and spending consents.
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -20,12 +18,10 @@ use crate::api::support::{cookie, error};
 
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
-/// One read of a provider's record (`ReaderProviders.RECONCILE_MILLIS`).
 const RECONCILE: Duration = Duration::from_secs(15);
 
 type Answer = (Private, Result<Response, Stop>);
 
-/// The reader the device expects (`X-WordPerch-Reader`), checked against who is signed in.
 fn expected(parts: &Parts) -> Option<Vec<u8>> {
     parts.headers.get("X-WordPerch-Reader").map(|v| v.as_bytes().to_vec())
 }
@@ -37,7 +33,6 @@ fn same_reader(expected: Option<&[u8]>, reader: &str) -> wordperch_accounts::Res
     }
 }
 
-/// `PUT /me/books/{id}/intelligence`.
 pub(super) async fn book_privacy(api: &Arc<Api>, call: &mut Call, book: String) -> Answer {
     (Private::Before, change_privacy(api, call, book).await)
 }
@@ -63,7 +58,6 @@ async fn change_privacy(api: &Arc<Api>, call: &mut Call, book: String) -> Result
     Ok(ok(&privacy))
 }
 
-/// `GET /me/intelligence/usage`.
 pub(super) async fn usage(api: &Arc<Api>, parts: &Parts) -> Answer {
     let answer = async {
         let token = early(token(api, parts, false).await)?;
@@ -78,7 +72,6 @@ pub(super) async fn usage(api: &Arc<Api>, parts: &Parts) -> Answer {
     (Private::Before, answer.await)
 }
 
-/// `GET /me/intelligence/usage/{id}`: an unknown request the provider named is looked up in its own record first.
 pub(super) async fn receipt(api: &Arc<Api>, parts: &Parts, id: String) -> Answer {
     (Private::Before, check_receipt(api, parts, id).await)
 }
@@ -115,9 +108,6 @@ async fn check_receipt(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Resp
     Ok(ok(&receipt))
 }
 
-/// The model of the readers' OpenRouter route (S19), read from the settings: the environment's, else the owner's free
-/// model while readers' OpenCode is on. `None` when there is no such route, including one that can't be built: the
-/// change that names one fails (see `admin::change`).
 async fn route_model(api: &Arc<Api>) -> Result<Option<String>, Stop> {
     if let Some(model) = &api.config.ai.providers.openrouter {
         return Ok(Some(model.clone()));
@@ -134,10 +124,6 @@ async fn route_model(api: &Arc<Api>) -> Result<Option<String>, Stop> {
     Ok(settings::route_model_allowed(&model).then_some(model))
 }
 
-/// `ReaderProviders.usage`: OpenRouter's record of a request it ran for `reader`, read with their own key and without
-/// sending anything; `None` when it has none, keeps none or can't be asked now (or OpenRouter's address is refused, so
-/// it has no route). Only OpenRouter keeps such records. A cost that doesn't fit a signed 64-bit integer fails with the
-/// bare 500 and the overflow's message.
 async fn lookup(api: &Arc<Api>, reader: &str, provider: &str, reference: &str) -> Result<Option<Reported>, Stop> {
     if provider != "openrouter" {
         return Ok(None);
@@ -155,8 +141,6 @@ async fn lookup(api: &Arc<Api>, reader: &str, provider: &str, reference: &str) -
     }
 }
 
-/// `OpenRouterProvider.usage`: the reader's key from their vault (marked used), then `generation?id=`. A key
-/// OpenRouter refuses is marked for linking again.
 async fn ask_openrouter(
     api: &Arc<Api>,
     base: &str,
@@ -217,7 +201,6 @@ async fn ask_openrouter(
     }
 }
 
-/// `PUT /me/intelligence/usage/{id}`: the reader says whether an unknown request was charged.
 pub(super) async fn resolve(api: &Arc<Api>, call: &mut Call, id: String) -> Answer {
     let answer = async {
         if !trusted(api, &call.parts) {
@@ -237,7 +220,6 @@ pub(super) async fn resolve(api: &Arc<Api>, call: &mut Call, id: String) -> Answ
     (Private::Before, answer.await)
 }
 
-/// `AiConsentRoutes.reader()`: a reader's session only. A TV is told to consent on another device.
 async fn consent_reader(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     if cookie(&parts.headers, READER_COOKIE).is_none() {
         let tv = cookie(&parts.headers, DISPLAY_COOKIE).is_some();
@@ -255,7 +237,6 @@ async fn consent_reader(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     Ok(grant.id)
 }
 
-/// `GET`, `PUT` and `DELETE /me/ai/{provider}/consent`. Every refusal comes before the reply is private.
 pub(super) async fn consent(api: &Arc<Api>, call: &mut Call, provider: String) -> Answer {
     let answer = async {
         let method = call.parts.method.clone();

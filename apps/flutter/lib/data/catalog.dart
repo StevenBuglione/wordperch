@@ -1,5 +1,7 @@
 import 'lending.dart';
+
 import 'dart:typed_data';
+
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
@@ -66,7 +68,6 @@ class CatalogBook {
       status = book['status'] as String? ?? 'unread',
       percent = book['progressPercent'] as int? ?? 0;
 
-  /// A book on the library shelf, in search results or in a series or author.
   CatalogBook.shelf(wire.ShelfBook book)
     : id = book.id,
       title = book.title,
@@ -86,7 +87,6 @@ class CatalogBook {
       status = book.status?.wire ?? 'unread',
       percent = book.progressPercent ?? 0;
 
-  /// A book on Home or in a book's details, with the reader's place in it.
   CatalogBook.home(wire.HomeBook book)
     : id = book.id,
       title = book.title,

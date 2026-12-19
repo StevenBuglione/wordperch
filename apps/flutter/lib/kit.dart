@@ -3,8 +3,11 @@ export 'ui/access_scope.dart';
 import 'ui/wp_glyph.dart';
 import 'ui/cover_light.dart';
 import 'catalog/typeset_jacket.dart';
+
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+
 import 'books.dart';
 import 'presets.dart';
 
@@ -73,8 +76,6 @@ BoxDecoration pane({double radius = 100, Color fill = glass, Color? line}) =>
 Widget between(List<Widget> children) =>
     Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: children);
 
-// The frozen review uses a shaded surface on compact displays and
-// the dark fallback of wpGlass on split layouts.
 BoxDecoration controlSurface(bool split) => split
     ? pane(fill: const Color(0xdb0a0a0b), line: const Color(0x14ffffff))
     : BoxDecoration(
@@ -138,7 +139,6 @@ class _PressState extends State<Press> {
           if (tv && mounted) setState(() => focus = v);
           _focused = v;
           if (v) {
-            // TV autofocus can arrive before the incoming route has a size.
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted || !_focused) return;
               final target = context.findRenderObject();
@@ -156,8 +156,6 @@ class _PressState extends State<Press> {
         },
         onShowHoverHighlight: (v) => setState(() => over = v),
         actions: {
-          // Flutter web maps Enter to ButtonActivateIntent and Space to
-          // ActivateIntent. Both should act on the focused control once.
           ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: _activate),
           ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
             onInvoke: _activate,
@@ -467,7 +465,6 @@ class Jacket extends StatelessWidget {
   }
 }
 
-// Blur a small rendering of the selected jacket. Never blur the editor or a screen capture.
 class Light extends StatelessWidget {
   const Light(this.id, {super.key, this.audio = false, this.dim = 0});
   final int id;

@@ -1,5 +1,3 @@
-//! The few operations on large non-negative integers that `FloatingDecimal`'s slow path needs.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -9,7 +7,6 @@
 
 use std::cmp::Ordering;
 
-/// A non-negative integer, little-endian 32-bit limbs, no leading zero limbs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Big(Vec<u32>);
 
@@ -20,7 +17,6 @@ impl Big {
         Self(limbs)
     }
 
-    /// `value × 5^p5 × 2^p2`.
     pub(crate) fn mul_pow52(value: u64, p5: u32, p2: u32) -> Self {
         let mut big = Self::from_u64(value);
         for _ in 0..p5 {
@@ -82,7 +78,6 @@ impl Big {
         Self(out)
     }
 
-    /// `self - other`, which must not be negative.
     fn sub_assign(&mut self, other: &Self) {
         let mut borrow = 0i64;
         for i in 0..self.0.len() {
@@ -98,8 +93,6 @@ impl Big {
         trim(&mut self.0);
     }
 
-    /// One step of long division by a divisor no more than ten times smaller: returns the quotient digit and
-    /// leaves ten times the remainder, as `FDBigInteger.quoRemIteration` does.
     pub(crate) fn quo_rem_by_10(&mut self, divisor: &Self) -> u32 {
         let mut q = 0;
         while Ord::cmp(&*self, divisor) != Ordering::Less {

@@ -1,12 +1,3 @@
-//! Silent wake-ups to iPhones and iPads through Apple's push service (APNs), for `wordperch relay` (M10, #270).
-//!
-//! The relay signs with the owner's own push key (a `.p8` from their Apple developer account). A wake-up carries
-//! nothing but "check now": no title, no book.
-//!
-//! APNs takes only HTTP/2, so the client speaks nothing else: hyper's HTTP/2 client, over TLS offering only `h2`, on
-//! one connection kept open between wake-ups. reqwest isn't used: its `http2` feature
-//! would turn on hyper-util's, and with it HTTP/2 on the front door's own listener, which the server doesn't offer.
-
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -19,27 +10,19 @@ use ring::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair};
 use wordperch_crypto::webpush::b64;
 use wordperch_domain::utf16;
 
-/// Apple's production service.
 pub const PRODUCTION: &str = "https://api.push.apple.com/";
-/// Apple's service for development builds (`WORDPERCH_RELAY_APNS_SANDBOX=true`).
 pub const SANDBOX: &str = "https://api.sandbox.push.apple.com/";
-/// The app's bundle ID when none is set: APNs calls it the topic.
 pub const TOPIC: &str = "com.wordperch.app";
-/// A provider token is made again after 40 minutes: APNs wants one at most every 20 and refuses one older than 60.
 const TOKEN_SECONDS: i64 = 40 * 60;
-/// A wake-up APNs couldn't deliver at once is dropped after a day.
 const EXPIRES_SECONDS: i64 = 86_400;
 
-/// What came of a wake-up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     Sent,
-    /// The device token ended: the server forgets the device.
     Gone,
     Retry,
 }
 
-/// The owner's key and app, and a client for APNs.
 pub struct Apns {
     key: EcdsaKeyPair,
     key_id: String,
@@ -48,7 +31,6 @@ pub struct Apns {
     base: String,
     link: Link,
     now: Arc<dyn Fn() -> i64 + Send + Sync>,
-    /// The provider token and when it was made.
     token: Mutex<Option<(String, i64)>>,
 }
 
@@ -64,8 +46,6 @@ impl std::fmt::Debug for Apns {
 }
 
 impl Apns {
-    /// A client for the service at `base`: `https://<host>/`, or `http://<host>:<port>/` for a stand-in, which is
-    /// then reached without TLS. Ten seconds to connect, fifteen for a wake-up, no proxy.
     pub fn new(key: EcdsaKeyPair, key_id: &str, team_id: &str, topic: &str, base: &str) -> Result<Self, String> {
         let link = Link::new(base)?;
         Ok(Self {
@@ -84,15 +64,12 @@ impl Apns {
         })
     }
 
-    /// The same client with another clock (seconds since the epoch), for tests.
     #[must_use]
     pub fn with_clock(mut self, now: impl Fn() -> i64 + Send + Sync + 'static) -> Self {
         self.now = Arc::new(now);
         self
     }
 
-    /// The ES256 provider token (`providerToken`): `{"alg":"ES256","kid":…}` and `{"iss":…,"iat":…}`, in that
-    /// member order, kept for 40 minutes.
     pub fn provider_token(&self) -> Result<String, String> {
         let mut cached = self.token.lock().unwrap_or_else(PoisonError::into_inner);
         let now = (self.now)();
@@ -113,8 +90,6 @@ impl Apns {
         Ok(token)
     }
 
-    /// Wakes `device` (a hex APNs token) with a silent background push. Whatever fails before APNs answers is
-    /// [`Outcome::Retry`] for the relay's route.
     pub async fn wake(&self, device: &str, collapse: &str) -> Outcome {
         if !device_token(device) {
             return Outcome::Retry;
@@ -141,16 +116,13 @@ impl Apns {
     }
 }
 
-/// One HTTP/2 connection to APNs, made when first needed and again once it closes.
 struct Link {
     host: String,
     port: u16,
-    /// TLS settings offering only `h2`; `None` for a stand-in reached over plain HTTP/2.
     tls: Option<Arc<rustls::ClientConfig>>,
     sender: tokio::sync::Mutex<Option<SendRequest<Full<Bytes>>>>,
 }
 
-/// Ten seconds to connect, and fifteen for each wake-up.
 const CONNECT: Duration = Duration::from_secs(10);
 const REQUEST: Duration = Duration::from_secs(15);
 
@@ -179,7 +151,6 @@ impl Link {
         })
     }
 
-    /// Sends `request` and reads the whole reply: its status and body. `None` when anything fails first.
     async fn send(&self, request: hyper::Request<Full<Bytes>>) -> Option<(u16, String)> {
         let mut sender = self.sender().await?;
         let exchange = async {
@@ -192,7 +163,6 @@ impl Link {
         tokio::time::timeout(REQUEST, exchange).await.ok().flatten()
     }
 
-    /// The open connection, or a new one.
     async fn sender(&self) -> Option<SendRequest<Full<Bytes>>> {
         let mut held = self.sender.lock().await;
         if let Some(sender) = held.as_ref().filter(|s| !s.is_closed()) {
@@ -219,7 +189,6 @@ impl Link {
     }
 }
 
-/// HTTP/2 over `io`, its connection driven on a task of its own until it closes.
 async fn handshake<I>(io: I) -> Option<SendRequest<Full<Bytes>>>
 where
     I: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
@@ -232,7 +201,6 @@ where
     Some(sender)
 }
 
-/// `200` is sent; `410`, or a reason saying the token is bad or for another app, means the device is gone.
 fn outcome(status: u16, body: &str) -> Outcome {
     let reason = serde_json::from_str::<serde_json::Value>(body)
         .ok()
@@ -244,14 +212,10 @@ fn outcome(status: u16, body: &str) -> Outcome {
     }
 }
 
-/// `[0-9a-f]{64,200}`: the form of an APNs device token the relay accepts.
 pub fn device_token(text: &str) -> bool {
     (64..=200).contains(&text.len()) && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Reads an Apple `.p8` key: PEM armour around PKCS#8. The errors are the texts the relay's start-up prints. *ring*
-/// needs the public key inside the document, as Apple's files have it; a key without it, or on another curve, is
-/// refused with "invalid key format".
 pub fn read_key(file: &Path) -> Result<EcdsaKeyPair, String> {
     let bytes = std::fs::read(file).map_err(|e| read_error(file, &e))?;
     let text = std::str::from_utf8(&bytes).map_err(|e| {
@@ -267,7 +231,6 @@ pub fn read_key(file: &Path) -> Result<EcdsaKeyPair, String> {
         .map_err(|_| "java.security.InvalidKeyException: invalid key format".to_owned())
 }
 
-/// The messages for a file that can't be read: the path for a missing or forbidden file, the system's text else.
 fn read_error(file: &Path, error: &std::io::Error) -> String {
     match error.kind() {
         std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied => java_path(file),
@@ -275,7 +238,6 @@ fn read_error(file: &Path, error: &std::io::Error) -> String {
     }
 }
 
-/// The system's text for an error, without Rust's ` (os error N)`.
 pub fn system_text(error: &std::io::Error) -> String {
     let text = error.to_string();
     match text.rfind(" (os error ") {
@@ -284,7 +246,6 @@ pub fn system_text(error: &std::io::Error) -> String {
     }
 }
 
-/// `Path.of(text).toString()`: repeated slashes made one and a trailing slash dropped.
 fn java_path(file: &Path) -> String {
     let text = file.to_string_lossy();
     let mut out = String::with_capacity(text.len());
@@ -299,8 +260,6 @@ fn java_path(file: &Path) -> String {
     out
 }
 
-/// `Base64.getDecoder().decode(String)`, with its exceptions' messages: the text as ISO-8859-1 octets (`?` for a
-/// character outside it), the standard alphabet, padding optional but checked where present.
 fn java_base64(text: &str) -> Result<Vec<u8>, String> {
     let src: Vec<u8> = text
         .chars()
@@ -361,7 +320,6 @@ fn sextet(byte: u8) -> Option<u32> {
     Some(u32::from(value))
 }
 
-/// `Integer.toString(byte, 16)` of a signed Java byte.
 fn java_hex(byte: u8) -> String {
     if byte < 0x80 {
         format!("{byte:x}")
@@ -391,7 +349,6 @@ mod tests {
         (apns, key.public)
     }
 
-    /// A wake-up over HTTP/2 to a stand-in APNs.
     #[tokio::test]
     async fn a_wake_up_is_silent_signed_and_carries_no_news() {
         let apple = Apple::start().unwrap();
@@ -413,7 +370,6 @@ mod tests {
         assert_eq!(wake.header("apns-expiration"), Some("87400"));
         assert_eq!(wake.body, r#"{"aps":{"content-available":1}}"#);
 
-        // The provider token verifies with the owner's key and names their key and team.
         let jwt = wake.header("authorization").unwrap().strip_prefix("bearer ").unwrap();
         let parts: Vec<&str> = jwt.split('.').collect();
         let decode = |part: &str| String::from_utf8(wordperch_crypto::webpush::unb64(part).unwrap()).unwrap();
@@ -424,7 +380,6 @@ mod tests {
         UnparsedPublicKey::new(&ECDSA_P256_SHA256_FIXED, &public)
             .verify(signed.as_bytes(), &signature)
             .unwrap();
-        // The same token is used for a while, then made again.
         assert_eq!(apns.provider_token().unwrap(), jwt);
         clock.fetch_add(41 * 60, Ordering::SeqCst);
         assert_ne!(apns.provider_token().unwrap(), jwt);
@@ -440,7 +395,6 @@ mod tests {
             apple.reply(status, body);
             assert_eq!(apns.wake(&device, "x").await, outcome, "{status} {body}");
         }
-        // A token of another form never reaches APNs.
         assert_eq!(apns.wake("AB", "x").await, Outcome::Retry);
         assert_eq!(apple.seen().len(), 7);
     }
@@ -469,7 +423,6 @@ mod tests {
         assert!(!device_token(&"AB".repeat(32)) && !device_token(&"é".repeat(64)));
     }
 
-    /// The messages `Base64.getDecoder().decode` throws, recorded from JDK 17.
     #[test]
     fn keys_decode_as_the_jdk_decodes_them() {
         for (text, decoded) in [
@@ -521,7 +474,6 @@ mod tests {
         let missing = folder.join("none").join("AuthKey.p8");
         assert_eq!(read_key(&missing).unwrap_err(), missing.display().to_string());
         assert_eq!(java_path(Path::new("/a//b/")), "/a/b");
-        // Apple's layout, with CRLF line ends, reads.
         let apple = key().unwrap().pem.replace('\n', "\r\n");
         let file = folder.join("AuthKey.p8");
         std::fs::write(&file, apple).unwrap();

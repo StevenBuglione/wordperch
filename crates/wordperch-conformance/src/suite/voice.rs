@@ -1,7 +1,3 @@
-//! Talk (#268, M8 slice 8): whether a reader may talk, and the voice socket's refusals. No comparison lists Codex (it needs the agent runtime), so no reader has a voice:
-//! every session is refused before its first frame, and nothing runs. The whole session is the integration tests'
-//! (`wordperch-intelligence/tests/voice.rs`), on the fake engine.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -37,7 +33,6 @@ fn availability(cx: &Context<'_>) -> anyhow::Result<()> {
         reply.body
     );
     signed_out(cx, &Method::GET, AVAILABILITY, None)?;
-    // A paired TV has no reader's cookie, so it never may.
     let tv = tv(cx)?;
     cx.client.get(As::Cookie(&tv), AVAILABILITY)?.expect(401)?;
     cx.client
@@ -53,7 +48,6 @@ fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
     cx.state.get("voice-tv").context("no TV paired")
 }
 
-/// The frames a session got, and that it was refused with `code`: its reason, then a close with the code.
 fn denied(reply: &crate::client::Reply, code: &str, reason: &str) -> anyhow::Result<()> {
     let frames = &reply.json()?["frames"];
     ensure!(
@@ -77,14 +71,12 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     let open = [Frame::Text(
         r#"{"type":"open","bookId":"b1","href":"c1.xhtml","offset":0}"#.into(),
     )];
-    // A page on another site, or none, is closed before anything is read.
     let foreign = cx
         .client
         .websocket(cx.reader(), LIVE, Some("https://elsewhere.example"), &[], 4, 10)?;
     closed(&foreign, 1008, "untrusted_origin")?;
     let bare = cx.client.websocket(cx.reader(), LIVE, Some(""), &open, 4, 10)?;
     closed(&bare, 1008, "untrusted_origin")?;
-    // Signed out, forged, a TV's or a reader without a voice: told why, whatever they send.
     let forged = format!("wordperch-reader={}", "A".repeat(43));
     let tv = tv(cx)?;
     for (n, who) in [As::Nobody, As::Cookie(&forged), As::Cookie(&tv), cx.reader()]
@@ -94,7 +86,6 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         let reply = cx.client.websocket(who, LIVE, None, &open, 4, 10)?;
         denied(&reply, "sign_in_required", SIGNED_OUT).with_context(|| format!("session {n}"))?;
     }
-    // An API key can't open the live socket.
     cx.client
         .websocket(As::Bearer(&format!("wpk_{}", "A".repeat(43))), LIVE, None, &[], 4, 10)?
         .expect(401)?;

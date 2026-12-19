@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+
 import '../catalog/typeset_jacket.dart';
 
 String coverAsset(int id, bool audio) {
@@ -14,9 +15,6 @@ String coverAsset(int id, bool audio) {
   return 'assets/$name.jpg';
 }
 
-/// A compositor repaint boundary alone still runs full-screen filters with
-/// software CanvasKit. Rasterize only the small jacket at its logical size.
-/// The caret, scrolling and selection can then repaint over one static bitmap.
 class CoverLight extends StatefulWidget {
   const CoverLight(this.id, this.audio, this.size, this.dim, {super.key})
     : image = null;

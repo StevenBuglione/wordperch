@@ -1,16 +1,3 @@
-//! Number and time rules WordPerch's formats are written in, as the Java platform (JDK 17) specifies them, so the
-//! server always writes the same text.
-//!
-//! - [`double_to_string`] is `Double.toString`, the form a `Double` takes in WordPerch's JSON, with JDK 17's
-//!   digits ([`float`]), and [`float::float_to_string`] is `Float.toString`.
-//! - [`zone_of`] is `ZoneId.of`, with regions such as `Europe/Paris` from the system's time-zone database, [`zone`]
-//!   the zone a reader's statistics follow, and [`system_offset`] the offset of `ZoneId.systemDefault()`.
-//! - [`civil`] and [`epoch_day`] convert epoch days as `LocalDate` does.
-//! - [`string_hash`] and [`hash_set_order`] are `String.hashCode` and the order a `HashSet` of strings iterates in.
-//! - [`name_uuid`] is `UUID.nameUUIDFromBytes`: an MD5 name-based (version 3) UUID.
-//! - [`number`] reads numbers as `Double.parseDouble` and `Character.digit` do, and [`utf8`] decodes bytes as
-//!   the JDK does when it replaces or reports what isn't UTF-8.
-
 mod bignum;
 pub mod float;
 pub mod number;
@@ -19,12 +6,10 @@ mod zone;
 
 pub use zone::{Refusal, Zone, offset, system_offset, zone, zone_of};
 
-/// Java's `Double.toString` as JDK 17 writes it. See [`float`].
 pub fn double_to_string(value: f64) -> String {
     float::double_to_string(value)
 }
 
-/// `ZoneOffset.getId()`: `Z`, `+01:00`, or `-05:30:15` with seconds.
 pub fn offset_id(total: i32) -> String {
     if total == 0 {
         return "Z".into();
@@ -39,12 +24,10 @@ pub fn offset_id(total: i32) -> String {
     id
 }
 
-/// The epoch day of an instant in epoch seconds at a fixed offset (`Instant.atZone(zone).toLocalDate()`).
 pub fn day_of(seconds: i64, offset: i32) -> i64 {
     (seconds + i64::from(offset)).div_euclid(86_400)
 }
 
-/// `LocalDate.ofEpochDay(day)` as year, month (1 to 12) and day of the month.
 pub fn civil(day: i64) -> (i64, u32, u32) {
     let z = day + 719_468;
     let era = z.div_euclid(146_097);
@@ -58,7 +41,6 @@ pub fn civil(day: i64) -> (i64, u32, u32) {
     (y, u32::try_from(m).unwrap_or(1), u32::try_from(d).unwrap_or(1))
 }
 
-/// `LocalDate.of(year, month, day).toEpochDay()`.
 pub fn epoch_day(year: i64, month: u32, day: u32) -> i64 {
     let y = if month <= 2 { year - 1 } else { year };
     let era = y.div_euclid(400);
@@ -69,21 +51,15 @@ pub fn epoch_day(year: i64, month: u32, day: u32) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// `DayOfWeek.getValue()`: Monday is 1 and Sunday 7.
 pub fn day_of_week(day: i64) -> i64 {
     (day + 3).rem_euclid(7) + 1
 }
 
-/// `String.hashCode`: over UTF-16 code units, `31 * h + c` with wrapping.
 pub fn string_hash(text: &str) -> i32 {
     text.encode_utf16()
         .fold(0_i32, |h, unit| h.wrapping_mul(31).wrapping_add(i32::from(unit)))
 }
 
-/// The strings of a `HashSet<String>` filled in this order, as it iterates: by bucket, and within a bucket in the
-/// order they were added. A set holding more than three quarters of its buckets has doubled them, starting from 16.
-/// (A bucket of eight or more is a tree in Java and may iterate otherwise; strings this hashes never get there in
-/// practice.)
 pub fn hash_set_order<I: IntoIterator<Item = String>>(items: I) -> Vec<String> {
     let mut unique: Vec<String> = Vec::new();
     for item in items {
@@ -97,7 +73,6 @@ pub fn hash_set_order<I: IntoIterator<Item = String>>(items: I) -> Vec<String> {
     }
     let bucket = |text: &str| {
         let h = string_hash(text).cast_unsigned();
-        // `HashMap.hash`: the high half folded into the low one.
         usize::try_from(h ^ (h >> 16)).unwrap_or_default() & (buckets - 1)
     };
     let mut ordered: Vec<(usize, usize, String)> = unique
@@ -109,7 +84,6 @@ pub fn hash_set_order<I: IntoIterator<Item = String>>(items: I) -> Vec<String> {
     ordered.into_iter().map(|(_, _, text)| text).collect()
 }
 
-/// Bytes as lower-case hexadecimal.
 fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     bytes.iter().fold(String::new(), |mut out, b| {
@@ -118,7 +92,6 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// `UUID.nameUUIDFromBytes(bytes).toString()`.
 pub fn name_uuid(bytes: &[u8]) -> String {
     let mut digest = md5(bytes);
     digest[6] = (digest[6] & 0x0f) | 0x30;
@@ -203,7 +176,6 @@ const MD5_K: [u32; 64] = [
     0xeb86_d391,
 ];
 
-/// MD5 (RFC 1321), which `nameUUIDFromBytes` uses; only for that, never for security.
 #[allow(clippy::many_single_char_names, reason = "the names RFC 1321 gives them")]
 fn md5(bytes: &[u8]) -> [u8; 16] {
     let mut message = bytes.to_vec();
@@ -250,7 +222,6 @@ fn md5(bytes: &[u8]) -> [u8; 16] {
     out
 }
 
-/// `LocalDate.toString()` for an epoch day: `2026-12-17`, a year past 9999 with a `+`.
 pub fn local_date(day: i64) -> String {
     let (year, month, date) = civil(day);
     let year = if year > 9999 {
@@ -263,13 +234,10 @@ pub fn local_date(day: i64) -> String {
     format!("{year}-{month:02}-{date:02}")
 }
 
-/// `Instant.ofEpochSecond(seconds).toString()`: `2026-12-17T09:05:00Z`, seconds always written.
 pub fn instant(seconds: i64) -> String {
     instant_at(seconds, 0)
 }
 
-/// `Instant.now().toString()` for `time`, as JDK 17 writes it on Linux: its clock keeps the nanoseconds the system
-/// clock gives, so the fraction is usually nine digits, trimmed as [`instant_at`] trims it.
 pub fn instant_of(time: std::time::SystemTime) -> String {
     match time.duration_since(std::time::UNIX_EPOCH) {
         Ok(after) => instant_at(i64::try_from(after.as_secs()).unwrap_or(i64::MAX), after.subsec_nanos()),
@@ -284,8 +252,6 @@ pub fn instant_of(time: std::time::SystemTime) -> String {
     }
 }
 
-/// `Instant.ofEpochSecond(seconds, nanos).toString()`: the fraction, if any, in groups of three digits
-/// (`.120Z`, `.123456Z`, `.123456789Z`).
 pub fn instant_at(seconds: i64, nanos: u32) -> String {
     let day = seconds.div_euclid(86_400);
     let time = seconds.rem_euclid(86_400);
@@ -320,7 +286,6 @@ mod tests {
     fn the_clock_is_written_with_every_nanosecond_java_keeps() {
         use std::time::{Duration, UNIX_EPOCH};
         let at = |seconds, nanos| instant_of(UNIX_EPOCH + Duration::new(seconds, nanos));
-        // `capturedAt` as a backup's manifest records it: nine digits, never cut to microseconds.
         assert_eq!(at(1_797_606_070, 360_767_686), "2026-12-18T15:01:10.360767686Z");
         assert_eq!(at(1_797_606_070, 360_767_000), "2026-12-18T15:01:10.360767Z");
         assert_eq!(at(1_797_606_070, 360_000_000), "2026-12-18T15:01:10.360Z");
@@ -337,7 +302,6 @@ mod tests {
     fn names_and_hashes_match_the_java_spec() {
         assert_eq!(name_uuid(b""), "d41d8cd9-8f00-3204-a980-0998ecf8427e");
         assert_eq!(hex(&md5(b"abc")), "900150983cd24fb0d6963f7d28e17f72");
-        // Two blocks: the padding spills past the first.
         assert_eq!(
             hex(&md5(
                 b"12345678901234567890123456789012345678901234567890123456789012345678901234567890"
@@ -346,7 +310,6 @@ mod tests {
         );
         assert_eq!(string_hash("hello"), 99_162_322);
         assert_eq!(string_hash("polygenelubricants"), i32::MIN);
-        // Buckets by the low bits of the hash: "zz" (3904) is in bucket 0, "a" (97) in bucket 1.
         let order = hash_set_order(["b", "a", "c", "zz", "a"].map(String::from));
         assert_eq!(order, ["zz", "a", "b", "c"]);
     }

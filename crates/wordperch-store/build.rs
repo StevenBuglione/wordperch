@@ -1,10 +1,3 @@
-//! Embeds the server's migrations, kept byte for byte so their checksums and the rows `flyway_schema_history` holds
-//! for them never change (#270, M10).
-//!
-//! It writes `$OUT_DIR/migrations.rs`, a table of every `V<version>__<description>.sql` file in `migrations/` with its
-//! parsed version, the description the schema history records and whether its `.sql.conf` turns the transaction off.
-//! The SQL itself is embedded with `include_str!`, so a changed file rebuilds the crate. A name the schema-history
-//! format reads differently, or that this crate does not support, fails the build instead of being skipped.
 #![allow(
     clippy::print_stdout,
     reason = "Cargo reads build script directives from standard output"
@@ -16,7 +9,6 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
-/// The migrations, from this crate's directory.
 const MIGRATIONS: &str = "migrations";
 
 struct File {
@@ -85,8 +77,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Reads a versioned SQL migration's name as the schema-history format defines it: prefix `V`, the version
-/// (`_` stands for `.`), separator `__`, the description (`_` stands for a space), suffix `.sql`.
 fn parse(path: &Path, name: &str) -> Result<File, Box<dyn Error>> {
     let stem = name
         .strip_prefix('V')
@@ -115,13 +105,11 @@ fn parse(path: &Path, name: &str) -> Result<File, Box<dyn Error>> {
     })
 }
 
-/// A version without trailing zero parts, so `1.0` and `1` are the same version, as the schema history compares them.
 fn trimmed(version: &[u64]) -> Vec<u64> {
     let end = version.iter().rposition(|part| *part != 0).map_or(0, |at| at + 1);
     version[..end].to_vec()
 }
 
-/// Reads a `.sql.conf`. Only `executeInTransaction` is supported; any other setting fails the build.
 fn transactional(path: &Path) -> Result<bool, Box<dyn Error>> {
     let mut transactional = true;
     for line in fs::read_to_string(path)?.lines() {

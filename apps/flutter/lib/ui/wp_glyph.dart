@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'wp_symbol.dart';
 
-/// Keep the control's accessible label and directional behavior. Only replace
-/// glyphs that have a matching WordPerch vector.
 class WpGlyph extends Icon {
   const WpGlyph(
     super.icon, {

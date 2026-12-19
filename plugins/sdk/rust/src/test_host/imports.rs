@@ -1,12 +1,7 @@
-//! The imports, answered by the running [`TestHost`](super::TestHost) with the server's rules. The functions have the
-//! signatures of the generated bindings, so `crate::imports` calls either one.
-
 use super::{Logged, State, current};
 use crate::manifest;
 use crate::text::{length, take};
 
-/// The server traps when a plugin calls an import the owner didn't grant, which stops the plugin's call; the test
-/// host panics with the server's text.
 fn granted(state: &State, permission: &str, import: &str) {
     if !state.manifest().asks(permission) {
         panic!("{import}: The owner has not granted '{permission}'. The server traps here, which stops the call.");
@@ -48,7 +43,6 @@ pub(crate) mod storage {
         (1..=200).contains(&length(key))
     }
 
-    /// A key the server could never store finds nothing.
     pub(crate) fn get_in(state: &mut State, key: &str) -> Option<String> {
         granted(state, manifest::STORAGE, "storage");
         valid_key(key).then(|| state.storage.get(key).cloned()).flatten()
@@ -98,8 +92,6 @@ pub(crate) mod storage {
     }
 }
 
-/// The caller's rows: `reader/<reader id or owner>/<key>`, the whole key within storage's limits. Keys come back
-/// without that prefix. The plugin's own calls (schedules, lookups) have no reader.
 pub(crate) mod reader_storage {
     use super::storage::{delete_in, get_in, keys_in, put_in, valid_key};
     use super::*;

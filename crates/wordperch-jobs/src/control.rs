@@ -1,13 +1,7 @@
-//! The owner's controls and the queue's upkeep.
-//!
-//! A control is a change to the row only. A run that is paused or cancelled finds its token gone at its next
-//! [`crate::report`] and stops there; the process that runs it needs no message.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::kinds::Registered;
 
-/// What the owner can ask of a job.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Pause,
@@ -18,7 +12,6 @@ pub enum Action {
 }
 
 impl Action {
-    /// The action a route's `{action}` names, or `None` (`job_action_unknown`).
     pub fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "pause" => Self::Pause,
@@ -31,16 +24,12 @@ impl Action {
     }
 }
 
-/// What a control did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Controlled {
-    /// Done; `stop` when it ended a running run, which stops at its next report.
     Done { stop: bool },
-    /// Not possible in the job's state (`job_action_unavailable`), or no such job.
     Unavailable,
 }
 
-/// Pauses, resumes, cancels or moves job `id`. `db` should be a transaction.
 pub fn control(
     db: &Connection,
     id: &str,
@@ -75,7 +64,6 @@ pub fn control(
         (Action::Resume, "paused" | "failed") => {
             let resumed = set("UPDATE server_job SET state='queued', failure=NULL, finished_at=NULL,
                      attempts=CASE WHEN state='failed' THEN 0 ELSE attempts END WHERE id=?");
-            // A newer job on the same work is already waiting (the one open job per subject).
             if resumed.is_err() {
                 return Ok(Controlled::Unavailable);
             }
@@ -92,7 +80,6 @@ pub fn control(
     Ok(Controlled::Done { stop })
 }
 
-/// Swaps job `id` with its neighbour among the waiting jobs; false when it is already first or last.
 fn move_job(db: &Connection, id: &str, up: bool) -> rusqlite::Result<bool> {
     let waiting: Vec<(String, i64)> = db
         .prepare(
@@ -108,7 +95,6 @@ fn move_job(db: &Connection, id: &str, up: bool) -> rusqlite::Result<bool> {
         return Ok(false);
     };
     let mine = &waiting[at];
-    // Equal positions can't be swapped apart; give the pair the two smallest distinct values in their order.
     let (first, second) = if mine.1 != other.1 {
         (mine.1, other.1)
     } else if up {
@@ -122,7 +108,6 @@ fn move_job(db: &Connection, id: &str, up: bool) -> rusqlite::Result<bool> {
     Ok(true)
 }
 
-/// Finished jobs are kept a week, failures a month. Returns how many went.
 pub fn prune(db: &Connection, now: i64) -> rusqlite::Result<usize> {
     db.execute(
         "DELETE FROM server_job WHERE (state IN ('done','cancelled') AND finished_at < ?) OR (state='failed' AND finished_at < ?)",

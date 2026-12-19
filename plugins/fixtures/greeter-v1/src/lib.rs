@@ -1,11 +1,3 @@
-//! A test plugin (#269), version 1 of `fixture.greeter`, with fixed behaviour, so the conformance suite can install it
-//! on the server and expect the same answers every time.
-//!
-//! Version 1 greets in English and counts its calls in storage: `GET hello/{name}` answers
-//! `{"greeting":"Hello, <name>","version":1,"calls":<n>}`, `GET slow` answers `"finished by version 1"` after a
-//! wait, the `greeting` view on Home is a section "Greeter" saying "Hello from version 1", and the `tick` schedule
-//! counts its runs in `ticks` every second.
-
 use serde_json::json;
 use wordperch_plugin::{
     Access, Contributions, Plugin, Request, Response, Router, ViewAction, ViewNode, ViewRequest, ViewSlot, clock,
@@ -27,9 +19,6 @@ impl Greeter {
                 })))
             })
             .get("slow", Access::Reader, |_, _| {
-                // It waits about 1.5 s. A component can't sleep: the only sleep is the test-only `testing`
-                // import, which a production server refuses, and this fixture must install on one for the comparison.
-                // So it waits on the server's clock until it has moved two seconds on, one to two seconds.
                 let until = clock::now_seconds() + 2;
                 while clock::now_seconds() < until {}
                 Ok(Response::ok("finished by version 1"))
@@ -37,7 +26,6 @@ impl Greeter {
     }
 }
 
-/// Adds one to the number stored under `key` and returns it, as a whole number.
 fn count(key: &str) -> Result<i64, String> {
     let next = match storage::get(key) {
         Some(stored) => stored.parse::<i32>().map_err(|e| format!("{e}"))? + 1,
@@ -63,7 +51,6 @@ impl Plugin for Greeter {
         Ok((view == "greeting").then(|| ViewNode::section("Greeter", vec![ViewNode::text("Hello from version 1")])))
     }
 
-    /// The default: the view as it is now.
     fn act(&self, view: &str, action: ViewAction) -> Result<Option<ViewNode>, String> {
         self.render(view, action.request)
     }

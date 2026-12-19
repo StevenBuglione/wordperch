@@ -1,8 +1,3 @@
-//! A reader's phone and their paired TV: the word the phone puts on the TV, its numbered moves with their receipts, a
-//! shared reading taking the TV, the TV's reports of what it shows, and the phone's requests as its remote. Each refusal is asked in the order the server checks.
-//!
-//! The TV is the one [`super::stored`] paired; the last scenario removes it.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -44,7 +39,6 @@ fn put(cx: &Context<'_>, who: As<'_>, path: &str, body: &Value) -> anyhow::Resul
     cx.client.put(who, path, body)
 }
 
-/// `body` with `key` set to `value`.
 fn with(body: &Value, key: &str, value: Value) -> Value {
     let mut out = body.clone();
     out[key] = value;
@@ -108,7 +102,6 @@ fn word(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The phone's moves of the word, each refusal in the server's order, then a move, its replay and its conflicts.
 fn moves(cx: &Context<'_>, path: &str, elsewhere: &str, device: &str, epoch: &str, href: &str) -> anyhow::Result<()> {
     body_refusals(cx, cx.reader(), &Method::PUT, path, 2048, "invalid_display_request")?;
     let step = json!({"deviceId": device, "epoch": epoch, "revision": 1, "operationId": FIRST_MOVE,
@@ -131,7 +124,6 @@ fn moves(cx: &Context<'_>, path: &str, elsewhere: &str, device: &str, epoch: &st
         "the move: {}",
         moved.json()?
     );
-    // The same move again is answered as it was; the same operation with another place is refused.
     let again = put(cx, cx.reader(), path, &step)?.expect(200)?;
     ensure!(again.json()?["revision"] == 2, "the replay: {}", again.json()?);
     let reused = with(&step, "offset", json!(5));
@@ -148,7 +140,6 @@ fn shared(cx: &Context<'_>) -> anyhow::Result<()> {
     let session = format!("/api/v2/editions/{edition}/shared-reading");
     let start = json!({"deviceId": device, "href": href, "offset": 0, "wpm": 250});
     cx.client.post(cx.reader(), &session, &start)?.expect(200)?;
-    // Starting a shared reading takes the TV: the word is gone and can't come back while it lasts.
     cx.client.get(As::Cookie(&tv), "/api/v2/display/reading")?.expect(204)?;
     let share = format!("/api/v2/editions/{edition}/display");
     let good = json!({"deviceId": device, "href": href, "offset": 0});
@@ -165,7 +156,6 @@ fn remote(cx: &Context<'_>) -> anyhow::Result<()> {
     let (edition, href) = cx.chapter()?;
     let requests = format!("/api/v2/devices/{device}/commands");
     let book = format!("open:{}", cx.book);
-    // A TV that hasn't reported yet is off: nothing can be sent to it.
     refused(
         &cx.client.post(cx.reader(), &requests, &json!({"action": book}))?,
         409,
@@ -197,7 +187,6 @@ fn remote(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let taken = put(cx, As::Cookie(&tv), now, &with(&shown, "playing", json!(true)))?.expect(200)?;
     ensure!(actions(&taken)? == ["pause", "next"], "in order: {}", taken.json()?);
-    // Each request is taken once.
     let none = put(cx, As::Cookie(&tv), now, &shown)?.expect(200)?;
     ensure!(actions(&none)?.is_empty(), "taken twice: {}", none.json()?);
     let seen = cx
@@ -225,7 +214,6 @@ fn actions(reply: &Reply) -> anyhow::Result<Vec<&str>> {
         .collect()
 }
 
-/// The TV's reports, each refusal in the server's order, then it reports Home.
 fn reports(cx: &Context<'_>, tv: &str, edition: &str, href: &str) -> anyhow::Result<()> {
     let now = "/api/v2/display/now";
     body_refusals(cx, As::Cookie(tv), &Method::PUT, now, 2048, "invalid_display_request")?;
@@ -238,7 +226,6 @@ fn reports(cx: &Context<'_>, tv: &str, edition: &str, href: &str) -> anyhow::Res
         refused(&put(cx, who, now, &home)?, 401, "sign_in_required")?;
     }
     let reading = json!({"mode": "focus", "bookId": cx.book, "editionId": edition, "href": href, "offset": 0});
-    // The book a report names is checked before the report itself.
     let unknown = json!({"mode": "skim", "bookId": MISSING});
     refused(&put(cx, As::Cookie(tv), now, &unknown)?, 404, "book_not_found")?;
     for bad in [
@@ -261,7 +248,6 @@ fn reports(cx: &Context<'_>, tv: &str, edition: &str, href: &str) -> anyhow::Res
     Ok(())
 }
 
-/// The phone's requests to a TV on Home, each refusal in the server's order.
 fn asks(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
     body_refusals(cx, cx.reader(), &Method::POST, path, 2048, "invalid_display_request")?;
     let pause = json!({"action": "pause"});
@@ -287,6 +273,5 @@ fn asks(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
     }
     let elsewhere = json!({"action": format!("open:{MISSING}")});
     refused(&cx.client.post(cx.reader(), path, &elsewhere)?, 404, "book_not_found")?;
-    // On Home there is nothing to pause.
     refused(&cx.client.post(cx.reader(), path, &pause)?, 409, "display_not_reading")
 }

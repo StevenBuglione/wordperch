@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/access.dart';
@@ -12,6 +13,7 @@ import 'package:wordperch_playground/reader/study/narration.dart';
 import 'package:wordperch_playground/reader/study/note_tabs.dart';
 import 'package:wordperch_playground/reader/study/surface.dart';
 import 'package:wordperch_playground/speech/speaker.dart';
+
 import 'reader_study_test.dart'
     show fixture, reply, body, route, routeName, source, excerpt;
 import 'library_test.dart' show click;
@@ -114,32 +116,29 @@ class _Speech implements Speaker {
 }
 
 void main() {
-  test(
-    'narration is local, explicitly started, and ignores late completion after interrupt',
-    () async {
-      final speech = _Speech();
-      final audio = StudyNarration(
-        ['A book. A key.', 'Next.'],
-        0,
-        engine: () => speech,
-      );
-      expect(speech.said, isEmpty);
-      final playing = audio.toggle();
-      expect(speech.said, ['A book.']);
-      expect(audio.word, (start: 2, end: 4));
-      audio.pause();
-      expect(speech.disposed, isTrue);
-      expect(audio.paused, isTrue);
-      speech.completion.complete(true);
-      await playing;
-      expect(audio.cursor, 0);
-      expect(audio.playing, isFalse);
-      expect(speech.said, ['A book.']);
-      audio.move(1);
-      expect(audio.paused, isFalse);
-      audio.dispose();
-    },
-  );
+  test('narration is local, explicitly started, and ignores late completion after interrupt', () async {
+    final speech = _Speech();
+    final audio = StudyNarration(
+      ['A book. A key.', 'Next.'],
+      0,
+      engine: () => speech,
+    );
+    expect(speech.said, isEmpty);
+    final playing = audio.toggle();
+    expect(speech.said, ['A book.']);
+    expect(audio.word, (start: 2, end: 4));
+    audio.pause();
+    expect(speech.disposed, isTrue);
+    expect(audio.paused, isTrue);
+    speech.completion.complete(true);
+    await playing;
+    expect(audio.cursor, 0);
+    expect(audio.playing, isFalse);
+    expect(speech.said, ['A book.']);
+    audio.move(1);
+    expect(audio.paused, isFalse);
+    audio.dispose();
+  });
   test(
     'practice uses the entry front, a different quote, or the longest word',
     () {

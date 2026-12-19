@@ -1,14 +1,9 @@
-//! The last runs of each agent program, for the owner (#175): what a run was for, when it
-//! started, how long it took and how it ended. Kept in memory only, newest first, 20 per program. Never a reader, a
-//! passage, a sign-in or anything a program printed.
-
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use crate::supervisor::Clock;
 
-/// One run as the owner sees it. `seconds` is `None` while it runs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentRun {
     pub kind: String,
@@ -18,7 +13,6 @@ pub struct AgentRun {
     pub reason: Option<String>,
 }
 
-/// What became of a sign-in a run refreshed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CredentialsOutcome {
     Refreshed,
@@ -36,7 +30,6 @@ struct Entry {
     reason: Option<String>,
 }
 
-/// A run that is still going; [`AgentRuns::finish`] ends it.
 #[derive(Debug, Clone)]
 pub struct RunHandle(Arc<Mutex<Entry>>);
 
@@ -61,7 +54,6 @@ impl Default for AgentRuns {
 fn whole_seconds(from: SystemTime, to: SystemTime) -> i64 {
     match to.duration_since(from) {
         Ok(d) => i64::try_from(d.as_secs()).unwrap_or(i64::MAX),
-        // A negative span floors to the whole second below.
         Err(e) => {
             let d = e.duration();
             let whole = i64::try_from(d.as_secs()).unwrap_or(i64::MAX);
@@ -79,7 +71,6 @@ impl AgentRuns {
         }
     }
 
-    /// The newest first.
     pub fn last(&self, program: &str) -> Vec<AgentRun> {
         let runs = self.runs.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         runs.get(program)
@@ -98,13 +89,11 @@ impl AgentRuns {
             .collect()
     }
 
-    /// A run that never started, and why.
     pub fn refused(&self, program: &str, kind: &str, reason: &str) {
         let run = self.add(program, kind, None);
         self.finish(&run, "refused", Some(reason));
     }
 
-    /// What became of a refreshed sign-in: only the outcome and when, never the file.
     pub fn credentials(&self, program: &str, outcome: CredentialsOutcome, reason: Option<&str>) {
         let run = self.add(program, "credentials", None);
         match outcome {
@@ -117,18 +106,15 @@ impl AgentRuns {
         }
     }
 
-    /// A run that has ended with `outcome` (`completed`, `stopped`, `failed`), from `started` to now.
     pub fn ended(&self, program: &str, kind: &str, started: SystemTime, outcome: &str, reason: Option<&str>) {
         let run = self.add(program, kind, Some(started));
         self.finish(&run, outcome, reason);
     }
 
-    /// A run starting now; finish it with [`AgentRuns::exited`] or [`AgentRuns::finish`].
     pub fn started(&self, program: &str, kind: &str) -> RunHandle {
         self.add(program, kind, None)
     }
 
-    /// Ends a run from its exit code: 0 completed, killed (137, 143 or unknown) stopped, anything else failed.
     pub fn exited(&self, run: &RunHandle, code: Option<i64>) {
         match code {
             Some(0) => self.finish(run, "completed", None),

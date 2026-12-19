@@ -8,8 +8,6 @@ class AutomationSummary {
   final List<Json> targets, entries;
 }
 
-/// Use the server's offered targets for this reader. In particular, a plugin
-/// may offer several hooks with different event sets.
 class ReaderAutomations {
   const ReaderAutomations(this.api);
   final Api api;

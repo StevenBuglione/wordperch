@@ -1,8 +1,3 @@
-//! A complete stand-in provider: the starting point for a real one, and what the kit checks
-//! itself with. It answers Explain, Ask, X-Ray, Word and study sets from the passage's first sentence, keeps each
-//! reader's sign-in in memory and accepts one code. It declares its branding and two models, one of which runs only
-//! some tasks; declared with [`ModelSource::Account`], it lists them only for a reader who is signed in.
-
 #![allow(clippy::expect_used, reason = "a poisoned lock is a failed test")]
 
 use std::collections::BTreeSet;
@@ -22,12 +17,9 @@ pub const GOOD_CODE: &str = "fake-code-123";
 pub const REFUSED_CODE: &str = "fake-code-456";
 pub const PASSAGE: &str = "Mara left the old iron key with Jory beside the river. Then she walked home.";
 pub const MODEL: &str = "fake-1";
-/// The host the fake says it reached, which [`declaration`] declares.
 pub const HOST: &str = "provider.example";
-/// Where a local fake says it ran: the address a household model is configured with.
 pub const LOCAL_HOST: &str = "127.0.0.1";
 
-/// Its models: the default, and a smaller one that only explains and defines words.
 pub fn models() -> Vec<ModelInfo> {
     vec![
         ModelInfo::new(MODEL, "Fake one"),
@@ -38,7 +30,6 @@ pub fn models() -> Vec<ModelInfo> {
     ]
 }
 
-/// `FakeProvider.DECLARATION`.
 pub fn declaration() -> Declaration {
     Declaration {
         id: "fake".into(),
@@ -80,7 +71,6 @@ struct Readers {
     revoked: BTreeSet<String>,
 }
 
-/// The stand-in provider, steered by its public methods.
 #[derive(Debug)]
 pub struct FakeProvider {
     declaration: Declaration,
@@ -89,9 +79,7 @@ pub struct FakeProvider {
     stall: AtomicBool,
     unground: AtomicBool,
     interrupt: AtomicBool,
-    /// While set, the "model" can't write the declared formats, so every task is refused before it is sent.
     pub limited: AtomicBool,
-    /// Every task request that reached the "model", by reader.
     ran: Mutex<Vec<String>>,
 }
 
@@ -119,27 +107,22 @@ impl FakeProvider {
         self.stall.store(true, Ordering::SeqCst);
     }
 
-    /// Whether the stalled task has reached the provider and is being held.
     pub fn stalled(&self) -> bool {
         !self.stall.load(Ordering::SeqCst)
     }
 
-    /// The next answer quotes text that isn't in the passage.
     pub fn unground_next_answer(&self) {
         self.unground.store(true, Ordering::SeqCst);
     }
 
-    /// The next request is taken and then lost before its answer, so its outcome is unknown.
     pub fn interrupt_next_answer(&self) {
         self.interrupt.store(true, Ordering::SeqCst);
     }
 
-    /// Withdraws `reader`'s sign-in at the "provider": the next task finds it gone.
     pub fn revoke(&self, reader: &str) {
         self.readers.lock().expect("readers").revoked.insert(reader.into());
     }
 
-    /// The readers whose tasks reached the "model", in order.
     pub fn ran(&self) -> Vec<String> {
         self.ran.lock().expect("ran").clone()
     }
@@ -148,7 +131,6 @@ impl FakeProvider {
         self.declaration.account.per_reader()
     }
 
-    /// Everything that can be refused, refused before the "model" sees the request.
     fn admit(&self, request: &TaskRequest) -> Result<ModelInfo, Failure> {
         if self.declaration.task(&request.task).is_none() {
             return Err(Failure::new(Problem::Unsupported));
@@ -273,7 +255,6 @@ impl FakeProvider {
     }
 }
 
-/// One reader's sign-in at the fake: one code, used once.
 struct FakeSignIn {
     reader: String,
     code: String,
@@ -317,7 +298,6 @@ impl SignIn for FakeSignIn {
     }
 }
 
-/// A [`FakeProvider`] shared with its sign-ins.
 #[derive(Debug, Clone)]
 pub struct Fake(std::sync::Arc<FakeProvider>);
 

@@ -7,8 +7,6 @@ import 'progress.dart';
 
 typedef NoteStart = ({String href, int offset, String quote, int? chapter});
 
-/// Notebook.NewEntry uses the paragraph at the last checkpoint. Only the
-/// verified block is loaded, so keep the section offset separate from it.
 ({int start, String quote})? paragraphAt(String text, int offset) {
   final breaks = RegExp(r'\n\s*\n');
   int start = 0;

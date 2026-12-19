@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+
 import '../domain/note_facts.dart';
 import '../domain/proposal/validation.dart';
 import 'api.dart';
@@ -6,8 +7,6 @@ import 'notebook.dart';
 import 'notes.dart';
 import 'offline/notes.dart' show retryNote;
 
-/// One reader session. Proposal operations deliberately stay out of the
-/// background queue. Only the reader can retry an interrupted change.
 class NoteChanges {
   NoteChanges(this.notes);
   final Annotations notes;
@@ -17,9 +16,9 @@ class NoteChanges {
 
   Future<Annotation?> current(String book, String id) async {
     checkReader();
-    final data = (await notes.remote(
-      book,
-    )).where((v) => v['id'] == id && v['bookId'] == book).firstOrNull;
+    final data = (await notes.remote(book))
+        .where((v) => v['id'] == id && v['bookId'] == book)
+        .firstOrNull;
     return data == null ? null : Annotation.fromJson(data);
   }
 
@@ -128,7 +127,6 @@ class ChangeRun {
             conflict = now;
             return;
           }
-          // A prior attempt reached the server and lost its reply.
           changed = now;
         }
         done.add((before: revision, saved: changed));

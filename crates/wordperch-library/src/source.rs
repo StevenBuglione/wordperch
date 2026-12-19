@@ -1,10 +1,3 @@
-//! The first library's source: connecting it and replacing it with another Kavita (the storage half of configuring,
-//! reviewing a replacement and replacing).
-//!
-//! A replacement is reviewed first: the owner's session, the new address and its installation are kept for ten
-//! minutes. Activating it makes a new connection one generation on, signs out everyone signed in through the old one
-//! and makes its readers inactive.
-
 use std::fmt::Write as _;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
@@ -14,27 +7,19 @@ use wordperch_accounts::{Error, Result, identity, owner};
 use wordperch_crypto::tokens::{verifier, verifier_matches};
 use wordperch_domain::utf16;
 
-/// How long a reviewed replacement may be activated, in seconds.
 const REVIEW_SECONDS: i64 = 600;
 
-/// The library readers sign in to (`LibrarySource`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Source {
     pub id: String,
     pub generation: i64,
-    /// The base URL as stored: `URI.toASCIIString()` of the checked address.
     pub origin: String,
     pub install_id: Option<String>,
 }
 
-/// A Kavita address as it is stored: the trimmed address without trailing `/`, which `java.net.URI` finds a server host
-/// in, with no user information, query or fragment, a port up to 65535, a path `normalize()` leaves alone and no `%` in
-/// it, over HTTPS (or HTTP with `allow_http`). `None` for any other address.
 #[must_use]
 pub fn origin(value: &str, allow_http: bool) -> Option<String> {
     let candidate = utf16::trim(value).trim_end_matches('/');
-    // A query, even an empty one, is refused; so is `%`: in the path by name, and in the authority because Java then
-    // reads it as a registry name, with no host.
     if candidate.contains(['?', '%']) {
         return None;
     }
@@ -48,7 +33,6 @@ pub fn origin(value: &str, allow_http: bool) -> Option<String> {
     if !(uri.scheme == "https" || (allow_http && uri.scheme == "http")) {
         return None;
     }
-    // `normalize()` drops `.` and `..` segments and repeated slashes, and the address must come out unchanged.
     if uri
         .rest
         .split('/')
@@ -60,7 +44,6 @@ pub fn origin(value: &str, allow_http: bool) -> Option<String> {
     Some(to_ascii(candidate))
 }
 
-/// `URI.toASCIIString()`: text with a character beyond ASCII is put in NFC and its UTF-8 bytes escaped.
 fn to_ascii(text: &str) -> String {
     if text.is_ascii() {
         return text.to_owned();
@@ -76,7 +59,6 @@ fn to_ascii(text: &str) -> String {
     out
 }
 
-/// The first library, if one is connected (`activeSource`).
 pub fn active(db: &Connection) -> rusqlite::Result<Option<Source>> {
     db.query_row(
         "SELECT c.id,c.generation,c.base_url,c.kavita_install_id
@@ -85,7 +67,6 @@ pub fn active(db: &Connection) -> rusqlite::Result<Option<Source>> {
         |r| {
             Ok(Source {
                 id: r.get(0)?,
-                // `getInt` reads NULL as 0.
                 generation: r.get::<_, Option<i64>>(1)?.unwrap_or(0),
                 origin: r.get(2)?,
                 install_id: r.get(3)?,
@@ -95,7 +76,6 @@ pub fn active(db: &Connection) -> rusqlite::Result<Option<Source>> {
     .optional()
 }
 
-/// `installSource`: a new connection, made the first library.
 fn install(db: &Connection, generation: i64, origin: &str, install_id: Option<&str>) -> Result<Source> {
     let source = Source {
         id: wordperch_accounts::uuid()?,
@@ -114,11 +94,6 @@ fn install(db: &Connection, generation: i64, origin: &str, install_id: Option<&s
     Ok(source)
 }
 
-/// The transaction of `LibrarySetup.load` at start: the first library, or `origin` (`WORDPERCH_KAVITA_URL`, checked)
-/// made the first library when there is none yet.
-///
-/// # Errors
-/// The database refused the read or the write.
 pub fn active_or_install(tx: &Transaction<'_>, origin: &str) -> Result<Source> {
     match active(tx)? {
         Some(source) => Ok(source),
@@ -126,8 +101,6 @@ pub fn active_or_install(tx: &Transaction<'_>, origin: &str) -> Result<Source> {
     }
 }
 
-/// The transaction of `LibrarySetup.configure`: `existing` is the first library's connection read before Kavita was
-/// asked. With none, `origin` becomes the first library; else its installation is recorded once known.
 pub fn connect(tx: &Transaction<'_>, existing: Option<&str>, origin: &str, install_id: Option<&str>) -> Result<()> {
     let current = active(tx)?;
     if current.as_ref().map(|c| c.id.as_str()) != existing {
@@ -150,7 +123,6 @@ pub fn connect(tx: &Transaction<'_>, existing: Option<&str>, origin: &str, insta
     Ok(())
 }
 
-/// What the old source keeps when it is replaced (`SourceArchiveCounts`).
 #[derive(Debug, Serialize)]
 pub struct ArchiveCounts {
     pub readers: i64,
@@ -175,7 +147,6 @@ fn archive_counts(db: &Connection, source: &str) -> rusqlite::Result<ArchiveCoun
     )
 }
 
-/// `SourceReplacementPreview`.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Preview {
@@ -190,7 +161,6 @@ pub struct Preview {
     pub matches_current_installation: bool,
 }
 
-/// What Kavita said about the new source: its installation, version and how many libraries the key sees.
 #[derive(Debug, Clone)]
 pub struct Reviewed<'a> {
     pub origin: &'a str,
@@ -206,8 +176,6 @@ fn owner_signed_in(db: &Connection, token: &str, now: i64) -> Result<()> {
     }
 }
 
-/// The transaction of `reviewReplacement`: the owner `token` still signed in, a first library to replace, then the
-/// review kept for ten minutes in place of any earlier one.
 pub fn review(tx: &Transaction<'_>, token: &str, next: &Reviewed<'_>, now: i64) -> Result<Preview> {
     owner_signed_in(tx, token, now)?;
     let current = active(tx)?.ok_or(Error::Failure("source_not_configured"))?;
@@ -240,7 +208,6 @@ pub fn review(tx: &Transaction<'_>, token: &str, next: &Reviewed<'_>, now: i64) 
     })
 }
 
-/// A kept review (`ReplacementReview`).
 #[derive(Debug, Clone)]
 pub struct Review {
     pub previous: String,
@@ -249,7 +216,6 @@ pub struct Review {
     pub activated: Option<String>,
 }
 
-/// `replacementReview`: the review `id` the owner `token` made, unless it has expired.
 fn kept(db: &Connection, token: &str, id: &str, now: i64) -> Result<Review> {
     type Row = (Option<Vec<u8>>, String, String, String, i64, Option<String>);
     let row: Option<Row> = db
@@ -275,8 +241,6 @@ fn kept(db: &Connection, token: &str, id: &str, now: i64) -> Result<Review> {
     }
 }
 
-/// The first read of `replace`: the owner, their review, and the first library still the one it replaces (or the one
-/// it made).
 pub fn reviewed(db: &Connection, token: &str, id: &str, now: i64) -> Result<Review> {
     owner_signed_in(db, token, now)?;
     let review = kept(db, token, id, now)?;
@@ -289,8 +253,6 @@ pub fn reviewed(db: &Connection, token: &str, id: &str, now: i64) -> Result<Revi
     }
 }
 
-/// The transaction of `replace`: the owner and the review checked again, then the replacement made once. Activating
-/// a review again answers with the source it made. The generation now served.
 pub fn activate(tx: &Transaction<'_>, token: &str, id: &str, now: i64) -> Result<i64> {
     owner_signed_in(tx, token, now)?;
     let review = kept(tx, token, id, now)?;
@@ -298,7 +260,6 @@ pub fn activate(tx: &Transaction<'_>, token: &str, id: &str, now: i64) -> Result
     if review.activated.as_deref() == Some(current.id.as_str()) {
         return Ok(current.generation);
     }
-    // `finishReplacement`.
     if review.previous != current.id {
         return Err(Error::Failure("source_changed"));
     }
@@ -315,8 +276,6 @@ pub fn activate(tx: &Transaction<'_>, token: &str, id: &str, now: i64) -> Result
     Ok(next.generation)
 }
 
-/// `retireSourceCredentials`: everyone signed in through the old source is signed out, its invitations and paired
-/// TVs go, and its readers become inactive.
 fn retire(db: &Connection, source: &str) -> rusqlite::Result<()> {
     db.execute(
         "DELETE FROM reader_session WHERE reader_id IN (SELECT id FROM library_reader WHERE connection_id=?)",
@@ -376,7 +335,6 @@ mod tests {
         ] {
             assert_eq!(ok(refused, true), None, "{refused}");
         }
-        // A character beyond ASCII is kept in NFC and escaped.
         assert_eq!(
             ok("https://kavita.example/bu\u{0308}cher", false).as_deref(),
             Some("https://kavita.example/b%C3%BCcher")

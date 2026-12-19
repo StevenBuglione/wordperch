@@ -1,6 +1,3 @@
-//! One task for one reader and the draft a provider makes of it, and the grounding check. Core checks every draft
-//! against the passages it sent ([`check`]) before anything reaches a reader.
-
 use std::sync::{Arc, LazyLock};
 
 use regex::Regex;
@@ -9,34 +6,25 @@ use wordperch_domain::utf16;
 use super::{Failure, Problem};
 use crate::gate::Usage;
 
-/// A callback with a piece of text.
 pub type TextFn = Arc<dyn Fn(&str) + Send + Sync>;
-/// A piece of the model's reasoning, and whether it is a summary.
 pub type ReasoningFn = Arc<dyn Fn(&str, bool) + Send + Sync>;
-/// A partial study set a provider drafted, before its last.
 pub type ProgressFn = Arc<dyn Fn(&Draft) + Send + Sync>;
 
-/// A study set's request: which mode, how many, and Explain's lens or a recap's depth.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudySpec {
-    /// `recap`, `quiz` or `explain`.
     pub mode: String,
-    /// Quiz: how many questions, 1 to 12.
     pub count: i32,
     pub lens: Option<String>,
     pub depth: Option<String>,
-    /// Quiz: skills the reader found hard.
     pub focus: Vec<String>,
 }
 
-/// One task for one reader. The passages are already fenced and approved.
 #[derive(Clone)]
 pub struct TaskRequest {
     pub reader: String,
     pub task: String,
     pub passages: Vec<String>,
     pub language: String,
-    /// The provider's model the reader picked, or `None` for its default.
     pub model: Option<String>,
     pub locator: Option<String>,
     pub question: Option<String>,
@@ -45,9 +33,7 @@ pub struct TaskRequest {
     pub word: Option<String>,
     pub translate_to: Option<String>,
     pub study: Option<StudySpec>,
-    /// The most this request may cost, in millionths of a dollar.
     pub max_cost: Option<i64>,
-    /// Ask in prose.
     pub prose: bool,
     pub on_reference: TextFn,
     pub on_text: TextFn,
@@ -62,7 +48,6 @@ impl std::fmt::Debug for TaskRequest {
 }
 
 impl TaskRequest {
-    /// A plain request: `task` over `passages`, in English, nothing else set.
     pub fn new(reader: &str, task: &str, passages: Vec<String>) -> Self {
         Self {
             reader: reader.to_owned(),
@@ -87,14 +72,12 @@ impl TaskRequest {
     }
 }
 
-/// A pointer to one passage, by index, with a short label.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Citation {
     pub passage: i64,
     pub label: String,
 }
 
-/// One study item from one passage.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudyItem {
     pub passage: i64,
@@ -104,7 +87,6 @@ pub struct StudyItem {
     pub quote: String,
 }
 
-/// The layouts an answer may ask for (`AnswerForm`), in their wire order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnswerForm {
     SummarySources,
@@ -115,7 +97,6 @@ pub enum AnswerForm {
     SourcesPractice,
 }
 
-/// A draft core still checks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Draft {
     Explanation {
@@ -159,14 +140,12 @@ pub enum Draft {
     },
 }
 
-/// A provider's draft and what the request cost.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TaskResult {
     pub draft: Draft,
     pub usage: Usage,
 }
 
-/// A prose answer's marker for one passage, numbered from 1: `[2]`.
 #[allow(clippy::expect_used, reason = "fixed pattern")]
 pub static MARKER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([0-9]{1,3})]").expect("pattern"));
 #[allow(clippy::expect_used, reason = "fixed pattern")]
@@ -177,7 +156,6 @@ fn ungrounded() -> Failure {
     Failure::with(Problem::Failed, "ungrounded")
 }
 
-/// `draft` with what can't be grounded removed, or [`Problem::Failed`].
 pub fn check(request: &TaskRequest, draft: Draft) -> Result<Draft, Failure> {
     let passages = &request.passages;
     let quoted = |text: &str| !utf16::is_blank(text) && passages.iter().any(|p| p.contains(text));

@@ -1,14 +1,9 @@
-//! What `sql-check` can't prepare, each with the reason. Entries name a function (as `Type::method` inside an
-//! `impl`) in a file, not a line, so they survive edits around them. Review a new entry as you would the statement:
-//! nothing checks the SQL it lets through but the tests that run it.
-
 use super::scan::{Site, Statement};
 
 #[derive(Debug)]
 pub(crate) struct Allowed {
     pub file: &'static str,
     pub function: &'static str,
-    /// For [`UNPREPARED`]: how the statement starts, so other statements in the function are still checked.
     pub statement: &'static str,
     #[allow(dead_code, reason = "read by people: why the entry is here")]
     pub reason: &'static str,
@@ -42,7 +37,6 @@ const fn piece(file: &'static str, function: &'static str, statement: &'static s
     }
 }
 
-/// Calls whose statement is built at run time, or that aren't database calls at all.
 pub(crate) const BUILT: &[Allowed] = &[
     allow(
         "crates/wordperch-accounts/src/household.rs",
@@ -226,7 +220,6 @@ pub(crate) const BUILT: &[Allowed] = &[
     ),
 ];
 
-/// Statements written out that are meant not to prepare against the migrated schema alone.
 pub(crate) const UNPREPARED: &[Allowed] = &[
     piece(
         "crates/wordperch-library/src/catalog/query.rs",

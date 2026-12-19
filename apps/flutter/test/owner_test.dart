@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -189,7 +190,6 @@ void main() {
         expect(t.takeException(), isNull, reason: name);
       }
       expect(s.writes, isEmpty);
-      // Local models are retired (#271): Admin asks for none of their routes.
       expect(
         s.requests.where(
           (r) =>
@@ -255,8 +255,6 @@ void main() {
       expect(t.widget<SwitchListTile>(voice).onChanged, isNull);
     },
   );
-  // Older builds (203+) still ask for the retired local model status (#271) in Admin → AI. The server answers a
-  // route it no longer has with a bare 404; the section must show its error and a retry, not fail.
   testWidgets('a retired route shows the section error', (t) async {
     var asked = 0;
     final api = Api(

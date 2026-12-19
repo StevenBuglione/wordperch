@@ -7,7 +7,6 @@ import wordperch.intelligence.Binding
 import wordperch.intelligence.digest
 import wordperch.intelligence.nonce
 
-/** Opaque local handle. Keys from two readers, servers or device enrollments never share an item. */
 internal class Account(val link: Binding, val route: Route, val handle: String = nonce(), val personal: Boolean = false) {
     init { require(handle.matches(Regex("[a-zA-Z0-9_-]{43}"))) }
     val slot = digest("account", link.fingerprint(), route.name, handle)
@@ -31,12 +30,10 @@ internal data class Session(
     override fun toString() = "Session(redacted)"
 }
 
-/** Only a closing record retains credentials, solely so the user can retry revocation. */
 internal enum class Recovery { CHECK_PROVIDER, CLOSING, LOCAL_ONLY }
 
 @Serializable
 internal class PreferredModel(val slug: String, private val label: ByteArray) {
-    // Secret Service records are ASCII. Keep the provider's UTF-8 display name intact.
     constructor(choice: Choice) : this(choice.slug, choice.title.encodeToByteArray())
     val title get() = label.decodeToString(throwOnInvalidSequence = true)
     override fun toString() = "PreferredModel(redacted)"
@@ -68,8 +65,6 @@ internal interface Vault {
 internal fun Vault.connection(account: Account) = read(account.slot)?.let { Json.decodeFromString<Connection>(it) }
 internal fun Vault.save(account: Account, connection: Connection) = replace(account.slot, Json.encodeToString(connection))
 
-/** Reserve this exact slot before a single-use exchange. No credentials in the marker.
- * Compare revisions again on completion, including after another app instance dismissed it. */
 internal fun Vault.beginExchange(account: Account, previous: Connection?): Connection? {
     if (!account.personal) return previous
     return exclusive {
@@ -79,13 +74,11 @@ internal fun Vault.beginExchange(account: Account, previous: Connection?): Conne
     }
 }
 
-/** Called inside the vault lock. Preserve only a verified registration for returning sign-in. */
 internal fun Vault.clearReview(account: Account, saved: Connection) {
     check(saved.recovery != null && saved.session == null)
     if (saved.registration == null) remove(account.slot) else save(account, Connection(saved.registration))
 }
 
-// Independent of the installation, device enrollment, account and registration.
 internal fun Vault.hostId(): String = exclusive {
     val slot = digest("chatgpt-host-v1")
     val saved = read(slot)

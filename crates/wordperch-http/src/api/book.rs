@@ -1,24 +1,3 @@
-//! A reader's access to one book, the check every per-book route makes first (the "KB pipeline").
-//!
-//! For an edition: the edition's book, then the reader's loans (past-due ones end), the book's copy in the active
-//! library and its catalogue row, then Kavita: the reader's account and libraries together with the copy's series
-//! ([`with_upstream_and`]). The reader may read the book when the series' library is one they may see, the catalogue
-//! allows the book's age rating, and they may download. That confirms their offline access to it ([`remember`]);
-//! the library refusing the book takes it away ([`forget`]). When Kavita doesn't answer at all, a book confirmed in
-//! the last 30 days stays readable ([`offline_title`]). The route's own work then runs in one transaction once the
-//! reader is still signed in the same way ([`in_edition`]).
-//!
-//! Without an edition, [`with_book`] is the plain check: the reader may open the book through the active library, with
-//! no download check, no offline confirmation and no reading on while Kavita is down. [`book_cover`] is the same check
-//! with the cover as its action, asked of Kavita before the closing check that the session is still current.
-//!
-//! Every path reads a book another reader lent this one through the lender's access (`withLoan`, #100, M10 slice 4):
-//! the borrower's age limit applies, then the lender's own access to the book; a lender who can no longer open or
-//! download it ends the loan, and the closing checks are the lender's, then the borrower's ([`book_copy`],
-//! [`closed`]); routes whose action asks Kavita more take [`book_copy`] and close with [`closed`] themselves (M10 S8b).
-//! [`opens_own`] is the check lending asks of both readers. Copies in other libraries (#187) aren't served, so only the
-//! active library's copy is read here.
-
 use std::sync::Arc;
 
 use rusqlite::Connection;
@@ -34,17 +13,12 @@ use super::account::Stop;
 use super::catalog::{Reader, Upstream, current, library_failed, with_upstream_and};
 use super::prepare::access::{lent_copy, lost};
 
-/// The chapter key of a series' only book (`WHOLE_SERIES`): such a book stands for its whole series.
 pub(super) const WHOLE_SERIES: &str = "0";
 
-/// How long a confirmation of offline access holds before the next one is written (`rememberAccess`).
 const REMEMBER_SECONDS: i64 = 600;
 
-/// What a route may use once the reader may read the edition's book.
 pub(super) struct Opened {
-    /// The book's title: its own in the catalogue, else its Kavita series' name, or the one kept for offline reading.
     pub(super) title: String,
-    /// Kavita's own reader's place in the book, read in the same check, when asked for and Kavita has one.
     pub(super) live: Option<ProgressLocator>,
 }
 
@@ -52,13 +26,10 @@ pub(super) fn refused(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-/// `CopyHidden` with no other copy to try: this reader can't open the book through the active library.
 pub(super) fn hidden() -> Stop {
     refused("book_not_found")
 }
 
-/// The edition check up to its action: whether the reader of `reader` may read `edition`'s book now, or
-/// may still while Kavita is down. With `live`, Kavita's own reader's place in the book is read in the same check.
 pub(super) async fn checked_edition(
     api: &Arc<Api>,
     reader: &Reader,
@@ -82,7 +53,6 @@ pub(super) async fn checked_edition(
     }
 }
 
-/// The edition check's action: `block` on one transaction, once the reader is still signed in the same way.
 pub(super) async fn in_edition<T: Send + 'static>(
     api: &Arc<Api>,
     reader: &Reader,
@@ -96,7 +66,6 @@ pub(super) async fn in_edition<T: Send + 'static>(
                 let grant = &reader.grant;
                 return accounts::account(store, grant, true, now, |db| block(db, &grant.id, now));
             }
-            // A reader found without a session (a reading app's): still active, with the same key, in this library.
             store.write(|tx| {
                 if !super::prepare::still(tx, &reader)? {
                     return Err(Error::Failure("sign_in_required"));
@@ -107,35 +76,25 @@ pub(super) async fn in_edition<T: Send + 'static>(
         .await?)
 }
 
-/// The book check with no action: the reader may open the book, their own or one lent to them.
 pub(super) async fn with_book(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(), Stop> {
     any_copy(api, reader, book).await.map(|_| ())
 }
 
-/// `withBook(grant, book) { _, row, _, _ -> row.name }`: the book's title, its own in the catalogue or else its
-/// series' (`aiAskThread`, plugins' views and metadata suggestions, `displayBookTitle`).
 pub(in crate::api) async fn with_book_titled(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
     any_copy(api, reader, book).await.map(|own| own.title)
 }
 
-/// `withBook(grant, book) { _, series, _, _ -> series.name }`: the series' name as Kavita gives it (`aiThreadBook`,
-/// Talk's `voicePassage`).
 pub(super) async fn series_name(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
     any_copy(api, reader, book).await.map(|own| own.series.name)
 }
 
-/// The book check up to an action that asks nothing more of the library, with its closing checks.
 pub(super) async fn any_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, Stop> {
     let (own, loan) = book_copy(api, reader, book).await?;
     closed(api, reader, loan.as_ref(), Ok(own)).await
 }
 
-/// A loan the reader opens a book through, and the lender whose access it is.
 pub(super) type Lent = Option<(Loan, Reader)>;
 
-/// `withBook` up to its action: past-due loans end first, any reader's; then a book another reader lent this one
-/// opens through the lender's access (`withLoan`), any other through the reader's own (`ownBook`). The action asks
-/// Kavita with the returned `Own`'s account, the lender's for a loan.
 pub(super) async fn book_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(Own, Lent), Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let loan = api
@@ -150,9 +109,6 @@ pub(super) async fn book_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Re
     }
 }
 
-/// After the action: for a loan, a refusal that means the lender can no longer open or download the book ends it, and
-/// `ownCopy`'s closing `stillCurrent` is the lender's (inside `withLoan`'s catch), then the borrower's; otherwise the
-/// reader's own.
 pub(super) async fn closed<T>(
     api: &Arc<Api>,
     reader: &Reader,
@@ -176,8 +132,6 @@ pub(super) async fn closed<T>(
     Ok(value)
 }
 
-/// `opensOwn`: whether the reader opens `book` through their own access, not a loan (`ownBook`, with no loans
-/// read). Only `book_not_found` is a no; any other refusal stands.
 pub(super) async fn opens_own(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<bool, Stop> {
     let opened = match own_copy(api, reader, book, false).await {
         Ok(_) => current(api, reader).await,
@@ -190,7 +144,6 @@ pub(super) async fn opens_own(api: &Arc<Api>, reader: &Reader, book: &str) -> Re
     }
 }
 
-/// `withReadableBook`: [`read_book`], then the reader's offline access to the book follows the library's answer.
 async fn readable_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) -> Result<Opened, Stop> {
     let opened = read_book(api, reader, book, live).await;
     if let Err(Stop::Fail(Error::Failure(code))) = &opened
@@ -201,8 +154,6 @@ async fn readable_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) 
     opened
 }
 
-/// `withBook` with `withReadableBook`'s action: the account the book opens through (the lender's for a loan) may
-/// download it, which confirms the reader's offline access; with `live`, Kavita's own reader's place is read too.
 async fn read_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) -> Result<Opened, Stop> {
     let (Own { upstream, title, .. }, loan) = book_copy(api, reader, book).await?;
     let action = async {
@@ -220,8 +171,6 @@ async fn read_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) -> R
     Ok(Opened { title, live })
 }
 
-/// What `ownCopy` hands its action: the reader's Kavita account, the copy's series and the book's chapter in it
-/// (`WHOLE_SERIES` for the series' only book), and the book's title.
 pub(super) struct Own {
     pub(super) upstream: Upstream,
     pub(super) series: Series,
@@ -230,7 +179,6 @@ pub(super) struct Own {
 }
 
 impl Own {
-    /// The name of the library the copy's series is in, as the reader's account lists it (`withBook`'s `label`).
     pub(super) fn label(&self) -> String {
         let section = query::qualify(&self.series.library_id);
         self.upstream
@@ -241,13 +189,8 @@ impl Own {
     }
 }
 
-/// A series' books in reading order, asked for alongside the reader's account when the caller will need them.
 pub(super) type Order = Option<Result<Vec<String>, Failure>>;
 
-/// The book check with the cover as its action (the reader's and the TV's): the book's own cover when it is one of
-/// several in its series, else the series' cover, asked once the reader may open the book (a lent one with the lender's
-/// account). Kavita refusing the reader's key signs them out; a cover Kavita doesn't have hides the book, as `ownCopy`
-/// takes `upstream_not_found`.
 pub(super) async fn book_cover(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<wordperch_kavita::Cover, Stop> {
     let (
         Own {
@@ -262,7 +205,6 @@ pub(super) async fn book_cover(api: &Arc<Api>, reader: &Reader, book: &str) -> R
     let cover = match upstream.kavita.cover(&upstream.key, &series.id, chapter).await {
         Ok(cover) => Ok(cover),
         Err(Failure("upstream_not_found")) => Err(hidden()),
-        // The account that asked: the lender's for a loan.
         Err(Failure(code)) => {
             let account = loan.as_ref().map_or(reader, |(_, lender)| lender);
             Err(library_failed(api, account, code).await)
@@ -271,8 +213,6 @@ pub(super) async fn book_cover(api: &Arc<Api>, reader: &Reader, book: &str) -> R
     closed(api, reader, loan.as_ref(), cover).await
 }
 
-/// `ownBook` for the active library's copy, then `ownCopy` up to its action: the reader may open the book there.
-/// With `order`, the series' books in reading order are asked for in the same round trip.
 pub(super) async fn own_copy(api: &Arc<Api>, reader: &Reader, book: &str, order: bool) -> Result<(Own, Order), Stop> {
     let (b, c) = (book.to_owned(), reader.connection.clone());
     let found = api
@@ -327,8 +267,6 @@ pub(super) async fn own_copy(api: &Arc<Api>, reader: &Reader, book: &str, order:
     ))
 }
 
-/// The copy's series as Kavita answered: some of Kavita's per-item checks refuse a current key, so a refusal or a
-/// series Kavita doesn't know hides the copy (`CopyHidden`); anything else is the library's failure.
 fn series_of(detail: Result<Series, Failure>) -> Result<Series, Stop> {
     match detail {
         Ok(series) => Ok(series),
@@ -337,8 +275,6 @@ fn series_of(detail: Result<Series, Failure>) -> Result<Series, Stop> {
     }
 }
 
-/// `kavitaLiveIn`: Kavita's own reader's place in `book`, by the copy's chapter or else the catalogue's; `None` when
-/// the book is its series' only one, Kavita has none, or anything fails.
 async fn live_place(api: &Arc<Api>, upstream: &Upstream, connection: &str, book: &str) -> Option<ProgressLocator> {
     let (c, b) = (connection.to_owned(), book.to_owned());
     let chapter = api
@@ -359,8 +295,6 @@ async fn live_place(api: &Arc<Api>, upstream: &Upstream, connection: &str, book:
     upstream.kavita.reader_progress(&upstream.key, &chapter).await
 }
 
-/// `rememberAccess`: the library confirmed the reader may read `work`; written at most every ten minutes per reader
-/// and book by this process, remembered in its memory (S9).
 pub(super) async fn remember(api: &Arc<Api>, principal: &str, work: &str, title: &str) -> Result<(), Stop> {
     let now = now();
     let key = format!("{principal}\n{work}");
@@ -383,7 +317,6 @@ pub(super) async fn remember(api: &Arc<Api>, principal: &str, work: &str, title:
     Ok(())
 }
 
-/// `forgetAccess`: the library refused the reader `work`, so they may no longer read it offline.
 pub(super) async fn forget(api: &Arc<Api>, principal: &str, work: &str) -> Result<(), Stop> {
     api.access_written
         .lock()
@@ -395,7 +328,6 @@ pub(super) async fn forget(api: &Arc<Api>, principal: &str, work: &str) -> Resul
         .await?)
 }
 
-/// `offlineTitle`: the book's title while Kavita is down, when the reader may still read it offline.
 async fn offline_title(api: &Arc<Api>, reader: &Reader, work: &str) -> Result<Option<String>, Stop> {
     let (grant, c, w) = (reader.grant.clone(), reader.connection.clone(), work.to_owned());
     Ok(api

@@ -67,9 +67,8 @@ class Conversations {
     final result = await api.get(
       Operation.readerAiModelFavorites,
       reader: reader,
-      body: AiModelFavorites(
-        favorites: favorites.map(_choice).toList(),
-      ).toJson(),
+      body: AiModelFavorites(favorites: favorites.map(_choice).toList())
+          .toJson(),
     );
     return items(result, 'favorites').map(modelId).toList();
   }

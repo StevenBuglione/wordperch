@@ -6,7 +6,6 @@ import wordperch.intelligence.checkedOrigin
 import wordperch.intelligence.digest
 import wordperch.study.providers.*
 
-/** Account management only. A capability here does not authorize any inference transport. */
 internal fun interface AccountHandler { fun run(command: AccountCommand): AccountResult }
 
 internal fun personalScope(origin: String, reader: String) =
@@ -37,8 +36,6 @@ internal class PersonalRuntime(
     }
     private val current = AtomicReference<Attempt?>()
 
-    // Only a warning already reported by this local manager can be dismissed. Never
-    // put its revision or any other storage handle into the browser protocol.
     private val reported = mutableMapOf<String, String>()
     private val models = PersonalModels(vault)
 
@@ -48,7 +45,6 @@ internal class PersonalRuntime(
         val state = when {
             connection?.recovery == Recovery.CLOSING -> AccountState.EXPIRED
             session == null -> AccountState.SIGNED_OUT
-            // Status never refreshes, exchanges credentials or spends allowance.
             session.expires <= System.currentTimeMillis() / 1000 -> AccountState.EXPIRED
             account.route == Route.OPENROUTER -> AccountState.KEY
             session.plan -> AccountState.PLAN
@@ -132,7 +128,6 @@ internal class PersonalRuntime(
                 }
                 else -> Notice.FAILED
             }
-            // Cancel can race an exchange already in flight. Undo only the new grant.
             if (action == AccountAction.CONNECT && previous?.session == null && attempt.cancelled) {
                 if (chat) result(if (ChatGpt(vault, http).disconnect(account)) Notice.REVOKED else Notice.CHECK_CHATGPT)
                 else {

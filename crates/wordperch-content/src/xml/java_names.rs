@@ -1,9 +1,5 @@
-//! Generated from JDK 17: every charset name and alias `Charset.forName` knows, and the tables of the
-//! single-byte charsets Xerces's own map does not name (decoded a byte at a time, U+FFFD where Java has none).
-
 use super::charsets::Table;
 
-/// Each Java charset's canonical name and its aliases.
 #[rustfmt::skip]
 const CHARSETS: &[(&str, &[&str])] = &[
     ("Big5", &["csBig5"]),
@@ -181,7 +177,6 @@ const CHARSETS: &[(&str, &[&str])] = &[
     ("x-windows-iso2022jp", &["windows-iso2022jp"]),
 ];
 
-/// The canonical name of the Java charset a name or alias stands for, in any case.
 pub(super) fn canonical(name: &str) -> Option<&'static str> {
     CHARSETS
         .iter()
@@ -191,7 +186,6 @@ pub(super) fn canonical(name: &str) -> Option<&'static str> {
         .map(|(canonical, _)| *canonical)
 }
 
-/// `IBM-Thai`.
 #[rustfmt::skip]
 const IBM_THAI: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
@@ -212,7 +206,6 @@ const IBM_THAI: Table = Table(concat!(
     "0123456789\u{E4B}\u{E4C}\u{E4D}\u{E4B}\u{E4C}\u{9F}",
 ));
 
-/// `ISO-8859-16`.
 #[rustfmt::skip]
 const ISO_8859_16: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}",
@@ -225,7 +218,6 @@ const ISO_8859_16: Table = Table(concat!(
     "\u{111}\u{144}\u{F2}\u{F3}\u{F4}\u{151}\u{F6}\u{15B}\u{171}\u{F9}\u{FA}\u{FB}\u{FC}\u{119}\u{21B}\u{FF}",
 ));
 
-/// `JIS_X0201`.
 #[rustfmt::skip]
 const JIS_X0201: Table = Table(concat!(
     "\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}",
@@ -238,7 +230,6 @@ const JIS_X0201: Table = Table(concat!(
     "\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}",
 ));
 
-/// `KOI8-U`.
 #[rustfmt::skip]
 const KOI8_U: Table = Table(concat!(
     "\u{2500}\u{2502}\u{250C}\u{2510}\u{2514}\u{2518}\u{251C}\u{2524}\u{252C}\u{2534}\u{253C}\u{2580}\u{2584}\u{2588}\u{258C}\u{2590}",
@@ -251,7 +242,6 @@ const KOI8_U: Table = Table(concat!(
     "\u{41F}\u{42F}\u{420}\u{421}\u{422}\u{423}\u{416}\u{412}\u{42C}\u{42B}\u{417}\u{428}\u{42D}\u{429}\u{427}\u{42A}",
 ));
 
-/// `x-IBM1006`.
 #[rustfmt::skip]
 const X_IBM1006: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}",
@@ -264,7 +254,6 @@ const X_IBM1006: Table = Table(concat!(
     "\u{FEED}\u{FBA6}\u{FBA8}\u{FBA9}\u{FBAA}\u{FE80}\u{FE89}\u{FE8A}\u{FE8B}\u{FBFC}\u{FBFD}\u{FBFE}\u{FBB0}\u{FBAE}\u{FE7C}\u{FE7D}",
 ));
 
-/// `x-IBM1025`.
 #[rustfmt::skip]
 const X_IBM1025: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
@@ -285,7 +274,6 @@ const X_IBM1025: Table = Table(concat!(
     "0123456789\u{417}\u{428}\u{42D}\u{429}\u{427}\u{9F}",
 ));
 
-/// `x-IBM1046`.
 #[rustfmt::skip]
 const X_IBM1046: Table = Table(concat!(
     "\u{FE88}\u{D7}\u{F7}\u{F8F6}\u{F8F5}\u{F8F4}\u{F8F7}\u{FE71}\u{88}\u{25A0}\u{2502}\u{2500}\u{2510}\u{250C}\u{2514}\u{2518}",
@@ -298,7 +286,6 @@ const X_IBM1046: Table = Table(concat!(
     "\u{FE7A}\u{FE7C}\u{FE7E}\u{FED7}\u{FEDB}\u{FEDF}\u{F8FC}\u{FEF5}\u{FEF7}\u{FEF9}\u{FEFB}\u{FEE3}\u{FEE7}\u{FEEC}\u{FEE9}\u{FFFD}",
 ));
 
-/// `x-IBM1097`.
 #[rustfmt::skip]
 const X_IBM1097: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
@@ -319,7 +306,6 @@ const X_IBM1097: Table = Table(concat!(
     "0123456789\u{6F5}\u{6F6}\u{6F7}\u{6F8}\u{6F9}\u{9F}",
 ));
 
-/// `x-IBM1098`.
 #[rustfmt::skip]
 const X_IBM1098: Table = Table(concat!(
     "\u{FFFD}\u{FFFD}\u{60C}\u{61B}\u{61F}\u{64B}\u{FE81}\u{FE82}\u{F8FA}\u{FE8D}\u{FE8E}\u{F8FB}\u{FE80}\u{FE83}\u{FE84}\u{F8F9}",
@@ -332,7 +318,6 @@ const X_IBM1098: Table = Table(concat!(
     "\u{AD}\u{FBFD}\u{FBFE}\u{640}\u{6F0}\u{6F1}\u{6F2}\u{6F3}\u{6F4}\u{6F5}\u{6F6}\u{6F7}\u{6F8}\u{6F9}\u{25A0}\u{A0}",
 ));
 
-/// `x-IBM1112`.
 #[rustfmt::skip]
 const X_IBM1112: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
@@ -353,7 +338,6 @@ const X_IBM1112: Table = Table(concat!(
     "0123456789\u{B3}\u{106}\u{DC}\u{141}\u{15A}\u{9F}",
 ));
 
-/// `x-IBM1122`.
 #[rustfmt::skip]
 const X_IBM1122: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
@@ -374,7 +358,6 @@ const X_IBM1122: Table = Table(concat!(
     "0123456789\u{B3}\u{DB}\u{DC}\u{D9}\u{DA}\u{9F}",
 ));
 
-/// `x-IBM1123`.
 #[rustfmt::skip]
 const X_IBM1123: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
@@ -395,7 +378,6 @@ const X_IBM1123: Table = Table(concat!(
     "0123456789\u{417}\u{428}\u{42D}\u{429}\u{427}\u{9F}",
 ));
 
-/// `x-IBM1124`.
 #[rustfmt::skip]
 const X_IBM1124: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}",
@@ -408,7 +390,6 @@ const X_IBM1124: Table = Table(concat!(
     "\u{2116}\u{451}\u{452}\u{491}\u{454}\u{455}\u{456}\u{457}\u{458}\u{459}\u{45A}\u{45B}\u{45C}\u{A7}\u{45E}\u{45F}",
 ));
 
-/// `x-IBM1129`.
 #[rustfmt::skip]
 const X_IBM1129: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}",
@@ -421,7 +402,6 @@ const X_IBM1129: Table = Table(concat!(
     "\u{111}\u{F1}\u{323}\u{F3}\u{F4}\u{1A1}\u{F6}\u{F7}\u{F8}\u{F9}\u{FA}\u{FB}\u{FC}\u{1B0}\u{20AB}\u{FF}",
 ));
 
-/// `x-IBM1166`.
 #[rustfmt::skip]
 const X_IBM1166: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
@@ -442,7 +422,6 @@ const X_IBM1166: Table = Table(concat!(
     "0123456789\u{417}\u{428}\u{42D}\u{429}\u{427}\u{9F}",
 ));
 
-/// `x-IBM737`.
 #[rustfmt::skip]
 const X_IBM737: Table = Table(concat!(
     "\u{391}\u{392}\u{393}\u{394}\u{395}\u{396}\u{397}\u{398}\u{399}\u{39A}\u{39B}\u{39C}\u{39D}\u{39E}\u{39F}\u{3A0}",
@@ -455,7 +434,6 @@ const X_IBM737: Table = Table(concat!(
     "\u{38F}\u{B1}\u{2265}\u{2264}\u{3AA}\u{3AB}\u{F7}\u{2248}\u{B0}\u{2219}\u{B7}\u{221A}\u{207F}\u{B2}\u{25A0}\u{A0}",
 ));
 
-/// `x-IBM833`.
 #[rustfmt::skip]
 const X_IBM833: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
@@ -476,7 +454,6 @@ const X_IBM833: Table = Table(concat!(
     "0123456789\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{9F}",
 ));
 
-/// `x-IBM856`.
 #[rustfmt::skip]
 const X_IBM856: Table = Table(concat!(
     "\u{5D0}\u{5D1}\u{5D2}\u{5D3}\u{5D4}\u{5D5}\u{5D6}\u{5D7}\u{5D8}\u{5D9}\u{5DA}\u{5DB}\u{5DC}\u{5DD}\u{5DE}\u{5DF}",
@@ -489,7 +466,6 @@ const X_IBM856: Table = Table(concat!(
     "\u{AD}\u{B1}\u{2017}\u{BE}\u{B6}\u{A7}\u{F7}\u{B8}\u{B0}\u{A8}\u{2022}\u{B9}\u{B3}\u{B2}\u{25A0}\u{A0}",
 ));
 
-/// `x-IBM874`.
 #[rustfmt::skip]
 const X_IBM874: Table = Table(concat!(
     "\u{20AC}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}",
@@ -502,7 +478,6 @@ const X_IBM874: Table = Table(concat!(
     "\u{E50}\u{E51}\u{E52}\u{E53}\u{E54}\u{E55}\u{E56}\u{E57}\u{E58}\u{E59}\u{E5A}\u{E5B}\u{A2}\u{AC}\u{A6}\u{A0}",
 ));
 
-/// `x-IBM875`.
 #[rustfmt::skip]
 const X_IBM875: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
@@ -523,7 +498,6 @@ const X_IBM875: Table = Table(concat!(
     "0123456789\u{B3}\u{A9}\u{FFFD}\u{FFFD}\u{BB}\u{9F}",
 ));
 
-/// `x-IBM921`.
 #[rustfmt::skip]
 const X_IBM921: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}",
@@ -536,7 +510,6 @@ const X_IBM921: Table = Table(concat!(
     "\u{161}\u{144}\u{146}\u{F3}\u{14D}\u{F5}\u{F6}\u{F7}\u{173}\u{142}\u{15B}\u{16B}\u{FC}\u{17C}\u{17E}\u{2019}",
 ));
 
-/// `x-IBM922`.
 #[rustfmt::skip]
 const X_IBM922: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}",
@@ -549,7 +522,6 @@ const X_IBM922: Table = Table(concat!(
     "\u{161}\u{F1}\u{F2}\u{F3}\u{F4}\u{F5}\u{F6}\u{F7}\u{F8}\u{F9}\u{FA}\u{FB}\u{FC}\u{FD}\u{17E}\u{FF}",
 ));
 
-/// `x-iso-8859-11`.
 #[rustfmt::skip]
 const X_ISO_8859_11: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}",
@@ -562,7 +534,6 @@ const X_ISO_8859_11: Table = Table(concat!(
     "\u{E50}\u{E51}\u{E52}\u{E53}\u{E54}\u{E55}\u{E56}\u{E57}\u{E58}\u{E59}\u{E5A}\u{E5B}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}",
 ));
 
-/// `x-MacArabic`.
 #[rustfmt::skip]
 const X_MACARABIC: Table = Table(concat!(
     "\u{C4}\u{A0}\u{C7}\u{C9}\u{D1}\u{D6}\u{DC}\u{E1}\u{E0}\u{E2}\u{E4}\u{6BA}\u{AB}\u{E7}\u{E9}\u{E8}",
@@ -575,7 +546,6 @@ const X_MACARABIC: Table = Table(concat!(
     "\u{650}\u{651}\u{652}\u{67E}\u{679}\u{686}\u{6D5}\u{6A4}\u{6AF}\u{688}\u{691}\u{FFFD}\u{FFFD}\u{FFFD}\u{698}\u{6D2}",
 ));
 
-/// `x-MacCentralEurope`.
 #[rustfmt::skip]
 const X_MACCENTRALEUROPE: Table = Table(concat!(
     "\u{C4}\u{100}\u{101}\u{C9}\u{104}\u{D6}\u{DC}\u{E1}\u{105}\u{10C}\u{E4}\u{10D}\u{106}\u{107}\u{E9}\u{179}",
@@ -588,7 +558,6 @@ const X_MACCENTRALEUROPE: Table = Table(concat!(
     "\u{16B}\u{16E}\u{DA}\u{16F}\u{170}\u{171}\u{172}\u{173}\u{DD}\u{FD}\u{137}\u{17B}\u{141}\u{17C}\u{122}\u{2C7}",
 ));
 
-/// `x-MacCroatian`.
 #[rustfmt::skip]
 const X_MACCROATIAN: Table = Table(concat!(
     "\u{C4}\u{C5}\u{C7}\u{C9}\u{D1}\u{D6}\u{DC}\u{E1}\u{E0}\u{E2}\u{E4}\u{E3}\u{E5}\u{E7}\u{E9}\u{E8}",
@@ -601,7 +570,6 @@ const X_MACCROATIAN: Table = Table(concat!(
     "\u{111}\u{D2}\u{DA}\u{DB}\u{D9}\u{131}\u{2C6}\u{2DC}\u{AF}\u{3C0}\u{CB}\u{2DA}\u{B8}\u{CA}\u{E6}\u{2C7}",
 ));
 
-/// `x-MacCyrillic`.
 #[rustfmt::skip]
 const X_MACCYRILLIC: Table = Table(concat!(
     "\u{410}\u{411}\u{412}\u{413}\u{414}\u{415}\u{416}\u{417}\u{418}\u{419}\u{41A}\u{41B}\u{41C}\u{41D}\u{41E}\u{41F}",
@@ -614,7 +582,6 @@ const X_MACCYRILLIC: Table = Table(concat!(
     "\u{440}\u{441}\u{442}\u{443}\u{444}\u{445}\u{446}\u{447}\u{448}\u{449}\u{44A}\u{44B}\u{44C}\u{44D}\u{44E}\u{A4}",
 ));
 
-/// `x-MacDingbat`.
 #[rustfmt::skip]
 const X_MACDINGBAT: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{4}\u{5}\u{6}\u{7}\u{8}\u{9}\u{A}\u{B}\u{C}\u{D}\u{E}\u{F}",
@@ -635,7 +602,6 @@ const X_MACDINGBAT: Table = Table(concat!(
     "\u{FFFD}\u{27B1}\u{27B2}\u{27B3}\u{27B4}\u{27B5}\u{27B6}\u{27B7}\u{27B8}\u{27B9}\u{27BA}\u{27BB}\u{27BC}\u{27BD}\u{27BE}\u{FFFD}",
 ));
 
-/// `x-MacGreek`.
 #[rustfmt::skip]
 const X_MACGREEK: Table = Table(concat!(
     "\u{C4}\u{B9}\u{B2}\u{C9}\u{B3}\u{D6}\u{DC}\u{385}\u{E0}\u{E2}\u{E4}\u{384}\u{A8}\u{E7}\u{E9}\u{E8}",
@@ -648,7 +614,6 @@ const X_MACGREEK: Table = Table(concat!(
     "\u{3C0}\u{3CE}\u{3C1}\u{3C3}\u{3C4}\u{3B8}\u{3C9}\u{3C2}\u{3C7}\u{3C5}\u{3B6}\u{3CA}\u{3CB}\u{390}\u{3B0}\u{FFFD}",
 ));
 
-/// `x-MacHebrew`.
 #[rustfmt::skip]
 const X_MACHEBREW: Table = Table(concat!(
     "\u{C4}\u{FB1F}\u{C7}\u{C9}\u{D1}\u{D6}\u{DC}\u{E1}\u{E0}\u{E2}\u{E4}\u{E3}\u{E5}\u{E7}\u{E9}\u{E8}",
@@ -661,7 +626,6 @@ const X_MACHEBREW: Table = Table(concat!(
     "\u{5E0}\u{5E1}\u{5E2}\u{5E3}\u{5E4}\u{5E5}\u{5E6}\u{5E7}\u{5E8}\u{5E9}\u{5EA}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}",
 ));
 
-/// `x-MacIceland`.
 #[rustfmt::skip]
 const X_MACICELAND: Table = Table(concat!(
     "\u{C4}\u{C5}\u{C7}\u{C9}\u{D1}\u{D6}\u{DC}\u{E1}\u{E0}\u{E2}\u{E4}\u{E3}\u{E5}\u{E7}\u{E9}\u{E8}",
@@ -674,7 +638,6 @@ const X_MACICELAND: Table = Table(concat!(
     "\u{F8FF}\u{D2}\u{DA}\u{DB}\u{D9}\u{131}\u{2C6}\u{2DC}\u{AF}\u{2D8}\u{2D9}\u{2DA}\u{B8}\u{2DD}\u{2DB}\u{2C7}",
 ));
 
-/// `x-MacRoman`.
 #[rustfmt::skip]
 const X_MACROMAN: Table = Table(concat!(
     "\u{C4}\u{C5}\u{C7}\u{C9}\u{D1}\u{D6}\u{DC}\u{E1}\u{E0}\u{E2}\u{E4}\u{E3}\u{E5}\u{E7}\u{E9}\u{E8}",
@@ -687,7 +650,6 @@ const X_MACROMAN: Table = Table(concat!(
     "\u{F8FF}\u{D2}\u{DA}\u{DB}\u{D9}\u{131}\u{2C6}\u{2DC}\u{AF}\u{2D8}\u{2D9}\u{2DA}\u{B8}\u{2DD}\u{2DB}\u{2C7}",
 ));
 
-/// `x-MacRomania`.
 #[rustfmt::skip]
 const X_MACROMANIA: Table = Table(concat!(
     "\u{C4}\u{C5}\u{C7}\u{C9}\u{D1}\u{D6}\u{DC}\u{E1}\u{E0}\u{E2}\u{E4}\u{E3}\u{E5}\u{E7}\u{E9}\u{E8}",
@@ -700,7 +662,6 @@ const X_MACROMANIA: Table = Table(concat!(
     "\u{F8FF}\u{D2}\u{DA}\u{DB}\u{D9}\u{131}\u{2C6}\u{2DC}\u{AF}\u{2D8}\u{2D9}\u{2DA}\u{B8}\u{2DD}\u{2DB}\u{2C7}",
 ));
 
-/// `x-MacSymbol`.
 #[rustfmt::skip]
 const X_MACSYMBOL: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{4}\u{5}\u{6}\u{7}\u{8}\u{9}\u{A}\u{B}\u{C}\u{D}\u{E}\u{F}",
@@ -721,7 +682,6 @@ const X_MACSYMBOL: Table = Table(concat!(
     "\u{F8FF}\u{3009}\u{222B}\u{2320}\u{FFFD}\u{2321}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}",
 ));
 
-/// `x-MacThai`.
 #[rustfmt::skip]
 const X_MACTHAI: Table = Table(concat!(
     "\u{AB}\u{BB}\u{2026}\u{F88C}\u{F88F}\u{F892}\u{F895}\u{F898}\u{F88B}\u{F88E}\u{F891}\u{F894}\u{F897}\u{201C}\u{201D}\u{F899}",
@@ -734,7 +694,6 @@ const X_MACTHAI: Table = Table(concat!(
     "\u{E50}\u{E51}\u{E52}\u{E53}\u{E54}\u{E55}\u{E56}\u{E57}\u{E58}\u{E59}\u{AE}\u{A9}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}",
 ));
 
-/// `x-MacTurkish`.
 #[rustfmt::skip]
 const X_MACTURKISH: Table = Table(concat!(
     "\u{C4}\u{C5}\u{C7}\u{C9}\u{D1}\u{D6}\u{DC}\u{E1}\u{E0}\u{E2}\u{E4}\u{E3}\u{E5}\u{E7}\u{E9}\u{E8}",
@@ -747,7 +706,6 @@ const X_MACTURKISH: Table = Table(concat!(
     "\u{F8FF}\u{D2}\u{DA}\u{DB}\u{D9}\u{FFFD}\u{2C6}\u{2DC}\u{AF}\u{2D8}\u{2D9}\u{2DA}\u{B8}\u{2DD}\u{2DB}\u{2C7}",
 ));
 
-/// `x-MacUkraine`.
 #[rustfmt::skip]
 const X_MACUKRAINE: Table = Table(concat!(
     "\u{410}\u{411}\u{412}\u{413}\u{414}\u{415}\u{416}\u{417}\u{418}\u{419}\u{41A}\u{41B}\u{41C}\u{41D}\u{41E}\u{41F}",
@@ -760,7 +718,6 @@ const X_MACUKRAINE: Table = Table(concat!(
     "\u{440}\u{441}\u{442}\u{443}\u{444}\u{445}\u{446}\u{447}\u{448}\u{449}\u{44A}\u{44B}\u{44C}\u{44D}\u{44E}\u{A4}",
 ));
 
-/// `x-windows-874`.
 #[rustfmt::skip]
 const X_WINDOWS_874: Table = Table(concat!(
     "\u{20AC}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{2026}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}",
@@ -773,7 +730,6 @@ const X_WINDOWS_874: Table = Table(concat!(
     "\u{E50}\u{E51}\u{E52}\u{E53}\u{E54}\u{E55}\u{E56}\u{E57}\u{E58}\u{E59}\u{E5A}\u{E5B}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}",
 ));
 
-/// The table of a single-byte Java charset, by canonical name, when Xerces's map does not name it.
 pub(super) fn single_byte(canonical: &str) -> Option<&'static Table> {
     Some(match canonical {
         "IBM-Thai" => &IBM_THAI,

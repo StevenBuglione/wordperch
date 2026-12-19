@@ -1,6 +1,3 @@
-//! What Home reads of the catalogue: every book, the snapshot index, the household's books, the newest series, Kavita
-//! progress and the books a reader has a place in, each in a fixed order.
-
 use std::collections::HashMap;
 
 use rusqlite::{Connection, params};
@@ -10,12 +7,10 @@ use wordperch_library_protocol::AgeLimit;
 use crate::catalog::query::{self, View};
 use crate::catalog::text;
 
-/// One book of the catalogue as Home picks from it (`CatalogBook` from `everyBook`): no summary.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Book {
     pub id: String,
     pub title: String,
-    /// The Kavita series, as the API writes it.
     pub upstream_series: String,
     pub number: Option<f64>,
     pub position: i64,
@@ -24,7 +19,6 @@ pub struct Book {
     pub word_count: i64,
     pub series_books: i64,
     pub library_id: String,
-    /// Each writer's ID (as the API writes it) and name, in the book's order.
     pub writers: Vec<(String, String)>,
     pub age_rating: i64,
     pub connection: String,
@@ -35,7 +29,6 @@ impl Book {
         self.writers.first().map(|(_, name)| name.as_str())
     }
 
-    /// `Catalog.allows`: in one of `libraries` (as the API writes them) and within `age`.
     pub fn allowed(&self, libraries: &[String], age: Option<AgeLimit>) -> bool {
         if !libraries.contains(&self.library_id) {
             return false;
@@ -48,7 +41,6 @@ impl Book {
     }
 }
 
-/// A genre or tag list as the catalogue keeps it, each through `genreName`.
 fn labels(raw: Option<&str>) -> Vec<String> {
     match raw {
         None | Some("[]") => Vec::new(),
@@ -60,12 +52,10 @@ fn labels(raw: Option<&str>) -> Vec<String> {
     }
 }
 
-/// JDBC's `getInt` or `getLong`: 0 for `NULL`.
 fn int(r: &rusqlite::Row<'_>, at: usize) -> rusqlite::Result<i64> {
     Ok(r.get::<_, Option<i64>>(at)?.unwrap_or(0))
 }
 
-/// `everyBook`: every book in every library, in the catalogue's order.
 pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
     let mut writers: HashMap<String, Vec<(String, String)>> = HashMap::new();
     let mut statement = db.prepare(
@@ -117,7 +107,6 @@ pub fn every_book(db: &Connection) -> rusqlite::Result<Vec<Book>> {
     books.collect()
 }
 
-/// `snapshotIndex`: the books by ID (the last of each ID kept, as `associateBy` does) and by Kavita series.
 pub fn index(books: &[Book]) -> (HashMap<&str, &Book>, HashMap<&str, Vec<&Book>>) {
     let mut by_id = HashMap::new();
     let mut by_series: HashMap<&str, Vec<&Book>> = HashMap::new();
@@ -128,7 +117,6 @@ pub fn index(books: &[Book]) -> (HashMap<&str, &Book>, HashMap<&str, Vec<&Book>>
     (by_id, by_series)
 }
 
-/// One of the household's books as the edition matches it to themes (`household`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Labelled {
     pub id: String,
@@ -137,7 +125,6 @@ pub struct Labelled {
     pub tags: Vec<String>,
 }
 
-/// `Catalog.household`: every book once, the active library's copy first, by ID.
 pub fn household(db: &Connection, connection: &str) -> rusqlite::Result<Vec<Labelled>> {
     let mut statement = db.prepare(
         "
@@ -162,8 +149,6 @@ pub fn household(db: &Connection, connection: &str) -> rusqlite::Result<Vec<Labe
     Ok(out)
 }
 
-/// A Kavita series as Home lists it (`UpstreamSeries`): the library's own series ID, the section as the API writes
-/// it, and its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Series {
     pub id: String,
@@ -171,8 +156,6 @@ pub struct Series {
     pub name: String,
 }
 
-/// `newestSeries`: the active library's newest series the reader may see, newest first, each with its main writer;
-/// with `only`, just those series.
 pub fn newest_series(
     db: &Connection,
     view: &View,
@@ -212,7 +195,6 @@ pub fn newest_series(
     rows.collect()
 }
 
-/// Kavita progress by book, in insertion order: a book listed twice keeps its first place and its last row.
 pub fn kavita_progress(
     db: &Connection,
     principal: &str,
@@ -242,7 +224,6 @@ pub fn kavita_progress(
     Ok(out)
 }
 
-/// The Kavita series of the books the reader has a place in, most recently saved first, at most twelve.
 pub fn in_progress(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<Vec<String>> {
     db.prepare(
         "

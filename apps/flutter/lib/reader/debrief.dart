@@ -1,6 +1,8 @@
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
@@ -9,7 +11,6 @@ import 'components.dart';
 import 'library_session.dart';
 import 'ask.dart';
 
-/// Only a reader-initiated question opens a chat with the chapter prompt.
 class Debrief extends StatefulWidget {
   const Debrief(this.session, this.book, this.chapter, this.read, {super.key});
   final LibrarySession session;

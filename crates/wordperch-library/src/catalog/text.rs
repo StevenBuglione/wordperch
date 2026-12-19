@@ -1,39 +1,24 @@
-//! The catalogue's text rules: how a title reads, sorts and loses its series tag, what counts as a summary or a genre,
-//! and a book's format.
-//!
-//! The patterns follow Java regular expressions' defaults: `\s`, `\d` and `\w` are ASCII, `(?i)` folds ASCII only, and
-//! Java 17's `\b` sits beside a letter, a digit or `_`. Lengths and cuts count UTF-16 units. Each rule is written out
-//! with those meanings.
-
 use std::sync::LazyLock;
 
 use regex::Regex;
 use wordperch_domain::{java, utf16};
 
-/// How much of a title orders a shelf (`SORT_KEY_CHARS`).
 pub const SORT_KEY_CHARS: usize = 80;
-/// The chapter key of a series' only book (`WHOLE_SERIES`): such a book stands for its whole series.
 pub const WHOLE_SERIES: &str = "0";
-/// Raised when the way books are read from the library changes, so the next sync reads every series again.
 pub const FORMAT: i32 = 7;
-/// The files WordPerch reads (`READABLE_FORMATS`).
 pub const READABLE_FORMATS: [&str; 10] = [
     ".epub", ".pdf", ".cbz", ".cb7", ".cbr", ".zip", ".7z", ".rar", ".kepub", ".fb2",
 ];
-/// The longest upstream ID (`MAX_UPSTREAM_ID`).
 pub const MAX_UPSTREAM_ID: usize = 256;
 
-/// Java's `\s`.
 pub fn java_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r')
 }
 
-/// Java's `\w`.
 fn java_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
-/// Java 17's word character for `\b`: a letter, a decimal digit or `_`.
 fn boundary_word(c: char) -> bool {
     c == '_' || utf16::is_letter_or_digit(c)
 }
@@ -42,18 +27,15 @@ fn compile(pattern: &str) -> Regex {
     Regex::new(pattern).unwrap_or_else(|_| unreachable!("a fixed pattern"))
 }
 
-/// `upstreamId`: an ID a provider names something with, within reason; `None` breaks the contract.
 pub fn upstream_id(id: &str) -> Option<&str> {
     let length = utf16::utf16_len(id);
     (length > 0 && length <= MAX_UPSTREAM_ID && !id.chars().any(utf16::is_iso_control)).then_some(id)
 }
 
-/// Whether any UTF-16 unit of `text` is a letter (`any(Char::isLetter)`): half a surrogate pair is not.
 pub fn has_letter(text: &str) -> bool {
     text.encode_utf16().any(utf16::unit_is_letter)
 }
 
-/// `readerTitle`: no leading "(1999) ", and "Dune--The Heir" as "Dune: The Heir".
 pub fn reader_title(name: &str) -> String {
     let dated = without_year(name);
     let joined = joined_dashes(dated);
@@ -64,7 +46,6 @@ pub fn reader_title(name: &str) -> String {
     }
 }
 
-/// `replaceFirst(Regex("^\\(\\d{4}\\)\\s+"), "")`.
 fn without_year(name: &str) -> &str {
     let bytes = name.as_bytes();
     if bytes.len() >= 7
@@ -79,7 +60,6 @@ fn without_year(name: &str) -> &str {
     }
 }
 
-/// `replace(Regex("(?<=\\w)\\s*-{2,}\\s*(?=\\w)"), ": ")`.
 fn joined_dashes(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
@@ -111,7 +91,6 @@ fn joined_dashes(text: &str) -> String {
     out
 }
 
-/// `sortKey`: lower case, trimmed, without a leading article, at most [`SORT_KEY_CHARS`] UTF-16 units.
 pub fn sort_key(title: &str) -> String {
     let lower = title.to_lowercase();
     let trimmed = utf16::trim(&lower);
@@ -127,7 +106,6 @@ pub fn sort_key(title: &str) -> String {
     utf16::take(rest, SORT_KEY_CHARS).into_owned()
 }
 
-/// `formatNumber`: a whole number without its `.0`, else as Java writes a double.
 pub fn format_number(n: f64) -> String {
     if n % 1.0 == 0.0 {
         #[expect(clippy::cast_possible_truncation, reason = "Double.toLong() saturates the same way")]
@@ -138,7 +116,6 @@ pub fn format_number(n: f64) -> String {
     }
 }
 
-/// `formatOf`: "epub", "pdf" or "comic" from the files' extensions, the first that reads.
 pub fn format_of(extensions: &[String]) -> Option<&'static str> {
     extensions.iter().find_map(|ext| match ext.to_lowercase().as_str() {
         ".epub" | ".kepub" | ".fb2" => Some("epub"),
@@ -148,7 +125,6 @@ pub fn format_of(extensions: &[String]) -> Option<&'static str> {
     })
 }
 
-/// Whether a book can be read here: no files listed, or one of them in [`READABLE_FORMATS`].
 pub fn readable(extensions: &[String]) -> bool {
     extensions.is_empty()
         || extensions
@@ -156,7 +132,6 @@ pub fn readable(extensions: &[String]) -> bool {
             .any(|e| READABLE_FORMATS.contains(&e.to_lowercase().as_str()))
 }
 
-/// `genreName`: a genre worth showing, its first letter upper-cased; not a hashtag stub or a placeholder.
 pub fn genre_name(raw: &str) -> Option<String> {
     let trimmed = utf16::trim(raw);
     if trimmed.starts_with('#') || !has_letter(trimmed) {
@@ -169,8 +144,6 @@ pub fn genre_name(raw: &str) -> Option<String> {
     let mut chars = trimmed.chars();
     let first = chars.next()?;
     let mut upper = first.to_uppercase();
-    // `Char.uppercaseChar` maps one UTF-16 unit to one: a letter outside the BMP, or one whose upper case is longer,
-    // stays as it is.
     let mapped = match (upper.next(), upper.next()) {
         (Some(single), None) if first.len_utf16() == 1 && single.len_utf16() == 1 => single,
         _ => first,
@@ -193,7 +166,6 @@ static LABEL: LazyLock<Regex> = LazyLock::new(|| {
     ))
 });
 
-/// A pattern matching `word` with ASCII case folded, as Java's `(?i)` does.
 fn ascii_ci(word: &str) -> String {
     word.chars()
         .map(|c| {
@@ -206,7 +178,6 @@ fn ascii_ci(word: &str) -> String {
         .collect()
 }
 
-/// `plainText`: HTML and link debris gone, entities read, spaces folded, a leading label dropped, at most 2000 units.
 pub fn plain_text(html: &str) -> String {
     let text = TAGS.replace_all(html, " ");
     let text = FOOTNOTES.replace_all(&text, " ");
@@ -223,7 +194,6 @@ pub fn plain_text(html: &str) -> String {
     utf16::take(&text, 2000).into_owned()
 }
 
-/// A summary worth keeping: the plain text, when it is at least 60 units long ("book by J. K. Rowling" isn't).
 pub fn summary(raw: &str) -> Option<String> {
     let text = plain_text(raw);
     (utf16::utf16_len(&text) >= 60).then_some(text)
@@ -250,7 +220,6 @@ static BARE_NUMBER: LazyLock<Regex> = LazyLock::new(|| {
     ))
 });
 
-/// Whether a match of [`NUMBERED`] that starts at `at` has Java's `\b` before its keyword (`#` needs none).
 fn numbered(text: &str) -> bool {
     let mut from = 0;
     while let Some(m) = NUMBERED.find_at(text, from) {
@@ -264,7 +233,6 @@ fn numbered(text: &str) -> bool {
     false
 }
 
-/// Whether "novel" stands as a word in `text`, ASCII case folded.
 fn names_novel(text: &str) -> bool {
     let chars: Vec<char> = text.chars().collect();
     chars.windows(5).enumerate().any(|(i, w)| {
@@ -274,7 +242,6 @@ fn names_novel(text: &str) -> bool {
     })
 }
 
-/// Where `(?i):\s*an?\s+([^:]*\bnovel\b[^:]*)$` matches in `t`, if it does: only at its last colon.
 fn novel_tail(t: &str) -> Option<usize> {
     let at = t.rfind(':')?;
     let rest = t[at + 1..].trim_start_matches(java_space);
@@ -285,7 +252,6 @@ fn novel_tail(t: &str) -> Option<usize> {
     (plain || with_n).then_some(at)
 }
 
-/// `seriesSuffixFree`: a book's title without the series tag its file often adds.
 pub fn series_suffix_free(title: &str, series: &str) -> String {
     let lower = series.to_lowercase();
     let words: Vec<&str> = lower
@@ -315,7 +281,6 @@ pub fn series_suffix_free(title: &str, series: &str) -> String {
     if utf16::is_blank(&t) { title.to_owned() } else { t }
 }
 
-/// A book's own title when it is one, not a bare number such as "Vol. 3" (`storeBooks`).
 pub fn own_title(candidate: &str) -> Option<&str> {
     let t = utf16::trim(candidate);
     (has_letter(t) && !BARE_NUMBER.is_match(t)).then_some(t)

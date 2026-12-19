@@ -1,17 +1,9 @@
-//! A synthetic two-reader library as readers would have built it up across schema versions (#8, #11). [`HISTORY`]
-//! says what to write on each schema; [`FACTS`] read the reader's data back the same way on every schema that has it.
-//! [`NOT_READER_DATA`] names the tables no fact reads, and why.
-//!
-//! Shared by the migration tests that walk the schema (`continuity.rs`, `interrupted.rs`), which include it with
-//! `#[path]`.
-
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use rusqlite::Connection;
 use rusqlite::types::Value;
 
-/// One reader fact: what it is called, the first schema that holds it, and how to read it.
 pub(crate) struct Fact {
     pub(crate) name: &'static str,
     pub(crate) since: u64,
@@ -19,9 +11,7 @@ pub(crate) struct Fact {
 }
 
 enum Sql {
-    /// The same query on every schema.
     Same(&'static str),
-    /// One query before schema `at`, another from it on, where a migration moved the data.
     Changed {
         at: u64,
         before: &'static str,
@@ -30,7 +20,6 @@ enum Sql {
 }
 
 impl Fact {
-    /// The query that reads this fact on schema `version`.
     pub(crate) fn sql(&self, version: u64) -> &'static str {
         match self.sql {
             Sql::Same(sql) => sql,
@@ -45,8 +34,6 @@ impl Fact {
     }
 }
 
-/// Rows as text: integers and text as they are, blobs in lower-case hex, `NULL` as `None`. Provider IDs became text
-/// in V55; the value is what has to stay the same.
 pub(crate) type Rows = Vec<Vec<Option<String>>>;
 
 pub(crate) fn rows(db: &Connection, sql: &str) -> Rows {
@@ -73,7 +60,6 @@ pub(crate) fn rows(db: &Connection, sql: &str) -> Rows {
     rows.collect::<Result<_, _>>().unwrap_or_else(|e| panic!("{sql}: {e}"))
 }
 
-/// Every fact schema `version` holds, by name.
 pub(crate) fn read(db: &Connection, version: u64) -> BTreeMap<&'static str, Rows> {
     FACTS
         .iter()
@@ -82,7 +68,6 @@ pub(crate) fn read(db: &Connection, version: u64) -> BTreeMap<&'static str, Rows
         .collect()
 }
 
-/// Writes what readers had written by the time schema `version` was current.
 pub(crate) fn write(db: &Connection, version: u64) {
     for (_, statements) in HISTORY.iter().filter(|(at, _)| *at == version) {
         for sql in *statements {
@@ -92,7 +77,6 @@ pub(crate) fn write(db: &Connection, version: u64) {
     }
 }
 
-/// The tables the facts read.
 pub(crate) fn checked() -> std::collections::BTreeSet<String> {
     let mut tables = std::collections::BTreeSet::new();
     for fact in FACTS {
@@ -112,8 +96,6 @@ pub(crate) fn checked() -> std::collections::BTreeSet<String> {
     tables
 }
 
-/// What readers and the owner had written by the time each schema was current, household first, then reading.
-/// Later updates are writes made after an upgrade.
 pub(crate) const HISTORY: &[(u64, &[&str])] = &[
     (
         1,
@@ -479,7 +461,6 @@ pub(crate) const HISTORY: &[(u64, &[&str])] = &[
         ],
     ),
 ];
-/// Each fact reads the same thing on every schema that has it.
 pub(crate) const FACTS: &[Fact] = &[
     Fact {
         name: "readers",
@@ -845,7 +826,6 @@ pub(crate) const FACTS: &[Fact] = &[
         since: 58,
         sql: Sql::Same("SELECT * FROM reading_app_download ORDER BY id"),
     },
-    // Agent tokens became one kind of API key at 78 (#149), with everything they had.
     Fact {
         name: "AI agent tokens",
         since: 61,
@@ -994,7 +974,6 @@ pub(crate) const FACTS: &[Fact] = &[
         sql: Sql::Same("SELECT * FROM ai_message ORDER BY id"),
     },
 ];
-/// Tables the walk leaves unchecked, and why: none of them holds something a reader or the owner made and keeps.
 pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
     (
         "a session or a sign-in in progress; a restore ends them and people sign in again",

@@ -2,7 +2,6 @@ use super::*;
 
 const JSON: &[u8] = br#"{"format":"wordperch-reader-archive","version":1}"#;
 
-/// How an entry is written.
 #[derive(Clone, Copy, Default)]
 struct Shape {
     deflate: bool,
@@ -11,7 +10,6 @@ struct Shape {
     crc: Option<u32>,
     size: Option<u32>,
     packed: Option<u32>,
-    /// A data descriptor after the data: signed or not, and the size it gives.
     descriptor: Option<(bool, Option<u32>)>,
 }
 
@@ -63,7 +61,6 @@ fn says(message: &str) -> Read {
     Err(Thrown(Some(message.to_owned())))
 }
 
-/// `wordperch.json` written as `change` makes its entry.
 fn json(change: impl FnOnce(&mut Shape)) -> Vec<u8> {
     let mut shape = Shape::default();
     change(&mut shape);
@@ -76,7 +73,6 @@ fn check(cases: Vec<(Vec<u8>, Read)>) {
     }
 }
 
-/// ZIPs `ZipInputStream` reads (`m10-s8c` lane).
 #[test]
 fn reads_as_zip_input_stream_reads() {
     let text = Ok(Some(String::from_utf8_lossy(JSON).into_owned()));
@@ -116,7 +112,6 @@ fn reads_as_zip_input_stream_reads() {
     ]);
 }
 
-/// ZIPs `ZipInputStream` throws on, answered with a 500 (`m10-s8c` lane), and the message it carries.
 #[test]
 fn throws_as_zip_input_stream_throws() {
     check(vec![

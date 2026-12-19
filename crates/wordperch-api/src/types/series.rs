@@ -1,5 +1,3 @@
-//! Wire types first used by the `series` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -37,7 +35,7 @@ pub struct SeriesDetail {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub last_year: Option<i64>,
-    /// The book to open next.
+    #[wire(description = "The book to open next.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub next: Option<String>,
@@ -63,7 +61,7 @@ pub struct SeriesGroup {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub author: Option<String>,
-    /// The ID of the book whose cover stands for the series.
+    #[wire(description = "The ID of the book whose cover stands for the series.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub cover: Option<String>,

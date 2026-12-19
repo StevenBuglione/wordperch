@@ -1,20 +1,12 @@
-//! The single-byte charsets Xerces reads through a Java `InputStreamReader`: every IANA name its `EncodingMap`
-//! maps to one, and each byte's character as the JDK 17 decodes it (U+FFFD where the charset has none). Generated
-//! from the JDK 17.0.20 by decoding each byte alone; `US-ASCII` and its names are not here, as Xerces reads them with
-//! its own strict reader.
-
-/// The characters of one charset's bytes: 128 for those that keep ASCII below 0x80, else 256.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Table(pub(super) &'static str);
 
 impl Table {
-    /// Decodes `bytes`, one character a byte.
     pub(super) fn decode(&self, bytes: &[u8]) -> String {
         let chars: Vec<char> = self.0.chars().collect();
         bytes.iter().map(|&b| Self::char_in(&chars, b)).collect()
     }
 
-    /// One byte's character.
     pub(super) fn char(&self, byte: u8) -> char {
         Self::char_in(&self.0.chars().collect::<Vec<_>>(), byte)
     }
@@ -27,7 +19,6 @@ impl Table {
     }
 }
 
-/// `IBM037` (Java `CP037`).
 const CP037: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -47,7 +38,6 @@ const CP037: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM1026` (Java `CP1026`).
 const CP1026: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -67,7 +57,6 @@ const CP1026: Table = Table(concat!(
     "0123456789³Û\u{22}ÙÚ\u{9F}",
 ));
 
-/// `IBM273` (Java `CP273`).
 const CP273: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -87,7 +76,6 @@ const CP273: Table = Table(concat!(
     "0123456789³Û]ÙÚ\u{9F}",
 ));
 
-/// `IBM277` (Java `CP277`).
 const CP277: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -107,7 +95,6 @@ const CP277: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM278` (Java `CP278`).
 const CP278: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -127,7 +114,6 @@ const CP278: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM280` (Java `CP280`).
 const CP280: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -147,7 +133,6 @@ const CP280: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM284` (Java `CP284`).
 const CP284: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -167,7 +152,6 @@ const CP284: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM285` (Java `CP285`).
 const CP285: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -187,7 +171,6 @@ const CP285: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM290` (Java `CP290`).
 const CP290: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{85}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -207,7 +190,6 @@ const CP290: Table = Table(concat!(
     "0123456789�����\u{9F}",
 ));
 
-/// `IBM297` (Java `CP297`).
 const CP297: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -227,7 +209,6 @@ const CP297: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM420` (Java `CP420`).
 const CP420: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -247,7 +228,6 @@ const CP420: Table = Table(concat!(
     "0123456789�٦٧٨٩\u{9F}",
 ));
 
-/// `IBM424` (Java `CP424`).
 const CP424: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -267,7 +247,6 @@ const CP424: Table = Table(concat!(
     "0123456789³����\u{9F}",
 ));
 
-/// `IBM437` (Java `CP437`).
 const CP437: Table = Table(concat!(
     "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒ",
     "áíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐",
@@ -275,7 +254,6 @@ const CP437: Table = Table(concat!(
     "αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u{A0}",
 ));
 
-/// `IBM500` (Java `CP500`).
 const CP500: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -295,7 +273,6 @@ const CP500: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM775` (Java `CP775`).
 const CP775: Table = Table(concat!(
     "ĆüéāäģåćłēŖŗīŹÄÅÉæÆōöĢ¢ŚśÖÜø£Ø×¤",
     "ĀĪóŻżź”¦©®¬½¼Ł«»░▒▓│┤ĄČĘĖ╣║╗╝ĮŠ┐",
@@ -303,7 +280,6 @@ const CP775: Table = Table(concat!(
     "ÓßŌŃõÕµńĶķĻļņĒŅ’\u{AD}±“¾¶§÷„°∙·¹³²■\u{A0}",
 ));
 
-/// `IBM850` (Java `CP850`).
 const CP850: Table = Table(concat!(
     "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒ",
     "áíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐",
@@ -311,7 +287,6 @@ const CP850: Table = Table(concat!(
     "ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u{AD}±‗¾¶§÷¸°¨·¹³²■\u{A0}",
 ));
 
-/// `IBM852` (Java `CP852`).
 const CP852: Table = Table(concat!(
     "ÇüéâäůćçłëŐőîŹÄĆÉĹĺôöĽľŚśÖÜŤťŁ×č",
     "áíóúĄąŽžĘę¬źČş«»░▒▓│┤ÁÂĚŞ╣║╗╝Żż┐",
@@ -319,7 +294,6 @@ const CP852: Table = Table(concat!(
     "ÓßÔŃńňŠšŔÚŕŰýÝţ´\u{AD}˝˛ˇ˘§÷¸°¨˙űŘř■\u{A0}",
 ));
 
-/// `IBM855` (Java `CP855`).
 const CP855: Table = Table(concat!(
     "ђЂѓЃёЁєЄѕЅіІїЇјЈљЉњЊћЋќЌўЎџЏюЮъЪ",
     "аАбБцЦдДеЕфФгГ«»░▒▓│┤хХиИ╣║╗╝йЙ┐",
@@ -327,7 +301,6 @@ const CP855: Table = Table(concat!(
     "ЯрРсСтТуУжЖвВьЬ№\u{AD}ыЫзЗшШэЭщЩчЧ§■\u{A0}",
 ));
 
-/// `IBM857` (Java `CP857`).
 const CP857: Table = Table(concat!(
     "ÇüéâäàåçêëèïîıÄÅÉæÆôöòûùİÖÜø£ØŞş",
     "áíóúñÑĞğ¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐",
@@ -335,7 +308,6 @@ const CP857: Table = Table(concat!(
     "ÓßÔÒõÕµ�×ÚÛÙìÿ¯´\u{AD}±�¾¶§÷¸°¨·¹³²■\u{A0}",
 ));
 
-/// `IBM00858` (Java `CP858`).
 const CP858: Table = Table(concat!(
     "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒ",
     "áíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐",
@@ -343,7 +315,6 @@ const CP858: Table = Table(concat!(
     "ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u{AD}±‗¾¶§÷¸°¨·¹³²■\u{A0}",
 ));
 
-/// `IBM860` (Java `CP860`).
 const CP860: Table = Table(concat!(
     "ÇüéâãàÁçêÊèÍÔìÃÂÉÀÈôõòÚùÌÕÜ¢£Ù₧Ó",
     "áíóúñÑªº¿Ò¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐",
@@ -351,7 +322,6 @@ const CP860: Table = Table(concat!(
     "αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u{A0}",
 ));
 
-/// `IBM861` (Java `CP861`).
 const CP861: Table = Table(concat!(
     "ÇüéâäàåçêëèÐðÞÄÅÉæÆôöþûÝýÖÜø£Ø₧ƒ",
     "áíóúÁÍÓÚ¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐",
@@ -359,7 +329,6 @@ const CP861: Table = Table(concat!(
     "αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u{A0}",
 ));
 
-/// `IBM862` (Java `CP862`).
 const CP862: Table = Table(concat!(
     "אבגדהוזחטיךכלםמןנסעףפץצקרשת¢£¥₧ƒ",
     "áíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐",
@@ -367,7 +336,6 @@ const CP862: Table = Table(concat!(
     "αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u{A0}",
 ));
 
-/// `IBM863` (Java `CP863`).
 const CP863: Table = Table(concat!(
     "ÇüéâÂà¶çêëèïî‗À§ÉÈÊôËÏûù¤ÔÜ¢£ÙÛƒ",
     "¦´óú¨¸³¯Î⌐¬½¼¾«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐",
@@ -375,7 +343,6 @@ const CP863: Table = Table(concat!(
     "αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u{A0}",
 ));
 
-/// `IBM864` (Java `CP864`).
 const CP864: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{4}\u{5}\u{6}\u{7}\u{8}\u{9}\u{A}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{14}\u{15}\u{16}\u{17}\u{18}\u{19}\u{1A}\u{1B}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -395,7 +362,6 @@ const CP864: Table = Table(concat!(
     "ﹽ\u{651}ﻥﻩﻬﻰﻲﻐﻕﻵﻶﻝﻙﻱ■�",
 ));
 
-/// `IBM865` (Java `CP865`).
 const CP865: Table = Table(concat!(
     "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø₧ƒ",
     "áíóúñÑªº¿⌐¬½¼¡«¤░▒▓│┤╡╢╖╕╣║╗╝╜╛┐",
@@ -403,7 +369,6 @@ const CP865: Table = Table(concat!(
     "αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u{A0}",
 ));
 
-/// `IBM866` (Java `CP866`).
 const CP866: Table = Table(concat!(
     "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ",
     "абвгдежзийклмноп░▒▓│┤╡╢╖╕╣║╗╝╜╛┐",
@@ -411,7 +376,6 @@ const CP866: Table = Table(concat!(
     "рстуфхцчшщъыьэюяЁёЄєЇїЎў°∙·√№¤■\u{A0}",
 ));
 
-/// `IBM868` (Java `CP868`).
 const CP868: Table = Table(concat!(
     "۰۱۲۳۴۵۶۷۸۹،؛؟ﺁﺍﺎ\u{F8FB}ﺏﺑﭖﭘﺓﺕﺗﭦﭨﺙﺛﺝﺟﭺﭼ",
     "ﺡﺣﺥﺧﺩﮈﺫﺭﮌﺯﮊﺱﺳﺵ«»░▒▓│┤ﺷﺹﺻﺽ╣║╗╝ﺿﻃ┐",
@@ -419,7 +383,6 @@ const CP868: Table = Table(concat!(
     "ﻛﮒﮔﻝﻟﻠﻡﻣﮞﻥﻧﺅﻭﮦﮨﮩ\u{AD}ﮪﺀﺉﺊﺋﯼﯽﯾﮰﮮﹼﹽ�■\u{A0}",
 ));
 
-/// `IBM869` (Java `CP869`).
 const CP869: Table = Table(concat!(
     "������Ά�·¬¦‘’Έ―ΉΊΪΌ��ΎΫ©Ώ²³ά£έήί",
     "ϊΐόύΑΒΓΔΕΖΗ½ΘΙ«»░▒▓│┤ΚΛΜΝ╣║╗╝ΞΟ┐",
@@ -427,7 +390,6 @@ const CP869: Table = Table(concat!(
     "ζηθικλμνξοπρσςτ΄\u{AD}±υφχ§ψ΅°¨ωϋΰώ■\u{A0}",
 ));
 
-/// `IBM870` (Java `CP870`).
 const CP870: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -447,7 +409,6 @@ const CP870: Table = Table(concat!(
     "0123456789ĎŰÜŤÚ\u{9F}",
 ));
 
-/// `IBM871` (Java `CP871`).
 const CP871: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -467,7 +428,6 @@ const CP871: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM918` (Java `CP918`).
 const CP918: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -487,7 +447,6 @@ const CP918: Table = Table(concat!(
     "0123456789ﯾﮰﮮﹼﹽ\u{9F}",
 ));
 
-/// `IBM1047` (Java `Cp1047`).
 const CP1047: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -507,7 +466,6 @@ const CP1047: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM01140` (Java `Cp1140`).
 const CP1140: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -527,7 +485,6 @@ const CP1140: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM01141` (Java `Cp1141`).
 const CP1141: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -547,7 +504,6 @@ const CP1141: Table = Table(concat!(
     "0123456789³Û]ÙÚ\u{9F}",
 ));
 
-/// `IBM01142` (Java `Cp1142`).
 const CP1142: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -567,7 +523,6 @@ const CP1142: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM01143` (Java `Cp1143`).
 const CP1143: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -587,7 +542,6 @@ const CP1143: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM01144` (Java `Cp1144`).
 const CP1144: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -607,7 +561,6 @@ const CP1144: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM01145` (Java `Cp1145`).
 const CP1145: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -627,7 +580,6 @@ const CP1145: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM01146` (Java `Cp1146`).
 const CP1146: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -647,7 +599,6 @@ const CP1146: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM01147` (Java `Cp1147`).
 const CP1147: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -667,7 +618,6 @@ const CP1147: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM01148` (Java `Cp1148`).
 const CP1148: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -687,7 +637,6 @@ const CP1148: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `IBM01149` (Java `Cp1149`).
 const CP1149: Table = Table(concat!(
     "\u{0}\u{1}\u{2}\u{3}\u{9C}\u{9}\u{86}\u{7F}\u{97}\u{8D}\u{8E}\u{B}\u{C}\u{D}\u{E}\u{F}",
     "\u{10}\u{11}\u{12}\u{13}\u{9D}\u{A}\u{8}\u{87}\u{18}\u{19}\u{92}\u{8F}\u{1C}\u{1D}\u{1E}\u{1F}",
@@ -707,7 +656,6 @@ const CP1149: Table = Table(concat!(
     "0123456789³ÛÜÙÚ\u{9F}",
 ));
 
-/// `windows-1250` (Java `Cp1250`).
 const CP1250: Table = Table(concat!(
     "€�‚�„…†‡�‰Š‹ŚŤŽŹ�‘’“”•–—�™š›śťžź",
     "\u{A0}ˇ˘Ł¤Ą¦§¨©Ş«¬\u{AD}®Ż°±˛ł´µ¶·¸ąş»Ľ˝ľż",
@@ -715,7 +663,6 @@ const CP1250: Table = Table(concat!(
     "ŕáâăäĺćçčéęëěíîďđńňóôőö÷řůúűüýţ˙",
 ));
 
-/// `windows-1251` (Java `Cp1251`).
 const CP1251: Table = Table(concat!(
     "ЂЃ‚ѓ„…†‡€‰Љ‹ЊЌЋЏђ‘’“”•–—�™љ›њќћџ",
     "\u{A0}ЎўЈ¤Ґ¦§Ё©Є«¬\u{AD}®Ї°±Ііґµ¶·ё№є»јЅѕї",
@@ -723,7 +670,6 @@ const CP1251: Table = Table(concat!(
     "абвгдежзийклмнопрстуфхцчшщъыьэюя",
 ));
 
-/// `windows-1252` (Java `Cp1252`).
 const CP1252: Table = Table(concat!(
     "€�‚ƒ„…†‡ˆ‰Š‹Œ�Ž��‘’“”•–—˜™š›œ�žŸ",
     "\u{A0}¡¢£¤¥¦§¨©ª«¬\u{AD}®¯°±²³´µ¶·¸¹º»¼½¾¿",
@@ -731,7 +677,6 @@ const CP1252: Table = Table(concat!(
     "àáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ",
 ));
 
-/// `windows-1253` (Java `Cp1253`).
 const CP1253: Table = Table(concat!(
     "€�‚ƒ„…†‡�‰�‹�����‘’“”•–—�™�›����",
     "\u{A0}΅Ά£¤¥¦§¨©�«¬\u{AD}®―°±²³΄µ¶·ΈΉΊ»Ό½ΎΏ",
@@ -739,7 +684,6 @@ const CP1253: Table = Table(concat!(
     "ΰαβγδεζηθικλμνξοπρςστυφχψωϊϋόύώ�",
 ));
 
-/// `windows-1254` (Java `Cp1254`).
 const CP1254: Table = Table(concat!(
     "€�‚ƒ„…†‡ˆ‰Š‹Œ����‘’“”•–—˜™š›œ��Ÿ",
     "\u{A0}¡¢£¤¥¦§¨©ª«¬\u{AD}®¯°±²³´µ¶·¸¹º»¼½¾¿",
@@ -747,7 +691,6 @@ const CP1254: Table = Table(concat!(
     "àáâãäåæçèéêëìíîïğñòóôõö÷øùúûüışÿ",
 ));
 
-/// `windows-1255` (Java `Cp1255`).
 const CP1255: Table = Table(concat!(
     "€�‚ƒ„…†‡ˆ‰�‹�����‘’“”•–—˜™�›����",
     "\u{A0}¡¢£₪¥¦§¨©×«¬\u{AD}®¯°±²³´µ¶·¸¹÷»¼½¾¿",
@@ -755,7 +698,6 @@ const CP1255: Table = Table(concat!(
     "אבגדהוזחטיךכלםמןנסעףפץצקרשת��\u{200E}\u{200F}�",
 ));
 
-/// `windows-1256` (Java `Cp1256`).
 const CP1256: Table = Table(concat!(
     "€پ‚ƒ„…†‡ˆ‰ٹ‹Œچژڈگ‘’“”•–—ک™ڑ›œ\u{200C}\u{200D}ں",
     "\u{A0}،¢£¤¥¦§¨©ھ«¬\u{AD}®¯°±²³´µ¶·¸¹؛»¼½¾؟",
@@ -763,7 +705,6 @@ const CP1256: Table = Table(concat!(
     "àلâمنهوçèéêëىيîï\u{64B}\u{64C}\u{64D}\u{64E}ô\u{64F}\u{650}÷\u{651}ù\u{652}ûü\u{200E}\u{200F}ے",
 ));
 
-/// `windows-1257` (Java `Cp1257`).
 const CP1257: Table = Table(concat!(
     "€�‚�„…†‡�‰�‹�¨ˇ¸�‘’“”•–—�™�›�¯˛�",
     "\u{A0}�¢£¤�¦§Ø©Ŗ«¬\u{AD}®Æ°±²³´µ¶·ø¹ŗ»¼½¾æ",
@@ -771,7 +712,6 @@ const CP1257: Table = Table(concat!(
     "ąįāćäåęēčéźėģķīļšńņóōõö÷ųłśūüżž˙",
 ));
 
-/// `windows-1258` (Java `Cp1258`).
 const CP1258: Table = Table(concat!(
     "€�‚ƒ„…†‡ˆ‰�‹Œ����‘’“”•–—˜™�›œ��Ÿ",
     "\u{A0}¡¢£¤¥¦§¨©ª«¬\u{AD}®¯°±²³´µ¶·¸¹º»¼½¾¿",
@@ -779,7 +719,6 @@ const CP1258: Table = Table(concat!(
     "àáâăäåæçèéêë\u{301}íîïđñ\u{323}óôơö÷øùúûüư₫ÿ",
 ));
 
-/// `ISO-8859-1` (Java `ISO8859_1`).
 const ISO8859_1: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}\u{90}\u{91}\u{92}\u{93}\u{94}\u{95}\u{96}\u{97}\u{98}\u{99}\u{9A}\u{9B}\u{9C}\u{9D}\u{9E}\u{9F}",
     "\u{A0}¡¢£¤¥¦§¨©ª«¬\u{AD}®¯°±²³´µ¶·¸¹º»¼½¾¿",
@@ -787,7 +726,6 @@ const ISO8859_1: Table = Table(concat!(
     "àáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ",
 ));
 
-/// `ISO-8859-13` (Java `ISO8859_13`).
 const ISO8859_13: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}\u{90}\u{91}\u{92}\u{93}\u{94}\u{95}\u{96}\u{97}\u{98}\u{99}\u{9A}\u{9B}\u{9C}\u{9D}\u{9E}\u{9F}",
     "\u{A0}”¢£¤„¦§Ø©Ŗ«¬\u{AD}®Æ°±²³“µ¶·ø¹ŗ»¼½¾æ",
@@ -795,7 +733,6 @@ const ISO8859_13: Table = Table(concat!(
     "ąįāćäåęēčéźėģķīļšńņóōõö÷ųłśūüżž’",
 ));
 
-/// `ISO-8859-15` (Java `ISO8859_15_FDIS`).
 const ISO8859_15_FDIS: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}\u{90}\u{91}\u{92}\u{93}\u{94}\u{95}\u{96}\u{97}\u{98}\u{99}\u{9A}\u{9B}\u{9C}\u{9D}\u{9E}\u{9F}",
     "\u{A0}¡¢£€¥Š§š©ª«¬\u{AD}®¯°±²³Žµ¶·ž¹º»ŒœŸ¿",
@@ -803,7 +740,6 @@ const ISO8859_15_FDIS: Table = Table(concat!(
     "àáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ",
 ));
 
-/// `ISO-8859-2` (Java `ISO8859_2`).
 const ISO8859_2: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}\u{90}\u{91}\u{92}\u{93}\u{94}\u{95}\u{96}\u{97}\u{98}\u{99}\u{9A}\u{9B}\u{9C}\u{9D}\u{9E}\u{9F}",
     "\u{A0}Ą˘Ł¤ĽŚ§¨ŠŞŤŹ\u{AD}ŽŻ°ą˛ł´ľśˇ¸šşťź˝žż",
@@ -811,7 +747,6 @@ const ISO8859_2: Table = Table(concat!(
     "ŕáâăäĺćçčéęëěíîďđńňóôőö÷řůúűüýţ˙",
 ));
 
-/// `ISO-8859-3` (Java `ISO8859_3`).
 const ISO8859_3: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}\u{90}\u{91}\u{92}\u{93}\u{94}\u{95}\u{96}\u{97}\u{98}\u{99}\u{9A}\u{9B}\u{9C}\u{9D}\u{9E}\u{9F}",
     "\u{A0}Ħ˘£¤�Ĥ§¨İŞĞĴ\u{AD}�Ż°ħ²³´µĥ·¸ışğĵ½�ż",
@@ -819,7 +754,6 @@ const ISO8859_3: Table = Table(concat!(
     "àáâ�äċĉçèéêëìíîï�ñòóôġö÷ĝùúûüŭŝ˙",
 ));
 
-/// `ISO-8859-4` (Java `ISO8859_4`).
 const ISO8859_4: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}\u{90}\u{91}\u{92}\u{93}\u{94}\u{95}\u{96}\u{97}\u{98}\u{99}\u{9A}\u{9B}\u{9C}\u{9D}\u{9E}\u{9F}",
     "\u{A0}ĄĸŖ¤ĨĻ§¨ŠĒĢŦ\u{AD}Ž¯°ą˛ŗ´ĩļˇ¸šēģŧŊžŋ",
@@ -827,7 +761,6 @@ const ISO8859_4: Table = Table(concat!(
     "āáâãäåæįčéęëėíîīđņōķôõö÷øųúûüũū˙",
 ));
 
-/// `ISO-8859-5` (Java `ISO8859_5`).
 const ISO8859_5: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}\u{90}\u{91}\u{92}\u{93}\u{94}\u{95}\u{96}\u{97}\u{98}\u{99}\u{9A}\u{9B}\u{9C}\u{9D}\u{9E}\u{9F}",
     "\u{A0}ЁЂЃЄЅІЇЈЉЊЋЌ\u{AD}ЎЏАБВГДЕЖЗИЙКЛМНОП",
@@ -835,7 +768,6 @@ const ISO8859_5: Table = Table(concat!(
     "рстуфхцчшщъыьэюя№ёђѓєѕіїјљњћќ§ўџ",
 ));
 
-/// `ISO-8859-6` (Java `ISO8859_6`).
 const ISO8859_6: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}\u{90}\u{91}\u{92}\u{93}\u{94}\u{95}\u{96}\u{97}\u{98}\u{99}\u{9A}\u{9B}\u{9C}\u{9D}\u{9E}\u{9F}",
     "\u{A0}���¤�������،\u{AD}�������������؛���؟",
@@ -843,7 +775,6 @@ const ISO8859_6: Table = Table(concat!(
     "ـفقكلمنهوىي\u{64B}\u{64C}\u{64D}\u{64E}\u{64F}\u{650}\u{651}\u{652}�������������",
 ));
 
-/// `ISO-8859-7` (Java `ISO8859_7`).
 const ISO8859_7: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}\u{90}\u{91}\u{92}\u{93}\u{94}\u{95}\u{96}\u{97}\u{98}\u{99}\u{9A}\u{9B}\u{9C}\u{9D}\u{9E}\u{9F}",
     "\u{A0}‘’£€₯¦§¨©ͺ«¬\u{AD}�―°±²³΄΅Ά·ΈΉΊ»Ό½ΎΏ",
@@ -851,7 +782,6 @@ const ISO8859_7: Table = Table(concat!(
     "ΰαβγδεζηθικλμνξοπρςστυφχψωϊϋόύώ�",
 ));
 
-/// `ISO-8859-8` (Java `ISO8859_8`).
 const ISO8859_8: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}\u{90}\u{91}\u{92}\u{93}\u{94}\u{95}\u{96}\u{97}\u{98}\u{99}\u{9A}\u{9B}\u{9C}\u{9D}\u{9E}\u{9F}",
     "\u{A0}�¢£¤¥¦§¨©×«¬\u{AD}®¯°±²³´µ¶·¸¹÷»¼½¾�",
@@ -859,7 +789,6 @@ const ISO8859_8: Table = Table(concat!(
     "אבגדהוזחטיךכלםמןנסעףפץצקרשת��\u{200E}\u{200F}�",
 ));
 
-/// `ISO-8859-9` (Java `ISO8859_9`).
 const ISO8859_9: Table = Table(concat!(
     "\u{80}\u{81}\u{82}\u{83}\u{84}\u{85}\u{86}\u{87}\u{88}\u{89}\u{8A}\u{8B}\u{8C}\u{8D}\u{8E}\u{8F}\u{90}\u{91}\u{92}\u{93}\u{94}\u{95}\u{96}\u{97}\u{98}\u{99}\u{9A}\u{9B}\u{9C}\u{9D}\u{9E}\u{9F}",
     "\u{A0}¡¢£¤¥¦§¨©ª«¬\u{AD}®¯°±²³´µ¶·¸¹º»¼½¾¿",
@@ -867,7 +796,6 @@ const ISO8859_9: Table = Table(concat!(
     "àáâãäåæçèéêëìíîïğñòóôõö÷øùúûüışÿ",
 ));
 
-/// `JIS_X0201` (Java `JIS0201`).
 const JIS0201: Table = Table(concat!(
     "��������������������������������",
     "�｡｢｣､･ｦｧｨｩｪｫｬｭｮｯｰｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿ",
@@ -875,7 +803,6 @@ const JIS0201: Table = Table(concat!(
     "��������������������������������",
 ));
 
-/// `KOI8-R` (Java `KOI8_R`).
 const KOI8_R: Table = Table(concat!(
     "─│┌┐└┘├┤┬┴┼▀▄█▌▐░▒▓⌠■∙√≈≤≥\u{A0}⌡°²·÷",
     "═║╒ё╓╔╕╖╗╘╙╚╛╜╝╞╟╠╡Ё╢╣╤╥╦╧╨╩╪╫╬©",
@@ -883,7 +810,6 @@ const KOI8_R: Table = Table(concat!(
     "ЮАБЦДЕФГХИЙКЛМНОПЯРСТУЖВЬЫЗШЭЩЧЪ",
 ));
 
-/// `TIS-620` (Java `TIS620`).
 const TIS620: Table = Table(concat!(
     "��������������������������������",
     "\u{A0}กขฃคฅฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟ",
@@ -891,7 +817,6 @@ const TIS620: Table = Table(concat!(
     "เแโใไๅๆ\u{E47}\u{E48}\u{E49}\u{E4A}\u{E4B}\u{E4C}\u{E4D}\u{E4E}๏๐๑๒๓๔๕๖๗๘๙๚๛����",
 ));
 
-/// The table for an upper-cased encoding name, as `EncodingMap.getIANA2JavaMapping` finds it.
 pub(super) fn single_byte(name: &str) -> Option<&'static Table> {
     Some(match name {
         "CP037" | "CSIBM037" | "EBCDIC-CP-CA" | "EBCDIC-CP-NL" | "EBCDIC-CP-US" | "EBCDIC-CP-WT" | "IBM-37"

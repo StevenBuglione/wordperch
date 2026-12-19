@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'artwork.dart';
@@ -29,9 +30,8 @@ class PageHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context), words = context.words;
     final art =
-        StyleScope.of(
-          context,
-        )?.settings.chrome.enabled('playerArt', fallback: false) ??
+        StyleScope.of(context)?.settings.chrome
+            .enabled('playerArt', fallback: false) ??
         false;
     final chapter = r.chapter(r.href);
     final ink = pageInk(r);

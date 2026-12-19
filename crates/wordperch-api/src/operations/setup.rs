@@ -1,5 +1,3 @@
-//! The `setup` routes.
-
 use super::{Body, Display, Media, Method, Operation, PathItem, Schema, error, reply};
 use crate::types as t;
 

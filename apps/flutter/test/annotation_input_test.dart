@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/features/notebook/manuscript_view.dart';
 import 'package:wordperch_playground/reader/application.dart';
+
 import 'library_test.dart' show click;
 import 'notebook_connected_test.dart' show entry;
 import 'reader_ui_test.dart' show fixture;

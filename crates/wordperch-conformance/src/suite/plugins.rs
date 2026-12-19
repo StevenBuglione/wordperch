@@ -1,10 +1,3 @@
-//! The plugin scenarios (#269, M9): installed plugins, registries, readers' choices, endpoints, views, suggestions and
-//! reading providers.
-//!
-//! A scenario that installs a plugin uses its fixture's WebAssembly component
-//! ([`crate::suite::Context::plugin_package`]). Every scenario removes what it installed with its data, so the
-//! databases end alike. Greeter's `slow` endpoint is never called, as its timing would make two runs differ.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -49,7 +42,6 @@ pub(super) fn owner(cx: &Context<'_>) -> String {
     cx.owner_cookie()
 }
 
-/// A TV paired for the prepared reader, for the plugin scenarios.
 pub(super) fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
     if cx.state.get("plugins-tv").is_none() {
         pair_tv(cx, cx.reader(), "plugins-tv", "plugins-tv-id")?;
@@ -57,13 +49,11 @@ pub(super) fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
     cx.state.get("plugins-tv").context("no TV paired")
 }
 
-/// Uploads fixture `name` as the owner.
 fn upload(cx: &Context<'_>, name: &str) -> anyhow::Result<Reply> {
     let (bytes, media) = cx.plugin_package(name)?;
     cx.client.post_raw(As::Cookie(&owner(cx)), ADMIN, media, &bytes)
 }
 
-/// Uploads fixture `name` and approves exactly `permissions`; the plugin's status after.
 pub(super) fn install(cx: &Context<'_>, name: &str, id: &str, permissions: &[&str]) -> anyhow::Result<String> {
     let uploaded = upload(cx, name)?.expect(201)?;
     ensure!(
@@ -82,7 +72,6 @@ pub(super) fn install(cx: &Context<'_>, name: &str, id: &str, permissions: &[&st
     Ok(approved.json()?["status"].as_str().unwrap_or_default().to_owned())
 }
 
-/// Removes plugin `id` and everything it kept.
 pub(super) fn remove(cx: &Context<'_>, id: &str) -> anyhow::Result<()> {
     cx.client
         .delete(As::Cookie(&owner(cx)), &format!("{ADMIN}/{id}?deleteData=true"))?
@@ -120,7 +109,6 @@ fn admin_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         403,
         "untrusted_origin",
     )?;
-    // The type each server takes differs by design (the comparison masks the code); any other is refused alike.
     coded(&cx.client.post_raw(owner, ADMIN, "text/plain", b"x")?, 415)?;
     let refusal = cx
         .client
@@ -136,7 +124,6 @@ fn admin_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     registry_refusals(cx, owner)
 }
 
-/// Every admin route for a plugin nobody installed, and its bodies' refusals.
 fn unknown_plugin(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
     let base = format!("{ADMIN}/fixture.missing");
     body_refusals(
@@ -194,7 +181,6 @@ fn unknown_plugin(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The registry routes' refusals that need no registry to answer: their bodies, an `http` address and unknown ids.
 fn registry_refusals(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
     body_refusals(cx, owner, &Method::POST, REGISTRIES, 16_384, "invalid_registry")?;
     let plain = json!({"label": "Plain", "url": "http://registry.example/index.json", "publicKeys": []});
@@ -342,7 +328,6 @@ fn view_refusals(cx: &Context<'_>, owner: &str, tv: &str) -> anyhow::Result<()> 
     )
 }
 
-/// Greeter: awaiting approval, approved, answering by caller, off and on again, upgraded in place, then removed.
 fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);
     let tv = tv(cx)?;
@@ -403,7 +388,6 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
         .post(As::Cookie(&owner), &format!("{ADMIN}/{GREETER}/enable"), &json!({}))?;
     ensure!(on.expect(200)?.json()?["status"] == "ACTIVE", "greeter didn't turn on");
     cx.client.get(cx.reader(), &hello)?.expect(200)?;
-    // An upgrade keeps the owner's grants, so version 2 runs at once, with what version 1 stored.
     let upgraded = upload(cx, "greeter-v2")?.expect(201)?;
     ensure!(upgraded.json()?["status"] == "ACTIVE", "{}", upgraded.json()?);
     let answer = cx.client.get(cx.reader(), &hello)?.expect(200)?;
@@ -425,7 +409,6 @@ fn act(cx: &Context<'_>, who: As<'_>, view: &str, body: &Value) -> anyhow::Resul
     cx.client.post(who, &format!("{VIEWS}/{VIEW_LAB}/{view}/actions"), body)
 }
 
-/// View lab: a view outside the catalog is dropped, owner-only views stay the owner's, and only declared actions run.
 fn views(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);
     let tv = tv(cx)?;
@@ -482,7 +465,6 @@ fn views(cx: &Context<'_>) -> anyhow::Result<()> {
         422,
         "undeclared_view_action",
     )?;
-    // The reader's More menu: the book and place it was asked about, and never its title without `library:read`.
     let place = format!("{VIEWS}?slot=reader&book={}&href=chapter-1.xhtml", cx.book);
     for who in [cx.reader(), As::Cookie(&tv)] {
         let shown = cx.client.get(who, &place)?.expect(200)?;
@@ -504,7 +486,6 @@ fn views(cx: &Context<'_>) -> anyhow::Result<()> {
     remove(cx, VIEW_LAB)
 }
 
-/// Broken fails to start and says why; Boundary lab keeps its owner-only endpoint from readers.
 fn guarded(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);
     let tv = tv(cx)?;
@@ -527,7 +508,6 @@ fn guarded(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let answer = cx.client.get(As::Cookie(&owner), guarded)?.expect(200)?;
     ensure!(answer.json()? == &json!("for the owner"), "{}", answer.json()?);
-    // Its metadata source needed `library:read`, so the book has no suggestions from it.
     let suggestions = format!("/api/v2/books/{}/suggestions", cx.book);
     let found = cx.client.get(cx.reader(), &suggestions)?.expect(200)?;
     ensure!(found.json()?["suggestions"] == json!([]), "{}", found.json()?);

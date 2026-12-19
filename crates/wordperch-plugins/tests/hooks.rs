@@ -1,7 +1,3 @@
-//! Readers' automations delivering to the host lab's hook through the host (slice 7c): a plugin hook is an automation
-//! like any other. A hook is offered once its plugin runs and the reader may use it, an automation is made and changed
-//! against what the hook takes, and the round's deliveries, retries, refusals and tests read as a hook target says
-//! them, in the automation rows.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
@@ -13,7 +9,6 @@ use wordperch_notify::hooks::{self, Hooks as _};
 use wordperch_notify::targets::{Book, Event, Highlight};
 use wordperch_store::DATABASE_FILE;
 
-/// Readers for these tests (the `5eef7c00-` seed prefix).
 const ANN: &str = "5eef7c00-0000-4000-8000-00000000000a";
 const BOB: &str = "5eef7c00-0000-4000-8000-00000000000b";
 const NOW: i64 = 1_766_000_000;
@@ -58,7 +53,6 @@ fn offered(lab: &Lab, db: &Connection, reader: &str) -> Vec<Target> {
     hooks::targets(db, reader, &lab.host.hooks()).unwrap()
 }
 
-/// An event waiting for `automation`, as `Automations.emit` writes it.
 fn emit(db: &Connection, automation: &str, id: &str) {
     db.execute(
         "INSERT INTO automation_event(id, principal_id, kind, subject, book_id, data, at) VALUES(?, ?, 'highlight.created', ?, 'b1', '{}', ?)",
@@ -95,7 +89,6 @@ fn highlight(id: &str, quote: &str) -> Event {
     }
 }
 
-/// One pass of the front door's round over hooks: each due delivery, its event built with `quote`, sent and recorded.
 async fn round(lab: &Lab, db: &Connection, now: i64, quote: &str) -> usize {
     let due = automations::due(db, now, 20, true).unwrap();
     for item in &due {
@@ -137,7 +130,6 @@ async fn a_plugin_hook_is_an_automation_like_any_other() {
         .unwrap();
     assert_eq!(config, format!(r#"{{"plugin":"{LAB}","hook":"recorder"}}"#));
 
-    // A highlight the plugin is busy with is tried again when it says, and waits; the next round sends it.
     emit(&db, &record.id, "5eef7c00-e1");
     assert_eq!(
         automations::due(&db, NOW, 20, false).unwrap().len(),
@@ -165,7 +157,6 @@ async fn a_plugin_hook_is_an_automation_like_any_other() {
         Some("recorder highlight.created")
     );
 
-    // A test sends a sample of the automation's first event.
     let tested = hooks::test(&lab.host, true, &record, NOW).await.unwrap();
     assert_eq!(tested, Outcome::Delivered(Some("Sent to the plugin.".into())));
 }
@@ -183,7 +174,6 @@ async fn hooks_follow_the_readers_choice_and_the_running_plugin() {
         hooks::deliver(&lab.host, chosen, record, &highlight("5eef7c00-e2", "A line")).await
     };
 
-    // Events the hook no longer takes are skipped; a change is checked against what it takes now.
     let mut other = record.clone();
     other.events = vec!["book.finished".into()];
     let mut finished = highlight("5eef7c00-e3", "");
@@ -200,7 +190,6 @@ async fn hooks_follow_the_readers_choice_and_the_running_plugin() {
     let refused = automations::change(&db, &record, &change(&["book.finished"]), &targets, NOW);
     assert_eq!(format!("{:?}", refused.unwrap_err()), "Failure(\"invalid_automation\")");
 
-    // From a registry, the hook serves only readers who turned its plugin on.
     db.execute(
         "INSERT INTO plugin_registry_install VALUES(?, 'r1', 'https://registry.test/', '1.0.0', ?, 'k1', 'Tests', '[]', ?)",
         rusqlite::params![LAB, "0".repeat(64), NOW],
@@ -223,7 +212,6 @@ async fn hooks_follow_the_readers_choice_and_the_running_plugin() {
         Outcome::Delivered(Some("Sent to the plugin.".into()))
     );
 
-    // A plugin that isn't running is tried again; its test says so; a change keeps to the events already chosen.
     lab.host.set_enabled(LAB, false).await.unwrap();
     assert_eq!(offered(&lab, &db, ANN), []);
     assert_eq!(

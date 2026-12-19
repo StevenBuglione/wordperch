@@ -1,5 +1,3 @@
-//! The package: the publication's root file, metadata, spine, markup and pictures.
-
 use std::collections::{HashMap, HashSet};
 
 use roxmltree::Node;
@@ -22,7 +20,6 @@ const DC_NS: &str = "http://purl.org/dc/elements/1.1/";
 const MAX_ENTRIES: usize = 4096;
 const MAX_SPINE: usize = 2048;
 
-/// The book's own description of itself (`PublicationMetadata`).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 pub struct Metadata {
     pub title: Option<String>,
@@ -32,19 +29,16 @@ pub struct Metadata {
 }
 
 impl Metadata {
-    /// `edition_metadata.fields`: the stored JSON, every field present.
     pub fn to_json(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
 }
 
-/// A manifest item.
 struct Item {
     href: String,
     media_type: String,
 }
 
-/// What the package file says, read out of its DOM.
 struct Package {
     pre_paginated: bool,
     manifest: HashMap<String, Item>,
@@ -57,7 +51,6 @@ fn read_xml<T>(book: &mut Book, path: &str, read: impl FnOnce(&Xml<'_, '_>) -> T
     xml::with_document(&bytes, read).map_err(|e| invalid(format!("bad XML: {e}")))
 }
 
-/// `rootfile()`: the package file's path, from the container.
 fn rootfile(book: &mut Book) -> Result<String, Failure> {
     let root = read_xml(book, "META-INF/container.xml", |doc| {
         doc.elements_by_tag_name_ns(CONTAINER_NS, "rootfile")
@@ -72,7 +65,6 @@ fn rootfile(book: &mut Book) -> Result<String, Failure> {
     }
 }
 
-/// Java's `String.trim()`: code units up to U+0020 off both ends.
 fn java_trim(text: &str) -> &str {
     text.trim_matches(|c: char| c <= ' ')
 }
@@ -89,7 +81,6 @@ fn in_directory(dir: &str, href: &str) -> String {
     }
 }
 
-/// `metadata(opf)`: each Dublin Core field's values, tidied, 1 to 256 units, no ISO controls, distinct.
 fn metadata(doc: &Xml<'_, '_>) -> Metadata {
     let fields = |name: &str, limit: usize| -> Vec<String> {
         let mut values: Vec<String> = Vec::new();
@@ -132,7 +123,6 @@ fn package(doc: &Xml<'_, '_>) -> Package {
     }
 }
 
-/// Escapes what real books leave unescaped in hrefs (`[ ]`, spaces, non-ASCII) as `%XX` of their UTF-8 bytes.
 fn escape_href(href: &str) -> String {
     const KEPT: &str = "-._~!$&'()*+,;=:@/%?#";
     let mut out = String::with_capacity(href.len());
@@ -149,7 +139,6 @@ fn escape_href(href: &str) -> String {
     out
 }
 
-/// The archive path of a spine item's `href`, checked as `publication()` checks it.
 fn spine_path(opf_path: &str, raw: &str) -> Result<(String, String), Failure> {
     let uri = Uri::parse(&escape_href(raw)).map_err(|e| invalid(format!("bad href: {e}")))?;
     if uri.scheme.is_some() || uri.raw_authority.is_some() || uri.raw_query.is_some() || uri.raw_fragment.is_some() {
@@ -163,7 +152,6 @@ fn spine_path(opf_path: &str, raw: &str) -> Result<(String, String), Failure> {
     Ok((href, archive_path))
 }
 
-/// Checks the entries: at most 4096, safe and distinct names, `mimetype` first and right, no encryption.
 fn check_entries(book: &mut Book) -> Result<(), Failure> {
     let entries = book.entries();
     if entries.len() > MAX_ENTRIES {
@@ -185,7 +173,6 @@ fn check_entries(book: &mut Book) -> Result<(), Failure> {
 }
 
 impl Book {
-    /// `publication()`.
     pub(crate) fn publication(mut self) -> Result<Publication, Failure> {
         check_entries(&mut self)?;
         let opf_path = rootfile(&mut self)?;
@@ -224,7 +211,6 @@ impl Book {
         })
     }
 
-    /// `chapter(archivePath, withMarkup)`.
     fn chapter(&mut self, archive_path: &str, with_markup: bool) -> Result<Chapter, Failure> {
         let bytes = self.text(archive_path)?;
         let text = std::str::from_utf8(&bytes).map_err(|_| invalid("chapter is not UTF-8"))?;
@@ -232,7 +218,6 @@ impl Book {
     }
 }
 
-/// `markup(href)`.
 pub(crate) fn markup(book: &mut Book, href: &str) -> Result<Vec<Markup>, Failure> {
     let opf = rootfile(book)?;
     let archive_path = in_directory(directory_of(&opf), href);
@@ -245,7 +230,6 @@ pub(crate) fn markup(book: &mut Book, href: &str) -> Result<Vec<Markup>, Failure
     Ok(marks.into_iter().map(|m| notes.publish(m)).collect())
 }
 
-/// Note references' words, from the chapters they point into (parsed once each).
 struct Notes<'a> {
     book: &'a mut Book,
     archive_path: &'a str,
@@ -270,8 +254,6 @@ impl Notes<'_> {
         }
     }
 
-    /// `noteText(target)`: the words of the element the reference points at, or of the paragraph around a short
-    /// anchor, whitespace tidied, at most 800 units; `None` for anything that fails.
     fn note_text(&mut self, target: &[u16]) -> Option<Vec<u16>> {
         let hash = u16::from(b'#');
         let file: Vec<u16> = if target.first() == Some(&hash) {
@@ -304,7 +286,6 @@ impl Notes<'_> {
     }
 }
 
-/// `image(path)`.
 pub(crate) fn image(book: &mut Book, path: &str) -> Result<Option<(Vec<u8>, String)>, Failure> {
     let opf = rootfile(book)?;
     let dir = directory_of(&opf);

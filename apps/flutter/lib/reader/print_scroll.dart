@@ -1,8 +1,9 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../domain/print_layout.dart';
 
-/// The saved place is a logical page. Pixels belong only to this viewport.
 class PrintScroll extends StatefulWidget {
   const PrintScroll({
     super.key,

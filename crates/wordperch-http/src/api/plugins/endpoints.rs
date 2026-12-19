@@ -1,10 +1,3 @@
-//! Plugins' own HTTP endpoints, `/api/v2/plugins/{id}/api/{path...}`.
-//!
-//! The caller is the owner, a reader or a TV acting as its reader (D4); writes need a trusted Origin. Only a plugin
-//! that may serve the caller (`gate`) is matched, by method and declared path (`matchPath`). An owner-only endpoint
-//! refuses a reader with 403 `owner_required`. The plugin runs on the caller's own instance within `CALL_TIMEOUT`;
-//! its status (clamped to 200..=599) and its JSON body are sent on.
-
 use std::sync::Arc;
 
 use axum::http::{Method, StatusCode};
@@ -19,7 +12,6 @@ use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{error, private, private_json};
 
-/// Answers a plugin endpoint.
 pub(in crate::api) async fn serve(
     api: &Arc<Api>,
     plugins: &Plugins,
@@ -68,7 +60,6 @@ pub(in crate::api) async fn serve(
             Err(Stop::Reply(error(StatusCode::BAD_GATEWAY, "plugin_failed")))
         }
         Err(CallError::Timeout) => {
-            // Made private before `call.error`, which adds the headers again.
             let mut reply = error(StatusCode::GATEWAY_TIMEOUT, "plugin_timeout");
             private(reply.headers_mut());
             Ok(reply)
@@ -89,7 +80,6 @@ fn plugin_method(method: &Method) -> PluginMethod {
     }
 }
 
-/// A POST or PUT body: any JSON, at most 1 MiB (`sourceRequest<JsonElement>`), as compact JSON text.
 async fn json_body(call: &mut Call) -> Result<String, Stop> {
     let text = source_text(call, 1_048_576).await?;
     serde_json::from_str::<Value>(&text)
@@ -97,8 +87,6 @@ async fn json_body(call: &mut Call) -> Result<String, Stop> {
         .map_err(|_| Stop::Reply(error(StatusCode::BAD_REQUEST, "invalid_plugin_request")))
 }
 
-/// The plugin's answer: its status, and its JSON body when it gave one. A body that isn't JSON is the plugin's
-/// failure.
 fn respond(id: &str, status: u16, body: Option<&str>) -> Response {
     let status = StatusCode::from_u16(status.clamp(200, 599)).unwrap_or(StatusCode::OK);
     let Some(body) = body else {
@@ -115,8 +103,6 @@ fn respond(id: &str, status: u16, body: Option<&str>) -> Response {
     }
 }
 
-/// Request segments against a declared path such as `notes/{id}`, the placeholders' values
-/// in order.
 pub(super) fn match_path(pattern: &str, segments: &[String]) -> Option<Vec<(String, String)>> {
     let parts: Vec<&str> = pattern.split('/').collect();
     if parts.len() != segments.len() {
@@ -136,8 +122,6 @@ pub(super) fn match_path(pattern: &str, segments: &[String]) -> Option<Vec<(Stri
     Some(values)
 }
 
-/// The query's parameters: each name once, in the order first seen, with all its values,
-/// percent-decoded and `+` read as a space.
 pub(super) fn query(raw: &str) -> Vec<(String, Vec<String>)> {
     crate::query::Query::parse(raw).map_or_default(|q| q.entries().to_vec())
 }

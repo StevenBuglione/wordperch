@@ -1,11 +1,3 @@
-//! Study work a reader keeps, the owner's local model and its grants, and the passwords a reader makes for other
-//! reading apps.
-//!
-//! The install holds the study rows `tests/integration/serve.py` seeds (`study_rows`) in the first section of the
-//! reader's book: questions 1 to 3 finished, 1 and 2 kept as notes, 4 queued and 5 stopped mid-run, which the start-up
-//! sweep fails. Local models are retired (#271): the stored jobs and the reader's stored grant still read, and the
-//! owner's lists are empty. Each scenario leaves what it adds behind in a state both servers reach alike.
-
 use anyhow::ensure;
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -97,7 +89,6 @@ fn study_jobs(cx: &Context<'_>) -> anyhow::Result<()> {
         "cancelling: {}",
         cancelled.json()?
     );
-    // Cancelling again, or a job that already ended, answers it as it is.
     cx.client.delete(cx.reader(), &queued)?.expect(200)?;
     let ended = cx
         .client
@@ -117,7 +108,6 @@ fn study_jobs(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "book_not_found",
     )?;
-    // Making a question was retired with local models (#271): `super::retired`.
     Ok(())
 }
 
@@ -134,7 +124,6 @@ fn study_notes(cx: &Context<'_>) -> anyhow::Result<()> {
         "the notes: {}",
         list.json()?
     );
-    // A job already kept answers its note; a finished one is kept anew; one with no question can't be.
     let kept = cx
         .client
         .post(cx.reader(), &base, &json!({"jobId": job(1)}))?
@@ -165,7 +154,6 @@ fn study_notes(cx: &Context<'_>) -> anyhow::Result<()> {
         "study_job_not_found",
     )?;
     coded(&cx.client.post_raw(cx.reader(), &base, "text/plain", b"{}")?, 415)?;
-    // A body the route's reader refuses is a 400 with the route's code.
     refused(
         &cx.client
             .post(cx.reader(), &base, &json!({"jobId": job(1), "more": 1}))?,
@@ -194,7 +182,6 @@ fn study_notes(cx: &Context<'_>) -> anyhow::Result<()> {
     revisions(cx, &base, &one)
 }
 
-/// A note's reflections changed and restored, and its download.
 fn revisions(cx: &Context<'_>, base: &str, one: &str) -> anyhow::Result<()> {
     let revisions = format!("{one}/revisions");
     let change =
@@ -222,7 +209,6 @@ fn revisions(cx: &Context<'_>, base: &str, one: &str) -> anyhow::Result<()> {
         "restored: {}",
         restored.json()?
     );
-    // The first reflection, carried over from an older note, comes back once there is a later one.
     let old = format!("{base}/{}/revisions", note(2));
     let later = json!({"revision": 1, "operationId": "5eed4000-0000-4000-8000-000000000006", "reflection": "Later."});
     revise(cx, &old, &later)?.expect(200)?;
@@ -309,7 +295,6 @@ fn study_access(cx: &Context<'_>) -> anyhow::Result<()> {
         for path in &paths {
             refused(&cx.client.get(cx.reader(), path)?, 403, "permission_denied")?;
         }
-        // The permission is checked first, before the Origin.
         let cross = cx.client.send(
             Method::DELETE,
             cx.reader(),
@@ -395,7 +380,6 @@ fn reading_apps(cx: &Context<'_>) -> anyhow::Result<()> {
         "invalid_reading_app",
     )?;
     let mut made = vec![id.clone()];
-    // Twenty in use at once: the seeded one, the one above and eighteen more.
     for n in 0..18 {
         let more = cx
             .client
@@ -411,7 +395,6 @@ fn reading_apps(cx: &Context<'_>) -> anyhow::Result<()> {
     for id in &made {
         cx.client.delete(cx.reader(), &format!("{path}/{id}"))?.expect(204)?;
     }
-    // Revoking again changes nothing; another reader's or an unknown password isn't found.
     cx.client.delete(cx.reader(), &format!("{path}/{id}"))?.expect(204)?;
     refused(
         &cx.client.delete(cx.reader(), &format!("{path}/{MISSING}"))?,

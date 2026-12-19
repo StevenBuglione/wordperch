@@ -1,7 +1,3 @@
-//! `ICC_Profile.getInstance(byte[])` as far as Java checks a profile: `ProfileDataVerifier.verify` and
-//! `verifyHeader`. `LittleCMS` then loads it; a profile that passes these checks and that `LittleCMS` refuses is the
-//! one difference left (documented).
-
 const INPUT: u32 = 0x7363_6E72;
 const DISPLAY: u32 = 0x6D6E_7472;
 const OUTPUT: u32 = 0x7072_7472;
@@ -13,7 +9,6 @@ const XYZ: u32 = 0x5859_5A20;
 const LAB: u32 = 0x4C61_6220;
 const RGB: u32 = 0x5247_4220;
 
-/// A profile Java accepts: its class and colour space signatures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Profile {
     pub class: u32,
@@ -21,7 +16,6 @@ pub(super) struct Profile {
 }
 
 impl Profile {
-    /// `new ICC_ColorSpace(profile)` refuses a device link.
     pub(super) fn makes_colour_space(self) -> bool {
         self.class != LINK
     }
@@ -49,12 +43,10 @@ fn known_colour_space(sig: u32) -> bool {
         0x434D_594B,
         0x434D_5920,
     ];
-    // nCLR for n in 2..=9 and A..=F
     let colours = sig & 0x00FF_FFFF == 0x0043_4C52 && matches!(sig >> 24, 0x32..=0x39 | 0x41..=0x46);
     NAMED.contains(&sig) || colours
 }
 
-/// `ProfileDataVerifier.verify`: the declared size, the tag table and the `acsp` signature.
 fn verified(data: &[u8]) -> bool {
     if data.len() < 132 {
         return false;
@@ -74,7 +66,6 @@ fn verified(data: &[u8]) -> bool {
     })
 }
 
-/// The profile `ICC_Profile.getInstance` makes of `data`, or `None` where it throws.
 pub(super) fn profile(data: &[u8]) -> Option<Profile> {
     if !verified(data) {
         return None;

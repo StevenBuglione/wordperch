@@ -1,7 +1,9 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 import 'intelligence/departure.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../data/device_picker.dart'
     if (dart.library.js_interop) '../data/web_picker.dart'
@@ -51,8 +53,7 @@ class _ArchiveActions extends State<ArchiveActions> {
       await widget.onChange?.call();
     } catch (e) {
       message = switch (e) {
-        ApiFailure(code: 'invalid_archive') =>
-          'That isn’t a WordPerch export. Choose wordperch.json or the ZIP you exported.',
+        ApiFailure(code: 'invalid_archive') => 'That isn’t a WordPerch export. Choose wordperch.json or the ZIP you exported.',
         ApiFailure(status: 413) => 'Choose an export up to 32 MB.',
         _ => humanError(e),
       };

@@ -1,19 +1,13 @@
-//! Generated from JDK 17's charset tables (`sun.nio.cs`): where Java's mapping differs from `encoding_rs`'s,
-//! as `(first key, count, first char)` runs; a run of U+FFFD is unmapped, any other counts up one char a key.
-
-/// `Shift_JIS` (`SJIS`) pairs against `encoding_rs`'s `Shift_JIS`.
 #[rustfmt::skip]
 pub(super) const SJIS: &[(u32, u16, u16)] = &[
     (0x815C, 1, 0x2014), (0x8160, 1, 0x301C), (0x8161, 1, 0x2016), (0x817C, 1, 0x2212), (0x8191, 2, 0xA2),
     (0x81CA, 1, 0xAC), (0x8740, 351, 0xFFFD), (0xED40, 4800, 0xFFFD),
 ];
 
-/// `windows-31j` (`MS932`) pairs against `encoding_rs`'s `Shift_JIS`.
 #[rustfmt::skip]
 pub(super) const MS932: &[(u32, u16, u16)] = &[
 ];
 
-/// `Big5` pairs against `encoding_rs`'s Big5 (which is Big5-HKSCS).
 #[rustfmt::skip]
 pub(super) const BIG5: &[(u32, u16, u16)] = &[
     (0x8740, 6656, 0xFFFD), (0xA145, 1, 0x2022), (0xA14E, 1, 0xFF64), (0xA15A, 1, 0xFF3F), (0xA1C2, 1, 0x203E),
@@ -25,7 +19,6 @@ pub(super) const BIG5: &[(u32, u16, u16)] = &[
     (0xC7E9, 10, 0x2460), (0xC7F3, 10, 0x2474), (0xC7FD, 323, 0xFFFD), (0xF9D6, 1578, 0xFFFD),
 ];
 
-/// `EUC-KR` (`KSC5601`) pairs against `encoding_rs`'s EUC-KR (which is `windows-949`).
 #[rustfmt::skip]
 pub(super) const EUC_KR: &[(u32, u16, u16)] = &[
     (0x8141, 8288, 0xFFFD), (0xA241, 96, 0xFFFD), (0xA2E8, 1, 0x327E), (0xA341, 96, 0xFFFD), (0xA441, 96, 0xFFFD),
@@ -38,7 +31,6 @@ pub(super) const EUC_KR: &[(u32, u16, u16)] = &[
     (0xC641, 96, 0xFFFD),
 ];
 
-/// `GB2312` (`EUC_CN`) pairs against `encoding_rs`'s GBK.
 #[rustfmt::skip]
 pub(super) const EUC_CN: &[(u32, u16, u16)] = &[
     (0x8140, 8289, 0xFFFD), (0xA1A4, 1, 0x30FB), (0xA1AA, 1, 0x2015), (0xA240, 113, 0xFFFD), (0xA2E3, 2, 0xFFFD),
@@ -61,32 +53,27 @@ pub(super) const EUC_CN: &[(u32, u16, u16)] = &[
     (0xF540, 97, 0xFFFD), (0xF640, 97, 0xFFFD), (0xF740, 97, 0xFFFD), (0xF840, 1984, 0xFFFD),
 ];
 
-/// `GBK` pairs against `encoding_rs`'s GBK.
 #[rustfmt::skip]
 pub(super) const GBK: &[(u32, u16, u16)] = &[
     (0xA3A0, 1, 0xE5E5), (0xA6D9, 7, 0xE78D), (0xA6EC, 2, 0xE794), (0xA6F3, 1, 0xE796), (0xA892, 1, 0x2641),
     (0xA8BC, 1, 0xE7C7), (0xA8BF, 1, 0xE7C8), (0xA989, 13, 0xE7E7), (0xFE50, 47, 0xE815), (0xFE80, 33, 0xE844),
 ];
 
-/// `x-JIS0208` pairs (7-bit) against `encoding_rs`'s EUC-JP.
 #[rustfmt::skip]
 pub(super) const JIS0208: &[(u32, u16, u16)] = &[
     (0x213D, 1, 0x2014), (0x2141, 1, 0x301C), (0x2142, 1, 0x2016), (0x215D, 1, 0x2212), (0x2171, 2, 0xA2),
     (0x224C, 1, 0xAC), (0x2D21, 768, 0xFFFD), (0x7921, 34527, 0xFFFD),
 ];
 
-/// `JIS_X0212-1990` pairs (7-bit) against `encoding_rs`'s EUC-JP after 0x8F.
 #[rustfmt::skip]
 pub(super) const JIS0212: &[(u32, u16, u16)] = &[
 ];
 
-/// `GB18030` two-byte sequences against `encoding_rs`'s GB18030.
 #[rustfmt::skip]
 pub(super) const GB18030_PAIRS: &[(u32, u16, u16)] = &[
     (0xA3A0, 1, 0xE5E5),
 ];
 
-/// `GB18030` four-byte sequences in the BMP, by linear offset, against `encoding_rs`'s GB18030.
 #[rustfmt::skip]
 pub(super) const GB18030_QUADS: &[(u32, u16, u16)] = &[
     (0x4A71, 1, 0xE81E), (0x4A72, 1, 0xE826), (0x4A73, 2, 0xE82B), (0x4A75, 1, 0xE832), (0x4A76, 1, 0xE843),

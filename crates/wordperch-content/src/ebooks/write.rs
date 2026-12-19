@@ -1,7 +1,3 @@
-//! The converted EPUB's zip: the mimetype first and stored, every other file deflated, all dated
-//! 1980-01-01. The file is a cache, so its bytes need not be the JDK's; [`crate::zip::ZipFile`] reads it as
-//! `java.util.zip.ZipFile` reads any other.
-
 use std::collections::HashSet;
 use std::io::Write;
 
@@ -10,7 +6,6 @@ use flate2::write::DeflateEncoder;
 
 use super::Failure;
 
-/// DOS date 1980-01-01 (time 00:00).
 const DOS_DATE: u16 = 1 << 5 | 1;
 
 struct Written {
@@ -26,7 +21,6 @@ fn u32_of(n: usize) -> Result<u32, Failure> {
     u32::try_from(n).map_err(|_| Failure::Io("the converted book is over 4 GiB".into()))
 }
 
-/// The archive of `entries`, in order. Two entries of one name fail, as `ZipOutputStream` refuses the second.
 pub(crate) fn zip(entries: &[(String, Vec<u8>)]) -> Result<Vec<u8>, Failure> {
     let mut out = Vec::new();
     let mut written = Vec::with_capacity(entries.len());
@@ -72,7 +66,6 @@ pub(crate) fn zip(entries: &[(String, Vec<u8>)]) -> Result<Vec<u8>, Failure> {
     Ok(out)
 }
 
-/// A local header, or with `central` a central-directory record.
 fn header(out: &mut Vec<u8>, entry: &Written, central: bool) -> Result<(), Failure> {
     let utf8 = if entry.name.is_ascii() { 0u16 } else { 1 << 11 };
     let name_len = u16::try_from(entry.name.len()).map_err(|_| Failure::Io("name too long".into()))?;
@@ -93,7 +86,6 @@ fn header(out: &mut Vec<u8>, entry: &Written, central: bool) -> Result<(), Failu
     out.extend_from_slice(&name_len.to_le_bytes());
     out.extend_from_slice(&0u16.to_le_bytes());
     if central {
-        // Comment length, disk, internal and external attributes, the local header's offset.
         out.extend_from_slice(&[0; 10]);
         out.extend_from_slice(&entry.offset.to_le_bytes());
     }

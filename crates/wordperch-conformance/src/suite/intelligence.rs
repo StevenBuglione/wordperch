@@ -1,12 +1,3 @@
-//! Intelligence's plumbing (#268), before any of its routes move: the task stream, the MCP endpoint and the voice
-//! WebSocket, read with the helpers later M8 scenarios use ([`Client::stream`], [`Client::mcp`],
-//! [`Client::websocket`]), against the rows `tests/integration/serve.py` seeds (`ai_rows`). No model is set up, so
-//! nothing here runs one.
-//!
-//! [`Client::stream`]: crate::client::Client::stream
-//! [`Client::mcp`]: crate::client::Client::mcp
-//! [`Client::websocket`]: crate::client::Client::websocket
-
 use anyhow::ensure;
 use reqwest::Method;
 use serde_json::Value;
@@ -60,7 +51,6 @@ fn plumbing(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .stream(As::Nobody, "/api/v2/me/ai/tasks/events", 1, 10, |_| true)?;
 
-    // An agent's endpoint: no token, a revoked one and a GET are refused before anything runs.
     cx.pace("agents", 4)?;
     cx.client.mcp(None, PING, &[])?.expect(401)?;
     cx.client
@@ -73,8 +63,6 @@ fn plumbing(cx: &Context<'_>) -> anyhow::Result<()> {
         .send(Method::GET, As::Nobody, "/mcp", None, &[NO_ORIGIN])?
         .expect(405)?;
 
-    // The voice socket closes on a page from another site before reading anything, and tells a reader without a
-    // voice account why.
     let foreign = cx.client.websocket(
         cx.reader(),
         "/api/v2/me/voice/live",

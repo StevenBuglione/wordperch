@@ -1,7 +1,3 @@
-//! The contract's library as the library service a WebAssembly library provider asks. The `library-upstream` import
-//! of the test-only `library-plugin` world carries these JSON questions and answers; the host side hands a book's
-//! bytes over by handle, which [`ContractUpstream::open`] supplies.
-
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::{Value, json};
@@ -9,17 +5,13 @@ use serde_json::{Value, json};
 use super::data::{self, Account, Series};
 use crate::registry::base64;
 
-/// Why the service gave no answer, as the world's `upstream` import names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
-    /// It can't be reached.
     Unavailable,
-    /// It was asked something it doesn't answer.
     Contract,
 }
 
 impl Refusal {
-    /// The text the import returns: `unavailable` or `contract`.
     #[must_use]
     pub const fn wire(self) -> &'static str {
         match self {
@@ -29,7 +21,6 @@ impl Refusal {
     }
 }
 
-/// The stand-in service.
 #[derive(Debug, Default)]
 pub struct ContractUpstream {
     offline: AtomicBool,
@@ -41,7 +32,6 @@ impl ContractUpstream {
         Self::default()
     }
 
-    /// Takes the service off the network, or puts it back.
     pub fn set_offline(&self, offline: bool) {
         self.offline.store(offline, Ordering::SeqCst);
     }
@@ -54,11 +44,6 @@ impl ContractUpstream {
         }
     }
 
-    /// Answers `op` about `input`. A "file" answer gives only the size; the host opens the bytes with
-    /// [`ContractUpstream::open`] and hands the guest a handle.
-    ///
-    /// # Errors
-    /// [`Refusal::Unavailable`] while offline, [`Refusal::Contract`] for an unknown operation or a malformed input.
     pub fn call(&self, op: &str, input: &Value) -> Result<Value, Refusal> {
         let text = |key: &str| input[key].as_str().ok_or(Refusal::Contract);
         if op == "account" {
@@ -115,7 +100,6 @@ impl ContractUpstream {
         })
     }
 
-    /// A book file's bytes, when `account` may see it.
     #[must_use]
     pub fn open(&self, account: &Value, book: &str) -> Option<Vec<u8>> {
         let account = contract_account(account)?;

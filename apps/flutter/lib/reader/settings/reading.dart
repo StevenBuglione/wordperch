@@ -1,5 +1,7 @@
 import '../hyphenation.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/offline/downloads.dart';
 import '../../data/reader_fonts.dart';
 import '../../data/reading_settings.dart';
@@ -137,8 +139,6 @@ class ReadingSettingsPage extends StatelessWidget {
                 (v) => adjust('theme', v),
               ),
             ),
-            // The lower half of this list is lazy. Do not start a font
-            // request until its FutureBuilder is mounted to handle errors.
             Builder(
               builder: (context) => FutureBuilder(
                 future: fonts?.ensure(),

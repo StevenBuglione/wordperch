@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 
-/// Both native hosts refuse the entire batch if even one UI preference is
-/// outside the display store. Exercise the actual list the Dart client asks for.
 void main() {
   for (final path in [
     'android/app/src/main/java/com/wordperch/app/MainActivity.java',
@@ -14,9 +12,10 @@ void main() {
       '$path accepts reader batches while protecting session and account keys',
       () async {
         final source = await File(path).readAsString();
-        final pattern = RegExp(
-          r'"(\^\(alerts[^"]+\$)"',
-        ).allMatches(source).single.group(1)!;
+        final pattern = RegExp(r'"(\^\(alerts[^"]+\$)"')
+            .allMatches(source)
+            .single
+            .group(1)!;
         final permitted = RegExp(pattern);
         final unsupported = <String>[];
         Future<SettingMap> read(List<String> keys) async {

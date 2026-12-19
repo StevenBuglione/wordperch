@@ -1,8 +1,3 @@
-//! Finding the container engine (#154, #179). Rootless Podman is preferred, then rootless
-//! Docker. Agent programs run only on a rootless engine (`allow_rootful` false); the owner's status report may name
-//! a rootful one with [`ROOTFUL_WARNING`]. Only the standard socket locations are considered, so nothing a reader or
-//! model sends can point WordPerch at another engine.
-
 use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
 use std::path::{Path, PathBuf};
 
@@ -31,7 +26,6 @@ impl EngineKind {
     }
 }
 
-/// What WordPerch found; no path or account detail. `architecture` is Go's name for the engine's (`amd64`, `arm64`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EngineFacts {
     pub kind: EngineKind,
@@ -42,8 +36,6 @@ pub struct EngineFacts {
     pub architecture: String,
 }
 
-/// A place an engine may listen, and whether it belongs to this user (rootless) or to root. `virtual_machine` marks
-/// macOS's per-user engines, whose root is root only inside their own machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EngineSocket {
     pub kind: EngineKind,
@@ -63,7 +55,6 @@ impl EngineSocket {
     }
 }
 
-/// An engine agent programs may use (with the rootful warning when it runs as root), or why there is none.
 #[derive(Debug, Clone)]
 #[allow(clippy::large_enum_variant, reason = "made once per detection")]
 pub enum EngineStatus {
@@ -75,7 +66,6 @@ pub enum EngineStatus {
     Unavailable(String),
 }
 
-/// The standard Linux sockets, in order of preference.
 pub fn candidates(runtime_dir: Option<&Path>) -> Vec<EngineSocket> {
     let mut list = Vec::new();
     if let Some(dir) = runtime_dir.filter(|d| d.is_absolute()) {
@@ -113,7 +103,6 @@ pub fn candidates(runtime_dir: Option<&Path>) -> Vec<EngineSocket> {
     list
 }
 
-/// macOS (#179): Podman machine's forwarded socket and Docker Desktop's, all belonging to the signed-in user.
 pub fn mac_candidates(home: Option<&Path>, tmp_dir: Option<&Path>) -> Vec<EngineSocket> {
     let mut list = Vec::new();
     let vm = |kind, path| EngineSocket::new(kind, path, false, true);
@@ -133,8 +122,6 @@ pub fn mac_candidates(home: Option<&Path>, tmp_dir: Option<&Path>) -> Vec<Engine
     list
 }
 
-/// The standard places for this computer. `env` is read only to find this user's own folders; blank values count
-/// as unset. Windows' named pipes are not ported: the Rust server runs on Linux and macOS.
 pub fn standard(env: &dyn Fn(&str) -> Option<String>) -> Vec<EngineSocket> {
     let get = |name: &str| env(name).filter(|v| !v.trim().is_empty()).map(PathBuf::from);
     if cfg!(target_os = "macos") {
@@ -144,7 +131,6 @@ pub fn standard(env: &dyn Fn(&str) -> Option<String>) -> Vec<EngineSocket> {
     }
 }
 
-/// This process's user id, from `/proc/self` on Linux or a new temporary file elsewhere.
 pub fn current_uid() -> Option<u32> {
     if let Ok(meta) = std::fs::metadata("/proc/self") {
         return Some(meta.uid());
@@ -164,8 +150,6 @@ fn owner(path: &Path) -> Option<u32> {
     std::fs::symlink_metadata(path).ok().map(|m| m.uid())
 }
 
-/// The first usable engine among `sockets`. A rootless socket must belong to
-/// `uid` and the engine must report itself rootless; a virtual machine's socket must belong to `uid` too.
 pub async fn detect(sockets: &[EngineSocket], allow_rootful: bool, uid: Option<u32>) -> EngineStatus {
     let mut refused: Option<String> = None;
     let mut silent = false;
@@ -224,8 +208,6 @@ fn text(object: &Value, key: &str) -> String {
     }
 }
 
-/// The engine's version and whether it runs rootless, from its own API; `None` when it does not answer. Podman
-/// answering for Docker is named Podman.
 pub async fn describe(kind: EngineKind, engine: &Engine) -> Option<EngineFacts> {
     let version = engine.json("GET", "/version", None).await.ok()?;
     let version = version.is_object().then_some(version)?;
@@ -246,7 +228,6 @@ pub async fn describe(kind: EngineKind, engine: &Engine) -> Option<EngineFacts> 
         })
     });
     if kind == EngineKind::Podman && !rootless {
-        // Podman's compatible /info may leave the option out, so ask its own API.
         rootless = match engine.raw("GET", "/v4.0.0/libpod/info").await.and_then(|r| r.json()) {
             Ok(own) => own.pointer("/host/security/rootless") == Some(&Value::Bool(true)),
             Err(_) => false,
@@ -276,7 +257,6 @@ mod tests {
     async fn rootless_podman_and_docker_are_found_at_their_standard_sockets() {
         let dir = tempfile::tempdir().unwrap();
         let uid = current_uid();
-        // Only the rootless places under the test's own folder: a test never knocks on a real engine's socket.
         let places = candidates(Some(dir.path()))[..2].to_vec();
         let none = detect(&places, false, uid).await;
         assert!(matches!(&none, EngineStatus::Unavailable(r) if r == NONE));
@@ -292,7 +272,6 @@ mod tests {
             assert_eq!(warning, None);
             drop(engine);
         }
-        // Another user's socket is never used.
         let _engine = FakeEngine::start(Kind::Podman, dir.path()).unwrap();
         let other = detect(&places[..1], false, uid.map(|u| u + 1)).await;
         assert!(matches!(other, EngineStatus::Unavailable(r) if r == NONE));

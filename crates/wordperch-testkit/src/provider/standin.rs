@@ -1,7 +1,3 @@
-//! Stand-in modality and voice providers: the starting point for a real one, and what the modality and voice kits
-//! check themselves with. Each counts what reached its "engine", stalls when asked, and costs one millionth of a
-//! dollar per unit, refused before sending above the reader's bound.
-
 #![allow(clippy::expect_used, reason = "a poisoned lock is a failed test")]
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -23,10 +19,8 @@ use super::{
     Modality, ModelDiscovery, ModelInfo, ModelSource, Problem, TaskCapability, Usage,
 };
 
-/// The one model every stand-in declares.
 pub const MODEL: &str = "stand-in-1";
 
-/// What every stand-in shares.
 #[derive(Debug, Default)]
 pub struct StandIn {
     stall: AtomicBool,
@@ -34,7 +28,6 @@ pub struct StandIn {
 }
 
 impl StandIn {
-    /// Requests that reached the stand-in's engine.
     pub fn sent(&self) -> usize {
         self.count.load(Ordering::SeqCst)
     }
@@ -43,7 +36,6 @@ impl StandIn {
         self.stall.store(true, Ordering::SeqCst);
     }
 
-    /// Checks the price against `max_cost` before anything is sent, then "sends": counts, and stalls when asked.
     async fn send(&self, units: usize, max_cost: Option<i64>) -> Result<Receipt, Failure> {
         let units = i64::try_from(units).unwrap_or(i64::MAX);
         if max_cost.is_some_and(|bound| units > bound) {
@@ -71,7 +63,6 @@ impl StandIn {
     }
 }
 
-/// A local stand-in's declaration of one modality task, and the actions it may propose on it.
 pub fn declaration(id: &str, label: &str, task: &str, actions: &[&str]) -> Declaration {
     Declaration {
         id: id.to_owned(),
@@ -114,7 +105,6 @@ fn unsupported(what: &str) -> Failure {
     Failure::with(Problem::Unsupported, what)
 }
 
-/// A stand-in speech provider for Listen (#104): one voice, silent WAV audio, and one timing per word, 300 ms apart.
 #[derive(Debug)]
 pub struct StandInSpeech {
     pub stand_in: StandIn,
@@ -136,10 +126,8 @@ impl Default for StandInSpeech {
     }
 }
 
-/// The start of a WAV file. The rest is silence: the stand-in makes no real sound.
 const WAV_HEADER: &[u8] = b"RIFF\0\0\0\0WAVE";
 
-/// Each run of non-whitespace in `text` (`\S+`), as a UTF-16 range.
 fn words(text: &str) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
     let mut start = None;
@@ -204,10 +192,8 @@ impl SpeechProvider for StandInSpeech {
     }
 }
 
-/// Synthetic words, written for these tests.
 pub const WORDS: &str = "Why did Mara leave the key with Jory?";
 
-/// A stand-in transcription provider for dictation: it "hears" its words in any recording of a type it takes.
 #[derive(Debug)]
 pub struct StandInTranscription {
     pub stand_in: StandIn,
@@ -259,8 +245,6 @@ impl TranscriptionProvider for StandInTranscription {
     }
 }
 
-/// A stand-in image description provider for figures (#72): it describes any figure it takes from its first context
-/// entry, and cites that entry.
 #[derive(Debug)]
 pub struct StandInImageDescription {
     pub stand_in: StandIn,
@@ -321,11 +305,8 @@ impl ImageDescriptionProvider for StandInImageDescription {
     }
 }
 
-/// A tenth of a second of silence: what a voice detector hears as the reader pausing.
 pub const PAUSE: usize = SAMPLE_RATE / 10;
 
-/// The synthetic speech the voice stand-ins hear (#202): one 16-bit sample per UTF-16 unit, then [`PAUSE`] silent
-/// samples when the reader finishes. It makes no sound and carries only the test's words.
 pub fn speech(words: &str, finished: bool) -> Vec<u8> {
     let pause = if finished { PAUSE } else { 0 };
     let samples = words.encode_utf16().map(|unit| unit.clamp(1, 0x7fff));
@@ -333,19 +314,13 @@ pub fn speech(words: &str, finished: bool) -> Vec<u8> {
     samples.flat_map(u16::to_le_bytes).collect()
 }
 
-/// A minute: the ceiling a session is priced at, charged when it opens.
 pub const MINUTE: usize = 60;
 
-/// Whether `line` asks for `action`: it names it and doesn't refuse it.
 pub fn asks(line: &str, action: &str) -> bool {
     let said = line.to_lowercase();
     said.contains(action) && !["don't", "do not", "never", "not "].iter().any(|no| said.contains(no))
 }
 
-/// A stand-in live voice for the conversation (#170, #202). It hears [`speech`], reports each word as a piece of the
-/// reader's turn and the whole line when they pause, then answers from the passage's first sentence, in pieces and
-/// whole, with silent audio. Declared with actions, it proposes one when a finished turn asks for it and core offered
-/// it: "bookmark" without "don't", "do not" or "never".
 #[derive(Debug)]
 pub struct StandInRealtimeVoice {
     pub stand_in: StandIn,
@@ -360,7 +335,6 @@ impl Default for StandInRealtimeVoice {
 }
 
 impl StandInRealtimeVoice {
-    /// With `actions` it is the stand-in that proposes them (the bookmark).
     pub fn new(actions: &[&str]) -> Self {
         let (id, label) = if actions.is_empty() {
             ("standin-voice", "Stand-in voice chat")
@@ -374,7 +348,6 @@ impl StandInRealtimeVoice {
         }
     }
 
-    /// Conversations open now at the stand-in.
     pub fn open_now(&self) -> usize {
         self.live.load(Ordering::SeqCst)
     }
@@ -421,7 +394,6 @@ struct State {
     ended: bool,
 }
 
-/// One conversation with the stand-in.
 struct Session {
     request: VoiceRequest,
     receipt: Receipt,
@@ -435,7 +407,6 @@ impl Session {
         format!("turn-{}", state.turns + 1)
     }
 
-    /// The reader finished a turn: the whole line, any action it asks for, and the answer in pieces and whole.
     fn finish(&self, state: &mut State) {
         let line = utf16::trim(&state.words).to_owned();
         let turn = Self::turn(state);

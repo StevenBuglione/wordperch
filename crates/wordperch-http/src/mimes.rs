@@ -1,13 +1,8 @@
-//! The `Content-Type` the server gives a file by its name, from its file-type table (`mimes.txt`): the first type
-//! listed for the extension, `application/octet-stream` for one it doesn't list, and `; charset=UTF-8` added to
-//! text, SVG and the XML and JavaScript application types.
-
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 const TABLE: &str = include_str!("mimes.txt");
 
-/// Each extension's first type: types in the table's order, extensions in lower case.
 static FIRST: LazyLock<HashMap<String, &'static str>> = LazyLock::new(|| {
     let mut first = HashMap::new();
     for line in TABLE.lines().map(str::trim) {
@@ -24,7 +19,6 @@ static FIRST: LazyLock<HashMap<String, &'static str>> = LazyLock::new(|| {
     first
 });
 
-/// The application types that get a charset.
 const WITH_CHARSET: [&str; 5] = [
     "application/atom+xml",
     "application/javascript",
@@ -33,7 +27,6 @@ const WITH_CHARSET: [&str; 5] = [
     "application/xml-dtd",
 ];
 
-/// The type of a file named `name`: by its extension, what follows its last `.`.
 pub(crate) fn for_file(name: &str) -> String {
     let extension = name.rsplit_once('.').map_or("", |(_, e)| e);
     let mime = by_extension(extension).unwrap_or("application/octet-stream");
@@ -45,7 +38,6 @@ pub(crate) fn for_file(name: &str) -> String {
     }
 }
 
-/// `ContentType.fromFileExtension`'s first type: the extension in lower case, then what follows each `.` in it.
 fn by_extension(extension: &str) -> Option<&'static str> {
     let mut current = extension.strip_prefix('.').unwrap_or(extension).to_lowercase();
     while !current.is_empty() {
@@ -63,7 +55,6 @@ fn by_extension(extension: &str) -> Option<&'static str> {
 mod tests {
     use super::*;
 
-    /// The types of the reader bundle's files, and of the table beyond them.
     #[test]
     fn types_follow_the_table() {
         for (name, mime) in [

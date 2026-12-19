@@ -1,7 +1,10 @@
 import 'dart:typed_data';
+
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
 import 'common.dart';
@@ -9,12 +12,9 @@ import 'plugin_registry.dart';
 
 const maxPluginBytes = 64 * 1024 * 1024;
 
-/// Plugins are WebAssembly components (#269). The picker only suggests the
-/// type: the owner can still choose any file, and the server decides.
 Future<Uint8List?> pickPluginPackage() =>
     pickFile('.wasm,application/wasm', maxPluginBytes);
 
-/// A JAR starts with a ZIP local file header.
 bool javaArchive(Uint8List bytes) =>
     bytes.length >= 4 &&
     bytes[0] == 0x50 &&
@@ -22,10 +22,6 @@ bool javaArchive(Uint8List bytes) =>
     bytes[2] == 3 &&
     bytes[3] == 4;
 
-/// Why an upload was refused, in the owner's language. A JAR is refused by
-/// the WebAssembly host with 422 `invalid_plugin`, and by a server that
-/// still runs Java plugins with 415 `expected_plugin_jar` (it takes no
-/// `application/wasm`): either way the owner needs the WebAssembly build.
 String pluginRefusal(
   ReaderStrings words,
   ApiFailure failure, {
@@ -50,8 +46,6 @@ class OwnerPlugins extends StatelessWidget {
   final Api api;
   final Future<Uint8List?> Function() pick;
 
-  /// The 422 reply carries a reason worth showing; every other refusal is
-  /// known by its status and code.
   Future<void> install(ReaderStrings words, OwnerSectionState page) async {
     String? refusal;
     await page.change(() async {
@@ -68,9 +62,7 @@ class OwnerPlugins extends StatelessWidget {
         Json problem = const {};
         try {
           problem = reply.object;
-        } on ApiFailure {
-          /* keep the status for a reply that isn't JSON */
-        }
+        } on ApiFailure catch (_) {}
         final code = problem['code'];
         final detail = problem['detail'];
         refusal = pluginRefusal(

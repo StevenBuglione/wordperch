@@ -1,5 +1,3 @@
-//! The Inbox against the real schema: every kind of item, the chapter a held reply waits for, what the reader may
-//! see, and the Notifications settings that turn each kind off.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -12,7 +10,6 @@ use wordperch_accounts::Error;
 use wordperch_reading::inbox::{self, Inbox};
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 
-/// 2026-03-04T12:00:00Z.
 const NOW: i64 = 1_772_625_600;
 const DAY: i64 = 86_400;
 
@@ -42,7 +39,6 @@ fn store() -> (tempfile::TempDir, Store) {
 fn iso(at: i64) -> String {
     let days = at.div_euclid(DAY);
     let seconds = at.rem_euclid(DAY);
-    // 2026-03-04 is day 20516; the books here are all in February or March 2026.
     let (month, day) = if days >= 20_513 {
         (3, days - 20_513 + 1)
     } else {
@@ -76,7 +72,6 @@ fn book(db: &Connection, id: &str, title: &str, at: i64, readable: bool) {
     .unwrap();
 }
 
-/// An edition of `book` whose sections are this many UTF-16 units long, each with one reading block.
 fn edition(db: &Connection, id: &str, book: &str, sections: &[i64]) {
     db.execute("INSERT OR IGNORE INTO library_series(id) VALUES(?)", [book])
         .unwrap();
@@ -109,7 +104,6 @@ fn kept(db: &Connection, id: &str, kind: &str, book: Option<&str>, chapter: Opti
     .unwrap();
 }
 
-/// Everything but `hidden` is visible.
 fn read(db: &Connection, hidden: &[&str]) -> Inbox {
     let mut visible = |ids: &[String]| -> wordperch_accounts::Result<HashSet<String>> {
         Ok(ids
@@ -122,8 +116,6 @@ fn read(db: &Connection, hidden: &[&str]) -> Inbox {
 }
 
 fn seed(db: &Connection) {
-    // Four books two days ago (one piece of news), one five days ago, one too old, one the reader can't see and one
-    // that can't be read.
     for (n, hour) in [9, 10, 12, 11].into_iter().enumerate() {
         book(
             db,
@@ -139,7 +131,6 @@ fn seed(db: &Connection) {
     book(db, "unreadable", "Unreadable", NOW - DAY, false);
     book(db, "wide", "Wide", NOW - 20 * DAY, true);
     book(db, "near", "Near", NOW - 20 * DAY, true);
-    // Wide: front matter, then two chapters, the first read through. Near: one chapter, the place saved in it.
     edition(db, "e-wide", "wide", &[40, 1200, 1200]);
     edition(db, "e-near", "near", &[1200]);
     db.execute_batch(
@@ -148,7 +139,6 @@ fn seed(db: &Connection) {
          INSERT INTO reading_checkpoint(principal_id, edition_id, href, utf16_offset, revision, saved_at) VALUES('ann', 'e-near', 's0.xhtml', 600, 1, 1);",
     )
     .unwrap();
-    // X-Ray: shared for Wide (started), private to someone else for Near, shared for Lone (not started).
     edition(db, "e-lone", "lone", &[10]);
     for (id, edition, audience, owner, at) in [
         ("x1", "e-wide", "shared", "", NOW - 3 * DAY),
@@ -257,7 +247,6 @@ fn every_kind_in_order() {
                 items[11].body,
                 format!("\u{201c}{}\u{201d}, at Near.", &"Jory's promise ".repeat(12)[..160])
             );
-            // Newer than the last look: the news of the last six days.
             assert_eq!(inbox.unread, 3);
             assert!(items[..3].iter().all(|i| i.unread) && !items[3].unread);
             Ok::<_, Error>(())
@@ -277,14 +266,12 @@ fn notifications_turn_kinds_off() {
             )?;
             let ids: Vec<String> = read(db, &["hidden"]).items.into_iter().map(|i| i.id).collect();
             assert_eq!(ids, ["kept-loan-gone", "kept-loan", "draft-d-blank", "draft-d-long"]);
-            // A value Notifications doesn't offer is the default, so the news shows again.
             db.execute(
                 "UPDATE reader_preference SET value='maybe' WHERE name='notify.admin' OR name='notify.xray'",
                 [],
             )?;
             let inbox = read(db, &["hidden"]);
             assert_eq!(inbox.items.len(), 10);
-            // Reading the whole book opens every held reply; a hidden book's loan note keeps no book.
             db.execute(
                 "INSERT INTO confirmed_reading_range VALUES('ann', 'e-near', 's0.xhtml', 0, 1200)",
                 [],

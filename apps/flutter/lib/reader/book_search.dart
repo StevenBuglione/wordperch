@@ -1,8 +1,11 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../data/reader_lookup.dart';
 import '../kit.dart';
 import 'components.dart';

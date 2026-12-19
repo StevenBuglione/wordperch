@@ -1,5 +1,3 @@
-//! A reader's or a paired TV's Home.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -27,7 +25,6 @@ use super::super::catalog::{Reader, reader, with_upstream};
 use super::super::support::{error, query as param};
 use super::{State, live};
 
-/// What one Home is built from, once Kavita has said what the reader may see.
 pub(super) struct Ask {
     pub(super) reader: Reader,
     libraries: Vec<(String, String)>,
@@ -39,26 +36,18 @@ pub(super) struct Ask {
     pub(super) edition: Option<Edition>,
     pub(super) day: Date,
     pub(super) wpm: Option<i64>,
-    /// Whether Home may keep what it built for the next request: always, as every catalogue write here is counted.
     pub(super) keeps: bool,
-    /// Where the rows came from, which decides what else Home shows.
     source: Source,
 }
 
-/// Where Home's rows came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Source {
-    /// The reader's catalogue (#77): Home has everything.
     Catalogue,
-    /// Kavita's newest series, before the reader's first sync finishes: no curated rows or Kavita progress.
     Live,
-    /// Kavita's search: no curated rows, Kavita progress, borrowed or hidden books. Once the catalogue is in, each
-    /// series stands for its books.
     Search { ready: bool },
 }
 
 impl Source {
-    /// Whether the reader's catalogue is in: each listed series then stands for its books, under their own titles.
     const fn ready(self) -> bool {
         matches!(self, Self::Catalogue | Self::Search { ready: true })
     }
@@ -89,17 +78,13 @@ impl Ask {
     }
 }
 
-/// A query parameter as `toIntOrNull()` reads it, digits of every script included.
 fn int(parts: &Parts, name: &str) -> Option<i64> {
     let value = param(&parts.uri, name)?;
     wordperch_domain::java::number::to_int_or_null(&value).map(i64::from)
 }
 
-/// The longest search a reader's Home takes, trimmed, in UTF-16 units.
 const MAX_QUERY: usize = 100;
 
-/// `GET /api/v2/home` and `GET /api/v2/display/home`. A reader's search too long is refused before anything else (a
-/// query Netty can't decode is refused before any route); a TV's is never too long.
 pub(super) async fn home(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let query = utf16::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
     if !display && utf16::utf16_len(&query) > MAX_QUERY {
@@ -113,7 +98,6 @@ pub(super) async fn home(api: &Arc<Api>, parts: &Parts, display: bool) -> Result
     let reader = reader(api, token, display).await?;
     let searching = !query.is_empty();
     let is_ready = ready(api, &reader).await?;
-    // Once the reader's catalogue is in, Home's rows come from it (#77); before that, and for a search, from Kavita.
     let snapshot = !searching && is_ready;
     let upstream = with_upstream(api, &reader).await;
     let listed = match upstream {
@@ -130,7 +114,6 @@ pub(super) async fn home(api: &Arc<Api>, parts: &Parts, display: bool) -> Result
     };
     let (upstream, (rows, authors)) = match listed {
         Ok(listed) => listed,
-        // The library can't be reached: Home shows what the reader can still read here, unless they searched.
         Err(Stop::Library(code)) if !searching && offline::DOWN.contains(&code) => {
             return offline_home(api, reader).await;
         }
@@ -171,7 +154,6 @@ async fn ready(api: &Arc<Api>, reader: &Reader) -> Result<bool, Stop> {
         .await?)
 }
 
-/// Home's newest series and those being read, from the catalogue (#77), each with its main writer.
 async fn newest(
     api: &Arc<Api>,
     reader: &Reader,
@@ -207,8 +189,6 @@ async fn newest(
         .await?)
 }
 
-/// The reader's day, from their clock's offset when it is a real one (`readerDay`), and its household edition, made
-/// and kept on its own before Home's transaction opens. Without one, Home leaves out the themed rows.
 async fn edition(api: &Arc<Api>, reader: &Reader, offset: Option<i64>) -> Result<(Date, Option<Edition>), Stop> {
     let connection = reader.connection.clone();
     let now = now();
@@ -223,7 +203,6 @@ async fn edition(api: &Arc<Api>, reader: &Reader, offset: Option<i64>) -> Result
     Ok((day, edition))
 }
 
-/// The library is down (`offlineHome`): the books the reader may still read here, with their places.
 async fn offline_home(api: &Arc<Api>, reader: Reader) -> Result<Response, Stop> {
     let originals = api.prepare.dirs.originals();
     let home = api
@@ -298,7 +277,6 @@ fn without(books: Vec<Book>, featured: Option<&Book>) -> Vec<Book> {
         .collect()
 }
 
-/// Books the reader finished or hid from Home.
 fn leave_off(db: &Connection, principal: &str) -> rusqlite::Result<HashSet<String>> {
     let mut out: HashSet<String> = marks::marked(db, principal, "finished")?.into_iter().collect();
     out.extend(marks::marked(db, principal, "hidden")?);
@@ -313,14 +291,12 @@ fn device_name(db: &Connection, reader: &Reader) -> rusqlite::Result<Option<Stri
         .optional()
 }
 
-/// The reader's progress in Kavita's own reader, by book.
 pub(super) type Progress = HashMap<String, KavitaProgress>;
 
 pub(super) fn last_read(progress: &Progress, id: &str) -> i64 {
     kavita_time(progress.get(id).and_then(|p| p.last_read_at.as_deref()))
 }
 
-/// The book at Kavita's place in `summary`'s edition, as opening the book shows it.
 fn at_kavita(
     db: &Connection,
     book: Book,
@@ -335,19 +311,15 @@ fn at_kavita(
     Ok(book.at(place.href, &at))
 }
 
-/// The books Home lists and the reader's places in them, before Home's own rows.
 pub(super) struct Listed {
     books: Vec<Book>,
     summaries: HashMap<String, Summary>,
     pub(super) progress: Progress,
-    /// The same progress in the order Kavita's progress was read.
     pub(super) ordered: Vec<(String, KavitaProgress)>,
-    /// Books in progress here and in Kavita's reader, each with when it was last read.
     pub(super) started: Vec<(Book, i64)>,
     pub(super) kavita_only: Vec<(Book, i64)>,
 }
 
-/// Each listed series' books (`paired`), as Home's books.
 fn listed(
     tx: &Connection,
     ask: &Ask,
@@ -381,8 +353,6 @@ fn listed(
     let summaries = cinema::summaries(tx, &ask.reader.grant.id, &ids)?;
     let mut list = Vec::with_capacity(paired.len());
     for (id, row) in &paired {
-        // Each book under its own title, not the series'; before the reader's catalogue is in, as the catalogue
-        // knows it already, if it does.
         let known = match by_id.get(id.as_str()) {
             Some(b) => Some(b.title.clone()),
             None if !ask.source.ready() => query::book(tx, connection, id)?.map(|b| b.title),
@@ -401,11 +371,9 @@ fn listed(
     Ok((list, summaries))
 }
 
-/// The books in progress, here and in Kavita's own reader.
 fn in_progress(tx: &Connection, ask: &Ask, every: &[books::Book]) -> wordperch_accounts::Result<Listed> {
     let (list, summaries) = listed(tx, ask, every)?;
     let principal = &ask.reader.grant.id;
-    // Kavita's own reader counts once the catalogue is in, and not for a search.
     let ordered = if ask.source == Source::Catalogue {
         books::kavita_progress(tx, principal, &ask.reader.connection)?
     } else {
@@ -416,7 +384,6 @@ fn in_progress(tx: &Connection, ask: &Ask, every: &[books::Book]) -> wordperch_a
     for book in list.iter().filter(|b| started_book(&summaries, b)) {
         let s = &summaries[&book.id];
         let kept = progress.get(&book.id);
-        // Where a book was read last in Kavita's own reader, Home shows that place, as opening the book does.
         let newer = kept.filter(|p| p.pages > 0 && last_read(&progress, &book.id) > s.saved_at);
         let shown = match newer {
             Some(p) => at_kavita(tx, book.clone(), s, Some(p))?,
@@ -445,7 +412,6 @@ fn in_progress(tx: &Connection, ask: &Ask, every: &[books::Book]) -> wordperch_a
         let mut book = Book::cinema(&b.id, &b.title, library, summary, ask.cover(&b.id));
         book.author = b.author().map(str::to_owned);
         book.progress_percent = (p.pages_read.wrapping_mul(100) / p.pages).clamp(1, 99);
-        // With a prepared copy, Kavita's page names the chapter and the time left.
         if let Some(s) = summary {
             book = at_kavita(tx, book, s, progress.get(&b.id))?;
         }
@@ -465,7 +431,6 @@ fn started_book(summaries: &HashMap<String, Summary>, book: &Book) -> bool {
     started(summaries, book)
 }
 
-/// Home's whole reply, read in one transaction.
 fn assemble(tx: &Connection, state: &State, ask: &Ask) -> wordperch_accounts::Result<Home> {
     let principal = &ask.reader.grant.id;
     let now = now();
@@ -479,7 +444,6 @@ fn assemble(tx: &Connection, state: &State, ask: &Ask) -> wordperch_accounts::Re
     };
     let listed = in_progress(tx, ask, &every)?;
     let leave_off = leave_off(tx, principal)?;
-    // Home's curated rows need the catalogue, and a search has none.
     let curated = if ask.source == Source::Catalogue {
         super::curated::rows(state, tx, ask, &listed, &every, now)?
     } else {
@@ -560,7 +524,6 @@ fn assemble(tx: &Connection, state: &State, ask: &Ask) -> wordperch_accounts::Re
     })
 }
 
-/// The flashcards due now, as one card.
 fn cards_due(tx: &Connection, principal: &str, now: i64) -> wordperch_accounts::Result<Option<CatchUp>> {
     let due: i64 = tx.query_row(
         "SELECT count(*) FROM ai_card_review WHERE principal_id=? AND due_at<=?",
@@ -578,7 +541,6 @@ fn cards_due(tx: &Connection, principal: &str, now: i64) -> wordperch_accounts::
     }))
 }
 
-/// Books another reader lent this one (#100), soonest due first, each with when it was last read when started.
 fn borrowed(tx: &Connection, ask: &Ask, now: i64) -> wordperch_accounts::Result<Vec<(Book, Option<i64>)>> {
     let principal = &ask.reader.grant.id;
     let lent = wordperch_library::loans::borrowed(tx, principal, now)?;
@@ -609,7 +571,6 @@ fn borrowed(tx: &Connection, ask: &Ask, now: i64) -> wordperch_accounts::Result<
     Ok(out)
 }
 
-/// Up next: the books the reader queued, newest first, that they haven't started.
 fn up_next(tx: &Connection, ask: &Ask, listed: &Listed, reading: &[Book]) -> wordperch_accounts::Result<Vec<Book>> {
     let mut out = Vec::new();
     let queued = marks::marked(tx, &ask.reader.grant.id, "next")?;
@@ -626,7 +587,6 @@ fn up_next(tx: &Connection, ask: &Ask, listed: &Listed, reading: &[Book]) -> wor
     Ok(out)
 }
 
-/// The sentence where the reader stopped in the featured book.
 fn passage(
     tx: &Connection,
     summaries: &HashMap<String, Summary>,
@@ -650,7 +610,6 @@ fn passage(
     }))
 }
 
-/// `catchUpFor(loadBookDetail(...))`: the recap, cast and quiz the reader may see so far, then their newest notes.
 fn catch_up(tx: &Connection, principal: &str, book: &Book) -> wordperch_accounts::Result<Vec<CatchUp>> {
     let Some(edition) = &book.edition_id else {
         return Ok(Vec::new());
@@ -671,7 +630,6 @@ fn catch_up(tx: &Connection, principal: &str, book: &Book) -> wordperch_accounts
             body: cinema::clip(&item.value_text, 160),
         });
     }
-    // The edition's study notes, newest first, then the reader's own on the book: the first gives the line.
     let study: Vec<String> = tx
         .prepare(
             "
@@ -717,14 +675,12 @@ fn last_line(body: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// A study note's title: its first line without a heading's `#`, else "Study note", cut to 80.
 fn study_title(body: &str) -> String {
     let first = utf16::lines(body).first().map_or("", |l| utf16::trim(l));
     let first = utf16::trim(first.strip_prefix('#').unwrap_or(first));
     utf16::take(if first.is_empty() { "Study note" } else { first }, 80).into_owned()
 }
 
-/// The Borrowed row, then each curated row with its books as Home shows them.
 fn shelves(
     tx: &Connection,
     ask: &Ask,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../data/reading_settings.dart';
 import 'i18n/language.dart';
 

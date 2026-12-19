@@ -1,6 +1,3 @@
-//! Settings → AI agents: a reader's own MCP tokens. Reader sessions only.
-//! Making a token or letting one make changes needs the Intelligence permission; revoking one never does.
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;
@@ -19,8 +16,6 @@ const READER_COOKIE: &str = "wordperch-reader";
 
 type Answer = (Private, Result<Response, Stop>);
 
-/// `principal()`: the library must be served, then the reader's session (`principalOf`), or a reader's script key in
-/// the cookie as its reader.
 async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     library(api).await?;
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
@@ -30,7 +25,6 @@ async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     Ok(grant.id)
 }
 
-/// A token's ID, at most 64 characters, before anything is read.
 fn token_id(id: &str) -> Result<(), Stop> {
     early(if utf16::utf16_len(id) <= 64 {
         Ok(())
@@ -39,7 +33,6 @@ fn token_id(id: &str) -> Result<(), Stop> {
     })
 }
 
-/// `GET /me/agents`.
 pub(super) async fn list(api: &Arc<Api>, parts: &Parts) -> Answer {
     let answer = async {
         let principal = early(principal(api, parts).await)?;
@@ -51,7 +44,6 @@ pub(super) async fn list(api: &Arc<Api>, parts: &Parts) -> Answer {
     (Private::Before, answer.await)
 }
 
-/// `POST /me/agents`: the new token's secret is in this answer alone.
 pub(super) async fn create(api: &Arc<Api>, call: &mut Call) -> Answer {
     let answer = async {
         permitted(api, &call.parts, |p| p.intelligence).await?;
@@ -70,7 +62,6 @@ pub(super) async fn create(api: &Arc<Api>, call: &mut Call) -> Answer {
     (Private::Before, answer.await)
 }
 
-/// `PATCH /me/agents/{id}`: "Allow changes" on or off.
 pub(super) async fn change(api: &Arc<Api>, call: &mut Call, id: String) -> Answer {
     let answer = async {
         permitted(api, &call.parts, |p| p.intelligence).await?;
@@ -88,7 +79,6 @@ pub(super) async fn change(api: &Arc<Api>, call: &mut Call, id: String) -> Answe
     (Private::Before, answer.await)
 }
 
-/// `DELETE /me/agents/{id}`: revoking one already revoked changes nothing.
 pub(super) async fn revoke(api: &Arc<Api>, parts: &Parts, id: String) -> Answer {
     let answer = async {
         if !trusted(api, parts) {

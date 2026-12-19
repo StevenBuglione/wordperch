@@ -1,6 +1,3 @@
-//! The launcher's limits against stand-in programs: one that never ends, one that writes without end, one that
-//! crashes and one that isn't there. The real helper is tested in `wordperch-content-helper`.
-
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::os::unix::fs::PermissionsExt;
@@ -9,7 +6,6 @@ use std::time::{Duration, Instant};
 
 use wordperch_content::helper::{Helper, HelperError, Job, Limits};
 
-/// A shell script that ignores its arguments; it uses only built-ins, since the helper's environment is empty.
 fn stand_in(dir: &tempfile::TempDir, body: &str) -> PathBuf {
     let path = dir.path().join("stand-in");
     std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();

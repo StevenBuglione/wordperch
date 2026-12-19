@@ -1,8 +1,6 @@
 import '../data/api.dart';
 import 'study_page.dart';
 
-// study-quality-v1. Only checks that the reader can perform on a returned
-// page belong here. The server owns the full text.
 final _sentenceBreak = RegExp(r'''(?<=[.!?…])\s+''', unicode: true);
 final _word = RegExp(
   r'''[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*''',
@@ -147,7 +145,6 @@ bool _answerable(StudyPage page, Json q) {
   }
 }
 
-/// Call on finished frames, including restored answers and side-by-side comparisons.
 bool checkedStudy(StudyPage page) {
   if (page.message != null && page.blocks.isEmpty && page.questions.isEmpty) {
     return true;
@@ -202,9 +199,8 @@ bool checkedStudy(StudyPage page) {
     if (text.length > 420 ||
         unsafe(text) ||
         explain && (refs.length != 1 || refs.first != quotes.length - 1) ||
-        _spans(
-          text,
-        ).any((s) => !refs.any((i) => _normal(quotes[i]).contains(s)))) {
+        _spans(text)
+            .any((s) => !refs.any((i) => _normal(quotes[i]).contains(s)))) {
       return false;
     }
     final words = _words(text);

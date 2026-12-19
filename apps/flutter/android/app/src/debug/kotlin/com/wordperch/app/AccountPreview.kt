@@ -9,8 +9,6 @@ import kotlinx.serialization.json.Json
 import wordperch.connector.AndroidAccounts
 import wordperch.study.providers.*
 
-/** One engine owns its pending sign-in. Browser callbacks and the encrypted
- * Android vault remain inside the platform implementation used by both apps. */
 internal object AccountPreview {
     @JvmStatic
     fun attach(context: Context, messenger: BinaryMessenger): Runnable? {

@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
+
 import 'chapter_style.dart';
 
 typedef _Change = ({int from, int to, int left, int right});
 
-/// Paragraph spacing and first-line padding are display-only. A note, a
-/// spoken word, a selection or a saved position always uses the original
-/// chapter's UTF-16 offsets. Both coordinate systems here are run-relative.
 class ParagraphRun {
   const ParagraphRun._(this.span, this._changes);
   final TextSpan span;
@@ -101,8 +99,6 @@ class ParagraphRun {
           true) {
         return;
       }
-      // An em space gives the first word a measured inset. Its width
-      // comes from the selected em value, independent of the book font.
       replace(
         at,
         '\u2003',

@@ -1,7 +1,3 @@
-//! The Codex provider on the testkit's fake engine and the real schema: no program runs, no engine or `OpenAI` host is
-//! contacted, and every sign-in is synthetic. Containers replay scripted transcripts; the files Codex would leave in a
-//! volume are served from the fake engine's archive.
-
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 mod support {
@@ -47,7 +43,6 @@ fn id(reference: &str) -> String {
     format!("sha256:{}", hex(&sha2::Sha256::digest(reference.as_bytes())))
 }
 
-/// A synthetic sign-in in Codex's shape. No piece of it is a real token.
 fn auth(account: &str, generation: u32) -> Vec<u8> {
     let token = |kind: &str| format!("{kind}-{}-{generation}", "5e".repeat(8));
     json!({"OPENAI_API_KEY": null, "tokens": {"id_token": token("synthetic-id"), "access_token": token("synthetic-access"),
@@ -581,7 +576,6 @@ async fn a_sign_in_since_the_run_began_wins_and_one_step_runs_at_a_time() {
         busy,
         Failure::with(Problem::Unavailable, "another Codex step is running for this reader")
     );
-    // The reader signs in again while the run is held: the run's refresh must not overwrite it.
     world.link(&auth("acct-1", 9)).await;
     let late = running.await.unwrap().unwrap_err();
     assert_eq!(

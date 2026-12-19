@@ -1,6 +1,3 @@
-//! The real schema in a temporary database, with readers `ann` and `bob` and the book `b1`, and a library that lets
-//! the reader open every book and finds nothing changed.
-
 #![allow(dead_code, reason = "each test file uses part of it")]
 
 use std::future::Future;
@@ -39,7 +36,6 @@ pub(crate) fn store() -> (tempfile::TempDir, Arc<Store>) {
     (dir, Arc::new(Store::open(&path).unwrap()))
 }
 
-/// A library that lets the reader open every book and finds nothing changed.
 pub(crate) struct Open;
 
 impl Library for Open {
@@ -56,10 +52,8 @@ impl Library for Open {
     }
 }
 
-/// The operation id the gate's calls in these tests run as.
 pub(crate) const OP: &str = "5eedd100-0000-4000-8000-0000000000a1";
 
-/// An account's route as Activity and the gate see it, wrapping `connections` under `id`.
 pub(crate) fn entry(
     id: &'static str,
     connections: wordperch_intelligence::providers::readers::ReaderProviders,
@@ -78,7 +72,6 @@ pub(crate) fn entry(
     }
 }
 
-/// A call to `task` about `b1` for `ann` on the route's own model, as the reader's settings stood at `preferences`.
 pub(crate) fn call(
     route: &wordperch_intelligence::providers::routes::AccountRoute,
     task: &str,
@@ -102,7 +95,6 @@ pub(crate) fn call(
     }
 }
 
-/// The state of the receipt for [`OP`], if one was written.
 pub(crate) fn receipt(store: &Store) -> Option<String> {
     store
         .read(|db| {
@@ -114,7 +106,6 @@ pub(crate) fn receipt(store: &Store) -> Option<String> {
         .unwrap()
 }
 
-/// A plain Explain from a study page (`StudySpec` with the meaning lens) over `passages`.
 pub(crate) fn study_explain(passages: &[&str]) -> wordperch_intelligence::providers::TaskRequest {
     wordperch_intelligence::providers::TaskRequest {
         study: Some(wordperch_intelligence::providers::task::StudySpec {

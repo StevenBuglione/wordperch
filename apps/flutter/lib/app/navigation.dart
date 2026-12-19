@@ -1,6 +1,8 @@
 import '../features/ask/conversations.dart';
 import '../features/ideas/discovery.dart';
+
 import 'package:flutter/foundation.dart';
+
 import '../books.dart';
 import '../presets.dart';
 import 'destination.dart';
@@ -16,7 +18,6 @@ enum Branch {
   final Destination root;
 }
 
-/// Identity is unique even when opening two consecutive books or series.
 class Visit {
   Visit(this.target, this.id, {this.key, this.playing = false, this.idea});
   final Destination target;
@@ -163,7 +164,6 @@ class AppNavigation extends ChangeNotifier {
     Destination.drive,
     Destination.wrist,
   };
-  // Selecting a different mode replaces the current reader. One Back still returns to the book.
   void readerMode(Destination mode, {int? chapter, int? word}) {
     assert(readingRoutes.contains(mode));
     final path = _path(active);

@@ -1,10 +1,3 @@
-//! Define and Translate: a word the reader picked, what it means, how it reads in
-//! another language, and where it comes up in what they've read so far.
-//!
-//! [`Lookup::start`] does everything that needs no model. A definition from the owner's dictionary file needs none;
-//! otherwise [`Lookup::define`] says what to ask a model and [`Lookup::defined`] takes its answer, and the same for a
-//! translation. Only the word and a sentence of confirmed reading are ever given to a model.
-
 #![allow(
     clippy::many_single_char_names,
     reason = "the word's and the sentence's ends, as `wordAt` names them"
@@ -23,7 +16,6 @@ use super::text::{
 };
 use crate::utf16;
 
-/// `WordMoment`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct WordMoment {
     pub chapter: i32,
@@ -33,7 +25,6 @@ pub struct WordMoment {
     pub end: i32,
 }
 
-/// `WordLookup`, its fields in wire order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WordLookup {
@@ -53,7 +44,6 @@ pub struct WordLookup {
     pub moments: Vec<WordMoment>,
 }
 
-/// `WordDraft`: what a model gives back.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct WordDraft {
@@ -63,7 +53,6 @@ pub struct WordDraft {
     pub sentence: String,
 }
 
-/// `WordLocation`: half-open UTF-16 offsets in a section of an edition.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct WordLocation {
     pub edition: String,
@@ -72,7 +61,6 @@ pub struct WordLocation {
     pub end: i32,
 }
 
-/// The parts of `WordRequest` a lookup reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WordInput {
     pub word: String,
@@ -82,7 +70,6 @@ pub struct WordInput {
     pub location: Option<WordLocation>,
 }
 
-/// `translationLanguages`, in the order the API lists them.
 pub const LANGUAGES: [(&str, &str); 15] = [
     ("es", "Spanish"),
     ("fr", "French"),
@@ -101,7 +88,6 @@ pub const LANGUAGES: [(&str, &str); 15] = [
     ("en", "English"),
 ];
 
-/// `cleanWord`: the word without quotes or punctuation, or `None` when it isn't one.
 pub fn clean_word(raw: &str) -> Option<String> {
     let units = u(raw);
     let w = trim_by(trim(&units), |c| !utf16::unit_is_letter(c));
@@ -131,7 +117,6 @@ pub fn clean_word(raw: &str) -> Option<String> {
     (more <= 47).then(|| string(w))
 }
 
-/// `LocalDictionary`: the owner's dictionary file, one `word<TAB>part of speech<TAB>definition` a line.
 #[derive(Debug, Clone, Default)]
 pub struct Dictionary {
     entries: HashMap<String, (String, String)>,
@@ -142,7 +127,6 @@ impl Dictionary {
         Self { entries }
     }
 
-    /// The file's entries; `#` lines and blank lines are skipped, the first entry for a word kept.
     pub fn read(text: &str) -> Self {
         let mut entries = HashMap::new();
         for line in utf16::lines(text) {
@@ -160,14 +144,12 @@ impl Dictionary {
         Self { entries }
     }
 
-    /// The part of speech and definition of `word` or a plainer form of it.
     pub fn look_up(&self, word: &str) -> Option<&(String, String)> {
         let w = word.to_lowercase().replace('’', "'");
         forms(&w).iter().find_map(|f| self.entries.get(f))
     }
 }
 
-/// The word and the plainer forms it may be listed under: "lanterns" → "lantern", "glowed" → "glow".
 fn forms(w: &str) -> Vec<String> {
     let units = u(w);
     let n = units.len();
@@ -218,7 +200,6 @@ fn bounded_word(word: &str, case: Case) -> Regex {
     )
 }
 
-/// `wordInBook`: how often the word comes up, its first chapter, and up to five moments, one a chapter.
 pub fn word_in_book(scope: &Scope, word: &str) -> (i32, Option<i32>, Vec<WordMoment>) {
     let pattern = bounded_word(word, Case::Unicode);
     let mut count = 0;
@@ -283,7 +264,6 @@ pub fn word_in_book(scope: &Scope, word: &str) -> (i32, Option<i32>, Vec<WordMom
     (int(count), first, moments)
 }
 
-/// `wordAt`: the word under `at` and the sentence around it, both inclusive ranges; `None` off a word.
 fn word_at(text: &[u16], at: usize) -> Option<((usize, usize), (usize, usize))> {
     if text.is_empty() {
         return None;
@@ -315,7 +295,6 @@ fn word_at(text: &[u16], at: usize) -> Option<((usize, usize), (usize, usize))> 
     Some(((a, b), (s, e)))
 }
 
-/// `confirmedSentence`: the sentence of confirmed reading the word sits in, or `None`.
 fn confirmed_sentence(scope: &Scope, edition: Option<&str>, input: &WordInput, word: &str) -> Option<String> {
     scope.up_to?;
     let w = u(word);
@@ -369,7 +348,6 @@ fn confirmed_sentence(scope: &Scope, edition: Option<&str>, input: &WordInput, w
 
 const MISSING_CONTEXT: &str = "This word isn’t in the synced passage yet. Reopen it after your reading position syncs.";
 
-/// The failures a lookup never turns into a reason: they end the request.
 const RETHROWN: [&str; 5] = [
     "intelligence_conflict",
     "provider_grant_required",
@@ -378,7 +356,6 @@ const RETHROWN: [&str; 5] = [
     "ai_task_stopped",
 ];
 
-/// A lookup under way.
 #[derive(Debug, Clone)]
 pub struct Lookup {
     pub out: WordLookup,
@@ -389,8 +366,6 @@ pub struct Lookup {
 }
 
 impl Lookup {
-    /// Everything that needs no model. `model` says whether a model answers for this reader; `edition` is the
-    /// scope's. `Err` is `invalid_word`.
     pub fn start(
         scope: &Scope,
         edition: Option<&str>,
@@ -460,13 +435,11 @@ impl Lookup {
         })
     }
 
-    /// The word and sentence to ask a model to define, if one is to be asked.
     pub fn define(&self) -> Option<(&str, &str)> {
         self.ask_define
             .then(|| (self.word.as_str(), self.sentence.as_deref().unwrap_or_default()))
     }
 
-    /// The model's definition, or the failure's reason. `Err` ends the lookup.
     pub fn defined(&mut self, reply: Result<WordDraft, String>) -> Result<(), String> {
         match reply {
             Ok(d) => match clean_line(&d.definition, 240) {
@@ -489,8 +462,6 @@ impl Lookup {
         Ok(())
     }
 
-    /// The word, sentence and language to ask a model to translate into, if one is to be asked; a translation that
-    /// can't be asked has its reason set here.
     pub fn translate(&mut self, model: bool) -> Option<(String, String, &'static str)> {
         let language = self.language?;
         if !model {
@@ -506,7 +477,6 @@ impl Lookup {
         Some((self.word.clone(), sentence, language))
     }
 
-    /// The model's translation, or the failure's reason. `Err` ends the lookup.
     pub fn translated(&mut self, reply: Result<WordDraft, String>) -> Result<(), String> {
         match reply {
             Ok(t) => match clean_line(&t.translation, 80) {

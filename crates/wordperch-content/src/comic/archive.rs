@@ -1,7 +1,3 @@
-//! A comic's archive as it is visited: every file (not directory) in stored order, each readable only
-//! while it is visited, at most [`MAX_PAGE_BYTES`] of it. ZIP is `java.util.zip.ZipFile` ([`crate::zip`]); 7z is
-//! read by sevenz-rust2 the way Commons Compress 1.27.1's `SevenZFile` reads it. RAR is the helper's.
-
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
@@ -11,22 +7,16 @@ use sevenz_rust2::{Archive as SevenZ, ArchiveEntry, BlockDecoder, EncoderMethod,
 use super::{ComicError, Kind, MAX_PAGE_BYTES};
 use crate::zip::ZipFile;
 
-/// Reads the file being visited: its bytes, or `comic_page_limit` past [`MAX_PAGE_BYTES`].
 pub type ReadEntry<'r> = dyn FnMut() -> Result<Vec<u8>, ComicError> + 'r;
 
-/// Visits a file by name; it may read the file through the reader it is handed.
 pub type Visit<'v> = dyn FnMut(&str, &mut ReadEntry<'_>) -> Result<(), ComicError> + 'v;
 
-/// A comic archive, visited file by file.
 pub trait Archive {
     fn kind(&self) -> Kind;
 
-    /// Visits every file in stored order. `wanted` says ahead which files `visit` reads: a solid archive is only
-    /// decoded as far as that needs. A file that isn't wanted must not be read.
     fn each(&mut self, wanted: &dyn Fn(&str) -> bool, visit: &mut Visit<'_>) -> Result<(), ComicError>;
 }
 
-/// `bounded()`: an entry's bytes, refused past [`MAX_PAGE_BYTES`].
 pub fn bounded(bytes: Vec<u8>) -> Result<Vec<u8>, ComicError> {
     if bytes.len() > MAX_PAGE_BYTES {
         Err(ComicError::refused("comic_page_limit"))
@@ -35,7 +25,6 @@ pub fn bounded(bytes: Vec<u8>) -> Result<Vec<u8>, ComicError> {
     }
 }
 
-/// Opens a ZIP or 7z comic.
 pub fn open(path: &Path, kind: Kind) -> Result<Box<dyn Archive>, ComicError> {
     match kind {
         Kind::Zip => Ok(Box::new(Zip(ZipFile::open(path).map_err(|_| ComicError::invalid())?))),
@@ -61,8 +50,6 @@ impl Archive for Zip {
     }
 }
 
-/// The coders Commons Compress 1.27.1 decodes (`Coders`), less DEFLATE64, which sevenz-rust2 doesn't decode
-/// (documented), and AES, which fails without a password when an entry is read.
 const CODERS: [&[u8]; 12] = [
     EncoderMethod::ID_COPY,
     EncoderMethod::ID_LZMA,
@@ -78,7 +65,6 @@ const CODERS: [&[u8]; 12] = [
     EncoderMethod::ID_DELTA,
 ];
 
-/// The most a 7z dictionary may take, in KiB: Java's heap is the server's limit there.
 const MEMORY_LIMIT_KB: usize = 1536 * 1024;
 
 struct SevenZip {
@@ -95,9 +81,6 @@ impl SevenZip {
     }
 }
 
-/// `SevenZFile`'s queue of entry streams in the folder being read (`deferredBlockStreams`). An entry without data
-/// empties it; if that drops an entry no one read, the folder stream is no longer where the next entry starts,
-/// and Commons Compress reads the wrong bytes for every later entry of the folder (here: `invalid_comic`).
 #[derive(Debug, Default)]
 struct Folder {
     unread: bool,
@@ -111,7 +94,6 @@ impl Folder {
     }
 }
 
-/// An entry's bytes as `bounded()` reads them through `SevenZFile.read`, its CRC checked when all were read.
 fn read_entry(entry: &ArchiveEntry, reader: &mut dyn Read, folder: &Folder) -> Result<Vec<u8>, ComicError> {
     if entry.size == 0 {
         return Ok(Vec::new());
@@ -139,7 +121,6 @@ fn read_entry(entry: &ArchiveEntry, reader: &mut dyn Read, folder: &Folder) -> R
 }
 
 impl SevenZip {
-    /// The files of one block, from the decoder, until the last one `visit` reads.
     fn block(
         &mut self,
         block: usize,
@@ -161,7 +142,6 @@ impl SevenZip {
             return Ok(first);
         };
         if encrypted {
-            // Commons Compress asks for the password when the first entry is read.
             return Err(ComicError::invalid());
         }
         let mut index = first;
@@ -220,7 +200,6 @@ impl Archive for SevenZip {
             match self.archive.stream_map.file_block_index[i] {
                 Some(block) if self.archive.stream_map.block_first_file_index[block] == i => {
                     let resumed = self.block(block, last_wanted[block], wanted, visit)?;
-                    // The rest of the block: none of it is read, and an empty entry only empties a queue.
                     i = self.rest(resumed.max(i), block, visit)?;
                 }
                 Some(_) => return Err(ComicError::invalid()),
@@ -238,7 +217,6 @@ impl Archive for SevenZip {
 }
 
 impl SevenZip {
-    /// Visits the files of `block` from `from` on that its decoder didn't hand over; none with data is wanted.
     fn rest(&self, from: usize, block: usize, visit: &mut Visit<'_>) -> Result<usize, ComicError> {
         let map = &self.archive.stream_map.file_block_index;
         let end = map
@@ -247,7 +225,6 @@ impl SevenZip {
             .map_or(from, |last| last + 1);
         for file in self.archive.files.iter().take(end).skip(from) {
             if !file.is_directory {
-                // Only an empty file is read here: it is in no block, and reads as nothing.
                 let empty = !file.has_stream || file.size == 0;
                 visit(&file.name, &mut || {
                     if empty {

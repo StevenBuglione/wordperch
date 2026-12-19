@@ -1,12 +1,3 @@
-//! Plugin views and their actions (`GET /api/v2/plugin-views` and `POST /api/v2/plugin-views/{id}/{view}/actions`,
-//! #107).
-//!
-//! A view is drawn for the caller from the plugin's tree, read and checked here (`wordperch_plugins::view`): a tree
-//! with problems never reaches a client, so a view is left out (and the reason logged) and an action that answers
-//! with one fails with 502 `plugin_failed`. An owner-only view is neither shown to nor run for a reader; an action
-//! the view didn't declare is refused (422 `undeclared_view_action`) before the plugin runs. A view in a book's
-//! Details or the reader is given that book as the reader sees it, its title only with `library:read`.
-
 use std::sync::Arc;
 
 use axum::http::StatusCode;
@@ -27,7 +18,6 @@ use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{error, private, private_json, query};
 
-/// The view slot `name` names, if it is one.
 fn slot(name: Option<&str>) -> Option<ViewSlot> {
     match name? {
         "home" => Some(ViewSlot::Home),
@@ -43,7 +33,6 @@ struct Views {
     views: Vec<ViewOut>,
 }
 
-/// `GET /plugin-views?slot&book&href`: the views every plugin that may serve the caller shows in that slot.
 pub(super) async fn list(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
     let Some(slot) = slot(query(&parts.uri, "slot").as_deref()) else {
         return Err(Stop::Reply(error(
@@ -79,8 +68,6 @@ pub(super) async fn list(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Re
     Ok(private_json(StatusCode::OK, &Views { views }))
 }
 
-/// One view drawn, or `None` when the plugin shows nothing, fails, times out or answers with a tree outside the
-/// catalogue's limits (the plugin's author reads why in the log; the reader just doesn't see the view).
 async fn render(running: &Running, who: &Who, view: &View, request: ViewRequest) -> Option<ViewOut> {
     let id = running.id();
     let tree = match running.render(&who.plugin(), &view.id, request, RENDER_TIMEOUT).await {
@@ -112,13 +99,10 @@ async fn render(running: &Running, who: &Who, view: &View, request: ViewRequest)
     })
 }
 
-/// The book, only for a plugin the owner allowed to read the library.
 fn readable(running: &Running, book: Option<&BookQuery>) -> Option<BookQuery> {
     book.filter(|_| running.granted().contains(LIBRARY_READ)).cloned()
 }
 
-/// The book a book's Details or the reader asks a view about, titled as the reader (or the
-/// reader behind a TV) sees it; `None` for other slots. The owner has no reader's view of a book.
 async fn view_book(
     api: &Arc<Api>,
     plugins: &Plugins,
@@ -137,7 +121,6 @@ async fn view_book(
     let Who::Reader { reader, .. } = who else {
         return Err(failure("sign_in_required"));
     };
-    // A book another reader lent this one opens through the lender's access (`withLoan`).
     let title = crate::api::book::with_book_titled(api, reader, id).await?;
     plugins.books.saw(&reader.grant.id, id);
     Ok(Some(BookQuery {
@@ -148,7 +131,6 @@ async fn view_book(
     }))
 }
 
-/// `ViewActionInput`, read strictly (no unknown keys, nothing missing); its slot is checked after.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ActionInput {
@@ -171,8 +153,6 @@ fn action_name(action: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// `POST /plugin-views/{id}/{view}/actions`: the plugin answers on the server with the view's new tree, so nothing a
-/// plugin wrote runs on the device.
 pub(super) async fn act(
     api: &Arc<Api>,
     plugins: &Plugins,
@@ -233,7 +213,6 @@ pub(super) async fn act(
     Ok(acted(&running, &view, answer))
 }
 
-/// What an action's answer becomes: the view's tree, 204 when it shows nothing now, or a failure.
 fn acted(running: &Running, view: &View, answer: Result<Option<String>, CallError>) -> Response {
     let id = running.id();
     let tree = match answer {
@@ -270,7 +249,6 @@ fn acted(running: &Running, view: &View, answer: Result<Option<String>, CallErro
     }
 }
 
-/// A refusal made after the reply is private, so the private headers are added again.
 fn twice(mut reply: Response) -> Response {
     private(reply.headers_mut());
     reply

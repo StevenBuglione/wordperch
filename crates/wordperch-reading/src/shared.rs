@@ -1,11 +1,3 @@
-//! Shared reading between a reader's phone or browser and their paired TV: starting a session on a TV, reading it from
-//! either side, its text, numbered commands with their receipts, and stopping it. The decisions are
-//! `wordperch_domain::reading::shared`'s; this reads and writes the rows, statement for statement.
-//!
-//! Everything lives in rows (`shared_reading`, `shared_reading_receipt`). A lease is live only under the boot it was
-//! written in, and the server makes a new boot ID at every start; a session from another boot, or one left playing
-//! past its lease, is reset by the next read.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use wordperch_accounts::{Error, Result};
@@ -14,8 +6,6 @@ use wordperch_domain::reading::shared::{self as rules, Command, Outcome, Receipt
 
 use crate::{display, evidence, position};
 
-/// A reader's session on a TV, as a request finds it (`SharedAccess`): the TV, the edition and the web session that
-/// owns it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Access {
     pub device: String,
@@ -23,7 +13,6 @@ pub struct Access {
     pub web_session: Vec<u8>,
 }
 
-/// A session as either side sees it (`SharedSnapshot`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
@@ -44,7 +33,6 @@ pub struct Snapshot {
     pub has_next: bool,
 }
 
-/// A command's answer (`SharedReply`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Reply {
@@ -52,7 +40,6 @@ pub struct Reply {
     pub snapshot: Snapshot,
 }
 
-/// The session's current section (`SharedText`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Text {
@@ -62,7 +49,6 @@ pub struct Text {
     pub sha256: String,
 }
 
-/// A session to start (`SharedStart`).
 #[derive(Debug, Clone)]
 pub struct Start<'a> {
     pub device: &'a str,
@@ -71,13 +57,11 @@ pub struct Start<'a> {
     pub wpm: i32,
 }
 
-/// The low 32 bits of the stored integer, as a 32-bit column read takes them.
 #[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
 const fn int(value: i64) -> i32 {
     value as i32
 }
 
-/// `webSharedAccess`: the session the browser's `web` session owns on `edition`, while its TV is paired.
 pub fn web_access(db: &Connection, edition: &str, web: &[u8], now_ms: i64) -> Result<Option<Access>> {
     Ok(db
         .query_row(
@@ -94,8 +78,6 @@ pub fn web_access(db: &Connection, edition: &str, web: &[u8], now_ms: i64) -> Re
         }))
 }
 
-/// `displaySharedAccess`: the TV its cookie's `verifier` names (401 when it isn't paired), then its session, while
-/// the phone's session that owns it lasts.
 pub fn tv_access(db: &Connection, verifier: &[u8], now_ms: i64) -> Result<Option<Access>> {
     let device = display::display_self(db, verifier, now_ms / 1000)?;
     Ok(db
@@ -116,7 +98,6 @@ pub fn tv_access(db: &Connection, verifier: &[u8], now_ms: i64) -> Result<Option
         .optional()?)
 }
 
-/// `sharedRow`: the TV's session as stored.
 pub fn row(db: &Connection, device: &str) -> Result<Option<Session>> {
     Ok(db
         .query_row(
@@ -152,7 +133,6 @@ pub fn row(db: &Connection, device: &str) -> Result<Option<Session>> {
         .optional()?)
 }
 
-/// `nextResource`: the section after `href` in reading order whose blocks hold text.
 fn next_section(db: &Connection, edition: &str, href: &str) -> Result<Option<String>> {
     Ok(db
         .query_row(
@@ -165,7 +145,6 @@ fn next_section(db: &Connection, edition: &str, href: &str) -> Result<Option<Str
         .optional()?)
 }
 
-/// The session as a client is told it at `now_ms`.
 fn view(db: &Connection, session: Session, now_ms: i64) -> Result<Snapshot> {
     let has_next = next_section(db, &session.edition, &session.href)?.is_some();
     let pending = session.pending_at(now_ms).map(str::to_owned);
@@ -188,8 +167,6 @@ fn view(db: &Connection, session: Session, now_ms: i64) -> Result<Snapshot> {
     })
 }
 
-/// `sharedSnapshot`'s row: the TV's session at `now_ms`, reset first when it was written under another boot or plays
-/// with its lease run out. 404 `shared_session_missing` when there is none.
 fn current(db: &Connection, access: &Access, now_ms: i64, boot: &str) -> Result<Session> {
     let session = row(db, &access.device)?.ok_or(Error::Failure("shared_session_missing"))?;
     if !session.stale(boot, now_ms) {
@@ -203,13 +180,11 @@ fn current(db: &Connection, access: &Access, now_ms: i64, boot: &str) -> Result<
     row(db, &access.device)?.ok_or(Error::Internal("Required value was null."))
 }
 
-/// `sharedSnapshot`: the session as a client is told it, reset first when it must be.
 pub fn snapshot(db: &Connection, access: &Access, now_ms: i64, boot: &str) -> Result<Snapshot> {
     let session = current(db, access, now_ms, boot)?;
     view(db, session, now_ms)
 }
 
-/// `resource`: a section's text and digest, refused `invalid_anchor` when the edition hasn't it.
 fn resource(db: &Connection, edition: &str, href: &str) -> Result<(String, String)> {
     db.query_row(
         "SELECT text,sha256 FROM reading_resource WHERE edition_id=? AND href=?",
@@ -220,10 +195,6 @@ fn resource(db: &Connection, edition: &str, href: &str) -> Result<(String, Strin
     .ok_or(Error::Failure("invalid_anchor"))
 }
 
-/// `startShared`: the browser's `web` session starts reading `edition` (titled `title`) on one of the reader's TVs,
-/// replacing any session the browser or the TV had and the word on the TV. Refused `display_not_found` for a TV not
-/// theirs, `invalid_anchor` for a place not in the section, `shared_writer_busy` while the TV or the browser has a
-/// session playing or written by the TV under a live lease.
 #[expect(clippy::too_many_arguments, reason = "the session's own arguments, with the boot")]
 pub fn start(
     db: &Connection,
@@ -295,8 +266,6 @@ pub fn start(
     snapshot(db, &access, now_ms, boot)
 }
 
-/// `stopSharedPlayback`'s work: the browser's `web` session ends its session on `edition`, unless the TV writes it
-/// and plays (`shared_writer_busy`). Nothing to end is not a failure.
 pub fn stop(db: &Connection, edition: &str, web: &[u8], now_ms: i64, boot: &str) -> Result<()> {
     if let Some(access) = web_access(db, edition, web, now_ms)? {
         let session = current(db, &access, now_ms, boot)?;
@@ -311,7 +280,6 @@ pub fn stop(db: &Connection, edition: &str, web: &[u8], now_ms: i64, boot: &str)
     Ok(())
 }
 
-/// `loadSharedText`: the text of the session's current section `href`; 404 `shared_session_missing` for another.
 pub fn text(db: &Connection, access: &Access, href: &str) -> Result<Text> {
     let session = row(db, &access.device)?.ok_or(Error::Failure("shared_session_missing"))?;
     if session.href != href {
@@ -326,7 +294,6 @@ pub fn text(db: &Connection, access: &Access, href: &str) -> Result<Text> {
     })
 }
 
-/// What a command reads, from the rows, in a fixed order.
 struct Rows<'a> {
     db: &'a Connection,
     user: &'a str,
@@ -373,7 +340,6 @@ impl SharedBook for Rows<'_> {
     }
 }
 
-/// `changeShared`: `command` from `actor` (`web` or `tv`) on the session `access` names, for the reader `user`.
 pub fn command(
     db: &Connection,
     user: &str,
@@ -445,7 +411,6 @@ pub fn command(
     })
 }
 
-/// The session's row after a command.
 fn write(db: &Connection, device: &str, update: &Update, epoch: &str) -> Result<()> {
     db.execute(
         "UPDATE shared_reading SET href=?,offset=?,wpm=?,playing=?,started_ms=?,writer=?,epoch=?,revision=?,lease_ms=?,

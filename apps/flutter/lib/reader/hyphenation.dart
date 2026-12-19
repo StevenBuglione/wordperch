@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
+
 import 'chapter_style.dart';
 import 'paragraph_run.dart';
 
@@ -11,8 +13,6 @@ bool get androidHyphenation =>
 const _channel = MethodChannel('wordperch/paragraph');
 final _letter = RegExp(r'\p{L}', unicode: true);
 
-/// Only the system dictionary proposes breaks. Absence of a dictionary (or a
-/// detached Android engine) leaves the ordinary wrapping algorithm intact.
 Future<List<int>> paragraphBreaks(
   String text,
   TextStyle style,
@@ -72,8 +72,6 @@ Future<List<int>> paragraphBreaks(
   return result;
 }
 
-/// Android and Flutter can shape a run differently, particularly with imported
-/// fonts and inline styles. Never leave a dictionary hyphen inside a line.
 ParagraphRun wrapWithBreaks(
   int start,
   List<int> points,
@@ -82,7 +80,6 @@ ParagraphRun wrapWithBreaks(
   double width,
 ) {
   var candidates = points;
-  // Removing a break can move a later one. Bound the cost for very long runs.
   for (int pass = 0; pass < 3 && candidates.isNotEmpty; pass++) {
     final run = compose(candidates);
     final painter = paint(run);
@@ -95,7 +92,6 @@ ParagraphRun wrapWithBreaks(
       }
 
       accepted.addAll(candidates.where(canBreak));
-      // Page measurement keeps a one-pixel guard. Verify actual paint width too.
       painter.layout(maxWidth: width);
       accepted.removeWhere((point) => !canBreak(point));
       if (accepted.length == candidates.length) return run;

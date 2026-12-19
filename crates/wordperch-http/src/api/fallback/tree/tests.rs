@@ -1,5 +1,3 @@
-//! Each case is where the server's routing leaves a request (the empty base path unless named).
-
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 
 use super::{Answer, Resolved, Tree};
@@ -38,7 +36,6 @@ fn misses_get_404_or_405_by_the_best_failure() {
             ("HEAD /health/live", NOT_ALLOWED),
             ("OPTIONS /api/v2/me", NOT_ALLOWED),
             ("PATCH /api/v2/me", NOT_ALLOWED),
-            // Under the rate limits' wrappers a path's failure is deeper than the root's method failure.
             ("POST /", NOT_FOUND),
             ("HEAD /", NOT_FOUND),
             ("OPTIONS /", NOT_FOUND),
@@ -50,7 +47,6 @@ fn misses_get_404_or_405_by_the_best_failure() {
             ("PATCH /api/v2/pairings", NOT_ALLOWED),
             ("GET /api/v2/pairings", NOT_ALLOWED),
             ("PATCH /api/v2/admin/plugins", NOT_ALLOWED),
-            // A parameter or tailcard above a failure keeps it from counting.
             ("POST /api/v2/books/x", NOT_FOUND),
             ("HEAD /api/v2/books/x", NOT_FOUND),
             ("PUT /api/v2/editions/e/enrichments", NOT_FOUND),
@@ -159,7 +155,6 @@ fn a_base_path_moves_the_routes_below_it() {
     );
 }
 
-/// Every operation in the contract is a route in the tree, so none is ever answered as a miss.
 #[test]
 fn every_contract_operation_is_found() {
     let tree = Tree::new("");
@@ -190,8 +185,6 @@ fn every_contract_operation_is_found() {
     }
 }
 
-/// Routing reads `/api/v2//me`, `//api/v2/me` and `/api/v2/m%65` as `/api/v2/me`;
-/// a decoded `/` or `%` stays escaped, so a route's parameter reads back the same.
 #[test]
 fn plain_paths_are_what_routing_reads() {
     for (path, plain) in [
@@ -205,7 +198,6 @@ fn plain_paths_are_what_routing_reads() {
         ("/api/v2/books/a%2Fb%25c", "/api/v2/books/a%2Fb%25c"),
         ("/api/v2/books/caf%c3%a9", "/api/v2/books/caf%C3%A9"),
         ("/api/v2/books/%FF", "/api/v2/books/%EF%BF%BD"),
-        // One replacement for a surrogate's three bytes, as the JDK decodes them; runs of escapes decode apart.
         ("/api/v2/books/%ED%A0%80", "/api/v2/books/%EF%BF%BD"),
         ("/api/v2/books/%C3x%A9", "/api/v2/books/%EF%BF%BDx%EF%BF%BD"),
     ] {

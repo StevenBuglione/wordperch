@@ -2,8 +2,6 @@ import BackgroundTasks
 import Flutter
 import UIKit
 
-/// One system-scheduled Inbox read with the same protected session and
-/// local delivery policy as the foreground reader.
 final class InboxRefresh {
   private static let task = "com.wordperch.app.inbox"
   private var running: FlutterEngine?

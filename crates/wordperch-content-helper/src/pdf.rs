@@ -1,7 +1,3 @@
-//! The PDF jobs: pdfium reads the file, and `wordperch_content::pdf::strip` orders its characters as `PDFBox` would.
-//!
-//! pdfium is bound at run time from [`library`]. Each job opens the file afresh: the helper runs one job and exits.
-
 use std::collections::HashMap;
 use std::io::Write as _;
 use std::path::Path;
@@ -12,13 +8,10 @@ use wordperch_content::pdf::standard::{Standard, standard};
 use wordperch_content::pdf::strip::{self, Glyph, GlyphPage};
 use wordperch_content::pdf::{self as model, DrawnPage, MAX_OUTLINE, MAX_PAGES, OutlineEntry, PdfSource, SourcePage};
 
-/// The pdfium the build named: Nix's, by its store path, so a packaged server finds it with nothing set.
 const BUILT_LIBRARY: Option<&str> = option_env!("WORDPERCH_PDFIUM_LIBRARY");
 
-/// What the helper refuses with when it has no pdfium to read with.
 pub(crate) const UNAVAILABLE: &str = "pdfium_unavailable";
 
-/// The pdfium library: [`PDFIUM_ENV`] when set, else the one the build named.
 fn library() -> Option<String> {
     std::env::var(PDFIUM_ENV)
         .ok()
@@ -40,7 +33,6 @@ fn done(result: JobResult) -> Reply {
     Reply::Done { result }
 }
 
-/// Loads pdfium and names it.
 pub(crate) fn probe() -> Reply {
     match bind() {
         Ok((_, library)) => done(JobResult::Pdfium { library }),
@@ -60,7 +52,6 @@ fn open<'a>(pdfium: &'a Pdfium, path: &Path) -> Result<PdfDocument<'a>, String> 
     })
 }
 
-/// Opens the file and runs `job` on it; every failure past opening is an unreadable PDF.
 fn with_document(path: &Path, job: impl FnOnce(&PdfDocument<'_>) -> Result<JobResult, String>) -> Reply {
     let (pdfium, _) = match bind() {
         Ok(bound) => bound,
@@ -89,7 +80,6 @@ fn page_at<'a>(document: &PdfDocument<'a>, index: usize) -> Result<PdfPage<'a>, 
     document.pages().get(index).map_err(invalid)
 }
 
-/// A PDF's pages, outline and metadata, with every page's text.
 pub(crate) fn read(path: &Path) -> Reply {
     with_document(path, |document| {
         let count = page_count(document);
@@ -108,7 +98,6 @@ pub(crate) fn read(path: &Path) -> Reply {
     })
 }
 
-/// The pages' sizes, the outline and the metadata.
 fn source(document: &PdfDocument<'_>, count: usize) -> Result<PdfSource, String> {
     let mut pages = Vec::with_capacity(count);
     for index in 0..count {
@@ -133,7 +122,6 @@ fn source(document: &PdfDocument<'_>, count: usize) -> Result<PdfSource, String>
     })
 }
 
-/// The text and word boxes of every page of the chapter page `page` is in.
 pub(crate) fn words(path: &Path, page: u32) -> Reply {
     with_document(path, |document| {
         let count = page_count(document);
@@ -156,8 +144,6 @@ pub(crate) fn words(path: &Path, page: u32) -> Reply {
     })
 }
 
-/// The top-level outline entries, as `PDFBox`'s `findDestinationPage` reads them: the entry's destination, or its
-/// go-to action's.
 fn outline(document: &PdfDocument<'_>) -> Vec<OutlineEntry> {
     let mut entries = Vec::new();
     let mut next = document.bookmarks().root();
@@ -188,7 +174,6 @@ fn rotation(page: &PdfPage<'_>) -> u16 {
     }
 }
 
-/// The crop box (within the media box): its lower left corner and size.
 fn crop_box(page: &PdfPage<'_>) -> Result<(f32, f32, f32, f32), String> {
     let bounds = page.boundaries().bounding().map_err(invalid)?.bounds;
     Ok((
@@ -199,43 +184,36 @@ fn crop_box(page: &PdfPage<'_>) -> Result<(f32, f32, f32, f32), String> {
     ))
 }
 
-/// One character as pdfium reads it, before it is a glyph.
 struct Raw {
     text: String,
     matrix: [f32; 4],
     x: f32,
     y: f32,
-    /// The loose box's extent along and across the text's direction.
     along: f32,
     across: f32,
     size: f32,
     font: String,
-    /// The standard font's metrics, when its font is one and is not embedded.
     standard: Option<Standard>,
 }
 
 impl Raw {
-    /// How much a character's size is scaled along its direction.
     fn scale(&self) -> f32 {
         let [a, b, _, _] = self.matrix;
         a.hypot(b).max(f32::MIN_POSITIVE)
     }
 
-    /// How much it is scaled across its direction.
     fn scale_across(&self) -> f32 {
         let [_, _, c, d] = self.matrix;
         c.hypot(d)
     }
 }
 
-/// What pdfium reads for a character it found in the content (not one it made up for a gap or a line's end).
 fn raw(character: &PdfPageTextChar<'_>, left: f32, bottom: f32) -> Option<Raw> {
     if character.is_generated().unwrap_or(false) {
         return None;
     }
     let text = match character.unicode_char()? {
         '\0' | '\u{FFFE}' | '\u{FFFF}' => return None,
-        // pdfium marks a hyphen it took to break a word at a line's end.
         '\u{2}' => "-".to_owned(),
         c => c.to_string(),
     };
@@ -259,15 +237,12 @@ fn raw(character: &PdfPageTextChar<'_>, left: f32, bottom: f32) -> Option<Raw> {
     })
 }
 
-/// A standard font's metrics, for a character in a font that names one and is not embedded.
 fn standard_metrics(character: &PdfPageTextChar<'_>, name: &str) -> Option<Standard> {
     let metrics = standard(name)?;
     let embedded = character.text_object().ok()?.font().is_embedded().ok()?;
     (!embedded).then_some(metrics)
 }
 
-/// The characters of a page, those pdfium split from one glyph (a ligature read as two or more letters) joined
-/// again, as `PDFBox` keeps a glyph's whole text in one `TextPosition`.
 fn raws(page: &PdfPage<'_>, left: f32, bottom: f32) -> Result<Vec<Raw>, String> {
     let text = page.text().map_err(invalid)?;
     let mut out: Vec<Raw> = Vec::new();
@@ -289,14 +264,11 @@ fn raws(page: &PdfPage<'_>, left: f32, bottom: f32) -> Result<Vec<Raw>, String> 
     Ok(out)
 }
 
-/// pdfium gives each letter a ligature reads as its own character, at the glyph's own origin and box.
 #[allow(clippy::float_cmp, reason = "the same glyph: pdfium copies its position exactly")]
 fn same_glyph(last: &Raw, next: &Raw) -> bool {
     last.x == next.x && last.y == next.y && last.along == next.along && next.text != " "
 }
 
-/// The width of a space in each font, per unit of size: from the page's own spaces in it, else four fifths of its
-/// letters' average width (`PDFBox`'s fallback when a font has no space).
 fn space_widths(raws: &[Raw]) -> HashMap<&str, f32> {
     let mut spaces: HashMap<&str, f32> = HashMap::new();
     let mut sums: HashMap<&str, (f32, f32)> = HashMap::new();
@@ -318,8 +290,6 @@ fn space_widths(raws: &[Raw]) -> HashMap<&str, f32> {
     spaces
 }
 
-/// A glyph's height as `PDFBox` measures it (half its font's bounding box) from pdfium's ascent-to-descent box, for
-/// an embedded font: a font's box is commonly about a quarter taller than its ascent to descent.
 const HEIGHT_OF_LOOSE_BOX: f32 = 0.625;
 
 #[allow(clippy::cast_possible_truncation, reason = "PDFBox's getFontSizeInPt, an (int) cast")]
@@ -362,7 +332,6 @@ fn glyph_page(page: &PdfPage<'_>) -> Result<GlyphPage, String> {
     })
 }
 
-/// Page `page` drawn `width` pixels wide into `output`: a PNG for a text PDF, a JPEG at quality 85 for a scan.
 pub(crate) fn render(path: &Path, page: u32, width: u32, text: bool, output: &Path) -> Reply {
     with_document(path, |document| {
         let index = usize::try_from(page).map_err(invalid)?;

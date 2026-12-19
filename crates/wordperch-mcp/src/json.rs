@@ -1,38 +1,24 @@
-//! A request body read as a JSON tree by [`wordperch_domain::json::element`], with its leniency (an unquoted word is
-//! a literal, an array reads on after its `]`, a key given twice keeps its first place and its last value). A
-//! literal keeps the text it was written with and is written back in its canonical form ([`literal`]): an `id` of
-//! `01` is sent back as `1`, `1E2` as `100.0`, `hello` as `"hello"`. Only a body nested deeper than the reader goes
-//! is [`Parsed::Unsure`].
-
 use wordperch_domain::json::{self, Element};
 
-/// A JSON value. Objects keep their keys in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Json {
     Null,
-    /// An unquoted literal other than `null` (`true`, `1.5`, `TRUE`, `hello`), as written.
     Literal(String),
     String(String),
     Array(Vec<Json>),
     Object(Vec<(String, Json)>),
 }
 
-/// What a body reads as.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Parsed {
     Value(Json),
-    /// The reader refuses it.
     NotJson,
-    /// Nested deeper than the reader goes (past 200 levels). No client sends one; it is answered as a body that isn't
-    /// JSON.
     Unsure,
 }
 
-/// Nesting deeper than this isn't read: Rust's reader recurses.
 const MAX_DEPTH: usize = 256;
 
 impl Json {
-    /// The member `key` of an object.
     pub fn get(&self, key: &str) -> Option<&Self> {
         match self {
             Self::Object(members) => members.iter().find(|(k, _)| k == key).map(|(_, v)| v),
@@ -40,7 +26,6 @@ impl Json {
         }
     }
 
-    /// A primitive's content: a string's text, a literal's as written; `None` for `null`, an array or an object.
     pub fn content(&self) -> Option<&str> {
         match self {
             Self::Literal(raw) | Self::String(raw) => Some(raw),
@@ -48,13 +33,10 @@ impl Json {
         }
     }
 
-    /// Whether this is a primitive other than `null`.
     pub const fn is_value_primitive(&self) -> bool {
         matches!(self, Self::Literal(_) | Self::String(_))
     }
 
-    /// The value written compactly, each literal in its canonical form ([`literal`]). `Err` with the failure's message
-    /// for a literal that is a number but not a finite one.
     pub fn write(&self, out: &mut String) -> Result<(), String> {
         match self {
             Self::Null => out.push_str("null"),
@@ -86,7 +68,6 @@ impl Json {
         Ok(())
     }
 
-    /// [`Json::write`] into a new string.
     pub fn to_json(&self) -> Result<String, String> {
         let mut out = String::new();
         self.write(&mut out)?;
@@ -94,9 +75,6 @@ impl Json {
     }
 }
 
-/// An unquoted literal in its canonical form: a 64-bit integer (so `01` is `1`), an unsigned 64-bit integer, a double
-/// (read as `Double.parseDouble` reads it, written as `Double.toString` writes it: `1e2` is `100.0`), `true` or `false`
-/// exactly, or else a string (`TRUE`, `hello`).
 fn literal(raw: &str) -> Result<String, String> {
     use wordperch_domain::java::{self, number};
     if let Some(long) = number::to_long_or_null(raw) {
@@ -122,8 +100,6 @@ fn literal(raw: &str) -> Result<String, String> {
     })
 }
 
-/// A string quoted as `serde_json` quotes it: `"` and `\`, the five short escapes, and `\u00xx` for
-/// the other control characters.
 pub fn quote(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_else(|_| unreachable!("a string always serializes"))
 }
@@ -140,7 +116,6 @@ impl From<Element> for Json {
     }
 }
 
-/// Reads `bytes` as `Json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true))` does.
 pub fn parse(bytes: &[u8]) -> Parsed {
     let Ok(text) = std::str::from_utf8(bytes) else {
         return Parsed::NotJson;
@@ -151,7 +126,6 @@ pub fn parse(bytes: &[u8]) -> Parsed {
     json::element(text).map_or(Parsed::NotJson, |element| Parsed::Value(element.into()))
 }
 
-/// How deeply brackets nest outside strings.
 fn depth(text: &[u8]) -> usize {
     let (mut depth, mut deepest, mut quoted, mut escaped) = (0_usize, 0, false, false);
     for &byte in text {
@@ -212,7 +186,6 @@ mod tests {
 
     #[test]
     fn writes_literals_in_their_canonical_form() {
-        // Fixed vectors of each literal's written form.
         for (raw, written) in [
             ("1", "1"),
             ("01", "1"),

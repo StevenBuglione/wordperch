@@ -1,18 +1,3 @@
-//! The server's answer to a request no route takes (#270): an empty 404 or 405 (no `Allow`), an empty 400 for the
-//! voice session without its upgrade headers, `Url decode failed for …` for a path with a malformed escape, the 302
-//! from `{base}` and `{base}/reader` to `{base}/reader/`, `/health/ready`, and a web-reader file that isn't there.
-//! [`tree`] resolves the request against the server's route tree (`routes.txt`), so a route in it is never answered as
-//! a miss: every one has a handler here ([`tests`]), and one that didn't would get the bare 500. Only requests the
-//! tree has no handled route for are answered here.
-//!
-//! The checks before routing come first, in this order: the script-key check, then the reader's permissions. A route
-//! that is found then refuses a query it can't decode.
-//!
-//! **Paths routing reads another way.** Routing reads a path's decoded segments with the empty ones dropped, so
-//! `/api/v2//me`, `//api/v2/me` and `/api/v2/m%65` are `GET /api/v2/me`, while the checks before routing read the path
-//! as sent. [`Api::respell`] gives such a request the plain path, so whatever answers `/api/v2/me` answers
-//! it, and keeps the path as sent ([`Respelled`]) for those checks and the key's use log.
-
 mod permission;
 mod tree;
 
@@ -35,12 +20,10 @@ use super::account::Stop;
 use super::support::{self, error};
 use super::{Api, edition, script_keys};
 
-/// The target a request was sent with, kept when [`Api::respell`] gave it the path routing reads.
 #[derive(Debug, Clone)]
 pub(crate) struct Respelled(pub(crate) Uri);
 
 impl Respelled {
-    /// The path as sent, which the checks before routing read: `request`'s own unless it was respelled.
     pub(crate) fn path(request: &Request) -> &str {
         Self::path_of(request.extensions(), request.uri())
     }
@@ -53,8 +36,6 @@ impl Respelled {
 }
 
 impl Api {
-    /// `request` with the path routing reads, when it spells a path the route tree has a route for another way;
-    /// otherwise as it is.
     pub(crate) fn respell(&self, mut request: Request) -> Request {
         let path = request.uri().path();
         if !(path.contains('%') || path.contains("//")) || support::malformed_escape(path) {
@@ -81,9 +62,6 @@ impl Api {
         request
     }
 
-    /// Answers `request`, which no handled route took. The web reader's files were looked for first: a path below
-    /// `/reader/` that is still here has none. Every route in the tree has a handler here ([`tests`]); one that didn't
-    /// would get the bare 500 and a warning naming it.
     pub(crate) async fn fallback(self: &Arc<Self>, request: Request) -> Response {
         let path = request.uri().path();
         let malformed = support::malformed_escape(path);
@@ -116,7 +94,6 @@ impl Api {
         script_keys::logged(self, key, reply)
     }
 
-    /// The reader must have the permission the path as sent needs (403).
     pub(super) async fn permitted(self: &Arc<Self>, parts: &Parts) -> Result<(), Response> {
         let path = Respelled::path_of(&parts.extensions, &parts.uri);
         let local = match path.strip_prefix(self.base.as_str()) {
@@ -134,7 +111,6 @@ impl Api {
         }
     }
 
-    /// `GET /health/ready`: the installation's row can be read, else 503 `storage_unavailable`.
     async fn ready(self: &Arc<Self>) -> Response {
         let healthy = self
             .db(|store| {
@@ -154,13 +130,10 @@ impl Api {
     }
 }
 
-/// Whether the voice session's request has the headers the voice socket's route selects on: `Connection: Upgrade` and
-/// `Upgrade: websocket`, each the first such header, any case.
 pub(super) fn upgrading(headers: &axum::http::HeaderMap) -> bool {
     tree::header(headers, "Connection", "Upgrade").is_some() && tree::header(headers, "Upgrade", "websocket").is_some()
 }
 
-/// The plain-text 400 for a path whose escapes don't decode, naming the request's whole target.
 fn undecodable_path(parts: &Parts) -> Response {
     let target = parts
         .uri
@@ -169,7 +142,6 @@ fn undecodable_path(parts: &Parts) -> Response {
     plain(StatusCode::BAD_REQUEST, &format!("Url decode failed for {target}"))
 }
 
-/// A redirect: 302, the location and nothing else.
 fn redirect(base: &str) -> Response {
     let mut reply = StatusCode::FOUND.into_response();
     if let Ok(location) = HeaderValue::from_str(&format!("{base}/reader/")) {
@@ -178,7 +150,6 @@ fn redirect(base: &str) -> Response {
     reply
 }
 
-/// A plain-text reply: the message as the body, `text/plain; charset=UTF-8`.
 fn plain(status: StatusCode, message: &str) -> Response {
     let mut reply = (status, Body::from(message.to_owned())).into_response();
     reply.headers_mut().insert(

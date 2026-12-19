@@ -1,6 +1,3 @@
-//! The names in what the reader has read (`NameIndex`): capitalised runs, merged so
-//! "Duncan" counts for "Duncan Idaho" when that's the only Duncan, each a person or a place.
-
 use std::collections::{HashMap, HashSet};
 
 use super::scope::Passage;
@@ -198,22 +195,18 @@ const PLACE_WORDS: &[&str] = &[
     "reach", "reached", "left", "visit", "visited",
 ];
 
-/// The small words a name may hold ("Isle of Skye"), never ending one.
 const SMALL: &[&str] = &["of", "de", "van", "von", "al", "the"];
 
-/// What may end a sentence before a capitalised word.
 const OPENERS: &[char] = &['.', '!', '?', '"', '“', '”', '\'', '‘', '’', ':', '—'];
 
 fn not_name(word: &str) -> bool {
     NOT_NAMES.contains(&word)
 }
 
-/// `[\p{Ll}'’-]`.
 fn tail(cp: u32) -> bool {
     is_lower(cp) || cp == u32::from('\'') || cp == u32::from('’') || cp == u32::from('-')
 }
 
-/// Where `\p{Lu}[\p{Ll}'’-]+` can end when it starts at `i`, longest first.
 fn word_ends(text: &[u16], i: usize) -> Vec<usize> {
     if i >= text.len() {
         return Vec::new();
@@ -236,7 +229,6 @@ fn word_ends(text: &[u16], i: usize) -> Vec<usize> {
     ends
 }
 
-/// `(?:[ ](?:word|of|de|van|von|al|the)){0,3}(?![\p{L}])` from `at`, after `reps` repetitions: where the run ends.
 fn rest(text: &[u16], at: usize, reps: usize) -> Option<usize> {
     if reps < 3 && text.get(at) == Some(&0x20) {
         for end in word_ends(text, at + 1) {
@@ -256,7 +248,6 @@ fn rest(text: &[u16], at: usize, reps: usize) -> Option<usize> {
     (at >= text.len() || !is_letter(cp_at(text, at).0)).then_some(at)
 }
 
-/// `(?<![\p{L}'’])` at `i`. Half a surrogate pair before is no letter.
 fn opens_here(text: &[u16], i: usize) -> bool {
     let Some(&before) = i.checked_sub(1).and_then(|b| text.get(b)) else {
         return true;
@@ -265,7 +256,6 @@ fn opens_here(text: &[u16], i: usize) -> bool {
         || !(is_letter(u32::from(before)) || before == u16::from(b'\'') || before == 0x2019)
 }
 
-/// Every non-overlapping match of the name pattern, as `findAll` finds them.
 pub(crate) fn name_runs(text: &[u16]) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut i = 0;
@@ -284,7 +274,6 @@ pub(crate) fn name_runs(text: &[u16]) -> Vec<(usize, usize)> {
     out
 }
 
-/// `\b\p{Ll}[\p{Ll}'’-]+\b`: the everyday words.
 fn lower_words(text: &[u16]) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0;
@@ -312,7 +301,6 @@ fn lower_words(text: &[u16]) -> Vec<String> {
     out
 }
 
-/// `[\p{L}]+$` in `lead`, lower-cased: the word before a name.
 fn word_before(lead: &[u16]) -> Option<String> {
     let end = match lead.last() {
         Some(0x85) => lead.len() - 1,
@@ -336,7 +324,6 @@ fn word_before(lead: &[u16]) -> Option<String> {
     (start < end).then(|| string(&lead[start..end]).to_lowercase())
 }
 
-/// One name found in a passage: where, and the word before it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hit {
     pub name: String,
@@ -353,7 +340,6 @@ struct Run {
     before: Option<String>,
 }
 
-/// `NameIndex`.
 #[derive(Debug, Clone)]
 pub struct NameIndex {
     pub hits: Vec<Hit>,
@@ -402,7 +388,6 @@ impl NameIndex {
         NameIndex { hits, places }
     }
 
-    /// The runs that are names: a sentence's first word only if it's also capitalised mid-sentence somewhere.
     fn raw(runs: Vec<Run>, mid_sentence: &HashSet<String>) -> Vec<Hit> {
         let mut raw = Vec::new();
         for run in runs {
@@ -426,13 +411,11 @@ impl NameIndex {
         raw
     }
 
-    /// "person" or "place".
     pub fn kind(&self, name: &str) -> &'static str {
         if self.places.contains(name) { "place" } else { "person" }
     }
 }
 
-/// "Duncan" joins "Duncan Idaho" when only one longer name (met twice or more) starts or ends with it.
 fn merged(counted: Vec<Hit>) -> Vec<Hit> {
     let mut counts: HashMap<&str, usize> = HashMap::new();
     for h in counted.iter().filter(|h| h.name.contains(' ')) {
@@ -464,7 +447,6 @@ fn merged(counted: Vec<Hit>) -> Vec<Hit> {
         .collect()
 }
 
-/// A name is a place when more than half its mentions (two or more) follow a word like "in" or "visited".
 fn places(hits: &[Hit]) -> HashSet<String> {
     let mut tally: HashMap<&str, (usize, usize)> = HashMap::new();
     for h in hits {

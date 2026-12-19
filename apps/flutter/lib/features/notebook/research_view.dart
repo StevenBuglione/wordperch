@@ -1,12 +1,16 @@
 import '../../ui/wp_glyph.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../books.dart';
 
 import 'paper.dart';
+
 import 'dart:math' as math;
+
 import 'references.dart';
 
 class ResearchView extends StatefulWidget {

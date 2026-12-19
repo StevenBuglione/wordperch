@@ -1,17 +1,8 @@
-//! __label__, a WordPerch AI provider plugin, made by `tools/plugin-kit/new provider __name__`. Read `AGENTS.md`
-//! beside this crate first.
-//!
-//! Plugin API 2 has no extension point for an AI provider yet: the server registers providers only from its own code
-//! until it can register one from a plugin (#191). So the plugin owners install only starts and says so. The provider
-//! itself is a component of the test-only `provider-plugin` world (`plugins/wit/provider.wit`);
-//! `plugins/samples/hello-provider-contract` is the one to copy, and the provider contract kit runs it.
 
 use wordperch_plugin::{Contributions, Plugin, log};
 
-/// The name owners see, as in plugin.json.
 const LABEL: &str = "__label__";
 
-/// The line the plugin logs when it starts.
 fn installed() -> String {
     format!("{LABEL} is installed; plugin AI providers register once #191 lands.")
 }
@@ -44,7 +35,6 @@ mod tests {
         assert_eq!(host.logs(), [Logged::Info(installed())]);
     }
 
-    /// The manifest passes the server's rules and declares that passages are sent.
     #[test]
     fn the_manifest_passes_the_kits_check() {
         let (manifest, report) = manifest::check(MANIFEST);

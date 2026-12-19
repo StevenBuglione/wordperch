@@ -1,15 +1,19 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart' show FontLoader;
+
 import '../domain/reader_font.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
 import 'offline/font_cache.dart';
 
-typedef RegisterFamily =
-    Future<void> Function(String alias, List<Uint8List> faces);
+typedef RegisterFamily = Future<void> Function(
+  String alias,
+  List<Uint8List> faces,
+);
 Future<void> _register(String name, List<Uint8List> faces) async {
   final loader = FontLoader(name);
   for (final bytes in faces) {

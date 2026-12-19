@@ -1,11 +1,11 @@
 import '../reader/page_icons.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../kit.dart';
 import '../reader/i18n/language.dart';
 
-/// On a TV, focus travels past the address without bringing up the IME.
-/// Select starts editing. A phone or tablet enters the field directly.
 class ServerField extends StatefulWidget {
   const ServerField(
     this.controller, {

@@ -1,10 +1,3 @@
-//! Talk on a reader's own device (#170, M8 slice 8): `GET /api/v2/me/voice` says whether this reader may talk and why
-//! not, and `/api/v2/me/voice/live` is the session itself, a WebSocket from a trusted origin, with the operator's
-//! ChatGPT voice through Codex App Server in the sandbox.
-//!
-//! A lent book opens through the lender's access. A session that can't be opened (an `offset` that is an object or a
-//! list, the library failing, a passage outside its text) drops the connection without a close.
-
 mod socket;
 
 use std::sync::Arc;
@@ -27,7 +20,6 @@ use super::account::{Call, Private, Stop, finish, ok, trusted};
 use super::support::{cookie, error};
 
 const READER_COOKIE: &str = "wordperch-reader";
-/// How long the device has to send its first frame.
 const OPENING: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone)]
@@ -36,7 +28,6 @@ pub(super) enum Route {
     Live,
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local) {
         (&Method::GET, "me/voice") => Some(Route::Availability),
@@ -45,7 +36,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a voice route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -58,7 +48,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     }
 }
 
-/// Whether the reader may talk now, and if not the code and the words why. A paired TV never may.
 async fn availability(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     if cookie(&parts.headers, READER_COOKIE).is_none() {
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
@@ -84,16 +73,12 @@ async fn availability(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     })))
 }
 
-/// What the session knows from the upgrade request.
 struct Connection {
     trusted: bool,
     token: Option<String>,
     served: bool,
 }
 
-/// The upgrade. A reader's script key in the cookie acts as its reader. Routing lets only a request with upgrade
-/// headers here; one without the rest of a WebSocket handshake (`Sec-WebSocket-Key`, version 13), which no client
-/// leaves out, gets axum's refusal.
 async fn live(api: &Arc<Api>, mut call: Call) -> Response {
     let token = cookie(&call.parts.headers, READER_COOKIE).map(str::to_owned);
     let served = api.serves_library().await;
@@ -114,10 +99,7 @@ async fn live(api: &Arc<Api>, mut call: Call) -> Response {
     })
 }
 
-/// The session, from its checks to its end (`webSocket("/api/v2/me/voice/live")`).
 async fn session(api: &Arc<Api>, connection: Connection, socket: &mut Socket) {
-    // A page on another site could open this with the reader's cookie, as browsers don't apply CORS to it: such a
-    // connection closes before anything is read or sent.
     if !connection.trusted {
         let _ = socket
             .outgoing
@@ -140,7 +122,6 @@ async fn session(api: &Arc<Api>, connection: Connection, socket: &mut Socket) {
     let open = match voice::opening(text) {
         Opening::Open(open) => open,
         Opening::Denied(code, words) => return deny(socket, code, words).await,
-        // An opening that can't be read: the connection goes without a close.
         Opening::Dropped => return,
     };
     let (title, passage) = match fence(api, token, &open).await {
@@ -164,7 +145,6 @@ async fn session(api: &Arc<Api>, connection: Connection, socket: &mut Socket) {
     voice::talk(talk, socket).await;
 }
 
-/// The reader, signed in and allowed to talk; otherwise the session was refused.
 async fn admitted(
     api: &Arc<Api>,
     connection: &Connection,
@@ -207,16 +187,11 @@ async fn admitted(
     }
 }
 
-/// Why the fence turned a passage away.
 enum Fence {
-    /// A reader's failure, which the session is denied with.
     Denied(&'static str),
-    /// Any other failure finding the passage (the library failing, the server's own failure): the session ends
-    /// without a close.
     Thrown,
 }
 
-/// `voicePassage`: the book's title and the passage, from the server's own copy, within what the reader has read.
 async fn fence(api: &Arc<Api>, token: String, open: &voice::Open) -> Result<(String, String), Fence> {
     let thrown = |stop: Stop| match stop {
         Stop::Fail(Error::Failure(code)) => Fence::Denied(code),

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 const rates = ['1×', '1.25×', '1.5×', '2×'];
@@ -6,7 +7,6 @@ const sleeps = ['Off', '15 minutes', '30 minutes', 'End of chapter'];
 const voices = ['River · Warm', 'Ash · Clear', 'Original recording'];
 const music = ['Off', 'Night crossing · Spotify', 'Harbour · Apple Music'];
 
-/// Synthetic transport. Elapsed time uses quarter seconds to avoid truncating rates.
 class Narration extends ChangeNotifier {
   int rate = 0, sleep = 0, voice = 0, track = 0;
   final _marks = <(int, int, int)>{};

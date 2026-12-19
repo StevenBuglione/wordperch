@@ -1,5 +1,3 @@
-//! The `plugins` routes.
-
 use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
 
 pub(super) const PATHS: &[PathItem] = &[PathItem {

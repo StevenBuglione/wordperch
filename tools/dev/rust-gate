@@ -79,6 +79,7 @@ if [[ ${1:-} == conformance || ${1:-} == conformance-run ]]; then
     exec python3 tests/integration/conformance.py --compare rust,rust --oidc
 fi
 step format;        cargo fmt --all --check
+step comments;      cargo xtask comments
 step boundaries;    cargo xtask deps-check
 step contract;      cargo xtask contract --check
 step dart-client;   cargo xtask dart --check

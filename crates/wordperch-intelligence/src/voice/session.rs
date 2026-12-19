@@ -1,13 +1,3 @@
-//! One reader's live session, from its passage to its end, over a socket the caller runs.
-//!
-//! - `{"type":"listen"}` opens one listening window. Only then is the reader's speech, binary frames of 24 kHz 16-bit
-//!   mono PCM, passed on; the window closes when their words are heard in full, on `cancel`, or after
-//!   [`Limits::listen`] seconds. Speech outside a window is dropped here.
-//! - `text`, `cancel`, `replies` and `end` do what they say. The session sends `connected`, `heard`, `answer`, the
-//!   voice's speech as binary frames while replies are spoken, then `dropped` with a reason, and `ended`.
-//!
-//! Times are whole seconds of a monotonic clock.
-
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
@@ -26,19 +16,16 @@ use crate::tasks::store::{Handle, Start, Tasks};
 const DROPPED: &str = "ChatGPT's voice stopped. Tap Reconnect to try again.";
 const NOT_STARTED: &str = "ChatGPT's voice can't start on this server right now. Try again later.";
 const LIMIT: &str = "You've reached your AI limit for now.";
-/// WebSocket close codes: policy violation, normal and, for a failure of the server's own, internal error.
 pub const POLICY: u16 = 1008;
 pub const NORMAL: u16 = 1000;
 pub const INTERNAL: u16 = 1011;
 
-/// A frame from the reader's device.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Incoming {
     Text(String),
     Binary(Vec<u8>),
 }
 
-/// A frame to the reader's device. After [`Outgoing::Close`] the socket sends nothing more.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outgoing {
     Text(String),
@@ -46,7 +33,6 @@ pub enum Outgoing {
     Close(u16, String),
 }
 
-/// The reader's side of the session. `incoming` ends when the device closed or the connection failed.
 #[derive(Debug)]
 pub struct Socket {
     pub incoming: mpsc::Receiver<Incoming>,
@@ -63,7 +49,6 @@ impl Socket {
     }
 }
 
-/// Refuses the session: the reason, then the socket closes with the code (`deny`).
 pub async fn deny(socket: &Socket, code: &str, words: &str) {
     socket
         .text(&json!({"type": "denied", "code": code, "reason": words}))
@@ -71,8 +56,6 @@ pub async fn deny(socket: &Socket, code: &str, words: &str) {
     socket.send(Outgoing::Close(POLICY, code.to_owned())).await;
 }
 
-/// The longest one session lasts, the longest it waits for the reader to speak or type, and the longest one listening
-/// window stays open without the reader finishing a sentence, in seconds (`CodexVoice`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     pub max: i64,
@@ -90,7 +73,6 @@ impl Default for Limits {
     }
 }
 
-/// What a session talks about, once its passage passed the fence.
 #[derive(Debug)]
 pub struct Talk {
     pub tasks: Arc<Tasks>,
@@ -109,7 +91,6 @@ fn now() -> i64 {
     i64::try_from(ORIGIN.elapsed().as_secs()).unwrap_or(i64::MAX)
 }
 
-/// Runs the session: the receipt, the voice, the task, the conversation until it ends, and its end.
 pub async fn talk(talk: Talk, socket: &mut Socket) {
     let Some(receipt) = receipt(&talk, socket).await else {
         return;
@@ -156,7 +137,6 @@ pub async fn talk(talk: Talk, socket: &mut Socket) {
     socket.send(Outgoing::Close(NORMAL, "ended".into())).await;
 }
 
-/// The receipt, written just before the voice starts: `None` once the session was refused.
 async fn receipt(talk: &Talk, socket: &Socket) -> Option<String> {
     let Ok(id) = wordperch_accounts::uuid() else {
         socket.send(Outgoing::Close(INTERNAL, String::new())).await;
@@ -191,7 +171,6 @@ async fn receipt(talk: &Talk, socket: &Socket) -> Option<String> {
     }
 }
 
-/// The voice did not start: a refused sign-in is the provider's refusal, anything else was never sent.
 async fn refused(talk: &Talk, socket: &Socket, receipt: &str, failure: &Failure) {
     let signed_out = matches!(failure.problem, Problem::SignedOut | Problem::Account);
     let (reader, now) = (talk.reader.as_str(), wordperch_accounts::now());
@@ -209,7 +188,6 @@ async fn refused(talk: &Talk, socket: &Socket, receipt: &str, failure: &Failure)
     }
 }
 
-/// The receipt ends as a finished session on the reader's plan.
 fn settle(talk: &Talk, receipt: &str) {
     let (reader, now) = (talk.reader.as_str(), wordperch_accounts::now());
     let _ = talk
@@ -218,7 +196,6 @@ fn settle(talk: &Talk, receipt: &str) {
         .write(|tx| gate::report(tx, reader, receipt, Some(("completed", now)), &Usage::default()));
 }
 
-/// The session as an AI task (#212): Activity shows it while it runs, and its Stop ends the session.
 fn start_task(talk: &Talk) -> Option<Arc<Handle>> {
     let mut start = Start::new(
         Some(talk.reader.clone()),
@@ -247,7 +224,6 @@ fn start_task(talk: &Talk) -> Option<Arc<Handle>> {
     Some(handle)
 }
 
-/// The reader's choices while the session runs.
 struct Live {
     task: Arc<Handle>,
     listening_until: i64,
@@ -256,7 +232,6 @@ struct Live {
     limits: Limits,
 }
 
-/// What ended the wait for the next thing to happen.
 enum Next {
     Frame(Option<Incoming>),
     Event(Event),
@@ -265,7 +240,6 @@ enum Next {
 }
 
 impl Live {
-    /// Until the session ends: why it did.
     async fn run(
         &mut self,
         session: &VoiceSession,
@@ -324,7 +298,6 @@ impl Live {
         }
     }
 
-    /// One of the reader's messages; `end` ends the session.
     async fn message(&mut self, session: &VoiceSession, text: &str, idle_until: &mut i64) -> Option<&'static str> {
         let message = parse(text)?;
         match string(&message, "type").as_deref() {
@@ -354,7 +327,6 @@ impl Live {
         None
     }
 
-    /// Passes one event on as the reader's choices allow; why the session ends, or `None` to go on.
     async fn forward(&mut self, socket: &Socket, event: Event) -> Option<&'static str> {
         match event {
             Event::Heard { text, last } => {
@@ -403,7 +375,6 @@ impl Live {
     }
 }
 
-/// Resolves once Stop is asked for; never when the task is gone.
 async fn stopped(stop: &mut watch::Receiver<bool>) {
     if stop.wait_for(|stopped| *stopped).await.is_err() {
         std::future::pending::<()>().await;

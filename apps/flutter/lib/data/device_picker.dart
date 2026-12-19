@@ -1,5 +1,7 @@
 import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
+
 import '../domain/reader_font.dart';
 import 'api.dart';
 

@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../components.dart';
 import '../library_session.dart';
@@ -20,9 +22,7 @@ Future<String?> voiceAccount(LibrarySession session) async {
     if (result['available'] == true && result['account'] is String) {
       return result['account'] as String;
     }
-  } on Object {
-    // The rest of reading stays available if Talk isn't offered.
-  }
+  } on Object catch (_) {}
   return null;
 }
 

@@ -1,7 +1,3 @@
-//! The owner's decisions about each plugin and each plugin's storage, in the plugin tables (`V30__plugins.sql`).
-//!
-//! `granted_json` is a sorted JSON array; `settings_json` a JSON object in the order the values were saved.
-
 use std::collections::BTreeSet;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -9,18 +5,15 @@ use rusqlite::{OptionalExtension, params};
 use serde_json::{Map, Value};
 use wordperch_store::{Store, StoreError};
 
-/// One plugin's `plugin_installation` row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
     pub id: String,
     pub enabled: bool,
     pub granted: BTreeSet<String>,
-    /// In saved order, without empty values.
     pub settings: Vec<(String, String)>,
 }
 
 impl Record {
-    /// A record for a plugin the owner has not decided anything about.
     pub fn new(id: &str) -> Self {
         Self {
             id: id.to_owned(),
@@ -30,7 +23,6 @@ impl Record {
         }
     }
 
-    /// The saved value of `key`, if any.
     pub fn setting(&self, key: &str) -> Option<&str> {
         self.settings
             .iter()
@@ -45,12 +37,10 @@ fn now() -> i64 {
         .map_or(0, |elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
 }
 
-/// The `granted_json` text: the permissions sorted.
 pub fn granted_json(granted: &BTreeSet<String>) -> String {
     serde_json::to_string(granted).unwrap_or_else(|_| "[]".into())
 }
 
-/// The `settings_json` text, in the order given.
 pub fn settings_json(settings: &[(String, String)]) -> String {
     let object: Map<String, Value> = settings
         .iter()
@@ -63,7 +53,6 @@ fn from_sql(error: rusqlite::Error) -> StoreError {
     StoreError::Sqlite(error)
 }
 
-/// The record for `id`, if the owner ever decided anything about it. Rows that can't be read are treated as absent.
 pub fn record(store: &Store, id: &str) -> Result<Option<Record>, StoreError> {
     let row = store.read(|db| {
         db.query_row(
@@ -96,7 +85,6 @@ pub fn record(store: &Store, id: &str) -> Result<Option<Record>, StoreError> {
     }))
 }
 
-/// Inserts or replaces the record.
 pub fn save(store: &Store, record: &Record) -> Result<(), StoreError> {
     store.write(|db| {
         db.execute(
@@ -116,7 +104,6 @@ pub fn save(store: &Store, record: &Record) -> Result<(), StoreError> {
     })
 }
 
-/// Removes the record and all the plugin's storage.
 pub fn delete(store: &Store, id: &str) -> Result<(), StoreError> {
     store.write(|db| {
         db.execute("DELETE FROM plugin_installation WHERE id = ?", [id])
@@ -127,7 +114,6 @@ pub fn delete(store: &Store, id: &str) -> Result<(), StoreError> {
     })
 }
 
-/// A stored value.
 pub fn get(store: &Store, plugin: &str, key: &str) -> Result<Option<String>, StoreError> {
     store.read(|db| {
         db.query_row(
@@ -140,7 +126,6 @@ pub fn get(store: &Store, plugin: &str, key: &str) -> Result<Option<String>, Sto
     })
 }
 
-/// Stores a value, replacing any.
 pub fn put(store: &Store, plugin: &str, key: &str, value: &str) -> Result<(), StoreError> {
     store.write(|db| {
         db.execute(
@@ -153,7 +138,6 @@ pub fn put(store: &Store, plugin: &str, key: &str, value: &str) -> Result<(), St
     })
 }
 
-/// Removes a value.
 pub fn remove(store: &Store, plugin: &str, key: &str) -> Result<(), StoreError> {
     store.write(|db| {
         db.execute(
@@ -165,7 +149,6 @@ pub fn remove(store: &Store, plugin: &str, key: &str) -> Result<(), StoreError> 
     })
 }
 
-/// The keys that start with `prefix`, in order.
 pub fn keys(store: &Store, plugin: &str, prefix: &str) -> Result<Vec<String>, StoreError> {
     store.read(|db| {
         let mut statement = db

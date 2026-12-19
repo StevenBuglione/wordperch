@@ -1,6 +1,3 @@
-//! The task stream and the model catalogue against their fixed vectors (#268):
-//! `tests/fixtures/intelligence/stream.json` and `catalog.json`.
-
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -407,7 +404,6 @@ fn every_stream_frame_is_written_as_its_vector() {
 
 #[test]
 fn stored_parts_read_back_to_the_same_lines() {
-    // A message's parts, context, provider and sent go to the database in the stream's encoding and come back whole.
     let Event::Message(message) = &frames()[frames().len() - 2] else {
         panic!()
     };

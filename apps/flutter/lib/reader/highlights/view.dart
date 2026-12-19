@@ -1,6 +1,8 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../data/highlights.dart';
 import '../../kit.dart';
@@ -35,8 +37,6 @@ class HighlightViewState extends State<HighlightView> {
   }
 
   void reload() {
-    // A return from the reader also refreshes Home. Avoid clearing the
-    // active passage and scroll position for that unrelated notification.
     if (!opening) index.reset();
   }
 

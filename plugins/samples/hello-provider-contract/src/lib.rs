@@ -1,10 +1,3 @@
-//! Hello Provider's AI provider (#269) as a component of the test-only
-//! `provider-plugin` world in `plugins/wit/provider.wit`, so the provider contract kit can run it as it runs the
-//! server's own providers. The server registers no AI provider from a plugin, so nothing installs this:
-//! the plugin owners install is `hello-provider`, beside it.
-//!
-//! It reaches nothing but its model, through the world's `provider-model` import.
-
 mod provider;
 #[cfg(test)]
 mod tests;
@@ -26,7 +19,6 @@ use provider::Model;
 use wordperch::plugin::provider_model;
 use wordperch::plugin::provider_types::{ModelInfo, ProviderDeclaration, ProviderFailure, TaskRequest, TaskResult};
 
-/// The model the host supplies, through the world's import.
 struct HostModel;
 
 impl Model for HostModel {

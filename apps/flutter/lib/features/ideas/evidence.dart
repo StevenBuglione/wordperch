@@ -1,5 +1,7 @@
 import '../../ui/person_badge.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../app/destination.dart';
 import '../../kit.dart';
 import '../../presets.dart';

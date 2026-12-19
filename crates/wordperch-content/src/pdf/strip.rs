@@ -1,13 +1,3 @@
-//! `PDFBox` 3.0.8's `PDFTextStripper` with `sortByPosition`, on characters pdfium found.
-//!
-//! `wp-pdf-text-1` editions were read with `PDFBox`. pdfium reads the same characters but orders
-//! and spaces them its own way, so the rules `PDFBox` applies to its `TextPosition`s are ported here and applied to
-//! pdfium's characters instead: the position sort (`TextPositionComparator`), duplicate and diacritic handling
-//! (`processTextPosition`), contained spaces (`removeContainedSpaces`), word gaps, lines and paragraphs
-//! (`writePage`, `isParagraphSeparation`), and the per-word clean-up (`normalizeWord`, `handleDirection`).
-//! The numbers they work on (a glyph's height and the width of a space) come from pdfium's fonts, which `PDFBox`
-//! measures differently, so the text comes close to `PDFBox`'s but is not the same: it is `wp-pdf-text-2`.
-
 #![allow(
     clippy::float_cmp,
     clippy::cast_possible_truncation,
@@ -21,45 +11,30 @@ use std::cmp::Ordering;
 
 use crate::java::collections::tim_sort;
 
-/// What separates paragraphs in the stripper's output; it never occurs in a PDF's own text.
 pub const PARAGRAPH: char = '\u{2029}';
 
-/// One glyph as `PDFBox`'s `LegacyPDFStreamEngine.showGlyph` would make it a `TextPosition`, in the page's own
-/// coordinates moved so the crop box starts at 0,0.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Glyph {
-    /// What it reads as: usually one character, two or more for a ligature mapped to several.
     pub text: String,
-    /// The text rendering matrix's `a`, `b`, `c` and `d`: the direction the glyph is drawn in.
     pub matrix: [f32; 4],
-    /// Where the glyph starts (its origin on the baseline).
     pub x: f32,
     pub y: f32,
-    /// How far it advances along its direction.
     pub advance: f32,
-    /// The glyph's height (`getHeightDir`).
     pub height: f32,
-    /// The width of a space in its font at its size (`getWidthOfSpace`).
     pub space: f32,
-    /// Its font size as set (`getFontSize`) and in points (`getFontSizeInPt`, an integer in `PDFBox`).
     pub font_size: f32,
     pub font_pt: i32,
-    /// Which font it is in: glyphs in one font share the number.
     pub font: u32,
 }
 
-/// One page's glyphs in the order the page draws them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GlyphPage {
-    /// The crop box's size, not turned.
     pub width: f32,
     pub height: f32,
-    /// `/Rotate` in degrees: 0, 90, 180 or 270.
     pub rotation: u16,
     pub glyphs: Vec<Glyph>,
 }
 
-/// A glyph with what `PDFBox` computes from it.
 #[derive(Debug, Clone, PartialEq)]
 struct Position {
     text: String,
@@ -71,12 +46,10 @@ struct Position {
     space: f32,
     font_size: f32,
     font: u32,
-    /// `getX`, `getY` and `getWidth`: as the page is shown, turned by `/Rotate`.
     x: f32,
     y: f32,
     width: f32,
     font_pt: i32,
-    /// Characters merged in, so a word's character count is right (`getIndividualWidths().length`).
     widths: usize,
 }
 
@@ -120,7 +93,6 @@ impl Position {
     }
 }
 
-/// `TextPosition`'s coordinate arithmetic.
 struct Geometry {
     x: f32,
     y: f32,
@@ -131,7 +103,6 @@ struct Geometry {
 }
 
 impl Geometry {
-    /// `getXRot`.
     fn x_rot(&self, rotation: f32) -> f32 {
         match rotation as u16 {
             0 => self.x,
@@ -142,7 +113,6 @@ impl Geometry {
         }
     }
 
-    /// `getYLowerLeftRot`.
     fn y_lower_left_rot(&self, rotation: f32) -> f32 {
         match rotation as u16 {
             0 => self.y,
@@ -153,7 +123,6 @@ impl Geometry {
         }
     }
 
-    /// `getYDirAdj` (and `getY`, for the page's rotation): measured from the top.
     fn y_adj(&self, rotation: f32) -> f32 {
         if rotation == 0.0 || rotation == 180.0 {
             self.height - self.y_lower_left_rot(rotation)
@@ -162,7 +131,6 @@ impl Geometry {
         }
     }
 
-    /// `getWidthRot`.
     fn width_rot(&self, rotation: f32) -> f32 {
         if rotation == 90.0 || rotation == 270.0 {
             (self.end_y - self.y).abs()
@@ -172,7 +140,6 @@ impl Geometry {
     }
 }
 
-/// `TextPosition.getDir`: 0, 90, 180 or 270 from the text matrix.
 fn direction([a, b, c, d]: [f32; 4]) -> f32 {
     if a > 0.0 && b.abs() < d && c.abs() < a && d > 0.0 {
         0.0
@@ -187,12 +154,10 @@ fn direction([a, b, c, d]: [f32; 4]) -> f32 {
     }
 }
 
-/// `Float.compare`.
 fn compare_f32(a: f32, b: f32) -> Ordering {
     a.total_cmp(&b)
 }
 
-/// `TextPositionComparator`: by direction, then top to bottom with some tolerance, then left to right.
 fn compare_positions(p1: &Position, p2: &Position) -> Ordering {
     let by_dir = compare_f32(p1.dir, p2.dir);
     if by_dir != Ordering::Equal {
@@ -210,8 +175,6 @@ fn compare_positions(p1: &Position, p2: &Position) -> Ordering {
     }
 }
 
-/// `Collections.sort` with that comparator, which is not transitive: `TimSort` as the JDK runs it, and where it
-/// notices, `PDFBox`'s `IterativeMergeSort` on the original order.
 fn sort_positions(positions: &[Position]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..positions.len()).collect();
     if tim_sort(&mut order, |a, b| compare_positions(&positions[*a], &positions[*b])).is_ok() {
@@ -247,7 +210,6 @@ fn sort_positions(positions: &[Position]) -> Vec<usize> {
     order
 }
 
-/// `Character.getType` is a non-spacing mark, a modifier symbol or a modifier letter (`TextPosition.isDiacritic`).
 fn is_diacritic(text: &str) -> bool {
     use unicode_general_category::GeneralCategory as G;
     let mut chars = text.chars();
@@ -260,7 +222,6 @@ fn is_diacritic(text: &str) -> bool {
     }
 }
 
-/// `TextPosition.contains`: the other's horizontal extent overlaps this one's by more than 15 %, on the same line.
 fn contains(outer: &Position, inner: &Position) -> bool {
     let (start, end) = (outer.x_dir_adj, outer.x_dir_adj + outer.width_dir_adj);
     let (other_start, other_end) = (inner.x_dir_adj, inner.x_dir_adj + inner.width_dir_adj);
@@ -279,7 +240,6 @@ fn contains(outer: &Position, inner: &Position) -> bool {
     outer.width_dir_adj > 0.0 && overlap / outer.width_dir_adj > 0.15
 }
 
-/// `TextPosition.completelyContains`.
 fn completely_contains(outer: &Position, inner: &Position) -> bool {
     let (start, end) = (outer.x_dir_adj, outer.x_dir_adj + outer.width_dir_adj);
     let (other_start, other_end) = (inner.x_dir_adj, inner.x_dir_adj + inner.width_dir_adj);
@@ -289,7 +249,6 @@ fn completely_contains(outer: &Position, inner: &Position) -> bool {
         && inner.y_dir_adj - inner.height >= outer.y_dir_adj - outer.height
 }
 
-/// Spacing diacritics and their combining forms (`TextPosition.DIACRITICS`).
 const DIACRITICS: &[(char, char)] = &[
     ('\u{60}', '\u{300}'),
     ('\u{2CB}', '\u{300}'),
@@ -324,7 +283,6 @@ const DIACRITICS: &[(char, char)] = &[
     ('\u{204E}', '\u{359}'),
 ];
 
-/// `TextPosition.combineDiacritic`.
 fn combine_diacritic(text: &str) -> String {
     let first = text.chars().next();
     if let Some(&(_, combining)) = DIACRITICS.iter().find(|(spacing, _)| Some(*spacing) == first) {
@@ -333,19 +291,15 @@ fn combine_diacritic(text: &str) -> String {
     java_trim(&unicode_normalization::UnicodeNormalization::nfkc(text).collect::<String>()).to_owned()
 }
 
-/// Java's `String.trim`: characters up to U+0020 at either end.
 fn java_trim(text: &str) -> &str {
     text.trim_matches(|c: char| c <= ' ')
 }
 
-/// `mergeDiacritic` for the common case: the diacritic goes after the base's last character.
 fn merge_diacritic(base: &mut Position, diacritic: &Position) {
     base.text.push_str(&combine_diacritic(&diacritic.text));
     base.widths += 1;
 }
 
-/// `processTextPosition`: drops a glyph drawn again over itself (a fake bold), and merges a diacritic drawn as a
-/// glyph of its own into the character it sits on.
 fn collect(positions: Vec<Position>) -> Vec<Position> {
     let mut seen: std::collections::HashMap<String, Vec<(f32, f32)>> = std::collections::HashMap::new();
     let mut kept: Vec<Position> = Vec::new();
@@ -376,7 +330,6 @@ fn collect(positions: Vec<Position>) -> Vec<Position> {
     kept
 }
 
-/// `removeContainedSpaces`: a space inside the glyph before it is dropped.
 fn remove_contained_spaces(order: &mut Vec<usize>, positions: &[Position]) {
     let mut kept = Vec::with_capacity(order.len());
     let mut previous: Option<usize> = None;
@@ -393,32 +346,25 @@ fn remove_contained_spaces(order: &mut Vec<usize>, positions: &[Position]) {
     *order = kept;
 }
 
-/// A line's item: a glyph, or a word separator the stripper put in at a gap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Item {
     Glyph(usize),
     Separator,
 }
 
-/// One word as the stripper writes it: its text after `normalizeWord`, and the glyphs it came from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Word {
     pub text: String,
     pub glyphs: Vec<usize>,
 }
 
-/// A page as the stripper reads it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stripped {
-    /// What `getText` returns for the page with WordPerch's settings: words joined by spaces, lines by `\n`,
-    /// [`PARAGRAPH`] where a paragraph ends, and `\n` at the page's end.
     pub text: String,
-    /// The words of each line, as `writeLine` receives them.
     pub lines: Vec<Vec<Word>>,
     positions: Vec<Position>,
 }
 
-/// The line-start bookkeeping of `PositionWrapper`.
 #[allow(clippy::struct_excessive_bools, reason = "PositionWrapper's four flags")]
 #[derive(Debug, Clone, Copy, Default)]
 struct Marks {
@@ -428,8 +374,6 @@ struct Marks {
     hanging_indent: bool,
 }
 
-/// The stripper's output with WordPerch's settings: paragraph start and page start empty, paragraph end
-/// [`PARAGRAPH`], line separator `\n`, page end `\n`.
 #[derive(Debug, Default)]
 struct Writer {
     text: String,
@@ -464,7 +408,6 @@ impl Writer {
     }
 }
 
-/// The running state of `writePage` over one article.
 #[allow(clippy::struct_field_names, reason = "writePage's local variables, named as there")]
 struct Page<'a> {
     positions: &'a [Position],
@@ -486,17 +429,14 @@ const RESET_MAX_Y: f32 = -f32::MAX;
 const RESET_END_X: f32 = -1.0;
 const RESET_EXPECTED_X: f32 = -f32::MAX;
 
-/// `PDFBox`'s `multiplyFloat`: rounded to three decimals.
 fn multiply(a: f32, b: f32) -> f32 {
     ((a * b * 1000.0).round()) / 1000.0
 }
 
-/// `overlap`: whether a glyph at `y` is on the line whose lowest baseline is `y2`.
 fn overlap(y1: f32, height1: f32, y2: f32, height2: f32) -> bool {
     (y1 - y2).abs() < 0.1 || (y2 <= y1 && y2 >= y1 - height1) || (y1 <= y2 && y1 >= y2 - height2)
 }
 
-/// The list item patterns `PDFBox` knows, tried against the single glyph that starts a line.
 fn list_item(text: &str) -> Option<usize> {
     let chars: Vec<char> = text.chars().collect();
     let dot = chars.last() == Some(&'.');
@@ -540,7 +480,6 @@ impl<'a> Page<'a> {
         }
     }
 
-    /// `isParagraphSeparation`.
     fn paragraph_separation(&mut self, current: usize, last: usize, line_start: Option<usize>) {
         let p = &self.positions;
         let separate = match line_start {
@@ -566,7 +505,6 @@ impl<'a> Page<'a> {
                     self.marks[current].hanging_indent = true;
                     false
                 } else {
-                    // Lined up with the last line's start: a new paragraph only for a list item like the last one.
                     x_gap.abs() < width
                         && self.marks[start].paragraph_start
                         && list_item(&p[start].text).is_some_and(|li| list_item(&p[current].text) == Some(li))
@@ -578,7 +516,6 @@ impl<'a> Page<'a> {
         }
     }
 
-    /// `handleLineSeparation`.
     fn line_separation(&mut self, current: usize, last: usize) {
         self.marks[current].line_start = true;
         self.paragraph_separation(current, last, self.last_line_start);
@@ -605,7 +542,6 @@ impl<'a> Page<'a> {
         self.writer.line(words);
     }
 
-    /// One glyph of `writePage`'s loop.
     fn take(&mut self, at: usize) {
         let p = &self.positions[at];
         if let Some(last) = self.last
@@ -675,12 +611,10 @@ impl<'a> Page<'a> {
     }
 }
 
-/// `hasFontOrSizeChanged`.
 fn changed_font(a: &Position, b: &Position) -> bool {
     a.font_size != b.font_size || a.font != b.font
 }
 
-/// `normalize`: a line's items as words, cut at the separators, each through `normalizeWord`.
 fn normalize(items: &[Item], positions: &[Position]) -> Vec<Word> {
     let mut words = Vec::new();
     let mut text = String::new();
@@ -708,7 +642,6 @@ fn normalize(items: &[Item], positions: &[Position]) -> Vec<Word> {
     words
 }
 
-/// `normalizeWord`: presentation forms (ligatures, Arabic forms) through NFKC, then [`handle_direction`].
 fn normalize_word(word: &str) -> String {
     let units: Vec<char> = word.chars().collect();
     if !units.iter().any(|c| is_presentation_form(*c)) {
@@ -732,7 +665,6 @@ fn is_presentation_form(c: char) -> bool {
     ('\u{FB00}'..='\u{FDFF}').contains(&c) || ('\u{FE70}'..='\u{FEFF}').contains(&c)
 }
 
-/// Mirrored pairs (`BidiMirroring.txt`) for the brackets and signs right-to-left text uses.
 const MIRRORED: &[(char, char)] = &[
     ('(', ')'),
     ('<', '>'),
@@ -764,15 +696,12 @@ fn mirror(c: char) -> char {
         .unwrap_or(c)
 }
 
-/// `handleDirection`: a word with right-to-left text, which the position sort put in visual order, back in logical
-/// order (`java.text.Bidi` runs, reordered, right-to-left runs reversed and mirrored).
 fn handle_direction(word: &str) -> String {
     use unicode_bidi::{BidiInfo, Level};
     let info = BidiInfo::new(word, None);
     let Some(paragraph) = info.paragraphs.first() else {
         return word.to_owned();
     };
-    // `isMixed`: both even and odd levels.
     let mixed = info.levels.iter().any(Level::is_ltr) && info.levels.iter().any(Level::is_rtl);
     if !mixed && paragraph.level == Level::ltr() {
         return word.to_owned();
@@ -791,7 +720,6 @@ fn handle_direction(word: &str) -> String {
     out
 }
 
-/// Strips one page as `PDFTextStripper.getText` does for it with `sortByPosition`.
 pub fn strip(page: &GlyphPage) -> Stripped {
     let raw: Vec<Position> = page.glyphs.iter().map(|g| Position::new(g, page)).collect();
     let positions = collect(raw);
@@ -814,19 +742,15 @@ pub fn strip(page: &GlyphPage) -> Stripped {
     }
 }
 
-/// A word on the page as printed, cut at the spaces of a written run, with the box `pageWords` uses.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WordBox {
     pub text: String,
-    /// Its leftmost and rightmost edges and its lowest baseline, measured from the page's top left as it is shown.
     pub left: f32,
     pub right: f32,
     pub base: f32,
-    /// The larger of its font size in points and its glyphs' height.
     pub size: f32,
 }
 
-/// A line's words as `pageWords` reads them, and the line's text for spotting a lone page number.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WordLine {
     pub text: String,
@@ -834,7 +758,6 @@ pub struct WordLine {
 }
 
 impl Stripped {
-    /// The lines the stripper collects, each word cut at its spaces.
     pub fn word_lines(&self) -> Vec<WordLine> {
         self.lines
             .iter()
@@ -846,8 +769,6 @@ impl Stripped {
             .collect()
     }
 
-    /// `splitWords`: a run cut at whitespace, each piece with its glyphs' boxes; when a ligature made the text longer
-    /// than its glyphs, the glyphs are shared out along it.
     fn split_words(&self, word: &Word) -> Vec<WordBox> {
         let units: Vec<u16> = word.text.encode_utf16().collect();
         let count = word.glyphs.len();
@@ -879,7 +800,6 @@ impl Stripped {
     }
 }
 
-/// [`wordperch_domain::utf16::is_whitespace`] on a UTF-16 unit, or the paragraph mark.
 fn is_split(unit: u16) -> bool {
     char::from_u32(u32::from(unit)).is_some_and(|c| wordperch_domain::utf16::is_whitespace(c) || c == PARAGRAPH)
 }

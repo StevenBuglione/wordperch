@@ -1,9 +1,3 @@
-//! Signed JWTs as WordPerch's OpenID Connect sign-in checks them: the asymmetric algorithms it accepts, keys from a
-//! JWK set, and the claim checks of ID tokens (OIDC Core 3.1.3.7) and back-channel logout tokens (Back-Channel
-//! Logout 1.0, 2.6).
-//!
-//! Every check runs in a fixed order, so a token refused for two reasons is always refused with the same code.
-
 use base64::Engine as _;
 use base64::alphabet::URL_SAFE;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
@@ -14,13 +8,10 @@ use super::Failure;
 use crate::identity::primitive_content;
 use wordperch_domain::utf16;
 
-/// Tolerated clock difference with the provider.
 pub(crate) const SKEW_SECONDS: i64 = 120;
-/// A logout token older than this is refused, so its replay record can be forgotten after the same time.
 pub(crate) const LOGOUT_AGE_SECONDS: i64 = 10 * 60;
 const LOGOUT_EVENT: &str = "http://schemas.openid.net/event/backchannel-logout";
 
-/// Java's `Base64.getUrlDecoder()`: the URL-safe alphabet, padding optional, trailing bits ignored.
 const JAVA_URL: GeneralPurpose = GeneralPurpose::new(
     &URL_SAFE,
     GeneralPurposeConfig::new()
@@ -32,10 +23,8 @@ pub(crate) fn decode(text: &str) -> Option<Vec<u8>> {
     JAVA_URL.decode(text).ok()
 }
 
-/// A JSON object, as `Map`.
 pub(crate) type Object = Map<String, Value>;
 
-/// The JWS algorithms an ID token may be signed with; `none` and the HMAC family are refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Algorithm {
     Rs256,
@@ -80,7 +69,6 @@ impl Algorithm {
         }
     }
 
-    /// The curve and its coordinate size, for the ECDSA algorithms.
     const fn curve(self) -> Option<(&'static str, usize)> {
         match self {
             Self::Es256 => Some(("P-256", 32)),
@@ -102,18 +90,12 @@ impl Algorithm {
     }
 }
 
-/// A public key built from a JWK for one algorithm.
 #[derive(Debug, Clone)]
 pub(crate) enum Key {
-    Rsa {
-        n: Vec<u8>,
-        e: Vec<u8>,
-    },
-    /// An uncompressed point: `04 || x || y`.
+    Rsa { n: Vec<u8>, e: Vec<u8> },
     Ec(Vec<u8>),
 }
 
-/// A big-endian unsigned integer from a JWK field, without leading zeros (Java's `BigInteger(1, bytes)`).
 fn number(jwk: &Object, name: &str) -> Option<Vec<u8>> {
     let bytes = decode(&primitive_content(jwk.get(name)?)?)?;
     let start = bytes.iter().position(|b| *b != 0).unwrap_or(bytes.len());
@@ -172,7 +154,6 @@ impl Key {
     }
 }
 
-/// The keys in a JWK set that could have signed with `algorithm` under `kid`.
 pub(crate) fn candidates(keys: &[Value], kid: Option<&str>, algorithm: Algorithm) -> Vec<Key> {
     keys.iter()
         .filter_map(Value::as_object)
@@ -187,7 +168,6 @@ pub(crate) fn candidates(keys: &[Value], kid: Option<&str>, algorithm: Algorithm
         .collect()
 }
 
-/// A JWT split and decoded, before its signature is checked.
 #[derive(Debug)]
 pub(crate) struct Parsed {
     pub header: Object,
@@ -207,7 +187,6 @@ fn object(part: &str) -> Result<Object, Failure> {
     }
 }
 
-/// The first half of checking a signed token: shape, header, claims, signature bytes, algorithm and `crit`.
 pub(crate) fn parse(token: &str) -> Result<Parsed, Failure> {
     let parts: Vec<&str> = token.split('.').collect();
     if parts.len() != 3 || utf16::utf16_len(token) > 16_384 {
@@ -236,24 +215,20 @@ pub(crate) fn parse(token: &str) -> Result<Parsed, Failure> {
 }
 
 impl Parsed {
-    /// Whether any of `keys` made the signature.
     pub(crate) fn signed_by_any(&self, keys: &[Key]) -> bool {
         keys.iter()
             .any(|key| key.verifies(self.algorithm, &self.signed, &self.signature))
     }
 }
 
-/// A claim that is a JSON string.
 pub(crate) fn text<'a>(claims: &'a Object, name: &str) -> Option<&'a str> {
     claims.get(name).and_then(Value::as_str)
 }
 
-/// A claim that is a whole JSON number (a non-string primitive that reads as a 64-bit integer).
 pub(crate) fn whole(claims: &Object, name: &str) -> Option<i64> {
     claims.get(name).and_then(Value::as_i64)
 }
 
-/// The second half of checking a signed token: issuer, audience, authorized party, `iat` and `nbf`.
 pub(crate) fn check_signed(claims: &Object, issuer: &str, client_id: &str, now: i64) -> Result<(), Failure> {
     if text(claims, "iss") != Some(issuer) {
         return Err(Failure("oidc_token_invalid"));
@@ -277,7 +252,6 @@ pub(crate) fn check_signed(claims: &Object, issuer: &str, client_id: &str, now: 
     Ok(())
 }
 
-/// An ID token's checks after the signature: expiry and, for a sign-in, the nonce sent with it.
 pub(crate) fn check_id_token(claims: &Object, now: i64, nonce: Option<&str>) -> Result<(), Failure> {
     let expiry = whole(claims, "exp").ok_or(Failure("oidc_token_invalid"))?;
     if expiry.saturating_add(SKEW_SECONDS) <= now {
@@ -292,18 +266,15 @@ pub(crate) fn check_id_token(claims: &Object, now: i64, nonce: Option<&str>) -> 
     Ok(())
 }
 
-/// A verified back-channel logout token: the account, the provider session, or both.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Logout {
     pub issuer: String,
     pub subject: Option<String>,
     pub sid: Option<String>,
     pub jti: String,
-    /// When its replay record may be forgotten.
     pub expires_at: i64,
 }
 
-/// A back-channel logout token's checks after the signature checks.
 pub(crate) fn check_logout(header: &Object, claims: &Object, issuer: &str, now: i64) -> Result<Logout, Failure> {
     if let Some(kind) = header.get("typ").and_then(primitive_content) {
         let kind = kind.to_lowercase();
@@ -353,8 +324,6 @@ pub(crate) fn check_logout(header: &Object, claims: &Object, issuer: &str, now: 
     })
 }
 
-/// Strings found at a dotted claim path: one string split at spaces, or a list's strings; in first-seen order
-/// without repeats.
 pub(crate) fn claim_values(claims: &Object, path: &str) -> Vec<String> {
     let mut current = Some(Value::Object(claims.clone()));
     for segment in path.split('.') {

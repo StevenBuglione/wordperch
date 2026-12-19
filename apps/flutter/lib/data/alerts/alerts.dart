@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../../domain/alert_policy.dart';
 import '../native_settings.dart'
     if (dart.library.js_interop) '../web_settings.dart'
@@ -9,8 +11,6 @@ import 'registration.dart';
 import '../reader_account.dart';
 import 'device.dart';
 
-/// Device opt-in and registration are separate from synced account choices.
-/// Serialize route changes with sign-out so a late registration can't win.
 class DeviceAlerts extends ChangeNotifier {
   DeviceAlerts(
     this.account,
@@ -57,9 +57,7 @@ class DeviceAlerts extends ChangeNotifier {
       if (_closed || _leaving) return;
       try {
         await action();
-      } on Object {
-        // Losing device storage or a push route must never block the Inbox.
-      }
+      } on Object catch (_) {}
     });
   }
 
@@ -93,9 +91,7 @@ class DeviceAlerts extends ChangeNotifier {
       if (_closed || _leaving) return;
       try {
         await raise(await account.inbox());
-      } on Object {
-        /* Retry on the next interval. */
-      }
+      } on Object catch (_) {}
     });
     await _sync();
   });
@@ -105,7 +101,6 @@ class DeviceAlerts extends ChangeNotifier {
   Future<bool> enable(bool on) async {
     final host = _device;
     if (host == null || _closed || _leaving) return false;
-    // Keep permission directly inside the toggle's trusted gesture.
     try {
       if (on && !await host.allow()) return false;
     } on Object {
@@ -125,9 +120,7 @@ class DeviceAlerts extends ChangeNotifier {
     final host = _device!;
     try {
       choices ??= await account.preferences();
-    } on Object {
-      /* Keep last saved routes. */
-    }
+    } on Object catch (_) {}
     if (_closed || _leaving) return;
     if (choices != null) {
       await _save({
@@ -151,9 +144,8 @@ class DeviceAlerts extends ChangeNotifier {
         await _setStatus(host.background ? 'background' : 'unavailable');
         return;
       }
-      if (!RegExp(
-        r'^[A-Za-z0-9_-]{8,64}$',
-      ).hasMatch(_local['push.device'] ?? '')) {
+      if (!RegExp(r'^[A-Za-z0-9_-]{8,64}$')
+          .hasMatch(_local['push.device'] ?? '')) {
         await _save({'push.device': newPushId()});
       }
       await registration.register(_id, host, sub, _minutes);
@@ -175,9 +167,7 @@ class DeviceAlerts extends ChangeNotifier {
   Future<void> _try(Future<void> Function() work) async {
     try {
       await work();
-    } on Object {
-      /* Local cleanup can continue independently. */
-    }
+    } on Object catch (_) {}
   }
 
   Future<void> _remove({bool leaving = false}) async {
@@ -238,8 +228,6 @@ class DeviceAlerts extends ChangeNotifier {
 
   Future<void> raise(List<News> items) => _queue(() async {
     if (_device == null || !enabled) return;
-    // A background engine or push receiver can advance the cutoff while
-    // this foreground session is suspended.
     final current = await read(const ['alerts.seen']);
     if (_closed || _leaving) return;
     final seen = int.tryParse(current['alerts.seen'] ?? '');

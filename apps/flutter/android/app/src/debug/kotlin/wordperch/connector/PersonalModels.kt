@@ -4,15 +4,12 @@ import java.util.concurrent.TimeUnit
 import wordperch.intelligence.nonce
 import wordperch.study.providers.*
 
-/** One local menu per manager. Only this class resolves a temporary choice to a provider slug.
- * PersonalRuntime serializes changes. The vault lock also covers other running processes. */
 internal class PersonalModels(private val vault: Vault, private val clock: () -> Long = System::nanoTime) {
     private class Menu(val slot: String, val revision: String, val opened: Long,
                        val choices: Map<String, Choice>)
     private var active: Menu? = null
     private val displayed = mutableMapOf<String, String>()
 
-    // Called under the vault lock. A stale display must never clear a replacement preference.
     fun observed(account: Account, saved: Connection?) {
         if (saved?.preferred != null) displayed[account.slot] = saved.revision else displayed.remove(account.slot)
     }
@@ -31,7 +28,7 @@ internal class PersonalModels(private val vault: Vault, private val clock: () ->
         forget()
         plan(account)
         val entries = chat.visibleLocked(account)
-        val saved = plan(account) // A refresh may have rotated the credential and revision.
+        val saved = plan(account)
         val session = requireNotNull(saved.usableSession)
         require(entries.size <= 64)
         val choices = entries.associateBy { nonce() }

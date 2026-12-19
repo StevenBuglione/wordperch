@@ -1,10 +1,5 @@
-//! A minimal ustar reader and writer: image build contexts, files staged for a task and
-//! one file read back from a volume. Entries are regular files and folders only, never links, and times are zero,
-//! so equal input gives equal bytes.
-
 use crate::Refused;
 
-/// One entry WordPerch writes. `bytes` is `None` for a folder.
 #[derive(Clone, PartialEq, Eq)]
 pub struct TarEntry {
     pub path: String,
@@ -21,13 +16,11 @@ impl std::fmt::Debug for TarEntry {
 }
 
 impl TarEntry {
-    /// A file or folder owned by root. The path is relative, has no `..` and is under 100 bytes.
     pub fn new(path: &str, bytes: Option<Vec<u8>>, mode: u32) -> Result<Self, Refused> {
         Self::owned(path, bytes, mode, 0, 0)
     }
 
     pub fn owned(path: &str, bytes: Option<Vec<u8>>, mode: u32, uid: u32, gid: u32) -> Result<Self, Refused> {
-        // The 100-unit limit counts UTF-16 units.
         let units = path.encode_utf16().count();
         if path.is_empty() || path.starts_with('/') || path.split('/').any(|p| p == "..") || units >= 100 {
             return Err(Refused::new("bad tar path"));
@@ -42,7 +35,6 @@ impl TarEntry {
     }
 }
 
-/// One regular file read back from an engine's archive.
 #[derive(Clone, PartialEq, Eq)]
 pub struct TarFile {
     pub path: String,
@@ -61,8 +53,6 @@ fn text(header: &[u8], offset: usize, length: usize) -> String {
     String::from_utf8_lossy(&field[..end]).into_owned()
 }
 
-/// The regular files in `archive`, each at most `limit` bytes. Folders are skipped; a link, an extension header or
-/// a file over the limit is refused rather than followed or cut.
 pub fn read(archive: &[u8], limit: usize) -> Result<Vec<TarFile>, Refused> {
     let mut files = Vec::new();
     let mut at = 0usize;
@@ -115,7 +105,6 @@ fn octal(header: &mut [u8], offset: usize, length: usize, value: u64) {
     field(header, offset, length, &format!("{value:0width$o}", width = length - 1));
 }
 
-/// The archive's bytes: one header per entry, padded data, and two empty blocks.
 pub fn write(entries: &[TarEntry]) -> Vec<u8> {
     let mut out = Vec::new();
     for entry in entries {

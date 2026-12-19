@@ -1,8 +1,3 @@
-//! Metadata a book's readers add to an edition: each field's revisions, the reader's own (`private`) and everyone's
-//! (`shared`, kept by curators). Reading shows a field only once the reader's confirmed reading covers what it was made
-//! from; a reader's edit publishes a protected revision; a bundle exports a field set and imports one, checking every
-//! quote against the edition's own text.
-
 use std::cell::OnceCell;
 use std::collections::HashMap;
 
@@ -14,7 +9,6 @@ use wordperch_domain::utf16;
 
 use crate::grants::is_curator;
 
-/// `EnrichmentField`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Field {
@@ -39,7 +33,6 @@ pub struct Field {
     pub created_at: i64,
 }
 
-/// `EnrichmentProjection`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Projection {
@@ -47,7 +40,6 @@ pub struct Projection {
     pub fields: Vec<Field>,
 }
 
-/// `EnrichmentEditRequest`, stored with default values left out.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Edit {
@@ -71,7 +63,6 @@ fn is_private(audience: &String) -> bool {
     audience == "private"
 }
 
-/// `fieldKeyFormat`: `[a-z0-9_./-]{3,160}`.
 pub(crate) fn valid_key(key: &str) -> bool {
     (3..=160).contains(&key.len())
         && key
@@ -83,7 +74,6 @@ const COLUMNS: &str = "revision, origin, value_text, quote, quote_href, quote_st
     max_input_spine_index, max_input_href, max_input_end_utf16, language, recipe, provider_profile, protected,
     review_state, created_at";
 
-/// A row read with [`COLUMNS`] from `at`.
 fn field(r: &Row<'_>, at: usize, key: String, audience: String) -> rusqlite::Result<Field> {
     Ok(Field {
         field_key: key,
@@ -108,7 +98,6 @@ fn field(r: &Row<'_>, at: usize, key: String, audience: String) -> rusqlite::Res
     })
 }
 
-/// One field's revision, by `extra` (`AND review_state='published' ORDER BY revision DESC LIMIT 1`, or a revision).
 fn revision_row(
     db: &Connection,
     scope: (&str, &str, &str, &str),
@@ -131,7 +120,6 @@ fn revision_row(
     })
 }
 
-/// `latestPublishedRow`.
 pub(crate) fn latest(db: &Connection, scope: (&str, &str, &str, &str)) -> Result<Option<Field>> {
     latest_published(db, scope)
 }
@@ -145,7 +133,6 @@ fn latest_published(db: &Connection, scope: (&str, &str, &str, &str)) -> Result<
     )
 }
 
-/// The reader's confirmed reach, read once and only if a field needs it (`confirmedPrefix`).
 struct Reach<'a> {
     db: &'a Connection,
     principal: &'a str,
@@ -154,7 +141,6 @@ struct Reach<'a> {
 }
 
 impl Reach<'_> {
-    /// `coversInputScope`.
     fn covers(&self, href: &str, end: i32) -> Result<bool> {
         if href.is_empty() || end <= 0 {
             return Ok(true);
@@ -167,8 +153,6 @@ impl Reach<'_> {
     }
 }
 
-/// `readEnrichments`: for each field and audience, its latest published revision the reader has read far enough
-/// for, with any newer candidate they have also read far enough for. A curator's full export reveals them all.
 pub fn read(db: &Connection, principal: &str, edition: &str, reveal_all: bool) -> Result<Projection> {
     let rows: Vec<Field> = db
         .prepare(&format!(
@@ -225,7 +209,6 @@ pub fn read(db: &Connection, principal: &str, edition: &str, reveal_all: bool) -
     })
 }
 
-/// What a new revision says, beside its field and audience.
 struct Publish<'a> {
     source: &'a Field,
     origin: &'a str,
@@ -235,8 +218,6 @@ struct Publish<'a> {
     operation: Option<(&'a str, &'a str)>,
 }
 
-/// `publishEnrichmentRevision`: the next revision of the field. A model's or an import's change to a field a person
-/// protected waits as a candidate instead.
 fn publish(
     db: &Connection,
     scope: (&str, &str, &str, &str),
@@ -306,8 +287,6 @@ fn publish(
     })
 }
 
-/// `editEnrichmentField`: the reader's own text for a field, or a candidate they accept, over the revision they saw.
-/// The same operation again answers the revision it made; with another request it is `operation_reused`.
 pub fn edit(db: &Connection, principal: &str, edition: &str, key: &str, edit: &Edit, now: i64) -> Result<Field> {
     let invalid = || Error::Failure("invalid_enrichment_edit");
     if !valid_key(key) || !matches!(edit.audience.as_str(), "private" | "shared") {
@@ -380,7 +359,6 @@ pub fn edit(db: &Connection, principal: &str, edition: &str, key: &str, edit: &E
     publish(db, scope, principal, &new, now)
 }
 
-/// `MetadataExportRequest`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Export {
@@ -397,7 +375,6 @@ fn filtered() -> String {
     "filtered".into()
 }
 
-/// `PortableEnrichmentField`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Portable {
@@ -416,10 +393,8 @@ pub struct Portable {
     pub protected: bool,
 }
 
-/// The one format a bundle is written in.
 pub const BUNDLE_FORMAT: &str = "wordperch-metadata-bundle-v1";
 
-/// `PortableMetadataManifest`; its `format` is left out where it is the default.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Manifest {
@@ -439,8 +414,6 @@ fn is_bundle_format(format: &String) -> bool {
     format == BUNDLE_FORMAT
 }
 
-/// `exportEnrichmentBundle`: the fields of one audience as a ZIP holding `manifest.json`. A full export reveals what
-/// the reader hasn't read yet, so it needs their consent, and a curator for the shared fields.
 pub fn export(db: &Connection, principal: &str, request: &Export) -> Result<Vec<u8>> {
     let invalid = || Error::Failure("invalid_enrichment_export");
     let full = match request.mode.as_str() {
@@ -497,7 +470,6 @@ pub fn export(db: &Connection, principal: &str, request: &Export) -> Result<Vec<
         .map_err(|_| Error::Internal("a bundle didn't fit in a ZIP"))
 }
 
-/// An imported field's revision, as `importEnrichmentBundle` publishes it.
 pub(crate) fn publish_imported(
     db: &Connection,
     scope: (&str, &str, &str, &str),

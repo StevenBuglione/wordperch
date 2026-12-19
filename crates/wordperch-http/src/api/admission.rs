@@ -1,6 +1,3 @@
-//! Admitting readers (`POST /auth/kavita`, invitations and the setup checklist): a reader signs in with their Kavita
-//! account, the owner invites one, and setup tracks how far the household has come.
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -18,20 +15,14 @@ use super::support::{
     Cookie, body, cookie, cookie_first, error, failure, failure_after_private, library_failure, private_json, text,
 };
 
-/// A reader's sign-in cookie lasts 400 days (`Store.READER_COOKIE_SECONDS`); the session behind it renews.
 const READER_COOKIE_SECONDS: i64 = 400 * 24 * 60 * 60;
 
-/// What a Kavita sign-in needs before Rust takes the request: the library's client and the installation key.
 pub(super) struct Ready {
-    /// `None` when no library is served.
     upstream: Option<(Kavita, Arc<Aead>)>,
     allow_new: bool,
-    /// Whether password sign-in is on (`IdentitySetup.passwordSignIn`).
     password: bool,
 }
 
-/// What this sign-in finds, decided before the rate limit counts it. Without a served library, or when the store
-/// can't be read, there is nothing to sign in to (503 `reader_unavailable`).
 pub(super) async fn prepare(api: &Arc<Api>) -> Ready {
     let allow_new = api.config.admit_readers;
     let unserved = Ready {
@@ -42,7 +33,6 @@ pub(super) async fn prepare(api: &Arc<Api>) -> Ready {
     if !api.serves_library().await {
         return unserved;
     }
-    // A served library has its key and client (`served.rs`).
     let Some(aead) = api.aead() else { return unserved };
     let environment = api.config.identity.clone();
     let key = aead.clone();
@@ -72,7 +62,6 @@ pub(super) async fn prepare(api: &Arc<Api>) -> Ready {
     }
 }
 
-/// `SignInRequest`, read strictly; anything that doesn't parse counts as no request at all.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SignIn {
@@ -94,16 +83,13 @@ fn claim_shaped(s: &str) -> bool {
     s.len() == 43 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-/// What a sign-in request carries: a key, or a username and password to trade for one; and an invitation.
 struct Credentials {
-    /// `None` when the key comes from the username and password.
     key: Option<String>,
     username: String,
     password: String,
     invitation: Option<String>,
 }
 
-/// Reads the request's credentials, checking their shape in a fixed order.
 fn credentials(text: &str) -> Result<Credentials, Response> {
     let input: Option<SignIn> = serde_json::from_str(text).ok();
     let username = input
@@ -139,7 +125,6 @@ fn credentials(text: &str) -> Result<Credentials, Response> {
     })
 }
 
-/// `POST /api/v2/auth/kavita`.
 pub(super) async fn sign_in(api: &Arc<Api>, request: Request, ready: Ready) -> Response {
     let origin = request
         .headers()
@@ -183,12 +168,9 @@ pub(super) async fn sign_in(api: &Arc<Api>, request: Request, ready: Ready) -> R
         Ok(found) => found.is_some(),
         Err(e) => return failure(&e),
     };
-    // With password sign-in off, readers use the owner's provider; an invitation still admits a new reader once,
-    // and the owner's own browser can always reach its account.
     if invitation.is_none() && !owner && !ready.password {
         return error(StatusCode::FORBIDDEN, "password_sign_in_off");
     }
-    // A username and password are traded for the account's key right away and then forgotten.
     let key = match (key, password) {
         (Some(key), _) => key,
         (None, password) => match kavita.login(&username, &password).await {
@@ -241,14 +223,12 @@ pub(super) async fn sign_in(api: &Arc<Api>, request: Request, ready: Ready) -> R
     }
 }
 
-/// `InviteReaderRequest`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Invite {
     upstream_name: String,
 }
 
-/// `POST /api/v2/admin/reader-invitations`. The name is checked before who is asking.
 pub(super) async fn invite(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
     if !api.trusted(request.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok())) {
         return Ok(error(StatusCode::FORBIDDEN, "untrusted_origin"));
@@ -296,18 +276,15 @@ async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Result<(), Resp
     }
 }
 
-/// `GET /api/v2/admin/setup`.
 pub(super) async fn setup_progress(api: &Arc<Api>, request: Request) -> Response {
     let token = cookie(request.headers(), "wordperch-owner").map(str::to_owned);
     if let Err(refused) = owner_session(api, token).await {
         return refused;
     }
     let progress = api.db(|store| store.write(|tx| household::progress(tx))).await;
-    // The reply is made private first, so a failure repeats those headers.
     progress.map_or_else(|e| failure_after_private(&e), |p| private_json(StatusCode::OK, &p))
 }
 
-/// `POST /api/v2/admin/setup`.
 pub(super) async fn setup_change(api: &Arc<Api>, request: Request) -> Response {
     if !api.trusted(request.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok())) {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");

@@ -12,6 +12,10 @@ Respect authorization for public changes. When managing an issue, record scope, 
 
 Run `./tools/dev/setup-hooks` once per clone with Lefthook 2.1+ and Python 3 installed. Fix rejected subjects before pushing. Never bypass the checks.
 
+## Write code without comments
+
+Rust, Dart, Kotlin and Swift sources carry no comments of any kind, including doc comments, `#[doc = ...]` and analyzer or formatter directives. Choose names that say what code does, and put rationale in `docs/` or in tests. A wire type's API description goes in `#[wire(description = "...")]`. A lint is silenced only by `#[expect(lint, reason = "...")]` in Rust, or a code change or `analysis_options.yaml` in Dart. Migration SQL keeps its comments because Flyway's checksums cover them. `cargo xtask comments` checks this in the gate and before every push.
+
 ## Work in parallel
 
 Run each backlog item in its own worktree with `tools/dev/task start <issue> --claim`, and remove it with `tools/dev/task finish <issue>` once its commits are on `main`. Skip issues already In progress. Hold `tools/dev/lock <name>` for any command that uses an emulator, the paired TV or iPhone, the Mac or the household install. For the Playground review, run `tools/dev/flutter-review build`. Send builds to other machines only through `tools/dev/remote` and the private inventory it reads, and never commit that inventory's hostnames or addresses. Start authorized household releases with `tools/release/household-detached`, never from a development checkout. See [Working on several items at once](docs/contributing/parallel-work.md).

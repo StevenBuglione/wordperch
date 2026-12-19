@@ -86,8 +86,6 @@ class MoreLine extends MenuLine {
   final int count;
 }
 
-/// The model menu. Favorites preserve server order and are shared by
-/// devices. Search uses all words, with selectable matches first.
 class ChatModels {
   ChatModels(wire.AiModels data)
     : accounts = [...?data.accounts?.map(ModelAccount.new)],
@@ -114,7 +112,6 @@ class ChatModels {
     final id = selected == null
         ? defaults[thread?['mode'] ?? mode]
         : modelId(selected);
-    // A disconnected choice must not reroute a message to a different account.
     return resolve(id, exact: id != null);
   }
 

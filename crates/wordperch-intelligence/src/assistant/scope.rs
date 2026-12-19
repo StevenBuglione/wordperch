@@ -1,6 +1,3 @@
-//! The reader's scope in a book, read from its edition's rows (`askScope`), and what reads it besides X-Ray and the
-//! debrief: the recap's scopes and whether the reader's saved place is ahead of what they've read.
-
 use std::collections::HashMap;
 
 use rusqlite::Connection;
@@ -11,7 +8,6 @@ use wordperch_domain::reading::reach::place_ahead;
 use wordperch_library::notes;
 use wordperch_reading::{evidence, position};
 
-/// `askScope` at the reader's confirmed reach in `edition` of `book`.
 pub fn read_scope(db: &Connection, principal: &str, edition: &str, book: &str) -> Result<Scope> {
     let place = evidence::confirmed_reach(db, principal, edition)?
         .place()
@@ -49,8 +45,6 @@ pub fn read_scope(db: &Connection, principal: &str, edition: &str, book: &str) -
     ask_scope(&sections, &blocks, Some((&href, offset)), &notes).map_err(|thrown| Error::Unhandled(thrown.0))
 }
 
-/// `recapScopes`' reading: the reader's chapter, their latest sitting and the people named so far, empty for a book
-/// they have no edition of.
 pub fn recap(db: &Connection, principal: &str, book: &str) -> Result<RecapScopes> {
     let Some(edition) = notes::edition_for(db, principal, book)? else {
         return Ok(RecapScopes::default());
@@ -63,7 +57,6 @@ pub fn recap(db: &Connection, principal: &str, book: &str) -> Result<RecapScopes
     Ok(recap_scopes(&scope, &done))
 }
 
-/// `placeAhead` for the reader's edition of `book`: whether their saved place is further on than what they've read.
 pub fn behind(db: &Connection, principal: &str, book: &str) -> Result<bool> {
     let Some(edition) = notes::edition_for(db, principal, book)? else {
         return Ok(false);

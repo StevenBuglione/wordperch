@@ -1,10 +1,3 @@
-//! A reader's notes once they exist: changing, restoring, placing and deleting them, the notebook's suggestions and
-//! flashcards, the highlights view and its export, deleting bookmarks and drafts, and renewing, returning and
-//! recalling loans. Each route is asked as the reader and, where it has one, as a paired TV; each refusal is asked in
-//! the order the server checks. Notes are made through the book's own routes.
-//!
-//! A TV is paired once for these scenarios and removed by the last of them. Every note made here is deleted again.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -14,7 +7,6 @@ use super::{Context, Scenario, cookie, refused, text};
 use crate::client::{As, NO_ORIGIN, Reply};
 
 const NOTES: &str = "/api/v2/notes";
-/// A time after every note's, for a page cursor.
 const FAR: i64 = 99_999_999_999;
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 
@@ -69,7 +61,6 @@ fn pair(cx: &Context<'_>) -> anyhow::Result<()> {
     pair_tv(cx, cx.reader(), "notes-tv", "notes-tv-id")
 }
 
-/// Pairs a TV for `reader`, keeping its cookie and ID in the run's state under these names.
 pub(super) fn pair_tv(
     cx: &Context<'_>,
     reader: As<'_>,
@@ -122,8 +113,6 @@ fn unpair(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
-/// Refusals for who is asking: nobody signed in, a forged cookie, and a well-formed one nobody issued, of the
-/// reader's kind or a TV's.
 pub(super) fn signed_out(cx: &Context<'_>, method: &Method, path: &str, body: Option<&Value>) -> anyhow::Result<()> {
     let name = if path.starts_with("/api/v2/display/") {
         "wordperch-display"
@@ -144,7 +133,6 @@ pub(super) fn signed_out(cx: &Context<'_>, method: &Method, path: &str, body: Op
     Ok(())
 }
 
-/// A request from a page elsewhere.
 pub(super) fn untrusted(cx: &Context<'_>, method: Method, path: &str, body: Option<&Value>) -> anyhow::Result<()> {
     refused(
         &cx.client.send(method, cx.reader(), path, body, &[NO_ORIGIN])?,
@@ -153,11 +141,6 @@ pub(super) fn untrusted(cx: &Context<'_>, method: Method, path: &str, body: Opti
     )
 }
 
-/// The reader's note on `[start, end)` of the book's first section.
-///
-/// Notes made in the same second are listed by ID, so the device chooses each one's ID, as an app's offline queue
-/// does, each lower than the last: the newest note comes first whether or not a second passed between them, and
-/// both servers list them alike.
 fn note(cx: &Context<'_>, start: i32, end: i32, quote: &str, body: &str) -> anyhow::Result<Value> {
     let (_, href) = cx.chapter()?;
     let made: u64 = cx.state.get("notes-made").and_then(|n| n.parse().ok()).unwrap_or(0) + 1;
@@ -197,7 +180,6 @@ fn revisions(cx: &Context<'_>) -> anyhow::Result<()> {
     )?
     .expect(200)?;
     ensure!(revision(changed.json()?) == 2, "{}", changed.json()?);
-    // The same words again change nothing; an older revision is refused.
     let same = json!({"body": "Second thought", "expectedRevision": 2});
     send(cx, Method::PATCH, cx.reader(), &path, &same)?.expect(200)?;
     refused(
@@ -235,7 +217,6 @@ fn revisions(cx: &Context<'_>) -> anyhow::Result<()> {
         listed.json()?
     );
     restores(cx, &path)?;
-    // Another reader can't see or change it.
     if let Some(other) = cx.state.get("other") {
         refused(&cx.client.get(As::Cookie(&other), &history)?, 404, "note_not_found")?;
         refused(
@@ -483,7 +464,6 @@ fn suggestions(cx: &Context<'_>) -> anyhow::Result<()> {
     send(cx, Method::POST, cx.reader(), &accept, &nothing)?.expect(200)?;
     let batch = json!({"operation": operation, "ids": [offered[0], offered[0]]});
     let first = send(cx, Method::POST, cx.reader(), &accept, &batch)?.expect(200)?;
-    // The same operation again returns what it did the first time.
     let again = send(cx, Method::POST, cx.reader(), &accept, &batch)?.expect(200)?;
     ensure!(first.json()? == again.json()?, "{} != {}", first.json()?, again.json()?);
     let rest = json!({"operation": "00000000-0000-4000-8000-0000000000a2", "ids": offered[1..]});
@@ -522,7 +502,6 @@ fn skips(cx: &Context<'_>, offered: &str) -> anyhow::Result<()> {
         404,
         "suggestion_not_found",
     )?;
-    // Accepted already: nothing left to skip.
     let skipped = cx.client.send(Method::POST, cx.reader(), &skip, None, &[])?;
     ensure!(matches!(skipped.status, 204 | 404), "skip: {}", skipped.status);
     Ok(())
@@ -556,7 +535,6 @@ fn notebook(cx: &Context<'_>) -> anyhow::Result<()> {
         let page = cx.client.get(who, path)?.expect(200)?;
         let entries = page.json()?["notes"].as_array().context("no notes")?.clone();
         let last = entries.last().context("an empty notebook")?;
-        // The page after an entry, with a fixed time in place of the entry's, so both servers are asked the same.
         let id = text(last, "id")?;
         for at in [0, FAR] {
             cx.client
@@ -589,7 +567,6 @@ fn notebook(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The reader grades the first card and the TV the second.
 fn grades(cx: &Context<'_>, tv: &str, reviews: &[String]) -> anyhow::Result<()> {
     let tv_id = cx.state.get("notes-tv-id").context("no TV paired")?;
     for (n, (who, path, header, owner)) in [
@@ -621,8 +598,6 @@ fn grades(cx: &Context<'_>, tv: &str, reviews: &[String]) -> anyhow::Result<()> 
             .client
             .send(Method::POST, who, path, Some(&grade), &headers)?
             .expect(200)?;
-        // The same grade again returns the card as it is; its operation for another grade is refused, and so is a
-        // card that isn't due.
         let replay = send(cx, Method::POST, who, path, &grade)?.expect(200)?;
         ensure!(
             graded.json()? == replay.json()?,
@@ -674,8 +649,6 @@ fn grade_refusals(cx: &Context<'_>, who: As<'_>, path: &str, review: &str, opera
 }
 
 fn highlights(cx: &Context<'_>) -> anyhow::Result<()> {
-    // An export lists a chapter's highlights oldest first, to the second: each is made in a second of its own, so
-    // both servers write them in the same order.
     let mut made = Vec::new();
     for (start, end, quote, body) in [
         (0, 26, "Mara left the old iron key", "Keys, keys #Iron and #sea"),
@@ -725,7 +698,6 @@ fn highlights(cx: &Context<'_>) -> anyhow::Result<()> {
         }
         let first = cx.client.get(who, &format!("{path}?q=jory"))?.expect(200)?;
         let shown = first.json()?["highlights"].as_array().context("no highlights")?;
-        // A cursor holds a time; fixed ones, so both servers are asked the same.
         if let Some(last) = shown.first() {
             let id = text(last, "id")?;
             for at in [0, FAR] {
@@ -765,7 +737,6 @@ fn exports(cx: &Context<'_>) -> anyhow::Result<()> {
         let issued = send(cx, Method::POST, cx.reader(), link, &request)?.expect(200)?;
         let path = format!("/{}", text(issued.json()?, "path")?);
         cx.client.get(As::Nobody, &path)?.expect(200)?;
-        // A link works once.
         refused(&cx.client.get(As::Nobody, &path)?, 401, "sign_in_required")?;
     }
     let export = "/api/v2/highlights/export";
@@ -815,7 +786,6 @@ fn bookmarks(cx: &Context<'_>) -> anyhow::Result<()> {
         untrusted(cx, Method::DELETE, &path, None)?;
         signed_out(cx, &Method::DELETE, &path, None)?;
         if n == 1 {
-            // A TV's cookie must be well formed before the bookmark's ID is read; a reader's is read after.
             for who in [As::Nobody, As::Cookie("wordperch-display=forged")] {
                 refused(
                     &cx.client.delete(who, &format!("{base}/short"))?,
@@ -869,7 +839,6 @@ fn drafts(cx: &Context<'_>, tv: &str, href: &str) -> anyhow::Result<()> {
         cx.client.delete(As::Cookie(&other), &path)?.expect(204)?;
     }
     cx.client.delete(cx.reader(), &path)?.expect(204)?;
-    // Gone already, or never there: nothing to say.
     cx.client.delete(cx.reader(), &path)?.expect(204)?;
     cx.client
         .delete(cx.reader(), &format!("/api/v2/note-drafts/{MISSING}"))?
@@ -883,8 +852,6 @@ fn drafts(cx: &Context<'_>, tv: &str, href: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The reader lends the book to the household's other reader, who renews and returns it; lent again, the reader
-/// recalls it.
 fn loans(cx: &Context<'_>) -> anyhow::Result<()> {
     for missing in ["short", MISSING] {
         let renew = format!("/api/v2/loans/{missing}/renew");
@@ -909,7 +876,6 @@ fn loans(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = format!("/api/v2/books/{}/loans", cx.book);
     let lent = cx.client.post(cx.reader(), &path, &json!({"borrower": borrower}))?;
     if lent.status != 201 {
-        // The other reader's libraries hold the book already: nothing to lend.
         refused(&lent, 409, "borrower_has_book")?;
         return Ok(());
     }
@@ -920,7 +886,6 @@ fn loans(cx: &Context<'_>) -> anyhow::Result<()> {
     signed_out(cx, &Method::POST, &renew, None)?;
     untrusted(cx, Method::DELETE, &end, None)?;
     signed_out(cx, &Method::DELETE, &end, None)?;
-    // Only the borrower renews, once.
     refused(
         &cx.client.send(Method::POST, cx.reader(), &renew, None, &[])?,
         404,
@@ -945,7 +910,6 @@ fn loans(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&cx.client.delete(cx.reader(), &recalled)?, 404, "loan_not_found")
 }
 
-/// The open loan in a book's loans.
 fn loan_id(reply: &Reply) -> anyhow::Result<String> {
     let body = reply.json()?;
     body["lent"]

@@ -1,8 +1,3 @@
-//! The engine's API over its Unix socket. JSON calls go through a raw HTTP/1.1 client so every
-//! request body is exactly the JSON the sandbox gate checked, and replies are read as JSON values;
-//! bollard drives the attach stream (the HTTP upgrade and the multiplexed framing). Version 1.41 of the compatible
-//! API is served by Docker 20.10 and later and by Podman.
-
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::time::Duration;
@@ -17,14 +12,10 @@ use tokio::io::AsyncWrite;
 
 use crate::Error;
 
-/// The compatible API's version prefix.
 pub const VERSION: &str = "/v1.41";
-/// The statuses a call accepts unless it names its own.
 pub const OK: &[u16] = &[200, 201, 204, 304];
-/// The most a reply may hold: image lists, build logs and archives read back are far smaller.
 const REPLY_LIMIT: usize = 64 << 20;
 
-/// One reply: its status and body.
 #[derive(Debug, Clone)]
 pub struct Reply {
     pub status: u16,
@@ -36,7 +27,6 @@ impl Reply {
         String::from_utf8_lossy(&self.body).into_owned()
     }
 
-    /// The body as JSON; an empty body is `null`.
     pub fn json(&self) -> Result<Value, Error> {
         let text = self.text();
         let text = text.trim();
@@ -47,7 +37,6 @@ impl Reply {
     }
 }
 
-/// The attach stream of a container: its demultiplexed output and its standard input.
 pub struct Attached {
     pub output: Pin<Box<dyn Stream<Item = Result<bollard::container::LogOutput, bollard::errors::Error>> + Send>>,
     pub input: Pin<Box<dyn AsyncWrite + Send>>,
@@ -59,7 +48,6 @@ impl std::fmt::Debug for Attached {
     }
 }
 
-/// A connection to one engine socket. Cheap to clone; each call opens its own connection.
 #[derive(Clone)]
 pub struct Engine {
     socket: PathBuf,
@@ -87,7 +75,6 @@ impl Engine {
         }
     }
 
-    /// One request on its own connection, at most `timeout` long. `path` carries any version prefix itself.
     pub async fn exchange(
         &self,
         method: &str,
@@ -132,7 +119,6 @@ impl Engine {
             .map_err(|_| Error::engine(format!("{line} timed out")))?
     }
 
-    /// A call on the compatible API with a JSON body; a status outside `ok` fails with the engine's words.
     pub async fn call(&self, method: &str, path: &str, body: Option<&Value>, ok: &[u16]) -> Result<Reply, Error> {
         self.call_for(method, path, body, ok, Duration::from_secs(60)).await
     }
@@ -152,17 +138,14 @@ impl Engine {
         checked(method, path, reply, ok)
     }
 
-    /// A call whose reply is JSON.
     pub async fn json(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value, Error> {
         self.call(method, path, body, OK).await?.json()
     }
 
-    /// Podman's own API, for the facts its compatible API leaves out. The status is the caller's to judge.
     pub async fn raw(&self, method: &str, path: &str) -> Result<Reply, Error> {
         self.exchange(method, path, None, Duration::from_secs(30)).await
     }
 
-    /// A request whose body is a tar archive: an image build context or files for a container.
     pub async fn tar(&self, method: &str, path: &str, archive: Vec<u8>, ok: &[u16]) -> Result<Reply, Error> {
         let reply = self
             .exchange(
@@ -175,7 +158,6 @@ impl Engine {
         checked(method, path, reply, ok)
     }
 
-    /// Attaches to `container`'s standard streams before it starts.
     pub async fn attach(&self, container: &str) -> Result<Attached, Error> {
         let docker = self
             .docker
@@ -211,7 +193,6 @@ fn checked(method: &str, path: &str, reply: Reply, ok: &[u16]) -> Result<Reply, 
     )))
 }
 
-/// A query value, percent-encoded as `java.net.URLEncoder` specifies for the characters WordPerch sends.
 pub fn encode(value: &str) -> String {
     const SET: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
         .remove(b'-')
@@ -224,7 +205,6 @@ pub fn encode(value: &str) -> String {
         .replace(' ', "+")
 }
 
-/// A JSON string primitive: quoted and escaped.
 pub(crate) fn quote(text: &str) -> String {
     Value::String(text.to_owned()).to_string()
 }

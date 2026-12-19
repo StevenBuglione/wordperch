@@ -1,7 +1,3 @@
-//! The check of what a plugin's `start` contributes, as a whole, before anything of it runs: each
-//! contribution's rules applied to the whole list. Each extension point's permission, ids and actions, the events
-//! each hook takes and their `events:<kind>` permissions, and no repeats. The first problem fails the plugin.
-
 use std::collections::{BTreeSet, HashSet};
 use std::sync::LazyLock;
 
@@ -17,7 +13,6 @@ static PATH: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[a-z0-9-]+(/[a-z0-9-]+|/\{[a-zA-Z]+\})*$").unwrap_or_else(|_| unreachable!("the pattern is valid"))
 });
 
-/// The name an endpoint's method has in the problem messages.
 pub fn method_name(method: Method) -> &'static str {
     match method {
         Method::Get => "GET",
@@ -35,7 +30,6 @@ fn require(granted: &BTreeSet<String>, permission: &str) -> Result<(), String> {
     }
 }
 
-/// The first reason `contributions` can't run with `granted`, if any.
 pub fn check(contributions: &Contributions, granted: &BTreeSet<String>) -> Result<(), String> {
     if !contributions.metadata_sources.is_empty() {
         require(granted, LIBRARY_READ)?;
@@ -95,7 +89,6 @@ pub fn check(contributions: &Contributions, granted: &BTreeSet<String>) -> Resul
     Ok(())
 }
 
-/// How many extensions the contributions add, as the start log counts them (schedules aren't extensions).
 pub fn count(contributions: &Contributions) -> usize {
     contributions.endpoints.len()
         + contributions.views.len()

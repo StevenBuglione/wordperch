@@ -1,7 +1,3 @@
-//! Alerts while WordPerch is closed: each device registers itself with its own keys, and once a minute the push
-//! round tells every device what is new in its reader's Inbox.
-//! The round runs in this process only, so no message is ever sent twice. Readers only: a TV has no push.
-
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -33,7 +29,6 @@ pub(super) enum Route {
     Test(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     let rest = local.strip_prefix("me/push/")?;
     if let Some(device) = rest.strip_suffix("/test") {
@@ -59,7 +54,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// The server's VAPID key, made in one transaction the first time it's needed.
 async fn vapid_key(api: &Arc<Api>) -> Result<VapidKey, Stop> {
     let aead = api.aead().ok_or_else(super::served::unavailable)?;
     Ok(api
@@ -78,7 +72,6 @@ async fn config(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     }))
 }
 
-/// Saves a device's push endpoint: the endpoint's name is looked up before the transaction, which only stores.
 async fn save(api: &Arc<Api>, call: &mut Call, device: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -124,7 +117,6 @@ async fn remove(api: &Arc<Api>, parts: &Parts, device: String) -> Result<Respons
     Ok(no_content())
 }
 
-/// Sends one alert to the device now, so the reader can see alerts work.
 async fn test(api: &Arc<Api>, parts: &Parts, device: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -148,7 +140,6 @@ async fn test(api: &Arc<Api>, parts: &Parts, device: String) -> Result<Response,
     }))
 }
 
-/// Keeps what one send to `device` came to: delivered up to `through`, the device gone, or one more failure.
 async fn record(
     api: &Arc<Api>,
     device: Device,
@@ -171,8 +162,6 @@ async fn record(
     Ok(())
 }
 
-/// Starts the push round: at start, then every minute (`WORDPERCH_PUSH_ROUND_SECONDS`, for tests), while a library
-/// is served. A failed round is tried again on the next.
 pub(super) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
@@ -189,17 +178,12 @@ pub(super) fn spawn(api: &Arc<Api>) {
     });
 }
 
-/// What a reader's devices are told about.
 enum Reach {
-    /// The reader may no longer be reached: their devices go.
     Gone,
-    /// Their library couldn't be asked now: nothing is sent this round.
     Skip,
     Inbox(Inbox),
 }
 
-/// `pushRound`: for every reader with a device that asked, their Inbox as they may see it now, and to each device
-/// what is new to it. A reader who lost access loses their devices; an outage sends nothing.
 async fn round(api: &Arc<Api>) -> Result<(), Stop> {
     let start = now();
     let principals = api
@@ -238,7 +222,6 @@ async fn round(api: &Arc<Api>) -> Result<(), Stop> {
     Ok(())
 }
 
-/// Sends `messages` in order, stopping at the first that isn't delivered.
 async fn deliver(
     api: &Arc<Api>,
     key: &mut Option<VapidKey>,
@@ -260,7 +243,6 @@ async fn deliver(
     Ok((Outcome::Sent, None))
 }
 
-/// The reader's Inbox for the push round, naming only books they may see now.
 async fn reach(api: &Arc<Api>, principal: &str) -> Result<Reach, Stop> {
     let reader = match scheduled(api, principal).await {
         Ok(reader) => reader,

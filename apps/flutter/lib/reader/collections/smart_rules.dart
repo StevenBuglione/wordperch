@@ -1,6 +1,8 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/browse.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
@@ -147,9 +149,7 @@ class _RulePickerState extends State<_RulePicker> {
       if (mounted) {
         setState(() => names = {for (final row in result) row.id: row.name});
       }
-    } catch (_) {
-      /* Retain the saved IDs if the catalogue index is unavailable. */
-    }
+    } catch (_) {}
   }
 
   void choose(String value) {

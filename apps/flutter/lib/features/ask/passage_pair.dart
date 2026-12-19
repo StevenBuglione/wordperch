@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 
-/// A cover selects evidence in the current answer. It does not change
-/// the active book or the history of the conversation.
 class PassagePair extends StatelessWidget {
   const PassagePair(this.d, this.selected, this.choose, {super.key});
   final Display d;
@@ -76,9 +75,7 @@ class PassagePair extends StatelessWidget {
         Semantics(
           liveRegion: true,
           child: Text(
-            selected == 0
-                ? '“One hour for each line.”'
-                : '“As the Moon pulls on the ocean, the level of the water changes.”',
+            selected == 0 ? '“One hour for each line.”' : '“As the Moon pulls on the ocean, the level of the water changes.”',
             textAlign: TextAlign.center,
             style: type(
               tv ? 38 : 21,

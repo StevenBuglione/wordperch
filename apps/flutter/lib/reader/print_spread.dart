@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// One page or a spread, with an unpaired cover and standalone wide artwork.
-/// While zoomed, directional input pans instead of turning a page.
 class PrintSpread extends StatefulWidget {
   const PrintSpread({
     super.key,

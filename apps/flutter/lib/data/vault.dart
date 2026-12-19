@@ -2,8 +2,6 @@ import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart';
 
-/// The reader vault returns status only. Neither keys nor handles are
-/// presentation data. Display tokens can read status but cannot mutate.
 class VaultEntry {
   VaultEntry._(CredentialStatus v)
     : _handle = v.handle,
@@ -38,7 +36,6 @@ class VaultList {
   final bool acceptsKavita;
   VaultEntry? get kavita => _entries.where((e) => e.kavita).firstOrNull;
 
-  // The offered account can have a different name to its vault slot.
   List<VaultEntry> retired(List<AiConnection> accounts) => _entries
       .where(
         (secret) =>

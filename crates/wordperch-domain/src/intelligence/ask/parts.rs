@@ -1,6 +1,3 @@
-//! Ask's built views: tables, a glossary, charts, a chapter slider, the reader's
-//! notes and a quiz, from the book up to the reader's place. Nothing here is written by a model.
-
 use std::collections::HashMap;
 
 use serde::Serialize;
@@ -15,14 +12,12 @@ use super::plan::{QuizItem, plan_quiz, plan_reading};
 use super::terms::{ask_subjects, chapters_label};
 use crate::utf16;
 
-/// `AskTab`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AskTab {
     pub name: String,
     pub entries: Vec<AskEntry>,
 }
 
-/// `AskEntry`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AskEntry {
     pub term: String,
@@ -30,14 +25,12 @@ pub struct AskEntry {
     pub chapter: Option<i32>,
 }
 
-/// `AskBar`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AskBar {
     pub label: String,
     pub value: i32,
 }
 
-/// `AskPart`, its fields in wire order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AskPart {
     pub id: String,
@@ -69,7 +62,6 @@ impl AskPart {
     }
 }
 
-/// `NameStat`: one name met so far, with its mentions chapter by chapter in first-seen order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NameStat {
     pub name: String,
@@ -85,7 +77,6 @@ impl NameStat {
     }
 }
 
-/// `nameStats(scope)`: everyone and everywhere met at least three times, most mentioned first.
 pub fn name_stats(scope: &Scope) -> Vec<NameStat> {
     if scope.up_to.is_none() {
         return Vec::new();
@@ -152,7 +143,6 @@ fn number_in(r: &Regex, q: &[u16]) -> Option<i32> {
     r.find(q, 0).and_then(|m| string(m.group(q, 1)).parse().ok())
 }
 
-/// The parts the question asks for, if any (`builtParts`).
 pub fn built_parts(question: &str, scope: &Scope) -> Vec<AskPart> {
     let Some(up_to) = scope.up_to else { return Vec::new() };
     let q = lower(&u(question));
@@ -249,7 +239,6 @@ pub fn built_parts(question: &str, scope: &Scope) -> Vec<AskPart> {
     parts
 }
 
-/// The glossary's tabs: people and places, unless the question asks for only one kind.
 fn glossary(people: &[&NameStat], places: &[&NameStat], only_kind: Option<&str>, take: usize) -> Vec<AskTab> {
     let entries = |list: &[&NameStat]| -> Vec<AskEntry> {
         list.iter()
@@ -277,7 +266,6 @@ fn glossary(people: &[&NameStat], places: &[&NameStat], only_kind: Option<&str>,
     tabs
 }
 
-/// The reader's notes in the book, in reading order, the first 20.
 fn notes_part(scope: &Scope, so: &str) -> AskPart {
     let mut notes: Vec<_> = scope.notes.iter().collect();
     notes.sort_by_key(|n| (n.chapter.unwrap_or(0), n.start));

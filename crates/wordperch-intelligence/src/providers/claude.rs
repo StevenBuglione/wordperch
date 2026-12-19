@@ -1,15 +1,3 @@
-//! Each reader's own Claude plan, through Anthropic's unmodified Claude program (#69, #175). Every reader has a
-//! separate volume that WordPerch creates and never reads. Sign-in and sign-out are Claude's own `claude auth login`
-//! and `claude auth logout`: WordPerch passes the reader's one-time code to that reader's own login process once, and
-//! never reads, stores or logs a credential. Reader-facing copy says "Claude".
-//!
-//! Claude runs only in the agent runtime's sandbox, from the image verified just before use, behind its egress
-//! proxy, with only this reader's volume. When the engine, the image or the proxy is missing, every request is
-//! refused with the reason (and recorded in the owner's ledger); nothing falls back to a host process.
-//!
-//! Nothing here has run against Anthropic. The stream-json frames, `auth status --json` and the sign-in's printed
-//! address follow recorded runs of Claude 2.1.337; a live sandboxed run must confirm them for a new build.
-
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
@@ -43,11 +31,9 @@ pub use stream::{
 pub const PROVIDER: &str = "claude";
 pub const BINARY: &str = "/opt/claude/claude";
 pub const LABEL: &str = "dev.wordperch.claude.sha256";
-/// WordPerch's launcher (`tools/dev/opencode/claudelaunch`), which keeps the reader's volume read-only (#175).
 pub const LAUNCH: &str = "/opt/claude/launch";
 pub const LAUNCH_LABEL: &str = "dev.wordperch.claude.launch.sha256";
 
-/// What went wrong with Claude.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClaudeProblem {
     Binary,
@@ -65,7 +51,6 @@ pub enum ClaudeProblem {
 }
 
 impl ClaudeProblem {
-    /// The category's stored name, which is also a failure's message.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Binary => "BINARY",
@@ -84,8 +69,6 @@ impl ClaudeProblem {
     }
 }
 
-/// A category, and a detail safe for an operator: an exit code, a timeout or Claude's own error line with long tokens
-/// removed. Never a code, a token, an address or anything the model wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClaudeFailure {
     pub problem: ClaudeProblem,
@@ -104,7 +87,6 @@ impl ClaudeFailure {
         }
     }
 
-    /// The failure's message: the category's name.
     pub const fn message(&self) -> &'static str {
         self.problem.name()
     }
@@ -118,7 +100,6 @@ impl std::fmt::Display for ClaudeFailure {
 
 impl std::error::Error for ClaudeFailure {}
 
-/// The models a Claude plan runs, by the alias Claude takes for each family (#241).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClaudeModel {
     Haiku,
@@ -162,7 +143,6 @@ impl ClaudeModel {
     }
 }
 
-/// Whose account Claude is signed in with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClaudeAccount {
     SignedOut,
@@ -170,18 +150,12 @@ pub enum ClaudeAccount {
     Other,
 }
 
-/// How long each step may take.
 #[derive(Debug, Clone, Copy)]
 pub struct Times {
-    /// `auth status`.
     pub status: Duration,
-    /// `auth logout`.
     pub sign_out: Duration,
-    /// Until Claude prints its sign-in address.
     pub address: Duration,
-    /// After the code is sent.
     pub submit: Duration,
-    /// One Explain.
     pub explain: Duration,
 }
 
@@ -197,7 +171,6 @@ impl Default for Times {
     }
 }
 
-/// What approval and consent screens show.
 pub fn declaration() -> Declaration {
     Declaration {
         id: PROVIDER,
@@ -231,7 +204,6 @@ fn failure(problem: &ClaudeFailure, otherwise: Problem) -> Failure {
 
 const REQUIREMENT: &str = "Failed requirement.";
 
-/// Each reader's own Claude plan.
 #[derive(Clone)]
 pub struct ClaudeProvider(Arc<Inner>);
 
@@ -256,7 +228,6 @@ impl ClaudeProvider {
         }))
     }
 
-    /// The model families a reader may pick, as (alias, label, about).
     pub fn models() -> Vec<(&'static str, &'static str, &'static str)> {
         ClaudeModel::ALL
             .into_iter()
@@ -266,7 +237,6 @@ impl ClaudeProvider {
 }
 
 impl Inner {
-    /// A refusal recorded in the owner's ledger under `kind`.
     fn refusing(&self, kind: &str, failure: ClaudeFailure) -> ClaudeFailure {
         let reason = failure.detail.as_deref().unwrap_or("Claude could not start");
         self.hosting.runs.refused(PROVIDER, kind, reason);
@@ -285,7 +255,6 @@ impl Inner {
             .map_err(|e| self.sandbox("status", &e))
     }
 
-    /// This reader's program in the image verified now, creating the volume if needed.
     async fn program(&self, reader: &str) -> Result<Program, ClaudeFailure> {
         let runtime = self.hosting.runtime().map_err(|e| self.sandbox("other", &e))?.clone();
         let facts = self
@@ -307,7 +276,6 @@ impl Inner {
         })
     }
 
-    /// This reader's program, or `None` when they have no volume and `create` is false.
     async fn session(&self, reader: &str, create: bool) -> Result<Option<Program>, Failure> {
         if !super::valid_reader(reader) {
             return Err(Failure::with(Problem::Failed, REQUIREMENT));
@@ -328,7 +296,6 @@ impl Inner {
     }
 
     async fn run(&self, request: TaskRequest) -> Result<TaskResult, Failure> {
-        // The family the reader picked in the chat (#241), else Haiku, as this route has always run.
         let model = match &request.model {
             Some(alias) => ClaudeModel::of(alias).ok_or(Failure::new(Problem::Unsupported))?,
             None => ClaudeModel::Haiku,
@@ -340,12 +307,10 @@ impl Inner {
             .session(&request.reader, false)
             .await?
             .ok_or(Failure::new(Problem::SignedOut))?;
-        // A reader's Stop drops this future: the run's container is killed with it.
         let cancelled = AtomicBool::new(false);
         let answer = session::explain(&program, &self.times, model, &request.passages[0], &cancelled)
             .await
             .map_err(|f| failure(&f, Problem::Failed))?;
-        // Claude reports neither tokens nor hosts here; the receipt says so rather than guessing.
         Ok(TaskResult {
             draft: Draft::Explanation {
                 meaning: answer.meaning,
@@ -364,7 +329,6 @@ fn status_of(account: ClaudeAccount) -> AccountStatus {
     }
 }
 
-/// A reader's sign-in in progress. Its address is Claude's own page; `Debug` shows nothing.
 struct Flow(ClaudeSignIn);
 
 impl SignIn for Flow {
@@ -384,7 +348,6 @@ impl SignIn for Flow {
         Ok(code)
     }
 
-    // The failure carries a redacted reason for the operator. It never holds the code.
     fn submit(&self, code: String) -> BoxFuture<'_, Result<AccountStatus, Failure>> {
         Box::pin(async move {
             let code = zeroize::Zeroizing::new(code);
@@ -438,8 +401,6 @@ impl AccountProvider for ClaudeProvider {
         })
     }
 
-    /// Claude's own sign-out in this reader's volume, then a status check. The volume is removed only when Claude
-    /// reports signed out.
     fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
         Box::pin(async move {
             let Some(program) = self.0.session(reader, false).await? else {

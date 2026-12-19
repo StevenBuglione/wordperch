@@ -1,5 +1,3 @@
-//! Wire types first used by the `notebook` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,

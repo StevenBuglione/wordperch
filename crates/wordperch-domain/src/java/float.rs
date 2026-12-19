@@ -1,11 +1,3 @@
-//! `Float.toString` and `Double.toString` exactly as JDK 17 writes them (`jdk.internal.math.FloatingDecimal`).
-//!
-//! WordPerch's JSON writes a `Float` or `Double` in this form, so the PDF and comic layouts and a page's
-//! words are only byte-identical when these digits are. JDK 17 does not always pick the shortest digits that read
-//! back (JDK-4511638, fixed in JDK 19): it stops on a symmetric half-unit test, can round a digit up to a trailing
-//! zero (`2.0E-3` is `0.0020`), and keeps two digits in the `E` form. This is a port of that algorithm, branch for
-//! branch, including the 32- and 64-bit fast paths whose wrapping arithmetic it relies on.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -46,7 +38,6 @@ const LONG_5_POW: [i64; 27] = {
     table
 };
 
-/// Java's `Float.toString` on JDK 17.
 pub fn float_to_string(value: f32) -> String {
     if value.is_nan() {
         return "NaN".into();
@@ -76,7 +67,6 @@ pub fn float_to_string(value: f32) -> String {
     format(negative, &dtoa(bin_exp, fract << (EXP_SHIFT - 23), significant))
 }
 
-/// Java's `Double.toString` on JDK 17.
 pub fn double_to_string(value: f64) -> String {
     if value.is_nan() {
         return "NaN".into();
@@ -106,7 +96,6 @@ pub fn double_to_string(value: f64) -> String {
     format(negative, &dtoa(bin_exp, fract, significant))
 }
 
-/// Decimal digits (ASCII) and the exponent: the value is `0.d₁d₂… × 10^exponent`.
 struct Decimal {
     digits: Vec<u8>,
     exponent: i32,
@@ -146,13 +135,11 @@ fn n5bits(p5: i32) -> i32 {
 
 fn estimate_dec_exp(fract_bits: i64, bin_exp: i32) -> i32 {
     let d2 = f64::from_bits((1023u64 << 52) | (fract_bits as u64 & ((1 << 52) - 1)));
-    // Java's literal, which is a different double from `LOG10_2`.
     #[allow(clippy::approx_constant, reason = "the JDK's own constant, digit for digit")]
     let d = (d2 - 1.5) * 0.289_529_654 + 0.176_091_259 + f64::from(bin_exp) * 0.301_029_995_663_981;
     d.floor() as i32
 }
 
-/// An integer value: its digits with trailing zeros dropped, after rounding off digits the binary value can't hold.
 fn develop_long_digits(mut lvalue: i64, insignificant: i32) -> Decimal {
     let mut exponent = 0;
     if insignificant != 0 {
@@ -186,7 +173,6 @@ fn develop_long_digits(mut lvalue: i64, insignificant: i32) -> Decimal {
     }
 }
 
-/// The scaled numbers of `dtoa`'s hard case: value `B/S × 10^dec_exp`, half a unit in the last place `M`.
 struct Scaled {
     fract: i64,
     n_fract_bits: i32,
@@ -199,8 +185,6 @@ struct Scaled {
     m5: i32,
 }
 
-/// The digit generation's outcome before rounding: digits, whether it stopped low and/or high, and how the
-/// remainder compares with half of the next digit's step.
 struct Generated {
     digits: Vec<u8>,
     dec_exp: i32,
@@ -274,7 +258,6 @@ fn dtoa(bin_exp: i32, fract_bits: i64, significant: i32) -> Decimal {
     round(generated)
 }
 
-/// Whether to keep generating after the first digit: the `E` form always gets at least two.
 fn plain_form(dec_exp: i32) -> bool {
     (-3..8).contains(&dec_exp)
 }
@@ -440,7 +423,6 @@ fn round(generated: Generated) -> Decimal {
     decimal
 }
 
-/// `BinaryToASCIIBuffer.getChars`: plain from 10⁻³ to below 10⁷, else `d.dddE±n`, always with a fraction digit.
 fn format(negative: bool, decimal: &Decimal) -> String {
     let Decimal { digits, exponent } = decimal;
     let digits = std::str::from_utf8(digits).unwrap_or("0");

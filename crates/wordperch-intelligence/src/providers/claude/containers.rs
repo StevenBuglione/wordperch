@@ -1,11 +1,3 @@
-//! Claude's containers on the agent runtime and their run ledger (#154, #175). Each run is a new `AGENT` container from
-//! the verified image with this reader's volume at `/profile`, on Claude's internal network, with the egress proxy as
-//! its only way out.
-//!
-//! Only Claude's own sign-in and sign-out write the reader's volume. Every other run mounts it read-only and runs
-//! Claude through the image's launcher on a copy that goes with the container; the launcher reports a refreshed
-//! sign-in on standard error behind a per-run marker, and only this server reads it and writes it back.
-
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
@@ -24,21 +16,15 @@ use super::stream::{CREDENTIALS_LIMIT, CredentialsReport};
 use super::{BINARY, ClaudeFailure, ClaudeModel, ClaudeProblem, LABEL, LAUNCH, LAUNCH_LABEL, PROVIDER};
 use crate::providers::codex::INSTRUCTIONS;
 
-/// Carries the launcher's report marker. Claude itself never sees it.
 pub const NONCE: &str = "WORDPERCH_RESULT_NONCE";
-/// `launch store` refused because the volume holds another sign-in than the run started from.
 const STORE_CONFLICT: i64 = 3;
-/// Where Claude runs, as it reports it.
 pub const WORKING_DIRECTORY: &str = "/work";
 
 #[allow(clippy::expect_used, reason = "fixed pattern")]
 static IMAGE_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new("^sha256:[0-9a-f]{64}$").expect("pattern"));
 
-/// Write-backs to one volume never overlap here; the launcher's lock covers the rest.
 static LOCKS: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = LazyLock::new(Mutex::default);
 
-/// Inside the container. Nothing is inherited: no API key, token, alternate endpoint, cloud provider or browser. The
-/// sandbox adds `HTTPS_PROXY`, pointing at the egress proxy.
 pub fn environment() -> BTreeMap<String, String> {
     [
         ("HOME", "/tmp"),
@@ -56,7 +42,6 @@ pub fn environment() -> BTreeMap<String, String> {
     .collect()
 }
 
-/// The answer schema, printed as compact JSON.
 pub fn schema() -> String {
     serde_json::json!({
         "type": "object",
@@ -74,7 +59,6 @@ fn owned(list: &[&str]) -> Vec<String> {
     list.iter().map(|s| (*s).to_owned()).collect()
 }
 
-/// Every customization source off: built-in tools, MCP, hooks, skills and commands, settings files, memory.
 pub fn explain_arguments(model: ClaudeModel) -> Vec<String> {
     let mut arguments = owned(&[
         "--print",
@@ -124,12 +108,10 @@ pub fn sign_out_arguments() -> Vec<String> {
     owned(&["auth", "logout"])
 }
 
-/// Only Claude's own sign-in and sign-out may write a reader's volume.
 pub fn writes(arguments: &[String]) -> bool {
     arguments == sign_in_arguments() || arguments == sign_out_arguments()
 }
 
-/// What a run of Claude's was for, from its own fixed arguments.
 pub fn kind(arguments: &[String]) -> &'static str {
     if arguments == status_arguments() {
         "status"
@@ -155,8 +137,6 @@ fn nonce() -> Result<String, ClaudeFailure> {
     Ok(crate::providers::hex(&bytes))
 }
 
-/// Claude's containers from one verified image. `prepare_image` holds `/bin/sh` for the volume's ownership step.
-/// `runs` hears what became of each refreshed sign-in (never the file).
 #[derive(Clone)]
 pub struct ClaudeContainers {
     runtime: AgentRuntime,
@@ -164,7 +144,6 @@ pub struct ClaudeContainers {
     prepare_image: String,
     proxy: ProxyFn,
     runs: Option<Arc<AgentRuns>>,
-    /// Tests only: the marker every run uses, so a scripted launcher can print its report.
     fixed: Option<String>,
 }
 
@@ -195,7 +174,6 @@ impl ClaudeContainers {
         })
     }
 
-    /// Tests only: every run's report marker is `nonce`, instead of a new random one.
     #[must_use]
     pub fn fixed_nonce(mut self, nonce: &str) -> Self {
         self.fixed = Some(nonce.to_owned());
@@ -221,7 +199,6 @@ impl ClaudeContainers {
         self.runtime.remove_volume(PROVIDER, reader).await.map_err(sandboxed)
     }
 
-    /// The exact container one run uses. Nothing here comes from a reader or the model.
     pub async fn sandbox_run(&self, volume: &str, arguments: &[String], nonce: &str) -> Result<Run, ClaudeFailure> {
         let network = self.runtime.internal_network(PROVIDER).await.map_err(sandboxed)?;
         let proxy = (self.proxy)(PROVIDER.to_owned()).await.map_err(sandboxed)?;
@@ -243,7 +220,6 @@ impl ClaudeContainers {
         Ok(run)
     }
 
-    /// Starts one run from an image that must hold the program verified as `sha256`.
     pub async fn start(&self, sha256: &str, volume: &str, arguments: &[String]) -> Result<ClaudeRun, ClaudeFailure> {
         let labels = self.runtime.labels(&self.image).await.map_err(sandboxed)?;
         if labels.get(LABEL).map(String::as_str) != Some(sha256) {
@@ -273,12 +249,10 @@ impl ClaudeContainers {
         Ok(ClaudeRun::new(process, Some(settled)))
     }
 
-    /// Takes the launcher's report out of standard error and, once the container has ended, writes it back.
     fn report(&self, process: &Arc<ContainerProcess>, volume: &str, nonce: &str) -> watch::Receiver<bool> {
         let (done, settled) = watch::channel(false);
         let marker = format!("wordperch-result {nonce} ").into_bytes();
         let (process, containers, volume) = (Arc::clone(process), self.clone(), volume.to_owned());
-        // Taken now, before anyone else can read it: the report never passes through.
         let stderr = process.stderr();
         tokio::spawn(async move {
             let report = match stderr {
@@ -286,7 +260,6 @@ impl ClaudeContainers {
                 None => None,
             };
             process.wait().await;
-            // Claude may have rotated the token before failing, so a failed run's report counts too.
             if let Some(report) = report {
                 containers.settle(&volume, &report).await;
             }
@@ -306,8 +279,6 @@ impl ClaudeContainers {
         }
     }
 
-    /// Replaces the sign-in in `volume` with the report's, only if the volume still holds the file the run started
-    /// from: `launch store <from>` exits 3 when it doesn't (#175).
     async fn write_back(&self, volume: &str, report: &CredentialsReport) -> CredentialsOutcome {
         if report.problem().is_some() {
             return CredentialsOutcome::Rejected;
@@ -345,14 +316,12 @@ impl ClaudeContainers {
     }
 }
 
-/// Reads both outputs to their end, so the program never blocks on them.
 pub(crate) fn drain(process: &ContainerProcess) {
     for stream in [process.stdout(), process.stderr()].into_iter().flatten() {
         tokio::spawn(super::super::lines::all(stream, 0));
     }
 }
 
-/// Standard error read to its end; the report behind `marker`, if the launcher printed one.
 async fn reported(mut stderr: tokio::io::DuplexStream, marker: &[u8]) -> Option<CredentialsReport> {
     let mut report = None;
     let mut line = zeroize::Zeroizing::new(Vec::new());
@@ -383,10 +352,8 @@ async fn reported(mut stderr: tokio::io::DuplexStream, marker: &[u8]) -> Option<
     report
 }
 
-/// One started Claude program. Dropped or closed while it runs, its container is killed.
 pub struct ClaudeRun {
     process: Arc<ContainerProcess>,
-    /// For a read-only run: set once its refreshed sign-in has been settled.
     settled: Option<watch::Receiver<bool>>,
 }
 
@@ -405,7 +372,6 @@ impl ClaudeRun {
         &self.process
     }
 
-    /// The exit code once the container has ended and any refreshed sign-in was written back.
     pub async fn wait(&self) -> i64 {
         let code = self.process.wait().await;
         if let Some(settled) = &self.settled {
@@ -434,8 +400,6 @@ impl Drop for ClaudeRun {
     }
 }
 
-/// The program a verified image holds, by the version and digest recorded when it was built, with one reader's volume.
-/// Each start is recorded in the owner's ledger.
 #[derive(Clone)]
 pub struct Program {
     pub containers: ClaudeContainers,

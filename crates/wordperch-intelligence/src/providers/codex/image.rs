@@ -1,7 +1,3 @@
-//! Codex's image and its qualification (#170): the unmodified static program from `OpenAI`'s release archive the owner
-//! placed at `WORDPERCH_CODEX_ARCHIVE`, the answer schema, a trust store and a user entry; and the check a new image
-//! must pass before it goes live.
-
 use std::io::Read as _;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -19,11 +15,8 @@ use wordperch_agents::updates::HarnessPlan;
 use super::containers::{self, CodexContainers};
 use super::{BINARY, LABEL, SCHEMA, VERSION};
 
-/// The most the program may unpack to. The 0.177.4 build is far smaller.
 const MAX_BINARY: usize = 512 << 20;
 
-/// The program inside `OpenAI`'s release archive: a gzip'd tar whose one regular file is the static Codex build. The
-/// archive has already matched the recipe's SHA-256. Anything else in it, a link or a second file, refuses.
 pub fn unpack(archive: &[u8]) -> Result<Vec<u8>, String> {
     let mut tar = Vec::new();
     flate2::read::GzDecoder::new(archive)
@@ -47,7 +40,6 @@ fn entry(path: &str, bytes: Option<Vec<u8>>, mode: u32) -> Result<TarEntry, Stri
     TarEntry::new(path, bytes, mode).map_err(|e| e.0)
 }
 
-/// The image's files around `binary`, with the trust store read from `trust_store`.
 pub fn layout(trust_store: &std::path::Path, binary: Vec<u8>) -> Result<ImageLayout, String> {
     let digest = crate::providers::hex(&sha2::Sha256::digest(&binary));
     let trust = std::fs::read(trust_store).map_err(|e| e.to_string())?;
@@ -80,7 +72,6 @@ pub fn layout(trust_store: &std::path::Path, binary: Vec<u8>) -> Result<ImageLay
     Ok(layout)
 }
 
-/// For the recipe images, from the release archive as the recipe names it.
 pub fn archive_layout(trust_store: PathBuf) -> LayoutFn {
     Arc::new(move |archive: &[u8]| layout(&trust_store, unpack(archive)?))
 }
@@ -89,9 +80,6 @@ fn setting(env: &Env, name: &str) -> Option<String> {
     env(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
 }
 
-/// Codex's plan: it waits until the owner places `OpenAI`'s archive on the server; then the program goes into the image
-/// unmodified, with the trust store at `WORDPERCH_CODEX_TRUST_STORE` (by default the system's). `None` only if the
-/// recipe could not name an image, which a pinned recipe never does.
 pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<HarnessPlan> {
     let recipe = wordperch_agents::recipes::codex().recipe?.image_recipe().ok()?;
     let Some(archive) = setting(env, "WORDPERCH_CODEX_ARCHIVE") else {
@@ -112,8 +100,6 @@ pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<Harn
     })
 }
 
-/// Codex's check before a new image goes live (#170): in an empty scratch volume, behind its proxy, the image must
-/// report the recipe's version. It needs no account, so it never touches a reader's sign-in.
 pub fn qualification(runtime: AgentRuntime, prepare: ImageFn, proxy: ProxyFn) -> SmokeFn {
     Arc::new(move |image: String| {
         let (runtime, prepare, proxy) = (runtime.clone(), Arc::clone(&prepare), Arc::clone(&proxy));

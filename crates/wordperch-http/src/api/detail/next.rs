@@ -1,7 +1,3 @@
-//! The issue after a book, for "Next issue" at the end of a comic (#125, #136): the next in the library's own series
-//! order, or, when the library keeps the book on its own, the next by the series and number its ComicInfo.xml gives.
-//! The whole issues missing between the two are named, unless the reader hides missing volumes.
-
 use std::sync::{Arc, LazyLock};
 
 use regex::Regex;
@@ -20,7 +16,6 @@ use super::super::catalog::{Reader, with_upstream};
 use super::super::prepare;
 use super::page::facts;
 
-/// `NextIssue`.
 #[derive(Debug, Serialize)]
 pub(super) struct NextIssue {
     book: Option<ShelfBook>,
@@ -32,7 +27,6 @@ const NONE: NextIssue = NextIssue {
     skipped: Vec::new(),
 };
 
-/// `SeriesVolumes.skipped`: the whole volumes between book `from` and book `to` the reader doesn't have.
 fn skipped(from: Option<f64>, to: Option<f64>, missing: &[i64]) -> Vec<i64> {
     let (Some(from), Some(to)) = (from, to) else {
         return Vec::new();
@@ -53,7 +47,6 @@ fn skipped(from: Option<f64>, to: Option<f64>, missing: &[i64]) -> Vec<i64> {
     between
 }
 
-/// `inSeriesOrder`: the indexes of `numbers` by number, then those without one, each in the order given.
 fn series_order(numbers: &[Option<f64>]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..numbers.len()).collect();
     order.sort_by(|a, b| match (numbers[*a], numbers[*b]) {
@@ -65,7 +58,6 @@ fn series_order(numbers: &[Option<f64>]) -> Vec<usize> {
     order
 }
 
-/// A decimal number as an issue is written with it; `None` for anything else.
 fn decimal(text: &str) -> Option<f64> {
     static DECIMAL: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?[fFdD]?$").unwrap_or_else(|_| unreachable!())
@@ -76,14 +68,11 @@ fn decimal(text: &str) -> Option<f64> {
     text.trim_end_matches(['f', 'F', 'd', 'D']).parse().ok()
 }
 
-/// `issueNumber`: an issue number as `ComicInfo.xml` writes it, "2", "002", "2.5" or "#2"; `None` for "Annual".
 fn issue_number(text: Option<&str>) -> Option<f64> {
     let text = utf16::trim(text?);
     decimal(utf16::trim(text.strip_prefix('#').unwrap_or(text))).filter(|n| n.is_finite())
 }
 
-/// `comicIssueNumber`: where `book` falls in `series` when its library doesn't say: its number, if its series or
-/// title is that series. "Series 2", "Series #2" and "Series 002 (2020)" are issue 2.
 fn comic_issue_number(book: &Book, series: &str) -> Option<f64> {
     static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)^[ \t\n\x0B\x0C\r]*(?:#|no\.?|vol\.?|issue)?[ \t\n\x0B\x0C\r]*([0-9]+(?:\.[0-9]+)?)")
@@ -110,7 +99,6 @@ fn comic_issue_number(book: &Book, series: &str) -> Option<f64> {
     NUMBER.captures(&text)?.get(1)?.as_str().parse().ok()
 }
 
-/// `nextIssue`.
 pub(super) async fn next_issue(api: &Arc<Api>, reader: &Reader, id: &str) -> Result<NextIssue, Stop> {
     with_book(api, reader, id).await?;
     let facts = facts(api, reader, id).await?;
@@ -136,7 +124,6 @@ pub(super) async fn next_issue(api: &Arc<Api>, reader: &Reader, id: &str) -> Res
     let Some(next) = order.get(at + 1).copied() else {
         return Ok(NONE);
     };
-    // Missing issues between this one and the next are skipped, and the end of the issue says so (#136).
     let skipped = if hide {
         Vec::new()
     } else {
@@ -148,7 +135,6 @@ pub(super) async fn next_issue(api: &Arc<Api>, reader: &Reader, id: &str) -> Res
     })
 }
 
-/// The next issue by `ComicInfo.xml`, from the copy WordPerch prepared: Kavita had no series with this book in it.
 async fn comic(api: &Arc<Api>, reader: &Reader, id: &str, hide: bool) -> Result<NextIssue, Stop> {
     let (r, b) = (reader.clone(), id.to_owned());
     let digest: Option<String> = api

@@ -1,8 +1,3 @@
-//! Two servers' databases, compared table by table after the same scenarios.
-//!
-//! Both started from one consistent snapshot, so any difference in their final rows is a difference in what they
-//! wrote. Rows are compared as multisets after the normalisation in [`crate::compare`].
-
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -13,13 +8,10 @@ use serde_json::{Map, Value};
 use crate::client::fnv;
 use crate::compare::{Difference, Ids, clip, normalize};
 
-/// Tables that record how the server ran, not what it stored.
 const RUNTIME: &[&str] = &["flyway_schema_history", "sqlite_sequence"];
 
-/// Every table's rows as JSON objects, with the column names as keys.
 pub type Dump = BTreeMap<String, Vec<Map<String, Value>>>;
 
-/// Every identifier in a dump.
 pub fn identifiers<S: std::hash::BuildHasher>(dump: &Dump, out: &mut std::collections::HashSet<String, S>) {
     for row in dump.values().flatten() {
         row.values().for_each(|v| crate::compare::identifiers(v, out));
@@ -51,8 +43,6 @@ pub fn dump(path: &Path) -> anyhow::Result<BTreeMap<String, Vec<Map<String, Valu
     Ok(tables)
 }
 
-/// FTS5 keeps its index in shadow tables whose bytes depend on insertion history; the virtual table itself is
-/// compared through its content instead.
 fn is_fts_shadow(db: &Connection, table: &str) -> rusqlite::Result<bool> {
     let suffixes = ["_data", "_idx", "_docsize", "_config", "_content"];
     for suffix in suffixes {
@@ -77,7 +67,6 @@ fn value(cell: ValueRef<'_>) -> Value {
         ValueRef::Real(f) => Value::from(f),
         ValueRef::Text(t) => {
             let text = String::from_utf8_lossy(t);
-            // JSON stored as text is compared as JSON, so key order and ids inside it normalise too.
             match serde_json::from_str::<Value>(&text) {
                 Ok(json @ (Value::Object(_) | Value::Array(_))) => json,
                 _ => Value::String(text.into_owned()),
@@ -87,7 +76,6 @@ fn value(cell: ValueRef<'_>) -> Value {
     }
 }
 
-/// Differences between two dumps, at most `limit` rows reported per table.
 pub fn compare(first: &Dump, second: &Dump, ids_a: &mut Ids, ids_b: &mut Ids, limit: usize) -> Vec<Difference> {
     let mut found = Vec::new();
     for table in first

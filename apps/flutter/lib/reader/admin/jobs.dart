@@ -1,6 +1,8 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import 'common.dart';
 
 bool _open(Json row) => !['done', 'failed', 'cancelled'].contains(row['state']);

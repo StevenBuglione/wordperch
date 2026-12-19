@@ -1,5 +1,3 @@
-//! The `metadata` routes.
-
 use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
 use crate::types as t;
 

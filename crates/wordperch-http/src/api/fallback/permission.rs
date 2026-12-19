@@ -1,6 +1,3 @@
-//! The permission a request needs beyond being signed in, by method and path below the
-//! base path. Its routes check these themselves (`edition::permitted`); a path no route takes is checked here.
-
 use std::sync::LazyLock;
 
 use axum::http::Method;
@@ -27,14 +24,12 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| {
     Patterns {
         enrichments: anchored("/api/v2/editions/[^/]+/enrichments(/.*)?"),
         book_intelligence: anchored("/api/v2/me/books/[^/]+/intelligence"),
-        // The voice bookmarks and the study prompt are retired and need nothing here.
         book_ai: anchored("/api/v2/(display/)?books/[^/]+/(ask|study|read-to-place|xray/person)"),
         study_ai: anchored("/api/v2/editions/[^/]+/(study-notes|study-jobs)(/.*)?"),
         publication_export: anchored("/api/v2/editions/[^/]+/publication/export"),
     }
 });
 
-/// What `method path` needs, read from the reader's permissions; `None` when only signing in is.
 pub(super) fn required(method: &Method, path: &str) -> Option<Allows> {
     if !path.starts_with("/api/v2/") {
         return None;
@@ -74,7 +69,6 @@ mod tests {
 
     use super::required;
 
-    /// The permission each path needs, named by the one flag a reader without it lacks.
     fn needs(method: &Method, path: &str) -> Option<&'static str> {
         let allows = required(method, path)?;
         let all = ReaderPermissions::default();

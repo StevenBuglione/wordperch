@@ -1,5 +1,7 @@
 import '../ask/conversations.dart';
+
 import 'package:flutter/foundation.dart';
+
 import '../../books.dart';
 import '../reader/reading_controller.dart';
 import '../library/home.dart';
@@ -19,8 +21,6 @@ enum LinkState { disconnected, linked, removalPending }
 
 enum ReaderRole { administrator, reader }
 
-/// Sample identities own independent reading lists, draft buffers and options.
-/// These are preview states only. No secrets or connection tokens belong here.
 class Profile extends ChangeNotifier {
   Profile(this.name, this.role);
   final String name;

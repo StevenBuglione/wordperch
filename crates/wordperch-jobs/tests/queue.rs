@@ -1,6 +1,3 @@
-//! The queue on the real schema: the owner's list and its actions, reordering,
-//! pausing, cancelling a run in progress, failures and their advice, a reader's list, the estimate, the queue's
-//! window and pruning; and the backup job.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -49,12 +46,10 @@ fn store() -> (tempfile::TempDir, Store) {
     (dir, Store::open(&path).unwrap())
 }
 
-/// A write on the store, whose statements fail the test.
 fn w<T>(store: &Store, f: impl FnOnce(&Transaction<'_>) -> rusqlite::Result<T>) -> T {
     store.write(|tx| f(tx).map_err(StoreError::from)).unwrap()
 }
 
-/// A read on the store, whose statements fail the test.
 fn r<T>(store: &Store, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> T {
     store.read(|db| f(db).map_err(StoreError::from)).unwrap()
 }
@@ -111,7 +106,6 @@ fn pausing_and_cancelling_a_run_stops_it_at_its_next_report() {
     submit(&store, "a", "pdf_pages", "a", None, 100);
     let run = claim(&store, "pdf_pages", "token", 200);
     assert_eq!(job(&store, "a", ALL, 1_000).actions, ["pause", "cancel"]);
-    // The queue has no `pdf_pages` kind until the server serves a library: nothing to pause then.
     assert_eq!(job(&store, "a", NO_LIBRARY, 1_000).actions, ["cancel"]);
     assert_eq!(act(&store, "a", Action::Pause, NO_LIBRARY), Controlled::Unavailable);
     assert_eq!(act(&store, "a", Action::Pause, ALL), Controlled::Done { stop: true });
@@ -170,7 +164,6 @@ fn a_failure_says_what_to_do_and_a_resume_starts_its_attempts_again() {
         assert!(failed.advice.as_deref().unwrap().starts_with(advice), "{failed:?}");
         assert_eq!(failed.actions, ["resume", "cancel"]);
     }
-    // Without a library the queue has no catalogue kind, so the advice is the shared one.
     let shared = job(&store, "catalog_sync-upstream_key_rejected", NO_LIBRARY, 1_000);
     assert_eq!(shared.advice.as_deref(), Some(kinds::advice("upstream_key_rejected")));
     assert_eq!(
@@ -185,7 +178,6 @@ fn a_failure_says_what_to_do_and_a_resume_starts_its_attempts_again() {
         )
     });
     assert_eq!(attempts, 0);
-    // A newer job on the same work already waits: the failed one can't be resumed beside it.
     submit(&store, "failed-sync", "catalog_sync", "c1/ann", None, 400);
     let run = claim(&store, "catalog_sync", "t", 401);
     w(&store, |tx| {
@@ -226,7 +218,6 @@ fn an_estimate_comes_from_the_current_runs_pace() {
     assert_eq!(job(&store, "a", ALL, 1_000).eta_seconds, None);
     w(&store, |tx| wordperch_jobs::report(tx, &run, 2, Some(10), None));
     assert_eq!(job(&store, "a", ALL, 1_001).eta_seconds, None, "under two seconds");
-    // Two steps in 20 seconds; eight left.
     assert_eq!(job(&store, "a", ALL, 1_020).eta_seconds, Some(80));
 }
 
@@ -279,7 +270,6 @@ fn a_backup_job_writes_a_verified_snapshot_and_a_superseded_one_leaves_nothing()
     let stopped = backup::run(&store, &backups, &assets, &mut |_, _| false);
     assert_eq!(stopped, Err(backup::Ended::Superseded));
     assert_eq!(fs::read_dir(&backups).unwrap().count(), 1);
-    // An original the editions name but the server no longer has fails the check.
     w(&store, |tx| {
         tx.execute_batch(
                 "INSERT INTO library_series(id) VALUES('series');
@@ -304,8 +294,6 @@ fn a_backup_folder_is_named_for_when_it_started() {
     );
 }
 
-/// `aRestartResumesWhatADeadProcessLeftRunningUntilItKeepsDying`: at start every kind's run a dead process left goes
-/// back in the queue with its checkpoint, a kind no runner here knows included, and one that keeps dying fails.
 #[test]
 fn a_restart_resumes_what_a_dead_process_left_running_until_it_keeps_dying() {
     let (_dir, store) = store();

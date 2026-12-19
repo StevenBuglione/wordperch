@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../data/location.dart';
 export '../data/location.dart';
 
-/// Observe the existing imperative reader stack. Overlays and local editing
-/// states have no address. Browser Back closes those before leaving the page.
 class ReaderNavigation extends NavigatorObserver {
   ReaderNavigation(this.browser) {
     browser?.listen(_pop);
@@ -20,9 +19,10 @@ class ReaderNavigation extends NavigatorObserver {
     browser?.listen(null);
   }
 
-  static ReaderNavigation? of(BuildContext context) => Navigator.of(
-    context,
-  ).widget.observers.whereType<ReaderNavigation>().firstOrNull;
+  static ReaderNavigation? of(BuildContext context) =>
+      Navigator.of(context).widget.observers
+          .whereType<ReaderNavigation>()
+          .firstOrNull;
 
   List<ReaderLocation> get _addresses => [
     if (_root.key != 'home' &&
@@ -89,9 +89,6 @@ class ReaderNavigation extends NavigatorObserver {
     web.replace(_depth, addresses.last);
   }
 
-  // PopScope can finish asynchronously after saving a checkpoint or
-  // resolving a conflict. Wait for that decision before unwinding another
-  // route. A veto or an editor which only dismissed a panel stops the walk.
   Future<void>? _pendingClose;
   void deferClose(Future<void> operation) {
     if (_handling) _pendingClose = operation;
@@ -131,10 +128,7 @@ class ReaderNavigation extends NavigatorObserver {
           browser?.replace(target, _addresses[target - 1]);
         }
       } else {
-        // Forward, a link in another page or an address typed in this tab.
         if (requested.hash != _addresses.last.hash) {
-          // A root link changes the workspace underneath routes without
-          // addresses too. Let each route handle unsaved edits or veto Back.
           if (const {
                 'home',
                 'library',

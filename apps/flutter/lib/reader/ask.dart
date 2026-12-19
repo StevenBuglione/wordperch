@@ -5,11 +5,15 @@ import 'i18n/language.dart';
 import '../domain/reading_question.dart';
 import 'chat/message.dart';
 import 'intelligence/accounts.dart';
+
 import 'package:flutter/services.dart';
+
 import '../data/free_models.dart';
 import 'chat/terms.dart';
 import 'chat/model_menu.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/catalog.dart';
 import '../data/conversations.dart';
 import 'chat/transcript.dart';
@@ -36,8 +40,6 @@ class AskPage extends StatefulWidget {
   final LibrarySession session;
   final bool header;
 
-  /// Only an explicit, in-app question action can send on entry. Browser
-  /// links and restored routes always leave the question as a draft.
   final bool askNow;
   final ReadingQuestion? origin;
   final Widget Function(String title)? paneHeader;

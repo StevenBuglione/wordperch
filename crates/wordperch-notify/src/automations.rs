@@ -1,6 +1,3 @@
-//! Readers' automations, as stored: what a reader set up, the events waiting for each automation, and what came of
-//! each delivery.
-
 use std::path::PathBuf;
 
 use rusqlite::{Connection, OptionalExtension as _, params, params_from_iter};
@@ -12,10 +9,8 @@ use wordperch_domain::utf16;
 pub const MARKDOWN: &str = "markdown";
 pub const WEBHOOK: &str = "webhook";
 pub const READWISE: &str = "readwise";
-/// A plugin's hook, delivered by the server's own plugin host (M9, [`crate::hooks`]).
 pub const HOOK: &str = "hook";
 
-/// Every event a reader can automate, in the order Settings lists them.
 pub const KINDS: [&str; 6] = [
     "book.finished",
     "chapter.completed",
@@ -24,15 +19,10 @@ pub const KINDS: [&str; 6] = [
     "quiz.completed",
     "book.added",
 ];
-/// The events that are the reader's text, and the only ones Readwise takes (`Automations.TEXT_EVENTS`).
 pub const TEXT_EVENTS: [&str; 2] = ["highlight.created", "note.created"];
-/// The most automations one reader keeps.
 const MAX_PER_READER: i64 = 20;
-/// Tries before a delivery is given up (`AutomationService.MAX_ATTEMPTS`).
 pub const MAX_ATTEMPTS: i64 = 10;
 
-/// What the owner decides about automations (`AutomationOptions`): the Markdown export root, whether webhooks may
-/// reach the home network, and Readwise's address (changed only by tests).
 #[derive(Debug, Clone)]
 pub struct Options {
     pub export_root: Option<PathBuf>,
@@ -41,7 +31,6 @@ pub struct Options {
 }
 
 impl Options {
-    /// From the `WORDPERCH_AUTOMATION_*` settings.
     pub fn read(var: &impl Fn(&str) -> Option<String>) -> Self {
         let set = |name: &str| var(name).filter(|v| !utf16::is_blank(v));
         Self {
@@ -53,7 +42,6 @@ impl Options {
     }
 }
 
-/// `Path.of(dir).toAbsolutePath().normalize()`.
 fn absolute(dir: &str) -> PathBuf {
     use std::path::Component;
     let path = std::path::absolute(dir).unwrap_or_else(|_| PathBuf::from(dir));
@@ -70,7 +58,6 @@ fn absolute(dir: &str) -> PathBuf {
     out
 }
 
-/// `AutomationView`, as Settings shows it. Secrets never appear here.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct View {
@@ -88,7 +75,6 @@ pub struct View {
     pub waiting: i64,
 }
 
-/// `AutomationResult`: the last delivery's result.
 #[derive(Debug, Clone, Serialize)]
 pub struct Last {
     pub state: String,
@@ -96,7 +82,6 @@ pub struct Last {
     pub detail: Option<String>,
 }
 
-/// `AutomationInput`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Input {
@@ -115,7 +100,6 @@ pub struct Input {
     pub hook: Option<String>,
 }
 
-/// `AutomationChange`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Change {
@@ -127,14 +111,12 @@ pub struct Change {
     pub events: Option<Vec<String>>,
 }
 
-/// `AutomationCreated`: a webhook's secret is shown this once.
 #[derive(Debug, Clone, Serialize)]
 pub struct Created {
     pub automation: View,
     pub secret: Option<String>,
 }
 
-/// `AutomationDeliveryView`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Delivery {
@@ -154,15 +136,12 @@ pub struct Deliveries {
     pub deliveries: Vec<Delivery>,
 }
 
-/// `AutomationTestResult`.
 #[derive(Debug, Clone, Serialize)]
 pub struct TestResult {
     pub state: String,
     pub detail: Option<String>,
 }
 
-/// `AutomationTarget`: something a reader can automate on this server, whether it is available here and why not.
-/// Every field is written, defaults and nulls included.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Target {
     pub target: String,
@@ -174,21 +153,18 @@ pub struct Target {
     pub hook: Option<String>,
 }
 
-/// `AutomationList`: a reader's automations and what they can add.
 #[derive(Debug, Clone, Serialize)]
 pub struct List {
     pub automations: Vec<View>,
     pub targets: Vec<Target>,
 }
 
-/// `AutomationRecord`: an automation as delivery reads it.
 #[derive(Debug, Clone)]
 pub struct Record {
     pub id: String,
     pub principal: String,
     pub target: String,
     pub label: String,
-    /// In the order stored, which is `KINDS` order.
     pub events: Vec<String>,
     pub config: Map<String, Value>,
     pub paused: bool,
@@ -200,7 +176,6 @@ impl Record {
     }
 }
 
-/// What came of one delivery (`Outcome`). Its detail is shown to the reader, so it never carries their text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     Delivered(Option<String>),
@@ -217,7 +192,6 @@ impl Outcome {
         }
     }
 
-    /// The state a reader sees.
     pub fn state(&self) -> &'static str {
         match self {
             Self::Delivered(_) => "delivered",
@@ -228,7 +202,6 @@ impl Outcome {
     }
 }
 
-/// A JSON primitive's content: a string's text, or a number's or a boolean's literal.
 pub fn primitive(value: &Value) -> Option<String> {
     match value {
         Value::String(s) => Some(s.clone()),
@@ -265,7 +238,6 @@ fn kind_order(kind: &str) -> i64 {
         .map_or(-1, |i| i64::try_from(i).unwrap_or(i64::MAX))
 }
 
-/// The automation `id`, whoever it belongs to.
 pub fn record(db: &Connection, id: &str) -> Result<Option<Record>> {
     let row = db
         .query_row(
@@ -298,14 +270,12 @@ pub fn record(db: &Connection, id: &str) -> Result<Option<Record>> {
     }))
 }
 
-/// The automation `id` of `principal`: another reader's automation is as missing as one that never existed.
 pub fn own(db: &Connection, principal: &str, id: &str) -> Result<Record> {
     record(db, id)?
         .filter(|r| r.principal == principal)
         .ok_or(Error::Failure("automation_not_found"))
 }
 
-/// Every automation of `principal`, as Settings lists them.
 pub fn list(db: &Connection, principal: &str) -> Result<Vec<View>> {
     let mut statement = db.prepare(
         "SELECT a.id, a.target, a.label, a.events, a.config, a.paused, a.created_at, a.last_state, a.last_at, a.last_detail,
@@ -347,7 +317,6 @@ pub fn list(db: &Connection, principal: &str) -> Result<Vec<View>> {
     Ok(out)
 }
 
-/// One automation of `principal`, as Settings shows it.
 pub fn view(db: &Connection, principal: &str, id: &str) -> Result<View> {
     list(db, principal)?
         .into_iter()
@@ -355,9 +324,6 @@ pub fn view(db: &Connection, principal: &str, id: &str) -> Result<View> {
         .ok_or(Error::Failure("automation_not_found"))
 }
 
-/// The events each target built into the server takes. The targets are offered before plugin hooks: Markdown when
-/// the owner set an export folder, the others once the key store is ready (always, here: the server answers only
-/// then).
 pub fn built_in_events(target: &str) -> Option<&'static [&'static str]> {
     match target {
         MARKDOWN | WEBHOOK => Some(&KINDS),
@@ -366,8 +332,6 @@ pub fn built_in_events(target: &str) -> Option<&'static [&'static str]> {
     }
 }
 
-/// The targets built into the server, listed before plugin hooks: Markdown when the owner set an export folder, the
-/// others once the installation key is ready (`vault_ready`).
 pub fn built_in_targets(options: &Options, vault_ready: bool) -> Vec<Target> {
     let target = |target: &str, label: &str, events: &[&str], available: bool, reason: Option<&str>| Target {
         target: target.to_owned(),
@@ -393,7 +357,6 @@ pub fn built_in_targets(options: &Options, vault_ready: bool) -> Vec<Target> {
     ]
 }
 
-/// The hook target among `hooks` (the reader's offered hooks) that names `plugin` and `hook`.
 fn offered_hook<'a>(hooks: &'a [Target], plugin: Option<&str>, hook: Option<&str>) -> Option<&'a Target> {
     hooks
         .iter()
@@ -424,7 +387,6 @@ fn chosen(requested: &[String], allowed: &[&str]) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// A Markdown folder inside the reader's own (never `..`).
 fn folder(input: Option<&str>) -> Result<String> {
     let refused = Error::Failure("invalid_automation");
     let folder = utf16::trim(input.ok_or(Error::Failure("invalid_automation"))?);
@@ -437,8 +399,6 @@ fn folder(input: Option<&str>) -> Result<String> {
     Ok(folder.to_owned())
 }
 
-/// A webhook's address: an absolute https address (http only when the owner allows the home network), with no
-/// credentials or fragment. The address as stored: trimmed, otherwise as written.
 pub fn webhook_form(url: &str, allow_private: bool) -> Result<wordperch_accounts::identity::ServerUri<'_>> {
     let refused = Error::Failure("invalid_automation");
     let trimmed = utf16::trim(url);
@@ -452,9 +412,6 @@ pub fn webhook_form(url: &str, allow_private: bool) -> Result<wordperch_accounts
     Ok(uri)
 }
 
-/// Checks `input` against what the server offers and writes the automation. `hooks` are the
-/// hook targets offered to the reader ([`crate::hooks::targets`]). The caller seals a Readwise token or a webhook's
-/// new secret in the same transaction.
 pub fn create(
     db: &Connection,
     principal: &str,
@@ -489,7 +446,6 @@ pub fn create(
     let mut settings = Map::new();
     match input.target.as_str() {
         HOOK => {
-            // The offer's own names, plugin first, then hook.
             let offer = offer.ok_or(Error::Failure("invalid_automation"))?;
             settings.insert("plugin".into(), Value::String(offer.plugin.clone().unwrap_or_default()));
             settings.insert("hook".into(), Value::String(offer.hook.clone().unwrap_or_default()));
@@ -525,12 +481,10 @@ pub fn create(
     own(db, principal, &id)
 }
 
-/// The associated data a secret is sealed with.
 fn context(record: &Record) -> String {
     format!("wordperch.automation-secret/v1/{}/{}", record.principal, record.id)
 }
 
-/// Keeps a webhook's signing secret or a Readwise token sealed with the installation key.
 pub fn seal(db: &Connection, aead: &wordperch_crypto::tink::Aead, record: &Record, secret: &str) -> Result<()> {
     let sealed = aead
         .encrypt(secret.as_bytes(), context(record).as_bytes())
@@ -539,7 +493,6 @@ pub fn seal(db: &Connection, aead: &wordperch_crypto::tink::Aead, record: &Recor
     Ok(())
 }
 
-/// A webhook's secret or a Readwise token, for sending only; `None` when it can't be read.
 pub fn secret(db: &Connection, aead: &wordperch_crypto::tink::Aead, record: &Record) -> Result<Option<String>> {
     let sealed: Option<Vec<u8>> = db
         .query_row("SELECT secret FROM automation WHERE id=?", [&record.id], |r| r.get(0))
@@ -550,7 +503,6 @@ pub fn secret(db: &Connection, aead: &wordperch_crypto::tink::Aead, record: &Rec
         .map(|plain| String::from_utf8_lossy(&plain).into_owned()))
 }
 
-/// A Readwise token as it is kept: trimmed, at most 400 characters, no control characters.
 pub fn readwise_token(token: Option<&str>) -> Result<String> {
     let token = utf16::trim(token.unwrap_or_default());
     if utf16::utf16_len(token) > 400 || token.chars().any(utf16::is_iso_control) {
@@ -559,8 +511,6 @@ pub fn readwise_token(token: Option<&str>) -> Result<String> {
     Ok(token.to_owned())
 }
 
-/// Applies `change` to `record`. A hook's events are checked against what its hook takes now when it is offered
-/// (`hooks`), else against those the automation already has.
 pub fn change(db: &Connection, record: &Record, change: &Change, hooks: &[Target], now: i64) -> Result<()> {
     let name = change
         .label
@@ -592,7 +542,6 @@ pub fn change(db: &Connection, record: &Record, change: &Change, hooks: &[Target
             record.id
         ],
     )?;
-    // Events this automation no longer takes are not sent.
     if change.events.is_some() {
         let marks = vec!["?"; kinds.len()].join(", ");
         let sql = format!(
@@ -609,7 +558,6 @@ pub fn change(db: &Connection, record: &Record, change: &Change, hooks: &[Target
     Ok(())
 }
 
-/// Deletes the automation and everything it still had to send.
 pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
     own(db, principal, id)?;
     db.execute("DELETE FROM automation_delivery WHERE automation_id=?", [id])?;
@@ -617,7 +565,6 @@ pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
     drop_delivered_events(db)
 }
 
-/// Puts failed deliveries back in the queue, in their order, to try now.
 pub fn retry(db: &Connection, principal: &str, id: &str, now: i64) -> Result<()> {
     own(db, principal, id)?;
     db.execute(
@@ -627,7 +574,6 @@ pub fn retry(db: &Connection, principal: &str, id: &str, now: i64) -> Result<()>
     Ok(())
 }
 
-/// The automation's latest 50 deliveries, newest first.
 pub fn deliveries(db: &Connection, principal: &str, id: &str) -> Result<Vec<Delivery>> {
     own(db, principal, id)?;
     let mut statement = db.prepare(
@@ -656,7 +602,6 @@ pub fn deliveries(db: &Connection, principal: &str, id: &str) -> Result<Vec<Deli
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// Deletes the events no delivery still holds.
 pub fn drop_delivered_events(db: &Connection) -> Result<()> {
     db.execute(
         "DELETE FROM automation_event WHERE NOT EXISTS (SELECT 1 FROM automation_delivery d WHERE d.event_id=automation_event.id)",
@@ -665,7 +610,6 @@ pub fn drop_delivered_events(db: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Prunes deliveries: the newest 100 finished deliveries of each automation are kept.
 pub fn prune(db: &Connection) -> Result<()> {
     db.execute(
         "DELETE FROM automation_delivery WHERE state<>'pending' AND seq NOT IN (
@@ -676,7 +620,6 @@ pub fn prune(db: &Connection) -> Result<()> {
     drop_delivered_events(db)
 }
 
-/// A delivery that is due.
 #[derive(Debug, Clone)]
 pub struct Due {
     pub seq: i64,
@@ -685,8 +628,6 @@ pub struct Due {
     pub attempts: i64,
 }
 
-/// The next waiting event of each automation that is due, oldest first. Plugin hooks are
-/// included only with `hooks`, which the server's round always passes.
 pub fn due(db: &Connection, now: i64, limit: i64, hooks: bool) -> Result<Vec<Due>> {
     let others = if hooks { "" } else { "AND a.target<>'hook'" };
     let mut statement = db.prepare(&format!(
@@ -706,7 +647,6 @@ pub fn due(db: &Connection, now: i64, limit: i64, hooks: bool) -> Result<Vec<Due
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// An event as stored (`automation_event`).
 #[derive(Debug, Clone)]
 pub struct EventRow {
     pub id: String,
@@ -747,8 +687,6 @@ pub fn event_row(db: &Connection, id: &str) -> Result<Option<EventRow>> {
     }))
 }
 
-/// 30 seconds, doubling to six hours, with up to a quarter more at random (`jitter` in `[0, 0.25)`); a longer
-/// `Retry-After` wins, up to a day.
 pub fn backoff(attempts: i64, retry_after: Option<i64>, jitter: f64) -> i64 {
     let shift = (attempts - 1).clamp(0, 20);
     let base = (30_i64 << shift).min(6 * 3600);
@@ -761,7 +699,6 @@ pub fn backoff(attempts: i64, retry_after: Option<i64>, jitter: f64) -> i64 {
     jittered.max(retry_after.unwrap_or(0).min(24 * 3600))
 }
 
-/// A random fraction in `[0, 0.25)`, as `Random.nextDouble(0.0, 0.25)`.
 pub fn jitter() -> f64 {
     let mut bytes = [0_u8; 8];
     if wordperch_crypto::random(&mut bytes).is_err() {
@@ -772,7 +709,6 @@ pub fn jitter() -> f64 {
     unit * 0.25
 }
 
-/// Keeps what one delivery came to.
 pub fn finish(db: &Connection, item: &Due, outcome: &Outcome, now: i64, jitter: f64) -> Result<()> {
     let attempts = item.attempts + 1;
     let (state, next) = match outcome {

@@ -1,22 +1,12 @@
-//! A Kobo's spans and wrappers taken out of a KEPUB, every other byte of every file kept.
-//!
-//! The tags are the matches of three Java regular expressions over the decoded chapter, matched by hand here over
-//! UTF-16 units as `java.util.regex` matches them: `CASE_INSENSITIVE` folds ASCII only, `\s` is ASCII whitespace,
-//! and `\b` is a change between a word character (`_`, or a letter or digit of Unicode 13) and anything else, where a
-//! non-spacing mark after a letter or digit counts as one too ([`crate::java::chars`]).
-
 use crate::java::chars::{is_letter_or_digit, is_non_spacing_mark};
 use crate::java::text::decode_utf8;
 use crate::zip::ZipFile;
 
 use super::{Failure, io, write};
 
-/// More entries than this refuse the book, as `epub_text_limit`.
 const MAX_ENTRIES: usize = 4096;
-/// The most of any one entry that is read; the rest of a larger one is dropped.
 const MAX_ENTRY: usize = 64 * 1024 * 1024;
 
-/// The converted EPUB's files, the mimetype first.
 pub(super) fn clean(zip: &ZipFile) -> Result<Vec<(String, Vec<u8>)>, Failure> {
     let entries = zip.entries();
     if entries.len() > MAX_ENTRIES {
@@ -38,8 +28,6 @@ pub(super) fn clean(zip: &ZipFile) -> Result<Vec<(String, Vec<u8>)>, Failure> {
     write::zip(&files).map(|_| files)
 }
 
-/// Each `koboSpan` span and the `book-columns` and `book-inner` divs removed, what they
-/// hold kept. Spans and divs are matched by depth, so a closing tag goes only with the opening tag it belongs to.
 pub fn unwrap(html: &str) -> String {
     let units: Vec<u16> = html.encode_utf16().collect();
     let mut out: Vec<u16> = Vec::with_capacity(units.len());
@@ -51,7 +39,6 @@ pub fn unwrap(html: &str) -> String {
             break;
         };
         out.extend_from_slice(&units[i..lt]);
-        // Comments and CDATA pass through whole.
         if let Some(close) = passed_through(&units, lt) {
             out.extend_from_slice(&units[lt..close]);
             i = close;
@@ -96,7 +83,6 @@ fn ascii(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
-/// Where a comment or CDATA section starting at `lt` ends (past its close, or the end of the text).
 fn passed_through(units: &[u16], lt: usize) -> Option<usize> {
     for (start, end) in [("<!--", "-->"), ("<![CDATA[", "]]>")] {
         if units[lt..].starts_with(&ascii(start)) {
@@ -107,7 +93,6 @@ fn passed_through(units: &[u16], lt: usize) -> Option<usize> {
     None
 }
 
-/// Whether `units[at..]` starts with the ASCII `word`, letters in any case.
 fn starts_with_ignore_case(units: &[u16], at: usize, word: &str) -> bool {
     let word = word.as_bytes();
     units.len() >= at + word.len()
@@ -117,7 +102,6 @@ fn starts_with_ignore_case(units: &[u16], at: usize, word: &str) -> bool {
             .all(|(&u, &w)| u8::try_from(u).is_ok_and(|u| u.eq_ignore_ascii_case(&w)))
 }
 
-/// Java's `\s`.
 fn space(unit: u16) -> bool {
     matches!(unit, 0x20 | 0x09 | 0x0A | 0x0B | 0x0C | 0x0D)
 }
@@ -139,7 +123,6 @@ fn name_at(units: &[u16], at: usize) -> Option<(Name, usize)> {
     }
 }
 
-/// `^</\s*(span|div)\s*>$`.
 fn closing(tag: &[u16]) -> Option<Name> {
     if !tag.starts_with(&[0x3C, 0x2F]) {
         return None;
@@ -149,13 +132,11 @@ fn closing(tag: &[u16]) -> Option<Name> {
     (end + 1 == tag.len() && tag[end] == 0x3E).then_some(name)
 }
 
-/// `<(span|div)\b([^>]*)>`, matching the whole tag: the name and the attributes.
 fn opening(tag: &[u16]) -> Option<(Name, &[u16])> {
     if tag.first() != Some(&0x3C) || tag.last() != Some(&0x3E) {
         return None;
     }
     let (name, after) = name_at(tag, 1)?;
-    // The tag goes on (at least `>`), so the boundary needs a character that is no word and no mark after one.
     let next = code_point_at(tag, after);
     if word(next) || is_non_spacing_mark(next) {
         return None;
@@ -163,12 +144,10 @@ fn opening(tag: &[u16]) -> Option<(Name, &[u16])> {
     Some((name, &tag[after..tag.len() - 1]))
 }
 
-/// `class\s*=\s*["'][^"']*\bkoboSpan\b|id\s*=\s*["'](book-columns|book-inner)["']`, found anywhere.
 fn kobo(attributes: &[u16]) -> bool {
     (0..attributes.len()).any(|at| kobo_class(attributes, at) || kobo_id(attributes, at))
 }
 
-/// `=\s*["']` after `\s*` from `at`: where the quoted value starts.
 fn value_start(units: &[u16], at: usize) -> Option<usize> {
     let at = skip_spaces(units, at);
     if units.get(at) != Some(&u16::from(b'=')) {
@@ -206,7 +185,6 @@ fn kobo_id(units: &[u16], at: usize) -> bool {
         .any(|id| starts_with_ignore_case(units, start, id) && matches!(units.get(start + id.len()), Some(0x22 | 0x27)))
 }
 
-/// `Character.codePointAt(seq, at)`.
 fn code_point_at(units: &[u16], at: usize) -> u32 {
     let high = units[at];
     match units.get(at + 1) {
@@ -217,7 +195,6 @@ fn code_point_at(units: &[u16], at: usize) -> u32 {
     }
 }
 
-/// `Character.codePointBefore(seq, at)`.
 fn code_point_before(units: &[u16], at: usize) -> u32 {
     let low = units[at - 1];
     if at >= 2 && (0xDC00..0xE000).contains(&low) && (0xD800..0xDC00).contains(&units[at - 2]) {
@@ -227,12 +204,10 @@ fn code_point_before(units: &[u16], at: usize) -> u32 {
     }
 }
 
-/// `Bound.isWord` without `UNICODE_CHARACTER_CLASS`.
 fn word(cp: u32) -> bool {
     cp == u32::from(b'_') || is_letter_or_digit(cp)
 }
 
-/// `Pattern.hasBaseCharacter`: walking back over marks, unit by unit, to a letter or digit.
 fn has_base_character(units: &[u16], from: usize) -> bool {
     for x in (0..=from).rev() {
         let cp = code_point_at(units, x);
@@ -246,7 +221,6 @@ fn has_base_character(units: &[u16], from: usize) -> bool {
     false
 }
 
-/// The left side of `\b` at `at`.
 fn left_is_word(units: &[u16], at: usize) -> bool {
     if at == 0 {
         return false;
@@ -255,7 +229,6 @@ fn left_is_word(units: &[u16], at: usize) -> bool {
     word(cp) || (is_non_spacing_mark(cp) && has_base_character(units, at - 1))
 }
 
-/// The right side of `\b` at `at`, right after a word.
 fn right_is_word(units: &[u16], at: usize) -> bool {
     at < units.len() && {
         let cp = code_point_at(units, at);

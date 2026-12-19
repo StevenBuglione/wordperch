@@ -1,9 +1,3 @@
-//! Collections and smart shelves. Every change names the reader, so only they can change theirs. Another reader of the
-//! same library sees a collection only once it's shared, and only to read.
-//!
-//! A smart shelf's rules are stored with default values left out: only the rules given, in declaration order, with
-//! hours as Java writes a `Double` (`1.0E-4`). Replies write every rule.
-
 use std::collections::HashSet;
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
@@ -21,7 +15,6 @@ const STATES: [&str; 3] = ["unread", "reading", "finished"];
 const RATINGS: [&str; 4] = ["loved", "liked", "not", "unrated"];
 const SORTS: [&str; 3] = ["added", "title", "author"];
 
-/// A `Double` written as Java's `Double.toString` writes it.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(transparent)]
 pub struct JavaDouble(pub f64);
@@ -34,7 +27,6 @@ impl Serialize for JavaDouble {
     }
 }
 
-/// A smart shelf's rules (`ShelfRules`). Each list matches a book that has any one of its values.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Rules {
@@ -60,7 +52,6 @@ pub struct Rules {
     pub libraries: Vec<String>,
 }
 
-/// Rules as the database keeps them: the ones given, nothing for a default.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Stored<'a> {
@@ -121,7 +112,6 @@ impl Rules {
             }
     }
 
-    /// The JSON the database keeps.
     pub fn stored(&self) -> Result<String> {
         serde_json::to_string(&Stored {
             authors: &self.authors,
@@ -138,7 +128,6 @@ impl Rules {
         .map_err(|_| Error::Internal("the shelf's rules could not be written"))
     }
 
-    /// Stored rules read back: unknown keys ignored, and anything unreadable as no rules at all.
     pub fn read_stored(text: &str) -> Self {
         let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_str(text) else {
             return Self::default();
@@ -164,7 +153,6 @@ fn collection() -> String {
     COLLECTION.to_owned()
 }
 
-/// A new collection or shelf, or the whole of one changed (`ShelfInput`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Input {
@@ -215,7 +203,6 @@ impl Input {
     }
 }
 
-/// Books to add to a collection, at its end, and books to take out of it (`ShelfBooksChange`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BooksChange {
@@ -236,7 +223,6 @@ impl BooksChange {
     }
 }
 
-/// IDs in the order the reader wants them: their shelves, or a collection's books (`ShelfOrder`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Order {
@@ -258,7 +244,6 @@ impl Order {
     }
 }
 
-/// A collection or smart shelf, as its reader, or a reader it's shared with, sees it (`ReaderShelf`).
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Shelf {
@@ -283,8 +268,6 @@ impl Shelf {
     }
 }
 
-/// A reader's shelves in their order, then the household's shared collections (`ReaderShelves`, without the
-/// libraries, which come from the reader's Kavita account).
 #[derive(Debug, Clone)]
 pub struct Listed {
     pub mine: Vec<Shelf>,
@@ -294,7 +277,6 @@ pub struct Listed {
 const COLUMNS: &str = "s.id, s.kind, s.name, s.description, s.rules, s.sort, s.shared, s.home, s.updated_at, s.principal_id, \
     (SELECT count(*) FROM reader_shelf_book b WHERE b.shelf_id = s.id)";
 
-/// A shelf from its row, as `viewer` sees it.
 fn shelf(
     r: &Row<'_>,
     viewer: &str,
@@ -324,8 +306,6 @@ fn shelf(
     })
 }
 
-/// The reader's own shelves in their order, then the collections other readers of `connection` share. With
-/// `book`, each own collection says whether it holds that book.
 pub fn list(db: &Connection, principal: &str, connection: &str, book: Option<&str>) -> rusqlite::Result<Listed> {
     let holding: HashSet<String> = match book {
         Some(book) => db
@@ -353,7 +333,6 @@ pub fn list(db: &Connection, principal: &str, connection: &str, book: Option<&st
     Ok(Listed { mine, shared })
 }
 
-/// One shelf the reader may open: their own, or a collection shared with their library.
 pub fn get(db: &Connection, principal: &str, connection: &str, id: &str) -> Result<Shelf> {
     db.query_row(
         &format!(
@@ -415,7 +394,6 @@ pub fn create(db: &Connection, principal: &str, input: &Input, now: i64) -> Resu
     own(db, principal, &id)
 }
 
-/// Changes a shelf of the reader's own; a collection stays a collection and a smart shelf a smart shelf.
 pub fn update(db: &Connection, principal: &str, id: &str, input: &Input, now: i64) -> Result<Shelf> {
     if !input.valid() {
         return Err(Error::Failure("invalid_shelf"));
@@ -452,7 +430,6 @@ pub fn remove(db: &Connection, principal: &str, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Puts the reader's shelves in `order`, which names every one of them.
 pub fn order(db: &Connection, principal: &str, order: &Order) -> Result<()> {
     let ids: HashSet<String> = db
         .prepare("SELECT id FROM reader_shelf WHERE principal_id=?")?
@@ -469,7 +446,6 @@ pub fn order(db: &Connection, principal: &str, order: &Order) -> Result<()> {
     Ok(())
 }
 
-/// Adds books to the end of a collection of the reader's own and takes others out.
 pub fn change_books(db: &Connection, principal: &str, id: &str, change: &BooksChange, now: i64) -> Result<Shelf> {
     if !change.valid() {
         return Err(Error::Failure("invalid_shelf"));
@@ -514,7 +490,6 @@ pub fn change_books(db: &Connection, principal: &str, id: &str, change: &BooksCh
     own(db, principal, id)
 }
 
-/// Puts a collection's books in `order`, which names every book it holds.
 pub fn order_books(db: &Connection, principal: &str, id: &str, order: &Order, now: i64) -> Result<()> {
     let shelf = own(db, principal, id)?;
     let held: HashSet<String> = books(db, id)?.into_iter().collect();
@@ -531,7 +506,6 @@ pub fn order_books(db: &Connection, principal: &str, id: &str, order: &Order, no
     Ok(())
 }
 
-/// A collection's books, in its order.
 pub fn books(db: &Connection, id: &str) -> rusqlite::Result<Vec<String>> {
     db.prepare("SELECT book_id FROM reader_shelf_book WHERE shelf_id=? ORDER BY position, book_id")?
         .query_map([id], |r| r.get(0))?

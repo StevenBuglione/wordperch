@@ -1,5 +1,3 @@
-/// Reads the device's existing home.rows value. Unknown rows from another
-/// version don't displace known ones, and missing keys use the default shelf order.
 class HomeRows {
   static const labels = {
     'also': 'Continue reading',
@@ -36,8 +34,6 @@ class HomeRows {
   HomeRows first(String id) => HomeRows._({id: visible[id]!, ...visible});
   Iterable<String> get shown => visible.keys.where((key) => visible[key]!);
 
-  /// A leading seasonal rail follows reading. Personal rows have a stable
-  /// position even when the reader has hidden Up next.
   Iterable<String> get layout sync* {
     var lead = visible['season'] == true, personal = true;
     for (final key in shown) {

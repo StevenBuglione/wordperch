@@ -1,26 +1,15 @@
-//! The dialect's tree reader, in strict mode: a `JsonElement` read wherever a type takes any JSON. An unquoted run of
-//! ordinary characters is a literal, whatever it says, and an array goes on reading values after its `]`.
-
 use super::Error;
 use super::lexer::{Class, Lexer, fail};
 
-/// A `JsonElement`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Element {
-    /// `JsonNull`: an unquoted `null`.
     Null,
-    /// A `JsonLiteral`: a quoted string, or an unquoted run (`1.50`, `true`, `TRUE`, `hello`), with its text.
-    Literal {
-        content: String,
-        quoted: bool,
-    },
+    Literal { content: String, quoted: bool },
     Array(Vec<Self>),
-    /// A `JsonObject`: a key named twice keeps its first place and its last value, as a `LinkedHashMap` does.
     Object(Vec<(String, Self)>),
 }
 
 impl Element {
-    /// `JsonPrimitive.content`: a literal's text, or `"null"`; `None` for an array or an object.
     pub fn content(&self) -> Option<&str> {
         match self {
             Self::Null => Some("null"),
@@ -30,7 +19,6 @@ impl Element {
     }
 }
 
-/// `JsonTreeReader.read`.
 pub(super) fn read(lexer: &mut Lexer<'_>) -> Result<Element, Error> {
     match lexer.peek() {
         Class::String => Ok(Element::Literal {
@@ -52,7 +40,6 @@ pub(super) fn read(lexer: &mut Lexer<'_>) -> Result<Element, Error> {
     }
 }
 
-/// `readObject`: commas between members, none leading or trailing.
 fn object(lexer: &mut Lexer<'_>) -> Result<Element, Error> {
     let mut last = lexer.next_token();
     if lexer.peek() == Class::Comma {
@@ -82,7 +69,6 @@ fn object(lexer: &mut Lexer<'_>) -> Result<Element, Error> {
     Ok(Element::Object(members))
 }
 
-/// `readArray`: after each value a comma or `]`, and values go on being read while one can start.
 fn array(lexer: &mut Lexer<'_>) -> Result<Element, Error> {
     let mut last = lexer.next_token();
     if lexer.peek() == Class::Comma {

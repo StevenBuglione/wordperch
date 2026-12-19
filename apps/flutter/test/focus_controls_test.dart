@@ -5,6 +5,7 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/focus/frame.dart';
 import 'package:wordperch_playground/reader/focus/speed.dart';
 import 'package:wordperch_playground/reader/page_timeline.dart';
+
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 import 'reader_ui_test.dart' show fixture;

@@ -1,12 +1,13 @@
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../data/discovery.dart';
 import '../../kit.dart';
 import '../account_controls.dart';
 import '../library_session.dart';
 
-/// The personal list is managed by Kavita. A collection lives in WordPerch.
 class Membership extends StatefulWidget {
   const Membership(this.session, this.book, {super.key, required this.lists});
   final LibrarySession session;

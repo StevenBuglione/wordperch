@@ -2,7 +2,6 @@ import 'examples.dart';
 import '../../catalog/sample_books.dart';
 export 'examples.dart';
 
-/// The next message has its own scope. A sent message never borrows it.
 class ReadingScope {
   const ReadingScope.free() : ids = const [], library = false;
   const ReadingScope.all() : ids = const [], library = true;

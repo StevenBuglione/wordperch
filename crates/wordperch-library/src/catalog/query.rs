@@ -1,10 +1,3 @@
-//! The catalogue as a reader may see it: the books in their libraries and within their age rating, searched, narrowed
-//! and ordered, a page at a time.
-//!
-//! The server serves one library at a time, so a reader's libraries are all sections of the active one and library IDs
-//! reduce to [`qualify`] and [`parse`]. The SQL is kept text for text, so SQLite plans and orders it the same way every
-//! time.
-
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -17,7 +10,6 @@ use wordperch_library_protocol::AgeLimit;
 use super::sync::sql_list;
 use super::text;
 
-/// What a reader may see: the active library's sections they may read, by the library's own ID, and their age limit.
 #[derive(Debug, Clone)]
 pub struct View {
     pub connection: String,
@@ -25,7 +17,6 @@ pub struct View {
     pub age: Option<AgeLimit>,
 }
 
-/// An ID as the API writes it (`LibraryIds.qualify` for the active library): one that starts with `@` is escaped.
 pub fn qualify(id: &str) -> String {
     if id.starts_with('@') {
         format!("@/{id}")
@@ -34,8 +25,6 @@ pub fn qualify(id: &str) -> String {
     }
 }
 
-/// The library's own ID for an API ID in the active library (`LibraryIds.parse`), or `None` for one that names
-/// another library or nothing.
 pub fn parse(id: &str) -> Option<&str> {
     if !id.starts_with('@') {
         return Some(id);
@@ -44,7 +33,6 @@ pub fn parse(id: &str) -> Option<&str> {
 }
 
 impl View {
-    /// `Catalog.visible` over `b` (`catalog_book`) and `s` (`catalog_series`).
     pub fn visible(&self) -> String {
         let libraries = if self.sections.is_empty() {
             "0".to_owned()
@@ -69,7 +57,6 @@ impl View {
         }
     }
 
-    /// The ones of `ids` the reader may see (`Catalog.visibleBooks`), asked 400 at a time.
     pub fn visible_books(&self, db: &Connection, ids: &[String]) -> rusqlite::Result<Vec<String>> {
         let mut distinct: Vec<&String> = Vec::new();
         for id in ids {
@@ -108,13 +95,11 @@ const BOOK_COLUMNS: &str = "
             ORDER BY w.position) w) AS writers, b.connection_id, b.tags
     ";
 
-/// One book of the catalogue (`CatalogBook`): IDs as the API writes them.
 #[derive(Debug, Clone)]
 pub struct Book {
     pub id: String,
     pub title: String,
     pub upstream_series: String,
-    /// The book within its Kavita series, `0` for the series' only book.
     pub upstream_chapter: String,
     pub number: Option<f64>,
     pub position: i64,
@@ -123,14 +108,11 @@ pub struct Book {
     pub year: Option<i32>,
     pub language: Option<String>,
     pub isbn: Option<String>,
-    /// The words and pages Kavita counted, 0 when it didn't.
     pub word_count: i64,
     pub pages: i32,
-    /// The series' name, for a series of more than one book.
     pub series_name: Option<String>,
     pub series_books: i64,
     pub library_id: String,
-    /// Each writer's ID and name, in the book's order.
     pub writers: Vec<(String, String)>,
     pub age_rating: i64,
 }
@@ -149,7 +131,6 @@ fn strings(raw: Option<String>) -> Vec<String> {
         .collect()
 }
 
-/// `readBook` over [`BOOK_COLUMNS`], with the age rating in column `age`.
 fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
     let writers: Option<String> = r.get(18)?;
     let writers = writers.map_or_else(Vec::new, |w| {
@@ -184,7 +165,6 @@ fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
     })
 }
 
-/// A value of a book's place in an order, as a cursor carries it: bound as an integer, a real or text.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Key {
     Int(i64),
@@ -193,7 +173,6 @@ pub enum Key {
 }
 
 impl Key {
-    /// The value bound to the statement: an integer, a real or text.
     fn value(&self) -> Value {
         match self {
             Self::Int(n) => Value::Integer(*n),
@@ -218,14 +197,12 @@ impl Key {
     }
 }
 
-/// A smart shelf's rules as an SQL condition over `b` and `s`, with its arguments (`RuleCondition`).
 #[derive(Debug, Clone, Default)]
 pub struct Condition {
     pub sql: String,
     pub args: Vec<Key>,
 }
 
-/// What to list (`BookQuery`).
 #[derive(Debug, Clone)]
 pub struct Query {
     pub text: Option<String>,
@@ -261,7 +238,6 @@ impl Default for Query {
     }
 }
 
-/// A page of books, with each one's place in the order (`BookPage`).
 #[derive(Debug, Clone, Default)]
 pub struct Page {
     pub rows: Vec<Book>,
@@ -269,7 +245,6 @@ pub struct Page {
     pub keys: Vec<Vec<Key>>,
 }
 
-/// SQL built a piece at a time, with each piece's arguments in the order they bind.
 #[derive(Debug, Default, Clone)]
 struct Sql {
     text: String,
@@ -291,7 +266,6 @@ impl Sql {
         self.add(&p.sql, p.args.iter().cloned())
     }
 
-    /// `Sql.after`: a tuple comparison that runs high to low where a part does.
     fn after(&mut self, parts: &[Part], after: &[Key]) {
         self.text(" AND (");
         for (i, p) in parts.iter().enumerate() {
@@ -311,7 +285,6 @@ impl Sql {
     }
 }
 
-/// One part of an order (`OrderPart`).
 #[derive(Debug, Clone)]
 struct Part {
     sql: String,
@@ -334,7 +307,6 @@ fn down(sql: &str) -> Part {
     }
 }
 
-/// `orderOf`: the order of `sort`, made total by the book's series and place in it, after a search's rank.
 fn order_of(sort: &str, rank: Option<Part>, collection: Option<&str>) -> Vec<Part> {
     let place = || {
         vec![
@@ -383,12 +355,10 @@ fn order_of(sort: &str, rank: Option<Part>, collection: Option<&str>) -> Vec<Par
 
 static TERMS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}\p{N}]+").unwrap_or_else(|_| unreachable!()));
 
-/// The words of a search, as the index splits them, at most eight (`searchTerms`).
 pub fn search_terms(text: &str) -> Vec<&str> {
     TERMS.find_iter(text).map(|m| m.as_str()).take(8).collect()
 }
 
-/// A full-text query for `text`: every word, each as the start of a word, in `columns` or anywhere (`ftsQuery`).
 pub fn fts_query(text: &str, columns: Option<&str>) -> Option<String> {
     let terms = search_terms(text);
     if terms.is_empty() {
@@ -402,13 +372,11 @@ pub fn fts_query(text: &str, columns: Option<&str>) -> Option<String> {
     Some(columns.map_or_else(|| all.clone(), |c| format!("{{{c}}} : ({all})")))
 }
 
-/// "Frank Herbert" sorts under H; "Le Guin, Ursula K." already leads with the surname (`surnameKey`).
 pub fn surname_key(name: &str) -> String {
     let n = utf16::trim(name).to_lowercase();
     if n.contains(',') {
         return n;
     }
-    // Java's `\s+`: ASCII whitespace only.
     let parts: Vec<&str> = n
         .split([' ', '\t', '\n', '\u{0B}', '\u{0C}', '\r'])
         .filter(|p| !p.is_empty())
@@ -424,8 +392,6 @@ fn marks(n: usize) -> String {
 }
 
 impl View {
-    /// `conditionOf`: the condition for `query`'s books among those the reader may see, or `None` when it can match
-    /// none.
     fn condition(&self, query: &Query) -> Option<Sql> {
         let mut sql = Sql::default();
         sql.text(&self.visible());
@@ -470,12 +436,10 @@ impl View {
         Some(sql)
     }
 
-    /// `ids.parse(id) ?: ("" to "")`: the library and its own ID.
     fn parsed(&self, id: &str) -> (String, String) {
         parse(id).map_or_else(Default::default, |own| (self.connection.clone(), own.to_owned()))
     }
 
-    /// A page of the books the reader may see, narrowed and ordered as `query` says (`Catalog.books`).
     pub fn books(&self, db: &Connection, query: &Query) -> rusqlite::Result<Page> {
         let Some(condition) = self.condition(query) else {
             return Ok(Page {
@@ -516,7 +480,6 @@ impl View {
         while let Some(r) = rows.next()? {
             by_row.insert(r.get(21)?, read_book(r, 22)?);
         }
-        // A book removed between the two reads is left out, with its place.
         let mut page = Page {
             total,
             ..Page::default()
@@ -530,7 +493,6 @@ impl View {
         Ok(page)
     }
 
-    /// How many of `query`'s books there are, and how many of them are in each of `groups` (`Catalog.counts`).
     pub fn counts(&self, db: &Connection, query: &Query, groups: &[&[String]]) -> rusqlite::Result<Vec<i64>> {
         let Some(condition) = self.condition(query) else {
             return Ok(vec![0; groups.len() + 1]);
@@ -557,7 +519,6 @@ impl View {
     }
 }
 
-/// `rankOf`: a search ranks exact and leading title matches, then series matches, first.
 fn rank_of(query: &Query) -> Option<Part> {
     let text = query
         .text
@@ -573,7 +534,6 @@ fn rank_of(query: &Query) -> Option<Part> {
     })
 }
 
-/// The page's rows in order, each with its place: sorted on the order's keys alone.
 fn page_keys(
     db: &Connection,
     parts: &[Part],
@@ -614,7 +574,6 @@ fn page_keys(
     Ok(keys)
 }
 
-/// A series of more than one book (`CatalogSeries`).
 #[derive(Debug, Clone)]
 pub struct Series {
     pub id: String,
@@ -626,7 +585,6 @@ pub struct Series {
     pub first_book: Option<String>,
 }
 
-/// A writer of books the reader may see (`CatalogAuthor`).
 #[derive(Debug, Clone)]
 pub struct Author {
     pub id: String,
@@ -637,8 +595,6 @@ pub struct Author {
 }
 
 impl View {
-    /// Series with more than one book the reader may see, A to Z (`Catalog.series`); with `matched`, a full-text
-    /// query, only those whose name or writers it matches.
     pub fn series(&self, db: &Connection, matched: Option<&str>) -> rusqlite::Result<Vec<Series>> {
         let filter = if matched.is_some() {
             "AND (s.connection_id, s.upstream_id) IN (SELECT m.connection_id, m.upstream_series FROM catalog_search f
@@ -673,12 +629,10 @@ impl View {
         }
     }
 
-    /// Writers of books the reader may see, by surname, with how many of their books there are (`Catalog.authors`).
     pub fn authors(&self, db: &Connection) -> rusqlite::Result<Vec<Author>> {
         self.authors_of(db, None)
     }
 
-    /// [`Self::authors`]; with `only`, just those writers, by library and the library's person ID.
     pub(super) fn authors_of(
         &self,
         db: &Connection,
@@ -724,7 +678,6 @@ impl View {
         Ok(authors)
     }
 
-    /// May the reader see `book` (`Catalog.allows`)?
     pub fn allows(&self, book: &Book) -> bool {
         if !self.sections.iter().any(|s| qualify(s) == book.library_id) {
             return false;
@@ -737,8 +690,6 @@ impl View {
     }
 }
 
-/// The series of each of these books, the active library's copy kept, in insertion order: each book where its first row
-/// came, holding its last row's series.
 pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlite::Result<Vec<(String, String)>> {
     if books.is_empty() {
         return Ok(Vec::new());
@@ -764,7 +715,6 @@ pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlit
     Ok(out)
 }
 
-/// The writers of each of these books, by book (`Catalog.writersOf`).
 pub fn writers_of(db: &Connection, books: &[String]) -> rusqlite::Result<HashMap<String, Vec<String>>> {
     if books.is_empty() {
         return Ok(HashMap::new());
@@ -784,7 +734,6 @@ pub fn writers_of(db: &Connection, books: &[String]) -> rusqlite::Result<HashMap
     Ok(out)
 }
 
-/// One book, the active library's copy first (`Catalog.book`); callers check the reader may see it.
 pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Option<Book>> {
     use rusqlite::OptionalExtension as _;
     db.query_row(
@@ -797,7 +746,6 @@ pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Opt
     .optional()
 }
 
-/// The catalogue's row for one copy of a book (`Catalog.bookByCopy`); callers check the reader may see it.
 pub fn book_by_copy(db: &Connection, id: &str, copy: &str) -> rusqlite::Result<Option<Book>> {
     use rusqlite::OptionalExtension as _;
     db.query_row(
@@ -808,7 +756,6 @@ pub fn book_by_copy(db: &Connection, id: &str, copy: &str) -> rusqlite::Result<O
     .optional()
 }
 
-/// `each` for any of `ids` on `connection`, or `0` for none.
 fn any_of(ids: &[&str], connection: &str, args: &mut Vec<Key>, each: &str) -> String {
     if ids.is_empty() {
         return "0".into();
@@ -824,8 +771,6 @@ fn any_of(ids: &[&str], connection: &str, args: &mut Vec<Key>, each: &str) -> St
     format!("({})", all.join(" OR "))
 }
 
-/// A smart shelf's rules as SQL over `b` and `s` for `reader` reading `wpm` words a minute, on UTC day `today`
-/// (`Catalog.ruleCondition`).
 pub fn rule_condition(
     rules: &crate::shelves::Rules,
     connection: &str,
@@ -892,7 +837,6 @@ pub fn rule_condition(
         args.push(Key::Text(wordperch_domain::java::local_date(today - i64::from(days))));
     }
     let per_hour = 60 * wpm;
-    // `(hours * perHour).toLong().coerceAtMost(Int.MAX_VALUE)`, bound as an `Int`.
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_precision_loss,
@@ -932,8 +876,6 @@ pub fn rule_condition(
     }
 }
 
-/// What the catalogue keeps of a series' expected book count (`SeriesTotal`); `fresh` when there's no need to ask
-/// the library again.
 #[derive(Debug, Clone)]
 pub struct SeriesTotal {
     pub connection: String,
@@ -942,10 +884,8 @@ pub struct SeriesTotal {
     pub fresh: bool,
 }
 
-/// How long a series' expected count is trusted (`SERIES_TOTAL_SECONDS`).
 const SERIES_TOTAL_SECONDS: i64 = 7 * 24 * 60 * 60;
 
-/// A library's own series ID as a signed 64-bit number, or `None`.
 fn long_id(id: &str) -> Option<i64> {
     let digits = id.strip_prefix(['+', '-']).unwrap_or(id);
     (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
@@ -953,7 +893,6 @@ fn long_id(id: &str) -> Option<i64> {
         .flatten()
 }
 
-/// `Catalog.seriesTotal` for series `id` of the active library, read on its own connection.
 pub fn series_total(db: &Connection, connection: &str, id: &str, now: i64) -> rusqlite::Result<Option<SeriesTotal>> {
     use rusqlite::OptionalExtension as _;
     let Some(series) = parse(id) else { return Ok(None) };
@@ -975,7 +914,6 @@ pub fn series_total(db: &Connection, connection: &str, id: &str, now: i64) -> ru
     .optional()
 }
 
-/// Keeps the count `total` just read for series `upstream`, for the series as it is now (`keepSeriesTotal`).
 pub fn keep_series_total(
     db: &Connection,
     connection: &str,
@@ -1015,7 +953,6 @@ mod tests {
         assert_eq!(surname_key(" Frank Herbert "), "herbert frank");
         assert_eq!(surname_key("Le Guin, Ursula K."), "le guin, ursula k.");
         assert_eq!(surname_key("Plato"), "plato");
-        // Java's `\s` is ASCII: a no-break space joins the name.
         assert_eq!(surname_key("Ana\u{A0}Ruiz"), "ana\u{A0}ruiz");
     }
 

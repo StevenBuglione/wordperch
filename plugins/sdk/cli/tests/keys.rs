@@ -1,6 +1,3 @@
-//! Signing against the recorded vectors (`tests/fixtures/crypto/plugin-signatures.json`, RFC 8032's published test
-//! key): `sign` makes the recorded signature byte for byte, and key files have the recorded layout.
-
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use ring::rand::SystemRandom;
@@ -49,8 +46,6 @@ fn signing_makes_the_recorded_signature() {
         }
     );
     assert_eq!(message(&signed.sha256), text(&vectors["message"]));
-    // What `sign` prints for the vector package. crates/wordperch-plugins/tests/signing.rs checks these very lines
-    // with the server's `signing::verify`, so this tool's output and the host's check can't drift apart.
     let printed = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../../tests/fixtures/crypto/plugin-sign-output.txt"
@@ -59,7 +54,6 @@ fn signing_makes_the_recorded_signature() {
     assert_eq!(format!("{}\n", signed.index_lines("vector-package.wasm")), printed);
 }
 
-/// The tool's check of its own signatures decides every case as the server's does (`rustAccepts`).
 #[test]
 fn verification_is_the_servers() {
     let vectors = vectors();
@@ -78,7 +72,6 @@ fn key_files_are_the_java_tools() {
     let seed = seed(&vectors);
     let key = SigningKey::from_seed(seed).unwrap();
     let file = key.file_text();
-    // PKCS#8 for an Ed25519 key: the RFC 8410 v1 prefix and the seed, 48 bytes.
     let mut pkcs8 = vec![
         0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
     ];
@@ -95,7 +88,6 @@ fn key_files_are_the_java_tools() {
     assert_eq!(read.public(), key.public());
     assert_eq!(read.file_text(), file);
 
-    // PKCS#8 v2 (with the public key), as ring and newer tools write it, reads too.
     let v2 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
     let pair = Ed25519KeyPair::from_pkcs8(v2.as_ref()).unwrap();
     use ring::signature::KeyPair;

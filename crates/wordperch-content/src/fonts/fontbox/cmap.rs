@@ -1,8 +1,3 @@
-//! `FontBox`'s `CmapTable` and `CmapSubtable`: every subtable is read when the font opens, with `FontBox`'s own checks
-//! (and the array bounds it trips over). `FontBox` fills a character-to-glyph map, where a later mapping replaces an
-//! earlier one; filling it can take minutes for a hostile subtable, so here each subtable keeps what it needs to
-//! answer a lookup the same way, and reading it only checks what `FontBox` would have thrown on.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -14,7 +9,6 @@ use std::collections::HashMap;
 
 use super::stream::{Fail, Read, Stream};
 
-/// One subtable: its platform, encoding and the characters it maps.
 #[derive(Debug)]
 pub(crate) struct Subtable<'a> {
     pub(crate) platform: u32,
@@ -24,18 +18,13 @@ pub(crate) struct Subtable<'a> {
 
 #[derive(Debug)]
 enum Map<'a> {
-    /// Formats 0 and 6, and the formats `FontBox` maps nothing for.
     Table(HashMap<i32, i32>),
-    /// Format 2: the font, the subheaders (first code, count, delta, where their glyphs are) and the glyph count.
     HighByte(&'a [u8], Vec<(i32, u32, i32, usize)>, u32),
-    /// Format 4: the font and its segments (start, end, delta, range offset, where that offset was read).
     Segments(&'a [u8], Vec<(i32, i32, i32, u32, usize)>),
-    /// Formats 8, 12 and 13: (first code, last code, glyph of the first code, one glyph for all).
     Ranges(Vec<(i64, i64, i64, bool)>),
 }
 
 impl Subtable<'_> {
-    /// `getGlyphId`: 0 when the character isn't mapped.
     pub(crate) fn glyph(&self, code: i32) -> i32 {
         match &self.map {
             Map::Table(map) => map.get(&code).copied().unwrap_or(0),
@@ -59,7 +48,6 @@ fn u16_at(font: &[u8], at: usize) -> i32 {
     (i32::from(font[at]) << 8) | i32::from(font[at + 1])
 }
 
-/// `CmapTable.read`: the subtable headers, then each subtable from where its offset points.
 pub(crate) fn read<'a>(s: &mut Stream<'a>, table_offset: u64, glyphs: u32) -> Read<Vec<Subtable<'a>>> {
     s.u16()?;
     let count = s.u16()?;
@@ -121,7 +109,6 @@ fn subtable_body<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     }
 }
 
-/// High-byte mapping. The character code is the subheader's index, not the high byte, shifted by eight.
 fn format2<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     let mut max = 0;
     for _ in 0..256 {
@@ -143,7 +130,6 @@ fn format2<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     let mut placed = Vec::with_capacity(headers.len());
     for (first, count, delta, range) in headers {
         s.seek(start + i64::from(range))?;
-        // The glyphs are read one after another from there: all of them must be in the file.
         if count > 0 && s.position() + 2 * count as usize > s.len() {
             return Err(Fail);
         }
@@ -152,7 +138,6 @@ fn format2<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     Ok(Map::HighByte(font, placed, glyphs))
 }
 
-/// The last subheader to map `code` to a glyph that exists (0 included) wins.
 fn high_byte(font: &[u8], headers: &[(i32, u32, i32, usize)], glyphs: u32, code: i32) -> i32 {
     for (i, &(first, count, delta, at)) in headers.iter().enumerate().rev() {
         let j = code - ((i as i32) << 8) - first;
@@ -173,7 +158,6 @@ fn high_byte(font: &[u8], headers: &[(i32, u32, i32, usize)], glyphs: u32, code:
     0
 }
 
-/// Segments of 16-bit characters, with glyphs by delta or from the glyph array.
 fn format4<'a>(s: &mut Stream<'a>) -> Read<Map<'a>> {
     let count = (s.u16()? / 2) as usize;
     s.u16s(3)?;
@@ -190,7 +174,6 @@ fn format4<'a>(s: &mut Stream<'a>) -> Read<Map<'a>> {
             continue;
         }
         let at = range_at + i * 2 + ranges[i] as usize;
-        // FontBox reads a glyph for each character: the last one must be in the file.
         if ranges[i] != 0 && start <= end && at + (end - start) as usize * 2 + 2 > s.len() {
             return Err(Fail);
         }
@@ -199,7 +182,6 @@ fn format4<'a>(s: &mut Stream<'a>) -> Read<Map<'a>> {
     Ok(Map::Segments(s.data(), segments))
 }
 
-/// The last segment to map `code` wins; one whose glyph array says 0 leaves it to an earlier segment.
 fn segment(font: &[u8], segments: &[(i32, i32, i32, u32, usize)], code: i32) -> i32 {
     for &(start, end, delta, range, at) in segments.iter().rev() {
         if !(start..=end).contains(&code) {
@@ -216,8 +198,6 @@ fn segment(font: &[u8], segments: &[(i32, i32, i32, u32, usize)], code: i32) -> 
     0
 }
 
-/// Mixed 16- and 32-bit codes. `FontBox`'s surrogate arithmetic gives back the code itself, so the flags don't matter;
-/// a code past its flag array, or a glyph at or past the count (one equal to it overruns `FontBox`'s array), throws.
 fn format8<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     s.skip_unchecked(8192);
     let groups = s.u32()?;
@@ -238,7 +218,6 @@ fn format8<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     Ok(Map::Ranges(ranges))
 }
 
-/// A trimmed array: `FontBox` only checks its range and maps nothing.
 fn format10(s: &mut Stream<'_>) -> Read<()> {
     let start = i64::from(s.u32()?);
     let count = i64::from(s.u32()?);
@@ -252,13 +231,11 @@ fn format10(s: &mut Stream<'_>) -> Read<()> {
     Ok(())
 }
 
-/// `FontBox`'s code checks for formats 12 and 13.
 fn valid_codes(first: i64, end: i64) -> bool {
     let bad = |c: i64| c > 0x10_FFFF || (0xD800..=0xDFFF).contains(&c);
     !(bad(first) || bad(end) || (end > 0 && end < first))
 }
 
-/// Segmented coverage: each group maps glyphs up to the last that exists.
 fn format12<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     let groups = s.u32()?;
     let mut ranges = Vec::new();
@@ -278,7 +255,6 @@ fn format12<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     Ok(Map::Ranges(ranges))
 }
 
-/// Many-to-one ranges. A glyph past the count stops the table; one equal to it overruns `FontBox`'s array.
 fn format13<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     let groups = s.u32()?;
     let mut ranges = Vec::new();

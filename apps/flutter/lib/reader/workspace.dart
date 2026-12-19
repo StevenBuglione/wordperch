@@ -11,8 +11,10 @@ import 'resume_strip.dart';
 import 'search_groups.dart';
 import 'book_ask/page.dart';
 import 'i18n/language.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
 import '../domain/study_shortcuts.dart';
 import 'intelligence/activity_button.dart';
 import '../domain/ai_account.dart';
@@ -26,8 +28,11 @@ import 'reader_settings.dart';
 import 'workspace_links.dart';
 import 'activity_page.dart';
 import 'inbox.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../data/access.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
@@ -76,9 +81,7 @@ class _Workspace extends State<Workspace> {
       if (open == true && mounted) {
         await links.visit(const ReaderLocation(['inbox'], 'Inbox'));
       }
-    } on MissingPluginException {
-      /* No Android notification host. */
-    }
+    } on MissingPluginException catch (_) {}
   }
 
   ReaderNavigation? routes;
@@ -339,9 +342,7 @@ class _Workspace extends State<Workspace> {
         try {
           final current = await widget.access.restore();
           if (mounted && current?.id != widget.reader.id) widget.exit();
-        } catch (_) {
-          /* A transient outage leaves the session intact. */
-        }
+        } catch (_) {}
       });
     }
   }
@@ -558,9 +559,7 @@ class _Workspace extends State<Workspace> {
     if (book == null) {
       try {
         book = (await session.home).askBook;
-      } catch (_) {
-        /* A general chat remains available. */
-      }
+      } catch (_) {}
     }
     if (!mounted ||
         tabAtStart != selected ||
@@ -612,8 +611,6 @@ class _Workspace extends State<Workspace> {
     Destination.library => IndexedStack(
       index: query == null ? 0 : 1,
       children: [
-        // Retain the selected shelf, order and scroll offset under Search.
-        // A direct search link need not fetch a second catalogue.
         if (browsed || query == null)
           ExcludeFocus(
             excluding: query != null,

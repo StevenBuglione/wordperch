@@ -1,6 +1,8 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/catalog.dart';
 import '../data/lending.dart';
 import '../kit.dart';
@@ -8,9 +10,9 @@ import 'components.dart';
 import 'download_controls.dart';
 import 'library_session.dart';
 
-String _date(BuildContext context, int seconds) => MaterialLocalizations.of(
-  context,
-).formatMediumDate(DateTime.fromMillisecondsSinceEpoch(seconds * 1000));
+String _date(BuildContext context, int seconds) =>
+    MaterialLocalizations.of(context)
+        .formatMediumDate(DateTime.fromMillisecondsSinceEpoch(seconds * 1000));
 
 class LoanLine extends StatelessWidget {
   const LoanLine(this.loan, {super.key});
@@ -24,7 +26,6 @@ class LoanLine extends StatelessWidget {
   );
 }
 
-/// Recheck access on each opening, including when the originating shelf is stale.
 class LoanActions extends StatefulWidget {
   const LoanActions(
     this.session,

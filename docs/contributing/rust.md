@@ -121,7 +121,7 @@ Then run `tools/dev/cargo nextest run -p wordperch-crypto` without the flags. It
 
 The API contract is generated. Never edit `contracts/v2/setup.openapi.json` or `apps/flutter/lib/data/api/*.g.dart` by hand.
 
-1. Change or add the wire types in `crates/wordperch-api/src/types/` and the operation in `crates/wordperch-api/src/operations/`. Doc comments become descriptions. `#[wire(...)]` adds what serde can't say: `optional`, `nullable`, `format`, `pattern`, lengths, ranges, `default`, or a whole `schema = "..."` for a shape the derive doesn't model. A paired display's access goes in the operation's `display` field.
+1. Change or add the wire types in `crates/wordperch-api/src/types/` and the operation in `crates/wordperch-api/src/operations/`. `#[wire(description = "...")]` gives a type or field its description. `#[wire(...)]` also adds what serde can't say: `optional`, `nullable`, `format`, `pattern`, lengths, ranges, `default`, or a whole `schema = "..."` for a shape the derive doesn't model. A paired display's access goes in the operation's `display` field.
 2. Run `tools/dev/cargo xtask contract` to write the contract, then `tools/dev/cargo xtask dart` to write the Dart client.
 3. `tools/dev/rust-gate` checks both files byte for byte.
 

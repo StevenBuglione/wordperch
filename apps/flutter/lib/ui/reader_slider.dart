@@ -3,9 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Material Slider in Flutter 3.47 creates an overlay even with no active
-/// value indicator. In accessible web builds that overlay covers the entire
-/// sheet. Keep a single, bounded semantics node around the Cupertino track.
 class ReaderSlider extends StatefulWidget {
   const ReaderSlider({
     required this.value,

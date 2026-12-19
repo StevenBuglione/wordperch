@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
+
 import 'package:web/web.dart' as web;
+
 import 'api.dart';
 
 Future<Uint8List?> pickFile(String accept, int limit) async {
@@ -31,14 +33,17 @@ void openFreeModels() => web.window.open(
   '_blank',
   'noopener,noreferrer',
 );
+
 @JS('Intl.DateTimeFormat')
 extension type _DateFormat._(JSObject _) implements JSObject {
   external _DateFormat();
   external _Options resolvedOptions();
 }
+
 extension type _Options(JSObject _) implements JSObject {
   external String get timeZone;
 }
+
 String localZone() => _DateFormat().resolvedOptions().timeZone;
 
 Future<Uint8List?> pickFont() =>

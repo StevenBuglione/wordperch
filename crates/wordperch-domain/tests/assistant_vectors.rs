@@ -1,7 +1,3 @@
-//! The reader's no-model Intelligence against its fixed vectors (`tests/fixtures/assistant/vectors.json`): the scope
-//! read from an edition's rows, X-Ray's index, debriefs,
-//! recap scopes, chapter titles, sentences, and the patterns of the assistant's turns.
-
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::HashMap;
@@ -34,7 +30,6 @@ fn list(value: &Value) -> &Vec<Value> {
     value.as_array().unwrap()
 }
 
-/// The edition's blocks by section, in `ORDER BY spine_index, start_utf16`.
 fn blocks(case: &Value, sections: &[(String, String)]) -> HashMap<String, Vec<(i32, i32)>> {
     let mut all: Vec<(usize, i32, String, i32)> = case["blocks"].as_array().map_or_else(Vec::new, |b| {
         b.iter()

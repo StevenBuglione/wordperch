@@ -1,5 +1,3 @@
-//! The `release` routes.
-
 use super::{Display, Media, Method, Operation, PathItem, Schema, reply};
 use crate::types as t;
 

@@ -1,14 +1,3 @@
-//! Comics and manga (CBZ, CB7, CBR; #125, #266): the pages are the archive's pictures whose size `ImageIO`'s
-//! header rules can read, in natural name order ([`crate::order`]), each a section with no text;
-//! `ComicInfo.xml` gives the title, writer, language, series, number and reading direction.
-//!
-//! ZIP and 7z archives are read here ([`archive`]); RAR is read by unRAR, which only the content helper runs
-//! (`wordperch-content-helper`), so [`read`] hands a CBR to it, and [`render`] hands every page it draws to it.
-//! A picture's size is read from its header as `ImageIO` reads it ([`size`]), which decides what a page is.
-//!
-//! Since `COMIC_PAGES_VERSION` 2 the picture drawn for a page is exactly the one the layout lists ([`page_bytes`]);
-//! the drawn JPEG itself is a cache, so its bytes are not part of the format.
-
 mod archive;
 mod info;
 pub mod size;
@@ -27,20 +16,13 @@ use crate::java::collections::hash_map_order;
 use crate::order::sort_pages;
 use crate::pdf::{DrawnPage, Layout, LayoutPage, MAX_PAGE_PIXELS_HIGH, Metadata, Resource};
 
-/// The text version of a comic's reading copy: it has pages and no text.
 pub const TEXT_VERSION: &str = "wp-comic-1";
-/// The version of a comic's drawn pages: 2 since each is the picture its layout lists (#266).
 pub const PAGES_VERSION: u32 = 2;
-/// The most pages a comic may have.
 pub const MAX_PAGES: usize = 2000;
-/// The most bytes one file of a comic may have.
 pub const MAX_PAGE_BYTES: usize = 64 * 1024 * 1024;
-/// The most bytes a comic's pages may have together.
 pub const MAX_COMIC_BYTES: u64 = 2 * 1024 * 1024 * 1024;
-/// A page this many pixels or larger is refused rather than drawn.
 pub const MAX_PAGE_PIXELS: i64 = 120_000_000;
 
-/// The archive a comic is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Kind {
     #[serde(rename = "ZIP")]
@@ -52,7 +34,6 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The kind's stored name.
     pub fn name(self) -> &'static str {
         match self {
             Self::Zip => "ZIP",
@@ -62,13 +43,10 @@ impl Kind {
     }
 }
 
-/// Why a comic isn't read or a page isn't drawn, as the reader is told (the reader API's failure codes).
 #[derive(Debug, thiserror::Error)]
 pub enum ComicError {
-    /// `invalid_comic`, `comic_page_limit`, `unsupported_comic_archive` or `page_not_found`.
     #[error("{0}")]
     Refused(String),
-    /// The helper gave no answer: a crash, a timeout, too much output.
     #[error(transparent)]
     Helper(#[from] HelperError),
 }
@@ -82,7 +60,6 @@ impl ComicError {
         Self::refused("invalid_comic")
     }
 
-    /// The reader's failure code: a helper that gave no answer read no comic.
     pub fn code(&self) -> &str {
         match self {
             Self::Refused(code) => code,
@@ -91,18 +68,14 @@ impl ComicError {
     }
 }
 
-/// `comic-page-0001` for page 0.
 pub fn page_href(page: usize) -> String {
     format!("comic-page-{:04}", page + 1)
 }
 
-/// `comicSourceName`: where an extracted page of a 7z or RAR comic is kept, by its name in the archive.
 pub fn source_name(entry: &str) -> String {
     crate::blocks::hex(&Sha256::digest(entry.as_bytes())[..16])
 }
 
-/// A picture's name (`(?i).+\.(jpe?g|png|gif|webp|bmp)` on the base name, which no line end is
-/// part of), not hidden and not in `__MACOSX`.
 pub fn is_page(name: &str) -> bool {
     let base = name.rsplit('/').next().unwrap_or(name);
     let Some((stem, extension)) = base.rsplit_once('.') else {
@@ -120,9 +93,6 @@ pub fn is_page(name: &str) -> bool {
         && !name.contains("/__MACOSX/")
 }
 
-/// The size a page is drawn at for a picture of `w` × `h` pixels at most `width` wide: no wider than it is, no
-/// taller than [`MAX_PAGE_PIXELS_HIGH`], at least a pixel each way. From [`MAX_PAGE_PIXELS`] pixels it is
-/// `comic_page_limit`.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -138,14 +108,12 @@ pub fn drawn_size(w: i32, h: i32, width: u32) -> Result<(u32, u32), ComicError> 
     Ok((side(w), side(h)))
 }
 
-/// The base name is `ComicInfo.xml` in any case (`equals(ignoreCase = true)`).
 fn is_comic_info(name: &str) -> bool {
     let base: Vec<u16> = name.rsplit('/').next().unwrap_or(name).encode_utf16().collect();
     let target: Vec<u16> = "ComicInfo.xml".encode_utf16().collect();
     base.len() == target.len() && compare_to_ignore_case(&base, &target) == 0
 }
 
-/// The archive a file is by its first bytes; a ZIP is a comic when it is no EPUB and has a picture.
 pub fn kind(path: &Path) -> Option<Kind> {
     let mut head = [0u8; 8];
     let read = std::fs::File::open(path)
@@ -185,7 +153,6 @@ fn zip_comic(path: &Path) -> bool {
         .filter(|e| !e.is_directory())
         .map(|e| e.name.as_str())
         .collect();
-    // An entry that can't be read is an exception, which makes the file no comic.
     let epub = if names.contains(&"META-INF/container.xml") {
         true
     } else if let Some(entry) = zip.entry("mimetype") {
@@ -199,7 +166,6 @@ fn zip_comic(path: &Path) -> bool {
     !epub && names.iter().any(|n| is_page(n))
 }
 
-/// One page: the picture's name in the archive and its size from its header.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ComicPage {
     pub name: String,
@@ -207,10 +173,8 @@ pub struct ComicPage {
     pub height: f32,
 }
 
-/// A comic read as WordPerch's reading model (`ComicBook`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ComicBook {
-    /// The archive (`archive` on the helper's pipe, whose replies are tagged `kind`).
     #[serde(rename = "archive")]
     pub kind: Kind,
     pub pages: Vec<ComicPage>,
@@ -218,7 +182,6 @@ pub struct ComicBook {
 }
 
 impl ComicBook {
-    /// Each page a section with no text.
     pub fn resources(&self) -> Vec<Resource> {
         (0..self.pages.len())
             .map(|i| Resource {
@@ -228,7 +191,6 @@ impl ComicBook {
             .collect()
     }
 
-    /// The title, else `series #number`, else the series.
     pub fn title(&self) -> Option<String> {
         let info = &self.info;
         info.title.clone().or_else(|| {
@@ -250,7 +212,6 @@ impl ComicBook {
         }
     }
 
-    /// The pages as a scan's layout.
     pub fn layout(&self) -> Layout {
         let pages = self.pages.iter().enumerate();
         Layout {
@@ -266,8 +227,6 @@ impl ComicBook {
         }
     }
 
-    /// The layout file's JSON (`PdfLayout`) for a comic: a scan's, then its direction and, when
-    /// known, its series and number.
     pub fn layout_json(&self) -> String {
         use std::fmt::Write as _;
         let scan = self.layout().to_json();
@@ -287,7 +246,6 @@ impl ComicBook {
         format!("{}{extra}}}", &scan[..scan.len() - 1])
     }
 
-    /// `ChapterMarkup` of a page: a comic has no marks.
     pub fn markup_json(href: &str) -> String {
         format!(
             r#"{{"href":{},"marks":[]}}"#,
@@ -296,8 +254,6 @@ impl ComicBook {
     }
 }
 
-/// A `HashMap<String, _>`'s keys sorted in natural order (`keys.sortedWith(naturalOrder)`), `names` being the keys
-/// in the order they were first put.
 fn sorted(names: &[&str]) -> Result<Vec<usize>, ComicError> {
     let order = hash_map_order(names);
     let keys: Vec<&str> = order.iter().map(|&i| names[i]).collect();
@@ -305,10 +261,8 @@ fn sorted(names: &[&str]) -> Result<Vec<usize>, ComicError> {
     Ok(sorted.into_iter().map(|i| order[i]).collect())
 }
 
-/// What reading a comic collects as it visits the archive.
 #[derive(Default)]
 struct Pages {
-    /// Readable pages by name, in the order their names were first put.
     names: Vec<String>,
     sizes: std::collections::HashMap<String, (f32, f32)>,
     info: ComicInfo,
@@ -334,7 +288,6 @@ impl Pages {
             if self.total > MAX_COMIC_BYTES {
                 return Err(ComicError::refused("comic_page_limit"));
             }
-            // A picture that can't be read is left out rather than refusing the whole issue.
             if let Some(size) = size::size(&bytes) {
                 if self.sizes.insert(name.to_owned(), size).is_none() {
                     self.names.push(name.to_owned());
@@ -348,8 +301,6 @@ impl Pages {
     }
 }
 
-/// Reads a comic from an open archive: the pages and what ComicInfo.xml says. A 7z or RAR comic's pages are also
-/// written to `extract`, when given, for [`page_bytes`] to find.
 pub fn read_archive(archive: &mut dyn Archive, extract: Option<&Path>) -> Result<ComicBook, ComicError> {
     let kind = archive.kind();
     let mut pages = Pages::default();
@@ -377,9 +328,6 @@ pub fn read_archive(archive: &mut dyn Archive, extract: Option<&Path>) -> Result
     })
 }
 
-/// The picture of page `page` (from 0) as [`read_archive`] counts the pages: those whose size can be read, in
-/// natural order, each the last entry with its name whose size can be read. A 7z or RAR page
-/// already extracted to `extracted` is read from there.
 pub fn page_bytes(archive: &mut dyn Archive, page: usize, extracted: Option<&Path>) -> Result<Vec<u8>, ComicError> {
     let kind = archive.kind();
     let kept = |name: &str| -> Option<PathBuf> {
@@ -424,8 +372,6 @@ fn reply(result: Result<Reply, HelperError>) -> Result<JobResult, ComicError> {
     }
 }
 
-/// Reads a comic: a ZIP or 7z one here, a RAR one through the helper. Pages of a 7z or RAR comic
-/// are also written to `extract`, a directory, when given.
 pub fn read(helper: &Helper, path: &Path, extract: Option<&Path>) -> Result<ComicBook, ComicError> {
     match kind(path).ok_or_else(ComicError::invalid)? {
         Kind::Rar => {
@@ -442,8 +388,6 @@ pub fn read(helper: &Helper, path: &Path, extract: Option<&Path>) -> Result<Comi
     }
 }
 
-/// Draws page `page` (from 0) at most `width` pixels wide into `output`, as a JPEG at quality 0.88, through the
-/// helper.
 pub fn render(
     helper: &Helper,
     path: &Path,
@@ -470,8 +414,6 @@ pub fn render(
 mod tests {
     use crate::java::collections::string_hash;
 
-    /// The most keys any bucket of a default `HashMap<String, _>` holds while its table has 64 or more buckets, as
-    /// `names` are put in: at nine, `putVal` makes that bucket a tree, whose order `hash_map_order` doesn't model.
     fn largest_bucket_in_a_big_table(names: &[String]) -> usize {
         let spread = |name: &str| {
             let h = string_hash(name).cast_unsigned();
@@ -523,7 +465,6 @@ mod tests {
             let largest = largest_bucket_in_a_big_table(&names);
             assert!(largest < 9, "scheme {n} puts {largest} names in one bucket");
         }
-        // It takes names chosen to collide: "Aa" and "BB" hash alike, and so does every string made of them.
         let mut names: Vec<String> = (0..60).map(|i| format!("{i}.jpg")).collect();
         let collide = (0..9).map(|i: u32| (0..4).map(|b| if i >> b & 1 == 1 { "Aa" } else { "BB" }).collect());
         names.extend(collide.map(|stem: String| format!("{stem}.jpg")));

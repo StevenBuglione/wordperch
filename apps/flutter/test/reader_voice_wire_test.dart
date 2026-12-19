@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
@@ -40,34 +41,31 @@ void main() {
     api.close();
     await server.close(force: true);
   });
-  test(
-    'only the reader origin receives the upgrade and its scoped cookie',
-    () async {
-      final seen = Completer<String>();
-      final ended = Completer<void>();
-      server.listen((request) async {
-        seen.complete(
-          '${request.uri} ${request.headers.value("Origin")} ${request.headers.value("Cookie")}',
-        );
-        final ws = await WebSocketTransformer.upgrade(request);
-        ws.listen(ws.add, onDone: ended.complete);
-      });
-      final socket = await api.openReaderVoice();
-      const path = '/private/api/v2/me/voice/live';
-      expect(await seen.future, '$path ${origin.origin} reader=synthetic');
-      expect(session.reads, [origin.resolve(path)]);
-      final frames = StreamIterator(socket.frames);
-      socket.send('{"type":"listen"}');
-      expect(await frames.moveNext(), isTrue);
-      expect(frames.current, '{"type":"listen"}');
-      socket.send(Uint8List.fromList([0, 1, 2, 3]));
-      expect(await frames.moveNext(), isTrue);
-      expect(frames.current, [0, 1, 2, 3]);
-      api.close();
-      expect(await frames.moveNext(), isFalse);
-      await ended.future.timeout(const Duration(seconds: 3));
-    },
-  );
+  test('only the reader origin receives the upgrade and its scoped cookie', () async {
+    final seen = Completer<String>();
+    final ended = Completer<void>();
+    server.listen((request) async {
+      seen.complete(
+        '${request.uri} ${request.headers.value("Origin")} ${request.headers.value("Cookie")}',
+      );
+      final ws = await WebSocketTransformer.upgrade(request);
+      ws.listen(ws.add, onDone: ended.complete);
+    });
+    final socket = await api.openReaderVoice();
+    const path = '/private/api/v2/me/voice/live';
+    expect(await seen.future, '$path ${origin.origin} reader=synthetic');
+    expect(session.reads, [origin.resolve(path)]);
+    final frames = StreamIterator(socket.frames);
+    socket.send('{"type":"listen"}');
+    expect(await frames.moveNext(), isTrue);
+    expect(frames.current, '{"type":"listen"}');
+    socket.send(Uint8List.fromList([0, 1, 2, 3]));
+    expect(await frames.moveNext(), isTrue);
+    expect(frames.current, [0, 1, 2, 3]);
+    api.close();
+    expect(await frames.moveNext(), isFalse);
+    await ended.future.timeout(const Duration(seconds: 3));
+  });
   test(
     'a redirect never carries reader credentials to another route',
     () async {

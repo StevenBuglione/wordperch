@@ -118,8 +118,6 @@ const fn one() -> i32 {
     1
 }
 
-/// The archive import's reading (unknown keys allowed), with the recorded answer for each body (`m10-s8c` lane):
-/// read, or refused.
 #[test]
 fn skips_unknown_members_and_refuses_the_rest() {
     let open = |text: &str| from_str_ignoring_unknown_keys::<Open>(text);

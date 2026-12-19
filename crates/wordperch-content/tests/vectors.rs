@@ -1,7 +1,3 @@
-//! `wordperch-content` against the recorded format vectors in `tests/fixtures/formats/*.json`, frozen answers of
-//! the Java platform rules (JDK 17) the formats are defined by. Every value must come out exactly as recorded. The
-//! checks of `books/*.json` and `fonts.json` cover each book format.
-
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -52,7 +48,6 @@ fn opt_str(v: &Value) -> Option<String> {
     v.as_str().map(str::to_owned)
 }
 
-/// splitmix64, as `JavaRuleVectors.SplitMix` enumerates it.
 struct SplitMix(u64);
 
 impl SplitMix {
@@ -69,7 +64,6 @@ impl SplitMix {
     }
 }
 
-/// The SHA-256 of every line followed by a newline, as `JavaRuleVectors.digest` writes it.
 fn digest(lines: impl Iterator<Item = String>) -> (usize, String) {
     let mut sha = Sha256::new();
     let mut count = 0;
@@ -368,9 +362,6 @@ fn sha256_hex(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 
-/// JDK 17.0.21 refuses an END header that counts more entries than the directory holds; 17.0.20, whose rules the
-/// format follows, opens the archive and lists what is there. `zip.json` leaves it out because the two disagree,
-/// so this pins the 17.0.20 answer.
 #[test]
 fn an_end_header_that_counts_too_many_entries_opens_as_on_jdk_17_0_20() {
     let zip = ZipFile::open(&root().join("corpus/zip/count-high.zip")).expect("17.0.20 opens it");
@@ -486,7 +477,6 @@ fn fonts_are_checked_and_normalised_as_recorded() {
     let mut checked = 0;
     for v in vectors["fonts"].as_array().unwrap() {
         let input = str_of(&v["input"]);
-        // Fixture fonts are named from tests/fixtures, the synthetic corpus from tests/fixtures/formats.
         let path = if input.starts_with("corpus/") {
             root().join(input)
         } else {
@@ -517,7 +507,6 @@ fn fonts_are_checked_and_normalised_as_recorded() {
     assert!(checked >= 120, "only {checked} font vectors");
 }
 
-/// Where a book vector's input is: `tests/fixtures/<input>`, or below `formats/` for the corpus.
 fn book_input(book: &Value) -> PathBuf {
     let input = str_of(&book["input"]);
     match input.strip_prefix("corpus/") {
@@ -526,7 +515,6 @@ fn book_input(book: &Value) -> PathBuf {
     }
 }
 
-/// What `wordperch_content::epub` answers for one book (read from `path`), in the vector's shape.
 fn epub_answer(book: &Value, path: &Path) -> Value {
     let mut answer = serde_json::Map::new();
     match epub::extract(path) {
@@ -572,7 +560,6 @@ fn epub_answer(book: &Value, path: &Path) -> Value {
     Value::Object(answer)
 }
 
-/// Where two JSON values first differ, briefly.
 fn first_difference(path: &str, got: &Value, expected: &Value) -> Option<String> {
     match (got, expected) {
         (Value::Object(a), Value::Object(b)) => b
@@ -610,8 +597,6 @@ fn first_difference(path: &str, got: &Value, expected: &Value) -> Option<String>
     }
 }
 
-/// The EPUBs read differently from their recorded vectors, on purpose, and where the first difference is: the
-/// residual classes of `docs/v2.0/platform/rust-server.md` (Book formats, EPUB).
 const RESIDUALS: &[(&str, &str)] = &[
     ("residual-depth.epub.json", ".resources[0].text"),
     ("residual-mixed-breaks.epub.json", ".markup.c.xhtml"),
@@ -623,7 +608,6 @@ fn every_epub_reads_as_recorded() {
     let mut checked = 0;
     let mut differences = Vec::new();
     for (name, book) in book_vectors() {
-        // EPUBs read as they are: no PDF, comic or other ebook format, and past format sniffing.
         if book["pdf"] != Value::Bool(false) || !book["comic"].is_null() || book.get("ebook") != Some(&Value::Null) {
             continue;
         }

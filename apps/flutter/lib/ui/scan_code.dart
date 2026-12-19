@@ -1,9 +1,8 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:qr/qr.dart';
 
-/// A four-module quiet area and integer device pixels keep the edges
-/// of adjacent squares aligned at non-integer browser zoom levels.
 class ScanCode extends StatelessWidget {
   const ScanCode(this.url, this.label, {super.key, this.side = 200});
   final String url, label;

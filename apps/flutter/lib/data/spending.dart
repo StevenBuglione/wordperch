@@ -31,8 +31,7 @@ class Spending {
 
   Future<void> withdraw(ProviderTerms terms) async {
     if (!terms.given) return;
-    await ApiCalls(
-      api,
-    ).withdrawAiProvider(provider: _provider(terms.id), reader: reader);
+    await ApiCalls(api)
+        .withdrawAiProvider(provider: _provider(terms.id), reader: reader);
   }
 }

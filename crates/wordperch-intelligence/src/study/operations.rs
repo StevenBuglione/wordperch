@@ -1,8 +1,3 @@
-//! Study operations: the short-lived tickets a prepared study request runs on. A ticket holds the request, the proof of
-//! what it was prepared from and its result; nothing supplied at run time replaces them. Tickets live in this process
-//! only, at most 512 at once and 64 per reader, for two minutes. They are sealed with the key X-Ray's offers use
-//! ([`crate::assistant::offer::seal`]), drawn when the process starts; one key seals both.
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -13,10 +8,8 @@ use wordperch_domain::intelligence::study::{StudyPage, StudyRequest};
 
 use crate::tasks::wire::{Mode, Obj, Wire};
 
-/// `staleStudy()`.
 pub const STALE: &str = "intelligence_conflict";
 
-/// How long a prepared ticket lives, in seconds.
 pub const LIFETIME: i64 = 120;
 
 fn stale<T>() -> Result<T> {
@@ -27,7 +20,6 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// `StudyCost`: what a comparison on the reader's own account may cost them (#67).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StudyCost {
     pub currency: Option<String>,
@@ -47,18 +39,13 @@ impl Wire for StudyCost {
     }
 }
 
-/// The reader's own account a request is sent to, as a prepared request names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
-    /// The route, its model and the revisions it was chosen under.
     pub choice: crate::gate::Choice,
-    /// Who pays (`connections.payer`): `personal-credits`, `chatgpt-plan`, …
     pub payer: String,
-    /// The provider as the reader knows it (`connections.label`).
     pub label: String,
 }
 
-/// `StudyPlan` as a ticket keeps it: never the work itself, which the caller holds for this request only.
 #[derive(Debug, Clone)]
 pub struct Plan {
     pub preview: StudyPage,
@@ -70,7 +57,6 @@ pub struct Plan {
     pub cost: Option<StudyCost>,
 }
 
-/// `PreparedStudy`, written with every field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Prepared {
     pub operation_id: String,
@@ -119,7 +105,6 @@ impl Wire for Prepared {
     }
 }
 
-/// `StudyOperation`: a ticket's state, by its operation id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Status {
     pub operation: String,
@@ -135,7 +120,6 @@ impl Wire for Status {
     }
 }
 
-/// `StudySave`: which block of a finished result to keep, and how.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Save {
@@ -144,7 +128,6 @@ pub struct Save {
     pub format: String,
 }
 
-/// `StudyRun`: the two ids a prepared request runs by, and a paid comparison's confirmation.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Run {
@@ -154,21 +137,17 @@ pub struct Run {
     pub confirmation: Option<String>,
 }
 
-/// The process's tickets (`StudyOperations`).
 #[derive(Debug, Default)]
 pub struct Operations {
     entries: Mutex<HashMap<(String, String), Arc<Ticket>>>,
 }
 
 impl Operations {
-    /// `seal(fields)`: base64url without padding of HMAC-SHA256 over the fields as a JSON array, with this process's
-    /// key.
     #[allow(clippy::unused_self, reason = "one key for the process")]
     pub fn seal(&self, fields: &[&str]) -> String {
         crate::assistant::offer::seal(fields)
     }
 
-    /// The seal of a reader's session: `reader` or `display`, and the session's verifier.
     #[allow(clippy::unused_self, reason = "one key for the process")]
     pub fn session(&self, reader: &str, display: bool, digest: &[u8]) -> String {
         crate::assistant::offer::session(reader, display, digest)
@@ -184,7 +163,6 @@ impl Operations {
         });
     }
 
-    /// `prepare`: the ticket for `request`, made now or the one already made for the same request and proof.
     pub fn prepare(
         &self,
         reader: &str,
@@ -233,7 +211,6 @@ impl Operations {
         Ok(prepared)
     }
 
-    /// `lookup`: the reader's ticket, if it was made in this session (and for `book`, from `preparation`).
     pub fn lookup(
         &self,
         reader: &str,
@@ -252,7 +229,6 @@ impl Operations {
         Ok(Some(ticket))
     }
 
-    /// `finishQuiz`: a finished round's grades stay on its tickets until they expire, so Back shows them.
     pub fn finish_quiz(&self, reader: &str, book: &str, edition: &str, page: &StudyPage, now: i64) {
         let Some(round) = &page.session else { return };
         if page.questions.is_empty() || page.results.len() != page.questions.len() {
@@ -267,7 +243,6 @@ impl Operations {
         }
     }
 
-    /// `invalidate`: the reader's tickets (for `book`, or made in `session`) end now; their operation ids.
     pub fn invalidate(&self, reader: &str, book: Option<&str>, session: Option<&str>) -> Vec<String> {
         let mut removed = Vec::new();
         lock(&self.entries).retain(|(r, id), ticket| {
@@ -283,7 +258,6 @@ impl Operations {
     }
 }
 
-/// What a ticket's run left: its page, or why it has none.
 type Outcome = Option<std::result::Result<StudyPage, ()>>;
 
 #[derive(Debug)]
@@ -298,7 +272,6 @@ struct State {
     saves: HashMap<Save, String>,
 }
 
-/// One prepared request (`StudyOperations.Ticket`).
 #[derive(Debug)]
 pub struct Ticket {
     session: String,
@@ -365,7 +338,6 @@ impl Ticket {
         self.request.operation_id.clone().unwrap_or_default()
     }
 
-    /// `match`: the session that made it, and the book and preparation when named.
     fn matches(&self, session: &str, book: Option<&str>, preparation: Option<&str>) -> Result<()> {
         if session != self.session
             || book.is_some_and(|b| b != self.book)
@@ -376,27 +348,22 @@ impl Ticket {
         Ok(())
     }
 
-    /// Whether this ticket's comparison needs the reader's confirmation of its cost.
     pub fn needs_confirmation(&self) -> bool {
         self.confirmation.is_some()
     }
 
-    /// Whether the reader confirmed a paid comparison's cost.
     pub fn confirmed(&self) -> bool {
         lock(&self.state).confirmed
     }
 
-    /// Whether the run sent anything to a model.
     pub fn dispatched(&self) -> bool {
         lock(&self.state).dispatched
     }
 
-    /// Marks the run as sent: its receipt is settled with the result.
     pub fn dispatch_now(&self) {
         lock(&self.state).dispatched = true;
     }
 
-    /// A finished quiz's grades, while the ticket lives.
     pub fn final_grades(&self) -> Option<Vec<bool>> {
         lock(&self.state).final_grades.clone()
     }
@@ -408,12 +375,10 @@ impl Ticket {
         Ok(())
     }
 
-    /// `ensureLive`.
     pub fn ensure_live(&self, now: i64) -> Result<()> {
         self.live(&lock(&self.state), now)
     }
 
-    /// `confirm(token)`: a wrong token ends the preparation; none leaves a paid comparison unconfirmed.
     pub fn confirm(&self, token: Option<&str>, now: i64) -> Result<()> {
         let mut state = lock(&self.state);
         self.live(&state, now)?;
@@ -462,7 +427,6 @@ impl Ticket {
         }
     }
 
-    /// `describe(plan)`: what the reader is shown before it runs.
     fn describe(&self, plan: &Plan, now: i64) -> Result<Prepared> {
         self.ensure_live(now)?;
         if plan.dispatch && !self.dispatch {
@@ -522,7 +486,6 @@ impl Ticket {
         }
     }
 
-    /// `status(cancel)`.
     pub fn status(&self, cancel: bool) -> Status {
         let mut state = lock(&self.state);
         if cancel {
@@ -541,7 +504,6 @@ impl Ticket {
         self.cancel(&mut state);
     }
 
-    /// `publish(commit)`: the running request's page, committed and kept as its result.
     pub fn publish(&self, now: i64, commit: impl FnOnce() -> Result<StudyPage>) -> Result<StudyPage> {
         let mut state = lock(&self.state);
         self.live(&state, now)?;
@@ -557,7 +519,6 @@ impl Ticket {
         Ok(page)
     }
 
-    /// `completed()`: the finished result, or stale when there is none yet.
     pub fn completed(&self, now: i64) -> Result<StudyPage> {
         self.ensure_live(now)?;
         match &*self.result.borrow() {
@@ -566,7 +527,6 @@ impl Ticket {
         }
     }
 
-    /// `save(input, write)`: a block of the finished result kept once; a replay gets the note it made.
     pub fn save(&self, input: &Save, now: i64, write: impl FnOnce(Option<&str>) -> Result<String>) -> Result<String> {
         let mut state = lock(&self.state);
         self.live(&state, now)?;
@@ -578,7 +538,6 @@ impl Ticket {
         Ok(note)
     }
 
-    /// `checkPlan(plan)`: a prepared ticket runs only what it was prepared from.
     pub fn check_plan(&self, proof: &str, dispatch: bool, now: i64) -> Result<()> {
         let state = lock(&self.state);
         self.live(&state, now)?;
@@ -588,7 +547,6 @@ impl Ticket {
         Ok(())
     }
 
-    /// `acquire`: whether this request runs the ticket, rather than waiting for the one that does.
     pub fn acquire(&self, proof: &str, dispatch: bool, now: i64) -> Result<bool> {
         let mut state = lock(&self.state);
         self.live(&state, now)?;
@@ -602,7 +560,6 @@ impl Ticket {
         Ok(true)
     }
 
-    /// The result another request is making: its page, or stale when it fails.
     pub async fn wait(&self) -> Result<StudyPage> {
         let mut result = self.result.subscribe();
         let outcome = result
@@ -615,7 +572,6 @@ impl Ticket {
         }
     }
 
-    /// The run failed: a running ticket ends `failed` (`cancelled` when it was stopped). The state it ended in.
     pub fn fail(&self, stopped: bool) -> &'static str {
         let mut state = lock(&self.state);
         if state.status == "running" {
@@ -628,7 +584,6 @@ impl Ticket {
         state.status
     }
 
-    /// Whether the run already left its result.
     pub fn finished(&self) -> bool {
         self.result.borrow().is_some()
     }

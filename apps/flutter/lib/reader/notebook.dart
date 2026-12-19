@@ -4,7 +4,9 @@ import '../data/note_changes.dart';
 import '../domain/proposal/local.dart';
 import 'notes/proposal/page.dart';
 import 'notes/empty.dart';
+
 import 'package:flutter/services.dart';
+
 import '../domain/note_facts.dart';
 import 'device_style.dart';
 import 'notes/detail.dart';
@@ -17,7 +19,9 @@ import 'i18n/language.dart';
 import '../domain/study_shortcuts.dart';
 import 'export_page.dart';
 import 'note_browser.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import 'components.dart';
 import 'library_session.dart';
@@ -133,7 +137,6 @@ class NotebookPageState extends State<NotebookPage> {
     try {
       return (await widget.session.notebook.suggestions()).length;
     } catch (_) {
-      // A missing suggestion feed must never hide the local notebook.
       return 0;
     }
   }
@@ -144,8 +147,6 @@ class NotebookPageState extends State<NotebookPage> {
     index.load(all: true);
   }
 
-  // Tab navigation can own the focus even while the note list is visible.
-  // Never intercept a field in another tab, menu, or editor route.
   KeyEventResult _shortcut(KeyEvent event) {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.keyF ||

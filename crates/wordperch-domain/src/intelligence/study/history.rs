@@ -1,11 +1,7 @@
-//! `StudyHistory`: a reader's quiz record for one edition. Only the active round keeps passages; a finished round
-//! leaves counts and the kinds of question missed.
-
 use serde::Deserialize;
 
 use super::{StudyPage, StudyRecord, StudyRequest};
 
-/// `StudyHistory`, as `reader_study.state` holds it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StudyHistory {
@@ -15,7 +11,6 @@ pub struct StudyHistory {
     pub last_session: Option<String>,
 }
 
-/// A graded answer: the history to keep and the page to show.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answered {
     pub history: StudyHistory,
@@ -23,7 +18,6 @@ pub struct Answered {
 }
 
 impl StudyHistory {
-    /// `summary()`: the record, with how far the active round has come.
     pub fn summary(&self) -> StudyRecord {
         let (pending, total) = self
             .active
@@ -36,8 +30,6 @@ impl StudyHistory {
         }
     }
 
-    /// `answer(input)`: the reader's picks for the active round's next question, graded. A reply that raced a retry
-    /// on another device gets the page as it stands. `Err` is `invalid_question`.
     pub fn answer(&self, input: &StudyRequest) -> Result<Answered, &'static str> {
         const INVALID: &str = "invalid_question";
         let page = self.active.as_ref().ok_or(INVALID)?;

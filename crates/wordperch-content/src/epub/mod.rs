@@ -1,14 +1,3 @@
-//! EPUB books (text version `wp-epub-text-1`): the stored
-//! reading text of every spine chapter, the book's metadata, a chapter's markup and the book's pictures.
-//!
-//! - [`extract`]: the package checks, in a fixed order and with the reader API's failure codes, and
-//!   every chapter's text. [`crate::blocks::reading_blocks`] cuts the result into stored blocks.
-//! - [`markup`]: headings, epigraphs, emphasis, note references with their notes' words, and
-//!   pictures, for one chapter; anything wrong gives no marks.
-//! - [`image`]: a picture the package lists, with its media type.
-//!
-//! KEPUB and FB2 books are converted to an EPUB file first and read here (slice 3).
-
 mod chapter;
 mod package;
 
@@ -21,19 +10,13 @@ use crate::zip::{Entry, ZipFile};
 
 pub use package::Metadata;
 
-/// The text version an EPUB's text is stored under.
 pub const TEXT_VERSION: &str = "wp-epub-text-1";
-/// The most one text entry (a chapter, the container or the package) may hold.
 pub const MAX_TEXT_ENTRY: usize = 1024 * 1024;
-/// The most all text entries read for one book (or one markup request) may hold together.
 pub const MAX_TEXT_TOTAL: usize = 8 * MAX_TEXT_ENTRY;
-/// The largest picture [`image`] serves.
 pub const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
 
-/// Why a book can't be read: the reader API's failure codes.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Failure {
-    /// `invalid_epub`, with why (for the log only: structure, never the book's text).
     #[error("invalid_epub: {0}")]
     Invalid(String),
     #[error("epub_text_limit")]
@@ -45,7 +28,6 @@ pub enum Failure {
 }
 
 impl Failure {
-    /// The code the reader API answers with.
     pub fn code(&self) -> &'static str {
         match self {
             Self::Invalid(_) => "invalid_epub",
@@ -60,20 +42,14 @@ pub(crate) fn invalid(why: impl Into<String>) -> Failure {
     Failure::Invalid(why.into())
 }
 
-/// One spine chapter as stored (`ReadingResource`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resource {
-    /// The chapter's path relative to the package file, decoded.
     pub href: String,
-    /// The reading text; an unpaired surrogate is stored as `?`.
     pub text: String,
-    /// The text's length in UTF-16 units.
     pub utf16_length: usize,
-    /// Lower-case hex SHA-256 of the text's UTF-8 bytes.
     pub text_sha256: String,
 }
 
-/// A book's chapters and metadata (`EpubPublication`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Publication {
     pub resources: Vec<Resource>,
@@ -81,13 +57,11 @@ pub struct Publication {
 }
 
 impl Publication {
-    /// `(href, text)` pairs for [`crate::blocks::reading_blocks`].
     pub fn texts(&self) -> impl Iterator<Item = (&str, &str)> {
         self.resources.iter().map(|r| (r.href.as_str(), r.text.as_str()))
     }
 }
 
-/// One mark of a chapter's markup (`Markup`), as the reader is sent it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Markup {
     pub start: usize,
@@ -103,7 +77,6 @@ pub struct Markup {
     pub alt: Option<String>,
 }
 
-/// A chapter's markup as the route answers it (`ChapterMarkup`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ChapterMarkup<'a> {
     pub href: &'a str,
@@ -111,20 +84,16 @@ pub struct ChapterMarkup<'a> {
 }
 
 impl ChapterMarkup<'_> {
-    /// The JSON body.
     pub fn to_json(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
 }
 
-/// Reads the EPUB at `path`: its package, then every spine chapter's text.
 pub fn extract(path: &Path) -> Result<Publication, Failure> {
     let archive = ZipFile::open(path).map_err(|e| invalid(format!("unreadable: {e}")))?;
     Book::new(archive).publication()
 }
 
-/// The chapter at `href` (as the package gives it) with its marks; none when anything
-/// about it can't be read.
 pub fn markup(path: &Path, href: &str) -> Vec<Markup> {
     let Ok(archive) = ZipFile::open(path) else {
         return Vec::new();
@@ -132,13 +101,11 @@ pub fn markup(path: &Path, href: &str) -> Vec<Markup> {
     package::markup(&mut Book::new(archive), href).unwrap_or_default()
 }
 
-/// The bytes and media type of a picture the package lists.
 pub fn image(path: &Path, entry: &str) -> Option<(Vec<u8>, String)> {
     let archive = ZipFile::open(path).ok()?;
     package::image(&mut Book::new(archive), entry).ok().flatten()
 }
 
-/// An open book and how much of its text allowance it has read.
 pub(crate) struct Book {
     archive: ZipFile,
     spent: usize,
@@ -157,7 +124,6 @@ impl Book {
         self.archive.entry(name).is_some()
     }
 
-    /// `text(path)`: a text entry's bytes, within the limits.
     pub(crate) fn text(&mut self, path: &str) -> Result<Vec<u8>, Failure> {
         let entry = self
             .archive
@@ -170,7 +136,6 @@ impl Book {
             .archive
             .read(&entry, MAX_TEXT_ENTRY + 1)
             .map_err(|e| invalid(format!("unreadable: {e}")))?;
-        // Spent even when it fails.
         self.spent += bytes.len();
         if bytes.len() > MAX_TEXT_ENTRY || self.spent > MAX_TEXT_TOTAL {
             return Err(Failure::TextLimit);
@@ -178,7 +143,6 @@ impl Book {
         Ok(bytes)
     }
 
-    /// A picture's bytes, when the entry holds 1 byte to [`MAX_IMAGE_BYTES`].
     pub(crate) fn picture(&self, path: &str) -> Option<Vec<u8>> {
         let entry = self.archive.entry(path)?;
         if !(1..=MAX_IMAGE_BYTES).contains(&entry.size) {
@@ -190,7 +154,6 @@ impl Book {
     }
 }
 
-/// `safePath`: a relative path without empty, `.` or `..` segments, backslashes, colons or NULs.
 pub(crate) fn safe_path(path: &str) -> bool {
     !path.is_empty()
         && !path.starts_with('/')
@@ -201,7 +164,6 @@ pub(crate) fn safe_path(path: &str) -> bool {
             .all(|s| !s.is_empty() && s != "." && s != "..")
 }
 
-/// Text as stored: UTF-16 units written out, an unpaired surrogate as `?`.
 pub(crate) fn stored(units: &[u16]) -> String {
     utf16::from_units(units)
 }

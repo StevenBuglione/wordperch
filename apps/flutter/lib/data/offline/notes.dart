@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:async';
+
 import 'package:uuid/uuid.dart';
+
 import '../api.dart';
 import 'note_changes.dart';
 import 'replay.dart';
@@ -67,8 +69,6 @@ class NoteQueue extends Replay with NoteChanges {
     }
   }
 
-  /// Moving a legacy, unowned queue requires explicit confirmation, followed
-  /// by verification of the signed-in reader. Always write the destination first.
   Future<void> _recoverFrom(StoredQueue legacy) async {
     if (legacy.key != 'notes.waiting' ||
         !identical(storage.store, legacy.store)) {

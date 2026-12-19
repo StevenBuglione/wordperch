@@ -1,6 +1,3 @@
-//! Passwords a reader makes for other reading apps over OPDS (#129): a generated login and a random password, shown
-//! once and kept only as its SHA-256 digest. Settings lists, makes and revokes them; OPDS checks them.
-
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -9,14 +6,10 @@ use wordperch_domain::utf16;
 
 use crate::{Error, Result};
 
-/// No 0/o, 1/l or i, so a password read off one screen and typed into another app comes out right.
 const ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
-/// A reader's passwords in use at once.
 const MAX_ACTIVE: i64 = 20;
-/// The downloads listed beside each password.
 const RECENT: i64 = 10;
 
-/// `ReadingAppDownload`.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Download {
@@ -25,7 +18,6 @@ pub struct Download {
     pub downloaded_at: i64,
 }
 
-/// `ReadingAppPassword`: every book downloaded with it, and the latest few.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Password {
@@ -39,26 +31,22 @@ pub struct Password {
     pub recent: Vec<Download>,
 }
 
-/// `ReadingAppList`.
 #[derive(Debug, Clone, Serialize)]
 pub struct List {
     pub passwords: Vec<Password>,
 }
 
-/// `ReadingAppCreated`: `secret` is shown this once and never stored.
 #[derive(Debug, Clone, Serialize)]
 pub struct Created {
     pub password: Password,
     pub secret: String,
 }
 
-/// `count` characters of the alphabet, each uniformly at random (`SecureRandom.nextInt`).
 fn draw(count: usize) -> Result<String> {
     let mut out = String::with_capacity(count);
     while out.len() < count {
         let mut byte = [0_u8; 1];
         getrandom::fill(&mut byte).map_err(|e| Error::Random(e.to_string()))?;
-        // 248 is the largest multiple of 31 below 256: rejecting the rest keeps every character equally likely.
         if byte[0] < 248 {
             out.push(char::from(ALPHABET[usize::from(byte[0] % 31)]));
         }
@@ -66,8 +54,6 @@ fn draw(count: usize) -> Result<String> {
     Ok(out)
 }
 
-/// `ReadingApps.create`: a new password labelled `label` (trimmed, 1 to 60 characters, no control characters), while
-/// the reader has fewer than 20 in use.
 pub fn create(db: &Connection, principal: &str, label: &str, now: i64) -> Result<Created> {
     let name = utf16::trim(label);
     if name.is_empty() || utf16::utf16_len(name) > 60 || name.chars().any(utf16::is_iso_control) {
@@ -105,8 +91,6 @@ pub fn create(db: &Connection, principal: &str, label: &str, now: i64) -> Result
     Ok(Created { password, secret })
 }
 
-/// `ReadingApps.list`: the reader's passwords, those in use first and the newest first, each with its last ten
-/// downloads.
 pub fn list(db: &Connection, principal: &str) -> Result<List> {
     let mut recent: HashMap<String, Vec<Download>> = HashMap::new();
     let mut statement = db.prepare(
@@ -147,7 +131,6 @@ pub fn list(db: &Connection, principal: &str) -> Result<List> {
     Ok(List { passwords })
 }
 
-/// `ReadingApps.revoke`: one of the reader's own passwords stops working; revoking it again changes nothing.
 pub fn revoke(db: &Connection, principal: &str, id: &str, now: i64) -> Result<()> {
     let changed = db.execute(
         "UPDATE reading_app_password SET revoked_at=? WHERE id=? AND principal_id=? AND revoked_at IS NULL",

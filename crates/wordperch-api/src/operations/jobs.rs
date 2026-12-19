@@ -1,5 +1,3 @@
-//! The `jobs` routes.
-
 use super::{Display, Media, Method, Operation, PathItem, Schema, error, reply};
 use crate::types as t;
 

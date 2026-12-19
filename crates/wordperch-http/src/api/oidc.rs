@@ -1,10 +1,3 @@
-//! Signing in through the owner's identity provider: the browser's round trip
-//! (`GET /api/v2/auth/oidc/start` and `/callback`), the provider's back-channel logout, and the one-minute round
-//! that asks the provider whether each sign-in still stands.
-//!
-//! The round runs in this process only: a rotated refresh token spent twice reads as the provider refusing it, which
-//! would sign people out.
-
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
@@ -28,7 +21,6 @@ fn binding_path(api: &Api) -> String {
     format!("{}/api/v2/auth/oidc", api.base)
 }
 
-/// Ends a browser sign-in on the reader app with a short result code, never a token.
 fn finish(api: &Api, result: &str, cookies: &[HeaderValue]) -> Response {
     let mut reply = StatusCode::FOUND.into_response();
     let headers = reply.headers_mut();
@@ -42,7 +34,6 @@ fn finish(api: &Api, result: &str, cookies: &[HeaderValue]) -> Response {
     reply
 }
 
-/// A failure answered after the callback cleared the binding cookie: the clearing cookie stays on it.
 fn failure_with(e: &Error, cookies: &[HeaderValue]) -> Response {
     let mut reply = failure(e);
     for cookie in cookies {
@@ -51,7 +42,6 @@ fn failure_with(e: &Error, cookies: &[HeaderValue]) -> Response {
     reply
 }
 
-/// The reader the cookie signs in, who is linking an account, or the refusal.
 async fn linking_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String, Response> {
     if !api.serves_library().await {
         return Err(finish(api, "sign_in_required", &[]));
@@ -66,7 +56,6 @@ async fn linking_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String, R
     }
 }
 
-/// `GET /api/v2/auth/oidc/start`: sends the browser to the provider, bound to this browser by a cookie.
 pub(super) async fn start(api: &Arc<Api>, request: Request) -> Response {
     let key = api.installation_key().await;
     let client = match api.provider(key).await {
@@ -89,7 +78,6 @@ pub(super) async fn start(api: &Arc<Api>, request: Request) -> Response {
         Ok(false) => return finish(api, "reader_unavailable", &[]),
         Err(e) => return failure(&e),
     }
-    // Linking needs a reader signed in here; the reader cookie is SameSite=Strict, so another site can't start it.
     let principal = if link {
         match linking_reader(api, request.headers()).await {
             Ok(principal) => Some(principal),
@@ -131,7 +119,6 @@ pub(super) async fn start(api: &Arc<Api>, request: Request) -> Response {
     if let Err(e) = kept {
         return failure(&e);
     }
-    // Lax, because the provider sends the browser back with a cross-site navigation.
     let path = binding_path(api);
     let cookie = Cookie {
         name: BINDING,
@@ -155,7 +142,6 @@ pub(super) async fn start(api: &Arc<Api>, request: Request) -> Response {
     }
 }
 
-/// `GET /api/v2/auth/oidc/callback`: where the provider returns the browser.
 #[expect(clippy::too_many_lines, reason = "the callback's steps in order, in one place")]
 pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Response {
     let key = api.installation_key().await;
@@ -265,7 +251,6 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Response {
     if reader_token.is_none() && owner_token.is_none() {
         return finish(api, "oidc_not_linked", &cookies);
     }
-    // Recorded before the browser gets anything, so every session from this sign-in ends when the provider ends it.
     let id = match wordperch_accounts::uuid() {
         Ok(id) => id,
         Err(e) => return failure_with(&e, &cookies),
@@ -339,7 +324,6 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Response {
     finish(api, result, &cookies)
 }
 
-/// Whether the body is `application/x-www-form-urlencoded`: the type and subtype, parameters ignored.
 fn is_form(request: &Request) -> bool {
     request
         .headers()
@@ -349,7 +333,6 @@ fn is_form(request: &Request) -> bool {
         .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/x-www-form-urlencoded"))
 }
 
-/// A form component decoded: `+` is a space, and a `%` must start two hex digits.
 fn decode_component(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -369,7 +352,6 @@ fn decode_component(text: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&out).into_owned())
 }
 
-/// The one `logout_token` in a form body: none when it is missing or given more than once.
 fn logout_token(body: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(body).ok()?;
     let mut found = Vec::new();
@@ -382,7 +364,6 @@ fn logout_token(body: &[u8]) -> Option<String> {
     (found.len() == 1).then(|| found.remove(0))
 }
 
-/// `Cache-Control: no-store` is set before anything else, so the error replies carry it twice.
 fn logout_error(status: StatusCode, code: &str) -> Response {
     let mut reply = error(status, code);
     reply
@@ -391,7 +372,6 @@ fn logout_error(status: StatusCode, code: &str) -> Response {
     reply
 }
 
-/// `POST /api/v2/auth/oidc/backchannel-logout`: the provider ends sign-ins from its own server.
 pub(super) async fn back_channel(api: &Arc<Api>, request: Request) -> Response {
     let key = api.installation_key().await;
     let client = match api.provider(key).await {
@@ -411,7 +391,6 @@ pub(super) async fn back_channel(api: &Arc<Api>, request: Request) -> Response {
     };
     let logout = match client.verify_logout(&token, wordperch_accounts::now).await {
         Ok(logout) => logout,
-        // The provider can retry an unreachable key set; anything else about the token is final.
         Err(refused) if refused.0 == "oidc_unavailable" => {
             return logout_error(StatusCode::SERVICE_UNAVAILABLE, "oidc_unavailable");
         }
@@ -440,7 +419,6 @@ fn with_no_store(mut reply: Response) -> Response {
     reply
 }
 
-/// Starts the one-minute round of provider checks, for as long as `api` lives.
 pub(crate) fn spawn_rounds(api: &Arc<Api>) {
     let api = Arc::downgrade(api);
     tokio::spawn(async move {
@@ -454,8 +432,6 @@ pub(crate) fn spawn_rounds(api: &Arc<Api>) {
     });
 }
 
-/// One round: ends sign-ins the provider hasn't confirmed in time, then asks the
-/// provider about up to 50 that are due a check.
 async fn round(api: &Arc<Api>) -> wordperch_accounts::Result<()> {
     let key = api.installation_key().await;
     let Some(client) = api.provider(key).await? else {
@@ -479,7 +455,6 @@ async fn check_one(api: &Arc<Api>, client: &Client, sign: provider_sessions::Due
         .and_then(|k| k.decrypt(&sign.sealed, &context).ok())
         .map(|plain| String::from_utf8_lossy(&plain).into_owned());
     let Some(token) = token else {
-        // Can't be checked any more: it ends when the confirmed window runs out.
         let id = sign.id;
         return api
             .db(move |store| store.write(|tx| provider_sessions::unrefreshable(tx, &id)))

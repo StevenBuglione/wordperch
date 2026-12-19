@@ -1,7 +1,3 @@
-//! The host as the registries see it (`registry::Host`, slice 3): what is installed, the manifest rules, a package's
-//! manifest and an install that approves exactly the listed permissions. The signature was checked before any of this
-//! runs (`registry::Registries::install`).
-
 use std::sync::Arc;
 
 use wordperch_api::types::{PluginInfo, PluginStatus};
@@ -11,7 +7,6 @@ use crate::manifest::{API_MAJOR, API_MINOR, Manifest};
 use crate::package::{self, InvalidPlugin};
 use crate::registry::{self, Failure, Installed, ListingFields, PackageManifest};
 
-/// The refusal the registry routes give each host error.
 fn failure(error: HostError) -> Failure {
     match error {
         HostError::NotFound => Failure::new("plugin_not_found", 404, "That plugin isn't available."),

@@ -1,15 +1,9 @@
-//! The layer rules of the workspace, checked against `cargo metadata`.
-//!
-//! The rules keep each heavy or framework dependency in the one crate that adapts it, keep the pure
-//! crates free of IO, and keep the conformance suite a black box that only speaks HTTP.
-
 use std::collections::BTreeMap;
 use std::process::Command;
 
 use anyhow::{Context, bail};
 use serde::Deserialize;
 
-/// Third-party crates that only the named workspace crates may depend on directly.
 const CONFINED: &[(&str, &[&str])] = &[
     (
         "axum",
@@ -24,14 +18,12 @@ const CONFINED: &[(&str, &[&str])] = &[
     ("tower-http", &["wordperch-http", "wordperch-server"]),
     ("wasmtime", &["wordperch-plugins"]),
     ("bollard", &["wordperch-agents", "wordperch-testkit"]),
-    // Native format libraries run only in the helper process the server starts for one job (M6, #266).
     ("pdfium-render", &["wordperch-content-helper"]),
     ("unrar", &["wordperch-content-helper"]),
     ("rmcp", &["wordperch-mcp", "wordperch-testkit"]),
     ("utoipa-axum", &["wordperch-http"]),
 ];
 
-/// Crates that must stay free of IO and async runtimes.
 const PURE: &[&str] = &[
     "wordperch-domain",
     "wordperch-api",
@@ -43,12 +35,9 @@ const IO: &[&str] = &[
     "tokio", "rusqlite", "reqwest", "hyper", "axum", "tower", "wasmtime", "bollard",
 ];
 
-/// The only workspace crates the content helper may use: it gets a path and answers in JSON, and has no business
-/// with the database, the network or keys.
 const HELPER: &str = "wordperch-content-helper";
 const HELPER_MAY_USE: &[&str] = &["wordperch-content", "wordperch-domain", "workspace-hack"];
 
-/// The only workspace crates the black-box conformance suite may use.
 const CONFORMANCE_MAY_USE: &[&str] = &["wordperch-api", "wordperch-testkit", "workspace-hack"];
 
 #[derive(Deserialize)]
@@ -88,7 +77,6 @@ pub(crate) fn check() -> anyhow::Result<()> {
     let mut problems: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for package in &members {
         let name = package.name.as_str();
-        // Test and build helpers may use anything; the rules guard what ships.
         let normal = package.dependencies.iter().filter(|d| d.kind.is_none());
         for dependency in normal {
             let dep = dependency.name.as_str();
@@ -119,7 +107,6 @@ pub(crate) fn check() -> anyhow::Result<()> {
                         .or_default()
                         .push("only the binary wires the HTTP adapter".into());
                 }
-                // Compile-time derives are pure by nature.
                 if PURE.contains(&name)
                     && !["wordperch-domain", "wordperch-wire-derive", "workspace-hack"].contains(&dep)
                 {

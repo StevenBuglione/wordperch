@@ -1,9 +1,3 @@
-//! The reader's Kavita key in their vault (#270): a key replaced from Settings must belong to the Kavita account the reader signed in with, and
-//! removing it signs the reader out everywhere.
-//!
-//! The second reader's key is removed, so they sign in again (through the owner's browser, as password sign-in may be
-//! off) and the scenarios after these use their new session.
-
 use anyhow::{Context as _, ensure};
 use serde_json::json;
 
@@ -48,7 +42,6 @@ fn relink(cx: &Context<'_>) -> anyhow::Result<()> {
         "{}",
         linked.json()?
     );
-    // A new link generation, and the same reader still signed in.
     cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?;
     Ok(())
 }

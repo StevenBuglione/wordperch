@@ -1,10 +1,10 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../../domain/focus_line.dart';
 import '../../kit.dart';
 
-/// Measure both sides of the marked glyph, not just the total advance.
-/// Use the same family and text scaler for the phone split and the painted word.
 class WordMetrics {
   const WordMetrics(this.size, this.scaler, this.serif, this.at);
   final double size, at;

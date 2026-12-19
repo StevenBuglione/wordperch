@@ -1,10 +1,11 @@
 import '../kit.dart';
 import '../ui/browse_layout.dart';
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import 'components.dart';
 
-/// The same two views as the reader notebook. Keep filter state out of URLs.
 class NotebookViews extends StatelessWidget {
   const NotebookViews({
     required this.highlights,

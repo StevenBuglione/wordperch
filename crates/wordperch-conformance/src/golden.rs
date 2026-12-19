@@ -1,6 +1,3 @@
-//! Recordings (#270): what one server answered and wrote in a run of the suite. A run becomes a [`Recording`], which
-//! saves and reads back unchanged, and the comparison takes two recordings ([`crate::compare::recordings`]).
-
 use std::path::Path;
 
 use anyhow::Context as _;
@@ -9,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use crate::client::Exchange;
 use crate::database::Dump;
 
-/// One server's side of a run: its name, every exchange in order and its database afterwards.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Recording {
     pub server: String,
@@ -18,7 +14,6 @@ pub struct Recording {
 }
 
 impl Recording {
-    /// Writes the recording as indented JSON, creating its folder.
     pub fn save(&self, path: &Path) -> anyhow::Result<()> {
         if let Some(folder) = path.parent() {
             std::fs::create_dir_all(folder).with_context(|| format!("creating {}", folder.display()))?;

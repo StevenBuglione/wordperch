@@ -1,7 +1,3 @@
-//! `wp-comic-1` (#266): every recorded comic vector, as `wordperch_content::comic` reads it, and the size `ImageIO`
-//! reads from every picture's header (`formats/images.json`). CBR comics and the drawn pages need the helper and are
-//! checked by its tests.
-
 use std::fs;
 
 use serde_json::{Value, json};
@@ -11,9 +7,6 @@ use wordperch_content::zip::ZipFile;
 
 use super::{book_input, book_vectors, first_difference, fixture, root, sha256_hex, str_of};
 
-/// A picture's bytes: a loose corpus file (`corpus/images/x`), or an entry of a ZIP comic (`comics/x.cbz!entry`).
-/// The vectors list each picture once by its SHA-256, so of the entries with one name this is the first whose bytes
-/// were not listed yet.
 fn picture(input: &str, seen: &mut std::collections::HashSet<String>) -> Vec<u8> {
     let Some((archive, entry)) = input.split_once('!') else {
         let bytes = fs::read(root().join(input)).unwrap();
@@ -68,7 +61,6 @@ fn every_pictures_size_reads_as_imageio_reads_it() {
     assert!(checked >= 1000, "only {checked} picture vectors");
 }
 
-/// What `wordperch_content::comic` answers for one ZIP or 7z comic, in the vector's shape.
 fn comic_answer(book: &Value) -> Value {
     let path = book_input(book);
     let kind = comic::kind(&path);
@@ -86,7 +78,6 @@ fn comic_answer(book: &Value) -> Value {
     Value::Object(answer)
 }
 
-/// The fields a read comic's vector has.
 pub(super) fn book_fields(book: &ComicBook) -> serde_json::Map<String, Value> {
     let resources = book.resources();
     let texts = resources.iter().map(|r| (r.href.as_str(), r.text.as_str()));
@@ -116,7 +107,6 @@ pub(super) fn book_fields(book: &ComicBook) -> serde_json::Map<String, Value> {
     fields
 }
 
-/// The vector's own fields, less the drawn pages.
 pub(super) fn recorded_fields(book: &Value) -> Value {
     let mut recorded = serde_json::Map::new();
     for key in [
@@ -161,8 +151,6 @@ fn every_zip_and_7z_comic_reads_as_recorded() {
     );
 }
 
-/// What `images.json` leaves out because it depends on the JDK's libjpeg (`LIBJPEG_DEPENDENT`):
-/// these are read as Nix's JDK 17 reads them, with libjpeg-turbo 3.1. Recorded from that JDK.
 #[test]
 fn jpegs_only_libjpeg_turbo_reads_read_as_it_reads_them() {
     type Case = (&'static str, &'static [(usize, u8)], Option<(f32, f32)>);

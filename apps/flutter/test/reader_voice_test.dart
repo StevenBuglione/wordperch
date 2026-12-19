@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/voice_wire.dart';
 import 'package:wordperch_playground/reader/voice/audio.dart';
@@ -52,7 +53,6 @@ class Socket implements VoiceWire {
     sent.add(message is String ? jsonDecode(message) as Object : message);
   }
 
-  /// A server message as the contract describes it.
   void emit(String type, {String text = '', bool done = false}) {
     incoming.add(
       jsonEncode({

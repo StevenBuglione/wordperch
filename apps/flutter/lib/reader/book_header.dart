@@ -1,5 +1,7 @@
 import '../ui/cover_layout.dart';
+
 import 'package:flutter/material.dart';
+
 import '../data/discovery.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';

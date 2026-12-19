@@ -1,28 +1,15 @@
-//! Where OpenRouter is reached: its own addresses, or stand-ins for tests (#268).
-//!
-//! `WORDPERCH_OPENROUTER_BASE` (the API for key checks and receipts) and `WORDPERCH_OPENROUTER_MODELS_URL` (the public
-//! model list) are for tests only, so a comparison of two servers never reaches the network. Both are read from the
-//! environment.
-
-/// OpenRouter's API, the default.
 pub const API: &str = "https://openrouter.ai/api/v1";
-/// OpenRouter's public model list (`OpenRouterModels.PUBLIC`).
 pub const MODELS: &str = "https://openrouter.ai/api/v1/models";
 
-/// The hosts plain HTTP may reach (`OpenRouterProvider.LOOPBACK`).
 const LOOPBACK: [&str; 4] = ["127.0.0.1", "localhost", "[::1]", "::1"];
 
-/// OpenRouter's two addresses.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Addresses {
-    /// The API root, without a trailing slash: `{api}/key`, `{api}/generation?id=`.
     pub api: String,
-    /// The public model list.
     pub models: String,
 }
 
 impl Addresses {
-    /// Reads both settings. A set value that isn't https, or plain http on this machine, is refused.
     pub fn read(var: &impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let set = |name: &str| var(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
         let api = match set("WORDPERCH_OPENROUTER_BASE") {
@@ -44,14 +31,11 @@ impl Addresses {
     }
 }
 
-/// Why `WORDPERCH_OPENROUTER_BASE` is refused once a route is built with it, in the words of its two checks: not https
-/// (or plain http on this machine), then a user, query or fragment. `None` when it is unset or allowed.
 pub fn api_refusal(var: &impl Fn(&str) -> Option<String>) -> Option<&'static str> {
     let value = var("WORDPERCH_OPENROUTER_BASE")
         .map(|v| v.trim().to_owned())
         .filter(|v| !v.is_empty())?;
     let value = value.strip_suffix('/').unwrap_or(&value);
-    // `java.net.URI` keeps the scheme's case, and an https address needs no host.
     let Some((scheme, rest)) = value.split_once("://") else {
         return Some("OpenRouter needs https");
     };
@@ -73,7 +57,6 @@ pub fn api_refusal(var: &impl Fn(&str) -> Option<String>) -> Option<&'static str
     }
 }
 
-/// `https://…`, or `http://` to a loopback host; with [`strict`], also no user, query or fragment.
 fn allowed(url: &str, strict: bool) -> bool {
     let (scheme, rest) = match url.split_once("://") {
         Some((scheme, rest)) => (scheme.to_ascii_lowercase(), rest),

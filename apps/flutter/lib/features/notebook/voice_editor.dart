@@ -1,6 +1,9 @@
 import '../../ui/wp_glyph.dart';
+
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../../kit.dart';
 import '../../books.dart';
 import 'writing_session.dart';

@@ -1,14 +1,3 @@
-//! A library provider written as a WebAssembly component : the test-only
-//! `library-plugin` world (`plugins/wit/library-provider.wit`) behind [`LibraryProvider`], so the library contract kit
-//! runs against a WebAssembly provider (#269). Nothing serves this world yet: the server opens no library from a plugin
-//! until #209, and Rust's `Library` reaches Kavita directly.
-//!
-//! The component reaches only its [`Upstream`] (the world's one import); one that imports anything else is refused
-//! when it is loaded. Calls take turns on one instance under the plugin host's limits: a deadline, fuel and 16 MiB of
-//! memory. A call that traps or runs out of time drops the instance, and the next call starts a fresh one. Failures
-//! are only the contract's codes and never carry the credential: a guest's own code passes through when it is one of
-//! them, a trap is `upstream_contract`, and running out of time is `upstream_unavailable`.
-
 use std::collections::HashMap;
 use std::io::Read;
 use std::sync::Arc;
@@ -37,44 +26,30 @@ mod world {
     });
 }
 
-/// How long one call may take.
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
-/// A call's CPU cap, as the plugin host's.
 const FUEL: u64 = 10_000_000_000;
-/// The instance's memory: 256 pages of 64 KiB.
 const MEMORY: usize = 16 * 1024 * 1024;
-/// The most a `read` hands over at once.
 const MOST_READ: u32 = 64 * 1024;
-/// The only interfaces a library provider may import.
 const IMPORTS: [&str; 2] = [
     "wordperch:plugin/library-upstream@2.0.0",
     "wordperch:plugin/library-types@2.0.0",
 ];
 
-/// Why the library service gave no answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refused {
-    /// It can't be reached: the guest answers `upstream_unavailable`.
     Unavailable,
-    /// It was asked something it doesn't answer: the guest answers `upstream_contract`.
     Contract,
 }
 
-/// The library service a WebAssembly provider asks (the world's `library-upstream`). The host answers its JSON
-/// questions and opens a book file when a "file" answer names one; the guest then reads it by handle.
 pub trait Upstream: Send + Sync {
-    /// Answers `op` (account, installation, sections, series, collections, cover, file or position) about `input`.
     fn ask(&self, op: &str, input: &Value) -> Result<Value, Refused>;
-    /// Opens `book`'s file for `account` (the account JSON the guest sent), when that account may read it.
     fn open(&self, account: &Value, book: &str) -> Option<Box<dyn Read + Send>>;
 }
 
-/// A component that isn't a library provider: it doesn't compile, or it imports beyond the world.
 #[derive(Debug, thiserror::Error)]
 #[error("not a library provider: {0}")]
 pub struct Refusal(String);
 
-/// What a call's store holds.
 struct State {
     upstream: Arc<dyn Upstream>,
     files: HashMap<i32, Box<dyn Read + Send>>,
@@ -88,7 +63,6 @@ struct Live {
     plugin: LibraryPlugin,
 }
 
-/// A WebAssembly library provider.
 pub struct WasmLibraryProvider {
     engine: Engine,
     component: Component,
@@ -104,10 +78,6 @@ impl std::fmt::Debug for WasmLibraryProvider {
 }
 
 impl WasmLibraryProvider {
-    /// Loads the component in `bytes`, asking `upstream`.
-    ///
-    /// # Errors
-    /// The bytes aren't a component, or it imports anything beyond `library-upstream` and its types.
     pub fn new(bytes: &[u8], upstream: Arc<dyn Upstream>) -> Result<Self, Refusal> {
         let engine = crate::engine::engine().map_err(|e| Refusal(e.to_string()))?;
         let component = crate::engine::compile(&engine, bytes).map_err(|e| Refusal(e.to_string()))?;
@@ -164,8 +134,6 @@ impl WasmLibraryProvider {
         Ok(Live { store, plugin })
     }
 
-    /// Runs `call` on the instance, one call at a time, under the deadline and the fuel cap. `sink`, when given,
-    /// receives what the guest hands to `library-upstream.sink`.
     async fn run<R>(
         &self,
         sink: Option<mpsc::Sender<Vec<u8>>>,
@@ -173,7 +141,6 @@ impl WasmLibraryProvider {
     ) -> Result<R, LibraryFailure> {
         let outcome = tokio::time::timeout(CALL_TIMEOUT, async {
             let mut guard = self.live.lock().await;
-            // Taken out while it runs: if the call fails or runs out of time, the instance goes with it.
             let mut live = match guard.take() {
                 Some(live) => live,
                 None => self.fresh().await?,
@@ -196,7 +163,6 @@ impl WasmLibraryProvider {
     }
 }
 
-/// A trap's contract code: running out of time or fuel is `upstream_unavailable`, anything else `upstream_contract`.
 fn failure(error: &wasmtime::Error) -> LibraryFailure {
     match error.downcast_ref::<Trap>() {
         Some(Trap::Interrupt | Trap::OutOfFuel) => LibraryFailure::UNAVAILABLE,
@@ -204,7 +170,6 @@ fn failure(error: &wasmtime::Error) -> LibraryFailure {
     }
 }
 
-/// Advances the engine's epoch every 10 ms for as long as the engine lives.
 fn tick(engine: &Engine) {
     let weak = engine.weak();
     let _ = std::thread::Builder::new().name("library-epoch".into()).spawn(move || {
@@ -277,7 +242,6 @@ impl LibraryProvider for WasmLibraryProvider {
         "wasm"
     }
 
-    /// The world has no optional operations.
     fn capabilities(&self) -> &[Capability] {
         &[]
     }
@@ -454,8 +418,6 @@ impl LibraryProvider for WasmLibraryProvider {
             let limit = i64::try_from(limit).unwrap_or(i64::MAX);
             let (sender, received) = mpsc::channel::<Vec<u8>>(1);
             let call = self.run(Some(sender), async |s, p| p.call_content(s, link, book, limit).await);
-            // The guest's writes reach the caller's sink as it makes them; a sink that fails closes the channel, so
-            // the guest's next write fails too.
             let drain = async {
                 let mut received = received;
                 while let Some(bytes) = received.recv().await {

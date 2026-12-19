@@ -1,6 +1,8 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../data/offline/platform_store.dart';
 import '../../data/offline/storage.dart';
@@ -296,8 +298,7 @@ class _KeyDialogState extends State<_KeyDialog> {
           error = switch (e is ApiFailure ? e.code : '') {
             'invalid_credential' =>
               'That wasn’t accepted. Check it and try again.',
-            'upstream_identity_changed' =>
-              'That key belongs to another Kavita account. Use the one for the account you signed in with.',
+            'upstream_identity_changed' => 'That key belongs to another Kavita account. Use the one for the account you signed in with.',
             _ => humanError(e),
           };
         });

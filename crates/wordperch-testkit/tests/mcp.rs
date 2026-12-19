@@ -1,6 +1,3 @@
-//! The MCP helper works against a server shaped like WordPerch's (`Mcp.kt`): JSON answers, no sessions, no stream,
-//! 202 for notifications, 405 for GET and DELETE, and a bearer token on every request.
-
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};

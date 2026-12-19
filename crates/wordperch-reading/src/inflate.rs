@@ -1,31 +1,15 @@
-//! A raw DEFLATE stream inflated as the JDK's `Inflater(nowrap = true)` inflates it under `ZipInputStream`, which is
-//! zlib's `inflate`: the same codes accepted (a complete set, or a single one-bit code, or none at all), the same
-//! checks in the same order, and the same message for each (`invalid block type`, `invalid distance too far back`…).
-//! The input runs to the end of the upload, not of the entry, as Java's stream feeds it; running out of it is
-//! `InflaterInputStream`'s `Unexpected end of ZLIB input stream`.
-//!
-//! Bits are taken a byte at a time, as zlib pulls them, so a stream ends after the byte that holds its last bit.
-
-/// Why inflating stopped short.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Halt {
-    /// zlib's `Z_DATA_ERROR`, with its message (`DataFormatException`, rethrown as a `ZipException`).
     Corrupt(&'static str),
-    /// The input ran out first.
     Eof,
 }
 
-/// How inflating ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum End {
-    /// The final block ended, having used this many bytes of input.
     Stream(usize),
-    /// The output reached what the reader asked for, and nothing more was read.
     Full,
 }
 
-/// Where the output goes: counted and checksummed; held whole up to `keep` bytes for the entry being read, or only
-/// the last 32 KiB that back-references may reach for one being stepped over.
 pub(crate) struct Output {
     bytes: Vec<u8>,
     dropped: u64,
@@ -33,7 +17,6 @@ pub(crate) struct Output {
     keep: Option<usize>,
 }
 
-/// How far back a reference may reach, and so what an entry being stepped over keeps.
 const WINDOW: usize = 32 << 10;
 
 impl Output {
@@ -50,7 +33,6 @@ impl Output {
         self.keep.is_some_and(|keep| self.bytes.len() >= keep)
     }
 
-    /// Every byte written so far (`getBytesWritten`).
     pub(crate) fn total(&self) -> u64 {
         self.dropped + self.bytes.len() as u64
     }
@@ -65,7 +47,6 @@ impl Output {
         }
     }
 
-    /// A back-reference, refused where it reaches before the stream's first byte.
     fn copy(&mut self, distance: usize, length: usize) -> Result<(), Halt> {
         if distance as u64 > self.total() {
             return Err(Halt::Corrupt("invalid distance too far back"));
@@ -80,14 +61,12 @@ impl Output {
         Ok(())
     }
 
-    /// The bytes kept and the CRC-32 of everything written.
     pub(crate) fn finish(mut self) -> (Vec<u8>, u32) {
         self.crc.update(&self.bytes);
         (self.bytes, self.crc.finalize())
     }
 }
 
-/// The input as zlib's bit buffer reads it: least significant bit first, a byte pulled only when a bit is needed.
 struct Bits<'a> {
     input: &'a [u8],
     at: usize,
@@ -96,7 +75,6 @@ struct Bits<'a> {
 }
 
 impl Bits<'_> {
-    /// `NEEDBITS(n)`.
     fn need(&mut self, n: u32) -> Result<(), Halt> {
         while self.count < n {
             let byte = self.input.get(self.at).ok_or(Halt::Eof)?;
@@ -107,7 +85,6 @@ impl Bits<'_> {
         Ok(())
     }
 
-    /// `BITS(n)` then `DROPBITS(n)`, the bits already there.
     fn take(&mut self, n: u32) -> usize {
         let value = self.hold & ((1 << n) - 1);
         self.hold >>= n;
@@ -121,7 +98,6 @@ impl Bits<'_> {
     }
 }
 
-/// Which table `inflate_table` builds, which decides the incomplete sets it takes.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Codes,
@@ -129,7 +105,6 @@ enum Kind {
     Dists,
 }
 
-/// A canonical Huffman code: how many codes each length has, and the symbols in code order.
 struct Code {
     count: [usize; 16],
     symbols: Vec<usize>,
@@ -137,8 +112,6 @@ struct Code {
 }
 
 impl Code {
-    /// `inflate_table`: `None` for a set it refuses (over-subscribed, or incomplete beyond a single one-bit code, or
-    /// incomplete at all for the code-length code).
     fn build(lengths: &[usize], kind: Kind) -> Option<Self> {
         let mut count = [0; 16];
         for &length in lengths {
@@ -164,8 +137,6 @@ impl Code {
         })
     }
 
-    /// The next symbol, or `None` for bits no code has. A set with no codes takes one bit and finds nothing, as
-    /// zlib's table for it does.
     fn decode(&self, bits: &mut Bits<'_>) -> Result<Option<usize>, Halt> {
         if self.longest == 0 {
             bits.read(1)?;
@@ -199,10 +170,8 @@ const DISTANCE_BASE: [usize; 30] = [
 const DISTANCE_EXTRA: [u32; 30] = [
     0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13,
 ];
-/// The order the code-length code's lengths come in.
 const ORDER: [usize; 19] = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-/// `input`'s raw DEFLATE stream written to `out`: how it ended, or why it stopped.
 pub(crate) fn inflate(input: &[u8], out: &mut Output) -> Result<End, Halt> {
     let mut bits = Bits {
         input,
@@ -230,7 +199,6 @@ pub(crate) fn inflate(input: &[u8], out: &mut Output) -> Result<End, Halt> {
     }
 }
 
-/// A stored block: its length and the length's complement, then its bytes.
 fn stored(bits: &mut Bits<'_>, out: &mut Output) -> Result<bool, Halt> {
     let skip = bits.count % 8;
     bits.take(skip);
@@ -256,7 +224,6 @@ fn fixed(bits: &mut Bits<'_>, out: &mut Output) -> Result<bool, Halt> {
     codes(bits, out, &lengths, &distances)
 }
 
-/// A dynamic block's header (zlib's `TABLE`, `LENLENS` and `CODELENS`): its literal/length and distance codes.
 fn dynamic(bits: &mut Bits<'_>) -> Result<(Code, Code), Halt> {
     bits.need(14)?;
     let (literals, distances, lengths) = (bits.take(5) + 257, bits.take(5) + 1, bits.take(4) + 4);
@@ -301,7 +268,6 @@ fn dynamic(bits: &mut Bits<'_>) -> Result<(Code, Code), Halt> {
     Ok((lengths, distances))
 }
 
-/// A block's literals and back-references up to its end-of-block code; `true` once the output is full.
 fn codes(bits: &mut Bits<'_>, out: &mut Output, lengths: &Code, distances: &Code) -> Result<bool, Halt> {
     loop {
         let symbol = match lengths.decode(bits)? {

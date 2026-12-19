@@ -1,9 +1,5 @@
-//! The calendar dates Home works in, as `java.time.LocalDate` reads, writes and counts them: an epoch day within
-//! `LocalDate`'s years (±999,999,999), parsed as `LocalDate.parse` does and written as `toString` does.
-
 use wordperch_domain::java;
 
-/// `LocalDate.MIN` and `LocalDate.MAX` as epoch days.
 const MIN: i64 = -365_243_219_162;
 const MAX: i64 = 365_241_780_471;
 
@@ -22,22 +18,18 @@ const MONTHS: [&str; 12] = [
     "December",
 ];
 
-/// A `LocalDate`, as its epoch day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Date(i64);
 
 impl Date {
-    /// The date of epoch day `day`, when `LocalDate` has it.
     pub fn of_epoch_day(day: i64) -> Option<Self> {
         (MIN..=MAX).contains(&day).then_some(Self(day))
     }
 
-    /// `LocalDate.of(year, month, day)` for a date the calendar names, which is always valid.
     pub fn of(year: i64, month: u32, day: u32) -> Self {
         Self(java::epoch_day(year, month, day))
     }
 
-    /// The date at `seconds` since the epoch, `offset` seconds east of UTC.
     pub fn at(seconds: i64, offset: i32) -> Self {
         Self(java::day_of(seconds, offset))
     }
@@ -50,13 +42,10 @@ impl Date {
         java::civil(self.0).0
     }
 
-    /// `plusDays`: `None` past `LocalDate`'s range, where Java throws.
     pub fn plus(self, days: i64) -> Option<Self> {
         self.0.checked_add(days).and_then(Self::of_epoch_day)
     }
 
-    /// `plusDays` as Java answers it for more than a month's days: the date, or the message of the
-    /// `DateTimeException` `LocalDate.ofEpochDay` throws past the range.
     pub fn plus_or_thrown(self, days: i64) -> Result<Self, String> {
         self.plus(days).ok_or_else(|| {
             format!(
@@ -66,31 +55,25 @@ impl Date {
         })
     }
 
-    /// `plusDays` within the calendar's years, which never leave the range.
     #[must_use]
     pub fn after(self, days: i64) -> Self {
         Self(self.0 + days)
     }
 
-    /// `DayOfWeek.getValue()`: Monday is 1 and Sunday 7.
     pub fn day_of_week(self) -> i64 {
         java::day_of_week(self.0)
     }
 
-    /// `DateTimeFormatter.ofPattern("MMMM d", Locale.US)`: `October 31`.
     pub fn month_day(self) -> String {
         let (_, month, day) = java::civil(self.0);
         format!("{} {day}", MONTHS[month as usize - 1])
     }
 
-    /// `DateTimeFormatter.ofPattern("MMM d", Locale.US)`: `Oct 31`.
     pub fn short_month_day(self) -> String {
         let (_, month, day) = java::civil(self.0);
         format!("{} {day}", &MONTHS[month as usize - 1][..3])
     }
 
-    /// `LocalDate.parse` (`ISO_LOCAL_DATE`, strict): a year of four digits, or more after a sign; a two-digit month
-    /// and day; only real dates.
     pub fn parse(text: &str) -> Option<Self> {
         let bytes = text.as_bytes();
         let (negative, positive, start) = match bytes.first()? {
@@ -126,7 +109,6 @@ impl Date {
 }
 
 impl std::fmt::Display for Date {
-    /// `LocalDate.toString()`.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&java::local_date(self.0))
     }

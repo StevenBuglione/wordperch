@@ -1,9 +1,3 @@
-//! The order of a comic's pages: the natural name order, and the sort it runs in.
-//!
-//! Reading a comic puts the readable pages in a `HashMap` and sorts its keys
-//! ([`crate::java::collections::hash_map_order`] then [`sort_pages`]); drawing a page sorts every page name in archive order, readable or not. The two can
-//! disagree on which picture page `n` is when a picture can't be read; the comic slice decides what to keep.
-
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
@@ -16,7 +10,6 @@ use std::cmp::Ordering;
 use crate::java::chars::{compare_to_ignore_case, is_digit_unit};
 use crate::java::collections::{ContractViolation, tim_sort};
 
-/// Runs of ASCII digits and of everything else (`Regex("\\d+|\\D+")`: Java's `\d` is ASCII only).
 fn runs(units: &[u16]) -> Vec<&[u16]> {
     let ascii_digit = |u: u16| (u16::from(b'0')..=u16::from(b'9')).contains(&u);
     let mut out = Vec::new();
@@ -45,9 +38,6 @@ fn sign(value: i64) -> Ordering {
     value.cmp(&0)
 }
 
-/// `page2` before `page10`: a run of digits against a run of digits compares as a number (then by its leading
-/// zeros), anything else without case, then with it. `Character.isDigit` decides what is a number, so a run
-/// that starts with a digit of another script counts as one, while Java's `\d` only splits on ASCII digits.
 #[allow(clippy::many_single_char_names, reason = "the names of the order's definition")]
 pub fn natural_order(a: &str, b: &str) -> Ordering {
     let a: Vec<u16> = a.encode_utf16().collect();
@@ -71,8 +61,6 @@ pub fn natural_order(a: &str, b: &str) -> Ordering {
     x.len().cmp(&y.len())
 }
 
-/// `names.sortedWith(naturalOrder)`: the indices of `names` in page order, sorted by JDK 17's `TimSort` so that names
-/// the order is inconsistent for land where that algorithm puts them, or are refused where it refuses them.
 pub fn sort_pages(names: &[&str]) -> Result<Vec<usize>, ContractViolation> {
     let mut order: Vec<usize> = (0..names.len()).collect();
     tim_sort(&mut order, |&a, &b| natural_order(names[a], names[b]))?;

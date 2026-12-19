@@ -1,7 +1,3 @@
-//! The reader's `CODEX` vault slot as `CodexProvider` uses it (its state, use, link, conditional replacement, removal
-//! and relink flag), each on a blocking thread. The secret never leaves as anything but a `Zeroizing` string, and no
-//! error carries it.
-
 use std::sync::Arc;
 
 use wordperch_accounts::vault::{self, CODEX};
@@ -10,10 +6,8 @@ use wordperch_crypto::tink::Aead;
 use wordperch_store::Store;
 use zeroize::Zeroizing;
 
-/// The installation key, once it can be read.
 pub type AeadFn = Arc<dyn Fn() -> Option<Arc<Aead>> + Send + Sync>;
 
-/// The vault, for Codex's slot only.
 #[derive(Clone)]
 pub struct Vault {
     store: Arc<Store>,
@@ -48,7 +42,6 @@ impl Vault {
             .unwrap_or(Err(Error::Internal("vault")))
     }
 
-    /// The slot's state as Settings shows it (`linked`, `needs_relink`, `expired`), or `None` without one.
     pub async fn state(&self, reader: &str) -> Option<String> {
         let reader = reader.to_owned();
         self.blocking(move |store, _| {
@@ -63,7 +56,6 @@ impl Vault {
         .flatten()
     }
 
-    /// The usable secret, its time of use recorded (`use`), or the reason there is none.
     pub async fn reveal(&self, reader: &str) -> Result<Zeroizing<String>, String> {
         let reader = reader.to_owned();
         self.blocking(move |store, aead| {
@@ -80,7 +72,6 @@ impl Vault {
         .map_err(|e| reason(&e))
     }
 
-    /// Keeps `secret` as the reader's sign-in, replacing any. The error is a reason code, never the secret.
     pub async fn link(&self, reader: &str, secret: Zeroizing<String>) -> Result<(), String> {
         let reader = reader.to_owned();
         self.blocking(move |store, aead| {
@@ -92,7 +83,6 @@ impl Vault {
         .map_err(|e| reason(&e))
     }
 
-    /// Replaces `expected` with `secret` only while the slot still holds exactly `expected`.
     pub async fn replace_if(
         &self,
         reader: &str,
@@ -108,7 +98,6 @@ impl Vault {
         .map_err(|e| reason(&e))
     }
 
-    /// Removes the slot, if there is one (`removeSlot`). Whether it did.
     pub async fn remove(&self, reader: &str) -> bool {
         let reader = reader.to_owned();
         self.blocking(move |store, _| {
@@ -128,7 +117,6 @@ impl Vault {
         .unwrap_or(false)
     }
 
-    /// Marks the sign-in the provider refused, so Settings asks the reader to sign in again.
     pub async fn needs_relink(&self, reader: &str) {
         let reader = reader.to_owned();
         let _ = self

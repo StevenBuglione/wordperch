@@ -1,9 +1,3 @@
-//! The host behind readers' automations (slice 7c): [`Host`] implements `wordperch-notify`'s `Hooks` seam, so the
-//! front door's delivery round reaches plugin hooks through a hook target.
-//!
-//! A hook is called on the plugin's own instance ([`Caller::Plugin`]), as the WIT says of calls no reader makes, with
-//! [`CALL_TIMEOUT`]: an event is something a reader did, not a request they are waiting on.
-
 use std::future::Future;
 
 use wordperch_notify::hooks::{Called, Hook, Hooks};
@@ -16,7 +10,6 @@ use crate::host::Host;
 use crate::imports::Caller;
 use crate::running::{CALL_TIMEOUT, CallError};
 
-/// The event as a hook receives it.
 pub fn reader_event(event: &Event) -> ReaderEvent {
     ReaderEvent {
         id: event.id.clone(),
@@ -47,7 +40,6 @@ pub fn reader_event(event: &Event) -> ReaderEvent {
 }
 
 impl Hooks for Host {
-    /// The running plugins' hooks, in plugin id order and then the order each plugin listed them.
     fn hooks(&self) -> Vec<Hook> {
         self.running()
             .iter()

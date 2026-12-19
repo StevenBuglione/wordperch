@@ -1,17 +1,13 @@
-//! What the owner lets each reader do.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::Result;
 
-/// A reader's permissions, serialized in the API's field order with every field present.
 #[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReaderPermissions {
-    /// Kavita library IDs, or `None` for all of them. Written as [`library_json`] writes them.
     pub libraries: Option<Vec<Value>>,
     pub download: bool,
     pub upload: bool,
@@ -35,7 +31,6 @@ impl Default for ReaderPermissions {
     }
 }
 
-/// A library's own ID in JSON: a plain number up to nine digits as a number, anything else as a string.
 pub fn provider_id(id: &str) -> Value {
     let number = id == "0"
         || (id.len() <= 9
@@ -47,7 +42,6 @@ pub fn provider_id(id: &str) -> Value {
     }
 }
 
-/// The permissions stored for `principal`, or everything allowed when the owner never narrowed them.
 pub fn read(db: &Connection, principal: &str) -> Result<ReaderPermissions> {
     let row = db
         .query_row(
@@ -92,12 +86,9 @@ pub fn read(db: &Connection, principal: &str) -> Result<ReaderPermissions> {
     })
 }
 
-/// The longest qualified library ID.
 const MAX_LIBRARY_ID: usize = 256 + 19;
-/// The largest request limit.
 const MAX_REQUESTS: i64 = 100_000;
 
-/// A reader's permissions as stored, with library IDs as qualified library ID strings.
 #[expect(clippy::struct_excessive_bools, reason = "the table's own columns")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stored {
@@ -111,7 +102,6 @@ pub struct Stored {
 }
 
 impl Default for Stored {
-    /// Everything allowed, no limits.
     fn default() -> Self {
         Self {
             libraries: None,
@@ -125,7 +115,6 @@ impl Default for Stored {
     }
 }
 
-/// A stored JSON list of library IDs, each read as its primitive's content.
 pub fn library_ids(text: &str) -> Result<Vec<String>> {
     let ids: Vec<Value> = serde_json::from_str(text).map_err(|_| crate::Error::Internal("ID expected"))?;
     ids.iter()
@@ -137,12 +126,10 @@ pub fn library_ids(text: &str) -> Result<Vec<String>> {
         .collect()
 }
 
-/// Library IDs as they are stored and sent: a JSON list, plain numbers as numbers.
 pub fn library_json(ids: &[String]) -> String {
     Value::Array(ids.iter().map(|id| provider_id(id)).collect()).to_string()
 }
 
-/// [`read`], with the library IDs as stored.
 pub fn read_stored(db: &Connection, principal: &str) -> Result<Stored> {
     let row = db
         .query_row(
@@ -175,7 +162,6 @@ pub fn read_stored(db: &Connection, principal: &str) -> Result<Stored> {
     })
 }
 
-/// "owner" when the owner set the reader's permissions by hand, "groups" when the provider's groups did, or `None`.
 pub fn set_by(db: &Connection, principal: &str) -> Result<Option<String>> {
     Ok(db
         .query_row(
@@ -187,7 +173,6 @@ pub fn set_by(db: &Connection, principal: &str) -> Result<Option<String>> {
         .flatten())
 }
 
-/// Keeps a reader's permissions after checking them (a refusal is answered 500 with its message).
 pub fn write(db: &Connection, principal: &str, permissions: &Stored, now: i64, set_by: &str) -> Result<()> {
     let libraries = permissions.libraries.as_ref().map(|l| {
         let mut ids: Vec<String> = Vec::new();

@@ -1,8 +1,3 @@
-//! A started sandbox container seen as a process: standard input goes to the container, its multiplexed output is split
-//! back into standard output and standard error, and when it stops its exit code is read and the container is removed.
-//! [`ContainerProcess::destroy`] kills and removes it at once; [`ContainerProcess::stop`] lets its program end on its
-//! own first. The reader's volume is never removed here. Made only by [`crate::runtime::AgentRuntime`].
-
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,9 +10,7 @@ use tokio::sync::{Mutex, watch};
 
 use crate::engine::{Attached, Engine};
 
-/// The exit code of a container that was killed, or whose end could not be read.
 pub const KILLED: i64 = 137;
-/// How much output waits unread before the container is held back, as with an operating-system pipe.
 const PIPE: usize = 1 << 20;
 
 pub struct ContainerProcess {
@@ -55,7 +48,6 @@ impl ContainerProcess {
         tokio::spawn(async move {
             let (mut out, mut err) = (Some(out_write), Some(err_write));
             while let Some(Ok(frame)) = output.next().await {
-                // A side nobody reads any more is dropped; the other keeps flowing.
                 let (target, bytes) = match frame {
                     LogOutput::StdOut { message } | LogOutput::Console { message } => (&mut out, message),
                     LogOutput::StdErr { message } => (&mut err, message),
@@ -75,7 +67,6 @@ impl ContainerProcess {
         process
     }
 
-    /// Writes to the container's standard input.
     pub async fn write(&self, bytes: &[u8]) -> std::io::Result<()> {
         let mut stdin = self.stdin.lock().await;
         let input = stdin
@@ -85,7 +76,6 @@ impl ContainerProcess {
         input.flush().await
     }
 
-    /// Ends the container's standard input.
     pub async fn close_input(&self) {
         if let Some(mut input) = self.stdin.lock().await.take() {
             let _ = input.flush().await;
@@ -93,7 +83,6 @@ impl ContainerProcess {
         }
     }
 
-    /// The container's standard output, once.
     pub fn stdout(&self) -> Option<DuplexStream> {
         self.stdout
             .lock()
@@ -101,7 +90,6 @@ impl ContainerProcess {
             .take()
     }
 
-    /// The container's standard error, once.
     pub fn stderr(&self) -> Option<DuplexStream> {
         self.stderr
             .lock()
@@ -109,7 +97,6 @@ impl ContainerProcess {
             .take()
     }
 
-    /// The exit code, once the container has stopped and been removed.
     pub async fn wait(&self) -> i64 {
         let mut exit = self.exit.clone();
         match exit.wait_for(Option::is_some).await {
@@ -118,7 +105,6 @@ impl ContainerProcess {
         }
     }
 
-    /// The exit code within `limit`, or `None` while it still runs.
     pub async fn wait_for(&self, limit: Duration) -> Option<i64> {
         tokio::time::timeout(limit, self.wait()).await.ok()
     }
@@ -131,9 +117,6 @@ impl ContainerProcess {
         self.exit.borrow().is_none()
     }
 
-    /// Stops the container as Podman and Docker stop one (`POST /containers/{id}/stop?t=`): its stop signal (SIGTERM),
-    /// then a kill once `grace` (whole seconds, at least one) has passed. Its output runs to its end before it is
-    /// removed. The exit code, or `None` when it didn't end in time; it is then killed and removed.
     pub async fn stop(&self, grace: Duration) -> Option<i64> {
         let seconds = grace.as_secs().max(1);
         let path = format!("/containers/{}/stop?t={seconds}", self.container);
@@ -149,7 +132,6 @@ impl ContainerProcess {
         code
     }
 
-    /// Kills and removes the container.
     pub async fn destroy(&self) {
         let path = format!("/containers/{}/kill", self.container);
         let _ = self.engine.call("POST", &path, None, &[204, 404, 409]).await;

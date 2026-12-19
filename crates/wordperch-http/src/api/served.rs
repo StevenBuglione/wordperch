@@ -1,18 +1,3 @@
-//! Whether this server serves the library readers sign in to (M10 slice 4).
-//!
-//! The library may start being served at start, when the owner connects one, when a replacement is activated and
-//! when the libraries are reloaded. Each time it needs the same things, and is served once they all hold:
-//!
-//! - a first library in the database, or else `WORDPERCH_KAVITA_URL`, which becomes the first library;
-//! - its address passing `source::origin` (HTTP only with `WORDPERCH_ALLOW_PRIVATE_HTTP=true`);
-//! - the installation key loading from `WORDPERCH_KEY_FILE`;
-//! - for HTTPS, the CA bundle in `WORDPERCH_KAVITA_CA_FILE` loading, when one is set.
-//!
-//! The server never stops serving a library once it does (a served library is only ever replaced), so a yes is kept
-//! for the life of the process. A no is asked again each time, which also covers the moments the library is opened
-//! later: the owner's setup, a replacement and a reload all leave these conditions holding. A key file or CA bundle
-//! fixed while the server runs is used at once.
-
 use std::sync::atomic::Ordering;
 
 use wordperch_accounts::Error;
@@ -21,15 +6,11 @@ use wordperch_library::source;
 use super::Api;
 use super::account::Stop;
 
-/// The reply when a route needs the library and none is served: 503 `reader_unavailable`. A served library has
-/// the installation key and its Kavita client, so a route that finds either missing answers this.
 pub(super) fn unavailable() -> Stop {
     Stop::Fail(Error::Failure("reader_unavailable"))
 }
 
 impl Api {
-    /// Whether this server serves the library readers sign in to, by the rule above. Makes the first library from
-    /// `WORDPERCH_KAVITA_URL` when there is none.
     pub(crate) async fn serves_library(&self) -> bool {
         if self.served.load(Ordering::Acquire) {
             return true;
@@ -41,7 +22,6 @@ impl Api {
         served
     }
 
-    /// The checks above, in their order, and the write of the first library when every check holds.
     async fn opens_library(&self) -> bool {
         let Ok(store) = self.store() else { return false };
         let read = store.clone();
@@ -136,8 +116,6 @@ pub(super) mod tests {
         query.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
     }
 
-    /// `WORDPERCH_KAVITA_URL` becomes the first library only once the key loads, and a served library
-    /// stays served.
     #[tokio::test]
     async fn the_environments_library_is_served_once_the_key_loads() {
         let dir = tempfile::tempdir().unwrap();
@@ -155,8 +133,6 @@ pub(super) mod tests {
         assert_eq!(sources(&db).len(), 1);
     }
 
-    /// A stored address `source::origin` refuses (HTTP without `WORDPERCH_ALLOW_PRIVATE_HTTP`) serves nothing,
-    /// whatever the environment names.
     #[tokio::test]
     async fn a_stored_address_the_parser_refuses_serves_nothing() {
         let dir = tempfile::tempdir().unwrap();
@@ -170,8 +146,6 @@ pub(super) mod tests {
         assert_eq!(sources(&db), ["http://kavita.test"]);
     }
 
-    /// The library's start-up writes (`library_start`) run only when the library can be served: with the key,
-    /// a legacy Kavita key moves into the vault and the first library's ISBNs are filled; without it nothing changes.
     #[test]
     fn the_start_up_writes_wait_for_a_served_library() {
         let dir = tempfile::tempdir().unwrap();
@@ -198,7 +172,6 @@ pub(super) mod tests {
             (isbn, in_vault)
         };
         let keyless = api(dir.path(), false, None);
-        // Sealed with a key the server doesn't have yet: written after the keyless start.
         let key_file = dir.path().join("key");
         let keyset = wordperch_crypto::tink::Keyset::generate().unwrap();
         let sealed = keyset

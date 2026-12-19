@@ -1,11 +1,3 @@
-//! A reader's own things in one book, behind the per-book access check: its notes, bookmarks, notes waiting for review
-//! and loans, and marking, starting over, correcting a finish, feedback about it and its Kavita reading lists. Making a
-//! note, a TV's draft or a bookmark is here too; a book with no edition yet is prepared first (M6).
-//!
-//! A book another reader lent this one opens through the lender's access, as for the reading routes ([`with_book`]),
-//! except for its loans, which are read from the database alone. Every route refuses in a fixed order, with the private
-//! headers once or twice (see [`Private`]).
-
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -31,7 +23,6 @@ use super::catalog::{Reader, Upstream, library_failed, reader, scheduled, with_u
 use super::lists::{is_book, summaries, upstream_of};
 use super::support::private_json;
 
-/// One route, by method and path. `display` is the paired-TV twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Notes { display: bool, book: String },
@@ -50,7 +41,6 @@ pub(super) enum Route {
     RemoveFromList { book: String, list: String },
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     let (display, rest) = match local.strip_prefix("display/") {
         Some(rest) => (true, rest),
@@ -74,7 +64,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// The routes under `me/` (or a TV's `display/me/`).
 fn mine(method: &Method, rest: &str, display: bool) -> Option<Route> {
     match (method, rest) {
         (&Method::POST, "stats/finishes") if !display => return Some(Route::Finish),
@@ -95,7 +84,6 @@ fn mine(method: &Method, rest: &str, display: bool) -> Option<Route> {
     })
 }
 
-/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -119,15 +107,11 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// The reader (or TV) a book route signs in: the library must be served and a TV's cookie well formed before the
-/// reply is private, then `grant(token)` or `displayGrant(token)`.
 async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Reader, Stop> {
     let token = early(token(api, parts, display).await)?;
     reader(api, token, display).await
 }
 
-/// The closing step for a book: `block` on one connection (one transaction with `write`) once the reader is
-/// still signed in the same way.
 async fn in_book<T: Send + 'static>(
     api: &Arc<Api>,
     reader: &Reader,
@@ -151,7 +135,6 @@ fn refused(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-/// `GET /books/{id}/notes` and its TV twin: the reader's notes in the book, with the forms their app offers.
 async fn book_notes(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     with_book(api, &reader, &book).await?;
@@ -162,7 +145,6 @@ async fn book_notes(api: &Arc<Api>, parts: &Parts, display: bool, book: String) 
     Ok(ok(&json!({ "notes": listed, "forms": notebook::forms() })))
 }
 
-/// `GET /books/{id}/notes/review`: notes a replaced book file lost the passage of, with the closest spots.
 async fn reviews(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false).await?;
     with_book(api, &reader, &book).await?;
@@ -176,7 +158,6 @@ async fn reviews(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response
     Ok(ok(&json!({ "reviews": found })))
 }
 
-/// `GET /books/{id}/bookmarks` and its TV twin.
 async fn book_bookmarks(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     with_book(api, &reader, &book).await?;
@@ -187,7 +168,6 @@ async fn book_bookmarks(api: &Arc<Api>, parts: &Parts, display: bool, book: Stri
     Ok(ok(&json!({ "bookmarks": listed })))
 }
 
-/// `trustedMutation`, the library and a TV's cookie, then the body: all before the reply is private.
 async fn write_request<T: serde::de::DeserializeOwned>(
     api: &Arc<Api>,
     call: &mut Call,
@@ -203,7 +183,6 @@ async fn write_request<T: serde::de::DeserializeOwned>(
     Ok((token, input))
 }
 
-/// The reader's edition of `book` (`loadEditionSummaries`' choice), or the book prepared now when it has none.
 pub(super) async fn edition(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let found = api
@@ -215,7 +194,6 @@ pub(super) async fn edition(api: &Arc<Api>, reader: &Reader, book: &str) -> Resu
     }
 }
 
-/// The note's place, checked against the edition's own text, with the server's chapter for it.
 fn placed(db: &Connection, edition: &str, input: &notes::Input) -> wordperch_accounts::Result<notes::Input> {
     let known = notes::section_length(db, edition, &input.href)?;
     if known.is_none_or(|length| i64::from(input.end) > i64::try_from(length).unwrap_or(i64::MAX)) {
@@ -226,7 +204,6 @@ fn placed(db: &Connection, edition: &str, input: &notes::Input) -> wordperch_acc
     Ok(input)
 }
 
-/// `POST /books/{id}/notes` and its TV twin: a highlight, with the reader's words if any.
 async fn add_note(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> Result<Response, Stop> {
     let (token, input): (_, notes::Input) = write_request(api, call, display, 16_000, "invalid_note").await?;
     notes::validate(&input)?;
@@ -247,7 +224,6 @@ async fn add_note(api: &Arc<Api>, call: &mut Call, display: bool, book: String) 
     Ok(created(&note))
 }
 
-/// `POST /display/books/{id}/note-drafts`: a note the TV heard, kept for the reader to finish on another device.
 async fn add_draft(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
     let (token, input): (_, notes::Input) = write_request(api, call, true, 16_000, "invalid_note").await?;
     notes::validate(&input)?;
@@ -274,7 +250,6 @@ async fn add_draft(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Resp
     Ok(created(&draft))
 }
 
-/// `POST /books/{id}/bookmarks` and its TV twin: a place in the book's own text, or how far down a scanned page.
 async fn add_bookmark(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> Result<Response, Stop> {
     let (token, input): (_, bookmarks::Input) = write_request(api, call, display, 4_000, "invalid_bookmark").await?;
     bookmarks::validate(&input)?;
@@ -298,7 +273,6 @@ async fn add_bookmark(api: &Arc<Api>, call: &mut Call, display: bool, book: Stri
     Ok(created(&mark))
 }
 
-/// `BookLoans`.
 #[derive(Serialize)]
 struct BookLoans {
     enabled: bool,
@@ -307,7 +281,6 @@ struct BookLoans {
     candidates: Vec<loans::Candidate>,
 }
 
-/// `LentLoan`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Lent {
@@ -316,7 +289,6 @@ struct Lent {
     due_at: i64,
 }
 
-/// `ServerSettings.lending`: on unless the owner turned it off.
 fn lending_on(db: &Connection) -> rusqlite::Result<bool> {
     let value: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
         "SELECT value FROM server_setting WHERE name='lending'",
@@ -326,14 +298,11 @@ fn lending_on(db: &Connection) -> rusqlite::Result<bool> {
     Ok(value.as_deref() != Some("false"))
 }
 
-/// `GET /books/{id}/loans`.
 async fn book_loans(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false).await?;
     Ok(ok(&loans_of(api, &reader, book).await?))
 }
 
-/// `bookLoans`: the reader's loan of the book, or the loans they made of it and whom else they could lend it to.
-/// Neither step checks the session again.
 async fn loans_of(api: &Arc<Api>, reader: &Reader, book: String) -> Result<BookLoans, Stop> {
     let (p, b) = (reader.grant.id.clone(), book.clone());
     let now = now();
@@ -402,8 +371,6 @@ struct LendInput {
     borrower: String,
 }
 
-/// `POST /books/{id}/loans`: the lender opens the book through their own access; the borrower is a reader here who
-/// can't, and the book is within their age limit.
 async fn lend(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
     let (token, input): (_, LendInput) = write_request(api, call, false, 1_000, "invalid_loan").await?;
     let borrower = input.borrower;
@@ -430,7 +397,6 @@ async fn lend(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response,
     let listed = api
         .db(move |store| store.read(|db| Ok(query::book(db, &c, &b)?)))
         .await?;
-    // `Catalog.allows` with the book's own library: only the age limit counts.
     let allowed = |l: &query::Book| match age.filter(|a| a.rating > 0) {
         None => true,
         Some(age) if l.age_rating <= 0 => age.include_unrated,
@@ -449,7 +415,6 @@ async fn lend(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response,
     Ok(created(&loans_of(api, &again, book).await?))
 }
 
-/// `PUT /me/books/{id}/marks` and its TV twin. A reader's own device checks their access to the book first.
 async fn mark(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -468,7 +433,6 @@ async fn mark(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> R
     Ok(ok(&marked))
 }
 
-/// `POST /me/books/{id}/start-over` and its TV twin: never private.
 async fn start_over(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -486,7 +450,6 @@ async fn start_over(api: &Arc<Api>, parts: &Parts, display: bool, book: String) 
     Ok(no_content())
 }
 
-/// `POST /me/stats/finishes`: a finish to add needs the book open to the reader; moving or removing one doesn't.
 async fn change_finish(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -507,8 +470,6 @@ async fn change_finish(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop
     Ok(ok(&json!({ "finishes": finishes })))
 }
 
-/// `POST /me/feedback` and its TV twin, under the reader's name now. Feedback about a book needs the book open to
-/// the reader, or for a TV, only the TV still paired.
 async fn send_feedback(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -528,7 +489,6 @@ async fn send_feedback(api: &Arc<Api>, call: &mut Call, display: bool) -> Result
     Ok(created(&item))
 }
 
-/// `ReadingListAdd`: a list's ID as a library ID reads it (a string, or a number as written), or a title.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ListAdd {
@@ -538,7 +498,6 @@ struct ListAdd {
     title: Option<String>,
 }
 
-/// Kavita refused: `withUpstream`'s own handling, a rejected key unlinking the reader.
 async fn kavita<T>(api: &Arc<Api>, reader: &Reader, answer: Result<T, wordperch_kavita::Failure>) -> Result<T, Stop> {
     match answer {
         Ok(value) => Ok(value),
@@ -546,8 +505,6 @@ async fn kavita<T>(api: &Arc<Api>, reader: &Reader, answer: Result<T, wordperch_
     }
 }
 
-/// `POST /me/books/{id}/lists`: onto a list of the reader's, or a new one, unless it holds the book already; then
-/// the reader's lists as `GET /me/lists?book=` gives them.
 async fn add_to_list(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -592,7 +549,6 @@ async fn add_to_list(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Re
     summaries(api, &again, Some(book)).await
 }
 
-/// `DELETE /me/books/{id}/lists/{list}`: every entry of the book on the list goes; then the reader's lists.
 async fn remove_from_list(api: &Arc<Api>, parts: &Parts, book: String, list: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());

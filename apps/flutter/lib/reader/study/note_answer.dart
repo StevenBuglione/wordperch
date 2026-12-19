@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../data/api.dart';
 import '../../data/book_questions.dart';
 import '../../domain/book_answer.dart';
@@ -12,8 +14,6 @@ import 'book_evidence.dart';
 import 'explore.dart';
 import 'answer_save.dart';
 
-/// Only reached for an original, persisted note when neither Study endpoint
-/// exists. No automatic retry, custom model choice, or draft text.
 class NoteAnswer extends StatefulWidget {
   const NoteAnswer(this.session, this.item, this.read, this.close, {super.key});
   final LibrarySession session;

@@ -1,10 +1,10 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
 import '../data/personal.dart';
 
-/// Match the native debug-only previews. The host platform is responsible
-/// for browser sign-in, cancellation and secure account storage.
 PersonalAccounts? accountPreview(Uri server, {required bool tv}) {
   if (!kDebugMode || tv) return null;
   const applePreview = bool.fromEnvironment('WORDPERCH_ACCOUNT_PREVIEW');

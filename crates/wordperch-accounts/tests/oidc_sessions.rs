@@ -1,5 +1,3 @@
-//! Identity-provider sign-ins against the real schema: the pending round trip, and how the provider ends what a
-//! sign-in issued.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -70,7 +68,6 @@ fn identity(subject: &str) -> Identity {
     }
 }
 
-/// An owner sign-in through the provider, recorded as the callback records it.
 fn owner_sign_in(store: &Store, id: &str, subject: &str, sealed: Option<&[u8]>) -> String {
     store
         .write(|tx| -> Result<String> {
@@ -122,7 +119,6 @@ fn a_started_sign_in_is_taken_once_by_its_own_browser() {
         ("verifier", "nonce")
     );
     assert!(take(Some(BINDING), NOW + 1).is_none(), "spent");
-    // Another browser's cookie, or none, spends the state all the same.
     start();
     assert!(take(Some(&"d".repeat(43)), NOW + 1).is_none());
     assert!(take(Some(BINDING), NOW + 1).is_none());
@@ -141,7 +137,6 @@ fn an_owner_session_needs_a_claimed_installation() {
     assert_eq!(store.write(|tx| oidc_sign_in::owner_session(tx, NOW)).unwrap(), None);
     claimed(&store);
     let token = owner_sign_in(&store, "s1", "account-1", None);
-    // Capped to the confirmed window, well inside the owner session's eight hours.
     assert_eq!(owner_expiry(&store, &token), Some(NOW + CONFIRMED));
     let audited: i64 = store
         .read(|db| -> Result<i64> {
@@ -174,14 +169,12 @@ fn a_logout_token_ends_what_it_names_once() {
     );
     assert_eq!(owner_expiry(&store, &first), None);
     assert!(owner_expiry(&store, &second).is_some());
-    // A replay acts no more, even on a sign-in made since.
     let again = owner_sign_in(&store, "s3", "account-1", None);
     assert_eq!(
         store.write(|tx| provider_sessions::logout(tx, &logout, NOW)).unwrap(),
         0
     );
     assert!(owner_expiry(&store, &again).is_some());
-    // By provider session.
     let by_sid = Logout {
         subject: None,
         sid: Some("sid-account-2".into()),
@@ -213,12 +206,10 @@ fn a_round_checks_what_is_due_and_ends_what_lapsed() {
         (found[0].id.as_str(), found[0].sealed.as_slice()),
         ("s1", b"sealed".as_slice())
     );
-    // Confirmed as a reader now: the owner session ends, the window moves on.
     store
         .write(|tx| provider_sessions::confirmed(tx, "s1", "reader", Some(b"rotated"), NOW + CHECK, CONFIRMED))
         .unwrap();
     assert_eq!(owner_expiry(&store, &checked), None);
-    // The unconfirmed sign-in lapses when the window runs out.
     assert_eq!(owner_expiry(&store, &unchecked), Some(NOW + CONFIRMED));
     let _ = due(NOW + CONFIRMED);
     assert_eq!(owner_expiry(&store, &unchecked), None);
@@ -229,6 +220,5 @@ fn a_round_checks_what_is_due_and_ends_what_lapsed() {
             Ok(rows.collect::<rusqlite::Result<_>>()?)
         })
         .unwrap();
-    // s1 has nothing left to end, so it is forgotten too.
     assert!(left.is_empty(), "{left:?}");
 }

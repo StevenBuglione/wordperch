@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../domain/chat_answer.dart';
 import '../../kit.dart';
 import '../components.dart';

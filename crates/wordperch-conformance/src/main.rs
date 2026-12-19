@@ -1,7 +1,3 @@
-//! `wordperch-conformance`: run the suite against a server, compare two servers, or measure one.
-//!
-//! The servers come from `tests/integration/serve.py`; `tests/integration/conformance.py` runs both together.
-
 #![allow(
     clippy::print_stdout,
     clippy::print_stderr,
@@ -23,10 +19,8 @@ use wordperch_conformance::{Descriptor, database, load, repository};
 #[derive(Parser)]
 #[command(about = "WordPerch's language-neutral conformance suite and comparison runner")]
 struct Cli {
-    /// The descriptor `tests/integration/serve.py` wrote.
     #[arg(long, global = true, default_value = "server.json")]
     descriptor: PathBuf,
-    /// The contract to judge replies by.
     #[arg(long, global = true)]
     contract: Option<PathBuf>,
     #[command(subcommand)]
@@ -35,15 +29,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Run every scenario against one server; every reply is judged against the contract.
     Run {
-        /// The server's name in the descriptor (default: the first).
         #[arg(long)]
         server: Option<String>,
     },
-    /// Run every scenario against the descriptor's two servers and compare their replies and databases.
     Compare,
-    /// Measure one server under a steady reader load and print the numbers as JSON.
     Load {
         #[arg(long)]
         server: Option<String>,
@@ -52,7 +42,6 @@ enum Command {
         #[arg(long, default_value_t = 8)]
         workers: usize,
     },
-    /// Make a fixed number of passes through the reader's requests on one connection and print how many were made.
     Replay {
         #[arg(long)]
         server: Option<String>,
@@ -62,7 +51,6 @@ enum Command {
 }
 
 fn main() -> ExitCode {
-    // reqwest's rustls backend has no provider of its own in this workspace (aws-lc-rs isn't allowed by cargo deny).
     #[expect(deprecated, reason = "ring is the provider the workspace allows")]
     let _ = rustls::crypto::ring::default_provider().install_default();
     match run() {
@@ -87,7 +75,6 @@ fn run() -> anyhow::Result<bool> {
             let server = descriptor.server(server.as_deref())?;
             let client = Client::new(&server.origin, Arc::clone(&contract))?;
             let mut passed = suite(&client, &descriptor, server, &scenarios(), &State::default());
-            // The fresh install's server of the same kind and place.
             let index = descriptor.servers.iter().position(|s| s.name == server.name);
             if let Some((fresh, server)) = descriptor
                 .fresh
@@ -136,8 +123,6 @@ fn run() -> anyhow::Result<bool> {
     }
 }
 
-/// Runs `scenarios` on one pair of servers, each scenario on both before the next so time-dependent state stays
-/// close, then compares their replies and databases. `owner` replaces the descriptor's owner cookie.
 fn compare(
     descriptor: &Descriptor,
     servers: &[wordperch_conformance::Server],
@@ -168,7 +153,6 @@ fn compare(
     Ok(passed && differences == 0 && problems == 0)
 }
 
-/// Compares two servers' exchanges and databases, printing each difference and contract problem: how many of each.
 fn differences(
     (client_a, a): (&Client, &wordperch_conformance::Server),
     (client_b, b): (&Client, &wordperch_conformance::Server),

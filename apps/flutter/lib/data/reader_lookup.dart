@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:uuid/uuid.dart';
+
 import '../domain/book_search.dart';
 import '../domain/text_anchor.dart';
 import 'api.dart';
@@ -61,8 +63,6 @@ class ReaderLookup {
     }
   }
 
-  /// Limit excerpts before searching, including the text surrounding a match.
-  /// The TV has section access only and cannot request the reader's manifest.
   Stream<BookHit> search(String query, int chapter, int offset) async* {
     final words = query.trim();
     if (words.length < 2) return;

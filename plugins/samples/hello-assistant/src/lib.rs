@@ -1,11 +1,3 @@
-//! The Hello Assistant sample (#269), the plugin kit's reading assistant template rewritten on the `wordperch-plugin`
-//! SDK. It contributes:
-//!
-//! - a reading assistant, `hello-assistant`, that writes study questions and chapter summaries on a model that runs on
-//!   the owner's server ([`assistant`]), quoting the passage word for word;
-//! - three views ([`views`]): a page in Settings → Plugins, a card on a book's Details and a sheet in the reader's More
-//!   menu, each keeping a reader's choices under their own `reader/<id>/` keys.
-
 mod assistant;
 mod views;
 
@@ -18,7 +10,6 @@ use wordperch_plugin::{
 struct HelloAssistant;
 
 impl HelloAssistant {
-    /// The assistant on its model. Replace [`FirstSentence`] with a client for the real model.
     fn assistant(&self, id: &str) -> Result<Assistant<FirstSentence>, String> {
         if id == assistant::ID {
             Ok(Assistant::new(FirstSentence))

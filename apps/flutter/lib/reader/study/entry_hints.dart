@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../domain/note_facts.dart';
 import '../../domain/study_entry.dart';
 import '../../domain/study_forms.dart';
@@ -6,8 +7,6 @@ import '../../features/notebook/manuscript.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 
-/// These suggestions only use local tags and the book index already
-/// restricted by the server to people the reader has encountered.
 class EntryHints extends StatelessWidget {
   const EntryHints({
     required this.prompt,

@@ -1,6 +1,3 @@
-//! The search of a reader's saved study notes: their own notes, ranked by FTS5, and only those inside what they've
-//! read.
-
 use rusqlite::Connection;
 use serde::Serialize;
 use wordperch_accounts::{Error, Result};
@@ -8,12 +5,9 @@ use wordperch_domain::utf16;
 use wordperch_reading::evidence;
 use wordperch_study::notes;
 
-/// How many hits a search answers.
 const LIMIT: usize = 25;
-/// How many rows FTS5 ranks before the notes outside what the reader has read are skipped.
 const RANKED: i64 = 100;
 
-/// `NoteSearchHit`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteSearchHit {
@@ -26,9 +20,6 @@ pub struct NoteSearchHit {
     pub revision: i32,
 }
 
-/// `[A-Za-z0-9]{2,}` in `query`, each a prefix, every one required. Each word is a quoted string, so FTS5 reads
-/// none as its own syntax: `OR`, `AND` and `NOT` are searched for as words (#272). A word holds only ASCII letters
-/// and digits, never a quote, so quoting it is all FTS5 needs.
 fn match_expression(query: &str) -> Option<String> {
     let mut tokens: Vec<String> = Vec::new();
     for run in utf16::trim(query).split(|c: char| !c.is_ascii_alphanumeric()) {
@@ -40,7 +31,6 @@ fn match_expression(query: &str) -> Option<String> {
     (!tokens.is_empty()).then(|| tokens.join(" AND "))
 }
 
-/// `coversInputScope`: whether the reader's confirmed prefix of `href` reaches `end`.
 fn covered(db: &Connection, principal: &str, edition: &str, href: &str, end: i32) -> Result<bool> {
     if href.is_empty() || end <= 0 {
         return Ok(true);
@@ -48,7 +38,6 @@ fn covered(db: &Connection, principal: &str, edition: &str, href: &str, end: i32
     Ok(evidence::confirmed_reach(db, principal, edition)?.prefix(href) >= end)
 }
 
-/// The reader's notes FTS5 ranks for `expression`, best first.
 fn ranked(db: &Connection, principal: &str, expression: &str) -> rusqlite::Result<Vec<(String, String)>> {
     db.prepare(
         "SELECT f.note_id, f.edition_id
@@ -63,7 +52,6 @@ fn ranked(db: &Connection, principal: &str, expression: &str) -> rusqlite::Resul
     .collect()
 }
 
-/// `searchNotesFts`: the reader's notes that match `query`, best first, at most 25.
 pub fn search_notes(db: &Connection, principal: &str, query: &str) -> Result<Vec<NoteSearchHit>> {
     let Some(expression) = match_expression(query) else {
         return Ok(Vec::new());
@@ -112,7 +100,6 @@ mod tests {
         );
     }
 
-    /// The table as `V28__assistant_vault_dictation.sql` makes it, with one note each for two readers.
     fn notes() -> Connection {
         let db = Connection::open_in_memory().expect("an in-memory database");
         db.execute_batch(
@@ -147,7 +134,6 @@ mod tests {
         both.sort();
         assert_eq!(both, ["n1", "n2"]);
         assert_eq!(ids(&db, "AND night"), ["n1"]);
-        // Still a prefix of each word, every one required.
         assert_eq!(ids(&db, "orange not"), ["n2"]);
         assert_eq!(ids(&db, "lantern stay"), ["n1"]);
         assert_eq!(ids(&db, "lantern zz"), Vec::<String>::new());

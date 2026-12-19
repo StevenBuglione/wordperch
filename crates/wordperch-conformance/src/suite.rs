@@ -1,13 +1,3 @@
-//! The scenarios: what any WordPerch server must do, said through HTTP only.
-//!
-//! Each scenario runs in order against a freshly prepared install (`tests/integration/serve.py`). Scenarios that
-//! write leave the install as they found it where they can, so a comparison sees the same state on both servers;
-//! where they can't (a recovered owner, a new reader), they leave what later scenarios start from in [`State`].
-//! Every reply is also judged against the contract by the client.
-//!
-//! Rate limits are installation-wide per server process, so every scenario that calls a limited route first asks
-//! [`Context::pace`] for room in the bucket's window, and the rate-limit scenario runs last.
-
 mod admission;
 mod agent_tokens;
 mod agents;
@@ -73,7 +63,6 @@ use serde_json::{Value, json};
 use crate::client::{As, Client, Reply};
 use crate::{Descriptor, Server};
 
-/// What one server's scenarios leave for the later ones: cookies made along the way, by name.
 #[derive(Debug, Default)]
 pub struct State {
     values: Mutex<BTreeMap<&'static str, String>>,
@@ -96,14 +85,12 @@ impl State {
     }
 }
 
-/// Decisions both servers of a comparison must take alike, made by whichever runs the scenario first.
 #[derive(Debug, Default)]
 pub struct Shared {
     decisions: Mutex<HashMap<String, (bool, bool)>>,
 }
 
 impl Shared {
-    /// The first server's answer for `key`; the first server's own is `mine`.
     fn decide(&self, key: String, mine: (bool, bool)) -> (bool, bool) {
         *self
             .decisions
@@ -116,7 +103,6 @@ impl Shared {
 
 mod oidc;
 
-/// The state a scenario needs.
 #[derive(Debug)]
 pub struct Context<'a> {
     pub client: &'a Client,
@@ -127,7 +113,6 @@ pub struct Context<'a> {
     pub scenario: &'static str,
     pub reader: &'a str,
     pub book: &'a str,
-    /// How many times this scenario has paced a bucket so far: each pace has a decision of its own.
     paced: std::cell::Cell<u32>,
 }
 
@@ -157,15 +142,12 @@ impl<'a> Context<'a> {
         As::Cookie(self.reader)
     }
 
-    /// The owner's session cookie: the prepared one, until a recovery replaces it.
     fn owner_cookie(&self) -> String {
         self.state
             .get("owner")
             .unwrap_or_else(|| self.descriptor.owner_cookie.clone())
     }
 
-    /// Plugin fixture `name`'s WebAssembly component, with its upload media type (#269). Fails when that build of the
-    /// fixture isn't there.
     pub fn plugin_package(&self, name: &str) -> anyhow::Result<(Vec<u8>, &'static str)> {
         let path = self
             .descriptor
@@ -181,7 +163,6 @@ impl<'a> Context<'a> {
         ))
     }
 
-    /// The prepared book's edition and its first chapter.
     fn chapter(&self) -> anyhow::Result<(String, String)> {
         let copy = self
             .client
@@ -206,14 +187,12 @@ impl<'a> Context<'a> {
     }
 }
 
-/// One named check.
 #[derive(Debug, Clone, Copy)]
 pub struct Scenario {
     pub name: &'static str,
     pub run: fn(&Context<'_>) -> anyhow::Result<()>,
 }
 
-/// Every scenario, in the order they run.
 pub fn scenarios() -> Vec<Scenario> {
     let mut all = vec![
         Scenario {
@@ -257,7 +236,6 @@ pub fn scenarios() -> Vec<Scenario> {
             run: sessions,
         },
     ];
-    // The replies the routing gives where no route answers (#270); they change nothing.
     all.extend(fallback::scenarios());
     all.extend(recovery::scenarios());
     all.extend(principals::scenarios());
@@ -283,8 +261,6 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(library::scenarios());
     all.extend(oidc::scenarios());
     all.extend(readers::scenarios());
-    // Before `prepare`: the pages jobs it leaves end in whichever second each server draws them, so they would list
-    // in another order on each.
     all.extend(jobs::scenarios());
     all.extend(study::scenarios());
     all.extend(intelligence::scenarios());
@@ -292,7 +268,6 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(ai_settings::scenarios());
     all.extend(agent_tokens::scenarios());
     all.extend(ai_tasks::scenarios());
-    // Before `ai_accounts`, which lets readers have accounts: no model can answer these.
     all.extend(ask::scenarios());
     all.extend(studying::scenarios());
     all.extend(agents::scenarios());
@@ -303,26 +278,17 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(metadata::scenarios());
     all.extend(opds::scenarios());
     all.extend(assistant::scenarios());
-    // After `assistant`: the first reader has read The Lantern's chapter, so its people are met.
     all.extend(search::scenarios());
-    // `parsing` after `mcp`, `metadata` and `covers`: it uses the agent's token, a bundle no edition holds, the
-    // filled wall.
     all.extend(mcp::scenarios().into_iter().chain(parsing::scenarios()));
-    // Late: they leave the book with an edition of each format (see `prepare`).
     all.extend(prepare::scenarios());
     all.extend(push::scenarios());
     all.extend(plugins::scenarios());
     all.extend(plugin_access::scenarios());
     all.extend(automations::scenarios());
-    // Late: a book lent to the second reader, who started it in `inbox`; then the first reader's reading counted up
-    // to their place.
     all.extend([detail::lent_scenario(), detail::late_scenario()]);
-    // After `keys`, whose owner keys it makes room among; late, so its note and bookmark come and go unseen.
     all.extend(script_keys::scenarios());
-    // Late: the second reader signs in again, and readers' OpenRouter is briefly one no route can be built from.
     all.extend(thrown::scenarios());
     all.extend(kavita_key::scenarios());
-    // Last: they leave the reading-app, agent and sign-in buckets empty for up to a minute.
     all.push(opds::limit_scenario());
     all.push(mcp::limit_scenario());
     all.extend(limits::scenarios());
@@ -330,15 +296,12 @@ pub fn scenarios() -> Vec<Scenario> {
     all
 }
 
-/// After everything: they forget the prepared book for the first reader and delete the second reader's profile, then
-/// clear the pairings that have ended.
 fn last() -> Vec<Scenario> {
     let mut last = reader_data::scenarios();
     last.push(pairing::cleared_scenario());
     last
 }
 
-/// The scenarios for the fresh install (`Descriptor::fresh`), in the order they run.
 pub fn fresh_scenarios() -> Vec<Scenario> {
     library::fresh()
 }
@@ -350,12 +313,10 @@ fn text(value: &Value, key: &str) -> anyhow::Result<String> {
         .with_context(|| format!("no string {key} in {value}"))
 }
 
-/// A job `serve.py` seeded for Admin → Jobs (`suite::jobs`), which other scenarios' waits pass by.
 fn seeded(job: &Value) -> bool {
     job["title"].as_str().is_some_and(|t| t.starts_with("Seeded: "))
 }
 
-/// Every refusal carries `{"code": "..."}`.
 fn coded(reply: &Reply, status: u16) -> anyhow::Result<String> {
     ensure!(
         reply.status == status,
@@ -366,14 +327,12 @@ fn coded(reply: &Reply, status: u16) -> anyhow::Result<String> {
     text(reply.json()?, "code")
 }
 
-/// A refusal with exactly this status and code.
 fn refused(reply: &Reply, status: u16, code: &str) -> anyhow::Result<()> {
     let got = coded(reply, status)?;
     ensure!(got == code, "expected {code}, got {got}");
     Ok(())
 }
 
-/// A cookie the reply set, as `name=value`.
 fn cookie(reply: &Reply, name: &str) -> anyhow::Result<String> {
     reply
         .cookie(name)
@@ -403,7 +362,6 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
             .get(cx.reader(), "/api/v2/books/00000000-0000-0000-0000-000000000000")?,
         404,
     )?;
-    // The Kavita stand-in accepts any key, so only a malformed request is refused here.
     cx.pace("reader-sign-in", 1)?;
     let empty = cx.client.post(As::Nobody, "/api/v2/auth/kavita", &json!({"key": ""}))?;
     ensure!(empty.status >= 400, "an empty key signed in: {}", empty.status);
@@ -444,8 +402,6 @@ fn account(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn catalog(cx: &Context<'_>) -> anyhow::Result<()> {
-    // The first list after start-up may still be indexing; it says so with `counts: null`. How many lists that
-    // takes differs between servers, even two Rust ones, so only the list after indexing is compared.
     cx.client.wait_for(cx.reader(), "/api/v2/books", 30, |reply| {
         reply.status == 200 && reply.json().is_ok_and(|shelf| !shelf["counts"].is_null())
     })?;
@@ -517,7 +473,6 @@ fn owner_only(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/readers")?
         .expect(200)?;
     coded(&cx.client.get(cx.reader(), "/api/v2/admin/readers")?, 403)?;
-    // Without any session, owner pages answer 403, like a reader's.
     coded(&cx.client.get(As::Nobody, "/api/v2/admin/readers")?, 403)?;
     Ok(())
 }
@@ -534,7 +489,6 @@ fn sessions(cx: &Context<'_>) -> anyhow::Result<()> {
         .send(Method::POST, As::Cookie(&cookie), "/api/v2/auth/logout", None, &[])?
         .expect(204)?;
     coded(&cx.client.get(As::Cookie(&cookie), "/api/v2/me")?, 401)?;
-    // The first session is untouched.
     cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?;
     Ok(())
 }

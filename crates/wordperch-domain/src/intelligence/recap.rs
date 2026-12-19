@@ -1,6 +1,3 @@
-//! What a personal recap can cover: the chapter the reader is in, what they read
-//! in their latest sitting, and the people named so far. Nothing here looks past their place.
-
 use std::collections::HashMap;
 
 use serde::Serialize;
@@ -11,10 +8,8 @@ use super::text::{ascii_ci_at, cp_at, dollar, is_letter, is_number, is_space, sk
 use super::xray::tally;
 use crate::utf16;
 
-/// A pause longer than this between two completed chapters starts a new sitting.
 pub const SITTING_GAP_SECONDS: i64 = 6 * 60 * 60;
 
-/// `RecapBoundary`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct RecapBoundary {
     pub from: i32,
@@ -22,7 +17,6 @@ pub struct RecapBoundary {
     pub title: Option<String>,
 }
 
-/// `RecapScopes`, as the API writes it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecapScopes {
@@ -32,8 +26,6 @@ pub struct RecapScopes {
     pub people: Vec<String>,
 }
 
-/// `latestSitting`: the lowest chapter of the latest run of completions within [`SITTING_GAP_SECONDS`] of each
-/// other, or `None` with none timed.
 pub fn latest_sitting(completions: &[(i32, i64)], up_to: i32) -> Option<i32> {
     let mut timed: Vec<(i32, i64)> = completions
         .iter()
@@ -48,13 +40,10 @@ pub fn latest_sitting(completions: &[(i32, i64)], up_to: i32) -> Option<i32> {
     timed[first..].iter().map(|&(chapter, _)| chapter).min()
 }
 
-/// `[\s.:—–-]`.
 fn separator(unit: u16) -> bool {
     is_space(unit) || matches!(unit, 0x2E | 0x3A | 0x2014 | 0x2013 | 0x2D)
 }
 
-/// How much of `text` the title pattern takes from its start:
-/// `^(?:(?i:chapter)\s+[\p{L}\p{N}]+|(?:\p{N}+|[IVXLCDM]+)(?=$|\s*[.:—–-]))[\s.:—–-]*`.
 fn numbering(text: &[u16]) -> usize {
     let run = |from: usize, keep: &dyn Fn(u32) -> bool| {
         let mut i = from;
@@ -97,8 +86,6 @@ fn numbering(text: &[u16]) -> usize {
     end
 }
 
-/// `chapterTitle`: a chapter's own name from its opening line ("Chapter 12: The Crossing"), `None` when it opens with
-/// prose.
 pub fn chapter_title(scope: &Scope, chapter: i32) -> Option<String> {
     let opening = trim(&scope.passages.iter().find(|p| p.chapter == chapter)?.text);
     let full_stop = opening.last() == Some(&0x2E) && !opening.ends_with(&[0x2E, 0x2E]);
@@ -109,7 +96,6 @@ pub fn chapter_title(scope: &Scope, chapter: i32) -> Option<String> {
     (!name.is_empty() && name.len() <= 60).then(|| string(name))
 }
 
-/// `recapScopes`, with the reader's completed chapters (`href`, when).
 pub fn recap_scopes(scope: &Scope, completions: &[(String, i64)]) -> RecapScopes {
     let Some(up_to) = scope.up_to else {
         return RecapScopes::default();

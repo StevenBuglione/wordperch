@@ -1,8 +1,6 @@
 import '../api.dart';
 import 'notes.dart';
 
-/// Preserve the server's pagination cursor. Pending writes are projected only
-/// after the server page has been read, and never replace a newer revision.
 extension NoteOverlay on NoteQueue {
   List<Json> overBook(String bookId, List<Json> remote) {
     final notes = {

@@ -1,22 +1,11 @@
-//! How AI tasks, threads and their events are written as JSON, in two encodings.
-//!
-//! A route's reply writes every field, a default or `null` included ([`Mode::Full`]). The task stream
-//! (`AI_TASK_EVENTS`) and the JSON columns of `ai_task`, `ai_thread` and `ai_message` leave out every field equal to
-//! its default ([`Mode::Lean`]). Every nullable field of these types defaults to `null`, so a lean object leaves out
-//! its nulls too. Fields keep their declared order; a polymorphic value's `type` comes first.
-
 use serde_json::{Map, Value};
 
-/// Which of the two encodings to write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
-    /// Every field.
     Full,
-    /// Fields equal to their default are left out.
     Lean,
 }
 
-/// A value written as JSON in either encoding.
 pub trait Wire {
     fn wire(&self, mode: Mode) -> Value;
 }
@@ -27,7 +16,6 @@ impl<T: Wire> Wire for Vec<T> {
     }
 }
 
-/// One object being written, field by field in constructor order.
 pub(crate) struct Obj {
     map: Map<String, Value>,
     lean: bool,
@@ -41,18 +29,15 @@ impl Obj {
         }
     }
 
-    /// A polymorphic value: its `type` first.
     pub(crate) fn typed(mode: Mode, kind: &str) -> Self {
         Self::new(mode).put("type", kind)
     }
 
-    /// A field with no default: always written.
     pub(crate) fn put(mut self, key: &str, value: impl Into<Value>) -> Self {
         self.map.insert(key.to_owned(), value.into());
         self
     }
 
-    /// A nullable field that defaults to `null`.
     pub(crate) fn opt(self, key: &str, value: Option<impl Into<Value>>) -> Self {
         match value {
             Some(value) => self.put(key, value),
@@ -61,7 +46,6 @@ impl Obj {
         }
     }
 
-    /// A field with a default, left out of a lean object when it holds it.
     pub(crate) fn def(self, key: &str, value: impl Into<Value>, default: bool) -> Self {
         if self.lean && default {
             self
@@ -70,18 +54,15 @@ impl Obj {
         }
     }
 
-    /// A nested value, written the same way.
     pub(crate) fn with(self, key: &str, value: &impl Wire, mode: Mode) -> Self {
         self.put(key, value.wire(mode))
     }
 
-    /// A list that defaults to empty.
     pub(crate) fn list<T: Wire>(self, key: &str, items: &[T], mode: Mode) -> Self {
         let empty = items.is_empty();
         self.def(key, Value::Array(items.iter().map(|i| i.wire(mode)).collect()), empty)
     }
 
-    /// A nullable nested value.
     pub(crate) fn nested<T: Wire>(self, key: &str, value: Option<&T>, mode: Mode) -> Self {
         self.opt(key, value.map(|v| v.wire(mode)))
     }
@@ -91,19 +72,16 @@ impl Obj {
     }
 }
 
-/// `value` as one compact JSON text.
 pub fn text(value: &impl Wire, mode: Mode) -> String {
     value.wire(mode).to_string()
 }
 
-/// One line of the task stream: the event as `AI_TASK_EVENTS` writes it, and a newline.
 pub fn line(event: &impl Wire) -> String {
     let mut line = text(event, Mode::Lean);
     line.push('\n');
     line
 }
 
-/// A list of strings.
 pub(crate) fn strings(items: &[String]) -> Value {
     Value::Array(items.iter().cloned().map(Value::String).collect())
 }

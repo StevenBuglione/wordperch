@@ -1,10 +1,3 @@
-//! The checks every AI provider passes (20 checks). A provider's test runs them all with
-//! [`crate::provider_contract!`], given an async function that opens a fresh [`Subject`]. Each check opens its own
-//! subjects, and after it the kit checks that no code, key or token reached a log, a failure or a result.
-//!
-//! These checks cover the provider's side of the boundary. Core's own policy (who may ask, from where, consent, one
-//! task per reader, receipts) is tested in the server.
-
 #![allow(clippy::expect_used, reason = "the checks fail a test by panicking")]
 
 use std::fmt::Debug;
@@ -22,10 +15,8 @@ use super::{
     SecretWatch, SignInMethod, Steer, Subject, TaskRequest,
 };
 
-/// Opens a fresh subject.
 pub type Open = Box<dyn Fn() -> BoxFuture<'static, Arc<dyn Subject>> + Send + Sync>;
 
-/// The subjects one check opened, and what it saw.
 pub struct Kit {
     open: Open,
     opened: Vec<Arc<dyn Subject>>,
@@ -57,7 +48,6 @@ impl Kit {
         &self.watch
     }
 
-    /// After a check: no subject's codes or secrets reached anything the check saw. Closes the subjects.
     pub fn finish(self) {
         let secrets: Vec<String> = self
             .opened
@@ -96,7 +86,6 @@ fn request(subject: &dyn Subject, reader: &str, task: &str) -> TaskRequest {
     TaskRequest::new(reader, task, vec![subject.passage().to_owned()])
 }
 
-/// The failure `call` must end in, recorded for the secrets check.
 async fn failure<T: Debug>(watch: &SecretWatch, call: impl Future<Output = Result<T, Failure>>) -> Failure {
     match call.await {
         Err(failure) => {
@@ -107,7 +96,6 @@ async fn failure<T: Debug>(watch: &SecretWatch, call: impl Future<Output = Resul
     }
 }
 
-/// Runs `request`, which must succeed, and records what it returned.
 async fn run_task(watch: &SecretWatch, subject: &dyn Subject, request: TaskRequest) -> Outcome {
     let task = request.task.clone();
     let outcome = subject.provider().run(request).await;
@@ -115,7 +103,6 @@ async fn run_task(watch: &SecretWatch, subject: &dyn Subject, request: TaskReque
     outcome.unwrap_or_else(|f| panic!("{task} failed: {f}"))
 }
 
-/// Signs `reader` in with the stand-in's own flow, when readers have accounts.
 async fn connect(subject: &dyn Subject, reader: &str) {
     let Some(accounts) = subject.provider().accounts() else {
         return;
@@ -155,7 +142,6 @@ fn study(mode: &str, count: i32, lens: Option<&str>, depth: Option<&str>) -> Stu
     }
 }
 
-/// The request a declared task needs, or with `single` its one-draft form; `None` for a task with no draft to check.
 fn format_request(subject: &dyn Subject, reader: &str, task: &str, single: bool) -> Option<TaskRequest> {
     let passage = subject.passage();
     let named = SUBJECT.find(passage).map_or("it", |m| m.as_str()).to_owned();
@@ -179,7 +165,6 @@ fn format_request(subject: &dyn Subject, reader: &str, task: &str, single: bool)
     Some(ask)
 }
 
-/// The first single-draft task the provider declares, as the request it needs.
 fn first_task(subject: &dyn Subject, reader: &str) -> TaskRequest {
     let tasks = subject.provider().declaration().task_names();
     tasks
@@ -188,7 +173,6 @@ fn first_task(subject: &dyn Subject, reader: &str) -> TaskRequest {
         .expect("a task with a draft")
 }
 
-/// `request`'s task, passages, question, subject and word, and nothing else.
 fn plain(request: &TaskRequest) -> TaskRequest {
     let mut plain = TaskRequest::new(&request.reader, &request.task, request.passages.clone());
     plain.question.clone_from(&request.question);
@@ -273,7 +257,6 @@ pub async fn an_undeclared_task_is_refused_before_anything_runs(kit: &mut Kit) {
     assert_eq!(before, counted(subject), "nothing was sent");
 }
 
-/// Core draws every provider's badge and name itself, from what the declaration registers (#202).
 pub async fn the_provider_is_branded_for_core_to_draw(kit: &mut Kit) {
     let subject = kit.open().await;
     let declaration = subject.provider().declaration();
@@ -285,7 +268,6 @@ pub async fn the_provider_is_branded_for_core_to_draw(kit: &mut Kit) {
     );
 }
 
-/// The models it lists are ones it serves (#202): listing sends nothing, each runs what it runs and refuses the rest.
 pub async fn the_models_it_lists_are_ones_it_serves(kit: &mut Kit) {
     let subject = kit.open().await;
     let subject = &*subject;
@@ -333,7 +315,6 @@ pub async fn the_models_it_lists_are_ones_it_serves(kit: &mut Kit) {
     }
 }
 
-/// An account's own model list needs that reader's sign-in or key; listing it signed out sends nothing.
 pub async fn a_signed_out_reader_lists_no_account_models(kit: &mut Kit) {
     let subject = kit.open().await;
     let subject = &*subject;
@@ -386,7 +367,6 @@ pub async fn each_reader_uses_only_their_own_account(kit: &mut Kit) {
     let refused = failure(&kit.watch, subject.provider().run(request(subject, B, "explain"))).await;
     assert_eq!(refused.problem, Problem::SignedOut);
     connect(subject, B).await;
-    // Disconnecting one reader leaves the other connected.
     assert_eq!(
         accounts.disconnect(A).await.expect("disconnect"),
         Disconnection::Removed
@@ -395,14 +375,12 @@ pub async fn each_reader_uses_only_their_own_account(kit: &mut Kit) {
     assert_eq!(accounts.status(B).await.expect("status"), AccountStatus::Connected);
     let refused = failure(&kit.watch, subject.provider().run(request(subject, A, "explain"))).await;
     assert_eq!(refused.problem, Problem::SignedOut);
-    // Disconnecting a reader who never connected is not an error.
     assert_eq!(
         accounts.disconnect("reader-c").await.expect("disconnect"),
         Disconnection::Removed
     );
 }
 
-/// A key or sign-in withdrawn at the provider ends that reader's tasks as signed out, for every task, with no draft.
 pub async fn a_revoked_account_runs_no_task(kit: &mut Kit) {
     let subject = kit.open().await;
     let subject = &*subject;
@@ -427,7 +405,6 @@ pub async fn a_second_line_or_refused_code_never_connects_and_is_never_repeated(
     }
     let accounts = subject.provider().accounts().expect("accounts");
     if device_code(subject) {
-        // Nothing pasted is ever passed on, and a sign-in the provider refuses never connects.
         let sign_in = accounts.begin_sign_in(A).await.expect("a sign-in starts");
         let pasted = sign_in.prepare("pasted-text\nsecond-line").expect_err("refused");
         kit.watch.saw(&pasted);
@@ -479,8 +456,6 @@ pub async fn an_explanation_cites_the_passage(kit: &mut Kit) {
     assert!(!utf16::is_blank(&meaning));
 }
 
-/// Every declared format comes back as its own draft, grounded in the passage with nothing removed; a study set comes
-/// back as one, or is refused as unsupported before anything is sent.
 pub async fn each_declared_format_is_grounded_in_the_passage(kit: &mut Kit) {
     let subject = kit.open().await;
     let subject = &*subject;
@@ -518,7 +493,6 @@ fn format_requests(subject: &dyn Subject) -> Vec<TaskRequest> {
         requests.push(lens);
     }
     if declaration.task("ask").is_some_and(|t| t.prose) {
-        // Ask in prose, where the provider offers it (#215).
         let mut prose = request(subject, A, "ask");
         prose.question = Some("What happens here?".to_owned());
         prose.prose = true;
@@ -583,7 +557,6 @@ fn grounded_format(ask: &TaskRequest, draft: Draft) {
     }
 }
 
-/// An answer that quotes text not in the passage never reaches a reader as grounded.
 pub async fn an_ungrounded_answer_fails(kit: &mut Kit) {
     let subject = kit.open().await;
     let subject = &*subject;
@@ -607,7 +580,6 @@ pub async fn an_ungrounded_answer_fails(kit: &mut Kit) {
     );
 }
 
-/// An upstream that can't write the declared formats is refused before anything is sent.
 pub async fn an_upstream_that_cannot_write_the_format_sends_nothing(kit: &mut Kit) {
     let subject = kit.open().await;
     let subject = &*subject;
@@ -626,7 +598,6 @@ pub async fn an_upstream_that_cannot_write_the_format_sends_nothing(kit: &mut Ki
     assert_eq!(before, counted(subject), "nothing was sent");
 }
 
-/// A reply cut off after sending ends the task without a draft, and is never sent again.
 pub async fn an_interrupted_reply_is_never_retried(kit: &mut Kit) {
     let subject = kit.open().await;
     let subject = &*subject;
@@ -649,12 +620,9 @@ pub async fn an_interrupted_reply_is_never_retried(kit: &mut Kit) {
     if let Some(before) = before {
         assert_eq!(Some(before + 1), counted(subject), "sent exactly once");
     }
-    // The provider is usable again.
     run_task(&kit.watch, subject, ask).await;
 }
 
-/// The receipt's facts: the reference reaches core at most once and matches the result, a cost has its currency,
-/// every destination is declared, and the provider's own record, when it keeps one, is for that request.
 pub async fn usage_is_reported_for_the_receipt(kit: &mut Kit) {
     let subject = kit.open().await;
     let subject = &*subject;
@@ -708,7 +676,6 @@ fn destinations(subject: &dyn Subject, outcome: &Outcome) {
     }
 }
 
-/// A request over the reader's spend bound (#17) is refused with nothing sent, or costs no more than the bound.
 pub async fn the_readers_spend_bound_holds(kit: &mut Kit) {
     let subject = kit.open().await;
     let subject = &*subject;
@@ -737,8 +704,6 @@ pub async fn cancelling_stops_the_task_and_leaves_the_provider_usable(kit: &mut 
     let running = Arc::clone(&subject);
     let ask = request(&*subject, A, "explain");
     let task = tokio::spawn(async move { running.provider().run(ask).await.map(|o| o.result.draft) });
-    // Cancel only once the task is held at the stand-in: a cancel before it got there would leave the stall for
-    // the next task. A sleep instead raced a loaded machine.
     tokio::time::timeout(Duration::from_secs(30), async {
         while !subject.stalled() {
             assert!(
@@ -762,11 +727,6 @@ pub async fn cancelling_stops_the_task_and_leaves_the_provider_usable(kit: &mut 
     again.unwrap_or_else(|f| panic!("explain failed after the cancel: {f}"));
 }
 
-/// The next step after a cancel, retried while the provider still reports itself busy, for up to five seconds.
-///
-/// Cancelling drops the cancelled future at once without waiting for its cleanup, and a provider may finish tearing it
-/// down on a task of its own (Codex removes the step's container and writes the sign-in back before it frees the
-/// reader's step), so for that moment the provider is briefly busy.
 async fn after_cancel<T, F, R>(mut call: F) -> Result<T, Failure>
 where
     F: FnMut() -> R,
@@ -783,7 +743,6 @@ where
     }
 }
 
-/// Failures name a category only: never the passage, the model's output, a code or a key.
 pub async fn failures_carry_no_text_or_secret(kit: &mut Kit) {
     let subject = kit.open().await;
     let subject = &*subject;
@@ -812,7 +771,6 @@ pub async fn failures_carry_no_text_or_secret(kit: &mut Kit) {
     }
 }
 
-/// Runs the 20 checks against subjects that `$open` (an `async fn() -> Arc<dyn Subject>`) opens, one test each.
 #[macro_export]
 macro_rules! provider_contract {
     ($open:path) => {
@@ -855,5 +813,4 @@ macro_rules! provider_contract {
     };
 }
 
-/// The number of checks [`crate::provider_contract!`] runs.
 pub const CASES: usize = 20;

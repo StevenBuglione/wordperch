@@ -1,7 +1,3 @@
-//! A parsed program and its diagnostics: openui-lang's `Parser.buildResult` and `Materialize`, for the static
-//! fragment. References are resolved with the library's memo, depth accounting and error replay, so that the errors,
-//! unresolved names and orphaned statements come out as the library reports them.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -11,13 +7,9 @@ use crate::parser::{self, NESTING_LIMIT, Node, Statement};
 use crate::text::{auto_close, preprocess};
 use crate::value::{Element, Value};
 
-/// The program uses a part of openui-lang that WordPerch never writes and this port doesn't read: a code fence,
-/// state, an operator, member or index access, a ternary, a builtin or reserved call, an action's `steps` or an
-/// AST's `k`, or half a surrogate pair. The library would read it; WordPerch refuses it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unsupported;
 
-/// A problem the library reports in `meta.errors`, by its wire code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ErrorCode {
     UnknownComponent,
@@ -28,7 +20,6 @@ pub enum ErrorCode {
 }
 
 impl ErrorCode {
-    /// The library's wire code, such as `unknown-component`.
     pub fn wire(self) -> &'static str {
         match self {
             ErrorCode::UnknownComponent => "unknown-component",
@@ -40,27 +31,20 @@ impl ErrorCode {
     }
 }
 
-/// What the library reports about a program besides its root (`Meta`).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Meta {
-    /// A quote or bracket was left open.
     pub incomplete: bool,
     pub errors: Vec<ErrorCode>,
-    /// Referenced names with no statement, or that refer back to themselves, in first-use order.
     pub unresolved: Vec<String>,
-    /// Statements the root never reaches, in program order.
     pub orphaned: Vec<String>,
 }
 
-/// A program read the way the library reads it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Parsed {
-    /// The root component, when the root statement evaluates to one (`hasRoot`).
     pub root: Option<Arc<Element>>,
     pub meta: Meta,
 }
 
-/// Reads a program as openui-lang 1.3.0 does (`Library.parse`), or refuses one outside the static fragment.
 pub fn parse(program: &str) -> Result<Parsed, Unsupported> {
     if program.contains("```") {
         return Err(Unsupported);
@@ -95,7 +79,6 @@ pub fn parse(program: &str) -> Result<Parsed, Unsupported> {
     Ok(build(&statements, &index, incomplete))
 }
 
-/// The statement the program renders: `root`, or else the first that calls `Stack`, which is reported.
 fn pick_entry(statements: &[Statement], index: &HashMap<String, usize>) -> Option<(usize, bool)> {
     if let Some(&at) = index.get("root") {
         return Some((at, false));
@@ -166,7 +149,6 @@ fn build(statements: &[Statement], index: &HashMap<String, usize>, incomplete: b
     }
 }
 
-/// A reference resolved once, kept for its next use (`MaterializeCtx.Entry`).
 #[derive(Clone)]
 struct Memo {
     value: Value,
@@ -178,7 +160,6 @@ struct Memo {
     unres: (usize, usize),
 }
 
-/// A reference being resolved (`MaterializeCtx.Frame`).
 struct Frame {
     err_start: usize,
     unres_start: usize,
@@ -242,7 +223,6 @@ impl<'a> Materializer<'a> {
         self.depth_failure(&current);
     }
 
-    /// A node's value at a nesting depth (`Materialize.materializeValue`).
     fn value(&mut self, node: &'a Node, depth: usize) -> Value {
         if depth >= NESTING_LIMIT {
             self.depth_failure_here();
@@ -261,7 +241,6 @@ impl<'a> Materializer<'a> {
         }
     }
 
-    /// An array's items. A component or reference that comes out `null` is left out.
     fn array(&mut self, items: &'a [Node], depth: usize) -> Value {
         let mut out = Vec::with_capacity(items.len());
         for item in items {
@@ -274,7 +253,6 @@ impl<'a> Materializer<'a> {
         Value::Array(out.into())
     }
 
-    /// An object, its keys in JavaScript's order: array indices ascending, then the rest as first written.
     fn object(&mut self, pairs: &'a [(String, Node)], depth: usize) -> Value {
         let mut out: Vec<(String, Value)> = Vec::with_capacity(pairs.len());
         for (key, node) in pairs {
@@ -293,8 +271,6 @@ impl<'a> Materializer<'a> {
         Value::Object(indices.into())
     }
 
-    /// A component (`Materialize.element`): each param's value, checked against its schema. A value of the wrong
-    /// type is reported and left out; arguments past the params are reported and never read.
     fn component(&mut self, name: &str, args: &'a [Node], depth: usize) -> Value {
         let Some(params) = catalog::params(name) else {
             self.errors.push(ErrorCode::UnknownComponent);
@@ -318,7 +294,6 @@ impl<'a> Materializer<'a> {
         }))
     }
 
-    /// A reference (`Materialize.resolveRef`): a missing name or one being resolved is unresolved.
     fn resolve(&mut self, name: &'a str, depth: usize) -> Value {
         let statements = self.statements;
         let target = self.index.get(name).map(|&at| &statements[at]);
@@ -364,7 +339,6 @@ impl<'a> Materializer<'a> {
         hit.value.clone()
     }
 
-    /// Repeats what resolving a reference reported, but for depth failures and what was reported cleanly.
     fn replay(&mut self, hit: &Memo) {
         let mut spans = hit.clean_spans.iter().peekable();
         let mut i = hit.errors.0;
@@ -437,7 +411,6 @@ impl<'a> Materializer<'a> {
     }
 }
 
-/// Whether a value fits a param's schema (`SchemaValidation.validate`). `null` fits every param.
 fn fits(value: &Value, schema: Schema) -> bool {
     matches!(
         (value, schema),
@@ -445,7 +418,6 @@ fn fits(value: &Value, schema: Schema) -> bool {
     )
 }
 
-/// A key that JavaScript orders as an array index (`ObjectBuilder.isArrayIndex`).
 fn array_index(key: &str) -> Option<u64> {
     let canonical = !key.is_empty()
         && key.len() <= 10

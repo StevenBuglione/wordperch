@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import '../domain/answer_part.dart';
 import 'api.dart';
 import 'offline/storage.dart';
@@ -17,8 +18,6 @@ class AnswerPins {
 
   Future<void> _access(AnswerPart? edit) async {
     late List<AnswerPart> entries;
-    // Reload under the same cross-tab lock as offline edits. Never replace
-    // an unreadable pin list with an empty workspace.
     await store.access([key], (values) {
       final raw = values[key];
       entries = raw == null

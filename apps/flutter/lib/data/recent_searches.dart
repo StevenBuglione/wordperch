@@ -1,7 +1,5 @@
 import 'offline/storage.dart';
 
-/// One newline-separated history is stored on the device. Read the owner
-/// in the same transaction so a stale tab cannot update another reader's list.
 class RecentSearches {
   RecentSearches(this.store, this.owner);
   final QueueStore? store;
@@ -46,7 +44,6 @@ class RecentSearches {
         }
       });
     } catch (_) {
-      // Device preferences can be denied. Search itself is still usable.
       _items = update(_items);
     }
   }

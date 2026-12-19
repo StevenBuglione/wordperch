@@ -1,28 +1,3 @@
-//! Comparing two servers: the same scenarios on identical copies, their replies and their databases.
-//!
-//! Values that legitimately differ between two runs are normalised before comparing:
-//! - identifiers (UUIDs, long hex ids, opaque tokens): each side numbers them in the order it first saw them, so
-//!   `<id3>` is the third distinct identifier on both sides;
-//! - times: keys or columns named like a time (`createdAt`, `updated_at`, `expires`, ...) with a number or an ISO
-//!   date become `<time>`;
-//! - the per-row random parts listed in [`RANDOM`], such as encryption nonces and token verifiers;
-//! - secrets handed out in replies ([`mask_secret`]): session and invitation tokens, pairing codes and proofs, API
-//!   keys, reading-app logins. Error codes (`{"code": "owner_exists"}`) are never masked;
-//! - in headers ([`normalize_header`]): cookie values, rate-limit reset times, `Retry-After` seconds and the
-//!   random query values of a redirect;
-//! - Admin's overview ([`measured`]): each process's own `uptimeSeconds` and the machine's load in `health`, compared by
-//!   presence only. Its counts, version and library address are compared.
-//! - a backup that may still wait or already run ([`open_backup`]): the list an owner's request replies with is read
-//!   while the runner wakes, in either process. Only a `queued` or `running` backup's state, progress, estimate and
-//!   actions are masked, and only in the backup scenarios (`suite::jobs::BACKUP`); once it ends, all is compared.
-//! - Home's daily picks ([`daily_picks`], M10 S5a): Home orders a curated or themed row by a hash of each book's ID,
-//!   and each install gives the synthetic catalogue's books IDs of its own, so a row's order, a full row's choice and
-//!   what it leaves the rows after it differ between two installs. Only in the Home scenarios
-//!   (`suite::home::DAILY`), Next in your series is compared in title order (its books are claimed before any picked
-//!   row), the picked rows' books are masked, and an owner's preview row's `sample` is compared by its length. Every
-//!   other part of Home, the Back on your shelf and Borrowed rows whole, and each row's ID, title and reason are
-//!   compared.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -32,9 +7,6 @@ use crate::client::Exchange;
 use crate::database;
 use crate::golden::Recording;
 
-/// Columns or keys whose value is random per write on every correct server (an AEAD ciphertext with a fresh
-/// nonce, a random salt, a fresh token hash or verifier, the last characters of a random key). They are compared
-/// by presence only, and blobs by their length.
 pub const RANDOM: &[&str] = &[
     "ciphertext",
     "nonce",
@@ -45,15 +17,12 @@ pub const RANDOM: &[&str] = &[
     "encrypted",
     "wrapped_key",
     "verifier",
-    // The verifier of the owner's session, which recovery makes for each server.
     "owner_session",
     "digest",
     "hint",
-    // A reading app's password login (`wp-` and ten random characters).
     "login",
 ];
 
-/// Query parameters of a redirect whose values are random per request (OpenID Connect and PKCE).
 pub const RANDOM_QUERY: &[&str] = &[
     "state",
     "nonce",
@@ -65,12 +34,9 @@ pub const RANDOM_QUERY: &[&str] = &[
     "id_token_hint",
 ];
 
-/// Numbers each distinct identifier in order of first appearance.
 #[derive(Debug)]
 pub struct Ids {
     numbers: HashMap<String, usize>,
-    /// Identifiers both sides have: they came from the shared starting copy and stay as they are, so one extra
-    /// identifier on one side doesn't renumber everything after it.
     shared: Arc<HashSet<String>>,
 }
 
@@ -91,7 +57,6 @@ impl Ids {
     }
 }
 
-/// Every identifier in a value, including those inside text.
 pub fn identifiers<S: std::hash::BuildHasher>(value: &Value, out: &mut HashSet<String, S>) {
     match value {
         Value::String(text) => {
@@ -111,8 +76,6 @@ pub fn identifiers<S: std::hash::BuildHasher>(value: &Value, out: &mut HashSet<S
     }
 }
 
-/// The words of `text` an identifier could be: runs of letters, digits and `-`, and `_` inside a prefixed random
-/// identifier (`shelf-…`, `font-…`), whose base64url may hold one.
 fn tokens(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = None;
@@ -134,8 +97,6 @@ fn tokens(text: &str) -> Vec<&str> {
     out
 }
 
-/// A word that ends in a UUID after a `-` (`kept-<uuid>`, an Inbox item's ID) as the word with its `-`, and the
-/// UUID; any other token as nothing, and itself.
 fn split_uuid(token: &str) -> (&str, &str) {
     match token.len().checked_sub(36) {
         Some(at) if at > 1 && token.as_bytes()[at - 1] == b'-' && is_identifier(&token[at..]) => token.split_at(at),
@@ -143,7 +104,6 @@ fn split_uuid(token: &str) -> (&str, &str) {
     }
 }
 
-/// The prefixes of the random identifiers the server makes for shelves and fonts: 12 random bytes in base64url.
 const PREFIXED: &[&str] = &["shelf-", "font-"];
 
 fn prefixed(token: &str) -> bool {
@@ -159,7 +119,6 @@ fn is_identifier(text: &str) -> bool {
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         })
     });
-    // The owner's Home dates: `date-` and eight hex digits of a random UUID.
     let dated = text
         .strip_prefix("date-")
         .is_some_and(|rest| rest.len() == 8 && rest.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
@@ -178,7 +137,6 @@ fn is_identifier(text: &str) -> bool {
     uuid || hex
 }
 
-/// A key or column that holds a time.
 pub fn is_time_name(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
     [
@@ -189,9 +147,7 @@ pub fn is_time_name(name: &str) -> bool {
     .any(|end| lower.ends_with(end))
         || lower.ends_with("_ms")
         || lower.ends_with("millis")
-        // How long an answer took to write (`elapsedMs`).
         || lower == "elapsedms"
-        // Reading time is kept per hour (`reader_reading_time.hour`): the hour a run reads in.
         || lower == "hour"
 }
 
@@ -204,12 +160,9 @@ fn looks_like_iso_time(text: &str) -> bool {
     text.len() >= 19 && text.as_bytes()[4] == b'-' && text.as_bytes()[10] == b'T'
 }
 
-/// Replaces identifiers, times and random values, recursively. Also rewrites identifiers inside strings such as
-/// paths (`/api/v2/bookmarks/<id2>`).
 pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
     if let Some(key) = key {
         if is_random_name(key) && !value.is_null() {
-            // A blob from the database dump keeps its length: a 32-byte verifier stays one.
             let blob = value
                 .as_str()
                 .and_then(|t| t.strip_prefix("<blob "))
@@ -226,7 +179,6 @@ pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
         return Value::String(mask);
     }
     match value {
-        // An MCP tool answers with its JSON as text (`content[].text`): its times and IDs are masked like a reply's.
         Value::String(text) if key == Some("text") && text.starts_with(['{', '[']) => {
             match serde_json::from_str::<Value>(text) {
                 Ok(inner @ (Value::Object(_) | Value::Array(_))) => {
@@ -238,12 +190,9 @@ pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
         Value::String(text) => Value::String(normalize_text(text, ids)),
         Value::Array(items) => Value::Array(items.iter().map(|v| normalize(v, None, ids)).collect()),
         Value::Object(map) => {
-            // A named setting whose name is a time's (`inbox.seenAt`) holds a time as its value.
             let timed = map.get("name").and_then(Value::as_str).is_some_and(is_time_name);
             let mut out = Map::new();
-            // MCP's `initialize` names the server's own version (#268): each server has one of its own.
             let server_info = key == Some("serverInfo");
-            // Admin's overview names each process's own uptime and the machine's load at that moment.
             let overview = map.contains_key("uptimeSeconds") && map.contains_key("health");
             for (k, v) in map {
                 if server_info && k == "version" {
@@ -270,7 +219,6 @@ pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
     }
 }
 
-/// A measure of the running machine: a number, or each value of an object, compared by presence only.
 fn measured(value: &Value) -> Value {
     match value {
         Value::Object(map) => Value::Object(map.keys().map(|k| (k.clone(), measured(&Value::Null))).collect()),
@@ -278,19 +226,14 @@ fn measured(value: &Value) -> Value {
     }
 }
 
-/// A random 32-byte token in unpadded base64url, as sessions, invitations and pairing proofs use.
 fn is_token(text: &str) -> bool {
     text.len() == 43
         && text
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-        // An error code (`[a-z_]+`) is never a token, whatever its length.
         && !text.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
 }
 
-/// A reply with the values a server picks by the order of random IDs masked: a writer's cover in the list of writers
-/// and in a search's writers is the book with the lowest ID (`min(book_id)`), and each server gives the books it
-/// syncs IDs of its own.
 fn chosen_by_id<'a>(target: &str, body: &'a Value) -> std::borrow::Cow<'a, Value> {
     let path = target.split('?').next().unwrap_or(target);
     let listed = path.ends_with("/authors");
@@ -298,7 +241,6 @@ fn chosen_by_id<'a>(target: &str, body: &'a Value) -> std::borrow::Cow<'a, Value
         return std::borrow::Cow::Borrowed(body);
     }
     let mut body = body.clone();
-    // A reading app's list of writers links each one's cover the same way.
     if let Some(lines) = body.get_mut("xml").and_then(Value::as_array_mut).filter(|_| listed) {
         for line in lines {
             if let Some(text) = line
@@ -322,8 +264,6 @@ fn chosen_by_id<'a>(target: &str, body: &'a Value) -> std::borrow::Cow<'a, Value
     std::borrow::Cow::Owned(body)
 }
 
-/// A sealed catalogue cursor (`nextCursor`): an AEAD ciphertext with a fresh nonce in unpadded base64url, so
-/// different on every server; a live one carries the prefix `live.`.
 fn is_sealed_cursor(text: &str) -> bool {
     let sealed = text.strip_prefix("live.").unwrap_or(text);
     sealed.len() >= 40
@@ -332,7 +272,6 @@ fn is_sealed_cursor(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// A request's `cursor=` value as `<cursor>` when it is a sealed one the server handed out.
 fn mask_cursor(target: &str) -> std::borrow::Cow<'_, str> {
     let Some((path, query)) = target.split_once('?') else {
         return target.into();
@@ -353,13 +292,10 @@ fn mask_cursor(target: &str) -> std::borrow::Cow<'_, str> {
     format!("{path}?{}", masked.join("&")).into()
 }
 
-/// A TV's pairing code: eight characters from an alphabet without vowels or look-alikes.
 fn is_pairing_code(text: &str) -> bool {
     text.len() == 8 && text.bytes().all(|b| b"23456789BCDFGHJKMNPQRSTVWXYZ".contains(&b))
 }
 
-/// What a secret handed out in a reply becomes, or `None` for any other value. `key` is the JSON key it sits
-/// under. Only values shaped like a secret are masked, so a refusal's `{"code": "owner_exists"}` stays as it is.
 pub fn mask_secret(key: Option<&str>, text: &str) -> Option<String> {
     for prefix in ["wpk_", "wpa_", "wpt_"] {
         if let Some(rest) = text.strip_prefix(prefix)
@@ -374,7 +310,6 @@ pub fn mask_secret(key: Option<&str>, text: &str) -> Option<String> {
     match key {
         Some("code") if is_pairing_code(text) => Some("<pairing code>".into()),
         Some("nextCursor") if is_sealed_cursor(text) => Some("<cursor>".into()),
-        // A reading app's generated login (`wp-` and ten letters or digits), in a reply and its column.
         Some("login")
             if text.len() == 13 && text.starts_with("wp-") && text[3..].bytes().all(|b| b.is_ascii_alphanumeric()) =>
         {
@@ -385,16 +320,13 @@ pub fn mask_secret(key: Option<&str>, text: &str) -> Option<String> {
     }
 }
 
-/// A reply header's value as it is compared: random and time-dependent parts replaced, the rest kept exactly.
 pub fn normalize_header(name: &str, value: &str, ids: &mut Ids) -> String {
     match name {
         "set-cookie" => normalize_cookie(value),
         "location" => normalize_location(value, ids),
-        // Seconds until the window ends: they count down, so only their form is compared.
         "retry-after" if !value.trim().is_empty() && value.trim().bytes().all(|b| b.is_ascii_digit()) => {
             "<seconds>".into()
         }
-        // An HTTP date, or the window's end.
         "retry-after" | "x-ratelimit-reset" => "<time>".into(),
         "vary" => {
             let mut parts: Vec<String> = value.split(',').map(|p| p.trim().to_ascii_lowercase()).collect();
@@ -405,8 +337,6 @@ pub fn normalize_header(name: &str, value: &str, ids: &mut Ids) -> String {
     }
 }
 
-/// `name=value; attributes`: the value is masked unless empty (a cookie being cleared), and an `Expires` other
-/// than the epoch becomes `<time>`. Attributes keep their order and spelling.
 fn normalize_cookie(value: &str) -> String {
     let mut parts = value.split(';');
     let mut out = match parts.next().and_then(|p| p.split_once('=')) {
@@ -432,7 +362,6 @@ fn normalize_cookie(value: &str) -> String {
     out
 }
 
-/// A redirect: identifiers in the path numbered, random query values (`state`, `nonce`, ...) masked.
 fn normalize_location(value: &str, ids: &mut Ids) -> String {
     let Some((path, query)) = value.split_once('?') else {
         return normalize_text(value, ids);
@@ -448,7 +377,6 @@ fn normalize_location(value: &str, ids: &mut Ids) -> String {
     format!("{}?{}", normalize_text(path, ids), query.join("&"))
 }
 
-/// Each compared header's normalised values, in the order they came, by name.
 fn headers(exchange: &Exchange, ids: &mut Ids) -> Vec<(String, Vec<String>)> {
     let mut out: Vec<(String, Vec<String>)> = Vec::new();
     for (name, value) in &exchange.headers {
@@ -462,8 +390,6 @@ fn headers(exchange: &Exchange, ids: &mut Ids) -> Vec<(String, Vec<String>)> {
     out
 }
 
-/// Random tokens inside free text (a one-use link's `ticket=…`) as `<token>`: runs of base64url characters that are
-/// exactly a token, whose `_` would otherwise split them.
 fn mask_tokens(text: &str) -> std::borrow::Cow<'_, str> {
     let base64url = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
     if !text.split(|c: char| !base64url(c)).any(is_token) {
@@ -487,7 +413,6 @@ fn mask_tokens(text: &str) -> std::borrow::Cow<'_, str> {
     out.into()
 }
 
-/// Identifiers inside free text, split on the usual separators.
 pub fn normalize_text(text: &str, ids: &mut Ids) -> String {
     if is_identifier(text) {
         return ids.label(text);
@@ -500,7 +425,6 @@ pub fn normalize_text(text: &str, ids: &mut Ids) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     for token in tokens(text) {
-        // Tokens come in order, so each is found after the previous one.
         let at = rest.find(token).unwrap_or(0);
         out.push_str(&rest[..at]);
         let (prefix, id) = split_uuid(token);
@@ -516,16 +440,12 @@ pub fn normalize_text(text: &str, ids: &mut Ids) -> String {
     out
 }
 
-/// One difference between the two servers.
 #[derive(Debug)]
 pub struct Difference {
     pub scenario: String,
     pub what: String,
 }
 
-/// Compares two servers' runs of the same scenarios: their exchanges, then their databases (at most `rows`
-/// differences per table). An identifier both runs saw, such as the prepared book's, compares as itself; any other
-/// compares by the order it first appeared in.
 pub fn recordings(a: &Recording, b: &Recording, rows: usize) -> Vec<Difference> {
     let seen = |run: &Recording| {
         let mut out = HashSet::new();
@@ -551,9 +471,7 @@ pub fn recordings(a: &Recording, b: &Recording, rows: usize) -> Vec<Difference> 
     differences
 }
 
-/// Compares two recordings of the same scenarios, exchange by exchange.
 pub fn exchanges(a: &[Exchange], b: &[Exchange], ids_a: &mut Ids, ids_b: &mut Ids) -> Vec<Difference> {
-    // Scenario by scenario, so one that stops early on one side doesn't put every later request out of step.
     let mut scenarios: Vec<&str> = Vec::new();
     for e in a.iter().chain(b) {
         if !scenarios.contains(&e.scenario.as_str()) {
@@ -654,7 +572,6 @@ fn scenario_exchanges(
     }
 }
 
-/// A list of jobs with each backup that waits or runs masked (see the module).
 pub fn open_backup(exchange: &Exchange) -> Exchange {
     let mut out = exchange.clone();
     if let Some(jobs) = out
@@ -674,7 +591,6 @@ pub fn open_backup(exchange: &Exchange) -> Exchange {
     out
 }
 
-/// A Home reply with the order of its daily picks masked (see the module).
 pub fn daily_picks(exchange: &Exchange) -> Exchange {
     let mut out = exchange.clone();
     let Some(body) = out.body.as_mut() else {
@@ -708,7 +624,6 @@ pub fn daily_picks(exchange: &Exchange) -> Exchange {
     out
 }
 
-/// A JSON pointer to the first place two values differ, with both values.
 pub fn first_difference(a: Option<&Value>, b: Option<&Value>, at: String) -> String {
     match (a, b) {
         (Some(Value::Object(x)), Some(Value::Object(y))) => {
@@ -743,7 +658,6 @@ fn short(value: Option<&Value>) -> String {
     clip(&value.map_or_else(|| "absent".to_owned(), Value::to_string), 80)
 }
 
-/// Text cut to about `limit` bytes, for reports.
 pub fn clip(text: &str, limit: usize) -> String {
     if text.len() > limit {
         format!("{}...", &text[..text.floor_char_boundary(limit)])
@@ -776,7 +690,6 @@ mod tests {
         let found = json!({"books": [{"id": "b"}], "authors": [{"id": 1, "cover": "x"}], "xml": ["<link rel=\"http://opds-spec.org/image\" href=\"/opds/books/x/cover\"/>"]});
         let masked = chosen_by_id("/api/v2/search?query=a", &found);
         assert_eq!(masked["authors"][0]["cover"], "<one of their books>");
-        // A search's own books, and a reading app's search feed, keep theirs.
         assert_eq!((&masked["books"], &masked["xml"]), (&found["books"], &found["xml"]));
         let listed = chosen_by_id("/opds/authors", &found);
         assert!(
@@ -798,7 +711,6 @@ mod tests {
         assert_eq!(first, second);
         let text = first["result"]["content"][0]["text"].as_str().unwrap_or_default();
         assert!(text.contains("<time>") && text.contains("a note"), "{text}");
-        // Text that only looks like JSON stays text.
         let plain = json!({"text": "[not json"});
         assert_eq!(normalize(&plain, None, &mut ids())["text"], "[not json");
     }
@@ -848,7 +760,6 @@ mod tests {
             "/api/v2/admin/home/dates/<id4>"
         );
         assert_eq!(normalize_text("date-0A1B2C3D", &mut ids), "date-0A1B2C3D");
-        // Shorter, or another prefix, stays: `invalid_shelf` is an error code.
         assert_eq!(
             normalize_text("shelf-not_found/invalid_shelf", &mut ids),
             "shelf-not_found/invalid_shelf"
@@ -868,11 +779,9 @@ mod tests {
         for code in ["owner_exists", "request_rate_limited", "display_pairing_invalid"] {
             assert_eq!(norm(&json!({"code": code})), json!({"code": code}));
         }
-        // Even an error code exactly as long as a token.
         let long = "a".repeat(20) + "_" + &"b".repeat(22);
         assert_eq!(long.len(), 43);
         assert_eq!(norm(&json!({"code": long})), json!({"code": long}));
-        // Lower-case words of eight letters aren't pairing codes either.
         assert_eq!(norm(&json!({"code": "rejected"})), json!({"code": "rejected"}));
     }
 

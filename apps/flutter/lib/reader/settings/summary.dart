@@ -5,8 +5,6 @@ import '../../data/reading_settings.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 
-/// Optional facts for the menu. One unsupported route must not prevent the
-/// other rows or the device-local settings from opening.
 class SettingsSummary {
   final ReadingActivity? activity;
   final int? devices;

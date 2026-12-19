@@ -1,7 +1,3 @@
-//! A reader's model settings as Settings shows and changes them. This server runs no model of its own, so the choices
-//! are the passages (`source`), the server's choice (`auto`) and the reader's own accounts, each for the tasks its
-//! household path is qualified for.
-
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::Value;
@@ -12,10 +8,8 @@ use crate::preferences::{self, Preferences};
 use crate::tasks::wire::{Mode, Obj, Wire, strings};
 use crate::usage;
 
-/// The tasks a reader may give a model of their own (`readingTasks`).
 const READING_TASKS: [&str; 6] = ["explain", "ask", "recap", "quiz", "xray", "word"];
 
-/// `IntelligenceChange`: new settings for the revision the reader saw.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Change {
@@ -23,7 +17,6 @@ pub struct Change {
     pub settings: Preferences,
 }
 
-/// `IntelligencePreferences`, written with every field.
 fn settings(p: &Preferences, display: bool) -> Value {
     let favorites: &[String] = if display { &[] } else { &p.favorites };
     Obj::new(Mode::Full)
@@ -39,7 +32,6 @@ fn settings(p: &Preferences, display: bool) -> Value {
         .done()
 }
 
-/// `ModelOption`, written with every field.
 fn option(o: &ModelOption) -> Value {
     Obj::new(Mode::Full)
         .put("id", o.id.as_str())
@@ -52,8 +44,6 @@ fn option(o: &ModelOption) -> Value {
         .done()
 }
 
-/// `ModelOption.supportsAccount(task)`: a reader's connected account, on a household path qualified for `task`
-/// (`InferencePath.ROUTER_KEY` or `CODEX_PLAN`). The default and Automatic never run on an account.
 fn supports(o: &ModelOption, task: &str) -> bool {
     let path = match (o.destination.as_str(), o.billing.as_str()) {
         ("openrouter", "personal-credits") => &READING_TASKS[..],
@@ -68,8 +58,6 @@ fn supports(o: &ModelOption, task: &str) -> bool {
         && path.contains(&task)
 }
 
-/// `IntelligenceState`: the settings, the `models` a reader may choose, their latest requests and totals (none on a
-/// paired TV), and the book's privacy when one is named.
 pub fn state(
     db: &Connection,
     reader: &str,
@@ -107,9 +95,6 @@ pub fn state(
         .done())
 }
 
-/// The reader's settings for the revision they saw, with the passages, the server's choice, an account of `models` for
-/// the task (never the default) or whatever a slot held before selectable, and the time they accepted OpenRouter's free
-/// models' terms kept as the server first saw it.
 pub fn update(db: &Connection, reader: &str, change: &Change, models: &[ModelOption], now: i64) -> Result<()> {
     let current = preferences::read(db, reader)?;
     let old = &current.settings;

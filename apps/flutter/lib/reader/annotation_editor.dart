@@ -8,12 +8,14 @@ import 'note_comparison.dart';
 import '../domain/study_entry.dart';
 import '../data/notebook.dart';
 import 'note_history.dart';
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+
 import '../data/notes.dart';
 import '../features/notebook/manuscript.dart';
 import '../features/notebook/manuscript_view.dart';
@@ -88,9 +90,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     loadPeople();
   }
 
-  // Android can mark an existing word as composing on focus.
-  // AppFlowy then suppresses shortcuts before they reach its select-all command.
-  // Explicit selection across paragraphs ends that composition in the editor.
   KeyEventResult _selectAll(KeyEvent event) {
     if (saving ||
         !fieldFocus.hasPrimaryFocus ||
@@ -110,9 +109,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     try {
       final names = await widget.notes.people(book);
       if (mounted && names.isNotEmpty) setState(() => people = names);
-    } on ApiFailure {
-      // X-Ray can be unavailable offline or for an unindexed book.
-    }
+    } on ApiFailure catch (_) {}
   }
 
   StudyEntry get current => StudyEntry(
@@ -129,8 +126,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     setState(() => format = next);
   }
 
-  // A screen reader needs a native multiline editing semantics node. Avoid
-  // a second asynchronous writer projecting over the user's live IME state.
   final accessible = SemanticsBinding.instance.semanticsEnabled;
   final history = UndoHistoryController();
   late final manuscript = Manuscript(field);
@@ -287,8 +282,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     keep: keep,
     onKeep: saving ? null : (v) => setState(() => keep = v),
   );
-  // The excerpt and the tabs must not expand the question's semantic
-  // hit target. Otherwise WebKit and Chromium can tap a tab instead.
   Widget header(String quote) => Semantics(
     container: true,
     explicitChildNodes: true,
@@ -434,8 +427,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                           children: [
                             header(quote),
                             TextField(
-                              // A thought and an answer have different semantics.
-                              // Do not hand a new field the old browser input.
                               key: ValueKey(format),
                               undoController: history,
                               controller: field,

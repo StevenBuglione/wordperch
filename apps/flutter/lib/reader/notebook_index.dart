@@ -4,8 +4,11 @@ import '../data/note_pins.dart';
 import '../data/offline/storage.dart';
 import '../data/offline/platform_store.dart';
 import '../data/offline/note_overlay.dart';
+
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
 import '../data/api.dart';
 import '../data/notebook.dart';
 import '../domain/study_entry.dart';
@@ -37,7 +40,6 @@ class NotebookIndex extends ChangeNotifier {
       final sent = count < previous;
       previous = count;
       if (sent) {
-        // Reconcile revisions and newly added notes once the queue drains.
         reset();
         unawaited(load(all: true));
       } else {
@@ -62,9 +64,7 @@ class NotebookIndex extends ChangeNotifier {
     try {
       await pins.load();
       if (!_closed) notifyListeners();
-    } catch (_) {
-      // An unavailable or damaged pin list must not hide the reader's notes.
-    }
+    } catch (_) {}
   }
 
   Future<void> togglePin(String id) async {
@@ -164,8 +164,6 @@ class NotebookIndex extends ChangeNotifier {
   void reset() {
     _generation++;
     _exhaust = false;
-    // Hold the last page until its replacement arrives. Keep its passage
-    // anchors if the server becomes unreachable during reconciliation.
     _cursor = null;
     loading = false;
     more = true;

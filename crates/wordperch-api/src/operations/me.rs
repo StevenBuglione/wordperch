@@ -1,9 +1,6 @@
-//! The `me` routes.
-
 use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, WebSocket, error, reply};
 use crate::types as t;
 
-/// The live voice session (#170), whose availability `getVoiceAvailability` reports.
 pub(super) const SOCKETS: &[WebSocket] = &[WebSocket {
     path: "/api/v2/me/voice/live",
     id: "voiceLive",
@@ -14,7 +11,6 @@ pub(super) const SOCKETS: &[WebSocket] = &[WebSocket {
     binary: "24 kHz 16-bit mono PCM, both ways: the reader's speech, passed on only inside a listening window, and the voice's speech while replies are spoken.",
 }];
 
-/// The reply when the request's `Accept` takes no JSON: no body.
 const NOT_ACCEPTABLE: &str = "The request accepts no JSON";
 
 pub(super) const PATHS: &[PathItem] = &[

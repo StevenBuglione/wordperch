@@ -1,7 +1,9 @@
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../data/api.dart';
 import '../../data/discovery.dart' show items;
 import '../../kit.dart';
@@ -9,8 +11,6 @@ import '../components.dart';
 
 typedef PluginAction = void Function(Json node, {bool? on, String? value});
 
-/// Only render the closed catalog exposed by the server. Unknown parts are
-/// absent, including when a newer plugin returns them alongside known ones.
 class ViewPart extends StatelessWidget {
   const ViewPart(
     this.part,
@@ -107,9 +107,7 @@ class ViewPart extends StatelessWidget {
                 )) {
                   return;
                 }
-              } catch (_) {
-                /* report an unavailable browser below */
-              }
+              } catch (_) {}
               if (context.mounted) {
                 toast(context, context.words.clientCouldnTOpenTheLink);
               }

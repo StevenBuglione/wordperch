@@ -1,11 +1,3 @@
-//! Admin's installed plugins (`/api/v2/admin/plugins`): the list, an upload, approval, turning a
-//! plugin on or off, its settings and its removal.
-//!
-//! The upload is the one planned wire change (decision 7): a WebAssembly component, sent as `application/wasm` or
-//! `application/octet-stream`. A JAR, as an older client sends it (`application/java-archive`, or any accepted type
-//! with a body that starts `PK\x03\x04`), is refused with 422 `invalid_plugin` and a reason (R9); any other type with
-//! 415 `expected_plugin_package`.
-
 use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
@@ -24,12 +16,9 @@ use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{error, failure, internal, private, private_json, query};
 
-/// `MAX_UPLOAD`: 64 MiB.
 const MAX_UPLOAD: usize = 64 * 1024 * 1024;
-/// What a JAR is answered with (R9).
 pub(super) const JAVA: &str = "Java plugins no longer run here. Install this plugin's WebAssembly version.";
 
-/// `GET /admin/plugins`. `retainedAfterUnload` is always empty: an unloaded component leaves nothing behind.
 pub(super) async fn list(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
     owner_only(api, parts).await?;
     let host = plugins.host.clone();
@@ -46,7 +35,6 @@ pub(super) async fn list(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Re
     ))
 }
 
-/// The media types an upload may carry. `application/java-archive` is read only to refuse it with a reason.
 fn package_type(parts: &Parts) -> Option<bool> {
     let media = parts.headers.get(header::CONTENT_TYPE)?.to_str().ok()?;
     let media = media.split(';').next()?.trim().to_ascii_lowercase();
@@ -57,7 +45,6 @@ fn package_type(parts: &Parts) -> Option<bool> {
     }
 }
 
-/// `POST /admin/plugins`.
 pub(super) async fn install(api: &Arc<Api>, plugins: &Plugins, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let Some(java) = package_type(&call.parts) else {
@@ -80,7 +67,6 @@ pub(super) async fn install(api: &Arc<Api>, plugins: &Plugins, call: &mut Call) 
     }
 }
 
-/// 422 `invalid_plugin` with the host's reason, private.
 fn invalid(reason: &str) -> Response {
     private_json(
         StatusCode::UNPROCESSABLE_ENTITY,
@@ -91,21 +77,18 @@ fn invalid(reason: &str) -> Response {
     )
 }
 
-/// `Approval`, read strictly.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Approval {
     permissions: Vec<String>,
 }
 
-/// `POST /admin/plugins/{id}/approve`: exactly the permissions the installed version asks for.
 pub(super) async fn approve(api: &Arc<Api>, plugins: &Plugins, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let approval: Approval = source_request(call, "invalid_plugin_request", 2048).await?;
     admin(plugins.host.approve(&id, &approval.permissions).await)
 }
 
-/// `POST /admin/plugins/{id}/enable` and `…/disable`.
 pub(super) async fn enable(
     api: &Arc<Api>,
     plugins: &Plugins,
@@ -117,14 +100,12 @@ pub(super) async fn enable(
     admin(plugins.host.set_enabled(&id, on).await)
 }
 
-/// `SettingsChange`, read strictly: every value a string, in the order sent.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SettingsChange {
     values: Map<String, Value>,
 }
 
-/// `PUT /admin/plugins/{id}/settings`.
 pub(super) async fn settings(api: &Arc<Api>, plugins: &Plugins, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let change: SettingsChange = source_request(call, "invalid_plugin_request", 32_768).await?;
@@ -139,8 +120,6 @@ pub(super) async fn settings(api: &Arc<Api>, plugins: &Plugins, call: &mut Call,
     admin(plugins.host.configure(&id, &values).await)
 }
 
-/// `DELETE /admin/plugins/{id}?deleteData=true`: what the plugin kept, and readers' choices, stay unless the owner
-/// asks to delete them.
 pub(super) async fn uninstall(api: &Arc<Api>, plugins: &Plugins, parts: &Parts, id: String) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
     let delete = query(&parts.uri, "deleteData").is_some_and(|value| value == "true");
@@ -150,15 +129,12 @@ pub(super) async fn uninstall(api: &Arc<Api>, plugins: &Plugins, parts: &Parts, 
         super::blocking(move || registries.uninstalled(&id, delete)).await?;
         StatusCode::NO_CONTENT.into_response()
     } else {
-        // Made private before `call.error`, which adds the headers again.
         error(StatusCode::NOT_FOUND, "plugin_not_found")
     };
     private(reply.headers_mut());
     Ok(reply)
 }
 
-/// An admin action's answer: the plugin as it is now, 404 `plugin_not_found`, or 422 `invalid_plugin_request` with the
-/// reason.
 fn admin(result: Result<PluginInfo, HostError>) -> Result<Response, Stop> {
     match result {
         Ok(info) => Ok(private_json(StatusCode::OK, &info)),
@@ -174,7 +150,6 @@ fn admin(result: Result<PluginInfo, HostError>) -> Result<Response, Stop> {
     }
 }
 
-/// A host failure's reply: the database (503 `storage_unavailable`) or the folder (500).
 fn host_failure(error: HostError) -> Stop {
     match error {
         HostError::Store(store) => Stop::Reply(failure(&Error::Store(store))),

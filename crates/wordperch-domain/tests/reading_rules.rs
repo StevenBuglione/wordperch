@@ -1,6 +1,3 @@
-//! The reading rules against their fixed vectors: `tests/fixtures/reading.json` (anchors, coverage and the edition
-//! map) and `tests/fixtures/reading-rules/*.json`. Every case must come out exactly as recorded.
-
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::HashMap;
@@ -78,7 +75,6 @@ fn ranges_json(ranges: &[ConfirmedRange]) -> Value {
         .collect()
 }
 
-/// The `sections` of a case: href, text and where its blocks end, in reading order.
 fn sections(value: &Value) -> Vec<(String, String, Option<i32>)> {
     items(value, "sections")
         .iter()
@@ -124,7 +120,6 @@ fn checkpoint_of(value: &Value) -> Option<Checkpoint> {
     })
 }
 
-/// `saveRange`: `incoming` merged with the overlapping ranges of its section, which it replaces.
 fn save_range(saved: &mut Vec<ConfirmedRange>, text: &str, incoming: &ConfirmedRange) {
     let overlaps = |r: &ConfirmedRange| r.href == incoming.href && r.end >= incoming.start && r.start <= incoming.end;
     let overlapping: Vec<ReadRange> = saved
@@ -318,7 +313,6 @@ fn acknowledged(case: &Value) -> Value {
         end: int(batch, "end"),
         operation_id: text(batch, "operationId").into(),
     };
-    // The vectors' sessions: the writer's own ("phone"), or another one ("other", whose verifier is "gone").
     let session: &[u8] = if text(case, "session") == "phone" {
         b"phone"
     } else {
@@ -645,7 +639,6 @@ fn shared_command(value: &Value) -> shared::Command {
     }
 }
 
-/// The edition, place and leases a command reads, from a vector.
 struct SharedFake<'a> {
     case: &'a Value,
     sections: Vec<(String, String, Option<i32>)>,
@@ -660,7 +653,6 @@ impl shared::SharedBook for SharedFake<'_> {
     }
 
     fn next_section(&mut self, href: &str) -> Result<Option<String>, Failure> {
-        // `nextResource`: the first later section in spine order whose blocks end past 0.
         let Some(at) = self.sections.iter().position(|(h, _, end)| h == href && end.is_some()) else {
             return Ok(None);
         };
@@ -714,7 +706,6 @@ impl shared::SharedBook for SharedFake<'_> {
     }
 }
 
-/// The row `sharedSnapshot`'s reset leaves.
 fn reset(state: &mut shared::Session, boot: &str, now: i64) -> bool {
     if !state.stale(boot, now) {
         return false;

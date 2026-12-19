@@ -1,6 +1,3 @@
-//! A feature's answer as a conversation's message: an Ask answer or a word lookup as parts, with the whole answer as a
-//! card the way a stored card keeps it (defaults left out).
-
 use serde_json::{Map, Value, json};
 use wordperch_domain::intelligence::ask::AskAnswer;
 use wordperch_domain::intelligence::words::WordLookup;
@@ -9,7 +6,6 @@ use wordperch_domain::utf16;
 use crate::tasks::model::{Part, Scope};
 use crate::threads::Answer;
 
-/// `value` without the fields that hold their defaults.
 fn lean(value: &Value, defaults: &[(&str, Value)]) -> Value {
     let Value::Object(map) = value else {
         return value.clone();
@@ -30,7 +26,6 @@ fn lean_list(value: &Value, defaults: &[(&str, Value)]) -> Value {
     )
 }
 
-/// An Ask answer as a card keeps it.
 pub fn ask_card(answer: &AskAnswer) -> Value {
     let full = serde_json::to_value(answer).unwrap_or(Value::Null);
     let mut out = lean(
@@ -85,7 +80,6 @@ pub fn ask_card(answer: &AskAnswer) -> Value {
     out
 }
 
-/// A word lookup as a card keeps it.
 pub fn word_card(word: &WordLookup) -> Value {
     let full = serde_json::to_value(word).unwrap_or(Value::Null);
     lean(
@@ -108,7 +102,6 @@ pub fn word_card(word: &WordLookup) -> Value {
     )
 }
 
-/// `MARKERS` (`\s*\[\d{1,3}]`) taken out of a line.
 fn unmarked(line: &str) -> String {
     let chars: Vec<char> = line.chars().collect();
     let mut out = String::new();
@@ -143,7 +136,6 @@ fn citation(label: String, chapter: i32, quote: &str, href: &str, start: i32, en
     }
 }
 
-/// `askParts`: the answer's words, its OpenUI view, the moments it cites, the whole card and what to ask next.
 pub fn ask_parts(answer: &AskAnswer) -> Answer {
     let scope = Some(Scope {
         up_to_chapter: answer.up_to,
@@ -263,7 +255,6 @@ fn words_of(answer: &AskAnswer, heading: Option<&str>) -> String {
     out
 }
 
-/// `wordParts`: the definition and translation in words, the places it comes up, and the whole card.
 pub fn word_parts(word: &WordLookup) -> Answer {
     let mut text = word.word.clone();
     if let Some(pos) = word.part_of_speech.as_deref().filter(|p| !utf16::is_blank(p)) {
@@ -304,7 +295,6 @@ pub fn word_parts(word: &WordLookup) -> Answer {
     }
 }
 
-/// `explained`: the reader's words with the passage they attached, cut to fit Ask's 300 characters.
 pub fn explained(text: &str, quote: Option<&str>) -> String {
     let Some(quote) = quote.map(utf16::trim).filter(|q| !q.is_empty()) else {
         return text.to_owned();

@@ -1,7 +1,9 @@
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+
 import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
@@ -33,8 +35,6 @@ Future<OfflineLibrary?> offlineLibrary(Api api) async {
   }
 }
 
-// A remembered local reader can queue their own notes and positions.
-// Only a fresh session check may restore the authenticated transport.
 class _Disconnected extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async =>

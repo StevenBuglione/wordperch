@@ -21,7 +21,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import wordperch.study.providers.*
 
-/** A handset or tablet is its own OAuth client. No app cookies or server-side credential relay. */
 internal class AndroidAccounts(context: Context, server: String, private val reader: String) : PersonalAccounts {
     override val supported = setOf(Provider.CHATGPT, Provider.OPENROUTER)
     override val supportsPlanModels = true
@@ -69,7 +68,6 @@ private class AndroidTransport(private val route: Route) : Transport {
     }
 }
 
-/** Slot-bound AES-GCM records. Keystore keys stay non-exportable. No backup or preferences. */
 internal class AndroidVault(private val context: Context) : Vault {
     private val key by lazy {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

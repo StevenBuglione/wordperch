@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../kit.dart';
 
 typedef PassageAction = (String, IconData, VoidCallback);
 
-/// Web selections do not reliably open Flutter's native edit toolbar.
-/// The footer has the same height as the page arrows, so showing it
-/// never changes the range the reader just selected.
 class PassageTools extends StatelessWidget {
   const PassageTools(this.actions, this.ink, this.dismiss, {super.key});
   final List<PassageAction> actions;

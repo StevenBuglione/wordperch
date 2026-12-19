@@ -1,6 +1,3 @@
-//! Talk on the testkit's fake engine and the real schema: no program runs, no engine or `OpenAI` host is contacted, and
-//! every sign-in is synthetic. App Server is a scripted transcript of its JSON-RPC lines.
-
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 use std::sync::Arc;
@@ -34,7 +31,6 @@ fn id(reference: &str) -> String {
     })
 }
 
-/// A synthetic sign-in in Codex's shape. No piece of it is a real token.
 fn auth() -> Vec<u8> {
     let token = |kind: &str| format!("{kind}-{}", "5e".repeat(8));
     json!({"OPENAI_API_KEY": null, "tokens": {"id_token": token("synthetic-id"), "access_token": token("synthetic-access"),
@@ -154,8 +150,6 @@ fn note(method: &str, params: &Value) -> String {
     line(&json!({"method": format!("thread/realtime/{method}"), "params": params}))
 }
 
-/// App Server up to a live session: `initialize` (1), `initialized`, `account/read` (2), `thread/start` (3) and
-/// the realtime start (4).
 fn opened(account: &str) -> Transcript {
     Transcript::new(0)
         .input()
@@ -170,7 +164,6 @@ fn opened(account: &str) -> Transcript {
         .stdout(&note("started", &json!({"threadId": THREAD})))
 }
 
-/// One spoken question (call 5) heard and answered with 960 bytes of speech, then the stop (6) and its end.
 fn conversation() -> Transcript {
     opened("chatgpt")
         .input()
@@ -251,7 +244,6 @@ impl World {
         })
     }
 
-    /// What App Server read, as JSON-RPC packets.
     fn sent(&self) -> Vec<Value> {
         self.engine
             .inputs()
@@ -280,7 +272,6 @@ impl Device {
         self.to.send(Incoming::Text(value.to_string())).await.unwrap();
     }
 
-    /// The session's last frames: `ended` and the close.
     async fn ended(&mut self, reason: &str) {
         let ended = self.json().await;
         assert_eq!(
@@ -388,13 +379,11 @@ async fn speech_outside_a_window_and_muted_answers_are_dropped() {
     world.engine.queue(&world.image, transcript);
     let mut device = world.talk("ann", Limits::default());
     assert_eq!(device.json().await, json!({"type": "connected"}));
-    // Not listening: this never reaches App Server.
     device.to.send(Incoming::Binary(vec![0; 1_920])).await.unwrap();
     device.say(json!({"type": "cancel"})).await;
     device
         .say(json!({"type": "text", "text": "  Who keeps the key?  "}))
         .await;
-    // The typed question unmutes: its answer arrives, then the reader's own words.
     assert_eq!(
         device.json().await,
         json!({"type": "answer", "text": "Jory", "final": false})

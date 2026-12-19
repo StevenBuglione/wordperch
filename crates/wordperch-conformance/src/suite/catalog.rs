@@ -1,10 +1,3 @@
-//! A reader's library as the catalogue holds it: what they may do, their keys' libraries, drafts and suggestions in
-//! the books they can see, and the catalogue's books, series, authors, shelves and reading lists, each asked as the
-//! reader and, where it has one, as a paired TV. Each refusal is asked in the order the server checks.
-//!
-//! Every read first reaches the reader's Kavita account, which may queue their catalogue sync; the scenarios read
-//! the jobs back only once nothing runs, so both servers' queues compare alike.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::json;
@@ -41,28 +34,22 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// The TV paired for the catalogue scenarios.
 fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
     cx.state
         .get("catalog-tv")
         .context("no TV paired for the catalogue scenarios")
 }
 
-/// The reader who browses: the one admitted earlier, whose library (the stand-in's Archive) holds the synthetic
-/// catalogue.
 fn browser(cx: &Context<'_>) -> anyhow::Result<String> {
     cx.state
         .get("other")
         .context("the admission scenario admitted no second reader")
 }
 
-/// The reader as themselves and as their TV, each with the path prefix their routes take.
 fn both(cx: &Context<'_>, tv: &str) -> anyhow::Result<Vec<(String, &'static str)>> {
     Ok(vec![(browser(cx)?, "/api/v2"), (tv.to_owned(), "/api/v2/display")])
 }
 
-/// Waits, unrecorded, until the reader's catalogue sync has finished and no sync is left to run, so every later
-/// read takes the catalogue's path on both servers.
 fn synced(cx: &Context<'_>) -> anyhow::Result<()> {
     let other = browser(cx)?;
     cx.client.wait_for(As::Cookie(&other), "/api/v2/books", 90, |reply| {
@@ -89,7 +76,6 @@ fn ids(reply: &Reply) -> anyhow::Result<Vec<String>> {
         .collect()
 }
 
-/// Every page of `path` through its cursors; the pages' sizes.
 fn pages(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<Vec<usize>> {
     let join = if path.contains('?') { '&' } else { '?' };
     let mut sizes = Vec::new();
@@ -151,8 +137,6 @@ fn books(cx: &Context<'_>) -> anyhow::Result<()> {
         }
         book_refusals(cx, who, &path)?;
     }
-    // A cursor is the reader's own: a TV can't continue the reader's list, another reader can't, nor can another
-    // list.
     let other = browser(cx)?;
     for (who, target) in [
         (As::Cookie(&tv), format!("/api/v2/display/books?cursor={}", cursors[0])),
@@ -165,7 +149,6 @@ fn books(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         refused(&cx.client.get(who, &target)?, 422, "invalid_catalog_cursor")?;
     }
-    // The same list, asked in other words, continues.
     cx.client
         .get(
             As::Cookie(&other),
@@ -175,7 +158,6 @@ fn books(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// What a shelf can't be asked for, in the order the server checks.
 fn book_refusals(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<()> {
     for query in [
         "status=bogus".to_owned(),
@@ -251,14 +233,12 @@ fn groups(cx: &Context<'_>) -> anyhow::Result<()> {
     let other = browser(cx)?;
     let gaps = cx.client.get(As::Cookie(&other), "/api/v2/series/2")?.expect(200)?;
     ensure!(gaps.json()?["missing"] == json!([3, 6]), "{}", gaps.json()?);
-    // A reader who hides missing volumes sees none.
     let preferences = "/api/v2/me/preferences";
     for value in ["hide", "show"] {
         let change = json!({"values": {"library.missingVolumes": value}});
         send(cx, Method::PUT, As::Cookie(&other), preferences, &change)?.expect(200)?;
         cx.client.get(As::Cookie(&other), "/api/v2/series/2")?.expect(200)?;
     }
-    // The first reader's library has its own series and writers.
     for path in ["series", "authors", "series/1", "series/2", "authors/13"] {
         cx.client.get(cx.reader(), &format!("/api/v2/{path}"))?;
     }
@@ -374,7 +354,6 @@ fn lists(cx: &Context<'_>, who: As<'_>, base: &str, some: &[String]) -> anyhow::
     Ok(())
 }
 
-/// A smart shelf's preview, while the reader writes its rules.
 fn previews(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = "/api/v2/me/shelves/preview";
     let other = browser(cx)?;
@@ -398,7 +377,6 @@ fn previews(cx: &Context<'_>) -> anyhow::Result<()> {
         422,
         "invalid_shelf",
     )?;
-    // The first reader's library has no Fantasy.
     let none = send(cx, Method::POST, cx.reader(), path, &json!({"genres": ["Fantasy"]}))?.expect(200)?;
     ensure!(none.json()? == &json!({"books": 0, "sample": []}), "{}", none.json()?);
     for who in [
@@ -411,7 +389,6 @@ fn previews(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Nobody, a malformed cookie and a well-formed one that signs nobody in.
 fn signed_out(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
     let name = if path.starts_with("/api/v2/display/") {
         "wordperch-display"

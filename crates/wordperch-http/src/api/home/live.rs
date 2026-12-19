@@ -1,8 +1,3 @@
-//! Home's rows straight from Kavita, in two cases: before the reader's first
-//! catalogue sync finishes, Kavita's newest 48 series with the series the reader has a place in and that page
-//! doesn't list in front; and for a search, the first 48 series Kavita's search finds. Either way each series' main
-//! writer comes from Kavita's metadata (`writersOf`).
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -14,10 +9,8 @@ use super::super::account::Stop;
 use super::super::browse::live_writers;
 use super::super::catalog::{Reader, Upstream, library_failed};
 
-/// How many series Home lists (`PageRequest(1, 48)` and the search's `take(48)`).
 const LISTED: usize = 48;
 
-/// The series as Home reads a catalogue row.
 fn series(row: SeriesRef) -> Series {
     Series {
         id: row.id,
@@ -26,7 +19,6 @@ fn series(row: SeriesRef) -> Series {
     }
 }
 
-/// Home's series from Kavita, newest first or the search's, in the reader's libraries, each with its main writer.
 pub(super) async fn rows(
     api: &Arc<Api>,
     reader: &Reader,
@@ -51,8 +43,6 @@ pub(super) async fn rows(
     Ok((rows, writers))
 }
 
-/// Kavita's newest 48 series, after the series the reader is reading that those don't include, each asked of Kavita
-/// on its own, one at a time; one Kavita can't give is left out.
 async fn newest(
     api: &Arc<Api>,
     reader: &Reader,

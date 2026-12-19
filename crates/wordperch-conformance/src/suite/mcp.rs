@@ -1,14 +1,3 @@
-//! WordPerch's MCP server for a reader's own agents (#109, #268): JSON-RPC by hand ([`Client::mcp`]), so every reply
-//! is compared byte for byte, then the official client (`wordperch_testkit::mcp::Agent`) to show a real agent gets
-//! along with it. Tokens are made and revoked through Settings' routes, as a reader makes them.
-//!
-//! Between them the exchanges cover the protocol's checks in order, every tool with good and bad arguments, the
-//! spoiler fence on book text (what the reader read, the per-call and daily allowance, private books), the changes
-//! an allowed token makes and their log, revoked and unknown tokens, a reader the owner turned AI off for, and the
-//! `Authorization` headers the route refuses. Nothing here runs a model or an agent program.
-//!
-//! [`Client::mcp`]: crate::client::Client::mcp
-
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context as _, ensure};
@@ -43,7 +32,6 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-/// Late: it leaves the agents' bucket empty for up to a minute.
 pub(super) fn limit_scenario() -> Scenario {
     Scenario {
         name: "agents run out after 300 a minute",
@@ -53,7 +41,6 @@ pub(super) fn limit_scenario() -> Scenario {
 
 const AGENTS: &str = "/api/v2/me/agents";
 
-/// A token of the reader's for an agent, made once per server: its secret and ID.
 fn token(cx: &Context<'_>, changes: bool) -> anyhow::Result<(String, String)> {
     let (secret_key, id_key) = if changes {
         ("agent-changes", "agent-changes-id")
@@ -77,7 +64,6 @@ fn token(cx: &Context<'_>, changes: bool) -> anyhow::Result<(String, String)> {
     Ok((secret, id))
 }
 
-/// Makes a token, then waits for the next second: tokens made in one second list in the order of their random IDs.
 fn make(cx: &Context<'_>, input: &Value) -> anyhow::Result<Reply> {
     let made = cx.client.post(cx.reader(), AGENTS, input)?.expect(201)?;
     let into = SystemTime::now().duration_since(UNIX_EPOCH)?.subsec_millis();
@@ -93,20 +79,17 @@ fn rpc(id: u32, method: &str, params: &Value) -> String {
     json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}).to_string()
 }
 
-/// `tools/call` with these arguments.
 pub(super) fn call(cx: &Context<'_>, token: &str, name: &str, arguments: &Value) -> anyhow::Result<Reply> {
     let message = rpc(7, "tools/call", &json!({"name": name, "arguments": arguments}));
     cx.client.mcp(Some(token), &message, &[])?.expect(200)
 }
 
-/// A tool's structured result, once it succeeded.
 pub(super) fn result(reply: &Reply) -> anyhow::Result<Value> {
     let result = &reply.json()?["result"];
     ensure!(result["isError"] == false, "the tool failed: {result}");
     Ok(result["structuredContent"].clone())
 }
 
-/// A tool's refusal, with its reason.
 pub(super) fn failed(reply: &Reply, reason: &str) -> anyhow::Result<()> {
     let result = &reply.json()?["result"];
     ensure!(
@@ -116,7 +99,6 @@ pub(super) fn failed(reply: &Reply, reason: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A tool's error about its arguments: no reason, only the text.
 fn wrong(reply: &Reply, text: &str) -> anyhow::Result<()> {
     let result = &reply.json()?["result"];
     ensure!(
@@ -196,7 +178,6 @@ fn protocol(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         cx.client.mcp(Some(&reader), &message, &[])?.expect(200)?;
     }
-    // Bodies refused, and bodies the lenient JSON reader reads in its own way.
     for message in [
         "{nope",
         "[]",
@@ -238,9 +219,6 @@ fn protocol(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `Origin`'s host as `java.net.URI` reads it: the server's own address (an IP address here) and one with user
-/// information pass; another address, an IPv6 one, one with a trailing dot and an opaque `null` don't (most of these
-/// once reached the fallback's bare 500).
 fn origins(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
     let own = cx.client.origin.clone();
     let host = own.split_once("//").map_or("", |(_, h)| h).to_owned();
@@ -333,12 +311,10 @@ fn reading(cx: &Context<'_>) -> anyhow::Result<()> {
         &call(cx, &reader, "get_study_cards", &json!({"due_only": 1}))?,
         "due_only must be true or false.",
     )?;
-    // What the agent did is the reader's to see.
     cx.client.get(cx.reader(), AGENTS)?.expect(200)?;
     Ok(())
 }
 
-/// The fence: what the reader has read, a page at a time, until the day's allowance for the book runs out.
 fn passages(cx: &Context<'_>, token: &str) -> anyhow::Result<()> {
     let book = cx.book;
     wrong(
@@ -364,7 +340,6 @@ fn passages(cx: &Context<'_>, token: &str) -> anyhow::Result<()> {
             &json!({"book_id": book, "section": section, "offset": offset, "length": 40}),
         )?;
     }
-    // Up to 12,000 characters a day: the long pages run it out wherever the reader's reading reaches.
     for section in 0..8 {
         call(
             cx,
@@ -405,7 +380,6 @@ fn changes(cx: &Context<'_>) -> anyhow::Result<()> {
         &call(cx, &editor, "create_note", &json!({"book_id": book, "quote": "abcd"}))?,
         "note is required.",
     )?;
-    // A quote from what the reader has read, as the agent found it.
     let page = call(
         cx,
         &editor,
@@ -438,7 +412,6 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.pace("agents", 20)?;
     let (editor, _) = token(cx, true)?;
     let ping = rpc(1, "ping", &json!({}));
-    // A revoked token, an unknown one and a turn's no server minted.
     let made = make(cx, &json!({"label": "Conformance gone"}))?;
     let gone = made.json()?["secret"].as_str().context("a secret")?.to_owned();
     let id = made.json()?["token"]["id"].as_str().context("an id")?.to_owned();
@@ -449,7 +422,6 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         .mcp(Some(&format!("wpt_{}", "B".repeat(43))), &ping, &[])?
         .expect(401)?;
     cx.client.mcp(None, &ping, &[])?.expect(401)?;
-    // Any other `Authorization` reaches the route, which refuses it with its realm.
     for other in ["Basic d3A6eA==", "Bearer nope", "Digest x", "bearer", "Basic"] {
         let refused = cx.client.mcp(None, &ping, &[("Authorization", other)])?.expect(401)?;
         ensure!(
@@ -464,7 +436,6 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     cx.client
         .mcp(Some(&reader_token(cx)?), &ping, &[("Authorization", "Bearer x")])?;
-    // The owner turns AI off for the reader: their agents stop, and start again with it.
     let me = cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?;
     let page = format!("/api/v2/admin/readers/{}/permissions", super::text(me.json()?, "id")?);
     let owner = cx.owner_cookie();
@@ -478,7 +449,6 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The official MCP client, unrecorded: its requests (a stream it asks for and is refused, say) are its own.
 fn client(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.pace("agents", 20)?;
     let (editor, _) = token(cx, true)?;
@@ -510,7 +480,6 @@ fn client(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     ensure!(found["isError"] == false, "search_library: {found}");
     ensure!(passage["content"][0]["type"] == "text", "get_passage: {passage}");
-    // Recorded again from here: the window as the client left it.
     cx.client.mcp(None, &rpc(1, "ping", &json!({})), &[])?.expect(401)?;
     Ok(())
 }

@@ -33,7 +33,7 @@ PY
 }
 case "${1:-help}" in
   prepare) prepare ;;
-  check) prepare; python3 "$root/tools/i18n/flutter_catalog.py" --check; dart format --output=none --set-exit-if-changed lib tool test; flutter analyze --no-pub; flutter test --no-pub ;;
+  check) prepare; python3 "$root/tools/i18n/flutter_catalog.py" --check; dart format --output=none --set-exit-if-changed $(find lib tool test -name '*.dart' ! -name '*.g.dart'); flutter analyze --no-pub; flutter test --no-pub ;;
   build)
     prepare
     flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run

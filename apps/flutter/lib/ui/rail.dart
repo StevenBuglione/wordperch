@@ -1,10 +1,11 @@
 import 'wp_glyph.dart';
+
 import 'package:flutter/material.dart';
+
 import '../kit.dart';
 import '../presets.dart';
 import 'browse_layout.dart';
 
-/// A shelf owns its own focus reveal, arrows and scroll position.
 class Rail extends StatefulWidget {
   const Rail(
     this.d,

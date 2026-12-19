@@ -25,7 +25,6 @@ class BookLoans {
   final List<Recipient> candidates;
 }
 
-/// The server alone decides who can lend, borrow and renew.
 class Lending {
   const Lending(this.api, this.book);
   final Api api;

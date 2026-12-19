@@ -1,6 +1,3 @@
-//! A TV opens a book: the book prepared for the reader behind the TV, then the section to start in with its text, at
-//! the place saved most recently here or in Kavita's own reader.
-
 use std::sync::Arc;
 
 use rusqlite::OptionalExtension as _;
@@ -21,7 +18,6 @@ use super::super::catalog::{Reader, current, library_failed};
 use super::super::prepare;
 use super::page::SectionInfo;
 
-/// `DisplayBookOpen`.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct BookOpen {
@@ -37,9 +33,6 @@ pub(super) struct BookOpen {
     layout: Option<String>,
 }
 
-/// `kavitaLive`: Kavita's own reader's place in the book, read from Kavita now; `None` when it has none, the book
-/// is its series' only one, or anything fails. Kavita refusing the reader's key still signs them out. A borrowed book
-/// has no place of the reader's in Kavita: only `withLoan`'s checks run, which may end the loan.
 async fn live(api: &Arc<Api>, reader: &Reader, book: &str) -> Option<ProgressLocator> {
     let (c, b) = (reader.connection.clone(), book.to_owned());
     let chapter = api
@@ -49,7 +42,6 @@ async fn live(api: &Arc<Api>, reader: &Reader, book: &str) -> Option<ProgressLoc
                 if let Some(chapter) = copy.filter(|ch| ch != WHOLE_SERIES) {
                     return Ok(Some(chapter));
                 }
-                // A book the catalogue knows but the reader hasn't prepared has its Kavita chapter there.
                 Ok(query::book(db, &c, &b)?
                     .map(|listed| listed.upstream_chapter)
                     .filter(|ch| ch != WHOLE_SERIES))
@@ -78,8 +70,6 @@ async fn live(api: &Arc<Api>, reader: &Reader, book: &str) -> Option<ProgressLoc
     })
 }
 
-/// The first creator in an edition's metadata, as a JSON primitive's content: a string as it is, any other primitive
-/// as JSON writes it.
 fn creator(fields: &str) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(fields).ok()?;
     match value.get("creators")?.as_array()?.first()? {
@@ -91,7 +81,6 @@ fn creator(fields: &str) -> Option<String> {
     }
 }
 
-/// `openDisplayBook`.
 pub(super) async fn open(api: &Arc<Api>, reader: &Reader, id: &str) -> Result<BookOpen, Stop> {
     let copy = prepare::prepare(api, reader, id, true).await?;
     let live = live(api, reader, id).await;

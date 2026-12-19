@@ -1,46 +1,34 @@
-//! Where a reader is in each book they have started, with each edition's summary, reading position and section words:
-//! WordPerch's own reading first, then their progress in Kavita's reader, so a book finished there is finished here
-//! too; a book they marked finished is.
-
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_domain::java;
 
-/// A reader's place in one book (`BookState`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookState {
     pub status: &'static str,
     pub percent: i32,
-    /// Larger is more recent: the last saved position's receipt order.
     pub recency: i64,
 }
 
-/// What the reader's newest edition of a book says (`EditionSummary`).
 #[derive(Debug, Clone)]
 pub struct Summary {
     pub edition: String,
     pub author: Option<String>,
-    /// The saved place's section, when the reader saved one.
     pub href: Option<String>,
     pub percent: i32,
     pub checkpoint: bool,
     pub position: Position,
     pub recency: i64,
-    /// The saved place's offset in `href`, and when it was saved (0 for none, or one saved before times were kept).
     pub offset: i32,
     pub saved_at: i64,
 }
 
-/// Sections shorter than this are front or back matter, not chapters (`CHAPTER_MIN_CHARS`).
 pub const CHAPTER_MIN_CHARS: i64 = 1000;
 
-/// Reading time at a steady pace of about 250 words a minute (`minutesFor`).
 pub fn minutes_for(chars: i64) -> i32 {
     i32::try_from((chars + 1499) / 1500).unwrap_or(i32::MAX)
 }
 
-/// One section of an edition as `sectionWords` measures it: its length in characters and its words.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SectionWords {
     pub href: String,
@@ -48,8 +36,6 @@ pub struct SectionWords {
     pub words: i64,
 }
 
-/// Each section's href, length and words, in spine order (`sectionWords`). A word is counted at each space, line
-/// break or tab after the first, as SQLite counts it.
 pub fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<SectionWords>> {
     db.prepare(
         "SELECT href, LENGTH(text),
@@ -67,7 +53,6 @@ pub fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<Sec
     .collect()
 }
 
-/// Where a place sits in an edition (`ReadingPosition`): percent, chapter, and time and words left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Position {
     pub percent: i32,
@@ -79,7 +64,6 @@ pub struct Position {
     pub words: i32,
 }
 
-/// The low 32 bits of a 64-bit value.
 #[expect(clippy::cast_possible_truncation, reason = "the low 32 bits")]
 const fn int(value: i64) -> i32 {
     value as i32
@@ -89,12 +73,10 @@ fn count(n: usize) -> i32 {
     i32::try_from(n).unwrap_or(i32::MAX)
 }
 
-/// `readingPosition`: where `href` at `offset` sits in `edition`. A place in no section of it is the start.
 pub fn position(db: &Connection, edition: &str, href: Option<&str>, offset: i32) -> rusqlite::Result<Position> {
     Ok(position_in(&section_words(db, edition)?, href, offset))
 }
 
-/// [`position`] over sections already read.
 pub fn position_in(sections: &[SectionWords], href: Option<&str>, offset: i32) -> Position {
     let total: i64 = sections.iter().map(|s| s.length).sum();
     let words: i64 = sections.iter().map(|s| s.words).sum();
@@ -126,7 +108,6 @@ pub fn position_in(sections: &[SectionWords], href: Option<&str>, offset: i32) -
         read += section.length;
         words_read += section.words;
     }
-    // A scanned PDF has pages but no text: how far in is how many of its pages come before this one (#124).
     let percent = if total <= 0 {
         let index = sections.iter().position(|s| s.href == href).unwrap_or(0);
         count(index * 100 / sections.len())
@@ -144,7 +125,6 @@ pub fn position_in(sections: &[SectionWords], href: Option<&str>, offset: i32) -
     }
 }
 
-/// The first creator in an edition's metadata, read leniently.
 fn first_creator(fields: Option<&str>) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(fields?).ok()?;
     match value.get("creators")?.as_array()?.first()? {
@@ -155,10 +135,8 @@ fn first_creator(fields: Option<&str>) -> Option<String> {
     }
 }
 
-/// An edition with its metadata, and where the reader is in it.
 type Edition = (String, Option<String>, Option<String>, Option<i32>, Option<i64>);
 
-/// For each of `books`, the reader's edition with a saved place, else the newest (`loadEditionSummaries`).
 pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite::Result<HashMap<String, Summary>> {
     let mut out = HashMap::new();
     for book in books {
@@ -210,7 +188,6 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
     Ok(out)
 }
 
-/// The reader's progress in Kavita's own reader, by book: pages read and the book's pages (`Catalog.kavitaProgress`).
 fn kavita_progress(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<Vec<(String, i64, i64)>> {
     db.prepare(
         "
@@ -223,7 +200,6 @@ fn kavita_progress(db: &Connection, principal: &str, connection: &str) -> rusqli
     .collect()
 }
 
-/// Where the reader is in every book they have started (`readingStates`).
 pub fn reading_states(
     db: &Connection,
     principal: &str,
@@ -232,8 +208,6 @@ pub fn reading_states(
     reading_states_ordered(db, principal, connection).map(|(states, _)| states)
 }
 
-/// The books of `states` the reader has started, most recent first, the rest in `order`
-/// (`states.filterValues { it.status != "unread" }.entries.sortedByDescending { it.value.recency }`).
 pub fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>, order: &[String]) -> Vec<String> {
     let mut started: Vec<(&String, i64)> = order
         .iter()
@@ -243,8 +217,6 @@ pub fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>
     started.into_iter().map(|(id, _)| id.clone()).collect()
 }
 
-/// [`reading_states`], with the books in the order a Java `HashMap` of them iterates: by bucket, and within one where
-/// each book was first put, Kavita's progress first, then the reader's editions, then the books they marked finished.
 pub fn reading_states_ordered(
     db: &Connection,
     principal: &str,
@@ -261,7 +233,6 @@ pub fn reading_states_ordered(
         .collect::<rusqlite::Result<_>>()?;
     let summaries = summaries(db, principal, &started)?;
     let mut states = HashMap::new();
-    // A map keeps the last row for a book listed twice.
     let mut progress: HashMap<String, (i64, i64)> = HashMap::new();
     let mut listed: Vec<String> = Vec::new();
     for (id, read, pages) in kavita_progress(db, principal, connection)? {

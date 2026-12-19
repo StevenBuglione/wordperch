@@ -1,7 +1,7 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+
 import 'paper.dart';
 
-/// AppFlowy node identifiers are local to one editor session.
 const _types = {
   BlockKind.paragraph: af.ParagraphBlockKeys.type,
   BlockKind.heading: af.HeadingBlockKeys.type,

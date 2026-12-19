@@ -1,5 +1,7 @@
 import '../ui/wp_glyph.dart';
+
 import 'package:flutter/material.dart';
+
 import '../domain/personalization.dart';
 import 'components.dart';
 import 'home_settings.dart';

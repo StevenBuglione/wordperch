@@ -1,12 +1,11 @@
 import 'package:flutter/foundation.dart';
+
 import '../../domain/narration.dart';
 import '../../domain/text_anchor.dart';
 import '../../speech/speaker.dart';
 import '../../speech/native_speaker.dart'
     if (dart.library.js_interop) '../../speech/web_speaker.dart';
 
-/// This player only speaks the validated study lines, locally. It has no
-/// access to the book's progress writer or listening history.
 class StudyNarration extends ChangeNotifier {
   StudyNarration(this.lines, this.cursor, {Speaker Function()? engine})
     : _engine = engine ?? makeSpeaker;

@@ -1,26 +1,19 @@
-//! What a `ComicInfo.xml` says, read by Xerces with namespaces off and no DTD. Anything that
-//! can't be parsed gives no information rather than refusing the comic.
-
 use serde::{Deserialize, Serialize};
 use wordperch_domain::utf16;
 
 use crate::java::text::{is_regex_space, replace_runs};
 use crate::xml::{self, Xml};
 
-/// What a comic's ComicInfo.xml says about it (`ComicInfo`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComicInfo {
     pub series: Option<String>,
     pub number: Option<String>,
     pub title: Option<String>,
-    /// `Manga` is `YesAndRightToLeft`: the pages are read right to left.
     pub right_to_left: bool,
     pub writer: Option<String>,
     pub language: Option<String>,
 }
 
-/// The first element named `name` below the document element: its text with `\s` runs made one space and
-/// trimmed, when that is 1 to 256 UTF-16 units with no control characters.
 fn field(xml: &Xml<'_, '_>, name: &str) -> Option<String> {
     let node = xml.elements_by_tag_name(name).next()?;
     let text = replace_runs(&xml.text_content(node), is_regex_space);
@@ -29,7 +22,6 @@ fn field(xml: &Xml<'_, '_>, name: &str) -> Option<String> {
     ((1..=256).contains(&length) && !text.chars().any(utf16::is_iso_control)).then(|| text.to_owned())
 }
 
-/// What `bytes`, a `ComicInfo.xml`, says.
 pub fn comic_info(bytes: &[u8]) -> ComicInfo {
     xml::with_document_without_namespaces(bytes, |xml| ComicInfo {
         series: field(xml, "Series"),

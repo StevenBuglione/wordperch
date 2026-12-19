@@ -1,12 +1,3 @@
-//! A prepared edition's rows and what opening it brings over from the book's other editions: notes, highlights,
-//! bookmarks and places.
-//!
-//! Preparing stores an edition once per book, file and text version: its sections in spine order (their insertion order
-//! is the order every reader relies on), their reading blocks and the book's own metadata. Then the reader's notes on
-//! other editions move to it where their passage is there word for word, else wait for review; their bookmarks, place
-//! and confirmed ranges follow where the text they mark is found. Nothing is moved on a guess. Every statement runs in
-//! a fixed order, on the caller's transaction.
-
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -17,10 +8,8 @@ use wordperch_library::notes;
 
 use crate::evidence;
 
-/// Text versions whose edition is reused for a file already prepared, never read again (`REUSABLE_TEXT_VERSIONS`).
 pub const REUSABLE_TEXT_VERSIONS: [&str; 3] = ["wp-epub-text-1", "wp-kepub-1", "wp-fb2-1"];
 
-/// One section to store: its href, text and the SHA-256 of its UTF-8 text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Section {
     pub href: String,
@@ -28,24 +17,19 @@ pub struct Section {
     pub sha256: String,
 }
 
-/// What a new edition is made of.
 #[derive(Debug, Clone)]
 pub struct Contents<'a> {
     pub sections: &'a [Section],
     pub blocks: &'a [wordperch_content::blocks::Block],
-    /// `edition_metadata.fields`: the publication metadata as compact JSON.
     pub metadata: &'a str,
 }
 
-/// What opening an edition brought over (`Carried`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Carried {
     pub moved: i32,
     pub lost_place: bool,
 }
 
-/// `preparedFrom`: the edition of `book` prepared from the file `digest` as text read the current way, with that
-/// text's version; `None` when there is none.
 pub fn prepared_from(db: &Connection, book: &str, digest: &str) -> Result<Option<(String, String)>> {
     Ok(db
         .query_row(
@@ -62,8 +46,6 @@ pub fn prepared_from(db: &Connection, book: &str, digest: &str) -> Result<Option
         .optional()?)
 }
 
-/// Stores a new edition of `book` from `digest` read as `version` (`INSERT OR IGNORE`, so one that exists keeps its
-/// ID and rows), and answers its ID. `id` is the random ID a new one gets.
 pub fn store(
     db: &Connection,
     id: &str,
@@ -104,7 +86,6 @@ pub fn store(
     Ok(inserted)
 }
 
-/// An edition's sections by href, in spine order (`texts`).
 fn texts(db: &Connection, edition: &str) -> Result<Vec<(String, String)>> {
     Ok(db
         .prepare("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
@@ -114,7 +95,6 @@ fn texts(db: &Connection, edition: &str) -> Result<Vec<(String, String)>> {
         .collect::<rusqlite::Result<_>>()?)
 }
 
-/// Other editions' texts, each read once.
 struct Others<'a> {
     db: &'a Connection,
     read: HashMap<String, Vec<(String, String)>>,
@@ -128,13 +108,11 @@ impl<'a> Others<'a> {
         }
     }
 
-    /// Section `href`'s text in edition `from`.
     fn section(&mut self, from: &str, href: &str) -> Result<Option<String>> {
         if !self.read.contains_key(from) {
             let read = texts(self.db, from)?;
             self.read.insert(from.to_owned(), read);
         }
-        // `Map` semantics: a key given twice keeps its last text.
         Ok(self.read[from]
             .iter()
             .rev()
@@ -142,7 +120,6 @@ impl<'a> Others<'a> {
             .map(|(_, t)| t.clone()))
     }
 
-    /// `follow`: where offset `offset` of section `href` in edition `from` is in `texts`.
     fn follow(&mut self, from: &str, texts: &Texts, href: &str, offset: i32) -> Result<Option<(String, i32)>> {
         Ok(self
             .section(from, href)?
@@ -154,8 +131,6 @@ fn utf16_units(text: &str) -> i32 {
     i32::try_from(text.encode_utf16().count()).unwrap_or(i32::MAX)
 }
 
-/// `carryOver`: moves the reader's notes on other editions of `book` to `edition` where their passage is unchanged,
-/// and marks the rest for review. Returns how many moved.
 pub fn carry_over(db: &Connection, principal: &str, book: &str, edition: &str, now: i64) -> Result<i32> {
     let old: Vec<(String, String, i32, String)> = db
         .prepare(
@@ -195,7 +170,6 @@ pub fn carry_over(db: &Connection, principal: &str, book: &str, edition: &str, n
     Ok(moved)
 }
 
-/// The reader's latest place on another edition of the book (`carryPlaces`' `last`).
 struct Last {
     edition: String,
     href: String,
@@ -227,12 +201,6 @@ fn last_place(db: &Connection, principal: &str, book: &str, edition: &str) -> Re
         .optional()?)
 }
 
-/// `carryPlaces`: the reader's bookmarks, place and confirmed reading on other editions of `book`, brought to
-/// `edition` where the text they mark is there word for word.
-///
-/// The place comes over only when the reader has none in `edition` yet, or when their latest place is newer and on
-/// another PDF text version of the same file and its text is found. When the text isn't found, the reader starts at
-/// the section with the same title, else nowhere new, and [`Carried::lost_place`] says so.
 pub fn carry_places(db: &Connection, principal: &str, book: &str, edition: &str) -> Result<Carried> {
     let sections = texts(db, edition)?;
     if sections.is_empty() {
@@ -248,7 +216,6 @@ pub fn carry_places(db: &Connection, principal: &str, book: &str, edition: &str)
             |r| r.get(0),
         )
         .optional()?;
-    // `getLong` reads NULL as 0.
     let own_saved_at = own_saved_at.map(|s| s.unwrap_or(0));
     moved += carry_confirmed(db, principal, book, edition, &texts, &mut others)?;
     let last = last_place(db, principal, book, edition)?;
@@ -291,8 +258,6 @@ pub fn carry_places(db: &Connection, principal: &str, book: &str, edition: &str)
     Ok(Carried { moved, lost_place })
 }
 
-/// The bookmarks part of `carryPlaces`: one whose text is gone stays where it was; one landing on a place already
-/// marked goes.
 fn carry_bookmarks(
     db: &Connection,
     principal: &str,
@@ -336,8 +301,6 @@ fn carry_bookmarks(
     Ok(moved)
 }
 
-/// `carryConfirmed`: the reader's confirmed ranges on other editions of `book`, in `edition` where both ends are
-/// found. Merging makes it safe to repeat. Returns how many were found.
 fn carry_confirmed(
     db: &Connection,
     principal: &str,
@@ -386,10 +349,6 @@ fn carry_confirmed(
     Ok(carried)
 }
 
-/// The PDF place write-through (#266): a place saved on a `wp-pdf-text-2` edition is written through to the
-/// `wp-pdf-text-1` edition of the same book and file, mapped word for word ([`edition_map::place`]), so that edition
-/// opens the book where the reader is too. Nothing is written when there is no such edition or the text isn't found
-/// there.
 pub fn write_through(db: &Connection, principal: &str, edition: &str) -> Result<()> {
     let Some((book, digest, version)) = db
         .query_row(

@@ -1,7 +1,3 @@
-//! A reader's model receipts, their reconciliation and reports, totals and book privacy, statement for statement.
-//!
-//! Replies keep their declared field order with every field present, nulls included.
-
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
@@ -14,7 +10,6 @@ const RETENTION: i64 = MONTH;
 const RECEIPT: &str = "id,task,model,destination,state,started_at,provider,charge,input_units,output_units,cost,\
 currency,reported_model,resolution,compares";
 
-/// One model request, as the reader's activity shows it (`ModelReceipt`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Receipt {
@@ -57,7 +52,6 @@ fn receipt(row: &Row<'_>) -> rusqlite::Result<Receipt> {
     })
 }
 
-/// The reader's twenty latest receipts, and up to twenty unknown paid ones nobody resolved, newest first.
 pub fn usage(db: &Connection, reader: &str, now: i64) -> Result<Vec<Receipt>> {
     let sql = format!(
         "WITH recent AS (
@@ -77,7 +71,6 @@ pub fn usage(db: &Connection, reader: &str, now: i64) -> Result<Vec<Receipt>> {
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// One of the reader's own receipts.
 pub fn find(db: &Connection, reader: &str, id: &str) -> Result<Option<Receipt>> {
     Ok(db
         .query_row(
@@ -88,7 +81,6 @@ pub fn find(db: &Connection, reader: &str, id: &str) -> Result<Option<Receipt>> 
         .optional()?)
 }
 
-/// The provider and reference of an unknown request on a paid route that the provider can still be asked about.
 pub fn reconcilable(db: &Connection, reader: &str, id: &str) -> Result<Option<(String, String)>> {
     Ok(db
         .query_row(
@@ -101,14 +93,12 @@ pub fn reconcilable(db: &Connection, reader: &str, id: &str) -> Result<Option<(S
         .optional()?)
 }
 
-/// The reader's answer about an unknown request (`ReceiptResolution`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Resolution {
     pub not_charged: bool,
 }
 
-/// Marks an unknown paid request not charged, or clears the mark.
 pub fn resolve(db: &Connection, reader: &str, id: &str, not_charged: bool) -> Result<Receipt> {
     let updated = db.execute(
         "UPDATE ai_operation SET resolution=? WHERE principal_id=? AND id=? AND state='unknown' AND charge<>'none'",
@@ -133,7 +123,6 @@ pub struct Cost {
     pub estimated: bool,
 }
 
-/// A reader's totals (`UsageSummary`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Summary {
     pub day: i64,
@@ -145,7 +134,6 @@ pub struct Summary {
     pub spend: Vec<consents::Spend>,
 }
 
-/// Requests in the last day and 30 days, the owner's limits and the reported costs.
 pub fn summary(db: &Connection, reader: &str, now: i64) -> Result<Summary> {
     let permissions = wordperch_accounts::permissions::read(db, reader)?;
     let (day, month, uncertain, unpriced) = db.query_row(
@@ -188,7 +176,6 @@ pub fn summary(db: &Connection, reader: &str, now: i64) -> Result<Summary> {
     })
 }
 
-/// What the owner sees for one reader (`ReaderUsage`): totals, without the reader's own spend.
 #[derive(Debug, Clone, Serialize)]
 pub struct ReaderUsage {
     pub reader: String,
@@ -196,7 +183,6 @@ pub struct ReaderUsage {
     pub usage: Summary,
 }
 
-/// The owner's totals per reader of the active library, by name; none without one.
 pub fn readers(db: &Connection, now: i64) -> Result<Vec<ReaderUsage>> {
     let source: Option<String> = db
         .query_row(
@@ -226,7 +212,6 @@ pub fn readers(db: &Connection, now: i64) -> Result<Vec<ReaderUsage>> {
         .collect()
 }
 
-/// Whether the reader keeps a book away from remote models (`BookPrivacy`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Privacy {
@@ -253,7 +238,6 @@ pub fn privacy(db: &Connection, reader: &str, book: &str) -> Result<Privacy> {
         }))
 }
 
-/// `setPrivacy`: the change applies only to the revision the reader saw.
 pub fn set_privacy(db: &Connection, reader: &str, book: &str, change: &Privacy) -> Result<Privacy> {
     if privacy(db, reader, book)?.revision != change.revision {
         return Err(Error::Failure("intelligence_conflict"));

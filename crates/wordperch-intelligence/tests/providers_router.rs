@@ -1,6 +1,3 @@
-//! Readers' OpenRouter keys against a stand-in for OpenRouter's JSON API on this machine's loopback. No real host is
-//! contacted, and every key is synthetic and built from pieces.
-
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 mod support {
@@ -59,7 +56,6 @@ async fn a_pasted_key_is_checked_with_openrouter_once_before_it_is_kept() {
     assert_eq!(sign_in.authorize_url(), "https://openrouter.ai/settings/keys");
     assert_eq!(sign_in.domain(), "openrouter.ai");
 
-    // A misshapen paste is described by its shape, and nothing reaches OpenRouter.
     let short = format!("sk-or-v1-{}", "5e".repeat(4));
     let refused = sign_in.prepare(&short).unwrap_err();
     assert_eq!(refused.problem, Problem::SignInCodeFormat);
@@ -72,7 +68,6 @@ async fn a_pasted_key_is_checked_with_openrouter_once_before_it_is_kept() {
     assert_eq!(stand_in.seen().len(), 1);
     assert_eq!(stand_in.seen()[0].target, "/key");
     assert_eq!(stand_in.seen()[0].bearer, router::good());
-    // Once only.
     assert_eq!(sign_in.submit(key).await.unwrap_err().problem, Problem::SignInFailed);
     assert_eq!(stand_in.seen().len(), 1);
     assert_eq!(openrouter.status("ann").await.unwrap(), AccountStatus::Connected);
@@ -137,7 +132,6 @@ async fn preparing_checks_the_key_the_account_filter_and_the_endpoint_before_any
     assert_eq!(pinned["max_tokens"], json!(600));
     assert!(pinned.get("messages").is_none() && pinned.get("model").is_none());
     assert!(prepared.prompt().contains(PASSAGE));
-    // The key is never in what a harness is given, or in a log line.
     assert!(!pinned.to_string().contains("sk-or-"));
     assert!(!prepared.prompt().contains("sk-or-"));
     assert!(!format!("{prepared:?} {:?}", prepared.key).contains("sk-or-"));
@@ -146,24 +140,19 @@ async fn preparing_checks_the_key_the_account_filter_and_the_endpoint_before_any
 #[tokio::test]
 async fn a_route_that_cant_run_is_refused_before_sending() {
     let stand_in = Router::start().await;
-    // A priced endpoint, when readers run only free models.
     let paid = provider(&stand_in, Keys::with("ann", &router::good()), PAID, true);
     assert_eq!(
         paid.prepare(&explain()).await.unwrap_err().problem,
         Problem::Unavailable
     );
-    // The account's privacy settings exclude the model.
     stand_in.queue("/models/user", 200, &json!({"data": [{"id": "synthetic/other"}]}));
     let free = provider(&stand_in, Keys::with("ann", &router::good()), MODEL, true);
     assert_eq!(free.prepare(&explain()).await.unwrap_err().problem, Problem::Account);
-    // Another model than the route's.
     let mut other = explain();
     other.model = Some(PAID.into());
     assert_eq!(free.prepare(&other).await.unwrap_err().problem, Problem::Unsupported);
-    // A task OpenRouter doesn't run.
     let unknown = TaskRequest::new("ann", "translate", vec![PASSAGE.into()]);
     assert_eq!(free.prepare(&unknown).await.unwrap_err().problem, Problem::Unsupported);
-    // No key.
     let signed_out = provider(&stand_in, Arc::new(Keys::default()), MODEL, true);
     assert_eq!(
         signed_out.prepare(&explain()).await.unwrap_err().problem,
@@ -198,7 +187,6 @@ async fn a_completion_settles_once_openrouters_record_matches_it() {
         cost: Decimal::ZERO,
         reasoning: String::new(),
     };
-    // The record appears on the second read.
     stand_in.queue("/generation", 404, &json!({"error": {"code": 404}}));
     stand_in.queue("/generation", 200, &router::record(&id, MODEL, 120, 30, "0"));
     let result = openrouter.settle(&prepared, &answer).await.unwrap();
@@ -216,13 +204,11 @@ async fn a_completion_settles_once_openrouters_record_matches_it() {
         .count();
     assert_eq!(reads, 2);
 
-    // A record that doesn't match the reply leaves the outcome unknown.
     stand_in.queue("/generation", 200, &router::record(&id, MODEL, 121, 30, "0"));
     assert_eq!(
         openrouter.settle(&prepared, &answer).await.unwrap_err().problem,
         Problem::OutcomeUnknown
     );
-    // No record at all.
     stand_in.fix("/generation", 404, &json!({}));
     assert_eq!(
         openrouter.settle(&prepared, &answer).await.unwrap_err().problem,
@@ -250,7 +236,6 @@ async fn usage_is_read_from_openrouters_record_without_sending() {
         openrouter.usage("ann", "not-a-generation").await.unwrap_err().problem,
         Problem::Unsupported
     );
-    // Every read went out under the reader's own key, never anything else.
     assert!(
         stand_in
             .seen()

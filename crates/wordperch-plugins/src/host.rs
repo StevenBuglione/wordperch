@@ -1,11 +1,3 @@
-//! The plugin host: installs, starts, upgrades and stops plugins while the server runs.
-//!
-//! The plugins folder is the source of truth for what is installed: a `<id>.wasm` copied in is picked up, one replaced
-//! is upgraded, one removed is stopped. The admin operations write the same folder. [`Host::reconcile`] brings the
-//! running set in line with the folder and the owner's decisions in `plugin_installation`; [`Host::watch`] calls it
-//! when the folder changes (a 2 s poll; a file must be unchanged for 750 ms before it is read). A Java plugin left in
-//! the folder (`*.jar`) is listed as failed and never opened, unless a WebAssembly plugin has taken its id.
-
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -26,14 +18,10 @@ use crate::state::{self, Record};
 
 mod registry;
 
-/// A file must be unchanged this long before it is read, so a copy in progress is not.
 pub const SETTLE: Duration = Duration::from_millis(750);
-/// How often [`Host::watch`] looks at the folder.
 pub const POLL: Duration = Duration::from_secs(2);
-/// What a Java plugin left in the folder is listed with (D3).
 pub const JAVA_PROBLEM: &str = "Built for the Java plugin system. Install its WebAssembly version.";
 
-/// How the host runs plugins.
 #[derive(Debug, Clone)]
 pub struct Options {
     pub limits: Limits,
@@ -56,7 +44,6 @@ impl Default for Options {
 }
 
 impl Options {
-    /// The defaults, with each instance's memory from `WORDPERCH_PLUGIN_MEMORY_MB` (default 16, at most 256).
     pub fn from_env() -> Self {
         let megabytes = std::env::var("WORDPERCH_PLUGIN_MEMORY_MB")
             .ok()
@@ -68,8 +55,6 @@ impl Options {
         options
     }
 
-    /// For the server's own tests only, and reachable from no setting: plugins may use plain http to 127.0.0.1 and
-    /// localhost (to reach a stand-in), and the test fixtures may import `wordperch:plugin/testing`.
     #[must_use]
     pub fn for_tests(mut self) -> Self {
         self.loopback_http = true;
@@ -78,16 +63,12 @@ impl Options {
     }
 }
 
-/// Why an owner's operation was refused.
 #[derive(Debug, thiserror::Error)]
 pub enum HostError {
-    /// No installed plugin has that id. The routes answer 404 `plugin_not_found`.
     #[error("no such plugin")]
     NotFound,
-    /// The request breaks a rule. The routes answer 422 `invalid_plugin_request` with this text.
     #[error("{0}")]
     Invalid(String),
-    /// The file is not a plugin this host can run. The routes answer 422 `invalid_plugin` with this text.
     #[error(transparent)]
     Package(#[from] InvalidPlugin),
     #[error(transparent)]
@@ -96,7 +77,6 @@ pub enum HostError {
     Io(#[from] std::io::Error),
 }
 
-/// One file in the folder, as the last pass read it.
 #[derive(Debug, Clone)]
 enum Entry {
     Valid { file: String, package: Box<Package> },
@@ -108,9 +88,7 @@ enum Entry {
 struct Shared {
     known: Vec<Entry>,
     loaded: BTreeMap<String, Arc<Running>>,
-    /// The digest that failed and why, by id.
     failures: HashMap<String, (String, String)>,
-    /// Compiled packages by digest, so a pass doesn't compile an unchanged file again.
     compiled: HashMap<String, Package>,
     unsettled: bool,
 }
@@ -123,13 +101,11 @@ struct Inner {
     services: Services,
     options: Options,
     shared: Mutex<Shared>,
-    /// Held by every operation that changes the running set, so they run one at a time.
     changes: tokio::sync::Mutex<()>,
     generation: tokio::sync::watch::Sender<u64>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
 }
 
-/// The plugin host. Cheap to clone.
 #[derive(Clone)]
 pub struct Host(Arc<Inner>);
 
@@ -145,7 +121,6 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The linker every plugin's instances use: all imports, each checking its grant, plus `testing.sleep` for tests.
 fn linker(engine: &Engine, test_imports: bool) -> wasmtime::Result<Linker<State>> {
     let mut linker = Linker::new(engine);
     WordperchPlugin::add_to_linker::<_, HasSelf<State>>(&mut linker, |state| state)?;
@@ -162,7 +137,6 @@ fn linker(engine: &Engine, test_imports: bool) -> wasmtime::Result<Linker<State>
     Ok(linker)
 }
 
-/// Advances the engine's epoch every 10 ms for as long as the engine lives.
 fn tick(engine: &Engine) {
     let weak = engine.weak();
     std::thread::Builder::new()
@@ -187,7 +161,6 @@ enum Kind {
     Jar,
 }
 
-/// Whether a file in the folder is a package (`*.wasm`) or a Java plugin (`*.jar`), by its extension.
 fn kind(name: &str) -> Option<Kind> {
     match Path::new(name).extension().and_then(std::ffi::OsStr::to_str) {
         Some("wasm") => Some(Kind::Wasm),
@@ -196,7 +169,6 @@ fn kind(name: &str) -> Option<Kind> {
     }
 }
 
-/// The folder's plugin files, by name.
 fn files(directory: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
     let mut out = Vec::new();
     for entry in std::fs::read_dir(directory)? {
@@ -211,8 +183,6 @@ fn files(directory: &Path) -> std::io::Result<Vec<(String, PathBuf)>> {
 }
 
 impl Host {
-    /// A host for the plugins in `directory`, which it creates with its `.incoming` folder. Nothing runs until
-    /// [`reconcile`](Self::reconcile).
     pub fn new(directory: impl Into<PathBuf>, services: Services, options: Options) -> Result<Self, HostError> {
         let directory = directory.into();
         let incoming = directory.join(".incoming");
@@ -234,22 +204,18 @@ impl Host {
         })))
     }
 
-    /// The plugins folder.
     pub fn directory(&self) -> &Path {
         &self.0.directory
     }
 
-    /// Whether tests may reach stand-ins over loopback http. Never in production.
     pub fn allows_loopback_http(&self) -> bool {
         self.0.options.loopback_http
     }
 
-    /// Counts passes that may have changed the running set, for example to refresh provider lists.
     pub fn changes(&self) -> tokio::sync::watch::Receiver<u64> {
         self.0.generation.subscribe()
     }
 
-    /// Reads a package and checks it without installing it: what a registry install does before it trusts the bytes.
     pub async fn inspect(&self, bytes: Arc<[u8]>) -> Result<Package, InvalidPlugin> {
         let engine = self.0.engine.clone();
         let testing = self.0.options.test_imports;
@@ -258,7 +224,6 @@ impl Host {
             .unwrap_or_else(|_| Err(InvalidPlugin("The plugin could not be read.".into())))
     }
 
-    /// Brings the running plugins in line with the folder and the owner's decisions.
     pub async fn reconcile(&self) -> Result<Vec<PluginInfo>, HostError> {
         let _changing = self.0.changes.lock().await;
         self.reconcile_locked().await?;
@@ -343,7 +308,6 @@ impl Host {
         Ok(())
     }
 
-    /// Starts, stops or upgrades one valid plugin so it matches its file and the owner's decisions.
     async fn settle_one(&self, id: &str, file: &str, package: &Package) -> Result<(), HostError> {
         let record = state::record(&self.0.services.store, id)?;
         let wanted = blocker(&package.manifest, record.as_ref()).is_none();
@@ -427,7 +391,6 @@ impl Host {
         (self.0.services.log)(&format!("plugin {} {} unloaded", running.id(), running.version()));
     }
 
-    /// Every plugin in the folder, running or not, with what it needs before it can run.
     pub fn list(&self) -> Result<Vec<PluginInfo>, HostError> {
         let (known, loaded, failures) = {
             let shared = lock(&self.0.shared);
@@ -451,12 +414,10 @@ impl Host {
             .collect()
     }
 
-    /// One plugin as [`list`](Self::list) shows it.
     pub fn info(&self, id: &str) -> Result<Option<PluginInfo>, HostError> {
         Ok(self.list()?.into_iter().find(|info| info.id == id))
     }
 
-    /// The running plugins, in id order.
     pub fn running(&self) -> Vec<Arc<Running>> {
         lock(&self.0.shared)
             .loaded
@@ -466,7 +427,6 @@ impl Host {
             .collect()
     }
 
-    /// The running plugin `id`.
     pub fn plugin(&self, id: &str) -> Option<Arc<Running>> {
         lock(&self.0.shared)
             .loaded
@@ -475,7 +435,6 @@ impl Host {
             .cloned()
     }
 
-    /// The permissions a running plugin runs with; empty when it isn't running.
     pub fn granted(&self, id: &str) -> BTreeSet<String> {
         self.plugin(id)
             .map_or_else(BTreeSet::new, |running| running.granted().clone())
@@ -488,8 +447,6 @@ impl Host {
         })
     }
 
-    /// Checks `bytes` and places them in the folder as `<id>.wasm`, replacing any other file of the same id. The
-    /// owner still approves it before it runs, unless its permissions were already granted.
     pub async fn install(&self, bytes: Arc<[u8]>) -> Result<PluginInfo, HostError> {
         if bytes.len() > package::MAX_BYTES {
             return Err(InvalidPlugin("The plugin is larger than 64 MiB.".into()).into());
@@ -515,7 +472,6 @@ impl Host {
             }
         }
         let placed = std::fs::rename(&temp, &target).and_then(|()| {
-            // The upload is complete, so it need not wait for the settle time.
             let file = std::fs::File::options().write(true).open(&target)?;
             file.set_modified(SystemTime::now() - self.0.options.settle)
         });
@@ -529,8 +485,6 @@ impl Host {
             .ok_or_else(|| HostError::Invalid("The plugin disappeared during installation.".into()))
     }
 
-    /// Stops and removes a plugin, or a Java plugin left in the folder. Its settings and storage go too unless
-    /// `keep_data`. `false` when there is no such plugin.
     pub async fn uninstall(&self, id: &str, keep_data: bool) -> Result<bool, HostError> {
         let _changing = self.0.changes.lock().await;
         let file = lock(&self.0.shared).known.iter().find_map(|entry| match entry {
@@ -550,7 +504,6 @@ impl Host {
         Ok(true)
     }
 
-    /// Grants exactly the permissions the installed version asks for, and turns the plugin on.
     pub async fn approve(&self, id: &str, permissions: &[String]) -> Result<PluginInfo, HostError> {
         let _changing = self.0.changes.lock().await;
         let (_, package) = self.valid(id).ok_or(HostError::NotFound)?;
@@ -575,7 +528,6 @@ impl Host {
         self.settled(id).await
     }
 
-    /// Turns a plugin on or off.
     pub async fn set_enabled(&self, id: &str, enabled: bool) -> Result<PluginInfo, HostError> {
         let _changing = self.0.changes.lock().await;
         self.valid(id).ok_or(HostError::NotFound)?;
@@ -588,7 +540,6 @@ impl Host {
         self.settled(id).await
     }
 
-    /// Saves setting values, in order. An empty value clears a setting. A running plugin reads them live.
     pub async fn configure(&self, id: &str, values: &[(String, String)]) -> Result<PluginInfo, HostError> {
         let _changing = self.0.changes.lock().await;
         let (_, package) = self.valid(id).ok_or(HostError::NotFound)?;
@@ -625,8 +576,6 @@ impl Host {
         self.info(id)?.ok_or(HostError::NotFound)
     }
 
-    /// Watches the folder, so a copied, replaced or deleted package takes effect within seconds, and stops instances
-    /// left idle. Runs until [`close`](Self::close).
     pub fn watch(&self) {
         let host = self.clone();
         let poll = self.0.options.poll;
@@ -665,7 +614,6 @@ impl Host {
             .join("|")
     }
 
-    /// Stops watching and stops every plugin.
     pub async fn close(&self) {
         for handle in lock(&self.0.tasks).drain(..) {
             handle.abort();
@@ -684,7 +632,6 @@ fn file_of(entry: &Entry) -> &str {
     }
 }
 
-/// Why a plugin should not run now, or `None` when it should.
 fn blocker(manifest: &Manifest, record: Option<&Record>) -> Option<PluginStatus> {
     let Some(record) = record else {
         return Some(PluginStatus::AwaitingApproval);
@@ -719,7 +666,6 @@ fn missing_settings(manifest: &Manifest, record: Option<&Record>) -> Vec<String>
         .collect()
 }
 
-/// An entry the host couldn't read as a plugin.
 fn unreadable(id: &str, file: &str, status: PluginStatus, problem: &str) -> PluginInfo {
     PluginInfo {
         id: id.to_owned(),

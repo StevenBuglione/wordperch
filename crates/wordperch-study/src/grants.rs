@@ -1,12 +1,7 @@
-//! Who may use the local model and who curates shared metadata: the checks the routes make, and the owner's curator
-//! list and changes.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 
-/// `canUseProvider`: the reader holds the model's grant (with scheduling, for `scheduled` work) and, for a registry
-/// plugin's model, turned that plugin on.
 pub fn can_use(db: &Connection, principal: &str, profile: &str, scheduled: bool) -> Result<bool> {
     let granted = db
         .query_row(
@@ -19,7 +14,6 @@ pub fn can_use(db: &Connection, principal: &str, profile: &str, scheduled: bool)
     Ok(granted && plugin_chosen(db, principal, profile)?)
 }
 
-/// `registryPluginChosen`.
 fn plugin_chosen(db: &Connection, principal: &str, profile: &str) -> Result<bool> {
     let Some(rest) = profile.strip_prefix("plugin:") else {
         return Ok(true);
@@ -33,7 +27,6 @@ fn plugin_chosen(db: &Connection, principal: &str, profile: &str) -> Result<bool
     )? == 1)
 }
 
-/// `isCurator`.
 pub fn is_curator(db: &Connection, principal: &str) -> Result<bool> {
     Ok(db
         .query_row(
@@ -45,7 +38,6 @@ pub fn is_curator(db: &Connection, principal: &str) -> Result<bool> {
         .is_some())
 }
 
-/// `CuratorGrant`.
 #[derive(Debug, Clone, Serialize)]
 pub struct Curator {
     pub id: String,
@@ -53,14 +45,12 @@ pub struct Curator {
     pub curator: bool,
 }
 
-/// `CuratorGrantUpdate`.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CuratorChange {
     pub curator: bool,
 }
 
-/// `listCuratorGrants`: the library's active readers by name, each with whether they curate.
 pub fn curators(db: &Connection, source: &str) -> Result<Vec<Curator>> {
     Ok(db
         .prepare(
@@ -78,8 +68,6 @@ pub fn curators(db: &Connection, source: &str) -> Result<Vec<Curator>> {
         .collect::<rusqlite::Result<_>>()?)
 }
 
-/// `setCuratorGrant`: a reader curates or stops; stopping cancels their shared work for good and pauses their shared
-/// schedules.
 pub fn set_curator(db: &Connection, source: &str, principal: &str, curator: bool, now: i64) -> Result<Curator> {
     let name: String = db
         .query_row(

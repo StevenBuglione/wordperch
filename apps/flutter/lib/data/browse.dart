@@ -3,8 +3,6 @@ import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
 import 'catalog.dart';
 
-/// Kavita can serialize numeric provider identifiers as integers. Folder
-/// libraries can use opaque text, including a significant leading zero.
 String providerId(Object? value) {
   if (value is int && value >= 0) return value.toString();
   if (value is String && value.trim().isNotEmpty) return value;

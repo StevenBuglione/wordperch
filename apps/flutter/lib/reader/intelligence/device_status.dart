@@ -25,10 +25,8 @@ String deviceStatus(DeviceController c) {
       reply.removable
           ? 'Sign-out was interrupted. Try again to revoke this session.'
           : 'Review access in ChatGPT. WordPerch couldn’t confirm revocation.',
-    'LOCAL_ONLY' =>
-      'Key removed from this device. Disable or delete it in OpenRouter to end provider access.',
-    'CHECK_KEYS' =>
-      'We couldn’t verify the key. Check OpenRouter and disable the matching WordPerch key if present.',
+    'LOCAL_ONLY' => 'Key removed from this device. Disable or delete it in OpenRouter to end provider access.',
+    'CHECK_KEYS' => 'We couldn’t verify the key. Check OpenRouter and disable the matching WordPerch key if present.',
     'FAILED' =>
       'Couldn’t complete that action. Check your connection and try again.',
     'BUSY' => 'Another account change is in progress. Check again in a moment.',
@@ -42,10 +40,8 @@ String deviceStatus(DeviceController c) {
             : 'This key has expired. Remove it from this device before reconnecting.',
       'IDENTITY' =>
         'Signed in, but ChatGPT didn’t allow WordPerch to use your plan.',
-      'PLAN' =>
-        'Connected to your ChatGPT plan. Nothing from your books is sent until you choose a model and approve a passage.',
-      'KEY' =>
-        'Personal key saved on this device. Nothing from your books is sent with it yet.',
+      'PLAN' => 'Connected to your ChatGPT plan. Nothing from your books is sent until you choose a model and approve a passage.',
+      'KEY' => 'Personal key saved on this device. Nothing from your books is sent with it yet.',
       _ =>
         c.chat
             ? 'Use your own ChatGPT plan. Eligible requests count toward your plan or credits.'

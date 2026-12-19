@@ -1,5 +1,3 @@
-//! The token checks, in their fixed order, with keys made for each test (ECDSA, which ring can generate).
-
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ring::rand::SystemRandom;
@@ -86,7 +84,6 @@ fn object(value: &Value) -> Object {
     value.as_object().unwrap().clone()
 }
 
-/// Every check a sign-in's ID token goes through, as `Client::verify` runs them.
 fn verify(keys: &[Value], token: &str, nonce: Option<&str>) -> Result<Object, Failure> {
     let parsed = jwt::parse(token)?;
     let candidates = jwt::candidates(keys, parsed.kid.as_deref(), parsed.algorithm);
@@ -121,7 +118,6 @@ fn refuses_other_keys_and_altered_tokens() {
         verify(&[signer.jwk()], &token, Some("nonce-1")),
         Err(Failure("oidc_signature_invalid"))
     );
-    // A key the token doesn't name isn't tried.
     let named = Signer::new("k2", "ES256");
     let token = named.sign(&id_claims());
     let mut renamed = named.jwk();
@@ -130,7 +126,6 @@ fn refuses_other_keys_and_altered_tokens() {
         verify(&[renamed], &token, Some("nonce-1")),
         Err(Failure("oidc_signature_invalid"))
     );
-    // A key for another algorithm or use isn't tried either.
     let mut encryption = signer.jwk();
     encryption["use"] = json!("enc");
     let token = signer.sign(&id_claims());
@@ -144,7 +139,6 @@ fn refuses_other_keys_and_altered_tokens() {
         verify(&[other_alg], &token, Some("nonce-1")),
         Err(Failure("oidc_signature_invalid"))
     );
-    // Claims changed after signing.
     let parts: Vec<&str> = token.split('.').collect();
     let forged = format!(
         "{}.{}.{}",
@@ -186,7 +180,6 @@ fn refuses_unsigned_and_shared_secret_algorithms() {
 fn refuses_short_rsa_keys() {
     let short = json!({ "kty": "RSA", "kid": "r", "n": URL_SAFE_NO_PAD.encode([0xC1; 128]), "e": "AQAB" });
     let long = json!({ "kty": "RSA", "kid": "r", "n": URL_SAFE_NO_PAD.encode([0xC1; 256]), "e": "AQAB" });
-    // Leading zero bytes don't count towards the key's size.
     let mut padded = vec![0_u8; 128];
     padded.extend([0xC1; 128]);
     let padded = json!({ "kty": "RSA", "kid": "r", "n": URL_SAFE_NO_PAD.encode(padded), "e": "AQAB" });
@@ -207,7 +200,6 @@ fn checks_issuer_audience_and_authorized_party() {
     assert_eq!(check(&with(id_claims(), "aud", json!("someone-else"))), invalid);
     assert_eq!(check(&without(id_claims(), "aud")), invalid);
     assert!(check(&with(id_claims(), "aud", json!([CLIENT]))).is_ok());
-    // More than one audience: this client must be the authorized party.
     let shared = with(id_claims(), "aud", json!([CLIENT, "other"]));
     assert_eq!(check(&shared), invalid);
     assert_eq!(check(&with(shared.clone(), "azp", json!("other"))), invalid);
@@ -225,7 +217,6 @@ fn allows_two_minutes_of_clock_difference() {
     assert!(check(&with(id_claims(), "exp", json!(NOW - 119))).is_ok());
     assert_eq!(check(&with(id_claims(), "exp", json!(NOW - 120))), expired);
     assert_eq!(check(&without(id_claims(), "exp")), invalid);
-    // A number written as a string isn't a time.
     assert_eq!(
         check(&with(id_claims(), "exp", json!((NOW + 300).to_string()))),
         invalid
@@ -237,7 +228,6 @@ fn checks_the_nonce_sent_with_the_sign_in() {
     let invalid = Err(Failure("oidc_token_invalid"));
     assert_eq!(check(&with(id_claims(), "nonce", json!("nonce-2"))), invalid);
     assert_eq!(check(&without(id_claims(), "nonce")), invalid);
-    // A refresh's ID token has no nonce to check.
     let signer = Signer::new("k1", "ES256");
     let token = signer.sign(&without(id_claims(), "nonce"));
     assert!(verify(&[signer.jwk()], &token, None).is_ok());
@@ -347,7 +337,6 @@ async fn an_unknown_key_is_not_fetched_again_within_a_minute() {
         .await
         .unwrap();
     assert_eq!(claims["sub"], "account-1");
-    // Rotated: the cached set was fetched under a minute ago, so the provider isn't asked (it can't be, here).
     let rotated = Signer::new("k2", "ES256");
     assert_eq!(
         client

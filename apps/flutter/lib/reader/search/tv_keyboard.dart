@@ -1,12 +1,12 @@
 import '../../ui/wp_glyph.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../i18n/language.dart';
 import '../speech_prompt.dart';
 
-/// The paired display uses the remote's six-column keyboard. A real field
-/// also accepts input from accessibility tools without raising a second IME.
 class TvKeyboard extends StatefulWidget {
   const TvKeyboard(this.input, this.titles, this.change, {super.key});
   final TextEditingController input;

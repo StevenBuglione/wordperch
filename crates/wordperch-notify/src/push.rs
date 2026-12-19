@@ -1,6 +1,3 @@
-//! Readers' push devices and what each is told: registration and its checks, in a fixed order, the `push_device`
-//! statements, and which Inbox news goes to a device when.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
@@ -8,23 +5,16 @@ use wordperch_crypto::webpush;
 use wordperch_domain::utf16;
 use wordperch_reading::inbox::Item;
 
-/// The device forms a reader routes news to.
 pub const FORMS: [&str; 3] = ["phone", "tablet", "computer"];
-/// A reader who saved their place this recently is still reading.
 pub const READING_SECONDS: i64 = 10 * 60;
-/// A device that hasn't checked in for this long is gone: its subscription is dropped.
 pub const STALE_SECONDS: i64 = 60 * 86_400;
-/// Delivery keeps failing: the subscription is dropped after this many tries in a row.
 pub const MAX_FAILURES: i64 = 20;
-/// The most devices one reader keeps.
 const MAX_DEVICES: i64 = 20;
 
-/// `PushDeviceInput`: what a device sends to be told about news while WordPerch is closed.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct DeviceInput {
     pub name: String,
-    /// `webpush` (a browser), `unifiedpush` (an Android distributor) or `relay` (an iPhone or iPad).
     pub transport: String,
     pub endpoint: String,
     #[serde(default)]
@@ -41,7 +31,6 @@ fn phone() -> String {
     "phone".into()
 }
 
-/// `PushConfig`: the key push services check the server's messages against, and whether the relay is on.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Config {
@@ -49,13 +38,11 @@ pub struct Config {
     pub relay: bool,
 }
 
-/// `PushTestResult`.
 #[derive(Debug, Clone, Serialize)]
 pub struct TestResult {
     pub sent: bool,
 }
 
-/// `PushMessage`, with defaults left out: `book` only when there is one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Message {
     pub id: String,
@@ -67,7 +54,6 @@ pub struct Message {
     pub at: i64,
 }
 
-/// One registered device, as the round and the test send read it.
 #[derive(Debug, Clone)]
 pub struct Device {
     pub principal: String,
@@ -83,12 +69,10 @@ pub struct Device {
     pub failures: i64,
 }
 
-/// Whether `id` is a device ID: `[A-Za-z0-9_-]{8,64}`.
 pub fn valid_device(id: &str) -> bool {
     (8..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
-/// The parts of a push endpoint that sending needs, as `java.net.URI` finds them.
 #[derive(Debug, Clone)]
 pub struct Endpoint {
     pub scheme: String,
@@ -97,7 +81,6 @@ pub struct Endpoint {
 }
 
 impl Endpoint {
-    /// The VAPID audience: scheme, host as written, and the port when the address names one.
     pub fn audience(&self) -> String {
         match self.port {
             Some(port) => format!("{}://{}:{port}", self.scheme, self.host),
@@ -106,8 +89,6 @@ impl Endpoint {
     }
 }
 
-/// `checkEndpointForm`: an absolute https URL (http only on an allowed home network) of at most 1000 characters,
-/// with a server host and no credentials or fragment; `invalid_push_endpoint` otherwise.
 pub fn endpoint_form(endpoint: &str, allow_private: bool) -> Result<Endpoint> {
     let refused = Error::Failure("invalid_push_endpoint");
     if utf16::utf16_len(endpoint) > 1000 {
@@ -129,7 +110,6 @@ pub fn endpoint_form(endpoint: &str, allow_private: bool) -> Result<Endpoint> {
     })
 }
 
-/// Java's `\s+` replaced by one space.
 pub(crate) fn collapse_spaces(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut space = false;
@@ -147,15 +127,12 @@ pub(crate) fn collapse_spaces(text: &str) -> String {
     out
 }
 
-/// What the owner set up that registration depends on: whether the relay is on, and whether push services on the
-/// home network are allowed.
 #[derive(Debug, Clone, Copy)]
 pub struct Rules {
     pub relay_on: bool,
     pub allow_private: bool,
 }
 
-/// The checks [`save`] makes before it writes, in order.
 pub fn check(id: &str, input: &DeviceInput, rules: Rules) -> Result<String> {
     let invalid = || Error::Failure("invalid_push_device");
     if !valid_device(id) {
@@ -193,8 +170,6 @@ pub fn check(id: &str, input: &DeviceInput, rules: Rules) -> Result<String> {
     Ok(name)
 }
 
-/// Checks `input` and stores it as `principal`'s device `id`, tied to the session `session`.
-/// News already in the Inbox is not pushed: a device starts from now.
 pub fn save(
     db: &Connection,
     principal: &str,
@@ -254,14 +229,11 @@ pub fn remove_all(db: &Connection, principal: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Drops devices gone stale, failing for good or whose sign-in ended, then names every
-/// reader with a device left.
 pub fn principals(db: &Connection, now: i64) -> rusqlite::Result<Vec<String>> {
     db.execute(
         "DELETE FROM push_device WHERE updated_at<? OR failures>=?",
         params![now - STALE_SECONDS, MAX_FAILURES],
     )?;
-    // A device whose sign-in ended (signed out, or a month unused) is told nothing more.
     db.execute(
         "DELETE FROM push_device WHERE NOT EXISTS (SELECT 1 FROM reader_session s WHERE s.verifier=push_device.session_verifier AND s.reader_id=push_device.principal_id AND s.expiry>?)",
         [now],
@@ -306,7 +278,6 @@ pub fn device(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<Op
     .optional()
 }
 
-/// The device took everything up to `through`.
 pub fn delivered(db: &Connection, device: &Device, through: i64, now: i64) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE push_device SET pushed_through=MAX(pushed_through, ?), failures=0, last_error=NULL, last_sent_at=? WHERE principal_id=? AND device_id=?",
@@ -315,7 +286,6 @@ pub fn delivered(db: &Connection, device: &Device, through: i64, now: i64) -> ru
     Ok(())
 }
 
-/// One more failure in a row, with why (cut at 200 characters).
 pub fn failed(db: &Connection, device: &Device, error: &str) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE push_device SET failures=failures+1, last_error=? WHERE principal_id=? AND device_id=?",
@@ -324,7 +294,6 @@ pub fn failed(db: &Connection, device: &Device, error: &str) -> rusqlite::Result
     Ok(())
 }
 
-/// When the reader last saved their place anywhere.
 pub fn last_read_at(db: &Connection, principal: &str) -> rusqlite::Result<i64> {
     db.query_row(
         "SELECT COALESCE(MAX(saved_at), 0) FROM reading_checkpoint WHERE principal_id=?",
@@ -333,7 +302,6 @@ pub fn last_read_at(db: &Connection, principal: &str) -> rusqlite::Result<i64> {
     )
 }
 
-/// Whether `now` falls in the reader's `quiet` hours (`22-7`, or `off`) by the device's own clock.
 pub fn quiet(device: &Device, quiet: &str, now: i64) -> bool {
     if quiet == "off" {
         return false;
@@ -350,8 +318,6 @@ pub fn quiet(device: &Device, quiet: &str, now: i64) -> bool {
     }
 }
 
-/// The Inbox kinds that alert on a device of `form`, by the reader's routing: `notify.newBooks`, `notify.xray` and
-/// `notify.admin`, each `every`, `phone` or neither.
 pub fn alerting(prefs: &dyn Fn(&str) -> Option<String>, form: &str) -> Vec<&'static str> {
     let kinds: [(&str, &[&'static str]); 3] = [
         ("newBooks", &["book", "books"]),
@@ -369,9 +335,6 @@ pub fn alerting(prefs: &dyn Fn(&str) -> Option<String>, form: &str) -> Vec<&'sta
         .collect()
 }
 
-/// What to send `device` from `items` now, and how far that reaches. News it hasn't been sent, of
-/// kinds the reader routes to it, still unread; nothing in quiet hours, or while the reader reads unless they asked
-/// for alerts then. More than three at once become one count.
 pub fn due(
     device: &Device,
     items: &[Item],
@@ -418,7 +381,6 @@ pub fn due(
     Some((messages, through))
 }
 
-/// The test message `pushTest` sends.
 pub fn test_message(device: &Device, now: i64) -> Message {
     Message {
         id: format!("test-{now}"),
@@ -529,8 +491,6 @@ mod tests {
         );
     }
 
-    /// `pushMessages` in `tests/fixtures/crypto/webpush.json`: the recorded encoding of `PushMessage`, which every
-    /// message this crate encrypts must repeat byte for byte.
     #[test]
     fn messages_are_written_as_the_vectors_record_them() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/crypto/webpush.json");

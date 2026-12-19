@@ -1,5 +1,3 @@
-//! Forgetting a book, deleting a profile and restoring an archive against the real schema, every migration applied in
-//! order.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -42,7 +40,6 @@ fn store() -> (tempfile::TempDir, Store) {
     (dir, Store::open(&path).unwrap())
 }
 
-/// Rows of each reader in the tables both deletes empty.
 fn seed(db: &Connection) -> rusqlite::Result<()> {
     for (who, book) in [("ann", "lantern"), ("ann", "harbour"), ("bob", "lantern")] {
         let n = format!("{who}-{book}");

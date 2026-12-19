@@ -1,4 +1,3 @@
-// Keep the Dart tests and comparison host on exactly the same dimensions.
 class Display {
   static const phone = Display('phone', 'iPhone', 402, 874, 54, 34);
   static const small = Display('small', 'Android phone', 360, 800, 28, 22);

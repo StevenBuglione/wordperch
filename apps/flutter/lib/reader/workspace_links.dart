@@ -13,8 +13,11 @@ import 'remote_screen.dart';
 import 'accessibility.dart';
 import 'settings/reading.dart';
 import 'device_style.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../data/api.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
@@ -31,8 +34,6 @@ import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pairing.dart';
 import 'shelves.dart';
 
-/// Resolve links through the current session. Never reuse a book, draft or
-/// permission decision from another identity. Opening a link is read-only.
 class WorkspaceLinks {
   WorkspaceLinks(
     this.context,

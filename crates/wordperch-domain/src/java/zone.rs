@@ -1,24 +1,11 @@
-//! `ZoneId.of` as JDK 17 reads a name, with regions from the system's time-zone database (#270, M10
-//! slice S5i, decision D6): `jiff` reads `TZDIR`, which the shipping package sets to Nix's `tzdata`, else
-//! `/usr/share/zoneinfo`.
-//!
-//! The JDK compiles its own copy of the IANA database. Its names are the system's, except that it leaves out `EST`,
-//! `HST`, `MST`, `ROC` and `Factory` and adds the `SystemV` zones (JDK 17, tzdb 2026b), which [`zone_of`] follows.
-//! It has `EST5EDT`, `CST6CDT`, `MST7MDT` and `PST8PDT` as links to `America/New_York` and its neighbours, as tzdb
-//! 2024b made them, where Nix's tzdb 2026e defines them with the US rules alone, which differ only before 1967. A
-//! zone whose rules changed in a later tzdb release answers by the system's newer rules, as the JDK's would once
-//! updated. `tests/fixtures/time/zones.json` holds what the JDK answers.
-
 use jiff::Timestamp;
 use jiff::tz::{AmbiguousOffset, TimeZone};
 
 use super::{civil, day_of, day_of_week, epoch_day, local_date, offset_id};
 use crate::utf16;
 
-/// Names the JDK's database doesn't hold, though the system's does.
 const NOT_IN_JDK: [&str; 7] = ["EST", "HST", "MST", "ROC", "Factory", "posixrules", "localtime"];
 
-/// Names the JDK's database links to a region, which the system's may define otherwise.
 const JDK_LINKS: [(&str, &str); 4] = [
     ("EST5EDT", "America/New_York"),
     ("CST6CDT", "America/Chicago"),
@@ -26,7 +13,6 @@ const JDK_LINKS: [(&str, &str); 4] = [
     ("PST8PDT", "America/Los_Angeles"),
 ];
 
-/// A time zone as `ZoneId.of` reads a name: its ID and its rules.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Zone {
     id: String,
@@ -35,26 +21,18 @@ pub struct Zone {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Rules {
-    /// A fixed offset from UTC in seconds: `Z`, `+01:00`, `UTC`, `GMT-05:30`, or a `SystemV` zone without
-    /// daylight time.
     Fixed(i32),
-    /// A region of the system's database.
     Region(TimeZone),
-    /// A `SystemV` zone with daylight time, at this standard offset in seconds.
     SystemV(i32),
 }
 
-/// Why `ZoneId.of` refuses a name, with the exception's message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
-    /// `DateTimeException`: not an offset or a region's name at all.
     Invalid(String),
-    /// `ZoneRulesException`: a well-formed region the database doesn't know.
     Unknown(String),
 }
 
 impl Refusal {
-    /// The exception's message, which the API answers an unreadable stored zone with.
     pub fn message(&self) -> &str {
         match self {
             Self::Invalid(message) | Self::Unknown(message) => message,
@@ -62,8 +40,6 @@ impl Refusal {
     }
 }
 
-/// The zone a reader's statistics follow: blank, longer than 64 characters or
-/// not a zone at all is UTC (`Z`).
 pub fn zone(name: Option<&str>) -> Zone {
     let Some(name) = name else { return Zone::utc() };
     if name.chars().all(utf16::is_whitespace) || utf16::utf16_len(name) > 64 {
@@ -72,7 +48,6 @@ pub fn zone(name: Option<&str>) -> Zone {
     zone_of(name).unwrap_or_else(|_| Zone::utc())
 }
 
-/// `ZoneId.of(name)`.
 pub fn zone_of(name: &str) -> Result<Zone, Refusal> {
     if utf16::utf16_len(name) <= 1 || name.starts_with('+') || name.starts_with('-') {
         return offset(name).map(Zone::offset).map_err(Refusal::Invalid);
@@ -86,7 +61,6 @@ pub fn zone_of(name: &str) -> Result<Zone, Refusal> {
     region(name)
 }
 
-/// `ZoneId.ofWithPrefix`.
 fn prefixed(name: &str, length: usize) -> Result<Zone, Refusal> {
     let (prefix, rest) = name.split_at(length);
     if rest.is_empty() {
@@ -102,7 +76,6 @@ fn prefixed(name: &str, length: usize) -> Result<Zone, Refusal> {
     })
 }
 
-/// `ZoneRegion.ofId`: a well-formed name (`checkName`) the database knows, by exactly that name.
 fn region(name: &str) -> Result<Zone, Refusal> {
     let well_formed = name.char_indices().all(|(at, c)| {
         c.is_ascii_alphabetic() || (at > 0 && (c.is_ascii_digit() || matches!(c, '/' | '~' | '.' | '_' | '+' | '-')))
@@ -126,14 +99,11 @@ fn region(name: &str) -> Result<Zone, Refusal> {
     Ok(Zone { id: name.into(), rules })
 }
 
-/// `ZoneOffset.of(id)`: `Z`, `+h`, `+hh`, `+hhmm`, `+hh:mm`, `+hhmmss` or `+hh:mm:ss`, at most 18 hours. The total in
-/// seconds, or the message of the `DateTimeException` Java throws.
 pub fn offset(id: &str) -> Result<i32, String> {
     if id == "Z" {
         return Ok(0);
     }
     let mut units: Vec<u16> = id.encode_utf16().collect();
-    // `+h` is read as `+0h`.
     if units.len() == 2 {
         units.insert(1, u16::from(b'0'));
     }
@@ -185,8 +155,6 @@ pub fn offset(id: &str) -> Result<i32, String> {
     Ok(hours * 3600 + minutes * 60 + seconds)
 }
 
-/// The JDK's `SystemV` zones (its `systemv` source file): `SystemV/EST5` is a fixed -05:00, `SystemV/EST5EDT` adds
-/// daylight time on [`daylight`]'s dates.
 fn system_v(name: &str) -> Option<Rules> {
     let zones = [
         ("AST4", -4),
@@ -209,9 +177,6 @@ fn system_v(name: &str) -> Option<Rules> {
     })
 }
 
-/// The `SystemV` rule's daylight time in `year`, as local standard seconds from 02:00 on its first day to 02:00
-/// daylight time on its last: from 1900, the last Sundays of April and October, but 6 January to the last Sunday of
-/// November in 1974 and 23 February to the last Sunday of October in 1975.
 fn daylight(year: i64) -> Option<(i64, i64)> {
     let last_sunday = |month: u32, length: u32| {
         let day = epoch_day(year, month, length);
@@ -226,20 +191,16 @@ fn daylight(year: i64) -> Option<(i64, i64)> {
     Some((start * 86_400 + 7_200, end * 86_400 + 3_600))
 }
 
-/// A `Timestamp` for epoch seconds, held to the years `jiff` reaches (-9999 to 9999).
 fn timestamp(seconds: i64) -> Timestamp {
     let held = seconds.clamp(Timestamp::MIN.as_second(), Timestamp::MAX.as_second());
     Timestamp::from_second(held).unwrap_or(Timestamp::UNIX_EPOCH)
 }
 
-/// The server's own UTC offset at `seconds`, in seconds, as `ZoneId.systemDefault()` gives it: the zone `TZ` names,
-/// else `/etc/localtime`'s, else UTC.
 pub fn system_offset(seconds: i64) -> i32 {
     TimeZone::system().to_offset(timestamp(seconds)).seconds()
 }
 
 impl Zone {
-    /// `ZoneOffset.UTC`.
     pub fn utc() -> Self {
         Self::fixed("Z".into(), 0)
     }
@@ -251,17 +212,14 @@ impl Zone {
         }
     }
 
-    /// `ZoneOffset.ofTotalSeconds`.
     fn offset(seconds: i32) -> Self {
         Self::fixed(offset_id(seconds), seconds)
     }
 
-    /// `ZoneId.getId()`.
     pub fn id(&self) -> &str {
         &self.id
     }
 
-    /// `ZoneId.normalized().getId()`: the offset of a zone whose rules never change, otherwise the zone's ID.
     pub fn normalized(&self) -> String {
         match &self.rules {
             Rules::Fixed(offset) => offset_id(*offset),
@@ -277,7 +235,6 @@ impl Zone {
         }
     }
 
-    /// The offset from UTC at an instant, in seconds.
     pub fn offset_at(&self, seconds: i64) -> i32 {
         match &self.rules {
             Rules::Fixed(offset) => *offset,
@@ -291,13 +248,10 @@ impl Zone {
         }
     }
 
-    /// The epoch day of an instant in this zone (`Instant.atZone(zone).toLocalDate().toEpochDay()`).
     pub fn day_of(&self, seconds: i64) -> i64 {
         day_of(seconds, self.offset_at(seconds))
     }
 
-    /// The instant of a local date-time, given as seconds from 1970-01-01T00:00 local, with the earlier offset
-    /// where the clocks go back (`ZonedDateTime.ofLocal(…).withEarlierOffsetAtOverlap()`); `None` in a gap.
     pub fn instant_of(&self, local: i64) -> Option<i64> {
         match &self.rules {
             Rules::Fixed(offset) => Some(local - i64::from(*offset)),
@@ -316,8 +270,6 @@ impl Zone {
         }
     }
 
-    /// `ZonedDateTime.toString()` of an instant in this zone: `2026-12-18T09:00+01:00[Europe/Paris]`, seconds only
-    /// when there are some, and the zone in brackets unless it is the offset itself.
     pub fn date_time(&self, seconds: i64) -> String {
         use std::fmt::Write as _;
         let offset = self.offset_at(seconds);
@@ -380,7 +332,6 @@ mod tests {
         assert_eq!(zone(Some("Etc/Unknown")), Zone::utc());
     }
 
-    /// Messages recorded from JDK 17's `ZoneId.of`.
     #[test]
     fn refusals_carry_java_s_messages() {
         for (name, expected) in [
@@ -476,12 +427,10 @@ mod tests {
     #[test]
     fn system_v_daylight_time_has_its_gaps_and_overlaps() {
         let zone = zone_of("SystemV/EST5EDT").unwrap();
-        // 1974-01-06T02:00 local standard time, the earliest start.
         let start = epoch_day(1974, 1, 6) * 86_400 + 7_200;
         assert_eq!(zone.offset_at(start + 18_000 - 1), -18_000);
         assert_eq!(zone.offset_at(start + 18_000), -14_400);
         assert_eq!(zone.instant_of(start + 1_800), None);
-        // 2026-10-25T01:30 comes twice; the earlier is daylight time.
         let fold = epoch_day(2026, 10, 25) * 86_400 + 5_400;
         assert_eq!(zone.instant_of(fold), Some(fold + 14_400));
         assert_eq!(zone.date_time(fold + 14_400), "2026-10-25T01:30-04:00[SystemV/EST5EDT]");

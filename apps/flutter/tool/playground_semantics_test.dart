@@ -6,8 +6,6 @@ import 'package:wordperch_playground/catalog/tours.dart';
 import 'package:wordperch_playground/playground.dart';
 import 'package:wordperch_playground/presets.dart';
 
-/// Opt-in full semantic audit. Each destination starts with a fresh session.
-/// Uses the same catalog and private display redirects as the comparison host.
 void main() {
   final names = <String>{
     for (final scene in Scene.values) scene.name,

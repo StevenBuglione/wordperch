@@ -1,7 +1,10 @@
 import '../ui/browse_layout.dart';
 import 'i18n/language.dart';
+
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'artwork.dart';
@@ -31,9 +34,6 @@ class CoverGrid extends StatelessWidget {
     final spacing = d.spacing;
     final rowGap = spacing * 1.3;
     final track = d.couch ? 5.0 : 3.0;
-    // Sliver constraints change at each scroll offset. Keep the delegate
-    // for this build while the width is stable. A new book list, text scale
-    // or display rebuild creates a fresh builder and resets both values.
     double? lastWidth;
     SliverGrid? grid;
     return SliverPadding(
@@ -43,7 +43,6 @@ class CoverGrid extends StatelessWidget {
           final width = box.crossAxisExtent;
           if (width == lastWidth && grid != null) return grid!;
           lastWidth = width;
-          // An embedded pane can be narrower than the display preset.
           final columns = math.min(
             d.columns,
             math.max(

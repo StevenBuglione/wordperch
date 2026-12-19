@@ -2,12 +2,17 @@ import 'hyphenation.dart';
 import '../data/word_lookup.dart';
 import 'i18n/language.dart';
 import 'passage_tools.dart';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'chapter_surface.dart';
 import 'chapter_scroll.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import 'components.dart';
@@ -97,8 +102,6 @@ class _PageBody extends State<PageBody> {
     });
   }
 
-  // Browser text shortcuts expect a native editable field. The chapter
-  // is painted on a canvas, with a selection local to this text run.
   Future<void> copy(int from, int to, int base) async {
     final value = selection;
     if (value == null || !value.isValid || value.isCollapsed) return;
@@ -204,7 +207,6 @@ class _PageBody extends State<PageBody> {
                 _pendingBreaks = null;
                 layout = null;
               }
-              // A dictionary response must not move a live text selection.
               if (layout == null ||
                   _pendingBreaks != null && selection?.isCollapsed != false) {
                 final initial = layout == null;
@@ -228,8 +230,6 @@ class _PageBody extends State<PageBody> {
               final page = current.page(r.offset, columns: columns);
               final selectionBase = continuous ? 0 : page.start;
               final selectionEnd = continuous ? r.text.length : page.end;
-              // Selections are relative to a spread, or to the entire chapter
-              // while scrolling. Late markup must not change their anchors.
               final visible = (r.href, selectionBase, selectionEnd);
               if (selectedPage != visible) {
                 selection = null;
@@ -375,8 +375,6 @@ class _PageBody extends State<PageBody> {
                       final passage = SelectableText.rich(
                         visual.span,
                         key: ValueKey((r.href, from, to)),
-                        // Browser assistive technology should get the text,
-                        // not the framework's disabled editing field.
                         semanticsLabel: kIsWeb || visual.remapped
                             ? r.text.substring(from, to)
                             : null,

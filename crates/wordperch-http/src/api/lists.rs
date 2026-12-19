@@ -1,6 +1,3 @@
-//! The reader's Kavita reading lists and their own shelves with the libraries a smart shelf may name.
-//! Kavita keeps the lists, read with the reader's own key.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -22,17 +19,14 @@ use super::browse::{ShelfBook, shelf_book};
 use super::catalog::{Reader, Upstream, library_failed, reader, with_upstream};
 use super::support::query as param;
 
-/// A query parameter of 1 to `max` UTF-16 code units, else none.
 fn bounded(parts: &Parts, name: &str, max: usize) -> Option<String> {
     param(&parts.uri, name).filter(|v| (1..=max).contains(&utf16::utf16_len(v)))
 }
 
-/// `ReadingListItem.isBook`: the same series and, for a book in a series of several, the same chapter.
 pub(super) fn is_book(item: &ReadingListItem, series: &str, chapter: &str) -> bool {
     item.series_id.to_string() == series && (chapter == WHOLE_SERIES || item.chapter_id.to_string() == chapter)
 }
 
-/// The reader's lists, unpromoted first, then by title; at most 100.
 async fn lists(api: &Arc<Api>, reader: &Reader, upstream: &Upstream) -> Result<Vec<ReadingList>, Stop> {
     let mut lists = match upstream.kavita.reading_lists(&upstream.key).await {
         Ok(lists) => lists,
@@ -68,7 +62,6 @@ struct Summary {
     has: bool,
 }
 
-/// `GET /api/v2/me/lists` and its TV twin: with `book`, whether each list holds it.
 pub(super) async fn reading_lists(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let book = bounded(parts, "book", 64);
     let token = token(api, parts, display).await?;
@@ -76,7 +69,6 @@ pub(super) async fn reading_lists(api: &Arc<Api>, parts: &Parts, display: bool) 
     summaries(api, &reader, book).await
 }
 
-/// `upstreamOf`: the series and book of `book`'s copy in the active library, as Kavita knows it.
 pub(super) async fn upstream_of(api: &Arc<Api>, reader: &Reader, book: String) -> Result<(String, String), Stop> {
     let c = reader.connection.clone();
     let copy = api
@@ -86,7 +78,6 @@ pub(super) async fn upstream_of(api: &Arc<Api>, reader: &Reader, book: String) -
     Ok((copy.series, copy.chapter))
 }
 
-/// `readingLists(token, book)` once the reader is found: the reader's lists, each saying whether it holds `book`.
 pub(super) async fn summaries(api: &Arc<Api>, reader: &Reader, book: Option<String>) -> Result<Response, Stop> {
     let target = match book {
         None => None,
@@ -121,14 +112,12 @@ struct Detail {
     books: Vec<ShelfBook>,
 }
 
-/// `GET /api/v2/me/lists/{list}` and its TV twin: the list's books in Kavita's order, as books the reader may open.
 pub(super) async fn reading_list(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
     if !super::browse::provider_id(&id) {
         return Err(Stop::Reply(super::support::failure(&Error::Failure("list_not_found"))));
     }
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
-    // The reader's view is read first, then Kavita is reached again for the list.
     let view = with_upstream(api, &reader).await?;
     let upstream = with_upstream(api, &reader).await?;
     let list = lists_all(api, &reader, &upstream)
@@ -183,7 +172,6 @@ pub(super) async fn reading_list(api: &Arc<Api>, parts: &Parts, display: bool, i
     }))
 }
 
-/// Every list Kavita gives, in its order (the detail finds its list among all, not the first 100).
 async fn lists_all(api: &Arc<Api>, reader: &Reader, upstream: &Upstream) -> Result<Vec<ReadingList>, Stop> {
     match upstream.kavita.reading_lists(&upstream.key).await {
         Ok(lists) => Ok(lists),
@@ -201,7 +189,6 @@ struct ReaderShelves {
     libraries: Vec<serde_json::Value>,
 }
 
-/// `GET /api/v2/me/shelves` and its TV twin: the reader's shelves, then the libraries a smart shelf may name.
 pub(super) async fn my_shelves(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let book = bounded(parts, "book", 200);
     let token = token(api, parts, display).await?;

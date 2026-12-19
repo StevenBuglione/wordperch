@@ -1,10 +1,3 @@
-//! A reader's place, chapters and confirmed reading in the prepared book, and the per-book access check before each
-//! (the reading routes and their paired-TV twins): saves with their preconditions, receipts and replays, a TV's
-//! saves, recovery codes, completed chapters, the reading reach and ranges, and reading on while the library is down.
-//! Each refusal is asked in the order the server checks.
-//!
-//! A TV is paired for these scenarios and removed by the last that uses it.
-
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
@@ -47,7 +40,6 @@ fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
         .context("no TV paired for the reading scenarios")
 }
 
-/// The reader's place now: its revision, or 0 when they have none.
 fn revision(cx: &Context<'_>, path: &str) -> anyhow::Result<i64> {
     let reply = cx.client.get(cx.reader(), path)?;
     Ok(match reply.status {
@@ -59,7 +51,6 @@ fn revision(cx: &Context<'_>, path: &str) -> anyhow::Result<i64> {
     })
 }
 
-/// A save's preconditions for a place now at `revision`.
 fn expect_revision(revision: i64) -> (&'static str, String) {
     if revision == 0 {
         ("If-None-Match", "*".to_owned())
@@ -111,12 +102,10 @@ fn places(cx: &Context<'_>) -> anyhow::Result<()> {
         "the device's name: {}",
         saved.json()?
     );
-    // The same operation again is answered as it was; with another place it is refused.
     let again = put(cx, cx.reader(), &path, &body, &ok)?.expect(200)?;
     ensure!(again.json()?["revision"] == next, "a replay saved again");
     let moved = json!({"href": href, "offset": 4});
     refused(&put(cx, cx.reader(), &path, &moved, &ok)?, 409, "operation_reused")?;
-    // Another device's save, made from the revision this one saw before.
     let stale = [ok[0], ("Idempotency-Key", "conformance-place-0002"), ok[2]];
     let behind = put(cx, cx.reader(), &path, &moved, &stale)?;
     refused(&behind, 412, "checkpoint_changed")?;
@@ -134,7 +123,6 @@ fn places(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&cx.client.get(As::Nobody, &path)?, 401, "sign_in_required")
 }
 
-/// A save's refusals before the reader is read: where it comes from, its preconditions, then its body.
 fn precondition_refusals(cx: &Context<'_>, path: &str, body: &Value, ok: &[(&str, &str); 3]) -> anyhow::Result<()> {
     let mut away = ok.to_vec();
     away.push(NO_ORIGIN);
@@ -220,7 +208,6 @@ fn tv_places(cx: &Context<'_>) -> anyhow::Result<()> {
         "the TV's save: {place}"
     );
     ensure!(place["savedBy"] == "Study TV", "the TV's name: {place}");
-    // An older TV sends no revision: its place is saved whatever another device saved.
     let blind = json!({"href": href, "offset": 0});
     put(cx, As::Cookie(&tv), &path, &blind, &[])?.expect(200)?;
     cx.client.get(As::Cookie(&tv), &path)?.expect(200)?;
@@ -254,7 +241,6 @@ fn chapters(cx: &Context<'_>) -> anyhow::Result<()> {
             .client
             .post(who, &complete, &json!({"href": "nowhere.xhtml", "mode": "focus"}))?;
         ensure!(unknown.status >= 400, "an unknown chapter completed");
-        // A TV always completes as `tv`, whatever mode it sends.
         cx.client
             .post(who, &complete, &json!({"href": href, "mode": "skimmed"}))?;
         refused(
@@ -275,7 +261,6 @@ fn chapters(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The reader's confirmed ranges in a section, and the `href` it names.
 fn ranges(cx: &Context<'_>, edition: &str, href: &str) -> anyhow::Result<()> {
     let path = format!("/api/v2/editions/{edition}/read-ranges");
     let found = cx
@@ -333,7 +318,6 @@ fn recovery(cx: &Context<'_>) -> anyhow::Result<()> {
         .send(Method::POST, cx.reader(), &export, None, &[])?
         .expect(200)?;
     let code = text(first.json()?, "code")?;
-    // A second code replaces the first, which no longer names anything.
     next_second();
     cx.client
         .send(Method::POST, cx.reader(), &export, None, &[])?
@@ -353,7 +337,6 @@ fn recovery(cx: &Context<'_>) -> anyhow::Result<()> {
             422,
             "invalid_checkpoint_recovery",
         )?;
-        // The same library: there is nothing to carry the place to.
         refused(
             &cx.client.post(cx.reader(), &path, &json!({"code": code}))?,
             404,
@@ -368,7 +351,6 @@ fn recovery(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The Kavita stand-in answers 503 to every call until this is dropped.
 struct Down<'a>(&'a str);
 
 impl<'a> Down<'a> {
@@ -400,7 +382,6 @@ fn switch(kavita: &str, down: bool) -> anyhow::Result<()> {
 fn library_down(cx: &Context<'_>) -> anyhow::Result<()> {
     let (edition, href) = cx.chapter()?;
     let down = Down::start(&cx.descriptor.kavita)?;
-    // The reader confirmed the book within the last 30 days, so it reads from what the server keeps.
     let place = cx
         .client
         .get(cx.reader(), &format!("/api/v2/editions/{edition}/progress"))?

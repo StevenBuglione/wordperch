@@ -1,11 +1,5 @@
-//! The fixed-layout tables `FontBox` reads when it opens a font (`HeaderTable`, `HorizontalHeaderTable`,
-//! `MaximumProfileTable`, `HorizontalMetricsTable`, `IndexToLocationTable`, `PostScriptTable`,
-//! `OS2WindowsMetricsTable`, `KerningTable`, `VerticalHeaderTable`, `VerticalMetricsTable`, `VerticalOriginTable`).
-//! Only what decides whether `FontBox` throws, and what a later table needs, is kept.
-
 use super::stream::{Fail, Read, Stream};
 
-/// `head`: the loca format is all a later table needs.
 pub(crate) fn head(s: &mut Stream<'_>) -> Read<i16> {
     s.fixed()?;
     s.fixed()?;
@@ -26,8 +20,6 @@ pub(crate) fn head(s: &mut Stream<'_>) -> Read<i16> {
     Ok(index_to_loc_format)
 }
 
-/// `hhea` and `vhea` share their layout: a version, three signed values, an unsigned one, eleven more signed
-/// ones, then the number of metrics.
 pub(crate) fn metrics_header(s: &mut Stream<'_>) -> Read<u32> {
     s.fixed()?;
     for _ in 0..3 {
@@ -40,7 +32,6 @@ pub(crate) fn metrics_header(s: &mut Stream<'_>) -> Read<u32> {
     s.u16()
 }
 
-/// `maxp`: the number of glyphs (and, from version 1.0, limits nothing here reads).
 pub(crate) fn maxp(s: &mut Stream<'_>) -> Read<u32> {
     let version = s.fixed()?;
     let glyphs = s.u16()?;
@@ -52,8 +43,6 @@ pub(crate) fn maxp(s: &mut Stream<'_>) -> Read<u32> {
     Ok(glyphs)
 }
 
-/// `hmtx` and `vmtx`: the long metrics, then side bearings while the table has room. `hmtx` reads its side
-/// bearings only when the long metrics left room; `vmtx` checks the same before the loop too.
 pub(crate) fn metrics(s: &mut Stream<'_>, long: Option<u32>, glyphs: u32, length: u64) -> Read<()> {
     let long = long.ok_or(Fail)?;
     let mut read = 0u64;
@@ -78,7 +67,6 @@ pub(crate) fn metrics(s: &mut Stream<'_>, long: Option<u32>, glyphs: u32, length
     Ok(())
 }
 
-/// `loca`: the glyph offsets, which need `head`'s format.
 pub(crate) fn loca(s: &mut Stream<'_>, format: Option<i16>, glyphs: u32) -> Read<Vec<u64>> {
     let format = format.ok_or(Fail)?;
     let mut offsets = Vec::with_capacity(glyphs as usize + 1);
@@ -95,7 +83,6 @@ pub(crate) fn loca(s: &mut Stream<'_>, format: Option<i16>, glyphs: u32) -> Read
     Ok(offsets)
 }
 
-/// `post`: the header, then the glyph names its format has.
 pub(crate) fn post(s: &mut Stream<'_>, glyphs: u32) -> Read<()> {
     let format = s.fixed()?;
     s.fixed()?;
@@ -119,7 +106,6 @@ pub(crate) fn post(s: &mut Stream<'_>, glyphs: u32) -> Read<()> {
         if max >= 258 {
             for _ in 0..=max - 258 {
                 let length = s.u8()?;
-                // A name cut short ends the names quietly (`.notdef` for the rest).
                 if s.bytes(i64::from(length)).is_err() {
                     break;
                 }
@@ -133,7 +119,6 @@ pub(crate) fn post(s: &mut Stream<'_>, glyphs: u32) -> Read<()> {
     Ok(())
 }
 
-/// `OS/2`: the end of the file may cut it after its first fields; earlier it throws.
 pub(crate) fn os2(s: &mut Stream<'_>) -> Read<()> {
     let version = s.u16()?;
     s.s16()?;
@@ -150,7 +135,6 @@ pub(crate) fn os2(s: &mut Stream<'_>) -> Read<()> {
     for _ in 0..3 {
         s.u16()?;
     }
-    // Each of these groups is read in a `try` that only catches the end of the file.
     let typo = (0..5).try_for_each(|_| s.u16().map(drop));
     if typo.is_err() {
         return Ok(());
@@ -164,8 +148,6 @@ pub(crate) fn os2(s: &mut Stream<'_>) -> Read<()> {
     Ok(())
 }
 
-/// `kern`: only version 0 has subtables `FontBox` reads (its version 1 test can never match), and each subtable
-/// is read from where the last one stopped.
 pub(crate) fn kern(s: &mut Stream<'_>) -> Read<()> {
     let mut version = s.u16()?;
     if version != 0 {
@@ -195,7 +177,6 @@ pub(crate) fn kern(s: &mut Stream<'_>) -> Read<()> {
     Ok(())
 }
 
-/// `VORG`.
 pub(crate) fn vorg(s: &mut Stream<'_>) -> Read<()> {
     s.fixed()?;
     s.s16()?;

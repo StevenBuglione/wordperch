@@ -1,12 +1,3 @@
-//! `wordperch relay`: the iPhone and iPad relay.
-//!
-//! An owner with an Apple developer account runs it beside WordPerch. WordPerch posts `{"token","collapse"}` to
-//! `/v1/wake` with the shared secret, and the relay sends a silent APNs wake-up ([`wordperch_notify::apns`]). It reads
-//! only its own `WORDPERCH_RELAY_*` settings and opens no database.
-//!
-//! The service is served by hyper directly, so its replies are fixed byte for byte: title-case headers, no `Date`,
-//! `Content-Length: 0` on an empty reply (none on `HEAD`), and `Connection: close` when the request asked for it.
-
 use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -18,14 +9,11 @@ use hyper::{Method, Request, Response, StatusCode};
 use wordperch_domain::utf16;
 use wordperch_notify::apns::{self, Apns, Outcome};
 
-/// What the relay serves with.
 struct Relay {
     apns: Apns,
     secret: String,
 }
 
-/// `wordperch relay`: serves until the process is stopped. A relay that can't start fails with its message on
-/// standard error and exit status 1.
 #[expect(clippy::print_stderr, reason = "the command's error goes to standard error")]
 pub(crate) fn command() -> ! {
     let served = tokio::runtime::Builder::new_multi_thread()
@@ -51,8 +39,6 @@ async fn run(var: &(dyn Fn(&str) -> Option<String> + Sync)) -> Result<(), String
     Ok(())
 }
 
-/// The settings in the order `runRelay` reads them, with its messages: the key file and the key, its ID, the team,
-/// the topic and service, the secret, then the address.
 fn settings(var: &(dyn Fn(&str) -> Option<String> + Sync)) -> Result<(Relay, String, u16), String> {
     let need = |name: &str| {
         var(name)
@@ -76,8 +62,6 @@ fn settings(var: &(dyn Fn(&str) -> Option<String> + Sync)) -> Result<(Relay, Str
     Ok((Relay { apns, secret }, host, port))
 }
 
-/// Apple's service, or its sandbox for development builds. `WORDPERCH_RELAY_APNS_BASE` is for tests only: a
-/// stand-in on this machine, over plain HTTP/2.
 fn service(var: &(dyn Fn(&str) -> Option<String> + Sync)) -> Result<String, String> {
     if let Some(base) = var("WORDPERCH_RELAY_APNS_BASE").filter(|v| !v.is_empty()) {
         let rest = base.strip_prefix("http://").unwrap_or_default();
@@ -91,7 +75,6 @@ fn service(var: &(dyn Fn(&str) -> Option<String> + Sync)) -> Result<String, Stri
     Ok(if sandbox { apns::SANDBOX } else { apns::PRODUCTION }.to_owned())
 }
 
-/// `Integer.parseInt` of ASCII text: an optional sign, then decimal digits, within 32 bits.
 fn java_int(text: &str) -> Option<i32> {
     let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -100,8 +83,6 @@ fn java_int(text: &str) -> Option<i32> {
     text.strip_prefix('+').unwrap_or(text).parse().ok()
 }
 
-/// The first address of `host`, IPv4 first as Java prefers. Netty's message for a name that doesn't resolve is
-/// `null`.
 async fn resolve(host: &str, port: u16) -> Result<SocketAddr, String> {
     let host = if host.is_empty() { "127.0.0.1" } else { host };
     let found: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
@@ -120,7 +101,6 @@ fn bind_error(error: &std::io::Error) -> String {
     apns::system_text(error)
 }
 
-/// Serves HTTP/1.1 connections, each on a task of its own, until the process ends.
 async fn serve(listener: tokio::net::TcpListener, relay: Arc<Relay>) {
     loop {
         let Ok((stream, _)) = listener.accept().await else {
@@ -138,8 +118,6 @@ async fn serve(listener: tokio::net::TcpListener, relay: Arc<Relay>) {
     }
 }
 
-/// A reply in the relay's fixed layout: `Content-Length` (left out on `HEAD`), `Content-Type` for a body, then
-/// `Connection: close` when the request asked for it.
 async fn answer(relay: Arc<Relay>, request: Request<Incoming>) -> Result<Response<Written>, Infallible> {
     let head = request.method() == Method::HEAD;
     let close = request
@@ -172,8 +150,6 @@ async fn answer(relay: Arc<Relay>, request: Request<Incoming>) -> Result<Respons
     Ok(response)
 }
 
-/// A reply's body whose length hyper takes from the `Content-Length` header written before it. A body of known
-/// length would have hyper write that header itself, after the others, where the relay writes it first.
 #[derive(Debug)]
 struct Written(Option<Bytes>);
 
@@ -189,9 +165,6 @@ impl hyper::body::Body for Written {
     }
 }
 
-/// `Some(true)` for `POST /v1/wake`, `Some(false)` for another method there (405), `None` elsewhere (404). Paths
-/// match segment by segment: empty segments are skipped, but a trailing slash is a path of its own, and each segment is
-/// percent-decoded (`w%61ke` is `wake`, `wake%2F` isn't).
 fn route(method: &Method, path: &str) -> Option<bool> {
     if path.len() > 1 && path.ends_with('/') {
         return None;
@@ -201,7 +174,6 @@ fn route(method: &Method, path: &str) -> Option<bool> {
     (segments == wake).then(|| method == Method::POST)
 }
 
-/// A percent-decoded path segment, `None` where an escape isn't two hex digits.
 fn decode(segment: &str) -> Option<Vec<u8>> {
     let bytes = segment.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -219,9 +191,7 @@ fn decode(segment: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The wake route: the secret, the body, the token and the collapse ID, then APNs.
 async fn wake(relay: &Relay, request: Request<Incoming>) -> (StatusCode, Option<String>) {
-    // The header's octets are read as ISO-8859-1, and the UTF-8 of what follows `Bearer ` is compared.
     let given: String = request
         .headers()
         .get(hyper::header::AUTHORIZATION)
@@ -260,8 +230,6 @@ async fn wake(relay: &Relay, request: Request<Incoming>) -> (StatusCode, Option<
     }
 }
 
-/// A member's primitive content: a string's text, a literal as written (`null` included), or, for an object or
-/// array, what it is, which the reply's error names.
 fn primitive(raw: Option<&str>) -> Result<Option<String>, &'static str> {
     let Some(raw) = raw.map(str::trim) else {
         return Ok(None);
@@ -274,7 +242,6 @@ fn primitive(raw: Option<&str>) -> Result<Option<String>, &'static str> {
     }
 }
 
-/// The 500's body when a member isn't a primitive, as plain text: what was found instead (`object` or `array`).
 fn not_primitive(kind: &str) -> String {
     format!("Expected a JSON primitive, found an {kind}")
 }

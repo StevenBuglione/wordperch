@@ -1,5 +1,3 @@
-//! Wire types first used by the `plugin_views` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -19,8 +17,9 @@ pub struct PluginViewOut {
     pub plugin: String,
     pub plugin_name: String,
     pub view: String,
-    /// A view from the closed component catalog (F-16, #107); clients draw it with components they already have
-    /// and skip a part they don't know. Its JSON Schema is tools/plugin-kit/view.schema.json.
+    #[wire(
+        description = "A view from the closed component catalog (F-16, #107); clients draw it with components they already have and skip a part they don't know. Its JSON Schema is tools/plugin-kit/view.schema.json."
+    )]
     pub node: PluginViewOutNode,
 }
 
@@ -43,11 +42,11 @@ pub struct ViewActionInput {
     pub slot: ViewActionInputSlot,
     #[wire(pattern = "^[a-z0-9-]{1,40}$")]
     pub action: String,
-    /// A switch's new state.
+    #[wire(description = "A switch's new state.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub on: Option<bool>,
-    /// A choice's picked value.
+    #[wire(description = "A choice's picked value.")]
     #[serde(default)]
     #[wire(optional, nullable, max_length = 200)]
     pub value: Option<String>,

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../data/access.dart';
 import 'components.dart';
 import 'owner_page.dart' deferred as admin;
 
-/// Administration is outside the sign-in and reading path. Authorisation
-/// remains the responsibility of the session and the real owner page.
 class OwnerPage extends StatefulWidget {
   const OwnerPage(this.access, {super.key, this.reader = false, this.initial});
   final Access access;

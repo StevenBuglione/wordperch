@@ -1,14 +1,9 @@
-//! A seeded xorwow generator (Marsaglia's, seeded from one 32-bit value) and what the quizzes draw with it, so
-//! the same seed always makes the same quiz: a Fisher-Yates shuffle, a random pick, a coin, and `String.hashCode()`
-//! for the seeds.
-
 #![allow(
     clippy::cast_sign_loss,
     clippy::cast_possible_wrap,
     reason = "an unsigned right shift of a 32-bit value is a shift of its bits as unsigned"
 )]
 
-/// The xorwow generator seeded from one 32-bit value.
 #[derive(Debug, Clone)]
 pub(crate) struct Random {
     x: i32,
@@ -55,7 +50,6 @@ impl Random {
         if bits == 0 { 0 } else { (n as u32 >> (32 - bits)) as i32 }
     }
 
-    /// `nextInt(until)`, `until` above zero.
     pub(crate) fn below(&mut self, until: usize) -> usize {
         let n = i32::try_from(until).unwrap_or(i32::MAX);
         let value = if n.isolate_lowest_one() == n {
@@ -76,7 +70,6 @@ impl Random {
         self.next_bits(1) != 0
     }
 
-    /// `MutableList.shuffle(random)`.
     pub(crate) fn shuffle<T>(&mut self, items: &mut [T]) {
         for i in (1..items.len()).rev() {
             let j = self.below(i + 1);
@@ -84,21 +77,18 @@ impl Random {
         }
     }
 
-    /// `shuffled(random)`.
     pub(crate) fn shuffled<T: Clone>(&mut self, items: &[T]) -> Vec<T> {
         let mut out = items.to_vec();
         self.shuffle(&mut out);
         out
     }
 
-    /// `random(random)` of a list that is not empty.
     pub(crate) fn pick<T: Clone>(&mut self, items: &[T]) -> T {
         let i = self.below(items.len());
         items[i].clone()
     }
 }
 
-/// `String.hashCode()` over UTF-16 units.
 pub(crate) fn hash_code(text: &[u16]) -> i32 {
     text.iter()
         .fold(0i32, |h, &c| h.wrapping_mul(31).wrapping_add(i32::from(c)))

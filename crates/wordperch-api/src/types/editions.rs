@@ -1,5 +1,3 @@
-//! Wire types first used by the `editions` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -40,7 +38,7 @@ pub enum ChapterCompleteInputMode {
     Focus,
     #[serde(rename = "listen")]
     Listen,
-    /// Read on a paired display.
+    #[wire(description = "Read on a paired display.")]
     #[serde(rename = "tv")]
     Tv,
 }
@@ -58,7 +56,7 @@ pub struct Checkpoint {
     pub href: String,
     #[wire(minimum = 0)]
     pub offset: i64,
-    /// 0 when a device opens at Kavita's place and the reader has saved none here yet.
+    #[wire(description = "0 when a device opens at Kavita's place and the reader has saved none here yet.")]
     #[wire(minimum = 0)]
     pub revision: i64,
     #[serde(default)]
@@ -105,7 +103,7 @@ pub struct CheckpointRequest {
 #[serde(rename_all = "camelCase")]
 pub struct CompletedChapter {
     pub href: String,
-    /// Unix seconds; 0 for a chapter read through before completions were kept
+    #[wire(description = "Unix seconds; 0 for a chapter read through before completions were kept")]
     pub at: i64,
     pub mode: CompletedChapterMode,
 }
@@ -221,19 +219,21 @@ pub struct EnrichmentProjection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportLink {
-    /// Relative to the server; works once, for five minutes, without a session.
+    #[wire(description = "Relative to the server; works once, for five minutes, without a session.")]
     pub path: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct PdfLayout {
-    /// False for a scan: each page is a chapter with no text.
+    #[wire(description = "False for a scan: each page is a chapter with no text.")]
     pub text: bool,
-    /// The pixel widths a page can be drawn at.
+    #[wire(description = "The pixel widths a page can be drawn at.")]
     pub widths: Vec<i64>,
     pub pages: Vec<PdfPage>,
-    /// A comic or manga (#125): each page is a picture and a chapter with no text, `comic-page-0001` and on.
+    #[wire(
+        description = "A comic or manga (#125): each page is a picture and a chapter with no text, `comic-page-0001` and on."
+    )]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub comic: Option<bool>,
@@ -243,11 +243,11 @@ pub struct PdfLayout {
         schema = r#"{"type": ["string", "null"], "enum": ["ltr", "rtl", null], "description": "Which way a comic's pages are read: right to left when its ComicInfo.xml says Manga=YesAndRightToLeft."}"#
     )]
     pub direction: Option<serde_json::Value>,
-    /// The series a comic's ComicInfo.xml names.
+    #[wire(description = "The series a comic's ComicInfo.xml names.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub series: Option<String>,
-    /// The issue number a comic's ComicInfo.xml gives.
+    #[wire(description = "The issue number a comic's ComicInfo.xml gives.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub number: Option<String>,
@@ -256,34 +256,36 @@ pub struct PdfLayout {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct PdfPage {
-    /// In points, as shown (rotation applied).
+    #[wire(description = "In points, as shown (rotation applied).")]
     pub width: f64,
     pub height: f64,
-    /// The chapter this page's text is in.
+    #[wire(description = "The chapter this page's text is in.")]
     pub href: String,
-    /// Where the page's text begins in that chapter.
+    #[wire(description = "Where the page's text begins in that chapter.")]
     pub offset: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct PdfWord {
-    /// Where the word starts in the chapter's text.
+    #[wire(description = "Where the word starts in the chapter's text.")]
     pub start: i64,
     pub end: i64,
-    /// The word's box as fractions of the page, from its top left.
+    #[wire(description = "The word's box as fractions of the page, from its top left.")]
     pub x: f64,
     pub y: f64,
     pub w: f64,
     pub h: f64,
-    /// The word as the chapter's text has it: half of a word broken at a line's end is only its own half.
+    #[wire(
+        description = "The word as the chapter's text has it: half of a word broken at a line's end is only its own half."
+    )]
     pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct PdfWords {
-    /// The chapter the page's words are in.
+    #[wire(description = "The chapter the page's words are in.")]
     pub href: String,
     pub words: Vec<PdfWord>,
 }
@@ -378,7 +380,7 @@ pub struct ReadingMark {
 pub enum ReadingMarkKind {
     #[serde(rename = "heading")]
     Heading,
-    /// An epigraph that opens a chapter, as an EPUB marks it or an FB2 gives it.
+    #[wire(description = "An epigraph that opens a chapter, as an EPUB marks it or an FB2 gives it.")]
     #[serde(rename = "epigraph")]
     Epigraph,
     #[serde(rename = "em")]

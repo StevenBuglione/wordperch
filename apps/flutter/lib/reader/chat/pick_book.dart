@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../data/catalog.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
@@ -8,7 +10,6 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../search/result_tiles.dart';
 
-/// A private, read-only scope picker. No note, thread or passage is created.
 class ChatBookPicker extends StatefulWidget {
   const ChatBookPicker(this.session, {super.key});
   final LibrarySession session;

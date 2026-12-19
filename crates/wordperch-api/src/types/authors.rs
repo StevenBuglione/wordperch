@@ -1,5 +1,3 @@
-//! Wire types first used by the `authors` routes.
-
 #![allow(
     unused_imports,
     clippy::wildcard_imports,
@@ -24,7 +22,7 @@ pub struct Author {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub series: Option<i64>,
-    /// The ID of one of their books, for a cover.
+    #[wire(description = "The ID of one of their books, for a cover.")]
     #[serde(default)]
     #[wire(optional, nullable)]
     pub cover: Option<String>,

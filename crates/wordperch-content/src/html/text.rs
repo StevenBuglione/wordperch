@@ -1,9 +1,5 @@
-//! jsoup's `Element.text()` and the tag options it reads (`TagSet.initHtmlDefault`), in UTF-16 units as jsoup
-//! holds text.
-
 use super::{Dom, Kind, Namespace, NodeId};
 
-/// jsoup's block tags in the HTML namespace (`Tag.Block`), with `#root` for the document.
 const HTML_BLOCK: &[&str] = &[
     "html",
     "head",
@@ -70,12 +66,10 @@ const HTML_BLOCK: &[&str] = &[
     "listing",
     "#root",
 ];
-/// `Tag.TextBoundary`: controls, widgets and embedded objects.
 const HTML_TEXT_BOUNDARY: &[&str] = &[
     "button", "input", "select", "textarea", "option", "output", "progress", "meter", "img", "picture", "audio",
     "video", "canvas", "object", "embed", "iframe",
 ];
-/// `Tag.PreserveWhitespace`.
 const HTML_PRESERVE_WHITESPACE: &[&str] = &["pre", "listing", "plaintext", "title", "textarea", "script"];
 
 fn tag(dom: &Dom, id: NodeId) -> Option<(Namespace, &str)> {
@@ -86,7 +80,6 @@ fn tag(dom: &Dom, id: NodeId) -> Option<(Namespace, &str)> {
     }
 }
 
-/// `Element.isBlock()`.
 pub fn is_block(dom: &Dom, id: NodeId) -> bool {
     match tag(dom, id) {
         Some((Namespace::Html, name)) => HTML_BLOCK.contains(&name),
@@ -100,7 +93,6 @@ fn is_text_boundary(dom: &Dom, id: NodeId) -> bool {
     matches!(tag(dom, id), Some((Namespace::Html, name)) if HTML_TEXT_BOUNDARY.contains(&name))
 }
 
-/// `Element.preserveWhitespace(node)`: the element or one of its five nearest ancestors keeps whitespace.
 fn preserves_whitespace(dom: &Dom, parent: Option<NodeId>) -> bool {
     let mut at = parent;
     for _ in 0..6 {
@@ -118,22 +110,18 @@ fn preserves_whitespace(dom: &Dom, parent: Option<NodeId>) -> bool {
     false
 }
 
-/// `StringUtil.isWhitespace`.
 fn is_jsoup_whitespace(unit: u16) -> bool {
     matches!(unit, 0x20 | 0x09 | 0x0A | 0x0C | 0x0D)
 }
 
-/// `StringUtil.isActuallyWhitespace`: the same and a no-break space.
 fn is_actually_whitespace(unit: u16) -> bool {
     is_jsoup_whitespace(unit) || unit == 0xA0
 }
 
-/// `TextNode.isBlank()`.
 fn is_blank(units: &[u16]) -> bool {
     units.iter().all(|&u| is_jsoup_whitespace(u))
 }
 
-/// `Element.hasText()`: a text node under it that is not blank.
 pub fn has_text(dom: &Dom, id: NodeId) -> bool {
     dom.elements(id).into_iter().any(|e| {
         dom.children(e).iter().any(|&c| {
@@ -143,7 +131,6 @@ pub fn has_text(dom: &Dom, id: NodeId) -> bool {
     })
 }
 
-/// `StringUtil.appendNormalisedWhitespace`: runs of whitespace as one space, invisible characters dropped.
 fn append_normalised(accum: &mut Vec<u16>, text: &[u16], strip_leading: bool) {
     let mut last_was_white = false;
     let mut reached_non_white = false;
@@ -185,7 +172,6 @@ fn needs_trailing_separator(dom: &Dom, id: NodeId) -> bool {
             .any(|&c| dom.node(c).is_element_node() && is_block(dom, c))
 }
 
-/// Depth-first traversal as jsoup's `NodeTraversor` makes it: `head` before a node's children, `tail` after.
 pub fn traverse(dom: &Dom, root: NodeId, mut head: impl FnMut(NodeId), mut tail: impl FnMut(NodeId)) {
     let mut stack: Vec<(NodeId, bool)> = vec![(root, false)];
     while let Some((id, visited)) = stack.pop() {
@@ -199,8 +185,6 @@ pub fn traverse(dom: &Dom, root: NodeId, mut head: impl FnMut(NodeId), mut tail:
     }
 }
 
-/// `Element.text()`: the text under `id` with whitespace normalised, spaces between blocks, trimmed as
-/// `String.trim()` trims.
 pub fn element_text(dom: &Dom, id: NodeId) -> Vec<u16> {
     let accum = std::cell::RefCell::new(Vec::new());
     traverse(
@@ -240,7 +224,6 @@ pub fn element_text(dom: &Dom, id: NodeId) -> Vec<u16> {
     java_trim(&accum.into_inner()).to_vec()
 }
 
-/// `String.trim()`: every unit up to U+0020 off both ends.
 pub fn java_trim(units: &[u16]) -> &[u16] {
     let start = units.iter().position(|&u| u > 0x20).unwrap_or(units.len());
     let end = units.iter().rposition(|&u| u > 0x20).map_or(start, |e| e + 1);

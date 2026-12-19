@@ -1,15 +1,3 @@
-//! `wordperch agents check` (#208): whether this build can offer each provider in `WORDPERCH_AI_PROVIDERS` on this
-//! host, before the household update lists any. It never signs in, uses no account and changes no reader data, and it
-//! needs none of the server's own settings.
-//!
-//! For an agent program it does what the server would: it finds the rootless engine, starts the egress proxy, then
-//! builds, qualifies and verifies the program's image from the owner's installation. The image stays on the engine,
-//! so the server's own first check finds it. The ledger is temporary, and the proxies are removed at the end.
-//!
-//! The answer is one compact JSON object with its keys in this order: `ready`, an `environment` failure (no engine, no
-//! proxy, no image) that leaves every provider off, `providers` with each one's `ready` and `reason`, then what was
-//! found on the way (`engine`, `proxy`, and `<program>Version`, `<program>Sha256`, `<program>Image`).
-
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -26,30 +14,22 @@ use wordperch_domain::utf16;
 use super::accounts::OPENAI_WAITING;
 use super::router::RouterRoute;
 
-/// The providers this build can list.
 pub const SUPPORTED: [&str; 3] = ["openrouter", "claude", "codex"];
-/// The providers that run in the agent runtime.
 const AGENTS: [&str; 3] = ["claude", "codex", "openrouter"];
-/// What OpenRouter's one route needs before the server's own check of it.
 const ROUTE: [&str; 3] = [
     "WORDPERCH_OPENROUTER_MODEL",
     "WORDPERCH_OPENROUTER_ENDPOINT",
     "WORDPERCH_OPENROUTER_CEILING_USD",
 ];
-/// Why no agent program can run here (the server's own refusal names Claude; this one names the host).
 pub const NO_ENGINE: &str = "AI agents need a rootless Docker or Podman on this host, and none is ready";
 
-/// A helper image on a runtime, built when first needed: the egress proxy's or the volume helper's.
 pub type ImageMaker = Arc<dyn Fn(&AgentRuntime) -> ImageFn + Send + Sync>;
 
-/// One provider's answer: `None` when it can be offered, otherwise why not.
 type Results = Vec<(String, Option<String>)>;
 
-/// What the check reads and where it looks. [`Check::system`] is the command's; tests point it at a fake engine.
 #[derive(Clone)]
 pub struct Check {
     pub env: Env,
-    /// Where an engine may listen, in order of preference.
     pub places: Vec<EngineSocket>,
     pub plans: PlanSource,
     pub egress_image: ImageMaker,
@@ -63,8 +43,6 @@ impl std::fmt::Debug for Check {
 }
 
 impl Check {
-    /// The command's: this process's environment, the engine's standard places, the built-in plans and the helpers
-    /// that ship with the server.
     pub fn system() -> Self {
         let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
         Self {
@@ -76,8 +54,6 @@ impl Check {
         }
     }
 
-    /// The answer as one compact JSON line, with progress given to `log`. `Err` when the check itself can't run, such
-    /// as a mistyped `WORDPERCH_AGENT_OPEN_WEB`: the command then fails with that message.
     pub async fn run(&self, log: &(dyn Fn(&str) + Sync)) -> Result<String, String> {
         let mut results: Results = listed(&self.env)
             .into_iter()
@@ -119,7 +95,6 @@ impl Check {
         Ok(Value::Object(answer).to_string())
     }
 
-    /// The engine, the proxy and each agent's image, in order. Returns why the host can't run agents, or `None`.
     async fn agent_checks(
         &self,
         agents: &[String],
@@ -136,7 +111,6 @@ impl Check {
         facts.insert("engine".into(), Value::String(format!("{kind} {}", engine.version)));
         log("Starting the egress proxy");
         let open_web = recipes::open_web((self.env)("WORDPERCH_AGENT_OPEN_WEB").as_deref())?;
-        // The proxy mounts no volume, so its key never names anything that lasts.
         let runtime = AgentRuntime::new(status.clone(), &random_key()).map_err(|e| e.0)?;
         let image = (self.egress_image)(&runtime);
         let egress = Egress::supervised(
@@ -150,7 +124,6 @@ impl Check {
         checked
     }
 
-    /// The proxy for each agent, then each image with a temporary ledger, removed afterwards.
     async fn with_proxy(
         &self,
         status: &EngineStatus,
@@ -167,7 +140,6 @@ impl Check {
         }
         facts.insert("proxy".into(), Value::String("started".into()));
         let ledger = temporary_folder()?;
-        // Only smoke-test volumes are named with this key; nothing reader-owned is touched.
         let checked = match AgentRuntime::new(status.clone(), &random_key()) {
             Ok(runtime) => {
                 let hosting = Hosting {
@@ -190,7 +162,6 @@ impl Check {
     }
 }
 
-/// Builds, qualifies and verifies each agent's image, recording its version, digest and image.
 async fn images_checks(
     images: &Images,
     agents: &[String],
@@ -234,7 +205,6 @@ async fn images_checks(
     Ok(None)
 }
 
-/// `WORDPERCH_AI_PROVIDERS` as the command reads it: trimmed, lowercased, without blanks or repeats.
 fn listed(env: &Env) -> Vec<String> {
     let mut listed: Vec<String> = Vec::new();
     for name in env("WORDPERCH_AI_PROVIDERS").unwrap_or_default().split(',') {
@@ -246,7 +216,6 @@ fn listed(env: &Env) -> Vec<String> {
     listed
 }
 
-/// Why `id` can't be offered whatever the host, or `None`.
 fn reason(id: &str, env: &Env) -> Option<String> {
     let blank = |name: &str| env(name).is_none_or(|v| utf16::is_blank(&v));
     if id == "openai" {
@@ -261,19 +230,16 @@ fn reason(id: &str, env: &Env) -> Option<String> {
             if !missing.is_empty() {
                 return Some(format!("OpenRouter needs {}", missing.join(", ")));
             }
-            // The server's own check of the route, so a ceiling of 0 or a malformed model is reported here.
             if let Err(reason) = RouterRoute::from_env(&|name| env(name)) {
                 return Some(reason);
             }
             blank("WORDPERCH_OPENCODE_ARCHIVE").then(|| OPENCODE_WAITING.to_owned())
         }
-        // Codex's image comes only from the archive the owner placed (#170): without it, only Codex waits.
         "codex" => blank("WORDPERCH_CODEX_ARCHIVE").then(|| CODEX_WAITING.to_owned()),
         _ => None,
     }
 }
 
-/// The program each agent-backed provider runs: readers' OpenRouter keys run through OpenCode (#157).
 fn program(provider: &str) -> &str {
     if provider == "openrouter" { "opencode" } else { provider }
 }
@@ -284,7 +250,6 @@ fn random_key() -> [u8; 32] {
     key
 }
 
-/// A new private folder for the check's image ledger, named `wordperch-agent-check` with a random suffix.
 fn temporary_folder() -> Result<PathBuf, String> {
     use std::os::unix::fs::DirBuilderExt as _;
     let mut suffix = [0u8; 8];

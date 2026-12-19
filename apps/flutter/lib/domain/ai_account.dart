@@ -1,8 +1,6 @@
 import '../data/api.dart';
 import '../data/api/models.g.dart' as wire;
 
-/// Values for the connection sheet come from the reader's account catalog.
-/// The server decides eligibility and credential type for each account.
 class AiAccount {
   AiAccount(wire.AiConnection v)
     : id = v.provider,
@@ -87,8 +85,6 @@ Iterable<AiAccount> chatAccounts(List<AiAccount> accounts) sync* {
   }
 }
 
-/// A handoff is used once by the confirmation sheet. Its reference must
-/// never appear in browser history, route arguments, storage or diagnostics.
 class SignInLink {
   const SignInLink(this.provider, this.reference);
   final String provider, reference;

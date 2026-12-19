@@ -1,7 +1,3 @@
-//! A stand-in for OpenRouter's JSON API on this machine's loopback, in the shapes `tests/integration/router.py` serves,
-//! with the fields the checks before sending read. Every key is synthetic and built from pieces; nothing reaches the
-//! network.
-
 #![allow(dead_code, reason = "each test file uses part of it")]
 
 use std::collections::{BTreeMap, VecDeque};
@@ -13,7 +9,6 @@ use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
 pub(crate) const MODEL: &str = "synthetic/lantern-small:free";
 pub(crate) const PAID: &str = "synthetic/lantern-small";
 
-/// A key OpenRouter accepts, in its shape but synthetic.
 pub(crate) fn good() -> String {
     format!("sk-or-v1-{}", "5e".repeat(32))
 }
@@ -22,12 +17,10 @@ pub(crate) fn other() -> String {
     format!("sk-or-v1-{}", "a7".repeat(32))
 }
 
-/// A well-shaped key the stand-in refuses.
 pub(crate) fn refused() -> String {
     format!("sk-or-v1-{}", "0d".repeat(32))
 }
 
-/// One request the stand-in saw: its method, its path with the query, and its bearer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Seen {
     pub(crate) method: String,
@@ -38,9 +31,7 @@ pub(crate) struct Seen {
 #[derive(Default)]
 struct State {
     seen: Vec<Seen>,
-    /// Answers queued for a path (without the API prefix), used once each before the defaults.
     queued: BTreeMap<String, VecDeque<(u16, String)>>,
-    /// Answers that replace a path's default.
     fixed: BTreeMap<String, (u16, String)>,
 }
 
@@ -64,7 +55,6 @@ pub(crate) fn endpoints(model: &str) -> Value {
             "status": 0, "supported_parameters": ["max_tokens", "temperature", "structured_outputs"]}]}})
 }
 
-/// OpenRouter's record of a generation, as a reply reported it.
 pub(crate) fn record(id: &str, model: &str, input: i64, output: i64, cost: &str) -> Value {
     json!({"data": {"id": id, "model": model, "provider_name": "Synthetic", "native_tokens_prompt": input,
         "native_tokens_completion": output, "total_cost": cost.parse::<f64>().unwrap_or(0.0), "cancelled": false,
@@ -108,7 +98,6 @@ impl Router {
         Self { base, state }
     }
 
-    /// The next request to `path` (such as `/key`) answers this, once.
     pub(crate) fn queue(&self, path: &str, status: u16, body: &Value) {
         let mut state = self.state.lock().unwrap();
         state
@@ -118,7 +107,6 @@ impl Router {
             .push_back((status, body.to_string()));
     }
 
-    /// Every request to `path` answers this.
     pub(crate) fn fix(&self, path: &str, status: u16, body: &Value) {
         self.state
             .lock()

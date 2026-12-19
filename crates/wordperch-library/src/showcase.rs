@@ -1,12 +1,3 @@
-//! The covers on the sign-in wall: up to [`SLOTS`] covers readers have opened, kept under
-//! `{assets}/showcase/{connection}` so the wall survives a restart. A slot is `{n}.img` and `{n}.type` and nothing that
-//! names the book: `index.json` maps the first 32 hex digits of the SHA-256 of the book's ID to its slot, only so one
-//! book never takes two slots.
-//!
-//! The files are the wall. Every call reads `index.json` again, so a reader of the files and their writer list and
-//! serve the same slots. Each file goes to a `.slot-*.part` file made only for its owner, then moves into place, and
-//! the index is written last, compact, in the order its entries were added.
-
 use std::io::Write as _;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
@@ -14,25 +5,19 @@ use std::sync::Mutex;
 
 use serde_json::Value;
 
-/// How many covers the wall holds.
 pub const SLOTS: i32 = 24;
-/// The most one cover may weigh, in bytes.
 pub const MAX_BYTES: usize = 2 * 1024 * 1024;
 
-/// One change to a wall at a time in this process.
 static LOCK: Mutex<()> = Mutex::new(());
 
-/// One library's wall.
 #[derive(Debug, Clone)]
 pub struct Showcase {
     dir: PathBuf,
 }
 
-/// The index: hash and slot, in the order they were added.
 type Index = Vec<(String, i32)>;
 
 impl Showcase {
-    /// The wall of library `connection` under the assets folder (`staging/showcase/<connection>`).
     #[must_use]
     pub fn new(assets: &Path, connection: &str) -> Self {
         Self {
@@ -40,11 +25,6 @@ impl Showcase {
         }
     }
 
-    /// `remember`: keeps `book`'s cover in the first free slot, unless it isn't an image of 1 byte to 2 MiB, the book
-    /// already has a slot, or the wall is full.
-    ///
-    /// # Errors
-    /// A file couldn't be written. The caller ignores it.
     pub fn remember(&self, book: &str, content_type: &str, bytes: &[u8]) -> std::io::Result<()> {
         if bytes.is_empty() || bytes.len() > MAX_BYTES || !content_type.starts_with("image/") {
             return Ok(());
@@ -66,7 +46,6 @@ impl Showcase {
         self.write("index.json", Value::Object(map).to_string().as_bytes())
     }
 
-    /// The filled slots, in order.
     #[must_use]
     pub fn slots(&self) -> Vec<i32> {
         let _held = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -75,11 +54,6 @@ impl Showcase {
         slots
     }
 
-    /// The cover in `slot`: its type file's text and its image, or `None` when the index doesn't list the slot or
-    /// either file is missing.
-    ///
-    /// # Errors
-    /// A file the index lists couldn't be read: the message the 500 carries.
     pub fn cover(&self, slot: i32) -> Result<Option<(String, Vec<u8>)>, String> {
         let _held = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if !self.load().iter().any(|(_, s)| *s == slot) {
@@ -99,8 +73,6 @@ impl Showcase {
         Ok(Some((kind, read(&image)?)))
     }
 
-    /// The index on disk read as a map of text to 32-bit numbers, its slots out of range left out; an index that can't
-    /// be read that way (a missing file, text that isn't UTF-8) is an empty wall.
     fn load(&self) -> Index {
         let Ok(text) = std::fs::read_to_string(self.dir.join("index.json")) else {
             return Vec::new();
@@ -114,7 +86,6 @@ impl Showcase {
             .collect()
     }
 
-    /// A new owner-only `.slot-<n>.part` file beside `name`, then moved over `name`.
     fn write(&self, name: &str, bytes: &[u8]) -> std::io::Result<()> {
         let mut random = [0_u8; 8];
         getrandom::fill(&mut random).map_err(std::io::Error::other)?;
@@ -133,9 +104,6 @@ impl Showcase {
     }
 }
 
-/// A file's bytes, or the message of the exception the JDK throws: the path where it can't be opened for want of
-/// permission or because it is gone, `{path}: {reason}` where it can't be opened otherwise, the reason alone where
-/// it can't be read.
 fn read(path: &Path) -> Result<Vec<u8>, String> {
     use std::io::{ErrorKind, Read as _};
     let reason = |e: &std::io::Error| {
@@ -151,7 +119,6 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-/// The first 32 hex digits of the SHA-256 of the book's ID.
 fn hash(book: &str) -> String {
     let mut hex = wordperch_crypto::tokens::to_hex(&wordperch_crypto::tokens::verifier(book));
     hex.truncate(32);
@@ -190,7 +157,6 @@ mod tests {
         wall.remember("b", "image/gif", &vec![0; MAX_BYTES + 1]).unwrap();
         wall.remember("b", "image/gif", &png(2)).unwrap();
         let index = std::fs::read_to_string(dir.path().join("showcase/c/index.json")).unwrap();
-        // SHA-256("a") and SHA-256("b"), cut to 32 hex digits, in the order they were added.
         assert_eq!(
             index,
             r#"{"ca978112ca1bbdcafac231b39a23dc4d":0,"3e23e8160039594a33894f6564e1b134":1}"#
@@ -221,14 +187,12 @@ mod tests {
         assert_eq!(wall.slots(), vec![5]);
         assert_eq!(wall.cover(5).unwrap(), Some(("image/webp".to_owned(), png(5))));
         assert_eq!(wall.cover(3).unwrap(), None);
-        // The next cover takes the first free slot and keeps the index's order.
         wall.remember("a", "image/png", &png(1)).unwrap();
         assert_eq!(wall.slots(), vec![0, 5]);
         for broken in ["[]", r#"{"x":1.5}"#, r#"{"x":4294967296}"#, "{", "\u{feff}{}"] {
             std::fs::write(folder.join("index.json"), broken).unwrap();
             assert_eq!(wall.slots(), Vec::<i32>::new(), "{broken}");
         }
-        // A quoted number or an exponent reads as a slot.
         std::fs::write(folder.join("index.json"), r#"{"x":"5","y":1e0}"#).unwrap();
         assert_eq!(wall.slots(), vec![1, 5]);
         std::fs::write(folder.join("5.type"), b"image/\xe2\x82").unwrap();

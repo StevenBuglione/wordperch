@@ -1,9 +1,3 @@
-//! Readers' automations: adding, changing, testing and retrying them, their receipts, and the delivery round, every two
-//! seconds, to webhooks, Readwise and Markdown folders.
-//!
-//! Plugin hooks follow the plugin host (M9 slice 7c): the list offers each running plugin's hooks, and the round
-//! sends to hooks too (`wordperch_notify::hooks`).
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -29,7 +23,6 @@ use super::catalog::{scheduled, with_upstream};
 use super::support::{cookie, failure_after_private, private_json};
 
 const READER_COOKIE: &str = "wordperch-reader";
-/// The longest a delivery or test may take (`AutomationService.DELIVERY_TIMEOUT_MS`).
 const DELIVERY_TIMEOUT: Duration = Duration::from_secs(90);
 
 #[derive(Debug, Clone)]
@@ -43,7 +36,6 @@ pub(super) enum Route {
     Retry(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if local == "me/automations" {
         return match *method {
@@ -80,7 +72,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::After, result))
 }
 
-/// A failure once the reply was made private (`privateResponse`).
 fn privately(stop: Stop) -> Stop {
     match stop {
         Stop::Fail(e) => Stop::Reply(failure_after_private(&e)),
@@ -88,8 +79,6 @@ fn privately(stop: Stop) -> Stop {
     }
 }
 
-/// The route's `principal()`: a served library (`reader_unavailable`), then the reader the cookie signs in, a reader's
-/// script key in it acting as its reader.
 async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     if !api.serves_library().await {
         return Err(Stop::Fail(Error::Failure("reader_unavailable")));
@@ -100,7 +89,6 @@ async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
         .ok_or(Stop::Fail(Error::Failure("sign_in_required")))
 }
 
-/// The route's `id()`: at most 64 characters, or as missing as an automation that never existed.
 fn id(id: &str) -> Result<(), Stop> {
     if wordperch_domain::utf16::utf16_len(id) <= 64 {
         Ok(())
@@ -111,7 +99,6 @@ fn id(id: &str) -> Result<(), Stop> {
     }
 }
 
-/// The hook targets `reader` is offered.
 async fn hook_targets(api: &Arc<Api>, reader: &str) -> Result<Vec<Target>, Stop> {
     let running = api.plugin_host().await.hooks();
     let reader = reader.to_owned();
@@ -120,7 +107,6 @@ async fn hook_targets(api: &Arc<Api>, reader: &str) -> Result<Vec<Target>, Stop>
         .await?)
 }
 
-/// `AutomationService.list`: the reader's automations and what they can add, plugin hooks last.
 async fn list(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let reader = principal(api, parts).await?;
     let mut targets = store::built_in_targets(&api.config.automation, api.aead().is_some());
@@ -192,7 +178,6 @@ async fn change(api: &Arc<Api>, call: &mut Call, automation: String) -> Result<R
     Ok(ok(&changed))
 }
 
-/// Deleting answers without making the reply private, so its refusals aren't private either.
 async fn delete(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -234,7 +219,6 @@ async fn retry(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Resp
     Ok(ok(&view))
 }
 
-/// Checks the automation can reach its target, without sending the reader's data.
 async fn test(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -292,7 +276,6 @@ async fn webhook(record: &Record, event: &Event, secret: Option<String>, allow_p
         .map_err(|code| Stop::Fail(Error::Failure(code)))
 }
 
-/// `AutomationService.guarded`: a delivery or test that took too long or failed becomes the reader's outcome.
 async fn guarded(work: impl Future<Output = Result<Outcome, Stop>>) -> Outcome {
     match tokio::time::timeout(DELIVERY_TIMEOUT, work).await {
         Err(_) => Outcome::Retry("It took too long to answer.".into(), None),
@@ -305,7 +288,6 @@ async fn guarded(work: impl Future<Output = Result<Outcome, Stop>>) -> Outcome {
     }
 }
 
-/// Starts the delivery round: every two seconds while a library is served. A failed round is tried again next time.
 pub(super) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
@@ -318,7 +300,6 @@ pub(super) fn spawn(api: &Arc<Api>) {
     });
 }
 
-/// Whether the reader still has the plugin of hook automation `record` on (`HookTarget`'s first check).
 async fn hook_chosen(api: &Arc<Api>, record: &Record) -> Result<bool, Stop> {
     let record = record.clone();
     Ok(api
@@ -326,7 +307,6 @@ async fn hook_chosen(api: &Arc<Api>, record: &Record) -> Result<bool, Stop> {
         .await?)
 }
 
-/// `AutomationService.round`: the next waiting event of each automation that is due, oldest first, sent and recorded.
 async fn round(api: &Arc<Api>) -> Result<(), Stop> {
     let due = api
         .db(move |store| store.read(|db| store::due(db, now(), 20, true)))
@@ -364,7 +344,6 @@ async fn round(api: &Arc<Api>) -> Result<(), Stop> {
     Ok(())
 }
 
-/// The event as it goes out, then to its target.
 async fn deliver(api: &Arc<Api>, record: &Record, row: &EventRow, secret: Option<String>) -> Result<Outcome, Stop> {
     let event = match build(api, record, row).await? {
         Ok(event) => event,
@@ -382,7 +361,6 @@ async fn deliver(api: &Arc<Api>, record: &Record, row: &EventRow, secret: Option
     }
 }
 
-/// `MarkdownTarget.deliver`: the book's file from what is true now.
 async fn markdown(api: &Arc<Api>, record: &Record, event: Event) -> Result<Outcome, Stop> {
     let Some(folder) = targets::markdown_folder(api.config.automation.export_root.as_deref(), record) else {
         return Ok(Outcome::Failed(
@@ -399,7 +377,6 @@ async fn markdown(api: &Arc<Api>, record: &Record, event: Event) -> Result<Outco
         .map_err(|_| Stop::Fail(Error::Internal("the Markdown file could not be written")))
 }
 
-/// The notes a book's file lists and when the reader last finished it.
 fn markdown_notes(db: &Connection, record: &Record, book: &str) -> rusqlite::Result<(Vec<Note>, Option<i64>)> {
     let private = events::private_book(db, &record.principal, book)?;
     let notes = if private || !targets::lists_notes(record) {
@@ -438,8 +415,6 @@ fn number(row: &EventRow, key: &str) -> Option<i32> {
         .and_then(|t| t.parse().ok())
 }
 
-/// `AutomationService.event`: the book as the reader may see it now, and their text as it is now. `Err` is why
-/// nothing goes.
 async fn build(api: &Arc<Api>, record: &Record, row: &EventRow) -> Result<Result<Event, &'static str>, Stop> {
     if !record.events.contains(&row.kind) {
         return Ok(Err("No longer chosen."));
@@ -496,7 +471,6 @@ fn event(db: &Connection, row: &EventRow, book: Book) -> rusqlite::Result<Result
     Ok(Ok(event))
 }
 
-/// `Library.automationBook`: the book as an automation names it, or `None` when the reader can no longer see it.
 async fn automation_book(api: &Arc<Api>, principal: &str, book: &str) -> Result<Option<Book>, Stop> {
     let reader = match scheduled(api, principal).await {
         Ok(reader) => reader,

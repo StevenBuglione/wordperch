@@ -1,10 +1,3 @@
-//! Home (#99): a reader's or a TV's Home, the owner's Home controls and the hourly household edition.
-//!
-//! Once the reader's catalogue is ready, Home's rows come from it; before then, and for a search, from Kavita
-//! ([`live`]). Local models and presenting on a display are retired (D4, #271), so Home never asks a model, the owner's
-//! controls are always the server's own, and a TV's `presentation` is always null, whatever rows a database still
-//! holds. Days fall in the server's own zone (`java::system_offset`).
-
 mod admin;
 mod curated;
 mod live;
@@ -26,7 +19,6 @@ use wordperch_library_protocol::AgeLimit;
 use super::Api;
 use super::account::{Call, Private, finish};
 
-/// One Home route, by method and path.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Reader,
@@ -37,7 +29,6 @@ pub(super) enum Route {
     RemoveDate(String),
 }
 
-/// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     match (method, local) {
         (&Method::GET, "home") => Some(Route::Reader),
@@ -66,14 +57,12 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// The books a reader may see, as Home's rules read them (`homeBooks`), with their catalogue rows by ID.
 #[derive(Debug)]
 pub(super) struct BookSet {
     by_id: HashMap<String, Book>,
     books: Vec<shelves::Book>,
 }
 
-/// What a reader's curated rows were worked out from (`CuratedInputs`); sets compare without their order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Inputs {
     catalog: u64,
@@ -87,31 +76,24 @@ struct Inputs {
     missing_notes: bool,
 }
 
-/// A reader's libraries, A to Z, and their age limit.
 type SetKey = (Vec<String>, Option<(i32, bool)>);
 
 type Curated = Arc<Vec<(shelves::Row, Vec<Book>)>>;
 
-/// Home's memory (`Catalog.version` with `everyBook`, `homeBookSets` and `curatedRows`): each kept for one version of
-/// the catalogue. Rust counts the versions: every catalogue write is its own, as this server runs the syncs.
 #[derive(Debug, Default)]
 pub(super) struct State {
     version: AtomicU64,
     every: Mutex<Option<(u64, Arc<Vec<Book>>)>>,
     sets: Mutex<HashMap<SetKey, (u64, Arc<BookSet>)>>,
     curated: Mutex<HashMap<String, (Inputs, Curated)>>,
-    /// The libraries were opened again: the edition's build starts over.
     reopened: tokio::sync::Notify,
 }
 
 impl State {
-    /// The catalogue changed: what Home built from it is stale.
     pub(super) fn catalog_changed(&self) {
         self.version.fetch_add(1, Ordering::AcqRel);
     }
 
-    /// The libraries changed (every library is opened again): the catalogue is
-    /// stale, and the edition is built 30 seconds later, as a reopened library's builder does.
     pub(super) fn libraries_changed(&self) {
         self.catalog_changed();
         self.reopened.notify_one();
@@ -126,8 +108,6 @@ fn age_key(age: Option<AgeLimit>) -> Option<(i32, bool)> {
     age.map(|a| (a.rating, a.include_unrated))
 }
 
-/// Builds the household edition soon after start, then every hour (`HomeEditions.start`), and again 30 seconds
-/// after the libraries are opened again.
 pub(super) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {

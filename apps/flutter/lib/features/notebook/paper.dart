@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-/// Portable reading notebook. No editor objects, API credentials or executable
-/// widgets belong here. References always carry a readable, offline fallback.
 enum BlockKind {
   paragraph('Paragraph'),
   heading('Heading'),
@@ -77,8 +75,6 @@ class Paper {
   );
   String get plain => parts.map((p) => p.plain).join('\n');
 
-  /// Plain-text commands can change prose, never delete a citation, a table,
-  /// a nested list or a research block. Use a structured edit for that.
   Paper? editProjection(String value) {
     final next = <Piece>[];
     final pending = <Piece>[];

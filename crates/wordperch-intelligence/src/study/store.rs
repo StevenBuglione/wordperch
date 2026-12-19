@@ -1,6 +1,3 @@
-//! What study keeps, and the quiz's automation event: the quiz record per edition in `reader_study`, and a paragraph of
-//! a finished result kept as a note.
-
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::intelligence::study::{StudyHistory, StudyPage, clipped};
@@ -12,11 +9,8 @@ use super::operations::{STALE, Save};
 use crate::assistant::unreadable;
 use crate::tasks::wire::{Mode, Wire};
 
-/// `ReaderEvents.QUIZ_COMPLETED`.
 pub const QUIZ_COMPLETED: &str = "quiz.completed";
 
-/// The reader's quiz record for this edition, or a new one. A record that can't be read fails with the stored-state
-/// error.
 pub fn load(db: &Connection, reader: &str, book: &str, edition: &str) -> Result<StudyHistory> {
     let state: Option<String> = db
         .query_row(
@@ -31,7 +25,6 @@ pub fn load(db: &Connection, reader: &str, book: &str, edition: &str) -> Result<
     }
 }
 
-/// `saveStudy`.
 pub fn save(db: &Connection, reader: &str, book: &str, edition: &str, history: &StudyHistory) -> Result<()> {
     db.execute(
         "INSERT OR REPLACE INTO reader_study(principal_id,book_id,edition_id,revision,state) VALUES(?,?,?,?,?)",
@@ -46,7 +39,6 @@ pub fn save(db: &Connection, reader: &str, book: &str, edition: &str, history: &
     Ok(())
 }
 
-/// The last answer completes the quiz (#108): `quiz.completed` for the round, with its score.
 pub fn quiz_completed(
     db: &Connection,
     reader: &str,
@@ -60,7 +52,6 @@ pub fn quiz_completed(
     wordperch_library::events::emit(db, reader, QUIZ_COMPLETED, session, book, &data, now)
 }
 
-/// `replace(Regex("\\s+"), " ")`: each run of ASCII whitespace as one space.
 fn squeeze(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut space = false;
@@ -78,7 +69,6 @@ fn squeeze(text: &str) -> String {
     out
 }
 
-/// `recapScope()`: the scope a personal recap was asked for, kept with a moment saved from it (#61).
 fn recap_scope(page: &StudyPage) -> Option<String> {
     if page.mode != "recap" || page.from.is_none() && page.person.is_none() {
         return None;
@@ -96,7 +86,6 @@ fn recap_scope(page: &StudyPage) -> Option<String> {
     })
 }
 
-/// Where a study's record or paragraph is kept: the reader, the book and the edition it was read in.
 #[derive(Debug, Clone, Copy)]
 pub struct Kept<'a> {
     pub reader: &'a str,
@@ -104,8 +93,6 @@ pub struct Kept<'a> {
     pub edition: &'a str,
 }
 
-/// `saveStudyParagraph`: one approved, single-source paragraph as a note, the passage it explains checked against the
-/// edition's text. A replay returns the note it made; the same paragraph saved before is that note.
 pub fn save_paragraph(
     db: &Connection,
     kept: &Kept<'_>,

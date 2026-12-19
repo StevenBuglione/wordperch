@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import '../api.dart';
 import '../catalog.dart';
 import '../progress.dart';
@@ -39,14 +40,10 @@ class SavedCopy {
     try {
       final encoded = await files.read('page-$id-${index + 1}');
       if (encoded != null && encoded.isNotEmpty) return base64Decode(encoded);
-    } catch (_) {
-      /* A missing or damaged page is not a request to open the network. */
-    }
+    } catch (_) {}
     throw const ApiFailure(0, 'not_saved');
   }
 
-  // Revisions win for explicit seeks. After a move on another device,
-  // compare actual positions in the issue or manifest, never href strings.
   int? expectedRevision(Checkpoint? remote) {
     final local = place!;
     if (remote == null) return 0;

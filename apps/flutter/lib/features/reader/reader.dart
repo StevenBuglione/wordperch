@@ -1,8 +1,10 @@
 import 'remote.dart';
 import '../accounts/profile.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../bridge.dart' if (dart.library.js_interop) '../../bridge_web.dart';
