@@ -1,7 +1,5 @@
-#![allow(clippy::expect_used, reason = "a poisoned lock is a failed test")]
-
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use wordperch_core::utf16;
 use wordperch_intelligence_api::providers::task::Citation;
@@ -381,7 +379,8 @@ impl RealtimeVoiceProvider for StandInRealtimeVoice {
                 live: Arc::clone(&self.live),
                 state: Mutex::default(),
             };
-            Ok(Box::new(session) as Box<dyn VoiceSession>)
+            let session: Box<dyn VoiceSession> = Box::new(session);
+            Ok(session)
         })
     }
 }
@@ -434,7 +433,7 @@ impl Session {
         let pieces: Vec<&str> = answer.split(' ').collect();
         for end in 1..pieces.len() {
             (self.events)(VoiceEvent::Answer {
-                text: pieces[..end].join(" "),
+                text: pieces.get(..end).unwrap_or_default().join(" "),
                 finished: false,
             });
         }
@@ -446,33 +445,36 @@ impl Session {
     }
 
     fn hear(&self, pcm: &[u8]) {
-        let mut state = self.state.lock().expect("session");
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         if state.ended {
             return;
         }
         for pair in pcm.as_chunks::<2>().0 {
-            let sample = u16::from_le_bytes(*pair);
-            if sample == 0 {
-                state.quiet += 1;
-                if state.quiet >= PAUSE && !state.words.is_empty() {
-                    self.finish(&mut state);
-                }
-                continue;
+            self.sample(&mut state, u16::from_le_bytes(*pair));
+        }
+    }
+
+    fn sample(&self, state: &mut State, sample: u16) {
+        if sample == 0 {
+            state.quiet += 1;
+            if state.quiet >= PAUSE && !state.words.is_empty() {
+                self.finish(state);
             }
-            state.quiet = 0;
-            let heard = char::decode_utf16([sample])
-                .next()
-                .and_then(Result::ok)
-                .unwrap_or('\u{fffd}');
-            state.words.push(heard);
-            if heard == ' ' {
-                let event = VoiceEvent::Heard {
-                    text: state.words.clone(),
-                    finished: false,
-                    turn: Self::turn(&state),
-                };
-                (self.events)(event);
-            }
+            return;
+        }
+        state.quiet = 0;
+        let heard = char::decode_utf16([sample])
+            .next()
+            .and_then(Result::ok)
+            .unwrap_or('\u{fffd}');
+        state.words.push(heard);
+        if heard == ' ' {
+            let event = VoiceEvent::Heard {
+                text: state.words.clone(),
+                finished: false,
+                turn: Self::turn(state),
+            };
+            (self.events)(event);
         }
     }
 }
@@ -484,7 +486,7 @@ impl VoiceSession for Session {
     }
 
     fn text<'a>(&'a self, words: &'a str) -> BoxFuture<'a, ()> {
-        let mut state = self.state.lock().expect("session");
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         if !state.ended && !utf16::is_blank(words) {
             words.clone_into(&mut state.words);
             self.finish(&mut state);
@@ -493,7 +495,7 @@ impl VoiceSession for Session {
     }
 
     fn end(&self) -> BoxFuture<'_, Receipt> {
-        let mut state = self.state.lock().expect("session");
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         if !state.ended {
             state.ended = true;
             self.live.fetch_sub(1, Ordering::SeqCst);

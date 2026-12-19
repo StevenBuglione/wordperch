@@ -176,8 +176,9 @@ mod actions {
 
         fn turns<'a>(&'a self, reader: &'a str, offered: Vec<String>) -> BoxFuture<'a, Box<dyn Turns>> {
             Box::pin(async move {
-                let turns = VoiceTurns::open(&self.0, reader, PASSAGE, offered, standin::speech).await;
-                Box::new(turns) as Box<dyn Turns>
+                let turns: Box<dyn Turns> =
+                    Box::new(VoiceTurns::open(&self.0, reader, PASSAGE, offered, standin::speech).await);
+                turns
             })
         }
 

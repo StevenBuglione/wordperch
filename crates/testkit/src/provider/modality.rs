@@ -1,14 +1,33 @@
-#![allow(clippy::expect_used, reason = "the checks fail a test by panicking")]
-
 use std::fmt::Debug;
 use std::sync::Arc;
-use std::time::Duration;
 
 use wordperch_core::utf16;
 use wordperch_intelligence_api::providers::task::Citation;
 
-use super::declaration::{IMAGE_DESCRIPTION, SPEECH, TRANSCRIPTION, modality_io};
 use super::{Accounts, BoxFuture, Declaration, Failure, Modality, ModelInfo, Problem, SecretWatch, Usage};
+
+mod cases;
+mod image;
+mod speech;
+mod transcription;
+
+pub use cases::{
+    a_signed_out_reader_sends_nothing, cancelling_stops_the_request_and_leaves_the_provider_usable,
+    failures_carry_no_text, the_declaration_is_one_task_with_exactly_its_modalities, the_readers_spend_bound_holds,
+    usage_names_only_declared_hosts, what_the_provider_does_not_support_is_refused_before_anything_is_sent,
+};
+pub use image::{
+    ImageDescriptions, ImageSubject, a_chosen_figure_is_described_from_its_approved_context,
+    only_the_readers_own_choice_of_image_sends_it,
+};
+pub use speech::{
+    AUDIO, MAX_SEGMENT, Speech, SpeechSubject, a_segment_comes_back_as_audio_with_its_words_placed,
+    every_voice_is_named_with_its_languages,
+};
+pub use transcription::{
+    Transcription, TranscriptionSubject, only_the_readers_own_choice_of_voice_sends_audio,
+    the_readers_recording_comes_back_as_text,
+};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Receipt {
@@ -347,14 +366,21 @@ impl<K: Kind> Kit<K> {
 
 pub(crate) const A: &str = "reader-a";
 
-pub(crate) async fn failure<T: Debug>(watch: &SecretWatch, call: impl Future<Output = Result<T, Failure>>) -> Failure {
+pub(crate) async fn failure<T: Debug>(
+    watch: &SecretWatch,
+    call: impl Future<Output = Result<T, Failure>>,
+) -> anyhow::Result<Failure> {
     match call.await {
         Err(failure) => {
             watch.saw(&failure);
-            failure
+            Ok(failure)
         }
-        Ok(value) => panic!("expected a failure, got {value:?}"),
+        Ok(value) => anyhow::bail!("expected a failure, got {value:?}"),
     }
+}
+
+pub(crate) fn refused(invalid: Invalid) -> Failure {
+    Failure::with(Problem::Failed, invalid.0)
 }
 
 pub(crate) fn failure_text(failure: &Failure) -> String {
@@ -366,429 +392,6 @@ fn sorted(list: &[Modality]) -> Vec<Modality> {
     list.sort();
     list.dedup();
     list
-}
-
-pub async fn the_declaration_is_one_task_with_exactly_its_modalities<K: Kind>(kit: &mut Kit<K>) {
-    let subject = kit.open().await;
-    let provider = K::provider(&subject);
-    let declaration = provider.declaration();
-    assert_eq!(declaration.problems(), Vec::<String>::new());
-    assert_eq!(declaration.task_names(), vec![K::TASK.to_owned()], "one modality task");
-    let declared = &declaration.tasks[0];
-    let (input, output) = modality_io(K::TASK).expect("a modality task");
-    assert_eq!((input, output), (sorted(&declared.input), sorted(&declared.output)));
-    assert_eq!(
-        declared.live,
-        K::TASK == super::declaration::CONVERSATION,
-        "only the conversation is live"
-    );
-    assert_eq!(
-        declaration.account.per_reader(),
-        provider.accounts().is_some(),
-        "reader accounts exactly when each reader has one"
-    );
-    assert!(
-        declaration.branding.is_some() && declaration.models.is_some(),
-        "declare branding and where models come from"
-    );
-    subject.connect(A);
-    let listed = provider.models(A).await.expect("the models");
-    for model in listed {
-        assert_eq!(
-            model.problems(&declaration.task_names()),
-            Vec::<String>::new(),
-            "{}",
-            model.id
-        );
-    }
-}
-
-pub async fn what_the_provider_does_not_support_is_refused_before_anything_is_sent<K: Kind>(kit: &mut Kit<K>) {
-    let subject = kit.open().await;
-    subject.connect(A);
-    let before = subject.sent();
-    for (why, request) in K::unsupported(&subject, A) {
-        assert_eq!(
-            failure(&kit.watch, request).await.problem,
-            Problem::Unsupported,
-            "{why}"
-        );
-        assert_eq!(before, subject.sent(), "{why} sends nothing");
-    }
-}
-
-pub async fn a_signed_out_reader_sends_nothing<K: Kind>(kit: &mut Kit<K>) {
-    let subject = kit.open().await;
-    if !K::provider(&subject).declaration().account.per_reader() {
-        return;
-    }
-    let before = subject.sent();
-    let refused = failure(&kit.watch, K::supported(&subject, A, None)).await;
-    assert_eq!(refused.problem, Problem::SignedOut);
-    assert_eq!(before, subject.sent());
-}
-
-pub async fn usage_names_only_declared_hosts<K: Kind>(kit: &mut Kit<K>) {
-    let subject = kit.open().await;
-    subject.connect(A);
-    let receipt = kit.supported(&subject, None).await.expect("supported");
-    if receipt.usage.cost.unwrap_or(0) > 0 {
-        assert!(receipt.usage.currency.is_some(), "a cost has a currency");
-    }
-    let declaration = K::provider(&subject).declaration();
-    let configured = subject.configured_hosts();
-    for host in &receipt.destinations {
-        assert!(
-            declaration.declares(host) || configured.contains(host),
-            "{host} is declared"
-        );
-    }
-}
-
-pub async fn the_readers_spend_bound_holds<K: Kind>(kit: &mut Kit<K>) {
-    let subject = kit.open().await;
-    subject.connect(A);
-    let before = subject.sent();
-    match kit.supported(&subject, Some(1)).await {
-        Ok(receipt) => assert!(
-            receipt.usage.cost.unwrap_or(0) <= 1,
-            "the request cost no more than the bound"
-        ),
-        Err(refused) => {
-            assert_eq!(refused.problem, Problem::Quota);
-            assert_eq!(before, subject.sent(), "nothing was sent");
-        }
-    }
-}
-
-pub async fn cancelling_stops_the_request_and_leaves_the_provider_usable<K: Kind>(kit: &mut Kit<K>) {
-    let subject = kit.open().await;
-    subject.connect(A);
-    subject.stall_next();
-    let running = Arc::clone(&subject);
-    let request = tokio::spawn(async move { K::supported(&*running, A, None).await.map(|s| s.receipt) });
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    assert!(!request.is_finished(), "the stalled request is still running");
-    request.abort();
-    let ended = tokio::time::timeout(Duration::from_secs(10), request)
-        .await
-        .expect("cancelled in time");
-    assert!(ended.is_err_and(|e| e.is_cancelled()), "cancelled");
-    kit.supported(&subject, None).await.expect("usable again");
-}
-
-pub async fn failures_carry_no_text<K: Kind>(kit: &mut Kit<K>) {
-    let subject = kit.open().await;
-    subject.connect(A);
-    let mut text = String::new();
-    for (_, request) in K::unsupported(&subject, A) {
-        text.push_str(&failure_text(&failure(&kit.watch, request).await));
-        text.push(' ');
-    }
-    for private in K::private_text(&subject) {
-        assert!(!text.contains(&private), "a failure repeats no text");
-    }
-}
-
-pub const MAX_SEGMENT: usize = 5000;
-pub const AUDIO: [&str; 7] = [
-    "audio/mpeg",
-    "audio/ogg",
-    "audio/opus",
-    "audio/wav",
-    "audio/aac",
-    "audio/flac",
-    "audio/webm",
-];
-
-pub trait SpeechSubject: Subject {
-    fn provider(&self) -> &dyn SpeechProvider;
-    fn text(&self) -> &str;
-}
-
-#[derive(Debug)]
-pub struct Speech;
-
-fn speech_request(
-    subject: &dyn SpeechSubject,
-    voice: Option<&str>,
-    text: Option<String>,
-    max_cost: Option<i64>,
-) -> SpeechRequest {
-    let first = &subject.provider().voices()[0];
-    let text = text.unwrap_or_else(|| subject.text().to_owned());
-    let mut request = SpeechRequest::new(A, "segment-1", &text, voice.unwrap_or(&first.id), max_cost).expect("valid");
-    request.language.clone_from(&first.languages[0]);
-    request
-}
-
-impl Kind for Speech {
-    type Subject = dyn SpeechSubject;
-    const TASK: &'static str = SPEECH;
-
-    fn provider(subject: &Self::Subject) -> &dyn ModalityProvider {
-        subject.provider()
-    }
-
-    fn supported<'a>(
-        subject: &'a Self::Subject,
-        _: &'a str,
-        max_cost: Option<i64>,
-    ) -> BoxFuture<'a, Result<Supported, Failure>> {
-        let request = speech_request(subject, None, None, max_cost);
-        Box::pin(async move {
-            let result = subject.provider().speak(request).await?;
-            Ok(Supported {
-                said: vec![format!("{result:?}")],
-                receipt: result.receipt,
-            })
-        })
-    }
-
-    fn unsupported<'a>(subject: &'a Self::Subject, _: &'a str) -> Vec<Unsupported<'a>> {
-        let provider = subject.provider();
-        let mut other_language = speech_request(subject, None, None, None);
-        "zz".clone_into(&mut other_language.language);
-        let length = utf16::utf16_len(subject.text());
-        let long = subject.text().repeat(1 + MAX_SEGMENT / length);
-        let speak = |request: SpeechRequest| -> BoxFuture<'a, Result<(), Failure>> {
-            Box::pin(async move { provider.speak(request).await.map(drop) })
-        };
-        vec![
-            (
-                "an unknown voice",
-                speak(speech_request(subject, Some("no-such-voice"), None, None)),
-            ),
-            ("a language the voice doesn't speak", speak(other_language)),
-            (
-                "a segment too long to read at once",
-                speak(speech_request(subject, None, Some(long), None)),
-            ),
-        ]
-    }
-
-    fn private_text(subject: &Self::Subject) -> Vec<String> {
-        vec![subject.text().to_owned()]
-    }
-}
-
-pub async fn every_voice_is_named_with_its_languages(kit: &mut Kit<Speech>) {
-    let subject = kit.open().await;
-    let voices = subject.provider().voices();
-    assert!(!voices.is_empty(), "at least one voice");
-    let ids: std::collections::BTreeSet<_> = voices.iter().map(|v| &v.id).collect();
-    assert_eq!(voices.len(), ids.len(), "voice ids are unique");
-    for voice in voices {
-        assert!(
-            !utf16::is_blank(&voice.label) && !voice.languages.is_empty(),
-            "{}",
-            voice.id
-        );
-    }
-}
-
-pub async fn a_segment_comes_back_as_audio_with_its_words_placed(kit: &mut Kit<Speech>) {
-    let subject = kit.open().await;
-    subject.connect(A);
-    let text = subject.text();
-    let result = subject
-        .provider()
-        .speak(speech_request(&*subject, None, None, None))
-        .await;
-    kit.watch.saw(&result);
-    let result = result.expect("spoken");
-    assert!(!result.audio.is_empty(), "audio");
-    assert!(
-        AUDIO.contains(&result.media_type.as_str()),
-        "{} is a standard audio type",
-        result.media_type
-    );
-    let Some(timings) = result.timings else {
-        return;
-    };
-    assert_ne!(timings.len(), 0, "timings");
-    for pair in timings.windows(2) {
-        assert!(
-            pair[0].end <= pair[1].start && pair[0].at_millis <= pair[1].at_millis,
-            "words in order"
-        );
-    }
-    let units: Vec<u16> = text.encode_utf16().collect();
-    for word in timings {
-        assert!(
-            word.start < word.end && word.end <= units.len(),
-            "a word within the text"
-        );
-        let said = String::from_utf16_lossy(&units[word.start..word.end]);
-        assert!(!utf16::is_blank(&said) && word.duration_millis >= 0);
-    }
-}
-
-pub trait TranscriptionSubject: Subject {
-    fn provider(&self) -> &dyn TranscriptionProvider;
-    fn audio(&self) -> Vec<u8>;
-    fn media_type(&self) -> &str;
-    fn words(&self) -> &str;
-}
-
-#[derive(Debug)]
-pub struct Transcription;
-
-fn transcription_request(
-    subject: &dyn TranscriptionSubject,
-    media_type: &str,
-    max_cost: Option<i64>,
-) -> TranscriptionRequest {
-    let choice = ReaderChoice::new(Modality::Voice, "dictation").expect("valid");
-    TranscriptionRequest::new(A, subject.audio(), media_type, choice, max_cost).expect("valid")
-}
-
-impl Kind for Transcription {
-    type Subject = dyn TranscriptionSubject;
-    const TASK: &'static str = TRANSCRIPTION;
-
-    fn provider(subject: &Self::Subject) -> &dyn ModalityProvider {
-        subject.provider()
-    }
-
-    fn supported<'a>(
-        subject: &'a Self::Subject,
-        _: &'a str,
-        max_cost: Option<i64>,
-    ) -> BoxFuture<'a, Result<Supported, Failure>> {
-        let request = transcription_request(subject, subject.media_type(), max_cost);
-        Box::pin(async move {
-            let result = subject.provider().transcribe(request).await?;
-            Ok(Supported {
-                said: vec![result.text],
-                receipt: result.receipt,
-            })
-        })
-    }
-
-    fn unsupported<'a>(subject: &'a Self::Subject, _: &'a str) -> Vec<Unsupported<'a>> {
-        let request = transcription_request(subject, "audio/x-unknown", None);
-        let refused = Box::pin(async move { subject.provider().transcribe(request).await.map(drop) });
-        vec![("an audio type it doesn't take", refused as BoxFuture<'a, _>)]
-    }
-
-    fn private_text(subject: &Self::Subject) -> Vec<String> {
-        vec![subject.words().to_owned()]
-    }
-}
-
-pub async fn the_readers_recording_comes_back_as_text(kit: &mut Kit<Transcription>) {
-    let subject = kit.open().await;
-    subject.connect(A);
-    let provider = subject.provider();
-    assert!(
-        provider.media_types().iter().any(|t| t == subject.media_type()),
-        "the subject's recording is a type the provider takes"
-    );
-    let result = provider
-        .transcribe(transcription_request(&*subject, subject.media_type(), None))
-        .await;
-    let result = result.expect("transcribed");
-    kit.watch.saw_text(&result.text);
-    assert_eq!(subject.words(), utf16::trim(&result.text));
-}
-
-pub async fn only_the_readers_own_choice_of_voice_sends_audio(kit: &mut Kit<Transcription>) {
-    let subject = kit.open().await;
-    let image = ReaderChoice::new(Modality::Image, "dictation").expect("valid");
-    assert!(TranscriptionRequest::new(A, subject.audio(), subject.media_type(), image, None).is_err());
-    assert!(ReaderChoice::new(Modality::Text, "dictation").is_err());
-}
-
-pub trait ImageSubject: Subject {
-    fn provider(&self) -> &dyn ImageDescriptionProvider;
-    fn image(&self) -> Vec<u8>;
-    fn media_type(&self) -> &str;
-    fn context(&self) -> Vec<String>;
-}
-
-#[derive(Debug)]
-pub struct ImageDescriptions;
-
-fn image_request(subject: &dyn ImageSubject, image: Vec<u8>, media_type: &str, max_cost: Option<i64>) -> ImageRequest {
-    let choice = ReaderChoice::new(Modality::Image, "figure").expect("valid");
-    ImageRequest::new(A, image, media_type, subject.context(), choice, max_cost).expect("valid")
-}
-
-impl Kind for ImageDescriptions {
-    type Subject = dyn ImageSubject;
-    const TASK: &'static str = IMAGE_DESCRIPTION;
-
-    fn provider(subject: &Self::Subject) -> &dyn ModalityProvider {
-        subject.provider()
-    }
-
-    fn supported<'a>(
-        subject: &'a Self::Subject,
-        _: &'a str,
-        max_cost: Option<i64>,
-    ) -> BoxFuture<'a, Result<Supported, Failure>> {
-        let request = image_request(subject, subject.image(), subject.media_type(), max_cost);
-        Box::pin(async move {
-            let result = subject.provider().describe(request).await?;
-            Ok(Supported {
-                said: vec![result.description],
-                receipt: result.receipt,
-            })
-        })
-    }
-
-    fn unsupported<'a>(subject: &'a Self::Subject, _: &'a str) -> Vec<Unsupported<'a>> {
-        let provider = subject.provider();
-        let describe = |request: ImageRequest| -> BoxFuture<'a, Result<(), Failure>> {
-            Box::pin(async move { provider.describe(request).await.map(drop) })
-        };
-        let oversized = vec![0; provider.max_image_bytes() + 1];
-        vec![
-            (
-                "an image type it doesn't take",
-                describe(image_request(subject, subject.image(), "image/x-unknown", None)),
-            ),
-            (
-                "an image over its size limit",
-                describe(image_request(subject, oversized, subject.media_type(), None)),
-            ),
-        ]
-    }
-
-    fn private_text(subject: &Self::Subject) -> Vec<String> {
-        subject.context()
-    }
-}
-
-pub async fn a_chosen_figure_is_described_from_its_approved_context(kit: &mut Kit<ImageDescriptions>) {
-    let subject = kit.open().await;
-    subject.connect(A);
-    let provider = subject.provider();
-    let image = subject.image();
-    assert!(
-        provider.media_types().iter().any(|t| t == subject.media_type()) && image.len() <= provider.max_image_bytes(),
-        "the subject's figure is one it takes"
-    );
-    let result = provider
-        .describe(image_request(&*subject, image, subject.media_type(), None))
-        .await;
-    let result = result.expect("described");
-    kit.watch.saw_text(&result.description);
-    assert!(!utf16::is_blank(&result.description));
-    assert!(!result.citations.is_empty(), "it cites the approved context");
-    let context = subject.context();
-    for citation in &result.citations {
-        let real = usize::try_from(citation.passage).is_ok_and(|i| i < context.len());
-        assert!(real && !utf16::is_blank(&citation.label), "a real context entry");
-    }
-}
-
-pub async fn only_the_readers_own_choice_of_image_sends_it(kit: &mut Kit<ImageDescriptions>) {
-    let subject = kit.open().await;
-    let voice = ReaderChoice::new(Modality::Voice, "figure").expect("valid");
-    let request = ImageRequest::new(A, subject.image(), subject.media_type(), subject.context(), voice, None);
-    assert!(request.is_err());
 }
 
 #[macro_export]
@@ -804,7 +407,7 @@ macro_rules! modality_cases {
                     > = ::std::boxed::Box::pin($open());
                     opened
                 });
-                $crate::provider::$module::$case(&mut kit).await;
+                $crate::provider::$module::$case(&mut kit).await.unwrap();
                 kit.finish();
             }
         )*

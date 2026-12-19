@@ -96,7 +96,8 @@ impl<P: AccountProvider> Provider for Adapter<P> {
     }
 
     fn accounts(&self) -> Option<&dyn Accounts> {
-        self.declaration.account.per_reader().then_some(self as &dyn Accounts)
+        let accounts: &dyn Accounts = self;
+        self.declaration.account.per_reader().then_some(accounts)
     }
 
     fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<Outcome, Failure>> {

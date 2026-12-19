@@ -1,7 +1,5 @@
-#![allow(clippy::expect_used, reason = "a poisoned capture is a failed test")]
-
 use std::fmt::Write as _;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
@@ -26,7 +24,7 @@ struct Capture;
 
 impl Capture {
     fn keep(text: &str) {
-        LOGGED.lock().expect("capture").push_str(text);
+        LOGGED.lock().unwrap_or_else(PoisonError::into_inner).push_str(text);
     }
 }
 
@@ -80,19 +78,19 @@ impl SecretWatch {
     }
 
     pub fn saw(&self, value: impl std::fmt::Debug) {
-        let mut seen = self.seen.lock().expect("watch");
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         let _ = writeln!(seen, "{value:?}");
     }
 
     pub fn saw_text(&self, value: &str) {
-        let mut seen = self.seen.lock().expect("watch");
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         seen.push_str(value);
         seen.push('\n');
     }
 
     pub fn check(&self, secrets: &[String]) {
-        let mut all = self.seen.lock().expect("watch").clone();
-        all.push_str(&LOGGED.lock().expect("capture"));
+        let mut all = self.seen.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        all.push_str(&LOGGED.lock().unwrap_or_else(PoisonError::into_inner));
         for secret in secrets.iter().filter(|s| s.chars().count() >= 6) {
             assert!(
                 !all.contains(secret.as_str()),

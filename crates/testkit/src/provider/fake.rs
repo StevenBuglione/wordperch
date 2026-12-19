@@ -1,8 +1,6 @@
-#![allow(clippy::expect_used, reason = "a poisoned lock is a failed test")]
-
 use std::collections::BTreeSet;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 use wordperch_core::utf16;
 use wordperch_intelligence_api::providers::task::{Citation, StudyItem, check};
@@ -120,11 +118,15 @@ impl FakeProvider {
     }
 
     pub fn revoke(&self, reader: &str) {
-        self.readers.lock().expect("readers").revoked.insert(reader.into());
+        self.readers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .revoked
+            .insert(reader.into());
     }
 
     pub fn ran(&self) -> Vec<String> {
-        self.ran.lock().expect("ran").clone()
+        self.ran.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     fn per_reader(&self) -> bool {
@@ -144,7 +146,7 @@ impl FakeProvider {
             return Err(Failure::with(Problem::Unsupported, "not on this model"));
         }
         if self.per_reader() {
-            let mut readers = self.readers.lock().expect("readers");
+            let mut readers = self.readers.lock().unwrap_or_else(PoisonError::into_inner);
             if readers.revoked.remove(&request.reader) {
                 readers.signed_in.remove(&request.reader);
             }
@@ -164,7 +166,7 @@ impl FakeProvider {
             std::future::pending::<()>().await;
         }
         let reference = {
-            let mut ran = self.ran.lock().expect("ran");
+            let mut ran = self.ran.lock().unwrap_or_else(PoisonError::into_inner);
             ran.push(request.reader.clone());
             format!("fake-{}", ran.len())
         };
@@ -313,7 +315,13 @@ impl Fake {
 
 impl Accounts for Fake {
     fn status<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>> {
-        let connected = self.0.readers.lock().expect("readers").signed_in.contains(reader);
+        let connected = self
+            .0
+            .readers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .signed_in
+            .contains(reader);
         Box::pin(async move {
             Ok(if connected {
                 AccountStatus::Connected
@@ -333,16 +341,17 @@ impl Accounts for Fake {
                 provider
                     .readers
                     .lock()
-                    .expect("readers")
+                    .unwrap_or_else(PoisonError::into_inner)
                     .signed_in
                     .insert(reader.to_owned());
             }),
         };
-        Box::pin(async move { Ok(Box::new(sign_in) as Box<dyn SignIn>) })
+        let sign_in: Box<dyn SignIn> = Box::new(sign_in);
+        Box::pin(async move { Ok(sign_in) })
     }
 
     fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
-        let mut readers = self.0.readers.lock().expect("readers");
+        let mut readers = self.0.readers.lock().unwrap_or_else(PoisonError::into_inner);
         readers.signed_in.remove(reader);
         readers.revoked.remove(reader);
         Box::pin(async { Ok(Disconnection::Removed) })
@@ -355,7 +364,8 @@ impl Provider for Fake {
     }
 
     fn accounts(&self) -> Option<&dyn Accounts> {
-        self.0.per_reader().then_some(self as &dyn Accounts)
+        let accounts: &dyn Accounts = self;
+        self.0.per_reader().then_some(accounts)
     }
 
     fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<Outcome, Failure>> {
@@ -364,7 +374,13 @@ impl Provider for Fake {
 
     fn models<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Vec<ModelInfo>, Failure>> {
         let discovery = self.0.declaration.models.clone();
-        let signed_in = self.0.readers.lock().expect("readers").signed_in.contains(reader);
+        let signed_in = self
+            .0
+            .readers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .signed_in
+            .contains(reader);
         Box::pin(async move {
             let Some(discovery) = discovery else {
                 return Ok(Vec::new());
@@ -372,7 +388,7 @@ impl Provider for Fake {
             match discovery.source {
                 ModelSource::Account if !signed_in => Err(Failure::new(Problem::SignedOut)),
                 ModelSource::Account => Ok(models()),
-                _ => Ok(discovery.models),
+                ModelSource::Default | ModelSource::Declared | ModelSource::Configured => Ok(discovery.models),
             }
         })
     }
