@@ -4293,6 +4293,7 @@ dependencies = [
  "tempfile",
  "unrar",
  "wordperch-content",
+ "wordperch-core",
  "workspace-hack",
 ]
 

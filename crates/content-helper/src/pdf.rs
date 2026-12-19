@@ -7,6 +7,7 @@ use wordperch_content::helper::{JobResult, PDFIUM_ENV, Reply};
 use wordperch_content::pdf::standard::{Standard, standard};
 use wordperch_content::pdf::strip::{self, Glyph, GlyphPage};
 use wordperch_content::pdf::{self as model, DrawnPage, MAX_OUTLINE, MAX_PAGES, OutlineEntry, PdfSource, SourcePage};
+use wordperch_core::numeric::Saturate;
 
 const BUILT_LIBRARY: Option<&str> = option_env!("WORDPERCH_PDFIUM_LIBRARY");
 
@@ -42,11 +43,16 @@ pub(crate) fn probe() -> Reply {
 
 fn open<'a>(pdfium: &'a Pdfium, path: &Path) -> Result<PdfDocument<'a>, String> {
     pdfium.load_pdf_from_file(path, None).map_err(|error| {
-        match error {
+        let encrypted = matches!(
+            error,
             PdfiumError::PdfiumLibraryInternalError(
                 PdfiumInternalError::PasswordError | PdfiumInternalError::SecurityError,
-            ) => "unsupported_pdf_encryption",
-            _ => "invalid_pdf",
+            )
+        );
+        if encrypted {
+            "unsupported_pdf_encryption"
+        } else {
+            "invalid_pdf"
         }
         .to_owned()
     })
@@ -264,9 +270,9 @@ fn raws(page: &PdfPage<'_>, left: f32, bottom: f32) -> Result<Vec<Raw>, String> 
     Ok(out)
 }
 
-#[expect(clippy::float_cmp, reason = "the same glyph: pdfium copies its position exactly")]
 fn same_glyph(last: &Raw, next: &Raw) -> bool {
-    last.x == next.x && last.y == next.y && last.along == next.along && next.text != " "
+    let equal = |a: f32, b: f32| a.partial_cmp(&b) == Some(std::cmp::Ordering::Equal);
+    equal(last.x, next.x) && equal(last.y, next.y) && equal(last.along, next.along) && next.text != " "
 }
 
 fn space_widths(raws: &[Raw]) -> HashMap<&str, f32> {
@@ -292,7 +298,6 @@ fn space_widths(raws: &[Raw]) -> HashMap<&str, f32> {
 
 const HEIGHT_OF_LOOSE_BOX: f32 = 0.625;
 
-#[expect(clippy::cast_possible_truncation, reason = "PDFBox's getFontSizeInPt, an (int) cast")]
 fn glyph_page(page: &PdfPage<'_>) -> Result<GlyphPage, String> {
     let (left, bottom, width, height) = crop_box(page)?;
     let raws = raws(page, left, bottom)?;
@@ -320,7 +325,7 @@ fn glyph_page(page: &PdfPage<'_>) -> Result<GlyphPage, String> {
             height,
             space,
             font_size: raw.size,
-            font_pt: unit as i32,
+            font_pt: unit.saturate(),
             font,
         });
     }
@@ -368,7 +373,7 @@ pub(crate) fn render(path: &Path, page: u32, width: u32, text: bool, output: &Pa
         Ok(JobResult::PdfPage(DrawnPage {
             width: pixels_w,
             height: pixels_h,
-            bytes: bytes.len() as u64,
+            bytes: u64::try_from(bytes.len()).map_err(invalid)?,
         }))
     })
 }

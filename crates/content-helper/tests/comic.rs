@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -7,6 +5,8 @@ use std::time::Duration;
 use serde_json::Value;
 use wordperch_content::comic::{self, ComicError};
 use wordperch_content::helper::{Helper, HelperError, Limits};
+
+type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
 
 fn helper(limits: Limits) -> Helper {
     Helper::new(env!("CARGO_BIN_EXE_wordperch-content-helper"), limits)
@@ -16,43 +16,42 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures")
 }
 
-fn comic_vectors() -> Vec<(String, Value)> {
-    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
-        for entry in fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
+fn comic_vectors() -> Outcome<Vec<(String, Value)>> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+        for entry in fs::read_dir(dir)? {
+            let path = entry?.path();
             if path.is_dir() {
-                walk(&path, out);
+                walk(&path, out)?;
             } else if path.extension().is_some_and(|e| e == "json") {
                 out.push(path);
             }
         }
+        Ok(())
     }
     let mut paths = Vec::new();
-    walk(&fixtures().join("formats/books"), &mut paths);
+    walk(&fixtures().join("formats/books"), &mut paths)?;
     paths.sort();
-    paths
-        .into_iter()
-        .map(|p| {
-            (
-                p.display().to_string(),
-                serde_json::from_slice::<Value>(&fs::read(&p).unwrap()).unwrap(),
-            )
-        })
-        .filter(|(_, v)| v["comic"].is_string())
-        .collect()
+    let mut vectors = Vec::new();
+    for p in paths {
+        let vector: Value = serde_json::from_slice(&fs::read(&p)?)?;
+        if vector.get("comic").is_some_and(Value::is_string) {
+            vectors.push((p.display().to_string(), vector));
+        }
+    }
+    Ok(vectors)
 }
 
-fn input(book: &Value) -> PathBuf {
-    let input = book["input"].as_str().unwrap();
-    match input.strip_prefix("corpus/") {
+fn input(book: &Value) -> Outcome<PathBuf> {
+    let input = book["input"].as_str().ok_or("a vector names its input")?;
+    Ok(match input.strip_prefix("corpus/") {
         Some(_) => fixtures().join("formats").join(input),
         None => fixtures().join(input),
-    }
+    })
 }
 
-fn answer(path: &Path) -> Value {
+fn answer(path: &Path) -> Outcome<Value> {
     let helper = helper(Limits::default());
-    let extracted = tempfile::tempdir().unwrap();
+    let extracted = tempfile::tempdir()?;
     let mut answer = serde_json::Map::new();
     match comic::read(&helper, path, Some(extracted.path())) {
         Err(error) => {
@@ -73,7 +72,7 @@ fn answer(path: &Path) -> Value {
             answer.insert("drawn".into(), drawn.into());
         }
     }
-    Value::Object(answer)
+    Ok(Value::Object(answer))
 }
 
 const DRAWN_WHERE_THE_VECTORS_FAIL: [&str; 9] = [
@@ -88,31 +87,39 @@ const DRAWN_WHERE_THE_VECTORS_FAIL: [&str; 9] = [
     "images.cbz/webp-lossy.webp",
 ];
 
-fn drawn_as_expected(book: &Value, pages: &[String]) -> Value {
-    let comic = input(book).file_name().unwrap().to_string_lossy().into_owned();
-    let layout: Value = serde_json::from_str(book["layout"].as_str().unwrap()).unwrap();
+fn drawn_as_expected(book: &Value, pages: &[String]) -> Outcome<Value> {
+    let comic = input(book)?
+        .file_name()
+        .ok_or("a comic has a name")?
+        .to_string_lossy()
+        .into_owned();
+    let layout: Value = serde_json::from_str(book["layout"].as_str().ok_or("a vector has a layout")?)?;
     let drawn = book["drawn"]
         .as_array()
-        .unwrap()
+        .ok_or("a vector lists its drawn pages")?
         .iter()
         .enumerate()
-        .map(|(i, recorded)| {
-            if !DRAWN_WHERE_THE_VECTORS_FAIL.contains(&format!("{comic}/{}", pages[i]).as_str()) {
-                return recorded.clone();
+        .map(|(i, recorded)| -> Outcome<Value> {
+            let name = pages.get(i).ok_or("every drawn page is a page")?;
+            if !DRAWN_WHERE_THE_VECTORS_FAIL.contains(&format!("{comic}/{name}").as_str()) {
+                return Ok(recorded.clone());
             }
             assert_eq!(recorded, "invalid_comic", "{comic} page {i} is recorded as drawn now");
-            let page = &layout["pages"][i];
+            let page = layout
+                .get("pages")
+                .and_then(|pages| pages.get(i))
+                .ok_or("every drawn page is laid out")?;
             let side = |key: &str| page[key].as_str().map_or_else(|| page[key].to_string(), str::to_owned);
-            let pixels = |key: &str| side(key).trim_end_matches(".0").parse::<i32>().unwrap();
-            let (w, h) = comic::drawn_size(pixels("width"), pixels("height"), 480).unwrap();
-            Value::from(format!("{w}x{h}"))
+            let pixels = |key: &str| side(key).trim_end_matches(".0").parse::<i32>();
+            let (w, h) = comic::drawn_size(pixels("width")?, pixels("height")?, 480)?;
+            Ok(Value::from(format!("{w}x{h}")))
         });
-    drawn.collect()
+    drawn.collect::<Outcome<Vec<Value>>>().map(Value::Array)
 }
 
 #[test]
 fn every_comic_reads_and_draws_as_its_vector_says() {
-    let vectors = comic_vectors();
+    let vectors = comic_vectors().unwrap();
     assert!(
         vectors.len() >= 24,
         "expected every comic vector, found {}",
@@ -125,11 +132,12 @@ fn every_comic_reads_and_draws_as_its_vector_says() {
             .filter_map(|k| book.get(k).filter(|v| !v.is_null()).map(|v| (k.to_owned(), v.clone())))
             .collect();
         if book["drawn"].is_array() {
-            let read = comic::read(&helper(Limits::default()), &input(book), None).expect("a comic the vectors read");
+            let read =
+                comic::read(&helper(Limits::default()), &input(book).unwrap(), None).expect("a comic the vectors read");
             let pages: Vec<String> = read.pages.into_iter().map(|p| p.name).collect();
-            expected.insert("drawn".into(), drawn_as_expected(book, &pages));
+            expected.insert("drawn".into(), drawn_as_expected(book, &pages).unwrap());
         }
-        let got = answer(&input(book));
+        let got = answer(&input(book).unwrap()).unwrap();
         if got != Value::Object(expected.clone()) {
             differences.push(format!(
                 "{name}:\n  got      {got}\n  expected {}",
@@ -160,69 +168,70 @@ fn crc32(bytes: &[u8]) -> u32 {
     !crc
 }
 
-fn rar4(files: &[(&str, &[u8], u32)]) -> Vec<u8> {
-    fn block(kind: u8, flags: u16, body: &[u8], data: &[u8]) -> Vec<u8> {
+fn rar4(files: &[(&str, &[u8], u32)]) -> Outcome<Vec<u8>> {
+    fn block(kind: u8, flags: u16, body: &[u8], data: &[u8]) -> Outcome<Vec<u8>> {
         let mut head = vec![kind];
         head.extend(flags.to_le_bytes());
-        head.extend(u16::try_from(7 + body.len()).unwrap().to_le_bytes());
+        head.extend(u16::try_from(7 + body.len())?.to_le_bytes());
         head.extend(body);
-        let mut out = ((crc32(&head) & 0xFFFF) as u16).to_le_bytes().to_vec();
+        let mut out = u16::try_from(crc32(&head) & 0xFFFF)?.to_le_bytes().to_vec();
         out.extend(head);
         out.extend(data);
-        out
+        Ok(out)
     }
     let mut out = b"Rar!\x1a\x07\x00".to_vec();
-    out.extend(block(0x73, 0, &[0; 6], &[]));
+    out.extend(block(0x73, 0, &[0; 6], &[])?);
     for (name, data, unpacked) in files {
         let mut body = Vec::new();
-        body.extend(u32::try_from(data.len()).unwrap().to_le_bytes());
+        body.extend(u32::try_from(data.len())?.to_le_bytes());
         body.extend(unpacked.to_le_bytes());
         body.push(0);
         body.extend(crc32(data).to_le_bytes());
         body.extend(0x0021_0000u32.to_le_bytes());
         body.extend([20, 0x30]);
-        body.extend(u16::try_from(name.len()).unwrap().to_le_bytes());
+        body.extend(u16::try_from(name.len())?.to_le_bytes());
         body.extend(0x20u32.to_le_bytes());
         body.extend(name.as_bytes());
-        out.extend(block(0x74, 0x8000, &body, data));
+        out.extend(block(0x74, 0x8000, &body, data)?);
     }
-    out.extend(block(0x7B, 0x4000, &[], &[]));
-    out
+    out.extend(block(0x7B, 0x4000, &[], &[])?);
+    Ok(out)
 }
 
 fn refusal(path: &Path, limits: Limits) -> String {
     match comic::read(&helper(limits), path, None) {
         Err(ComicError::Refused(code)) => code,
-        other => panic!("expected a refusal, got {other:?}"),
+        other => format!("expected a refusal, got {other:?}"),
     }
 }
 
-fn written(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
+fn written(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<PathBuf> {
     let path = dir.join(name);
-    fs::write(&path, bytes).unwrap();
-    path
+    fs::write(&path, bytes)?;
+    Ok(path)
 }
 
 #[test]
 fn a_cbr_page_over_64_mib_is_over_the_limit_before_it_is_unpacked() {
     let dir = tempfile::tempdir().unwrap();
-    let path = written(dir.path(), "huge.cbr", &rar4(&[("huge.png", b"", 65 << 20)]));
+    let path = written(dir.path(), "huge.cbr", &rar4(&[("huge.png", b"", 65 << 20)]).unwrap()).unwrap();
     assert_eq!(refusal(&path, Limits::default()), "comic_page_limit");
 }
 
 #[test]
 fn a_damaged_cbr_is_invalid() {
     let dir = tempfile::tempdir().unwrap();
-    let mut bytes = rar4(&[("a.png", b"\x89PNG\r\n\x1a\nnot really", 18)]);
+    let mut bytes = rar4(&[("a.png", b"\x89PNG\r\n\x1a\nnot really", 18)]).unwrap();
     let at = bytes.len() / 2;
     bytes[at] ^= 0xFF;
-    let path = written(dir.path(), "damaged.cbr", &bytes);
+    let path = written(dir.path(), "damaged.cbr", &bytes).unwrap();
     assert_eq!(refusal(&path, Limits::default()), "invalid_comic");
     let path = written(
         dir.path(),
         "garbage.cbr",
         b"Rar!\x1a\x07\x00 and then nothing like a RAR at all",
-    );
+    )
+    .unwrap();
     assert_eq!(refusal(&path, Limits::default()), "invalid_comic");
 }
 
@@ -251,7 +260,7 @@ fn a_cbr_past_its_time_is_stopped() {
 fn a_cbr_too_big_for_the_memory_limit_gives_no_comic() {
     let dir = tempfile::tempdir().unwrap();
     let page = vec![0u8; 48 << 20];
-    let path = written(dir.path(), "big.cbr", &rar4(&[("big.png", &page, 48 << 20)]));
+    let path = written(dir.path(), "big.cbr", &rar4(&[("big.png", &page, 48 << 20)]).unwrap()).unwrap();
     let limits = Limits {
         memory_bytes: 40 << 20,
         ..Limits::default()

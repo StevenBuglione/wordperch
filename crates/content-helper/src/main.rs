@@ -76,7 +76,7 @@ fn serve() -> Result<Reply, String> {
         .take(MAX_REQUEST_BYTES + 1)
         .read_to_end(&mut input)
         .map_err(|e| format!("could not read the request: {e}"))?;
-    if input.len() as u64 > MAX_REQUEST_BYTES {
+    if u64::try_from(input.len()).unwrap_or(u64::MAX) > MAX_REQUEST_BYTES {
         return Err("the request is too large".into());
     }
     let request: Request = serde_json::from_slice(&input).map_err(|e| format!("not a request: {e}"))?;
@@ -92,7 +92,13 @@ fn serve() -> Result<Reply, String> {
         .unwrap_or_else(|_| Reply::Failed { code: code.into() }))
 }
 
-#[expect(clippy::print_stderr)]
+fn report(message: std::fmt::Arguments<'_>) {
+    drop(writeln!(
+        std::io::stderr().lock(),
+        "wordperch-content-helper: {message}"
+    ));
+}
+
 fn main() -> ExitCode {
     match serve() {
         Ok(reply) => {
@@ -103,13 +109,13 @@ fn main() -> ExitCode {
             {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {
-                    eprintln!("wordperch-content-helper: could not write the reply: {e}");
+                    report(format_args!("could not write the reply: {e}"));
                     ExitCode::from(1)
                 }
             }
         }
         Err(reason) => {
-            eprintln!("wordperch-content-helper: {reason}");
+            report(format_args!("{reason}"));
             ExitCode::from(2)
         }
     }

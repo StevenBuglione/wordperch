@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::print_stderr)]
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,6 +6,8 @@ use std::time::Duration;
 use serde_json::json;
 use wordperch_content::helper::{Helper, HelperError, Job, JobResult, Limits, PDFIUM_ENV, Reply};
 use wordperch_content::pdf::{self, PdfError, plan};
+
+type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
 
 fn helper(limits: Limits) -> Helper {
     let helper = Helper::new(env!("CARGO_BIN_EXE_wordperch-content-helper"), limits);
@@ -21,40 +21,38 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures")
 }
 
-fn pdfs(dir: &Path) -> Vec<PathBuf> {
+fn pdfs(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     let mut out = Vec::new();
-    for entry in fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
         if path.is_dir() {
-            out.extend(pdfs(&path));
+            out.extend(pdfs(&path)?);
         } else if path.extension().is_some_and(|e| e == "pdf") {
             out.push(path);
         }
     }
     out.sort();
-    out
+    Ok(out)
 }
 
-fn answers(path: &Path) -> serde_json::Value {
+fn answers(path: &Path) -> Outcome<serde_json::Value> {
     let helper = helper(Limits::default());
-    let read = helper.run(Job::PdfRead { path: path.to_owned() }).unwrap();
+    let read = helper.run(Job::PdfRead { path: path.to_owned() })?;
     let mut words = BTreeMap::new();
     if let Reply::Done {
         result: JobResult::Pdf(source),
     } = &read
     {
         for part in plan(&source.outline, source.pages.len()) {
-            let page = u32::try_from(part.first).unwrap();
-            let reply = helper
-                .run(Job::PdfWords {
-                    path: path.to_owned(),
-                    page,
-                })
-                .unwrap();
+            let page = u32::try_from(part.first)?;
+            let reply = helper.run(Job::PdfWords {
+                path: path.to_owned(),
+                page,
+            })?;
             words.insert(part.first.to_string(), reply);
         }
     }
-    json!({ "read": read, "words": words })
+    Ok(json!({ "read": read, "words": words }))
 }
 
 #[test]
@@ -62,10 +60,10 @@ fn the_fixture_pdfs_read_as_recorded() {
     let write = std::env::var("WORDPERCH_WRITE_PDF_VECTORS").is_ok_and(|v| v == "1");
     let out = fixtures().join("formats/pdfium");
     let mut expected = Vec::new();
-    for path in pdfs(&fixtures().join("pdf")) {
+    for path in pdfs(&fixtures().join("pdf")).unwrap() {
         let name = path.strip_prefix(fixtures()).unwrap().to_string_lossy().into_owned();
         let file = out.join(format!("{name}.json"));
-        let mut value = answers(&path);
+        let mut value = answers(&path).unwrap();
         value["input"] = json!(name);
         let text = serde_json::to_string_pretty(&value).unwrap() + "\n";
         if write {
@@ -81,23 +79,28 @@ fn the_fixture_pdfs_read_as_recorded() {
         }
         expected.push(file);
     }
-    let stale: Vec<PathBuf> = pdfs_json(&out).into_iter().filter(|f| !expected.contains(f)).collect();
+    let stale: Vec<PathBuf> = pdfs_json(&out)
+        .unwrap()
+        .into_iter()
+        .filter(|f| !expected.contains(f))
+        .collect();
     assert!(stale.is_empty(), "recorded answers for PDFs that are gone: {stale:?}");
 }
 
-fn pdfs_json(dir: &Path) -> Vec<PathBuf> {
+fn pdfs_json(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let mut out = Vec::new();
-    for path in entries.map(|e| e.unwrap().path()) {
+    for entry in entries {
+        let path = entry?.path();
         if path.is_dir() {
-            out.extend(pdfs_json(&path));
+            out.extend(pdfs_json(&path)?);
         } else {
             out.push(path);
         }
     }
-    out
+    Ok(out)
 }
 
 fn text_pdf() -> PathBuf {
@@ -110,7 +113,7 @@ fn pdfium_loads_and_names_itself() {
         Reply::Done {
             result: JobResult::Pdfium { library },
         } => assert!(library.ends_with("libpdfium.so"), "{library}"),
-        other => panic!("no pdfium: {other:?}"),
+        other @ (Reply::Done { .. } | Reply::Failed { .. }) => panic!("no pdfium: {other:?}"),
     }
 }
 
@@ -129,7 +132,7 @@ fn without_pdfium_the_helper_says_so() {
 fn refusal(result: Result<impl std::fmt::Debug, PdfError>) -> String {
     match result {
         Err(PdfError::Refused(code)) => code,
-        other => panic!("expected a refusal, got {other:?}"),
+        other => format!("expected a refusal, got {other:?}"),
     }
 }
 
@@ -251,7 +254,7 @@ fn pages_are_drawn_at_the_layout_sizes() {
     let drawn = pdf::render(&helper, &text_pdf(), 0, 1080, true, text.clone()).unwrap();
     assert_eq!((drawn.width, drawn.height), (1080, 1397));
     let bytes = fs::read(&text).unwrap();
-    assert_eq!(bytes.len() as u64, drawn.bytes);
+    assert_eq!(u64::try_from(bytes.len()).unwrap(), drawn.bytes);
     assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
     let rotated = fixtures().join("pdf/corpus/rotated.pdf");
     let turned = dir.path().join("turned.png");

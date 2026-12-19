@@ -28,6 +28,7 @@ serde_json.workspace = true
 # CBR comics: RARLAB's UnRAR, built from the C++ source unrar_sys bundles (UnRAR licence, see deny.toml).
 unrar = "0.5.8"
 wordperch-content = { path = "../content" }
+wordperch-core = { path = "../core" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

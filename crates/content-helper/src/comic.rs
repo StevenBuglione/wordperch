@@ -3,9 +3,8 @@ use std::path::Path;
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageReader, Limits, Rgb, RgbImage};
 use unrar::error::{Code, UnrarError};
-use wordperch_content::comic::{
-    self, Archive, ComicError, Kind, MAX_PAGE_BYTES, ReadEntry, Visit, page_bytes, read_archive,
-};
+use unrar::{CursorBeforeFile, CursorBeforeHeader, OpenArchive, Process};
+use wordperch_content::comic::{self, Archive, ComicError, Kind, MAX_PAGE_BYTES, Visit, page_bytes, read_archive};
 use wordperch_content::helper::{JobResult, Reply};
 use wordperch_content::pdf::DrawnPage;
 
@@ -20,7 +19,20 @@ fn invalid(_: impl std::fmt::Debug) -> ComicError {
 fn refused(error: &UnrarError) -> ComicError {
     match error.code {
         Code::MissingPassword | Code::BadPassword => ComicError::refused(UNSUPPORTED),
-        _ => ComicError::invalid(),
+        Code::Success
+        | Code::EndArchive
+        | Code::NoMemory
+        | Code::BadData
+        | Code::BadArchive
+        | Code::UnknownFormat
+        | Code::EOpen
+        | Code::ECreate
+        | Code::EClose
+        | Code::ERead
+        | Code::EWrite
+        | Code::SmallBuf
+        | Code::Unknown
+        | Code::EReference => ComicError::invalid(),
     }
 }
 
@@ -34,7 +46,7 @@ impl<'p> Rar<'p> {
         let read = std::fs::File::open(path)
             .and_then(|mut f| std::io::Read::read(&mut f, &mut head))
             .map_err(invalid)?;
-        if head[..read].starts_with(RAR5) {
+        if head.get(..read).unwrap_or_default().starts_with(RAR5) {
             return Err(ComicError::refused(UNSUPPORTED));
         }
         let listing = unrar::Archive::new(path).open_for_listing().map_err(|e| refused(&e))?;
@@ -62,33 +74,40 @@ impl Archive for Rar<'_> {
             .open_for_processing()
             .map_err(|e| refused(&e))?;
         while let Some(at) = cursor.read_header().map_err(|e| refused(&e))? {
-            let header = at.entry();
-            if header.is_directory() {
-                cursor = at.skip().map_err(invalid)?;
-                continue;
-            }
-            if header.is_encrypted() {
-                return Err(ComicError::refused(UNSUPPORTED));
-            }
-            let (name, size, split) = (entry_name(header), header.unpacked_size, header.is_split());
-            let (mut unread, mut rest) = (Some(at), None);
-            let mut read = || {
-                if size > MAX_PAGE_BYTES as u64 {
-                    return Err(ComicError::refused("comic_page_limit"));
-                }
-                let at = unread.take().filter(|_| !split).ok_or_else(ComicError::invalid)?;
-                let (bytes, next) = at.read().map_err(invalid)?;
-                rest = Some(next);
-                comic::bounded(bytes)
-            };
-            visit(&name, &mut read as &mut ReadEntry<'_>)?;
-            cursor = match (rest, unread) {
-                (Some(next), _) => next,
-                (None, Some(at)) => at.skip().map_err(invalid)?,
-                (None, None) => return Err(ComicError::invalid()),
-            };
+            cursor = visit_entry(at, visit)?;
         }
         Ok(())
+    }
+}
+
+fn visit_entry(
+    at: OpenArchive<Process, CursorBeforeFile>,
+    visit: &mut Visit<'_>,
+) -> Result<OpenArchive<Process, CursorBeforeHeader>, ComicError> {
+    let header = at.entry();
+    if header.is_directory() {
+        return at.skip().map_err(invalid);
+    }
+    if header.is_encrypted() {
+        return Err(ComicError::refused(UNSUPPORTED));
+    }
+    let (name, size, split) = (entry_name(header), header.unpacked_size, header.is_split());
+    let too_large = size > u64::try_from(MAX_PAGE_BYTES).unwrap_or(u64::MAX);
+    let (mut unread, mut rest) = (Some(at), None);
+    let mut read = || {
+        if too_large {
+            return Err(ComicError::refused("comic_page_limit"));
+        }
+        let at = unread.take().filter(|_| !split).ok_or_else(ComicError::invalid)?;
+        let (bytes, next) = at.read().map_err(invalid)?;
+        rest = Some(next);
+        comic::bounded(bytes)
+    };
+    visit(&name, &mut read)?;
+    match (rest, unread) {
+        (Some(next), _) => Ok(next),
+        (None, Some(at)) => at.skip().map_err(invalid),
+        (None, None) => Err(ComicError::invalid()),
     }
 }
 
@@ -124,7 +143,7 @@ fn draw_page(
     let page = usize::try_from(page).map_err(invalid)?;
     let bytes = match kind {
         Kind::Rar => page_bytes(&mut Rar::open(path)?, page, extracted)?,
-        kind => page_bytes(comic::open(path, kind)?.as_mut(), page, extracted)?,
+        kind @ (Kind::Zip | Kind::SevenZip) => page_bytes(comic::open(path, kind)?.as_mut(), page, extracted)?,
     };
     let (w, h) = comic::size::dimensions(&bytes).ok_or_else(ComicError::invalid)?;
     let (target_w, target_h) = comic::drawn_size(w, h, width)?;
@@ -137,7 +156,7 @@ fn draw_page(
     Ok(DrawnPage {
         width: drawn.width(),
         height: drawn.height(),
-        bytes: jpeg.len() as u64,
+        bytes: u64::try_from(jpeg.len()).map_err(invalid)?,
     })
 }
 
@@ -182,12 +201,16 @@ fn wbmp(bytes: &[u8]) -> Option<image::GrayImage> {
     if comic::size::dimensions(bytes) != Some((w.cast_signed(), h.cast_signed())) {
         return None;
     }
-    let row = (w as usize).div_ceil(8);
-    let data = bytes.get(at..at + row * h as usize)?;
+    let row = usize::try_from(w).ok()?.div_ceil(8);
+    let data = bytes.get(at..at + row * usize::try_from(h).ok()?)?;
     Some(image::GrayImage::from_fn(w, h, |x, y| {
-        let byte = data[y as usize * row + x as usize / 8];
+        let byte = data.get(index(y) * row + index(x) / 8).copied().unwrap_or(0);
         image::Luma([if byte & (0x80 >> (x % 8)) != 0 { 255 } else { 0 }])
     }))
+}
+
+fn index(n: u32) -> usize {
+    usize::try_from(n).unwrap_or(usize::MAX)
 }
 
 fn scaled(mut image: RgbImage, width: u32, height: u32) -> RgbImage {
