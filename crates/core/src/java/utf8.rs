@@ -34,7 +34,12 @@ enum Step {
 }
 
 fn step(bytes: &[u8]) -> Step {
-    let b1 = bytes[0];
+    let Some(&b1) = bytes.first() else {
+        return Step::Bad {
+            length: 0,
+            truncated: true,
+        };
+    };
     let at = |i: usize| bytes.get(i).copied();
     let bad = |length| Step::Bad {
         length,
@@ -84,12 +89,12 @@ fn decode(code: u32) -> char {
 
 pub fn lossy(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        match step(&bytes[at..]) {
+    let mut rest = bytes;
+    while !rest.is_empty() {
+        let length = match step(rest) {
             Step::Char(c, n) => {
                 out.push(c);
-                at += n;
+                n
             }
             Step::Bad { truncated: true, .. } => {
                 out.push(REPLACEMENT);
@@ -97,9 +102,10 @@ pub fn lossy(bytes: &[u8]) -> String {
             }
             Step::Bad { length, .. } => {
                 out.push(REPLACEMENT);
-                at += length;
+                length
             }
-        }
+        };
+        rest = rest.get(length..).unwrap_or_default();
     }
     out
 }
@@ -108,7 +114,7 @@ pub fn strict(bytes: &[u8]) -> Result<&str, usize> {
     match std::str::from_utf8(bytes) {
         Ok(text) => Ok(text),
         Err(error) => {
-            let rest = &bytes[error.valid_up_to()..];
+            let rest = bytes.get(error.valid_up_to()..).unwrap_or_default();
             match step(rest) {
                 Step::Bad { length, .. } => Err(length),
                 Step::Char(..) => Err(error.error_len().unwrap_or(rest.len())),
@@ -127,10 +133,13 @@ pub fn no_replacement(bytes: &[u8]) -> Result<&str, (usize, usize)> {
         Err(error) => error,
     };
     let at = error.valid_up_to();
-    let (b1, more) = (bytes[at], bytes.len() - at - 1);
+    let Some((&b1, tail)) = bytes.get(at..).and_then(<[u8]>::split_first) else {
+        return Err((at, 1));
+    };
+    let more = tail.len();
     Err(match b1 {
         0xe0..=0xef if more >= 2 => (at, 3),
-        0xe0..=0xef if more == 1 && bad_second_of_three(b1, bytes[at + 1]) => (at, 2),
+        0xe0..=0xef if more == 1 && tail.first().is_some_and(|&b2| bad_second_of_three(b1, b2)) => (at, 2),
         0xc2..=0xef => (at + 1, 1),
         0xf0..=0xf7 if more >= 3 => (at, 4),
         _ => (at, 1),

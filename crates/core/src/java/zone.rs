@@ -114,11 +114,12 @@ pub fn offset(id: &str) -> Result<i32, String> {
         )
     };
     let number = |at: usize, colon: bool| {
-        if colon && units[at - 1] != u16::from(b':') {
+        if colon && units.get(at - 1) != Some(&u16::from(b':')) {
             return Err(invalid("colon not found when expected"));
         }
         let digit = |unit: u16| char::from_u32(u32::from(unit)).and_then(|c| c.to_digit(10));
-        match (digit(units[at]), digit(units[at + 1])) {
+        let digit_at = |i: usize| units.get(i).copied().and_then(digit);
+        match (digit_at(at), digit_at(at + 1)) {
             (Some(tens), Some(ones)) => Ok(i32::try_from(tens * 10 + ones).unwrap_or_default()),
             _ => Err(invalid("non numeric characters found")),
         }
@@ -131,7 +132,7 @@ pub fn offset(id: &str) -> Result<i32, String> {
         9 => (number(1, false)?, number(4, true)?, number(7, true)?),
         _ => return Err(invalid("invalid format")),
     };
-    let sign = match char::from_u32(u32::from(units[0])) {
+    let sign = match units.first().and_then(|&unit| char::from_u32(u32::from(unit))) {
         Some('+') => 1,
         Some('-') => -1,
         _ => return Err(invalid("plus/minus not found when expected")),
@@ -332,9 +333,20 @@ mod tests {
         assert_eq!(zone(Some("Etc/Unknown")), Zone::utc());
     }
 
+    fn assert_refusals(cases: &[(&str, Result<&str, &str>)]) {
+        for &(name, expected) in cases {
+            let found = zone_of(name);
+            assert_eq!(
+                found.as_ref().map(Zone::id).map_err(Refusal::message),
+                expected,
+                "{name:?}"
+            );
+        }
+    }
+
     #[test]
-    fn refusals_carry_java_s_messages() {
-        for (name, expected) in [
+    fn offset_refusals_carry_java_s_messages() {
+        assert_refusals(&[
             (
                 "+25:00",
                 Err("Zone offset hours not in valid range: value 25 is not in the range -18 to 18"),
@@ -379,6 +391,12 @@ mod tests {
                 "+01:00-00",
                 Err("Invalid ID for ZoneOffset, colon not found when expected: +01:00-00"),
             ),
+        ]);
+    }
+
+    #[test]
+    fn region_refusals_carry_java_s_messages() {
+        assert_refusals(&[
             ("x1", Err("Unknown time-zone ID: x1")),
             (
                 "+é",
@@ -407,14 +425,7 @@ mod tests {
             ("EST5EDT", Ok("EST5EDT")),
             ("zone.tab", Err("Unknown time-zone ID: zone.tab")),
             ("Factory", Err("Unknown time-zone ID: Factory")),
-        ] {
-            let found = zone_of(name);
-            assert_eq!(
-                found.as_ref().map(Zone::id).map_err(Refusal::message),
-                expected,
-                "{name:?}"
-            );
-        }
+        ]);
     }
 
     #[test]

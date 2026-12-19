@@ -6,6 +6,8 @@ mod zone;
 
 pub use zone::{Refusal, Zone, offset, system_offset, zone, zone_of};
 
+use crate::numeric::Wrap;
+
 pub fn double_to_string(value: f64) -> String {
     float::double_to_string(value)
 }
@@ -176,10 +178,9 @@ const MD5_K: [u32; 64] = [
     0xeb86_d391,
 ];
 
-#[expect(clippy::many_single_char_names, reason = "the names RFC 1321 gives them")]
 fn md5(bytes: &[u8]) -> [u8; 16] {
     let mut message = bytes.to_vec();
-    let bits = (bytes.len() as u64).wrapping_mul(8);
+    let bits = Wrap::<u64>::wrap(bytes.len()).wrapping_mul(8);
     message.push(0x80);
     while message.len() % 64 != 56 {
         message.push(0);
@@ -191,28 +192,29 @@ fn md5(bytes: &[u8]) -> [u8; 16] {
             .as_chunks::<4>()
             .0
             .iter()
-            .map(|w| u32::from_le_bytes(*w))
+            .map(|word| u32::from_le_bytes(*word))
             .collect();
         let [mut a, mut b, mut c, mut d] = state;
-        for i in 0..64 {
-            let (f, g) = match i / 16 {
-                0 => ((b & c) | (!b & d), i),
-                1 => ((d & b) | (!d & c), (5 * i + 1) % 16),
-                2 => (b ^ c ^ d, (3 * i + 5) % 16),
-                _ => (c ^ (b | !d), (7 * i) % 16),
+        for (step, constant) in MD5_K.iter().enumerate() {
+            let (mixed, word) = match step / 16 {
+                0 => ((b & c) | (!b & d), step),
+                1 => ((d & b) | (!d & c), (5 * step + 1) % 16),
+                2 => (b ^ c ^ d, (3 * step + 5) % 16),
+                _ => (c ^ (b | !d), (7 * step) % 16),
             };
+            let shift = MD5_SHIFTS.get((step / 16) * 4 + step % 4).copied().unwrap_or(0);
             let rotated = a
-                .wrapping_add(f)
-                .wrapping_add(MD5_K[i])
-                .wrapping_add(words[g])
-                .rotate_left(MD5_SHIFTS[(i / 16) * 4 + i % 4]);
+                .wrapping_add(mixed)
+                .wrapping_add(*constant)
+                .wrapping_add(words.get(word).copied().unwrap_or(0))
+                .rotate_left(shift);
             a = d;
             d = c;
             c = b;
             b = b.wrapping_add(rotated);
         }
-        for (s, v) in state.iter_mut().zip([a, b, c, d]) {
-            *s = s.wrapping_add(v);
+        for (slot, value) in state.iter_mut().zip([a, b, c, d]) {
+            *slot = slot.wrapping_add(value);
         }
     }
     let mut out = [0_u8; 16];

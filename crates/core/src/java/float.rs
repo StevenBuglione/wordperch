@@ -1,11 +1,5 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "Java's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
-)]
-
 use super::bignum::Big;
+use crate::numeric::{Saturate, Wrap};
 
 const EXP_SHIFT: i32 = 52;
 const MAX_SMALL_BIN_EXP: i32 = 62;
@@ -18,22 +12,16 @@ const INSIGNIFICANT_DIGITS: [i32; 64] = [
     11, 11, 11, 12, 12, 12, 12, 13, 13, 13, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 17, 17, 17, 18, 18, 18, 19,
 ];
 
-const fn pow5_i64(n: usize) -> i64 {
-    let mut value = 1i64;
-    let mut i = 0;
-    while i < n {
-        value *= 5;
-        i += 1;
-    }
-    value
-}
+const JDK_LOG10_2: f64 = 301_029_995_663_981.0 / 1e15;
 
 const LONG_5_POW: [i64; 27] = {
     let mut table = [0i64; 27];
-    let mut i = 0;
-    while i < 27 {
-        table[i] = pow5_i64(i);
-        i += 1;
+    let mut rest: &mut [i64] = &mut table;
+    let mut value = 1i64;
+    while let Some((slot, tail)) = rest.split_first_mut() {
+        *slot = value;
+        value *= 5;
+        rest = tail;
     }
     table
 };
@@ -47,14 +35,15 @@ pub fn float_to_string(value: f32) -> String {
     }
     let bits = value.to_bits();
     let negative = bits >> 31 != 0;
-    let mut fract = i64::from(bits & 0x007F_FFFF);
-    let mut bin_exp = ((bits >> 23) & 0xFF) as i32;
+    let mantissa = bits & 0x007F_FFFF;
+    let mut fract = i64::from(mantissa);
+    let mut bin_exp = Wrap::<i32>::wrap((bits >> 23) & 0xFF);
     let significant;
     if bin_exp == 0 {
         if fract == 0 {
             return if negative { "-0.0" } else { "0.0" }.into();
         }
-        let leading = (fract as u32).leading_zeros() as i32;
+        let leading = Wrap::<i32>::wrap(mantissa.leading_zeros());
         let shift = leading - (31 - 23);
         fract <<= shift;
         bin_exp = 1 - shift;
@@ -76,14 +65,14 @@ pub fn double_to_string(value: f64) -> String {
     }
     let bits = value.to_bits();
     let negative = bits >> 63 != 0;
-    let mut fract = (bits & ((1 << 52) - 1)) as i64;
-    let mut bin_exp = ((bits >> 52) & 0x7FF) as i32;
+    let mut fract = Wrap::<i64>::wrap(bits & ((1 << 52) - 1));
+    let mut bin_exp = Wrap::<i32>::wrap((bits >> 52) & 0x7FF);
     let significant;
     if bin_exp == 0 {
         if fract == 0 {
             return if negative { "-0.0" } else { "0.0" }.into();
         }
-        let leading = fract.leading_zeros() as i32;
+        let leading = Wrap::<i32>::wrap(fract.leading_zeros());
         let shift = leading - (63 - EXP_SHIFT);
         fract <<= shift;
         bin_exp = 1 - shift;
@@ -103,47 +92,52 @@ struct Decimal {
 
 impl Decimal {
     fn round_up(&mut self) {
-        let mut i = self.digits.len() - 1;
-        let mut q = self.digits[i];
-        if q == b'9' {
-            while q == b'9' && i > 0 {
-                self.digits[i] = b'0';
-                i -= 1;
-                q = self.digits[i];
+        let kept = self.digits.iter().rposition(|&digit| digit != b'9');
+        let Some(rounded) = kept.and_then(|i| self.digits.get_mut(i..)) else {
+            self.exponent += 1;
+            if let [first, rest @ ..] = self.digits.as_mut_slice() {
+                *first = b'1';
+                rest.fill(b'0');
             }
-            if q == b'9' {
-                self.exponent += 1;
-                self.digits[0] = b'1';
-                return;
-            }
+            return;
+        };
+        if let [digit, rest @ ..] = rounded {
+            *digit += 1;
+            rest.fill(b'0');
         }
-        self.digits[i] = q + 1;
     }
 }
 
+fn table_entry<const N: usize, T: Copy>(table: &[T; N], index: i32) -> Option<T> {
+    usize::try_from(index).ok().and_then(|i| table.get(i)).copied()
+}
+
+fn long_5_pow(n: i32) -> i64 {
+    table_entry(&LONG_5_POW, n).unwrap_or(0)
+}
+
 fn insignificant_digits_for_pow2(p2: i32) -> i32 {
-    if p2 > 1 && p2 < 64 {
-        INSIGNIFICANT_DIGITS[p2 as usize]
+    if p2 > 1 {
+        table_entry(&INSIGNIFICANT_DIGITS, p2).unwrap_or(0)
     } else {
         0
     }
 }
 
 fn n5bits(p5: i32) -> i32 {
-    if p5 < 27 { N_5_BITS[p5 as usize] } else { p5 * 3 }
+    table_entry(&N_5_BITS, p5).unwrap_or(p5 * 3)
 }
 
 fn estimate_dec_exp(fract_bits: i64, bin_exp: i32) -> i32 {
-    let d2 = f64::from_bits((1023u64 << 52) | (fract_bits as u64 & ((1 << 52) - 1)));
-    #[expect(clippy::approx_constant, reason = "the JDK's own constant, digit for digit")]
-    let d = (d2 - 1.5) * 0.289_529_654 + 0.176_091_259 + f64::from(bin_exp) * 0.301_029_995_663_981;
-    d.floor() as i32
+    let d2 = f64::from_bits((1023u64 << 52) | (Wrap::<u64>::wrap(fract_bits) & ((1 << 52) - 1)));
+    let d = (d2 - 1.5) * 0.289_529_654 + 0.176_091_259 + f64::from(bin_exp) * JDK_LOG10_2;
+    Saturate::<i32>::saturate(d.floor())
 }
 
 fn develop_long_digits(mut lvalue: i64, insignificant: i32) -> Decimal {
     let mut exponent = 0;
     if insignificant != 0 {
-        let pow10 = LONG_5_POW[insignificant as usize] << insignificant;
+        let pow10 = long_5_pow(insignificant) << insignificant;
         let residue = lvalue % pow10;
         lvalue /= pow10;
         exponent += insignificant;
@@ -160,12 +154,12 @@ fn develop_long_digits(mut lvalue: i64, insignificant: i32) -> Decimal {
     }
     let mut reversed = Vec::new();
     while lvalue != 0 {
-        reversed.push(b'0' + c as u8);
+        reversed.push(b'0' + Wrap::<u8>::wrap(c));
         exponent += 1;
         c = lvalue % 10;
         lvalue /= 10;
     }
-    reversed.push(b'0' + c as u8);
+    reversed.push(b'0' + Wrap::<u8>::wrap(c));
     reversed.reverse();
     Decimal {
         digits: reversed,
@@ -194,12 +188,12 @@ struct Generated {
 }
 
 fn dtoa(bin_exp: i32, fract_bits: i64, significant: i32) -> Decimal {
-    let tail_zeros = fract_bits.trailing_zeros() as i32;
+    let tail_zeros = Wrap::<i32>::wrap(fract_bits.trailing_zeros());
     let n_fract_bits = EXP_SHIFT + 1 - tail_zeros;
     let n_tiny_bits = (n_fract_bits - bin_exp - 1).max(0);
     if (MIN_SMALL_BIN_EXP..=MAX_SMALL_BIN_EXP).contains(&bin_exp)
         && n_tiny_bits < 27
-        && n_fract_bits + N_5_BITS[n_tiny_bits as usize] < 64
+        && n_fract_bits + n5bits(n_tiny_bits) < 64
         && n_tiny_bits == 0
     {
         let insignificant = if bin_exp > significant {
@@ -210,7 +204,7 @@ fn dtoa(bin_exp: i32, fract_bits: i64, significant: i32) -> Decimal {
         let value = if bin_exp >= EXP_SHIFT {
             fract_bits << (bin_exp - EXP_SHIFT)
         } else {
-            ((fract_bits as u64) >> (EXP_SHIFT - bin_exp)) as i64
+            Wrap::<i64>::wrap(Wrap::<u64>::wrap(fract_bits) >> (EXP_SHIFT - bin_exp))
         };
         return develop_long_digits(value, insignificant);
     }
@@ -221,7 +215,7 @@ fn dtoa(bin_exp: i32, fract_bits: i64, significant: i32) -> Decimal {
     let mut s2 = s5 + n_tiny_bits;
     let m5 = b5;
     let mut m2 = b2 - significant;
-    let fract = ((fract_bits as u64) >> tail_zeros) as i64;
+    let fract = Wrap::<i64>::wrap(Wrap::<u64>::wrap(fract_bits) >> tail_zeros);
     b2 -= n_fract_bits - 1;
     let common = b2.min(s2);
     b2 -= common;
@@ -263,10 +257,12 @@ fn plain_form(dec_exp: i32) -> bool {
 }
 
 fn generate_i32(s: &Scaled) -> Generated {
-    let pow5 = |n: i32| LONG_5_POW[n as usize] as i32;
-    let mut b = (s.fract as i32).wrapping_mul(pow5(s.b5)).wrapping_shl(s.b2 as u32);
-    let sv = pow5(s.s5).wrapping_shl(s.s2 as u32);
-    let mut m = pow5(s.m5).wrapping_shl(s.m2 as u32);
+    let pow5 = |n: i32| Wrap::<i32>::wrap(long_5_pow(n));
+    let mut b = Wrap::<i32>::wrap(s.fract)
+        .wrapping_mul(pow5(s.b5))
+        .wrapping_shl(Wrap::<u32>::wrap(s.b2));
+    let sv = pow5(s.s5).wrapping_shl(Wrap::<u32>::wrap(s.s2));
+    let mut m = pow5(s.m5).wrapping_shl(Wrap::<u32>::wrap(s.m2));
     let tens = sv.wrapping_mul(10);
     let mut digits = Vec::new();
     let mut dec_exp = s.dec_exp;
@@ -278,7 +274,7 @@ fn generate_i32(s: &Scaled) -> Generated {
     if q == 0 && !high {
         dec_exp -= 1;
     } else {
-        digits.push(b'0' + q as u8);
+        digits.push(b'0' + Wrap::<u8>::wrap(q));
     }
     if !plain_form(dec_exp) {
         high = false;
@@ -295,7 +291,7 @@ fn generate_i32(s: &Scaled) -> Generated {
             low = true;
             high = true;
         }
-        digits.push(b'0' + q as u8);
+        digits.push(b'0' + Wrap::<u8>::wrap(q));
     }
     let low_digit_difference = i64::from(b.wrapping_shl(1).wrapping_sub(tens));
     Generated {
@@ -310,10 +306,10 @@ fn generate_i32(s: &Scaled) -> Generated {
 fn generate_i64(s: &Scaled) -> Generated {
     let mut b = s
         .fract
-        .wrapping_mul(LONG_5_POW[s.b5 as usize])
-        .wrapping_shl(s.b2 as u32);
-    let sv = LONG_5_POW[s.s5 as usize].wrapping_shl(s.s2 as u32);
-    let mut m = LONG_5_POW[s.m5 as usize].wrapping_shl(s.m2 as u32);
+        .wrapping_mul(long_5_pow(s.b5))
+        .wrapping_shl(Wrap::<u32>::wrap(s.b2));
+    let sv = long_5_pow(s.s5).wrapping_shl(Wrap::<u32>::wrap(s.s2));
+    let mut m = long_5_pow(s.m5).wrapping_shl(Wrap::<u32>::wrap(s.m2));
     let tens = sv.wrapping_mul(10);
     let mut digits = Vec::new();
     let mut dec_exp = s.dec_exp;
@@ -325,7 +321,7 @@ fn generate_i64(s: &Scaled) -> Generated {
     if q == 0 && !high {
         dec_exp -= 1;
     } else {
-        digits.push(b'0' + q as u8);
+        digits.push(b'0' + Wrap::<u8>::wrap(q));
     }
     if !plain_form(dec_exp) {
         high = false;
@@ -342,7 +338,7 @@ fn generate_i64(s: &Scaled) -> Generated {
             low = true;
             high = true;
         }
-        digits.push(b'0' + q as u8);
+        digits.push(b'0' + Wrap::<u8>::wrap(q));
     }
     let low_digit_difference = b.wrapping_shl(1).wrapping_sub(tens);
     Generated {
@@ -357,7 +353,7 @@ fn generate_i64(s: &Scaled) -> Generated {
 fn generate_big(s: &Scaled) -> Generated {
     let to_u32 = |v: i32| u32::try_from(v).unwrap_or(0);
     let sv = Big::mul_pow52(1, to_u32(s.s5), to_u32(s.s2));
-    let mut b = Big::mul_pow52(s.fract as u64, to_u32(s.b5), to_u32(s.b2));
+    let mut b = Big::mul_pow52(Wrap::<u64>::wrap(s.fract), to_u32(s.b5), to_u32(s.b2));
     let mut m = Big::mul_pow52(1, to_u32(s.m5 + 1), to_u32(s.m2 + 1));
     let tens = Big::mul_pow52(1, to_u32(s.s5 + 1), to_u32(s.s2 + 1));
     let mut digits = Vec::new();
@@ -368,7 +364,7 @@ fn generate_big(s: &Scaled) -> Generated {
     if q == 0 && !high {
         dec_exp -= 1;
     } else {
-        digits.push(b'0' + q as u8);
+        digits.push(b'0' + Wrap::<u8>::wrap(q));
     }
     if !plain_form(dec_exp) {
         high = false;
@@ -379,7 +375,7 @@ fn generate_big(s: &Scaled) -> Generated {
         m.mul_small(10);
         low = b < m;
         high = tens <= b.add(&m);
-        digits.push(b'0' + q as u8);
+        digits.push(b'0' + Wrap::<u8>::wrap(q));
     }
     let low_digit_difference = if high && low {
         let mut twice = b.clone();
@@ -433,23 +429,25 @@ fn format(negative: bool, decimal: &Decimal) -> String {
     }
     let exponent = *exponent;
     if exponent > 0 && exponent < 8 {
-        let whole = n.min(exponent as usize);
-        out.push_str(&digits[..whole]);
-        if whole < exponent as usize {
-            out.push_str(&"0".repeat(exponent as usize - whole));
+        let places = Wrap::<usize>::wrap(exponent);
+        let (whole, fraction) = digits.split_at_checked(n.min(places)).unwrap_or((digits, ""));
+        out.push_str(whole);
+        if whole.len() < places {
+            push_zeros(&mut out, places - whole.len());
             out.push_str(".0");
         } else {
             out.push('.');
-            out.push_str(if whole < n { &digits[whole..] } else { "0" });
+            out.push_str(if fraction.is_empty() { "0" } else { fraction });
         }
     } else if exponent <= 0 && exponent > -3 {
         out.push_str("0.");
-        out.push_str(&"0".repeat(exponent.unsigned_abs() as usize));
+        push_zeros(&mut out, Wrap::<usize>::wrap(exponent.unsigned_abs()));
         out.push_str(digits);
     } else {
-        out.push_str(&digits[..1]);
+        let (first, rest) = digits.split_at_checked(1).unwrap_or((digits, ""));
+        out.push_str(first);
         out.push('.');
-        out.push_str(if n > 1 { &digits[1..] } else { "0" });
+        out.push_str(if rest.is_empty() { "0" } else { rest });
         out.push('E');
         if exponent <= 0 {
             out.push('-');
@@ -459,4 +457,18 @@ fn format(negative: bool, decimal: &Decimal) -> String {
         }
     }
     out
+}
+
+fn push_zeros(out: &mut String, count: usize) {
+    out.extend(std::iter::repeat_n('0', count));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::JDK_LOG10_2;
+
+    #[test]
+    fn the_jdk_estimate_keeps_its_own_log10_2() {
+        assert_eq!(JDK_LOG10_2.to_bits(), 0x3FD3_4413_509F_79FB);
+    }
 }

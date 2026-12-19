@@ -1,3 +1,5 @@
+use crate::numeric::{Approx, Saturate};
+
 const ZEROS: [u32; 37] = [
     0x0030, 0x0660, 0x06F0, 0x07C0, 0x0966, 0x09E6, 0x0A66, 0x0AE6, 0x0B66, 0x0BE6, 0x0C66, 0x0CE6, 0x0D66, 0x0DE6,
     0x0E50, 0x0ED0, 0x0F20, 0x1040, 0x1090, 0x17E0, 0x1810, 0x1946, 0x19D0, 0x1A80, 0x1A90, 0x1B50, 0x1BB0, 0x1C40,
@@ -47,12 +49,8 @@ pub fn parse_double(text: &str) -> Option<f64> {
     parse(text, false)
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the value was rounded to a Float already"
-)]
 pub fn parse_float(text: &str) -> Option<f32> {
-    parse(text, true).map(|v| v as f32)
+    parse(text, true).map(Saturate::<f32>::saturate)
 }
 
 fn parse(text: &str, single: bool) -> Option<f64> {
@@ -133,7 +131,6 @@ fn hex(text: &str, single: bool) -> Option<f64> {
     Some(round(significand, sticky, scale, single))
 }
 
-#[expect(clippy::cast_precision_loss, reason = "the kept bits fit a Double exactly")]
 fn round(significand: u128, sticky: bool, scale: i64, single: bool) -> f64 {
     if significand == 0 {
         return 0.0;
@@ -148,7 +145,7 @@ fn round(significand: u128, sticky: bool, scale: i64, single: bool) -> f64 {
     };
     let shift = bits - kept;
     if shift <= 0 {
-        return scaled(significand as f64, scale);
+        return scaled(Approx::<f64>::approx(significand), scale);
     }
     if shift > 127 {
         return 0.0;
@@ -159,7 +156,7 @@ fn round(significand: u128, sticky: bool, scale: i64, single: bool) -> f64 {
     if rest > half || (rest == half && (sticky || value & 1 == 1)) {
         value += 1;
     }
-    scaled(value as f64, scale + shift)
+    scaled(Approx::<f64>::approx(value), scale + shift)
 }
 
 fn scaled(mut value: f64, mut power: i64) -> f64 {

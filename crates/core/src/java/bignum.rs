@@ -1,18 +1,13 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "Java's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
-)]
-
 use std::cmp::Ordering;
+
+use crate::numeric::Wrap;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Big(Vec<u32>);
 
 impl Big {
     pub(crate) fn from_u64(value: u64) -> Self {
-        let mut limbs = vec![(value & 0xFFFF_FFFF) as u32, (value >> 32) as u32];
+        let mut limbs = vec![Wrap::<u32>::wrap(value & 0xFFFF_FFFF), Wrap::<u32>::wrap(value >> 32)];
         trim(&mut limbs);
         Self(limbs)
     }
@@ -30,11 +25,11 @@ impl Big {
         let mut carry = 0u64;
         for limb in &mut self.0 {
             let product = u64::from(*limb) * u64::from(factor) + carry;
-            *limb = (product & 0xFFFF_FFFF) as u32;
+            *limb = Wrap::<u32>::wrap(product & 0xFFFF_FFFF);
             carry = product >> 32;
         }
         if carry != 0 {
-            self.0.push(carry as u32);
+            self.0.push(Wrap::<u32>::wrap(carry));
         }
         trim(&mut self.0);
     }
@@ -43,7 +38,7 @@ impl Big {
         if self.0.is_empty() {
             return;
         }
-        let words = (bits / 32) as usize;
+        let words = Wrap::<usize>::wrap(bits / 32);
         let rest = bits % 32;
         let mut out = vec![0u32; words];
         let mut carry = 0u32;
@@ -68,11 +63,11 @@ impl Big {
             let sum = u64::from(self.0.get(i).copied().unwrap_or(0))
                 + u64::from(other.0.get(i).copied().unwrap_or(0))
                 + carry;
-            out.push((sum & 0xFFFF_FFFF) as u32);
+            out.push(Wrap::<u32>::wrap(sum & 0xFFFF_FFFF));
             carry = sum >> 32;
         }
         if carry != 0 {
-            out.push(carry as u32);
+            out.push(Wrap::<u32>::wrap(carry));
         }
         trim(&mut out);
         Self(out)
@@ -80,13 +75,13 @@ impl Big {
 
     fn sub_assign(&mut self, other: &Self) {
         let mut borrow = 0i64;
-        for i in 0..self.0.len() {
-            let diff = i64::from(self.0[i]) - i64::from(other.0.get(i).copied().unwrap_or(0)) - borrow;
+        for (i, limb) in self.0.iter_mut().enumerate() {
+            let diff = i64::from(*limb) - i64::from(other.0.get(i).copied().unwrap_or(0)) - borrow;
             if diff < 0 {
-                self.0[i] = (diff + (1i64 << 32)) as u32;
+                *limb = Wrap::<u32>::wrap(diff + (1i64 << 32));
                 borrow = 1;
             } else {
-                self.0[i] = diff as u32;
+                *limb = Wrap::<u32>::wrap(diff);
                 borrow = 0;
             }
         }
