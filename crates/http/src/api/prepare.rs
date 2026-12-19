@@ -11,13 +11,14 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
+use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::offline::Offline as _;
 use wordperch_reading_api::prepared::Prepared as _;
 
 use rusqlite::{Connection, OptionalExtension as _};
 use serde::{Deserialize, Serialize};
 use wordperch_content::helper::{Helper, Limits};
-use wordperch_kavita::MAX_ORIGINAL_BYTES;
+use wordperch_kavita_api::download::MAX_ORIGINAL_BYTES;
 use wordperch_library_api::offline;
 use wordperch_reading_api::prepared;
 use wordperch_reading_api::prepared::Contents;
@@ -207,7 +208,7 @@ async fn stage<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> R
 async fn revision<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    readable: &Readable,
+    readable: &Readable<S::KavitaClient>,
 ) -> Result<Option<String>, Stop> {
     if !readable.own {
         return Ok(None);
@@ -233,7 +234,7 @@ async fn fetch<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
-    readable: &mut Readable,
+    readable: &mut Readable<S::KavitaClient>,
 ) -> Result<Staged, Stop> {
     let revision = revision(api, reader, readable).await?;
     if let Some(staged) = reuse(api, reader, book, readable, revision.as_ref()) {
@@ -273,7 +274,7 @@ fn internal(error: impl std::fmt::Display) -> Stop {
 async fn download<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    readable: &Readable,
+    readable: &Readable<S::KavitaClient>,
     chapter: &str,
     path: &std::path::Path,
 ) -> Result<String, Stop> {
@@ -284,8 +285,8 @@ async fn download<S: Services>(
         .await
     {
         Ok(receipt) => Ok(receipt.sha256),
-        Err(wordperch_kavita::Failure(code)) if CONTENT.contains(&code) => Err(refused(code)),
-        Err(wordperch_kavita::Failure(code)) => Err(access::action_failed(api, readable, reader, code).await),
+        Err(wordperch_kavita_api::Failure(code)) if CONTENT.contains(&code) => Err(refused(code)),
+        Err(wordperch_kavita_api::Failure(code)) => Err(access::action_failed(api, readable, reader, code).await),
     }
 }
 
@@ -293,7 +294,7 @@ fn reuse<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
-    readable: &Readable,
+    readable: &Readable<S::KavitaClient>,
     revision: Option<&String>,
 ) -> Option<Staged> {
     let revision = revision?;
@@ -316,7 +317,13 @@ fn reuse<S: Services>(
     })
 }
 
-fn check_reused<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str, readable: &Readable, digest: &str) {
+fn check_reused<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    readable: &Readable<S::KavitaClient>,
+    digest: &str,
+) {
     {
         let mut checks = lock(&api.prepare.checks);
         if checks.get(book).is_some_and(|last| last.elapsed() < COPY_CHECK) {

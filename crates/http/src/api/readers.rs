@@ -6,6 +6,7 @@ use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_reading_api::remote::Remote as _;
 

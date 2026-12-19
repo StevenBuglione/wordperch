@@ -49,6 +49,6 @@ fn served<S: Services>(
         .or(config.kavita_url.as_deref())?;
     let base = S::LibrarySource::origin(origin, config.identity.allow_http)?;
     let aead = wordperch_crypto::tink::read_key(config.key_file.as_deref()?).ok()?;
-    wordperch_kavita::Kavita::new(&base, config.kavita_ca.as_deref()).ok()?;
+    <S::KavitaClient as wordperch_kavita_api::client::Client>::new(&base, config.kavita_ca.as_deref()).ok()?;
     Some((aead, existing.map(|s| s.id)))
 }

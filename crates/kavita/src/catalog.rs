@@ -7,6 +7,7 @@ use wordperch_core::utf16;
 use wordperch_library_provider_api::{AgeLimit, BookListing, LibrarySection, LinkedAccount, Person, SeriesListing};
 
 use crate::{Failure, Kavita, VERSION, is_text_whitespace, reply, reply_with_header, time};
+pub use wordperch_kavita_api::catalog::{Page, ReadingList, ReadingListItem, Series};
 
 const CATALOG_BODY: &str =
     r#"{"statements":[],"combination":1,"entityType":0,"sortOptions":{"sortField":1,"isAscending":true}}"#;
@@ -28,12 +29,6 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Obj<T> {
         }
         deserializer.deserialize_map(Only(PhantomData)).map(Obj)
     }
-}
-
-#[derive(Debug, Clone)]
-pub struct Page {
-    pub rows: Vec<SeriesListing>,
-    pub more: bool,
 }
 
 #[derive(Deserialize)]
@@ -90,30 +85,6 @@ struct CatalogSeries {
     pages_read: i32,
     #[serde(default)]
     latest_read_date: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReadingList {
-    pub id: i32,
-    #[serde(default)]
-    pub title: String,
-    #[serde(default)]
-    pub item_count: i32,
-    #[serde(default)]
-    pub promoted: bool,
-    #[serde(default)]
-    pub owner_user_name: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReadingListItem {
-    pub id: i32,
-    #[serde(default)]
-    pub order: i32,
-    pub chapter_id: i32,
-    pub series_id: i32,
 }
 
 #[derive(Deserialize)]
@@ -517,13 +488,6 @@ fn volume_order(mut volumes: Vec<Volume>) -> Vec<(String, Option<String>)> {
         }
     }
     files
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Series {
-    pub id: String,
-    pub library_id: String,
-    pub name: String,
 }
 
 #[derive(Deserialize)]

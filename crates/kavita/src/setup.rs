@@ -2,20 +2,7 @@ use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
 
 use super::{Failure, Kavita, is_text_whitespace, reply, reply_with_header};
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Installation {
-    pub install_id: Option<String>,
-    pub version: String,
-    pub administrator: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Found {
-    pub libraries: Vec<String>,
-    pub books: i32,
-    pub titles: Vec<String>,
-}
+pub use wordperch_kavita_api::setup::{Found, Installation};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

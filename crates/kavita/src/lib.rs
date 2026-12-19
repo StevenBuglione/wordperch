@@ -1,5 +1,6 @@
 mod browse;
 mod catalog;
+pub mod client;
 mod cover;
 mod download;
 mod provider;
@@ -22,31 +23,12 @@ pub use cover::{COVER_TYPES, Cover, MAX_COVER};
 pub use download::{MAX_ORIGINAL_BYTES, Receipt};
 pub use provider::KavitaLibraryProvider;
 
+pub use wordperch_kavita_api::{Account, Failure, TrustError, VERSION};
 use workspace_hack as _;
 
-pub const VERSION: &str = "0.9.1.4";
 const MAX_REPLY: usize = 1_048_576;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct Failure(pub &'static str);
-
-#[derive(Debug, thiserror::Error)]
-#[error("invalid Kavita CA bundle: {0}")]
-pub struct TrustError(String);
-
 #[must_use]
-pub fn is_key(value: &str) -> bool {
-    (8..=128).contains(&value.len()) && value.bytes().all(|b| b.is_ascii_alphanumeric() || b"._~-".contains(&b))
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Account {
-    pub id: String,
-    pub name: String,
-    pub created: String,
-}
-
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct KavitaAccount {
@@ -177,7 +159,7 @@ impl Kavita {
         login
             .api_key
             .map(|k| trim(&k).to_owned())
-            .filter(|k| is_key(k))
+            .filter(|k| wordperch_kavita_api::is_key(k))
             .ok_or(Failure("upstream_contract"))
     }
 }
@@ -256,9 +238,9 @@ mod tests {
 
     #[test]
     fn keys_look_like_kavitas() {
-        assert!(is_key("abcd-EFG.h~_1"));
-        assert!(!is_key("short"));
-        assert!(!is_key("has space in it"));
-        assert!(!is_key(&"k".repeat(129)));
+        assert!(wordperch_kavita_api::is_key("abcd-EFG.h~_1"));
+        assert!(!wordperch_kavita_api::is_key("short"));
+        assert!(!wordperch_kavita_api::is_key("has space in it"));
+        assert!(!wordperch_kavita_api::is_key(&"k".repeat(129)));
     }
 }

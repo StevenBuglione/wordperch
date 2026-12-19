@@ -7,7 +7,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::{Connection, OptionalExtension as _};
-use wordperch_kavita::COVER_TYPES;
+use wordperch_kavita_api::cover::COVER_TYPES;
 use wordperch_library_api::showcase::Covers as _;
 use wordperch_store::Error;
 

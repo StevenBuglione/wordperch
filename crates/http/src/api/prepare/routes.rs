@@ -507,7 +507,7 @@ fn whole<S: Services>(api: &Api<S>, digest: &str) -> Option<(u64, Format)> {
         return None;
     }
     let size = std::fs::metadata(&path).ok()?.len();
-    if !(1..=wordperch_kavita::MAX_ORIGINAL_BYTES).contains(&size) {
+    if !(1..=wordperch_kavita_api::download::MAX_ORIGINAL_BYTES).contains(&size) {
         return None;
     }
     let mut hasher = sha2::Sha256::new();

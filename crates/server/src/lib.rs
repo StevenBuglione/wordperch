@@ -78,4 +78,5 @@ impl wordperch_http::Services for Wired {
     type NotifySender = wordperch_notify::Notify;
     type NotifyTargets = wordperch_notify::Notify;
     type NotifyVapid = wordperch_notify::Notify;
+    type KavitaClient = wordperch_kavita::Kavita;
 }

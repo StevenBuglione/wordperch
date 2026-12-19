@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::copies::Copies as _;
@@ -10,7 +11,7 @@ use futures_util::StreamExt as _;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::{Value, json};
 use wordperch_core::utf16;
-use wordperch_kavita::Filter;
+use wordperch_kavita_api::browse::Filter;
 use wordperch_library_api::catalog::sync::SyncState;
 use wordperch_library_api::catalog::text::WHOLE_SERIES;
 use wordperch_library_provider_api::SeriesRef;
@@ -75,7 +76,7 @@ async fn sync_state<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<O
         .await?)
 }
 
-fn names(upstream: &Upstream) -> Vec<String> {
+fn names(upstream: &Upstream<impl wordperch_kavita_api::client::Client>) -> Vec<String> {
     let mut names: Vec<String> = upstream.libraries.iter().map(|(_, n)| n.clone()).collect();
     names.sort_by(|a, b| utf16::compare(a, b));
     names
@@ -164,7 +165,12 @@ struct Listed {
     total: Option<i32>,
 }
 
-async fn listed(upstream: &Upstream, ask: &Ask, page: i64, size: u32) -> Result<Listed, &'static str> {
+async fn listed(
+    upstream: &Upstream<impl wordperch_kavita_api::client::Client>,
+    ask: &Ask,
+    page: i64,
+    size: u32,
+) -> Result<Listed, &'static str> {
     let theirs = |row: &SeriesRef| upstream.libraries.iter().any(|(id, _)| *id == row.section);
     if upstream.libraries.is_empty() {
         return Ok(Listed {
@@ -221,7 +227,7 @@ fn millis() -> i64 {
 
 pub(in crate::api) async fn writers_of<S: Services>(
     api: &Arc<Api<S>>,
-    upstream: &Upstream,
+    upstream: &Upstream<S::KavitaClient>,
     connection: &str,
     ids: Vec<String>,
 ) -> HashMap<String, Option<String>> {

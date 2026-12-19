@@ -8,12 +8,6 @@ use crate::browse::Filter;
 use crate::catalog::id;
 use crate::{Failure, Kavita};
 
-impl From<Failure> for LibraryFailure {
-    fn from(failure: Failure) -> Self {
-        Self::of(failure.0).unwrap_or(Self::CONTRACT)
-    }
-}
-
 #[derive(Debug, Clone)]
 pub struct KavitaLibraryProvider {
     client: Kavita,

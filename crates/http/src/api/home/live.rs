@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
+use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::home::books::Books as _;
 
 use wordperch_library_api::home::books::Series;
@@ -24,7 +25,7 @@ fn series(row: SeriesRef) -> Series {
 pub(super) async fn rows<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    upstream: &Upstream,
+    upstream: &Upstream<S::KavitaClient>,
     query: &str,
 ) -> Result<(Vec<Series>, HashMap<String, Option<String>>), Stop> {
     if upstream.libraries.is_empty() {
@@ -48,7 +49,7 @@ pub(super) async fn rows<S: Services>(
 async fn newest<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    upstream: &Upstream,
+    upstream: &Upstream<S::KavitaClient>,
     theirs: &impl Fn(&Series) -> bool,
 ) -> Result<Vec<Series>, Stop> {
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::loans::Loans as _;
@@ -8,7 +9,8 @@ use wordperch_reading_api::position::Position as _;
 
 use rusqlite::Connection;
 use wordperch_core::reading::kavita::ProgressLocator;
-use wordperch_kavita::{Failure, Series};
+use wordperch_kavita_api::Failure;
+use wordperch_kavita_api::catalog::Series;
 use wordperch_library_api::loans::Loan;
 use wordperch_library_api::offline;
 use wordperch_store::{Error, now};
@@ -98,7 +100,11 @@ pub(super) async fn series_name<S: Services>(api: &Arc<Api<S>>, reader: &Reader,
     any_copy(api, reader, book).await.map(|own| own.series.name)
 }
 
-pub(super) async fn any_copy<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<Own, Stop> {
+pub(super) async fn any_copy<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+) -> Result<Own<S::KavitaClient>, Stop> {
     let (own, loan) = book_copy(api, reader, book).await?;
     closed(api, reader, loan.as_ref(), Ok(own)).await
 }
@@ -109,7 +115,7 @@ pub(super) async fn book_copy<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
-) -> Result<(Own, Lent), Stop> {
+) -> Result<(Own<S::KavitaClient>, Lent), Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let loan = api
         .db(move |store| store.write(|tx| S::LibraryLoans::open(tx, &p, &b, now())))
@@ -190,14 +196,14 @@ async fn read_book<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str, 
     Ok(Opened { title, live })
 }
 
-pub(super) struct Own {
-    pub(super) upstream: Upstream,
+pub(super) struct Own<K> {
+    pub(super) upstream: Upstream<K>,
     pub(super) series: Series,
     pub(super) chapter: String,
     pub(super) title: String,
 }
 
-impl Own {
+impl<K> Own<K> {
     pub(super) fn label<S: Services>(&self) -> String {
         let section = S::LibraryCatalogQuery::qualify(&self.series.library_id);
         self.upstream
@@ -214,7 +220,7 @@ pub(super) async fn book_cover<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
-) -> Result<wordperch_kavita::Cover, Stop> {
+) -> Result<wordperch_kavita_api::cover::Cover, Stop> {
     let (
         Own {
             upstream,
@@ -241,7 +247,7 @@ pub(super) async fn own_copy<S: Services>(
     reader: &Reader,
     book: &str,
     order: bool,
-) -> Result<(Own, Order), Stop> {
+) -> Result<(Own<S::KavitaClient>, Order), Stop> {
     let (b, c) = (book.to_owned(), reader.connection.clone());
     let found = api
         .db(move |store| {
@@ -305,7 +311,7 @@ fn series_of(detail: Result<Series, Failure>) -> Result<Series, Stop> {
 
 async fn live_place<S: Services>(
     api: &Arc<Api<S>>,
-    upstream: &Upstream,
+    upstream: &Upstream<S::KavitaClient>,
     connection: &str,
     book: &str,
 ) -> Option<ProgressLocator> {

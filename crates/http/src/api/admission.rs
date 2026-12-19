@@ -13,7 +13,7 @@ use serde::Deserialize;
 use wordperch_accounts_api::{household, kavita};
 use wordperch_core::utf16;
 use wordperch_crypto::tink::Aead;
-use wordperch_kavita::Kavita;
+use wordperch_kavita_api::client::Client;
 
 use super::Api;
 use super::sessions::reader_profile;
@@ -24,13 +24,13 @@ use crate::Services;
 
 const READER_COOKIE_SECONDS: i64 = 400 * 24 * 60 * 60;
 
-pub(super) struct Ready {
-    upstream: Option<(Kavita, Arc<Aead>)>,
+pub(super) struct Ready<K> {
+    upstream: Option<(K, Arc<Aead>)>,
     allow_new: bool,
     password: bool,
 }
 
-pub(super) async fn prepare<S: Services>(api: &Arc<Api<S>>) -> Ready {
+pub(super) async fn prepare<S: Services>(api: &Arc<Api<S>>) -> Ready<S::KavitaClient> {
     let allow_new = api.config.admit_readers;
     let unserved = Ready {
         upstream: None,
@@ -132,7 +132,11 @@ fn credentials(text: &str) -> Result<Credentials, Response> {
     })
 }
 
-pub(super) async fn sign_in<S: Services>(api: &Arc<Api<S>>, request: Request, ready: Ready) -> Response {
+pub(super) async fn sign_in<S: Services>(
+    api: &Arc<Api<S>>,
+    request: Request,
+    ready: Ready<S::KavitaClient>,
+) -> Response {
     let origin = request
         .headers()
         .get(header::ORIGIN)
@@ -187,7 +191,7 @@ pub(super) async fn sign_in<S: Services>(api: &Arc<Api<S>>, request: Request, re
             Err(e) => return library_failure(e.0),
         },
     };
-    if !wordperch_kavita::is_key(&key) {
+    if !wordperch_kavita_api::is_key(&key) {
         return error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_key_format");
     }
     let account = match kavita.account(&key).await {

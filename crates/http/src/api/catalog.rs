@@ -20,7 +20,7 @@ use serde::Serialize;
 use wordperch_accounts_api::keys;
 use wordperch_accounts_api::reader::Grant;
 use wordperch_accounts_api::upstream::{KeyFailure, Linked};
-use wordperch_kavita::Kavita;
+use wordperch_kavita_api::client::Client;
 use wordperch_library_api::catalog::query;
 use wordperch_library_api::{notes, suggestions};
 use wordperch_library_provider_api::AgeLimit;
@@ -206,15 +206,15 @@ pub(super) async fn scheduled<S: Services>(api: &Arc<Api<S>>, principal: &str) -
         .await?)
 }
 
-pub(super) struct Upstream {
-    pub(super) kavita: Kavita,
+pub(super) struct Upstream<K> {
+    pub(super) kavita: K,
     pub(super) key: Zeroizing<String>,
     pub(super) libraries: Vec<(String, String)>,
     pub(super) can_download: bool,
     pub(super) age: Option<AgeLimit>,
 }
 
-impl Upstream {
+impl<K> Upstream<K> {
     pub(super) fn view<S: Services>(&self, connection: &str) -> query::View {
         query::View {
             connection: connection.to_owned(),
@@ -228,7 +228,10 @@ impl Upstream {
     }
 }
 
-pub(super) async fn with_upstream<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Upstream, Stop> {
+pub(super) async fn with_upstream<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+) -> Result<Upstream<S::KavitaClient>, Stop> {
     with_upstream_and(api, reader, |_, _| std::future::ready(()))
         .await
         .map(|(upstream, ())| upstream)
@@ -237,8 +240,8 @@ pub(super) async fn with_upstream<S: Services>(api: &Arc<Api<S>>, reader: &Reade
 pub(super) async fn with_upstream_and<S: Services, T, F>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    also: impl FnOnce(Kavita, Zeroizing<String>) -> F,
-) -> Result<(Upstream, T), Stop>
+    also: impl FnOnce(S::KavitaClient, Zeroizing<String>) -> F,
+) -> Result<(Upstream<S::KavitaClient>, T), Stop>
 where
     F: Future<Output = T>,
 {
@@ -306,7 +309,7 @@ pub(super) async fn library_failed<S: Services>(api: &Arc<Api<S>>, reader: &Read
 
 async fn reach<S: Services>(
     api: &Arc<Api<S>>,
-    kavita: &Kavita,
+    kavita: &impl Client,
     reader: &Reader,
     key: &str,
 ) -> Result<(Vec<(String, String)>, bool, Option<AgeLimit>), Stop> {

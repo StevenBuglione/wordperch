@@ -8,7 +8,8 @@ use wordperch_library_api::catalog::sync::Sync as _;
 use rusqlite::{OptionalExtension as _, Transaction};
 use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 use wordperch_jobs_api::{Queue as _, Run, Share};
-use wordperch_kavita::{Failure, Kavita};
+use wordperch_kavita_api::Failure;
+use wordperch_kavita_api::client::Client;
 use wordperch_library_provider_api::SeriesListing;
 use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
@@ -168,9 +169,13 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
     }
 }
 
-type Inputs = (Kavita, Zeroizing<String>, Vec<String>, bool);
+type Inputs<K> = (K, Zeroizing<String>, Vec<String>, bool);
 
-async fn resolve<S: Services>(api: &Arc<Api<S>>, connection: &str, principal: &str) -> Result<Inputs, Stop> {
+async fn resolve<S: Services>(
+    api: &Arc<Api<S>>,
+    connection: &str,
+    principal: &str,
+) -> Result<Inputs<S::KavitaClient>, Stop> {
     match with_upstream(api, connection, principal).await {
         Ok(Some(inputs)) => Ok(inputs),
         Ok(None) | Err(Reach::Reader) => Err(Stop::Failed("reader_signed_out".into())),
@@ -206,7 +211,7 @@ pub(super) async fn with_upstream<S: Services>(
     api: &Arc<Api<S>>,
     connection: &str,
     principal: &str,
-) -> Result<Option<Inputs>, Reach> {
+) -> Result<Option<Inputs<S::KavitaClient>>, Reach> {
     let aead = api.aead().ok_or(Reach::Reader)?;
     let (c, p) = (connection.to_owned(), principal.to_owned());
     let (linked, base) = api
@@ -244,7 +249,7 @@ pub(super) async fn with_upstream<S: Services>(
 
 async fn reach<S: Services>(
     api: &Arc<Api<S>>,
-    kavita: &Kavita,
+    kavita: &impl Client,
     connection: &str,
     linked: &Linked,
     key: &str,
@@ -313,7 +318,7 @@ fn millis() -> i64 {
 #[expect(clippy::too_many_arguments, reason = "the sync's inputs, as the job resolved them")]
 async fn sync_now<S: Services>(
     api: &Arc<Api<S>>,
-    kavita: &Kavita,
+    kavita: &impl Client,
     connection: &str,
     principal: &str,
     key: &str,
@@ -373,7 +378,7 @@ async fn sync_now<S: Services>(
 #[expect(clippy::too_many_arguments, reason = "the sync's state, passed along")]
 async fn read_again<S: Services>(
     api: &Arc<Api<S>>,
-    kavita: &Kavita,
+    kavita: &impl Client,
     connection: &str,
     principal: &str,
     key: &str,

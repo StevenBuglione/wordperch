@@ -1,0 +1,62 @@
+# [derive (Debug , Clone , Copy , PartialEq , Eq , thiserror :: Error)] # [error ("{0}")] pub struct Failure (pub & 'static str) ;
+# [derive (Debug , Clone , PartialEq , Eq)] pub struct Account { pub id : String , pub name : String , pub created : String , }
+# [derive (Debug , thiserror :: Error)] # [error ("invalid Kavita CA bundle: {0}")] pub struct TrustError (pub String) ;
+browse::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Filter { Writer (i32) , Collection (i32) , }
+browse::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SeriesPage { pub rows : Vec < SeriesRef > , pub more : bool , pub total : Option < i32 > , }
+browse::impl Filter::const fn statement (self) -> (i32 , i32)
+catalog::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct ReadingList { pub id : i32 , # [serde (default)] pub title : String , # [serde (default)] pub item_count : i32 , # [serde (default)] pub promoted : bool , # [serde (default)] pub owner_user_name : Option < String > , }
+catalog::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct ReadingListItem { pub id : i32 , # [serde (default)] pub order : i32 , pub chapter_id : i32 , pub series_id : i32 , }
+catalog::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Series { pub id : String , pub library_id : String , pub name : String , }
+catalog::# [derive (Debug , Clone)] pub struct Page { pub rows : Vec < SeriesListing > , pub more : bool , }
+client::trait Client
+client::trait Client::fn account (& self , key : & str) -> impl Future < Output = Result < Account , Failure > > + Send
+client::trait Client::fn add_to_reading_list (& self , key : & str , list : & str , series : & str , chapter : Option < & str > ,) -> impl Future < Output = Result < () , Failure > > + Send
+client::trait Client::fn books (& self , key : & str , series : & str) -> impl Future < Output = Result < Vec < BookListing > , Failure > > + Send
+client::trait Client::fn catalog_page (& self , key : & str , page : u32 , size : u32) -> impl Future < Output = Result < Page , Failure > > + Send
+client::trait Client::fn collections (& self , key : & str) -> impl Future < Output = Result < Vec < LibraryCollection > , Failure > > + Send
+client::trait Client::fn cover (& self , key : & str , series : & str , chapter : Option < & str > ,) -> impl Future < Output = Result < Cover , Failure > > + Send
+client::trait Client::fn create_reading_list (& self , key : & str , title : & str) -> impl Future < Output = Result < ReadingList , Failure > > + Send
+client::trait Client::fn download (& self , key : & str , chapter : & str , path : & Path , limit : u64 ,) -> impl Future < Output = Result < Receipt , Failure > > + Send
+client::trait Client::fn files (& self , key : & str , series : & str ,) -> impl Future < Output = Result < Vec < (String , Option < String >) > , Failure > > + Send
+client::trait Client::fn found (& self , key : & str) -> impl Future < Output = Result < Found , Failure > > + Send
+client::trait Client::fn installation (& self , key : & str) -> impl Future < Output = Result < Installation , Failure > > + Send
+client::trait Client::fn libraries (& self , key : & str) -> impl Future < Output = Result < Vec < LibrarySection > , Failure > > + Send
+client::trait Client::fn library_names (& self , key : & str) -> impl Future < Output = Result < Vec < String > , Failure > > + Send
+client::trait Client::fn linked (& self , key : & str) -> impl Future < Output = Result < LinkedAccount , Failure > > + Send
+client::trait Client::fn login (& self , username : & str , password : & str) -> impl Future < Output = Result < String , Failure > > + Send
+client::trait Client::fn metadata (& self , key : & str , series : & str) -> impl Future < Output = Result < SeriesMetadata , Failure > > + Send
+client::trait Client::fn new (base : & str , ca : Option < & Path >) -> Result < Self , TrustError >
+client::trait Client::fn newest_series (& self , key : & str , page : u32 , size : u32 , filter : Option < Filter > ,) -> impl Future < Output = Result < SeriesPage , Failure > > + Send
+client::trait Client::fn progress (& self , key : & str , book : & str) -> impl Future < Output = Result < Option < ProgressLocator > , Failure > > + Send
+client::trait Client::fn reader_progress (& self , key : & str , chapter : & str ,) -> impl Future < Output = Option < wordperch_core :: reading :: kavita :: ProgressLocator > > + Send
+client::trait Client::fn reading_list_items (& self , key : & str , list : & str ,) -> impl Future < Output = Result < Vec < ReadingListItem > , Failure > > + Send
+client::trait Client::fn reading_lists (& self , key : & str) -> impl Future < Output = Result < Vec < ReadingList > , Failure > > + Send
+client::trait Client::fn reading_order (& self , key : & str , series : & str) -> impl Future < Output = Result < Vec < String > , Failure > > + Send
+client::trait Client::fn remove_from_reading_list (& self , key : & str , list : & str , item : & str ,) -> impl Future < Output = Result < () , Failure > > + Send
+client::trait Client::fn search (& self , key : & str , query : & str) -> impl Future < Output = Result < Vec < SeriesRef > , Failure > > + Send
+client::trait Client::fn series (& self , key : & str , series : & str) -> impl Future < Output = Result < Series , Failure > > + Send
+client::trait Client::fn series_total (& self , key : & str , series : & str) -> impl Future < Output = Result < Option < i32 > , Failure > > + Send
+client::trait Client::fn stream (& self , key : & str , chapter : & str , limit : u64 , sink : & mut dyn ContentSink ,) -> impl Future < Output = Result < Receipt , Failure > > + Send
+client::trait Client::fn writers (& self , key : & str) -> impl Future < Output = Result < Vec < Person > , Failure > > + Send
+const VERSION: & str
+cover::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Cover { pub content_type : & 'static str , pub bytes : Vec < u8 > , }
+cover::const COVER_TYPES: [& str ; 4]
+cover::const MAX_COVER: usize
+download::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Receipt { pub bytes : u64 , pub sha256 : String , pub declared_bytes : Option < i64 > , }
+download::const MAX_ORIGINAL_BYTES: u64
+fn is_key (value : & str) -> bool
+impl wordperch_library_provider_api :: LibraryFailure : From < Failure >
+impl wordperch_library_provider_api :: LibraryFailure::fn from (failure : Failure) -> Self
+pub use browse :: Filter ;
+pub use browse :: SeriesPage ;
+pub use catalog :: Page ;
+pub use catalog :: ReadingList ;
+pub use catalog :: ReadingListItem ;
+pub use catalog :: Series ;
+pub use cover :: COVER_TYPES ;
+pub use cover :: Cover ;
+pub use cover :: MAX_COVER ;
+pub use download :: MAX_ORIGINAL_BYTES ;
+pub use download :: Receipt ;
+setup::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Found { pub libraries : Vec < String > , pub books : i32 , pub titles : Vec < String > , }
+setup::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Installation { pub install_id : Option < String > , pub version : String , pub administrator : bool , }

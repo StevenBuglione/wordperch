@@ -2,7 +2,7 @@ use std::sync::Arc;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::loans::Loans as _;
 
-use wordperch_kavita::Failure;
+use wordperch_kavita_api::Failure;
 use wordperch_library_api::catalog::query;
 use wordperch_library_api::loans::{Loan, Reason};
 use wordperch_library_api::offline;
@@ -14,8 +14,8 @@ use crate::api::account::Stop;
 use crate::api::book::{Order, Own, forget, own_copy, refused, remember};
 use crate::api::catalog::{Reader, Upstream, current, library_failed, scheduled, with_upstream};
 
-pub(in crate::api) struct Readable {
-    pub(in crate::api) upstream: Upstream,
+pub(in crate::api) struct Readable<K> {
+    pub(in crate::api) upstream: Upstream<K>,
     pub(in crate::api) series: String,
     pub(in crate::api) chapter: String,
     pub(in crate::api) title: String,
@@ -24,7 +24,7 @@ pub(in crate::api) struct Readable {
     loan: Option<(Loan, Reader)>,
 }
 
-impl Readable {
+impl<K: wordperch_kavita_api::client::Client> Readable<K> {
     pub(in crate::api) async fn reading_order(&mut self) -> Result<Vec<String>, &'static str> {
         let answer = match self.order.take() {
             Some(answer) => answer,
@@ -45,7 +45,7 @@ impl Readable {
 
 pub(in crate::api) async fn action_failed<S: Services>(
     api: &Arc<Api<S>>,
-    readable: &Readable,
+    readable: &Readable<S::KavitaClient>,
     reader: &Reader,
     code: &'static str,
 ) -> Stop {
@@ -59,7 +59,7 @@ pub(in crate::api) async fn open<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
-) -> Result<Readable, Stop> {
+) -> Result<Readable<S::KavitaClient>, Stop> {
     let opened = async {
         let (p, b) = (reader.grant.id.clone(), book.to_owned());
         let loan = api
@@ -84,7 +84,7 @@ pub(in crate::api) async fn open<S: Services>(
     }
 }
 
-fn readable(own: Own, order: Order, mine: bool, loan: Option<(Loan, Reader)>) -> Readable {
+fn readable<K>(own: Own<K>, order: Order, mine: bool, loan: Option<(Loan, Reader)>) -> Readable<K> {
     Readable {
         upstream: own.upstream,
         series: own.series.id,
@@ -96,7 +96,11 @@ fn readable(own: Own, order: Order, mine: bool, loan: Option<(Loan, Reader)>) ->
     }
 }
 
-async fn with_loan<S: Services>(api: &Arc<Api<S>>, reader: &Reader, loan: Loan) -> Result<Readable, Stop> {
+async fn with_loan<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    loan: Loan,
+) -> Result<Readable<S::KavitaClient>, Stop> {
     let (own, order, lender) = lent_copy(api, reader, &loan).await?;
     Ok(readable(own, order, false, Some((loan, lender))))
 }
@@ -105,7 +109,7 @@ pub(in crate::api) async fn lent_copy<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     loan: &Loan,
-) -> Result<(Own, Order, Reader), Stop> {
+) -> Result<(Own<S::KavitaClient>, Order, Reader), Stop> {
     let age = with_upstream(api, reader).await?.age;
     let (b, c) = (loan.book.clone(), reader.connection.clone());
     let listed = api
@@ -178,7 +182,7 @@ pub(in crate::api) async fn close<S: Services, T>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
-    readable: &Readable,
+    readable: &Readable<S::KavitaClient>,
     result: Result<T, Stop>,
 ) -> Result<T, Stop> {
     let loan = readable.loan.as_ref().map(|(loan, _)| loan);

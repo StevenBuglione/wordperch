@@ -126,7 +126,7 @@ pub struct Api<S: Services> {
     store: OnceLock<Arc<Store>>,
     pairing: limit::Bucket,
     sign_in: limit::Bucket,
-    kavita: std::sync::Mutex<Option<(String, wordperch_kavita::Kavita)>>,
+    kavita: std::sync::Mutex<Option<(String, S::KavitaClient)>>,
     oidc_limit: limit::Bucket,
     reading_apps: limit::Bucket,
     agents: limit::Bucket,
@@ -284,14 +284,16 @@ impl<S: Services> Api<S> {
         Some(self.identity.key.get_or_init(|| aead).clone())
     }
 
-    fn kavita(&self, base: &str) -> Option<wordperch_kavita::Kavita> {
+    fn kavita(&self, base: &str) -> Option<S::KavitaClient> {
         let mut cached = self.kavita.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some((at, client)) = cached.as_ref()
             && at == base
         {
             return Some(client.clone());
         }
-        let client = wordperch_kavita::Kavita::new(base, self.config.kavita_ca.as_deref()).ok()?;
+        let client =
+            <S::KavitaClient as wordperch_kavita_api::client::Client>::new(base, self.config.kavita_ca.as_deref())
+                .ok()?;
         *cached = Some((base.to_owned(), client.clone()));
         Some(client)
     }

@@ -2,6 +2,7 @@ mod notes;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::{
     catalog::query::QueryCalls as _, catalog::states::States as _, catalog::text::Text as _, loans::Loans as _,
     notes::Notes as _,

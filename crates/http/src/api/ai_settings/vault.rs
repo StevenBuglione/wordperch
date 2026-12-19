@@ -3,6 +3,7 @@ use wordperch_accounts_api::kavita::Kavita as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_accounts_api::vault::Vault as _;
+use wordperch_kavita_api::client::Client as _;
 
 use axum::http::request::Parts;
 use axum::response::Response;
@@ -145,7 +146,7 @@ async fn relink_kavita<S: Services>(
         .ok_or_else(crate::api::served::unavailable)?;
     let account = match client.account(&key).await {
         Ok(account) => account,
-        Err(wordperch_kavita::Failure("upstream_key_rejected")) => {
+        Err(wordperch_kavita_api::Failure("upstream_key_rejected")) => {
             return Err(Stop::Fail(Error::Failure("invalid_credential")));
         }
         Err(refused) => return Err(Stop::Reply(library_failure(refused.0))),

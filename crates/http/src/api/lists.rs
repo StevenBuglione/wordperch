@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::copies::Copies as _;
@@ -11,7 +12,7 @@ use axum::response::Response;
 use serde::Serialize;
 use serde_json::json;
 use wordperch_core::utf16;
-use wordperch_kavita::{ReadingList, ReadingListItem};
+use wordperch_kavita_api::catalog::{ReadingList, ReadingListItem};
 use wordperch_library_api::catalog::text::WHOLE_SERIES;
 use wordperch_library_api::shelves;
 use wordperch_store::Error;
@@ -31,7 +32,11 @@ pub(super) fn is_book(item: &ReadingListItem, series: &str, chapter: &str) -> bo
     item.series_id.to_string() == series && (chapter == WHOLE_SERIES || item.chapter_id.to_string() == chapter)
 }
 
-async fn lists<S: Services>(api: &Arc<Api<S>>, reader: &Reader, upstream: &Upstream) -> Result<Vec<ReadingList>, Stop> {
+async fn lists<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    upstream: &Upstream<S::KavitaClient>,
+) -> Result<Vec<ReadingList>, Stop> {
     let mut lists = match upstream.kavita.reading_lists(&upstream.key).await {
         Ok(lists) => lists,
         Err(failure) => return Err(library_failed(api, reader, failure.0).await),
@@ -48,7 +53,7 @@ async fn lists<S: Services>(api: &Arc<Api<S>>, reader: &Reader, upstream: &Upstr
 async fn items<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    upstream: &Upstream,
+    upstream: &Upstream<S::KavitaClient>,
     list: i32,
 ) -> Result<Vec<ReadingListItem>, Stop> {
     match upstream
@@ -201,7 +206,7 @@ pub(super) async fn reading_list<S: Services>(
 async fn lists_all<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    upstream: &Upstream,
+    upstream: &Upstream<S::KavitaClient>,
 ) -> Result<Vec<ReadingList>, Stop> {
     match upstream.kavita.reading_lists(&upstream.key).await {
         Ok(lists) => Ok(lists),

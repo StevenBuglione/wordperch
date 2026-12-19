@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::copies::Copies as _;
 use wordperch_reading_api::position::Position as _;
@@ -7,7 +8,7 @@ use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 use wordperch_core::reading::kavita::ProgressLocator;
 use wordperch_core::utf16;
-use wordperch_kavita::Failure;
+use wordperch_kavita_api::Failure;
 use wordperch_library_api::catalog::text::WHOLE_SERIES;
 use wordperch_store::Error;
 

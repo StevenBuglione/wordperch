@@ -3,6 +3,7 @@ mod rank;
 
 pub(super) use live::writers_of as live_writers;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::catalog::sync::Sync as _;
@@ -341,7 +342,10 @@ async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<bool, 
         .await?)
 }
 
-pub(super) async fn view<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<(Upstream, View, bool), Stop> {
+pub(super) async fn view<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+) -> Result<(Upstream<S::KavitaClient>, View, bool), Stop> {
     let upstream = with_upstream(api, reader).await?;
     let view = upstream.view::<S>(&reader.connection);
     let is_ready = ready(api, reader).await?;
@@ -910,7 +914,7 @@ async fn detail_reader<S: Services>(
     display: bool,
     id: &str,
     missing: &'static str,
-) -> Result<(Reader, Upstream, View), Stop> {
+) -> Result<(Reader, Upstream<S::KavitaClient>, View), Stop> {
     let token = early(token(api, parts, display).await)?;
     if !provider_id(id) {
         return Err(Stop::Reply(super::support::failure(&Error::Failure(missing))));
@@ -920,7 +924,10 @@ async fn detail_reader<S: Services>(
     Ok((reader, upstream, view))
 }
 
-async fn detail_view<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<(Upstream, View), Stop> {
+async fn detail_view<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+) -> Result<(Upstream<S::KavitaClient>, View), Stop> {
     let (upstream, view, is_ready) = view(api, reader).await?;
     if !is_ready {
         return Err(Stop::Fail(Error::Failure("catalog_not_ready")));
@@ -950,7 +957,7 @@ pub(super) async fn app_series<S: Services>(
 async fn series_of<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    upstream: Upstream,
+    upstream: Upstream<S::KavitaClient>,
     view: View,
     id: String,
 ) -> Result<SeriesDetail, Stop> {
@@ -1035,7 +1042,7 @@ fn series_page<S: Services>(
 async fn series_total<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    upstream: &Upstream,
+    upstream: &Upstream<S::KavitaClient>,
     id: &str,
 ) -> Result<Option<i32>, Stop> {
     let now = now();
@@ -1092,7 +1099,7 @@ pub(super) async fn app_author<S: Services>(
 async fn author_of<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    upstream: &Upstream,
+    upstream: &Upstream<S::KavitaClient>,
     view: View,
     id: String,
 ) -> Result<AuthorDetail, Stop> {

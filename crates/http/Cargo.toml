@@ -45,7 +45,6 @@ wordperch-crypto = { path = "../crypto" }
 wordperch-intelligence = { path = "../intelligence" }
 wordperch-core = { path = "../core" }
 wordperch-jobs-api = { path = "../jobs-api" }
-wordperch-kavita = { path = "../kavita" }
 wordperch-library-provider-api = { path = "../library-provider-api" }
 wordperch-mcp = { path = "../mcp" }
 # The WebAssembly plugin host, built only while the front door runs plugins (M9, #269).
@@ -58,8 +57,10 @@ wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-library-api = { path = "../library-api" }
 wordperch-reading-api = { path = "../reading-api" }
 wordperch-notify-api = { path = "../notify-api" }
+wordperch-kavita-api = { path = "../kavita-api" }
 
 [dev-dependencies]
+wordperch-kavita = { path = "../kavita" }
 wordperch-notify = { path = "../notify" }
 wordperch-reading = { path = "../reading" }
 wordperch-library = { path = "../library" }

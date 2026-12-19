@@ -214,6 +214,7 @@ pub trait Services: Send + Sync + 'static {
     type NotifySender: wordperch_notify_api::sender::Sender<wordperch_store::Sqlite>;
     type NotifyTargets: wordperch_notify_api::targets::Targets<wordperch_store::Sqlite>;
     type NotifyVapid: wordperch_notify_api::vapid::Vapid<wordperch_store::Sqlite>;
+    type KavitaClient: wordperch_kavita_api::client::Client;
 }
 
 #[cfg(test)]
@@ -296,4 +297,5 @@ impl Services for Tested {
     type NotifySender = wordperch_notify::Notify;
     type NotifyTargets = wordperch_notify::Notify;
     type NotifyVapid = wordperch_notify::Notify;
+    type KavitaClient = wordperch_kavita::Kavita;
 }

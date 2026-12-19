@@ -2,6 +2,7 @@ mod lending;
 
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::bookmarks::Bookmarks as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_reading_api::feedback::Feedback as _;
@@ -393,7 +394,7 @@ struct ListAdd {
 async fn kavita<S: Services, T>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    answer: Result<T, wordperch_kavita::Failure>,
+    answer: Result<T, wordperch_kavita_api::Failure>,
 ) -> Result<T, Stop> {
     match answer {
         Ok(value) => Ok(value),

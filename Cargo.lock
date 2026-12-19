@@ -4373,6 +4373,7 @@ dependencies = [
  "wordperch-jobs",
  "wordperch-jobs-api",
  "wordperch-kavita",
+ "wordperch-kavita-api",
  "wordperch-library",
  "wordperch-library-api",
  "wordperch-library-provider-api",
@@ -4460,8 +4461,20 @@ dependencies = [
  "tokio",
  "webpki-roots",
  "wordperch-core",
+ "wordperch-kavita-api",
  "wordperch-library-provider-api",
  "wordperch-testkit",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-kavita-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "thiserror",
+ "wordperch-core",
+ "wordperch-library-provider-api",
  "workspace-hack",
 ]
 
@@ -4661,6 +4674,7 @@ dependencies = [
  "wordperch-http",
  "wordperch-intelligence",
  "wordperch-jobs",
+ "wordperch-kavita",
  "wordperch-library",
  "wordperch-notify",
  "wordperch-reading",

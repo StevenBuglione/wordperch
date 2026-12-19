@@ -9,7 +9,7 @@ use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use wordperch_accounts_api::household;
 use wordperch_core::utf16;
-use wordperch_kavita::Kavita;
+use wordperch_kavita_api::client::Client;
 use wordperch_library_api::source::Reviewed;
 use wordperch_store::Error;
 
@@ -82,7 +82,7 @@ fn fail(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-fn upstream(failure: wordperch_kavita::Failure) -> Stop {
+fn upstream(failure: wordperch_kavita_api::Failure) -> Stop {
     let mut reply = library_failure(failure.0);
     private(reply.headers_mut());
     Stop::Reply(reply)
@@ -90,7 +90,7 @@ fn upstream(failure: wordperch_kavita::Failure) -> Stop {
 
 fn checked(input: &Configuration) -> Result<String, Stop> {
     let key = utf16::trim(&input.auth_key);
-    if utf16::utf16_len(&input.origin) > 768 || !wordperch_kavita::is_key(key) {
+    if utf16::utf16_len(&input.origin) > 768 || !wordperch_kavita_api::is_key(key) {
         return Err(refuse(
             StatusCode::UNPROCESSABLE_ENTITY,
             "invalid_library_configuration",
@@ -113,8 +113,8 @@ fn parsed<S: Services>(api: &Api<S>, origin: &str) -> Result<String, Stop> {
     S::LibrarySource::origin(origin, api.config.identity.allow_http).ok_or(fail("invalid_kavita_origin"))
 }
 
-fn client<S: Services>(api: &Api<S>, base: &str) -> Result<Kavita, Stop> {
-    Kavita::new(base, api.config.kavita_ca.as_deref()).map_err(|_| fail("invalid_kavita_ca"))
+fn client<S: Services>(api: &Api<S>, base: &str) -> Result<S::KavitaClient, Stop> {
+    S::KavitaClient::new(base, api.config.kavita_ca.as_deref()).map_err(|_| fail("invalid_kavita_ca"))
 }
 
 fn key_loads<S: Services>(api: &Api<S>) -> Result<(), Stop> {
@@ -130,14 +130,14 @@ fn key_loads<S: Services>(api: &Api<S>) -> Result<(), Stop> {
     }
 }
 
-async fn administrator(kavita: &Kavita, key: &str) -> Result<(String, String), Stop> {
+async fn administrator(kavita: &impl Client, key: &str) -> Result<(String, String), Stop> {
     let installation = kavita.installation(key).await.map_err(upstream)?;
     if !installation.administrator {
         return Err(fail("kavita_admin_required"));
     }
     let id = installation
         .install_id
-        .ok_or_else(|| upstream(wordperch_kavita::Failure("upstream_contract")))?;
+        .ok_or_else(|| upstream(wordperch_kavita_api::Failure("upstream_contract")))?;
     Ok((id, installation.version))
 }
 
@@ -228,7 +228,7 @@ async fn activate<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Res
     let token = source_owner(api, &call.parts).await?;
     let input: Replacement = call.json(2_048, "invalid_library_configuration").await?;
     let key = utf16::trim(&input.auth_key).to_owned();
-    if !uuid_shaped(&input.review_id) || !wordperch_kavita::is_key(&key) {
+    if !uuid_shaped(&input.review_id) || !wordperch_kavita_api::is_key(&key) {
         return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "invalid_source_review"));
     }
     let _setup = api.library_setup.lock().await;

@@ -25,6 +25,7 @@ tokio = { version = "1", features = ["fs", "io-util"] }
 wordperch-core = { path = "../core" }
 wordperch-library-provider-api = { path = "../library-provider-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+wordperch-kavita-api = { path = "../kavita-api" }
 
 [dev-dependencies]
 tempfile = "3"
