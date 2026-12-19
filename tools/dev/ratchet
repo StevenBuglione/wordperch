@@ -5,13 +5,11 @@ import sys
 from collections import defaultdict
 
 FILES = {
-    "tools/dev/lints-baseline.json": lambda key: key.rsplit("/", 1)[-1],
     "tools/dev/dart-lints-baseline.json": lambda key: key.rsplit("/", 1)[-1],
-    "crates/architecture/allowlist.json": lambda key: key.split("/", 1)[0],
     "apps/flutter/tool/layers.allow.json": lambda key: "crossings",
 }
 
-MOVABLE = {"tools/dev/lints-baseline.json", "tools/dev/dart-lints-baseline.json"}
+MOVABLE = {"tools/dev/dart-lints-baseline.json"}
 
 
 def flatten(value, prefix=""):
@@ -36,20 +34,6 @@ def load(revision, path):
     return json.loads(shown.stdout) if shown.returncode == 0 else None
 
 
-def existed(revision, package):
-    directory = package.removeprefix("wordperch-")
-    return subprocess.run(["git", "cat-file", "-e", f"{revision}:crates/{directory}/Cargo.toml"], capture_output=True).returncode == 0
-
-
-def new_crate_entries(base, path, entries):
-    if path != "crates/architecture/allowlist.json":
-        return entries
-    return {
-        key: count
-        for key, count in entries.items()
-        if not (key.startswith("contracts_pending/") and not existed(base, key.split("/", 1)[1]))
-    }
-
 
 def totals(entries, category):
     summed = defaultdict(int)
@@ -65,7 +49,7 @@ def main():
         before, after = load(base, path), load(None, path)
         if before is None or after is None:
             continue
-        old, new = dict(flatten(before)), new_crate_entries(base, path, dict(flatten(after)))
+        old, new = dict(flatten(before)), dict(flatten(after))
         for key, count in new.items():
             if path not in MOVABLE and key in old and count > old[key]:
                 grown.append(f"{path}: {key}: {old[key]} -> {count}")

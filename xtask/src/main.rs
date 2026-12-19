@@ -36,10 +36,7 @@ enum Task {
         #[arg(long)]
         strip: bool,
     },
-    Lints {
-        #[arg(long)]
-        record: bool,
-    },
+    Lints,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -49,6 +46,6 @@ fn main() -> anyhow::Result<()> {
         Task::Dart { check } => dart::run(check),
         Task::SqlCheck => sql::check(),
         Task::Comments { strip } => comments::run(strip),
-        Task::Lints { record } => lints::run(record),
+        Task::Lints => lints::run(),
     }
 }

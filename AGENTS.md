@@ -43,7 +43,7 @@ The server is the Rust workspace in [crates](crates), the `wordperch` binary. Ni
 
 ### Rust service style
 
-Follow [Rust architecture](docs/contributing/rust-architecture.md). Each domain is a contract crate, `crates/<domain>-api`, and an implementation, `crates/<domain>`. Domains and `http` reach each other only through `*-api` traits, which are statically dispatched. Only `crates/server` names the implementations. Start a new domain with `tools/dev/cargo xtask new-domain <name>`. Put SQL in the domain that owns the tables, never in `http`, and never add an entry to a baseline. Fix a finding, or silence it with `#[expect(lint, reason = "...")]`.
+Follow [Rust architecture](docs/contributing/rust-architecture.md). Each domain is a contract crate, `crates/<domain>-api`, and an implementation, `crates/<domain>`. Domains and `http` reach each other only through `*-api` traits, which are statically dispatched. Only `crates/server` names the implementations. Start a new domain with `tools/dev/cargo xtask new-domain <name>`. Put SQL in the domain that owns the tables, never in `http`. The Rust rules have no baseline or allowlist: fix a finding, or silence one with `#[expect(lint, reason = "...")]` only where the code is right and the lint can't tell.
 
 ## WordPerch UI and web ownership
 

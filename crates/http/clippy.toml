@@ -15,5 +15,6 @@ disallowed-methods = [
   { path = "rusqlite::Connection::prepare_cached", reason = "SQL belongs in a domain crate: call its api trait" },
   { path = "rusqlite::Connection::query_row", reason = "SQL belongs in a domain crate: call its api trait" },
   { path = "std::thread::sleep", reason = "blocks a runtime thread: use tokio::time::sleep, or a blocking task" },
+  { path = "std::thread::park_timeout", reason = "a sleep by another name: use tokio::time::sleep, or std::thread::sleep with an expect naming the thread it blocks" },
   { path = "tokio::task::block_in_place", reason = "stalls the runtime: move the work to spawn_blocking" },
 ]

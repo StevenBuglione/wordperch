@@ -43,7 +43,7 @@ Async trait methods return `impl Future<Output = ...> + Send`. `async-trait` is 
 - **Sources** (`tests/sources.rs`): no file over 600 lines; no `pub use` glob; no process launcher outside the content helper; no SQL in `http` except in its test modules, enforced by `crates/http/clippy.toml`.
 - **Lints** (`cargo xtask lints`): the workspace lint set, with `pedantic` and the restriction lints in `Cargo.toml`. A lint is silenced only by `#[expect(lint, reason = "...")]`.
 
-Some files still break a rule from before it existed. They are listed in a baseline: `tools/dev/lints-baseline.json`, and `long_files` and `glob_reexports` in `crates/architecture/allowlist.json`. `tools/dev/ratchet` fails the gate if any baseline grows. A test also fails when a listed entry is fixed, until the entry is removed, so the lists only shrink.
+Every rule holds with no exceptions. Nothing in the Rust workspace is listed in a baseline or an allowlist: `cargo xtask lints` fails on any finding, and the size and glob checks fail on any file. Fix a finding, or silence a single one with `#[expect(lint, reason = "...")]` where the code is right and the lint can't tell. For example, a serde helper must take its field by reference, or a wait runs on a thread of its own. A lossy number conversion goes through `wordperch_core::numeric`, the one place an `as` cast is written.
 
 ## Adding a domain
 

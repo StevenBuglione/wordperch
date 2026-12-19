@@ -1,4 +1,3 @@
-use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use cargo_metadata::{DependencyKind, Metadata, MetadataCommand, Package};
@@ -42,36 +41,6 @@ impl Workspace {
             .and_then(Value::as_str)
             .map(str::to_owned)
     }
-
-    pub fn allowlist(&self) -> Result<Allowlist, serde_json::Error> {
-        let text = std::fs::read_to_string(self.root.join(ALLOWLIST)).unwrap_or_else(|_| "{}".into());
-        serde_json::from_str(&text)
-    }
-}
-
-pub const ALLOWLIST: &str = "crates/architecture/allowlist.json";
-
-pub type Allowlist = BTreeMap<String, Value>;
-
-pub fn allowed_set(allowlist: &Allowlist, key: &str) -> BTreeSet<String> {
-    allowlist
-        .get(key)
-        .and_then(Value::as_array)
-        .map_or_else(BTreeSet::new, |items| {
-            items.iter().filter_map(Value::as_str).map(str::to_owned).collect()
-        })
-}
-
-pub fn allowed_counts(allowlist: &Allowlist, key: &str) -> BTreeMap<String, u64> {
-    allowlist
-        .get(key)
-        .and_then(Value::as_object)
-        .map_or_else(BTreeMap::new, |items| {
-            items
-                .iter()
-                .filter_map(|(k, v)| v.as_u64().map(|v| (k.clone(), v)))
-                .collect()
-        })
 }
 
 pub fn may_depend(from: &str, to: &str) -> bool {

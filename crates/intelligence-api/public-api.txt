@@ -413,7 +413,9 @@ study::operations::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Prepar
 study::operations::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Status { pub operation : String , pub status : & 'static str , }
 study::operations::# [derive (Debug , Clone)] pub struct Plan { pub preview : StudyPage , pub edition : String , pub proof : String , pub account : Option < Account > , pub dispatch : bool , pub comparison_allowed : bool , pub cost : Option < StudyCost > , }
 study::operations::const STALE: & str
+study::operations::impl < 'a >Owner < 'a > : From < (& 'a str , & 'a str) >
 study::operations::impl < 'a >Owner < 'a >::const fn new (reader : & 'a str , session : & 'a str) -> Self
+study::operations::impl < 'a >Owner < 'a >::fn from ((reader , session) : (& 'a str , & 'a str)) -> Self
 study::operations::impl Prepared : Wire
 study::operations::impl Prepared::fn wire (& self , mode : Mode) -> Value
 study::operations::impl Status : Wire
@@ -491,10 +493,6 @@ tasks::model::impl ModelChoice::fn account (account : impl Into < String >) -> S
 tasks::model::impl ModelChoice::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Queue : Wire
 tasks::model::impl Queue::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl ReasoningSource : Default
-tasks::model::impl ReasoningSource::fn default () -> Self
-tasks::model::impl ReasoningState : Default
-tasks::model::impl ReasoningState::fn default () -> Self
 tasks::model::impl Refusal : Wire
 tasks::model::impl Refusal::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Sent : Wire
@@ -511,8 +509,6 @@ tasks::model::impl TaskProvider : Wire
 tasks::model::impl TaskProvider::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Tasks : Wire
 tasks::model::impl Tasks::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl ToolState : Default
-tasks::model::impl ToolState::fn default () -> Self
 tasks::model::message::# [derive (Debug , Clone , PartialEq , Deserialize)] # [serde (tag = "type" , rename_all_fields = "camelCase")] pub enum Part { # [serde (rename = "text")] Text { text : String } , # [serde (rename = "citation")] Citation { label : String , # [serde (default)] chapter : Option < i32 > , # [serde (default)] quote : Option < String > , # [serde (default)] href : Option < String > , # [serde (default)] start : Option < i32 > , # [serde (default)] end : Option < i32 > , # [serde (default)] n : Option < i32 > , } , # [serde (rename = "openui")] OpenUi { program : String , # [serde (default)] components : Vec < String > , } , # [serde (rename = "action")] Action { action : Action } , # [serde (rename = "followups")] FollowUps { items : Vec < String > } , # [serde (rename = "card")] Card { kind : String , data : Value } , # [serde (rename = "problem")] Problem { code : String , message : String , # [serde (default)] retryable : bool , } , # [serde (rename = "reasoning")] Reasoning { text : String , # [serde (default)] seconds : Option < i32 > , # [serde (default)] state : ReasoningState , # [serde (default)] source : ReasoningSource , # [serde (default)] started_at : Option < i64 > , } , # [serde (rename = "tool_call")] ToolCall (ToolCall) , }
 tasks::model::message::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Action { pub id : String , pub contract : String , pub title : String , pub preview : String , pub confirm_label : String , # [serde (default = "proposed")] pub state : String , # [serde (default)] pub undo_until : Option < i64 > , # [serde (default)] pub result : Option < String > , }
 tasks::model::message::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct ToolCall { pub call_id : String , pub tool : String , pub label : String , # [serde (default)] pub input : String , # [serde (default)] pub state : ToolState , # [serde (default)] pub result : Option < String > , # [serde (default)] pub count : Option < i32 > , # [serde (default)] pub chars : Option < i32 > , # [serde (default)] pub seconds : Option < i32 > , }
