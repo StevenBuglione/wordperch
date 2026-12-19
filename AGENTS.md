@@ -41,6 +41,10 @@ For reader changes, start with the [Flutter code map](docs/contributing/README.m
 
 The server is the Rust workspace in [crates](crates), the `wordperch` binary. Nix builds what ships (`nix build .#wordperch-server`). Read [the Rust server](docs/v2.0/platform/rust-server.md) and [Rust development](docs/contributing/rust.md) first. Build with `tools/dev/cargo`, never a bare `cargo` outside the development shell, and run `tools/dev/rust-gate` before pushing Rust changes. Keep the wire format, database, keys and stored book text compatible with existing installations. Ship development builds only to WordPerch Preview with `tools/release/preview`.
 
+### Rust service style
+
+Follow [Rust architecture](docs/contributing/rust-architecture.md). Each domain is a contract crate, `crates/<domain>-api`, and an implementation, `crates/<domain>`. Domains and `http` reach each other only through `*-api` traits, which are statically dispatched. Only `crates/server` names the implementations. Start a new domain with `tools/dev/cargo xtask new-domain <name>`. Move SQL out of `http` into the domain that owns the tables, and never add a file to `crates/http/sql-exempt.json` or to any other baseline. Fix a finding, or silence it with `#[expect(lint, reason = "...")]`.
+
 ## WordPerch UI and web ownership
 
 Flutter is the only maintained UI for the browser, Android, TV, iPhone, iPad and the Playground. Work in [apps/flutter](apps/flutter) following the [architecture guide](docs/contributing/flutter-architecture.md). Run `tools/dev/flutter-review check` for Flutter changes and `tools/dev/flutter-review build` for the Playground review. Keep the Playground synthetic. Preserve the database migrations in `crates/store/migrations`.

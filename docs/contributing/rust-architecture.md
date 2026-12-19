@@ -47,6 +47,6 @@ Some files still break a rule from before it existed. They are listed in a basel
 
 ## Adding a domain
 
-Run `cargo xtask new-domain <name>`. It creates `crates/<name>-api` with a trait, a failure type and a contract, and `crates/<name>` with an implementation and `tests/contract.rs`, both in the right layers. It also adds the empty public-API snapshot. Grow the trait and its contract together. When `http` needs the domain, add an associated type to `Services` in `crates/http/src/lib.rs` and set it on `Wired` in `crates/server/src/lib.rs`.
+Run `tools/dev/cargo xtask new-domain <name>`. It creates `crates/<name>-api` with a trait and its contract, and `crates/<name>` with an implementation that runs the contract in `tests/contract.rs`, both in the right layers. Then run the commands it prints: `hakari generate`, the architecture tests with `UPDATE_PUBLIC_API=1` to write the first public-API snapshot, and the new crate's tests. Grow the trait and its contract together. When `http` needs the domain, add an associated type to `Services` in `crates/http/src/lib.rs` and set it on `Wired` in `crates/server/src/lib.rs`.
 
 Rationale lives here and in tests, not in comments.

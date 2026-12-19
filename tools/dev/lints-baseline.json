@@ -313,7 +313,7 @@
   "xtask": {
     "clippy::as_conversions": 2,
     "clippy::cognitive_complexity": 1,
-    "clippy::excessive_nesting": 35,
+    "clippy::excessive_nesting": 30,
     "clippy::indexing_slicing": 20,
     "clippy::too_many_lines": 1,
     "clippy::unnested_or_patterns": 1,

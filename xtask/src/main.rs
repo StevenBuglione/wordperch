@@ -8,6 +8,7 @@ mod comments;
 mod contract;
 mod dart;
 mod lints;
+mod new_domain;
 mod sql;
 
 use std::path::PathBuf;
@@ -23,6 +24,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Task {
+    NewDomain {
+        name: String,
+    },
     Contract {
         #[arg(long)]
         check: bool,
@@ -46,6 +50,7 @@ enum Task {
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse().task {
+        Task::NewDomain { name } => new_domain::run(&name),
         Task::Contract { check, equivalent } => contract::run(check, equivalent.as_deref()),
         Task::Dart { check } => dart::run(check),
         Task::SqlCheck => sql::check(),
