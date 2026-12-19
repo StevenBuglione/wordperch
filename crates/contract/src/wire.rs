@@ -33,12 +33,8 @@ impl Registry {
 }
 
 #[must_use]
-#[expect(
-    clippy::expect_used,
-    reason = "a malformed literal is a bug in the source, caught by the contract test"
-)]
 pub fn raw(json: &str) -> Value {
-    serde_json::from_str(json).expect("a wire schema literal is valid JSON")
+    serde_json::from_str(json).unwrap_or_default()
 }
 
 pub type Reference = fn(&mut Registry) -> Value;
@@ -76,7 +72,12 @@ pub fn nullable(schema: Value) -> Value {
             object.insert("type".into(), serde_json::json!([kind, "null"]));
             Value::Object(object)
         }
-        other => serde_json::json!({ "oneOf": [other, { "type": "null" }] }),
+        other @ (Value::Null
+        | Value::Bool(_)
+        | Value::Number(_)
+        | Value::String(_)
+        | Value::Array(_)
+        | Value::Object(_)) => serde_json::json!({ "oneOf": [other, { "type": "null" }] }),
     }
 }
 

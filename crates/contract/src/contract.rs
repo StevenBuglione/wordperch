@@ -321,7 +321,7 @@ fn write_value(out: &mut String, value: &Value, indent: usize, used: usize) {
             out.push_str(&" ".repeat(indent));
             out.push(']');
         }
-        _ => {}
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
     }
 }
 
@@ -329,7 +329,7 @@ fn is_empty(value: &Value) -> bool {
     match value {
         Value::Object(object) => object.is_empty(),
         Value::Array(items) => items.is_empty(),
-        _ => false,
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => false,
     }
 }
 
@@ -344,7 +344,7 @@ fn compact(value: &Value) -> String {
         }
         Value::Array(items) => format!("[{}]", items.iter().map(compact).collect::<Vec<_>>().join(", ")),
         Value::String(text) => compact_string(text),
-        other => other.to_string(),
+        other @ (Value::Null | Value::Bool(_) | Value::Number(_)) => other.to_string(),
     }
 }
 
