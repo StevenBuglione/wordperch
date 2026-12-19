@@ -1,11 +1,22 @@
-mod service;
+use workspace_hack as _;
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use reqwest::{Client, redirect};
-pub use wordperch_notify_api::guard::{Checked, Policy};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Policy {
+    Push { allow_private: bool },
+    Webhook { allow_private: bool },
+}
+
+#[derive(Debug, Clone)]
+pub struct Checked {
+    pub host: String,
+    pub addresses: Vec<SocketAddr>,
+}
 
 fn canonical(ip: IpAddr) -> IpAddr {
     match ip {
@@ -96,7 +107,7 @@ pub async fn check(host: &str, port: u16, policy: Policy) -> Option<Checked> {
     })
 }
 
-pub(crate) fn tls() -> rustls::ClientConfig {
+pub fn tls() -> rustls::ClientConfig {
     static TLS: OnceLock<rustls::ClientConfig> = OnceLock::new();
     TLS.get_or_init(|| {
         #[expect(

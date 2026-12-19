@@ -7,7 +7,7 @@ use std::time::Duration;
 use wordperch_core::utf16;
 
 use crate::automations::{Outcome, Record, TEXT_EVENTS};
-use crate::guard::{self, Policy};
+use wordperch_net::{self as guard, Policy};
 pub use wordperch_notify_api::targets::{Book, Chapter, Event, Highlight, NOTE_CHARS, Note, QUOTE_CHARS, Quiz};
 
 pub fn sample(kind: &str, now: i64) -> Result<Event, wordperch_store::Error> {

@@ -48,6 +48,7 @@ wordperch-jobs-api = { path = "../jobs-api" }
 wordperch-library-provider-api = { path = "../library-provider-api" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+wordperch-net = { path = "../net" }
 zeroize = "1.9"
 wordperch-study-api = { path = "../study-api" }
 wordperch-accounts-api = { path = "../accounts-api" }

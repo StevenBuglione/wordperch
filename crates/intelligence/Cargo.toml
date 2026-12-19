@@ -35,11 +35,11 @@ wordperch-crypto = { path = "../crypto" }
 wordperch-content = { path = "../content" }
 wordperch-core = { path = "../core" }
 wordperch-library = { path = "../library" }
-wordperch-notify = { path = "../notify" }
 wordperch-openui = { path = "../openui" }
 wordperch-reading = { path = "../reading" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+wordperch-net = { path = "../net" }
 zeroize = "1.9"
 
 [dev-dependencies]

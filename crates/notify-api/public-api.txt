@@ -58,12 +58,6 @@ contract::targets::fn the_push_sender_needs_an_https_relay_and_its_secret < D , 
 contract::targets::impl Stand : Hooks
 contract::targets::impl Stand::fn deliver (& self , _plugin : & str , _hook : & str , _event : & Event) -> impl Future < Output = Called > + Send
 contract::targets::impl Stand::fn hooks (& self) -> Vec < Hook >
-guard::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Policy { Push { allow_private : bool } , Webhook { allow_private : bool } , }
-guard::# [derive (Debug , Clone)] pub struct Checked { pub host : String , pub addresses : Vec < SocketAddr > , }
-guard::trait Guard< D : Db >
-guard::trait Guard< D : Db >::fn check (host : & str , port : u16 , policy : Policy) -> impl :: core :: future :: Future < Output = Option < Checked > > + Send
-guard::trait Guard< D : Db >::fn client (connect : Duration , timeout : Duration) -> Option < Self :: Client >
-guard::trait Guard< D : Db >::type type Client ;
 hooks::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Called { Delivered , Refused { message : String , retry : bool , retry_after : Option < i64 > , } , Unavailable , TimedOut , Failed , }
 hooks::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Hook { pub plugin : String , pub id : String , pub label : String , pub events : Vec < String > , }
 hooks::impl < H : Hooks >Option < H > : Hooks

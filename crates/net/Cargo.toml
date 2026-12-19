@@ -1,0 +1,21 @@
+[package]
+name = "wordperch-net"
+description = "Outbound HTTP: the private-address guard, pinned TLS and the client builder."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "platform"
+
+[lints]
+workspace = true
+
+[dependencies]
+reqwest.workspace = true
+rustls.workspace = true
+tokio = { version = "1", features = ["net"] }
+webpki-roots.workspace = true
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

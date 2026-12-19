@@ -209,7 +209,6 @@ pub trait Services: Send + Sync + 'static {
     type ReadingShared: wordperch_reading_api::shared::Shared<wordperch_store::Sqlite>;
     type ReadingStats: wordperch_reading_api::stats::StatsCalls<wordperch_store::Sqlite>;
     type NotifyAutomations: wordperch_notify_api::automations::Automations<wordperch_store::Sqlite>;
-    type NotifyGuard: wordperch_notify_api::guard::Guard<wordperch_store::Sqlite, Client = reqwest::Client>;
     type NotifyHooks: wordperch_notify_api::hooks::HooksCalls<wordperch_store::Sqlite>;
     type NotifyPush: wordperch_notify_api::push::Push<wordperch_store::Sqlite>;
     type NotifySender: wordperch_notify_api::sender::Sender<wordperch_store::Sqlite>;
@@ -299,7 +298,6 @@ impl Services for Tested {
     type ReadingShared = wordperch_reading::Reading<wordperch_library::Library>;
     type ReadingStats = wordperch_reading::Reading<wordperch_library::Library>;
     type NotifyAutomations = wordperch_notify::Notify;
-    type NotifyGuard = wordperch_notify::Notify;
     type NotifyHooks = wordperch_notify::Notify;
     type NotifyPush = wordperch_notify::Notify;
     type NotifySender = wordperch_notify::Notify;

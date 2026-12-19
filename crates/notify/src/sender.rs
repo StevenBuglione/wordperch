@@ -5,8 +5,8 @@ use std::time::Duration;
 use wordperch_core::utf16;
 use wordperch_crypto::webpush::{self, VapidKey};
 
-use crate::guard::{self, Policy};
 use crate::push::{Device, Message, collapse_spaces, endpoint_form};
+use wordperch_net::{self as guard, Policy};
 pub use wordperch_notify_api::sender::{Options, Outcome};
 
 pub fn round_every(var: &impl Fn(&str) -> Option<String>) -> Result<Duration, &'static str> {

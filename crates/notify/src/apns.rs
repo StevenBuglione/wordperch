@@ -139,7 +139,7 @@ impl Link {
             None => (authority, if tls { 443 } else { 80 }),
         };
         let tls = tls.then(|| {
-            let mut config = crate::guard::tls();
+            let mut config = wordperch_net::tls();
             config.alpn_protocols = vec![b"h2".to_vec()];
             Arc::new(config)
         });

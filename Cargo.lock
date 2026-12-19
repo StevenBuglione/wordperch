@@ -4380,6 +4380,7 @@ dependencies = [
  "wordperch-library-provider-api",
  "wordperch-mcp",
  "wordperch-mcp-api",
+ "wordperch-net",
  "wordperch-notify",
  "wordperch-notify-api",
  "wordperch-plugins",
@@ -4418,7 +4419,7 @@ dependencies = [
  "wordperch-core",
  "wordperch-crypto",
  "wordperch-library",
- "wordperch-notify",
+ "wordperch-net",
  "wordperch-openui",
  "wordperch-reading",
  "wordperch-store",
@@ -4552,6 +4553,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-net"
+version = "0.0.0"
+dependencies = [
+ "reqwest",
+ "rustls",
+ "tokio",
+ "webpki-roots",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-notify"
 version = "0.0.0"
 dependencies = [
@@ -4571,6 +4583,7 @@ dependencies = [
  "wordperch-accounts-api",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-net",
  "wordperch-notify-api",
  "wordperch-reading-api",
  "wordperch-store",

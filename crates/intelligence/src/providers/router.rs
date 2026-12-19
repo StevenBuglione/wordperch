@@ -599,7 +599,7 @@ impl OpenRouter {
     }
 
     async fn exchange(&self, path: &str, key: &Secret, limit: usize) -> Result<Reply, Lost> {
-        let client = wordperch_notify::guard::client(Duration::from_secs(10), Duration::from_secs(30)).ok_or(Lost)?;
+        let client = wordperch_net::client(Duration::from_secs(10), Duration::from_secs(30)).ok_or(Lost)?;
         let mut response = client
             .get(format!("{}/{path}", self.root))
             .header("Authorization", format!("Bearer {}", key.reveal()))
@@ -1275,7 +1275,7 @@ pub fn catalogue(url: String) -> crate::catalog::Fetch {
     Box::new(move || {
         let url = Arc::clone(&url);
         Box::pin(async move {
-            let client = wordperch_notify::guard::client(Duration::from_secs(10), Duration::from_secs(20))?;
+            let client = wordperch_net::client(Duration::from_secs(10), Duration::from_secs(20))?;
             let response = client
                 .get(&*url)
                 .header("Accept", "application/json")

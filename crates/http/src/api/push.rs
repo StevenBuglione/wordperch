@@ -5,7 +5,6 @@ use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::loans::Loans as _;
-use wordperch_notify_api::guard::Guard as _;
 use wordperch_notify_api::push::Push as _;
 use wordperch_notify_api::sender::Sender as _;
 use wordperch_notify_api::vapid::Vapid as _;
@@ -19,7 +18,7 @@ use axum::response::Response;
 use serde_json::Value;
 use wordperch_accounts_api::reader::Grant;
 use wordperch_crypto::webpush::VapidKey;
-use wordperch_notify_api::guard::Policy;
+use wordperch_net::Policy;
 use wordperch_notify_api::push as devices;
 use wordperch_notify_api::push::{Config, Device, DeviceInput, Message, TestResult};
 use wordperch_notify_api::sender::Outcome;
@@ -97,7 +96,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, device: String) -
         let policy = Policy::Push {
             allow_private: options.allow_private,
         };
-        if S::NotifyGuard::check(&endpoint.host, port, policy).await.is_none() {
+        if wordperch_net::check(&endpoint.host, port, policy).await.is_none() {
             return Err(Stop::Fail(Error::Failure("invalid_push_endpoint")));
         }
     }

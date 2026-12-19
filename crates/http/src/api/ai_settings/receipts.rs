@@ -2,7 +2,6 @@ use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::vault::Vault as _;
-use wordperch_notify_api::guard::Guard as _;
 
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
@@ -174,7 +173,7 @@ async fn ask_openrouter<S: Services>(
         })
         .await;
     let Ok(Some(key)) = opened else { return Ok(None) };
-    let Some(client) = S::NotifyGuard::client(Duration::from_secs(10), Duration::from_secs(30)) else {
+    let Some(client) = wordperch_net::client(Duration::from_secs(10), Duration::from_secs(30)) else {
         return Ok(None);
     };
     let sent = client
