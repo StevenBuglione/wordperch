@@ -1,6 +1,5 @@
 use crate::rules::scope::Scope;
 use rusqlite::{Connection, params};
-use wordperch_library::notes;
 use wordperch_store::{Error, Result};
 
 use super::read_scope;
@@ -38,7 +37,7 @@ pub fn no_model(db: &Connection, reader: &str, task: &str, requested: Option<&st
     Ok(())
 }
 
-pub fn check_scope(
+pub fn check_scope<C: crate::Config>(
     db: &Connection,
     reader: &str,
     book: &str,
@@ -46,8 +45,10 @@ pub fn check_scope(
     expected: &Scope,
     note: Option<&str>,
 ) -> Result<()> {
-    let now = notes::edition_for(db, reader, book)?.ok_or(Error::Failure("invalid_question"))?;
-    let scope = read_scope(db, reader, &now, book)?;
+    let now =
+        <C::Notes as wordperch_library_api::notes::Notes<wordperch_store::Sqlite>>::edition_for(db, reader, book)?
+            .ok_or(Error::Failure("invalid_question"))?;
+    let scope = read_scope::<C>(db, reader, &now, book)?;
     let find = |s: &Scope, id: &str| s.notes.iter().find(|n| n.id == id).cloned();
     if now != edition
         || scope.passages != expected.passages
@@ -59,7 +60,7 @@ pub fn check_scope(
     Ok(())
 }
 
-pub fn record_ask(
+pub fn record_ask<C: crate::Config>(
     db: &Connection,
     reader: &str,
     book: &str,
@@ -78,6 +79,6 @@ pub fn record_ask(
             now
         ],
     )?;
-    wordperch_reading::account::prune(db, reader, now)?;
+    <C::Account as wordperch_reading_api::account::Account<wordperch_store::Sqlite>>::prune(db, reader, now)?;
     Ok(())
 }

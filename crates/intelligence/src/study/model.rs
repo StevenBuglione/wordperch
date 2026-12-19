@@ -55,14 +55,19 @@ fn lines(items: Vec<StudyItem>) -> StudyDraft {
     }
 }
 
-pub async fn written(gated: &Gated<'_>, account: &dyn Account, call: Call, task: TaskRequest) -> Result<StudyDraft> {
-    match gate::run_task(gated, account, call, task, false).await?.draft {
+pub async fn written<C: crate::Config>(
+    gated: &Gated<'_>,
+    account: &dyn Account,
+    call: Call,
+    task: TaskRequest,
+) -> Result<StudyDraft> {
+    match gate::run_task::<C>(gated, account, call, task, false).await?.draft {
         Draft::StudySet(items) => Ok(lines(items)),
         _ => Err(Error::Failure(UNAVAILABLE)),
     }
 }
 
-pub async fn draft(
+pub async fn draft<C: crate::Config>(
     tasks: &Arc<Tasks>,
     current: Option<&Arc<Handle>>,
     library: &dyn Library,
@@ -75,6 +80,6 @@ pub async fn draft(
         passages: i32::try_from(task.passages.len()).unwrap_or(i32::MAX),
         model: call.choice.model.clone(),
     };
-    let reply = gate::run_local(tasks, current, library, provider, call, request, runs).await?;
+    let reply = gate::run_local::<C>(tasks, current, library, provider, call, request, runs).await?;
     study_draft(task, &reply.text)
 }

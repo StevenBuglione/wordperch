@@ -1,0 +1,21 @@
+[package]
+name = "wordperch-intelligence-api"
+description = "The intelligence contract: what it needs from the other domains."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[dependencies]
+wordperch-accounts-api = { path = "../accounts-api" }
+wordperch-core = { path = "../core" }
+wordperch-library-api = { path = "../library-api" }
+wordperch-reading-api = { path = "../reading-api" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

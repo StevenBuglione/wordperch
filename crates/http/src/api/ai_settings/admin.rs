@@ -8,6 +8,7 @@ use wordperch_intelligence::settings::{self, Change};
 use wordperch_intelligence::usage;
 use wordperch_store::{Error, now};
 
+use crate::Ports;
 use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, ok, owner, trusted, untrusted};
@@ -20,7 +21,9 @@ type Answer = (Private, Result<Response, Stop>);
 pub(super) async fn usage<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answer {
     let answer = async {
         owner(api, parts).await?;
-        let totals = api.db(|store| store.read(|db| usage::readers(db, now()))).await?;
+        let totals = api
+            .db(|store| store.read(|db| usage::readers::<Ports<S>>(db, now())))
+            .await?;
         Ok(ok(&totals))
     };
     (Private::Before, answer.await)
@@ -86,7 +89,7 @@ async fn change_settings<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Res
         return Err(conflict("codex_voice_operator_required"));
     }
     let applied = api
-        .db(move |store| store.write(|tx| settings::write(tx, &body, reader.as_deref(), now())))
+        .db(move |store| store.write(|tx| settings::write::<Ports<S>>(tx, &body, reader.as_deref(), now())))
         .await?;
     if !applied {
         return Err(Stop::Reply(error(StatusCode::BAD_REQUEST, "invalid_settings")));

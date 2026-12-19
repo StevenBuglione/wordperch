@@ -7,6 +7,7 @@ pub mod claude;
 pub mod codex;
 pub mod formats;
 pub mod hosting;
+pub mod keys;
 pub mod lines;
 pub mod opencode;
 pub mod plans;

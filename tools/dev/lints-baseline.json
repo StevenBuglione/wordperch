@@ -93,16 +93,16 @@
   },
   "intelligence": {
     "clippy::allow_attributes_without_reason": 1,
-    "clippy::as_conversions": 34,
-    "clippy::clone_on_ref_ptr": 48,
-    "clippy::excessive_nesting": 43,
-    "clippy::indexing_slicing": 271,
-    "clippy::panic": 5,
+    "clippy::as_conversions": 27,
+    "clippy::clone_on_ref_ptr": 19,
+    "clippy::excessive_nesting": 41,
+    "clippy::indexing_slicing": 244,
+    "clippy::panic": 1,
     "clippy::too_many_arguments": 14,
-    "clippy::too_many_lines": 9,
-    "clippy::wildcard_enum_match_arm": 24,
-    "let_underscore_drop": 46,
-    "trivial_casts": 8
+    "clippy::too_many_lines": 7,
+    "clippy::wildcard_enum_match_arm": 21,
+    "let_underscore_drop": 43,
+    "trivial_casts": 2
   },
   "jobs": {
     "clippy::as_conversions": 1,
@@ -252,11 +252,16 @@
     "missing_debug_implementations": 4
   },
   "server": {
+    "clippy::as_conversions": 7,
     "clippy::disallowed_methods": 1,
+    "clippy::excessive_nesting": 2,
     "clippy::exit": 5,
-    "clippy::indexing_slicing": 3,
+    "clippy::indexing_slicing": 30,
+    "clippy::panic": 4,
+    "clippy::too_many_lines": 2,
     "clippy::wildcard_enum_match_arm": 2,
-    "let_underscore_drop": 7
+    "let_underscore_drop": 4,
+    "trivial_casts": 6
   },
   "store": {
     "clippy::as_conversions": 3,

@@ -1,7 +1,6 @@
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 use wordperch_core::utf16;
-use wordperch_library::notes;
 use wordperch_store::{Error, Result};
 
 use crate::providers::accounts::CODEX_NOT_FOR_YOU;
@@ -103,12 +102,14 @@ pub fn place_valid(href: &str, offset: i32) -> bool {
     (1..=MAX_HREF).contains(&utf16::utf16_len(href)) && (0..=MAX_OFFSET).contains(&offset)
 }
 
-pub fn passage(db: &Connection, reader: &str, book: &str, href: &str, offset: i32) -> Result<String> {
+pub fn passage<C: crate::Config>(db: &Connection, reader: &str, book: &str, href: &str, offset: i32) -> Result<String> {
     if usage::privacy(db, reader, book)?.private {
         return Err(Error::Failure("book_private"));
     }
-    let edition = notes::edition_for(db, reader, book)?.ok_or(Error::Failure("book_not_prepared"))?;
-    let passages = assistant::read_scope(db, reader, &edition, book)?.passages;
+    let edition =
+        <C::Notes as wordperch_library_api::notes::Notes<wordperch_store::Sqlite>>::edition_for(db, reader, book)?
+            .ok_or(Error::Failure("book_not_prepared"))?;
+    let passages = assistant::read_scope::<C>(db, reader, &edition, book)?.passages;
     let at = passages
         .iter()
         .position(|p| p.href == href && offset >= p.start && offset < p.end.max(p.start + 1))

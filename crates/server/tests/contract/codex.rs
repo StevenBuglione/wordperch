@@ -174,7 +174,11 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     engine.engine.file("/profile/auth.json", &auth());
     let dir = tempfile::tempdir().unwrap();
     let aead = Arc::new(wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap());
-    let vault = Vault::new(database(dir.path()), Arc::new(move || Some(Arc::clone(&aead))));
+    let vault = Vault::new(
+        database(dir.path()),
+        Arc::new(move || Some(Arc::clone(&aead))),
+        wordperch_intelligence::providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+    );
     let times = Times {
         prompt: Duration::from_secs(5),
         sign_in: Duration::from_secs(5),

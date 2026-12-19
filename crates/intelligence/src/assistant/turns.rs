@@ -7,7 +7,6 @@ use wordperch_core::reading::anchor::valid_offsets;
 use wordperch_core::reading::units;
 use wordperch_core::thrown::{self, Start};
 use wordperch_core::utf16;
-use wordperch_reading::evidence;
 use wordperch_store::{Error, Result};
 
 use super::decode;
@@ -150,7 +149,12 @@ struct Turn<'a> {
     now: i64,
 }
 
-pub fn run_turn(db: &Connection, principal: &str, request: &TurnRequest, now: i64) -> Result<TurnResponse> {
+pub fn run_turn<C: crate::Config>(
+    db: &Connection,
+    principal: &str,
+    request: &TurnRequest,
+    now: i64,
+) -> Result<TurnResponse> {
     let query = utf16::trim(&request.query);
     if query.is_empty() || utf16::utf16_len(query) > 1000 || query.chars().any(utf16::is_iso_control) {
         return Err(Error::Failure("invalid_assistant_turn"));
@@ -188,7 +192,7 @@ pub fn run_turn(db: &Connection, principal: &str, request: &TurnRequest, now: i6
     if let Some(pending) = &request.pending_turn_id {
         return turn.resolve(pending);
     }
-    turn.decide()
+    turn.decide::<C>()
 }
 
 fn owned_display(db: &Connection, principal: &str, display: &str) -> Result<()> {
@@ -202,7 +206,7 @@ fn owned_display(db: &Connection, principal: &str, display: &str) -> Result<()> 
 }
 
 impl Turn<'_> {
-    fn decide(&self) -> Result<TurnResponse> {
+    fn decide<C: crate::Config>(&self) -> Result<TurnResponse> {
         let query = units(self.query);
         let wpm = turns::pace(&query);
         let chapter = turns::chapter(&query);
@@ -248,7 +252,7 @@ impl Turn<'_> {
         }
         if let Some(edition) = &self.request.edition_id {
             let temporary = self.request.temporary_chapter_href.as_deref();
-            let citations = citations(self.db, self.principal, edition, self.query, temporary)?;
+            let citations = citations::<C>(self.db, self.principal, edition, self.query, temporary)?;
             let reply = match citations.len() {
                 0 => "No grounded match was found within your confirmed reading scope. Your bookmark was not changed."
                     .to_owned(),
@@ -365,7 +369,7 @@ impl Turn<'_> {
     }
 }
 
-fn citations(
+fn citations<C: crate::Config>(
     db: &Connection,
     principal: &str,
     edition: &str,
@@ -395,7 +399,9 @@ fn citations(
             i32::try_from(text.len()).unwrap_or(i32::MAX)
         } else {
             if reach.is_none() {
-                reach = Some(evidence::confirmed_reach(db, principal, edition)?);
+                reach = Some(<C::Evidence as wordperch_reading_api::evidence::Evidence<
+                    wordperch_store::Sqlite,
+                >>::confirmed_reach(db, principal, edition)?);
             }
             reach.as_ref().map_or(0, |r| r.prefix(&href))
         };

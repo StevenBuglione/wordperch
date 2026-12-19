@@ -91,8 +91,8 @@ fn now() -> i64 {
     i64::try_from(ORIGIN.elapsed().as_secs()).unwrap_or(i64::MAX)
 }
 
-pub async fn talk(talk: Talk, socket: &mut Socket) {
-    let Some(receipt) = receipt(&talk, socket).await else {
+pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut Socket) {
+    let Some(receipt) = receipt::<C>(&talk, socket).await else {
         return;
     };
     let started = Instant::now();
@@ -137,7 +137,7 @@ pub async fn talk(talk: Talk, socket: &mut Socket) {
     socket.send(Outgoing::Close(NORMAL, "ended".into())).await;
 }
 
-async fn receipt(talk: &Talk, socket: &Socket) -> Option<String> {
+async fn receipt<C: crate::Config>(talk: &Talk, socket: &Socket) -> Option<String> {
     let Ok(id) = wordperch_store::uuid() else {
         socket.send(Outgoing::Close(INTERNAL, String::new())).await;
         return None;
@@ -157,7 +157,7 @@ async fn receipt(talk: &Talk, socket: &Socket) -> Option<String> {
     match talk
         .tasks
         .store()
-        .write(|tx| gate::record(tx, &record, wordperch_store::now()))
+        .write(|tx| gate::record::<C>(tx, &record, wordperch_store::now()))
     {
         Ok(_) => Some(id),
         Err(Error::Failure(code)) => {

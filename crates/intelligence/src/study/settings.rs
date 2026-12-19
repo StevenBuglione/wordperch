@@ -58,7 +58,7 @@ fn supports(o: &ModelOption, task: &str) -> bool {
         && path.contains(&task)
 }
 
-pub fn state(
+pub fn state<C: crate::Config>(
     db: &Connection,
     reader: &str,
     display: bool,
@@ -79,7 +79,7 @@ pub fn state(
     let summary = if display {
         Value::Null
     } else {
-        serde_json::to_value(usage::summary(db, reader, now)?).map_err(|_| Error::Internal("usage"))?
+        serde_json::to_value(usage::summary::<C>(db, reader, now)?).map_err(|_| Error::Internal("usage"))?
     };
     Ok(Obj::new(Mode::Full)
         .put("revision", stored.revision)

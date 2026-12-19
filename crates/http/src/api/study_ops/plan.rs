@@ -8,7 +8,7 @@ use wordperch_library_api::notes::Notes as _;
 
 use rusqlite::Connection;
 use wordperch_intelligence::assistant::models::{self, Choice};
-use wordperch_intelligence::assistant::{self as intelligence, read_scope};
+use wordperch_intelligence::assistant::{self as intelligence, read_scope, record_ask};
 use wordperch_intelligence::gate::{self, Gated};
 use wordperch_intelligence::providers::task as gate_task;
 use wordperch_intelligence::rules::ask::study_sources;
@@ -22,6 +22,7 @@ use wordperch_intelligence::tasks::wire::{Mode, Wire};
 use wordperch_store::{Error, Result, now};
 
 use super::{Api, Stop, stale};
+use crate::Ports;
 use crate::Services;
 use crate::api::book::{with_book, with_book_titled};
 use crate::api::catalog::Reader;
@@ -100,7 +101,7 @@ impl Check {
         if let Some(choice) = &self.choice {
             gate::check(db, id, &self.book, choice)?;
         }
-        let reading = read_scope(db, id, &self.edition, &self.book)?;
+        let reading = read_scope::<Ports<S>>(db, id, &self.edition, &self.book)?;
         if reading.up_to != self.up_to || study_sources(&reading, &self.input.sources()) != self.sources {
             return Err(Error::Failure("invalid_question"));
         }
@@ -422,7 +423,10 @@ async fn grade<S: Services>(
                     });
                 }
                 let answered = state.answer(&i).map_err(Error::Failure)?;
-                if !answered.page.authorized(&read_scope(tx, &r.grant.id, &e, &b)?) {
+                if !answered
+                    .page
+                    .authorized(&read_scope::<Ports<S>>(tx, &r.grant.id, &e, &b)?)
+                {
                     return Err(Error::Failure("invalid_question"));
                 }
                 kept::save(tx, &r.grant.id, &b, &e, &answered.history)?;
@@ -431,7 +435,7 @@ async fn grade<S: Services>(
                     && next.active.is_none()
                     && next.last_session.as_ref() == Some(session)
                 {
-                    kept::quiz_completed(tx, &r.grant.id, session, &b, &answered.page, now())?;
+                    kept::quiz_completed::<Ports<S>>(tx, &r.grant.id, session, &b, &answered.page, now())?;
                 }
                 Ok(answered.page)
             })
@@ -456,7 +460,7 @@ async fn plan_page<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 current::<S>(db, &r, &b, &e)?;
-                read_scope(db, &r.grant.id, &e, &b)
+                read_scope::<Ports<S>>(db, &r.grant.id, &e, &b)
             })
         })
         .await?;
@@ -496,7 +500,7 @@ async fn plan_page<S: Services>(
             .db(move |store| {
                 store.read(|db| {
                     current::<S>(db, &r, &b, &e)?;
-                    intelligence::behind(db, &r.grant.id, &b)
+                    intelligence::behind::<Ports<S>>(db, &r.grant.id, &b)
                 })
             })
             .await?;
@@ -706,7 +710,7 @@ pub(super) async fn start<S: Services>(
             let commit = || {
                 store.write(|tx| {
                     check.validate::<S>(tx, false)?;
-                    commit(tx, &check, page.clone(), &history, |tx, reach| {
+                    commit::<S>(tx, &check, page.clone(), &history, |tx, reach| {
                         let (id, at) = (&check.reader.grant.id, now());
                         if dispatched && let Some(operation) = &check.input.operation_id {
                             gate::settle(tx, id, operation, if accepted { "completed" } else { "sources" }, at)?;
@@ -717,7 +721,7 @@ pub(super) async fn start<S: Services>(
                                 "explain" => "Explain a highlight",
                                 _ => "Recap my reading",
                             };
-                            intelligence::record_ask(tx, id, &check.book, asked, check.input.chapter.or(reach), at)?;
+                            record_ask::<Ports<S>>(tx, id, &check.book, asked, check.input.chapter.or(reach), at)?;
                         }
                         Ok(())
                     })
@@ -773,7 +777,7 @@ async fn written<S: Services>(
         study: check.ticket.clone(),
     };
     let Some(emit) = emit else {
-        return Ok(model::written(&gated, choice.route.as_ref(), call, task).await?);
+        return Ok(model::written::<Ports<S>>(&gated, choice.route.as_ref(), call, task).await?);
     };
     let (sender, mut partials) = tokio::sync::mpsc::unbounded_channel();
     let grounding = task.clone();
@@ -782,7 +786,7 @@ async fn written<S: Services>(
             let _ = sender.send(partial);
         }
     }));
-    let mut run = Box::pin(model::written(&gated, choice.route.as_ref(), call, task));
+    let mut run = Box::pin(model::written::<Ports<S>>(&gated, choice.route.as_ref(), call, task));
     let mut shown = 0;
     loop {
         tokio::select! {
@@ -826,7 +830,7 @@ async fn show<S: Services>(
     api.db(move |store| {
         store.read(|db| {
             checked.validate::<S>(db, true)?;
-            let reading = read_scope(db, &checked.reader.grant.id, &checked.edition, &checked.book)?;
+            let reading = read_scope::<Ports<S>>(db, &checked.reader.grant.id, &checked.edition, &checked.book)?;
             if page.authorized(&reading) {
                 Ok(())
             } else {
@@ -845,7 +849,7 @@ async fn show<S: Services>(
     Ok(count)
 }
 
-fn commit(
+fn commit<S: Services>(
     tx: &Connection,
     check: &Check,
     page: StudyPage,
@@ -853,7 +857,7 @@ fn commit(
     kept: impl FnOnce(&Connection, Option<i32>) -> Result<()>,
 ) -> Result<StudyPage> {
     let (reader, book, edition, input) = (&check.reader.grant.id, &check.book, &check.edition, &check.input);
-    let now_reading = read_scope(tx, reader, edition, book)?;
+    let now_reading = read_scope::<Ports<S>>(tx, reader, edition, book)?;
     if !page.authorized(&now_reading)
         || input.note_id.is_some() && study_sources(&now_reading, &input.sources()) != check.sources
     {
@@ -917,7 +921,7 @@ fn rechecked<S: Services>(
     if S::LibraryNotes::edition_for(db, id, book)?.as_deref() != Some(ticket.edition.as_str()) {
         return Err(stale());
     }
-    let reading = read_scope(db, id, &ticket.edition, book)?;
+    let reading = read_scope::<Ports<S>>(db, id, &ticket.edition, book)?;
     if !page.authorized(&reading) || page.session.is_none() && page.up_to != reading.up_to {
         return Err(stale());
     }

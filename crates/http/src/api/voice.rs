@@ -19,6 +19,7 @@ use wordperch_store::{Error, now};
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, trusted};
 use super::support::{cookie, error};
+use crate::Ports;
 use crate::Services;
 
 const READER_COOKIE: &str = "wordperch-reader";
@@ -144,7 +145,7 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         spoken: open.spoken,
         limits: voice::session::Limits::default(),
     };
-    voice::talk(talk, socket).await;
+    voice::talk::<Ports<S>>(talk, socket).await;
 }
 
 async fn admitted<S: Services>(
@@ -213,7 +214,7 @@ async fn fence<S: Services>(api: &Arc<Api<S>>, token: String, open: &voice::Open
         open.offset,
     );
     let passage = api
-        .db(move |store| store.read(|db| voice::passage(db, &id, &book, &href, offset)))
+        .db(move |store| store.read(|db| voice::passage::<Ports<S>>(db, &id, &book, &href, offset)))
         .await
         .map_err(|e| thrown(Stop::Fail(e)))?;
     Ok((wordperch_core::utf16::take(&title, 200).into_owned(), passage))

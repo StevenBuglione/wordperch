@@ -5,6 +5,7 @@ mod support {
 }
 
 use std::sync::{Arc, Mutex};
+use wordperch_server::Domains;
 
 use support::store::{Open, store};
 use wordperch_intelligence::assistant::models::{self, Runner};
@@ -141,7 +142,7 @@ fn account(id: &'static str, identity: Identity, tasks: Vec<Capability>) -> (Arc
         id,
         label: "Synthetic",
         domain: "example.invalid",
-        connections: Arc::new(ReaderProviders::new(scripted.clone(), identity)),
+        connections: Arc::new(ReaderProviders::new(Arc::<Scripted>::clone(&scripted), identity)),
         method: "api_key",
         slot: None,
         not_for: Arc::new(|_| None),
@@ -292,7 +293,7 @@ fn resolved(store: &Store, route: &Arc<AccountRoute>, task: &str) -> models::Cho
 async fn ask_and_word_run_as_one_task_each_through_the_gate() {
     let (_dir, store) = store();
     accepted(&store);
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let (scripted, route) = open_router();
     let choice = resolved(&store, &route, "ask");
     let gated = Gated {
@@ -309,7 +310,7 @@ async fn ask_and_word_run_as_one_task_each_through_the_gate() {
     };
     let asked = pending("Where did Mara row?");
     let draft = runner
-        .answer(&choice, "ask", &asked.brief, None, Some(OP))
+        .answer::<Domains>(&choice, "ask", &asked.brief, None, Some(OP))
         .await
         .unwrap();
     assert_eq!(draft.open_ui.as_deref(), Some(ANSWER_LAYOUTS[1]));
@@ -333,7 +334,7 @@ async fn ask_and_word_run_as_one_task_each_through_the_gate() {
 
     let word = choice.clone().picking("ann", Some("synthetic/lantern-large"));
     let defined = runner
-        .word(
+        .word::<Domains>(
             &word,
             "key",
             PASSAGE,
@@ -344,7 +345,7 @@ async fn ask_and_word_run_as_one_task_each_through_the_gate() {
     assert_eq!(code(defined), "provider_grant_required", "the choice was made for Ask");
     let word = resolved(&store, &route, "word").picking("ann", Some("synthetic/lantern-small:free"));
     let translated = runner
-        .word(
+        .word::<Domains>(
             &word,
             "key",
             PASSAGE,
@@ -377,7 +378,7 @@ async fn ask_and_word_run_as_one_task_each_through_the_gate() {
 async fn a_conversations_prose_streams_onto_its_task() {
     let (_dir, store) = store();
     accepted(&store);
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let (scripted, route) = open_router();
     let choice = store
         .read(|db| models::resolve(db, "ann", "b1", "ask", Some("account:openrouter"), &[route]))
@@ -404,7 +405,7 @@ async fn a_conversations_prose_streams_onto_its_task() {
                 reader: "ann",
                 book: "b1",
             };
-            models::prose(asked, runner.prose(&choice, &brief, Some(OP)).await)
+            models::prose(asked, runner.prose::<Domains>(&choice, &brief, Some(OP)).await)
         })
         .await
         .unwrap();
@@ -425,7 +426,7 @@ async fn a_conversations_prose_streams_onto_its_task() {
 #[tokio::test]
 async fn the_free_terms_and_a_stopped_server_refuse_before_anything_is_sent() {
     let (_dir, store) = store();
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let (scripted, route) = open_router();
     let choice = store
         .read(|db| models::resolve(db, "ann", "b1", "ask", Some("account:openrouter"), &[route]))
@@ -445,7 +446,7 @@ async fn the_free_terms_and_a_stopped_server_refuse_before_anything_is_sent() {
         book: "b1",
     };
     assert_eq!(
-        code(off.answer(&choice, "ask", &brief, None, Some(OP)).await),
+        code(off.answer::<Domains>(&choice, "ask", &brief, None, Some(OP)).await),
         "openrouter_unavailable"
     );
     assert!(tasks.get("ann", OP).unwrap().is_none());
@@ -454,7 +455,7 @@ async fn the_free_terms_and_a_stopped_server_refuse_before_anything_is_sent() {
         reader: "ann",
         book: "b1",
     };
-    let refused = runner.answer(&choice, "ask", &brief, None, Some(OP)).await;
+    let refused = runner.answer::<Domains>(&choice, "ask", &brief, None, Some(OP)).await;
     assert_eq!(code(refused), "openrouter_free_consent_required");
     assert_eq!(receipt(&store, OP), None);
     assert_eq!(tasks.get("ann", OP).unwrap().unwrap().status, Status::Refused);

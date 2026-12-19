@@ -82,6 +82,7 @@ pub(super) async fn accounts<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<Accou
                     .openrouter_api
                     .clone()
                     .unwrap_or_else(|| OPENROUTER_API.to_owned()),
+                keys: wordperch_intelligence::providers::keys::Keys::of::<S::AccountsVault>(),
             };
             let env = |name: &str| std::env::var(name).ok();
             Ok::<_, Error>(Arc::new(Accounts::new(&env, wiring)))

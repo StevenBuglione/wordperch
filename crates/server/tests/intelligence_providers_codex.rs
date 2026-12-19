@@ -7,6 +7,7 @@ mod support {
 use std::io::Write as _;
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_server::Domains;
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -105,7 +106,11 @@ async fn world() -> World {
     let (image, prepare) = (id("wp/codex:test"), id("wp/prepare:test"));
     let store = database(dir.path());
     let aead = Arc::new(wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap());
-    let vault = Vault::new(Arc::clone(&store), Arc::new(move || Some(Arc::clone(&aead))));
+    let vault = Vault::new(
+        Arc::clone(&store),
+        Arc::new(move || Some(Arc::clone(&aead))),
+        wordperch_intelligence::providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+    );
     let runs = Arc::new(AgentRuns::default());
     let facts = ImageFacts {
         image: image.clone(),
@@ -730,7 +735,9 @@ async fn the_operators_plan_explains_through_the_gate_and_lists_its_models() {
     };
     let call = support::store::call(&route, "explain", 0);
     let request = support::store::study_explain(&[PASSAGE]);
-    let result = gate::run_task(&gated, &route, call, request, false).await.unwrap();
+    let result = gate::run_task::<Domains>(&gated, &route, call, request, false)
+        .await
+        .unwrap();
     assert!(
         matches!(&result.draft, Draft::StudySet(items) if items[..] == [StudyItem {
             passage: 0,

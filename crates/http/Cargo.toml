@@ -52,6 +52,7 @@ wordperch-net = { path = "../net" }
 zeroize = "1.9"
 wordperch-study-api = { path = "../study-api" }
 wordperch-accounts-api = { path = "../accounts-api" }
+wordperch-intelligence-api = { path = "../intelligence-api" }
 wordperch-library-api = { path = "../library-api" }
 wordperch-reading-api = { path = "../reading-api" }
 wordperch-notify-api = { path = "../notify-api" }

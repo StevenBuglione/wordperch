@@ -14,6 +14,7 @@ use super::Api;
 use super::account::Stop;
 use super::book::with_book_titled;
 use super::catalog::Reader;
+use crate::Ports;
 use crate::Services;
 
 pub(super) const RUNS: bool = true;
@@ -83,7 +84,7 @@ impl<S: Services> gate::Library for Calls<S> {
     }
 
     fn evidence(&self, db: &Connection) -> Result<()> {
-        assistant::check_scope(
+        assistant::check_scope::<Ports<S>>(
             db,
             &self.reader.grant.id,
             &self.book,

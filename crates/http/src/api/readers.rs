@@ -30,6 +30,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, owner_session, untrusted};
 use super::script_keys;
 use super::support::{error, failure_after_private};
+use crate::Ports;
 use crate::Services;
 
 #[derive(Debug, Clone)]
@@ -356,7 +357,7 @@ async fn page<S: Services>(api: &Arc<Api<S>>, id: String) -> Result<Response, St
     let read = api
         .db(move |store| {
             store.read(|db| {
-                let usage = wordperch_intelligence::usage::summary(db, &reader, now())?;
+                let usage = wordperch_intelligence::usage::summary::<Ports<S>>(db, &reader, now())?;
                 let name =
                     S::AccountsOwnerReaders::name(db, &reader)?.ok_or(Error::Failure("provider_reader_not_found"))?;
                 let linked = S::AccountsOwnerReaders::oidc_linked(db, &reader)?;

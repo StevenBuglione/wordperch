@@ -4,6 +4,7 @@
 )]
 
 use std::sync::Arc;
+use wordperch_server::Domains;
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -120,7 +121,7 @@ async fn a_ticket_runs_once_and_others_wait_for_its_page() {
         "a second run follows the first"
     );
     let follower = tokio::spawn({
-        let ticket = ticket.clone();
+        let ticket = Arc::clone(&ticket);
         async move { ticket.wait().await }
     });
     assert!(stale(ticket.completed(101)), "no page before it is published");
@@ -240,8 +241,8 @@ fn the_quiz_record_is_kept_and_completing_it_is_an_event() {
                 [],
             )?;
             let round = page(json!({"mode": "progress", "results": [true, false]}));
-            kept::quiz_completed(tx, "ann", "r1", "b1", &round, 9)?;
-            kept::quiz_completed(tx, "ann", "r1", "b1", &round, 10)?;
+            kept::quiz_completed::<Domains>(tx, "ann", "r1", "b1", &round, 9)?;
+            kept::quiz_completed::<Domains>(tx, "ann", "r1", "b1", &round, 10)?;
             let (kind, data, count): (String, String, i64) = tx.query_row(
                 "SELECT kind, data, (SELECT count(*) FROM automation_event) FROM automation_event",
                 [],
@@ -275,29 +276,31 @@ fn a_paragraph_is_kept_once_as_a_note_or_a_card() {
     };
     store
         .write(|tx| {
-            let note = kept::save_paragraph(tx, &at, &explained, &save(0, "note"), None, 5)?;
+            let note = kept::save_paragraph::<Domains>(tx, &at, &explained, &save(0, "note"), None, 5)?;
             let body: String = tx.query_row("SELECT body FROM reader_note WHERE id=?", [&note], |r| r.get(0))?;
             assert_eq!(body, "She wakes early.\n\n#explanation");
             assert_eq!(
-                kept::save_paragraph(tx, &at, &explained, &save(0, "note"), None, 6)?,
+                kept::save_paragraph::<Domains>(tx, &at, &explained, &save(0, "note"), None, 6)?,
                 note,
                 "the same note"
             );
             assert_eq!(
-                kept::save_paragraph(tx, &at, &explained, &save(0, "note"), Some(&note), 6)?,
+                kept::save_paragraph::<Domains>(tx, &at, &explained, &save(0, "note"), Some(&note), 6)?,
                 note
             );
-            let card = kept::save_paragraph(tx, &at, &explained, &save(0, "card"), None, 7)?;
+            let card = kept::save_paragraph::<Domains>(tx, &at, &explained, &save(0, "card"), None, 7)?;
             let body: String = tx.query_row("SELECT body FROM reader_note WHERE id=?", [&card], |r| r.get(0))?;
             assert_eq!(
                 body,
                 "What does this passage mean?\n“Mara rose”\n\nShe wakes early.\n\n#flashcard"
             );
             for refused in [save(1, "note"), save(0, "pdf"), save(7, "note"), save(-1, "note")] {
-                assert!(stale(kept::save_paragraph(tx, &at, &explained, &refused, None, 8)));
+                assert!(stale(kept::save_paragraph::<Domains>(
+                    tx, &at, &explained, &refused, None, 8
+                )));
             }
             let moved = kept::Kept { edition: "e2", ..at };
-            assert!(stale(kept::save_paragraph(
+            assert!(stale(kept::save_paragraph::<Domains>(
                 tx,
                 &moved,
                 &explained,
@@ -332,7 +335,7 @@ fn settings_offer_the_passages_the_servers_choice_and_qualified_accounts() {
     ];
     store
         .write(|tx| {
-            let state = settings::state(tx, "ann", false, Some("b1"), &models, 50)?;
+            let state = settings::state::<Domains>(tx, "ann", false, Some("b1"), &models, 50)?;
             let keys: Vec<&str> = state.as_object().unwrap().keys().map(String::as_str).collect();
             assert_eq!(
                 keys,
@@ -363,7 +366,7 @@ fn settings_offer_the_passages_the_servers_choice_and_qualified_accounts() {
                 none,
                 50,
             )?;
-            let shown = settings::state(tx, "ann", false, None, none, 50)?;
+            let shown = settings::state::<Domains>(tx, "ann", false, None, none, 50)?;
             assert_eq!(shown["revision"], 1);
             assert_eq!(shown["settings"]["defaultModel"], "source");
             assert_eq!(shown["settings"]["tasks"], json!({"quiz": "auto"}));
@@ -392,7 +395,7 @@ fn settings_offer_the_passages_the_servers_choice_and_qualified_accounts() {
                 none,
                 2_000_000_000,
             )?;
-            let accepted = settings::state(tx, "ann", true, None, &models[..1], 80)?;
+            let accepted = settings::state::<Domains>(tx, "ann", true, None, &models[..1], 80)?;
             assert_eq!(
                 accepted["settings"]["openRouterFreeAcceptedAt"], 2_000_000_000_i64,
                 "the server's time, not the device's"
@@ -478,7 +481,7 @@ async fn a_model_writes_a_grounded_study_set_through_the_gate() {
     ]})
     .to_string();
     let provider = Scripted::answering(&set);
-    let draft = model::draft(&tasks, None, &Open, &provider, call(), &task, true)
+    let draft = model::draft::<Domains>(&tasks, None, &Open, &provider, call(), &task, true)
         .await
         .unwrap();
     assert_ne!(draft.items.len(), 0);
@@ -490,7 +493,7 @@ async fn a_model_writes_a_grounded_study_set_through_the_gate() {
         model::study_draft(&task, "no JSON"),
         Err(Error::Failure(model::UNAVAILABLE))
     ));
-    let off = model::draft(&tasks, None, &Open, &provider, call(), &task, false).await;
+    let off = model::draft::<Domains>(&tasks, None, &Open, &provider, call(), &task, false).await;
     assert!(off.is_err(), "a provider that may not run sends nothing");
 }
 
@@ -529,7 +532,7 @@ impl gate::Account for Writing {
 #[tokio::test]
 async fn an_account_writes_a_study_set_as_one_task_with_its_receipt() {
     let (_dir, store) = store();
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let sources = vec![
         serde_json::from_value(json!({"chapter": 1, "href": "c1.xhtml", "start": 0, "end": 9, "quote": "Mara rose"}))
             .unwrap(),
@@ -542,7 +545,9 @@ async fn an_account_writes_a_study_set_as_one_task_with_its_receipt() {
         library: &Open,
         runs: true,
     };
-    let draft = model::written(&gated, &Writing, call(), task.clone()).await.unwrap();
+    let draft = model::written::<Domains>(&gated, &Writing, call(), task.clone())
+        .await
+        .unwrap();
     assert_eq!(draft.items.len(), 1);
     assert_eq!(
         (draft.items[0].source, draft.items[0].answer.as_str()),
@@ -553,7 +558,7 @@ async fn an_account_writes_a_study_set_as_one_task_with_its_receipt() {
         .unwrap();
     assert_eq!(state, "completed");
     let gated = gate::Gated { runs: false, ..gated };
-    let refused = model::written(&gated, &Writing, call(), task).await;
+    let refused = model::written::<Domains>(&gated, &Writing, call(), task).await;
     assert!(refused.is_err(), "nothing is sent where this process runs no model");
 }
 
@@ -576,7 +581,7 @@ impl gate::Account for Failing {
 #[tokio::test]
 async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
     let (_dir, store) = store();
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let sources = vec![
         serde_json::from_value(json!({"chapter": 1, "href": "c1.xhtml", "start": 0, "end": 9, "quote": "Mara rose"}))
             .unwrap(),
@@ -601,10 +606,12 @@ async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
     let ticket = ops.lookup("ann", "s1", OP, None, None, 100).unwrap().unwrap();
     assert!(!ticket.dispatched());
     let held = Call {
-        study: Some(ticket.clone()),
+        study: Some(Arc::clone(&ticket)),
         ..call()
     };
-    model::written(&gated, &Writing, held, task.clone()).await.unwrap();
+    model::written::<Domains>(&gated, &Writing, held, task.clone())
+        .await
+        .unwrap();
     assert!(ticket.dispatched(), "marked sent as its receipt was written");
     assert_eq!(open(OP), None, "an answered ticket's receipt waits for its page");
 
@@ -614,7 +621,11 @@ async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
         study: Some(ticket),
         ..call()
     };
-    assert!(model::written(&gated, &Failing, failed, task.clone()).await.is_err());
+    assert!(
+        model::written::<Domains>(&gated, &Failing, failed, task.clone())
+            .await
+            .is_err()
+    );
     assert_eq!(
         open(second),
         None,
@@ -626,7 +637,7 @@ async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
         operation: Some(third.into()),
         ..call()
     };
-    assert!(model::written(&gated, &Failing, plain, task).await.is_err());
+    assert!(model::written::<Domains>(&gated, &Failing, plain, task).await.is_err());
     assert!(open(third).is_some(), "without a ticket the gate settles it");
 }
 
@@ -671,7 +682,7 @@ async fn an_accounts_partial_sets_reach_the_page_grounded() {
     ];
     let mut task = model::task_request("ann", &StudyRequest::default(), &sources, &[]);
     let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
-    let (grounding, kept) = (task.clone(), seen.clone());
+    let (grounding, kept) = (task.clone(), Arc::clone(&seen));
     task.progress = Some(Arc::new(move |draft: &Draft| {
         if let Some(partial) = model::partial(&grounding, draft) {
             kept.lock().unwrap().push(partial);
@@ -684,7 +695,9 @@ async fn an_accounts_partial_sets_reach_the_page_grounded() {
         library: &Open,
         runs: true,
     };
-    let draft = model::written(&gated, &Streaming, call(), task).await.unwrap();
+    let draft = model::written::<Domains>(&gated, &Streaming, call(), task)
+        .await
+        .unwrap();
     let seen = seen.lock().unwrap();
     assert_eq!(seen.len(), 2);
     assert_eq!(seen[1], draft);
@@ -759,7 +772,7 @@ async fn a_comparison_is_priced_confirmed_and_named_on_its_receipt() {
         .expect("a paid comparison asks to confirm its cost");
     let ticket = ops.lookup("ann", "s1", second_id, None, None, 100).unwrap().unwrap();
 
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let gated = gate::Gated {
         tasks: &tasks,
         current: None,
@@ -781,10 +794,10 @@ async fn a_comparison_is_priced_confirmed_and_named_on_its_receipt() {
                 confirmed,
             },
         )),
-        study: Some(ticket.clone()),
+        study: Some(Arc::clone(&ticket)),
         ..paid(call())
     };
-    let unconfirmed = model::written(&gated, &Writing, comparing(false), task.clone()).await;
+    let unconfirmed = model::written::<Domains>(&gated, &Writing, comparing(false), task.clone()).await;
     assert!(matches!(
         unconfirmed,
         Err(Error::Failure("intelligence_confirmation_required"))
@@ -793,7 +806,9 @@ async fn a_comparison_is_priced_confirmed_and_named_on_its_receipt() {
 
     ticket.confirm(Some(&token), 100).unwrap();
     assert!(ticket.confirmed());
-    model::written(&gated, &Writing, comparing(true), task).await.unwrap();
+    model::written::<Domains>(&gated, &Writing, comparing(true), task)
+        .await
+        .unwrap();
     let named: Option<String> = store
         .read(|db| {
             Ok::<_, Error>(

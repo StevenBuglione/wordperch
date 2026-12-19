@@ -1,15 +1,16 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
-use wordperch_accounts::vault::{self, Slot};
+use wordperch_accounts_api::vault::{self, Slot};
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_store::Store;
 
 use super::claude::ClaudeProvider;
 use super::codex::{CodexProvider, Vault};
 use super::hosting::Hosting;
+use super::keys::VaultKeys;
 use super::opencode::{OpenCodeProvider, ReaderRoute};
 use super::readers::{ExplainFn, OperatorFn, PrecheckFn, ReaderProviders};
-use super::router::{self, AeadFn, Decimal, OpenRouter, Retention, RouterRoute, VaultKeys};
+use super::router::{self, AeadFn, Decimal, OpenRouter, Retention, RouterRoute};
 use super::routes::{self, AccountRoute};
 use super::{Failure, Identity, Problem};
 use crate::settings::{self, ReaderOpenCode};
@@ -52,6 +53,7 @@ pub struct Wiring {
     pub hosting: Hosting,
     pub openrouter_api: String,
     pub relay: ImageFn,
+    pub keys: super::keys::Keys,
 }
 
 impl std::fmt::Debug for Wiring {
@@ -150,7 +152,7 @@ pub fn codex(wiring: &Wiring) -> Entry {
 }
 
 fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
-    let vault = Vault::new(Arc::clone(&wiring.store), Arc::clone(&wiring.aead));
+    let vault = Vault::new(Arc::clone(&wiring.store), Arc::clone(&wiring.aead), wiring.keys);
     let provider = CodexProvider::new(wiring.hosting.clone(), vault, None, super::codex::Times::default());
     let store = Arc::clone(&wiring.store);
     let operator: OperatorFn = Arc::new(move |reader: &str| {
@@ -200,8 +202,11 @@ pub fn from_settings(open_code: &ReaderOpenCode, wiring: &Wiring) -> Vec<Entry> 
 }
 
 pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry {
-    let keys: Arc<dyn router::ReaderKeys> =
-        Arc::new(VaultKeys::new(Arc::clone(&wiring.store), Arc::clone(&wiring.aead)));
+    let keys: Arc<dyn router::ReaderKeys> = Arc::new(VaultKeys::new(
+        Arc::clone(&wiring.store),
+        Arc::clone(&wiring.aead),
+        wiring.keys,
+    ));
     let routes = Routes {
         keys,
         api: wiring.openrouter_api.clone(),

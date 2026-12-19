@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_server::Domains;
 
 use rusqlite::Connection;
 use wordperch_intelligence::gate::scripted::{Beat, Scripted};
@@ -82,7 +83,7 @@ fn the_sweep_fails_what_a_restart_left_running() {
 #[tokio::test]
 async fn a_task_runs_streams_and_ends_done() {
     let (_dir, store) = store();
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let mut stream = tasks.subscribe("ann").unwrap();
     assert_eq!(stream.snapshot, Event::Snapshot(vec![]));
     let mut start = Start::new(Some("ann".into()), OP, TaskKind::Ask, "  Where is the key?  ");
@@ -123,7 +124,12 @@ async fn a_task_runs_streams_and_ends_done() {
             Event::Step { .. } => "step",
             Event::Changed(_) => "task",
             Event::Text { .. } => "text",
-            _ => "other",
+            Event::Snapshot(_)
+            | Event::Reasoning { .. }
+            | Event::Tool { .. }
+            | Event::Ping
+            | Event::Thread(_)
+            | Event::Message(_) => "other",
         });
     }
     assert_eq!(kinds, ["step", "task", "text", "task"]);
@@ -137,7 +143,7 @@ async fn stop_ends_the_work_and_the_task() {
         .start(Start::new(Some("ann".into()), OP, TaskKind::Explain, "Explain"))
         .unwrap();
     let runner = {
-        let (tasks, handle) = (tasks.clone(), handle.clone());
+        let (tasks, handle) = (Arc::clone(&tasks), Arc::clone(&handle));
         tokio::spawn(async move {
             tasks
                 .run(&handle, async {
@@ -268,7 +274,7 @@ fn new_thread(mode: &str, choice: Option<&str>) -> NewThread {
 #[tokio::test]
 async fn conversations_are_made_listed_changed_and_deleted() {
     let (_dir, store) = store();
-    let threads = Arc::new(Threads::new(Tasks::new(store.clone())));
+    let threads = Arc::new(Threads::new(Tasks::new(Arc::clone(&store))));
     let accounts = no_accounts();
     let a = accounts.as_ref();
     let made = threads
@@ -340,7 +346,7 @@ async fn conversations_are_made_listed_changed_and_deleted() {
 #[test]
 fn favorites_are_kept_in_the_settings() {
     let (_dir, store) = store();
-    let threads = Threads::new(Tasks::new(store.clone()));
+    let threads = Threads::new(Tasks::new(Arc::clone(&store)));
     let favorite = ModelChoice {
         account: "account:openrouter".into(),
         model: Some("synthetic/a:free".into()),
@@ -387,8 +393,8 @@ fn favorites_are_kept_in_the_settings() {
 #[tokio::test]
 async fn a_message_is_answered_once_at_a_time() {
     let (_dir, store) = store();
-    let tasks = Tasks::new(store.clone());
-    let threads = Arc::new(Threads::new(tasks.clone()));
+    let tasks = Tasks::new(Arc::clone(&store));
+    let threads = Arc::new(Threads::new(Arc::clone(&tasks)));
     let accounts = no_accounts();
     threads
         .create(
@@ -403,7 +409,7 @@ async fn a_message_is_answered_once_at_a_time() {
     let answerer: Answerer = Arc::new(move |_question| {
         let mut wait = wait.clone();
         Box::pin(async move {
-            let _ = wait.wait_for(|go| *go).await;
+            drop(wait.wait_for(|go| *go).await);
             Ok(Answer {
                 parts: vec![Part::Text {
                     text: "By the river.\nMore.".into(),
@@ -419,7 +425,9 @@ async fn a_message_is_answered_once_at_a_time() {
         context: vec![],
         choice: Some(ModelChoice::account("account:openrouter")),
     };
-    let first = threads.send("ann", "t1", &send, &accounts, answerer.clone()).unwrap();
+    let first = threads
+        .send("ann", "t1", &send, &accounts, Arc::clone(&answerer))
+        .unwrap();
     assert_eq!(
         (first.thread.title.as_str(), first.thread.live_task.as_deref()),
         ("Where is the key?", Some(OP))
@@ -429,10 +437,12 @@ async fn a_message_is_answered_once_at_a_time() {
         ..send.clone()
     };
     assert!(matches!(
-        threads.send("ann", "t1", &other, &accounts, answerer.clone()),
+        threads.send("ann", "t1", &other, &accounts, Arc::clone(&answerer)),
         Err(Error::Failure("ai_thread_busy"))
     ));
-    let replay = threads.send("ann", "t1", &send, &accounts, answerer.clone()).unwrap();
+    let replay = threads
+        .send("ann", "t1", &send, &accounts, Arc::clone(&answerer))
+        .unwrap();
     assert_eq!(replay.message, first.message, "a retry is the same send");
     release.send_replace(true);
     for _ in 0..100 {
@@ -534,9 +544,9 @@ fn receipt(store: &Store) -> Option<(String, String, Option<i64>)> {
 #[tokio::test]
 async fn the_gate_records_and_settles_a_call() {
     let (_dir, store) = store();
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let provider = Scripted::answering("By the river.");
-    let reply = gate::run_local(
+    let reply = gate::run_local::<Domains>(
         &tasks,
         None,
         &Open,
@@ -562,9 +572,9 @@ async fn the_gate_records_and_settles_a_call() {
 #[tokio::test]
 async fn the_gate_refuses_before_anything_is_sent() {
     let (_dir, store) = store();
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let provider = Scripted::answering("never");
-    let off = gate::run_local(
+    let off = gate::run_local::<Domains>(
         &tasks,
         None,
         &Open,
@@ -579,7 +589,7 @@ async fn the_gate_refuses_before_anything_is_sent() {
         tasks.get("ann", OP).unwrap().is_none(),
         "nothing starts where models don't run"
     );
-    let consent = gate::run_local(
+    let consent = gate::run_local::<Domains>(
         &tasks,
         None,
         &Open,
@@ -595,7 +605,7 @@ async fn the_gate_refuses_before_anything_is_sent() {
     ));
     assert_eq!(receipt(&store), None);
     assert_eq!(tasks.get("ann", OP).unwrap().unwrap().status, Status::Refused);
-    let free = gate::run_local(
+    let free = gate::run_local::<Domains>(
         &tasks,
         None,
         &Open,
@@ -620,7 +630,7 @@ async fn the_gate_refuses_before_anything_is_sent() {
             Ok::<_, Error>(())
         })
         .unwrap();
-    let limited = gate::run_local(
+    let limited = gate::run_local::<Domains>(
         &tasks,
         None,
         &Open,
@@ -636,7 +646,7 @@ async fn the_gate_refuses_before_anything_is_sent() {
 #[tokio::test]
 async fn a_spend_bound_is_reserved_and_a_refusal_costs_nothing() {
     let (_dir, store) = store();
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     store
         .write(|tx| {
             tx.execute(
@@ -648,7 +658,7 @@ async fn a_spend_bound_is_reserved_and_a_refusal_costs_nothing() {
         })
         .unwrap();
     let refusing = Scripted::failing(vec![], "openrouter_credit", Outcome::Refused);
-    let out = gate::run_local(
+    let out = gate::run_local::<Domains>(
         &tasks,
         None,
         &Open,
@@ -672,7 +682,7 @@ async fn a_spend_bound_is_reserved_and_a_refusal_costs_nothing() {
     };
     let mut second = call("openrouter", "unknown", false);
     second.operation = Some("11111111-2222-4333-8444-777777777777".into());
-    gate::run_local(&tasks, None, &Open, &paid, second, request(), true)
+    gate::run_local::<Domains>(&tasks, None, &Open, &paid, second, request(), true)
         .await
         .unwrap();
     let spent = store.read(|db| gate::spent(db, "ann", "openrouter", 0)).unwrap();
@@ -682,15 +692,15 @@ async fn a_spend_bound_is_reserved_and_a_refusal_costs_nothing() {
 #[tokio::test]
 async fn stop_during_a_call_cancels_its_receipt() {
     let (_dir, store) = store();
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let slow = Scripted {
         beats: vec![Beat::Text("By".into()), Beat::Wait(Duration::from_secs(30))],
         ..Scripted::answering("")
     };
     let runner = {
-        let tasks = tasks.clone();
+        let tasks = Arc::clone(&tasks);
         tokio::spawn(async move {
-            gate::run_local(
+            gate::run_local::<Domains>(
                 &tasks,
                 None,
                 &Open,

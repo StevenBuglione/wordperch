@@ -9,6 +9,7 @@ mod support {
 use std::io::Write as _;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use wordperch_server::Domains;
 
 use serde_json::{Value, json};
 use support::keys::Keys;
@@ -95,8 +96,8 @@ impl World {
             reads: 3,
             pause: Duration::from_millis(20),
         };
-        let openrouter =
-            OpenRouter::new(self.keys.clone(), route, &self.stand_in.base, true).reconciliation(reconciliation);
+        let openrouter = OpenRouter::new(Arc::<Keys>::clone(&self.keys), route, &self.stand_in.base, true)
+            .reconciliation(reconciliation);
         OpenCodeProvider::new(openrouter, self.hosting.clone(), Arc::clone(&self.relay), None).seconds(10)
     }
 
@@ -574,7 +575,7 @@ async fn a_readers_key_answers_through_the_gate_once_they_accepted_the_free_term
 
     let world = world().await;
     let (_dir, store) = support::store::store();
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let readers = ReaderProviders::new(Arc::new(world.provider()), Identity::OpenRouter);
     let route = routes::open_router(support::store::entry("openrouter", readers), MODEL.into());
     let gated = Gated {
@@ -584,7 +585,7 @@ async fn a_readers_key_answers_through_the_gate_once_they_accepted_the_free_term
         library: &support::store::Open,
         runs: true,
     };
-    let refused = gate::run_task(
+    let refused = gate::run_task::<Domains>(
         &gated,
         &route,
         support::store::call(&route, "explain", 0),
@@ -616,7 +617,9 @@ async fn a_readers_key_answers_through_the_gate_once_they_accepted_the_free_term
         .queue("/generation", 200, &router::record(&id, MODEL, 120, 30, "0"));
     let mut call = support::store::call(&route, "explain", 1);
     call.operation = Some("5eedd100-0000-4000-8000-0000000000a2".into());
-    let result = gate::run_task(&gated, &route, call, explain(), false).await.unwrap();
+    let result = gate::run_task::<Domains>(&gated, &route, call, explain(), false)
+        .await
+        .unwrap();
     assert!(
         matches!(result.draft, Draft::Explanation { ref evidence, .. } if evidence == "walked to the harbour at dawn")
     );

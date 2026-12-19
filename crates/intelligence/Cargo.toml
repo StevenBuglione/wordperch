@@ -29,16 +29,17 @@ sha2 = "0.11"
 tokio = { version = "1", features = ["io-util", "macros", "rt", "sync", "time"] }
 tracing = "0.1"
 unicode-general-category = "1.1"
-wordperch-accounts = { path = "../accounts" }
 wordperch-agents = { path = "../agents" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-content = { path = "../content" }
 wordperch-core = { path = "../core" }
-wordperch-library = { path = "../library" }
 wordperch-openui = { path = "../openui" }
-wordperch-reading = { path = "../reading" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+wordperch-intelligence-api = { path = "../intelligence-api" }
+wordperch-reading-api = { path = "../reading-api" }
+wordperch-library-api = { path = "../library-api" }
+wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-net = { path = "../net" }
 zeroize = "1.9"
 

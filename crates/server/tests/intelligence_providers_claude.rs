@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt as _;
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_server::Domains;
 
 use base64::Engine as _;
 use serde_json::{Value, json};
@@ -710,7 +711,7 @@ async fn the_image_plan_waits_refuses_and_qualifies() {
     };
     let waits = |p: &wordperch_agents::updates::HarnessPlan| match &p.source {
         ProgramSource::Refused(reason) => reason.clone(),
-        other => panic!("{other:?}"),
+        other @ (ProgramSource::Local(_) | ProgramSource::Bytes(_)) => panic!("{other:?}"),
     };
     assert_eq!(waits(&plan(&env(vec![]))), wordperch_agents::host::VENDOR_WAITING);
     let chosen = path.display().to_string();
@@ -778,7 +779,7 @@ async fn a_study_explain_runs_through_the_gate_on_the_explain_only_route() {
             .stdout(&events("claude-haiku-4-5", &grounded())),
     );
     let (_dir, store) = support::store::store();
-    let tasks = Tasks::new(store.clone());
+    let tasks = Tasks::new(Arc::clone(&store));
     let readers = ReaderProviders::new(Arc::new(world.provider()), Identity::Claude);
     let route = routes::claude(support::store::entry("claude", readers));
     let gated = Gated {
@@ -790,7 +791,9 @@ async fn a_study_explain_runs_through_the_gate_on_the_explain_only_route() {
     };
     let call = support::store::call(&route, "explain", 0);
     let request = support::store::study_explain(&[PASSAGE]);
-    let result = gate::run_task(&gated, &route, call, request, false).await.unwrap();
+    let result = gate::run_task::<Domains>(&gated, &route, call, request, false)
+        .await
+        .unwrap();
     assert_eq!(
         result.draft,
         Draft::StudySet(vec![StudyItem {

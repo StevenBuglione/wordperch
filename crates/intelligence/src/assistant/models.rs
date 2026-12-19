@@ -140,7 +140,7 @@ pub struct Runner<'a> {
 }
 
 impl Runner<'_> {
-    async fn run(
+    async fn run<C: crate::Config>(
         &self,
         choice: &Choice,
         task: &str,
@@ -160,10 +160,10 @@ impl Runner<'_> {
             compares: None,
             study: None,
         };
-        gate::run_task(&self.gated, choice.route.as_ref(), call, request, stream).await
+        gate::run_task::<C>(&self.gated, choice.route.as_ref(), call, request, stream).await
     }
 
-    pub async fn answer(
+    pub async fn answer<C: crate::Config>(
         &self,
         choice: &Choice,
         task: &str,
@@ -183,7 +183,7 @@ impl Runner<'_> {
             ..TaskRequest::new(self.reader, if subject.is_none() { "ask" } else { "xray" }, excerpts)
         };
         let title = subject.unwrap_or(&brief.question).to_owned();
-        let result = self.run(choice, task, operation, title, request, false).await?;
+        let result = self.run::<C>(choice, task, operation, title, request, false).await?;
         match result.draft {
             Draft::Answer {
                 title,
@@ -221,7 +221,12 @@ impl Runner<'_> {
         }
     }
 
-    pub async fn prose(&self, choice: &Choice, brief: &Brief, operation: Option<&str>) -> Result<Prose> {
+    pub async fn prose<C: crate::Config>(
+        &self,
+        choice: &Choice,
+        brief: &Brief,
+        operation: Option<&str>,
+    ) -> Result<Prose> {
         let request = TaskRequest {
             question: Some(brief.question.clone()),
             previous: brief.previous.clone(),
@@ -229,7 +234,7 @@ impl Runner<'_> {
             ..TaskRequest::new(self.reader, "ask", brief.excerpts.clone())
         };
         let ran = self
-            .run(choice, "ask", operation, brief.question.clone(), request, true)
+            .run::<C>(choice, "ask", operation, brief.question.clone(), request, true)
             .await;
         match ran {
             Ok(TaskResult {
@@ -241,7 +246,7 @@ impl Runner<'_> {
         }
     }
 
-    pub async fn word(
+    pub async fn word<C: crate::Config>(
         &self,
         choice: &Choice,
         word: &str,
@@ -259,7 +264,7 @@ impl Runner<'_> {
         } else {
             format!("Define “{word}”")
         };
-        let result = self.run(choice, "word", operation, title, request, false).await?;
+        let result = self.run::<C>(choice, "word", operation, title, request, false).await?;
         match result.draft {
             Draft::Definition {
                 part_of_speech,

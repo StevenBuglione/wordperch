@@ -4371,6 +4371,7 @@ dependencies = [
  "wordperch-core",
  "wordperch-crypto",
  "wordperch-intelligence",
+ "wordperch-intelligence-api",
  "wordperch-jobs",
  "wordperch-jobs-api",
  "wordperch-kavita",
@@ -4413,19 +4414,31 @@ dependencies = [
  "tokio",
  "tracing",
  "unicode-general-category",
- "wordperch-accounts",
+ "wordperch-accounts-api",
  "wordperch-agents",
  "wordperch-content",
  "wordperch-core",
  "wordperch-crypto",
- "wordperch-library",
+ "wordperch-intelligence-api",
+ "wordperch-library-api",
  "wordperch-net",
  "wordperch-openui",
- "wordperch-reading",
+ "wordperch-reading-api",
  "wordperch-store",
  "wordperch-testkit",
  "workspace-hack",
  "zeroize",
+]
+
+[[package]]
+name = "wordperch-intelligence-api"
+version = "0.0.0"
+dependencies = [
+ "wordperch-accounts-api",
+ "wordperch-core",
+ "wordperch-library-api",
+ "wordperch-reading-api",
+ "workspace-hack",
 ]
 
 [[package]]
@@ -4697,12 +4710,15 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "axum",
+ "base64 0.23.1",
  "clap",
+ "flate2",
  "getrandom 0.4.4",
  "http-body-util",
  "hyper",
  "hyper-util",
  "mimalloc",
+ "regex",
  "rusqlite",
  "rustls",
  "serde_json",
@@ -4712,6 +4728,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "wordperch-accounts",
+ "wordperch-agents",
  "wordperch-content",
  "wordperch-core",
  "wordperch-crypto",
@@ -4728,6 +4745,7 @@ dependencies = [
  "wordperch-study",
  "wordperch-testkit",
  "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]

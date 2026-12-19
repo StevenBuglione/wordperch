@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_server::Domains;
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -88,7 +89,11 @@ async fn world() -> World {
     let (image, prepare) = (id("wp/codex:test"), id("wp/prepare:test"));
     let store = database(dir.path());
     let aead = Arc::new(wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap());
-    let vault = Vault::new(Arc::clone(&store), Arc::new(move || Some(Arc::clone(&aead))));
+    let vault = Vault::new(
+        Arc::clone(&store),
+        Arc::new(move || Some(Arc::clone(&aead))),
+        wordperch_intelligence::providers::keys::Keys::of::<wordperch_accounts::Accounts>(),
+    );
     let facts = ImageFacts {
         image: image.clone(),
         program: "codex".into(),
@@ -219,7 +224,7 @@ impl World {
         };
         let session = tokio::spawn(async move {
             let mut socket = Socket { incoming, outgoing };
-            voice::talk(talk, &mut socket).await;
+            voice::talk::<Domains>(talk, &mut socket).await;
         });
         Device { to, from, session }
     }
@@ -264,7 +269,7 @@ impl Device {
     async fn json(&mut self) -> Value {
         match self.next().await {
             Outgoing::Text(text) => serde_json::from_str(&text).unwrap(),
-            other => panic!("expected text, got {other:?}"),
+            other @ (Outgoing::Binary(_) | Outgoing::Close(..)) => panic!("expected text, got {other:?}"),
         }
     }
 
@@ -527,7 +532,7 @@ async fn the_passage_is_taken_from_what_the_reader_has_read() {
     let passage = |book: &str, offset: i32| {
         world
             .store
-            .read(|db| voice::passage(db, "ann", book, "c1.xhtml", offset))
+            .read(|db| voice::passage::<Domains>(db, "ann", book, "c1.xhtml", offset))
             .map_err(|e| e.to_string())
     };
     assert_eq!(passage("b1", 30).unwrap(), "Alpha one.\n\nBeta two.\n\nGamma three.");

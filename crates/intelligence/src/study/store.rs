@@ -2,7 +2,7 @@ use crate::rules::study::{StudyHistory, StudyPage, clipped};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::thrown::Start;
 use wordperch_core::utf16;
-use wordperch_library::notes;
+use wordperch_library_api::notes;
 use wordperch_store::{Error, Result};
 
 use super::operations::{STALE, Save};
@@ -39,7 +39,7 @@ pub fn save(db: &Connection, reader: &str, book: &str, edition: &str, history: &
     Ok(())
 }
 
-pub fn quiz_completed(
+pub fn quiz_completed<C: crate::Config>(
     db: &Connection,
     reader: &str,
     session: &str,
@@ -49,7 +49,15 @@ pub fn quiz_completed(
 ) -> Result<()> {
     let correct = page.results.iter().filter(|r| **r).count();
     let data = serde_json::json!({ "correct": correct, "total": page.questions.len() }).to_string();
-    wordperch_library::events::emit(db, reader, QUIZ_COMPLETED, session, book, &data, now)
+    <C::Events as wordperch_library_api::events::Events<wordperch_store::Sqlite>>::emit(
+        db,
+        reader,
+        QUIZ_COMPLETED,
+        session,
+        book,
+        &data,
+        now,
+    )
 }
 
 fn squeeze(text: &str) -> String {
@@ -93,7 +101,7 @@ pub struct Kept<'a> {
     pub edition: &'a str,
 }
 
-pub fn save_paragraph(
+pub fn save_paragraph<C: crate::Config>(
     db: &Connection,
     kept: &Kept<'_>,
     page: &StudyPage,
@@ -131,7 +139,8 @@ pub fn save_paragraph(
         return Err(stale());
     }
     if let Some(previous) = previous {
-        let (note, kept_in) = notes::one(db, reader, previous)?.ok_or_else(stale)?;
+        let (note, kept_in) =
+            <C::Notes as notes::Notes<wordperch_store::Sqlite>>::one(db, reader, previous)?.ok_or_else(stale)?;
         if note.book_id != book || kept_in != edition {
             return Err(stale());
         }
@@ -177,6 +186,6 @@ pub fn save_paragraph(
         chapter: Some(source.chapter),
         id: None,
     };
-    notes::validate(&input)?;
-    Ok(notes::insert(db, reader, book, edition, &input, now)?.id)
+    <C::Notes as notes::Notes<wordperch_store::Sqlite>>::validate(&input)?;
+    Ok(<C::Notes as notes::Notes<wordperch_store::Sqlite>>::insert(db, reader, book, edition, &input, now)?.id)
 }

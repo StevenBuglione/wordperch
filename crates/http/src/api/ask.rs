@@ -27,6 +27,7 @@ use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::reading::param;
 use super::running::{self, Calls};
+use crate::Ports;
 use crate::Services;
 
 #[derive(Debug, Clone)]
@@ -185,7 +186,10 @@ async fn scope_of<S: Services>(
     let title = with_book_titled(api, reader, book).await?;
     let edition = super::books::edition(api, reader, book).await?;
     let (e, b) = (edition.clone(), book.to_owned());
-    let scope = read_current(api, reader, move |db, user| intelligence::read_scope(db, user, &e, &b)).await?;
+    let scope = read_current(api, reader, move |db, user| {
+        intelligence::read_scope::<Ports<S>>(db, user, &e, &b)
+    })
+    .await?;
     Ok((title, edition, scope))
 }
 
@@ -215,7 +219,7 @@ async fn checked<S: Services>(api: &Arc<Api<S>>, calls: &Calls<S>, choice: Optio
     );
     read_current(api, &calls.reader, move |db, user| {
         models::recheck(db, user, &book, choice.as_ref())?;
-        intelligence::check_scope(db, user, &book, &edition, &scope, None)
+        intelligence::check_scope::<Ports<S>>(db, user, &book, &edition, &scope, None)
     })
     .await
 }
@@ -235,7 +239,9 @@ async fn answered<S: Services>(
         return Ok(pending.without_model());
     };
     let runner = calls.runner(calls.gated(tasks, None, None));
-    let drafted = runner.answer(choice, task, &pending.brief, subject, operation).await;
+    let drafted = runner
+        .answer::<Ports<S>>(choice, task, &pending.brief, subject, operation)
+        .await;
     Ok(models::finish(pending, drafted, false)?)
 }
 
@@ -267,11 +273,13 @@ async fn conversation<S: Services>(
             match asking::ask(&calls.scope, question, previous) {
                 Asked::Done(answer) => Ok(*answer),
                 Asked::Pending(pending) if choice.prose() => {
-                    let written = runner.prose(choice, &pending.brief, operation).await;
+                    let written = runner.prose::<Ports<S>>(choice, &pending.brief, operation).await;
                     models::prose(*pending, written)
                 }
                 Asked::Pending(pending) => {
-                    let drafted = runner.answer(choice, "ask", &pending.brief, None, operation).await;
+                    let drafted = runner
+                        .answer::<Ports<S>>(choice, "ask", &pending.brief, None, operation)
+                        .await;
                     models::finish(*pending, drafted, true)
                 }
             }
@@ -361,8 +369,8 @@ pub(super) async fn ask<S: Services>(
     let scope = Arc::clone(&calls.scope);
     write_current(api, reader, move |tx, user, now| {
         models::recheck(tx, user, &b, choice.as_ref())?;
-        intelligence::check_scope(tx, user, &b, &edition, &scope, note.as_deref())?;
-        intelligence::record_ask(tx, user, &b, &question, up_to, now)
+        intelligence::check_scope::<Ports<S>>(tx, user, &b, &edition, &scope, note.as_deref())?;
+        intelligence::record_ask::<Ports<S>>(tx, user, &b, &question, up_to, now)
     })
     .await?;
     Ok(answer)
@@ -462,7 +470,9 @@ pub(super) async fn word<S: Services>(
     let tasks = running::tasks(api)?;
     let runner = calls.runner(calls.gated(&tasks, None, link));
     if let Some((word, sentence)) = lookup.define().map(|(w, s)| (w.to_owned(), s.to_owned())) {
-        let reply = runner.word(&choice, &word, &sentence, None, key.as_deref()).await;
+        let reply = runner
+            .word::<Ports<S>>(&choice, &word, &sentence, None, key.as_deref())
+            .await;
         models::looked_up(|r| lookup.defined(r), reply)?;
     }
     if let Some((word, sentence, language)) = lookup.translate(true) {
@@ -474,7 +484,7 @@ pub(super) async fn word<S: Services>(
             }
         });
         let reply = runner
-            .word(&choice, &word, &sentence, Some(language), operation.as_deref())
+            .word::<Ports<S>>(&choice, &word, &sentence, Some(language), operation.as_deref())
             .await;
         models::looked_up(|r| lookup.translated(r), reply)?;
     }

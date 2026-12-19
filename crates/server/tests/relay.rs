@@ -127,8 +127,8 @@ struct Running(Child, u16);
 
 impl Drop for Running {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        drop(self.0.kill());
+        drop(self.0.wait());
     }
 }
 
@@ -167,7 +167,7 @@ fn exchange(port: u16, request: &[u8]) -> String {
     stream.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
     stream.write_all(request).unwrap();
     let mut reply = Vec::new();
-    let _ = stream.read_to_end(&mut reply);
+    drop(stream.read_to_end(&mut reply));
     String::from_utf8_lossy(&reply).into_owned()
 }
 

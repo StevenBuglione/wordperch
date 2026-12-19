@@ -4,27 +4,28 @@ use crate::rules::recap::{RecapScopes, recap_scopes};
 use crate::rules::scope::{Note, Scope, ask_scope};
 use rusqlite::Connection;
 use wordperch_core::reading::reach::place_ahead;
-use wordperch_library::notes;
-use wordperch_reading::{evidence, position};
 use wordperch_store::{Error, Result};
 
-pub fn read_scope(db: &Connection, principal: &str, edition: &str, book: &str) -> Result<Scope> {
-    let place = evidence::confirmed_reach(db, principal, edition)?
-        .place()
-        .map(|p| (p.href, if p.whole { i32::MAX } else { p.offset }));
-    let notes: Vec<Note> = notes::for_book(db, principal, book)?
-        .into_iter()
-        .map(|n| Note {
-            id: n.id,
-            href: n.href,
-            start: n.start,
-            end: n.end,
-            quote: n.quote,
-            body: n.body,
-            chapter: n.chapter,
-            placement: n.placement,
-        })
-        .collect();
+pub fn read_scope<C: crate::Config>(db: &Connection, principal: &str, edition: &str, book: &str) -> Result<Scope> {
+    let place = <C::Evidence as wordperch_reading_api::evidence::Evidence<wordperch_store::Sqlite>>::confirmed_reach(
+        db, principal, edition,
+    )?
+    .place()
+    .map(|p| (p.href, if p.whole { i32::MAX } else { p.offset }));
+    let notes: Vec<Note> =
+        <C::Notes as wordperch_library_api::notes::Notes<wordperch_store::Sqlite>>::for_book(db, principal, book)?
+            .into_iter()
+            .map(|n| Note {
+                id: n.id,
+                href: n.href,
+                start: n.start,
+                end: n.end,
+                quote: n.quote,
+                body: n.body,
+                chapter: n.chapter,
+                placement: n.placement,
+            })
+            .collect();
     let Some((href, offset)) = place else {
         return Ok(Scope::default());
     };
@@ -45,29 +46,42 @@ pub fn read_scope(db: &Connection, principal: &str, edition: &str, book: &str) -
     ask_scope(&sections, &blocks, Some((&href, offset)), &notes).map_err(|thrown| Error::Unhandled(thrown.0))
 }
 
-pub fn recap(db: &Connection, principal: &str, book: &str) -> Result<RecapScopes> {
-    let Some(edition) = notes::edition_for(db, principal, book)? else {
+pub fn recap<C: crate::Config>(db: &Connection, principal: &str, book: &str) -> Result<RecapScopes> {
+    let Some(edition) =
+        <C::Notes as wordperch_library_api::notes::Notes<wordperch_store::Sqlite>>::edition_for(db, principal, book)?
+    else {
         return Ok(RecapScopes::default());
     };
-    let scope = read_scope(db, principal, &edition, book)?;
-    let done: Vec<(String, i64)> = evidence::completed_chapters(db, principal, &edition)?
-        .into_iter()
-        .map(|c| (c.href, c.at))
-        .collect();
+    let scope = read_scope::<C>(db, principal, &edition, book)?;
+    let done: Vec<(String, i64)> = <C::Evidence as wordperch_reading_api::evidence::Evidence<
+        wordperch_store::Sqlite,
+    >>::completed_chapters(db, principal, &edition)?
+    .into_iter()
+    .map(|c| (c.href, c.at))
+    .collect();
     Ok(recap_scopes(&scope, &done))
 }
 
-pub fn behind(db: &Connection, principal: &str, book: &str) -> Result<bool> {
-    let Some(edition) = notes::edition_for(db, principal, book)? else {
+pub fn behind<C: crate::Config>(db: &Connection, principal: &str, book: &str) -> Result<bool> {
+    let Some(edition) =
+        <C::Notes as wordperch_library_api::notes::Notes<wordperch_store::Sqlite>>::edition_for(db, principal, book)?
+    else {
         return Ok(false);
     };
-    let Some(place) = position::checkpoint(db, principal, &edition)? else {
+    let Some(place) = <C::Position as wordperch_reading_api::position::Position<wordperch_store::Sqlite>>::checkpoint(
+        db, principal, &edition,
+    )?
+    else {
         return Ok(false);
     };
-    let reach = evidence::confirmed_reach(db, principal, &edition)?;
+    let reach = <C::Evidence as wordperch_reading_api::evidence::Evidence<wordperch_store::Sqlite>>::confirmed_reach(
+        db, principal, &edition,
+    )?;
     if reach.done() {
         return Ok(false);
     }
-    let hrefs = position::section_hrefs(db, &edition)?;
+    let hrefs = <C::Position as wordperch_reading_api::position::Position<wordperch_store::Sqlite>>::section_hrefs(
+        db, &edition,
+    )?;
     Ok(place_ahead(&hrefs, Some((&place.href, place.offset)), &reach))
 }

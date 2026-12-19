@@ -17,6 +17,7 @@ use super::book::{checked_edition, in_edition, with_book};
 use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::reading::param;
+use crate::Ports;
 use crate::Services;
 
 #[derive(Debug, Clone)]
@@ -106,7 +107,7 @@ async fn read_scope<S: Services>(
     let edition = super::books::edition(api, &reader, book).await?;
     let b = book.to_owned();
     let scope = read_current(api, &reader, move |db, user| {
-        intelligence::read_scope(db, user, &edition, &b)
+        intelligence::read_scope::<Ports<S>>(db, user, &edition, &b)
     })
     .await?;
     Ok((reader, scope))
@@ -129,7 +130,7 @@ async fn xray_route<S: Services>(
     let mut index = xray::xray_index(&scope, &which, href.as_deref(), from, to).map_err(|f| refused(f.0))?;
     let (p, b) = (reader.grant.id.clone(), book);
     index.behind = api
-        .db(move |store| store.read(|db| intelligence::behind(db, &p, &b)))
+        .db(move |store| store.read(|db| intelligence::behind::<Ports<S>>(db, &p, &b)))
         .await?;
     Ok(ok(&index))
 }
@@ -158,7 +159,10 @@ async fn recap_route<S: Services>(
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
     with_book(api, &reader, &book).await?;
-    let scopes = read_current(api, &reader, move |db, user| intelligence::recap(db, user, &book)).await?;
+    let scopes = read_current(api, &reader, move |db, user| {
+        intelligence::recap::<Ports<S>>(db, user, &book)
+    })
+    .await?;
     Ok(ok(&scopes))
 }
 
@@ -187,7 +191,7 @@ async fn turn_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<R
     let response = if let Some(edition) = request.edition_id.clone() {
         checked_edition(api, &reader, &edition, false).await?;
         in_edition(api, &reader, move |db, user, now| {
-            intelligence::run_turn(db, user, &request, now)
+            intelligence::run_turn::<Ports<S>>(db, user, &request, now)
         })
         .await?
     } else {
@@ -198,7 +202,7 @@ async fn turn_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<R
                 if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                intelligence::run_turn(tx, &g.id, &request, now)
+                intelligence::run_turn::<Ports<S>>(tx, &g.id, &request, now)
             })
         })
         .await?

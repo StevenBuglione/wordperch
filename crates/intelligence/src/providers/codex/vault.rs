@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use wordperch_accounts::vault::{self, CODEX};
+use super::super::keys::Keys;
+use wordperch_accounts_api::vault::CODEX;
 use wordperch_crypto::tink::Aead;
 use wordperch_store::Store;
 use wordperch_store::{Error, now};
@@ -12,6 +13,7 @@ pub type AeadFn = Arc<dyn Fn() -> Option<Arc<Aead>> + Send + Sync>;
 pub struct Vault {
     store: Arc<Store>,
     aead: AeadFn,
+    keys: Keys,
 }
 
 impl std::fmt::Debug for Vault {
@@ -28,8 +30,8 @@ fn reason(error: &Error) -> String {
 }
 
 impl Vault {
-    pub fn new(store: Arc<Store>, aead: AeadFn) -> Self {
-        Self { store, aead }
+    pub fn new(store: Arc<Store>, aead: AeadFn, keys: Keys) -> Self {
+        Self { store, aead, keys }
     }
 
     async fn blocking<T: Send + 'static>(
@@ -44,8 +46,9 @@ impl Vault {
 
     pub async fn state(&self, reader: &str) -> Option<String> {
         let reader = reader.to_owned();
+        let keys = self.keys;
         self.blocking(move |store, _| {
-            let all = store.read(|db| vault::statuses(db, &reader, now()))?;
+            let all = store.read(|db| (keys.statuses)(db, &reader, now()))?;
             Ok(all
                 .into_iter()
                 .find(|s| s.kind == CODEX.kind && s.provider == CODEX.provider)
@@ -58,13 +61,14 @@ impl Vault {
 
     pub async fn reveal(&self, reader: &str) -> Result<Zeroizing<String>, String> {
         let reader = reader.to_owned();
+        let keys = self.keys;
         self.blocking(move |store, aead| {
             let aead = aead.ok_or(Error::Failure("reader_unavailable"))?;
             let time = now();
-            let opened = store.read(|db| vault::opened(db, &aead, &reader, CODEX, time))?;
+            let opened = store.read(|db| (keys.opened)(db, &aead, &reader, CODEX, time))?;
             let (secret, stale) = opened.ok_or(Error::Failure("credential_required"))?;
             if stale {
-                store.write(|tx| vault::mark_used(tx, &reader, CODEX, time))?;
+                store.write(|tx| (keys.mark_used)(tx, &reader, CODEX, time))?;
             }
             Ok(secret)
         })
@@ -74,9 +78,10 @@ impl Vault {
 
     pub async fn link(&self, reader: &str, secret: Zeroizing<String>) -> Result<(), String> {
         let reader = reader.to_owned();
+        let keys = self.keys;
         self.blocking(move |store, aead| {
             let aead = aead.ok_or(Error::Failure("reader_unavailable"))?;
-            store.write(|tx| vault::link(tx, &aead, &reader, CODEX, &secret, now()))?;
+            store.write(|tx| (keys.link)(tx, &aead, &reader, CODEX, &secret, now()))?;
             Ok(())
         })
         .await
@@ -90,9 +95,10 @@ impl Vault {
         secret: Zeroizing<String>,
     ) -> Result<bool, String> {
         let reader = reader.to_owned();
+        let keys = self.keys;
         self.blocking(move |store, aead| {
             let aead = aead.ok_or(Error::Failure("reader_unavailable"))?;
-            store.write(|tx| vault::replace_if(tx, &aead, &reader, CODEX, &expected, &secret, now()))
+            store.write(|tx| (keys.replace_if)(tx, &aead, &reader, CODEX, &expected, &secret, now()))
         })
         .await
         .map_err(|e| reason(&e))
@@ -100,9 +106,10 @@ impl Vault {
 
     pub async fn remove(&self, reader: &str) -> bool {
         let reader = reader.to_owned();
+        let keys = self.keys;
         self.blocking(move |store, _| {
             let time = now();
-            let all = store.read(|db| vault::statuses(db, &reader, time))?;
+            let all = store.read(|db| (keys.statuses)(db, &reader, time))?;
             let Some(handle) = all
                 .into_iter()
                 .find(|s| s.kind == CODEX.kind && s.provider == CODEX.provider)
@@ -110,7 +117,7 @@ impl Vault {
             else {
                 return Ok(false);
             };
-            store.write(|tx| vault::remove(tx, &reader, &handle, time))?;
+            store.write(|tx| (keys.remove)(tx, &reader, &handle, time))?;
             Ok(true)
         })
         .await
@@ -119,8 +126,9 @@ impl Vault {
 
     pub async fn needs_relink(&self, reader: &str) {
         let reader = reader.to_owned();
+        let keys = self.keys;
         let _ = self
-            .blocking(move |store, _| store.write(|tx| vault::needs_relink(tx, &reader, CODEX, now())))
+            .blocking(move |store, _| store.write(|tx| (keys.needs_relink)(tx, &reader, CODEX, now())))
             .await;
     }
 }

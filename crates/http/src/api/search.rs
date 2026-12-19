@@ -22,6 +22,7 @@ use super::book::{with_book, with_book_titled};
 use super::browse::{AuthorRow, SeriesGroup, ShelfBook, live_search, series_groups, shelf_book, view};
 use super::catalog::{Reader, reader};
 use super::support::{error, failure, query as param};
+use crate::Ports;
 use crate::Services;
 
 const MAX_QUERY: usize = 100;
@@ -201,7 +202,7 @@ async fn people_in<S: Services>(
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let scope = intelligence::read_scope(db, &g.id, &edition, &b)?;
+                let scope = intelligence::read_scope::<Ports<S>>(db, &g.id, &edition, &b)?;
                 Ok(Some(people_matching(&scope, &text, &b, &listed.title)))
             })
         })
@@ -224,7 +225,7 @@ async fn people_in<S: Services>(
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let scope = intelligence::read_scope(db, &g.id, &edition, &b)?;
+                let scope = intelligence::read_scope::<Ports<S>>(db, &g.id, &edition, &b)?;
                 Ok(people_matching(&scope, &text, &b, &title))
             })
         })

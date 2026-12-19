@@ -1,17 +1,23 @@
 use std::future::Future;
+use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use rusqlite::{Connection, OptionalExtension as _};
+use rusqlite::Connection;
 use wordperch_store::{Error, Result};
 
-use crate::preferences;
 use crate::providers::{TaskRequest, TaskResult};
-use crate::tasks::model::{Origin, Sent, StepKind, TaskKind, TaskProvider};
+use crate::tasks::model::{Origin, Sent, StepKind, TaskProvider};
 use crate::tasks::problems::STOPPED;
 use crate::tasks::store::{Handle, Link, Start, Tasks};
 
+mod ledger;
 pub mod scripted;
+
+pub use ledger::{
+    Record, check, consent_required, expire_receipts, failed_state, kind, privacy, quote, record, reference, refuse,
+    report, reserve, settle, spent, title, withdraw,
+};
 
 pub const DAY: i64 = 86_400;
 pub const MONTH: i64 = 30 * DAY;
@@ -113,334 +119,6 @@ pub trait Provider: Send + Sync {
     ) -> Pin<Box<dyn Future<Output = Result<Reply>> + Send + 'a>>;
 }
 
-fn stopped_by(db: &Connection, reader: &str, now: i64) -> Result<Option<&'static str>> {
-    let limits = wordperch_accounts::permissions::read(db, reader)?;
-    let (day, month): (i64, i64) = db.query_row(
-        "SELECT COALESCE(SUM(started_at>?2),0), COUNT(*) FROM ai_operation
-            WHERE principal_id=?1 AND started_at>?3 AND state<>'refused' AND resolution IS NULL",
-        rusqlite::params![reader, now - DAY, now - MONTH],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )?;
-    Ok(if limits.daily_requests.is_some_and(|d| day >= d) {
-        Some("daily")
-    } else if limits.monthly_requests.is_some_and(|m| month >= m) {
-        Some("monthly")
-    } else {
-        None
-    })
-}
-
-pub fn spent(db: &Connection, reader: &str, provider: &str, since: i64) -> Result<i64> {
-    Ok(db.query_row(
-        "SELECT COALESCE(SUM(CASE
-            WHEN charge IN ('estimate','confirmed') AND cost IS NOT NULL AND currency=?3 THEN cost
-            ELSE COALESCE(ceiling,0) END),0)
-        FROM ai_operation
-        WHERE principal_id=?1 AND provider=?2 AND started_at>?4 AND state<>'refused' AND resolution IS NULL AND charge<>'none'",
-        rusqlite::params![reader, provider, CURRENCY, since],
-        |r| r.get(0),
-    )?)
-}
-
-fn first(db: &Connection, reader: &str, id: &str) -> Result<i64> {
-    Ok(db
-        .query_row(
-            "SELECT CASE WHEN charge IN ('estimate','confirmed') AND cost IS NOT NULL AND currency=? THEN cost
-                WHEN charge='none' OR state='refused' OR resolution IS NOT NULL THEN 0 ELSE COALESCE(ceiling,0) END
-            FROM ai_operation WHERE principal_id=? AND id=?",
-            rusqlite::params![CURRENCY, reader, id],
-            |r| r.get(0),
-        )
-        .optional()?
-        .unwrap_or(0))
-}
-
-pub fn reserve(
-    db: &Connection,
-    reader: &str,
-    provider: &str,
-    since: i64,
-    compares: Option<&str>,
-) -> Result<Option<i64>> {
-    let consent: Option<(Option<i64>, Option<i64>)> = db
-        .query_row(
-            "SELECT per_task,daily FROM reader_spend_consent WHERE principal_id=? AND provider=?",
-            [reader, provider],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?;
-    let (per_task, daily) = consent.ok_or(Error::Failure("remote_provider_consent_required"))?;
-    if !metered(provider).ok_or(Error::Failure("ai_provider_not_found"))? {
-        return Ok(None);
-    }
-    let per_task = per_task.ok_or(Error::Failure("remote_provider_consent_required"))?;
-    let daily = daily.ok_or(Error::Failure("remote_provider_consent_required"))?;
-    let ceiling = match compares {
-        None => per_task,
-        Some(id) => per_task - first(db, reader, id)?,
-    };
-    if ceiling <= 0 {
-        return Err(Error::Failure("intelligence_comparison_limit"));
-    }
-    if spent(db, reader, provider, since)? + ceiling > daily {
-        return Err(Error::Failure("intelligence_limit_spend"));
-    }
-    Ok(Some(ceiling))
-}
-
-pub fn consent_required(provider: &str) -> bool {
-    metered(provider).is_some()
-}
-
-pub fn quote(
-    db: &Connection,
-    reader: &str,
-    provider: &str,
-    task: &str,
-    since: i64,
-    compares: &str,
-) -> Result<crate::study::operations::StudyCost> {
-    let ceiling = reserve(db, reader, provider, since, Some(compares))?;
-    let estimate = match ceiling {
-        None => None,
-        Some(ceiling) => db
-            .query_row(
-                "SELECT CAST(ROUND(AVG(cost)) AS INTEGER) FROM ai_operation WHERE principal_id=? AND provider=? AND \
-                 task=? AND charge IN ('estimate','confirmed') AND cost IS NOT NULL AND currency=?",
-                [reader, provider, task, CURRENCY],
-                |r| r.get::<_, Option<i64>>(0),
-            )
-            .optional()?
-            .flatten()
-            .map(|estimate| estimate.min(ceiling)),
-    };
-    Ok(crate::study::operations::StudyCost {
-        currency: ceiling.map(|_| CURRENCY.to_owned()),
-        estimate,
-        ceiling,
-        free: false,
-    })
-}
-
-pub fn privacy(db: &Connection, reader: &str, book: &str) -> Result<(i64, bool)> {
-    Ok(db
-        .query_row(
-            "SELECT revision,private FROM ai_book_policy WHERE principal_id=? AND book_id=?",
-            [reader, book],
-            |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0)),
-        )
-        .optional()?
-        .unwrap_or((0, false)))
-}
-
-pub fn check(db: &Connection, reader: &str, book: &str, choice: &Choice) -> Result<()> {
-    let (revision, private) = privacy(db, reader, book)?;
-    if preferences::read(db, reader)?.revision != choice.preferences || revision != choice.book || private {
-        return Err(Error::Failure("provider_grant_required"));
-    }
-    Ok(())
-}
-
-#[derive(Debug, Clone)]
-pub struct Record<'a> {
-    pub reader: &'a str,
-    pub book: &'a str,
-    pub task: &'a str,
-    pub model: &'a str,
-    pub id: &'a str,
-    pub destination: &'a str,
-    pub provider: Option<&'a str>,
-    pub charge: &'a str,
-    pub compares: Option<&'a str>,
-    pub free_terms: bool,
-}
-
-pub fn record(db: &Connection, r: &Record<'_>, now: i64) -> Result<Option<i64>> {
-    if !CHARGES.contains(&r.charge) {
-        return Err(Error::Internal("Failed requirement."));
-    }
-    if let Some(limit) = stopped_by(db, r.reader, now)? {
-        return Err(Error::Failure(match limit {
-            "daily" => "intelligence_limit_daily",
-            _ => "intelligence_limit_monthly",
-        }));
-    }
-    let free = if r.free_terms {
-        Some(preferences::read(db, r.reader)?.settings).filter(|s| s.open_router_free_only)
-    } else {
-        None
-    };
-    let since = now - DAY;
-    let ceiling = match r.provider.filter(|p| metered(p).is_some()) {
-        None => None,
-        Some(_) if free.as_ref().is_some_and(|f| f.open_router_free_accepted_at.is_none()) => {
-            return Err(Error::Failure(FREE_TERMS_REQUIRED));
-        }
-        Some(_) if free.is_some() => None,
-        Some(provider) if r.free_terms => match reserve(db, r.reader, provider, since, r.compares) {
-            Err(Error::Failure("remote_provider_consent_required")) => {
-                return Err(Error::Failure(SPEND_LIMITS_REQUIRED));
-            }
-            other => other?,
-        },
-        Some(provider) => reserve(db, r.reader, provider, since, r.compares)?,
-    };
-    let inserted = db.execute(
-        "INSERT OR IGNORE INTO ai_operation(principal_id,id,book_id,task,model,destination,state,started_at,provider,charge,ceiling,compares)
-            VALUES(?,?,?,?,?,?,'started',?,?,?,?,?)",
-        rusqlite::params![
-            r.reader, r.id, r.book, r.task, r.model, r.destination, now, r.provider, r.charge, ceiling, r.compares
-        ],
-    )?;
-    if inserted != 1 {
-        return Err(Error::Failure("intelligence_conflict"));
-    }
-    db.execute(
-        "DELETE FROM ai_operation WHERE principal_id=? AND started_at<?",
-        rusqlite::params![r.reader, now - RETENTION],
-    )?;
-    Ok(ceiling)
-}
-
-const ABANDONED: i64 = 15 * 60;
-
-pub fn expire_receipts(db: &Connection, now: i64) -> Result<()> {
-    db.execute("DELETE FROM voice_bookmark_turn WHERE expires_at<=?", [now])?;
-    db.execute(
-        "
-            UPDATE ai_operation SET state='unknown',finished_at=?,charge=CASE WHEN charge='none' THEN 'none' ELSE 'unknown' END
-            WHERE (destination IN ('local','companion-practice','notes-sample','openai') OR provider IS NOT NULL)
-                AND finished_at IS NULL AND started_at<=?
-        ",
-        rusqlite::params![now, now - ABANDONED],
-    )?;
-    db.execute(
-        "DELETE FROM ai_operation WHERE started_at<? AND finished_at IS NOT NULL",
-        [now - RETENTION],
-    )?;
-    Ok(())
-}
-
-pub fn reference(db: &Connection, reader: &str, id: &str, reference: &str) -> Result<()> {
-    db.execute(
-        "UPDATE ai_operation SET reference=? WHERE principal_id=? AND id=? AND reference IS NULL",
-        rusqlite::params![wordperch_core::utf16::take(reference, 200), reader, id],
-    )?;
-    Ok(())
-}
-
-pub fn report(db: &Connection, reader: &str, id: &str, end: Option<(&str, i64)>, usage: &Usage) -> Result<bool> {
-    let row: Option<(String, String)> = db
-        .query_row(
-            "SELECT charge,model FROM ai_operation WHERE principal_id=? AND id=?",
-            [reader, id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?;
-    let Some((charge, model)) = row else {
-        return Ok(false);
-    };
-    let settled = match charge.as_str() {
-        "none" | "allowance" => charge.as_str(),
-        _ if usage.cost.is_none() || usage.currency.is_none() => "unknown",
-        _ if usage.estimated => "estimate",
-        _ => "confirmed",
-    };
-    let known = settled != "unknown";
-    let take = |t: &Option<String>| t.as_deref().map(|t| wordperch_core::utf16::take(t, 200).into_owned());
-    let changed = db.execute(
-        "UPDATE ai_operation SET state=COALESCE(?,state),finished_at=COALESCE(?,finished_at),charge=?,input_units=?,
-            output_units=?,cost=?,currency=?,reference=?,reported_model=?
-        WHERE principal_id=? AND id=? AND resolution IS NULL AND (finished_at IS NULL OR state='unknown')",
-        rusqlite::params![
-            end.map(|(s, _)| s),
-            end.map(|(_, at)| at),
-            settled,
-            usage.input_units,
-            usage.output_units,
-            usage.cost.filter(|_| known),
-            usage.currency.as_deref().filter(|_| known),
-            take(&usage.reference),
-            take(&usage.model).filter(|m| *m != model),
-            reader,
-            id
-        ],
-    )?;
-    Ok(changed == 1)
-}
-
-pub fn withdraw(db: &Connection, reader: &str, id: &str) -> Result<bool> {
-    Ok(db.execute(
-        "DELETE FROM ai_operation WHERE principal_id=? AND id=? AND finished_at IS NULL",
-        [reader, id],
-    )? == 1)
-}
-
-pub fn refuse(db: &Connection, reader: &str, id: &str, now: i64) -> Result<bool> {
-    Ok(db.execute(
-        "UPDATE ai_operation SET state='refused',charge='none',finished_at=? WHERE principal_id=? AND id=? AND finished_at IS NULL",
-        rusqlite::params![now, reader, id],
-    )? == 1)
-}
-
-pub fn settle(db: &Connection, reader: &str, id: &str, state: &str, now: i64) -> Result<bool> {
-    Ok(db.execute(
-        "UPDATE ai_operation SET state=?,finished_at=?,charge=CASE WHEN charge='none' THEN 'none' WHEN ?='unknown' THEN 'unknown' ELSE charge END
-            WHERE principal_id=? AND id=? AND finished_at IS NULL",
-        rusqlite::params![state, now, state, reader, id],
-    )? == 1)
-}
-
-pub fn failed_state(reason: &str, stopped: bool) -> &'static str {
-    if stopped {
-        return "cancelled";
-    }
-    match reason {
-        "local_provider_unavailable" | "provider_outcome_unknown" => "unknown",
-        "study_job_fenced"
-        | "metadata_job_fenced"
-        | "study_schedule_grant_required"
-        | "provider_grant_required"
-        | "curator_grant_required" => "cancelled",
-        _ => "failed",
-    }
-}
-
-pub fn kind(task: &str, compares: bool) -> TaskKind {
-    if compares {
-        return TaskKind::Compare;
-    }
-    match task {
-        "ask" => TaskKind::Ask,
-        "explain" => TaskKind::Explain,
-        "recap" => TaskKind::Recap,
-        "quiz" => TaskKind::Quiz,
-        "word" => TaskKind::Word,
-        "xray" => TaskKind::Describe,
-        "study_prompt" => TaskKind::StudyPrompt,
-        "chapter_summary" => TaskKind::PrepareBooks,
-        _ => TaskKind::Other,
-    }
-}
-
-pub const fn title(kind: TaskKind) -> &'static str {
-    match kind {
-        TaskKind::Ask => "Question",
-        TaskKind::Explain => "Explain",
-        TaskKind::Recap => "Recap",
-        TaskKind::Quiz => "Quiz",
-        TaskKind::Compare => "Compare with a second model",
-        TaskKind::Word => "Word",
-        TaskKind::Describe => "Describe",
-        TaskKind::Talk => "Talk",
-        TaskKind::PrepareBooks => "Chapter summaries",
-        TaskKind::HomeEdition => "Home edition",
-        TaskKind::StudyPrompt => "Study question",
-        TaskKind::Preview => "Preview",
-        TaskKind::Other => "AI task",
-    }
-}
-
 pub trait Library: Send + Sync {
     fn book_title<'a>(
         &'a self,
@@ -450,7 +128,7 @@ pub trait Library: Send + Sync {
     fn evidence(&self, db: &Connection) -> Result<()>;
 }
 
-struct Gate<'a> {
+struct Gate<'a, C> {
     tasks: &'a Arc<Tasks>,
     library: &'a dyn Library,
     call: &'a Call,
@@ -458,9 +136,10 @@ struct Gate<'a> {
     handle: Arc<Handle>,
     request: Request,
     reserved: Mutex<(bool, Option<i64>)>,
+    config: PhantomData<fn() -> C>,
 }
 
-impl Gate<'_> {
+impl<C: crate::Config> Gate<'_, C> {
     fn started(&self) -> bool {
         self.reserved.lock().unwrap_or_else(PoisonError::into_inner).0
     }
@@ -493,7 +172,7 @@ impl Gate<'_> {
                 compares: call.compares.as_ref().map(|(id, _)| id.as_str()),
                 free_terms: route.free_terms,
             };
-            record(tx, &receipt, wordperch_store::now())
+            record::<C>(tx, &receipt, wordperch_store::now())
         })?;
         *self.reserved.lock().unwrap_or_else(PoisonError::into_inner) = (true, ceiling);
         if let Some(ticket) = &call.study {
@@ -518,7 +197,7 @@ impl Gate<'_> {
     }
 }
 
-impl Receipt for Gate<'_> {
+impl<C: crate::Config> Receipt for Gate<'_, C> {
     fn sending(&self) -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>> {
         Box::pin(self.authorize())
     }
@@ -551,7 +230,7 @@ impl Receipt for Gate<'_> {
     }
 }
 
-pub async fn run_local(
+pub async fn run_local<C: crate::Config>(
     tasks: &Arc<Tasks>,
     current: Option<&Arc<Handle>>,
     library: &dyn Library,
@@ -576,7 +255,7 @@ pub async fn run_local(
         library,
         runs,
     };
-    run_with(&gated, &call, request, &plain).await
+    run_with::<C, _>(&gated, &call, request, &plain).await
 }
 
 #[derive(Clone, Copy)]
@@ -605,7 +284,7 @@ pub trait Account: Send + Sync {
     ) -> Pin<Box<dyn Future<Output = Result<TaskResult>> + Send + 'a>>;
 }
 
-pub async fn run_task(
+pub async fn run_task<C: crate::Config>(
     gated: &Gated<'_>,
     account: &dyn Account,
     call: Call,
@@ -622,7 +301,7 @@ pub async fn run_task(
         request,
         stream,
     };
-    run_with(gated, &call, counted, &tasked).await
+    run_with::<C, _>(gated, &call, counted, &tasked).await
 }
 
 trait Sender<T>: Sync {
@@ -660,7 +339,12 @@ impl Sender<TaskResult> for Tasked<'_> {
     }
 }
 
-async fn run_with<T: Send>(gated: &Gated<'_>, call: &Call, request: Request, sender: &dyn Sender<T>) -> Result<T> {
+async fn run_with<C: crate::Config, T: Send>(
+    gated: &Gated<'_>,
+    call: &Call,
+    request: Request,
+    sender: &dyn Sender<T>,
+) -> Result<T> {
     let tasks = gated.tasks;
     if !gated.runs {
         return Err(Error::Failure(run_refusal(Some(&call.choice.route.id))));
@@ -689,7 +373,7 @@ async fn run_with<T: Send>(gated: &Gated<'_>, call: &Call, request: Request, sen
     let id = operation.clone();
     let result = tasks
         .within(gated.current, gated.link, start, |handle| {
-            dispatch(gated, call, operation, handle, request, sender)
+            dispatch::<C, _>(gated, call, operation, handle, request, sender)
         })
         .await;
     if call.study.is_none() && matches!(result, Err(Error::Failure(STOPPED))) {
@@ -701,7 +385,7 @@ async fn run_with<T: Send>(gated: &Gated<'_>, call: &Call, request: Request, sen
     result
 }
 
-async fn dispatch<T>(
+async fn dispatch<C: crate::Config, T>(
     gated: &Gated<'_>,
     call: &Call,
     operation: String,
@@ -718,6 +402,7 @@ async fn dispatch<T>(
         handle,
         request,
         reserved: Mutex::new((false, None)),
+        config: PhantomData::<fn() -> C>,
     };
     let result = sender.send(&gate).await;
     let checked = match result {

@@ -217,7 +217,7 @@ pub fn open_code_after(db: &Connection, change: &Change) -> Result<Option<Reader
     }))
 }
 
-pub fn write(tx: &Transaction<'_>, change: &Change, reader: Option<&str>, now: i64) -> Result<bool> {
+pub fn write<C: crate::Config>(tx: &Transaction<'_>, change: &Change, reader: Option<&str>, now: i64) -> Result<bool> {
     let name = change.name.as_deref().map(clean_name);
     if matches!(name, Some(None)) {
         return Ok(false);
@@ -273,7 +273,7 @@ pub fn write(tx: &Transaction<'_>, change: &Change, reader: Option<&str>, now: i
     if let Some(lending) = change.lending {
         put(tx, LENDING, &lending.to_string())?;
         if !lending {
-            wordperch_library::loans::end_all(tx, now)?;
+            <C::Loans as wordperch_library_api::loans::Loans<wordperch_store::Sqlite>>::end_all(tx, now)?;
         }
     }
     Ok(true)

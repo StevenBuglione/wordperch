@@ -134,8 +134,11 @@ pub struct Summary {
     pub spend: Vec<consents::Spend>,
 }
 
-pub fn summary(db: &Connection, reader: &str, now: i64) -> Result<Summary> {
-    let permissions = wordperch_accounts::permissions::read(db, reader)?;
+pub fn summary<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Result<Summary> {
+    let permissions =
+        <C::Permissions as wordperch_accounts_api::permissions::Permissions<wordperch_store::Sqlite>>::read(
+            db, reader,
+        )?;
     let (day, month, uncertain, unpriced) = db.query_row(
         "SELECT
             COALESCE(SUM(started_at>?2),0),
@@ -183,7 +186,7 @@ pub struct ReaderUsage {
     pub usage: Summary,
 }
 
-pub fn readers(db: &Connection, now: i64) -> Result<Vec<ReaderUsage>> {
+pub fn readers<C: crate::Config>(db: &Connection, now: i64) -> Result<Vec<ReaderUsage>> {
     let source: Option<String> = db
         .query_row(
             "SELECT c.id FROM library_connection c JOIN library_active_source a ON a.connection_id=c.id
@@ -201,7 +204,7 @@ pub fn readers(db: &Connection, now: i64) -> Result<Vec<ReaderUsage>> {
     readers
         .into_iter()
         .map(|(id, name)| {
-            let mut usage = summary(db, &id, now)?;
+            let mut usage = summary::<C>(db, &id, now)?;
             usage.spend.clear();
             Ok(ReaderUsage {
                 reader: id,

@@ -164,6 +164,6 @@ async fn serve(stream: tokio::net::TcpStream, state: &Mutex<State>) {
         "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
-    let _ = write.write_all(reply.as_bytes()).await;
-    let _ = write.shutdown().await;
+    drop(write.write_all(reply.as_bytes()).await);
+    drop(write.shutdown().await);
 }

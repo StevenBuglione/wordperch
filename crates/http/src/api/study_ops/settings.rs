@@ -10,6 +10,7 @@ use wordperch_intelligence::study::settings::{self as intelligence, Change};
 use wordperch_store::Error;
 
 use super::{Api, Call, Private, Stop, act, early, json, private, reader, token, trusted, untrusted};
+use crate::Ports;
 use crate::Services;
 use crate::api::book::with_book;
 use crate::api::edition::permitted;
@@ -62,7 +63,7 @@ async fn intelligence_state<S: Services>(
         if let Some(change) = &change {
             intelligence::update(db, &g.id, change, &models, now)?;
         }
-        intelligence::state(db, &g.id, display, book.as_deref(), &models, now)
+        intelligence::state::<Ports<S>>(db, &g.id, display, book.as_deref(), &models, now)
     })
     .await?;
     Ok(answer(&state))

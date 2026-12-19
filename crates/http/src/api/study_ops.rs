@@ -25,6 +25,7 @@ use super::book::with_book;
 use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::support::{json, private};
+use crate::Ports;
 use crate::Services;
 
 #[derive(Debug, Default)]
@@ -269,8 +270,12 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
                     if edition.as_deref() != Some(ticket.edition.as_str()) {
                         return Err(Error::Failure(STALE));
                     }
-                    let reading =
-                        wordperch_intelligence::assistant::read_scope(tx, &reader.grant.id, &ticket.edition, &book)?;
+                    let reading = wordperch_intelligence::assistant::read_scope::<Ports<S>>(
+                        tx,
+                        &reader.grant.id,
+                        &ticket.edition,
+                        &book,
+                    )?;
                     if !page.authorized(&reading) {
                         return Err(Error::Failure(STALE));
                     }
@@ -279,7 +284,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
                         book: &book,
                         edition: &ticket.edition,
                     };
-                    kept::save_paragraph(tx, &where_, &page, &selection, previous, at)
+                    kept::save_paragraph::<Ports<S>>(tx, &where_, &page, &selection, previous, at)
                 })
             })
         })

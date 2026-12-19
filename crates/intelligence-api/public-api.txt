@@ -1,0 +1,8 @@
+config::trait Config< D : Db >
+config::trait Config< D : Db >::type type Account : Account < D > ;
+config::trait Config< D : Db >::type type Events : Events < D > ;
+config::trait Config< D : Db >::type type Evidence : Evidence < D > ;
+config::trait Config< D : Db >::type type Loans : Loans < D > ;
+config::trait Config< D : Db >::type type Notes : Notes < D > ;
+config::trait Config< D : Db >::type type Permissions : Permissions < D > ;
+config::trait Config< D : Db >::type type Position : Position < D > ;

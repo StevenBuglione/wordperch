@@ -44,11 +44,16 @@ wordperch-kavita = { path = "../kavita" }
 wordperch-mcp = { path = "../mcp" }
 
 [dev-dependencies]
+base64 = "0.23"
+flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
+regex = "1"
 rusqlite.workspace = true
 sha2 = "0.11"
 tempfile = "3"
+wordperch-agents = { path = "../agents" }
 wordperch-content = { path = "../content" }
-wordperch-testkit = { path = "../testkit" }
+wordperch-testkit = { path = "../testkit", features = ["provider-contract"] }
+zeroize = "1.9"
 
 [lib]
 path = "src/lib.rs"

@@ -223,6 +223,19 @@ pub trait Services: Send + Sync + 'static {
     type PluginRegistries: wordperch_plugins_api::registry::Registries<wordperch_store::Sqlite, Host = Self::PluginHost>;
 }
 
+#[derive(Debug)]
+pub struct Ports<S>(std::marker::PhantomData<fn() -> S>);
+
+impl<S: Services> wordperch_intelligence_api::config::Config<wordperch_store::Sqlite> for Ports<S> {
+    type Permissions = S::AccountsPermissions;
+    type Notes = S::LibraryNotes;
+    type Loans = S::LibraryLoans;
+    type Events = S::LibraryEvents;
+    type Account = S::ReadingAccount;
+    type Evidence = S::ReadingEvidence;
+    type Position = S::ReadingPosition;
+}
+
 #[cfg(test)]
 #[derive(Debug)]
 pub(crate) struct Tested;
