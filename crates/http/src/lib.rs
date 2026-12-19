@@ -220,6 +220,8 @@ pub trait Services: Send + Sync + 'static {
     type McpRpc: wordperch_mcp_api::rpc::Rpc<wordperch_store::Sqlite>;
     type McpTokens: wordperch_mcp_api::tokens::Tokens<wordperch_store::Sqlite>;
     type McpTools: wordperch_mcp_api::tools::Tools<wordperch_store::Sqlite>;
+    type PluginHost: wordperch_plugins_api::host::Host<wordperch_store::Sqlite> + wordperch_notify_api::hooks::Hooks;
+    type PluginRegistries: wordperch_plugins_api::registry::Registries<wordperch_store::Sqlite, Host = Self::PluginHost>;
 }
 
 #[cfg(test)]
@@ -308,4 +310,6 @@ impl Services for Tested {
     type McpRpc = wordperch_mcp::Mcp;
     type McpTokens = wordperch_mcp::Mcp;
     type McpTools = wordperch_mcp::Mcp;
+    type PluginHost = wordperch_plugins::Host;
+    type PluginRegistries = wordperch_plugins::registry::Registries;
 }

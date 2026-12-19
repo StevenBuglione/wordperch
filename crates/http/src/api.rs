@@ -145,7 +145,7 @@ pub struct Api<S: Services> {
     ai_accounts: ai_accounts::Held,
     open_router: ai::OpenRouterModels,
     study: study_ops::State,
-    plugins: plugins::Held,
+    plugins: plugins::Held<S>,
     queue: jobs::Queue,
     home: home::State,
     started: std::time::Instant,

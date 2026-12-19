@@ -3,9 +3,9 @@ use std::sync::Arc;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::Value;
-use wordperch_plugins::bindings::exports::wordperch::plugin::endpoints::Request as PluginRequest;
-use wordperch_plugins::bindings::wordperch::plugin::types::{Access, Method as PluginMethod};
-use wordperch_plugins::{CALL_TIMEOUT, CallError};
+use wordperch_plugins_api::host::Host as _;
+use wordperch_plugins_api::running::{CALL_TIMEOUT, CallError, Running as _};
+use wordperch_plugins_api::types::{Access, Method as PluginMethod, Request as PluginRequest};
 
 use super::{Plugins, Who, caller, source_text, trusted_mutation};
 use crate::Services;
@@ -15,7 +15,7 @@ use crate::api::support::{error, private, private_json};
 
 pub(in crate::api) async fn serve<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     call: &mut Call,
     id: String,
     segments: Vec<String>,
@@ -48,7 +48,7 @@ pub(in crate::api) async fn serve<S: Services>(
     let request = PluginRequest {
         method,
         path,
-        caller: who.plugin().wit(),
+        caller: who.plugin(),
         path_parameters,
         query: query(call.parts.uri.query().unwrap_or_default()),
         body,

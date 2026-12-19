@@ -12,7 +12,7 @@ pub const HOST_PATTERN: &str = r"(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-
 pub const SETTING_KEY_PATTERN: &str = "[a-z][a-zA-Z0-9_]{0,39}";
 
 pub const STORAGE: &str = "storage";
-pub const LIBRARY_READ: &str = "library:read";
+pub use wordperch_plugins_api::manifest::LIBRARY_READ;
 pub const TEXT_READ: &str = "text:read";
 pub const NETWORK_PREFIX: &str = "network:";
 pub const EVENTS_PREFIX: &str = "events:";

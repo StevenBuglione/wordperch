@@ -33,9 +33,7 @@ pub const EXPORTS: &[&str] = &[
 ];
 pub const TESTING: &str = "wordperch:plugin/testing@2.0.0";
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct InvalidPlugin(pub String);
+pub use wordperch_plugins_api::host::InvalidPlugin;
 
 fn invalid(reason: impl Into<String>) -> InvalidPlugin {
     InvalidPlugin(reason.into())

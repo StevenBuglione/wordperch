@@ -1,0 +1,80 @@
+use std::future::Future;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use wordperch_contract::types::PluginInfo;
+use wordperch_core::db::Db;
+
+use crate::library::Library;
+use crate::running::Running;
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct InvalidPlugin(pub String);
+
+#[derive(Debug, thiserror::Error)]
+pub enum HostError<F> {
+    #[error("no such plugin")]
+    NotFound,
+    #[error("{0}")]
+    Invalid(String),
+    #[error(transparent)]
+    Package(#[from] InvalidPlugin),
+    #[error(transparent)]
+    Store(F),
+    #[error("the plugins folder: {0}")]
+    Io(#[from] std::io::Error),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Inspected {
+    pub id: String,
+    pub sha256: String,
+}
+
+pub trait Host<D: Db>: std::fmt::Debug + Clone + Send + Sync + Sized + 'static {
+    type Running: Running;
+    type Services: Send + 'static;
+
+    fn services(store: Arc<D::Store>, library: Option<Arc<dyn Library>>) -> Result<Self::Services, String>;
+
+    fn open(folder: PathBuf, services: Self::Services) -> Result<Self, HostError<D::Failure>>;
+
+    fn reconcile(&self) -> impl Future<Output = Result<Vec<PluginInfo>, HostError<D::Failure>>> + Send;
+
+    fn watch(&self);
+
+    fn close(&self) -> impl Future<Output = ()> + Send;
+
+    fn inspect(&self, bytes: Arc<[u8]>) -> impl Future<Output = Result<Inspected, InvalidPlugin>> + Send;
+
+    fn list(&self) -> Result<Vec<PluginInfo>, HostError<D::Failure>>;
+
+    fn info(&self, id: &str) -> Result<Option<PluginInfo>, HostError<D::Failure>>;
+
+    fn install(&self, bytes: Arc<[u8]>) -> impl Future<Output = Result<PluginInfo, HostError<D::Failure>>> + Send;
+
+    fn approve(
+        &self,
+        id: &str,
+        permissions: &[String],
+    ) -> impl Future<Output = Result<PluginInfo, HostError<D::Failure>>> + Send;
+
+    fn set_enabled(
+        &self,
+        id: &str,
+        enabled: bool,
+    ) -> impl Future<Output = Result<PluginInfo, HostError<D::Failure>>> + Send;
+
+    fn configure(
+        &self,
+        id: &str,
+        values: &[(String, String)],
+    ) -> impl Future<Output = Result<PluginInfo, HostError<D::Failure>>> + Send;
+
+    fn uninstall(&self, id: &str, keep_data: bool) -> impl Future<Output = Result<bool, HostError<D::Failure>>> + Send;
+
+    fn running(&self) -> Vec<Arc<Self::Running>>;
+
+    fn plugin(&self, id: &str) -> Option<Arc<Self::Running>>;
+}

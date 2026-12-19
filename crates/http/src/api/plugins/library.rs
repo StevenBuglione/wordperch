@@ -5,7 +5,7 @@ use wordperch_accounts_api::reader::Reader as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::offline::Offline as _;
 
-use wordperch_plugins::{BookFacts, Caller, Library};
+use wordperch_plugins_api::library::{BookFacts, Caller, Library};
 use wordperch_store::Store;
 
 const SEEN_SECONDS: i64 = 600;

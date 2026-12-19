@@ -5,9 +5,9 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_contract::types::{Suggestion, SuggestionFields, Suggestions};
 use wordperch_core::utf16::take;
-use wordperch_plugins::bindings::exports::wordperch::plugin::metadata::MetadataCandidate;
-use wordperch_plugins::bindings::wordperch::plugin::types::BookQuery;
-use wordperch_plugins::{CallError, LOOKUP_TIMEOUT};
+use wordperch_plugins_api::host::Host as _;
+use wordperch_plugins_api::running::{CallError, LOOKUP_TIMEOUT, Running as _};
+use wordperch_plugins_api::types::{BookQuery, MetadataCandidate};
 
 use super::{Plugins, Who, cookie_reader, reader_token};
 use crate::Services;
@@ -17,7 +17,7 @@ use crate::api::support::private_json;
 
 pub(super) async fn serve<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     parts: &Parts,
     book: String,
 ) -> Result<Response, Stop> {

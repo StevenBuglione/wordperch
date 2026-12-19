@@ -2,7 +2,6 @@
   "edges": [
     "wordperch-http -> wordperch-agents (normal, adapter -> domain)",
     "wordperch-http -> wordperch-intelligence (normal, adapter -> domain)",
-    "wordperch-http -> wordperch-plugins (normal, adapter -> domain)",
     "wordperch-intelligence -> wordperch-accounts (normal, domain -> domain)",
     "wordperch-intelligence -> wordperch-agents (normal, domain -> domain)",
     "wordperch-intelligence -> wordperch-library (normal, domain -> domain)",
@@ -80,6 +79,7 @@
     "crates/contract/src/types.rs": 28
   },
   "contracts_pending": [
-    "wordperch-mcp-api"
+    "wordperch-mcp-api",
+    "wordperch-plugins-api"
   ]
 }

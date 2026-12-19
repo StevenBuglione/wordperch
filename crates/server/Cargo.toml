@@ -34,6 +34,7 @@ wordperch-http = { path = "../http" }
 wordperch-jobs = { path = "../jobs" }
 wordperch-intelligence = { path = "../intelligence" }
 wordperch-notify = { path = "../notify" }
+wordperch-plugins = { path = "../plugins" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-study = { path = "../study" }
@@ -47,7 +48,6 @@ rusqlite.workspace = true
 sha2 = "0.11"
 tempfile = "3"
 wordperch-content = { path = "../content" }
-wordperch-plugins = { path = "../plugins" }
 wordperch-testkit = { path = "../testkit" }
 
 [lib]

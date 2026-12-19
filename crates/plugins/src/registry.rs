@@ -1,7 +1,6 @@
 mod assess;
 mod fetch;
 mod rows;
-pub mod wire;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -10,7 +9,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ring::rand::{SecureRandom as _, SystemRandom};
-use serde::Serialize;
 use sha2::{Digest as _, Sha256};
 use wordperch_core::utf16;
 use wordperch_crypto::tokens::{same, to_hex};
@@ -23,6 +21,7 @@ use wire::{
     InstallRequest, Listing, ListingEntry, ReaderPluginOut, ReaderPlugins, RegistryEntry, RegistryInput, RegistryList,
     RegistryOut,
 };
+pub use wordperch_plugins_api::registry::{Failure, Gate, wire};
 
 use crate::signing;
 
@@ -30,24 +29,6 @@ pub const FORMAT: &str = "wordperch-registry-1";
 pub const API: (u32, u32) = (2, 0);
 pub const MAX_PACKAGE: u64 = 64 * 1024 * 1024;
 pub const DEFAULT_REGISTRY_KEYS: &[&str] = &[];
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Failure {
-    pub code: &'static str,
-    #[serde(skip)]
-    pub status: u16,
-    pub detail: String,
-}
-
-impl Failure {
-    pub fn new(code: &'static str, status: u16, detail: &str) -> Self {
-        Self {
-            code,
-            status,
-            detail: detail.to_owned(),
-        }
-    }
-}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -117,19 +98,6 @@ pub trait Host: Sync {
 pub(crate) struct Origin {
     pub registry: String,
     pub publisher: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct Gate {
-    everything: bool,
-    registry: HashSet<String>,
-    on: HashSet<String>,
-}
-
-impl Gate {
-    pub fn serves(&self, plugin: &str) -> bool {
-        self.everything || !self.registry.contains(plugin) || self.on.contains(plugin)
-    }
 }
 
 type Clock = Arc<dyn Fn() -> i64 + Send + Sync>;
@@ -420,11 +388,7 @@ impl Registries {
                 Some(reader) if !everything => rows::choices(db, reader)?,
                 _ => HashSet::new(),
             };
-            Ok(Gate {
-                everything,
-                registry,
-                on,
-            })
+            Ok(Gate::new(everything, registry, on))
         })
     }
 

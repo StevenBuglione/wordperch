@@ -1,0 +1,109 @@
+host::# [derive (Debug , Clone , PartialEq , Eq , thiserror :: Error)] # [error ("{0}")] pub struct InvalidPlugin (pub String) ;
+host::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Inspected { pub id : String , pub sha256 : String , }
+host::# [derive (Debug , thiserror :: Error)] pub enum HostError < F > { # [error ("no such plugin")] NotFound , # [error ("{0}")] Invalid (String) , # [error (transparent)] Package (# [from] InvalidPlugin) , # [error (transparent)] Store (F) , # [error ("the plugins folder: {0}")] Io (# [from] std :: io :: Error) , }
+host::trait Host< D : Db >
+host::trait Host< D : Db >::fn approve (& self , id : & str , permissions : & [String] ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn close (& self) -> impl Future < Output = () > + Send
+host::trait Host< D : Db >::fn configure (& self , id : & str , values : & [(String , String)] ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn info (& self , id : & str) -> Result < Option < PluginInfo > , HostError < D :: Failure > >
+host::trait Host< D : Db >::fn inspect (& self , bytes : Arc < [u8] >) -> impl Future < Output = Result < Inspected , InvalidPlugin > > + Send
+host::trait Host< D : Db >::fn install (& self , bytes : Arc < [u8] >) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn list (& self) -> Result < Vec < PluginInfo > , HostError < D :: Failure > >
+host::trait Host< D : Db >::fn open (folder : PathBuf , services : Self :: Services) -> Result < Self , HostError < D :: Failure > >
+host::trait Host< D : Db >::fn plugin (& self , id : & str) -> Option < Arc < Self :: Running > >
+host::trait Host< D : Db >::fn reconcile (& self) -> impl Future < Output = Result < Vec < PluginInfo > , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn running (& self) -> Vec < Arc < Self :: Running > >
+host::trait Host< D : Db >::fn services (store : Arc < D :: Store > , library : Option < Arc < dyn Library > >) -> Result < Self :: Services , String >
+host::trait Host< D : Db >::fn set_enabled (& self , id : & str , enabled : bool ,) -> impl Future < Output = Result < PluginInfo , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn uninstall (& self , id : & str , keep_data : bool) -> impl Future < Output = Result < bool , HostError < D :: Failure > > > + Send
+host::trait Host< D : Db >::fn watch (& self)
+host::trait Host< D : Db >::type type Running : Running ;
+host::trait Host< D : Db >::type type Services : Send + 'static ;
+library::# [derive (Debug , Clone , PartialEq , Eq , Hash , PartialOrd , Ord)] pub enum Caller { Owner , Reader (String) , Plugin , }
+library::# [derive (Debug , Clone , PartialEq , Eq)] pub struct BookFacts { pub id : String , pub title : String , pub authors : Vec < String > , }
+library::impl Caller::fn storage_prefix (& self) -> Option < String >
+library::trait Library
+library::trait Library::fn book (& self , caller : & Caller , id : & str) -> Option < BookFacts >
+manifest::const LIBRARY_READ: & str
+pub use host :: { Host , HostError , Inspected , InvalidPlugin } ;
+pub use library :: { BookFacts , Caller , Library } ;
+pub use registry :: Registries ;
+pub use running :: { CALL_TIMEOUT , CallError , LOOKUP_TIMEOUT , RENDER_TIMEOUT , Running } ;
+registry::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Failure { pub code : & 'static str , # [serde (skip)] pub status : u16 , pub detail : String , }
+registry::# [derive (Debug , Clone)] pub struct Gate { everything : bool , registry : HashSet < String > , on : HashSet < String > , }
+registry::# [derive (Debug , thiserror :: Error)] pub enum Error < F > { # [error ("{} ({}): {}" , . 0 . code , . 0 . status , . 0 . detail)] Refused (Failure) , # [error (transparent)] Store (F) , }
+registry::impl Failure::fn new (code : & 'static str , status : u16 , detail : & str) -> Self
+registry::impl Gate::fn new (everything : bool , registry : HashSet < String > , on : HashSet < String >) -> Self
+registry::impl Gate::fn serves (& self , plugin : & str) -> bool
+registry::trait Registries< D : Db >
+registry::trait Registries< D : Db >::fn add (& self , input : & RegistryInput) -> Result < RegistryOut , Error < D :: Failure > >
+registry::trait Registries< D : Db >::fn choose (& self , reader : & str , plugin : & str , on : bool , host : & Self :: Host ,) -> Result < ReaderPluginOut , Error < D :: Failure > >
+registry::trait Registries< D : Db >::fn for_reader (& self , reader : & str , host : & Self :: Host) -> Result < ReaderPlugins , Error < D :: Failure > >
+registry::trait Registries< D : Db >::fn gate (& self , owner : bool , reader : Option < & str >) -> Result < Gate , Error < D :: Failure > >
+registry::trait Registries< D : Db >::fn install (& self , id : & str , request : & InstallRequest , host : & Self :: Host ,) -> impl Future < Output = Result < PluginInfo , Error < D :: Failure > > > + Send
+registry::trait Registries< D : Db >::fn listing (& self , id : & str , host : & Self :: Host) -> impl Future < Output = Result < Listing , Error < D :: Failure > > > + Send
+registry::trait Registries< D : Db >::fn new (store : Arc < D :: Store >) -> Result < Self , Failure >
+registry::trait Registries< D : Db >::fn registries (& self) -> Result < RegistryList , Error < D :: Failure > >
+registry::trait Registries< D : Db >::fn remove (& self , id : & str) -> Result < bool , Error < D :: Failure > >
+registry::trait Registries< D : Db >::fn uninstalled (& self , plugin : & str , delete_data : bool) -> Result < () , Error < D :: Failure > >
+registry::trait Registries< D : Db >::type type Host ;
+registry::wire::# [derive (Debug , Clone , Copy , Deserialize)] # [serde (deny_unknown_fields)] pub struct ReaderPluginChange { pub on : bool , }
+registry::wire::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct InstallRequest { pub plugin : String , pub version : String , pub permissions : Vec < String > , }
+registry::wire::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct RegistryInput { pub label : String , pub url : String , pub public_keys : Vec < String > , }
+registry::wire::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase")] pub struct RegistryEntry { pub id : String , pub name : String , pub version : String , # [serde (default)] pub description : String , # [serde (default)] pub publisher : String , pub plugin_api : ApiRange , # [serde (default)] pub permissions : Vec < String > , # [serde (rename = "package")] pub package : RegistryPackage , # [serde (default)] pub signature : Option < RegistrySignature > , }
+registry::wire::# [derive (Debug , Clone , Deserialize)] pub struct ApiRange { pub min : String , # [serde (default)] pub max : Option < String > , }
+registry::wire::# [derive (Debug , Clone , Deserialize)] pub struct RegistryIndex { pub format : String , # [serde (default)] pub name : Option < String > , # [serde (default)] pub plugins : Vec < RegistryEntry > , }
+registry::wire::# [derive (Debug , Clone , Deserialize)] pub struct RegistryPackage { pub url : String , pub sha256 : String , pub size : i64 , }
+registry::wire::# [derive (Debug , Clone , Deserialize)] pub struct RegistrySignature { pub key : String , pub ed25519 : String , }
+registry::wire::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct ListingEntry { pub id : String , pub name : String , pub version : String , pub description : String , pub publisher : String , pub permissions : Vec < String > , pub new_permissions : Vec < String > , pub signed_by : Option < String > , pub compatible : bool , pub installed : Option < String > , pub action : String , pub problem : Option < String > , }
+registry::wire::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct RegistryKeyOut { pub id : String , pub added_at : i64 , }
+registry::wire::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct RegistryList { pub registries : Vec < RegistryOut > , pub default_keys : usize , }
+registry::wire::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct RegistryOut { pub id : String , pub label : String , pub url : String , pub keys : Vec < RegistryKeyOut > , pub added_at : i64 , }
+registry::wire::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Listing { pub registry : RegistryOut , pub name : Option < String > , pub plugins : Vec < ListingEntry > , }
+registry::wire::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct ReaderPluginOut { pub id : String , pub name : String , pub version : String , pub description : String , pub publisher : String , pub permissions : Vec < String > , pub on : bool , }
+registry::wire::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct ReaderPlugins { pub plugins : Vec < ReaderPluginOut > , }
+running::# [derive (Debug , Clone , PartialEq , Eq , thiserror :: Error)] pub enum CallError { # [error ("the plugin is not running")] Unavailable , # [error ("the plugin took too long")] Timeout , # [error ("the plugin failed: {0}")] Failed (String) , }
+running::const CALL_TIMEOUT: Duration
+running::const LOOKUP_TIMEOUT: Duration
+running::const RENDER_TIMEOUT: Duration
+running::trait Running
+running::trait Running::fn act (& self , caller : & Caller , view : & str , action : ViewAction , limit : Duration ,) -> impl Future < Output = Result < Option < String > , CallError > > + Send
+running::trait Running::fn contributions (& self) -> & Contributions
+running::trait Running::fn granted (& self) -> & BTreeSet < String >
+running::trait Running::fn handle (& self , caller : & Caller , request : Request , limit : Duration ,) -> impl Future < Output = Result < Response , CallError > > + Send
+running::trait Running::fn id (& self) -> & str
+running::trait Running::fn lookup (& self , source : & str , query : & BookQuery , limit : Duration ,) -> impl Future < Output = Result < Vec < MetadataCandidate > , CallError > > + Send
+running::trait Running::fn name (& self) -> & str
+running::trait Running::fn ready (& self , caller : & Caller , assistant : & str , limit : Duration ,) -> impl Future < Output = Result < bool , CallError > > + Send
+running::trait Running::fn render (& self , caller : & Caller , view : & str , request : ViewRequest , limit : Duration ,) -> impl Future < Output = Result < Option < String > , CallError > > + Send
+types::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Access { Reader , Owner , }
+types::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Destination { Local , Remote , }
+types::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Method { Get , Post , Put , Delete , }
+types::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum ViewSlot { Home , BookDetail , Settings , Reader , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct BookQuery { pub title : String , pub authors : Vec < String > , pub isbn : Option < String > , pub language : Option < String > , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Contributions { pub endpoints : Vec < Endpoint > , pub views : Vec < View > , pub hooks : Vec < Hook > , pub metadata_sources : Vec < MetadataSource > , pub reading_assistants : Vec < ReadingAssistant > , pub schedules : Vec < Schedule > , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Endpoint { pub method : Method , pub path : String , pub access : Access , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Hook { pub id : String , pub label : String , pub events : Vec < String > , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct MetadataCandidate { pub reference : String , pub title : Option < String > , pub authors : Vec < String > , pub description : Option < String > , pub first_published_year : Option < i32 > , pub subjects : Vec < String > , pub isbn13 : Option < String > , pub page_count : Option < i32 > , pub link : Option < String > , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct MetadataSource { pub id : String , pub label : String , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ReadingAssistant { pub id : String , pub model : String , pub destination : Destination , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Request { pub method : Method , pub path : String , pub caller : Caller , pub path_parameters : Vec < (String , String) > , pub query : Vec < (String , Vec < String >) > , pub body : Option < String > , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Response { pub status : u16 , pub body : Option < String > , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Schedule { pub name : String , pub every_seconds : u32 , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct View { pub id : String , pub slot : ViewSlot , pub access : Access , pub actions : Vec < String > , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ViewAction { pub action : String , pub request : ViewRequest , pub on : Option < bool > , pub value : Option < String > , }
+types::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ViewRequest { pub caller : Caller , pub book : Option < BookQuery > , pub book_id : Option < String > , pub href : Option < String > , }
+view::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq , Deserialize)] # [serde (rename_all = "UPPERCASE")] pub enum ButtonStyle { Primary , # [default] Secondary , }
+view::# [derive (Clone , Copy , Debug , Default , PartialEq , Eq , Deserialize)] # [serde (rename_all = "UPPERCASE")] pub enum TextStyle { # [default] Body , Secondary , Footnote , }
+view::# [derive (Clone , Debug , PartialEq , Deserialize)] # [serde (tag = "type" , rename_all = "lowercase")] pub enum ViewNode { Section { title : String , children : Vec < ViewNode > , # [serde (default)] footnote : Option < String > , } , Text { text : String , # [serde (default)] style : TextStyle , } , Row { label : String , value : String , } , Chips { labels : Vec < String > , } , Link { label : String , url : String , } , Button { label : String , endpoint : String , # [serde (default)] body : Option < Value > , # [serde (default)] style : ButtonStyle , } , Progress { label : String , value : f64 , } , Action { label : String , action : String , # [serde (default)] style : ButtonStyle , # [serde (default , rename = "accessibilityLabel")] accessibility_label : Option < String > , } , Toggle { label : String , action : String , on : bool , # [serde (default)] description : Option < String > , # [serde (default , rename = "accessibilityLabel")] accessibility_label : Option < String > , } , Choice { label : String , action : String , options : Vec < ChoiceOption > , selected : String , # [serde (default , rename = "accessibilityLabel")] accessibility_label : Option < String > , } , }
+view::# [derive (Clone , Debug , PartialEq , Deserialize)] pub struct ChoiceOption { pub value : String , pub label : String , }
+view::# [derive (Debug , Serialize)] # [serde (rename_all = "camelCase")] pub struct ViewOut { pub plugin : String , pub plugin_name : String , pub view : String , pub node : Box < RawValue > , }
+view::impl ViewNode::fn from_json (json : & str) -> Result < Self , String >
+view::impl ViewNode::fn problems (& self , actions : & [String]) -> Vec < String >
+view::impl ViewNode::fn to_json (& self) -> String
+view::impl ViewNode::fn to_raw (& self) -> Box < RawValue >
+view::limits::const CHILDREN: usize
+view::limits::const DEPTH: usize
+view::limits::const LABEL: usize
+view::limits::const PARTS: usize
+view::limits::const TEXT: usize

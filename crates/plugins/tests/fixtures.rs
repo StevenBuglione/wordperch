@@ -14,6 +14,7 @@ use wordperch_plugins::bindings::exports::wordperch::plugin::views::{ViewAction,
 use wordperch_plugins::bindings::wordperch::plugin::types::{Access, Caller as WitCaller};
 use wordperch_plugins::http::{Answer, MAX_BODY, Method};
 use wordperch_plugins::{CALL_TIMEOUT, CallError, Caller, HostError, Options, RENDER_TIMEOUT, Running};
+use wordperch_plugins_api::types::Access as Declared;
 
 const GREETER: &str = "fixture.greeter";
 const ADA: &str = "5eef4000-0000-4000-8000-00000000000a";
@@ -271,10 +272,10 @@ async fn the_view_labs_views_answer_as_the_jars() {
     assert_eq!(
         declared,
         [
-            ("counter", Access::Reader, strings(&["add", "break"])),
-            ("unsafe", Access::Reader, Vec::new()),
-            ("owner", Access::Owner, strings(&["go"])),
-            ("where", Access::Reader, Vec::new()),
+            ("counter", Declared::Reader, strings(&["add", "break"])),
+            ("unsafe", Declared::Reader, Vec::new()),
+            ("owner", Declared::Owner, strings(&["go"])),
+            ("where", Declared::Reader, Vec::new()),
         ]
     );
 
@@ -346,7 +347,7 @@ async fn the_boundary_lab_gets_only_what_the_owner_granted() {
     };
     lab.http.record(Method::Get, &format!("{base}/large"), Ok(large));
     let boundary = running(&lab, "boundary-lab", BOUNDARY, &["network:127.0.0.1"]).await;
-    assert!(boundary.contributions().metadata_sources.is_empty());
+    assert_eq!(boundary.contributions().metadata_sources, []);
     assert_eq!(
         probe(&boundary).await,
         serde_json::json!({

@@ -233,7 +233,9 @@ fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<(
     let installed = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
-        .block_on(wordperch_http::api::install_plugin(&api, bytes, grants))
+        .block_on(wordperch_http::api::install_plugin::<wordperch_server::Wired>(
+            &api, bytes, grants,
+        ))
         .map_err(anyhow::Error::msg)?;
     println!("{installed}");
     Ok(())

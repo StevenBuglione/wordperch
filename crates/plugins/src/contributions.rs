@@ -2,9 +2,8 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::LazyLock;
 
 use regex::Regex;
+use wordperch_plugins_api::types::{Contributions, Method};
 
-use crate::bindings::exports::wordperch::plugin::plugin::Contributions;
-use crate::bindings::wordperch::plugin::types::Method;
 use crate::manifest::{EVENT_KINDS, EVENTS_PREFIX, LIBRARY_READ, TEXT_READ};
 
 static WORD: LazyLock<Regex> =
@@ -100,8 +99,7 @@ pub fn count(contributions: &Contributions) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::bindings::exports::wordperch::plugin::plugin::{Endpoint, Hook, MetadataSource, Schedule, View};
-    use crate::bindings::wordperch::plugin::types::{Access, ViewSlot};
+    use wordperch_plugins_api::types::{Access, Endpoint, Hook, MetadataSource, Schedule, View, ViewSlot};
 
     fn empty() -> Contributions {
         Contributions {

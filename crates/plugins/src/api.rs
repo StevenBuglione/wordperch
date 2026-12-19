@@ -1,0 +1,261 @@
+use std::collections::BTreeSet;
+use std::future::Future;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use wordperch_contract::types::PluginInfo;
+use wordperch_plugins_api::host::Inspected;
+use wordperch_plugins_api::library::{Caller, Library};
+use wordperch_plugins_api::registry::Gate;
+use wordperch_plugins_api::registry::wire::{
+    InstallRequest, Listing, ReaderPluginOut, ReaderPlugins, RegistryInput, RegistryList, RegistryOut,
+};
+use wordperch_plugins_api::running::CallError;
+use wordperch_plugins_api::types::{
+    BookQuery, Contributions, MetadataCandidate, Request, Response, ViewAction, ViewRequest,
+};
+use wordperch_store::{Sqlite, Store};
+
+use crate::bindings::wordperch::plugin::types;
+use crate::host::{Host, HostError, Options};
+use crate::imports::Services;
+use crate::package::InvalidPlugin;
+use crate::registry::{self, Failure, Registries};
+use crate::running::Running;
+
+type Plain = wordperch_plugins_api::host::HostError<wordperch_store::Error>;
+type Refused = wordperch_plugins_api::registry::Error<wordperch_store::Error>;
+
+impl From<HostError> for Plain {
+    fn from(error: HostError) -> Self {
+        match error {
+            HostError::NotFound => Self::NotFound,
+            HostError::Invalid(reason) => Self::Invalid(reason),
+            HostError::Package(invalid) => Self::Package(invalid),
+            HostError::Store(store) => Self::Store(wordperch_store::Error::Store(store)),
+            HostError::Io(io) => Self::Io(io),
+        }
+    }
+}
+
+impl From<registry::Error> for Refused {
+    fn from(error: registry::Error) -> Self {
+        match error {
+            registry::Error::Refused(failure) => Self::Refused(failure),
+            registry::Error::Store(store) => Self::Store(wordperch_store::Error::Store(store)),
+        }
+    }
+}
+
+impl wordperch_plugins_api::host::Host<Sqlite> for Host {
+    type Running = Running;
+    type Services = Services;
+
+    fn services(store: Arc<Store>, library: Option<Arc<dyn Library>>) -> Result<Services, String> {
+        let mut services = Services::new(store).map_err(|e| e.to_string())?;
+        if let Some(library) = library {
+            services.library = library;
+        }
+        Ok(services)
+    }
+
+    #[inline]
+    fn open(folder: PathBuf, services: Services) -> Result<Self, Plain> {
+        Self::new(folder, services, Options::from_env()).map_err(Into::into)
+    }
+
+    #[inline]
+    async fn reconcile(&self) -> Result<Vec<PluginInfo>, Plain> {
+        Self::reconcile(self).await.map_err(Into::into)
+    }
+
+    #[inline]
+    fn watch(&self) {
+        Self::watch(self);
+    }
+
+    #[inline]
+    fn close(&self) -> impl Future<Output = ()> + Send {
+        Self::close(self)
+    }
+
+    #[inline]
+    async fn inspect(&self, bytes: Arc<[u8]>) -> Result<Inspected, InvalidPlugin> {
+        Self::inspect(self, bytes).await.map(|package| Inspected {
+            id: package.manifest.id,
+            sha256: package.sha256,
+        })
+    }
+
+    #[inline]
+    fn list(&self) -> Result<Vec<PluginInfo>, Plain> {
+        Self::list(self).map_err(Into::into)
+    }
+
+    #[inline]
+    fn info(&self, id: &str) -> Result<Option<PluginInfo>, Plain> {
+        Self::info(self, id).map_err(Into::into)
+    }
+
+    #[inline]
+    async fn install(&self, bytes: Arc<[u8]>) -> Result<PluginInfo, Plain> {
+        Self::install(self, bytes).await.map_err(Into::into)
+    }
+
+    #[inline]
+    async fn approve(&self, id: &str, permissions: &[String]) -> Result<PluginInfo, Plain> {
+        Self::approve(self, id, permissions).await.map_err(Into::into)
+    }
+
+    #[inline]
+    async fn set_enabled(&self, id: &str, enabled: bool) -> Result<PluginInfo, Plain> {
+        Self::set_enabled(self, id, enabled).await.map_err(Into::into)
+    }
+
+    #[inline]
+    async fn configure(&self, id: &str, values: &[(String, String)]) -> Result<PluginInfo, Plain> {
+        Self::configure(self, id, values).await.map_err(Into::into)
+    }
+
+    #[inline]
+    async fn uninstall(&self, id: &str, keep_data: bool) -> Result<bool, Plain> {
+        Self::uninstall(self, id, keep_data).await.map_err(Into::into)
+    }
+
+    #[inline]
+    fn running(&self) -> Vec<Arc<Running>> {
+        Self::running(self)
+    }
+
+    #[inline]
+    fn plugin(&self, id: &str) -> Option<Arc<Running>> {
+        Self::plugin(self, id)
+    }
+}
+
+impl wordperch_plugins_api::running::Running for Running {
+    #[inline]
+    fn id(&self) -> &str {
+        Self::id(self)
+    }
+
+    #[inline]
+    fn name(&self) -> &str {
+        Self::name(self)
+    }
+
+    #[inline]
+    fn granted(&self) -> &BTreeSet<String> {
+        Self::granted(self)
+    }
+
+    #[inline]
+    fn contributions(&self) -> &Contributions {
+        Self::contributions(self)
+    }
+
+    #[inline]
+    async fn handle(&self, caller: &Caller, request: Request, limit: Duration) -> Result<Response, CallError> {
+        Self::handle(self, caller, request.into(), limit).await.map(Into::into)
+    }
+
+    #[inline]
+    fn render(
+        &self,
+        caller: &Caller,
+        view: &str,
+        request: ViewRequest,
+        limit: Duration,
+    ) -> impl Future<Output = Result<Option<String>, CallError>> + Send {
+        Self::render(self, caller, view, request.into(), limit)
+    }
+
+    #[inline]
+    fn act(
+        &self,
+        caller: &Caller,
+        view: &str,
+        action: ViewAction,
+        limit: Duration,
+    ) -> impl Future<Output = Result<Option<String>, CallError>> + Send {
+        Self::act(self, caller, view, action.into(), limit)
+    }
+
+    #[inline]
+    async fn lookup(
+        &self,
+        source: &str,
+        query: &BookQuery,
+        limit: Duration,
+    ) -> Result<Vec<MetadataCandidate>, CallError> {
+        let query = types::BookQuery::from(query);
+        Self::lookup(self, source, &query, limit)
+            .await
+            .map(|found| found.into_iter().map(Into::into).collect())
+    }
+
+    #[inline]
+    fn ready(
+        &self,
+        caller: &Caller,
+        assistant: &str,
+        limit: Duration,
+    ) -> impl Future<Output = Result<bool, CallError>> + Send {
+        Self::ready(self, caller, assistant, limit)
+    }
+}
+
+impl wordperch_plugins_api::registry::Registries<Sqlite> for Registries {
+    type Host = Host;
+
+    #[inline]
+    fn new(store: Arc<Store>) -> Result<Self, Failure> {
+        Self::new(store)
+    }
+
+    #[inline]
+    fn registries(&self) -> Result<RegistryList, Refused> {
+        Self::registries(self).map_err(Into::into)
+    }
+
+    #[inline]
+    fn add(&self, input: &RegistryInput) -> Result<RegistryOut, Refused> {
+        Self::add(self, input).map_err(Into::into)
+    }
+
+    #[inline]
+    fn remove(&self, id: &str) -> Result<bool, Refused> {
+        Self::remove(self, id).map_err(Into::into)
+    }
+
+    #[inline]
+    async fn listing(&self, id: &str, host: &Host) -> Result<Listing, Refused> {
+        Self::listing(self, id, host).await.map_err(Into::into)
+    }
+
+    #[inline]
+    async fn install(&self, id: &str, request: &InstallRequest, host: &Host) -> Result<PluginInfo, Refused> {
+        Self::install(self, id, request, host).await.map_err(Into::into)
+    }
+
+    #[inline]
+    fn uninstalled(&self, plugin: &str, delete_data: bool) -> Result<(), Refused> {
+        Self::uninstalled(self, plugin, delete_data).map_err(Into::into)
+    }
+
+    #[inline]
+    fn for_reader(&self, reader: &str, host: &Host) -> Result<ReaderPlugins, Refused> {
+        Self::for_reader(self, reader, host).map_err(Into::into)
+    }
+
+    #[inline]
+    fn choose(&self, reader: &str, plugin: &str, on: bool, host: &Host) -> Result<ReaderPluginOut, Refused> {
+        Self::choose(self, reader, plugin, on, host).map_err(Into::into)
+    }
+
+    #[inline]
+    fn gate(&self, owner: bool, reader: Option<&str>) -> Result<Gate, Refused> {
+        Self::gate(self, owner, reader).map_err(Into::into)
+    }
+}

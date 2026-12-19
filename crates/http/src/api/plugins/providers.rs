@@ -7,8 +7,10 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_contract::types::ProviderDescriptor;
-use wordperch_plugins::bindings::exports::wordperch::plugin::plugin::Destination;
-use wordperch_plugins::{Caller, RENDER_TIMEOUT};
+use wordperch_plugins_api::host::Host as _;
+use wordperch_plugins_api::library::Caller;
+use wordperch_plugins_api::running::{RENDER_TIMEOUT, Running as _};
+use wordperch_plugins_api::types::Destination;
 
 use super::{Plugins, cookie_reader, reader_token};
 use crate::Services;
@@ -52,7 +54,11 @@ fn valid(id: &str, model: &str) -> bool {
     id_ok && model_ok
 }
 
-pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
+pub(super) async fn serve<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    parts: &Parts,
+) -> Result<Response, Stop> {
     let token = reader_token(api, parts).await?;
     let key = match token.as_deref() {
         Some(key) if S::AccountsKeys::token_shaped(key) => {
@@ -120,7 +126,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, par
     Ok(private_json(StatusCode::OK, &descriptors))
 }
 
-async fn probe(plugins: &Plugins, assistant: &Assistant) -> bool {
+async fn probe<S: Services>(plugins: &Plugins<S>, assistant: &Assistant) -> bool {
     let Some(running) = plugins.host.plugin(&assistant.plugin) else {
         return false;
     };

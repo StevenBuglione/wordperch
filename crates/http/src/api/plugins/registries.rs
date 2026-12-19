@@ -4,8 +4,8 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
-use wordperch_plugins::registry::wire::{InstallRequest, ReaderPluginChange, RegistryInput};
-use wordperch_plugins::registry::{self, Failure};
+use wordperch_plugins_api::registry::wire::{InstallRequest, ReaderPluginChange, RegistryInput};
+use wordperch_plugins_api::registry::{self, Failure, Registries as _};
 use wordperch_store::Error;
 
 use super::{
@@ -16,13 +16,13 @@ use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{cookie, error, failure, private, private_json};
 
-pub(super) fn refused(error: registry::Error) -> Stop {
+pub(super) fn refused(error: registry::Error<Error>) -> Stop {
     match error {
         registry::Error::Refused(Failure { code, status, detail }) => Stop::Reply(private_json(
             StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
             &serde_json::json!({ "code": code, "detail": detail }),
         )),
-        registry::Error::Store(store) => Stop::Reply(failure(&Error::Store(store))),
+        registry::Error::Store(store) => Stop::Reply(failure(&store)),
     }
 }
 
@@ -30,14 +30,22 @@ fn answer<T: Serialize>(status: StatusCode, value: &T) -> Response {
     private_json(status, value)
 }
 
-pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
+pub(super) async fn list<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    parts: &Parts,
+) -> Result<Response, Stop> {
     owner_only(api, parts).await?;
     let registries = plugins.registries.clone();
     let list = blocking(move || registries.registries()).await?;
     Ok(answer(StatusCode::OK, &list))
 }
 
-pub(super) async fn add<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, call: &mut Call) -> Result<Response, Stop> {
+pub(super) async fn add<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    call: &mut Call,
+) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let input: RegistryInput = source_request(call, "invalid_registry", 16_384).await?;
     let registries = plugins.registries.clone();
@@ -47,7 +55,7 @@ pub(super) async fn add<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, call:
 
 pub(super) async fn remove<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     parts: &Parts,
     id: String,
 ) -> Result<Response, Stop> {
@@ -66,7 +74,7 @@ pub(super) async fn remove<S: Services>(
 
 pub(super) async fn listing<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     parts: &Parts,
     id: String,
 ) -> Result<Response, Stop> {
@@ -77,7 +85,7 @@ pub(super) async fn listing<S: Services>(
 
 pub(super) async fn install<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     call: &mut Call,
     id: String,
 ) -> Result<Response, Stop> {
@@ -100,7 +108,11 @@ async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
     Ok(cookie_reader(api, Some(token)).await?.grant.id)
 }
 
-pub(super) async fn mine<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
+pub(super) async fn mine<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    parts: &Parts,
+) -> Result<Response, Stop> {
     let reader = signed_in_reader(api, parts).await?;
     let (registries, host) = (plugins.registries.clone(), plugins.host.clone());
     let listed = blocking(move || registries.for_reader(&reader, &host)).await?;
@@ -109,7 +121,7 @@ pub(super) async fn mine<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, part
 
 pub(super) async fn choose<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     call: &mut Call,
     id: String,
 ) -> Result<Response, Stop> {

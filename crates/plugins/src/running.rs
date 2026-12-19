@@ -8,14 +8,13 @@ use wasmtime::{Engine, Store, StoreLimitsBuilder, Trap, UpdateDeadline};
 
 use crate::bindings::exports::wordperch::plugin::hooks::{HookFailure, ReaderEvent};
 use crate::bindings::exports::wordperch::plugin::metadata::{BookQuery, MetadataCandidate};
-use crate::bindings::exports::wordperch::plugin::plugin::Contributions;
 use crate::bindings::exports::wordperch::plugin::{assistants, endpoints, views};
+use crate::bindings::wordperch::plugin::types;
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Caller, Env, State};
+pub use wordperch_plugins_api::running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, RENDER_TIMEOUT};
+use wordperch_plugins_api::types::Contributions;
 
-pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
-pub const RENDER_TIMEOUT: Duration = Duration::from_secs(5);
-pub const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 const STOP_TIMEOUT: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,16 +34,6 @@ impl Default for Limits {
             idle: Duration::from_secs(600),
         }
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum CallError {
-    #[error("the plugin is not running")]
-    Unavailable,
-    #[error("the plugin took too long")]
-    Timeout,
-    #[error("the plugin failed: {0}")]
-    Failed(String),
 }
 
 struct Live {
@@ -126,7 +115,7 @@ impl Running {
             live.plugin.wordperch_plugin_plugin().call_start(&mut live.store),
         );
         let contributions = match started.await {
-            Ok(Ok(Ok(contributions))) => contributions,
+            Ok(Ok(Ok(contributions))) => Contributions::from(contributions),
             Ok(Ok(Err(reason))) => return Err(reason),
             Ok(Err(error)) => return Err(describe(&classify(&error))),
             Err(_) => return Err(describe(&CallError::Timeout)),
@@ -203,7 +192,7 @@ impl Running {
         mut request: endpoints::Request,
         limit: Duration,
     ) -> Result<endpoints::Response, CallError> {
-        request.caller = caller.wit();
+        request.caller = types::Caller::from(caller);
         self.call(caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_endpoints().call_handle(store, &request).await
         })
@@ -218,7 +207,7 @@ impl Running {
         mut request: views::ViewRequest,
         limit: Duration,
     ) -> Result<Option<String>, CallError> {
-        request.caller = caller.wit();
+        request.caller = types::Caller::from(caller);
         self.call(caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_views().call_render(store, view, &request).await
         })
@@ -233,7 +222,7 @@ impl Running {
         mut action: views::ViewAction,
         limit: Duration,
     ) -> Result<Option<String>, CallError> {
-        action.request.caller = caller.wit();
+        action.request.caller = types::Caller::from(caller);
         self.call(caller, limit, async |store, plugin| {
             plugin.wordperch_plugin_views().call_act(store, view, &action).await
         })

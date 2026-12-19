@@ -7,8 +7,8 @@ use axum::response::{IntoResponse, Response};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use wordperch_contract::types::{PluginInfo, PluginList, PluginProblem};
-use wordperch_plugins::HostError;
-use wordperch_plugins::package::InvalidPlugin;
+use wordperch_plugins_api::host::{Host as _, HostError, InvalidPlugin};
+use wordperch_plugins_api::registry::Registries as _;
 use wordperch_store::Error;
 
 use super::{Plugins, owner_only, source_owner, source_request};
@@ -20,7 +20,11 @@ use crate::api::support::{error, failure, internal, private, private_json, query
 const MAX_UPLOAD: usize = 64 * 1024 * 1024;
 pub(super) const JAVA: &str = "Java plugins no longer run here. Install this plugin's WebAssembly version.";
 
-pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
+pub(super) async fn list<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    parts: &Parts,
+) -> Result<Response, Stop> {
     owner_only(api, parts).await?;
     let host = plugins.host.clone();
     let listed = tokio::task::spawn_blocking(move || host.list())
@@ -48,7 +52,7 @@ fn package_type(parts: &Parts) -> Option<bool> {
 
 pub(super) async fn install<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     call: &mut Call,
 ) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
@@ -90,7 +94,7 @@ struct Approval {
 
 pub(super) async fn approve<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     call: &mut Call,
     id: String,
 ) -> Result<Response, Stop> {
@@ -101,7 +105,7 @@ pub(super) async fn approve<S: Services>(
 
 pub(super) async fn enable<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     parts: &Parts,
     id: String,
     on: bool,
@@ -118,7 +122,7 @@ struct SettingsChange {
 
 pub(super) async fn settings<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     call: &mut Call,
     id: String,
 ) -> Result<Response, Stop> {
@@ -137,7 +141,7 @@ pub(super) async fn settings<S: Services>(
 
 pub(super) async fn uninstall<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     parts: &Parts,
     id: String,
 ) -> Result<Response, Stop> {
@@ -155,7 +159,7 @@ pub(super) async fn uninstall<S: Services>(
     Ok(reply)
 }
 
-fn admin(result: Result<PluginInfo, HostError>) -> Result<Response, Stop> {
+fn admin(result: Result<PluginInfo, HostError<Error>>) -> Result<Response, Stop> {
     match result {
         Ok(info) => Ok(private_json(StatusCode::OK, &info)),
         Err(HostError::NotFound) => Err(Stop::Reply(error(StatusCode::NOT_FOUND, "plugin_not_found"))),
@@ -170,9 +174,9 @@ fn admin(result: Result<PluginInfo, HostError>) -> Result<Response, Stop> {
     }
 }
 
-fn host_failure(error: HostError) -> Stop {
+fn host_failure(error: HostError<Error>) -> Stop {
     match error {
-        HostError::Store(store) => Stop::Reply(failure(&Error::Store(store))),
+        HostError::Store(store) => Stop::Reply(failure(&store)),
         other => {
             tracing::warn!(error = %other, "a plugin operation failed");
             Stop::Reply(internal(&other.to_string()))

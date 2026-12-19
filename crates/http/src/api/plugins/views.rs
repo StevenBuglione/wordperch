@@ -5,12 +5,11 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use wordperch_core::utf16::utf16_len;
-use wordperch_plugins::bindings::exports::wordperch::plugin::plugin::View;
-use wordperch_plugins::bindings::exports::wordperch::plugin::views::{ViewAction, ViewRequest};
-use wordperch_plugins::bindings::wordperch::plugin::types::{Access, BookQuery, ViewSlot};
-use wordperch_plugins::manifest::LIBRARY_READ;
-use wordperch_plugins::view::{ViewNode, ViewOut};
-use wordperch_plugins::{CALL_TIMEOUT, CallError, RENDER_TIMEOUT, Running};
+use wordperch_plugins_api::host::Host as _;
+use wordperch_plugins_api::manifest::LIBRARY_READ;
+use wordperch_plugins_api::running::{CALL_TIMEOUT, CallError, RENDER_TIMEOUT, Running};
+use wordperch_plugins_api::types::{Access, BookQuery, View, ViewAction, ViewRequest, ViewSlot};
+use wordperch_plugins_api::view::{ViewNode, ViewOut};
 use wordperch_store::Error;
 
 use super::{Plugins, Who, caller, source_request, trusted_mutation};
@@ -34,7 +33,11 @@ struct Views {
     views: Vec<ViewOut>,
 }
 
-pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
+pub(super) async fn list<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    parts: &Parts,
+) -> Result<Response, Stop> {
     let Some(slot) = slot(query(&parts.uri, "slot").as_deref()) else {
         return Err(Stop::Reply(error(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -56,12 +59,12 @@ pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, part
                 continue;
             }
             let request = ViewRequest {
-                caller: who.plugin().wit(),
-                book: readable(&running, book.as_ref()),
+                caller: who.plugin(),
+                book: readable(&*running, book.as_ref()),
                 book_id: book_id.clone(),
                 href: href.clone(),
             };
-            if let Some(shown) = render(&running, &who, view, request).await {
+            if let Some(shown) = render(&*running, &who, view, request).await {
                 views.push(shown);
             }
         }
@@ -69,7 +72,7 @@ pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, part
     Ok(private_json(StatusCode::OK, &Views { views }))
 }
 
-async fn render(running: &Running, who: &Who, view: &View, request: ViewRequest) -> Option<ViewOut> {
+async fn render(running: &impl Running, who: &Who, view: &View, request: ViewRequest) -> Option<ViewOut> {
     let id = running.id();
     let tree = match running.render(&who.plugin(), &view.id, request, RENDER_TIMEOUT).await {
         Ok(tree) => tree?,
@@ -100,13 +103,13 @@ async fn render(running: &Running, who: &Who, view: &View, request: ViewRequest)
     })
 }
 
-fn readable(running: &Running, book: Option<&BookQuery>) -> Option<BookQuery> {
+fn readable(running: &impl Running, book: Option<&BookQuery>) -> Option<BookQuery> {
     book.filter(|_| running.granted().contains(LIBRARY_READ)).cloned()
 }
 
 async fn view_book<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     slot: ViewSlot,
     who: &Who,
     book: Option<&str>,
@@ -156,7 +159,7 @@ fn action_name(action: &str) -> bool {
 
 pub(super) async fn act<S: Services>(
     api: &Arc<Api<S>>,
-    plugins: &Plugins,
+    plugins: &Plugins<S>,
     call: &mut Call,
     id: String,
     view_id: String,
@@ -202,8 +205,8 @@ pub(super) async fn act<S: Services>(
     let action = ViewAction {
         action: input.action,
         request: ViewRequest {
-            caller: who.plugin().wit(),
-            book: readable(&running, book.as_ref()),
+            caller: who.plugin(),
+            book: readable(&*running, book.as_ref()),
             book_id: input.book,
             href: input.href.filter(|_| slot == ViewSlot::Reader),
         },
@@ -211,10 +214,10 @@ pub(super) async fn act<S: Services>(
         value: input.value,
     };
     let answer = running.act(&who.plugin(), &view.id, action, CALL_TIMEOUT).await;
-    Ok(acted(&running, &view, answer))
+    Ok(acted(&*running, &view, answer))
 }
 
-fn acted(running: &Running, view: &View, answer: Result<Option<String>, CallError>) -> Response {
+fn acted(running: &impl Running, view: &View, answer: Result<Option<String>, CallError>) -> Response {
     let id = running.id();
     let tree = match answer {
         Ok(None) => {

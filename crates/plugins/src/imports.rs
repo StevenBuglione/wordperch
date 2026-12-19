@@ -16,50 +16,7 @@ use crate::http::{Failure, Method, PluginHttp};
 use crate::manifest::{LIBRARY_READ, NETWORK_PREFIX, STORAGE, length};
 use crate::state;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Caller {
-    Owner,
-    Reader(String),
-    Plugin,
-}
-
-impl Caller {
-    pub fn wit(&self) -> types::Caller {
-        match self {
-            Self::Owner => types::Caller {
-                role: types::Access::Owner,
-                reader_id: None,
-            },
-            Self::Reader(id) => types::Caller {
-                role: types::Access::Reader,
-                reader_id: Some(id.clone()),
-            },
-            Self::Plugin => types::Caller {
-                role: types::Access::Reader,
-                reader_id: None,
-            },
-        }
-    }
-
-    pub fn storage_prefix(&self) -> Option<String> {
-        match self {
-            Self::Owner => Some("reader/owner/".into()),
-            Self::Reader(id) => Some(format!("reader/{id}/")),
-            Self::Plugin => None,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BookFacts {
-    pub id: String,
-    pub title: String,
-    pub authors: Vec<String>,
-}
-
-pub trait Library: Send + Sync + Debug {
-    fn book(&self, caller: &Caller, id: &str) -> Option<BookFacts>;
-}
+pub use wordperch_plugins_api::library::{BookFacts, Caller, Library};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoLibrary;

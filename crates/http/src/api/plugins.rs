@@ -16,8 +16,9 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::de::DeserializeOwned;
-use wordperch_plugins::registry::Registries;
-use wordperch_plugins::{Host, Options, Services as PluginServices};
+use wordperch_plugins_api::host::{Host as _, HostError};
+use wordperch_plugins_api::library::{Caller, Library};
+use wordperch_plugins_api::registry::{self, Gate, Registries as _};
 use wordperch_store::Error;
 
 use super::Api;
@@ -29,22 +30,38 @@ use crate::Services;
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
 
-#[derive(Debug, Default)]
-pub(super) struct Held(tokio::sync::OnceCell<Plugins>);
+#[derive(Debug)]
+pub(super) struct Held<S: Services>(tokio::sync::OnceCell<Plugins<S>>);
 
-#[derive(Debug, Clone)]
-pub(super) struct Plugins {
-    host: Host,
-    registries: Registries,
+impl<S: Services> Default for Held<S> {
+    fn default() -> Self {
+        Self(tokio::sync::OnceCell::new())
+    }
+}
+
+#[derive(Debug)]
+pub(super) struct Plugins<S: Services> {
+    host: S::PluginHost,
+    registries: S::PluginRegistries,
     books: Arc<library::Books>,
 }
 
+impl<S: Services> Clone for Plugins<S> {
+    fn clone(&self) -> Self {
+        Self {
+            host: self.host.clone(),
+            registries: self.registries.clone(),
+            books: Arc::clone(&self.books),
+        }
+    }
+}
+
 impl<S: Services> Api<S> {
-    pub(super) async fn plugin_host(self: &Arc<Self>) -> Option<Host> {
+    pub(super) async fn plugin_host(self: &Arc<Self>) -> Option<S::PluginHost> {
         self.running_plugins().await.map(|plugins| plugins.host)
     }
 
-    async fn running_plugins(self: &Arc<Self>) -> Option<Plugins> {
+    async fn running_plugins(self: &Arc<Self>) -> Option<Plugins<S>> {
         match self.plugins.0.get_or_try_init(|| build(self)).await {
             Ok(plugins) => Some(plugins.clone()),
             Err(why) => {
@@ -65,15 +82,14 @@ impl<S: Services> Api<S> {
     }
 }
 
-async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins, String> {
+async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     let store = api.store().map_err(|e| e.to_string())?;
     let books = Arc::new(library::Books::new::<S>(store.clone()));
-    let mut services = PluginServices::new(store.clone()).map_err(|e| e.to_string())?;
-    services.library = books.clone();
-    let registries = Registries::new(store).map_err(|failure| failure.detail)?;
+    let library: Arc<dyn Library> = books.clone();
+    let services = S::PluginHost::services(store.clone(), Some(library))?;
+    let registries = S::PluginRegistries::new(store).map_err(|failure| failure.detail)?;
     let folder = api.config.plugins.folder.clone();
-    let options = Options::from_env();
-    let host = tokio::task::spawn_blocking(move || Host::new(folder, services, options))
+    let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
@@ -88,16 +104,20 @@ async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins, String> {
     })
 }
 
-pub async fn install_stopped(config: &super::ApiConfig, bytes: Vec<u8>, grants: &[String]) -> Result<String, String> {
+pub async fn install_stopped<S: Services>(
+    config: &super::ApiConfig,
+    bytes: Vec<u8>,
+    grants: &[String],
+) -> Result<String, String> {
     let store = wordperch_store::Store::open(config.state.join(wordperch_store::DATABASE_FILE))
         .map_err(|e| format!("the database: {e}"))?;
-    let services = PluginServices::new(Arc::new(store)).map_err(|e| e.to_string())?;
+    let services = S::PluginHost::services(Arc::new(store), None)?;
     let folder = config.plugins.folder.clone();
-    let host = tokio::task::spawn_blocking(move || Host::new(folder, services, Options::from_env()))
+    let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
-    let installed = place(&host, bytes.into(), grants).await;
+    let installed = place::<S>(&host, bytes.into(), grants).await;
     host.close().await;
     let info = installed.map_err(|e| e.to_string())?;
     let status = serde_json::to_value(info.status).map_err(|e| e.to_string())?;
@@ -109,14 +129,14 @@ pub async fn install_stopped(config: &super::ApiConfig, bytes: Vec<u8>, grants: 
     ))
 }
 
-async fn place(
-    host: &Host,
+async fn place<S: Services>(
+    host: &S::PluginHost,
     bytes: Arc<[u8]>,
     grants: &[String],
-) -> Result<wordperch_contract::types::PluginInfo, wordperch_plugins::HostError> {
+) -> Result<wordperch_contract::types::PluginInfo, HostError<Error>> {
     host.reconcile().await?;
     let package = host.inspect(bytes.clone()).await?;
-    let id = package.manifest.id.clone();
+    let id = package.id.clone();
     let wanted: std::collections::BTreeSet<&str> = grants.iter().map(String::as_str).collect();
     let granted = |info: &wordperch_contract::types::PluginInfo| {
         info.granted
@@ -293,10 +313,10 @@ pub(super) enum Who {
 }
 
 impl Who {
-    fn plugin(&self) -> wordperch_plugins::Caller {
+    fn plugin(&self) -> Caller {
         match self {
-            Self::Owner => wordperch_plugins::Caller::Owner,
-            Self::Reader { reader, .. } => wordperch_plugins::Caller::Reader(reader.grant.id.clone()),
+            Self::Owner => Caller::Owner,
+            Self::Reader { reader, .. } => Caller::Reader(reader.grant.id.clone()),
         }
     }
 
@@ -307,7 +327,7 @@ impl Who {
         }
     }
 
-    async fn gate(&self, plugins: &Plugins) -> Result<wordperch_plugins::registry::Gate, Stop> {
+    async fn gate<S: Services>(&self, plugins: &Plugins<S>) -> Result<Gate, Stop> {
         let registries = plugins.registries.clone();
         let (owner, reader) = (matches!(self, Self::Owner), self.reader().map(str::to_owned));
         blocking(move || registries.gate(owner, reader.as_deref())).await
@@ -394,7 +414,7 @@ async fn source_text(call: &mut Call, maximum: usize) -> Result<String, Stop> {
 }
 
 async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, wordperch_plugins::registry::Error> + Send + 'static,
+    work: impl FnOnce() -> Result<T, registry::Error<Error>> + Send + 'static,
 ) -> Result<T, Stop> {
     tokio::task::spawn_blocking(work)
         .await
