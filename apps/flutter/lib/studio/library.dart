@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
-import '../catalog/sample_books.dart';
 import '../data/api.dart';
 import 'conversations.dart';
 import 'covers.dart';
 import 'fixture.dart';
 import 'notebook.dart';
 import 'owner.dart';
+import 'sample_books.dart';
 import 'study.dart';
 
 http.Response jsonReply(Object data, [int status = 200]) => http.Response.bytes(

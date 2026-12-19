@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assemble only synthetic assets: the Playground build, its review shell and the scene manifest.
+# Assemble only synthetic assets: the Studio build, its review shell and the scene manifest.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 app="$root/apps/flutter"
@@ -16,7 +16,7 @@ prepare() {
 }
 assemble() {
   cd "$app"
-  [[ -f build/web/main.dart.js ]] || {
+  [[ -f build/web/main.dart.js ]] && grep -Fq wpStudio build/web/main.dart.js || {
     echo 'Run tools/dev/flutter-review build first.' >&2
     exit 1
   }

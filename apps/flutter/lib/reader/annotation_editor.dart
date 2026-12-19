@@ -12,9 +12,9 @@ import '../data/notebook.dart';
 import '../data/notes.dart';
 import '../domain/study_entry.dart';
 import '../domain/study_forms.dart';
-import '../features/notebook/manuscript.dart';
-import '../features/notebook/manuscript_view.dart';
 import '../kit.dart';
+import '../ui/editor/manuscript.dart';
+import '../ui/editor/manuscript_view.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -456,7 +456,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                           manuscript,
                           displayOf(context),
                           scroll,
-                          (_) {},
                           plainHint: format.hint(context.words),
                           focus: fieldFocus,
                           autoFocus: autoFocus && format == EntryFormat.note,

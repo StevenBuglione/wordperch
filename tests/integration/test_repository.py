@@ -24,7 +24,7 @@ class RepositoryTest(unittest.TestCase):
             self.assertEqual([], [name for name in files if not name.startswith("apps/flutter/android/")])
         settings = (ROOT / "apps/flutter/android/settings.gradle.kts").read_text()
         for name in ("pubspec.lock", "lib/reader_main.dart", "lib/native_main.dart",
-                     "lib/playground.dart", "lib/main.dart"):
+                     "lib/studio.dart", "lib/main.dart", "lib/reader/application.dart"):
             self.assertTrue((ROOT / "apps/flutter" / name).is_file(), name)
         for group in re.findall(r"^[ \t]*include\(([^)]*)\)", settings, re.MULTILINE):
             for project in re.findall(r'":([^"]+)"', group):

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/features/notebook/document_view.dart';
-import 'package:wordperch_playground/features/notebook/evidence_grid.dart';
-import 'package:wordperch_playground/features/notebook/note.dart';
-import 'package:wordperch_playground/features/notebook/paper.dart';
-import 'package:wordperch_playground/features/notebook/references.dart';
-import 'package:wordperch_playground/features/notebook/table_view.dart';
-import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/experiments/features/notebook/document_view.dart';
+import 'package:wordperch_playground/experiments/features/notebook/evidence_grid.dart';
+import 'package:wordperch_playground/experiments/features/notebook/note.dart';
+import 'package:wordperch_playground/experiments/features/notebook/references.dart';
+import 'package:wordperch_playground/experiments/features/notebook/table_view.dart';
+import 'package:wordperch_playground/experiments/presets.dart';
+import 'package:wordperch_playground/ui/editor/paper.dart';
 
 import 'library_test.dart' show click;
 import 'review_test.dart' show start;

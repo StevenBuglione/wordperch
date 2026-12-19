@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/app/route_host.dart';
-import 'package:wordperch_playground/catalog/stops.dart';
-import 'package:wordperch_playground/catalog/tours.dart';
-import 'package:wordperch_playground/playground.dart';
-import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/experiments/app/route_host.dart';
+import 'package:wordperch_playground/experiments/catalog/stops.dart';
+import 'package:wordperch_playground/experiments/catalog/tours.dart';
+import 'package:wordperch_playground/experiments/playground.dart';
+import 'package:wordperch_playground/experiments/presets.dart';
 
 void main() {
   final names = <String>{

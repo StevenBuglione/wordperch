@@ -1,8 +1,8 @@
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/books.dart';
-import 'package:wordperch_playground/features/notebook/journal.dart';
-import 'package:wordperch_playground/features/notebook/paper.dart';
+import 'package:wordperch_playground/experiments/books.dart';
+import 'package:wordperch_playground/experiments/features/notebook/journal.dart';
+import 'package:wordperch_playground/ui/editor/paper.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

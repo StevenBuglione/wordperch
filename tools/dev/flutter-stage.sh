@@ -8,6 +8,7 @@ stage="$(mktemp -d "$PWD/build/host.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
 cp -R lib pubspec.yaml pubspec.lock assets "$stage/"
 rm -f "$stage"/assets/*.jpg
+rm -rf "$stage"/lib/{studio,studio.dart,experiments,main.dart}
 rsync -a --exclude=.gradle --exclude=.cxx --exclude=local.properties \
   --exclude=Generated.xcconfig --exclude=flutter_export_environment.sh --exclude=ephemeral \
   --exclude=Pods --exclude=xcuserdata --exclude=build --exclude=.symlinks --exclude='*.keystore' \

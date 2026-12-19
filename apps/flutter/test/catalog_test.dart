@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/app/destination.dart';
-import 'package:wordperch_playground/books.dart';
-import 'package:wordperch_playground/features/library/catalog_index.dart';
-import 'package:wordperch_playground/features/library/search_model.dart';
+import 'package:wordperch_playground/experiments/app/destination.dart';
+import 'package:wordperch_playground/experiments/books.dart';
+import 'package:wordperch_playground/experiments/features/library/catalog_index.dart';
+import 'package:wordperch_playground/experiments/features/library/search_model.dart';
 
 void main() {
   late Session s;

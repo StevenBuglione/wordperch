@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/app/destination.dart';
-import 'package:wordperch_playground/features/accounts/account_routes.dart';
-import 'package:wordperch_playground/features/ask/agent_tools.dart';
-import 'package:wordperch_playground/features/ask/conversations.dart';
-import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/experiments/app/destination.dart';
+import 'package:wordperch_playground/experiments/features/accounts/account_routes.dart';
+import 'package:wordperch_playground/experiments/features/ask/agent_tools.dart';
+import 'package:wordperch_playground/experiments/features/ask/conversations.dart';
+import 'package:wordperch_playground/experiments/presets.dart';
 
 import 'library_test.dart' show click, visit;
 import 'review_test.dart' show start, button;

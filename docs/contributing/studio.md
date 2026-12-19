@@ -48,8 +48,8 @@ Run `tools/dev/flutter-review build` once to assemble the interactive workspace,
 
 - Choose a screen, then change display. Resizing among touch and desktop presets preserves the mounted reader. Entering or leaving TV starts a separate display session. TV uses the display API allowlist, its own keyboard handling and its own player controls.
 - In **Live**, use the reader directly, or choose a journey and press Play. Steps activate application controls and check resulting widgets. Pause between steps, take over with a pointer or key, or reset. Play starts with the standard library. Step forward to inspect one interaction at a time.
-- Open **Gallery** to compare starting states. Studio paints one reader at a time and retains small images, so twelve Flutter engines never compete for memory. Select a thumbnail to interact. Browser performance and safe areas are simulations.
-- Select **Capture**, change appearance, type size or screen, then **Compare**. Choose side by side, wipe or difference. References stay in this tab per display. Discard or reload to clear. **Copy link** shares the starting screen, display, library, accessibility choices and selected journey. It never includes draft text, a screenshot, a session or a real account.
+- Open **Gallery** to compare the chosen entry screen or replay a guided step. Studio paints one reader at a time and retains small images, so twelve Flutter engines never compete for memory. Select a thumbnail to interact. Browser performance and safe areas are simulations.
+- Select **Capture**, change appearance, type size or screen, then **Compare**. Choose side by side, wipe or difference. References stay in this tab per display. Discard or reload to clear. **Copy link** shares the starting screen, display, library, accessibility choices, selected journey and completed step. Reopening the link replays the required interactions. Unscripted navigation and the exact playback clock are local. It never includes draft text, a screenshot, a session or a real account.
 - The kit catalog uses the same actions, typography, focus, motion and surfaces as the reader. Try the Paper and High contrast settings. The component catalog sits alongside reader journeys because a component alone cannot demonstrate tab state, reading position or Back.
 
 ### Why a small review host
@@ -67,3 +67,28 @@ In **Revisit a note**, select the saved bridge note. TV goes to its passage, whi
 Open **Page**, reveal controls, then choose Talk on an eligible personal display. Speak plays a fixed exchange with a silent input and output. The text field also accepts a follow-up. Dictation supplies a sample question. Listen advances the reading cursor on a silent clock. No speech is recorded or sent. TV keeps the paired-display restrictions.
 
 **Administration** requires the **Sample owner** library fixture. Starting on the admin route as a reader does not grant access. The fixture serves read-only examples, rejects administrative writes and never issues real credentials. Try the regular reader and restricted Ask state too. Real provider connection, authentication, device pairing and synchronization remain outside Studio.
+
+## Verification record
+
+The first Studio review uses the beta client on the Flutter 3.47.4 toolchain. [Build and check commands](../../apps/flutter/README.md) reproduce these checks. Captures stay outside the checkout. There is no approved visual baseline yet.
+
+| Scope | Evidence |
+| --- | --- |
+| Dependency graph | The analyzer fails on infos. Both shipping entry points and Studio must reach ReaderApplication. Neither may reach the old experiment tree. Reader builds exclude review sources and sample covers at staging time. |
+| Flutter | 1,797 tests passed in the integrated batch. This includes the existing experiment tests. The component checks change and restore rendered pixels and exercise labelled actions at 150% type with motion disabled across all presets. |
+| Studio browser matrix | Chromium rendered 23 catalog entries across 12 presets, including Components and the guarded destinations. Each of the five journeys ran on all 12 presets. The 23 steps per preset check routing, Back, playback and interactions. The suite guards the network boundary and saves optional local captures. |
+| Browser input | The review includes a phone touch check, desktop scrolling and TV arrow-key paging. AppFlowy draft paste, multiline cursor navigation, undo, redo and composed input passed on the 11 personal presets in Chromium and WebKit. TV keeps private edits off the shared display. |
+| Design iteration | Capture Dark, switch to Paper, compare, discard, and restore. The workspace checks also cover a 12-display Gallery, a journey link at step two, replay, manual takeover, presentation and accessibility controls. A local component edit and reversal each hot-reloaded in under 200 ms on the development machine. |
+| Connected client | An isolated Rust server and a disposable Kavita fixture exercised the release web client. Page controls and Focus passed on the 11 personal browser presets. The Android ARM64 release package built locally. The browser TV preset uses display credentials from the fixture and exercises a separate focus path. |
+
+The first capture pass exposed intermediate cover placeholders and a slow WebKit gallery. The capture path now waits for book art on standard browse screens. The temporary Gallery renderer stays inside the viewport, inert and visually hidden. The focused reruns cover the affected screens. The page checks exercise continuous scrolling and verify the offset, and inspect pixel variation so a short word on a black Focus canvas remains valid.
+
+### Send useful feedback
+
+Choose a screen and display, or play a journey and pause after the interaction. Use **Copy link**. In a review, include the link, what you did next, what you saw and what you expected. Use a private channel for a link on a private network. For public issues, share only the fragment after the hash and the synthetic steps. Describe the input method and whether this happened in the frame, in a connected sample, or on hardware. A link restores reproducible input, never a private draft.
+
+Start a design change in the owning reader widget, hot reload it, then compare the affected presets and interactions. Keep new domain rules in tests outside the visual comparison. Rebuild the connected sample when changing a platform integration or an API boundary.
+
+### Limits
+
+Studio exposes real reader surfaces, plus a kit catalog. It does not recreate every historical idea as a product feature. See the [archived prototype](../../apps/flutter/lib/experiments/README.md) for unshipped rich documents and other concepts. Sample accounts cannot manage a real installation. The tests do not establish native rendering speed, physical remote or microphone behavior, assistive hardware support, live inference or synchronization. WebKit uses a CPU fallback in the review build. Validate those cases separately before distribution.

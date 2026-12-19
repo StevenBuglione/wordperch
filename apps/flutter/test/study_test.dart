@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/app/destination.dart';
-import 'package:wordperch_playground/features/study/practice_session.dart';
-import 'package:wordperch_playground/features/study/quiz.dart';
-import 'package:wordperch_playground/features/study/recap.dart';
+import 'package:wordperch_playground/experiments/app/destination.dart';
+import 'package:wordperch_playground/experiments/features/study/practice_session.dart';
+import 'package:wordperch_playground/experiments/features/study/quiz.dart';
+import 'package:wordperch_playground/experiments/features/study/recap.dart';
 import 'package:wordperch_playground/presets.dart';
 
 import 'library_test.dart' show click, visit;

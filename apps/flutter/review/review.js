@@ -44,7 +44,9 @@ function setValues() {
   $('motion').checked = values.get('motion') === 'reduced';
 }
 function updateLink() {
-  history.replaceState(null,'','#' + configuration());
+  const link=configuration();
+  if(cursor)link.set('step',cursor);
+  history.replaceState(null,'','#' + link);
   for (const btn of $('scenes').children) {
     if (btn.type) btn.setAttribute('aria-current', String(btn.value === $('scene').value));
   }
@@ -78,12 +80,14 @@ function workspace(next) {
     return;
   }
   view=next;
+  $('message').hidden=true;
   for (const name of ['live','grid','compare']) $(name).setAttribute('aria-pressed',String(view===name));
   $('reference').hidden = $('mode').hidden = $('comparison').hidden = view!=='compare';
   if (view==='compare') $('reference').firstElementChild.src = refs.get(display);
   $('board').hidden = view==='grid';
   $('gallery').hidden = view!=='grid';
   $('pin').disabled = !ready || view==='grid';
+  $('full').disabled = view==='grid';
   layout();
 }
 function enable(on) {
@@ -105,7 +109,7 @@ function progress(label) {
 function pause(manual=false) {
   if (running || manual) {
     running=false;
-    if (manual) cursor=0;
+    if (manual) {cursor=0;updateLink();}
     progress(manual?'Exploring freely · play to restart':undefined);
   }
 }
@@ -134,7 +138,21 @@ async function drive(f,command) {
   if (result.startsWith('Failed:')) throw Error(result);
   return result;
 }
-async function load(resize=false) {
+function openLink(){
+  const values = new URLSearchParams(location.hash.slice(1));
+  setValues();
+  const step=Number(values.get('step'));
+  const valid=$('scene').value==='home' && $('state').value==='standard'
+    && Number.isInteger(step) && step>0 && step<=model.journeys[$('flow').value].length;
+  return load(false,valid?step:0);
+}
+async function replay(frame,ticket,count){
+  const name=$('flow').value;
+  for(let i=0;i<count && ticket===generation;i++){
+    await drive(frame,'step/'+name+'/'+i);
+  }
+}
+async function load(resize=false,restore=0) {
   const ticket=++generation;
   running=false;
   busy=false;
@@ -145,6 +163,7 @@ async function load(resize=false) {
   enable(false);
   $('gallery').replaceChildren();
   if(view==='grid'||!refs.has(display))workspace('live');
+  if(resize&&!keep)restore=cursor;
   if(!keep) cursor=0;
   progress();
   updateLink();
@@ -160,6 +179,14 @@ async function load(resize=false) {
   try{
     if(!await waitFor(player,ticket)||ticket!==generation)return;
     if(keep) await drive(player,'resize/'+display);
+    else if(restore){
+      $('status').textContent='Replaying the selected step…';
+      await replay(player,ticket,restore);
+      if(ticket!==generation)return;
+      cursor=restore;
+      progress();
+      updateLink();
+    }
     if(ticket!==generation)return;
     $('status').hidden=true;
     enable(true);
@@ -169,6 +196,7 @@ async function gallery(){
   if(view==='grid')return;
   pause();
   const ticket=++generation;
+  busy=false;
   workspace('grid');
   enable(false);
   $('status').hidden=true;
@@ -185,12 +213,14 @@ async function gallery(){
     image.alt='';
     card.append(image,caption);
     card.dataset.ready='false';
-    card.onclick=()=>{$('device').value=id; load();};
+    card.onclick=()=>{$('device').value=id; load(false,cursor);};
     $('gallery').append(card);
     cards.push({id,w,h,card,image});
   }
   const host=document.createElement('div');
-  host.style.cssText='position:fixed;left:-5000px;top:0;pointer-events:none';
+  host.inert=true;
+  host.setAttribute('aria-hidden','true');
+  host.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;opacity:.001;z-index:8';
   document.body.append(host);
   try{
     let f;
@@ -199,7 +229,9 @@ async function gallery(){
       if(!f||id==='tv'){
         f=iframe(id,$('scene').value,host);
         if(!await waitFor(f,ticket))return;
-        await wait($('state').value==='loading'?400:1450);
+        await wait($('state').value==='loading'?400:1900);
+        if($('state').value==='standard'&&['home','details','author','series','library'].includes($('scene').value))await drive(f,'settle');
+        await replay(f,ticket,cursor);
       }else{
         f.width=w; f.height=h;
         await drive(f,'resize/'+id);
@@ -220,7 +252,7 @@ async function advance(automatic) {
     $('scene').value='home';
     $('state').value='standard';
     await load();
-    if(!ready)return;
+    if(!ready||name!==$('flow').value)return;
   }
   const ticket=generation;
   busy=true;
@@ -232,6 +264,7 @@ async function advance(automatic) {
       await drive(player,'step/'+name+'/'+cursor);
       if(ticket!==generation)return;
       cursor++;
+      updateLink();
       progress();
       if(automatic&&cursor<steps.length)await wait(1400);
     }while(running&&cursor<steps.length&&ticket===generation);
@@ -239,6 +272,7 @@ async function advance(automatic) {
     if(ticket===generation){
       notice('Stopped at “'+steps[cursor]+'”. '+e.message);
       cursor=0;
+      updateLink();
     }
   }finally{
     if(ticket===generation){
@@ -279,7 +313,6 @@ async function init(){
   for(const [id,[label]] of Object.entries(model.displays))$('device').add(new Option(label,id));
   for(const [id,label] of Object.entries(model.states))$('state').add(new Option(label,id));
   for(const label of Object.keys(model.journeys))$('flow').add(new Option(label,label));
-  setValues();
   $('device').onchange=()=>load(true);
   for(const id of ['state','scene','theme','motion','scale']) $(id).onchange=()=>load();
   $('flow').onchange=()=>{pause();cursor=0;updateLink();progress();if(busy)load();};
@@ -297,8 +330,8 @@ async function init(){
   $('wipe').oninput=()=>$('board').style.setProperty('--cut',(100-$('wipe').value)+'%');
   $('full').onclick=()=>present(true);
   $('leave').onclick=()=>present(false);
-  $('compare').onclick=()=>workspace('compare');
-  $('live').onclick=()=>view==='grid'?load():workspace('live');
+  $('compare').onclick=()=>{if(view==='grid')load(false,cursor);workspace('compare');};
+  $('live').onclick=()=>view==='grid'?load(false,cursor):workspace('live');
   $('grid').onclick=gallery;
   $('pin').onclick=async()=>{
     const target=display;
@@ -316,11 +349,12 @@ async function init(){
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==player?.contentWindow||!e.data?.interacting)return;
     closeMenu();
+    if(e.data.escape)present(false);
     if(ready&&(cursor||running||busy)){generation++;busy=false;$('next').disabled=false;pause(true);}
   });
   window.addEventListener('keydown',e=>{if(e.key==='Escape'){present(false);closeMenu();}});
-  window.addEventListener('hashchange',()=>{setValues();load();});
+  window.addEventListener('hashchange',openLink);
   new ResizeObserver(layout).observe($('stage'));
-  await load();
+  await openLink();
 }
 init().catch(e=>{$('status').textContent='Studio could not open. '+e.message;});

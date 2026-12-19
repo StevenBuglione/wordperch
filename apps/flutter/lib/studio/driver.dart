@@ -47,6 +47,7 @@ class Driver {
       if (w is Text && w.data != null) {
         found.putIfAbsent('text:${w.data}', () => e);
       }
+      if (w is RawImage && w.image != null) found['@art'] = e;
       if (w is NoteList) found['@notebook'] = e;
       if (w is NoteDetail) found['@detail'] = e;
       if (w is PageBody) found['@page'] = e;
@@ -134,7 +135,7 @@ class Driver {
       case 'Reading mode' when display() == 'tv':
         await _wait('Focus');
       case '@start':
-        break;
+        await _wait('@art');
       default:
         await _tap(await _wait(action));
     }
@@ -154,6 +155,9 @@ class Driver {
         if (target.couch == preset(display()).couch) resize(target.name);
       case 'step':
         await step(parts[1], int.parse(parts[2]));
+      case 'settle':
+        await _wait('@art');
+        await Future<void>.delayed(const Duration(milliseconds: 420));
       case 'snapshot':
         await WidgetsBinding.instance.endOfFrame;
         final boundary =

@@ -1,85 +1,276 @@
-"""Exercise the synthetic Playground review host. Pass a local review URL, never a reading installation."""
+"""Verify the locally built Studio with a browser. Only loopback Studio origins are accepted."""
 import argparse
+import asyncio
+import hashlib
+from io import BytesIO
+import json
+import os
 from pathlib import Path
-from urllib.parse import urlsplit
+import shutil
+from urllib.parse import urlencode, urlsplit
 
-from playwright.sync_api import expect, sync_playwright
+from PIL import Image
+from playwright.async_api import async_playwright, expect
 
 
-def inspect(page, origin, output, devices, scenes=None):
+async def restrict_network(page, origin, errors):
+    async def restrict(route):
+        if route.request.url.startswith((origin, "data:", "blob:")):
+            return await route.continue_()
+        errors.append("Unexpected network request")
+        await route.abort()
+    await page.route("**/*", restrict)
+
+
+async def command(page, name):
+    result = await page.evaluate("name => wpStudio(name)", name)
+    assert not result.startswith("Failed:"), result
+    return json.loads(result)
+
+
+async def open_screen(page, origin, display, scene):
+    options = {"display": display, "scene": scene}
+    if scene == "admin":
+        options["state"] = "owner"
+    await page.goto(origin + "flutter/index.html?" + urlencode(options))
+    await page.wait_for_function("typeof wpStudio === 'function'")
+    marker = {"reader": "@page", "focus": "@focus", "listen": "@listen",
+              "home": "Continue reading", "details": "Chapters", "notes": "@notebook"}.get(scene)
+    if marker:
+        await page.wait_for_function(
+            "async value => JSON.parse(await wpStudio('probe')).controls.includes(value)",
+            arg=marker, timeout=12000, polling=125)
+    if scene in ("home", "library", "details", "author", "series"):
+        await command(page, "settle")
+        await page.wait_for_timeout(950)
+    elif scene in ("ask", "notes"):
+        await page.wait_for_timeout(2100)
+    else:
+        await page.wait_for_timeout(800 if marker else 1650)
+    result = await command(page, "probe")
+    assert result["display"] == display, result
+    return result
+
+
+async def capture(page, name, args):
+    pixels = await page.screenshot()
+    with Image.open(BytesIO(pixels)) as frame:
+        assert max(high - low for low, high in frame.getextrema()[:3]) > 30, f"Empty canvas at {name}"
+    if args.output:
+        (args.output / (name + ".png")).write_bytes(pixels)
+    if args.baseline and name.count("-") == 1:
+        reference = args.baseline / (name + ".png")
+        assert reference.read_bytes() == pixels, f"Visual difference at {name}"
+    return hashlib.sha256(pixels).hexdigest()
+
+
+async def turn_page(page, display, state):
+    if display == "tv":
+        assert "@remote" in state["controls"]
+    if display not in ("tv", "web", "phone"):
+        return
+    if display == "phone":
+        await page.touchscreen.tap(200, 335)
+        await page.wait_for_function(
+            "async () => JSON.parse(await wpStudio('probe')).controls.includes('Reading mode')", timeout=5000)
+        await page.touchscreen.tap(200, 335)
+        await page.wait_for_function(
+            "async () => !JSON.parse(await wpStudio('probe')).controls.includes('Reading mode')", timeout=5000)
+    for forward in (True, False):
+        if display == "tv":
+            await page.keyboard.press("ArrowRight" if forward else "ArrowLeft")
+        else:
+            size = page.viewport_size
+            await page.mouse.move(size["width"] / 2, size["height"] / 2)
+            for _ in range(5):
+                await page.mouse.wheel(0, 164 if forward else -580)
+                await page.wait_for_timeout(110)
+        for _ in range(16):
+            await page.wait_for_timeout(180)
+            position = (await command(page, "probe"))["offset"]
+            if (position > state["offset"]) == forward:
+                break
+        assert (position > state["offset"] if forward else position == state["offset"]), (
+            display, "page turn", forward, state["offset"], position)
+
+
+async def walkthrough(page, display, name, steps, args):
+    await open_screen(page, args.url, display, "home")
+    previous = None
+    for index in range(len(steps)):
+        state = await command(page, f"step/{name}/{index}")
+        if name == "Read a chapter" and index == 2:
+            assert state["offset"] == 0, state
+            await turn_page(page, display, state)
+        if name == "Focus reading" and index == 4:
+            assert state["speed"] > previous["speed"], state
+        if name == "Focus reading" and index == 5:
+            await page.wait_for_timeout(480)
+            assert (await command(page, "probe"))["offset"] > state["offset"], state
+        await capture(page, f"{display}-{name.replace(' ', '-')}-{index}", args)
+        previous = state
+
+
+async def display_check(browser, model, display, args, limit):
+    async with limit:
+        _, w, h = model["displays"][display]
+        page = await browser.new_page(viewport={"width": w, "height": h}, has_touch=display == "phone")
+        errors = []
+        await restrict_network(page, args.url, errors)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("response", lambda r: errors.append(f"{r.status} {urlsplit(r.url).path}")
+                if r.status >= 400 else None)
+        failures = []
+        checks = {}
+        try:
+            for scene in args.scenes if args.scenes is not None else model["scenes"]:
+                try:
+                    state = await open_screen(page, args.url, display, scene)
+                    if scene in ("reader", "focus", "listen"):
+                        marker = {"reader": "@page", "focus": "@focus", "listen": "@listen"}[scene]
+                        assert marker in state["controls"], state
+                    checks[scene] = await capture(page, f"{display}-{scene}", args)
+                except Exception as error:
+                    failures.append((scene, str(error)[:300]))
+            if len(checks) >= 10 and len(set(checks.values())) < 10:
+                failures.append(("scenes", "Too many identical screens"))
+            for name in args.journeys if args.journeys is not None else model["journeys"]:
+                try:
+                    await walkthrough(page, display, name, model["journeys"][name], args)
+                except Exception as error:
+                    failures.append((name, str(error)[:300]))
+                    if args.output:
+                        await page.screenshot(path=args.output / f"{display}-failure-{name}.png")
+        finally:
+            await page.close()
+        print(display, len(checks), "screens", failures or "passed", errors[:4], flush=True)
+        return not failures and not errors
+
+
+async def workspace(browser, args):
+    page = await browser.new_page(viewport={"width": 1520, "height": 960})
     errors = []
-    marks = set()
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    await restrict_network(page, args.url, errors)
+    page.set_default_timeout(30000)
 
-    def provider_asset(response):
-        path = urlsplit(response.url).path
-        if "/mark-" in path and path.endswith(".svg"):
-            if response.headers.get("content-type", "").split(";")[0] != "image/svg+xml":
-                errors.append(f"Wrong provider image type for {path}")
-            marks.add(path.split("/")[-1])
+    async def ready():
+        await expect(page.locator("#status")).to_be_hidden(timeout=30000)
+        await expect(page.locator("#play")).to_be_enabled(timeout=30000)
 
-    page.on("response", provider_asset)
-    page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("request", lambda r: errors.append("Unexpected network request")
-            if r.url.startswith(("https:", "http:")) and not r.url.startswith(origin) else None)
-    page.on("response", lambda r: errors.append(f"{r.status} {urlsplit(r.url).path}")
-            if r.status >= 400 else None)
-    page.goto(origin + "#display=phone&still=1")
-    expect(page.locator("#device option")).to_have_count(12)
-    expect(page.locator("#status")).to_be_hidden(timeout=18000)
-    # Queue a genuine scene report just before changing displays. It belongs
-    # to the old app and must not acknowledge or redirect the TV launch.
-    page.evaluate("""() => {
-        const display = document.querySelector('#device');
-        document.querySelector('iframe').contentWindow.wpReport('details');
-        display.value = 'tv';
-        display.dispatchEvent(new Event('change'));
-    }""")
-    expect(page.locator("#status")).to_be_hidden(timeout=18000)
-    expect(page.locator("#scene")).to_have_value("home")
-    expect(page.locator("#device")).to_have_value("tv")
-    expect(page.frame_locator("iframe").locator("flt-glass-pane")).to_be_attached()
-    assert not errors, errors
-    model = page.evaluate("model")
-    assert len(model["displays"]) == 12 and set(model["scenes"]) >= {
-        "home", "details", "reader", "playing", "ask", "answer", "notes", "blank",
-        "libraryPage", "author", "series", "find", "timer", "audio", "podcast", "mix",
-    }
-    count = 0
-    for display in devices or model["displays"]:
-        page.select_option("#device", display)
-        expect(page.locator("#status")).to_be_hidden(timeout=18000)
-        for scene in scenes or model["scenes"]:
-            page.select_option("#scene", scene)
-            page.wait_for_timeout(480)
-            assert page.locator("#scene").input_value() == scene, (display, scene, page.locator("#scene").input_value())
-            _, w, h = model["displays"][model["frames"][display][scene]]
-            assert page.locator("iframe").get_attribute("width") == str(int(w))
-            assert page.locator("iframe").get_attribute("height") == str(int(h))
-            box = page.locator("iframe").bounding_box()
-            assert box and abs(box["width"] / box["height"] - w / h) < 0.01
-            assert box["x"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"] + 1
-            assert page.frames[1].locator("flt-glass-pane").count()
-            if output:
-                page.locator("main").screenshot(path=output / f"{display}-{scene}.png")
-            assert not errors, (display, scene, errors)
-            count += 1
-        print(display, count, flush=True)
-    if not scenes or "accounts" in scenes:
-        assert marks == {f"mark-{mark}.svg" for mark in ("openai", "claude", "antigravity", "openrouter")}, marks
-    page.set_viewport_size({"width": 390, "height": 844})
-    page.select_option("#device", "phone")
-    expect(page.locator("#status")).to_be_hidden(timeout=18000)
-    page.select_option("#scene", "home")
-    page.wait_for_timeout(550)
-    box = page.locator("iframe").bounding_box()
-    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] * 0.32)
-    expect(page.locator("#scene")).to_have_value("details", timeout=9500)
-    page.click("#play")
-    expect(page.locator("#scene")).to_have_value("reader", timeout=9500)
-    page.click("#play")
-    assert page.locator("iframe").is_visible()
-    assert not errors, errors
-    print(f"{count} scenes and mobile controls passed")
+    async def snap(name):
+        await page.wait_for_timeout(1000)
+        if args.output:
+            await page.screenshot(path=args.output / f"studio-{name}.png")
+
+    try:
+        await page.goto(args.url + "#display=web&scene=home")
+        await expect(page.locator("#device option")).to_have_count(12)
+        await ready()
+        sizes = await page.evaluate("Object.values(model.displays)")
+        for label, width, height in sizes:
+            await page.set_viewport_size(dict(width=int(width), height=int(height)))
+            await page.evaluate("() => new Promise(r => requestAnimationFrame(()=>requestAnimationFrame(r)))")
+            for selector in ("#play", "#next", "#device", "#reset", "#live", "#grid", "#compare", "#pin"):
+                box = await page.locator(selector).bounding_box()
+                assert box and box["x"] >= 0 and box["x"] + box["width"] <= width + 1, (label, selector, box)
+                assert box["y"] >= 0 and box["y"] + box["height"] <= height + 1, (label, selector, box)
+        await page.set_viewport_size(dict(width=1520, height=960))
+        await command(page.frames[1], "settle")
+        await snap("home")
+        await page.click("#pin")
+        await expect(page.locator("#message")).to_contain_text("Captured")
+        await page.select_option("#theme", "paper")
+        await ready()
+        await page.click("#compare")
+        await expect(page.locator("#reference img")).to_be_visible()
+        await command(page.frames[1], "settle")
+        await snap("comparison")
+        for mode in ("wipe", "diff"):
+            await page.select_option("#mode", mode)
+            await expect(page.locator("#wipe")).to_have_count(1)
+            assert await page.is_visible("#wipe") == (mode == "wipe")
+        await page.click("#forget")
+        await expect(page.locator("#reference")).to_be_hidden()
+        await page.click("#defaults")
+        await ready()
+        assert await page.input_value("#theme") == "dark"
+        await page.click("#grid")
+        cards = page.locator("#gallery button[data-ready=true]")
+        await expect(cards).to_have_count(12, timeout=55000)
+        await page.wait_for_function("Array.from(document.querySelectorAll('#gallery img')).every(i=>i.naturalWidth)")
+        await snap("gallery")
+        await cards.first.click()
+        await ready()
+        await page.set_viewport_size(dict(width=390, height=844))
+        await page.click("#next")
+        await expect(page.locator("#track .seen")).to_have_count(1, timeout=20000)
+        await page.click("#next")
+        await expect(page.locator("#track .seen")).to_have_count(2)
+        assert "step=2" in page.url
+        await page.reload()
+        await ready()
+        await expect(page.locator("#track .seen")).to_have_count(2)
+        assert "Chapters" in (await command(page.frames[1], "probe"))["controls"]
+        await snap("resume")
+        await page.click("#play")
+        await expect(page.locator("#step")).to_contain_text("Complete", timeout=30000)
+        await page.click("#play")
+        await expect(page.locator("#track .seen")).to_have_count(1, timeout=15000)
+        await page.click("#play")
+        await expect(page.locator("#play")).to_have_attribute("aria-label", "Play journey")
+        await page.locator("#frame iframe").click(position={"x": 16, "y": 32})
+        await expect(page.locator("#step")).to_contain_text("Exploring freely")
+        assert "step=" not in page.url
+        await page.click("#reset")
+        await ready()
+        await page.click("#environment")
+        await page.check("#motion")
+        await ready()
+        await page.select_option("#scale", "1.5")
+        await ready()
+        assert "motion=reduced" in page.url and "scale=1.5" in page.url
+        await page.click("#environment")
+        await page.click("#full")
+        await expect(page.locator("#leave")).to_be_visible()
+        await page.keyboard.press("Escape")
+        await expect(page.locator("#leave")).to_be_hidden()
+        assert not errors, errors
+        print("Studio comparison, gallery, replay, takeover and restore passed")
+    finally:
+        await page.close()
+
+
+async def run(args):
+    location = urlsplit(args.url)
+    if (location.scheme != "http" or location.hostname not in ("127.0.0.1", "localhost", "::1")
+            or location.path not in ("", "/") or location.query or location.fragment or location.username):
+        raise ValueError("Use a loopback server at the Studio build root")
+    args.url = args.url.rstrip("/") + "/"
+    if args.output:
+        args.output.mkdir(parents=True, exist_ok=True)
+        if args.baseline and args.output.resolve() == args.baseline.resolve():
+            raise ValueError("Keep the reference and actual captures separate")
+    async with async_playwright() as pw:
+        options = {}
+        if args.engine == "chromium":
+            options = dict(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
+                           args=["--enable-unsafe-swiftshader", "--disable-background-networking"])
+        browser = await getattr(pw, args.engine).launch(**options)
+        try:
+            context = await browser.new_context(service_workers="block")
+            model = await (await context.request.get(args.url + "manifest.json", max_redirects=0)).json()
+            assert len(model["displays"]) == 12 and len(model["journeys"]) == 5
+            if args.workspace or not any((args.devices, args.scenes is not None, args.journeys is not None)):
+                await workspace(browser, args)
+                if args.workspace:
+                    return
+            devices = args.devices or model["displays"]
+            limit = asyncio.Semaphore(args.jobs)
+            results = await asyncio.gather(*(display_check(browser, model, d, args, limit) for d in devices))
+            assert all(results), "Studio matrix failed"
+        finally:
+            await browser.close()
 
 
 if __name__ == "__main__":
@@ -87,12 +278,10 @@ if __name__ == "__main__":
     parser.add_argument("url")
     parser.add_argument("--engine", choices=["chromium", "webkit"], default="chromium")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--jobs", type=int, choices=range(1, 7), default=3)
+    parser.add_argument("--workspace", action="store_true", help="Check only the Studio shell")
     parser.add_argument("--devices", nargs="+")
-    parser.add_argument("--scenes", nargs="+", help="Check only these scenes in order, plus the mobile walkthrough")
-    args = parser.parse_args()
-    with sync_playwright() as p:
-        browser = getattr(p, args.engine).launch(headless=True, args=["--enable-unsafe-swiftshader"]
-                                                if args.engine == "chromium" else [])
-        inspect(browser.new_page(viewport={"width": 1640, "height": 1000}),
-                args.url.rstrip("/") + "/", args.output, args.devices, args.scenes)
-        browser.close()
+    parser.add_argument("--scenes", nargs="*")
+    parser.add_argument("--journeys", nargs="*")
+    asyncio.run(run(parser.parse_args()))

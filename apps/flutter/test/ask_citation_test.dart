@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:wordperch_playground/app/navigation.dart';
-import 'package:wordperch_playground/app/route_host.dart';
-import 'package:wordperch_playground/books.dart';
-import 'package:wordperch_playground/features/ask/citation.dart';
+import 'package:wordperch_playground/experiments/app/navigation.dart';
+import 'package:wordperch_playground/experiments/app/route_host.dart';
+import 'package:wordperch_playground/experiments/books.dart';
+import 'package:wordperch_playground/experiments/features/ask/citation.dart';
 import 'package:wordperch_playground/presets.dart';
 
 import 'library_test.dart' show click;

@@ -1,5 +1,5 @@
-import '../catalog/sample_books.dart';
 import '../data/api.dart';
+import 'sample_books.dart';
 
 class SampleNotebook {
   SampleNotebook(this.empty);

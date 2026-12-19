@@ -4,7 +4,7 @@ Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the cu
 
 ## Connected screen review
 
-[Issue #256](https://github.com/StevenBuglione/wordperch/issues/256) tracks the interactive layouts in the connected reader. Use the reader build for this review. The Playground still uses synthetic books and scripted responses. The two entry points share the display presets, tab faces, cover geometry, library spacing and AppFlowy document surface. Keep sample session objects and scripted actions out of the reader.
+[Issue #256](https://github.com/StevenBuglione/wordperch/issues/256) tracks connected reader layouts. [WordPerch Studio](studio.md) runs ReaderApplication with disposable data. Use the connected build with an isolated Rust server for contract, persistence and recovery checks.
 
 | Surface | What to try with a disposable account |
 | --- | --- |
@@ -15,7 +15,7 @@ Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the cu
 | Notebook | Open a note, hide and restore the list on a wide screen, edit and save, then reopen the source. On TV follow a highlight back to its page. |
 | Account | Check the existing settings, administration and sign-out paths for each role. A restricted reader must have no Ask tab or X-Ray shortcut. |
 
-An empty Ask draft does not attach the library. Only supported context can go into a request. Model, speech and voice availability still depends on the connected account, permissions, client and server. Do not use the Playground's simulated voice editor, generated media or scripted study results as evidence of a connected capability.
+An empty Ask draft does not attach the library. Only supported context can go into a request. Model, speech and voice availability still depends on the connected account, permissions, client and server. Do not use the archived Playground's simulated voice editor, generated media or scripted study results as evidence of a connected capability.
 
 Run the Flutter checks and the disposable server checks below. The browser scenarios in `tests/integration/flutter_reader.py`, `flutter_chats.py`, `flutter_lookup.py` and `flutter_history.py` cover the main transitions. Use `flutter_pane.py`, `flutter_study.py`, `flutter_focus.py`, `flutter_listen.py` and `flutter_voice.py` for the in-book interactions. The voice tests use fixtures. They do not qualify a live provider.
 
@@ -221,7 +221,7 @@ Home reads the current book’s quiz progress without requesting an answer. A re
 
 The Notebook and passage editor bind the server’s existing Entry forms to Note, Reflection and Flashcard. Unknown fields, duplicate fields and partial forms fall back to the default fields. Switching from a note uses the first paragraph for the question or idea. The remaining text becomes the answer or reason. Switching back joins them with a blank line. Saved explanations and recaps retain their marker unless the reader turns it off. The tag options come from the notebook or the open book. Mentions use only the people in that reader’s book-scoped X-Ray response.
 
-The production editor stores plain text. Its AppFlowy keyboard commands preserve literal Markdown, paragraph breaks and inline tags. The Playground keeps rich formatting. When screen reader semantics are active the production editor uses native multiline fields. Run the Flutter tests in `annotation_input_test.dart` and `study_forms_test.dart` for composition, paste, format conversion, suggestions and save/reopen. The browser checks in `tests/integration/flutter_reader.py` and `tests/integration/flutter_notebook.py` exercise field selection, form switching and server writes.
+The production editor stores plain text. Its AppFlowy keyboard commands preserve literal Markdown, paragraph breaks and inline tags. Rich formatting experiments remain in the archived Playground. When screen reader semantics are active the production editor uses native multiline fields. Run the Flutter tests in `annotation_input_test.dart` and `study_forms_test.dart` for composition, paste, format conversion, suggestions and save/reopen. The browser checks in `tests/integration/flutter_reader.py` and `tests/integration/flutter_notebook.py` exercise field selection, form switching and server writes.
 
 Notebook keeps the AppFlowy draft mounted when switching to Practice or Explain. Practice uses the saved entry locally. Explain sends the saved note identifier to the server. The paired display uses the display routes. Study narration requests a device voice and never advances reading progress.
 
@@ -427,7 +427,7 @@ python3 tests/integration/flutter_queues.py
 python3 tests/integration/flutter_saved.py
 ```
 
-The reader uses the same origin and server path prefix as its web host. The build stages a separate web shell, excludes the sample jackets and never copies the Playground review controls. The server checks the reader marker and the local CanvasKit distribution before startup.
+The reader uses the same origin and server path prefix as its web host. The build stages a separate web shell, excludes the sample jackets and never copies Studio controls. The server checks the reader marker and the local CanvasKit distribution before startup.
 
 The browser test signs into the same synthetic account twice. It opens a generated book in page mode, switches to paused focus, plays, saves and resolves a stale checkpoint. One browser marks a page and the other opens and removes the bookmark. Both reload the saved place with independent Focus speeds. The browser accessibility test edits a flashcard answer, verifies the second browser receives the change with the original question, then signs out. It rejects external requests and AI mutations. The UI tests cover all twelve layout presets. A simulated viewport does not test a physical remote, keyboard, microphone or native auth callback.
 
@@ -535,7 +535,7 @@ Practice uses a temporary list. Again puts a prompt at the end. Only the separat
 - `lib/reader/application.dart` scopes presentation state to a session. The browser keeps the owner cookie separate. A reader’s permissions determine available tabs.
 - `lib/reader/workspace.dart` and `library_session.dart` hold the active destinations and scoped image cache. Discovery ignores unread recommendations when choosing a resume hero.
 - `reading_session.dart`, `page_layout.dart` and `lib/data/reading_journal.dart` separate layout, explicit playback, UTF-16 anchors, minimum reading time and serialized writes. A conflicting save asks which location to keep.
-- `annotation_editor.dart` shares `ManuscriptView` with the Playground. The server annotation API stores text. Screen readers use a native multiline field for this text. Keep the simulated rich documents confined to the Playground.
+- `annotation_editor.dart` shares `ManuscriptView` with Studio. The server annotation API stores text. Screen readers use a native multiline field for this text. Keep the simulated rich documents confined to the archived Playground.
 - `notebook_index.dart` keeps a reader-scoped index of cursor pages, including older results when searching. `note_browser.dart` presents filters. Wide screens keep the preview beside the list. The editor can hide its sidebar. Narrow screens show one selected note and return to the filtered list. The TV can send a passage to the signed-in reader’s drafts.
 - `domain/study_entry.dart` preserves existing reflection, recap, explanation and flashcard markers. The editor and history flows keep the note revision. Only the server schedules the next review. Retries of the same grade reuse the same operation. The offline queue holds grades through disconnection.
 - `data/notebook.dart` provides draft handoff, history restoration, review, suggestions and placement. The synthetic contract probe verifies a paired TV draft completed on the phone, revision conflicts, stale grades and device revocation. The two editor paths have layout and input tests including the landscape keyboard.
@@ -564,7 +564,7 @@ Run the phone check below to check ChatGPT slot switching, OpenRouter visibility
 
 ## Native checks
 
-The default mobile entry point delegates to `lib/native_main.dart`. The Web Playground stays in `lib/playground.dart`. The production builds stage an isolated copy without synthetic jackets. Read the beta version from the repository and set `WORDPERCH_BUILD_NUMBER` explicitly for a planned release. The local test default is 201. These commands build candidates only.
+The default mobile entry point delegates to `lib/native_main.dart`. Studio starts from `lib/studio.dart` on the web. The production builds stage an isolated copy without synthetic jackets. Read the beta version from the repository and set `WORDPERCH_BUILD_NUMBER` explicitly for a planned release. The local test default is 201. These commands build candidates only.
 
 ```sh
 tools/dev/flutter-native android

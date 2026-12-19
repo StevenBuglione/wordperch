@@ -18,7 +18,7 @@
 
 **How reliably the model produces structured questions.** In the current design the model writes only the recall, cause and motivation questions, as OpenUI lines. Choice, missing word, true or false, who said it and order questions are built from the passage text, so they need no model. Every AI question must pass the #64 checks, including Answerable. Unreliable output is dropped line by line, and a page that still fails falls back to the passages. *Alternative:* let the model write every type. Rejected for now, because a wrong distractor or a second valid answer is hard to detect.
 
-**How question types map to OpenUI and the existing data.** Each type is a `Challenge` with a `kind`, options, correct indices, a source and a short explanation. These are already validated as OpenUI study components (`QUIZ_TYPES` in [`study.rs`](../../../crates/intelligence/src/rules/study.rs)). This deliverable changes no wire format, so earlier clients keep working, and existing rounds resume unchanged. Plugin question types wait for the declarative catalog in #107.
+**How question types map to OpenUI and the existing data.** Each type is a `Challenge` with a `kind`, options, correct indices, a source and a short explanation. These are already validated as OpenUI study components (`QUIZ_TYPES` in [`study.rs`](../../../crates/intelligence-api/src/rules/study.rs)). This deliverable changes no wire format, so earlier clients keep working, and existing rounds resume unchanged. Plugin question types wait for the declarative catalog in #107.
 
 **Gamification without nagging.** This deliverable has none: the score, the recent rounds and **Worth another look** are enough. If added later, a streak or daily goal must be off by default, quiet during quiet hours, and never shown on TV without the reader's choice. Missed questions can already become flashcards on the existing review schedule.
 
@@ -36,7 +36,7 @@
 - TV focus lands on the first choice, then on **Continue** after an answer. Reduce Motion removes the fade.
 - Quiz pages still pass the study quality bar, and the replay scorecard stays at "enable".
 
-**Verification:** `tools/dev/rust-gate check` runs the server's study tests ([`study.rs`](../../../crates/intelligence/tests/study.rs)) and the study quality checks. `tools/dev/flutter-review check` runs the Flutter study tests, including [`study_interaction_test.dart`](../../../apps/flutter/test/study_interaction_test.dart) and [`study_test.dart`](../../../apps/flutter/test/study_test.dart). Use synthetic text only.
+**Verification:** `tools/dev/rust-gate check` runs the server's study tests ([`study.rs`](../../../crates/server/tests/intelligence_study.rs)) and the study quality checks. `tools/dev/flutter-review check` runs the Flutter study tests, including [`study_interaction_test.dart`](../../../apps/flutter/test/study_interaction_test.dart) and [`study_test.dart`](../../../apps/flutter/test/study_test.dart). Use synthetic text only.
 
 ## Later
 

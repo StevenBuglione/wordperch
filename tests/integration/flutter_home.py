@@ -48,8 +48,7 @@ def inspect_controls(page, folder, preset, width, height, phone):
     page.wait_for_timeout(350)
     page.screenshot(path=folder / f"{preset}-controls.png")
     button(page, "Page").click()
-    page.wait_for_timeout(350)
-    pointer(width / 2, height * .4)
+    expect(button(page, "Focus")).to_have_count(0)
     expect(button(page, "More")).to_have_count(0)
     expect(button(page, "Display")).to_be_in_viewport()
 

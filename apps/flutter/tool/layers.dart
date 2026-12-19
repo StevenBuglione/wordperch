@@ -6,29 +6,15 @@ const forbidden = <String, List<String>>{
     'package:flutter/',
     'lib/data/',
     'lib/reader/',
-    'lib/features/',
     'lib/ui/',
-    'lib/app/',
-    'lib/catalog/',
+    'lib/native/',
+    'lib/speech/',
   ],
-  'lib/data/': [
-    'lib/reader/',
-    'lib/features/',
-    'lib/ui/',
-    'lib/app/',
-    'lib/catalog/',
-  ],
-  'lib/ui/': [
-    'lib/reader/',
-    'lib/features/',
-    'lib/app/',
-    'lib/catalog/',
-    'lib/data/',
-    'lib/books.dart',
-  ],
-  'lib/reader/': ['lib/studio/', 'lib/playground.dart', 'lib/catalog/'],
+  'lib/data/': ['lib/reader/', 'lib/ui/', 'lib/native/'],
+  'lib/ui/': ['lib/reader/', 'lib/data/', 'lib/native/'],
   'lib/': ['review/', 'test/', 'tool/'],
 };
+const shipping = ['lib/reader_main.dart', 'lib/native_main.dart'];
 
 final directive = RegExp(
   r'''^(?:import|export|part)\s+([^;]+);''',
@@ -52,7 +38,18 @@ Iterable<String> dependencies(String path, String text) sync* {
   }
 }
 
+Set<String> closure(Map<String, Set<String>> graph, String entry) {
+  final visited = <String>{};
+  final pending = [entry];
+  while (pending.isNotEmpty) {
+    final source = pending.removeLast();
+    if (visited.add(source)) pending.addAll(graph[source] ?? const <String>{});
+  }
+  return visited;
+}
+
 void main() {
+  final graph = <String, Set<String>>{};
   final errors = <String>[];
   for (final file in Directory(
     'lib',
@@ -60,12 +57,28 @@ void main() {
     final path = file.path;
     if (!path.endsWith('.dart')) continue;
     final code = file.readAsStringSync();
-    for (final target in dependencies(path, code)) {
+    final links = graph[path] = dependencies(path, code).toSet();
+    for (final target in links) {
       if (target == 'lib/data/api/models.g.dart') continue;
       for (final layer in forbidden.entries) {
         if (path.startsWith(layer.key) && layer.value.any(target.startsWith)) {
           errors.add('$path -> $target');
         }
+      }
+    }
+  }
+  for (final entry in [...shipping, 'lib/studio.dart']) {
+    final links = closure(graph, entry);
+    if (!links.contains('lib/reader/application.dart')) {
+      errors.add('$entry must mount the reader');
+    }
+    for (final target in links) {
+      if (target.startsWith('lib/experiments/') ||
+          (shipping.contains(entry) &&
+              (target.startsWith('lib/studio/') ||
+                  target == 'lib/studio.dart' ||
+                  target == 'package:http/testing.dart'))) {
+        errors.add('$entry reaches $target');
       }
     }
   }
