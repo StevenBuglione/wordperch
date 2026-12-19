@@ -1,0 +1,111 @@
+use wordperch_core::db::Db;
+use wordperch_crypto::tink::Aead;
+use zeroize::Zeroizing;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Slot {
+    pub kind: &'static str,
+    pub provider: &'static str,
+    pub method: &'static str,
+    pub title: &'static str,
+    pub reader_linked: bool,
+}
+
+pub const KAVITA: Slot = Slot {
+    kind: "library",
+    provider: "kavita",
+    method: "api_key",
+    title: "Kavita account",
+    reader_linked: true,
+};
+
+pub const OPENROUTER: Slot = Slot {
+    kind: "intelligence",
+    provider: "openrouter",
+    method: "api_key",
+    title: "OpenRouter API key",
+    reader_linked: true,
+};
+
+pub const OPENAI: Slot = Slot {
+    kind: "intelligence",
+    provider: "openai",
+    method: "api_key",
+    title: "OpenAI API key",
+    reader_linked: true,
+};
+
+pub const CODEX: Slot = Slot {
+    kind: "intelligence",
+    provider: "codex",
+    method: "oauth",
+    title: "Codex sign-in",
+    reader_linked: false,
+};
+
+pub const SLOTS: [Slot; 4] = [KAVITA, OPENROUTER, OPENAI, CODEX];
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    pub handle: String,
+    pub kind: String,
+    pub provider: String,
+    pub method: String,
+    pub title: String,
+    pub label: Option<String>,
+    pub state: String,
+    pub expires_at: Option<i64>,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub last_used_at: Option<i64>,
+}
+
+pub trait Vault<D: Db> {
+    fn fixed(kind: &str, provider: &str) -> Option<Slot>;
+    fn checked<'a>(
+        slot: Slot,
+        secret: &'a str,
+        label: Option<&'a str>,
+    ) -> Result<(&'a str, Option<&'a str>), D::Failure>;
+    fn link(
+        tx: &D::Tx<'_>,
+        aead: &Aead,
+        principal: &str,
+        slot: Slot,
+        secret: &str,
+        now: i64,
+    ) -> Result<String, D::Failure>;
+    #[expect(clippy::too_many_arguments, reason = "the vault entry's columns")]
+    fn link_labelled(
+        tx: &D::Tx<'_>,
+        aead: &Aead,
+        principal: &str,
+        slot: Slot,
+        secret: &str,
+        label: Option<&str>,
+        now: i64,
+    ) -> Result<String, D::Failure>;
+    #[expect(clippy::too_many_arguments, reason = "the vault entry's columns")]
+    fn replace_if(
+        tx: &D::Tx<'_>,
+        aead: &Aead,
+        principal: &str,
+        slot: Slot,
+        expected: &str,
+        secret: &str,
+        now: i64,
+    ) -> Result<bool, D::Failure>;
+    fn statuses(db: &D::Conn, principal: &str, now: i64) -> Result<Vec<Status>, D::Failure>;
+    fn slot_of(db: &D::Conn, principal: &str, handle: &str) -> Result<Option<(String, String)>, D::Failure>;
+    fn remove(tx: &D::Tx<'_>, principal: &str, handle: &str, now: i64) -> Result<(), D::Failure>;
+    fn needs_relink(tx: &D::Tx<'_>, principal: &str, slot: Slot, now: i64) -> Result<(), D::Failure>;
+    fn opened(
+        db: &D::Conn,
+        aead: &Aead,
+        principal: &str,
+        slot: Slot,
+        now: i64,
+    ) -> Result<Option<(Zeroizing<String>, bool)>, D::Failure>;
+    fn mark_used(tx: &D::Tx<'_>, principal: &str, slot: Slot, now: i64) -> Result<(), D::Failure>;
+}

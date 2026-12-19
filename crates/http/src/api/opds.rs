@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 
 use crate::Services;
 use crate::opds::{ACQUISITION, EPUB, Feed, NAVIGATION, Navigation, SEARCH_TYPE, segment};
@@ -8,7 +9,6 @@ use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use rusqlite::{Connection, OptionalExtension as _, params};
-use wordperch_accounts::reader;
 use wordperch_core::utf16;
 use wordperch_store::{Error, now};
 
@@ -119,13 +119,18 @@ async fn authenticate<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<A
         return Err(refused());
     };
     let access = api
-        .db(move |store| store.write(|tx| access(tx, &login, &secret, now())))
+        .db(move |store| store.write(|tx| access::<S>(tx, &login, &secret, now())))
         .await?;
     access.ok_or_else(refused)
 }
 
-fn access(db: &Connection, login: &str, secret: &str, now: i64) -> wordperch_store::Result<Option<Access>> {
-    let row = match reader::active_connection(db)? {
+fn access<S: Services>(
+    db: &Connection,
+    login: &str,
+    secret: &str,
+    now: i64,
+) -> wordperch_store::Result<Option<Access>> {
+    let row = match S::AccountsReader::active_connection(db)? {
         Some(connection) => db
             .query_row(
                 "SELECT p.id, p.principal_id, p.verifier, p.last_used_at FROM reading_app_password p

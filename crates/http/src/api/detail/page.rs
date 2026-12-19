@@ -300,7 +300,7 @@ pub(in crate::api) async fn book_detail<S: Services>(
     let mut detail = api
         .db(move |store| {
             store.write(|tx| {
-                if !prepare::still(tx, &reader)? {
+                if !prepare::still::<S>(tx, &reader)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 page::<S>(tx, &reader, &id, &opened, cover)

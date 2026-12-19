@@ -1,10 +1,12 @@
 use std::sync::Arc;
+use wordperch_accounts_api::keys::Keys as _;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
-use wordperch_accounts::keys::{self, Access};
+use wordperch_accounts_api::keys::Access;
 
 use super::Api;
 use super::support::{error, failure};
@@ -18,19 +20,19 @@ pub(super) struct KeyUse {
     path: String,
 }
 
-fn bearer(headers: &HeaderMap) -> Option<&str> {
-    keys::bearer(headers.get(header::AUTHORIZATION)?.to_str().ok()?)
+fn bearer<S: Services>(headers: &HeaderMap) -> Option<&str> {
+    S::AccountsKeys::bearer(headers.get(header::AUTHORIZATION)?.to_str().ok()?)
 }
 
-pub(super) fn keyed(headers: &HeaderMap) -> bool {
-    bearer(headers).is_some()
+pub(super) fn keyed<S: Services>(headers: &HeaderMap) -> bool {
+    bearer::<S>(headers).is_some()
 }
 
 pub(super) async fn check<S: Services>(
     api: &Arc<Api<S>>,
     mut request: Request,
 ) -> Result<(Request, Option<KeyUse>), Response> {
-    let Some(token) = bearer(request.headers()).map(str::to_owned) else {
+    let Some(token) = bearer::<S>(request.headers()).map(str::to_owned) else {
         return Ok((request, None));
     };
     let method = request.method().as_str().to_owned();
@@ -39,13 +41,13 @@ pub(super) async fn check<S: Services>(
         Some(rest) if !api.base.is_empty() && rest.starts_with('/') => rest,
         _ => path.as_str(),
     };
-    let scope = keys::scope_for(&method, below);
+    let scope = S::AccountsKeys::scope_for(&method, below);
     let t = token.clone();
     let checked = api
         .db(move |store| {
             store.write(|tx| {
-                let connection = wordperch_accounts::reader::active_connection(tx)?;
-                keys::authenticate(tx, &t, connection.as_deref(), wordperch_store::now(), true)
+                let connection = S::AccountsReader::active_connection(tx)?;
+                S::AccountsKeys::authenticate(tx, &t, connection.as_deref(), wordperch_store::now(), true)
             })
         })
         .await;
@@ -90,7 +92,9 @@ impl KeyUse {
         let (access, method, path) = (self.access.clone(), self.method.clone(), self.path.clone());
         let written = api
             .db(move |store| {
-                store.write(|tx| keys::log_use(tx, &access, &method, &path, status.as_u16(), wordperch_store::now()))
+                store.write(|tx| {
+                    S::AccountsKeys::log_use(tx, &access, &method, &path, status.as_u16(), wordperch_store::now())
+                })
             })
             .await;
         if let Err(error) = written {

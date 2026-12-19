@@ -1,14 +1,15 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::Upstream as _;
 
 use axum::extract::Request;
 use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
 use serde_json::Value;
-use wordperch_accounts::reader::{self, Grant};
-use wordperch_accounts::upstream;
+use wordperch_accounts_api::reader::Grant;
 use wordperch_crypto::webpush::VapidKey;
 use wordperch_library::loans;
 use wordperch_notify::guard::{self, Policy};
@@ -65,7 +66,7 @@ async fn vapid_key<S: Services>(api: &Arc<Api<S>>) -> Result<VapidKey, Stop> {
 
 async fn config<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
-    api.db(move |store| reader::signed_in(store, token.as_deref(), false, now()))
+    api.db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), false, now()))
         .await?;
     let key = vapid_key(api).await?;
     Ok(ok(&Config {
@@ -268,7 +269,7 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !upstream::still_current(tx, &linked, &connection)? {
+                if !S::AccountsUpstream::still_current(tx, &linked, &connection)? {
                     return Ok(None);
                 }
                 let Grant { id, .. } = grant;

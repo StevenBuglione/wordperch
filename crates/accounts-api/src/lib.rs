@@ -1,0 +1,24 @@
+use workspace_hack as _;
+
+pub mod display;
+pub mod household;
+pub mod identity;
+pub mod invitations;
+pub mod kavita;
+pub mod keys;
+pub mod oidc;
+pub mod oidc_sign_in;
+pub mod owner;
+pub mod owner_readers;
+pub mod permissions;
+pub mod provider_sessions;
+pub mod reader;
+pub mod reading_apps;
+pub mod upstream;
+pub mod vault;
+
+use wordperch_core::db::Db;
+
+pub trait Common<D: Db> {
+    fn token_shaped(token: &str) -> bool;
+}

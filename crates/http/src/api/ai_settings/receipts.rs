@@ -1,10 +1,12 @@
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::vault::Vault as _;
 
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
-use wordperch_accounts::{reader as accounts, vault};
+use wordperch_accounts_api::vault;
 use wordperch_intelligence::gate::{self, Usage as Reported};
 use wordperch_intelligence::usage::{self, Privacy, Resolution};
 use wordperch_intelligence::{consents, generation, settings};
@@ -163,9 +165,9 @@ async fn ask_openrouter<S: Services>(
     let opened = api
         .db(move |store| {
             let now = now();
-            let opened = store.read(|db| vault::opened(db, &aead, &principal, vault::OPENROUTER, now))?;
+            let opened = store.read(|db| S::AccountsVault::opened(db, &aead, &principal, vault::OPENROUTER, now))?;
             if let Some((_, true)) = &opened {
-                store.write(|tx| vault::mark_used(tx, &principal, vault::OPENROUTER, now))?;
+                store.write(|tx| S::AccountsVault::mark_used(tx, &principal, vault::OPENROUTER, now))?;
             }
             Ok(opened.map(|(key, _)| key))
         })
@@ -186,7 +188,9 @@ async fn ask_openrouter<S: Services>(
         401 => {
             let principal = reader.to_owned();
             let _ = api
-                .db(move |store| store.write(|tx| vault::needs_relink(tx, &principal, vault::OPENROUTER, now())))
+                .db(move |store| {
+                    store.write(|tx| S::AccountsVault::needs_relink(tx, &principal, vault::OPENROUTER, now()))
+                })
                 .await;
             Ok(None)
         }
@@ -239,7 +243,7 @@ async fn consent_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result
     }
     let token = token(api, parts, false).await?;
     let grant = api
-        .db(move |store| accounts::signed_in(store, token.as_deref(), false, now()))
+        .db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), false, now()))
         .await?;
     Ok(grant.id)
 }

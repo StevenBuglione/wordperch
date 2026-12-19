@@ -1,11 +1,11 @@
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 use wordperch_study_api::search::Search as _;
 
 use axum::extract::Request;
 use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
-use wordperch_accounts::reader as accounts;
 use wordperch_core::utf16;
 use wordperch_intelligence::assistant::{self as intelligence, TurnRequest};
 use wordperch_intelligence::rules::{debrief, scope::Scope, xray};
@@ -86,7 +86,7 @@ async fn read_current<S: Services, T: Send + 'static>(
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                if !accounts::still_current(db, &g, &c, now())? {
+                if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 block(db, &g.id)
@@ -195,7 +195,7 @@ async fn turn_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<R
         api.db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !accounts::still_current(tx, &g, &c, now)? {
+                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 intelligence::run_turn(tx, &g.id, &request, now)

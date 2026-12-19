@@ -1,13 +1,17 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use wordperch_accounts_api::identity::Identity as _;
+use wordperch_accounts_api::oidc_sign_in::OidcSignIn as _;
+use wordperch_accounts_api::owner::Owner as _;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use serde_json::json;
-use wordperch_accounts::identity::{self, OidcSettings};
-use wordperch_accounts::oidc::Client;
-use wordperch_accounts::{oidc_sign_in, owner, reader};
+use wordperch_accounts_api::identity;
+use wordperch_accounts_api::identity::OidcSettings;
+use wordperch_accounts_api::oidc::OidcClient as _;
 use wordperch_crypto::{Aead, aad};
 use wordperch_store::Error;
 
@@ -18,11 +22,21 @@ use crate::Services;
 pub(super) const OWNER_COOKIE: &str = "wordperch-owner";
 pub(super) const READER_COOKIE: &str = "wordperch-reader";
 
-#[derive(Debug, Default)]
-pub(crate) struct Identity {
+#[derive(Debug)]
+pub(crate) struct Identity<C> {
     pub(super) key: OnceLock<Arc<Aead>>,
-    client: Mutex<Option<(OidcSettings, u64, Arc<Client>)>>,
+    client: Mutex<Option<(OidcSettings, u64, Arc<C>)>>,
     generation: AtomicU64,
+}
+
+impl<C> Default for Identity<C> {
+    fn default() -> Self {
+        Self {
+            key: OnceLock::new(),
+            client: Mutex::new(None),
+            generation: AtomicU64::new(0),
+        }
+    }
 }
 
 impl<S: Services> Api<S> {
@@ -46,15 +60,15 @@ impl<S: Services> Api<S> {
     pub(super) async fn provider(
         self: &Arc<Self>,
         key: Option<Arc<Aead>>,
-    ) -> wordperch_store::Result<Option<Arc<Client>>> {
+    ) -> wordperch_store::Result<Option<Arc<S::AccountsOidc>>> {
         let api = self.clone();
         let settings = self
-            .db(move |store| store.read(|db| identity::provider(db, &api.config.identity, key.as_deref())))
+            .db(move |store| store.read(|db| S::AccountsIdentity::provider(db, &api.config.identity, key.as_deref())))
             .await?;
         Ok(settings.map(|s| self.client_for(s)))
     }
 
-    fn client_for(&self, settings: OidcSettings) -> Arc<Client> {
+    fn client_for(&self, settings: OidcSettings) -> Arc<S::AccountsOidc> {
         let generation = self.identity.generation.load(Ordering::Acquire);
         let mut slot = self
             .identity
@@ -67,7 +81,7 @@ impl<S: Services> Api<S> {
         {
             return client.clone();
         }
-        let client = Arc::new(Client::new(settings.clone()));
+        let client = Arc::new(S::AccountsOidc::new(settings.clone()));
         *slot = Some((settings, generation, client.clone()));
         client
     }
@@ -83,8 +97,8 @@ impl<S: Services> Api<S> {
         self.db(move |store| {
             let now = wordperch_store::now();
             let grant = store.read(|db| -> wordperch_store::Result<_> {
-                let connection = reader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-                reader::grant(db, token.as_deref(), &connection, now)
+                let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+                S::AccountsReader::grant(db, token.as_deref(), &connection, now)
             });
             let grant = match grant {
                 Ok(grant) => grant,
@@ -92,7 +106,7 @@ impl<S: Services> Api<S> {
                 Err(e) => return Err(e),
             };
             if grant.renew {
-                store.write(|tx| reader::renew(tx, &grant.digest, now))?;
+                store.write(|tx| S::AccountsReader::renew(tx, &grant.digest, now))?;
             }
             Ok(Some(grant.id))
         })
@@ -100,9 +114,11 @@ impl<S: Services> Api<S> {
     }
 
     async fn owner_signed_in(self: &Arc<Self>, token: Option<String>) -> wordperch_store::Result<bool> {
-        self.db(move |store| store.read(|db| owner::for_session(db, token.as_deref(), wordperch_store::now())))
-            .await
-            .map(|owner| owner.is_some())
+        self.db(move |store| {
+            store.read(|db| S::AccountsOwner::for_session(db, token.as_deref(), wordperch_store::now()))
+        })
+        .await
+        .map(|owner| owner.is_some())
     }
 }
 
@@ -131,7 +147,7 @@ async fn source_owner<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Re
 async fn setup<S: Services>(api: &Arc<Api<S>>, key: Option<Arc<Aead>>) -> Response {
     let reader = api.clone();
     let page = api
-        .db(move |store| store.read(|db| identity::setup(db, &reader.config.identity, key.as_deref())))
+        .db(move |store| store.read(|db| S::AccountsIdentity::setup(db, &reader.config.identity, key.as_deref())))
         .await;
     page.map_or_else(|e| failure(&e), |page| private_json(StatusCode::OK, &page))
 }
@@ -155,8 +171,8 @@ pub(super) async fn methods<S: Services>(api: &Arc<Api<S>>) -> Response {
         .db(move |store| {
             store.read(|db| {
                 let env = &reader.config.identity;
-                let kavita = identity::password_sign_in(db, env, key.as_deref())?;
-                let provider = identity::provider(db, env, key.as_deref())?;
+                let kavita = S::AccountsIdentity::password_sign_in(db, env, key.as_deref())?;
+                let provider = S::AccountsIdentity::provider(db, env, key.as_deref())?;
                 Ok(json!({ "kavita": kavita, "oidc": provider.map(|p| json!({ "name": p.name })) }))
             })
         })
@@ -178,13 +194,13 @@ pub(super) async fn mine<S: Services>(api: &Arc<Api<S>>, request: Request) -> Re
         .db(move |store| {
             store.read(|db| {
                 let env = &reader.config.identity;
-                let provider = identity::provider(db, env, key.as_deref())?;
+                let provider = S::AccountsIdentity::provider(db, env, key.as_deref())?;
                 let linked = match &provider {
-                    Some(p) => oidc_sign_in::link_of(db, &principal, &p.issuer)?,
+                    Some(p) => S::AccountsOidcSignIn::link_of(db, &principal, &p.issuer)?,
                     None => None,
                 };
                 Ok(json!({
-                    "kavita": identity::password_sign_in(db, env, key.as_deref())?,
+                    "kavita": S::AccountsIdentity::password_sign_in(db, env, key.as_deref())?,
                     "oidc": provider.map(|p| json!({ "name": p.name })),
                     "linked": linked.map(|(at, signed)| json!({ "linkedAt": at, "signedInAt": signed })),
                 }))
@@ -203,7 +219,7 @@ pub(super) async fn unlink<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
         Ok(principal) => principal,
     };
     let done = api
-        .db(move |store| store.write(|tx| oidc_sign_in::unlink(tx, &principal)))
+        .db(move |store| store.write(|tx| S::AccountsOidcSignIn::unlink(tx, &principal)))
         .await;
     match done {
         Ok(()) => {
@@ -240,7 +256,9 @@ pub(super) async fn save<S: Services>(api: &Arc<Api<S>>, request: Request) -> Re
     let reader = api.clone();
     let opened = key.clone();
     let checked = api
-        .db(move |store| store.read(|db| identity::check(db, &reader.config.identity, opened.as_deref(), change)))
+        .db(move |store| {
+            store.read(|db| S::AccountsIdentity::check(db, &reader.config.identity, opened.as_deref(), change))
+        })
         .await;
     let checked = match checked {
         Ok(Ok(checked)) => checked,
@@ -254,7 +272,7 @@ pub(super) async fn save<S: Services>(api: &Arc<Api<S>>, request: Request) -> Re
         }
         Err(e) => return failure(&e),
     };
-    if let Err(refused) = Client::new(checked.settings.clone()).check().await {
+    if let Err(refused) = S::AccountsOidc::new(checked.settings.clone()).check().await {
         return error(StatusCode::UNPROCESSABLE_ENTITY, refused.0);
     }
     let sealed = match (&checked.secret, &checked.settings.client_secret) {
@@ -270,7 +288,9 @@ pub(super) async fn save<S: Services>(api: &Arc<Api<S>>, request: Request) -> Re
         _ => None,
     };
     let saved = api
-        .db(move |store| store.write(|tx| identity::save(tx, &checked, sealed.as_deref(), wordperch_store::now())))
+        .db(move |store| {
+            store.write(|tx| S::AccountsIdentity::save(tx, &checked, sealed.as_deref(), wordperch_store::now()))
+        })
         .await;
     if let Err(e) = saved {
         return failure(&e);
@@ -286,7 +306,7 @@ pub(super) async fn remove<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
     let key = api.installation_key().await;
     let reader = api.clone();
     let removed = api
-        .db(move |store| store.write(|tx| identity::remove(tx, &reader.config.identity)))
+        .db(move |store| store.write(|tx| S::AccountsIdentity::remove(tx, &reader.config.identity)))
         .await;
     match removed {
         Ok(Ok(())) => {}
@@ -310,7 +330,9 @@ pub(super) async fn password<S: Services>(api: &Arc<Api<S>>, request: Request) -
     let opened = key.clone();
     let set = api
         .db(move |store| {
-            store.write(|tx| identity::set_password_sign_in(tx, &reader.config.identity, opened.as_deref(), change.on))
+            store.write(|tx| {
+                S::AccountsIdentity::set_password_sign_in(tx, &reader.config.identity, opened.as_deref(), change.on)
+            })
         })
         .await;
     match set {
@@ -332,11 +354,11 @@ pub(super) async fn groups<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
         Err(refused) => return refused,
     };
     let groups: Vec<identity::GroupPermission> = groups.into_iter().map(Into::into).collect();
-    if !identity::groups_valid(&groups) {
+    if !S::AccountsIdentity::groups_valid(&groups) {
         return error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_permissions");
     }
     let replaced = api
-        .db(move |store| store.write(|tx| identity::replace_groups(tx, &groups, wordperch_store::now())))
+        .db(move |store| store.write(|tx| S::AccountsIdentity::replace_groups(tx, &groups, wordperch_store::now())))
         .await;
     if let Err(e) = replaced {
         return failure(&e);

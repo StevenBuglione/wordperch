@@ -1,5 +1,11 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
+use wordperch_accounts_api::identity::Identity as _;
+use wordperch_accounts_api::oidc_sign_in::OidcSignIn as _;
+use wordperch_accounts_api::owner_readers::OwnerReaders as _;
+use wordperch_accounts_api::permissions::Permissions as _;
+use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::Upstream as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -7,9 +13,9 @@ use axum::http::{Method, StatusCode, header};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use wordperch_accounts::permissions::{self, ReaderPermissions, Stored};
-use wordperch_accounts::upstream::{self, Linked};
-use wordperch_accounts::{identity, oidc_sign_in, owner_readers, reader};
+use wordperch_accounts_api::permissions;
+use wordperch_accounts_api::permissions::{ReaderPermissions, Stored};
+use wordperch_accounts_api::upstream::Linked;
 use wordperch_contract::types::PluginStatus;
 use wordperch_core::json::Literal as LibraryId;
 use wordperch_core::utf16;
@@ -86,7 +92,7 @@ async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respo
     owner(api, parts).await?;
     let served = api.serves_library().await;
     let counts = api
-        .db(|store| store.read(|db| owner_readers::counts(db, now())))
+        .db(|store| store.read(|db| S::AccountsOwnerReaders::counts(db, now())))
         .await?;
     let books = counts.books;
     let (plugins, plugins_waiting) = match api.plugin_host().await {
@@ -103,7 +109,7 @@ async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respo
         }
     };
     let connection = if served {
-        api.db(|store| store.read(reader::active_connection)).await?
+        api.db(|store| store.read(S::AccountsReader::active_connection)).await?
     } else {
         None
     };
@@ -130,7 +136,9 @@ async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respo
 
 async fn readers<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
-    let readers = api.db(|store| store.read(|db| owner_readers::list(db, now()))).await?;
+    let readers = api
+        .db(|store| store.read(|db| S::AccountsOwnerReaders::list(db, now())))
+        .await?;
     Ok(ok(&readers))
 }
 
@@ -153,8 +161,8 @@ async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: &str) -
     reader_id(id)
 }
 
-fn known(db: &rusqlite::Connection, id: &str) -> wordperch_store::Result<()> {
-    owner_readers::name(db, id)?
+fn known<S: Services>(db: &rusqlite::Connection, id: &str) -> wordperch_store::Result<()> {
+    S::AccountsOwnerReaders::name(db, id)?
         .map(drop)
         .ok_or(Error::Failure("provider_reader_not_found"))
 }
@@ -235,8 +243,8 @@ async fn change_permissions<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id:
     let reader = id.clone();
     api.db(move |store| {
         store.write(|tx| {
-            known(tx, &reader)?;
-            permissions::write(tx, &reader, &chosen, now(), "owner")
+            known::<S>(tx, &reader)?;
+            S::AccountsPermissions::write(tx, &reader, &chosen, now(), "owner")
         })
     })
     .await?;
@@ -248,16 +256,16 @@ async fn group_permissions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: St
     let reader = id.clone();
     api.db(move |store| {
         store.write(|tx| {
-            known(tx, &reader)?;
-            let current = permissions::read_stored(tx, &reader)?;
+            known::<S>(tx, &reader)?;
+            let current = S::AccountsPermissions::read_stored(tx, &reader)?;
             let now = now();
             let kept = Stored {
                 daily_requests: current.daily_requests,
                 monthly_requests: current.monthly_requests,
                 ..Stored::default()
             };
-            permissions::write(tx, &reader, &kept, now, "groups")?;
-            identity::apply_groups(tx, &reader, &owner_readers::last_groups(tx, &reader)?, now)
+            S::AccountsPermissions::write(tx, &reader, &kept, now, "groups")?;
+            S::AccountsIdentity::apply_groups(tx, &reader, &S::AccountsOwnerReaders::last_groups(tx, &reader)?, now)
         })
     })
     .await?;
@@ -277,7 +285,7 @@ async fn sign_in_email<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: Stri
     let email = match input.email.filter(|e| !utf16::is_blank(e)) {
         None => None,
         Some(raw) => Some(
-            identity::normal_email(&raw)
+            S::AccountsIdentity::normal_email(&raw)
                 .ok_or_else(|| Stop::Reply(error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_email")))?,
         ),
     };
@@ -285,8 +293,8 @@ async fn sign_in_email<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: Stri
     let kept = api
         .db(move |store| {
             store.write(|tx| {
-                known(tx, &reader)?;
-                owner_readers::set_sign_in_email(tx, &reader, email.as_deref(), now())
+                known::<S>(tx, &reader)?;
+                S::AccountsOwnerReaders::set_sign_in_email(tx, &reader, email.as_deref(), now())
             })
         })
         .await?;
@@ -301,8 +309,8 @@ async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Re
     let reader = id.clone();
     api.db(move |store| {
         store.write(|tx| {
-            known(tx, &reader)?;
-            oidc_sign_in::unlink(tx, &reader)
+            known::<S>(tx, &reader)?;
+            S::AccountsOidcSignIn::unlink(tx, &reader)
         })
     })
     .await?;
@@ -346,15 +354,16 @@ async fn page<S: Services>(api: &Arc<Api<S>>, id: String) -> Result<Response, St
         .db(move |store| {
             store.read(|db| {
                 let usage = wordperch_intelligence::usage::summary(db, &reader, now())?;
-                let name = owner_readers::name(db, &reader)?.ok_or(Error::Failure("provider_reader_not_found"))?;
-                let linked = owner_readers::oidc_linked(db, &reader)?;
-                let email = owner_readers::sign_in_email(db, &reader)?;
-                let set_by = permissions::set_by(db, &reader)?;
-                let mut groups = owner_readers::last_groups(db, &reader)?;
+                let name =
+                    S::AccountsOwnerReaders::name(db, &reader)?.ok_or(Error::Failure("provider_reader_not_found"))?;
+                let linked = S::AccountsOwnerReaders::oidc_linked(db, &reader)?;
+                let email = S::AccountsOwnerReaders::sign_in_email(db, &reader)?;
+                let set_by = S::AccountsPermissions::set_by(db, &reader)?;
+                let mut groups = S::AccountsOwnerReaders::last_groups(db, &reader)?;
                 groups.sort_by(|a, b| utf16::compare(a, b));
                 Ok(Facts {
                     name,
-                    permissions: permissions::read(db, &reader)?,
+                    permissions: S::AccountsPermissions::read(db, &reader)?,
                     linked,
                     email,
                     set_by,
@@ -390,15 +399,15 @@ async fn kavita_libraries<S: Services>(api: &Arc<Api<S>>, id: &str) -> Result<Op
         .db(move |store| {
             store.read(
                 |db| -> wordperch_store::Result<Option<(String, Linked, Option<String>)>> {
-                    let Some(connection) = reader::active_connection(db)? else {
+                    let Some(connection) = S::AccountsReader::active_connection(db)? else {
                         return Ok(None);
                     };
-                    let linked = match upstream::scheduled(db, &p, &connection) {
+                    let linked = match S::AccountsUpstream::scheduled(db, &p, &connection) {
                         Ok(linked) => linked,
                         Err(Error::Failure(_)) => return Ok(None),
                         Err(e) => return Err(e),
                     };
-                    let base = owner_readers::active_source(db)?.map(|(_, base)| base);
+                    let base = S::AccountsOwnerReaders::active_source(db)?.map(|(_, base)| base);
                     Ok(Some((connection, linked, base)))
                 },
             )
@@ -412,7 +421,7 @@ async fn kavita_libraries<S: Services>(api: &Arc<Api<S>>, id: &str) -> Result<Op
     };
     let upstream_id = linked.upstream_id.clone();
     let key = api
-        .db(move |store| Ok(upstream::key(store, &aead, &linked, &connection, now())))
+        .db(move |store| Ok(S::AccountsUpstream::key(store, &aead, &linked, &connection, now())))
         .await?;
     let Ok(key) = key else { return Ok(None) };
     match kavita.linked(&key).await {

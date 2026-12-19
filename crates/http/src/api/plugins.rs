@@ -8,6 +8,7 @@ mod views;
 
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_accounts_api::owner::Owner as _;
 
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
@@ -15,7 +16,6 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::de::DeserializeOwned;
-use wordperch_accounts::owner;
 use wordperch_plugins::registry::Registries;
 use wordperch_plugins::{Host, Options, Services as PluginServices};
 use wordperch_store::Error;
@@ -67,7 +67,7 @@ impl<S: Services> Api<S> {
 
 async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins, String> {
     let store = api.store().map_err(|e| e.to_string())?;
-    let books = Arc::new(library::Books::new(store.clone()));
+    let books = Arc::new(library::Books::new::<S>(store.clone()));
     let mut services = PluginServices::new(store.clone()).map_err(|e| e.to_string())?;
     services.library = books.clone();
     let registries = Registries::new(store).map_err(|failure| failure.detail)?;
@@ -350,7 +350,7 @@ async fn cookie_reader<S: Services>(api: &Arc<Api<S>>, token: Option<String>) ->
 async fn owner_signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<bool, Stop> {
     let token = cookie(&parts.headers, super::keys::OWNER_COOKIE).map(str::to_owned);
     Ok(api
-        .db(move |store| store.read(|db| owner::for_session(db, token.as_deref(), wordperch_store::now())))
+        .db(move |store| store.read(|db| S::AccountsOwner::for_session(db, token.as_deref(), wordperch_store::now())))
         .await?
         .is_some())
 }

@@ -1,11 +1,11 @@
 use std::sync::Arc;
+use wordperch_accounts_api::reading_apps::ReadingApps as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::Deserialize;
-use wordperch_accounts::reading_apps;
 use wordperch_store::Error;
 
 use super::Api;
@@ -52,7 +52,7 @@ async fn principal<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Stri
 async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let principal = principal(api, parts).await?;
     let list = api
-        .db(move |store| store.read(|db| reading_apps::list(db, &principal)))
+        .db(move |store| store.read(|db| S::AccountsReadingApps::list(db, &principal)))
         .await?;
     Ok(ok(&list))
 }
@@ -70,7 +70,9 @@ async fn create<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     let principal = early(principal(api, &call.parts).await)?;
     let input: Input = call.json(1_000, "invalid_reading_app").await?;
     let created = api
-        .db(move |store| store.write(|tx| reading_apps::create(tx, &principal, &input.label, wordperch_store::now())))
+        .db(move |store| {
+            store.write(|tx| S::AccountsReadingApps::create(tx, &principal, &input.label, wordperch_store::now()))
+        })
         .await?;
     Ok(private_json(StatusCode::CREATED, &created))
 }
@@ -81,7 +83,7 @@ async fn revoke<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Re
     }
     let principal = principal(api, parts).await?;
     id_in(&id, 0..=64, "reading_app_not_found")?;
-    api.db(move |store| store.write(|tx| reading_apps::revoke(tx, &principal, &id, wordperch_store::now())))
+    api.db(move |store| store.write(|tx| S::AccountsReadingApps::revoke(tx, &principal, &id, wordperch_store::now())))
         .await?;
     Ok(no_content())
 }

@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::http::request::Parts;
 use axum::response::Response;
 use serde::Serialize;
 use serde_json::json;
-use wordperch_accounts::reader;
 use wordperch_core::utf16;
 use wordperch_kavita::{ReadingList, ReadingListItem};
 use wordperch_library::catalog::query;
@@ -221,7 +221,7 @@ pub(super) async fn my_shelves<S: Services>(api: &Arc<Api<S>>, parts: &Parts, di
     let book = bounded(parts, "book", 200);
     let token = token(api, parts, display).await?;
     let listed = act(api, token.clone(), display, false, move |db, g, _| {
-        let connection = reader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+        let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
         Ok(shelves::list(db, &g.id, &connection, book.as_deref())?)
     })
     .await?;

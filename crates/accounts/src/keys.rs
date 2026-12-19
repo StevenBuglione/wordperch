@@ -1,11 +1,13 @@
+mod service;
+
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
-use serde::{Deserialize, Serialize};
 use wordperch_core::utf16;
 use wordperch_crypto::tokens::{API_KEY_PREFIX, prefixed_secret, verifier};
 
 use crate::{Error, Result};
+pub use wordperch_accounts_api::keys::{Access, Created, Input, Key, Library, List, Use};
 
 const SCOPES: [&str; 5] = ["library:read", "notes:read", "notes:write", "progress:read", "admin"];
 const MAX_ACTIVE: i64 = 20;
@@ -13,60 +15,6 @@ const MAX_LIBRARIES: usize = 50;
 const MAX_DAYS: i64 = 3_650;
 const RECENT: i64 = 20;
 const KEEP_USES_SECONDS: i64 = 90 * 86_400;
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Input {
-    pub label: String,
-    pub scopes: Vec<String>,
-    #[serde(default)]
-    pub libraries: Option<Vec<String>>,
-    #[serde(default)]
-    pub expires_in_days: Option<i32>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Use {
-    pub method: String,
-    pub path: String,
-    pub status: i64,
-    pub at: i64,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Key {
-    pub id: String,
-    pub label: String,
-    pub hint: String,
-    pub scopes: Vec<String>,
-    pub libraries: Option<Vec<String>>,
-    pub created_at: i64,
-    pub expires_at: Option<i64>,
-    pub last_used_at: Option<i64>,
-    pub revoked_at: Option<i64>,
-    pub expired: bool,
-    pub uses: i64,
-    pub recent: Vec<Use>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Library {
-    pub id: String,
-    pub name: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct List {
-    pub keys: Vec<Key>,
-    pub libraries: Vec<Library>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Created {
-    pub key: Key,
-    pub secret: String,
-}
 
 fn invalid() -> Error {
     Error::Failure("invalid_api_key")
@@ -306,24 +254,6 @@ pub fn scope_for(method: &str, path: &str) -> Option<&'static str> {
         .iter()
         .find(|(m, pattern, _)| (*m == method || (method == "HEAD" && *m == "GET")) && matches(pattern))
         .map(|(_, _, scope)| *scope)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Access {
-    pub id: String,
-    pub principal: Option<String>,
-    pub scopes: Vec<String>,
-    pub libraries: Option<Vec<String>>,
-}
-
-impl Access {
-    pub fn may(&self, scope: Option<&str>) -> bool {
-        scope.is_some_and(|scope| self.scopes.iter().any(|s| s == scope))
-    }
-
-    pub fn owner(&self) -> bool {
-        self.principal.is_none() && self.scopes.iter().any(|s| s == "admin")
-    }
 }
 
 pub fn authenticate(

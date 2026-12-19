@@ -1,46 +1,10 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::Serialize;
 use serde_json::Value;
 
 use crate::Result;
-
-#[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReaderPermissions {
-    pub libraries: Option<Vec<Value>>,
-    pub download: bool,
-    pub upload: bool,
-    pub metadata: bool,
-    pub intelligence: bool,
-    pub daily_requests: Option<i64>,
-    pub monthly_requests: Option<i64>,
-}
-
-impl Default for ReaderPermissions {
-    fn default() -> Self {
-        Self {
-            libraries: None,
-            download: true,
-            upload: true,
-            metadata: true,
-            intelligence: true,
-            daily_requests: None,
-            monthly_requests: None,
-        }
-    }
-}
-
-pub fn provider_id(id: &str) -> Value {
-    let number = id == "0"
-        || (id.len() <= 9
-            && id.starts_with(|c: char| ('1'..='9').contains(&c))
-            && id.bytes().all(|b| b.is_ascii_digit()));
-    match id.parse::<i64>() {
-        Ok(value) if number => Value::from(value),
-        _ => Value::from(id),
-    }
-}
+pub use wordperch_accounts_api::permissions::{ReaderPermissions, Stored, provider_id};
 
 pub fn read(db: &Connection, principal: &str) -> Result<ReaderPermissions> {
     let row = db
@@ -88,32 +52,6 @@ pub fn read(db: &Connection, principal: &str) -> Result<ReaderPermissions> {
 
 const MAX_LIBRARY_ID: usize = 256 + 19;
 const MAX_REQUESTS: i64 = 100_000;
-
-#[expect(clippy::struct_excessive_bools, reason = "the table's own columns")]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Stored {
-    pub libraries: Option<Vec<String>>,
-    pub download: bool,
-    pub upload: bool,
-    pub metadata: bool,
-    pub intelligence: bool,
-    pub daily_requests: Option<i64>,
-    pub monthly_requests: Option<i64>,
-}
-
-impl Default for Stored {
-    fn default() -> Self {
-        Self {
-            libraries: None,
-            download: true,
-            upload: true,
-            metadata: true,
-            intelligence: true,
-            daily_requests: None,
-            monthly_requests: None,
-        }
-    }
-}
 
 pub fn library_ids(text: &str) -> Result<Vec<String>> {
     let ids: Vec<Value> = serde_json::from_str(text).map_err(|_| crate::Error::Internal("ID expected"))?;

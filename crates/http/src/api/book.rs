@@ -1,7 +1,7 @@
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 
 use rusqlite::Connection;
-use wordperch_accounts::reader as accounts;
 use wordperch_core::reading::kavita::ProgressLocator;
 use wordperch_kavita::{Failure, Series};
 use wordperch_library::catalog::query;
@@ -66,10 +66,10 @@ pub(super) async fn in_edition<S: Services, T: Send + 'static>(
             let now = now();
             if !reader.scheduled {
                 let grant = &reader.grant;
-                return accounts::account(store, grant, true, now, |db| block(db, &grant.id, now));
+                return S::AccountsReader::account(store, grant, true, now, |db| block(db, &grant.id, now));
             }
             store.write(|tx| {
-                if !super::prepare::still(tx, &reader)? {
+                if !super::prepare::still::<S>(tx, &reader)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 block(tx, &reader.grant.id, now)
@@ -367,7 +367,7 @@ async fn offline_title<S: Services>(api: &Arc<Api<S>>, reader: &Reader, work: &s
     Ok(api
         .db(move |store| {
             let now = now();
-            if !store.read(|db| accounts::still_current(db, &grant, &c, now))? {
+            if !store.read(|db| S::AccountsReader::still_current(db, &grant, &c, now))? {
                 return Err(Error::Failure("sign_in_required"));
             }
             store.write(|tx| loans::expire(tx, now))?;

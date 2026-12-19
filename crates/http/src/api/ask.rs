@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -7,7 +8,6 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use serde::Deserialize;
 use serde_json::Value;
-use wordperch_accounts::reader as accounts;
 use wordperch_core::{thrown, utf16};
 use wordperch_intelligence::assistant as intelligence;
 use wordperch_intelligence::assistant::models::{self, Choice};
@@ -149,7 +149,7 @@ async fn read_current<S: Services, T: Send + 'static>(
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                if !accounts::still_current(db, &g, &c, now())? {
+                if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 block(db, &g.id)
@@ -168,7 +168,7 @@ async fn write_current<S: Services>(
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !accounts::still_current(tx, &g, &c, now)? {
+                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 block(tx, &g.id, now)

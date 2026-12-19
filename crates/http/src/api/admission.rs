@@ -1,10 +1,16 @@
 use std::sync::Arc;
+use wordperch_accounts_api::household::Household as _;
+use wordperch_accounts_api::identity::Identity as _;
+use wordperch_accounts_api::invitations::Invitations as _;
+use wordperch_accounts_api::kavita::Kavita as _;
+use wordperch_accounts_api::owner::Owner as _;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde::Deserialize;
-use wordperch_accounts::{household, invitations, kavita, owner, reader};
+use wordperch_accounts_api::{household, kavita};
 use wordperch_core::utf16;
 use wordperch_crypto::tink::Aead;
 use wordperch_kavita::Kavita;
@@ -45,7 +51,7 @@ pub(super) async fn prepare<S: Services>(api: &Arc<Api<S>>) -> Ready {
                     [],
                     |row| row.get(0),
                 ))?;
-                let password = wordperch_accounts::identity::password_sign_in(db, &environment, Some(key.as_ref()))?;
+                let password = S::AccountsIdentity::password_sign_in(db, &environment, Some(key.as_ref()))?;
                 Ok((base, password))
             })
         })
@@ -136,7 +142,7 @@ pub(super) async fn sign_in<S: Services>(api: &Arc<Api<S>>, request: Request, re
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
     };
     let owner_token = cookie(request.headers(), "wordperch-owner").map(str::to_owned);
-    let claimed = api.db(|store| store.read(owner::name)).await;
+    let claimed = api.db(|store| store.read(S::AccountsOwner::name)).await;
     match (&ready.upstream, claimed) {
         (_, Err(e)) => return failure(&e),
         (Some(_), Ok(Some(_))) => {}
@@ -163,7 +169,9 @@ pub(super) async fn sign_in<S: Services>(api: &Arc<Api<S>>, request: Request, re
         Err(refused) => return refused,
     };
     let owner = match api
-        .db(move |store| store.read(|db| owner::for_session(db, owner_token.as_deref(), wordperch_store::now())))
+        .db(move |store| {
+            store.read(|db| S::AccountsOwner::for_session(db, owner_token.as_deref(), wordperch_store::now()))
+        })
         .await
     {
         Ok(found) => found.is_some(),
@@ -201,9 +209,9 @@ pub(super) async fn sign_in<S: Services>(api: &Arc<Api<S>>, request: Request, re
                     owner,
                     open: allow_new,
                 };
-                kavita::sign_in(tx, &aead, &key, &account, admission, now)
+                S::AccountsKavita::sign_in(tx, &aead, &key, &account, admission, now)
             })?;
-            let profile = reader_profile(store, &token, now)?;
+            let profile = reader_profile::<S>(store, &token, now)?;
             Ok((token, profile))
         })
         .await;
@@ -255,8 +263,8 @@ pub(super) async fn invite<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
         .db(move |store| {
             store.write(|tx| {
                 let now = wordperch_store::now();
-                let connection = reader::active_connection(tx)?.unwrap_or_default();
-                invitations::invite(tx, owner_token.as_deref(), &connection, &name, now)
+                let connection = S::AccountsReader::active_connection(tx)?.unwrap_or_default();
+                S::AccountsInvitations::invite(tx, owner_token.as_deref(), &connection, &name, now)
             })
         })
         .await;
@@ -268,7 +276,7 @@ pub(super) async fn invite<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
 
 async fn owner_session<S: Services>(api: &Arc<Api<S>>, token: Option<String>) -> Result<(), Response> {
     let found = api
-        .db(move |store| store.read(|db| owner::for_session(db, token.as_deref(), wordperch_store::now())))
+        .db(move |store| store.read(|db| S::AccountsOwner::for_session(db, token.as_deref(), wordperch_store::now())))
         .await;
     match found {
         Ok(Some(_)) => Ok(()),
@@ -282,7 +290,9 @@ pub(super) async fn setup_progress<S: Services>(api: &Arc<Api<S>>, request: Requ
     if let Err(refused) = owner_session(api, token).await {
         return refused;
     }
-    let progress = api.db(|store| store.write(|tx| household::progress(tx))).await;
+    let progress = api
+        .db(|store| store.write(|tx| S::AccountsHousehold::progress(tx)))
+        .await;
     progress.map_or_else(|e| failure_after_private(&e), |p| private_json(StatusCode::OK, &p))
 }
 
@@ -306,7 +316,7 @@ pub(super) async fn setup_change<S: Services>(api: &Arc<Api<S>>, request: Reques
         return error(StatusCode::BAD_REQUEST, "invalid_setup_change");
     };
     let progress = api
-        .db(move |store| store.write(|tx| household::change(tx, &change)))
+        .db(move |store| store.write(|tx| S::AccountsHousehold::change(tx, &change)))
         .await;
     progress.map_or_else(|e| failure_after_private(&e), |p| private_json(StatusCode::OK, &p))
 }

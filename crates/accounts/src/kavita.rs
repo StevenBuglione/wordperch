@@ -1,22 +1,11 @@
+mod service;
+
 use rusqlite::{OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tink::Aead;
 use wordperch_crypto::tokens::verifier;
 
 use crate::{Error, Result, invitations, reader, vault};
-
-#[derive(Debug, Clone)]
-pub struct Account<'a> {
-    pub id: &'a str,
-    pub name: &'a str,
-    pub created: &'a str,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Admission<'a> {
-    pub invitation: Option<&'a str>,
-    pub owner: bool,
-    pub open: bool,
-}
+pub use wordperch_accounts_api::kavita::{Account, Admission};
 
 struct Existing {
     id: String,

@@ -2,13 +2,13 @@ mod excerpt;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 use wordperch_study_api::enrichments::Enrichments as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use rusqlite::{Connection, OptionalExtension as _};
-use wordperch_accounts::reader as readers;
 use wordperch_core::reading::kavita::{KavitaProgress, kavita_place, kavita_time};
 use wordperch_core::utf16;
 use wordperch_library::catalog::query::{self, View};
@@ -218,7 +218,7 @@ async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader) -> Result<
         .db(move |store| {
             store.read(|db| {
                 let now = now();
-                if !readers::still_current(db, &reader.grant, &reader.connection, now)? {
+                if !S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let mut readable = Vec::new();
@@ -443,7 +443,7 @@ fn started_book(summaries: &HashMap<String, Summary>, book: &Book) -> bool {
 fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch_store::Result<Home> {
     let principal = &ask.reader.grant.id;
     let now = now();
-    if !readers::still_current(tx, &ask.reader.grant, &ask.reader.connection, now)? {
+    if !S::AccountsReader::still_current(tx, &ask.reader.grant, &ask.reader.connection, now)? {
         return Err(Error::Failure("sign_in_required"));
     }
     let every = if ask.source.ready() {

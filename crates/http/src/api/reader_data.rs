@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -142,7 +143,7 @@ async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     let report = api
         .db(move |store| {
             store.write(|tx| {
-                if !wordperch_accounts::reader::still_current(tx, &g, &c, now)? {
+                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let here = Here {

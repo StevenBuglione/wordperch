@@ -1,40 +1,13 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
-use serde::Serialize;
 use wordperch_crypto::tokens::verifier;
 
-use crate::permissions::ReaderPermissions;
 use crate::{Error, Result, secret_token};
+pub use wordperch_accounts_api::display::{Candidate, Code, Device, SESSION_SECONDS};
 
 const PAIRING_SECONDS: i64 = 600;
 const REPLAY_SECONDS: i64 = 120;
-pub const SESSION_SECONDS: i64 = 30 * 24 * 3600;
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Code {
-    pub id: String,
-    pub code: String,
-    pub proof: String,
-    pub expires_at: i64,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Candidate {
-    pub id: String,
-    pub name: String,
-    pub expires_at: i64,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Device {
-    pub id: String,
-    pub name: String,
-    pub expires_at: i64,
-    pub permissions: Option<ReaderPermissions>,
-}
-
 fn failure(code: &'static str) -> Error {
     Error::Failure(code)
 }

@@ -77,7 +77,7 @@ pub struct ApiConfig {
     pub assets: PathBuf,
     pub backups: PathBuf,
     pub origins: Vec<String>,
-    pub identity: wordperch_accounts::identity::Environment,
+    pub identity: wordperch_accounts_api::identity::Environment,
     pub key_file: Option<PathBuf>,
     pub kavita_url: Option<String>,
     pub kavita_ca: Option<PathBuf>,
@@ -110,8 +110,8 @@ pub struct Startup {
 }
 
 impl Startup {
-    pub async fn before_serving(config: &ApiConfig) -> Self {
-        library_start::before_serving(config);
+    pub async fn before_serving<S: Services>(config: &ApiConfig) -> Self {
+        library_start::before_serving::<S>(config);
         let ai_swept = ai::sweep_before_start(&config.state);
         let agent_host = agents::before_serving(&config.state).await;
         Self { ai_swept, agent_host }
@@ -131,7 +131,7 @@ pub struct Api<S: Services> {
     reading_apps: limit::Bucket,
     agents: limit::Bucket,
     turns: wordperch_mcp::turn::TurnTokens,
-    identity: sign_in::Identity,
+    identity: sign_in::Identity<S::AccountsOidc>,
     served: AtomicBool,
     exports: export::Tickets,
     library_setup: tokio::sync::Mutex<()>,
@@ -312,7 +312,7 @@ impl<S: Services> Api<S> {
     pub(crate) fn owns(&self, request: &Request) -> bool {
         !support::malformed_escape(request.uri().path())
             && self.route(request.method(), request.uri().path()).is_some_and(|route| {
-                matches!(route, Route::Mcp(_)) || script_keys::keyed(request.headers()) || admits(&route, request)
+                matches!(route, Route::Mcp(_)) || script_keys::keyed::<S>(request.headers()) || admits(&route, request)
             })
     }
 
@@ -324,7 +324,7 @@ impl<S: Services> Api<S> {
     }
 
     pub(crate) fn keyed(request: &Request) -> bool {
-        script_keys::keyed(request.headers())
+        script_keys::keyed::<S>(request.headers())
     }
 
     fn bucket(&self, route: &Route, signing_in: bool) -> Option<&limit::Bucket> {

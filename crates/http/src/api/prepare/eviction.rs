@@ -3,7 +3,7 @@ use crate::Services;
 use rusqlite::{Connection, OptionalExtension as _};
 use std::collections::HashSet;
 use std::sync::Arc;
-use wordperch_accounts::reader as accounts;
+use wordperch_accounts_api::reader::Reader as _;
 use wordperch_library::offline;
 use wordperch_store::{Error, now};
 
@@ -58,7 +58,7 @@ pub(in crate::api) async fn evict<S: Services>(api: &Arc<Api<S>>, keep: Option<&
             let (candidates, used, cap) = store.write(|tx| {
                 let now = now();
                 offline::reconcile(tx, &dirs.originals(), now)?;
-                let connection = accounts::active_connection(tx)?.unwrap_or_default();
+                let connection = S::AccountsReader::active_connection(tx)?.unwrap_or_default();
                 let mut protected = continuing(tx, &connection)?;
                 protected.extend(keep.clone());
                 Ok::<_, Error>((offline::candidates(tx, &protected)?, offline::used(tx)?, cap(tx)?))

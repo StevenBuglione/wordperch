@@ -1,19 +1,14 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
-use serde::Serialize;
 use wordperch_crypto::tokens::verifier;
 
 use crate::{Error, Result};
+pub use wordperch_accounts_api::invitations::Invitation;
 
 const LIFETIME: i64 = 60 * 60;
 const EXPIRED_KEPT: i64 = 7 * 24 * 60 * 60;
 const OUTSTANDING: i64 = 20;
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Invitation {
-    pub code: String,
-    pub expires_at: i64,
-}
 
 pub fn invite(
     tx: &Transaction<'_>,

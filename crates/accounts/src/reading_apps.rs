@@ -1,46 +1,16 @@
+mod service;
+
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::Serialize;
 use wordperch_core::utf16;
 
 use crate::{Error, Result};
+pub use wordperch_accounts_api::reading_apps::{Created, Download, List, Password};
 
 const ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
 const MAX_ACTIVE: i64 = 20;
 const RECENT: i64 = 10;
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Download {
-    pub book_id: String,
-    pub title: String,
-    pub downloaded_at: i64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Password {
-    pub id: String,
-    pub label: String,
-    pub login: String,
-    pub created_at: i64,
-    pub last_used_at: Option<i64>,
-    pub revoked_at: Option<i64>,
-    pub downloads: i64,
-    pub recent: Vec<Download>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct List {
-    pub passwords: Vec<Password>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Created {
-    pub password: Password,
-    pub secret: String,
-}
 
 fn draw(count: usize) -> Result<String> {
     let mut out = String::with_capacity(count);

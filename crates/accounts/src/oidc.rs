@@ -13,52 +13,11 @@ use jwt::{Object, text};
 use wordperch_core::utf16;
 
 pub use jwt::Logout;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Failure(pub &'static str);
+pub use wordperch_accounts_api::oidc::{Authorization, Failure, Identity, Refresh};
 
 const CACHE: Duration = Duration::from_hours(1);
 const REFRESH: Duration = Duration::from_secs(60);
 const MAX_RESPONSE: usize = 256 * 1024;
-
-#[derive(Clone, PartialEq, Eq)]
-pub struct Identity {
-    pub issuer: String,
-    pub subject: String,
-    pub role: Option<&'static str>,
-    pub sid: Option<String>,
-    pub refresh_token: Option<String>,
-    pub email: Option<String>,
-    pub groups: Vec<String>,
-}
-
-impl std::fmt::Debug for Identity {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "Identity(issuer={}, subject={}, role={:?})",
-            self.issuer, self.subject, self.role
-        )
-    }
-}
-
-#[derive(Debug)]
-pub enum Refresh {
-    Rejected,
-    Unavailable,
-    Renewed {
-        refresh_token: Option<String>,
-        claims: Option<Object>,
-    },
-}
-
-#[derive(Debug)]
-pub struct Authorization {
-    pub url: String,
-    pub state: String,
-    pub nonce: String,
-    pub code_verifier: String,
-}
 
 #[derive(Debug, Clone)]
 struct Discovery {
@@ -459,3 +418,60 @@ fn verified_email(claims: &Object) -> Option<String> {
 
 #[cfg(test)]
 mod tests;
+
+impl wordperch_accounts_api::oidc::OidcClient for Client {
+    #[inline]
+    fn new(settings: OidcSettings) -> Self {
+        Client::new(settings)
+    }
+
+    #[inline]
+    fn settings(&self) -> &OidcSettings {
+        &self.settings
+    }
+
+    #[inline]
+    fn check(&self) -> impl Future<Output = Result<(), Failure>> + Send {
+        Client::check(self)
+    }
+
+    #[inline]
+    fn authorization(&self) -> impl Future<Output = Result<Authorization, Failure>> + Send {
+        Client::authorization(self)
+    }
+
+    #[inline]
+    fn complete(
+        &self,
+        code: &str,
+        code_verifier: &str,
+        nonce: &str,
+        now: impl Fn() -> i64 + Send + Sync,
+    ) -> impl Future<Output = Result<Identity, Failure>> + Send {
+        Client::complete(self, code, code_verifier, nonce, now)
+    }
+
+    #[inline]
+    fn refresh(
+        &self,
+        token: &str,
+        subject: &str,
+        now: impl Fn() -> i64 + Send + Sync,
+    ) -> impl Future<Output = Refresh> + Send {
+        Client::refresh(self, token, subject, now)
+    }
+
+    #[inline]
+    fn verify_logout(
+        &self,
+        token: &str,
+        now: impl Fn() -> i64 + Send + Sync,
+    ) -> impl Future<Output = Result<Logout, Failure>> + Send {
+        Client::verify_logout(self, token, now)
+    }
+
+    #[inline]
+    fn role(&self, claims: &Object) -> Option<&'static str> {
+        Client::role(self, claims)
+    }
+}

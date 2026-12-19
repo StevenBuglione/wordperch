@@ -1,8 +1,8 @@
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::http::request::Parts;
 use axum::response::Response;
-use wordperch_accounts::reader as readers;
 use wordperch_library::home::admin::{self, Change, DateInput};
 use wordperch_library::home::date::Date;
 use wordperch_library::home::editions;
@@ -26,7 +26,8 @@ async fn answer<S: Services, T: Send + 'static>(
     let home = api
         .db(move |store| {
             store.write(|tx| {
-                let connection = readers::active_connection(tx)?.ok_or(Error::Failure("reader_unavailable"))?;
+                let connection =
+                    S::AccountsReader::active_connection(tx)?.ok_or(Error::Failure("reader_unavailable"))?;
                 let now = now();
                 let today = editions::today(now);
                 change(tx, &connection, today, now)?;

@@ -1,4 +1,6 @@
 use std::sync::Arc;
+use wordperch_accounts_api::owner::Owner as _;
+use wordperch_accounts_api::reader::Reader as _;
 use wordperch_study_api::bundle::Bundle as _;
 use wordperch_study_api::enrichments::Enrichments as _;
 use wordperch_study_api::grants::Grants as _;
@@ -220,7 +222,7 @@ async fn no_provider<S: Services>(
     token: Option<String>,
     provider: Option<String>,
 ) -> Result<Response, Stop> {
-    api.db(move |store| wordperch_accounts::reader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
+    api.db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
         .await?;
     Err(Stop::Fail(S::StudyMetadata::no_provider(provider.as_deref())))
 }
@@ -330,11 +332,10 @@ async fn curators<S: Services>(
         .db(move |store| {
             store.write(|tx| {
                 let now = wordperch_store::now();
-                if wordperch_accounts::owner::for_session(tx, cookie.as_deref(), now)?.is_none() {
+                if S::AccountsOwner::for_session(tx, cookie.as_deref(), now)?.is_none() {
                     return Err(Error::Failure("owner_required"));
                 }
-                let source =
-                    wordperch_accounts::reader::active_connection(tx)?.ok_or(Error::Failure("source_changed"))?;
+                let source = S::AccountsReader::active_connection(tx)?.ok_or(Error::Failure("source_changed"))?;
                 match change {
                     None => S::StudyGrants::curators(tx, &source),
                     Some((id, curator)) => Ok(vec![S::StudyGrants::set_curator(tx, &source, &id, curator, now)?]),

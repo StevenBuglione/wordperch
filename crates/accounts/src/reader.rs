@@ -1,14 +1,12 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
-use serde::Serialize;
 use wordperch_crypto::tokens::verifier;
 use wordperch_store::Store;
 
-use crate::permissions::ReaderPermissions;
 use crate::{Error, Result, token_shaped};
 
 pub const SESSION_SECONDS: i64 = 30 * 24 * 60 * 60;
-pub const COOKIE_SECONDS: i64 = 400 * 24 * 60 * 60;
-
 pub fn active_connection(db: &Connection) -> Result<Option<String>> {
     Ok(db
         .query_row(
@@ -17,28 +15,6 @@ pub fn active_connection(db: &Connection) -> Result<Option<String>> {
             |row| row.get(0),
         )
         .optional()?)
-}
-
-#[derive(Debug, Clone)]
-pub struct Grant {
-    pub id: String,
-    pub name: String,
-    pub digest: [u8; 32],
-    pub fence: Vec<u8>,
-    pub renew: bool,
-    pub display: bool,
-    pub key: bool,
-    pub key_libraries: Option<Vec<String>>,
-}
-
-impl Grant {
-    pub fn session(&self) -> std::result::Result<[u8; 32], wordperch_core::db::Internal> {
-        if self.key {
-            Err(wordperch_core::db::Internal("Required value was null."))
-        } else {
-            Ok(self.digest)
-        }
-    }
 }
 
 pub fn grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -> Result<Grant> {
@@ -99,6 +75,7 @@ fn key_grant(db: &Connection, token: &str, connection: &str, now: i64) -> Result
     .ok_or(Error::Failure("sign_in_required"))
 }
 
+pub use wordperch_accounts_api::reader::{COOKIE_SECONDS, Grant, Profile};
 pub use wordperch_store::column_bytes;
 
 pub fn display_grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -> Result<Grant> {
@@ -213,14 +190,6 @@ pub fn sign_out(db: &Transaction<'_>, token: &str) -> Result<Option<String>> {
             |row| row.get(0),
         )
         .optional()?)
-}
-
-#[derive(Debug, Serialize)]
-pub struct Profile {
-    pub id: String,
-    pub name: String,
-    pub role: &'static str,
-    pub permissions: ReaderPermissions,
 }
 
 pub fn require_active(db: &Connection, connection: &str) -> Result<()> {

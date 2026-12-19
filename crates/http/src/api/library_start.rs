@@ -1,8 +1,10 @@
+use crate::Services;
+use wordperch_accounts_api::kavita::Kavita as _;
 use wordperch_library::{catalog, source};
 
 use super::ApiConfig;
 
-pub(super) fn before_serving(config: &ApiConfig) {
+pub(super) fn before_serving<S: Services>(config: &ApiConfig) {
     let file = config.state.join(wordperch_store::DATABASE_FILE);
     if !file.exists() || wordperch_store::upgrade_interrupted(&config.state) {
         return;
@@ -18,7 +20,7 @@ pub(super) fn before_serving(config: &ApiConfig) {
         return;
     };
     let now = wordperch_store::now();
-    match store.write(|tx| wordperch_accounts::kavita::move_keys_into_vault(tx, &aead, now)) {
+    match store.write(|tx| S::AccountsKavita::move_keys_into_vault(tx, &aead, now)) {
         Ok(0) => {}
         Ok(moved) => tracing::info!(moved, "moved Kavita keys into readers' vaults"),
         Err(error) => tracing::warn!(%error, "Kavita keys could not be moved into readers' vaults"),

@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use axum::http::Method;
 use regex::Regex;
-use wordperch_accounts::permissions::ReaderPermissions;
+use wordperch_accounts_api::permissions::ReaderPermissions;
 
 type Allows = fn(&ReaderPermissions) -> bool;
 
@@ -65,7 +65,7 @@ pub(super) fn required(method: &Method, path: &str) -> Option<Allows> {
 #[cfg(test)]
 mod tests {
     use axum::http::Method;
-    use wordperch_accounts::permissions::ReaderPermissions;
+    use wordperch_accounts_api::permissions::ReaderPermissions;
 
     use super::required;
 

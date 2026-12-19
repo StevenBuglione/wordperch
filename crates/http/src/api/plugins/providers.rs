@@ -1,10 +1,11 @@
 use std::sync::Arc;
+use wordperch_accounts_api::keys::Keys as _;
+use wordperch_accounts_api::reader::Reader as _;
 use wordperch_study_api::grants::Grants as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
-use wordperch_accounts::{keys, reader};
 use wordperch_contract::types::ProviderDescriptor;
 use wordperch_plugins::bindings::exports::wordperch::plugin::plugin::Destination;
 use wordperch_plugins::{Caller, RENDER_TIMEOUT};
@@ -54,7 +55,7 @@ fn valid(id: &str, model: &str) -> bool {
 pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
     let token = reader_token(api, parts).await?;
     let key = match token.as_deref() {
-        Some(key) if keys::token_shaped(key) => {
+        Some(key) if S::AccountsKeys::token_shaped(key) => {
             Some(cookie_reader(api, token.clone()).await.map_err(after_private)?.grant.id)
         }
         _ => None,
@@ -85,7 +86,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, par
         .db(move |store| {
             let reader = match key {
                 Some(reader) => reader,
-                None => reader::signed_in(store, token.as_deref(), false, wordperch_store::now())?.id,
+                None => S::AccountsReader::signed_in(store, token.as_deref(), false, wordperch_store::now())?.id,
             };
             store.read(|db| {
                 profiles

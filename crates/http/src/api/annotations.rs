@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -8,7 +9,7 @@ use axum::http::{HeaderValue, Method, header};
 use axum::response::{IntoResponse as _, Response};
 use rusqlite::{Connection, OptionalExtension as _};
 use serde::{Deserialize, Serialize};
-use wordperch_accounts::reader::{self, Grant};
+use wordperch_accounts_api::reader::Grant;
 use wordperch_core::utf16;
 use wordperch_library::highlights::{self, ExportRequest, Filter};
 use wordperch_library::{bookmarks, loans, notebook, notes, suggestions};
@@ -150,7 +151,7 @@ async fn act<S: Services, T: Send + 'static>(
     Ok(api
         .db(move |store| {
             let now = wordperch_store::now();
-            let grant = reader::signed_in(store, token.as_deref(), display, now)?;
+            let grant = S::AccountsReader::signed_in(store, token.as_deref(), display, now)?;
             if let Some(expected) = gate.expected {
                 let owner = if display {
                     store
@@ -174,7 +175,7 @@ async fn act<S: Services, T: Send + 'static>(
             if let Some(code) = gate.refusal {
                 return Err(Error::Failure(code));
             }
-            reader::account(store, &grant, write, now, |db| block(db, &grant, now))
+            S::AccountsReader::account(store, &grant, write, now, |db| block(db, &grant, now))
         })
         .await?)
 }
@@ -444,7 +445,7 @@ async fn export_link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<
     let reader = api
         .db(move |store| {
             let now = wordperch_store::now();
-            reader::signed_in(store, token.as_deref(), false, now).map(|g| (g.id, now))
+            S::AccountsReader::signed_in(store, token.as_deref(), false, now).map(|g| (g.id, now))
         })
         .await?;
     let (principal, now) = reader;
@@ -479,7 +480,7 @@ async fn export<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
         let token = token(api, parts, false).await?;
         api.db(move |store| {
             let now = wordperch_store::now();
-            let grant = reader::signed_in(store, token.as_deref(), false, now)?;
+            let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, now)?;
             let request = ExportRequest { format, filter }.checked()?;
             store.read(|db| highlights::file(db, &grant.id, &request, now))
         })

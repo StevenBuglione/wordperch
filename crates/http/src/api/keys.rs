@@ -1,9 +1,12 @@
 use std::sync::Arc;
+use wordperch_accounts_api::keys::Keys as _;
+use wordperch_accounts_api::owner::Owner as _;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
-use wordperch_accounts::{keys, owner, reader};
+use wordperch_accounts_api::keys;
 use wordperch_core::utf16;
 use wordperch_store::Error;
 
@@ -43,7 +46,7 @@ fn reader_token(request: &Request) -> Option<String> {
 
 pub(super) async fn owner_session<S: Services>(api: &Arc<Api<S>>, token: Option<String>) -> Result<(), Response> {
     let found = api
-        .db(move |store| store.read(|db| owner::for_session(db, token.as_deref(), wordperch_store::now())))
+        .db(move |store| store.read(|db| S::AccountsOwner::for_session(db, token.as_deref(), wordperch_store::now())))
         .await;
     match found {
         Ok(Some(_)) => Ok(()),
@@ -60,8 +63,8 @@ async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, token: Option<String>)
         .db(move |store| {
             let now = wordperch_store::now();
             let grant = store.read(|db| -> wordperch_store::Result<_> {
-                let connection = reader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-                reader::grant(db, token.as_deref(), &connection, now)
+                let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+                S::AccountsReader::grant(db, token.as_deref(), &connection, now)
             });
             let grant = match grant {
                 Ok(grant) => grant,
@@ -69,7 +72,7 @@ async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, token: Option<String>)
                 Err(e) => return Err(e),
             };
             if grant.renew {
-                store.write(|tx| reader::renew(tx, &grant.digest, now))?;
+                store.write(|tx| S::AccountsReader::renew(tx, &grant.digest, now))?;
             }
             Ok(grant.id)
         })
@@ -84,7 +87,9 @@ async fn input(request: Request) -> Result<keys::Input, Response> {
 
 async fn create<S: Services>(api: &Arc<Api<S>>, principal: Option<String>, input: keys::Input) -> Response {
     let created = api
-        .db(move |store| store.write(|tx| keys::create(tx, principal.as_deref(), &input, wordperch_store::now())))
+        .db(move |store| {
+            store.write(|tx| S::AccountsKeys::create(tx, principal.as_deref(), &input, wordperch_store::now()))
+        })
         .await;
     created.map_or_else(
         |e| failure_after_private(&e),
@@ -94,7 +99,9 @@ async fn create<S: Services>(api: &Arc<Api<S>>, principal: Option<String>, input
 
 async fn revoke<S: Services>(api: &Arc<Api<S>>, principal: Option<String>, id: String) -> Response {
     let done = api
-        .db(move |store| store.write(|tx| keys::revoke(tx, principal.as_deref(), &id, wordperch_store::now())))
+        .db(move |store| {
+            store.write(|tx| S::AccountsKeys::revoke(tx, principal.as_deref(), &id, wordperch_store::now()))
+        })
         .await;
     done.map_or_else(|e| failure(&e), |()| StatusCode::NO_CONTENT.into_response())
 }
@@ -104,7 +111,7 @@ pub(super) async fn admin_list<S: Services>(api: &Arc<Api<S>>, request: Request)
         return refused;
     }
     let list = api
-        .db(|store| store.read(|db| keys::list(db, None, wordperch_store::now())))
+        .db(|store| store.read(|db| S::AccountsKeys::list(db, None, wordperch_store::now())))
         .await;
     list.map_or_else(|e| failure(&e), |list| private_json(StatusCode::OK, &list))
 }

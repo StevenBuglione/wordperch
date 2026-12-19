@@ -1,0 +1,22 @@
+[package]
+name = "wordperch-accounts-api"
+description = "The accounts contract: its value types and the calls it offers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+wordperch-core = { path = "../core" }
+wordperch-crypto = { path = "../crypto" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+zeroize = "1.9"

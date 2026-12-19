@@ -1,11 +1,13 @@
 use std::sync::Arc;
+use wordperch_accounts_api::Common as _;
+use wordperch_accounts_api::permissions::Permissions as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
 use rusqlite::{Connection, OptionalExtension as _};
-use wordperch_accounts::permissions;
+use wordperch_accounts_api::permissions;
 use wordperch_crypto::tokens::verifier;
 use wordperch_reading::edition::{self as stored, Metadata};
 use wordperch_store::{Error, now};
@@ -124,7 +126,7 @@ pub(super) async fn checked<S: Services>(
         store.read(|db| {
             let now = now();
             let found = |sql: &str, token: Option<&str>| -> wordperch_store::Result<Option<String>> {
-                principal(db, sql, token, now)
+                principal::<S>(db, sql, token, now)
             };
             let principal = if let Some(keyed) = keyed {
                 keyed
@@ -139,7 +141,7 @@ pub(super) async fn checked<S: Services>(
                     display.as_deref(),
                 )?
             };
-            principal.map_or(Ok(true), |p| Ok(allows(&permissions::read(db, &p)?)))
+            principal.map_or(Ok(true), |p| Ok(allows(&S::AccountsPermissions::read(db, &p)?)))
         })
     })
     .await?
@@ -147,8 +149,13 @@ pub(super) async fn checked<S: Services>(
     .ok_or_else(|| Stop::Reply(error(StatusCode::FORBIDDEN, "permission_denied")))
 }
 
-fn principal(db: &Connection, sql: &str, token: Option<&str>, now: i64) -> wordperch_store::Result<Option<String>> {
-    let Some(token) = token.filter(|t| wordperch_accounts::token_shaped(t)) else {
+fn principal<S: Services>(
+    db: &Connection,
+    sql: &str,
+    token: Option<&str>,
+    now: i64,
+) -> wordperch_store::Result<Option<String>> {
+    let Some(token) = token.filter(|t| S::Accounts::token_shaped(t)) else {
         return Ok(None);
     };
     Ok(db

@@ -1,0 +1,57 @@
+use super::{Aead, Connection, KeyFailure, Linked, Result, Store, Transaction, Zeroizing};
+use wordperch_store::Sqlite;
+
+impl wordperch_accounts_api::upstream::Upstream<Sqlite> for crate::Accounts {
+    #[inline]
+    fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Linked> {
+        super::scheduled(db, reader, connection)
+    }
+
+    #[inline]
+    fn still_current(db: &Connection, linked: &Linked, connection: &str) -> Result<bool> {
+        super::still_current(db, linked, connection)
+    }
+
+    #[inline]
+    fn key(
+        store: &Store,
+        aead: &Aead,
+        linked: &Linked,
+        connection: &str,
+        now: i64,
+    ) -> std::result::Result<Zeroizing<String>, KeyFailure> {
+        super::key(store, aead, linked, connection, now)
+    }
+
+    #[inline]
+    fn of_grant(db: &Connection, grant: &crate::reader::Grant) -> Result<Linked> {
+        super::of_grant(db, grant)
+    }
+
+    #[inline]
+    fn keep_created(tx: &Transaction<'_>, linked: &Linked, connection: &str, created: &str) -> Result<()> {
+        super::keep_created(tx, linked, connection, created)
+    }
+
+    #[inline]
+    fn keep_created_for(
+        tx: &Transaction<'_>,
+        grant: &crate::reader::Grant,
+        linked: &Linked,
+        connection: &str,
+        created: &str,
+        now: i64,
+    ) -> Result<()> {
+        super::keep_created_for(tx, grant, linked, connection, created, now)
+    }
+
+    #[inline]
+    fn key_rejected(tx: &Transaction<'_>, linked: &Linked, now: i64) -> Result<()> {
+        super::key_rejected(tx, linked, now)
+    }
+
+    #[inline]
+    fn allowed_sections(db: &Connection, principal: &str, sections: &[String]) -> Result<Vec<String>> {
+        super::allowed_sections(db, principal, sections)
+    }
+}

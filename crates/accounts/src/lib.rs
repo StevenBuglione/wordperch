@@ -14,6 +14,7 @@ pub mod permissions;
 pub mod provider_sessions;
 pub mod reader;
 pub mod reading_apps;
+mod service;
 pub mod upstream;
 pub mod vault;
 
@@ -29,3 +30,6 @@ pub fn token_shaped(token: &str) -> bool {
 pub(crate) fn secret_token() -> Result<String> {
     wordperch_crypto::tokens::secret_token().map_err(|e| Error::Random(e.to_string()))
 }
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Accounts;

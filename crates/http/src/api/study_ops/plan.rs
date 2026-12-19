@@ -3,9 +3,9 @@ mod compare;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 
 use rusqlite::Connection;
-use wordperch_accounts::reader as accounts;
 use wordperch_intelligence::assistant::models::{self, Choice};
 use wordperch_intelligence::assistant::{self as intelligence, read_scope};
 use wordperch_intelligence::gate::{self, Gated};
@@ -88,7 +88,7 @@ struct Check {
 }
 
 impl Check {
-    fn validate(&self, db: &Connection, live: bool) -> Result<()> {
+    fn validate<S: Services>(&self, db: &Connection, live: bool) -> Result<()> {
         if let Some(original) = &self.original {
             original_holds(db, &self.reader.grant.id, &self.book, original, self.choice.is_some())?;
         }
@@ -96,7 +96,7 @@ impl Check {
             ticket.ensure_live(now())?;
         }
         let id = &self.reader.grant.id;
-        current(db, &self.reader, &self.book, &self.edition)?;
+        current::<S>(db, &self.reader, &self.book, &self.edition)?;
         if let Some(choice) = &self.choice {
             gate::check(db, id, &self.book, choice)?;
         }
@@ -133,7 +133,7 @@ impl<S: Services> gate::Library for Studying<S> {
     }
 
     fn evidence(&self, db: &Connection) -> Result<()> {
-        self.check.validate(db, true)
+        self.check.validate::<S>(db, true)
     }
 }
 
@@ -174,16 +174,16 @@ fn check(input: &StudyRequest) -> std::result::Result<(), Stop> {
 
 const LENSES: [&str; 7] = ["meaning", "simple", "context", "people", "reason", "analogy", "terms"];
 
-pub(super) fn require_current(db: &Connection, reader: &Reader, now: i64) -> Result<()> {
-    if accounts::still_current(db, &reader.grant, &reader.connection, now)? {
+pub(super) fn require_current<S: Services>(db: &Connection, reader: &Reader, now: i64) -> Result<()> {
+    if S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now)? {
         Ok(())
     } else {
         Err(Error::Failure("sign_in_required"))
     }
 }
 
-fn current(db: &Connection, reader: &Reader, book: &str, edition: &str) -> Result<()> {
-    require_current(db, reader, now())?;
+fn current<S: Services>(db: &Connection, reader: &Reader, book: &str, edition: &str) -> Result<()> {
+    require_current::<S>(db, reader, now())?;
     if notes::edition_for(db, &reader.grant.id, book)?.as_deref() == Some(edition) {
         Ok(())
     } else {
@@ -266,7 +266,7 @@ pub(super) async fn plan<S: Services>(
     let history = api
         .db(move |store| {
             store.read(|db| {
-                current(db, &r, &b, &e)?;
+                current::<S>(db, &r, &b, &e)?;
                 kept::load(db, &r.grant.id, &b, &e)
             })
         })
@@ -412,7 +412,7 @@ async fn grade<S: Services>(
     let page = api
         .db(move |store| {
             store.write(|tx| {
-                current(tx, &r, &b, &e)?;
+                current::<S>(tx, &r, &b, &e)?;
                 let state = kept::load(tx, &r.grant.id, &b, &e)?;
                 if state.active.is_none() && state.last_session.is_some() && i.session == state.last_session {
                     return Ok(StudyPage {
@@ -455,7 +455,7 @@ async fn plan_page<S: Services>(
     let reading = api
         .db(move |store| {
             store.read(|db| {
-                current(db, &r, &b, &e)?;
+                current::<S>(db, &r, &b, &e)?;
                 read_scope(db, &r.grant.id, &e, &b)
             })
         })
@@ -495,7 +495,7 @@ async fn plan_page<S: Services>(
         let ahead = api
             .db(move |store| {
                 store.read(|db| {
-                    current(db, &r, &b, &e)?;
+                    current::<S>(db, &r, &b, &e)?;
                     intelligence::behind(db, &r.grant.id, &b)
                 })
             })
@@ -523,7 +523,7 @@ async fn plan_page<S: Services>(
     let choice = api
         .db(move |store| {
             store.read(|db| {
-                require_current(db, &r, now())?;
+                require_current::<S>(db, &r, now())?;
                 models::resolve(db, &r.grant.id, &b, &mode, requested.as_deref(), &routes)
             })
         })
@@ -705,7 +705,7 @@ pub(super) async fn start<S: Services>(
         .db(move |store| {
             let commit = || {
                 store.write(|tx| {
-                    check.validate(tx, false)?;
+                    check.validate::<S>(tx, false)?;
                     commit(tx, &check, page.clone(), &history, |tx, reach| {
                         let (id, at) = (&check.reader.grant.id, now());
                         if dispatched && let Some(operation) = &check.input.operation_id {
@@ -825,7 +825,7 @@ async fn show<S: Services>(
     let (checked, page) = (check.clone(), frame.clone());
     api.db(move |store| {
         store.read(|db| {
-            checked.validate(db, true)?;
+            checked.validate::<S>(db, true)?;
             let reading = read_scope(db, &checked.reader.grant.id, &checked.edition, &checked.book)?;
             if page.authorized(&reading) {
                 Ok(())
@@ -900,14 +900,20 @@ pub(super) async fn recheck<S: Services>(
     with_book(api, reader, &book).await?;
     let (r, t) = (reader.clone(), ticket.clone());
     Ok(api
-        .db(move |store| store.read(|db| rechecked(db, &r, &t, page, review)))
+        .db(move |store| store.read(|db| rechecked::<S>(db, &r, &t, page, review)))
         .await?)
 }
 
-fn rechecked(db: &Connection, reader: &Reader, ticket: &Ticket, page: StudyPage, review: bool) -> Result<StudyPage> {
+fn rechecked<S: Services>(
+    db: &Connection,
+    reader: &Reader,
+    ticket: &Ticket,
+    page: StudyPage,
+    review: bool,
+) -> Result<StudyPage> {
     let stale = || Error::Failure(STALE);
     let (id, book) = (&reader.grant.id, &ticket.book);
-    require_current(db, reader, now())?;
+    require_current::<S>(db, reader, now())?;
     if notes::edition_for(db, id, book)?.as_deref() != Some(ticket.edition.as_str()) {
         return Err(stale());
     }

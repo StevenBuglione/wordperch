@@ -260,7 +260,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
             ticket.save(&selection, now(), |previous| {
                 store.write(|tx| {
                     let at = now();
-                    plan::require_current(tx, &reader, at)?;
+                    plan::require_current::<S>(tx, &reader, at)?;
                     if let Some(account) = &ticket.account {
                         wordperch_intelligence::gate::check(tx, &reader.grant.id, &book, &account.choice)?;
                     }

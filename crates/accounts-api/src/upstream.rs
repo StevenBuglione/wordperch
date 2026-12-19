@@ -1,0 +1,43 @@
+use wordperch_core::db::Db;
+use wordperch_crypto::tink::Aead;
+use zeroize::Zeroizing;
+
+#[derive(Debug, Clone)]
+pub struct Linked {
+    pub id: String,
+    pub upstream_id: String,
+    pub name: String,
+    pub fence: Vec<u8>,
+    pub created: Option<String>,
+    pub in_vault: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyFailure {
+    Reader(&'static str),
+    Unexpected,
+}
+
+pub trait Upstream<D: Db> {
+    fn scheduled(db: &D::Conn, reader: &str, connection: &str) -> Result<Linked, D::Failure>;
+    fn still_current(db: &D::Conn, linked: &Linked, connection: &str) -> Result<bool, D::Failure>;
+    fn key(
+        store: &D::Store,
+        aead: &Aead,
+        linked: &Linked,
+        connection: &str,
+        now: i64,
+    ) -> Result<Zeroizing<String>, KeyFailure>;
+    fn of_grant(db: &D::Conn, grant: &crate::reader::Grant) -> Result<Linked, D::Failure>;
+    fn keep_created(tx: &D::Tx<'_>, linked: &Linked, connection: &str, created: &str) -> Result<(), D::Failure>;
+    fn keep_created_for(
+        tx: &D::Tx<'_>,
+        grant: &crate::reader::Grant,
+        linked: &Linked,
+        connection: &str,
+        created: &str,
+        now: i64,
+    ) -> Result<(), D::Failure>;
+    fn key_rejected(tx: &D::Tx<'_>, linked: &Linked, now: i64) -> Result<(), D::Failure>;
+    fn allowed_sections(db: &D::Conn, principal: &str, sections: &[String]) -> Result<Vec<String>, D::Failure>;
+}

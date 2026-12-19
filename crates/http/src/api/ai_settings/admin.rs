@@ -1,9 +1,9 @@
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
-use wordperch_accounts::reader as accounts;
 use wordperch_intelligence::settings::{self, Change};
 use wordperch_intelligence::usage;
 use wordperch_store::{Error, now};
@@ -51,7 +51,7 @@ async fn operator<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Optio
     }
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
     let grant = api
-        .db(move |store| accounts::signed_in(store, token.as_deref(), false, now()))
+        .db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), false, now()))
         .await;
     Ok(grant.ok().map(|g| g.id))
 }

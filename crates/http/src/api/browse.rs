@@ -2,6 +2,7 @@ mod live;
 mod rank;
 
 pub(super) use live::writers_of as live_writers;
+use wordperch_accounts_api::reader::Reader as _;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -12,7 +13,6 @@ use base64::Engine as _;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{Value, json};
-use wordperch_accounts::reader;
 use wordperch_core::utf16;
 use wordperch_library::catalog::query::{self, Book, Key, Query, View};
 use wordperch_library::catalog::states::{self, BookState};
@@ -33,7 +33,7 @@ const CURSOR_SECONDS: i64 = 15 * 60;
 const DEFAULT_WPM: i64 = 250;
 
 pub(super) fn provider_json<S: serde::Serializer>(id: &str, out: S) -> Result<S::Ok, S::Error> {
-    Serialize::serialize(&wordperch_accounts::permissions::provider_id(id), out)
+    Serialize::serialize(&wordperch_accounts_api::permissions::provider_id(id), out)
 }
 
 #[expect(clippy::ref_option, reason = "serde's serialize_with passes the field by reference")]
@@ -438,13 +438,13 @@ async fn catalog_shelf<S: Services>(
     let (r, libraries, ask) = (reader.clone(), upstream.libraries.clone(), ask.clone());
     let page = i64::from(api.config.catalog_page_size);
     let (shelf, next) = api
-        .db(move |store| store.read(|db| shelf_page(db, &r, &view, &libraries, &ask, at.as_ref(), page)))
+        .db(move |store| store.read(|db| shelf_page::<S>(db, &r, &view, &libraries, &ask, at.as_ref(), page)))
         .await?;
     let next_cursor = next.map(|n| encode(api, reader, &scope, &n)).transpose()?;
     Ok(Some(Shelf { next_cursor, ..shelf }))
 }
 
-fn shelf_page(
+fn shelf_page<S: Services>(
     db: &Connection,
     reader: &Reader,
     view: &View,
@@ -453,7 +453,7 @@ fn shelf_page(
     at: Option<&Cursor>,
     size: i64,
 ) -> wordperch_store::Result<(Shelf, Option<Cursor>)> {
-    if !super::prepare::still(db, reader)? {
+    if !super::prepare::still::<S>(db, reader)? {
         return Err(Error::Failure("sign_in_required"));
     }
     let (grant, connection) = (&reader.grant, reader.connection.as_str());
@@ -1193,7 +1193,7 @@ pub(super) async fn preview<S: Services>(
     let page = api
         .db(move |store| {
             store.read(|db| {
-                if !reader::still_current(db, &g, &c, now())? {
+                if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let states = states::reading_states(db, &g.id, &c)?;

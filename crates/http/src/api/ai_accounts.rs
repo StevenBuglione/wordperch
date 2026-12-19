@@ -1,10 +1,11 @@
 use std::sync::{Arc, Weak};
+use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::vault::Vault as _;
 
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
-use wordperch_accounts::{reader as accounts, vault};
 use wordperch_intelligence::providers::accounts::{Accounts, Entry, Wiring};
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::providers::{AccountStatus, Surface, code, opencode};
@@ -116,7 +117,7 @@ fn surface(parts: &Parts) -> Surface {
 pub(super) async fn reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<String, Stop> {
     let token = token(api, parts, display).await?;
     let grant = api
-        .db(move |store| accounts::signed_in(store, token.as_deref(), display, now()))
+        .db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), display, now()))
         .await?;
     Ok(grant.id)
 }
@@ -178,7 +179,7 @@ async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response,
     let entries = api.db(move |_| accounts.entries()).await?;
     let held = if entries.iter().any(|e| e.slot.is_some()) {
         let who = reader.clone();
-        api.db(move |store| store.read(|db| vault::statuses(db, &who, now())))
+        api.db(move |store| store.read(|db| S::AccountsVault::statuses(db, &who, now())))
             .await
             .unwrap_or_default()
     } else {

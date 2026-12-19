@@ -9,10 +9,11 @@ pub(super) mod routes;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
+use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::Upstream as _;
 
 use rusqlite::{Connection, OptionalExtension as _};
 use serde::{Deserialize, Serialize};
-use wordperch_accounts::{reader as accounts, upstream};
 use wordperch_content::helper::{Helper, Limits};
 use wordperch_kavita::MAX_ORIGINAL_BYTES;
 use wordperch_library::offline;
@@ -439,11 +440,11 @@ fn read_file(
     })
 }
 
-pub(in crate::api) fn still(db: &Connection, reader: &Reader) -> wordperch_store::Result<bool> {
+pub(in crate::api) fn still<S: Services>(db: &Connection, reader: &Reader) -> wordperch_store::Result<bool> {
     if reader.scheduled {
-        upstream::still_current(db, &reader.linked, &reader.connection)
+        S::AccountsUpstream::still_current(db, &reader.linked, &reader.connection)
     } else {
-        accounts::still_current(db, &reader.grant, &reader.connection, now())
+        S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now())
     }
 }
 
@@ -459,7 +460,7 @@ async fn store<S: Services>(
     Ok(api
         .db(move |store| {
             store.write(|tx| {
-                if !still(tx, &reader)? {
+                if !still::<S>(tx, &reader)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let now = now();
@@ -513,7 +514,7 @@ async fn offline_copy<S: Services>(
     let copy = api
         .db(move |store| {
             store.write(|tx| {
-                if !still(tx, &reader)? {
+                if !still::<S>(tx, &reader)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let now = now();

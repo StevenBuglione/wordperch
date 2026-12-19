@@ -1,11 +1,11 @@
 use std::cmp::Reverse;
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use serde::Serialize;
-use wordperch_accounts::reader as accounts;
 use wordperch_core::utf16;
 use wordperch_intelligence::assistant as intelligence;
 use wordperch_intelligence::rules::xray::{PersonResult, people_matching};
@@ -196,7 +196,7 @@ async fn people_in<S: Services>(
                 let Some(edition) = wordperch_library::notes::edition_for(db, &g.id, &b)? else {
                     return Ok(None);
                 };
-                if !accounts::still_current(db, &g, &c, now())? {
+                if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let scope = intelligence::read_scope(db, &g.id, &edition, &b)?;
@@ -219,7 +219,7 @@ async fn people_in<S: Services>(
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                if !accounts::still_current(db, &g, &c, now())? {
+                if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let scope = intelligence::read_scope(db, &g.id, &edition, &b)?;

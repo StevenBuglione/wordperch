@@ -1,9 +1,12 @@
 use std::sync::Arc;
+use wordperch_accounts_api::owner::Owner as _;
+use wordperch_accounts_api::permissions::Permissions as _;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
-use wordperch_accounts::{owner, permissions, reader};
+use wordperch_accounts_api::reader;
 use wordperch_store::Store;
 
 use super::Api;
@@ -26,11 +29,11 @@ pub(super) async fn me<S: Services>(api: &Arc<Api<S>>, request: Request) -> Resp
             let now = wordperch_store::now();
             let reader = reader.filter(|_| served);
             if let Some(token) = reader {
-                let profile = reader_profile(store, &token, now);
+                let profile = reader_profile::<S>(store, &token, now);
                 return Ok(profile.map_or_else(Me::ReaderFailed, Me::Reader));
             }
             Ok(store
-                .read(|db| owner::for_session(db, owner.as_deref(), now))?
+                .read(|db| S::AccountsOwner::for_session(db, owner.as_deref(), now))?
                 .map_or(Me::Nobody, Me::Owner))
         })
         .await;
@@ -61,7 +64,7 @@ pub(super) async fn logout<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
     {
         let signed_out = token.clone();
         let ended = api
-            .db(move |store| store.write(|tx| reader::sign_out(tx, &signed_out)))
+            .db(move |store| store.write(|tx| S::AccountsReader::sign_out(tx, &signed_out)))
             .await;
         match ended {
             Ok(Some(reader)) => api.invalidate_study(&reader, &token),
@@ -96,15 +99,20 @@ pub(super) async fn capabilities<S: Services>(api: &Arc<Api<S>>, request: Reques
     )
 }
 
-pub(super) fn reader_profile(store: &Store, token: &str, now: i64) -> wordperch_store::Result<reader::Profile> {
+pub(super) fn reader_profile<S: Services>(
+    store: &Store,
+    token: &str,
+    now: i64,
+) -> wordperch_store::Result<reader::Profile> {
     let (grant, permissions) = store.read(|db| -> wordperch_store::Result<_> {
-        let connection = reader::active_connection(db)?.ok_or(wordperch_store::Error::Failure("sign_in_required"))?;
-        let grant = reader::grant(db, Some(token), &connection, now)?;
-        let permissions = permissions::read(db, &grant.id)?;
+        let connection =
+            S::AccountsReader::active_connection(db)?.ok_or(wordperch_store::Error::Failure("sign_in_required"))?;
+        let grant = S::AccountsReader::grant(db, Some(token), &connection, now)?;
+        let permissions = S::AccountsPermissions::read(db, &grant.id)?;
         Ok((grant, permissions))
     })?;
     if grant.renew {
-        store.write(|tx| reader::renew(tx, &grant.digest, now))?;
+        store.write(|tx| S::AccountsReader::renew(tx, &grant.digest, now))?;
     }
     Ok(reader::Profile {
         id: grant.id,

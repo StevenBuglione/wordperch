@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use wordperch_accounts_api::Common as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -369,7 +370,7 @@ async fn recovery<S: Services>(
         Step::Export => None,
         Step::Preview | Step::Restore => {
             let body: RecoveryBody = call.json(2048, "invalid_checkpoint_recovery").await?;
-            if !wordperch_accounts::token_shaped(&body.code) {
+            if !S::Accounts::token_shaped(&body.code) {
                 return early(Err(Stop::Fail(Error::Failure("invalid_checkpoint_recovery"))));
             }
             Some(body.code)

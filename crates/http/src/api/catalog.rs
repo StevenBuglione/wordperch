@@ -1,5 +1,9 @@
 use std::collections::HashSet;
 use std::sync::Arc;
+use wordperch_accounts_api::keys::Keys as _;
+use wordperch_accounts_api::permissions::Permissions as _;
+use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::Upstream as _;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -7,9 +11,9 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use rusqlite::OptionalExtension as _;
 use serde::Serialize;
-use wordperch_accounts::keys;
-use wordperch_accounts::reader::{self, Grant};
-use wordperch_accounts::upstream::{self, KeyFailure, Linked};
+use wordperch_accounts_api::keys;
+use wordperch_accounts_api::reader::Grant;
+use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 use wordperch_kavita::Kavita;
 use wordperch_library::catalog::{query, sync};
 use wordperch_library::{loans, notes, suggestions};
@@ -138,10 +142,10 @@ pub(super) async fn reader<S: Services>(
     Ok(api
         .db(move |store| {
             let now = now();
-            let grant = reader::signed_in(store, token.as_deref(), display, now)?;
+            let grant = S::AccountsReader::signed_in(store, token.as_deref(), display, now)?;
             store.read(|db| {
-                let connection = reader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-                let linked = upstream::of_grant(db, &grant)?;
+                let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+                let linked = S::AccountsUpstream::of_grant(db, &grant)?;
                 let device = if grant.display {
                     db.query_row(
                         "SELECT id FROM display_device WHERE verifier=?",
@@ -171,8 +175,8 @@ pub(super) async fn scheduled<S: Services>(api: &Arc<Api<S>>, principal: &str) -
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                let connection = reader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-                let linked = upstream::scheduled(db, &p, &connection)?;
+                let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+                let linked = S::AccountsUpstream::scheduled(db, &p, &connection)?;
                 let grant = Grant {
                     id: linked.id.clone(),
                     name: linked.name.clone(),
@@ -248,7 +252,7 @@ where
         .ok_or_else(super::served::unavailable)?;
     let (c, l) = (reader.connection.clone(), reader.linked.clone());
     let key = api
-        .db(move |store| Ok(upstream::key(store, &aead, &l, &c, now())))
+        .db(move |store| Ok(S::AccountsUpstream::key(store, &aead, &l, &c, now())))
         .await?
         .map_err(|e| match e {
             KeyFailure::Reader(code) => Stop::Fail(Error::Failure(code)),
@@ -285,7 +289,7 @@ pub(super) async fn library_failed<S: Services>(api: &Arc<Api<S>>, reader: &Read
     if code == KEY_REJECTED {
         let l = reader.linked.clone();
         if let Err(stop) = api
-            .db(move |store| store.write(|tx| upstream::key_rejected(tx, &l, now())))
+            .db(move |store| store.write(|tx| S::AccountsUpstream::key_rejected(tx, &l, now())))
             .await
         {
             return stop.into();
@@ -320,9 +324,9 @@ async fn reach<S: Services>(
         api.db(move |store| {
             store.write(|tx| {
                 if scheduled {
-                    upstream::keep_created(tx, &l, &c, &created)
+                    S::AccountsUpstream::keep_created(tx, &l, &c, &created)
                 } else {
-                    upstream::keep_created_for(tx, &g, &l, &c, &created, now())
+                    S::AccountsUpstream::keep_created_for(tx, &g, &l, &c, &created, now())
                 }
             })
         })
@@ -344,8 +348,8 @@ async fn reach<S: Services>(
     let (allowed, download) = api
         .db(move |store| {
             store.read(|db| {
-                let allowed = upstream::allowed_sections(db, &p, &raw)?;
-                let download = wordperch_accounts::permissions::read(db, &p)?.download;
+                let allowed = S::AccountsUpstream::allowed_sections(db, &p, &raw)?;
+                let download = S::AccountsPermissions::read(db, &p)?.download;
                 Ok((allowed, download))
             })
         })
@@ -411,9 +415,9 @@ pub(super) async fn current<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> 
         .db(move |store| {
             store.read(|db| {
                 if scheduled {
-                    upstream::still_current(db, &l, &c)
+                    S::AccountsUpstream::still_current(db, &l, &c)
                 } else {
-                    reader::still_current(db, &g, &c, now())
+                    S::AccountsReader::still_current(db, &g, &c, now())
                 }
             })
         })
@@ -476,7 +480,7 @@ async fn my_keys<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respon
         Err(_) => Vec::new(),
     };
     let mut list = api
-        .db(move |store| store.read(|db| keys::list(db, Some(&principal), now())))
+        .db(move |store| store.read(|db| S::AccountsKeys::list(db, Some(&principal), now())))
         .await?;
     list.libraries = libraries;
     Ok(ok(&list))
@@ -496,7 +500,7 @@ async fn note_drafts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Re
     let drafts = api
         .db(move |store| {
             store.read(|db| {
-                if !reader::still_current(db, &g, &c, now())? {
+                if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let drafts = notes::drafts(db, &g.id)?;
@@ -526,7 +530,7 @@ async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !reader::still_current(tx, &g, &c, now)? {
+                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let mine = suggestions::noted_books(tx, &g.id)?;
@@ -554,7 +558,7 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
         .db(move |store| {
             store.write(|tx| {
                 let now = now();
-                if !reader::still_current(tx, &g, &c, now)? {
+                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let borrowed: HashSet<String> = loans::borrowed(tx, &g.id, now)?.into_iter().map(|l| l.book).collect();

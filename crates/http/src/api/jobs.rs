@@ -1,12 +1,12 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use tokio::sync::Notify;
-use wordperch_accounts::reader;
 use wordperch_jobs_api::{
     Action, Backup as _, Controlled, Queue as _, Registered, Run, ServerJobs, Share, Submission, backup,
 };
@@ -129,7 +129,7 @@ async fn mine<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> R
     let jobs = api
         .db(move |store| {
             let now = now();
-            let grant = reader::signed_in(store, token.as_deref(), display, now)?;
+            let grant = S::AccountsReader::signed_in(store, token.as_deref(), display, now)?;
             store.read(|db| Ok(S::Jobs::for_reader(db, &grant.id, registered, now)?))
         })
         .await?;

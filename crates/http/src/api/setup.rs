@@ -1,10 +1,13 @@
 use std::sync::Arc;
+use wordperch_accounts_api::Common as _;
+use wordperch_accounts_api::owner::Owner as _;
 
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde::Deserialize;
-use wordperch_accounts::owner::{self, Claim};
+use wordperch_accounts_api::owner;
+use wordperch_accounts_api::owner::Claim;
 use wordperch_core::utf16;
 
 use super::Api;
@@ -12,7 +15,9 @@ use super::support::{Cookie, body, cookie_first, error, failure, private_json, t
 use crate::Services;
 
 pub(super) async fn status<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Request> {
-    let claimed = api.db(|store| store.read(|db| Ok(owner::name(db)?.is_some()))).await;
+    let claimed = api
+        .db(|store| store.read(|db| Ok(S::AccountsOwner::name(db)?.is_some())))
+        .await;
     Ok(match claimed {
         Ok(claimed) => private_json(
             StatusCode::OK,
@@ -49,7 +54,7 @@ pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
     };
     let name = utf16::trim(&parsed.name).to_owned();
     let length = utf16::utf16_len(&name);
-    if !wordperch_accounts::token_shaped(&parsed.code)
+    if !S::Accounts::token_shaped(&parsed.code)
         || !(1..=80).contains(&length)
         || name.chars().any(utf16::is_iso_control)
     {
@@ -57,7 +62,7 @@ pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
     }
     let code = parsed.code;
     let result = api
-        .db(move |store| store.write(|tx| owner::claim(tx, &code, &name, wordperch_store::now())))
+        .db(move |store| store.write(|tx| S::AccountsOwner::claim(tx, &code, &name, wordperch_store::now())))
         .await;
     match result {
         Ok(Claim::Success(session)) => {

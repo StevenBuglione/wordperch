@@ -1,7 +1,9 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
-use serde::Serialize;
 
 use crate::Result;
+pub use wordperch_accounts_api::owner_readers::{Counts, Credential, Device, Reader, Readers};
 
 pub fn active_source(db: &Connection) -> Result<Option<(String, String)>> {
     Ok(db
@@ -12,14 +14,6 @@ pub fn active_source(db: &Connection) -> Result<Option<(String, String)>> {
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Counts {
-    pub origin: Option<String>,
-    pub books: Option<i32>,
-    pub readers: i64,
-    pub devices: i64,
 }
 
 pub fn counts(db: &Connection, now: i64) -> Result<Counts> {
@@ -49,40 +43,6 @@ pub fn counts(db: &Connection, now: i64) -> Result<Counts> {
         readers,
         devices,
     })
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Device {
-    pub id: String,
-    pub name: String,
-    pub expires_at: i64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Credential {
-    pub kind: String,
-    pub provider: String,
-    pub state: String,
-    pub updated_at: i64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Reader {
-    pub id: String,
-    pub name: String,
-    pub active: bool,
-    pub signed_in: bool,
-    pub devices: Vec<Device>,
-    pub oidc_linked: bool,
-    pub credentials: Vec<Credential>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Readers {
-    pub readers: Vec<Reader>,
 }
 
 pub fn list(db: &Connection, now: i64) -> Result<Readers> {

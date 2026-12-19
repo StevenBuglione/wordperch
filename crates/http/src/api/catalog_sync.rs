@@ -1,9 +1,11 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
+use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::Upstream as _;
 
 use rusqlite::{OptionalExtension as _, Transaction};
-use wordperch_accounts::upstream::{self, KeyFailure, Linked};
+use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 use wordperch_jobs_api::{Queue as _, Run, Share};
 use wordperch_kavita::{Failure, Kavita};
 use wordperch_library::catalog::sync;
@@ -70,10 +72,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
 }
 
 async fn round<S: Services>(api: &Arc<Api<S>>, running: &Arc<Mutex<HashSet<String>>>) -> wordperch_store::Result<()> {
-    let Some(connection) = api
-        .db(|store| store.read(wordperch_accounts::reader::active_connection))
-        .await?
-    else {
+    let Some(connection) = api.db(|store| store.read(S::AccountsReader::active_connection)).await? else {
         return Ok(());
     };
     let share = Share { kind: KIND, prefix: "" };
@@ -213,7 +212,7 @@ pub(super) async fn with_upstream<S: Services>(
     let (linked, base) = api
         .db(move |store| {
             store.read(|db| {
-                let linked = upstream::scheduled(db, &p, &c)?;
+                let linked = S::AccountsUpstream::scheduled(db, &p, &c)?;
                 let base: Option<String> = db
                     .query_row("SELECT base_url FROM library_connection WHERE id=?", [&c], |r| r.get(0))
                     .optional()?;
@@ -224,7 +223,7 @@ pub(super) async fn with_upstream<S: Services>(
     let kavita = base.and_then(|b| api.kavita(&b)).ok_or(Reach::Unexpected)?;
     let (c, l, a) = (connection.to_owned(), linked.clone(), aead.clone());
     let key = api
-        .db(move |store| Ok(upstream::key(store, &a, &l, &c, now())))
+        .db(move |store| Ok(S::AccountsUpstream::key(store, &a, &l, &c, now())))
         .await?
         .map_err(|e| match e {
             KeyFailure::Reader(_) => Reach::Reader,
@@ -235,7 +234,7 @@ pub(super) async fn with_upstream<S: Services>(
         Ok(None) => Ok(None),
         Err(Reach::Library(KEY_REJECTED)) => {
             let l = linked.clone();
-            api.db(move |store| store.write(|tx| upstream::key_rejected(tx, &l, now())))
+            api.db(move |store| store.write(|tx| S::AccountsUpstream::key_rejected(tx, &l, now())))
                 .await?;
             Err(Reach::Library(KEY_REJECTED))
         }
@@ -260,7 +259,7 @@ async fn reach<S: Services>(
     }
     let (c, l, created) = (connection.to_owned(), linked.clone(), account.created_at.clone());
     if linked.created.is_none() {
-        api.db(move |store| store.write(|tx| upstream::keep_created(tx, &l, &c, &created)))
+        api.db(move |store| store.write(|tx| S::AccountsUpstream::keep_created(tx, &l, &c, &created)))
             .await?;
     }
     let p = linked.id.clone();
@@ -270,7 +269,7 @@ async fn reach<S: Services>(
         .map(|s| s.id)
         .collect();
     let allowed = api
-        .db(move |store| store.read(|db| upstream::allowed_sections(db, &p, &sections)))
+        .db(move |store| store.read(|db| S::AccountsUpstream::allowed_sections(db, &p, &sections)))
         .await?;
     let restricted = account.age_limit.is_some_and(|a| a.rating > 0);
     Ok((!allowed.is_empty()).then_some((allowed, restricted)))

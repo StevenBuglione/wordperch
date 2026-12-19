@@ -2,10 +2,12 @@ use base64::Engine as _;
 use base64::alphabet::URL_SAFE;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use ring::signature::{self, RsaPublicKeyComponents, UnparsedPublicKey, VerificationAlgorithm};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::Failure;
 use crate::identity::primitive_content;
+pub use wordperch_accounts_api::oidc::jwt::Logout;
+pub(crate) use wordperch_accounts_api::oidc::jwt::Object;
 use wordperch_core::utf16;
 
 pub(crate) const SKEW_SECONDS: i64 = 120;
@@ -22,8 +24,6 @@ const JAVA_URL: GeneralPurpose = GeneralPurpose::new(
 pub(crate) fn decode(text: &str) -> Option<Vec<u8>> {
     JAVA_URL.decode(text).ok()
 }
-
-pub(crate) type Object = Map<String, Value>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Algorithm {
@@ -264,15 +264,6 @@ pub(crate) fn check_id_token(claims: &Object, now: i64, nonce: Option<&str>) -> 
         }
     }
     Ok(())
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Logout {
-    pub issuer: String,
-    pub subject: Option<String>,
-    pub sid: Option<String>,
-    pub jti: String,
-    pub expires_at: i64,
 }
 
 pub(crate) fn check_logout(header: &Object, claims: &Object, issuer: &str, now: i64) -> Result<Logout, Failure> {

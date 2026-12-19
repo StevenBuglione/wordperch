@@ -1,11 +1,12 @@
 use std::sync::Arc;
+use wordperch_accounts_api::household::Household as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
-use wordperch_accounts::household;
+use wordperch_accounts_api::household;
 use wordperch_core::utf16;
 use wordperch_kavita::Kavita;
 use wordperch_library::source::{self, Reviewed};
@@ -175,7 +176,7 @@ async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
         titles: found.titles,
     };
     let kept = found.clone();
-    api.db(move |store| store.write(|tx| household::record_found(tx, &kept)))
+    api.db(move |store| store.write(|tx| S::AccountsHousehold::record_found(tx, &kept)))
         .await?;
     Ok(ok(&Connected {
         version: installation.version,

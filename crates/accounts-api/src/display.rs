@@ -1,0 +1,44 @@
+use crate::permissions::ReaderPermissions;
+use serde::Serialize;
+use wordperch_core::db::Db;
+
+pub const SESSION_SECONDS: i64 = 30 * 24 * 3600;
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Code {
+    pub id: String,
+    pub code: String,
+    pub proof: String,
+    pub expires_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Candidate {
+    pub id: String,
+    pub name: String,
+    pub expires_at: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+    pub expires_at: i64,
+    pub permissions: Option<ReaderPermissions>,
+}
+
+pub trait Display<D: Db> {
+    fn create(db: &D::Tx<'_>, name: &str, now: i64) -> Result<Code, D::Failure>;
+    fn inspect(db: &D::Conn, code: &str, now: i64) -> Result<Candidate, D::Failure>;
+    fn approve(db: &D::Tx<'_>, user: &str, id: &str, code: &str, now: i64) -> Result<(), D::Failure>;
+    fn record_provider_sign_in(db: &D::Tx<'_>, reader_token: &str, pairing: &str) -> Result<(), D::Failure>;
+    fn redeem(db: &D::Tx<'_>, id: &str, proof: &str, now: i64) -> Result<(Device, String), D::Failure>;
+    fn cancel(db: &D::Tx<'_>, id: &str, proof: &str) -> Result<(), D::Failure>;
+    fn list(db: &D::Conn, user: &str, now: i64) -> Result<Vec<Device>, D::Failure>;
+    fn revoke(db: &D::Tx<'_>, user: &str, id: &str) -> Result<(), D::Failure>;
+    fn current(db: &D::Conn, token: &str, now: i64) -> Result<Device, D::Failure>;
+    fn sign_out(db: &D::Tx<'_>, token: &str) -> Result<(), D::Failure>;
+}

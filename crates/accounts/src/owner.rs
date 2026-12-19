@@ -1,17 +1,10 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::verifier;
 
 use crate::{Result, secret_token, token_shaped};
-
-pub const SESSION_SECONDS: i64 = 8 * 60 * 60;
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum Claim {
-    Success(String),
-    Invalid,
-    Unavailable,
-    RateLimited,
-}
+pub use wordperch_accounts_api::owner::{Claim, SESSION_SECONDS};
 
 pub fn name(db: &Connection) -> Result<Option<String>> {
     Ok(db.query_row("SELECT owner FROM installation WHERE singleton=1", [], |row| row.get(0))?)

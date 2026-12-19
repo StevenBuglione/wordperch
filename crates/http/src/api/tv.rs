@@ -1,11 +1,12 @@
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::Upstream as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
-use wordperch_accounts::{reader as accounts, upstream};
 use wordperch_core::utf16;
 use wordperch_crypto::tokens::verifier;
 use wordperch_reading::display::{self, Attachment, Command, Reading, Share};
@@ -187,13 +188,16 @@ pub(super) async fn phone<S: Services>(api: &Arc<Api<S>>, session: Vec<u8>) -> R
         .db(move |store| {
             let now = now();
             let (grant, connection) = store.read(|db| {
-                let connection = accounts::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-                Ok::<_, Error>((accounts::for_digest(db, &session, &connection, now)?, connection))
+                let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+                Ok::<_, Error>((
+                    S::AccountsReader::for_digest(db, &session, &connection, now)?,
+                    connection,
+                ))
             })?;
             if grant.renew {
-                store.write(|tx| accounts::renew(tx, &grant.digest, now))?;
+                store.write(|tx| S::AccountsReader::renew(tx, &grant.digest, now))?;
             }
-            let linked = store.read(|db| upstream::of_grant(db, &grant))?;
+            let linked = store.read(|db| S::AccountsUpstream::of_grant(db, &grant))?;
             Ok(Reader {
                 grant,
                 linked,

@@ -1,7 +1,8 @@
+use crate::Services;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
+use wordperch_accounts_api::reader::Reader as _;
 
-use wordperch_accounts::reader;
 use wordperch_library::catalog::query;
 use wordperch_library::offline;
 use wordperch_plugins::{BookFacts, Caller, Library};
@@ -12,13 +13,15 @@ const SEEN_SECONDS: i64 = 600;
 #[derive(Debug)]
 pub(in crate::api) struct Books {
     store: Arc<Store>,
+    active: fn(&rusqlite::Connection) -> wordperch_store::Result<Option<String>>,
     seen: Mutex<HashMap<(String, String), i64>>,
 }
 
 impl Books {
-    pub(super) fn new(store: Arc<Store>) -> Self {
+    pub(super) fn new<S: Services>(store: Arc<Store>) -> Self {
         Self {
             store,
+            active: S::AccountsReader::active_connection,
             seen: Mutex::default(),
         }
     }
@@ -40,7 +43,7 @@ impl Books {
 
     fn find(&self, caller: &Caller, id: &str, now: i64) -> wordperch_store::Result<Option<BookFacts>> {
         self.store.read(|db| {
-            let Some(connection) = reader::active_connection(db)? else {
+            let Some(connection) = (self.active)(db)? else {
                 return Ok(None);
             };
             let allowed = match caller {

@@ -1,3 +1,5 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_core::utf16;
 use wordperch_crypto::tink::Aead;
@@ -5,48 +7,9 @@ use wordperch_crypto::vault::{self, DataKey};
 use zeroize::Zeroizing;
 
 use crate::{Error, Result};
+pub use wordperch_accounts_api::vault::{CODEX, KAVITA, OPENAI, OPENROUTER, SLOTS, Slot, Status};
 
 const MAX_SECRET: usize = 8192;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Slot {
-    pub kind: &'static str,
-    pub provider: &'static str,
-    pub method: &'static str,
-    pub title: &'static str,
-    pub reader_linked: bool,
-}
-
-pub const KAVITA: Slot = Slot {
-    kind: "library",
-    provider: "kavita",
-    method: "api_key",
-    title: "Kavita account",
-    reader_linked: true,
-};
-pub const OPENROUTER: Slot = Slot {
-    kind: "intelligence",
-    provider: "openrouter",
-    method: "api_key",
-    title: "OpenRouter API key",
-    reader_linked: true,
-};
-pub const OPENAI: Slot = Slot {
-    kind: "intelligence",
-    provider: "openai",
-    method: "api_key",
-    title: "OpenAI API key",
-    reader_linked: true,
-};
-pub const CODEX: Slot = Slot {
-    kind: "intelligence",
-    provider: "codex",
-    method: "oauth",
-    title: "Codex sign-in",
-    reader_linked: false,
-};
-
-pub const SLOTS: [Slot; 4] = [KAVITA, OPENROUTER, OPENAI, CODEX];
 
 const MEMBER: &str = "member-";
 
@@ -238,22 +201,6 @@ fn audit(
         params![principal, handle, kind, provider, action, actor, now],
     )?;
     Ok(())
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Status {
-    pub handle: String,
-    pub kind: String,
-    pub provider: String,
-    pub method: String,
-    pub title: String,
-    pub label: Option<String>,
-    pub state: String,
-    pub expires_at: Option<i64>,
-    pub created_at: i64,
-    pub updated_at: i64,
-    pub last_used_at: Option<i64>,
 }
 
 pub fn statuses(db: &Connection, principal: &str, now: i64) -> Result<Vec<Status>> {

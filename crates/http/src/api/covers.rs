@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -6,7 +7,6 @@ use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::{Connection, OptionalExtension as _};
-use wordperch_accounts::reader as accounts;
 use wordperch_kavita::COVER_TYPES;
 use wordperch_library::showcase::Showcase;
 use wordperch_store::Error;
@@ -107,7 +107,7 @@ async fn show_on_wall<S: Services>(
                 }
                 Ok(match connection {
                     Some(connection) => Some(connection),
-                    None => accounts::active_connection(db)?,
+                    None => S::AccountsReader::active_connection(db)?,
                 })
             })?;
             if let Some(connection) = connection {
@@ -144,7 +144,7 @@ async fn wall<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Showcase>, Stop> 
                 if !wall_on(db)? {
                     return Ok(None);
                 }
-                Ok(accounts::active_connection(db)?.map(|c| Showcase::new(&assets, &c)))
+                Ok(S::AccountsReader::active_connection(db)?.map(|c| Showcase::new(&assets, &c)))
             })
         })
         .await?)

@@ -149,6 +149,23 @@ pub trait Services: Send + Sync + 'static {
     type StudyMetadata: wordperch_study_api::metadata::Metadata<wordperch_store::Sqlite>;
     type StudyNotes: wordperch_study_api::notes::Notes<wordperch_store::Sqlite>;
     type StudySearch: wordperch_study_api::search::Search<wordperch_store::Sqlite>;
+    type Accounts: wordperch_accounts_api::Common<wordperch_store::Sqlite>;
+    type AccountsDisplay: wordperch_accounts_api::display::Display<wordperch_store::Sqlite>;
+    type AccountsHousehold: wordperch_accounts_api::household::Household<wordperch_store::Sqlite>;
+    type AccountsIdentity: wordperch_accounts_api::identity::Identity<wordperch_store::Sqlite>;
+    type AccountsInvitations: wordperch_accounts_api::invitations::Invitations<wordperch_store::Sqlite>;
+    type AccountsKavita: wordperch_accounts_api::kavita::Kavita<wordperch_store::Sqlite>;
+    type AccountsKeys: wordperch_accounts_api::keys::Keys<wordperch_store::Sqlite>;
+    type AccountsOidcSignIn: wordperch_accounts_api::oidc_sign_in::OidcSignIn<wordperch_store::Sqlite>;
+    type AccountsOwner: wordperch_accounts_api::owner::Owner<wordperch_store::Sqlite>;
+    type AccountsOwnerReaders: wordperch_accounts_api::owner_readers::OwnerReaders<wordperch_store::Sqlite>;
+    type AccountsPermissions: wordperch_accounts_api::permissions::Permissions<wordperch_store::Sqlite>;
+    type AccountsProviderSessions: wordperch_accounts_api::provider_sessions::ProviderSessions<wordperch_store::Sqlite>;
+    type AccountsReader: wordperch_accounts_api::reader::Reader<wordperch_store::Sqlite>;
+    type AccountsReadingApps: wordperch_accounts_api::reading_apps::ReadingApps<wordperch_store::Sqlite>;
+    type AccountsUpstream: wordperch_accounts_api::upstream::Upstream<wordperch_store::Sqlite>;
+    type AccountsVault: wordperch_accounts_api::vault::Vault<wordperch_store::Sqlite>;
+    type AccountsOidc: wordperch_accounts_api::oidc::OidcClient;
 }
 
 #[cfg(test)]
@@ -166,4 +183,21 @@ impl Services for Tested {
     type StudyMetadata = wordperch_study::Study;
     type StudyNotes = wordperch_study::Study;
     type StudySearch = wordperch_study::Study;
+    type Accounts = wordperch_accounts::Accounts;
+    type AccountsDisplay = wordperch_accounts::Accounts;
+    type AccountsHousehold = wordperch_accounts::Accounts;
+    type AccountsIdentity = wordperch_accounts::Accounts;
+    type AccountsInvitations = wordperch_accounts::Accounts;
+    type AccountsKavita = wordperch_accounts::Accounts;
+    type AccountsKeys = wordperch_accounts::Accounts;
+    type AccountsOidcSignIn = wordperch_accounts::Accounts;
+    type AccountsOwner = wordperch_accounts::Accounts;
+    type AccountsOwnerReaders = wordperch_accounts::Accounts;
+    type AccountsPermissions = wordperch_accounts::Accounts;
+    type AccountsProviderSessions = wordperch_accounts::Accounts;
+    type AccountsReader = wordperch_accounts::Accounts;
+    type AccountsReadingApps = wordperch_accounts::Accounts;
+    type AccountsUpstream = wordperch_accounts::Accounts;
+    type AccountsVault = wordperch_accounts::Accounts;
+    type AccountsOidc = wordperch_accounts::oidc::Client;
 }

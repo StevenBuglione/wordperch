@@ -1,6 +1,8 @@
 mod shelf_routes;
 
 use std::sync::Arc;
+use wordperch_accounts_api::Common as _;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::Request;
@@ -10,8 +12,8 @@ use axum::response::{IntoResponse as _, Response};
 use rusqlite::Connection;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use wordperch_accounts::reader::{self, Grant};
-use wordperch_accounts::token_shaped;
+use wordperch_accounts_api::reader::Grant;
+
 use wordperch_core::utf16;
 use wordperch_library::{fonts, shelves};
 use wordperch_reading::{account, feedback, marks, remote, stats};
@@ -219,7 +221,7 @@ pub(super) async fn token<S: Services>(api: &Api<S>, parts: &Parts, display: boo
     }
     let headers = &parts.headers;
     if display {
-        let token = cookie(headers, DISPLAY_COOKIE).filter(|t| token_shaped(t));
+        let token = cookie(headers, DISPLAY_COOKIE).filter(|t| S::Accounts::token_shaped(t));
         return token
             .map(|t| Some(t.to_owned()))
             .ok_or(Stop::Fail(Error::Failure("sign_in_required")));
@@ -240,8 +242,8 @@ pub(super) async fn act<S: Services, T: Send + 'static>(
     Ok(api
         .db(move |store| {
             let now = wordperch_store::now();
-            let grant = reader::signed_in(store, token.as_deref(), display, now)?;
-            reader::account(store, &grant, write, now, |db| block(db, &grant, now))
+            let grant = S::AccountsReader::signed_in(store, token.as_deref(), display, now)?;
+            S::AccountsReader::account(store, &grant, write, now, |db| block(db, &grant, now))
         })
         .await?)
 }
@@ -430,7 +432,7 @@ async fn add_checked_font<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Re
     let token = token(api, &call.parts, false).await?;
     let now = wordperch_store::now();
     let signed_in = token.clone();
-    api.db(move |store| reader::signed_in(store, signed_in.as_deref(), false, now))
+    api.db(move |store| S::AccountsReader::signed_in(store, signed_in.as_deref(), false, now))
         .await?;
     let checked = tokio::task::spawn_blocking(move || wordperch_content::fonts::check(&bytes))
         .await
@@ -507,7 +509,7 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id:
     shelf_id(&id)?;
     let token = token(api, parts, display).await?;
     let shelf = act(api, token, display, false, move |db, g, _| {
-        let connection = reader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+        let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
         shelves::get(db, &g.id, &connection, &id)
     })
     .await?;
@@ -571,7 +573,7 @@ async fn device_now<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -
 
 async fn library_accounts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
-    api.db(move |store| reader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
+    api.db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
         .await?;
     Ok(ok(&serde_json::json!({ "libraries": [] })))
 }
@@ -597,7 +599,7 @@ async fn link_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result
         return Err(Stop::Fail(Error::Failure("invalid_credential")));
     }
     let token = token(api, &call.parts, false).await?;
-    api.db(move |store| reader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
+    api.db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
         .await?;
     Err(Stop::Fail(Error::Failure("library_not_found")))
 }
@@ -609,7 +611,7 @@ async fn unlink_library<S: Services>(api: &Arc<Api<S>>, parts: &Parts, key: Stri
     let token = token(api, parts, false).await?;
     api.db(move |store| {
         let now = wordperch_store::now();
-        let grant = reader::signed_in(store, token.as_deref(), false, now)?;
+        let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, now)?;
         store.write(|tx| wordperch_library::members::unlink_account(tx, &grant.id, &key, now))
     })
     .await?;

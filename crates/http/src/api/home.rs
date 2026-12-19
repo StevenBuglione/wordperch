@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -137,7 +138,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
 async fn run<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
     api.db(|store| {
         store.write(|tx| {
-            let Some(connection) = wordperch_accounts::reader::active_connection(tx)? else {
+            let Some(connection) = S::AccountsReader::active_connection(tx)? else {
                 return Ok(());
             };
             let now = wordperch_store::now();

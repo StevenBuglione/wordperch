@@ -1,3 +1,5 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tink::Aead;
 use wordperch_store::Store;
@@ -6,18 +8,9 @@ use zeroize::Zeroizing;
 use crate::reader::column_bytes;
 use crate::vault::{self, Slot};
 use crate::{Error, Result};
+pub use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 
 const USE_RESOLUTION: i64 = 300;
-
-#[derive(Debug, Clone)]
-pub struct Linked {
-    pub id: String,
-    pub upstream_id: String,
-    pub name: String,
-    pub fence: Vec<u8>,
-    pub created: Option<String>,
-    pub in_vault: bool,
-}
 
 pub fn scheduled(db: &Connection, reader: &str, connection: &str) -> Result<Linked> {
     db.query_row(
@@ -50,12 +43,6 @@ pub fn still_current(db: &Connection, linked: &Linked, connection: &str) -> Resu
         )
         .optional()?
         .is_some())
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum KeyFailure {
-    Reader(&'static str),
-    Unexpected,
 }
 
 pub fn key(

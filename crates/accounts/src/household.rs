@@ -1,46 +1,14 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
+pub use wordperch_accounts_api::household::{Change, Found, Progress, Step};
 
 const STEPS: [&str; 5] = ["owner", "library", "preview", "invite", "read"];
 const CHOICES: &str = "setup_progress";
 const FOUND: &str = "setup_found";
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct Found {
-    #[serde(default)]
-    pub libraries: Vec<String>,
-    #[serde(default)]
-    pub books: i32,
-    #[serde(default)]
-    pub titles: Vec<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Step {
-    pub id: &'static str,
-    pub state: &'static str,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Progress {
-    pub steps: Vec<Step>,
-    pub next: Option<&'static str>,
-    pub found: Option<Found>,
-    pub readers: i64,
-    pub invitations: i64,
-    pub dismissed: bool,
-    pub finished: bool,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Change {
-    #[serde(default)]
-    pub step: Option<String>,
-    pub action: String,
-}
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Choices {

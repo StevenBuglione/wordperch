@@ -4183,9 +4183,22 @@ dependencies = [
  "thiserror",
  "tokio",
  "webpki-roots",
+ "wordperch-accounts-api",
  "wordperch-core",
  "wordperch-crypto",
  "wordperch-store",
+ "workspace-hack",
+ "zeroize",
+]
+
+[[package]]
+name = "wordperch-accounts-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-core",
+ "wordperch-crypto",
  "workspace-hack",
  "zeroize",
 ]
@@ -4349,6 +4362,7 @@ dependencies = [
  "tower",
  "tracing",
  "wordperch-accounts",
+ "wordperch-accounts-api",
  "wordperch-agents",
  "wordperch-content",
  "wordperch-contract",

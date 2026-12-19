@@ -1,6 +1,7 @@
 mod lending;
 
 use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -9,7 +10,7 @@ use axum::response::Response;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use wordperch_accounts::reader::Grant;
+use wordperch_accounts_api::reader::Grant;
 use wordperch_core::utf16;
 use wordperch_library::catalog::text::WHOLE_SERIES;
 use wordperch_library::{bookmarks, notebook, notes};
@@ -124,7 +125,7 @@ async fn in_book<S: Services, T: Send + 'static>(
     Ok(api
         .db(move |store| {
             let now = now();
-            wordperch_accounts::reader::account(store, &grant, write, now, |db| block(db, &grant, now))
+            S::AccountsReader::account(store, &grant, write, now, |db| block(db, &grant, now))
         })
         .await?)
 }

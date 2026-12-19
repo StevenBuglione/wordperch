@@ -141,7 +141,7 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
     let digest: Option<String> = api
         .db(move |store| {
             store.read(|db| {
-                if !prepare::still(db, &r)? {
+                if !prepare::still::<S>(db, &r)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let Some(summary) = states::summaries(db, &r.grant.id, std::slice::from_ref(&b))?.remove(&b) else {

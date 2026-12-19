@@ -1,0 +1,52 @@
+use crate::permissions::ReaderPermissions;
+use serde::Serialize;
+use wordperch_core::db::Db;
+
+pub const COOKIE_SECONDS: i64 = 400 * 24 * 60 * 60;
+
+#[derive(Debug, Clone)]
+pub struct Grant {
+    pub id: String,
+    pub name: String,
+    pub digest: [u8; 32],
+    pub fence: Vec<u8>,
+    pub renew: bool,
+    pub display: bool,
+    pub key: bool,
+    pub key_libraries: Option<Vec<String>>,
+}
+
+impl Grant {
+    pub fn session(&self) -> Result<[u8; 32], wordperch_core::db::Internal> {
+        if self.key {
+            Err(wordperch_core::db::Internal("Required value was null."))
+        } else {
+            Ok(self.digest)
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct Profile {
+    pub id: String,
+    pub name: String,
+    pub role: &'static str,
+    pub permissions: ReaderPermissions,
+}
+
+pub trait Reader<D: Db> {
+    fn active_connection(db: &D::Conn) -> Result<Option<String>, D::Failure>;
+    fn grant(db: &D::Conn, token: Option<&str>, connection: &str, now: i64) -> Result<Grant, D::Failure>;
+    fn for_digest(db: &D::Conn, digest: &[u8], connection: &str, now: i64) -> Result<Grant, D::Failure>;
+    fn still_current(db: &D::Conn, grant: &Grant, connection: &str, now: i64) -> Result<bool, D::Failure>;
+    fn signed_in(store: &D::Store, token: Option<&str>, display: bool, now: i64) -> Result<Grant, D::Failure>;
+    fn account<T>(
+        store: &D::Store,
+        grant: &Grant,
+        write: bool,
+        now: i64,
+        block: impl FnOnce(&D::Conn) -> Result<T, D::Failure>,
+    ) -> Result<T, D::Failure>;
+    fn renew(db: &D::Tx<'_>, digest: &[u8; 32], now: i64) -> Result<bool, D::Failure>;
+    fn sign_out(db: &D::Tx<'_>, token: &str) -> Result<Option<String>, D::Failure>;
+}

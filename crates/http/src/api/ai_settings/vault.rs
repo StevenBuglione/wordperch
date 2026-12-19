@@ -1,9 +1,13 @@
 use std::sync::Arc;
+use wordperch_accounts_api::kavita::Kavita as _;
+use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_accounts_api::vault::Vault as _;
 
 use axum::http::request::Parts;
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
-use wordperch_accounts::{kavita, reader as accounts, upstream, vault};
+use wordperch_accounts_api::{kavita, vault};
 use wordperch_core::utf16;
 use wordperch_store::{Error, now};
 
@@ -42,7 +46,7 @@ struct Input {
 async fn principal<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<String, Stop> {
     let token = token(api, parts, display).await?;
     let grant = api
-        .db(move |store| accounts::signed_in(store, token.as_deref(), display, now()))
+        .db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), display, now()))
         .await?;
     Ok(grant.id)
 }
@@ -51,7 +55,7 @@ pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     let answer = async {
         let principal = principal(api, parts, display).await?;
         let credentials = api
-            .db(move |store| store.read(|db| vault::statuses(db, &principal, now())))
+            .db(move |store| store.read(|db| S::AccountsVault::statuses(db, &principal, now())))
             .await?;
         let slots = vault::SLOTS
             .into_iter()
@@ -74,7 +78,7 @@ pub(super) async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call, kind: 
             return Err(untrusted());
         }
         let principal = principal(api, &call.parts, false).await?;
-        let slot = vault::fixed(kind, provider)
+        let slot = S::AccountsVault::fixed(kind, provider)
             .filter(|s| s.reader_linked)
             .ok_or(Stop::Fail(Error::Failure("credential_slot_not_found")))?;
         let input: Input = super::object(call, MAX_BODY, "invalid_credential").await?;
@@ -86,13 +90,15 @@ pub(super) async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call, kind: 
             let key = zeroize::Zeroizing::new(utf16::trim(&secret).to_owned());
             return Ok(ok(&relink_kavita(api, &call.parts, key).await?));
         }
-        vault::checked(slot, &secret, label.as_deref())?;
+        S::AccountsVault::checked(slot, &secret, label.as_deref())?;
         let aead = api.aead().ok_or(Stop::Fail(Error::Failure("reader_unavailable")))?;
         let status = api
             .db(move |store| {
                 let now = now();
-                store.write(|tx| vault::link_labelled(tx, &aead, &principal, slot, &secret, label.as_deref(), now))?;
-                status_of(store, &principal, slot, now)
+                store.write(|tx| {
+                    S::AccountsVault::link_labelled(tx, &aead, &principal, slot, &secret, label.as_deref(), now)
+                })?;
+                status_of::<S>(store, &principal, slot, now)
             })
             .await?;
         Ok(ok(&status))
@@ -100,13 +106,13 @@ pub(super) async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call, kind: 
     (Private::After, answer.await)
 }
 
-fn status_of(
+fn status_of<S: Services>(
     store: &wordperch_store::Store,
     principal: &str,
     slot: vault::Slot,
     now: i64,
 ) -> wordperch_store::Result<vault::Status> {
-    let statuses = store.read(|db| vault::statuses(db, principal, now))?;
+    let statuses = store.read(|db| S::AccountsVault::statuses(db, principal, now))?;
     statuses
         .into_iter()
         .find(|s| s.kind == slot.kind && s.provider == slot.provider)
@@ -121,10 +127,10 @@ async fn relink_kavita<S: Services>(
     let token = token(api, parts, false).await?;
     let (grant, linked, connection, base) = api
         .db(move |store| {
-            let grant = accounts::signed_in(store, token.as_deref(), false, now())?;
+            let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, now())?;
             store.read(|db| {
-                let connection = accounts::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-                let linked = upstream::of_grant(db, &grant)?;
+                let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+                let linked = S::AccountsUpstream::of_grant(db, &grant)?;
                 let base: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
                     "SELECT base_url FROM library_connection WHERE id=?",
                     [&connection],
@@ -149,15 +155,15 @@ async fn relink_kavita<S: Services>(
         name: &account.name,
         created: &account.created,
     };
-    if !kavita::same_account(&linked, &account) {
+    if !S::AccountsKavita::same_account(&linked, &account) {
         return Err(Stop::Fail(Error::Failure("upstream_identity_changed")));
     }
     let aead = api.aead().ok_or(Stop::Fail(Error::Failure("reader_unavailable")))?;
     Ok(api
         .db(move |store| {
             let now = now();
-            store.write(|tx| kavita::relink(tx, &aead, &grant, &connection, &key, now))?;
-            status_of(store, &grant.id, vault::KAVITA, now)
+            store.write(|tx| S::AccountsKavita::relink(tx, &aead, &grant, &connection, &key, now))?;
+            status_of::<S>(store, &grant.id, vault::KAVITA, now)
         })
         .await?)
 }
@@ -170,15 +176,17 @@ pub(super) async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts, handle
         let principal = principal(api, parts, false).await?;
         early(id_in(&handle, 1..=64, "credential_not_found"))?;
         let (p, h) = (principal.clone(), handle.clone());
-        let slot = api.db(move |store| store.read(|db| vault::slot_of(db, &p, &h))).await?;
+        let slot = api
+            .db(move |store| store.read(|db| S::AccountsVault::slot_of(db, &p, &h)))
+            .await?;
         let is_kavita =
             slot.is_some_and(|(kind, provider)| kind == vault::KAVITA.kind && provider == vault::KAVITA.provider);
         api.db(move |store| {
             store.write(|tx| {
                 if is_kavita {
-                    kavita::unlink(tx, &principal, &handle, now())
+                    S::AccountsKavita::unlink(tx, &principal, &handle, now())
                 } else {
-                    vault::remove(tx, &principal, &handle, now())
+                    S::AccountsVault::remove(tx, &principal, &handle, now())
                 }
             })
         })

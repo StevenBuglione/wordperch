@@ -93,7 +93,7 @@ pub(super) mod tests {
             assets: state.join("assets"),
             backups: state.join("backups"),
             origins: Vec::new(),
-            identity: wordperch_accounts::identity::Environment::read(&|_| None, &[], "", "", 8785).unwrap(),
+            identity: wordperch_accounts_api::identity::Environment::read(&|_| None, &[], "", "", 8785).unwrap(),
             key_file: Some(key_file),
             kavita_url: kavita_url.map(str::to_owned),
             kavita_ca: None,
@@ -186,10 +186,10 @@ pub(super) mod tests {
             [sealed],
         )
         .unwrap();
-        super::super::library_start::before_serving(&keyless.config);
+        super::super::library_start::before_serving::<crate::Tested>(&keyless.config);
         assert_eq!(state(&db), (None, 0), "no key: the library is not served");
         keyset.write_new(&key_file).unwrap();
-        super::super::library_start::before_serving(&api(dir.path(), true, None).config);
+        super::super::library_start::before_serving::<crate::Tested>(&api(dir.path(), true, None).config);
         assert_eq!(state(&db), (Some("9780306406157".to_owned()), 1));
     }
 }

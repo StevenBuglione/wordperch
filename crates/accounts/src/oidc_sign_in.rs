@@ -1,10 +1,11 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::{verifier, verifier_matches};
 
 use crate::oidc::Identity;
 use crate::{Error, Result, identity, owner, reader, secret_token, token_shaped};
-
-pub const PENDING_SECONDS: i64 = 10 * 60;
+pub use wordperch_accounts_api::oidc_sign_in::{PENDING_SECONDS, Pending};
 
 pub fn start(
     db: &Transaction<'_>,
@@ -28,13 +29,6 @@ pub fn start(
         ],
     )?;
     Ok(())
-}
-
-#[derive(Debug)]
-pub struct Pending {
-    pub code_verifier: String,
-    pub nonce: String,
-    pub principal: Option<String>,
 }
 
 pub fn take(db: &Transaction<'_>, state: &str, binding: Option<&str>, now: i64) -> Result<Option<Pending>> {

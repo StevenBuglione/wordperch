@@ -1,8 +1,11 @@
+mod service;
+
 use rusqlite::{Connection, Transaction, params};
 use wordperch_crypto::tokens::verifier;
 
 use crate::Result;
 use crate::oidc::{Identity, Logout};
+pub use wordperch_accounts_api::provider_sessions::Due;
 
 #[expect(clippy::too_many_arguments, reason = "the sign-in's columns")]
 pub fn record(
@@ -58,14 +61,6 @@ pub fn logout(db: &Transaction<'_>, logout: &Logout, now: i64) -> Result<usize> 
     )?;
     end(db, &ids)?;
     Ok(ids.len())
-}
-
-#[derive(Debug, Clone)]
-pub struct Due {
-    pub id: String,
-    pub subject: String,
-    pub role: String,
-    pub sealed: Vec<u8>,
 }
 
 pub fn due(db: &Transaction<'_>, now: i64, check_seconds: i64, confirmed_seconds: i64, limit: i64) -> Result<Vec<Due>> {

@@ -1,10 +1,13 @@
 use std::sync::Arc;
+use wordperch_accounts_api::Common as _;
+use wordperch_accounts_api::display::Display as _;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use serde::Deserialize;
-use wordperch_accounts::{display, reader, token_shaped};
+use wordperch_accounts_api::display;
 use wordperch_core::utf16;
 use wordperch_store::Error;
 
@@ -94,15 +97,18 @@ async fn manage<S: Services, T: Send + 'static>(
     api.db(move |store| {
         let now = wordperch_store::now();
         let (grant, connection) = store.read(|db| -> wordperch_store::Result<_> {
-            let connection = reader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-            Ok((reader::grant(db, token.as_deref(), &connection, now)?, connection))
+            let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+            Ok((
+                S::AccountsReader::grant(db, token.as_deref(), &connection, now)?,
+                connection,
+            ))
         })?;
         if grant.renew {
-            store.write(|tx| reader::renew(tx, &grant.digest, now))?;
+            store.write(|tx| S::AccountsReader::renew(tx, &grant.digest, now))?;
         }
         store.write(|tx| {
             let now = wordperch_store::now();
-            if !reader::still_current(tx, &grant, &connection, now)? {
+            if !S::AccountsReader::still_current(tx, &grant, &connection, now)? {
                 return Err(Error::Failure("sign_in_required"));
             }
             action(tx, &grant.id, now)
@@ -134,7 +140,7 @@ pub(super) async fn create<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
         return failure(&Error::Failure("invalid_display_request"));
     }
     let code = api
-        .db(move |store| store.write(|tx| display::create(tx, &name, wordperch_store::now())))
+        .db(move |store| store.write(|tx| S::AccountsDisplay::create(tx, &name, wordperch_store::now())))
         .await;
     reply(code.map(|code| private_json(StatusCode::CREATED, &code)))
 }
@@ -154,7 +160,10 @@ pub(super) async fn review<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
     if let Err(e) = pairing_code(&approval.code) {
         return failure(&e);
     }
-    let found = manage(api, token, move |tx, _, now| display::inspect(tx, &approval.code, now)).await;
+    let found = manage(api, token, move |tx, _, now| {
+        S::AccountsDisplay::inspect(tx, &approval.code, now)
+    })
+    .await;
     reply(found.map(|candidate| private_json(StatusCode::OK, &candidate)))
 }
 
@@ -175,9 +184,9 @@ pub(super) async fn approve<S: Services>(api: &Arc<Api<S>>, request: Request, id
     }
     let reader_token = token.clone();
     let done = manage(api, token, move |tx, user, now| {
-        display::approve(tx, user, &id, &approval.code, now)?;
+        S::AccountsDisplay::approve(tx, user, &id, &approval.code, now)?;
         if let Some(token) = reader_token {
-            display::record_provider_sign_in(tx, &token, &id)?;
+            S::AccountsDisplay::record_provider_sign_in(tx, &token, &id)?;
         }
         Ok(())
     })
@@ -193,11 +202,11 @@ pub(super) async fn cancel<S: Services>(api: &Arc<Api<S>>, request: Request, id:
         Ok(exchange) => exchange,
         Err(refused) => return refused,
     };
-    if !token_shaped(&exchange.proof) || display_id(&id).is_err() {
+    if !S::Accounts::token_shaped(&exchange.proof) || display_id(&id).is_err() {
         return failure(&Error::Failure("invalid_display_request"));
     }
     let done = api
-        .db(move |store| store.write(|tx| display::cancel(tx, &id, &exchange.proof)))
+        .db(move |store| store.write(|tx| S::AccountsDisplay::cancel(tx, &id, &exchange.proof)))
         .await;
     reply(done.map(|()| no_content()))
 }
@@ -211,11 +220,11 @@ pub(super) async fn exchange<S: Services>(api: &Arc<Api<S>>, request: Request, i
         Ok(exchange) => exchange,
         Err(refused) => return refused,
     };
-    if !token_shaped(&exchange.proof) || display_id(&id).is_err() {
+    if !S::Accounts::token_shaped(&exchange.proof) || display_id(&id).is_err() {
         return failure(&Error::Failure("invalid_display_request"));
     }
     let redeemed = api
-        .db(move |store| store.write(|tx| display::redeem(tx, &id, &exchange.proof, wordperch_store::now())))
+        .db(move |store| store.write(|tx| S::AccountsDisplay::redeem(tx, &id, &exchange.proof, wordperch_store::now())))
         .await;
     reply(redeemed.map(|(device, token)| {
         let mut reply = private_json(StatusCode::OK, &device);
@@ -235,13 +244,13 @@ pub(super) async fn exchange<S: Services>(api: &Arc<Api<S>>, request: Request, i
 
 pub(super) async fn current<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let Some(token) = cookie(request.headers(), DISPLAY_COOKIE)
-        .filter(|t| token_shaped(t))
+        .filter(|t| S::Accounts::token_shaped(t))
         .map(str::to_owned)
     else {
         return failure(&Error::Failure("sign_in_required"));
     };
     let found = api
-        .db(move |store| store.read(|db| display::current(db, &token, wordperch_store::now())))
+        .db(move |store| store.read(|db| S::AccountsDisplay::current(db, &token, wordperch_store::now())))
         .await;
     reply(found.map(|device| private_json(StatusCode::OK, &device)))
 }
@@ -252,12 +261,12 @@ pub(super) async fn disconnect<S: Services>(api: &Arc<Api<S>>, request: Request)
     }
     let secure = origin(&request).is_some_and(|o| o.starts_with("https:"));
     let token = cookie(request.headers(), DISPLAY_COOKIE)
-        .filter(|t| token_shaped(t))
+        .filter(|t| S::Accounts::token_shaped(t))
         .map(str::to_owned);
     drop(request);
     if let Some(token) = token
         && let Err(e) = api
-            .db(move |store| store.write(|tx| display::sign_out(tx, &token)))
+            .db(move |store| store.write(|tx| S::AccountsDisplay::sign_out(tx, &token)))
             .await
     {
         return failure(&e);
@@ -281,7 +290,7 @@ pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, request: Request) -> Re
     if let Err(refused) = require_library(api).await {
         return refused;
     }
-    let devices = manage(api, token, |tx, user, now| display::list(tx, user, now)).await;
+    let devices = manage(api, token, |tx, user, now| S::AccountsDisplay::list(tx, user, now)).await;
     reply(devices.map(|devices| private_json(StatusCode::OK, &devices)))
 }
 
@@ -296,7 +305,7 @@ pub(super) async fn revoke<S: Services>(api: &Arc<Api<S>>, request: Request, id:
     if let Err(e) = display_id(&id) {
         return failure(&e);
     }
-    let done = manage(api, token, move |tx, user, _| display::revoke(tx, user, &id)).await;
+    let done = manage(api, token, move |tx, user, _| S::AccountsDisplay::revoke(tx, user, &id)).await;
     reply(done.map(|()| no_content()))
 }
 

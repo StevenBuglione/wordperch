@@ -89,7 +89,7 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                if !prepare::still(db, &reader)? {
+                if !prepare::still::<S>(db, &reader)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let edition = copy.edition_id.as_str();

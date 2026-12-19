@@ -136,7 +136,7 @@ pub(super) async fn kavita_shelf<S: Services>(
     let writers = writers_of(api, &upstream, &reader.connection, ids).await;
     let (r, rows, libraries) = (reader.clone(), listed.rows, upstream.libraries.clone());
     let books = api
-        .db(move |store| store.write(|tx| cards(tx, &r, &rows, &libraries, &writers)))
+        .db(move |store| store.write(|tx| cards::<S>(tx, &r, &rows, &libraries, &writers)))
         .await?;
     if let Some(total) = total.filter(|_| ask.author.is_none() && ask.query.is_empty() && cursor.is_none()) {
         remember_total(api, total).await;
@@ -264,14 +264,14 @@ fn series_id(db: &Connection, connection: &str, series: &str) -> wordperch_store
     Ok(copies::find_or_create(db, connection, series, WHOLE_SERIES, now(), || Ok(None))?.work)
 }
 
-fn cards(
+fn cards<S: Services>(
     db: &Connection,
     reader: &Reader,
     rows: &[SeriesRef],
     libraries: &[(String, String)],
     writers: &HashMap<String, Option<String>>,
 ) -> wordperch_store::Result<Vec<ShelfBook>> {
-    if !super::super::prepare::still(db, reader)? {
+    if !super::super::prepare::still::<S>(db, reader)? {
         return Err(Error::Failure("sign_in_required"));
     }
     let ids = rows

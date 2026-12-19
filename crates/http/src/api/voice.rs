@@ -2,6 +2,7 @@ mod socket;
 
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_accounts_api::reader::Reader as _;
 
 use axum::extract::FromRequestParts as _;
 use axum::extract::Request;
@@ -10,7 +11,6 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use serde_json::json;
-use wordperch_accounts::reader as accounts;
 use wordperch_intelligence::providers::AccountProvider as _;
 use wordperch_intelligence::providers::AccountStatus;
 use wordperch_intelligence::voice::{self, Incoming, Opening, Outgoing, Socket, Talk, deny};
@@ -165,7 +165,7 @@ async fn admitted<S: Services>(
     };
     let held = token.clone();
     let Ok(grant) = api
-        .db(move |store| accounts::signed_in(store, Some(&held), false, now()))
+        .db(move |store| S::AccountsReader::signed_in(store, Some(&held), false, now()))
         .await
     else {
         deny(socket, "sign_in_required", voice::SIGNED_OUT).await;
