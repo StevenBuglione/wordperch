@@ -3,6 +3,7 @@ use serde::de::{self, DeserializeSeed, IntoDeserializer as _, Visitor};
 use super::lexer::{self, Class, Lexer, fail};
 use super::tree::{self, Element};
 use super::{Error, LITERAL};
+use crate::numeric::Saturate;
 
 #[derive(Debug)]
 pub(super) struct Decoder<'a> {
@@ -104,12 +105,8 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
     whole!(deserialize_u32, visit_u32, "int", 0, i64::from(u32::MAX), u32);
     whole!(deserialize_u64, visit_u64, "long", 0, i64::MAX, u64);
 
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "a value `Float.parseFloat` accepted fits"
-    )]
     fn deserialize_f32<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        visitor.visit_f32(self.floating(true)? as f32)
+        visitor.visit_f32(Saturate::<f32>::saturate(self.floating(true)?))
     }
 
     fn deserialize_f64<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
@@ -337,7 +334,9 @@ impl<'de> de::MapAccess<'de> for Members<'_, '_> {
             self.index += 1;
             let pass = self.de.pass;
             let skipped = self.keys.as_ref().is_some_and(|keys| {
-                let copy = keys[..self.index.min(keys.len())]
+                let copy = keys
+                    .get(..self.index)
+                    .unwrap_or(keys)
                     .iter()
                     .flatten()
                     .filter(|k| **k == key)
@@ -389,7 +388,9 @@ impl<'de> de::Deserializer<'de> for ElementReader {
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         match self.0 {
             Element::Null => visitor.visit_none(),
-            other => visitor.visit_some(Self(other)),
+            other @ (Element::Literal { .. } | Element::Array(_) | Element::Object(_)) => {
+                visitor.visit_some(Self(other))
+            }
         }
     }
 

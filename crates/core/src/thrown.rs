@@ -31,13 +31,13 @@ pub fn json_start(input: &str, start: Start) -> Option<String> {
         let message = format!("Expected {}, but had 'EOF' instead at path: $", start.describe());
         return Some(with_input(&message, &units, None));
     };
-    if units[at] == start.token() {
+    if units.get(at) == Some(&start.token()) {
         return None;
     }
     let had = if at + 1 == units.len() {
         "EOF".to_owned()
     } else {
-        crate::utf16::from_units(&units[at..=at])
+        crate::utf16::from_units(units.get(at..=at).unwrap_or_default())
     };
     let message = format!(
         "Unexpected JSON token at offset {at}: Expected {}, but had '{had}' instead at path: $",
@@ -63,12 +63,18 @@ fn minify(units: &[u16], offset: Option<usize>) -> String {
         return crate::utf16::from_units(units);
     }
     let Some(offset) = offset else {
-        return format!(".....{}", crate::utf16::from_units(&units[length - 60..]));
+        return format!(
+            ".....{}",
+            crate::utf16::from_units(units.get(length - 60..).unwrap_or_default())
+        );
     };
     let (start, end) = (offset.saturating_sub(30), (offset + 30).min(length));
     let prefix = if offset > 30 { "....." } else { "" };
     let suffix = if offset + 30 < length { "....." } else { "" };
-    format!("{prefix}{}{suffix}", crate::utf16::from_units(&units[start..end]))
+    format!(
+        "{prefix}{}{suffix}",
+        crate::utf16::from_units(units.get(start..end).unwrap_or_default())
+    )
 }
 
 pub fn substring(begin: i64, end: i64, length: usize) -> String {
@@ -84,11 +90,10 @@ pub fn char_at(index: usize, units: &[u16]) -> String {
 }
 
 pub fn malformed_utf8(bytes: &[u8]) -> Option<usize> {
-    let mut at = 0;
-    while at < bytes.len() {
-        let rest = &bytes[at..];
+    let mut rest = bytes;
+    while !rest.is_empty() {
         match sequence(rest) {
-            Ok(n) => at += n,
+            Ok(n) => rest = rest.get(n..).unwrap_or_default(),
             Err(n) => return Some(n),
         }
     }
@@ -100,7 +105,9 @@ const fn continuation(b: u8) -> bool {
 }
 
 fn sequence(rest: &[u8]) -> Result<usize, usize> {
-    let b1 = rest[0];
+    let Some(&b1) = rest.first() else {
+        return Err(0);
+    };
     let need = match b1 {
         0x00..=0x7F => return Ok(1),
         0xC2..=0xDF => 2,
@@ -112,7 +119,7 @@ fn sequence(rest: &[u8]) -> Result<usize, usize> {
     if rest.len() < need {
         return match b2 {
             Some(b2) if !second_fits(b1, b2) => Err(1),
-            Some(_) if need == 4 && rest.len() == 3 && !continuation(rest[2]) => Err(2),
+            Some(_) if need == 4 && rest.len() == 3 && rest.get(2).is_some_and(|&b3| !continuation(b3)) => Err(2),
             _ => Err(rest.len()),
         };
     }
@@ -120,13 +127,15 @@ fn sequence(rest: &[u8]) -> Result<usize, usize> {
     if !second_fits(b1, b2) {
         return Err(1);
     }
+    let b3 = rest.get(2).copied().unwrap_or_default();
+    let b4 = rest.get(3).copied().unwrap_or_default();
     match need {
         2 => Ok(2),
-        3 if !continuation(rest[2]) => Err(2),
+        3 if !continuation(b3) => Err(2),
         3 if b1 == 0xED && b2 >= 0xA0 => Err(3),
         3 => Ok(3),
-        _ if !continuation(rest[2]) => Err(2),
-        _ if !continuation(rest[3]) => Err(3),
+        _ if !continuation(b3) => Err(2),
+        _ if !continuation(b4) => Err(3),
         _ => Ok(4),
     }
 }

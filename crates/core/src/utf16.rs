@@ -76,7 +76,7 @@ pub fn from_units(units: &[u16]) -> String {
 
 pub fn substring(text: &str, start: usize, end: usize) -> Option<String> {
     let units: Vec<u16> = text.encode_utf16().collect();
-    (start <= end && end <= units.len()).then(|| from_units(&units[start..end]))
+    units.get(start..end).map(from_units)
 }
 
 pub fn compare(a: &str, b: &str) -> std::cmp::Ordering {
@@ -88,8 +88,8 @@ pub fn lines(text: &str) -> Vec<&str> {
     let mut start = 0;
     let bytes = text.as_bytes();
     let mut at = 0;
-    while at < bytes.len() {
-        match bytes[at] {
+    while let Some(&byte) = bytes.get(at) {
+        match byte {
             b'\n' => {
                 out.push(&text[start..at]);
                 start = at + 1;

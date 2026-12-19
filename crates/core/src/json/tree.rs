@@ -36,7 +36,14 @@ pub(super) fn read(lexer: &mut Lexer<'_>) -> Result<Element, Error> {
         }
         Class::BeginObject => object(lexer),
         Class::BeginList => array(lexer),
-        _ => fail("cannot read a JSON element here"),
+        Class::Escape
+        | Class::Whitespace
+        | Class::Comma
+        | Class::Colon
+        | Class::EndObject
+        | Class::EndList
+        | Class::Invalid
+        | Class::Eof => fail("cannot read a JSON element here"),
     }
 }
 
@@ -58,13 +65,31 @@ fn object(lexer: &mut Lexer<'_>) -> Result<Element, Error> {
         match last {
             Class::Comma => {}
             Class::EndObject => break,
-            _ => return fail("expected end of the object or comma"),
+            Class::Other
+            | Class::String
+            | Class::Escape
+            | Class::Whitespace
+            | Class::Colon
+            | Class::BeginObject
+            | Class::BeginList
+            | Class::EndList
+            | Class::Invalid
+            | Class::Eof => return fail("expected end of the object or comma"),
         }
     }
     match last {
         Class::BeginObject => lexer.expect(b'}')?,
         Class::Comma => return fail("trailing comma before the end of the object"),
-        _ => {}
+        Class::Other
+        | Class::String
+        | Class::Escape
+        | Class::Whitespace
+        | Class::Colon
+        | Class::EndObject
+        | Class::BeginList
+        | Class::EndList
+        | Class::Invalid
+        | Class::Eof => {}
     }
     Ok(Element::Object(members))
 }
@@ -85,7 +110,16 @@ fn array(lexer: &mut Lexer<'_>) -> Result<Element, Error> {
     match last {
         Class::BeginList => lexer.expect(b']')?,
         Class::Comma => return fail("trailing comma before the end of the array"),
-        _ => {}
+        Class::Other
+        | Class::String
+        | Class::Escape
+        | Class::Whitespace
+        | Class::Colon
+        | Class::BeginObject
+        | Class::EndObject
+        | Class::EndList
+        | Class::Invalid
+        | Class::Eof => {}
     }
     Ok(Element::Array(items))
 }

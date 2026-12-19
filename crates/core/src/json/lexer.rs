@@ -1,4 +1,5 @@
 use super::Error;
+use crate::numeric::{Approx, Saturate};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Class {
@@ -98,9 +99,10 @@ impl<'a> Lexer<'a> {
     }
 
     pub(super) fn expect_eof(&mut self) -> Result<(), Error> {
-        match self.next_token() {
-            Class::Eof => Ok(()),
-            _ => fail("expected EOF after parsing"),
+        if self.next_token() == Class::Eof {
+            Ok(())
+        } else {
+            fail("expected EOF after parsing")
         }
     }
 
@@ -139,7 +141,7 @@ impl<'a> Lexer<'a> {
     }
 
     fn push_text(&self, start: usize, units: &mut Vec<u16>) {
-        let text = String::from_utf8_lossy(&self.text[start..self.at]);
+        let text = String::from_utf8_lossy(self.text.get(start..self.at).unwrap_or_default());
         units.extend(text.encode_utf16());
     }
 
@@ -167,7 +169,7 @@ impl<'a> Lexer<'a> {
             return fail("unexpected EOF during a unicode escape");
         };
         let mut unit = 0u16;
-        for &digit in &digits[..4] {
+        for &digit in digits.iter().take(4) {
             let value = char::from(digit)
                 .to_digit(16)
                 .ok_or_else(|| Error("invalid hex digit".into()))?;
@@ -187,7 +189,7 @@ impl<'a> Lexer<'a> {
                 while self.byte(self.at).is_some_and(|b| class(b) == Class::Other) {
                     self.at += 1;
                 }
-                let run = String::from_utf8_lossy(&self.text[at..self.at]);
+                let run = String::from_utf8_lossy(self.text.get(at..self.at).unwrap_or_default());
                 Ok((run.encode_utf16().collect(), false))
             }
             Some(_) => fail("expected the beginning of a string"),
@@ -207,18 +209,10 @@ impl<'a> Lexer<'a> {
                     continue;
                 }
                 Class::BeginObject | Class::BeginList => open.push(token),
-                Class::EndObject | Class::EndList => {
-                    let opener = if token == Class::EndObject {
-                        Class::BeginObject
-                    } else {
-                        Class::BeginList
-                    };
-                    if open.pop() != Some(opener) {
-                        return fail("a bracket closes the wrong kind");
-                    }
-                }
+                Class::EndObject => close(&mut open, Class::BeginObject)?,
+                Class::EndList => close(&mut open, Class::BeginList)?,
                 Class::Eof => return fail("unexpected end of input during ignoring unknown keys"),
-                _ => {}
+                Class::Other | Class::Escape | Class::Whitespace | Class::Comma | Class::Colon | Class::Invalid => {}
             }
             self.next_token();
             if open.is_empty() {
@@ -256,6 +250,14 @@ impl<'a> Lexer<'a> {
         }
         self.at = at + rest.len();
         Ok(value)
+    }
+}
+
+fn close(open: &mut Vec<Class>, opener: Class) -> Result<(), Error> {
+    if open.pop() == Some(opener) {
+        Ok(())
+    } else {
+        fail("a bracket closes the wrong kind")
     }
 }
 
@@ -320,42 +322,40 @@ impl Number {
                 self.negative = true;
             }
             _ if class(byte) != Class::Other => return Ok(false),
-            b'0'..=b'9' => {
-                let digit = i64::from(byte - b'0');
-                if self.has_exponent {
-                    self.exponent = self.exponent.wrapping_mul(10).wrapping_add(digit);
-                } else {
-                    self.value = self.value.wrapping_mul(10).wrapping_sub(digit);
-                    if self.value > 0 {
-                        return fail("numeric value overflow");
-                    }
-                }
-            }
+            b'0'..=b'9' => self.digit(i64::from(byte - b'0'))?,
             _ => return fail("unexpected symbol in numeric literal"),
         }
         Ok(true)
     }
 
-    #[expect(
-        clippy::cast_precision_loss,
-        clippy::cast_possible_truncation,
-        reason = "the dialect's own conversions: an exponent is applied in `Double`, then converted to `Long`"
-    )]
+    fn digit(&mut self, digit: i64) -> Result<(), Error> {
+        if self.has_exponent {
+            self.exponent = self.exponent.wrapping_mul(10).wrapping_add(digit);
+        } else {
+            self.value = self.value.wrapping_mul(10).wrapping_sub(digit);
+            if self.value > 0 {
+                return fail("numeric value overflow");
+            }
+        }
+        Ok(())
+    }
+
     fn finish(mut self) -> Result<i64, Error> {
         if self.has_exponent {
+            let exponent: f64 = Approx::approx(self.exponent);
             let scale = if self.exponent_positive {
-                10f64.powf(self.exponent as f64)
+                10f64.powf(exponent)
             } else {
-                10f64.powf(-(self.exponent as f64))
+                10f64.powf(-exponent)
             };
-            let value = self.value as f64 * scale;
-            if value > i64::MAX as f64 || value < i64::MIN as f64 {
+            let value = Approx::<f64>::approx(self.value) * scale;
+            if value > Approx::<f64>::approx(i64::MAX) || value < Approx::<f64>::approx(i64::MIN) {
                 return fail("numeric value overflow");
             }
             if value.fract() != 0.0 {
                 return fail("can't convert to a whole number");
             }
-            self.value = value as i64;
+            self.value = Saturate::<i64>::saturate(value);
         }
         match self.value {
             value if self.negative => Ok(value),
