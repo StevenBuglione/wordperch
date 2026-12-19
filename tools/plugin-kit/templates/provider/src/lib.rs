@@ -1,4 +1,3 @@
-
 use wordperch_plugin::{Contributions, Plugin, log};
 
 const LABEL: &str = "__label__";

@@ -1,4 +1,3 @@
-
 use wordperch_plugin::{ChoiceOption, ViewAction, ViewNode, ViewRequest, reader_storage};
 
 pub(crate) const SETTINGS: &str = "study-style";

@@ -1,4 +1,3 @@
-
 use serde_json::{Map, Value, json};
 use wordperch_plugin::text::{blank, trim};
 use wordperch_plugin::{Passage, Question, Summary};
