@@ -431,8 +431,6 @@ impl AccountProvider for OpenCodeProvider {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
-
     use super::*;
     use serde_json::json;
 

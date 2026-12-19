@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, reason = "a build script reports a broken build by panicking")]
+#![expect(clippy::expect_used, reason = "a build script reports a broken build by panicking")]
 
 use std::fmt::Write as _;
 use std::path::Path;

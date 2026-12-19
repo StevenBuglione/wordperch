@@ -1,4 +1,4 @@
-#![allow(
+#![expect(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
 )]

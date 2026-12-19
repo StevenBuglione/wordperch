@@ -1,5 +1,3 @@
-#![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
-
 mod common;
 
 use std::time::{Duration, Instant};

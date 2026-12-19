@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
+#![expect(clippy::unwrap_used, reason = "tests fail by panicking")]
 
 #[path = "../../plugins/tests/common/mod.rs"]
 mod common;

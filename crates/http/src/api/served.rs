@@ -58,8 +58,6 @@ impl<S: Services> Api<S> {
 #[cfg(test)]
 #[expect(clippy::disallowed_methods, reason = "the tests seed the database directly")]
 pub(super) mod tests {
-    #![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
-
     use std::path::Path;
     use std::sync::Arc;
 

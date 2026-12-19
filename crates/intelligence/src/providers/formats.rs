@@ -464,8 +464,6 @@ fn study_items(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
-
     use super::*;
 
     fn request(task: &str) -> TaskRequest {

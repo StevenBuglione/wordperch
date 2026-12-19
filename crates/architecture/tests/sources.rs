@@ -119,3 +119,32 @@ fn only_the_helper_and_the_architecture_tests_start_host_processes() {
         "agent programs run in a container, never as a host process: {offenders:#?}"
     );
 }
+
+#[test]
+fn lints_are_silenced_only_by_expectations() {
+    let workspace = Workspace::load().expect("cargo metadata");
+    let mut wrong = Vec::new();
+    for path in tracked_rust_files(&workspace.root) {
+        let shared_support = path
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy().into_owned())
+            .skip_while(|part| part != "tests")
+            .count()
+            > 2;
+        let text = std::fs::read_to_string(workspace.root.join(&path)).unwrap_or_default();
+        for (index, line) in text.lines().enumerate() {
+            let line = line.trim_start();
+            if !line.starts_with("#![allow(") {
+                continue;
+            }
+            let dead_code_only = line.starts_with("#![allow(dead_code, reason = ");
+            if !(shared_support && dead_code_only) {
+                wrong.push(format!("{}:{}", path.display(), index + 1));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "silence a lint with #![expect(lint, reason = \"...\")], which fails once nothing needs it; only a shared test support module may allow dead_code: {wrong:#?}"
+    );
+}

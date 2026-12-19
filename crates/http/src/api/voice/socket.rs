@@ -211,8 +211,6 @@ fn truncated(mut reason: String) -> String {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
-
     use super::*;
     use axum::routing::get;
     use tokio_tungstenite::tungstenite::Message as Client;

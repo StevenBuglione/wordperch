@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, reason = "tests fail by panicking")]
+#![expect(clippy::expect_used, reason = "tests fail by panicking")]
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};

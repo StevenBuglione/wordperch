@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used, reason = "a vector that doesn't parse fails the test")]
+#![expect(clippy::unwrap_used, reason = "a vector that doesn't parse fails the test")]
 
 use std::path::PathBuf;
 

@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
+#![expect(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
 mod support {
     pub(crate) mod store;

@@ -1,5 +1,5 @@
 #![allow(dead_code, reason = "each test file uses part of it")]
-#![allow(
+#![expect(
     clippy::expect_used,
     clippy::unwrap_used,
     reason = "the helpers fail the test the way a test would"

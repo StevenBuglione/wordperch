@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
-
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{HeaderValue, Method};

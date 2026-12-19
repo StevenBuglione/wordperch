@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
-
 use http_body_util::BodyExt as _;
 
 use super::*;

@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used, reason = "tests fail by panicking")]
+#![expect(clippy::expect_used, reason = "tests fail by panicking")]
 
 use std::path::PathBuf;
 
