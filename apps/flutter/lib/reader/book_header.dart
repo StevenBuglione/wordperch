@@ -48,7 +48,7 @@ class BookHeading extends StatelessWidget {
     );
     if (d.mobile && tab != 0) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(76, 10, 18, 0),
+        padding: const EdgeInsets.fromLTRB(76, 10, 76, 0),
         child: Row(
           spacing: 12,
           children: [
@@ -59,7 +59,6 @@ class BookHeading extends StatelessWidget {
                 child: text(book.title, 20, book: true, lines: 2),
               ),
             ),
-            circle(w.clientBookActions, Icons.more_horiz, more),
           ],
         ),
       );
@@ -82,6 +81,13 @@ class BookHeading extends StatelessWidget {
             ),
             radius: 8,
           );
+    final seriesLink = seriesLine != null && series != null && tab == 0
+        ? link(
+            seriesLine,
+            text('$seriesLine  ›', tv ? 24 : 16, lines: 1, color: muted),
+            series,
+          )
+        : null;
     final title = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: centered
@@ -135,7 +141,13 @@ class BookHeading extends StatelessWidget {
           art: cover(height),
           introduction: title,
           actions: actions,
-          aside: tv && detail.about['summary'] is String
+          aside: d.short && d.sideTitle && seriesLink != null
+              ? Align(
+                  alignment: AlignmentDirectional.bottomEnd,
+                  heightFactor: 1,
+                  child: seriesLink,
+                )
+              : tv && detail.about['summary'] is String
               ? text(
                   detail.about['summary'] as String,
                   26,
@@ -145,16 +157,12 @@ class BookHeading extends StatelessWidget {
                 )
               : null,
         ),
-        if (seriesLine != null && series != null && tab == 0)
+        if (seriesLink != null && !(d.short && d.sideTitle))
           Padding(
             padding: EdgeInsets.symmetric(horizontal: d.discoveryEdge),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: link(
-                seriesLine,
-                text('$seriesLine  ›', tv ? 24 : 16, lines: 1, color: muted),
-                series,
-              ),
+              child: seriesLink,
             ),
           ),
         if (detail.starting) ...[gap(16), BeforeReading(detail)],
@@ -228,7 +236,7 @@ class _BookControls extends StatelessWidget {
               tv: tv,
               size: size,
             ),
-          if (!d.mobile || d.short)
+          if (!d.mobile)
             action(
               w.clientBookActions,
               Icons.more_horiz,

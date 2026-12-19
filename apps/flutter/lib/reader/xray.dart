@@ -33,6 +33,7 @@ Future<void> openXray(
           context: context,
           isScrollControlled: true,
           backgroundColor: Tones.of(context).canvas,
+          constraints: const BoxConstraints(),
           builder: (c) => ListeningGuide(session, book, listening, guide),
         );
   if (result == null || !context.mounted) return;
@@ -94,6 +95,26 @@ class _GuideState extends State<_Guide> {
   @override
   Widget build(BuildContext context) {
     final name = this.name;
+    final wide =
+        MediaQuery.sizeOf(context).width >= 720 &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.25 &&
+        widget.reader.listening;
+    final scopeControl = SegmentedButton<String>(
+      segments: [
+        ButtonSegment(value: 'page', label: Text(context.words.settingsPage)),
+        ButtonSegment(
+          value: 'chapter',
+          label: Text(context.words.notesOrderChapter),
+        ),
+        ButtonSegment(
+          value: 'book',
+          label: Text(context.words.readerLayoutBook),
+        ),
+      ],
+      showSelectedIcon: false,
+      selected: {scope},
+      onSelectionChanged: (v) => change(v.single),
+    );
     return PopScope<XrayTarget>(
       canPop: name == null,
       onPopInvokedWithResult: (popped, _) {
@@ -113,6 +134,7 @@ class _GuideState extends State<_Guide> {
                   flat: true,
                 ),
               Expanded(child: text(name ?? 'X-Ray', 23, bold: true, lines: 2)),
+              if (wide && name == null) scopeControl,
               circle(
                 context.words.clientCloseXRay,
                 Icons.close,
@@ -131,26 +153,7 @@ class _GuideState extends State<_Guide> {
               key: ValueKey(name),
             )
           else ...[
-            SegmentedButton<String>(
-              segments: [
-                ButtonSegment(
-                  value: 'page',
-                  label: Text(context.words.settingsPage),
-                ),
-                ButtonSegment(
-                  value: 'chapter',
-                  label: Text(context.words.notesOrderChapter),
-                ),
-                ButtonSegment(
-                  value: 'book',
-                  label: Text(context.words.readerLayoutBook),
-                ),
-              ],
-              showSelectedIcon: false,
-              selected: {scope},
-              onSelectionChanged: (v) => change(v.single),
-            ),
-            gap(12),
+            if (!wide) ...[scopeControl, gap(12)],
             Pending(index, content, retry: () => change(scope)),
           ],
         ],
@@ -160,6 +163,10 @@ class _GuideState extends State<_Guide> {
 
   Widget content(Json data) {
     final entries = items(data, 'entries');
+    final spread =
+        widget.reader.listening &&
+        MediaQuery.sizeOf(context).width >= 720 &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.25;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -190,36 +197,73 @@ class _GuideState extends State<_Guide> {
               16,
               color: muted,
             ),
-          for (final kind in ['person', 'place'])
-            if (entries.any((e) => e['kind'] == kind)) ...[
-              gap(12),
-              text(
-                kind == 'person'
-                    ? context.words.libraryPeople
-                    : context.words.readerXrayPlaces,
-                15,
-                bold: true,
-                color: muted,
-              ),
-              for (final e in entries.where((e) => e['kind'] == kind)) ...[
-                gap(7),
-                ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  tileColor: Tones.of(context).ink.withValues(alpha: .065),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                  title: text(e['name'] as String, 17, bold: true),
-                  subtitle: Text(
-                    scope == 'book'
-                        ? '${e['total']} mentions · First in chapter ${e['firstChapter']}'
-                        : '${e['mentions']} here · ${e['total']} so far',
-                  ),
-                  trailing: const WpGlyph(Icons.chevron_right),
-                  onTap: () => select(e['name'] as String),
+          if (spread)
+            LayoutBuilder(
+              builder: (context, box) {
+                final count = box.maxWidth >= 606 ? 3 : 2;
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final e in entries)
+                      SizedBox(
+                        width: (box.maxWidth - (count - 1) * 10) / count,
+                        child: Material(
+                          color: Colors.transparent,
+                          child: ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            tileColor: Tones.of(
+                              context,
+                            ).ink.withValues(alpha: .09),
+                            title: text(e['name'] as String, 17, bold: true),
+                            subtitle: text(
+                              scope == 'book'
+                                  ? '${e['total']} mentions · First in chapter ${e['firstChapter']}'
+                                  : '${e['mentions']} here · ${e['total']} so far',
+                              14,
+                              color: muted,
+                            ),
+                            onTap: () => select(e['name'] as String),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            )
+          else
+            for (final kind in ['person', 'place'])
+              if (entries.any((e) => e['kind'] == kind)) ...[
+                gap(12),
+                text(
+                  kind == 'person'
+                      ? context.words.libraryPeople
+                      : context.words.readerXrayPlaces,
+                  15,
+                  bold: true,
+                  color: muted,
                 ),
+                for (final e in entries.where((e) => e['kind'] == kind)) ...[
+                  gap(7),
+                  ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    tileColor: Tones.of(context).ink.withValues(alpha: .065),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                    title: text(e['name'] as String, 17, bold: true),
+                    subtitle: Text(
+                      scope == 'book'
+                          ? '${e['total']} mentions · First in chapter ${e['firstChapter']}'
+                          : '${e['mentions']} here · ${e['total']} so far',
+                    ),
+                    trailing: const WpGlyph(Icons.chevron_right),
+                    onTap: () => select(e['name'] as String),
+                  ),
+                ],
               ],
-            ],
           if (scope == 'book') _SavedGuide(widget.session, widget.book.id),
         ],
       ],

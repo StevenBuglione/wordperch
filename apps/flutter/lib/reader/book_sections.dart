@@ -26,10 +26,7 @@ class BookTabs extends StatelessWidget {
     final w = context.words;
     final items = <(String, int?)>[
       (w.libraryBookChapters, detail.count),
-      (
-        d.mobile && !d.short ? w.notesKindNotes : w.libraryBookNotebook,
-        detail.annotations,
-      ),
+      (d.mobile ? w.notesKindNotes : w.libraryBookNotebook, detail.annotations),
       if (!tv)
         (w.libraryDetails, null)
       else if (detail.enrichments.isNotEmpty)
@@ -161,7 +158,13 @@ class BookChapters extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ?heading,
+          if (heading != null)
+            Align(
+              alignment: d.short
+                  ? AlignmentDirectional.centerStart
+                  : Alignment.center,
+              child: heading,
+            ),
           if (chapters.length <= rows)
             for (int i = 0; i < chapters.length; i++) row(i)
           else

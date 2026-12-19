@@ -23,10 +23,11 @@ class GlassTabs extends StatefulWidget {
     required this.tv,
     required this.labels,
     this.leading,
+    this.horizontal = false,
   });
   final List<GlassTabItem> tabs;
   final int index;
-  final bool phone, tv, labels;
+  final bool phone, tv, labels, horizontal;
 
   final Widget? leading;
   @override
@@ -47,7 +48,7 @@ class _Tabs extends State<GlassTabs> {
     final size = MediaQuery.textScalerOf(context).scale(1);
     final height = tv
         ? 68.0
-        : phone && labels
+        : phone && labels && !widget.horizontal
         ? 54.0
         : 44.0;
     final width = tv
@@ -65,6 +66,7 @@ class _Tabs extends State<GlassTabs> {
             ? box.maxWidth
             : (width * tabs.length + 8 + margin).clamp(0.0, box.maxWidth);
         final unit = (barWidth - 8 - margin) / tabs.length;
+        final inline = widget.horizontal && labels && unit >= 94 && size <= 1.3;
         final location =
             drag?.clamp(0.0, tabs.length - 1.0) ?? index.toDouble();
         final onIndex = location.round();
@@ -88,7 +90,9 @@ class _Tabs extends State<GlassTabs> {
             fit: BoxFit.scaleDown,
             child: text(
               tab.title,
-              phone
+              inline
+                  ? 14
+                  : phone
                   ? 11.0
                   : tv
                   ? 24
@@ -107,18 +111,33 @@ class _Tabs extends State<GlassTabs> {
               SizedBox(
                 width: unit,
                 height: height,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: 2,
-                  children: [
-                    if (icon) NavigationMark(tab.icon, color, tv ? 30 : 24),
-                    if (!icon || phone && labels)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: title,
+                child: inline
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 5,
+                          children: [
+                            NavigationMark(tab.icon, color, 19),
+                            Flexible(child: title),
+                          ],
+                        ),
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: 2,
+                        children: [
+                          if (icon)
+                            NavigationMark(tab.icon, color, tv ? 30 : 24),
+                          if (!icon || phone && labels && !widget.horizontal)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2,
+                              ),
+                              child: title,
+                            ),
+                        ],
                       ),
-                  ],
-                ),
               ),
               first: tv && on,
               focusNode: tab.focus,

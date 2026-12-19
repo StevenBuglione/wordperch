@@ -28,6 +28,7 @@ class _PageModesState extends State<PageModes> {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final words = context.words;
+    final tones = Tones.of(context);
     final labels = [
       words.settingsFocus,
       words.settingsListen,
@@ -43,67 +44,74 @@ class _PageModesState extends State<PageModes> {
               ? 216
               : 258,
         ),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final width = box.maxWidth / 3;
-            return GestureDetector(
-              onHorizontalDragUpdate: (e) => setState(
-                () => hover = (e.localPosition.dx / width).floor().clamp(0, 2),
-              ),
-              onHorizontalDragCancel: () => setState(() => hover = selected),
-              onHorizontalDragEnd: (_) => change(hover),
-              child: Stack(
-                children: [
-                  AnimatedPositioned(
-                    left: width * hover,
-                    top: 5,
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 150),
-                    curve: Curves.easeOut,
-                    child: Container(
-                      width: width,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .065),
-                        borderRadius: BorderRadius.circular(20),
+        child: GlassSurface(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final width = box.maxWidth / 3;
+              return GestureDetector(
+                onHorizontalDragUpdate: (e) => setState(
+                  () =>
+                      hover = (e.localPosition.dx / width).floor().clamp(0, 2),
+                ),
+                onHorizontalDragCancel: () => setState(() => hover = selected),
+                onHorizontalDragEnd: (_) => change(hover),
+                child: Stack(
+                  children: [
+                    AnimatedPositioned(
+                      left: width * hover,
+                      top: 5,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 150),
+                      curve: Curves.easeOut,
+                      child: Container(
+                        width: width,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: tones.ink.withValues(
+                            alpha: tones == Tones.contrast ? 1 : .14,
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
                       ),
                     ),
-                  ),
-                  Row(
-                    children: [
-                      for (final (i, label) in labels.indexed)
-                        Expanded(
-                          child: Semantics(
-                            selected: i == selected,
-                            child: Press(
-                              label,
-                              () => change(i),
-                              SizedBox(
-                                height: 44,
-                                child: Center(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: text(
-                                      label,
-                                      14,
-                                      bold: true,
-                                      color: i == hover
-                                          ? Colors.white
-                                          : Colors.white70,
+                    Row(
+                      children: [
+                        for (final (i, label) in labels.indexed)
+                          Expanded(
+                            child: Semantics(
+                              selected: i == selected,
+                              child: Press(
+                                label,
+                                () => change(i),
+                                SizedBox(
+                                  height: 44,
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: text(
+                                        label,
+                                        14,
+                                        bold: true,
+                                        color: i == hover
+                                            ? tones == Tones.contrast
+                                                  ? tones.canvas
+                                                  : tones.ink
+                                            : tones.secondary,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

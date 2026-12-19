@@ -47,25 +47,7 @@ class PhoneBar extends StatelessWidget {
           ),
         );
     if (d.short) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 12,
-        children: [
-          Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 356),
-              child: nav,
-            ),
-          ),
-          if (mini != null)
-            Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 296),
-                child: mini(true),
-              ),
-            ),
-        ],
-      );
+      return LandscapeBar(nav, mini?.call(true));
     }
     if (mini == null) {
       return Column(mainAxisSize: MainAxisSize.min, children: [?shortcut, nav]);
@@ -137,6 +119,35 @@ class PhoneBar extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class LandscapeBar extends StatelessWidget {
+  const LandscapeBar(this.nav, this.mini, {super.key});
+  final Widget nav;
+  final Widget? mini;
+  @override
+  Widget build(BuildContext context) {
+    final mini = this.mini;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 12,
+      children: [
+        Flexible(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: mini == null ? 614 : 356),
+            child: nav,
+          ),
+        ),
+        if (mini != null)
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 296),
+              child: mini,
+            ),
+          ),
+      ],
     );
   }
 }

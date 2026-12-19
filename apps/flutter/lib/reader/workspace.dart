@@ -518,7 +518,7 @@ class _Workspace extends State<Workspace> {
       if (!mounted) return;
       if (listening.item != null) {
         final d = displayOf(context);
-        if (!fromDetails || !d.mobile || d.short) {
+        if (!fromDetails || !d.mobile) {
           Navigator.of(context).popUntil((r) => r.isFirst);
         }
         return;

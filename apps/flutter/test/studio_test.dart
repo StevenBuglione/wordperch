@@ -75,6 +75,10 @@ void main() {
           final edition = await Editions(api).prepare(b.id);
           expect(edition.title, b.title);
           expect(edition.chapters, hasLength(3));
+          final marks = await Editions(api).markup(edition.id, 'b');
+          expect(marks.single['kind'], 'heading');
+          expect(marks.single['start'], 0);
+          expect(marks.single['end'], 'The map room'.length);
           expect(
             await Editions(api).chapter(edition, 'b'),
             contains('The map room'),

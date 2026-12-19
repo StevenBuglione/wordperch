@@ -395,9 +395,19 @@ class StudioLibrary {
     };
     if (path.endsWith('/prepare')) return jsonReply(copy);
     if (path.endsWith('/markup')) {
+      final href = request.url.queryParameters['href'];
+      final section = href?.length == 1 ? 'abc'.indexOf(href!) : -1;
       return jsonReply({
-        'href': request.url.queryParameters['href'],
-        'marks': <Json>[],
+        'href': href,
+        'marks': [
+          if (section >= 0 && layout == null)
+            {
+              'kind': 'heading',
+              'level': 1,
+              'start': 0,
+              'end': chapters[section].length,
+            },
+        ],
       });
     }
     if (path.endsWith('/chapters')) return jsonReply({'chapters': <Json>[]});

@@ -195,7 +195,7 @@ class _LibraryGrid extends State<LibraryGrid> {
     final d = displayOf(context);
     final inset = libraryInset(context);
     final directory =
-        d.mobile && !d.short && status == 'all' && sort == 'added' && !allBooks;
+        d.mobile && status == 'all' && sort == 'added' && !allBooks;
     final shelf = directory && books.length > 3;
     void showBooks() => setState(() => allBooks = true);
     final w = context.words;
@@ -278,7 +278,7 @@ class _LibraryGrid extends State<LibraryGrid> {
                   group: group,
                 ),
                 if (directory) ...[
-                  gap(17),
+                  gap(d.short ? 4 : 17),
                   section(
                     w.libraryBooks,
                     Icons.local_library_outlined,

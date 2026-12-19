@@ -109,6 +109,7 @@ class PrimaryBar extends StatelessWidget {
       leading: leading,
       index: index,
       phone: d.mobile,
+      horizontal: d.mobile && d.short,
       tv: d.couch,
       labels: prefs.enabled('labels'),
     );

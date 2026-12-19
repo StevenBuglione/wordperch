@@ -435,7 +435,7 @@ class NotebookPageState extends State<NotebookPage> {
       final list = index.visible;
       final selectedItem = list.where((n) => n['id'] == selected).firstOrNull;
       final recent =
-          !short &&
+          (!short || d.mobile) &&
           !expanded &&
           chosen == null &&
           !browsing &&
@@ -519,7 +519,7 @@ class NotebookPageState extends State<NotebookPage> {
             chosen: chosen?.length,
             opening: opening,
             split: split,
-            inline: short && !empty ? field : null,
+            inline: short && !empty && !recent ? field : null,
           ),
           empty: empty
               ? EmptyNotebook(

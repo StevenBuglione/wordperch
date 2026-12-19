@@ -160,7 +160,7 @@ class _Frame extends State<WorkspaceFrame> {
                 child: NotificationListener<ScrollUpdateNotification>(
                   onNotification: onScroll,
                   child: PhoneAccount(
-                    button: d.mobile && !d.short ? widget.account : null,
+                    button: d.mobile ? widget.account : null,
                     child: widget.body,
                   ),
                 ),

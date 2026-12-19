@@ -160,9 +160,10 @@ class PageControls extends StatelessWidget {
     final background = Tones.of(context).canvas;
     final phone =
         d.mobile &&
-        !short &&
+        (!short || d.w >= 650) &&
         MediaQuery.textScalerOf(context).scale(1) <= 1.25 &&
-        d.w >= 380;
+        d.w >= 360;
+    final dockInset = phone && d.w < 380 ? 12.0 : margin;
     final actions = FutureBuilder<String?>(
       future: ask == null ? null : account,
       builder: (_, s) => ReadingDock(
@@ -321,9 +322,9 @@ class PageControls extends StatelessWidget {
                 ),
                 Padding(
                   padding: EdgeInsets.fromLTRB(
-                    margin,
+                    dockInset,
                     compact || short ? 65 : 88,
-                    margin,
+                    dockInset,
                     short
                         ? 8
                         : compact

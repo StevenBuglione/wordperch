@@ -55,7 +55,7 @@ void main() {
     },
   );
   testWidgets(
-    'Minimizing leaves the book and its chapter list under the player',
+    'Minimizing keeps chapters and the same player through phone rotation',
     (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(402, 874);
@@ -67,11 +67,23 @@ void main() {
       await click(t, 'Minimize');
       expect(button('Chapters'), findsOneWidget);
       final held = t.widget<MiniPlayer>(find.byType(MiniPlayer)).item;
+      t.view.physicalSize = const Size(874, 402);
+      await t.pumpAndSettle();
+      final tabs = t.getRect(find.byType(GlassTabs).last);
+      final dock = t.getRect(find.byType(MiniPlayer));
+      expect(tabs.right, lessThan(dock.left));
+      expect(tabs.center.dy, closeTo(dock.center.dy, 1));
+      expect(button('Chapters'), findsOneWidget);
       await click(t, 'Continue listening');
       expect(
         t.widget<ListenView>(find.byType(ListenView)).resume,
         same(held.player),
       );
+      await click(t, 'More');
+      await click(t, 'X-Ray');
+      expect(button('Previous sentence').hitTestable(), findsOneWidget);
+      expect(button('Play').hitTestable(), findsOneWidget);
+      await click(t, 'Close X-Ray');
       await click(t, 'Minimize');
       await click(t, 'Home');
       expect(

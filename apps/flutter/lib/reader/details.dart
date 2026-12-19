@@ -18,6 +18,7 @@ import 'finished_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'original_file.dart';
+import 'phone_bar.dart';
 import 'plugins/views.dart';
 import 'remote_screen.dart';
 import 'search_groups.dart';
@@ -131,7 +132,7 @@ class _BookDetails extends State<BookDetails> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final portrait = d.mobile && !d.short;
+    final phone = d.mobile;
     return Scaffold(
       body: BookLight(
         widget.session,
@@ -143,8 +144,10 @@ class _BookDetails extends State<BookDetails> {
             children: [
               Padding(
                 padding: EdgeInsets.only(
-                  bottom: portrait && widget.navigation != null
-                      ? (widget.dock == null ? 72 : 132)
+                  bottom: phone && widget.navigation != null
+                      ? d.short
+                            ? 64
+                            : (widget.dock == null ? 72 : 132)
                       : 0,
                 ),
                 child: Pending(view, content, retry: refresh),
@@ -159,7 +162,7 @@ class _BookDetails extends State<BookDetails> {
                     () => Navigator.pop(context),
                   ),
                 ),
-              if (portrait)
+              if (phone)
                 Positioned(
                   top: 6,
                   right: 16,
@@ -172,21 +175,26 @@ class _BookDetails extends State<BookDetails> {
                     ),
                   ),
                 ),
-              if (portrait &&
+              if (phone &&
                   widget.navigation != null &&
                   MediaQuery.viewInsetsOf(context).bottom == 0)
                 Positioned(
                   left: 16,
                   right: 16,
                   bottom: MediaQuery.paddingOf(context).bottom >= 18 ? 0 : 10,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 8,
-                    children: [
-                      ?widget.dock,
-                      Builder(builder: widget.navigation!),
-                    ],
-                  ),
+                  child: d.short
+                      ? LandscapeBar(
+                          Builder(builder: widget.navigation!),
+                          widget.dock,
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 8,
+                          children: [
+                            ?widget.dock,
+                            Builder(builder: widget.navigation!),
+                          ],
+                        ),
                 ),
             ],
           ),

@@ -12,7 +12,7 @@ extension DiscoveryLayout on Display {
   double get jacketHeight => couch
       ? (h * .437).clamp(240, 500)
       : short
-      ? (h * .418).clamp(116, 206)
+      ? (h * .408).clamp(116, 206)
       : wide
       ? (h * .45).clamp(208, 430)
       : split
@@ -80,16 +80,18 @@ class CoverStage extends StatelessWidget {
         edge,
         detail
             ? (d.short
-                  ? 10
+                  ? 58
                   : d.couch
                   ? 88
                   : 66)
             : d.short
-            ? 5
+            ? 8
             : 16,
         edge,
         d.short
-            ? 16
+            ? detail
+                  ? 4
+                  : 16
             : d.couch
             ? 54
             : 28,

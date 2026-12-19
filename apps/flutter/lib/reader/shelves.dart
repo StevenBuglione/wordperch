@@ -66,14 +66,19 @@ class DiscoveryView extends StatelessWidget {
           key: const PageStorageKey('discovery'),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            if (d.mobile && !d.short)
+            if (d.mobile)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 120, 4),
+                padding: EdgeInsets.fromLTRB(
+                  d.short ? d.side.clamp(20, 58) : 20,
+                  10,
+                  120,
+                  4,
+                ),
                 child: Semantics(
                   header: true,
                   child: text(
                     context.words.appTabHome,
-                    34,
+                    d.short ? 27 : 34,
                     weight: FontWeight.w700,
                     tracking: -1.3,
                     lines: 1,

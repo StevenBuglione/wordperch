@@ -60,7 +60,7 @@ class _ReadingDock extends State<ReadingDock> {
               mainAxisSize: MainAxisSize.min,
               spacing: wide
                   ? 10
-                  : widget.display != null
+                  : widget.display != null && box.maxWidth >= 350
                   ? 7
                   : 2,
               children: [
@@ -88,7 +88,13 @@ class _ReadingDock extends State<ReadingDock> {
                   ),
                 ),
                 for (final item in items)
-                  if (wide && item.$1 == w.settingsXray)
+                  if (wide &&
+                      (item.$1 == w.settingsXray ||
+                          widget.display != null &&
+                              box.maxWidth >= 670 &&
+                              (item.$1 == w.readerContents ||
+                                  item.$1 == w.readerAsk ||
+                                  item.$1 == w.readerTalk)))
                     Press(
                       item.$1,
                       item.$3,

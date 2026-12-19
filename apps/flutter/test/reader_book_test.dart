@@ -224,7 +224,7 @@ void main() {
         await click(t, 'Close book');
       }
       expect(button(start), findsOneWidget);
-      await click(t, d.mobile && !d.short ? 'Notes' : 'Notebook');
+      await click(t, d.mobile ? 'Notes' : 'Notebook');
       expect(find.text('Remember the lamp'), findsOneWidget);
       await click(t, 'Chapter 1, book lies, Remember the lamp');
       expect(
@@ -259,6 +259,20 @@ void main() {
         d.couch ? find.text('Select for controls') : button('Reading mode'),
         findsOneWidget,
       );
+      if (d.mobile && d.w >= 360) {
+        await t.tapAt(Offset(d.w / 2, d.h / 2));
+        await t.pump(const Duration(milliseconds: 310));
+        await t.pumpAndSettle();
+        final mode = button('Reading mode');
+        final display = button('Display');
+        expect(display, findsOneWidget);
+        expect(t.getCenter(display).dy, closeTo(t.getCenter(mode).dy, 1));
+        final target = t.getBottomRight(display) - t.getTopLeft(display);
+        expect(target.dy, greaterThanOrEqualTo(43.99));
+        expect(target.dx, greaterThanOrEqualTo(43.99));
+        await t.tapAt(Offset(d.w / 2, d.h / 2));
+        await t.pumpAndSettle();
+      }
       final reading = t.widget<PageBody>(find.byType(PageBody)).reader;
       expect(reading.offset, 0);
       reading.seek(2);

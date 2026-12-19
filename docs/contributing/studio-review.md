@@ -30,3 +30,8 @@ Flutter 3.47.4 release Studio runs on loopback Chromium with CanvasKit and synth
 | Preset | JS SHA-256 prefix | Review |
 | --- | --- | --- |
 | iPhone 402 × 874 | `41785677c638` | 68 entry states, 12 variants, seven journeys and drag phases reviewed. The player follows the dock and cancellation restores the sheet. Compare book typography and Notebook toolbar density again with the owner. Earlier WebKit run covered listening and the passage round trip. |
+| Android phone 360 × 800 | `41785677c638` | 68 entry states, 12 variants, seven journeys and held pulls. A breakpoint displaced Display and the title. On `fd5e288dd511` the corrected dock, ten related entries and seven journeys passed. |
+| Portrait phone follow-up | `9d066065ce8a` | Verified the shared sample heading, drop cap and passage offsets on both phones. Read a chapter and From passage to note both passed. The selected passage carries a real sample annotation, unlike the unmarked kit. |
+| Phone landscape 874 × 402 | `1c667c6f3a7a` | 68 entry states, 12 variants and 7 journeys including held pulls. The first redesign obscured the tap target for chapter one. The repeat passed after reserving dock space and moving the series link beside the cover. The rotated player retains its session, transport and three-column X-Ray. At this size the mini player uses an icon-only bar. |
+
+The 1,817-test Flutter check and isolated Linux release PWA check against the sample Rust service covered the first iPhone pass. Subsequent phone fixes passed a focused 124-test batch including rotation, reader controls, lookup, navigation, search, Notebook and Studio. These checks use synthetic inputs. No private account, enrollment or release was involved.

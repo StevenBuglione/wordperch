@@ -31,21 +31,29 @@ class ListeningGuide extends StatelessWidget {
       dim: .08,
       immersive: true,
       SafeArea(
+        left: false,
+        right: false,
+        bottom: false,
         child: LayoutBuilder(
           builder: (context, box) {
             final height = box.maxHeight;
+            final safe = MediaQuery.paddingOf(context);
+            final compact = height < 540 && box.maxWidth >= 550;
             final room = height >= 610 && !large;
+            final smallArt = compact && height >= 336 && !large;
             return Column(
               children: [
-                if (room) ...[
-                  const SizedBox(height: 22),
+                if (room || smallArt) ...[
+                  gap(smallArt ? 12 : 22),
                   BookCover(
                     session,
                     book,
-                    (height * .26).clamp(130, 258),
+                    smallArt
+                        ? (height * .195).clamp(62, 108)
+                        : (height * .26).clamp(130, 258),
                     lifted: true,
                   ),
-                  gap(16),
+                  gap(smallArt ? 2 : 16),
                 ],
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -60,7 +68,7 @@ class ListeningGuide extends StatelessWidget {
                     align: TextAlign.center,
                   ),
                 ),
-                if (height >= 420)
+                if (height >= 280)
                   ListenableBuilder(
                     listenable: player,
                     builder: (context, _) {
@@ -83,7 +91,7 @@ class ListeningGuide extends StatelessWidget {
                                 : Icons.play_arrow_rounded,
                             player.toggle,
                             primary: true,
-                            size: 56,
+                            size: compact ? 48 : 56,
                           ),
                           circle(
                             words.clientNextSentence,
@@ -111,7 +119,12 @@ class ListeningGuide extends StatelessWidget {
                       ),
                     ),
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                      padding: EdgeInsets.fromLTRB(
+                        safe.left + 20,
+                        compact ? 4 : 14,
+                        safe.right + 20,
+                        safe.bottom + 24,
+                      ),
                       child: guide,
                     ),
                   ),
