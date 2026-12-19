@@ -4,7 +4,7 @@ use wordperch_architecture::{BANNED, LAYERS, Workspace, kind_name, may_depend, m
 
 #[test]
 fn every_member_declares_a_known_layer() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let missing: Vec<String> = workspace
         .members()
         .filter(|p| workspace.layer(&p.name).is_none_or(|l| !LAYERS.contains(&l.as_str())))
@@ -18,7 +18,7 @@ fn every_member_declares_a_known_layer() {
 
 #[test]
 fn dependencies_follow_the_layers() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let mut found = BTreeSet::new();
     for package in workspace.members() {
         let Some(from) = workspace.layer(&package.name) else {
@@ -51,7 +51,7 @@ fn dependencies_follow_the_layers() {
 
 #[test]
 fn nothing_depends_on_the_composition_root() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let dependents: Vec<String> = workspace
         .members()
         .filter(|p| {
@@ -66,7 +66,7 @@ fn nothing_depends_on_the_composition_root() {
 
 #[test]
 fn banned_crates_are_not_dependencies() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let mut found = Vec::new();
     for package in workspace.members().filter(|p| p.name.as_str() != "workspace-hack") {
         for dependency in &package.dependencies {
@@ -87,7 +87,7 @@ fn banned_crates_are_not_dependencies() {
 
 #[test]
 fn no_crate_reaches_itself_even_through_dev_dependencies() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let names: BTreeSet<String> = workspace.members().map(|p| p.name.to_string()).collect();
     let edges: BTreeMap<String, Vec<String>> = workspace
         .members()
@@ -123,7 +123,7 @@ fn no_crate_reaches_itself_even_through_dev_dependencies() {
 
 #[test]
 fn members_share_the_workspace_settings() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let mut wrong = Vec::new();
     for package in workspace.members() {
         let manifest = std::fs::read_to_string(&package.manifest_path).unwrap_or_default();
@@ -153,7 +153,7 @@ const IO_CRATES: &[&str] = &[
 
 #[test]
 fn contracts_stay_free_of_io() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let mut found = Vec::new();
     for package in workspace.members() {
         if workspace.layer(&package.name).as_deref() != Some("api") {

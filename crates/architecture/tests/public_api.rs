@@ -107,7 +107,7 @@ fn surface(prefix: &str, items: &[Item], dir: &Path, out: &mut BTreeSet<String>)
 
 #[test]
 fn contract_crates_change_their_surface_only_on_purpose() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let update = std::env::var_os("UPDATE_PUBLIC_API").is_some();
     let mut changed = Vec::new();
     for package in workspace.members() {
@@ -139,7 +139,7 @@ fn contract_crates_change_their_surface_only_on_purpose() {
 
 #[test]
 fn every_contract_with_an_implementation_ships_contract_tests() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let mut missing = Vec::new();
     for package in workspace.members() {
         if workspace.layer(&package.name).as_deref() != Some("api") {

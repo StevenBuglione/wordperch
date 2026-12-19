@@ -22,15 +22,13 @@ pub struct Workspace {
 }
 
 impl Workspace {
-    #[expect(clippy::panic, reason = "an unreadable workspace fails every architecture test")]
-    pub fn load() -> Self {
+    pub fn load() -> Result<Self, cargo_metadata::Error> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let metadata = MetadataCommand::new()
             .manifest_path(root.join("Cargo.toml"))
             .no_deps()
-            .exec()
-            .unwrap_or_else(|error| panic!("cargo metadata: {error}"));
-        Self { root, metadata }
+            .exec()?;
+        Ok(Self { root, metadata })
     }
 
     pub fn members(&self) -> impl Iterator<Item = &Package> {
@@ -45,10 +43,9 @@ impl Workspace {
             .map(str::to_owned)
     }
 
-    #[expect(clippy::panic, reason = "a malformed allowlist fails every architecture test")]
-    pub fn allowlist(&self) -> Allowlist {
+    pub fn allowlist(&self) -> Result<Allowlist, serde_json::Error> {
         let text = std::fs::read_to_string(self.root.join(ALLOWLIST)).unwrap_or_else(|_| "{}".into());
-        serde_json::from_str(&text).unwrap_or_else(|error| panic!("{ALLOWLIST}: {error}"))
+        serde_json::from_str(&text)
     }
 }
 

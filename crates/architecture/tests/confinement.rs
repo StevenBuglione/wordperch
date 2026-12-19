@@ -63,7 +63,7 @@ fn shipped_edges(workspace: &Workspace) -> Vec<(String, String, bool)> {
 
 #[test]
 fn heavy_crates_stay_where_they_belong() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let wrong: Vec<String> = shipped_edges(&workspace)
         .into_iter()
         .filter_map(|(from, to, _)| {
@@ -76,7 +76,7 @@ fn heavy_crates_stay_where_they_belong() {
 
 #[test]
 fn pure_crates_and_the_content_helper_do_no_io() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let wrong: Vec<String> = shipped_edges(&workspace)
         .into_iter()
         .filter(|(from, to, member)| {
@@ -96,7 +96,7 @@ fn pure_crates_and_the_content_helper_do_no_io() {
 
 #[test]
 fn only_the_root_and_testkit_wire_http() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let wrong: Vec<String> = shipped_edges(&workspace)
         .into_iter()
         .filter(|(from, to, _)| to == "wordperch-http" && !HTTP_WIRED_BY.contains(&from.as_str()))
@@ -110,7 +110,7 @@ fn only_the_root_and_testkit_wire_http() {
 
 #[test]
 fn the_conformance_suite_only_speaks_http() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let wrong: Vec<String> = shipped_edges(&workspace)
         .into_iter()
         .filter(|(from, to, member)| from == CONFORMANCE && *member && !CONFORMANCE_MAY_USE.contains(&to.as_str()))

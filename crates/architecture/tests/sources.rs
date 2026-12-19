@@ -4,8 +4,8 @@ use wordperch_architecture::{ALLOWLIST, MAX_LINES, Workspace, allowed_counts, tr
 
 #[test]
 fn source_files_stay_small() {
-    let workspace = Workspace::load();
-    let allowed = allowed_counts(&workspace.allowlist(), "long_files");
+    let workspace = Workspace::load().expect("cargo metadata");
+    let allowed = allowed_counts(&workspace.allowlist().expect(ALLOWLIST), "long_files");
     let mut over = Vec::new();
     let mut found = BTreeMap::new();
     for path in tracked_rust_files(&workspace.root) {
@@ -36,8 +36,8 @@ fn source_files_stay_small() {
 
 #[test]
 fn modules_do_not_reexport_globs() {
-    let workspace = Workspace::load();
-    let allowed = allowed_counts(&workspace.allowlist(), "glob_reexports");
+    let workspace = Workspace::load().expect("cargo metadata");
+    let allowed = allowed_counts(&workspace.allowlist().expect(ALLOWLIST), "glob_reexports");
     let mut over = Vec::new();
     for path in tracked_rust_files(&workspace.root) {
         let text = std::fs::read_to_string(workspace.root.join(&path)).unwrap_or_default();
@@ -59,7 +59,7 @@ fn modules_do_not_reexport_globs() {
 
 #[test]
 fn http_reaches_sql_only_in_its_tests() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let mut outside_tests = Vec::new();
     for path in tracked_rust_files(&workspace.root) {
         if !path.starts_with("crates/http/src") {
@@ -82,7 +82,7 @@ fn http_reaches_sql_only_in_its_tests() {
 
 #[test]
 fn http_clippy_extends_the_workspace_config() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let root = std::fs::read_to_string(workspace.root.join("clippy.toml")).unwrap_or_default();
     let http = std::fs::read_to_string(workspace.root.join("crates/http/clippy.toml")).unwrap_or_default();
     let shared: String = http
@@ -116,7 +116,7 @@ const LAUNCHES: &[&str] = &["crates/content/src/helper.rs", "crates/architecture
 
 #[test]
 fn only_the_helper_and_the_architecture_tests_start_host_processes() {
-    let workspace = Workspace::load();
+    let workspace = Workspace::load().expect("cargo metadata");
     let shipped: Vec<String> = tracked_rust_files(&workspace.root)
         .into_iter()
         .map(|path| path.to_string_lossy().replace('\\', "/"))
