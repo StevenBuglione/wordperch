@@ -36,8 +36,11 @@ pub fn pairing_code() -> Result<String, Error> {
     let mut byte = [0];
     while code.len() < PAIRING_CODE_LENGTH {
         crate::random(&mut byte)?;
-        if byte[0] < 252 {
-            code.push(char::from(PAIRING_ALPHABET[usize::from(byte[0] % 28)]));
+        let [drawn] = byte;
+        if drawn < 252
+            && let Some(&letter) = PAIRING_ALPHABET.get(usize::from(drawn % 28))
+        {
+            code.push(char::from(letter));
         }
     }
     Ok(code)
@@ -80,8 +83,11 @@ pub fn to_hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
-        out.push(char::from(DIGITS[usize::from(byte >> 4)]));
-        out.push(char::from(DIGITS[usize::from(byte & 0xf)]));
+        for nibble in [byte >> 4, byte & 0xf] {
+            if let Some(&digit) = DIGITS.get(usize::from(nibble)) {
+                out.push(char::from(digit));
+            }
+        }
     }
     out
 }

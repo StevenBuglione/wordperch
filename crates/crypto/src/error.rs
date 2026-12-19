@@ -30,7 +30,7 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io(error) => Some(error),
-            _ => None,
+            Self::KeyFile | Self::Keyset(_) | Self::Decrypt | Self::Encrypt | Self::Random | Self::Push(_) => None,
         }
     }
 }

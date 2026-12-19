@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![cfg(test)]
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -299,7 +299,7 @@ struct Scratch(PathBuf);
 impl Scratch {
     fn new(name: &str) -> Self {
         let path = std::env::temp_dir().join(format!("wordperch-crypto-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&path);
+        drop(fs::remove_dir_all(&path));
         fs::create_dir_all(&path).unwrap();
         Self(path)
     }
@@ -307,7 +307,7 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        drop(fs::remove_dir_all(&self.0));
     }
 }
 
@@ -356,7 +356,7 @@ fn varint(mut value: u64, out: &mut Vec<u8>) {
 
 fn field(tag: u64, payload: &[u8], out: &mut Vec<u8>) {
     varint(tag << 3 | 2, out);
-    varint(payload.len() as u64, out);
+    varint(u64::try_from(payload.len()).unwrap(), out);
     out.extend_from_slice(payload);
 }
 

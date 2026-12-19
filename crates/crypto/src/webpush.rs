@@ -39,10 +39,16 @@ pub fn topic(id: &str) -> String {
 }
 
 pub fn valid_public_key(raw: &[u8]) -> bool {
-    if raw.len() != POINT || raw[0] != 4 {
+    if raw.len() != POINT {
         return false;
     }
-    if raw[1..33].iter().all(|b| *b == 0) || raw[33..].iter().all(|b| *b == 0) {
+    let Some((&4, coordinates)) = raw.split_first() else {
+        return false;
+    };
+    let Some((x, y)) = coordinates.split_at_checked(32) else {
+        return false;
+    };
+    if x.iter().all(|b| *b == 0) || y.iter().all(|b| *b == 0) {
         return false;
     }
     let Ok(probe) = agreement::EphemeralPrivateKey::generate(&agreement::ECDH_P256, &rand::SystemRandom::new()) else {
@@ -136,17 +142,21 @@ pub fn decrypt(body: &[u8], ua: Sender, auth: &[u8]) -> Result<Vec<u8>, Error> {
     if body.len() <= 21 {
         return Err(Error::Push("too short"));
     }
-    let salt: [u8; 16] = body[..16].try_into().map_err(|_| Error::Push("too short"))?;
-    let id_length = usize::from(body[20]);
+    let Some((header, keyed)) = body.split_first_chunk::<21>() else {
+        return Err(Error::Push("too short"));
+    };
+    let salt: [u8; 16] = *header.first_chunk::<16>().ok_or(Error::Push("too short"))?;
+    let [.., id_length] = *header;
+    let id_length = usize::from(id_length);
     if id_length != POINT || body.len() <= 21 + id_length + 16 {
         return Err(Error::Push("bad header"));
     }
-    let as_public = &body[21..21 + id_length];
+    let (as_public, sealed) = keyed.split_at_checked(id_length).ok_or(Error::Push("bad header"))?;
     let ua_public = ua.public()?;
     let shared = ua.agree(as_public)?;
     let (cek, nonce) = content_keys(&shared, auth, &ua_public, as_public, &salt);
     let key = aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_128_GCM, &cek).map_err(|_| Error::Decrypt)?);
-    let mut record = body[21 + id_length..].to_vec();
+    let mut record = sealed.to_vec();
     let padded = key
         .open_in_place(
             aead::Nonce::assume_unique_for_key(nonce),
@@ -155,10 +165,10 @@ pub fn decrypt(body: &[u8], ua: Sender, auth: &[u8]) -> Result<Vec<u8>, Error> {
         )
         .map_err(|_| Error::Decrypt)?;
     let end = padded.iter().rposition(|b| *b != 0).ok_or(Error::Push("bad padding"))?;
-    if padded[end] != 2 {
+    let Some((&2, content)) = padded.get(..=end).and_then(<[u8]>::split_last) else {
         return Err(Error::Push("bad padding"));
-    }
-    Ok(padded[..end].to_vec())
+    };
+    Ok(content.to_vec())
 }
 
 pub fn content_keys(
@@ -175,10 +185,15 @@ pub fn content_keys(
     let prk = hmac(salt, &ikm);
     let cek = expand(&prk, b"Content-Encoding: aes128gcm\0");
     let nonce = expand(&prk, b"Content-Encoding: nonce\0");
-    let mut out = ([0; 16], [0; 12]);
-    out.0.copy_from_slice(&cek[..16]);
-    out.1.copy_from_slice(&nonce[..12]);
-    (out.0, out.1)
+    (leading(cek), leading(nonce))
+}
+
+fn leading<const N: usize>(block: [u8; 32]) -> [u8; N] {
+    let mut out = [0; N];
+    for (slot, byte) in out.iter_mut().zip(block) {
+        *slot = byte;
+    }
+    out
 }
 
 fn expand(prk: &[u8], info: &[u8]) -> [u8; 32] {
@@ -225,12 +240,19 @@ impl VapidKey {
         let document = signature::EcdsaKeyPair::generate_pkcs8(&signature::ECDSA_P256_SHA256_FIXED_SIGNING, &random)
             .map_err(|_| Error::Random)?;
         let bytes = document.as_ref();
-        let (scalar, point) = (36..68, 73..138);
-        if bytes.len() != 138 || bytes[..36] != PKCS8_PREFIX || bytes[68..73] != PKCS8_MIDDLE {
+        let (Some(prefix), Some(scalar), Some(middle), Some(point)) = (
+            bytes.get(..36),
+            bytes.get(36..68),
+            bytes.get(68..73),
+            bytes.get(73..138),
+        ) else {
+            return Err(Error::Push("unexpected key document"));
+        };
+        if bytes.len() != 138 || *prefix != PKCS8_PREFIX || *middle != PKCS8_MIDDLE {
             return Err(Error::Push("unexpected key document"));
         }
-        let private = zeroize::Zeroizing::new(bytes[scalar].to_vec());
-        Ok((Self::new(&bytes[point], &private)?, private))
+        let private = zeroize::Zeroizing::new(scalar.to_vec());
+        Ok((Self::new(point, &private)?, private))
     }
 
     pub fn public(&self) -> &[u8] {

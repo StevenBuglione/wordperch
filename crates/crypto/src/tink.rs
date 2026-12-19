@@ -14,7 +14,6 @@ pub const AES_GCM_TYPE_URL: &str = "type.googleapis.com/google.crypto.tink.AesGc
 
 pub const MAX_KEY_FILE: u64 = 4096;
 
-#[expect(clippy::struct_field_names, reason = "the fields keep Tink's proto names")]
 mod proto {
     use std::fmt;
 
@@ -42,11 +41,11 @@ mod proto {
     #[prost(skip_debug)]
     pub(super) struct Key {
         #[prost(message, optional, tag = "1")]
-        pub(super) key_data: Option<KeyData>,
+        pub(super) data: Option<KeyData>,
         #[prost(int32, tag = "2")]
         pub(super) status: i32,
         #[prost(uint32, tag = "3")]
-        pub(super) key_id: u32,
+        pub(super) id: u32,
         #[prost(int32, tag = "4")]
         pub(super) output_prefix_type: i32,
     }
@@ -104,7 +103,7 @@ impl fmt::Debug for Keyset {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Keyset")
             .field("primary_key_id", &self.proto.primary_key_id)
-            .field("key_ids", &self.proto.key.iter().map(|k| k.key_id).collect::<Vec<_>>())
+            .field("key_ids", &self.proto.key.iter().map(|k| k.id).collect::<Vec<_>>())
             .finish_non_exhaustive()
     }
 }
@@ -132,13 +131,13 @@ impl Keyset {
         let proto = proto::Keyset {
             primary_key_id: key_id,
             key: vec![proto::Key {
-                key_data: Some(proto::KeyData {
+                data: Some(proto::KeyData {
                     type_url: AES_GCM_TYPE_URL.to_owned(),
                     value: key.encode_to_vec(),
                     key_material_type: proto::SYMMETRIC,
                 }),
                 status: proto::ENABLED,
-                key_id,
+                id: key_id,
                 output_prefix_type: proto::TINK,
             }],
         };
@@ -163,7 +162,7 @@ impl Keyset {
         }
         let mut bytes = Zeroizing::new(Vec::new());
         fs::File::open(path)?.take(MAX_KEY_FILE + 1).read_to_end(&mut bytes)?;
-        if bytes.is_empty() || bytes.len() as u64 > MAX_KEY_FILE {
+        if bytes.is_empty() || u64::try_from(bytes.len()).map_or(true, |length| length > MAX_KEY_FILE) {
             return Err(Error::KeyFile);
         }
         Self::parse(&bytes)
@@ -184,7 +183,7 @@ impl Keyset {
         let mut entries = Vec::new();
         let mut primary = None;
         for key in &self.proto.key {
-            if key.key_data.is_none()
+            if key.data.is_none()
                 || key.status == proto::UNKNOWN_STATUS
                 || key.output_prefix_type == proto::UNKNOWN_PREFIX
             {
@@ -193,11 +192,8 @@ impl Keyset {
             if key.status != proto::ENABLED {
                 continue;
             }
-            if key.key_id == self.proto.primary_key_id {
-                if primary.is_some() {
-                    return Err(Error::Keyset("the keyset has several primary keys"));
-                }
-                primary = Some(entries.len());
+            if key.id == self.proto.primary_key_id && primary.replace(entries.len()).is_some() {
+                return Err(Error::Keyset("the keyset has several primary keys"));
             }
             entries.push(Entry::new(key)?);
         }
@@ -205,7 +201,11 @@ impl Keyset {
             return Err(Error::Keyset("the keyset has no enabled key"));
         }
         let primary = primary.ok_or(Error::Keyset("the keyset has no enabled primary key"))?;
-        Ok(Aead { primary, entries })
+        Ok(Aead {
+            primary,
+            primary_id: self.proto.primary_key_id,
+            entries,
+        })
     }
 }
 
@@ -225,7 +225,7 @@ struct Entry {
 
 impl Entry {
     fn new(key: &proto::Key) -> Result<Self, Error> {
-        let data = key.key_data.as_ref().ok_or(Error::Keyset("a key has no data"))?;
+        let data = key.data.as_ref().ok_or(Error::Keyset("a key has no data"))?;
         if data.type_url != AES_GCM_TYPE_URL {
             return Err(Error::Keyset("an enabled key is not an AES-GCM key"));
         }
@@ -235,15 +235,15 @@ impl Entry {
             return Err(Error::Keyset("an AES-GCM key has an unknown version"));
         }
         let cipher = Gcm::new(&gcm.key_value).ok_or(Error::Keyset("an AES-GCM key is not 16, 24 or 32 bytes"))?;
-        let id = key.key_id.to_be_bytes();
+        let [a, b, c, d] = key.id.to_be_bytes();
         let prefix = match key.output_prefix_type {
-            proto::TINK => Some([1, id[0], id[1], id[2], id[3]]),
-            proto::CRUNCHY | proto::LEGACY => Some([0, id[0], id[1], id[2], id[3]]),
+            proto::TINK => Some([1, a, b, c, d]),
+            proto::CRUNCHY | proto::LEGACY => Some([0, a, b, c, d]),
             proto::RAW => None,
             _ => return Err(Error::Keyset("a key has an unknown output prefix")),
         };
         Ok(Self {
-            id: key.key_id,
+            id: key.id,
             prefix,
             cipher,
         })
@@ -260,13 +260,14 @@ impl Entry {
 
 pub struct Aead {
     primary: usize,
+    primary_id: u32,
     entries: Vec<Entry>,
 }
 
 impl fmt::Debug for Aead {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Aead")
-            .field("primary_key_id", &self.entries[self.primary].id)
+            .field("primary_key_id", &self.primary_id)
             .field("key_ids", &self.entries.iter().map(|e| e.id).collect::<Vec<_>>())
             .finish_non_exhaustive()
     }
@@ -278,7 +279,7 @@ impl Aead {
     }
 
     pub fn encrypt(&self, plain: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
-        let entry = &self.entries[self.primary];
+        let entry = self.entries.get(self.primary).ok_or(Error::Encrypt)?;
         let mut nonce = [0; NONCE];
         crate::random(&mut nonce)?;
         let sealed = entry.cipher.seal(&nonce, plain, aad)?;
@@ -293,21 +294,20 @@ impl Aead {
     pub fn decrypt(&self, ciphertext: &[u8], aad: &[u8]) -> Result<Vec<u8>, Error> {
         if ciphertext.len() > 5 {
             let (prefix, body) = ciphertext.split_at(5);
-            for entry in self.entries.iter().filter(|e| e.prefix.is_some_and(|p| p == prefix)) {
-                if let Ok(plain) = entry.open(body, aad) {
-                    return Ok(plain);
-                }
-            }
-        }
-        for entry in self.entries.iter().filter(|e| e.prefix.is_none()) {
-            if let Ok(plain) = entry.open(ciphertext, aad) {
+            let prefixed = self.entries.iter().filter(|e| e.prefix.is_some_and(|p| p == prefix));
+            if let Some(plain) = open_first(prefixed, body, aad) {
                 return Ok(plain);
             }
         }
-        Err(Error::Decrypt)
+        let raw = self.entries.iter().filter(|e| e.prefix.is_none());
+        open_first(raw, ciphertext, aad).ok_or(Error::Decrypt)
     }
 
     pub fn primary_key_id(&self) -> u32 {
-        self.entries[self.primary].id
+        self.primary_id
     }
+}
+
+fn open_first<'a>(mut entries: impl Iterator<Item = &'a Entry>, body: &[u8], aad: &[u8]) -> Option<Vec<u8>> {
+    entries.find_map(|entry| entry.open(body, aad).ok())
 }

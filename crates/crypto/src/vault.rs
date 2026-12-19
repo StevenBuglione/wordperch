@@ -65,10 +65,12 @@ pub fn seal(key: &DataKey, plain: &[u8], context: &[u8]) -> Result<Vec<u8>, Erro
 }
 
 pub fn open(key: &DataKey, sealed: &[u8], context: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
-    if sealed.len() <= 1 + NONCE || sealed[0] != VERSION {
+    let Some((&VERSION, rest)) = sealed.split_first() else {
         return Err(Error::Decrypt);
-    }
-    let (nonce, body) = sealed[1..].split_at(NONCE);
+    };
+    let Some((nonce, body)) = rest.split_at_checked(NONCE).filter(|(_, body)| !body.is_empty()) else {
+        return Err(Error::Decrypt);
+    };
     Ok(Zeroizing::new(cipher(key)?.open(nonce, body, context)?))
 }
 
