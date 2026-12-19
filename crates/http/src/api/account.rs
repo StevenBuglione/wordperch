@@ -186,6 +186,12 @@ impl From<Error> for Stop {
     }
 }
 
+impl From<wordperch_core::db::Internal> for Stop {
+    fn from(internal: wordperch_core::db::Internal) -> Self {
+        Self::Fail(internal.into())
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Private {
     Before,

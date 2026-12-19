@@ -5,3 +5,6 @@ pub trait Db: 'static {
     type Error;
     type Failure;
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Internal(pub &'static str);

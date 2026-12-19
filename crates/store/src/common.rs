@@ -30,6 +30,12 @@ impl From<wordperch_core::reading::Failure> for Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+impl From<wordperch_core::db::Internal> for Error {
+    fn from(internal: wordperch_core::db::Internal) -> Self {
+        Error::Internal(internal.0)
+    }
+}
+
 pub fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

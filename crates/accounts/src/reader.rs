@@ -32,9 +32,9 @@ pub struct Grant {
 }
 
 impl Grant {
-    pub fn session(&self) -> Result<[u8; 32]> {
+    pub fn session(&self) -> std::result::Result<[u8; 32], wordperch_core::db::Internal> {
         if self.key {
-            Err(Error::Internal("Required value was null."))
+            Err(wordperch_core::db::Internal("Required value was null."))
         } else {
             Ok(self.digest)
         }

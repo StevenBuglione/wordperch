@@ -8,7 +8,7 @@ license.workspace = true
 publish = false
 
 [package.metadata.wordperch]
-layer = "adapter"
+layer = "domain"
 
 [lints]
 workspace = true
