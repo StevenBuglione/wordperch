@@ -52,35 +52,33 @@ impl Default for Options {
     }
 }
 
-impl Options {
-    pub fn checked(&self) -> Result<Self> {
-        let book_ok = self
-            .book
-            .as_deref()
-            .is_none_or(|b| (1..=64).contains(&utf16::utf16_len(b)));
-        if !["zip", "markdown", "json"].contains(&self.format.as_str()) || !book_ok {
-            return Err(Error::Failure("invalid_export"));
-        }
-        let cleaned: String = self
-            .folder
-            .chars()
-            .map(|c| {
-                if "/:*?\"<>|".contains(c) || c <= '\u{1f}' {
-                    ' '
-                } else {
-                    c
-                }
-            })
-            .collect();
-        let name = utf16::trim(&text::collapse_spaces(&cleaned))
-            .trim_matches('.')
-            .to_owned();
-        let name = utf16::take(&name, 60).into_owned();
-        Ok(Self {
-            folder: if name.is_empty() { word_perch() } else { name },
-            ..self.clone()
-        })
+pub fn options_checked(this: &Options) -> Result<Options> {
+    let book_ok = this
+        .book
+        .as_deref()
+        .is_none_or(|b| (1..=64).contains(&utf16::utf16_len(b)));
+    if !["zip", "markdown", "json"].contains(&this.format.as_str()) || !book_ok {
+        return Err(Error::Failure("invalid_export"));
     }
+    let cleaned: String = this
+        .folder
+        .chars()
+        .map(|c| {
+            if "/:*?\"<>|".contains(c) || c <= '\u{1f}' {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    let name = utf16::trim(&text::collapse_spaces(&cleaned))
+        .trim_matches('.')
+        .to_owned();
+    let name = utf16::take(&name, 60).into_owned();
+    Ok(Options {
+        folder: if name.is_empty() { word_perch() } else { name },
+        ..this.clone()
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -144,7 +142,7 @@ fn failed(_: serde_json::Error) -> Error {
 }
 
 pub fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &Options) -> Result<File> {
-    let o = options.checked()?;
+    let o = options_checked(options)?;
     let mut names = archive::Names::new(db);
     let full = archive::archive(db, principal, now)?;
     let archive = match &o.book {

@@ -50,14 +50,22 @@ fn options(value: serde_json::Value) -> Options {
 
 #[test]
 fn choices_are_checked_and_the_folder_cleaned() {
-    assert_eq!(Options::default().checked().unwrap().folder, "WordPerch");
-    let cleaned = options(json!({"folder": "  My/Notes:\t*here*\\ ..."}))
-        .checked()
-        .unwrap();
-    assert_eq!(cleaned.folder, "My Notes here \\ ");
-    assert_eq!(options(json!({"folder": "..."})).checked().unwrap().folder, "WordPerch");
     assert_eq!(
-        options(json!({"folder": "a".repeat(70)})).checked().unwrap().folder,
+        export::options_checked(&Options::default()).unwrap().folder,
+        "WordPerch"
+    );
+    let cleaned = export::options_checked(&options(json!({"folder": "  My/Notes:\t*here*\\ ..."}))).unwrap();
+    assert_eq!(cleaned.folder, "My Notes here \\ ");
+    assert_eq!(
+        export::options_checked(&options(json!({"folder": "..."})))
+            .unwrap()
+            .folder,
+        "WordPerch"
+    );
+    assert_eq!(
+        export::options_checked(&options(json!({"folder": "a".repeat(70)})))
+            .unwrap()
+            .folder,
         "a".repeat(60)
     );
     for bad in [
@@ -65,7 +73,10 @@ fn choices_are_checked_and_the_folder_cleaned() {
         json!({"book": ""}),
         json!({"book": "b".repeat(65)}),
     ] {
-        assert!(matches!(options(bad).checked(), Err(Error::Failure("invalid_export"))));
+        assert!(matches!(
+            export::options_checked(&options(bad)),
+            Err(Error::Failure("invalid_export"))
+        ));
     }
     assert!(serde_json::from_value::<Options>(json!({"extra": 1})).is_err());
 }

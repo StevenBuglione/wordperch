@@ -37,13 +37,13 @@ pub struct Inbox {
     pub unread: usize,
 }
 
-pub type Visible<'a> = dyn FnMut(&[String]) -> Result<HashSet<String>> + 'a;
+pub type Visible<'a, E> = dyn FnMut(&[String]) -> std::result::Result<HashSet<String>, E> + 'a;
 
 struct News<'a, 'v> {
     db: &'a Connection,
     principal: &'a str,
     seen: i64,
-    visible: &'a mut Visible<'v>,
+    visible: &'a mut Visible<'v, Error>,
     items: Vec<Item>,
 }
 
@@ -62,7 +62,7 @@ impl News<'_, '_> {
     }
 }
 
-pub fn inbox(db: &Connection, principal: &str, now: i64, visible: &mut Visible<'_>) -> Result<Inbox> {
+pub fn inbox(db: &Connection, principal: &str, now: i64, visible: &mut Visible<'_, Error>) -> Result<Inbox> {
     let prefs = account::preferences(db, principal)?;
     let on = |name: &str| prefs.values.get(name).and_then(|v| v.as_str()) != Some("off");
     let seen = db

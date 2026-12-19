@@ -60,7 +60,7 @@ async fn make_link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Re
         Options::default()
     };
     let token = token(api, &call.parts, false).await?;
-    options.checked()?;
+    export::options_checked(&options)?;
     let reader = act(api, token, false, false, |_, grant, now| Ok((grant.id.clone(), now))).await?;
     let ticket = wordperch_crypto::tokens::secret_token().map_err(|e| Error::Random(e.to_string()))?;
     let (reader, now) = reader;
