@@ -1,11 +1,5 @@
 {
   "long_files": {
-    "crates/content/src/pdf.rs": 823,
-    "crates/content/src/pdf/strip.rs": 887,
-    "crates/content/src/xml.rs": 774,
-    "crates/content/src/xml/charsets.rs": 895,
-    "crates/content/src/xml/java_names.rs": 775,
-    "crates/content/tests/vectors.rs": 650,
     "crates/http/src/api.rs": 623,
     "crates/http/src/api/account.rs": 700,
     "crates/http/src/api/ai.rs": 671,
