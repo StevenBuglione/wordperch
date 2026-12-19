@@ -14,7 +14,7 @@ pub(crate) fn root() -> PathBuf {
 }
 
 pub(crate) fn generated() -> String {
-    wordperch_api::contract::to_text(&wordperch_api::openapi())
+    wordperch_contract::contract::to_text(&wordperch_contract::openapi())
 }
 
 pub(crate) fn run(check: bool, equivalent: Option<&Path>) -> anyhow::Result<()> {

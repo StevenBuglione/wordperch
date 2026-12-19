@@ -8,7 +8,7 @@
 The servers run with reader admission closed, as a household does (--reader-admission open to change it).
 
 It starts the servers with tests/integration/serve.py (synthetic library, Kavita stand-in, no real account), runs
-crates/wordperch-conformance against them and stops them. The suite only speaks HTTP; the comparison also reads
+crates/conformance against them and stops them. The suite only speaks HTTP; the comparison also reads
 the two copies' databases. The main gate runs `--compare rust,rust --oidc` through `tools/dev/rust-gate conformance`,
 with a fresh pair beside it, which proves the suite and the comparison are stable and the server deterministic.
 

@@ -38,7 +38,7 @@ The Library step puts each Kavita failure into plain words with what to try next
 
 ## The second reader
 
-Issue #196 covers a reader after the owner. They open the invitation link, sign in with their own Kavita account and land on their own Home. The conformance suite's admission scenarios (`crates/wordperch-conformance/src/suite/admission.rs`) cover invitations and the second reader's sign-in. `tests/integration/flutter_setup.py` drives setup on an unclaimed, disposable installation. Signing in again needs no invitation and is the same reader.
+Issue #196 covers a reader after the owner. They open the invitation link, sign in with their own Kavita account and land on their own Home. The conformance suite's admission scenarios (`crates/conformance/src/suite/admission.rs`) cover invitations and the second reader's sign-in. `tests/integration/flutter_setup.py` drives setup on an unclaimed, disposable installation. Signing in again needs no invitation and is the same reader.
 
 When something stops them, the reader is told which case it is:
 

@@ -1,7 +1,7 @@
 # WordPerch plugins written in Rust (#269): WebAssembly components for the plugin API in wit/, built for
 # wasm32-unknown-unknown by the pinned toolchain in `fixtures/build` (`nix build .#plugin-fixtures`), never by the
 # server's workspace (which excludes this folder). wit-bindgen and wit-component are pinned here and upgraded only
-# together with wasmtime in crates/wordperch-plugins.
+# together with wasmtime in crates/plugins.
 #
 # sdk/rust is the `wordperch-plugin` SDK every plugin builds on; sdk/cli is the `wordperch-plugin` command that packs,
 # checks and signs packages (native only). open-library is the plugin the server ships, and samples the plugin kit's

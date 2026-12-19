@@ -1,0 +1,37 @@
+[package]
+name = "wordperch-accounts"
+description = "Installation, readers, sessions, OpenID Connect, display pairing, API keys, permissions, app passwords and agent tokens."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.23"
+getrandom = "0.4"
+reqwest.workspace = true
+ring = "0.17"
+rusqlite.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+subtle = "2.6"
+thiserror.workspace = true
+tokio = { version = "1", features = ["sync", "time"] }
+webpki-roots.workspace = true
+zeroize = "1.9"
+wordperch-crypto = { path = "../crypto" }
+wordperch-core = { path = "../core" }
+wordperch-store = { path = "../store" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

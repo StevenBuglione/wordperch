@@ -4183,8 +4183,8 @@ dependencies = [
  "thiserror",
  "tokio",
  "webpki-roots",
+ "wordperch-core",
  "wordperch-crypto",
- "wordperch-domain",
  "wordperch-store",
  "workspace-hack",
  "zeroize",
@@ -4211,18 +4211,8 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
- "wordperch-api",
+ "wordperch-contract",
  "wordperch-testkit",
- "workspace-hack",
-]
-
-[[package]]
-name = "wordperch-api"
-version = "0.0.0"
-dependencies = [
- "serde",
- "serde_json",
- "wordperch-wire-derive",
  "workspace-hack",
 ]
 
@@ -4274,7 +4264,7 @@ dependencies = [
  "unicode-bidi",
  "unicode-general-category",
  "unicode-normalization",
- "wordperch-domain",
+ "wordperch-core",
  "workspace-hack",
 ]
 
@@ -4293,6 +4283,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-contract"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-wire-derive",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-core"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "unicode-general-category",
+ "workspace-hack",
+]
+
+[[package]]
 name = "wordperch-crypto"
 version = "0.0.0"
 dependencies = [
@@ -4305,21 +4317,9 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "subtle",
- "wordperch-domain",
+ "wordperch-core",
  "workspace-hack",
  "zeroize",
-]
-
-[[package]]
-name = "wordperch-domain"
-version = "0.0.0"
-dependencies = [
- "jiff",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "unicode-general-category",
- "workspace-hack",
 ]
 
 [[package]]
@@ -4348,18 +4348,17 @@ dependencies = [
  "tracing",
  "wordperch-accounts",
  "wordperch-agents",
- "wordperch-api",
  "wordperch-content",
+ "wordperch-contract",
+ "wordperch-core",
  "wordperch-crypto",
- "wordperch-domain",
  "wordperch-intelligence",
  "wordperch-jobs",
  "wordperch-kavita",
  "wordperch-library",
- "wordperch-library-protocol",
+ "wordperch-library-provider-api",
  "wordperch-mcp",
  "wordperch-notify",
- "wordperch-opds",
  "wordperch-plugins",
  "wordperch-reading",
  "wordperch-store",
@@ -4390,8 +4389,8 @@ dependencies = [
  "wordperch-accounts",
  "wordperch-agents",
  "wordperch-content",
+ "wordperch-core",
  "wordperch-crypto",
- "wordperch-domain",
  "wordperch-library",
  "wordperch-notify",
  "wordperch-openui",
@@ -4411,7 +4410,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "wordperch-domain",
+ "wordperch-core",
  "wordperch-store",
  "workspace-hack",
 ]
@@ -4429,8 +4428,8 @@ dependencies = [
  "thiserror",
  "tokio",
  "webpki-roots",
- "wordperch-domain",
- "wordperch-library-protocol",
+ "wordperch-core",
+ "wordperch-library-provider-api",
  "wordperch-testkit",
  "workspace-hack",
 ]
@@ -4451,15 +4450,15 @@ dependencies = [
  "unicode-normalization",
  "wordperch-accounts",
  "wordperch-content",
+ "wordperch-core",
  "wordperch-crypto",
- "wordperch-domain",
- "wordperch-library-protocol",
+ "wordperch-library-provider-api",
  "wordperch-store",
  "workspace-hack",
 ]
 
 [[package]]
-name = "wordperch-library-protocol"
+name = "wordperch-library-provider-api"
 version = "0.0.0"
 dependencies = [
  "workspace-hack",
@@ -4475,8 +4474,9 @@ dependencies = [
  "serde",
  "serde_json",
  "wordperch-accounts",
+ "wordperch-core",
  "wordperch-crypto",
- "wordperch-domain",
+ "wordperch-store",
  "workspace-hack",
 ]
 
@@ -4498,22 +4498,13 @@ dependencies = [
  "tokio-rustls",
  "webpki-roots",
  "wordperch-accounts",
+ "wordperch-core",
  "wordperch-crypto",
- "wordperch-domain",
  "wordperch-reading",
+ "wordperch-store",
  "wordperch-testkit",
  "workspace-hack",
  "zeroize",
-]
-
-[[package]]
-name = "wordperch-opds"
-version = "0.0.0"
-dependencies = [
- "base64 0.23.1",
- "serde_json",
- "wordperch-domain",
- "workspace-hack",
 ]
 
 [[package]]
@@ -4545,10 +4536,10 @@ dependencies = [
  "tracing",
  "wasmtime",
  "webpki-roots",
- "wordperch-api",
+ "wordperch-contract",
+ "wordperch-core",
  "wordperch-crypto",
- "wordperch-domain",
- "wordperch-library-protocol",
+ "wordperch-library-provider-api",
  "wordperch-notify",
  "wordperch-store",
  "wordperch-testkit",
@@ -4567,10 +4558,9 @@ dependencies = [
  "sha2 0.11.3",
  "tempfile",
  "unicode-general-category",
- "wordperch-accounts",
  "wordperch-content",
+ "wordperch-core",
  "wordperch-crypto",
- "wordperch-domain",
  "wordperch-library",
  "wordperch-store",
  "workspace-hack",
@@ -4595,8 +4585,8 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "wordperch-accounts",
+ "wordperch-core",
  "wordperch-crypto",
- "wordperch-domain",
  "wordperch-http",
  "wordperch-intelligence",
  "wordperch-notify",
@@ -4618,7 +4608,8 @@ dependencies = [
  "sha2 0.11.3",
  "tempfile",
  "thiserror",
- "wordperch-domain",
+ "wordperch-core",
+ "wordperch-crypto",
  "workspace-hack",
 ]
 
@@ -4633,9 +4624,8 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "tempfile",
- "wordperch-accounts",
+ "wordperch-core",
  "wordperch-crypto",
- "wordperch-domain",
  "wordperch-reading",
  "wordperch-store",
  "workspace-hack",
@@ -4658,9 +4648,9 @@ dependencies = [
  "sha2 0.11.3",
  "tokio",
  "tracing",
- "wordperch-domain",
+ "wordperch-core",
  "wordperch-intelligence",
- "wordperch-library-protocol",
+ "wordperch-library-provider-api",
 ]
 
 [[package]]
@@ -4745,7 +4735,7 @@ dependencies = [
  "serde_json",
  "syn 2.0.119",
  "tempfile",
- "wordperch-api",
+ "wordperch-contract",
  "wordperch-store",
 ]
 

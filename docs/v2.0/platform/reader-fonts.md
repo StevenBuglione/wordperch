@@ -9,7 +9,7 @@ Settings → Reading → **Your fonts** on a phone, tablet or the web adds TTF, 
 | Step | What happens |
 | --- | --- |
 | Upload | `POST /api/v2/me/fonts?name=…` takes the raw file. Anything over 10 MB is refused before it's read (`font_too_large`, 413). The app checks the size first and suggests WOFF2 or a subset for a large CJK font. |
-| Check | `wordperch_content::fonts` (`crates/wordperch-content/src/fonts`) turns every upload into one plain OpenType file. WOFF tables are inflated. WOFF2 is unpacked with Google's Brotli decoder, and its transformed `glyf`, `loca` and `hmtx` tables are rebuilt. Unpacking stops at 48 MB. The result is then parsed as TrueType or CFF, by FontBox's rules (`fonts/fontbox`), and its glyphs, Unicode map and name must be there. Font collections (`.ttc`) are refused with their own code. Anything else that doesn't parse is `font_unreadable` (422). |
+| Check | `wordperch_content::fonts` (`crates/content/src/fonts`) turns every upload into one plain OpenType file. WOFF tables are inflated. WOFF2 is unpacked with Google's Brotli decoder, and its transformed `glyf`, `loca` and `hmtx` tables are rebuilt. Unpacking stops at 48 MB. The result is then parsed as TrueType or CFF, by FontBox's rules (`fonts/fontbox`), and its glyphs, Unicode map and name must be there. Font collections (`.ttc`) are refused with their own code. Anything else that doesn't parse is `font_unreadable` (422). |
 | Keep | `reader_font` (V71) holds the checked bytes with the family, style, weight, slant, whether it's variable, and which writing systems it covers. The same file twice is the font already there. A reader may keep 40 files and 200 MB. |
 | Sync | `GET /api/v2/me/fonts` and `GET /api/v2/display/me/fonts` list them. `…/fonts/{id}` serves the bytes as `font/ttf` or `font/otf` with `Cache-Control: no-store`. Each device builds a font family from a reader's files that share a family name, so Regular, Italic and Bold upload as one typeface. |
 | Change | `PUT /api/v2/me/fonts/{id}` renames the typeface (every file in the family). `DELETE` removes one file. A TV can list and read in the fonts but has no route to change them. |
@@ -56,8 +56,8 @@ Display in a book, and Settings → Reading for every book, set:
 
 | Test | What it checks |
 | --- | --- |
-| Format vectors | `crates/wordperch-content/tests/vectors.rs` (`fonts_are_checked_and_normalised_as_recorded`) reads TrueType, CFF, CFF2 and variable fonts, a synthetic Han font with a composite glyph, WOFF and both kinds of WOFF2, the synthetic corpus in `tests/fixtures/formats.py` and damaged copies of each. Every result must match the recorded vector byte for byte (`./tools/verify fixture-parity`). |
-| Conformance | `adding fonts` (`crates/wordperch-conformance/src/suite/settings.rs`) uploads every format, refusals in order, duplicates, file names, the TV and the limit, and checks the replies and rows. |
+| Format vectors | `crates/content/tests/vectors.rs` (`fonts_are_checked_and_normalised_as_recorded`) reads TrueType, CFF, CFF2 and variable fonts, a synthetic Han font with a composite glyph, WOFF and both kinds of WOFF2, the synthetic corpus in `tests/fixtures/formats.py` and damaged copies of each. Every result must match the recorded vector byte for byte (`./tools/verify fixture-parity`). |
+| Conformance | `adding fonts` (`crates/conformance/src/suite/settings.rs`) uploads every format, refusals in order, duplicates, file names, the TV and the limit, and checks the replies and rows. |
 | Flutter | `apps/flutter/test/reader_fonts_test.dart` and `reader_layout_test.dart`: uploading, renaming and removing fonts, defaults, presets, custom values, older stored values, a book's own look, and the words for sizes and problems. |
 
 Test fonts come from [`tests/fixtures/fonts.py`](../../../tests/fixtures/fonts.py). They're a subset of Inter and synthetic fonts. The Playground's Harbor Display is an open-licence cut of Newsreader, kept with its licence.

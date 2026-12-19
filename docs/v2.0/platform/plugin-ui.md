@@ -78,10 +78,10 @@ The apps show a switch's or choice's new state at once and put it back, with a n
 | Check | Where |
 |---|---|
 | The sample assistant has all three kinds of view, and each reader's choices stay theirs | `plugins/samples/hello-assistant/src/views.rs` |
-| The samples load in the host and act | `crates/wordperch-plugins/tests/samples.rs` |
-| Every tree reads, writes and is judged as `tests/fixtures/plugins/views.json` says | the tests in `crates/wordperch-plugins/src/view.rs` |
-| Actions round-trip per reader; undeclared actions, rule-breaking trees, owner-only views, wrong slots and missing origins are refused; the reader slot gets the chapter but not the title | "a plugin's views keep to the catalog" in `crates/wordperch-conformance/src/suite/plugins.rs`, with the `plugins/fixtures/view-lab` fixture |
-| The schema names the API's parts, fields and limits | `crates/wordperch-plugins/tests/kit_schema.rs` |
+| The samples load in the host and act | `crates/plugins/tests/samples.rs` |
+| Every tree reads, writes and is judged as `tests/fixtures/plugins/views.json` says | the tests in `crates/plugins/src/view.rs` |
+| Actions round-trip per reader; undeclared actions, rule-breaking trees, owner-only views, wrong slots and missing origins are refused; the reader slot gets the chapter but not the title | "a plugin's views keep to the catalog" in `crates/conformance/src/suite/plugins.rs`, with the `plugins/fixtures/view-lab` fixture |
+| The schema names the API's parts, fields and limits | `crates/plugins/tests/kit_schema.rs` |
 | Unknown parts are skipped; actions post the right body; what is read aloud | `apps/flutter/test/reader_plugin_views_test.dart` |
 
 ## Not in this decision

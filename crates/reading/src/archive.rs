@@ -1,0 +1,547 @@
+use std::collections::HashMap;
+use std::fmt::Write as _;
+
+use rusqlite::{Connection, OptionalExtension as _, params};
+use serde::Serialize;
+use wordperch_core::java;
+use wordperch_library::shelves::{self, Rules};
+
+pub const FORMAT: &str = "wordperch-reader-archive";
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Archive {
+    pub format: &'static str,
+    pub version: i32,
+    pub exported_at: i64,
+    pub notes: Vec<Note>,
+    pub bookmarks: Vec<Bookmark>,
+    pub places: Vec<Place>,
+    pub marks: Vec<Mark>,
+    pub ratings: Vec<Rating>,
+    pub chapters: Vec<Chapter>,
+    pub reading_time: Vec<ReadingTime>,
+    pub finishes: Vec<Finish>,
+    pub goals: Option<Goals>,
+    pub shelves: Vec<Shelf>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Anchor {
+    pub book_id: String,
+    pub title: String,
+    pub edition_sha256: String,
+    pub href: String,
+    pub start: i32,
+    pub end: i32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Note {
+    pub id: String,
+    pub anchor: Anchor,
+    pub quote: String,
+    pub body: String,
+    pub chapter: Option<i32>,
+    pub tags: Vec<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Bookmark {
+    pub anchor: Anchor,
+    pub excerpt: String,
+    pub chapter: Option<i32>,
+    pub created_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Place {
+    pub anchor: Anchor,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Mark {
+    pub book_id: String,
+    pub title: String,
+    pub mark: String,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rating {
+    pub book_id: String,
+    pub title: String,
+    pub rating: String,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Chapter {
+    pub book_id: String,
+    pub title: String,
+    pub edition_sha256: String,
+    pub href: String,
+    pub completed_at: i64,
+    pub mode: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadingTime {
+    pub book_id: String,
+    pub title: String,
+    pub hour: i64,
+    pub millis: i64,
+    pub words: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Finish {
+    pub book_id: String,
+    pub title: String,
+    pub at: i64,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Goals {
+    pub books_per_year: Option<i32>,
+    pub minutes_per_day: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Shelf {
+    pub kind: String,
+    pub name: String,
+    pub description: Option<String>,
+    pub rules: Option<Rules>,
+    pub sort: String,
+    pub shared: bool,
+    pub home: bool,
+    pub books: Vec<String>,
+}
+
+impl Archive {
+    #[must_use]
+    pub fn only(mut self, book: &str) -> Self {
+        self.notes.retain(|n| n.anchor.book_id == book);
+        self.bookmarks.retain(|b| b.anchor.book_id == book);
+        self.places.retain(|p| p.anchor.book_id == book);
+        self.marks.retain(|m| m.book_id == book);
+        self.ratings.retain(|r| r.book_id == book);
+        self.chapters.retain(|c| c.book_id == book);
+        self.reading_time.retain(|t| t.book_id == book);
+        self.finishes.retain(|f| f.book_id == book);
+        self.goals = None;
+        self
+    }
+}
+
+#[expect(clippy::cast_possible_truncation, reason = "JDBC's getInt narrows the same way")]
+pub(crate) const fn int(value: i64) -> i32 {
+    value as i32
+}
+
+pub(crate) struct Names<'a> {
+    db: &'a Connection,
+    titles: HashMap<String, String>,
+    hashes: HashMap<String, String>,
+}
+
+impl<'a> Names<'a> {
+    pub(crate) fn new(db: &'a Connection) -> Self {
+        Self {
+            db,
+            titles: HashMap::new(),
+            hashes: HashMap::new(),
+        }
+    }
+
+    pub(crate) fn title(&mut self, book: &str) -> rusqlite::Result<String> {
+        if let Some(title) = self.titles.get(book) {
+            return Ok(title.clone());
+        }
+        let title = wordperch_library::catalog::title(self.db, book)?;
+        self.titles.insert(book.to_owned(), title.clone());
+        Ok(title)
+    }
+
+    fn sha(&mut self, edition: &str) -> rusqlite::Result<String> {
+        if let Some(sha) = self.hashes.get(edition) {
+            return Ok(sha.clone());
+        }
+        let sha = self
+            .db
+            .query_row("SELECT source_sha256 FROM reading_edition WHERE id=?", [edition], |r| {
+                r.get::<_, Option<String>>(0)
+            })
+            .optional()?
+            .flatten()
+            .unwrap_or_default();
+        self.hashes.insert(edition.to_owned(), sha.clone());
+        Ok(sha)
+    }
+
+    fn anchor(&mut self, book: String, edition: &str, href: String, start: i32, end: i32) -> rusqlite::Result<Anchor> {
+        Ok(Anchor {
+            title: self.title(&book)?,
+            edition_sha256: self.sha(edition)?,
+            book_id: book,
+            href,
+            start,
+            end,
+        })
+    }
+}
+
+pub fn note_tags(body: &str) -> Vec<String> {
+    let chars: Vec<char> = body.chars().collect();
+    let mut found: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let before = i.checked_sub(1).map(|p| chars[p]);
+        let starts = chars[i] == '#'
+            && before.is_none_or(|c| !(crate::text::letter(c) || crate::text::number(c) || c == '_' || c == '&'))
+            && chars
+                .get(i + 1)
+                .is_some_and(|&c| crate::text::letter(c) || crate::text::number(c));
+        if !starts {
+            i += 1;
+            continue;
+        }
+        let mut j = i + 2;
+        while j < chars.len()
+            && j < i + 41
+            && (crate::text::letter(chars[j]) || crate::text::number(chars[j]) || chars[j] == '_' || chars[j] == '-')
+        {
+            j += 1;
+        }
+        let tag: String = chars[i + 1..j].iter().collect::<String>().to_lowercase();
+        if !found.contains(&tag) {
+            found.push(tag);
+        }
+        i = j;
+    }
+    found
+}
+
+pub fn archive(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<Archive> {
+    let mut names = Names::new(db);
+    let notes = notes(db, &mut names, principal)?;
+    let bookmarks = bookmarks(db, &mut names, principal)?;
+    let places = places(db, &mut names, principal)?;
+    let (marks, ratings) = marks(db, &mut names, principal)?;
+    let chapters = chapters(db, &mut names, principal)?;
+    let (reading_time, finishes) = time(db, &mut names, principal)?;
+    let stored = crate::stats::goals(db, principal)?;
+    let goals = (stored.revision > 0 && (stored.books_per_year.is_some() || stored.minutes_per_day.is_some()))
+        .then_some(Goals {
+            books_per_year: stored.books_per_year,
+            minutes_per_day: stored.minutes_per_day,
+        });
+    let mut kept = Vec::new();
+    for shelf in shelves::list(db, principal, "", None)?.mine {
+        let books = if shelf.smart() {
+            Vec::new()
+        } else {
+            shelves::books(db, &shelf.id)?
+        };
+        kept.push(Shelf {
+            kind: shelf.kind,
+            name: shelf.name,
+            description: shelf.description,
+            rules: shelf.rules,
+            sort: shelf.sort,
+            shared: shelf.shared,
+            home: shelf.home,
+            books,
+        });
+    }
+    Ok(Archive {
+        format: FORMAT,
+        version: 1,
+        exported_at: now,
+        notes,
+        bookmarks,
+        places,
+        marks,
+        ratings,
+        chapters,
+        reading_time,
+        finishes,
+        goals,
+        shelves: kept,
+    })
+}
+
+fn notes(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<Vec<Note>> {
+    let mut statement = db.prepare(
+        "SELECT id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at
+         FROM reader_note WHERE principal_id=? ORDER BY book_id, href, start_offset",
+    )?;
+    let mut rows = statement.query([principal])?;
+    let mut out = Vec::new();
+    while let Some(r) = rows.next()? {
+        let edition: String = r.get(2)?;
+        let anchor = names.anchor(r.get(1)?, &edition, r.get(3)?, int(r.get(4)?), int(r.get(5)?))?;
+        let body: String = r.get(7)?;
+        out.push(Note {
+            id: r.get(0)?,
+            anchor,
+            quote: r.get(6)?,
+            tags: note_tags(&body),
+            body,
+            chapter: r.get::<_, Option<i64>>(8)?.map(int),
+            created_at: r.get(9)?,
+            updated_at: r.get(10)?,
+        });
+    }
+    Ok(out)
+}
+
+fn bookmarks(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<Vec<Bookmark>> {
+    let mut statement = db.prepare(
+        "SELECT book_id, edition_id, href, utf16_offset, excerpt, chapter, created_at FROM reader_bookmark
+         WHERE principal_id=? ORDER BY book_id, href, utf16_offset",
+    )?;
+    let mut rows = statement.query([principal])?;
+    let mut out = Vec::new();
+    while let Some(r) = rows.next()? {
+        let edition: String = r.get(1)?;
+        let offset = int(r.get(3)?);
+        out.push(Bookmark {
+            anchor: names.anchor(r.get(0)?, &edition, r.get(2)?, offset, offset)?,
+            excerpt: r.get(4)?,
+            chapter: r.get::<_, Option<i64>>(5)?.map(int),
+            created_at: r.get(6)?,
+        });
+    }
+    Ok(out)
+}
+
+fn places(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<Vec<Place>> {
+    let mut statement = db.prepare(
+        "SELECT e.series_id, c.edition_id, c.href, c.utf16_offset FROM reading_checkpoint c
+         JOIN reading_edition e ON e.id=c.edition_id WHERE c.principal_id=?",
+    )?;
+    let mut rows = statement.query([principal])?;
+    let mut out = Vec::new();
+    while let Some(r) = rows.next()? {
+        let edition: String = r.get(1)?;
+        let offset = int(r.get(3)?);
+        out.push(Place {
+            anchor: names.anchor(r.get(0)?, &edition, r.get(2)?, offset, offset)?,
+        });
+    }
+    Ok(out)
+}
+
+fn marks(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<(Vec<Mark>, Vec<Rating>)> {
+    let mut statement =
+        db.prepare("SELECT book_id, mark, at FROM reader_book_mark WHERE principal_id=? ORDER BY at")?;
+    let mut rows = statement.query([principal])?;
+    let mut marks = Vec::new();
+    while let Some(r) = rows.next()? {
+        let book: String = r.get(0)?;
+        marks.push(Mark {
+            title: names.title(&book)?,
+            book_id: book,
+            mark: r.get(1)?,
+            at: r.get(2)?,
+        });
+    }
+    let mut statement =
+        db.prepare("SELECT book_id, rating, at FROM reader_book_rating WHERE principal_id=? ORDER BY at")?;
+    let mut rows = statement.query([principal])?;
+    let mut ratings = Vec::new();
+    while let Some(r) = rows.next()? {
+        let book: String = r.get(0)?;
+        ratings.push(Rating {
+            title: names.title(&book)?,
+            book_id: book,
+            rating: r.get(1)?,
+            at: r.get(2)?,
+        });
+    }
+    Ok((marks, ratings))
+}
+
+fn chapters(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<Vec<Chapter>> {
+    let mut statement = db.prepare(
+        "SELECT e.series_id, c.edition_id, c.href, c.completed_at, c.mode FROM reader_chapter_completion c
+         JOIN reading_edition e ON e.id=c.edition_id WHERE c.principal_id=? ORDER BY e.series_id, c.completed_at, c.href",
+    )?;
+    let mut rows = statement.query([principal])?;
+    let mut out = Vec::new();
+    while let Some(r) = rows.next()? {
+        let book: String = r.get(0)?;
+        let edition: String = r.get(1)?;
+        out.push(Chapter {
+            title: names.title(&book)?,
+            edition_sha256: names.sha(&edition)?,
+            book_id: book,
+            href: r.get(2)?,
+            completed_at: r.get(3)?,
+            mode: r.get(4)?,
+        });
+    }
+    Ok(out)
+}
+
+fn time(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<(Vec<ReadingTime>, Vec<Finish>)> {
+    let mut statement = db.prepare(
+        "SELECT book_id, hour, millis, words FROM reader_reading_time WHERE principal_id=? ORDER BY book_id, hour",
+    )?;
+    let mut rows = statement.query([principal])?;
+    let mut reading = Vec::new();
+    while let Some(r) = rows.next()? {
+        let book: String = r.get(0)?;
+        reading.push(ReadingTime {
+            title: names.title(&book)?,
+            book_id: book,
+            hour: r.get(1)?,
+            millis: r.get(2)?,
+            words: r.get(3)?,
+        });
+    }
+    let mut statement =
+        db.prepare("SELECT book_id, at, source FROM reader_finish_event WHERE principal_id=? ORDER BY at")?;
+    let mut rows = statement.query([principal])?;
+    let mut finishes = Vec::new();
+    while let Some(r) = rows.next()? {
+        let book: String = r.get(0)?;
+        finishes.push(Finish {
+            title: names.title(&book)?,
+            book_id: book,
+            at: r.get(1)?,
+            source: r.get(2)?,
+        });
+    }
+    Ok((reading, finishes))
+}
+
+pub(crate) fn cell(text: &str) -> String {
+    format!("\"{}\"", text.replace('"', "\"\""))
+}
+
+struct Shelved {
+    shelf: &'static str,
+    rating: i32,
+    read: Option<i64>,
+    added: Option<i64>,
+}
+
+#[derive(Default)]
+struct Listed {
+    rows: Vec<(String, Shelved)>,
+    index: HashMap<String, usize>,
+}
+
+impl Listed {
+    fn get_or_put(&mut self, book: String, kind: &'static str) -> &mut Shelved {
+        let count = self.rows.len();
+        let index = *self.index.entry(book.clone()).or_insert(count);
+        if index == count {
+            self.rows.push((
+                book,
+                Shelved {
+                    shelf: kind,
+                    rating: 0,
+                    read: None,
+                    added: None,
+                },
+            ));
+        }
+        &mut self.rows[index].1
+    }
+}
+
+pub fn goodreads(db: &Connection, principal: &str) -> rusqlite::Result<String> {
+    let mut rows = Listed::default();
+    let mut statement = db.prepare(
+        "SELECT DISTINCT e.series_id FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
+         WHERE c.principal_id=?",
+    )?;
+    for book in statement.query_map([principal], |r| r.get::<_, String>(0))? {
+        rows.get_or_put(book?, "currently-reading");
+    }
+    let mut statement = db.prepare(
+        "SELECT book_id, mark, at FROM reader_book_mark WHERE principal_id=? AND mark IN ('finished','next')",
+    )?;
+    let mut marked = statement.query([principal])?;
+    while let Some(r) = marked.next()? {
+        let row = rows.get_or_put(r.get(0)?, "to-read");
+        let time: i64 = r.get(2)?;
+        if r.get::<_, String>(1)? == "finished" {
+            row.shelf = "read";
+            row.read = Some(time);
+        } else if row.shelf == "to-read" {
+            row.added = Some(time);
+        }
+    }
+    let mut statement = db.prepare("SELECT book_id, rating FROM reader_book_rating WHERE principal_id=?")?;
+    let mut rated = statement.query([principal])?;
+    while let Some(r) = rated.next()? {
+        let book: String = r.get(0)?;
+        if let Some(&at) = rows.index.get(&book) {
+            rows.rows[at].1.rating = match r.get::<_, String>(1)?.as_str() {
+                "loved" => 5,
+                "liked" => 4,
+                _ => 2,
+            };
+        }
+    }
+    goodreads_rows(db, &rows.rows)
+}
+
+fn goodreads_rows(db: &Connection, rows: &[(String, Shelved)]) -> rusqlite::Result<String> {
+    let day = |t: Option<i64>| {
+        t.map_or_else(String::new, |t| {
+            java::local_date(t.div_euclid(86_400)).replace('-', "/")
+        })
+    };
+    let mut out = String::from("Title,Author,ISBN,My Rating,Date Read,Date Added,Exclusive Shelf\n");
+    let mut statement = db.prepare(
+        "SELECT b.title, COALESCE(b.isbn,''), COALESCE((SELECT w.name FROM catalog_writer w WHERE w.connection_id=b.connection_id
+           AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter ORDER BY w.position LIMIT 1), '')
+         FROM catalog_book b WHERE b.book_id=?",
+    )?;
+    for (book, row) in rows {
+        let found = statement
+            .query_row(params![book], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?))
+            })
+            .optional()?;
+        let Some((title, isbn, author)) = found else { continue };
+        let _ = writeln!(
+            out,
+            "{},{},{},{},{},{},{}",
+            cell(&title),
+            cell(&author),
+            cell(&isbn),
+            row.rating,
+            day(row.read),
+            day(row.added.or(row.read)),
+            row.shelf
+        );
+    }
+    Ok(out)
+}
+
+pub fn pretty<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
+    let mut out = Vec::new();
+    let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");
+    let mut serializer = serde_json::Serializer::with_formatter(&mut out, formatter);
+    value.serialize(&mut serializer)?;
+    Ok(String::from_utf8(out).unwrap_or_default())
+}

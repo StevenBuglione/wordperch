@@ -25,8 +25,8 @@ const CONFINED: &[(&str, &[&str])] = &[
 ];
 
 const PURE: &[&str] = &[
-    "wordperch-domain",
-    "wordperch-api",
+    "wordperch-core",
+    "wordperch-contract",
     "wordperch-crypto",
     "wordperch-content",
     "wordperch-openui",
@@ -36,9 +36,9 @@ const IO: &[&str] = &[
 ];
 
 const HELPER: &str = "wordperch-content-helper";
-const HELPER_MAY_USE: &[&str] = &["wordperch-content", "wordperch-domain", "workspace-hack"];
+const HELPER_MAY_USE: &[&str] = &["wordperch-content", "wordperch-core", "workspace-hack"];
 
-const CONFORMANCE_MAY_USE: &[&str] = &["wordperch-api", "wordperch-testkit", "workspace-hack"];
+const CONFORMANCE_MAY_USE: &[&str] = &["wordperch-contract", "wordperch-testkit", "workspace-hack"];
 
 #[derive(Deserialize)]
 struct Metadata {
@@ -107,8 +107,7 @@ pub(crate) fn check() -> anyhow::Result<()> {
                         .or_default()
                         .push("only the binary wires the HTTP adapter".into());
                 }
-                if PURE.contains(&name)
-                    && !["wordperch-domain", "wordperch-wire-derive", "workspace-hack"].contains(&dep)
+                if PURE.contains(&name) && !["wordperch-core", "wordperch-wire-derive", "workspace-hack"].contains(&dep)
                 {
                     problems
                         .entry(name)

@@ -8,7 +8,7 @@ Statistics come only from what a reader's devices already send while they read, 
 
 | Figure | Source |
 | --- | --- |
-| Time and words | Each confirmed-reading batch the server accepts adds the time since the previous batch and the words it covered to `reader_reading_time`. Batches come from the reader's own device ([`wordperch_reading::evidence`](../../../crates/wordperch-reading/src/evidence.rs)) or from a paired TV's shared reading ([`wordperch_domain::reading::shared`](../../../crates/wordperch-domain/src/reading/shared.rs)). Rows are kept per reader, book and hour. A batch counts at most 3 minutes, and never slower than 50 words a minute, so a page left open isn't counted as reading. |
+| Time and words | Each confirmed-reading batch the server accepts adds the time since the previous batch and the words it covered to `reader_reading_time`. Batches come from the reader's own device ([`wordperch_reading::evidence`](../../../crates/reading/src/evidence.rs)) or from a paired TV's shared reading ([`wordperch_core::reading::shared`](../../../crates/core/src/reading/shared.rs)). Rows are kept per reader, book and hour. A batch counts at most 3 minutes, and never slower than 50 words a minute, so a page left open isn't counted as reading. |
 | Chapters | Completed chapters ([#181](https://github.com/StevenBuglione/wordperch/issues/181)) count as reading on their day. Rows backfilled from coverage when chapters were introduced have no real date, so they're left out. |
 | Finishes | `reader_finish_event`, kept since V43 for every finish, rereads included. |
 | Ratings | The reader's own ratings. |
@@ -34,8 +34,8 @@ Each book's page lists its finishes. The reader can move one, remove one, or add
 
 ## Verification
 
-- `crates/wordperch-reading/tests/account.rs` checks, against the real schema, days, minutes and streak in the reader's time zone, and that goals change only from the revision the reader saw.
+- `crates/reading/tests/account.rs` checks, against the real schema, days, minutes and streak in the reader's time zone, and that goals change only from the revision the reader saw.
 - The conformance suite covers the routes and finish edits (`suite/settings.rs`, `suite/books.rs`): the reader, their read-only TV, another reader and a cross-site request, in several time zones.
-- `crates/wordperch-reading/tests/reader_data.rs` covers import, forgetting a book and deleting the profile.
-- `crates/wordperch-store/tests/continuity.rs` seeds and reads back both tables across every migration.
+- `crates/reading/tests/reader_data.rs` covers import, forgetting a book and deleting the profile.
+- `crates/store/tests/continuity.rs` seeds and reads back both tables across every migration.
 - `apps/flutter/test/reader_settings_test.dart` checks the words the screen shows.

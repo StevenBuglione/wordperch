@@ -1,0 +1,823 @@
+pub mod standard;
+pub mod strip;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use wordperch_core::java::float::float_to_string;
+use wordperch_core::utf16;
+
+use crate::helper::{Helper, HelperError, Job, JobResult, Reply};
+use crate::java::text::collapse_whitespace;
+pub use strip::{PARAGRAPH, WordBox, WordLine};
+
+pub const TEXT_VERSION: &str = "wp-pdf-text-2";
+pub const PDFBOX_TEXT_VERSION: &str = "wp-pdf-text-1";
+pub const LAYOUT_FILE: &str = "layout-2.json";
+pub const MAX_TEXT: usize = 8 * 1024 * 1024;
+pub const MAX_PAGES: usize = 5000;
+pub const PAGES_PER_GROUP: usize = 10;
+pub const MAX_OUTLINE: usize = 2048;
+const MAX_TITLE: usize = 200;
+pub const PAGE_WIDTHS: [u32; 5] = [480, 720, 1080, 1440, 2160];
+pub const MAX_PAGE_PIXELS_HIGH: f32 = 6480.0;
+
+pub fn words_file(page: usize) -> String {
+    format!("words-{page}-2.json")
+}
+
+pub fn is_pdf(head: &[u8]) -> bool {
+    head[..head.len().min(1024)].windows(5).any(|w| w == b"%PDF-")
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PdfSource {
+    pub pages: Vec<SourcePage>,
+    pub outline: Vec<OutlineEntry>,
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub language: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SourcePage {
+    pub width: f32,
+    pub height: f32,
+    pub rotation: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines: Option<Vec<WordLine>>,
+}
+
+impl SourcePage {
+    pub fn size(&self) -> (f32, f32) {
+        if self.rotation.is_multiple_of(180) {
+            (self.width, self.height)
+        } else {
+            (self.height, self.width)
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OutlineEntry {
+    pub title: Option<String>,
+    pub page: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Part {
+    pub first: usize,
+    pub last: usize,
+    pub title: Option<String>,
+}
+
+impl Part {
+    pub fn href(&self) -> String {
+        format!("pdf-pages-{:04}-{:04}", self.first + 1, self.last + 1)
+    }
+}
+
+fn clean_title(title: &str) -> Option<String> {
+    let cleaned: String = collapse_whitespace(title)
+        .chars()
+        .filter(|c| !utf16::is_iso_control(*c))
+        .collect();
+    let kept = utf16::take(&cleaned, MAX_TITLE).into_owned();
+    (!kept.is_empty()).then_some(kept)
+}
+
+pub fn plan(outline: &[OutlineEntry], pages: usize) -> Vec<Part> {
+    let mut starts: BTreeMap<usize, Option<String>> = BTreeMap::new();
+    for entry in outline.iter().take(MAX_OUTLINE) {
+        let Some(index) = entry.page.and_then(|p| usize::try_from(p).ok()) else {
+            continue;
+        };
+        if index < pages && !starts.contains_key(&index) {
+            starts.insert(index, entry.title.as_deref().and_then(clean_title));
+        }
+    }
+    let Some(&first) = starts.keys().next() else {
+        return (0..pages)
+            .step_by(PAGES_PER_GROUP)
+            .map(|at| Part {
+                first: at,
+                last: (at + PAGES_PER_GROUP).min(pages) - 1,
+                title: None,
+            })
+            .collect();
+    };
+    let mut parts = Vec::new();
+    if first > 0 {
+        parts.push(Part {
+            first: 0,
+            last: first - 1,
+            title: None,
+        });
+    }
+    let keys: Vec<usize> = starts.keys().copied().collect();
+    for (i, start) in keys.iter().enumerate() {
+        let end = keys.get(i + 1).copied().unwrap_or(pages);
+        parts.push(Part {
+            first: *start,
+            last: end - 1,
+            title: starts[start].clone(),
+        });
+    }
+    parts
+}
+
+pub fn is_page_number(line: &str) -> bool {
+    fn spaces(s: &str) -> (usize, &str) {
+        let rest = s.trim_start_matches(crate::java::text::is_regex_space);
+        (s.len() - rest.len(), rest)
+    }
+    fn digits(s: &str, most: usize) -> Option<&str> {
+        let n = s.bytes().take_while(u8::is_ascii_digit).count();
+        (1..=most).contains(&n).then(|| &s[n..])
+    }
+    fn tail(s: &str) -> bool {
+        if s.is_empty() {
+            return true;
+        }
+        let (n, rest) = spaces(s);
+        n > 0 && rest.get(..2).is_some_and(|of| of.eq_ignore_ascii_case("of")) && {
+            let (m, rest) = spaces(&rest[2..]);
+            m > 0 && digits(rest, 5) == Some("")
+        }
+    }
+    fn number(s: &str) -> bool {
+        if let Some(rest) = digits(s, 5) {
+            return tail(rest);
+        }
+        let n = s.bytes().take_while(|b| b"ivxlcdmIVXLCDM".contains(b)).count();
+        (1..=7).contains(&n) && tail(&s[n..])
+    }
+    if number(line) {
+        return true;
+    }
+    line.get(..4).is_some_and(|page| page.eq_ignore_ascii_case("page")) && {
+        let (n, rest) = spaces(&line[4..]);
+        n > 0 && number(rest)
+    }
+}
+
+fn blank(line: &str) -> bool {
+    line.chars().all(|c| c == PARAGRAPH || utf16::is_whitespace(c))
+}
+
+fn lone(line: Option<&String>) -> bool {
+    line.is_some_and(|l| is_page_number(utf16::trim(&l.replace(PARAGRAPH, " "))))
+}
+
+pub fn paragraphs(page_text: &str) -> Vec<String> {
+    let mut kept: Vec<String> = page_text
+        .split('\n')
+        .map(|l| l.trim_end_matches('\r').to_owned())
+        .collect();
+    while kept.last().is_some_and(|l| blank(l)) {
+        kept.pop();
+    }
+    if lone(kept.last()) {
+        kept.pop();
+    }
+    while kept.first().is_some_and(|l| blank(l)) {
+        kept.remove(0);
+    }
+    if lone(kept.first()) {
+        kept.remove(0);
+    }
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut flush = |current: &mut String| {
+        let cleaned = collapse_whitespace(current);
+        if !cleaned.is_empty() {
+            out.push(cleaned);
+        }
+        current.clear();
+    };
+    for raw in &kept {
+        for (i, piece) in raw.split(PARAGRAPH).enumerate() {
+            if i > 0 {
+                flush(&mut current);
+            }
+            let line = utf16::trim(piece);
+            if line.is_empty() {
+                continue;
+            }
+            if current.is_empty() {
+                current.push_str(line);
+            } else if broken_word(&current, line) {
+                current.pop();
+                current.push_str(line);
+            } else {
+                current.push(' ');
+                current.push_str(line);
+            }
+        }
+    }
+    flush(&mut current);
+    out
+}
+
+fn broken_word(text: &str, line: &str) -> bool {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let n = units.len();
+    let unit_char = |u: u16| char::from_u32(u32::from(u));
+    n > 1
+        && units[n - 1] == u16::from(b'-')
+        && unit_char(units[n - 2]).is_some_and(utf16::is_letter)
+        && line
+            .encode_utf16()
+            .next()
+            .and_then(unit_char)
+            .is_some_and(char::is_lowercase)
+}
+
+fn equals_ignore_case(a: &[u16], b: &[u16]) -> bool {
+    use crate::java::chars::{to_lower, to_upper};
+    a.len() == b.len()
+        && a.iter().zip(b).all(|(x, y)| {
+            let (x, y) = (u32::from(*x), u32::from(*y));
+            x == y || to_upper(x) == to_upper(y) || to_lower(x) == to_lower(y)
+        })
+}
+
+fn starts_with_ignore_case(text: &[u16], prefix: &[u16]) -> bool {
+    text.len() >= prefix.len() && equals_ignore_case(&text[..prefix.len()], prefix)
+}
+
+fn with_title(blocks: Vec<String>, title: Option<&str>) -> (Vec<String>, usize) {
+    let Some(title) = title else {
+        return (blocks, 0);
+    };
+    let Some(first) = blocks.first() else {
+        return (vec![title.to_owned()], 1);
+    };
+    let first_units: Vec<u16> = first.encode_utf16().collect();
+    let title_units: Vec<u16> = title.encode_utf16().collect();
+    let mut with_space = title_units.clone();
+    with_space.push(u16::from(b' '));
+    if equals_ignore_case(&first_units, &title_units) {
+        (blocks, 0)
+    } else if starts_with_ignore_case(&first_units, &with_space) {
+        let head = utf16::from_units(&first_units[..title_units.len()]);
+        let rest = utf16::from_units(&first_units[title_units.len() + 1..]);
+        let mut out = vec![head, rest];
+        out.extend(blocks.into_iter().skip(1));
+        (out, 1)
+    } else {
+        let mut out = vec![title.to_owned()];
+        out.extend(blocks);
+        (out, 1)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Chapter {
+    pub text: String,
+    pub starts: Vec<usize>,
+    pub words: Vec<usize>,
+}
+
+pub fn chapter<'a>(pages: impl IntoIterator<Item = &'a str>, title: Option<&str>) -> Chapter {
+    let mut raw: Vec<String> = Vec::new();
+    let mut first_block = Vec::new();
+    for page in pages {
+        first_block.push(raw.len());
+        raw.extend(paragraphs(page));
+    }
+    let raw_first_starts_with_title = match (raw.first(), title) {
+        (Some(first), Some(title)) => starts_with_ignore_case(
+            &first.encode_utf16().collect::<Vec<_>>(),
+            &title.encode_utf16().collect::<Vec<_>>(),
+        ),
+        (Some(_), None) => true,
+        (None, _) => false,
+    };
+    let (blocks, added) = with_title(raw, title);
+    let text = blocks.join("\n\n");
+    let length = utf16::utf16_len(&text);
+    let mut offsets = vec![0usize];
+    for block in &blocks {
+        offsets.push(offsets.last().copied().unwrap_or(0) + utf16::utf16_len(block) + 2);
+    }
+    let at = |index: usize| if index < blocks.len() { offsets[index] } else { length };
+    let starts = first_block
+        .iter()
+        .enumerate()
+        .map(|(i, block)| at(if i == 0 { 0 } else { block + added }))
+        .collect();
+    let inserted = added == 1 && !raw_first_starts_with_title;
+    let words = first_block
+        .iter()
+        .enumerate()
+        .map(|(i, block)| at(if i == 0 { usize::from(inserted) } else { block + added }))
+        .collect();
+    Chapter { text, starts, words }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum PdfError {
+    #[error("{0}")]
+    Refused(String),
+    #[error(transparent)]
+    Helper(#[from] HelperError),
+}
+
+impl PdfError {
+    fn refused(code: &str) -> Self {
+        Self::Refused(code.to_owned())
+    }
+
+    pub fn code(&self) -> &str {
+        match self {
+            Self::Refused(code) => code,
+            Self::Helper(_) => "invalid_pdf",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutPage {
+    pub width: f32,
+    pub height: f32,
+    pub href: String,
+    pub offset: usize,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Layout {
+    pub text: bool,
+    pub pages: Vec<LayoutPage>,
+}
+
+impl Layout {
+    pub fn to_json(&self) -> String {
+        let widths: Vec<String> = PAGE_WIDTHS.iter().map(u32::to_string).collect();
+        let pages: Vec<String> = self
+            .pages
+            .iter()
+            .map(|p| {
+                format!(
+                    r#"{{"width":{},"height":{},"href":{},"offset":{}}}"#,
+                    float_to_string(p.width),
+                    float_to_string(p.height),
+                    json_string(&p.href),
+                    p.offset
+                )
+            })
+            .collect();
+        format!(
+            r#"{{"text":{},"widths":[{}],"pages":[{}]}}"#,
+            self.text,
+            widths.join(","),
+            pages.join(",")
+        )
+    }
+
+    pub fn name(&self) -> &'static str {
+        if self.text { "pdf" } else { "pdf-scan" }
+    }
+}
+
+fn json_string(text: &str) -> String {
+    serde_json::to_string(text).unwrap_or_default()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Metadata {
+    pub title: Option<String>,
+    pub creators: Vec<String>,
+    pub languages: Vec<String>,
+    pub publisher: Option<String>,
+}
+
+impl Metadata {
+    fn read(source: &PdfSource) -> Self {
+        fn field(value: Option<&String>) -> Option<String> {
+            let cleaned = collapse_whitespace(value?);
+            let length = utf16::utf16_len(&cleaned);
+            ((1..=256).contains(&length) && !cleaned.chars().any(utf16::is_iso_control)).then_some(cleaned)
+        }
+        Self {
+            title: field(source.title.as_ref()),
+            creators: field(source.author.as_ref()).into_iter().collect(),
+            languages: field(source.language.as_ref()).into_iter().collect(),
+            publisher: None,
+        }
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Resource {
+    pub href: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PdfBook {
+    pub resources: Vec<Resource>,
+    pub layout: Layout,
+    pub metadata: Metadata,
+    pub headings: Vec<(String, String)>,
+}
+
+impl PdfBook {
+    pub fn markup_json(&self, href: &str) -> String {
+        let marks = self
+            .headings
+            .iter()
+            .find(|(h, _)| h == href)
+            .map_or_else(String::new, |(_, title)| {
+                format!(
+                    r#"{{"start":0,"end":{},"kind":"heading","level":1}}"#,
+                    utf16::utf16_len(title)
+                )
+            });
+        format!(r#"{{"href":{},"marks":[{marks}]}}"#, json_string(href))
+    }
+}
+
+fn letters(text: &str) -> i64 {
+    let count = text
+        .chars()
+        .filter(|c| c.len_utf16() == 1 && utf16::is_letter(*c))
+        .count();
+    i64::try_from(count).unwrap_or(i64::MAX)
+}
+
+pub fn build(source: &PdfSource) -> Result<PdfBook, PdfError> {
+    let count = source.pages.len();
+    if count == 0 {
+        return Err(PdfError::refused("invalid_pdf"));
+    }
+    if count > MAX_PAGES {
+        return Err(PdfError::refused("pdf_text_limit"));
+    }
+    let sizes: Vec<(f32, f32)> = source.pages.iter().map(SourcePage::size).collect();
+    let parts = plan(&source.outline, count);
+    let (mut total, mut letter_count) = (0usize, 0i64);
+    let mut resources = Vec::new();
+    let mut pages = Vec::new();
+    let mut headings = Vec::new();
+    for part in &parts {
+        let texts = (part.first..=part.last).map(|p| source.pages[p].text.as_deref().unwrap_or(""));
+        let chapter = chapter(texts, part.title.as_deref());
+        total += utf16::utf16_len(&chapter.text);
+        if total > MAX_TEXT {
+            return Err(PdfError::refused("pdf_text_limit"));
+        }
+        letter_count += letters(&chapter.text) - part.title.as_deref().map_or(0, letters);
+        let href = part.href();
+        for (i, start) in chapter.starts.iter().enumerate() {
+            let (width, height) = sizes[part.first + i];
+            pages.push(LayoutPage {
+                width,
+                height,
+                href: href.clone(),
+                offset: *start,
+            });
+        }
+        if let Some(title) = &part.title {
+            headings.push((href.clone(), title.clone()));
+        }
+        resources.push(Resource {
+            href,
+            text: chapter.text,
+        });
+    }
+    let metadata = Metadata::read(source);
+    if letter_count < 32.max(4 * i64::try_from(count).unwrap_or(i64::MAX)) {
+        let pages = sizes
+            .iter()
+            .enumerate()
+            .map(|(i, (width, height))| LayoutPage {
+                width: *width,
+                height: *height,
+                href: format!("pdf-page-{:04}", i + 1),
+                offset: 0,
+            })
+            .collect::<Vec<_>>();
+        let resources = pages
+            .iter()
+            .map(|p| Resource {
+                href: p.href.clone(),
+                text: String::new(),
+            })
+            .collect();
+        return Ok(PdfBook {
+            resources,
+            layout: Layout { text: false, pages },
+            metadata,
+            headings: Vec::new(),
+        });
+    }
+    Ok(PdfBook {
+        resources,
+        layout: Layout { text: true, pages },
+        metadata,
+        headings,
+    })
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PdfWord {
+    pub start: usize,
+    pub end: usize,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PdfWords {
+    pub href: String,
+    pub words: Vec<PdfWord>,
+}
+
+impl PdfWords {
+    pub fn to_json(&self) -> String {
+        let words: Vec<String> = self
+            .words
+            .iter()
+            .map(|w| {
+                format!(
+                    r#"{{"start":{},"end":{},"x":{},"y":{},"w":{},"h":{},"text":{}}}"#,
+                    w.start,
+                    w.end,
+                    float_to_string(w.x),
+                    float_to_string(w.y),
+                    float_to_string(w.w),
+                    float_to_string(w.h),
+                    json_string(&w.text)
+                )
+            })
+            .collect();
+        format!(
+            r#"{{"href":{},"words":[{}]}}"#,
+            json_string(&self.href),
+            words.join(",")
+        )
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    reason = "a 32-bit float cut to an integer, toward zero, and back"
+)]
+fn round(value: f32) -> f32 {
+    ((value.clamp(0.0, 1.0) * 10000.0) as i32) as f32 / 10000.0
+}
+
+fn index_of(text: &[u16], needle: &[u16], from: usize) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(from.min(text.len()));
+    }
+    text.get(from..)?
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .map(|i| i + from)
+}
+
+pub fn page_words(page: &SourcePage, lines: &[WordLine], text: &str, from: usize) -> Vec<PdfWord> {
+    let (page_w, page_h) = page.size();
+    if page_w <= 0.0 || page_h <= 0.0 {
+        return Vec::new();
+    }
+    let mut lines: Vec<&WordLine> = lines.iter().collect();
+    let lone = |line: Option<&&WordLine>| line.is_some_and(|l| is_page_number(utf16::trim(&l.text)));
+    if lone(lines.last()) {
+        lines.pop();
+    }
+    if lone(lines.first()) {
+        lines.remove(0);
+    }
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let mut found = Vec::new();
+    let mut cursor = from;
+    for word in lines.iter().flat_map(|l| &l.words) {
+        let token = collapse_whitespace(&word.text);
+        if token.is_empty() {
+            continue;
+        }
+        let trimmed = token.trim_end_matches('-');
+        let candidates: Vec<&str> = if trimmed == token {
+            vec![&token]
+        } else {
+            vec![&token, trimmed]
+        };
+        let matched = candidates.into_iter().filter(|t| !t.is_empty()).find_map(|t| {
+            let needle: Vec<u16> = t.encode_utf16().collect();
+            index_of(&units, &needle, cursor)
+                .filter(|at| at - cursor <= 64)
+                .map(|at| (at, at + needle.len()))
+        });
+        let Some((start, end)) = matched else {
+            continue;
+        };
+        cursor = end;
+        let top = word.base - word.size * 0.8;
+        let bottom = word.base + word.size * 0.22;
+        found.push(PdfWord {
+            start,
+            end,
+            x: round(word.left / page_w),
+            y: round(top / page_h),
+            w: round((word.right - word.left) / page_w),
+            h: round((bottom - top) / page_h),
+            text: utf16::from_units(&units[start..end]),
+        });
+    }
+    found
+}
+
+pub fn words(source: &PdfSource, page: usize) -> Result<BTreeMap<usize, PdfWords>, PdfError> {
+    if page >= source.pages.len() {
+        return Err(PdfError::refused("page_not_found"));
+    }
+    let parts = plan(&source.outline, source.pages.len());
+    let part = parts
+        .iter()
+        .find(|p| (p.first..=p.last).contains(&page))
+        .ok_or_else(|| PdfError::refused("page_not_found"))?;
+    let texts = (part.first..=part.last).map(|p| source.pages[p].text.as_deref().unwrap_or(""));
+    let chapter = chapter(texts, part.title.as_deref());
+    let href = part.href();
+    Ok((part.first..=part.last)
+        .map(|at| {
+            let source_page = &source.pages[at];
+            let lines = source_page.lines.as_deref().unwrap_or(&[]);
+            let words = page_words(source_page, lines, &chapter.text, chapter.words[at - part.first]);
+            (
+                at,
+                PdfWords {
+                    href: href.clone(),
+                    words,
+                },
+            )
+        })
+        .collect())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DrawnPage {
+    pub width: u32,
+    pub height: u32,
+    pub bytes: u64,
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss,
+    reason = "PDFBox's (int) Math.max(Math.floor(points * scale), 1)"
+)]
+pub fn drawn_size(page: &SourcePage, width: u32) -> Option<(u32, u32)> {
+    let (w, h) = page.size();
+    if w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    let scale = (width as f32 / w).min(MAX_PAGE_PIXELS_HIGH / h);
+    let px = |points: f32| f64::from(points * scale).floor().max(1.0) as u32;
+    let (box_w, box_h) = (px(page.width), px(page.height));
+    Some(if page.rotation.is_multiple_of(180) {
+        (box_w, box_h)
+    } else {
+        (box_h, box_w)
+    })
+}
+
+fn reply(result: Result<Reply, HelperError>) -> Result<JobResult, PdfError> {
+    match result? {
+        Reply::Done { result } => Ok(result),
+        Reply::Failed { code } => Err(PdfError::Refused(code)),
+    }
+}
+
+fn unexpected() -> PdfError {
+    PdfError::refused("invalid_pdf")
+}
+
+pub fn read(helper: &Helper, path: &Path) -> Result<PdfBook, PdfError> {
+    match reply(helper.run(Job::PdfRead { path: path.to_owned() }))? {
+        JobResult::Pdf(source) => build(&source),
+        _ => Err(unexpected()),
+    }
+}
+
+pub fn read_words(helper: &Helper, path: &Path, page: usize) -> Result<BTreeMap<usize, PdfWords>, PdfError> {
+    let page_index = u32::try_from(page).map_err(|_| PdfError::refused("page_not_found"))?;
+    match reply(helper.run(Job::PdfWords {
+        path: path.to_owned(),
+        page: page_index,
+    }))? {
+        JobResult::Pdf(source) => words(&source, page),
+        _ => Err(unexpected()),
+    }
+}
+
+pub fn render(
+    helper: &Helper,
+    path: &Path,
+    page: usize,
+    width: u32,
+    text: bool,
+    output: PathBuf,
+) -> Result<DrawnPage, PdfError> {
+    let page = u32::try_from(page).map_err(|_| PdfError::refused("page_not_found"))?;
+    match reply(helper.run(Job::PdfRender {
+        path: path.to_owned(),
+        page,
+        width,
+        text,
+        output,
+    }))? {
+        JobResult::PdfPage(drawn) => Ok(drawn),
+        _ => Err(unexpected()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn running_page_numbers_are_recognised() {
+        for yes in ["12", "page 3", "Page 4 of 10", "xiv", "IV", "PAGE  vii", "3 OF 9"] {
+            assert!(is_page_number(yes), "{yes}");
+        }
+        for no in ["", "page", "123456", "12a", "chapter 1", "ivxlcdmi", "3 of", "page3"] {
+            assert!(!is_page_number(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn a_line_end_hyphen_joins_a_broken_word_and_page_numbers_drop() {
+        let page = "2\nThe light-\nhouse stood\u{2029}\nNext one\u{2029}\n7\n";
+        assert_eq!(paragraphs(page), ["The lighthouse stood", "Next one"]);
+    }
+
+    #[test]
+    fn the_plan_follows_the_outline_or_groups_pages() {
+        let outline = [
+            OutlineEntry {
+                title: Some(" The  Keeper ".into()),
+                page: Some(1),
+            },
+            OutlineEntry {
+                title: Some("Again".into()),
+                page: Some(1),
+            },
+            OutlineEntry {
+                title: None,
+                page: Some(3),
+            },
+            OutlineEntry {
+                title: Some("Nowhere".into()),
+                page: Some(40),
+            },
+        ];
+        let parts = plan(&outline, 5);
+        let hrefs: Vec<String> = parts.iter().map(Part::href).collect();
+        assert_eq!(
+            hrefs,
+            ["pdf-pages-0001-0001", "pdf-pages-0002-0003", "pdf-pages-0004-0005"]
+        );
+        assert_eq!(parts[1].title.as_deref(), Some("The Keeper"));
+        assert_eq!(
+            plan(&[], 23).iter().map(Part::href).collect::<Vec<_>>(),
+            ["pdf-pages-0001-0010", "pdf-pages-0011-0020", "pdf-pages-0021-0023"]
+        );
+    }
+
+    #[test]
+    fn a_title_the_page_begins_with_is_split_off() {
+        let chapter = chapter(["The Keeper Mara wound the clock.\u{2029}\n"], Some("The Keeper"));
+        assert_eq!(chapter.text, "The Keeper\n\nMara wound the clock.");
+        assert_eq!((chapter.starts, chapter.words), (vec![0], vec![0]));
+        let inserted = chapter_of("Mara wound the clock.\u{2029}\n", "The Keeper");
+        assert_eq!(inserted.text, "The Keeper\n\nMara wound the clock.");
+        assert_eq!((inserted.starts, inserted.words), (vec![0], vec![12]));
+    }
+
+    fn chapter_of(page: &str, title: &str) -> Chapter {
+        chapter([page], Some(title))
+    }
+
+    #[test]
+    fn words_round_down_to_four_decimals() {
+        assert_eq!(round(0.117_65), 0.1176);
+        assert_eq!(round(1.5), 1.0);
+        assert_eq!(round(-0.2), 0.0);
+    }
+}

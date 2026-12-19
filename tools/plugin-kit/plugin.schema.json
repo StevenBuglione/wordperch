@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/StevenBuglione/wordperch/tools/plugin-kit/plugin.schema.json",
   "title": "WordPerch plugin manifest",
-  "description": "plugin.json: a plugin's manifest, for plugin API 2. `wordperch-plugin pack` writes it into the package's `wordperch-plugin` custom section, and the server reads it there before running any code. `wordperch-plugin check` (tools/plugin-kit/check) applies these rules and the server's own. crates/wordperch-plugins/tests/kit_schema.rs keeps the patterns, permissions and API version equal to the host's manifest rules, and plugins/sdk/cli/tests/schema.rs keeps the fields equal to the SDK's.",
+  "description": "plugin.json: a plugin's manifest, for plugin API 2. `wordperch-plugin pack` writes it into the package's `wordperch-plugin` custom section, and the server reads it there before running any code. `wordperch-plugin check` (tools/plugin-kit/check) applies these rules and the server's own. crates/plugins/tests/kit_schema.rs keeps the patterns, permissions and API version equal to the host's manifest rules, and plugins/sdk/cli/tests/schema.rs keeps the fields equal to the SDK's.",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -9,10 +9,10 @@ The server builds the rows as data. Clients draw them with the design system's e
 
 | Part | Code |
 | --- | --- |
-| A reader's rows, and how an edition's rows narrow to them | [`wordperch_library::home::shelves`](../../../crates/wordperch-library/src/home/shelves.rs) |
-| Holidays, seasons and theme words | [`wordperch_library::home::calendar`](../../../crates/wordperch-library/src/home/calendar.rs) |
-| Editions, rotation, tagging and the model | [`wordperch_library::home::editions`](../../../crates/wordperch-library/src/home/editions.rs) |
-| The owner's controls | [`crates/wordperch-http/src/api/home`](../../../crates/wordperch-http/src/api/home) |
+| A reader's rows, and how an edition's rows narrow to them | [`wordperch_library::home::shelves`](../../../crates/library/src/home/shelves.rs) |
+| Holidays, seasons and theme words | [`wordperch_library::home::calendar`](../../../crates/library/src/home/calendar.rs) |
+| Editions, rotation, tagging and the model | [`wordperch_library::home::editions`](../../../crates/library/src/home/editions.rs) |
+| The owner's controls | [`crates/http/src/api/home`](../../../crates/http/src/api/home) |
 
 `GET /api/v2/home` and `/api/v2/display/home` return the rows as `shelves`.
 
@@ -128,7 +128,7 @@ Phones, tablets and the web show horizontal shelves, and a TV shows focusable ra
 ## Verification
 
 - The unit tests in `wordperch_library::home` cover holiday windows and peaks, seasons across the year and whole-word matching.
-- The conformance suite (`crates/wordperch-conformance/src/suite/home.rs`) covers Home for a reader and their TV, the owner's controls (a theme turned off, one pinned, the layout frozen) and the owner's dates.
+- The conformance suite (`crates/conformance/src/suite/home.rs`) covers Home for a reader and their TV, the owner's controls (a theme turned off, one pinned, the layout frozen) and the owner's dates.
 - `apps/flutter/test/reader_shelves_test.dart` covers the device's row settings and their order.
 
 The Playground's sample server sends three curated rows, the holiday one leading.

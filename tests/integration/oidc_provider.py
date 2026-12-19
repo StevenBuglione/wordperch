@@ -14,7 +14,7 @@ TEST_KEY, a fixed 2048-bit key whose private half is in this file: PKCS#1 v1.5 o
 Python's integers, so no package is needed. It is a test key and must never sign anything real.
 
 A test drives it through the methods below, or over HTTP below {issuer}/control (what
-crates/wordperch-conformance does):
+crates/conformance does):
     GET  /control                 the current user, the last authorization request, the sessions issued
     POST /control/user            {"sub", "email", "email_verified", "name", "groups", "sid", "claims"}: the user the
                                   next authorizations sign in (it stays until changed)

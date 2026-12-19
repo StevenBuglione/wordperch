@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/StevenBuglione/wordperch/tools/plugin-kit/view.schema.json",
   "title": "WordPerch plugin view",
-  "description": "A plugin view's tree (#107): the closed catalog in crates/wordperch-plugins/src/view.rs. The apps draw each part with their own components; no plugin code runs on a device. A whole view has at most 200 parts. ViewNode::problems applies these rules and the cross-part ones a schema can't, such as a choice's selected value being one of its options.",
+  "description": "A plugin view's tree (#107): the closed catalog in crates/plugins/src/view.rs. The apps draw each part with their own components; no plugin code runs on a device. A whole view has at most 200 parts. ViewNode::problems applies these rules and the cross-part ones a schema can't, such as a choice's selected value being one of its options.",
   "$ref": "#/$defs/node",
   "$defs": {
     "node": {

@@ -40,7 +40,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
 
 ## API
 
-The paired TV uses the same routes under `/api/v2/display/me/ai/tasks`. The types are in [`wordperch-api`](../../../crates/wordperch-api/src/types/me.rs), and the routes are in the [API contract](../../../contracts/v2/setup.openapi.json).
+The paired TV uses the same routes under `/api/v2/display/me/ai/tasks`. The types are in [`wordperch-contract`](../../../crates/contract/src/types/me.rs), and the routes are in the [API contract](../../../contracts/v2/setup.openapi.json).
 
 | Route | Answer |
 |---|---|

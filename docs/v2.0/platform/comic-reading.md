@@ -1,6 +1,6 @@
 # Reading comics and manga
 
-**Implementation record · December 14, 2026 · [#125](https://github.com/StevenBuglione/wordperch/issues/125).** CBZ, CB7 and CBR comics open in every WordPerch reader, page by page, built on the page pipeline of [PDF reading](pdf-reading.md). Manga reads right to left. Two pages sit side by side where the screen is wide, and the end of an issue offers the next one in its series. The server code is `crates/wordperch-content/src/comic`, with RAR read by the content helper (`crates/wordperch-content-helper/src/comic.rs`). The Flutter reader draws pages and spreads in `apps/flutter/lib/reader/printed_reader.dart` and `print_spread.dart`.
+**Implementation record · December 14, 2026 · [#125](https://github.com/StevenBuglione/wordperch/issues/125).** CBZ, CB7 and CBR comics open in every WordPerch reader, page by page, built on the page pipeline of [PDF reading](pdf-reading.md). Manga reads right to left. Two pages sit side by side where the screen is wide, and the end of an issue offers the next one in its series. The server code is `crates/content/src/comic`, with RAR read by the content helper (`crates/content-helper/src/comic.rs`). The Flutter reader draws pages and spreads in `apps/flutter/lib/reader/printed_reader.dart` and `print_spread.dart`.
 
 ## Server ingestion
 
@@ -54,8 +54,8 @@ Pages use the PDF routes: `GET /api/v2/editions/{edition}/pages` for the layout 
 
 ## Tests
 
-- `crates/wordperch-content/tests/vectors/comic.rs` and `crates/wordperch-content-helper/tests/comic.rs` read each fixture and check its pages, order, spreads and metadata against the recorded vectors.
-- The conformance suite (`crates/wordperch-conformance/src/suite/prepare.rs` and `detail.rs`) prepares them through a library and checks pages, completion, bookmarks, downloads and the next issue.
+- `crates/content/tests/vectors/comic.rs` and `crates/content-helper/tests/comic.rs` read each fixture and check its pages, order, spreads and metadata against the recorded vectors.
+- The conformance suite (`crates/conformance/src/suite/prepare.rs` and `detail.rs`) prepares them through a library and checks pages, completion, bookmarks, downloads and the next issue.
 - `apps/flutter/test/printed_reader_test.dart` checks spreads, turning and right-to-left reading. `apps/flutter/test/saved_books_test.dart` keeps a comic on the device and reads it without the server.
 
 ## Not yet

@@ -6,7 +6,7 @@ Decision record for [#129](https://github.com/StevenBuglione/wordperch/issues/12
 
 - **Format.** The catalog is OPDS 1.2: Atom feeds under `/opds/` (below any configured base path). An OPDS 2.0 JSON feed is not part of this slice. The 1.2 feeds come first because e-reader apps support them most widely.
 - **What a reader sees.** A reading app sees exactly what that reader sees in WordPerch, and never another reader's books:
-  - only their Kavita account's libraries, narrowed by the owner's [permissions](../../../crates/wordperch-accounts/src/permissions.rs);
+  - only their Kavita account's libraries, narrowed by the owner's [permissions](../../../crates/accounts/src/permissions.rs);
   - only books within their age limit.
 
   Feeds are built from the library's own views. A reading app gets no second path to a book.
@@ -51,7 +51,7 @@ A proxy that asks for its own sign-in (single sign-on in front of the whole serv
 
 ## Verification
 
-The conformance suite's OPDS scenarios ([`suite/opds.rs`](../../../crates/wordperch-conformance/src/suite/opds.rs)) run the routes against a stand-in Kavita with synthetic books and two readers. `crates/wordperch-opds/tests/vectors.rs` checks every feed byte for byte against `tests/fixtures/opds/vectors.json`. Together they cover:
+The conformance suite's OPDS scenarios ([`suite/opds.rs`](../../../crates/conformance/src/suite/opds.rs)) run the routes against a stand-in Kavita with synthetic books and two readers. `crates/opds/tests/vectors.rs` checks every feed byte for byte against `tests/fixtures/opds/vectors.json`. Together they cover:
 
 - passwords: shown once, stored hashed, revoked, other readers refused, and main sign-ins refused;
 - library and age narrowing, and downloads turned off;

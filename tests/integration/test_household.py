@@ -735,7 +735,7 @@ print({str(store)!r})
 
     def test_web_patch_requires_ui_changes_and_refuses_server_or_shared_contract_edits(self):
         self.flutter_build()
-        for changes in ["docs/readme.md", "apps/flutter/lib/a.dart\ncrates/wordperch-server/src/main.rs",
+        for changes in ["docs/readme.md", "apps/flutter/lib/a.dart\ncrates/server/src/main.rs",
                         "apps/flutter/web_reader/index.html\ncontracts/v2/setup.openapi.json"]:
             with self.browser_job("e" * 40, lambda: None, changes), self.assertRaisesRegex(RuntimeError, "full update"):
                 self.h["patch_web"](False, lambda _: None)
@@ -1070,7 +1070,7 @@ print({str(store)!r})
                         verify_browser_startup=Mock(), stage_web=Mock(return_value=base),
                         verify_production_web=Mock()) as ns:
             for change in ("apps/flutter/android/build.gradle.kts", "apps/flutter/ios/App.swift",
-                           "apps/flutter/lib/a.dart\ncrates/wordperch-http/src/reader.rs", "deploy/household/start"):
+                           "apps/flutter/lib/a.dart\ncrates/http/src/reader.rs", "deploy/household/start"):
                 with self.browser_job(revision, lambda: None, change), self.assertRaisesRegex(RuntimeError, "full update"):
                     job(False, lambda _: None)
             reader = self.flutter_source(self.root / "flutter-202")

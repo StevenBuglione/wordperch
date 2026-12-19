@@ -27,7 +27,7 @@ Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBugl
 - **Approval is exactly what the owner saw.** The install request carries the permission list shown to the owner. The server installs only if it equals the listing's current list (`permissions_changed` otherwise) and grants exactly that. So an update that asks for more needs a new approval of the whole new list, and one that asks for the same installs as an update. Each install records its registry, version, digest, signing key, publisher and permissions.
 - **Each reader turns a plugin on for themselves.** A plugin from a registry is available, not on. It reaches a reader only once they turn it on in Settings → Library and server → Plugins. That covers its home and book views, its endpoints, its metadata suggestions and its AI provider. Turning it off stops it at their next request. Plugins the owner uploads directly keep working for the whole household as before; that's the developer path. Bundled plugins, such as the Kavita library provider, aren't registry plugins and are unaffected.
 - **Uninstalling keeps data.** Removing a plugin keeps what it stored and readers' choices to use it, so reinstalling brings it back as they left it. The owner can choose **Remove and delete data**, which deletes both. Removing a registry forgets it and its keys. Plugins already installed from it keep running.
-- **Children.** A reader's choice is among plugins the owner already approved, and the owner's [permissions](../../../crates/wordperch-accounts/src/permissions.rs) for that reader still apply. AI providers need both the owner's grant and the reader's choice. Approving per reader is Later.
+- **Children.** A reader's choice is among plugins the owner already approved, and the owner's [permissions](../../../crates/accounts/src/permissions.rs) for that reader still apply. AI providers need both the owner's grant and the reader's choice. Approving per reader is Later.
 
 ## Answers to the research questions
 
@@ -46,7 +46,7 @@ Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBugl
 
 ## Dependencies
 
-- Builds on the [plugin host](../../../crates/wordperch-plugins) and its permission approval (migration V30).
+- Builds on the [plugin host](../../../crates/plugins) and its permission approval (migration V30).
 - Third-party plugins stay out of 1.0 (#88).
 
 ## Storage
@@ -59,7 +59,7 @@ Migration V63 adds four tables:
 
 ## Verification
 
-The host's registries (`wordperch_plugins::registry`) are tested against the loopback stand-in `wordperch_testkit::registry` in `crates/wordperch-plugins/tests/registry.rs` and `tests/registry_host.rs`, with synthetic greeter packages and a key made in the test. They never fetch a real registry. They cover:
+The host's registries (`wordperch_plugins::registry`) are tested against the loopback stand-in `wordperch_testkit::registry` in `crates/plugins/tests/registry.rs` and `tests/registry_host.rs`, with synthetic greeter packages and a key made in the test. They never fetch a real registry. They cover:
 
 - adding and removing a registry, and that only the owner may;
 - listing a signed, an untrusted, an unsigned and an incompatible package;
@@ -70,7 +70,7 @@ The host's registries (`wordperch_plugins::registry`) are tested against the loo
 - uninstalling that keeps data, and uninstalling with deletion;
 - an AI provider needing both the owner's grant and the reader's choice.
 
-The upgrade walk checks the new tables. `crates/wordperch-plugins/tests/signing.rs` checks `wordperch-plugin sign` against the host's verification, and `tests/fixtures/crypto/plugin-signatures.json` records the signatures the host refuses ([Publishing a plugin](plugin-publishing.md#what-wordperch-checks-in-a-signature)).
+The upgrade walk checks the new tables. `crates/plugins/tests/signing.rs` checks `wordperch-plugin sign` against the host's verification, and `tests/fixtures/crypto/plugin-signatures.json` records the signatures the host refuses ([Publishing a plugin](plugin-publishing.md#what-wordperch-checks-in-a-signature)).
 
 ## Later
 

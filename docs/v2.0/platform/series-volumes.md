@@ -14,7 +14,7 @@
 
 ## Where missing volumes come from
 
-The same rule runs on the server (`missing` in `crates/wordperch-http/src/api/browse.rs` and `crates/wordperch-library/src/home/shelves.rs`) and in the Flutter client (`SeriesVolumes` in `apps/flutter/lib/domain/reading_statistics.dart`), so they agree. It reads only what the library already has:
+The same rule runs on the server (`missing` in `crates/http/src/api/browse.rs` and `crates/library/src/home/shelves.rs`) and in the Flutter client (`SeriesVolumes` in `apps/flutter/lib/domain/reading_statistics.dart`), so they agree. It reads only what the library already has:
 
 1. **The series' own numbering.** Every whole number from 1 up to the highest volume owned that no owned book carries. A fractional volume (2.5) counts as owned but never implies another fraction is missing. Volume 0, a prologue, is never asked for.
 2. **The series' expected count.** Library providers may now report `SeriesMetadata.totalCount`. Kavita fills it from ComicInfo's `Count` ([library contract](../../../contracts/library/v1.openapi.json)). Volumes after the last one owned, up to that count, are missing too. The server reads it when a reader opens the series, with the reader's own key, and waits at most 2.5 seconds. It keeps the count on `catalog_series` (V76) and reads it again once the series changes or a week has passed. A slow or failed read keeps the last count known, and the page still opens. Only this server's own library is asked, so a series from another connected library uses its numbering alone.
@@ -36,5 +36,5 @@ Missing is counted against the reader's own libraries and age limit. A volume an
 
 ## Checks
 
-- The conformance suite (`crates/wordperch-conformance/src/suite/detail.rs` and `home.rs`) covers numbering out of order, gaps, the expected count, next-issue skips, Next in your series' note and the setting.
+- The conformance suite (`crates/conformance/src/suite/detail.rs` and `home.rs`) covers numbering out of order, gaps, the expected count, next-issue skips, Next in your series' note and the setting.
 - `apps/flutter/test/reading_contract_test.dart` covers the client's rule against the same cases.

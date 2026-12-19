@@ -1,0 +1,114 @@
+use std::sync::Arc;
+
+use axum::extract::Request;
+use axum::http::{StatusCode, header};
+use axum::response::Response;
+use wordperch_accounts::{owner, permissions, reader};
+use wordperch_store::Store;
+
+use super::Api;
+use super::support::{Cookie, cookie, error, failure, failure_after_private, private_json, query};
+
+enum Me {
+    Reader(reader::Profile),
+    Owner(String),
+    Nobody,
+    ReaderFailed(wordperch_store::Error),
+}
+
+pub(super) async fn me(api: &Arc<Api>, request: Request) -> Response {
+    let reader = cookie(request.headers(), "wordperch-reader").map(str::to_owned);
+    let owner = cookie(request.headers(), "wordperch-owner").map(str::to_owned);
+    let served = reader.is_some() && api.serves_library().await;
+    let answer = api
+        .db(move |store| {
+            let now = wordperch_store::now();
+            let reader = reader.filter(|_| served);
+            if let Some(token) = reader {
+                let profile = reader_profile(store, &token, now);
+                return Ok(profile.map_or_else(Me::ReaderFailed, Me::Reader));
+            }
+            Ok(store
+                .read(|db| owner::for_session(db, owner.as_deref(), now))?
+                .map_or(Me::Nobody, Me::Owner))
+        })
+        .await;
+    match answer {
+        Ok(Me::Reader(profile)) => private_json(StatusCode::OK, &profile),
+        Ok(Me::Owner(name)) => private_json(
+            StatusCode::OK,
+            &serde_json::json!({ "name": name, "role": "instance_administrator" }),
+        ),
+        Ok(Me::Nobody) => error(StatusCode::UNAUTHORIZED, "sign_in_required"),
+        Ok(Me::ReaderFailed(e)) => failure_after_private(&e),
+        Err(e) => failure(&e),
+    }
+}
+
+pub(super) async fn logout(api: &Arc<Api>, request: Request) -> Response {
+    let origin = request
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    let Some(origin) = origin.filter(|o| api.trusted(Some(o))) else {
+        return error(StatusCode::FORBIDDEN, "untrusted_origin");
+    };
+    let token = cookie(request.headers(), "wordperch-reader").map(str::to_owned);
+    if let Some(token) = token
+        && api.serves_library().await
+    {
+        let signed_out = token.clone();
+        let ended = api
+            .db(move |store| store.write(|tx| reader::sign_out(tx, &signed_out)))
+            .await;
+        match ended {
+            Ok(Some(reader)) => api.invalidate_study(&reader, &token),
+            Ok(None) => {}
+            Err(e) => return failure(&e),
+        }
+    }
+    let clear = Cookie {
+        name: "wordperch-reader",
+        value: "",
+        max_age: 0,
+        expires_epoch: true,
+        path: api.cookie_path(),
+        secure: origin.starts_with("https:"),
+        same_site: "Strict",
+    };
+    let mut reply = axum::response::IntoResponse::into_response(StatusCode::NO_CONTENT);
+    reply.headers_mut().insert(header::SET_COOKIE, clear.header());
+    super::support::private(reply.headers_mut());
+    reply
+}
+
+pub(super) async fn capabilities(api: &Arc<Api>, request: Request) -> Response {
+    let display = query(request.uri(), "displayMajor");
+    if display.is_some_and(|major| major != "2") {
+        return failure_after_private(&wordperch_store::Error::Failure("display_client_incompatible"));
+    }
+    let served = api.serves_library().await;
+    private_json(
+        StatusCode::OK,
+        &serde_json::json!({ "apiMajor": 2, "libraryConfigured": served, "displayMajor": 2 }),
+    )
+}
+
+pub(super) fn reader_profile(store: &Store, token: &str, now: i64) -> wordperch_store::Result<reader::Profile> {
+    let (grant, permissions) = store.read(|db| -> wordperch_store::Result<_> {
+        let connection = reader::active_connection(db)?.ok_or(wordperch_store::Error::Failure("sign_in_required"))?;
+        let grant = reader::grant(db, Some(token), &connection, now)?;
+        let permissions = permissions::read(db, &grant.id)?;
+        Ok((grant, permissions))
+    })?;
+    if grant.renew {
+        store.write(|tx| reader::renew(tx, &grant.digest, now))?;
+    }
+    Ok(reader::Profile {
+        id: grant.id,
+        name: grant.name,
+        role: "reader",
+        permissions,
+    })
+}

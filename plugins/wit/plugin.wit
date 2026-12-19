@@ -1,4 +1,4 @@
-// WordPerch plugin API 2.0 (#269): the contract between the server's plugin host (crates/wordperch-plugins, wasmtime)
+// WordPerch plugin API 2.0 (#269): the contract between the server's plugin host (crates/plugins, wasmtime)
 // and a plugin, a WebAssembly component built for wasm32-unknown-unknown with the wordperch-plugin SDK. This folder is
 // the source of truth: the host's and the SDK's bindings are generated from it, and nothing else defines the ABI.
 //

@@ -12,7 +12,7 @@ Long-running work on the server runs as jobs (#150). The owner watches and steer
 
 A backup writes the same verified snapshot as `wordperch backup create-with-originals`. It goes to a new `wordperch-<UTC time>` folder in `WORDPERCH_BACKUP_DIR`, which defaults to `<state>/backups`. Only the server's user can read that folder. A cancelled or interrupted backup leaves no folder behind. Copy finished backups off the machine as described in [operations](WP-10-OPERATIONS.md).
 
-Another lane can add a kind (offline caching for #93, say) by adding a `Kind` to `KINDS` and `Registered::kind` in `crates/wordperch-jobs/src/kinds.rs`, and a runner that claims its jobs (`wordperch_jobs::claim`) and reports progress (`wordperch_jobs::report`). A run must leave finished work in place, so that the next run continues from it.
+Another lane can add a kind (offline caching for #93, say) by adding a `Kind` to `KINDS` and `Registered::kind` in `crates/jobs/src/kinds.rs`, and a runner that claims its jobs (`wordperch_jobs::claim`) and reports progress (`wordperch_jobs::report`). A run must leave finished work in place, so that the next run continues from it.
 
 ## States and controls
 
@@ -40,7 +40,7 @@ A queued Kavita sync doesn't store the reader's key. After a restart or a resume
 
 ## Verification
 
-- `crates/wordperch-jobs/tests/queue.rs` runs the queue on the real schema. It covers:
+- `crates/jobs/tests/queue.rs` runs the queue on the real schema. It covers:
   - reordering waiting jobs;
   - pausing and cancelling a run, which stops at its next report;
   - a backup that can't pause while it runs;
@@ -50,5 +50,5 @@ A queued Kavita sync doesn't store the reader's key. After a restart or a resume
   - keeping finished jobs a week and failures a month;
   - the backup job's verified snapshot;
   - restart recovery: a run a dead process left goes back in the queue with its checkpoint, and one that keeps dying fails.
-- The conformance suite's jobs scenarios (`crates/wordperch-conformance/src/suite/jobs.rs`) check over HTTP who may see and change jobs, the owner's controls, a reader's and their TV's own list, and a backup started from Admin → Jobs.
+- The conformance suite's jobs scenarios (`crates/conformance/src/suite/jobs.rs`) check over HTTP who may see and change jobs, the owner's controls, a reader's and their TV's own list, and a backup started from Admin → Jobs.
 - `owner_test.dart` and `account_test.dart` cover the Admin → Jobs page and a reader's Background jobs.

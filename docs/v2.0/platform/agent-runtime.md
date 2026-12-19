@@ -1,6 +1,6 @@
 # Agent runtime
 
-**Implementation record · December 14, 2026 · [#154](https://github.com/StevenBuglione/wordperch/issues/154).** The [core boundary](core-boundary.md) puts sandbox enforcement in core. Agent programs such as Claude Code, Codex, Antigravity and OpenCode run only in containers that core starts. This record covers the server-side runtime that finds the engine, shapes every container, refuses anything weaker and checks the engine kept the shape. It also covers the egress proxy container and Claude, the first program to run on the runtime ([#175](https://github.com/StevenBuglione/wordperch/issues/175)). The code is in `crates/wordperch-agents`.
+**Implementation record · December 14, 2026 · [#154](https://github.com/StevenBuglione/wordperch/issues/154).** The [core boundary](core-boundary.md) puts sandbox enforcement in core. Agent programs such as Claude Code, Codex, Antigravity and OpenCode run only in containers that core starts. This record covers the server-side runtime that finds the engine, shapes every container, refuses anything weaker and checks the engine kept the shape. It also covers the egress proxy container and Claude, the first program to run on the runtime ([#175](https://github.com/StevenBuglione/wordperch/issues/175)). The code is in `crates/agents`.
 
 ## What it does
 
@@ -62,7 +62,7 @@ When either side of a tunnel ends, the proxy closes both at once. A cancelled or
 
 The runtime builds the proxy image `FROM scratch` from a static build of the proxy, tagged and labelled with the binary's SHA-256. Nothing is pulled.
 
-The proxy ships with the server ([#154](https://github.com/StevenBuglione/wordperch/issues/154)). Nix builds it with the other Go helpers (`agentHelpers` in `flake.nix`) as static `linux/amd64` and `linux/arm64` binaries, with nothing downloaded, and `nix build .#wordperch-server` puts them in `libexec/wordperch/agent` beside the server (`crates/wordperch-agents/src/helpers.rs`; `WORDPERCH_AGENT_HELPERS` names another folder). The server picks the build that matches the engine's architecture: on macOS and Windows, that is the architecture of the engine's Linux VM. A server without the helpers has no proxy, and agent programs then refuse to start.
+The proxy ships with the server ([#154](https://github.com/StevenBuglione/wordperch/issues/154)). Nix builds it with the other Go helpers (`agentHelpers` in `flake.nix`) as static `linux/amd64` and `linux/arm64` binaries, with nothing downloaded, and `nix build .#wordperch-server` puts them in `libexec/wordperch/agent` beside the server (`crates/agents/src/helpers.rs`; `WORDPERCH_AGENT_HELPERS` names another folder). The server picks the build that matches the engine's architecture: on macOS and Windows, that is the architecture of the engine's Linux VM. A server without the helpers has no proxy, and agent programs then refuse to start.
 
 ### Proxy supervision
 

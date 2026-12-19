@@ -1,6 +1,6 @@
 # Reading PDFs
 
-**Implementation record · December 14, 2026 · [#124](https://github.com/StevenBuglione/wordperch/issues/124).** A PDF from the library opens in every WordPerch reader. A PDF with a text layer reads as text by default, like an EPUB, so Page, Focus, Listen, notes and progress work unchanged; the reader can switch it to its original printed pages. A scanned PDF opens in its original pages only. The server code is `crates/wordperch-content/src/pdf`. It reads PDFs with [pdfium](https://pdfium.googlesource.com/pdfium/), in the content helper process (`crates/wordperch-content-helper`).
+**Implementation record · December 14, 2026 · [#124](https://github.com/StevenBuglione/wordperch/issues/124).** A PDF from the library opens in every WordPerch reader. A PDF with a text layer reads as text by default, like an EPUB, so Page, Focus, Listen, notes and progress work unchanged; the reader can switch it to its original printed pages. A scanned PDF opens in its original pages only. The server code is `crates/content/src/pdf`. It reads PDFs with [pdfium](https://pdfium.googlesource.com/pdfium/), in the content helper process (`crates/content-helper`).
 
 ## Server ingestion
 
@@ -8,7 +8,7 @@
 | --- | --- |
 | Format | Preparing a book reads its first bytes. A file with `%PDF-` in its first 1024 bytes is read as a PDF; anything else must be an EPUB. Catalog books whose files are `.pdf` count as readable. |
 | Chapters | One chapter for each top-level outline entry that leads to a page, from that page up to the next entry. Pages before the first entry form a chapter of their own. A PDF without an outline is read in groups of 10 pages. A chapter's resource is named `pdf-pages-<first>-<last>`, numbered from 1. |
-| Text | The PDF's text layer, in reading order. The stripper in `crates/wordperch-content/src/pdf/strip.rs` turns pdfium's characters into lines and words and decides where paragraphs end. The lines of a paragraph are joined, and a word broken by a hyphen at a line's end (`light-` / `house`) is joined back up. A page number alone on a page's first or last line is dropped. Whitespace is collapsed and paragraphs are joined by a blank line, exactly as in an EPUB chapter. The text version is `wp-pdf-text-2`. Editions read earlier as `wp-pdf-text-1` (`PDFBOX_TEXT_VERSION`) keep their files, and the edition map carries a reader's notes and places to the `-2` edition. |
+| Text | The PDF's text layer, in reading order. The stripper in `crates/content/src/pdf/strip.rs` turns pdfium's characters into lines and words and decides where paragraphs end. The lines of a paragraph are joined, and a word broken by a hyphen at a line's end (`light-` / `house`) is joined back up. A page number alone on a page's first or last line is dropped. Whitespace is collapsed and paragraphs are joined by a blank line, exactly as in an EPUB chapter. The text version is `wp-pdf-text-2`. Editions read earlier as `wp-pdf-text-1` (`PDFBOX_TEXT_VERSION`) keep their files, and the edition map carries a reader's notes and places to the `-2` edition. |
 | Titles | A chapter from the outline begins with its outline title, which is inserted only when the page doesn't already start with it. The chapter's markup marks it as a level-1 heading, so the reader names the chapter by it. |
 | Metadata | The document's title and author, and its catalog language. |
 | Original | The original PDF is kept by its digest, as an EPUB is. It is stored under the same `originals/<digest>.epub` name, so backups with originals cover PDFs unchanged. |
@@ -68,7 +68,7 @@ Saving such a book for offline reading gives the same reason, not a connection e
 
 ## Tests
 
-`apps/flutter/test/printed_reader_test.dart` checks page placement, spreads, the units of a scan's bookmarks and that a place survives switching between Text and Original. `crates/wordperch-content/tests/vectors/pdf.rs` checks `wp-pdf-text-2` against recorded pdfium output: the chapter plan, pages, scan rule, metadata, markup and refusals, and how many notes and places the edition map carries over from `-1` text.
+`apps/flutter/test/printed_reader_test.dart` checks page placement, spreads, the units of a scan's bookmarks and that a place survives switching between Text and Original. `crates/content/tests/vectors/pdf.rs` checks `wp-pdf-text-2` against recorded pdfium output: the chapter plan, pages, scan rule, metadata, markup and refusals, and how many notes and places the edition map carries over from `-1` text.
 
 ## Fixtures
 
@@ -76,7 +76,7 @@ Saving such a book for offline reading gives the same reason, not a connection e
 - `text.pdf`: four pages, an outline with two chapters, running page numbers and a hyphenated line break.
 - `scanned.pdf`: two pages that are only pictures.
 
-The conformance suite (`crates/wordperch-conformance/src/suite/prepare.rs`) prepares them through a library's prepare flow.
+The conformance suite (`crates/conformance/src/suite/prepare.rs`) prepares them through a library's prepare flow.
 
 ## Not yet
 

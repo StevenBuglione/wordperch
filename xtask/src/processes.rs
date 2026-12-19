@@ -17,7 +17,7 @@ const LAUNCHERS: &[&str] = &[
     "pre_exec",
 ];
 
-const ALLOWED: &[&str] = &["crates/wordperch-content/src/helper.rs"];
+const ALLOWED: &[&str] = &["crates/content/src/helper.rs", "crates/architecture/src/lib.rs"];
 
 fn sources(dir: &Path, found: &mut Vec<PathBuf>) -> anyhow::Result<()> {
     for entry in std::fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
@@ -49,10 +49,7 @@ pub(crate) fn check() -> anyhow::Result<()> {
             .replace('\\', "/")
     };
     let names: Vec<String> = files.iter().map(|f| relative(f)).collect();
-    for expected in [
-        "crates/wordperch-agents/src/runtime.rs",
-        "crates/wordperch-agents/src/engine.rs",
-    ] {
+    for expected in ["crates/agents/src/runtime.rs", "crates/agents/src/engine.rs"] {
         if !names.iter().any(|n| n == expected) {
             bail!("no-host-process: {expected} was not scanned");
         }

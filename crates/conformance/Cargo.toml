@@ -1,0 +1,33 @@
+[package]
+name = "wordperch-conformance"
+description = "The server's black-box contract: a language-neutral conformance suite and a differential runner, run over HTTP against any server."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "tooling"
+
+[lints]
+workspace = true
+
+[dependencies]
+rustls.workspace = true
+anyhow.workspace = true
+base64 = "0.23"
+clap = { workspace = true, features = ["derive"] }
+jsonschema = { version = "0.66.1", default-features = false }
+miniz_oxide = "0.8"
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json"] }
+ring = "0.17"
+rusqlite.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+# The official MCP client drives `/mcp` in one scenario (#268), on a runtime of its own.
+tokio = { version = "1", features = ["rt"] }
+# WebSocket replies (#268): a plain blocking client to a local server, no TLS.
+tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
+wordperch-testkit = { path = "../testkit" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

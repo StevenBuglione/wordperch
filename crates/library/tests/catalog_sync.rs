@@ -1,0 +1,303 @@
+#![allow(
+    clippy::unwrap_used,
+    reason = "the shared helpers fail the test the way a test would"
+)]
+
+use rusqlite::Connection;
+use wordperch_library::catalog::sync;
+use wordperch_library_provider_api::{BookListing, Person, SeriesListing};
+use wordperch_store::{DATABASE_FILE, Store, migrations};
+
+fn store() -> (tempfile::TempDir, Store) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(DATABASE_FILE);
+    let db = Connection::open(&path).unwrap();
+    for migration in migrations() {
+        if migration.transactional {
+            db.execute_batch(&format!("BEGIN;\n{}\nCOMMIT;", migration.sql))
+                .unwrap();
+        } else {
+            db.execute_batch(migration.sql).unwrap();
+        }
+    }
+    db.execute_batch(
+        "INSERT OR IGNORE INTO installation(singleton,id) VALUES (1,'test-installation');
+         INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://kavita.test');
+         INSERT INTO library_active_source VALUES(1, 'c1');
+         INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active) VALUES('ann','c1',1,'Ann',x'01',1);",
+    )
+    .unwrap();
+    drop(db);
+    (dir, Store::open(&path).unwrap())
+}
+
+fn series(id: &str, name: &str, revision: &str) -> SeriesListing {
+    SeriesListing {
+        id: id.into(),
+        section: "1".into(),
+        name: name.into(),
+        sort_name: None,
+        created_at: "2024-01-01T00:00:00".into(),
+        revision: revision.into(),
+        word_count: 10,
+        pages: 5,
+        pages_read: 2,
+        last_read_at: Some("2024-02-01T00:00:00".into()),
+    }
+}
+
+fn book(id: &str, number: Option<f64>, writer: &str) -> BookListing {
+    BookListing {
+        id: id.into(),
+        number,
+        volume_name: None,
+        title: None,
+        title_name: None,
+        range: None,
+        special: false,
+        pages: 5,
+        pages_read: 1,
+        last_read_at: None,
+        summary: Some("<p>Summary: ".to_owned() + &"A long and winding tale. ".repeat(4) + "</p>"),
+        writers: vec![Person {
+            id: "7".into(),
+            name: Some(writer.into()),
+        }],
+        genres: vec!["fantasy".into(), "Fantasy".into(), "#tag".into()],
+        age_rating: 0,
+        release_date: Some("1999-05-01".into()),
+        language: Some(" en ".into()),
+        isbn: Some("9780306406157".into()),
+        word_count: 3,
+        formats: vec![".epub".into()],
+        created_at: None,
+        tags: vec![],
+    }
+}
+
+fn rows(db: &Connection, sql: &str) -> Vec<String> {
+    db.prepare(sql)
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn a_sync_stores_series_books_and_its_end() {
+    let (_dir, store) = store();
+    let listed = vec![
+        series("1", "(1999) Dune--The Heir", "2024-03-01"),
+        series("2", "The Hobbit", "2024-03-02"),
+    ];
+    store
+        .write(|tx| -> wordperch_store::Result<()> {
+            sync::begin(tx, "ann", "c1", 100)?;
+            let stale = sync::store_listed(tx, "ann", "c1", &listed, 1_000)?;
+            assert_eq!(stale, vec!["1".to_owned(), "2".to_owned()]);
+            sync::totals(tx, "ann", "c1", 2, 0)?;
+            sync::store_books(
+                tx,
+                "ann",
+                "c1",
+                &listed[0],
+                &[book("10", Some(1.0), "Frank"), book("11", None, "Frank")],
+                101,
+            )?;
+            sync::store_books(tx, "ann", "c1", &listed[1], &[book("20", Some(1.0), "Tolkien")], 101)?;
+            sync::done(tx, "ann", "c1", 2)?;
+            sync::finish(tx, "ann", "c1", 1_000, false, &["1".to_owned()], 102)?;
+            Ok(())
+        })
+        .unwrap();
+    store
+        .read(|db| -> wordperch_store::Result<()> {
+            assert_eq!(
+                rows(db, "SELECT name || '|' || sort_name || '|' || detail_changed_at || '|' || author FROM catalog_series ORDER BY upstream_id"),
+                ["Dune: The Heir|dune: the heir|7:2024-03-01|Frank", "The Hobbit|hobbit|7:2024-03-02|Tolkien"]
+            );
+            assert_eq!(
+                rows(db, "SELECT upstream_chapter || '|' || title || '|' || genres || '|' || release_year || '|' || language || '|' || format || '|' || substr(summary,1,10) FROM catalog_book ORDER BY upstream_series, position"),
+                [
+                    "10|Dune: The Heir 1|[\"Fantasy\"]|1999|en|epub|A long and",
+                    "11|Dune: The Heir 2|[\"Fantasy\"]|1999|en|epub|A long and",
+                    "0|The Hobbit|[\"Fantasy\"]|1999|en|epub|A long and",
+                ]
+            );
+            assert_eq!(
+                rows(db, "SELECT upstream_series || '/' || upstream_chapter || '|' || pages_read FROM catalog_progress ORDER BY 1"),
+                ["1/0|2", "1/10|1", "1/11|1", "2/0|2"]
+            );
+            let state = sync::state(db, "ann", "c1")?.unwrap();
+            assert_eq!((state.finished_at, state.series_total, state.series_done), (Some(102), 2, 2));
+            assert_eq!(rows(db, "SELECT count(DISTINCT book_id) || '' FROM catalog_book"), ["3"]);
+            Ok(())
+        })
+        .unwrap();
+    store
+        .write(|tx| -> wordperch_store::Result<()> {
+            sync::begin(tx, "ann", "c1", 200)?;
+            let mut moved = listed.clone();
+            moved[1].pages_read = 3;
+            assert_eq!(
+                sync::store_listed(tx, "ann", "c1", &moved, 2_000)?,
+                Vec::<String>::new()
+            );
+            Ok(())
+        })
+        .unwrap();
+}
+
+fn written(id: &str, number: Option<f64>, writers: &[(&str, &str)]) -> BookListing {
+    BookListing {
+        writers: writers
+            .iter()
+            .map(|(id, name)| Person {
+                id: (*id).into(),
+                name: Some((*name).into()),
+            })
+            .collect(),
+        ..book(id, number, "")
+    }
+}
+
+#[test]
+fn a_search_finds_writers_by_their_own_names_and_offers_a_spelling() {
+    use wordperch_library::catalog::query::View;
+    use wordperch_library::catalog::search::nearest_spelling;
+
+    let (_dir, store) = store();
+    let listed = vec![
+        series("1", "Harbour Lights", "2024-03-01"),
+        series("2", "Quiet Water", "2024-03-02"),
+    ];
+    store
+        .write(|tx| -> wordperch_store::Result<()> {
+            sync::begin(tx, "ann", "c1", 100)?;
+            sync::store_listed(tx, "ann", "c1", &listed, 1_000)?;
+            let harbour = [
+                written("10", Some(1.0), &[("7", "Élodie Marchand")]),
+                written("11", Some(2.0), &[("8", "Ana Ruiz"), ("7", "Élodie Marchand")]),
+            ];
+            sync::store_books(tx, "ann", "c1", &listed[0], &harbour, 101)?;
+            sync::store_books(
+                tx,
+                "ann",
+                "c1",
+                &listed[1],
+                &[written("20", None, &[("9", "chen wei")])],
+                101,
+            )?;
+            sync::done(tx, "ann", "c1", 2)?;
+            sync::finish(tx, "ann", "c1", 1_000, false, &[], 102)?;
+            Ok(())
+        })
+        .unwrap();
+    let view = View {
+        connection: "c1".into(),
+        sections: vec!["1".into()],
+        age: None,
+    };
+    store
+        .read(|db| -> wordperch_store::Result<()> {
+            let names = |text: &str| -> Vec<(String, i64)> {
+                view.authors_matching(db, text)
+                    .unwrap()
+                    .into_iter()
+                    .map(|a| (a.name, a.books))
+                    .collect()
+            };
+            let elodie = vec![("Élodie Marchand".to_owned(), 2)];
+            assert_eq!(names("elodie"), elodie);
+            assert_eq!(names("march ÉLO"), elodie);
+            assert_eq!(names("ana"), [("Ana Ruiz".to_owned(), 1)]);
+            assert_eq!(names("ana marchand"), []);
+            assert_eq!(names("wei chen"), [("chen wei".to_owned(), 1)]);
+            assert_eq!(names("&&"), []);
+            let all = view.names(db)?;
+            assert_eq!(
+                all,
+                [
+                    "Ana Ruiz",
+                    "Harbour Lights",
+                    "Harbour Lights 1",
+                    "Harbour Lights 2",
+                    "Quiet Water",
+                    "chen wei",
+                    "Élodie Marchand"
+                ]
+            );
+            assert_eq!(nearest_spelling("harbor", &all).as_deref(), Some("Harbour"));
+            assert_eq!(
+                nearest_spelling("Harbur Lights 2", &all).as_deref(),
+                Some("Harbour Lights 2")
+            );
+            Ok(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn entries_stored_before_isbn13_are_filled_once_for_their_library() {
+    let (_dir, store) = store();
+    store
+        .write(|tx| {
+            tx.execute_batch("INSERT INTO library_connection(id, generation, base_url) VALUES('c2', NULL, 'https://other.test');")?;
+            let books = [
+                ("c1", "1", Some("0-306-40615-2"), None),
+                ("c1", "2", Some("978-0-306-40615-7"), None),
+                ("c1", "3", Some("0-306-40615-3"), None),
+                ("c1", "4", None, None),
+                ("c1", "5", Some("0306406152"), Some("9781234567897")),
+                ("c2", "6", Some("0306406152"), None),
+            ];
+            for (connection, n, isbn, isbn13) in books {
+                let copy = format!("copy-{n}");
+                tx.execute("INSERT INTO library_series(id) VALUES(?)", [&copy])?;
+                tx.execute(
+                    "INSERT INTO library_copy VALUES(?, ?, ?, ?, '1', 'origin', 0, NULL)",
+                    rusqlite::params![copy, copy, connection, n],
+                )?;
+                tx.execute(
+                    "INSERT INTO catalog_series(connection_id, upstream_id, library_id, name, sort_name, added_at, changed_at, seen)
+                     VALUES(?, ?, '90', 'T', 'T', '', '', 0)",
+                    rusqlite::params![connection, n],
+                )?;
+                tx.execute(
+                    "INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, copy_id, book_id, position, title,
+                     sort_title, isbn, added_at, isbn13) VALUES(?, ?, '1', ?, ?, 0, 'T', 'T', ?, '', ?)",
+                    rusqlite::params![connection, n, copy, copy, isbn, isbn13],
+                )?;
+            }
+            Ok::<_, wordperch_store::Error>(())
+        })
+        .unwrap();
+    let filled = store
+        .write(|tx| sync::fill_isbn13(tx, "c1").map_err(wordperch_store::StoreError::from))
+        .unwrap();
+    assert_eq!(filled, 2);
+    let isbn13 = store
+        .read(|db| {
+            Ok::<_, wordperch_store::StoreError>(rows(
+                db,
+                "SELECT upstream_series || '=' || coalesce(isbn13, '-') FROM catalog_book ORDER BY upstream_series",
+            ))
+        })
+        .unwrap();
+    assert_eq!(
+        isbn13,
+        [
+            "1=9780306406157",
+            "2=9780306406157",
+            "3=-",
+            "4=-",
+            "5=9781234567897",
+            "6=-"
+        ]
+    );
+    let again = store
+        .write(|tx| sync::fill_isbn13(tx, "c1").map_err(wordperch_store::StoreError::from))
+        .unwrap();
+    assert_eq!(again, 0);
+}

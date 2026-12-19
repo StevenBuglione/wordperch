@@ -1,0 +1,35 @@
+[package]
+name = "wordperch-content-helper"
+description = "Runs one native book-format job (pdfium, unRAR) outside the server's process, under resource limits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "platform"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "wordperch-content-helper"
+path = "src/main.rs"
+
+[dependencies]
+# Pages are encoded here, next to pdfium, so a drawn page never crosses the pipe as raw pixels.
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
+# Bound at run time to the libpdfium.so the server names (Nix's pdfium 8110; the 7881 API is a subset of it).
+# `thread_safe` is what makes `Pdfium::new` initialise the library; the helper runs one job on one thread anyway.
+pdfium-render = { version = "0.9.7", default-features = false, features = ["pdfium_7881", "thread_safe"] }
+rustix = { version = "1.1.6", default-features = false, features = ["process", "std"] }
+serde_json.workspace = true
+# CBR comics: RARLAB's UnRAR, built from the C++ source unrar_sys bundles (UnRAR licence, see deny.toml).
+unrar = "0.5.8"
+wordperch-content = { path = "../content" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile = "3.27.0"

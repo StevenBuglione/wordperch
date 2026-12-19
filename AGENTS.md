@@ -43,7 +43,7 @@ The server is the Rust workspace in [crates](crates), the `wordperch` binary. Ni
 
 ## WordPerch UI and web ownership
 
-Flutter is the only maintained UI for the browser, Android, TV, iPhone, iPad and the Playground. Work in [apps/flutter](apps/flutter) following the [architecture guide](docs/contributing/flutter-architecture.md). Run `tools/dev/flutter-review check` for Flutter changes and `tools/dev/flutter-review build` for the Playground review. Keep the Playground synthetic. Preserve the database migrations in `crates/wordperch-store/migrations`.
+Flutter is the only maintained UI for the browser, Android, TV, iPhone, iPad and the Playground. Work in [apps/flutter](apps/flutter) following the [architecture guide](docs/contributing/flutter-architecture.md). Run `tools/dev/flutter-review check` for Flutter changes and `tools/dev/flutter-review build` for the Playground review. Keep the Playground synthetic. Preserve the database migrations in `crates/store/migrations`.
 
 The Rust server serves the web reader at `/reader/`. Keep distribution, live provider qualification and device installation separate from feature work.
 

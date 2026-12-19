@@ -23,5 +23,5 @@ serde.workspace = true
 serde_json.workspace = true
 syn = { version = "2.0.119", features = ["full", "visit"] }
 tempfile = "3.27.0"
-wordperch-api = { path = "../crates/wordperch-api" }
-wordperch-store = { path = "../crates/wordperch-store" }
+wordperch-contract = { path = "../crates/contract" }
+wordperch-store = { path = "../crates/store" }

@@ -2,7 +2,7 @@
 
 [Provider contract](library-provider.md) · [Core boundary](core-boundary.md) · [OpenAPI document](../../../contracts/library/v1.openapi.json)
 
-This protocol lets a library server connect to WordPerch with no adapter. It is the HTTP form of the library provider contract, `LibraryProvider` in [`wordperch_library_protocol::provider`](../../../crates/wordperch-library-protocol/src/provider.rs): one operation per method, the same capabilities and the same failure codes. [`contracts/library/v1.openapi.json`](../../../contracts/library/v1.openapi.json) is the normative description. The server has no client for the protocol yet: today it reads Kavita only.
+This protocol lets a library server connect to WordPerch with no adapter. It is the HTTP form of the library provider contract, `LibraryProvider` in [`wordperch_library_provider_api::provider`](../../../crates/library-provider-api/src/provider.rs): one operation per method, the same capabilities and the same failure codes. [`contracts/library/v1.openapi.json`](../../../contracts/library/v1.openapi.json) is the normative description. The server has no client for the protocol yet: today it reads Kavita only.
 
 This page explains the rules the schema cannot express. Where they differ, the OpenAPI document wins for shapes and this page wins for behaviour.
 
@@ -82,11 +82,11 @@ This page explains the rules the schema cannot express. Where they differ, the O
 
 ## Conformance
 
-The library provider contract kit, [`wordperch_testkit::library`](../../../crates/wordperch-testkit/src/library), is the conformance suite. It runs one synthetic library through a provider and checks every rule above that a provider can break. It runs against:
+The library provider contract kit, [`wordperch_testkit::library`](../../../crates/testkit/src/library), is the conformance suite. It runs one synthetic library through a provider and checks every rule above that a provider can break. It runs against:
 
-- the in-memory reference provider (`crates/wordperch-testkit/tests/library_contract.rs`);
-- the Kavita provider, through a stand-in Kavita (`crates/wordperch-kavita/tests/library_contract.rs`);
-- the Hello Library WebAssembly sample (`crates/wordperch-plugins/tests/library_contract.rs`).
+- the in-memory reference provider (`crates/testkit/tests/library_contract.rs`);
+- the Kavita provider, through a stand-in Kavita (`crates/kavita/tests/library_contract.rs`);
+- the Hello Library WebAssembly sample (`crates/plugins/tests/library_contract.rs`).
 
 There is no reference HTTP server or protocol client yet, so the suite can't run against your own server. That comes with the protocol client.
 

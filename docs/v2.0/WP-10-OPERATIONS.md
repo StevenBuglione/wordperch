@@ -100,7 +100,7 @@ With a restored or freshly built local image, `WORDPERCH_TEST_MANAGED_RESTORE=1 
 
 ### What an upgrade keeps
 
-[continuity.rs](../../crates/wordperch-store/tests/continuity.rs) runs with `tools/dev/cargo nextest run -p wordperch-store`. It starts a synthetic two-reader library at schema 1 and applies every migration one at a time, through the newest. Each piece of reader data is written on the first schema that could hold it. Some are changed again after later upgrades. After every step it reads back the readers, books and editions, reading places with their save time and device, confirmed coverage, notes, highlights and note revisions, study notes, book marks, ratings, bookmarks, finished books, offline drafts, study state, flashcard reviews, and vault keys, entries and audit. Each must match what was there before that migration. The server then opens the result without further changes.
+[continuity.rs](../../crates/store/tests/continuity.rs) runs with `tools/dev/cargo nextest run -p wordperch-store`. It starts a synthetic two-reader library at schema 1 and applies every migration one at a time, through the newest. Each piece of reader data is written on the first schema that could hold it. Some are changed again after later upgrades. After every step it reads back the readers, books and editions, reading places with their save time and device, confirmed coverage, notes, highlights and note revisions, study notes, book marks, ratings, bookmarks, finished books, offline drafts, study state, flashcard reviews, and vault keys, entries and audit. Each must match what was there before that migration. The server then opens the result without further changes.
 
 The same library is backed up and restored at the newest schema with `backup create`, `verify` and `restore`. Everything above reads back the same. A restore always drops sign-ins, display pairings and other sessions, as well as flashcard grades still queued. It gives each review row a new ID, so a device cannot replay a grade it made against the old server. Review dates and streaks stay.
 
@@ -114,7 +114,7 @@ The walk also checks the rest of what a household keeps: the installation and it
 
 Before it applies a migration, the server copies its database to `wordperch.before-upgrade.sqlite3` in the state folder. It removes the copy once the upgrade finishes. Readers can write only after the upgrade, so the copy holds every write. If a start finds the copy, the previous upgrade stopped partway: power was lost, the process was killed or the disk filled. The server puts the copy back and runs the upgrade again. Keep free space for one more copy of the database during an upgrade.
 
-[interrupted.rs](../../crates/wordperch-store/tests/interrupted.rs) kills the server at the end of every migration, after the migration's work and before its commit. V8, V33 and V55 commit their own work, so it also kills them after their first statement and just before they commit. A normal start must then finish at the newest schema, with no failed migration, no copy left and the reader's data unchanged. Without the copy, a kill after V33 or V55 had committed, but before the runner recorded it, would leave a database that no start could upgrade.
+[interrupted.rs](../../crates/store/tests/interrupted.rs) kills the server at the end of every migration, after the migration's work and before its commit. V8, V33 and V55 commit their own work, so it also kills them after their first statement and just before they commit. A normal start must then finish at the newest schema, with no failed migration, no copy left and the reader's data unchanged. Without the copy, a kill after V33 or V55 had committed, but before the runner recorded it, would leave a database that no start could upgrade.
 
 If an upgrade fails with an error rather than an interruption, the copy stays and the database keeps its earlier schema. The earlier build can still start on it. The household updater stops before it switches builds if the disk lacks room for three copies of the data: a trial snapshot, its rehearsal copy and the snapshot taken while the service is stopped. A restore checks for room for two copies first. A disk that fills during a copy leaves the live data in place and publishes no snapshot. If the build was already switched, the service restarts on the earlier build.
 
@@ -142,7 +142,7 @@ Prefer a forward fix: build and promote a higher build number. Readers keep ever
 
 `import-writes` needs a build that has the command. Builds made before December 14, 2026 do not. To roll back to one of those, restore with it and run the import with a newer build that knows the restored schema.
 
-[writes_since.rs](../../crates/wordperch-store/tests/writes_since.rs) writes after a snapshot, roll back and edit again on the restored server, then import. The test checks:
+[writes_since.rs](../../crates/store/tests/writes_since.rs) writes after a snapshot, roll back and edit again on the restored server, then import. The test checks:
 
 - newer edits, removals and later places are carried;
 - a note edited again after the rollback keeps that edit;

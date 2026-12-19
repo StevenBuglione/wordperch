@@ -147,7 +147,7 @@ python3 tests/integration/conformance.py   # includes the automations scenarios
 
 The unit tests in `wordperch-notify` cover backoff, target order, address rules, the answers each target maps to and
 what a reader is told of each hook delivery. The conformance suite's automation scenarios
-(`crates/wordperch-conformance/src/suite/automations.rs`) run with synthetic readers, the stand-in receivers of
+(`crates/conformance/src/suite/automations.rs`) run with synthetic readers, the stand-in receivers of
 `tests/integration/receivers.py` and a scratch export folder. They cover:
 - adding, changing, testing and retrying automations;
 - signatures and idempotency keys;

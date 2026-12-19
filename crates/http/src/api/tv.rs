@@ -1,0 +1,295 @@
+use std::sync::Arc;
+
+use axum::extract::Request;
+use axum::http::request::Parts;
+use axum::http::{Method, StatusCode};
+use axum::response::{IntoResponse as _, Response};
+use serde::{Deserialize, Serialize};
+use wordperch_accounts::{reader as accounts, upstream};
+use wordperch_core::utf16;
+use wordperch_crypto::tokens::verifier;
+use wordperch_reading::display::{self, Attachment, Command, Reading, Share};
+use wordperch_reading::remote::{self, Report, is_uuid};
+use wordperch_store::{Error, now};
+
+use super::Api;
+use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, untrusted};
+use super::book::{checked_edition, in_edition, with_book};
+use super::catalog::{Reader, reader};
+use super::reading::private_no_content;
+use super::support::private;
+
+#[derive(Debug, Clone)]
+pub(super) enum Route {
+    Share(String),
+    Move(String),
+    Reading,
+    Report,
+    Request(String),
+}
+
+pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    match (method, local) {
+        (&Method::GET, "display/reading") => return Some(Route::Reading),
+        (&Method::PUT, "display/now") => return Some(Route::Report),
+        _ => {}
+    }
+    if let Some(device) = local.strip_prefix("devices/").and_then(|d| d.strip_suffix("/commands")) {
+        return (method == Method::POST).then(|| super::segment(device).map(Route::Request))?;
+    }
+    let edition = super::segment(local.strip_prefix("editions/")?.strip_suffix("/display")?)?;
+    match *method {
+        Method::POST => Some(Route::Share(edition)),
+        Method::PUT => Some(Route::Move(edition)),
+        _ => None,
+    }
+}
+
+pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+    let (parts, body) = request.into_parts();
+    let mut call = Call { parts, body };
+    let (private, result) = match route {
+        Route::Share(edition) => (Private::After, share(api, &mut call, edition).await),
+        Route::Move(edition) => (Private::After, move_word(api, &mut call, edition).await),
+        Route::Reading => (Private::After, reading(api, &call.parts).await),
+        Route::Report => (Private::Before, report(api, &mut call).await),
+        Route::Request(device) => (Private::After, ask(api, &mut call, device).await),
+    };
+    Ok(finish(private, result))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ShareBody {
+    device_id: String,
+    href: String,
+    offset: i32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct MoveBody {
+    device_id: String,
+    epoch: String,
+    revision: i32,
+    operation_id: String,
+    href: String,
+    offset: i32,
+}
+
+pub(super) fn href_fits(href: &str) -> bool {
+    (1..=1024).contains(&utf16::utf16_len(href))
+}
+
+fn invalid() -> Stop {
+    Stop::Fail(Error::Failure("invalid_display_request"))
+}
+
+async fn share(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
+    if !trusted(api, &call.parts) {
+        return Err(untrusted());
+    }
+    let token = token(api, &call.parts, false).await?;
+    let body: ShareBody = call.json(2048, "invalid_display_request").await?;
+    if !is_uuid(&body.device_id) || !href_fits(&body.href) {
+        return Err(invalid());
+    }
+    let reader = reader(api, token, false).await?;
+    let opened = checked_edition(api, &reader, &edition, false).await?;
+    let (grant, epoch) = (reader.grant.clone(), wordperch_store::uuid()?);
+    let revision = in_edition(api, &reader, move |db, user, now| {
+        let session = grant.session()?;
+        let place = Share {
+            device: &body.device_id,
+            href: &body.href,
+            offset: body.offset,
+        };
+        display::share(db, user, &edition, &opened.title, &session, &place, &epoch, now)
+    })
+    .await?;
+    Ok(ok(&revision))
+}
+
+async fn move_word(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
+    if !trusted(api, &call.parts) {
+        return Err(untrusted());
+    }
+    let token = token(api, &call.parts, false).await?;
+    let body: MoveBody = call.json(2048, "invalid_display_request").await?;
+    let ids = [&body.device_id, &body.epoch, &body.operation_id];
+    if !ids.iter().all(|id| is_uuid(id)) || !href_fits(&body.href) || body.revision < 1 {
+        return Err(invalid());
+    }
+    let reader = reader(api, token, false).await?;
+    checked_edition(api, &reader, &edition, false).await?;
+    let grant = reader.grant.clone();
+    let revision = in_edition(api, &reader, move |db, user, now| {
+        let session = grant.session()?;
+        let command = Command {
+            device: &body.device_id,
+            epoch: &body.epoch,
+            revision: body.revision,
+            operation: &body.operation_id,
+            href: &body.href,
+            offset: body.offset,
+        };
+        display::command(db, user, &edition, &session, &command, now)
+    })
+    .await?;
+    Ok(ok(&revision))
+}
+
+async fn reading(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+    let token = token(api, parts, true)
+        .await?
+        .ok_or(Stop::Fail(Error::Failure("sign_in_required")))?;
+    let tv = verifier(&token);
+    let attached = api
+        .db(move |store| {
+            store.read(|db| {
+                let now = now();
+                let device = display::display_self(db, &tv, now)?;
+                display::attachment(db, &device, now)
+            })
+        })
+        .await?;
+    let Some(attached) = attached else {
+        return Ok(private_no_content());
+    };
+    let phone = phone(api, attached.reader_session.clone()).await?;
+    checked_edition(api, &phone, &attached.edition, false).await?;
+    let shown = in_edition(api, &phone, move |db, _, now| {
+        let device = display::display_self(db, &tv, now)?;
+        let Some(current) = display::attachment(db, &device, now)? else {
+            return Ok(None);
+        };
+        if current.edition != attached.edition || current.reader_session != attached.reader_session {
+            return Ok(None);
+        }
+        let Attachment {
+            edition,
+            href,
+            offset,
+            title,
+            revision,
+            ..
+        } = current;
+        let word = display::word(db, &edition, &href, offset)?;
+        Ok(Some(Reading { title, word, revision }))
+    })
+    .await?;
+    Ok(shown.map_or_else(private_no_content, |shown| ok(&shown)))
+}
+
+pub(super) async fn phone(api: &Arc<Api>, session: Vec<u8>) -> Result<Reader, Stop> {
+    Ok(api
+        .db(move |store| {
+            let now = now();
+            let (grant, connection) = store.read(|db| {
+                let connection = accounts::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+                Ok::<_, Error>((accounts::for_digest(db, &session, &connection, now)?, connection))
+            })?;
+            if grant.renew {
+                store.write(|tx| accounts::renew(tx, &grant.digest, now))?;
+            }
+            let linked = store.read(|db| upstream::of_grant(db, &grant))?;
+            Ok(Reader {
+                grant,
+                linked,
+                connection,
+                device: None,
+                scheduled: false,
+                key_libraries: None,
+            })
+        })
+        .await?)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ReportBody {
+    mode: String,
+    #[serde(default)]
+    book_id: Option<String>,
+    #[serde(default)]
+    edition_id: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    chapter: Option<String>,
+    #[serde(default)]
+    href: Option<String>,
+    #[serde(default)]
+    offset: Option<i32>,
+    #[serde(default)]
+    playing: Option<bool>,
+}
+
+#[derive(Serialize)]
+struct Requests {
+    commands: Vec<remote::Request>,
+}
+
+async fn report(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+    if !trusted(api, &call.parts) {
+        return Err(untrusted());
+    }
+    let token = early(token(api, &call.parts, true).await)?;
+    let body: ReportBody = call.json(2048, "invalid_display_request").await?;
+    let reader = reader(api, token, true).await?;
+    let device = reader
+        .device
+        .clone()
+        .ok_or(Stop::Fail(Error::Failure("sign_in_required")))?;
+    if let Some(book) = &body.book_id {
+        let d = device.clone();
+        let known = api.db(move |store| store.read(|db| remote::book_of(db, &d))).await?;
+        if known.as_ref() != Some(book) {
+            with_book(api, &reader, book).await?;
+        }
+    }
+    let report = Report {
+        mode: body.mode,
+        book_id: body.book_id,
+        edition_id: body.edition_id,
+        title: body.title,
+        chapter: body.chapter,
+        href: body.href,
+        offset: body.offset,
+        playing: body.playing,
+    };
+    let principal = reader.grant.id.clone();
+    let commands = api
+        .db(move |store| store.write(|tx| remote::report(tx, &device, &principal, &report, now())))
+        .await?;
+    Ok(ok(&Requests { commands }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RequestBody {
+    action: String,
+}
+
+async fn ask(api: &Arc<Api>, call: &mut Call, device: String) -> Result<Response, Stop> {
+    if !trusted(api, &call.parts) {
+        return Err(untrusted());
+    }
+    let token = token(api, &call.parts, false).await?;
+    let body: RequestBody = call.json(2048, "invalid_display_request").await?;
+    if !is_uuid(&device) {
+        return Err(invalid());
+    }
+    let reader = reader(api, token, false).await?;
+    if let Some(book) = remote::opens(&body.action) {
+        with_book(api, &reader, book).await?;
+    }
+    let id = wordperch_store::uuid()?;
+    in_edition(api, &reader, move |db, user, now| {
+        remote::command(db, user, &device, &body.action, &id, now)
+    })
+    .await?;
+    let mut reply = StatusCode::ACCEPTED.into_response();
+    private(reply.headers_mut());
+    Ok(reply)
+}

@@ -1,0 +1,49 @@
+[package]
+name = "wordperch-plugins"
+description = "The WebAssembly plugin host: wasmtime components, WIT contracts, registries, signatures, views and hooks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+# The component host (#269). Upgrade only together with wit-bindgen in plugins/Cargo.toml (R4). No `cache` (a
+# precompiled cache needs the unsafe Component::deserialize), `wat`, `pooling-allocator` or WASI: plugins import only
+# wordperch:plugin/* and are compiled when installed and at start.
+wasmtime = { version = "=51.0.2", default-features = false, features = ["async", "component-model", "cranelift", "runtime", "std"] }
+# Registries and package signatures (slice 3): ed25519 from ring, which rustls already brings (no OpenSSL or aws-lc).
+base64 = "0.23"
+regex = "1"
+# Registries' fetches and plugins' outbound HTTPS (the `http` import), with rustls and ring.
+reqwest.workspace = true
+ring = "0.17"
+rusqlite.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+sha2 = "0.11"
+thiserror.workspace = true
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+tracing = "0.1"
+webpki-roots.workspace = true
+wordperch-contract = { path = "../contract" }
+wordperch-crypto = { path = "../crypto" }
+wordperch-core = { path = "../core" }
+# The test-only library-plugin world behind the library contract (#269; nothing serves it until #209).
+wordperch-library-provider-api = { path = "../library-provider-api" }
+# Readers' automations reach plugin hooks through its `Hooks` seam (slice 7c).
+wordperch-notify = { path = "../notify" }
+wordperch-store = { path = "../store" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
+wordperch-testkit = { path = "../testkit", features = ["provider-contract"] }

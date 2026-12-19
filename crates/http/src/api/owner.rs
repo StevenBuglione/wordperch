@@ -1,0 +1,231 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use axum::extract::Request;
+use axum::http::request::Parts;
+use axum::http::{Method, StatusCode};
+use axum::response::{IntoResponse as _, Response};
+use serde::{Deserialize, Serialize};
+use wordperch_core::utf16;
+use wordperch_library::{members, source, works};
+use wordperch_store::Error;
+
+use super::Api;
+use super::account::{Call, Private, Stop, finish, ok, owner, trusted, untrusted};
+use super::support::failure;
+
+#[derive(Debug, Clone)]
+pub(super) enum Route {
+    Matches,
+    Split { work: String, copy: String },
+    Decide,
+    Reverse { a: String, b: String },
+    Libraries,
+    AddLibrary,
+    OrderLibraries,
+    ChangeLibrary(String),
+    RemoveLibrary(String),
+}
+
+pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    match (method, local) {
+        (&Method::GET, "admin/works/matches") => return Some(Route::Matches),
+        (&Method::POST, "admin/works/decisions") => return Some(Route::Decide),
+        (&Method::GET, "admin/libraries") => return Some(Route::Libraries),
+        (&Method::POST, "admin/libraries") => return Some(Route::AddLibrary),
+        (&Method::PUT, "admin/libraries/order") => return Some(Route::OrderLibraries),
+        _ => {}
+    }
+    if let Some(id) = local.strip_prefix("admin/libraries/") {
+        let id = super::segment(id)?;
+        return match *method {
+            Method::PUT => Some(Route::ChangeLibrary(id)),
+            Method::DELETE => Some(Route::RemoveLibrary(id)),
+            _ => None,
+        };
+    }
+    let parts: Vec<&str> = local.strip_prefix("admin/works/")?.split('/').collect();
+    match (method, parts.as_slice()) {
+        (&Method::POST, [work, "copies", copy, "split"]) => Some(Route::Split {
+            work: super::segment(work)?,
+            copy: super::segment(copy)?,
+        }),
+        (&Method::DELETE, ["decisions", a, b]) => Some(Route::Reverse {
+            a: super::segment(a)?,
+            b: super::segment(b)?,
+        }),
+        _ => None,
+    }
+}
+
+pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+    let (parts, body) = request.into_parts();
+    let mut call = Call { parts, body };
+    let (private, result) = match route {
+        Route::Matches => (Private::Before, matches(api, &call.parts).await),
+        Route::Split { work, copy } => (Private::After, split(api, &call.parts, work, copy).await),
+        Route::Decide => (Private::After, decide(api, &mut call).await),
+        Route::Reverse { a, b } => (Private::After, reverse(api, &call.parts, a, b).await),
+        Route::Libraries => (Private::Before, libraries(api, &call.parts).await),
+        Route::AddLibrary => (Private::Before, add_library(api, &mut call).await),
+        Route::OrderLibraries => (Private::Before, order_libraries(api, &mut call).await),
+        Route::ChangeLibrary(id) => (Private::Before, change_library(api, &mut call, id).await),
+        Route::RemoveLibrary(id) => (Private::Before, remove_library(api, &call.parts, id).await),
+    };
+    Ok(finish(private, result))
+}
+
+async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
+    if !trusted(api, parts) {
+        return Err(untrusted());
+    }
+    owner(api, parts).await
+}
+
+async fn matches(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+    owner(api, parts).await?;
+    let names = api
+        .db(|store| store.read(|db| Ok(members::names(db)?)))
+        .await
+        .map_err(|e| Stop::Reply(failure(&e)))?;
+    let found = api
+        .db(move |store| store.read(|db| Ok(works::matches(db, &names)?)))
+        .await?;
+    Ok(ok(&found))
+}
+
+#[derive(Serialize)]
+struct WorkSplit {
+    work: String,
+}
+
+async fn split(api: &Arc<Api>, parts: &Parts, work: String, copy: String) -> Result<Response, Stop> {
+    source_owner(api, parts).await?;
+    let now = wordperch_store::now();
+    let split = api
+        .db(move |store| store.write(|tx| works::split(tx, &work, &copy, now)))
+        .await?;
+    api.home.catalog_changed();
+    Ok(ok(&WorkSplit { work: split }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkPair {
+    a: String,
+    b: String,
+}
+
+async fn decide(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+    source_owner(api, &call.parts).await?;
+    let pair: WorkPair = call.json(2_048, "invalid_decision").await?;
+    let fits = |id: &str| (1..=128).contains(&utf16::utf16_len(id));
+    if pair.a == pair.b || !fits(&pair.a) || !fits(&pair.b) {
+        return Err(Stop::Fail(Error::Failure("invalid_decision")));
+    }
+    let now = wordperch_store::now();
+    api.db(move |store| store.write(|tx| works::decide_different(tx, &pair.a, &pair.b, now)))
+        .await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+async fn reverse(api: &Arc<Api>, parts: &Parts, a: String, b: String) -> Result<Response, Stop> {
+    source_owner(api, parts).await?;
+    api.db(move |store| store.write(|tx| works::reverse(tx, &a, &b)))
+        .await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+async fn libraries(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+    owner(api, parts).await?;
+    let served = api.serves_library().await;
+    let list = api
+        .db(move |store| store.read(|db| Ok(members::libraries(db, served)?)))
+        .await?;
+    Ok(ok(&list))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[expect(dead_code, reason = "parsed for its refusals; no kind can be added in production")]
+struct NewLibrary {
+    provider: String,
+    name: String,
+    location: String,
+    #[serde(default)]
+    credential: Option<String>,
+    #[serde(default, rename = "readerAccounts")]
+    reader_accounts: bool,
+}
+
+async fn add_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+    source_owner(api, &call.parts).await?;
+    let _: NewLibrary = call.json(8_192, "invalid_library").await?;
+    Err(Stop::Fail(Error::Failure("invalid_library")))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LibraryOrder {
+    ids: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LibraryChange {
+    #[serde(default)]
+    enabled: Option<bool>,
+    #[serde(default, rename = "readerAccounts")]
+    reader_accounts: Option<bool>,
+}
+
+async fn order_libraries(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+    source_owner(api, &call.parts).await?;
+    let order: LibraryOrder = call.json(65_536, "invalid_library").await?;
+    change_members(api, move |tx, now| members::order(tx, &order.ids, now)).await
+}
+
+async fn change_library(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
+    source_owner(api, &call.parts).await?;
+    let change: LibraryChange = call.json(2_048, "invalid_library").await?;
+    change_members(api, move |tx, now| {
+        members::change(tx, &id, change.enabled, change.reader_accounts, now)
+    })
+    .await
+}
+
+async fn remove_library(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+    source_owner(api, parts).await?;
+    change_members(api, move |tx, now| members::remove(tx, &id, now)).await
+}
+
+async fn change_members(
+    api: &Arc<Api>,
+    change: impl FnOnce(&rusqlite::Transaction<'_>, i64) -> wordperch_store::Result<()> + Send + 'static,
+) -> Result<Response, Stop> {
+    let _setup = api.library_setup.lock().await;
+    let served = api.serves_library().await;
+    let key: Option<PathBuf> = api.config.key_file.clone();
+    api.db(move |store| {
+        store.write(|tx| change(tx, wordperch_store::now()))?;
+        let readable = key.is_some_and(|path| wordperch_crypto::tink::read_key(&path).is_ok());
+        if readable {
+            Ok(())
+        } else {
+            Err(Error::Failure("installation_key_required"))
+        }
+    })
+    .await?;
+    api.home.libraries_changed();
+    if !served && let Some(first) = api.db(|store| store.read(|db| Ok(source::active(db)?))).await? {
+        let refused = |code| Stop::Fail(Error::Failure(code));
+        let base = source::origin(&first.origin, api.config.identity.allow_http)
+            .ok_or_else(|| refused("invalid_kavita_origin"))?;
+        api.kavita(&base).ok_or_else(|| refused("invalid_kavita_ca"))?;
+    }
+    let served = api.serves_library().await;
+    let list = api
+        .db(move |store| store.read(|db| Ok(members::libraries(db, served)?)))
+        .await?;
+    Ok(ok(&list))
+}

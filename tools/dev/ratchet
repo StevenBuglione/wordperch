@@ -2,13 +2,14 @@
 import json
 import subprocess
 import sys
+from collections import defaultdict
 
-FILES = [
-    "tools/dev/lints-baseline.json",
-    "tools/dev/dart-lints-baseline.json",
-    "crates/architecture/allowlist.json",
-    "apps/flutter/tool/layers.allow.json",
-]
+FILES = {
+    "tools/dev/lints-baseline.json": lambda key: key.rsplit("/", 1)[-1],
+    "tools/dev/dart-lints-baseline.json": lambda key: key.rsplit("/", 1)[-1],
+    "crates/architecture/allowlist.json": lambda key: key.split("/", 1)[0],
+    "apps/flutter/tool/layers.allow.json": lambda key: "crossings",
+}
 
 
 def flatten(value, prefix=""):
@@ -24,23 +25,37 @@ def flatten(value, prefix=""):
 
 def load(revision, path):
     if revision is None:
-        with open(path, encoding="utf-8") as handle:
-            return json.load(handle)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                return json.load(handle)
+        except FileNotFoundError:
+            return None
     shown = subprocess.run(["git", "show", f"{revision}:{path}"], capture_output=True, text=True)
     return json.loads(shown.stdout) if shown.returncode == 0 else None
+
+
+def totals(entries, category):
+    summed = defaultdict(int)
+    for key, count in entries.items():
+        summed[category(key)] += count
+    return summed
 
 
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else "HEAD^"
     grown = []
-    for path in FILES:
-        before = load(base, path)
-        if before is None:
+    for path, category in FILES.items():
+        before, after = load(base, path), load(None, path)
+        if before is None or after is None:
             continue
-        old = dict(flatten(before))
-        for key, count in flatten(load(None, path)):
-            if count > old.get(key, 0):
-                grown.append(f"{path}: {key}: {old.get(key, 0)} -> {count}")
+        old, new = dict(flatten(before)), dict(flatten(after))
+        for key, count in new.items():
+            if key in old and count > old[key]:
+                grown.append(f"{path}: {key}: {old[key]} -> {count}")
+        old_totals = totals(old, category)
+        for name, count in totals(new, category).items():
+            if count > old_totals.get(name, 0):
+                grown.append(f"{path}: {name}: {old_totals.get(name, 0)} -> {count} in all")
     if grown:
         print("ratchet: these baselines may only shrink. Fix the new findings instead:", file=sys.stderr)
         print("\n".join(grown), file=sys.stderr)

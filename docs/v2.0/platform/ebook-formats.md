@@ -1,6 +1,6 @@
 # Reading KEPUB and FB2, and Kindle books
 
-**Implementation record · December 14, 2026 · [#126](https://github.com/StevenBuglione/wordperch/issues/126).** WordPerch reads KEPUB and FictionBook 2 (FB2) books by converting each, once, on the server, to the EPUB the reader already uses. The original is kept as it came for **Download original**. Kindle books (MOBI, AZW3) are refused with a clear message for now; [the findings below](#mobi-and-azw3) explain why. The code is `crates/wordperch-content/src/ebooks`.
+**Implementation record · December 14, 2026 · [#126](https://github.com/StevenBuglione/wordperch/issues/126).** WordPerch reads KEPUB and FictionBook 2 (FB2) books by converting each, once, on the server, to the EPUB the reader already uses. The original is kept as it came for **Download original**. Kindle books (MOBI, AZW3) are refused with a clear message for now; [the findings below](#mobi-and-azw3) explain why. The code is `crates/content/src/ebooks`.
 
 ## Server ingestion
 
@@ -42,7 +42,7 @@ MOBI and AZW3 are therefore tracked in [#210](https://github.com/StevenBuglione/
 - `lighthouse.fb2`, in windows-1251, with a nested section, epigraph, poem, table, emphasis, a note, a cover and an inline picture; and `lighthouse.fb2.zip`.
 - `plain.azw3` and `locked.azw3`: Kindle headers without and with encryption; `broken.fb2`: malformed XML.
 
-`crates/wordperch-content/tests/vectors/ebooks.rs` and the conformance suite's prepare scenarios (`crates/wordperch-conformance/src/suite/prepare.rs`) check:
+`crates/content/tests/vectors/ebooks.rs` and the conformance suite's prepare scenarios (`crates/conformance/src/suite/prepare.rs`) check:
 
 - detection;
 - that a KEPUB's chapters, text, markup and pictures equal the plain EPUB's, and that unwrapping takes only Kobo's markup;

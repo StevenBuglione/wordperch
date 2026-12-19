@@ -63,7 +63,7 @@ class GitHookTests(unittest.TestCase):
 
     def test_a_migration_numbered_below_main_is_refused(self):
         self.run_cmd("tools/dev/setup-hooks")
-        folder = self.root / "crates/wordperch-store/migrations"
+        folder = self.root / "crates/store/migrations"
         folder.mkdir(parents=True)
 
         def migration(name):

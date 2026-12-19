@@ -1,0 +1,37 @@
+[package]
+name = "wordperch-library"
+description = "The library: catalog sync, library providers, editions, ingest, search, shelves, loans, offline copies, fonts and home."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+wordperch-store = { path = "../store" }
+base64 = "0.23"
+getrandom = "0.4"
+regex = "1"
+rusqlite.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+sha2 = "0.11"
+unicode-general-category = "1.1"
+unicode-normalization = "0.1.25"
+wordperch-accounts = { path = "../accounts" }
+wordperch-content = { path = "../content" }
+wordperch-crypto = { path = "../crypto" }
+wordperch-core = { path = "../core" }
+wordperch-library-provider-api = { path = "../library-provider-api" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = "3"
+wordperch-accounts = { path = "../accounts" }
+wordperch-store = { path = "../store" }

@@ -16,7 +16,7 @@ This page describes how the server behaves and why. For how to build and check i
 
 ### Commands
 
-`wordperch` without a command serves. Command lines are matched exactly, words and number of arguments (`crates/wordperch-server/src/commands.rs`). Anything else gets the usage on standard error and exit status 1, and creates nothing.
+`wordperch` without a command serves. Command lines are matched exactly, words and number of arguments (`crates/server/src/commands.rs`). Anything else gets the usage on standard error and exit status 1, and creates nothing.
 
 | Command | What it does |
 | --- | --- |
@@ -47,15 +47,15 @@ On `SIGTERM` the server stops accepting connections, drains them for up to ten s
 
 ### Requests
 
-Every request goes through the same steps before its route (`crates/wordperch-http/src/api`):
+Every request goes through the same steps before its route (`crates/http/src/api`):
 
 - **Script keys** (`script_keys.rs`). A first `Authorization` that is an API key (`Bearer wpk_…`) is authenticated in one write transaction. A key that isn't live gets 401 `api_key_invalid`; one without the route's scope gets 403 `api_key_scope`. Every request a live key makes is logged to `api_key_use` with its path and status. Any other `Authorization` is left to the route. A reader's key in the reader cookie acts as that reader, limited to the key's libraries, and is never logged.
 - **Reader permissions** (`fallback/permission.rs`): 403 `permission_denied` before routing.
 - **Routing** (`fallback/`). The route tree is `api/fallback/routes.txt`. Empty segments are dropped and each segment is decoded on its own, so `/api/v2//me` and `/api/v2/m%65` reach `GET /me`. A path with a malformed escape is a plain-text 400 `Url decode failed for …`. A miss is an empty 404, a known path with another method an empty 405 with no `Allow`, and the voice socket without its upgrade headers an empty 400. `{base}` and `{base}/reader` redirect with an empty 302 to `{base}/reader/`.
 - **Queries** (`crate::query`). A name without `=` has an empty value, `+` is a space, and bytes that aren't UTF-8 decode leniently. An escape that can't be decoded is a plain-text 400 `Unable to decode query parameters`. Numbers accept digits of any script.
-- **Bodies** (`wordperch_domain::json`). JSON bodies are read strictly: whole numbers may be quoted or use exponents, a repeated key keeps its last value, and `null` is allowed only where a value may be missing. A body the reader refuses gets the route's 400 code. `ignoreUnknownKeys` mode is used only for imports.
+- **Bodies** (`wordperch_core::json`). JSON bodies are read strictly: whole numbers may be quoted or use exponents, a repeated key keeps its last value, and `null` is allowed only where a value may be missing. A body the reader refuses gets the route's 400 code. `ignoreUnknownKeys` mode is used only for imports.
 - **Headers** are read as their first value, in ISO-8859-1.
-- **Stored state that doesn't read** (`wordperch_domain::thrown`): a plain-text 500 with a precise message. This shouldn't happen; none is declared in the contract.
+- **Stored state that doesn't read** (`wordperch_core::thrown`): a plain-text 500 with a precise message. This shouldn't happen; none is declared in the contract.
 - **Private replies.** A reply that depends on who asks carries the private cache headers. Where a refusal comes after the reply was made private, they are sent twice; clients and the conformance suite expect this.
 - **Health.** `/health/live` answers once the process runs. `/health/ready` answers 200 `{"status":"ok"}` once the installation's row reads, else 503 `storage_unavailable`.
 - **The web reader's files** (`reader.rs`, `mimes.rs`): segments decoded, `.` and `..` resolved without leaving the folder, a folder serves its `index.html` or nothing, a `.gz` beside a file for a client that takes gzip, SHA-256 ETags and 304s.
@@ -79,7 +79,7 @@ The boot ID, made at each start, marks which reading leases are live: a lease fr
 
 ## Accounts and sign-in
 
-The storage is `crates/wordperch-accounts`; the routes are in `crates/wordperch-http/src/api` (`setup.rs`, `sessions.rs`, `sign_in.rs`, `oidc.rs`, `display.rs`, `keys.rs`, `readers.rs`).
+The storage is `crates/accounts`; the routes are in `crates/http/src/api` (`setup.rs`, `sessions.rs`, `sign_in.rs`, `oidc.rs`, `display.rs`, `keys.rs`, `readers.rs`).
 
 - **Setup and the owner.** `GET /setup`, `POST /setup/claim`, the setup checklist, recovery, and the owner's readers and their permissions. A reader's permissions are the owner's choice or follow the provider's groups.
 - **Kavita sign-in** (`wordperch-kavita`): `GET /api/Account` and `POST /api/Account/login`, 3 seconds to connect and 8 in all, no redirects and no proxy. HTTPS uses rustls with *ring*. A `WORDPERCH_KAVITA_CA_FILE` bundle is the only trust for an `https` Kavita; without one, Mozilla's roots are used. A reader's Kavita key is kept in their vault (`reader_credential`, sealed with their data key, which the installation key wraps), with an audit row for each change.
@@ -89,11 +89,11 @@ The storage is `crates/wordperch-accounts`; the routes are in `crates/wordperch-
 
 ## Library and reading
 
-The storage is in `crates/wordperch-library` (catalogue, shelves, fonts, loans, the Inbox, notes, highlights, bookmarks, Home) and `crates/wordperch-reading` (settings, places, reading evidence, statistics and goals, marks, feedback, export and import). Pure rules are in `crates/wordperch-domain`.
+The storage is in `crates/library` (catalogue, shelves, fonts, loans, the Inbox, notes, highlights, bookmarks, Home) and `crates/reading` (settings, places, reading evidence, statistics and goals, marks, feedback, export and import). Pure rules are in `crates/core`.
 
 ### Text rules
 
-Stored text and offsets count UTF-16 code units (`wordperch_domain::utf16`). A cut never leaves half a surrogate pair; a lone one is written as `?`. Words split at ASCII whitespace. Case folding in patterns is ASCII-only unless a rule says otherwise. These rules match how existing positions, anchors and stored text were written, so they never move.
+Stored text and offsets count UTF-16 code units (`wordperch_core::utf16`). A cut never leaves half a surrogate pair; a lone one is written as `?`. Words split at ASCII whitespace. Case folding in patterns is ASCII-only unless a rule says otherwise. These rules match how existing positions, anchors and stored text were written, so they never move.
 
 ### The library and its catalogue
 
@@ -122,7 +122,7 @@ A refusal that means the reader can no longer read the book deletes their offlin
 
 ### Places, evidence and shared reading
 
-The rules are pure functions in `wordperch_domain::reading`, pinned by vectors in `tests/fixtures/reading.json` and `tests/fixtures/reading-rules/` (`crates/wordperch-domain/tests/reading_rules.rs`). `./tools/verify fixture-parity` runs them with the Dart client's.
+The rules are pure functions in `wordperch_core::reading`, pinned by vectors in `tests/fixtures/reading.json` and `tests/fixtures/reading-rules/` (`crates/core/tests/reading_rules.rs`). `./tools/verify fixture-parity` runs them with the Dart client's.
 
 | Module | What it decides |
 | --- | --- |
@@ -147,11 +147,11 @@ The rules are pure functions in `wordperch_domain::reading`, pinned by vectors i
 - **Home** (`wordperch_library::home`, [#99](https://github.com/StevenBuglione/wordperch/issues/99)): the reader's rows, the owner's controls and dates, and the household edition, built 30 seconds after start and every hour, with no model. A reader's day uses their clock's offset when it is a real one, else the server's zone.
 - **Covers and the sign-in wall.** A cover is Kavita's bytes and type, unchanged and not cached. 401 signs the reader out; 403, 404, a type other than JPEG, PNG, WebP or GIF, or an empty or oversized image (over 2 MiB) hide the book. Covers served are kept on the sign-in wall (24 slots) under `WORDPERCH_ASSETS_DIR/showcase/<connection>`, each written through an owner-only temporary file.
 - **A reader's data** (`api/reader_data.rs`): forgetting a book, deleting a profile (71 personal tables; the Kavita account stays), and importing an export's ZIP or JSON (at most 32 MiB and 500 books), with notes placed by their words.
-- **Time zones** (`wordperch_domain::java::zone`). Statistics and metadata schedules read region zones from the system's time-zone database through `jiff`. The server package sets `TZDIR` to Nix's `tzdata`, so a release never reads the host's copy. Loan due dates, Home's day and the hourly edition use the server's own zone (`system_offset`).
+- **Time zones** (`wordperch_core::java::zone`). Statistics and metadata schedules read region zones from the system's time-zone database through `jiff`. The server package sets `TZDIR` to Nix's `tzdata`, so a release never reads the host's copy. Loan due dates, Home's day and the hourly edition use the server's own zone (`system_offset`).
 
 ## Book formats
 
-Preparing a book, and every route that reads a book's file, are in `crates/wordperch-content` (synchronous, no database), the helper program `crates/wordperch-content-helper`, and `crates/wordperch-http/src/api/prepare/`.
+Preparing a book, and every route that reads a book's file, are in `crates/content` (synchronous, no database), the helper program `crates/content-helper`, and `crates/http/src/api/prepare/`.
 
 | Format | Text version | Read by |
 | --- | --- | --- |
@@ -248,7 +248,7 @@ Prefetching the next book and evicting originals within the owner's cap run afte
 
 ### The job queue
 
-`crates/wordperch-jobs` holds the queue's statements (`claim`, `report`, `finish`, `release`, `recover`, `submit`, `submit_unless_finished`), the owner's and readers' views (`GET /admin/jobs`, `GET /jobs`, a TV's `GET /display/jobs`) and the controls (`pause`, `resume`, `cancel`, `up`, `down`).
+`crates/jobs` holds the queue's statements (`claim`, `report`, `finish`, `release`, `recover`, `submit`, `submit_unless_finished`), the owner's and readers' views (`GET /admin/jobs`, `GET /jobs`, a TV's `GET /display/jobs`) and the controls (`pause`, `resume`, `cancel`, `up`, `down`).
 
 - **Kinds** (`kinds::Registered`): `backup` (one lane), `pdf_pages` (one lane) and `catalog_sync` (eight lanes) while a library is served. A new kind goes in that table with its lanes, whether it pauses, and its advice.
 - **A control changes only the row.** Pausing or cancelling a running job clears its run token; the run sees that at its next report and stops.
@@ -268,7 +268,7 @@ Failures are `backup_write_failed`, `backup_check_failed` and `unexpected_error`
 
 ### OPDS
 
-Every route under `{base}/opds` (`crates/wordperch-opds`, `api/opds.rs`): the root feed, `reading`, `recent`, `series`, `authors`, search with its OpenSearch document, covers and downloads. `tests/fixtures/opds/vectors.json` fixes the feeds' bytes.
+Every route under `{base}/opds` (`crates/opds`, `api/opds.rs`): the root feed, `reading`, `recent`, `series`, `authors`, search with its OpenSearch document, covers and downloads. `tests/fixtures/opds/vectors.json` fixes the feeds' bytes.
 
 - **Sign-in.** No `Authorization`, or exactly one `Basic` header with a reading-app password: at most 300 characters, login and password trimmed and lower-cased, the password's SHA-256 compared in constant time, `last_used_at` written at most once a minute. Any other `Authorization` is refused.
 - **Cursors** are sealed with an `app` marker, so an app's cursor never opens a reader's screen. A cursor longer than 200 characters starts the shelf again.
@@ -280,7 +280,7 @@ Every route under `{base}/opds` (`crates/wordperch-opds`, `api/opds.rs`): the ro
 - **The round** runs at start and every minute (`WORDPERCH_PUSH_ROUND_SECONDS`, 1 to 60, for tests) while a library is served. Each device is told what is new in the reader's Inbox, within quiet hours and the reader's choices. 404 or 410 ends a subscription; 20 failures in a row, 60 days unused or the end of its sign-in removes the device.
 - **Web Push** (`wordperch-crypto::webpush`): RFC 8291 `aes128gcm` and RFC 8292 VAPID on *ring*. `tests/fixtures/crypto/webpush.json` holds messages encrypted with fixed keys. The VAPID pair is made once, in one transaction.
 - **The address guard** (`wordperch-notify::guard`), shared with webhooks: the name is resolved once, every address is checked (never this machine, link-local or multicast; the home network only with `WORDPERCH_PUSH_ALLOW_PRIVATE` or `WORDPERCH_AUTOMATION_ALLOW_PRIVATE`), and the connection goes to exactly those addresses. Redirects are never followed.
-- **The relay** (`wordperch relay`, `crates/wordperch-server/src/relay.rs`, `wordperch_notify::apns`) wakes Apple devices. It reads only the `WORDPERCH_RELAY_*` settings and opens no database. `POST /v1/wake` takes `{"token","collapse"}` with the shared secret (at least 32 UTF-16 units) as a bearer token, and answers 202, 400, 410 or 502. APNs is reached over HTTP/2 with an ES256 provider token made again after 40 minutes. `WORDPERCH_RELAY_APNS_BASE` exists for tests and accepts only a loopback address.
+- **The relay** (`wordperch relay`, `crates/server/src/relay.rs`, `wordperch_notify::apns`) wakes Apple devices. It reads only the `WORDPERCH_RELAY_*` settings and opens no database. `POST /v1/wake` takes `{"token","collapse"}` with the shared secret (at least 32 UTF-16 units) as a bearer token, and answers 202, 400, 410 or 502. APNs is reached over HTTP/2 with an ES256 provider token made again after 40 minutes. `WORDPERCH_RELAY_APNS_BASE` exists for tests and accepts only a loopback address.
 
 ### Automations
 
@@ -290,7 +290,7 @@ Every route under `{base}/opds` (`crates/wordperch-opds`, `api/opds.rs`): the ro
 
 ## Intelligence
 
-The storage and logic are in `crates/wordperch-intelligence`, the pure rules in `wordperch_domain::intelligence`, the routes in `crates/wordperch-http/src/api` (`ai.rs`, `ai_accounts.rs`, `ai_settings/`, `ask.rs`, `assistant.rs`, `study_ops/`, `voice/`, `mcp.rs`, `agents.rs`). The design is in [the Intelligence plan](../11-intelligence.md) and [its implementation record](../intelligence/implementation.md).
+The storage and logic are in `crates/intelligence`, the pure rules in `wordperch_intelligence::rules`, the routes in `crates/http/src/api` (`ai.rs`, `ai_accounts.rs`, `ai_settings/`, `ask.rs`, `assistant.rs`, `study_ops/`, `voice/`, `mcp.rs`, `agents.rs`). The design is in [the Intelligence plan](../11-intelligence.md) and [its implementation record](../intelligence/implementation.md).
 
 - **Without a model.** X-Ray, debriefs, recap scopes, notes search, the assistant's turns (edition choices, reading pace, lookups), Ask's built views (table, glossary, chart, notes, quiz) and the word lookup all answer from the book, within what the reader has read.
 - **Tasks and conversations** (`tasks`, `threads`). Every model call is one AI task, or a step of the caller's. `GET /me/ai/tasks/events` is an NDJSON stream: the snapshot, then each change, with `{"type":"ping"}` after 25 quiet seconds; a reader who falls 256 lines behind loses the oldest. Stop cancels a task.
@@ -298,9 +298,9 @@ The storage and logic are in `crates/wordperch-intelligence`, the pure rules in 
 - **Readers' accounts** (`providers`): Claude (the reader's plan), Codex (the operator's ChatGPT plan) and OpenRouter through OpenCode. Every program runs in a container through the agent runtime; nothing starts a host process. Credentials live only in the vault or the reader's volume and appear in no reply, log or container setting. The model menu (`GET /me/ai/models`) lists each account's models and OpenRouter's public list.
 - **Study and Compare** (`study`). Recaps, explanations, quizzes and progress as NDJSON, tickets (at most 512, 64 a reader, two minutes each), and comparisons with a second model when `WORDPERCH_MODEL_COMPARISON` is set.
 - **Talk** (`api/voice/`). The voice socket `/api/v2/me/voice/live`, described by `voiceLive` in the contract's `x-wordperch-websockets`. A ping every 15 seconds (closed `1011` after 30 without a pong), messages of at most 64 KiB, the passage fence at the reader's confirmed reach, and Codex's App Server as one Codex step in a container. Listening windows of 30 seconds, 180 idle and 900 at most.
-- **MCP** (`crates/wordperch-mcp`, [MCP](mcp.md)): `{base}/mcp` for a reader's agent tokens (`wpa_`). The spoiler fence quotes at most 2,000 characters a call and 12,000 a token, book and day.
-- **OpenUI** (`crates/wordperch-openui`): a pure reader for the static fragment of openui-lang, which every answer layout and study page uses. Anything else (state, operators, actions, queries) is refused with `Unsupported`.
-- **The agent runtime** (`crates/wordperch-agents`, [Agent runtime](agent-runtime.md)): rootless Podman or Docker, the sandbox spec and its gate, readers' volumes, recipe images with smoke tests and rollback, daily updates, the egress proxy (a Go helper) and the run log.
+- **MCP** (`crates/mcp`, [MCP](mcp.md)): `{base}/mcp` for a reader's agent tokens (`wpa_`). The spoiler fence quotes at most 2,000 characters a call and 12,000 a token, book and day.
+- **OpenUI** (`crates/openui`): a pure reader for the static fragment of openui-lang, which every answer layout and study page uses. Anything else (state, operators, actions, queries) is refused with `Unsupported`.
+- **The agent runtime** (`crates/agents`, [Agent runtime](agent-runtime.md)): rootless Podman or Docker, the sandbox spec and its gate, readers' volumes, recipe images with smoke tests and rollback, daily updates, the egress proxy (a Go helper) and the run log.
 
 ### Retired features
 
@@ -314,7 +314,7 @@ These were removed rather than kept, from the contract, the Dart client and the 
 
 ## Plugins
 
-Plugins are WebAssembly components ([Plugins become WebAssembly components](#plugins-become-webassembly-components)). The host is `crates/wordperch-plugins`; the routes are in `crates/wordperch-http/src/api/plugins/`. Authors start from [Publishing a plugin](plugin-publishing.md).
+Plugins are WebAssembly components ([Plugins become WebAssembly components](#plugins-become-webassembly-components)). The host is `crates/plugins`; the routes are in `crates/http/src/api/plugins/`. Authors start from [Publishing a plugin](plugin-publishing.md).
 
 - **The contract** (`plugins/wit`, `wordperch:plugin@2.0.0`). `plugin.wit` is the source of truth: the imports `log`, `clock`, `settings`, `storage`, `reader-storage`, `http` and `library`, and seven exports (`plugin`, `endpoints`, `views`, `hooks`, `metadata`, `assistants`, `schedules`). View trees, settings and bodies cross as JSON text. `library-provider.wit` and `provider.wit` are test-only worlds for the contract kits.
 - **Packages** (`package::read`): at most 64 MiB, a component (not a core module), exactly one `wordperch-plugin` section of at most 64 KiB holding `plugin.json`, imports only from the plugin world, and all seven exports. Components compile when they load and are cached by digest.
@@ -330,7 +330,7 @@ Plugins are WebAssembly components ([Plugins become WebAssembly components](#plu
 
 ### The contract comes from Rust, the Dart client from the contract
 
-- **The source.** Rust wire types in `wordperch-api` are the source of truth: `serde` for the wire and `wordperch-wire-derive` for their JSON Schema. The operation table in `wordperch_api::operations` lists every route. `cargo xtask contract` writes `contracts/v2/setup.openapi.json` from them, and the file must match the generated output byte for byte.
+- **The source.** Rust wire types in `wordperch-contract` are the source of truth: `serde` for the wire and `wordperch-wire-derive` for their JSON Schema. The operation table in `wordperch_contract::operations` lists every route. `cargo xtask contract` writes `contracts/v2/setup.openapi.json` from them, and the file must match the generated output byte for byte.
 - **Why our own derive, not utoipa.** utoipa adds formats and structure the contract doesn't have, such as `int64` on every integer. It also can't write some of the contract's shapes, such as `allOf` and the nullable-reference forms, without workarounds on each field. The WordPerch derive is about 400 lines. It reads serde's own attributes (`rename`, `rename_all`, `deny_unknown_fields`, `transparent`) and so describes exactly what serde sends. `#[wire(...)]` adds the constraints, and doc comments become descriptions.
 - **The Dart client.** `cargo xtask dart` generates `apps/flutter/lib/data/api/` from the same document. It contains:
   - immutable models with strict `fromJson` and `toJson`;
@@ -351,7 +351,7 @@ This answers [#98](https://github.com/StevenBuglione/wordperch/issues/98):
 ### Storage keeps its format
 
 - **Driver.** `rusqlite` with bundled SQLite in WAL mode: one writer connection on its own thread, and a pool of readers.
-- **Migrations** (`wordperch_store::migrate`). The SQL files are in `crates/wordperch-store/migrations` and never change once released. The server migrates at every start, before it listens:
+- **Migrations** (`wordperch_store::migrate`). The SQL files are in `crates/store/migrations` and never change once released. The server migrates at every start, before it listens:
   1. The state and assets folders must be writable, and the state may not be on a network file system.
   2. A POSIX record lock (`fcntl`) on `<state>/.schema.lock` keeps two processes apart.
   3. A leftover `.partial` copy is deleted. A copy from before an interrupted upgrade is put back. A database a newer build migrated is refused and left byte for byte.
@@ -421,9 +421,9 @@ The device-side desktop connector is retired ([#171](https://github.com/StevenBu
 | Crate | Owns |
 | --- | --- |
 | `wordperch-server` | The `wordperch` binary: command line, `WORDPERCH_*` configuration, wiring and the relay |
-| `wordperch-api` | Wire types and the generated OpenAPI document. No IO. |
+| `wordperch-contract` | Wire types and the generated OpenAPI document. No IO. |
 | `wordperch-http` | axum routers, extractors, error mapping, rate limits, static reader files, streams |
-| `wordperch-domain` | Pure rules: anchors, coverage, edition maps, the spoiler fence, shelves, statistics, study, UTF-16 text, the JSON reader, time zones. No IO. |
+| `wordperch-core` | Pure rules: anchors, coverage, edition maps, the spoiler fence, shelves, statistics, study, UTF-16 text, the JSON reader, time zones. No IO. |
 | `wordperch-store` | SQLite pool, transactions, the migration runner, backups |
 | `wordperch-crypto` | Tink-format AEAD, vault keys, token verifiers, signatures, Web Push |
 | `wordperch-content` | Book formats and fonts. Synchronous, no database. |
@@ -447,7 +447,7 @@ The device-side desktop connector is retired ([#171](https://github.com/StevenBu
 
 ## Tests
 
-- **Conformance** (`crates/wordperch-conformance`, `tests/integration/conformance.py`). A black-box suite of scenarios against disposable installs from `serve.py`, with every reply judged against the contract. `tools/dev/rust-gate conformance` runs it against two builds (`--compare rust,rust --oidc`) and a fresh pair, and requires 0 differences: replies and database writes must not depend on timing.
+- **Conformance** (`crates/conformance`, `tests/integration/conformance.py`). A black-box suite of scenarios against disposable installs from `serve.py`, with every reply judged against the contract. `tools/dev/rust-gate conformance` runs it against two builds (`--compare rust,rust --oidc`) and a fresh pair, and requires 0 differences: replies and database writes must not depend on timing.
 - **Vectors.** `tests/fixtures` holds the expected output of the reading rules, book formats, fonts, OPDS feeds, crypto, assistant, study, intelligence streams, MCP, OpenUI, plugins and time zones. The Rust tests read them; `./tools/verify fixture-parity` runs them with the Dart client's.
 - **Sealed.** nextest runs every test through `tools/dev/sealed-test`: a new home with its own XDG folders, `WORDPERCH_TEST=1`, and no provider keys or tokens. Agent programs, engines and providers are stand-ins from `wordperch-testkit` (a fake container engine, an MCP client, a plugin registry, APNs, Kavita and OpenRouter). No test reaches a real account.
 

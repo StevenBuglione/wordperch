@@ -1,6 +1,6 @@
 """Refuse a push to main that adds a server migration numbered at or below one main already has.
 
-The server validates the history as Flyway does with outOfOrder off (crates/wordperch-store/src/history.rs): it
+The server validates the history as Flyway does with outOfOrder off (crates/store/src/history.rs): it
 refuses to start a database that has applied a later migration than one it has never seen, so a late lower number
 strands every database upgraded in between.
 """
@@ -8,7 +8,7 @@ import re
 import subprocess
 import sys
 
-MIGRATIONS = "crates/wordperch-store/migrations"
+MIGRATIONS = "crates/store/migrations"
 VERSION = re.compile(r"V(\d+)__[^/]*\.sql")
 
 

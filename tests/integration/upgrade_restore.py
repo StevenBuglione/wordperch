@@ -117,7 +117,7 @@ def built():
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import server_image  # noqa: E402
     root = server_image.ROOT
-    script = max((root / 'crates/wordperch-store/migrations').glob('V*.sql'),
+    script = max((root / 'crates/store/migrations').glob('V*.sql'),
                  key=lambda p: int(p.name[1:].split('_')[0]))
     # The commit that added the newest migration, followed across renames.
     newest = subprocess.check_output(['git', 'log', '--follow', '--diff-filter=A', '--format=%H', '--', script],

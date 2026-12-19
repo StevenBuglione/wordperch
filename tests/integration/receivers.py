@@ -14,7 +14,7 @@ Two listeners share one record:
   and Readwise, and OpenRouter under /openrouter/ (tests/integration/router.py answers it). It also serves the control
 interface.
 
-Over HTTP below {local}/control (what crates/wordperch-conformance does):
+Over HTTP below {local}/control (what crates/conformance does):
     GET  /control/requests?prefix=/push/   every recorded request whose path starts with the prefix, oldest first:
                                            {"listener", "method", "path", "headers": [[name, value]...], "body"
                                            (base64), "at" (Unix seconds, fractional)}

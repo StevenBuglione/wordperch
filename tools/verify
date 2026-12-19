@@ -8,8 +8,8 @@ case "${1:-}" in
         # corpora must be what tests/fixtures/formats.py and tests/fixtures/pdfs.py write.
         python3 -I tests/fixtures/formats.py --check
         python3 -I tests/fixtures/pdfs.py --check
-        exec tools/dev/cargo nextest run --package wordperch-domain --package wordperch-content --package wordperch-content-helper \
-            --package wordperch-opds --package wordperch-openui --package wordperch-agents --package wordperch-http \
+        exec tools/dev/cargo nextest run --package wordperch-core --package wordperch-content --package wordperch-content-helper \
+            --package wordperch-openui --package wordperch-agents --package wordperch-http \
             --package wordperch-plugins --package wordperch-testkit \
             --package wordperch-intelligence \
             -E 'not package(wordperch-http) & not package(wordperch-intelligence) & not package(wordperch-testkit) | test(/^api::opds::/) | binary(ask_vectors) | binary(study_vectors) | package(wordperch-testkit) & test(/^registry::/)'

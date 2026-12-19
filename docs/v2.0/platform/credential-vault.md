@@ -54,7 +54,7 @@ A status's `state` is `linked`, `needs_relink` (the provider refused it, so `use
 ## First deliverable (this slice)
 
 - Migration `V54__reader_credential_vault.sql`: `reader_vault_key`, `reader_credential` and `credential_audit`.
-- `wordperch_accounts::vault` (`crates/wordperch-accounts/src/vault.rs`), over the primitives in `wordperch_crypto::vault`, and its routes:
+- `wordperch_accounts::vault` (`crates/accounts/src/vault.rs`), over the primitives in `wordperch_crypto::vault`, and its routes:
   - `GET /api/v2/me/credentials`
   - `PUT /api/v2/me/credentials/{kind}/{provider}`
   - `DELETE /api/v2/me/credentials/{handle}`
@@ -63,7 +63,7 @@ A status's `state` is `linked`, `needs_relink` (the provider refused it, so `use
 - The owner's `GET /api/v2/admin/readers` lists each reader's secrets by slot and state.
 - Profile deletion removes the reader's secrets and data key.
 
-**Verification.** The conformance suite's vault scenarios ([`suite/vault.rs`](../../../crates/wordperch-conformance/src/suite/vault.rs)) use synthetic secrets only. They check:
+**Verification.** The conformance suite's vault scenarios ([`suite/vault.rs`](../../../crates/conformance/src/suite/vault.rs)) use synthetic secrets only. They check:
 
 - that no secret, or any part of one, appears in a response, header, log line, the database files or a backup;
 - that the replaced handle stays stable;
@@ -86,7 +86,7 @@ A row that hasn't moved yet is read the old way, so a half-upgraded database kee
 
 **Signing in, replacing and removing.** Signing in with Kavita links the key, or keeps the link when the key is the same. When Kavita refuses a key, the reader's sessions end, as before, and the slot shows `needs_relink`. Replacing the key from Settings checks it with Kavita first: it must belong to the same Kavita account. Removing it signs the reader out on every device, because WordPerch can't reach their library without it. Deleting a profile removes the key with the rest of the vault.
 
-**Verification.** `crates/wordperch-accounts/tests/sessions.rs` and the conformance suite's Kavita key scenarios ([`suite/kavita_key.rs`](../../../crates/wordperch-conformance/src/suite/kavita_key.rs)) start from a pre-vault database with synthetic keys. They check:
+**Verification.** `crates/accounts/tests/sessions.rs` and the conformance suite's Kavita key scenarios ([`suite/kavita_key.rs`](../../../crates/conformance/src/suite/kavita_key.rs)) start from a pre-vault database with synthetic keys. They check:
 
 - that both keys moved, the rows hold neither the key nor the old ciphertext, and neither appears anywhere in the database files after a checkpoint;
 - that the existing session, the TV and the owner's library list work;

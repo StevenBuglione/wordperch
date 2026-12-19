@@ -1,0 +1,344 @@
+use std::sync::Arc;
+
+use rusqlite::Connection;
+use wordperch_accounts::reader as accounts;
+use wordperch_core::reading::kavita::ProgressLocator;
+use wordperch_kavita::{Failure, Series};
+use wordperch_library::catalog::query;
+use wordperch_library::loans::{self, Loan};
+use wordperch_library::{copies, offline};
+use wordperch_store::{Error, now};
+
+use super::Api;
+use super::account::Stop;
+use super::catalog::{Reader, Upstream, current, library_failed, with_upstream_and};
+use super::prepare::access::{lent_copy, lost};
+
+pub(super) const WHOLE_SERIES: &str = "0";
+
+const REMEMBER_SECONDS: i64 = 600;
+
+pub(super) struct Opened {
+    pub(super) title: String,
+    pub(super) live: Option<ProgressLocator>,
+}
+
+pub(super) fn refused(code: &'static str) -> Stop {
+    Stop::Fail(Error::Failure(code))
+}
+
+pub(super) fn hidden() -> Stop {
+    refused("book_not_found")
+}
+
+pub(super) async fn checked_edition(
+    api: &Arc<Api>,
+    reader: &Reader,
+    edition: &str,
+    live: bool,
+) -> Result<Opened, Stop> {
+    let e = edition.to_owned();
+    let book = api
+        .db(move |store| store.read(|db| wordperch_reading::position::book_of(db, &e)))
+        .await?
+        .ok_or_else(|| refused("book_not_found"))?;
+    match readable_book(api, reader, &book, live).await {
+        Err(Stop::Library(code)) if offline::DOWN.contains(&code) => {
+            let title = offline_title(api, reader, &book).await?;
+            Ok(Opened {
+                title: title.ok_or(Stop::Library(code))?,
+                live: None,
+            })
+        }
+        other => other,
+    }
+}
+
+pub(super) async fn in_edition<T: Send + 'static>(
+    api: &Arc<Api>,
+    reader: &Reader,
+    block: impl FnOnce(&Connection, &str, i64) -> wordperch_store::Result<T> + Send + 'static,
+) -> Result<T, Stop> {
+    let reader = reader.clone();
+    Ok(api
+        .db(move |store| {
+            let now = now();
+            if !reader.scheduled {
+                let grant = &reader.grant;
+                return accounts::account(store, grant, true, now, |db| block(db, &grant.id, now));
+            }
+            store.write(|tx| {
+                if !super::prepare::still(tx, &reader)? {
+                    return Err(Error::Failure("sign_in_required"));
+                }
+                block(tx, &reader.grant.id, now)
+            })
+        })
+        .await?)
+}
+
+pub(super) async fn with_book(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(), Stop> {
+    any_copy(api, reader, book).await.map(|_| ())
+}
+
+pub(in crate::api) async fn with_book_titled(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
+    any_copy(api, reader, book).await.map(|own| own.title)
+}
+
+pub(super) async fn series_name(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
+    any_copy(api, reader, book).await.map(|own| own.series.name)
+}
+
+pub(super) async fn any_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, Stop> {
+    let (own, loan) = book_copy(api, reader, book).await?;
+    closed(api, reader, loan.as_ref(), Ok(own)).await
+}
+
+pub(super) type Lent = Option<(Loan, Reader)>;
+
+pub(super) async fn book_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(Own, Lent), Stop> {
+    let (p, b) = (reader.grant.id.clone(), book.to_owned());
+    let loan = api
+        .db(move |store| store.write(|tx| loans::open(tx, &p, &b, now())))
+        .await?;
+    match loan {
+        None => Ok((own_copy(api, reader, book, false).await?.0, None)),
+        Some(loan) => {
+            let (own, _, lender) = lent_copy(api, reader, &loan).await?;
+            Ok((own, Some((loan, lender))))
+        }
+    }
+}
+
+pub(super) async fn closed<T>(
+    api: &Arc<Api>,
+    reader: &Reader,
+    loan: Option<&(Loan, Reader)>,
+    result: Result<T, Stop>,
+) -> Result<T, Stop> {
+    let value = match loan {
+        None => result?,
+        Some((loan, lender)) => {
+            let lent = match result {
+                Ok(value) => current(api, lender).await.map(|()| value),
+                Err(stop) => Err(stop),
+            };
+            match lent {
+                Ok(value) => value,
+                Err(stop) => return Err(lost(api, loan, stop).await),
+            }
+        }
+    };
+    current(api, reader).await?;
+    Ok(value)
+}
+
+pub(super) async fn opens_own(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<bool, Stop> {
+    let opened = match own_copy(api, reader, book, false).await {
+        Ok(_) => current(api, reader).await,
+        Err(stop) => Err(stop),
+    };
+    match opened {
+        Ok(()) => Ok(true),
+        Err(Stop::Fail(Error::Failure("book_not_found"))) => Ok(false),
+        Err(other) => Err(other),
+    }
+}
+
+async fn readable_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) -> Result<Opened, Stop> {
+    let opened = read_book(api, reader, book, live).await;
+    if let Err(Stop::Fail(Error::Failure(code))) = &opened
+        && offline::REFUSALS.contains(code)
+    {
+        forget(api, &reader.grant.id, book).await?;
+    }
+    opened
+}
+
+async fn read_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) -> Result<Opened, Stop> {
+    let (Own { upstream, title, .. }, loan) = book_copy(api, reader, book).await?;
+    let action = async {
+        if !upstream.can_download {
+            return Err(refused("download_denied"));
+        }
+        remember(api, &reader.grant.id, book, &title).await?;
+        Ok(if live {
+            live_place(api, &upstream, &reader.connection, book).await
+        } else {
+            None
+        })
+    };
+    let live = closed(api, reader, loan.as_ref(), action.await).await?;
+    Ok(Opened { title, live })
+}
+
+pub(super) struct Own {
+    pub(super) upstream: Upstream,
+    pub(super) series: Series,
+    pub(super) chapter: String,
+    pub(super) title: String,
+}
+
+impl Own {
+    pub(super) fn label(&self) -> String {
+        let section = query::qualify(&self.series.library_id);
+        self.upstream
+            .libraries
+            .iter()
+            .find(|(id, _)| *id == section)
+            .map_or_else(String::new, |(_, name)| name.clone())
+    }
+}
+
+pub(super) type Order = Option<Result<Vec<String>, Failure>>;
+
+pub(super) async fn book_cover(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<wordperch_kavita::Cover, Stop> {
+    let (
+        Own {
+            upstream,
+            series,
+            chapter,
+            ..
+        },
+        loan,
+    ) = book_copy(api, reader, book).await?;
+    let chapter = (chapter != WHOLE_SERIES).then_some(chapter.as_str());
+    let cover = match upstream.kavita.cover(&upstream.key, &series.id, chapter).await {
+        Ok(cover) => Ok(cover),
+        Err(Failure("upstream_not_found")) => Err(hidden()),
+        Err(Failure(code)) => {
+            let account = loan.as_ref().map_or(reader, |(_, lender)| lender);
+            Err(library_failed(api, account, code).await)
+        }
+    };
+    closed(api, reader, loan.as_ref(), cover).await
+}
+
+pub(super) async fn own_copy(api: &Arc<Api>, reader: &Reader, book: &str, order: bool) -> Result<(Own, Order), Stop> {
+    let (b, c) = (book.to_owned(), reader.connection.clone());
+    let found = api
+        .db(move |store| {
+            store.read(|db| {
+                let Some(copy) = copies::of(db, &c, &b)? else {
+                    return Ok(None);
+                };
+                let listed = match query::book_by_copy(db, &b, &copy.id)? {
+                    Some(listed) => Some(listed),
+                    None => query::book(db, &c, &b)?,
+                };
+                Ok(Some((copy, listed)))
+            })
+        })
+        .await?;
+    let (copy, listed) = found.ok_or_else(hidden)?;
+    let series = copy.series.clone();
+    let reached = with_upstream_and(api, reader, |kavita, key| async move {
+        if order {
+            let (detail, files) = tokio::join!(kavita.series(&key, &series), kavita.reading_order(&key, &series));
+            (detail, Some(files))
+        } else {
+            (kavita.series(&key, &series).await, None)
+        }
+    })
+    .await;
+    let (upstream, (detail, files)) = match reached {
+        Err(Stop::Library("upstream_not_found")) => return Err(hidden()),
+        other => other?,
+    };
+    let detail = series_of(detail)?;
+    let section = query::qualify(&detail.library_id);
+    if !upstream.libraries.iter().any(|(id, _)| *id == section) {
+        return Err(hidden());
+    }
+    if listed
+        .as_ref()
+        .is_some_and(|l| !upstream.view(&reader.connection).allows(l))
+    {
+        return Err(hidden());
+    }
+    let title = listed.map_or_else(|| detail.name.clone(), |l| l.title);
+    Ok((
+        Own {
+            upstream,
+            series: detail,
+            chapter: copy.chapter,
+            title,
+        },
+        files,
+    ))
+}
+
+fn series_of(detail: Result<Series, Failure>) -> Result<Series, Stop> {
+    match detail {
+        Ok(series) => Ok(series),
+        Err(Failure("upstream_key_rejected" | "upstream_access_denied" | "upstream_not_found")) => Err(hidden()),
+        Err(Failure(code)) => Err(Stop::Library(code)),
+    }
+}
+
+async fn live_place(api: &Arc<Api>, upstream: &Upstream, connection: &str, book: &str) -> Option<ProgressLocator> {
+    let (c, b) = (connection.to_owned(), book.to_owned());
+    let chapter = api
+        .db(move |store| {
+            store.read(|db| {
+                let copy = copies::of(db, &c, &b)?.map(|copy| copy.chapter);
+                if let Some(chapter) = copy.filter(|ch| ch != WHOLE_SERIES) {
+                    return Ok(Some(chapter));
+                }
+                Ok(query::book(db, &c, &b)?
+                    .map(|listed| listed.upstream_chapter)
+                    .filter(|ch| ch != WHOLE_SERIES))
+            })
+        })
+        .await
+        .ok()
+        .flatten()?;
+    upstream.kavita.reader_progress(&upstream.key, &chapter).await
+}
+
+pub(super) async fn remember(api: &Arc<Api>, principal: &str, work: &str, title: &str) -> Result<(), Stop> {
+    let now = now();
+    let key = format!("{principal}\n{work}");
+    let last = api
+        .access_written
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(&key)
+        .copied();
+    if last.is_some_and(|at| now - at < REMEMBER_SECONDS) {
+        return Ok(());
+    }
+    let (p, w, t) = (principal.to_owned(), work.to_owned(), title.to_owned());
+    api.db(move |store| store.write(|tx| Ok(offline::confirm(tx, &p, &w, &t, now)?)))
+        .await?;
+    api.access_written
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(key, now);
+    Ok(())
+}
+
+pub(super) async fn forget(api: &Arc<Api>, principal: &str, work: &str) -> Result<(), Stop> {
+    api.access_written
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .remove(&format!("{principal}\n{work}"));
+    let (p, w) = (principal.to_owned(), work.to_owned());
+    Ok(api
+        .db(move |store| store.write(|tx| Ok(offline::revoke(tx, &p, &w)?)))
+        .await?)
+}
+
+async fn offline_title(api: &Arc<Api>, reader: &Reader, work: &str) -> Result<Option<String>, Stop> {
+    let (grant, c, w) = (reader.grant.clone(), reader.connection.clone(), work.to_owned());
+    Ok(api
+        .db(move |store| {
+            let now = now();
+            if !store.read(|db| accounts::still_current(db, &grant, &c, now))? {
+                return Err(Error::Failure("sign_in_required"));
+            }
+            store.write(|tx| loans::expire(tx, now))?;
+            store.read(|db| Ok(offline::title(db, &grant.id, &w, now)?))
+        })
+        .await?)
+}

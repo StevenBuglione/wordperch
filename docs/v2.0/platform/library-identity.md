@@ -81,7 +81,7 @@ The first time a reader opens an edition that they have no checkpoint on, while 
   - Opening the original edition again shows the note in place as before.
 - Positions and anchors are computed by core from its own parsed text (`wordperch-content`), never by a provider. Each mapping rule gets an entry in `tests/fixtures/reading.json`, checked by `./tools/verify fixture-parity`, so every client agrees on it.
 - **What is built (#188).**
-  - The rules live in `wordperch_domain::reading::edition_map`: `locate` for a passage, `place` and `place_before` for a point, `range` for a confirmed range, and `section` for a section with the same title (its first line). The `editions` block of `reading.json` has a case for each, including the ones that find nothing.
+  - The rules live in `wordperch_core::reading::edition_map`: `locate` for a passage, `place` and `place_before` for a point, `range` for a confirmed range, and `section` for a section with the same title (its first line). The `editions` block of `reading.json` has a case for each, including the ones that find nothing.
   - The server applies them each time a reader prepares an edition (`wordperch_reading::prepared::carry_over`). The reading copy carries `placeNotice: "another_edition"` when the place wasn't found, and the reader shows "Your place was in another edition."
   - Confirmed reading is carried each time, not only the first, so reading done in one library's edition also counts in the other. Repeating it adds nothing twice, because ranges merge.
   - Notes lists an anchored note as "Anchored to another edition", with **Place it** in place of **Read passage**.

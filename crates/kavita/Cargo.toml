@@ -1,0 +1,33 @@
+[package]
+name = "wordperch-kavita"
+description = "The Kavita library provider."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "domain"
+
+[lints]
+workspace = true
+
+[dependencies]
+reqwest.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+thiserror.workspace = true
+webpki-roots.workspace = true
+tokio = { version = "1", features = ["fs", "io-util"] }
+wordperch-core = { path = "../core" }
+wordperch-library-provider-api = { path = "../library-provider-api" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "net", "io-util"] }
+# The library provider contract, run on a stand-in Kavita (#269).
+wordperch-testkit = { path = "../testkit" }

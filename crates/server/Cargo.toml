@@ -1,0 +1,45 @@
+[package]
+name = "wordperch-server"
+description = "The `wordperch` binary: command line, configuration from the `WORDPERCH_*` environment and wiring."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "root"
+
+[lints]
+workspace = true
+
+[dependencies]
+rustls.workspace = true
+anyhow.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+clap.workspace = true
+getrandom = "0.4"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+mimalloc.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "env-filter", "fmt", "std"] }
+wordperch-accounts = { path = "../accounts" }
+wordperch-crypto = { path = "../crypto" }
+wordperch-core = { path = "../core" }
+wordperch-http = { path = "../http" }
+wordperch-intelligence = { path = "../intelligence" }
+wordperch-notify = { path = "../notify" }
+wordperch-store = { path = "../store" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = "3"
+wordperch-testkit = { path = "../testkit" }
+
+[[bin]]
+name = "wordperch"
+path = "src/main.rs"

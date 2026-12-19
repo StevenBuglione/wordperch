@@ -118,8 +118,8 @@ def ai_config():
 
 # Where the server pins the programs it accepts: Anthropic's qualified Claude builds, and each agent image's recipe
 # with the release archive's SHA-256.
-CLAUDE_BUILDS = "crates/wordperch-intelligence/src/providers/claude/image.rs"
-RECIPES = "crates/wordperch-agents/src/recipes.rs"
+CLAUDE_BUILDS = "crates/intelligence/src/providers/claude/image.rs"
+RECIPES = "crates/agents/src/recipes.rs"
 
 
 def published_claude(source):

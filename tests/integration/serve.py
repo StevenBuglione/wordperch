@@ -12,7 +12,7 @@ migrations.
 
 With --pair, the prepared state is copied (SQLite's backup API, plus the key, assets and plugins) and a second
 server is started on the copy, so both begin from identical data with the same sessions. The descriptor lists
-both. This is how crates/wordperch-conformance compares two servers (#262), in the main gate.
+both. This is how crates/conformance compares two servers (#262), in the main gate.
 
 Each server's own CLI (`admin recover`, run against its own copy before it starts) issues it a recovery code, so a
 scenario can recover the owner on each. The prepared state also holds an invitation for the Kavita account `lapsed`

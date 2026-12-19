@@ -6,11 +6,11 @@
 
 ## Decision
 
-1. **One contract, three forms.** The `LibraryProvider` trait in [`wordperch_library_protocol::provider`](../../../crates/wordperch-library-protocol/src/provider.rs) is the definition the server compiles against. The WIT world in [`plugins/wit/library-provider.wit`](../../../plugins/wit/library-provider.wit) gives WebAssembly providers the same operations and records; it is test-only until the server opens a library from a plugin (#209). The native protocol, [`contracts/library/v1.openapi.json`](../../../contracts/library/v1.openapi.json), has one operation per method, the same capabilities and the same failure codes.
+1. **One contract, three forms.** The `LibraryProvider` trait in [`wordperch_library_provider_api::provider`](../../../crates/library-provider-api/src/provider.rs) is the definition the server compiles against. The WIT world in [`plugins/wit/library-provider.wit`](../../../plugins/wit/library-provider.wit) gives WebAssembly providers the same operations and records; it is test-only until the server opens a library from a plugin (#209). The native protocol, [`contracts/library/v1.openapi.json`](../../../contracts/library/v1.openapi.json), has one operation per method, the same capabilities and the same failure codes.
 2. **Core decides; the library answers.** Every call carries one reader's link. The provider answers only with what that account may see, using its own libraries, age ratings and download rights. Core then narrows the answer with the owner's per-reader permissions. A provider never sees another reader's link, never decides policy and never parses a book.
 3. **A provider moves bytes; core reads them.** `content` streams a file into a sink core owns and reports its SHA-256. Core checks the hash and length, then parses the EPUB and builds anchors itself (`wordperch-content`). Positions, notes and fixture parity never depend on the provider.
 4. **Required operations, then declared capabilities.** Every provider implements the catalog, books, covers, search, authors, collections, content, account and progress reads. Password exchange, progress write-back, a change feed, reading lists and (later) annotations are capabilities. Core calls an optional operation only when the provider declares its capability. Without one, the operation fails with `upstream_unsupported`.
-5. **Kavita is the first provider, compiled in.** [`crates/wordperch-kavita`](../../../crates/wordperch-kavita) holds the Kavita client, its CA trust and the provider (`provider.rs`).
+5. **Kavita is the first provider, compiled in.** [`crates/kavita`](../../../crates/kavita) holds the Kavita client, its CA trust and the provider (`provider.rs`).
 
 ## The contract
 
@@ -76,18 +76,18 @@ What this decided:
 
 | Piece | State after this change |
 | --- | --- |
-| Kavita client | In `crates/wordperch-kavita`, behind the provider. Failures are `LibraryFailure`s with unchanged codes. Content failures become reader failures at the one call that downloads. |
+| Kavita client | In `crates/kavita`, behind the provider. Failures are `LibraryFailure`s with unchanged codes. Content failures become reader failures at the one call that downloads. |
 | Choosing the provider | The HTTP routes build the Kavita provider and check the library's URL and CA bundle. |
 | Setup, source replacement and password sign-in | Through the contract: `installation`, `libraries` and `exchange` (#89). |
 | Accounts, shelves, catalog sync, covers, preparing books, library progress and reading lists (`wordperch-library`) | Through the contract (#173). Core hashes each downloaded book itself and refuses one whose length or hash differs from the provider's receipt. Reading lists are hidden when the provider doesn't declare `READING_LISTS`. |
 | Core's catalog mirror | Stored provider IDs in integer columns until V55. Since #90's [work and copy migration](library-identity.md#the-migration) the columns are text and core's types carry IDs as strings, so a library's IDs may be any text. `wordperch_library::catalog::text` refuses only empty IDs, IDs with control characters and IDs longer than 256 characters (`MAX_UPSTREAM_ID`). Kavita's revision is the later of its two change timestamps, which is what the mirror stored before the contract, so no series is read again after an upgrade. |
-| Kavita's place (`wordperch_domain::reading::kavita`) | **Decided: stays in core.** It turns a library position into a WordPerch place. That depends on core's anchors and fixture parity, so the conversion happens on core's side of the contract. |
+| Kavita's place (`wordperch_core::reading::kavita`) | **Decided: stays in core.** It turns a library position into a WordPerch place. That depends on core's anchors and fixture parity, so the conversion happens on core's side of the contract. |
 | Plugin boundary | Plugins build against the SDK and WIT in `plugins/`, never against a server crate. |
 | Native protocol client | Not built yet. The [WordPerch Library Protocol](library-protocol.md) is specified, and setup can't connect a protocol library: adding one is part of #90's connection model. |
 
 ## Verification
 
-- The contract kit, [`wordperch_testkit::library`](../../../crates/wordperch-testkit/src/library), checks every provider against one synthetic library. It covers installation, account identity, sections, stable catalog paging and revisions, reading order and metadata, visibility by section and age limit, series filters, search, covers, exact content with its hash, the size limit and download rights, progress, optional operations and failure codes.
+- The contract kit, [`wordperch_testkit::library`](../../../crates/testkit/src/library), checks every provider against one synthetic library. It covers installation, account identity, sections, stable catalog paging and revisions, reading order and metadata, visibility by section and age limit, series filters, search, covers, exact content with its hash, the size limit and download rights, progress, optional operations and failure codes.
 - It runs against the in-memory provider with every capability and with none, against the Kavita provider through a stand-in Kavita that serves the same library through Kavita's REST API, and against the Hello Library WebAssembly sample.
 - The conformance suite runs sign-in, catalog sync, shelves, preparing books, covers, Kavita places, reading lists and source replacement through the server.
 
