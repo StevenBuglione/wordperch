@@ -424,7 +424,7 @@ pub(super) async fn word<S: Services>(
         || input
             .operation_id
             .as_deref()
-            .is_some_and(|o| !wordperch_study::is_uuid(o))
+            .is_some_and(|o| !wordperch_core::reading::shared::is_uuid(o))
         || input.location.is_some() && (input.operation_id.is_none() || input.sentence.is_some())
     {
         return Err(refused("invalid_word"));
@@ -614,7 +614,7 @@ async fn describe_route<S: Services>(
 ) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     let (token, input): (_, Description) = write_request(api, call, display, "invalid_xray").await?;
-    if !wordperch_study::is_uuid(&input.operation_id) {
+    if !wordperch_core::reading::shared::is_uuid(&input.operation_id) {
         return Err(refused("invalid_xray"));
     }
     let name = input.name.clone();

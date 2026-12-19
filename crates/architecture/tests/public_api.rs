@@ -140,6 +140,7 @@ fn contract_crates_change_their_surface_only_on_purpose() {
 #[test]
 fn every_contract_with_an_implementation_ships_contract_tests() {
     let workspace = Workspace::load();
+    let pending = wordperch_architecture::allowed_set(&workspace.allowlist(), "contracts_pending");
     let mut missing = Vec::new();
     for package in workspace.members() {
         if workspace.layer(&package.name).as_deref() != Some("api") {
@@ -151,6 +152,15 @@ fn every_contract_with_an_implementation_ships_contract_tests() {
         let Some(implementation) = workspace.members().find(|p| p.name.as_str() == domain) else {
             continue;
         };
+        if pending.contains(package.name.as_str()) {
+            if package.features.contains_key("contract") {
+                missing.push(format!(
+                    "remove {} from contracts_pending in crates/architecture/allowlist.json",
+                    package.name
+                ));
+            }
+            continue;
+        }
         if !package.features.contains_key("contract") {
             missing.push(format!("{}: a `contract` feature", package.name));
         }

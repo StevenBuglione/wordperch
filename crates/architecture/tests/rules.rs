@@ -36,3 +36,10 @@ fn tests_may_use_tooling_but_not_other_domains() {
     assert!(!may_dev_depend("domain", "domain"));
     assert!(!may_dev_depend("platform", "tooling"));
 }
+
+#[test]
+fn adapter_tests_may_wire_real_domains_but_domains_never_reach_each_other() {
+    assert!(may_dev_depend("adapter", "domain"));
+    assert!(!may_dev_depend("domain", "domain"));
+    assert!(!may_dev_depend("api", "domain"));
+}

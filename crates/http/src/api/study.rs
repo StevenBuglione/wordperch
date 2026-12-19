@@ -1,12 +1,16 @@
 use std::sync::Arc;
+use wordperch_study_api::Common as _;
+use wordperch_study_api::jobs::Jobs as _;
+use wordperch_study_api::notes::Notes as _;
 
 use axum::body::Body;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, header};
 use axum::response::Response;
 use serde::Deserialize;
+use wordperch_core::reading::shared::is_uuid;
 use wordperch_store::Error;
-use wordperch_study::{is_uuid, jobs, notes};
+use wordperch_study_api::notes;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, library, ok, owner, token, trusted, untrusted};
@@ -153,7 +157,7 @@ async fn edition_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: R
     let token = token(api, &call.parts, false).await?;
     match route {
         Route::Notes(edition) => {
-            let found = on_edition(api, token, edition, |db, user, e, _| notes::list(db, user, e)).await?;
+            let found = on_edition(api, token, edition, |db, user, e, _| S::StudyNotes::list(db, user, e)).await?;
             Ok(ok(&found))
         }
         Route::SaveNote(edition) => {
@@ -162,7 +166,7 @@ async fn edition_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: R
                 return Err(refused("invalid_reading_batch"));
             }
             let note = on_edition(api, token, edition, move |db, user, e, now| {
-                notes::save(db, user, e, &body.job_id, now)
+                S::StudyNotes::save(db, user, e, &body.job_id, now)
             })
             .await?;
             Ok(ok(&note))
@@ -170,7 +174,7 @@ async fn edition_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: R
         Route::History { edition, note } => {
             note_id(&note)?;
             let history = on_edition(api, token, edition, move |db, user, e, _| {
-                notes::history(db, user, e, &note)
+                S::StudyNotes::history(db, user, e, &note)
             })
             .await?;
             Ok(ok(&history))
@@ -182,7 +186,7 @@ async fn edition_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: R
             }
             note_id(&note)?;
             let changed = on_edition(api, token, edition, move |db, user, e, now| {
-                notes::change(db, user, e, &note, &change, now)
+                S::StudyNotes::change(db, user, e, &note, &change, now)
             })
             .await?;
             Ok(ok(&changed))
@@ -190,10 +194,10 @@ async fn edition_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: R
         Route::Markdown { edition, note } => {
             note_id(&note)?;
             let found = on_edition(api, token, edition, move |db, user, e, _| {
-                notes::read(db, user, e, &note)
+                S::StudyNotes::read(db, user, e, &note)
             })
             .await?;
-            Ok(markdown(&found))
+            Ok(markdown::<S>(&found))
         }
         route => jobs_route(api, &call.parts, token, route).await,
     }
@@ -211,7 +215,7 @@ async fn jobs_route<S: Services>(
                 .filter(|h| (1..=1024).contains(&wordperch_core::utf16::utf16_len(h)))
                 .ok_or(refused("invalid_anchor"))?;
             let latest = on_edition(api, token, edition, move |db, user, e, now| {
-                jobs::latest(db, user, e, &wanted, now)
+                S::StudyJobs::latest(db, user, e, &wanted, now)
             })
             .await?;
             Ok(latest.map_or_else(private_no_content, |job| ok(&job)))
@@ -219,7 +223,7 @@ async fn jobs_route<S: Services>(
         Route::Job { edition, id } => {
             job_id(&id)?;
             let job = on_edition(api, token, edition, move |db, user, e, now| {
-                jobs::job(db, user, e, &id, now)
+                S::StudyJobs::job(db, user, e, &id, now)
             })
             .await?;
             Ok(ok(&job))
@@ -227,7 +231,7 @@ async fn jobs_route<S: Services>(
         Route::CancelJob { edition, id } => {
             job_id(&id)?;
             let job = on_edition(api, token, edition, move |db, user, e, now| {
-                jobs::cancel(db, user, e, &id, now)
+                S::StudyJobs::cancel(db, user, e, &id, now)
             })
             .await?;
             Ok(ok(&job))
@@ -247,8 +251,8 @@ async fn on_edition<S: Services, T: Send + 'static>(
     in_edition(api, &reader, move |db, user, now| block(db, user, &edition, now)).await
 }
 
-fn markdown(note: &notes::Note) -> Response {
-    let mut reply = Response::new(Body::from(notes::markdown(note)));
+fn markdown<S: Services>(note: &notes::Note) -> Response {
+    let mut reply = Response::new(Body::from(S::StudyNotes::markdown(note)));
     let headers = reply.headers_mut();
     super::support::private(headers);
     if let Ok(name) = HeaderValue::from_str(&format!("attachment; filename=wordperch-{}.md", note.id)) {
@@ -269,7 +273,7 @@ pub(super) fn spawn_sweep<S: Services>(api: &Arc<Api<S>>) {
                 .db(|store| {
                     store.write(|tx| {
                         let now = wordperch_store::now();
-                        wordperch_study::sweep(tx, now)?;
+                        S::Study::sweep(tx, now)?;
                         wordperch_intelligence::gate::expire_receipts(tx, now)
                     })
                 })

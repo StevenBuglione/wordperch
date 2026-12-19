@@ -123,7 +123,7 @@ impl Part {
     }
 }
 
-const TEST_SUPPORT: &[&str] = &["wordperch-testkit"];
+const TEST_SUPPORT: &[&str] = &["testkit"];
 
 pub(crate) fn scan(root: &Path) -> anyhow::Result<Found> {
     let mut files = Vec::new();

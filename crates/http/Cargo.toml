@@ -54,12 +54,13 @@ wordperch-notify = { path = "../notify" }
 wordperch-plugins = { path = "../plugins" }
 wordperch-reading = { path = "../reading" }
 wordperch-store = { path = "../store" }
-wordperch-study = { path = "../study" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 zeroize = "1.9"
+wordperch-study-api = { path = "../study-api" }
 
 [dev-dependencies]
 tempfile = "3"
 wordperch-jobs = { path = "../jobs" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tower = { version = "0.5", features = ["util"] }
+wordperch-study = { path = "../study" }

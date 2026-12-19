@@ -1,26 +1,13 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use wordperch_core::reading::anchor::valid_offsets;
 use wordperch_store::{Error, Result};
 
 use crate::enrichments::{BUNDLE_FORMAT, Manifest, Portable};
 use crate::grants::is_curator;
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Summary {
-    pub dry_run: bool,
-    pub bundle_sha256: String,
-    pub create: i32,
-    pub merge: i32,
-    pub conflict: i32,
-    pub protected: i32,
-    pub skipped: i32,
-    pub unbound: i32,
-    #[serde(default)]
-    pub unbound_id: Option<String>,
-}
+pub use wordperch_study_api::bundle::Summary;
 
 fn stored(summary: &Summary) -> Result<String> {
     let mut value = serde_json::to_value(summary).map_err(|_| Error::Internal("a summary didn't write"))?;

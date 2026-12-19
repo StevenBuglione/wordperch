@@ -141,6 +141,14 @@ pub trait Services: Send + Sync + 'static {
         + Send
         + Sync
         + 'static;
+    type Study: wordperch_study_api::Common<wordperch_store::Sqlite>;
+    type StudyBundle: wordperch_study_api::bundle::Bundle<wordperch_store::Sqlite>;
+    type StudyEnrichments: wordperch_study_api::enrichments::Enrichments<wordperch_store::Sqlite>;
+    type StudyGrants: wordperch_study_api::grants::Grants<wordperch_store::Sqlite>;
+    type StudyJobs: wordperch_study_api::jobs::Jobs<wordperch_store::Sqlite>;
+    type StudyMetadata: wordperch_study_api::metadata::Metadata<wordperch_store::Sqlite>;
+    type StudyNotes: wordperch_study_api::notes::Notes<wordperch_store::Sqlite>;
+    type StudySearch: wordperch_study_api::search::Search<wordperch_store::Sqlite>;
 }
 
 #[cfg(test)]
@@ -150,4 +158,12 @@ pub(crate) struct Tested;
 #[cfg(test)]
 impl Services for Tested {
     type Jobs = wordperch_jobs::Jobs;
+    type Study = wordperch_study::Study;
+    type StudyBundle = wordperch_study::Study;
+    type StudyEnrichments = wordperch_study::Study;
+    type StudyGrants = wordperch_study::Study;
+    type StudyJobs = wordperch_study::Study;
+    type StudyMetadata = wordperch_study::Study;
+    type StudyNotes = wordperch_study::Study;
+    type StudySearch = wordperch_study::Study;
 }

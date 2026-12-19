@@ -112,3 +112,36 @@ fn members_share_the_workspace_settings() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+const IO_CRATES: &[&str] = &[
+    "rusqlite",
+    "tokio",
+    "reqwest",
+    "hyper",
+    "axum",
+    "wasmtime",
+    "bollard",
+    "wordperch-store",
+];
+
+#[test]
+fn contracts_stay_free_of_io() {
+    let workspace = Workspace::load();
+    let mut found = Vec::new();
+    for package in workspace.members() {
+        if workspace.layer(&package.name).as_deref() != Some("api") {
+            continue;
+        }
+        for dependency in &package.dependencies {
+            if dependency.kind == cargo_metadata::DependencyKind::Normal
+                && IO_CRATES.contains(&dependency.name.as_str())
+            {
+                found.push(format!("{} -> {}", package.name, dependency.name));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "api crates hold value types and traits only: {found:?}"
+    );
+}

@@ -1,12 +1,18 @@
 use std::sync::Arc;
+use wordperch_study_api::bundle::Bundle as _;
+use wordperch_study_api::enrichments::Enrichments as _;
+use wordperch_study_api::grants::Grants as _;
+use wordperch_study_api::metadata::Metadata as _;
 
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{HeaderValue, Method, header};
 use axum::response::Response;
+use wordperch_core::reading::shared::is_uuid;
 use wordperch_store::Error;
-use wordperch_study::metadata::{self, Zoned};
-use wordperch_study::{enrichments, grants, is_uuid};
+use wordperch_study_api::metadata;
+use wordperch_study_api::metadata::Zoned;
+use wordperch_study_api::{enrichments, grants};
 
 use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, library, ok, owner, token, trusted, untrusted};
@@ -165,20 +171,20 @@ async fn reader_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
     let token = early(token(api, &call.parts, false).await)?;
     match route {
         Route::Batches => Ok(ok(&act(api, token, false, false, |db, g, _| {
-            metadata::batches(db, &g.id)
+            S::StudyMetadata::batches(db, &g.id)
         })
         .await?)),
         Route::Batch(id) => {
             checked(&id, "metadata_batch_not_found")?;
             Ok(ok(&act(api, token, false, false, move |db, g, _| {
-                metadata::batch(db, &g.id, &id)
+                S::StudyMetadata::batch(db, &g.id, &id)
             })
             .await?))
         }
         Route::Job(id) => {
             checked(&id, "metadata_job_not_found")?;
             Ok(ok(&act(api, token, false, false, move |db, g, _| {
-                metadata::job(db, &g.id, &id)
+                S::StudyMetadata::job(db, &g.id, &id)
             })
             .await?))
         }
@@ -186,9 +192,9 @@ async fn reader_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
             checked(&id, "metadata_job_not_found")?;
             let job = act(api, token, false, true, move |db, g, now| {
                 if retry {
-                    metadata::retry(db, &g.id, &id, now)
+                    S::StudyMetadata::retry(db, &g.id, &id, now)
                 } else {
-                    metadata::cancel(db, &g.id, &id, now)
+                    S::StudyMetadata::cancel(db, &g.id, &id, now)
                 }
             })
             .await?;
@@ -216,7 +222,7 @@ async fn no_provider<S: Services>(
 ) -> Result<Response, Stop> {
     api.db(move |store| wordperch_accounts::reader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
         .await?;
-    Err(Stop::Fail(metadata::no_provider(provider.as_deref())))
+    Err(Stop::Fail(S::StudyMetadata::no_provider(provider.as_deref())))
 }
 
 fn zoned<T: serde::Serialize>(answer: Zoned<T>) -> Response {
@@ -238,13 +244,16 @@ async fn schedule_route<S: Services>(
 ) -> Result<Response, Stop> {
     match route {
         Route::Schedules => Ok(zoned(
-            act(api, token, false, false, |db, g, _| metadata::schedules(db, &g.id)).await?,
+            act(api, token, false, false, |db, g, _| {
+                S::StudyMetadata::schedules(db, &g.id)
+            })
+            .await?,
         )),
         Route::Schedule(id) => {
             checked(&id, "metadata_schedule_not_found")?;
             Ok(zoned(
                 act(api, token, false, false, move |db, g, _| {
-                    metadata::schedule(db, &g.id, &id)
+                    S::StudyMetadata::schedule(db, &g.id, &id)
                 })
                 .await?,
             ))
@@ -254,7 +263,7 @@ async fn schedule_route<S: Services>(
             let change: metadata::Update = call.json(2048, "invalid_metadata_schedule").await?;
             Ok(zoned(
                 act(api, token, false, true, move |db, g, now| {
-                    metadata::update(db, &g.id, &id, &change, now)
+                    S::StudyMetadata::update(db, &g.id, &id, &change, now)
                 })
                 .await?,
             ))
@@ -263,7 +272,7 @@ async fn schedule_route<S: Services>(
             checked(&id, "metadata_schedule_not_found")?;
             Ok(zoned(
                 act(api, token, false, true, move |db, g, _| {
-                    metadata::delete(db, &g.id, &id)
+                    S::StudyMetadata::delete(db, &g.id, &id)
                 })
                 .await?,
             ))
@@ -280,18 +289,18 @@ async fn owner_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Rou
     owner(api, &call.parts).await?;
     let cookie = super::support::cookie(&call.parts.headers, super::keys::OWNER_COOKIE).map(str::to_owned);
     match route {
-        Route::AdminJobs => Ok(ok(&api.db(|store| store.read(metadata::admin_jobs)).await?)),
+        Route::AdminJobs => Ok(ok(&api.db(|store| store.read(S::StudyMetadata::admin_jobs)).await?)),
         Route::AdminJob { id, retry } => {
             checked(&id, "metadata_job_not_found")?;
             let job = api
                 .db(move |store| {
                     store.write(|tx| {
                         let now = wordperch_store::now();
-                        let principal = metadata::job_owner(tx, &id)?;
+                        let principal = S::StudyMetadata::job_owner(tx, &id)?;
                         if retry {
-                            metadata::retry(tx, &principal, &id, now)
+                            S::StudyMetadata::retry(tx, &principal, &id, now)
                         } else {
-                            metadata::cancel(tx, &principal, &id, now)
+                            S::StudyMetadata::cancel(tx, &principal, &id, now)
                         }
                     })
                 })
@@ -327,8 +336,8 @@ async fn curators<S: Services>(
                 let source =
                     wordperch_accounts::reader::active_connection(tx)?.ok_or(Error::Failure("source_changed"))?;
                 match change {
-                    None => grants::curators(tx, &source),
-                    Some((id, curator)) => Ok(vec![grants::set_curator(tx, &source, &id, curator, now)?]),
+                    None => S::StudyGrants::curators(tx, &source),
+                    Some((id, curator)) => Ok(vec![S::StudyGrants::set_curator(tx, &source, &id, curator, now)?]),
                 }
             })
         })
@@ -351,7 +360,7 @@ async fn fields_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
         Route::Fields(edition) => {
             let token = early(token(api, &call.parts, false).await)?;
             let shown = on_edition(api, token, edition, |db, user, e, _| {
-                enrichments::read(db, user, e, false)
+                S::StudyEnrichments::read(db, user, e, false)
             })
             .await?;
             Ok(ok(&shown))
@@ -367,7 +376,7 @@ async fn fields_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
                 return early(Err(refused("invalid_enrichment_edit")));
             }
             let field = on_edition(api, token, edition, move |db, user, e, now| {
-                enrichments::edit(db, user, e, &key, &edit, now)
+                S::StudyEnrichments::edit(db, user, e, &key, &edit, now)
             })
             .await?;
             Ok(ok(&field))
@@ -384,7 +393,7 @@ async fn export<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     let request: enrichments::Export = call.json(2048, "invalid_enrichment_export").await?;
     let edition = request.edition_id.clone();
     let zip = on_edition(api, token, edition, move |db, user, _, _| {
-        enrichments::export(db, user, &request)
+        S::StudyEnrichments::export(db, user, &request)
     })
     .await?;
     let mut reply = Response::new(Body::from(zip));
@@ -415,7 +424,17 @@ async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     };
     call.body = Body::from(bundle.clone());
     let imported = act(api, token, false, true, move |db, g, now| {
-        enrichments::import(db, &g.id, &bundle, &audience, dry_run, operation.as_deref(), now)
+        S::StudyBundle::import(
+            db,
+            &g.id,
+            &bundle,
+            wordperch_study_api::bundle::Import {
+                audience: &audience,
+                dry_run,
+                operation: operation.as_deref(),
+            },
+            now,
+        )
     })
     .await?;
     Ok(ok(&imported))

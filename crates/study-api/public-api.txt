@@ -1,0 +1,72 @@
+bundle::# [derive (Debug , Clone , Copy)] pub struct Import < 'a > { pub audience : & 'a str , pub dry_run : bool , pub operation : Option < & 'a str > , }
+bundle::# [derive (Debug , Clone , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Summary { pub dry_run : bool , pub bundle_sha256 : String , pub create : i32 , pub merge : i32 , pub conflict : i32 , pub protected : i32 , pub skipped : i32 , pub unbound : i32 , # [serde (default)] pub unbound_id : Option < String > , }
+bundle::trait Bundle< D : Db >
+bundle::trait Bundle< D : Db >::fn import (db : & D :: Conn , principal : & str , zip : & [u8] , import : Import < '_ > , now : i64) -> Result < Summary , D :: Failure >
+enrichments::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Export { pub edition_id : String , # [serde (default = "filtered")] pub mode : String , # [serde (default = "private")] pub audience : String , # [serde (default)] pub reveal_spoilers : bool , }
+enrichments::# [derive (Debug , Clone , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Edit { # [serde (default = "private" , skip_serializing_if = "is_private")] pub audience : String , pub expected_revision : i32 , pub operation_id : String , # [serde (default , skip_serializing_if = "Option::is_none")] pub value_text : Option < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub protected : Option < bool > , # [serde (default , skip_serializing_if = "Option::is_none")] pub accept_candidate_revision : Option < i32 > , }
+enrichments::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Field { pub field_key : String , pub audience : String , pub revision : i32 , pub origin : String , pub value_text : String , pub quote : String , pub quote_href : String , pub quote_start : i32 , pub quote_end : i32 , pub max_input_spine_index : i32 , pub max_input_href : String , pub max_input_end_utf16 : i32 , pub language : String , pub recipe : String , pub provider_profile : String , pub protected : bool , pub review_state : String , pub pending_candidate_revision : Option < i32 > , pub created_at : i64 , }
+enrichments::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Projection { pub edition_id : String , pub fields : Vec < Field > , }
+enrichments::fn filtered () -> String
+enrichments::fn is_private (audience : & String) -> bool
+enrichments::fn private () -> String
+enrichments::trait Enrichments< D : Db >
+enrichments::trait Enrichments< D : Db >::fn edit (db : & D :: Conn , principal : & str , edition : & str , key : & str , edit : & Edit , now : i64 ,) -> Result < Field , D :: Failure >
+enrichments::trait Enrichments< D : Db >::fn export (db : & D :: Conn , principal : & str , request : & Export) -> Result < Vec < u8 > , D :: Failure >
+enrichments::trait Enrichments< D : Db >::fn read (db : & D :: Conn , principal : & str , edition : & str , reveal_all : bool) -> Result < Projection , D :: Failure >
+grants::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct CuratorChange { pub curator : bool , }
+grants::# [derive (Debug , Clone , Serialize)] pub struct Curator { pub id : String , pub name : String , pub curator : bool , }
+grants::trait Grants< D : Db >
+grants::trait Grants< D : Db >::fn can_use (db : & D :: Conn , principal : & str , profile : & str , scheduled : bool) -> Result < bool , D :: Failure >
+grants::trait Grants< D : Db >::fn curators (db : & D :: Conn , source : & str) -> Result < Vec < Curator > , D :: Failure >
+grants::trait Grants< D : Db >::fn set_curator (db : & D :: Conn , source : & str , principal : & str , curator : bool , now : i64) -> Result < Curator , D :: Failure >
+jobs::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct StudyPrompt { pub question : String , pub quote : String , pub href : String , pub start : i32 , pub end : i32 , }
+jobs::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Status { pub id : String , pub state : String , pub result : Option < StudyPrompt > , pub reason : Option < String > , pub run_at : Option < i64 > , }
+jobs::trait Jobs< D : Db >
+jobs::trait Jobs< D : Db >::fn cancel (db : & D :: Conn , user : & str , edition : & str , id : & str , now : i64) -> Result < Status , D :: Failure >
+jobs::trait Jobs< D : Db >::fn job (db : & D :: Conn , user : & str , edition : & str , id : & str , now : i64) -> Result < Status , D :: Failure >
+jobs::trait Jobs< D : Db >::fn latest (db : & D :: Conn , user : & str , edition : & str , href : & str , now : i64) -> Result < Option < Status > , D :: Failure >
+metadata::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct NewBatch { pub operation_id : String , pub items : Vec < Item > , # [serde (default = "chapter_summary")] pub recipe : String , # [serde (default = "english")] pub language : String , # [serde (default = "private")] pub visibility : String , # [serde (default)] pub provider_id : Option < String > , # [serde (default)] pub consent : bool , # [serde (default)] pub remote_consent : bool , }
+metadata::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct NewSchedule { pub items : Vec < Item > , pub rule : String , pub local_time : String , # [serde (default)] pub day_of_week : Option < i32 > , # [serde (default)] pub run_at_utc : Option < i64 > , pub zone_id : String , # [serde (default = "chapter_summary")] pub recipe : String , # [serde (default = "english")] pub language : String , # [serde (default = "private")] pub visibility : String , # [serde (default)] pub provider_id : Option < String > , # [serde (default)] pub consent : bool , # [serde (default)] pub remote_consent : bool , }
+metadata::# [derive (Debug , Clone , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Update { pub etag : String , # [serde (default)] pub paused : Option < bool > , # [serde (default)] pub local_time : Option < String > , # [serde (default)] pub day_of_week : Option < i32 > , # [serde (default)] pub zone_id : Option < String > , }
+metadata::# [derive (Debug , Clone , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Item { pub series_id : String , # [serde (default)] pub edition_id : Option < String > , # [serde (default)] pub pinned_source_sha256 : Option < String > , }
+metadata::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct AdminJob { pub id : String , pub series_id : String , pub title : String , pub reader : String , pub visibility : String , pub recipe : String , pub state : String , pub attempt : i32 , pub completed_stages : i32 , pub total_stages : i32 , pub reason : Option < String > , pub created_at : i64 , pub updated_at : i64 , }
+metadata::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Batch { pub id : String , pub recipe : String , pub language : String , pub visibility : String , pub provider_profile : String , pub schedule_id : Option < String > , pub completed : usize , pub partial : usize , pub blocked : usize , pub pending : usize , pub failed : usize , pub cancelled : usize , pub jobs : Vec < Job > , pub created_at : i64 , }
+metadata::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Deleted { pub id : String , pub deleted : bool , pub active_jobs : Vec < Job > , }
+metadata::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Job { pub id : String , pub batch_id : String , pub series_id : String , pub edition_id : Option < String > , pub pinned_source_sha256 : Option < String > , pub recipe : String , pub language : String , pub visibility : String , pub provider_profile : String , pub state : String , pub attempt : i32 , pub completed_stages : i32 , pub total_stages : i32 , pub reason : Option < String > , pub created_at : i64 , pub updated_at : i64 , }
+metadata::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Schedule { pub id : String , pub etag : String , pub rule : String , pub local_time : String , pub day_of_week : Option < i32 > , pub zone_id : String , pub recipe : String , pub language : String , pub visibility : String , pub provider_profile : String , pub paused : bool , pub next_run_utc : Option < i64 > , pub next_run_local : Option < String > , pub skipped_missed_count : i32 , pub items : Vec < Item > , pub created_at : i64 , pub updated_at : i64 , }
+metadata::# [derive (Debug , Clone , Serialize)] pub struct AdminJobs { pub jobs : Vec < AdminJob > , pub running : i64 , pub queued : i64 , pub failed : i64 , }
+metadata::# [derive (Debug , Clone , Serialize)] pub struct Batches { pub batches : Vec < Batch > , }
+metadata::# [derive (Debug)] pub enum Zoned < T > { Done (T) , Unreadable (String) , }
+metadata::fn chapter_summary () -> String
+metadata::fn english () -> String
+metadata::fn private () -> String
+metadata::trait Metadata< D : Db >
+metadata::trait Metadata< D : Db >::fn admin_jobs (db : & D :: Conn) -> Result < AdminJobs , D :: Failure >
+metadata::trait Metadata< D : Db >::fn batch (db : & D :: Conn , principal : & str , id : & str) -> Result < Batch , D :: Failure >
+metadata::trait Metadata< D : Db >::fn batches (db : & D :: Conn , principal : & str) -> Result < Batches , D :: Failure >
+metadata::trait Metadata< D : Db >::fn cancel (db : & D :: Conn , principal : & str , id : & str , now : i64) -> Result < Job , D :: Failure >
+metadata::trait Metadata< D : Db >::fn delete (db : & D :: Conn , principal : & str , id : & str) -> Result < Zoned < Deleted > , D :: Failure >
+metadata::trait Metadata< D : Db >::fn job (db : & D :: Conn , principal : & str , id : & str) -> Result < Job , D :: Failure >
+metadata::trait Metadata< D : Db >::fn job_owner (db : & D :: Conn , id : & str) -> Result < String , D :: Failure >
+metadata::trait Metadata< D : Db >::fn no_provider (provider_id : Option < & str >) -> D :: Failure
+metadata::trait Metadata< D : Db >::fn retry (db : & D :: Conn , principal : & str , id : & str , now : i64) -> Result < Job , D :: Failure >
+metadata::trait Metadata< D : Db >::fn schedule (db : & D :: Conn , principal : & str , id : & str) -> Result < Zoned < Schedule > , D :: Failure >
+metadata::trait Metadata< D : Db >::fn schedules (db : & D :: Conn , principal : & str) -> Result < Zoned < Vec < Schedule > > , D :: Failure >
+metadata::trait Metadata< D : Db >::fn update (db : & D :: Conn , principal : & str , id : & str , change : & Update , now : i64 ,) -> Result < Zoned < Schedule > , D :: Failure >
+notes::# [derive (Debug , Clone , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , deny_unknown_fields)] pub struct Change { pub revision : i32 , pub operation_id : String , # [serde (default , skip_serializing_if = "Option::is_none")] pub reflection : Option < String > , # [serde (default , skip_serializing_if = "Option::is_none")] pub restore_revision : Option < i32 > , }
+notes::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Note { pub id : String , pub question : String , pub quote : String , pub href : String , pub start : i32 , pub end : i32 , pub created_at : i64 , pub revision : i32 , pub reflection : String , }
+notes::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Revision { pub revision : i32 , pub reflection : String , pub created_at : i64 , pub restored_from : Option < i32 > , }
+notes::impl Change::fn valid (& self) -> bool
+notes::trait Notes< D : Db >
+notes::trait Notes< D : Db >::fn change (db : & D :: Conn , reader : & str , edition : & str , id : & str , change : & Change , now : i64 ,) -> Result < Note , D :: Failure >
+notes::trait Notes< D : Db >::fn history (db : & D :: Conn , reader : & str , edition : & str , id : & str) -> Result < Vec < Revision > , D :: Failure >
+notes::trait Notes< D : Db >::fn list (db : & D :: Conn , reader : & str , edition : & str) -> Result < Vec < Note > , D :: Failure >
+notes::trait Notes< D : Db >::fn markdown (note : & Note) -> String
+notes::trait Notes< D : Db >::fn read (db : & D :: Conn , reader : & str , edition : & str , id : & str) -> Result < Note , D :: Failure >
+notes::trait Notes< D : Db >::fn save (db : & D :: Conn , reader : & str , edition : & str , job : & str , now : i64) -> Result < Note , D :: Failure >
+pub use wordperch_core :: reading :: shared :: is_uuid ;
+search::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct NoteSearchHit { pub note_id : String , pub edition_id : String , pub href : String , pub question : String , pub quote : String , pub reflection : String , pub revision : i32 , }
+search::trait Search< D : Db >
+search::trait Search< D : Db >::fn search_notes (db : & D :: Conn , principal : & str , query : & str) -> Result < Vec < NoteSearchHit > , D :: Failure >
+trait Common< D : Db >
+trait Common< D : Db >::fn sweep (db : & D :: Conn , now : i64) -> Result < () , D :: Failure >

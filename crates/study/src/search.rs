@@ -1,24 +1,14 @@
+mod service;
+
+use crate::notes;
 use rusqlite::Connection;
-use serde::Serialize;
 use wordperch_core::utf16;
 use wordperch_reading::evidence;
 use wordperch_store::{Error, Result};
-use wordperch_study::notes;
+pub use wordperch_study_api::search::NoteSearchHit;
 
 const LIMIT: usize = 25;
 const RANKED: i64 = 100;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NoteSearchHit {
-    pub note_id: String,
-    pub edition_id: String,
-    pub href: String,
-    pub question: String,
-    pub quote: String,
-    pub reflection: String,
-    pub revision: i32,
-}
 
 fn match_expression(query: &str) -> Option<String> {
     let mut tokens: Vec<String> = Vec::new();

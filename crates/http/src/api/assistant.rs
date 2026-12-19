@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use wordperch_study_api::search::Search as _;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -169,7 +170,7 @@ async fn search_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
     }
     let reader = reader(api, token, false).await?;
     let hits = read_current(api, &reader, move |db, user| {
-        intelligence::search_notes(db, user, &query)
+        S::StudySearch::search_notes(db, user, &query)
     })
     .await?;
     Ok(ok(&hits))

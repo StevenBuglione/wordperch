@@ -2,6 +2,7 @@ mod excerpt;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use wordperch_study_api::enrichments::Enrichments as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
@@ -20,7 +21,6 @@ use wordperch_library::{notebook, notes, offline};
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_reading::{marks, position};
 use wordperch_store::{Error, now};
-use wordperch_study::enrichments;
 
 use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
@@ -147,7 +147,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     }
     let api2 = api.clone();
     let home = api
-        .db(move |store| store.write(|tx| assemble(tx, &api2.home, &ask)))
+        .db(move |store| store.write(|tx| assemble::<S>(tx, &api2.home, &ask)))
         .await?;
     Ok(ok(&home))
 }
@@ -440,7 +440,7 @@ fn started_book(summaries: &HashMap<String, Summary>, book: &Book) -> bool {
     started(summaries, book)
 }
 
-fn assemble(tx: &Connection, state: &State, ask: &Ask) -> wordperch_store::Result<Home> {
+fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch_store::Result<Home> {
     let principal = &ask.reader.grant.id;
     let now = now();
     if !readers::still_current(tx, &ask.reader.grant, &ask.reader.connection, now)? {
@@ -498,7 +498,7 @@ fn assemble(tx: &Connection, state: &State, ask: &Ask) -> wordperch_store::Resul
         })
         .cloned();
     let mut catch_up = match featured.as_ref().filter(|f| f.edition_id.is_some()) {
-        Some(book) => catch_up(tx, principal, book)?,
+        Some(book) => catch_up::<S>(tx, principal, book)?,
         None => Vec::new(),
     };
     catch_up.extend(cards_due(tx, principal, now)?);
@@ -619,11 +619,11 @@ fn passage(
     }))
 }
 
-fn catch_up(tx: &Connection, principal: &str, book: &Book) -> wordperch_store::Result<Vec<CatchUp>> {
+fn catch_up<S: Services>(tx: &Connection, principal: &str, book: &Book) -> wordperch_store::Result<Vec<CatchUp>> {
     let Some(edition) = &book.edition_id else {
         return Ok(Vec::new());
     };
-    let fields = enrichments::read(tx, principal, edition, false)?.fields;
+    let fields = S::StudyEnrichments::read(tx, principal, edition, false)?.fields;
     let mut cards = Vec::new();
     for (kind, title) in [("recap", "Recap"), ("cast", "Who's who"), ("quiz", "Quick quiz")] {
         let has = |key: &str, part: &str| key.to_lowercase().contains(part);

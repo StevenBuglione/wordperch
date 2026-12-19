@@ -72,6 +72,8 @@ pub struct Sqlite;
 
 impl wordperch_core::db::Db for Sqlite {
     type Conn = rusqlite::Connection;
+    type Tx<'c> = rusqlite::Transaction<'c>;
     type Store = crate::Store;
     type Error = rusqlite::Error;
+    type Failure = Error;
 }

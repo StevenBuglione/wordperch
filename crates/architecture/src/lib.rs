@@ -88,7 +88,10 @@ pub fn may_depend(from: &str, to: &str) -> bool {
 }
 
 pub fn may_dev_depend(from: &str, to: &str) -> bool {
-    may_depend(from, to) || (to == "tooling" && from != "platform") || from == "tooling"
+    may_depend(from, to)
+        || (to == "tooling" && from != "platform")
+        || from == "tooling"
+        || (from == "adapter" && to == "domain")
 }
 
 pub fn kind_name(kind: DependencyKind) -> &'static str {

@@ -1,6 +1,8 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::{Deserialize, Serialize};
 use wordperch_store::{Error, Result};
+pub use wordperch_study_api::grants::{Curator, CuratorChange};
 
 pub fn can_use(db: &Connection, principal: &str, profile: &str, scheduled: bool) -> Result<bool> {
     let granted = db
@@ -36,19 +38,6 @@ pub fn is_curator(db: &Connection, principal: &str) -> Result<bool> {
         )
         .optional()?
         .is_some())
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Curator {
-    pub id: String,
-    pub name: String,
-    pub curator: bool,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CuratorChange {
-    pub curator: bool,
 }
 
 pub fn curators(db: &Connection, source: &str) -> Result<Vec<Curator>> {

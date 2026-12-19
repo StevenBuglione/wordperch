@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use wordperch_study_api::enrichments::Enrichments as _;
 
 use rusqlite::Connection;
 use serde::Serialize;
@@ -302,7 +303,7 @@ pub(in crate::api) async fn book_detail<S: Services>(
                 if !prepare::still(tx, &reader)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                page(tx, &reader, &id, &opened, cover)
+                page::<S>(tx, &reader, &id, &opened, cover)
             })
         })
         .await?;
@@ -310,7 +311,7 @@ pub(in crate::api) async fn book_detail<S: Services>(
     Ok(detail)
 }
 
-fn page(
+fn page<S: Services>(
     tx: &Connection,
     reader: &Reader,
     id: &str,
@@ -332,7 +333,7 @@ fn page(
             can_renew: !loan.renewed,
         });
     }
-    let mut detail = load_book_detail(tx, p, book, opened.can_read)?;
+    let mut detail = load_book_detail::<S>(tx, p, book, opened.can_read)?;
     detail.about.clone_from(&opened.about);
     Ok(detail)
 }
@@ -417,7 +418,7 @@ fn field_title(key: &str) -> String {
         .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
 
-fn load_book_detail(
+fn load_book_detail<S: Services>(
     db: &Connection,
     principal: &str,
     book: CinemaBook,
@@ -437,7 +438,7 @@ fn load_book_detail(
         });
     };
     let sections = sections(db, principal, &book.id, &edition)?;
-    let enrichments = wordperch_study::enrichments::read(db, principal, &edition, false)?
+    let enrichments = S::StudyEnrichments::read(db, principal, &edition, false)?
         .fields
         .into_iter()
         .map(|f| EnrichmentItem {

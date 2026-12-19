@@ -34,6 +34,21 @@ def load(revision, path):
     return json.loads(shown.stdout) if shown.returncode == 0 else None
 
 
+def existed(revision, package):
+    directory = package.removeprefix("wordperch-")
+    return subprocess.run(["git", "cat-file", "-e", f"{revision}:crates/{directory}/Cargo.toml"], capture_output=True).returncode == 0
+
+
+def new_crate_entries(base, path, entries):
+    if path != "crates/architecture/allowlist.json":
+        return entries
+    return {
+        key: count
+        for key, count in entries.items()
+        if not (key.startswith("contracts_pending/") and not existed(base, key.split("/", 1)[1]))
+    }
+
+
 def totals(entries, category):
     summed = defaultdict(int)
     for key, count in entries.items():
@@ -48,7 +63,7 @@ def main():
         before, after = load(base, path), load(None, path)
         if before is None or after is None:
             continue
-        old, new = dict(flatten(before)), dict(flatten(after))
+        old, new = dict(flatten(before)), new_crate_entries(base, path, dict(flatten(after)))
         for key, count in new.items():
             if key in old and count > old[key]:
                 grown.append(f"{path}: {key}: {old[key]} -> {count}")

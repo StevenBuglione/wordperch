@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use wordperch_study_api::grants::Grants as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
@@ -7,7 +8,6 @@ use wordperch_accounts::{keys, reader};
 use wordperch_contract::types::ProviderDescriptor;
 use wordperch_plugins::bindings::exports::wordperch::plugin::plugin::Destination;
 use wordperch_plugins::{Caller, RENDER_TIMEOUT};
-use wordperch_study::grants;
 
 use super::{Plugins, cookie_reader, reader_token};
 use crate::Services;
@@ -92,8 +92,8 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, par
                     .iter()
                     .map(|profile| {
                         Ok((
-                            grants::can_use(db, &reader, profile, false)?,
-                            grants::can_use(db, &reader, profile, true)?,
+                            S::StudyGrants::can_use(db, &reader, profile, false)?,
+                            S::StudyGrants::can_use(db, &reader, profile, true)?,
                         ))
                     })
                     .collect::<wordperch_store::Result<Vec<_>>>()

@@ -1,3 +1,5 @@
+mod service;
+
 use std::cell::OnceCell;
 use std::collections::HashMap;
 
@@ -8,60 +10,6 @@ use wordperch_core::utf16;
 use wordperch_store::{Error, Result};
 
 use crate::grants::is_curator;
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Field {
-    pub field_key: String,
-    pub audience: String,
-    pub revision: i32,
-    pub origin: String,
-    pub value_text: String,
-    pub quote: String,
-    pub quote_href: String,
-    pub quote_start: i32,
-    pub quote_end: i32,
-    pub max_input_spine_index: i32,
-    pub max_input_href: String,
-    pub max_input_end_utf16: i32,
-    pub language: String,
-    pub recipe: String,
-    pub provider_profile: String,
-    pub protected: bool,
-    pub review_state: String,
-    pub pending_candidate_revision: Option<i32>,
-    pub created_at: i64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Projection {
-    pub edition_id: String,
-    pub fields: Vec<Field>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Edit {
-    #[serde(default = "private", skip_serializing_if = "is_private")]
-    pub audience: String,
-    pub expected_revision: i32,
-    pub operation_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub value_text: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub protected: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub accept_candidate_revision: Option<i32>,
-}
-
-fn private() -> String {
-    "private".into()
-}
-
-fn is_private(audience: &String) -> bool {
-    audience == "private"
-}
 
 pub(crate) fn valid_key(key: &str) -> bool {
     (3..=160).contains(&key.len())
@@ -359,22 +307,6 @@ pub fn edit(db: &Connection, principal: &str, edition: &str, key: &str, edit: &E
     publish(db, scope, principal, &new, now)
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Export {
-    pub edition_id: String,
-    #[serde(default = "filtered")]
-    pub mode: String,
-    #[serde(default = "private")]
-    pub audience: String,
-    #[serde(default)]
-    pub reveal_spoilers: bool,
-}
-
-fn filtered() -> String {
-    "filtered".into()
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Portable {
@@ -511,3 +443,4 @@ pub(crate) fn publish_imported(
 }
 
 pub use crate::bundle::{Summary, import};
+pub use wordperch_study_api::enrichments::{Edit, Export, Field, Projection};
