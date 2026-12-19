@@ -1,0 +1,47 @@
+use wordperch_core::db::Db;
+use wordperch_crypto::tokens::TURN_TOKEN_PREFIX;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentAccess {
+    pub principal: String,
+    pub token: String,
+    pub allow_changes: bool,
+    pub label: String,
+    pub permitted: bool,
+}
+
+pub fn shaped(secret: &str, prefix: &str) -> bool {
+    secret.strip_prefix(prefix).is_some_and(|rest| {
+        rest.len() == 43
+            && rest
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    })
+}
+
+pub fn turn_shaped(secret: &str) -> bool {
+    shaped(secret, TURN_TOKEN_PREFIX)
+}
+
+pub trait Tokens<D: Db> {
+    fn agent_bearer(header: &str) -> Option<&str>;
+    fn turn_bearer(header: &str) -> Option<&str>;
+    fn authenticate(
+        db: &D::Conn,
+        token: &str,
+        connection: &str,
+        now: i64,
+        permitted: impl FnOnce(&str) -> Result<bool, D::Failure>,
+    ) -> Result<Option<AgentAccess>, D::Failure>;
+    #[expect(clippy::too_many_arguments, reason = "every value the operation stores")]
+    fn log(
+        db: &D::Conn,
+        access: &AgentAccess,
+        tool: &str,
+        book: Option<&str>,
+        summary: &str,
+        chars: i32,
+        now: i64,
+    ) -> Result<(), D::Failure>;
+    fn quoted(db: &D::Conn, token: &str, book: &str, since: i64) -> Result<i32, D::Failure>;
+}

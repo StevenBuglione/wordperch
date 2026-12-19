@@ -215,6 +215,10 @@ pub trait Services: Send + Sync + 'static {
     type NotifyTargets: wordperch_notify_api::targets::Targets<wordperch_store::Sqlite>;
     type NotifyVapid: wordperch_notify_api::vapid::Vapid<wordperch_store::Sqlite>;
     type KavitaClient: wordperch_kavita_api::client::Client;
+    type McpJson: wordperch_mcp_api::json::JsonCalls<wordperch_store::Sqlite>;
+    type McpRpc: wordperch_mcp_api::rpc::Rpc<wordperch_store::Sqlite>;
+    type McpTokens: wordperch_mcp_api::tokens::Tokens<wordperch_store::Sqlite>;
+    type McpTools: wordperch_mcp_api::tools::Tools<wordperch_store::Sqlite>;
 }
 
 #[cfg(test)]
@@ -298,4 +302,8 @@ impl Services for Tested {
     type NotifyTargets = wordperch_notify::Notify;
     type NotifyVapid = wordperch_notify::Notify;
     type KavitaClient = wordperch_kavita::Kavita;
+    type McpJson = wordperch_mcp::Mcp;
+    type McpRpc = wordperch_mcp::Mcp;
+    type McpTokens = wordperch_mcp::Mcp;
+    type McpTools = wordperch_mcp::Mcp;
 }

@@ -123,7 +123,7 @@ async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respo
     .await
     .map_err(|_| Stop::Fail(Error::Internal("the overview could not be read")))?;
     Ok(ok(&Overview {
-        version: wordperch_mcp::rpc::SERVER_VERSION.trim(),
+        version: wordperch_mcp_api::rpc::SERVER_VERSION.trim(),
         uptime_seconds: api.started.elapsed().as_secs(),
         kavita_origin: counts.origin,
         books,

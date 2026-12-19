@@ -3,14 +3,18 @@ mod tools;
 use std::sync::Arc;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_mcp_api::json::JsonCalls as _;
+use wordperch_mcp_api::rpc::Rpc as _;
+use wordperch_mcp_api::tokens::Tokens as _;
 
 use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
-use wordperch_mcp::json::{Parsed, parse};
-use wordperch_mcp::rpc::{self, Caller, Outcome, Reply};
-use wordperch_mcp::tokens::{AgentAccess, agent_bearer, authenticate, turn_bearer};
+use wordperch_mcp_api::json::Parsed;
+use wordperch_mcp_api::rpc;
+use wordperch_mcp_api::rpc::{Caller, Outcome, Reply};
+use wordperch_mcp_api::tokens::AgentAccess;
 use wordperch_store::now;
 
 use super::Api;
@@ -48,7 +52,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let (parts, body) = request.into_parts();
     let headers = Headers::read(&parts.headers);
     if let Some(origin) = &headers.origin
-        && !rpc::same_site(origin, headers.host.as_deref())
+        && !S::McpRpc::same_site(origin, headers.host.as_deref())
     {
         return Ok(respond(403, Some(rpc::CROSS_SITE.to_owned())));
     }
@@ -56,7 +60,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let bytes = to_bytes(body, rpc::MAX_BODY + 1).await.ok();
     let too_large = bytes.as_ref().is_none_or(|b| b.len() > rpc::MAX_BODY);
     let parsed = match &bytes {
-        Some(b) if !too_large => parse(b),
+        Some(b) if !too_large => S::McpJson::parse(b),
         _ => Parsed::NotJson,
     };
     let result = answer(api, served, &headers, too_large, &parsed).await;
@@ -89,8 +93,8 @@ async fn answer<S: Services>(
     parsed: &Parsed,
 ) -> Result<Response, Stop> {
     let authorization = headers.authorization.as_deref().unwrap_or_default();
-    let turn = turn_bearer(authorization).and_then(|t| api.turns.grant(t));
-    let access = match (turn.is_some(), agent_bearer(authorization), served) {
+    let turn = S::McpTokens::turn_bearer(authorization).and_then(|t| api.turns.grant(t));
+    let access = match (turn.is_some(), S::McpTokens::agent_bearer(authorization), served) {
         (false, Some(token), true) => agent_access(api, token).await?,
         _ => None,
     };
@@ -103,16 +107,16 @@ async fn answer<S: Services>(
         (None, Some(_)) => Caller::Turn,
         (None, None) => return Ok(unauthorized()),
     };
-    let call = match rpc::handle(headers.version.as_deref(), too_large, parsed, caller) {
+    let call = match S::McpRpc::handle(headers.version.as_deref(), too_large, parsed, caller) {
         Outcome::Reply(Reply { status, body }) => return Ok(respond(status, body)),
         Outcome::Call(call) => call,
     };
     let result = match (&access, &turn) {
         (Some(access), _) => tools::agent(api, access, &call).await?,
-        (None, Some(grant)) => tools::turn(grant, &call),
+        (None, Some(grant)) => tools::turn::<S>(grant, &call),
         (None, None) => return Ok(unauthorized()),
     };
-    let Reply { status, body } = rpc::answered(&call, &result);
+    let Reply { status, body } = S::McpRpc::answered(&call, &result);
     Ok(respond(status, body))
 }
 
@@ -121,7 +125,7 @@ async fn agent_access<S: Services>(api: &Arc<Api<S>>, token: &str) -> Result<Opt
     Ok(api
         .db(move |store| {
             store.write(|tx| match S::AccountsReader::active_connection(tx)? {
-                Some(connection) => authenticate(tx, &token, &connection, now(), |principal| {
+                Some(connection) => S::McpTokens::authenticate(tx, &token, &connection, now(), |principal| {
                     Ok(S::AccountsPermissions::read(tx, principal)?.intelligence)
                 }),
                 None => Ok(None),

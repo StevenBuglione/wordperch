@@ -7,3 +7,6 @@ pub mod rpc;
 pub mod tokens;
 pub mod tools;
 pub mod turn;
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Mcp;

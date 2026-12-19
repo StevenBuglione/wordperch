@@ -23,6 +23,7 @@ serde_json.workspace = true
 wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+wordperch-mcp-api = { path = "../mcp-api" }
 
 [dev-dependencies]
 base64 = "0.23"

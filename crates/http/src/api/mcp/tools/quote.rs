@@ -4,11 +4,12 @@ use serde_json::json;
 use wordperch_core::utf16;
 use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_mcp_api::tokens::Tokens as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
 
-use wordperch_mcp::tokens::{self, AgentAccess};
-use wordperch_mcp::tools::AGENT_BOOK_CHARS;
+use wordperch_mcp_api::tokens::AgentAccess;
+use wordperch_mcp_api::tools::AGENT_BOOK_CHARS;
 use wordperch_store::Error;
 
 use super::Ask;
@@ -35,7 +36,7 @@ pub(super) fn quote<S: Services>(
     if ask.offset >= readable {
         return Err(Error::Failure("passage_not_read"));
     }
-    let used = tokens::quoted(db, &access.token, book, now - 86_400)?;
+    let used = S::McpTokens::quoted(db, &access.token, book, now - 86_400)?;
     let allowed = ask.length.min(readable - ask.offset).min(AGENT_BOOK_CHARS - used);
     if allowed <= 0 {
         return Err(Error::Failure("passage_allowance_used"));
@@ -54,7 +55,7 @@ pub(super) fn quote<S: Services>(
     let quoted = utf16::from_units(&text[unit(ask.offset)..unit(end)]);
     let size = end - ask.offset;
     let summary = format!("Quoted {size} characters from {title}");
-    tokens::log(db, access, "get_passage", Some(book), &summary, size, now)?;
+    S::McpTokens::log(db, access, "get_passage", Some(book), &summary, size, now)?;
     Ok(json!({
         "bookId": book,
         "title": title,

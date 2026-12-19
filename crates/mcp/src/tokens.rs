@@ -1,25 +1,11 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::utf16;
 use wordperch_crypto::tokens::{AGENT_TOKEN_PREFIX, TURN_TOKEN_PREFIX, verifier, verifier_matches};
+use wordperch_mcp_api::tokens::shaped;
+pub use wordperch_mcp_api::tokens::{AgentAccess, turn_shaped};
 use wordperch_store::Result;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AgentAccess {
-    pub principal: String,
-    pub token: String,
-    pub allow_changes: bool,
-    pub label: String,
-    pub permitted: bool,
-}
-
-fn shaped(secret: &str, prefix: &str) -> bool {
-    secret.strip_prefix(prefix).is_some_and(|rest| {
-        rest.len() == 43
-            && rest
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-    })
-}
 
 fn bearer<'a>(header: &'a str, prefix: &str) -> Option<&'a str> {
     if utf16::utf16_len(header) > 200 || !header.get(..7).is_some_and(|b| b.eq_ignore_ascii_case("Bearer ")) {
@@ -34,10 +20,6 @@ pub fn agent_bearer(header: &str) -> Option<&str> {
 
 pub fn turn_bearer(header: &str) -> Option<&str> {
     bearer(header, TURN_TOKEN_PREFIX)
-}
-
-pub fn turn_shaped(secret: &str) -> bool {
-    shaped(secret, TURN_TOKEN_PREFIX)
 }
 
 pub fn authenticate(

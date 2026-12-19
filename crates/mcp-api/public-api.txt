@@ -1,0 +1,80 @@
+json::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Json { Null , Literal (String) , String (String) , Array (Vec < Json >) , Object (Vec < (String , Json) >) , }
+json::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Parsed { Value (Json) , NotJson , Unsure , }
+json::fn literal (raw : & str) -> Result < String , String >
+json::fn quote (text : & str) -> String
+json::impl Json : From < Element >
+json::impl Json::const fn is_value_primitive (& self) -> bool
+json::impl Json::fn content (& self) -> Option < & str >
+json::impl Json::fn from (element : Element) -> Self
+json::impl Json::fn get (& self , key : & str) -> Option < & Self >
+json::impl Json::fn to_json (& self) -> Result < String , String >
+json::impl Json::fn write (& self , out : & mut String) -> Result < () , String >
+json::trait JsonCalls< D : Db >
+json::trait JsonCalls< D : Db >::fn parse (bytes : & [u8]) -> Parsed
+rpc::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Caller { Agent { allow_changes : bool } , Turn , }
+rpc::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Bad { Arguments (String) , }
+rpc::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Reply { pub status : u16 , pub body : Option < String > , }
+rpc::# [derive (Debug)] pub enum Outcome { Reply (Reply) , Call (Call) , }
+rpc::# [derive (Debug)] pub struct Arguments < 'a > { pub values : & 'a [(String , Json)] , }
+rpc::# [derive (Debug)] pub struct Call { pub id : Result < String , String > , pub tool : Tool , pub arguments : Vec < (String , Json) > , }
+rpc::const AI_OFF: & str
+rpc::const CROSS_SITE: & str
+rpc::const MAX_BODY: usize
+rpc::const POST_ONLY: & str
+rpc::const REALM: & str
+rpc::const SERVER_VERSION: & str
+rpc::const UNAUTHORIZED: & str
+rpc::impl < 'a >Arguments < 'a >::fn flag (& self , name : & str) -> Result < Option < bool > , Bad >
+rpc::impl < 'a >Arguments < 'a >::fn get (& self , name : & str) -> Option < & 'a Json >
+rpc::impl < 'a >Arguments < 'a >::fn int (& self , name : & str , min : i32 , max : i32) -> Result < Option < i32 > , Bad >
+rpc::impl < 'a >Arguments < 'a >::fn new (values : & 'a [(String , Json)] , tool : & Tool) -> Result < Self , Bad >
+rpc::impl < 'a >Arguments < 'a >::fn raw (& self , name : & str) -> Option < & 'a Json >
+rpc::impl < 'a >Arguments < 'a >::fn required (& self , name : & str , max : usize) -> Result < String , Bad >
+rpc::impl < 'a >Arguments < 'a >::fn string (& self , name : & str , max : usize) -> Result < Option < String > , Bad >
+rpc::impl Reply::const fn new (status : u16 , body : String) -> Self
+rpc::trait Rpc< D : Db >
+rpc::trait Rpc< D : Db >::fn answered (call : & Call , result : & str) -> Reply
+rpc::trait Rpc< D : Db >::fn handle (version : Option < & str > , too_large : bool , body : & Parsed , caller : Caller) -> Outcome
+rpc::trait Rpc< D : Db >::fn library_unavailable () -> String
+rpc::trait Rpc< D : Db >::fn refused (reason : & str) -> String
+rpc::trait Rpc< D : Db >::fn result (structured : & str) -> String
+rpc::trait Rpc< D : Db >::fn same_site (origin : & str , host : Option < & str >) -> bool
+rpc::trait Rpc< D : Db >::fn tool_error (text : & str , reason : Option < & str >) -> String
+tokens::# [derive (Debug , Clone , PartialEq , Eq)] pub struct AgentAccess { pub principal : String , pub token : String , pub allow_changes : bool , pub label : String , pub permitted : bool , }
+tokens::fn shaped (secret : & str , prefix : & str) -> bool
+tokens::fn turn_shaped (secret : & str) -> bool
+tokens::trait Tokens< D : Db >
+tokens::trait Tokens< D : Db >::fn agent_bearer (header : & str) -> Option < & str >
+tokens::trait Tokens< D : Db >::fn authenticate (db : & D :: Conn , token : & str , connection : & str , now : i64 , permitted : impl FnOnce (& str) -> Result < bool , D :: Failure > ,) -> Result < Option < AgentAccess > , D :: Failure >
+tokens::trait Tokens< D : Db >::fn log (db : & D :: Conn , access : & AgentAccess , tool : & str , book : Option < & str > , summary : & str , chars : i32 , now : i64 ,) -> Result < () , D :: Failure >
+tokens::trait Tokens< D : Db >::fn quoted (db : & D :: Conn , token : & str , book : & str , since : i64) -> Result < i32 , D :: Failure >
+tokens::trait Tokens< D : Db >::fn turn_bearer (header : & str) -> Option < & str >
+tools::# [derive (Debug)] pub struct Tool { pub name : & 'static str , pub title : & 'static str , pub description : String , pub write : bool , pub schema : Value , pub idempotent : bool , }
+tools::const AGENT_BOOK_CHARS: i32
+tools::const AGENT_PASSAGE_CHARS: i32
+tools::const CARDS: [& str ; 5]
+tools::const MAX_CARD: usize
+tools::impl Tool::fn listed (& self) -> Value
+tools::impl Tool::fn properties (& self) -> Vec < & str >
+tools::trait Tools< D : Db >
+tools::trait Tools< D : Db >::fn explain (reason : & str) -> String
+turn::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct TurnBudget { pub calls : i32 , pub chars : i32 , pub seconds : u64 , }
+turn::# [derive (Debug , Clone , PartialEq , Eq)] pub struct ToolEvent { pub call_id : String , pub tool : String , pub args : Vec < (String , Json) > , pub state : & 'static str , pub summary : Option < String > , pub count : Option < i32 > , pub chars : i32 , pub card : Option < Json > , }
+turn::# [derive (Debug , Default)] pub struct TurnTokens { pub grants : Mutex < HashMap < String , Arc < TurnGrant > > > , }
+turn::const GRACE_SECONDS: u64
+turn::impl TurnBudget : Default
+turn::impl TurnBudget::fn default () -> Self
+turn::impl TurnGrant : std :: fmt :: Debug
+turn::impl TurnGrant::fn begin (& self) -> Option < String >
+turn::impl TurnGrant::fn chars_left (& self) -> i32
+turn::impl TurnGrant::fn emit (& self , event : ToolEvent)
+turn::impl TurnGrant::fn fmt (& self , f : & mut std :: fmt :: Formatter < '_ >) -> std :: fmt :: Result
+turn::impl TurnGrant::fn live (& self) -> bool
+turn::impl TurnGrant::fn revoke (& self)
+turn::impl TurnGrant::fn spend (& self , sent : i32)
+turn::impl TurnTokens::fn grant (& self , secret : & str) -> Option < Arc < TurnGrant > >
+turn::impl TurnTokens::fn grants (& self) -> std :: sync :: MutexGuard < '_ , HashMap < String , Arc < TurnGrant > > >
+turn::impl TurnTokens::fn mint (& self , reader : & str , book : & str , turn : & str , budget : TurnBudget , listener : Listener ,) -> Result < String , wordperch_crypto :: Error >
+turn::impl TurnTokens::fn revoke (& self , turn : & str)
+turn::pub struct TurnGrant { pub reader : String , pub book : String , pub turn : String , pub budget : TurnBudget , pub listener : Listener , pub expires : Instant , pub calls : AtomicI32 , pub chars : AtomicI32 , pub revoked : AtomicBool , }
+turn::pub type Listener = Box < dyn Fn (ToolEvent) + Send + Sync > ;

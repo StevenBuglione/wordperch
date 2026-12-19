@@ -8,6 +8,9 @@ use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_mcp_api::rpc::Rpc as _;
+use wordperch_mcp_api::tokens::Tokens as _;
+use wordperch_mcp_api::tools::Tools as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
 
@@ -18,11 +21,11 @@ use wordperch_core::utf16;
 
 use wordperch_library_api::shelves::JavaDouble;
 use wordperch_library_api::{bookmarks, notes};
-use wordperch_mcp::json::Json;
-use wordperch_mcp::rpc::{self, Arguments, Bad, Call};
-use wordperch_mcp::tokens::{self, AgentAccess};
-use wordperch_mcp::tools::{AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, explain};
-use wordperch_mcp::turn::{ToolEvent, TurnGrant};
+use wordperch_mcp_api::json::Json;
+use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
+use wordperch_mcp_api::tokens::AgentAccess;
+use wordperch_mcp_api::tools::{AGENT_PASSAGE_CHARS, CARDS, MAX_CARD};
+use wordperch_mcp_api::turn::{ToolEvent, TurnGrant};
 use wordperch_store::{Error, now};
 
 use super::super::Api;
@@ -64,9 +67,9 @@ fn failure(code: &'static str) -> Fail {
 pub(super) async fn agent<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, call: &Call) -> Result<String, Stop> {
     match run(api, access, call).await {
         Ok(result) => Ok(result),
-        Err(Fail::Bad(Bad::Arguments(text))) => Ok(rpc::tool_error(&text, None)),
-        Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) => Ok(rpc::refused(code)),
-        Err(Fail::Stop(Stop::Library(_))) => Ok(rpc::library_unavailable()),
+        Err(Fail::Bad(Bad::Arguments(text))) => Ok(S::McpRpc::tool_error(&text, None)),
+        Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) => Ok(S::McpRpc::refused(code)),
+        Err(Fail::Stop(Stop::Library(_))) => Ok(S::McpRpc::library_unavailable()),
         Err(Fail::Stop(stop)) => Err(stop),
     }
 }
@@ -86,7 +89,7 @@ async fn run<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, call: &Call) 
         "get_reading_position" => to_json(&agent_book(api, access, &args).await?.position())?,
         _ => return Err(Fail::Stop(super::super::account::misrouted())),
     };
-    Ok(rpc::result(&structured))
+    Ok(S::McpRpc::result(&structured))
 }
 
 fn to_json<T: Serialize>(value: &T) -> Result<String, Fail> {
@@ -581,7 +584,7 @@ async fn create_note<S: Services>(
         S::LibraryNotes::validate(&input)?;
         input.chapter = S::LibraryNotes::chapter(db, &edition, &input.href)?;
         let note = S::LibraryNotes::insert(db, principal, &book, &edition, &input, now)?;
-        tokens::log(
+        S::McpTokens::log(
             db,
             &access,
             "create_note",
@@ -644,7 +647,7 @@ async fn bookmark<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &A
         S::LibraryBookmarks::validate(&input)?;
         let chapter = S::LibraryNotes::chapter(db, &edition, &input.href)?;
         let mark = S::LibraryBookmarks::insert(db, principal, &book, &edition, &input, chapter, now)?;
-        tokens::log(
+        S::McpTokens::log(
             db,
             &access,
             "add_bookmark",
@@ -686,7 +689,7 @@ fn excerpt(source: &str, offset: i32, title: &str) -> String {
     }
 }
 
-pub(super) fn turn(grant: &TurnGrant, call: &Call) -> String {
+pub(super) fn turn<S: Services>(grant: &TurnGrant, call: &Call) -> String {
     let event = |id: &str, state: &'static str, summary: Option<String>| ToolEvent {
         call_id: id.to_owned(),
         tool: call.tool.name.to_owned(),
@@ -698,28 +701,28 @@ pub(super) fn turn(grant: &TurnGrant, call: &Call) -> String {
         card: None,
     };
     let Some(id) = grant.begin() else {
-        let text = explain("turn_budget_used");
+        let text = S::McpTools::explain("turn_budget_used");
         grant.emit(event("over-budget", "failed", Some(sentence(&text))));
-        return rpc::refused("turn_budget_used");
+        return S::McpRpc::refused("turn_budget_used");
     };
     grant.emit(event(&id, "running", None));
     let failed = |reason: &'static str| {
-        let text = explain(reason);
+        let text = S::McpTools::explain(reason);
         grant.emit(event(
             &id,
             "failed",
             Some(utf16::take(&sentence(&text), 120).into_owned()),
         ));
-        rpc::refused(reason)
+        S::McpRpc::refused(reason)
     };
     let args = match Arguments::new(&call.arguments, &call.tool) {
         Ok(args) => args,
-        Err(bad) => return wrong(grant, event(&id, "failed", Some("Wrong arguments".into())), bad),
+        Err(bad) => return wrong::<S>(grant, event(&id, "failed", Some("Wrong arguments".into())), bad),
     };
     match args.string("book_id", 200) {
         Ok(Some(book)) if !utf16::is_blank(&book) && book != grant.book => return failed("book_not_in_turn"),
         Ok(_) => {}
-        Err(bad) => return wrong(grant, event(&id, "failed", Some("Wrong arguments".into())), bad),
+        Err(bad) => return wrong::<S>(grant, event(&id, "failed", Some("Wrong arguments".into())), bad),
     }
     if call.tool.name != "render_card" {
         grant.emit(event(
@@ -727,11 +730,11 @@ pub(super) fn turn(grant: &TurnGrant, call: &Call) -> String {
             "failed",
             Some("The library isn't reachable right now".into()),
         ));
-        return rpc::library_unavailable();
+        return S::McpRpc::library_unavailable();
     }
     let kind = match args.required("kind", 20) {
         Ok(kind) => kind,
-        Err(bad) => return wrong(grant, event(&id, "failed", Some("Wrong arguments".into())), bad),
+        Err(bad) => return wrong::<S>(grant, event(&id, "failed", Some("Wrong arguments".into())), bad),
     };
     let Some(data) = card_data(&kind, args.raw("data")) else {
         return failed("invalid_card");
@@ -749,7 +752,7 @@ pub(super) fn turn(grant: &TurnGrant, call: &Call) -> String {
         card: Some(card),
         ..event(&id, "done", None)
     });
-    rpc::result(&answer)
+    S::McpRpc::result(&answer)
 }
 
 fn card_data(kind: &str, data: Option<&Json>) -> Option<Json> {
@@ -760,10 +763,10 @@ fn card_data(kind: &str, data: Option<&Json>) -> Option<Json> {
     (CARDS.contains(&kind) && fits).then(|| data.clone())
 }
 
-fn wrong(grant: &TurnGrant, event: ToolEvent, bad: Bad) -> String {
+fn wrong<S: Services>(grant: &TurnGrant, event: ToolEvent, bad: Bad) -> String {
     grant.emit(event);
     match bad {
-        Bad::Arguments(text) => rpc::tool_error(&text, None),
+        Bad::Arguments(text) => S::McpRpc::tool_error(&text, None),
     }
 }
 

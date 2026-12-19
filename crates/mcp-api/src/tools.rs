@@ -1,0 +1,49 @@
+use serde_json::Value;
+use serde_json::json;
+use wordperch_core::db::Db;
+
+pub const AGENT_PASSAGE_CHARS: i32 = 2_000;
+
+pub const AGENT_BOOK_CHARS: i32 = 12_000;
+
+pub const CARDS: [&str; 5] = ["quiz", "compare", "timeline", "character", "recap"];
+
+pub const MAX_CARD: usize = 16 * 1024;
+
+#[derive(Debug)]
+pub struct Tool {
+    pub name: &'static str,
+    pub title: &'static str,
+    pub description: String,
+    pub write: bool,
+    pub schema: Value,
+    pub idempotent: bool,
+}
+
+impl Tool {
+    pub fn properties(&self) -> Vec<&str> {
+        self.schema["properties"]
+            .as_object()
+            .map_or_else(Vec::new, |p| p.keys().map(String::as_str).collect())
+    }
+
+    pub fn listed(&self) -> Value {
+        json!({
+            "name": self.name,
+            "title": self.title,
+            "description": self.description,
+            "inputSchema": self.schema,
+            "annotations": {
+                "title": self.title,
+                "readOnlyHint": !self.write,
+                "destructiveHint": false,
+                "idempotentHint": self.idempotent,
+                "openWorldHint": false,
+            },
+        })
+    }
+}
+
+pub trait Tools<D: Db> {
+    fn explain(reason: &str) -> String;
+}

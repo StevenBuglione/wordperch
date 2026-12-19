@@ -4378,6 +4378,7 @@ dependencies = [
  "wordperch-library-api",
  "wordperch-library-provider-api",
  "wordperch-mcp",
+ "wordperch-mcp-api",
  "wordperch-notify",
  "wordperch-notify-api",
  "wordperch-plugins",
@@ -4532,7 +4533,18 @@ dependencies = [
  "serde_json",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-mcp-api",
  "wordperch-store",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-mcp-api"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "wordperch-core",
+ "wordperch-crypto",
  "workspace-hack",
 ]
 
@@ -4676,6 +4688,7 @@ dependencies = [
  "wordperch-jobs",
  "wordperch-kavita",
  "wordperch-library",
+ "wordperch-mcp",
  "wordperch-notify",
  "wordperch-plugins",
  "wordperch-reading",

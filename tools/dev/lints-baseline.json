@@ -135,13 +135,17 @@
   "mcp": {
     "clippy::allow_attributes_without_reason": 2,
     "clippy::as_conversions": 1,
-    "clippy::clone_on_ref_ptr": 1,
-    "clippy::excessive_nesting": 2,
-    "clippy::indexing_slicing": 31,
+    "clippy::indexing_slicing": 30,
     "clippy::panic": 1,
     "clippy::too_many_arguments": 1,
     "clippy::too_many_lines": 2,
-    "clippy::wildcard_enum_match_arm": 3,
+    "clippy::wildcard_enum_match_arm": 1
+  },
+  "mcp-api": {
+    "clippy::clone_on_ref_ptr": 1,
+    "clippy::excessive_nesting": 2,
+    "clippy::indexing_slicing": 1,
+    "clippy::wildcard_enum_match_arm": 2,
     "let_underscore_drop": 1
   },
   "notify": {
