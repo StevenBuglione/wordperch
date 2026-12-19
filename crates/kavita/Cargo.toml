@@ -30,5 +30,6 @@ wordperch-kavita-api = { path = "../kavita-api" }
 [dev-dependencies]
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "net", "io-util"] }
+wordperch-kavita-api = { path = "../kavita-api", features = ["contract"] }
 # The library provider contract, run on a stand-in Kavita (#269).
 wordperch-testkit = { path = "../testkit" }

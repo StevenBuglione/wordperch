@@ -3,6 +3,8 @@ use workspace_hack as _;
 pub mod browse;
 pub mod catalog;
 pub mod client;
+#[cfg(feature = "contract")]
+pub mod contract;
 pub mod cover;
 pub mod download;
 pub mod setup;

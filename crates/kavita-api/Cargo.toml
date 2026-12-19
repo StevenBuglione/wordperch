@@ -13,6 +13,9 @@ layer = "api"
 [lints]
 workspace = true
 
+[features]
+contract = []
+
 [dependencies]
 serde.workspace = true
 thiserror.workspace = true

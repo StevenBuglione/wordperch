@@ -39,6 +39,16 @@ client::trait Client::fn series_total (& self , key : & str , series : & str) ->
 client::trait Client::fn stream (& self , key : & str , chapter : & str , limit : u64 , sink : & mut dyn ContentSink ,) -> impl Future < Output = Result < Receipt , Failure > > + Send
 client::trait Client::fn writers (& self , key : & str) -> impl Future < Output = Result < Vec < Person > , Failure > > + Send
 const VERSION: & str
+contract::catalog::async fn a_series_lists_its_books_reading_order_files_and_progress < K : Client > ()
+contract::catalog::async fn browsing_finds_newest_series_writers_collections_and_searches < K : Client > ()
+contract::catalog::async fn libraries_and_catalog_pages_come_with_their_paging < K : Client > ()
+contract::catalog::async fn reading_lists_are_created_filled_and_emptied < K : Client > ()
+contract::content::async fn a_cover_is_a_bounded_image < K : Client > ()
+contract::content::async fn a_download_writes_the_exact_bytes_within_its_limit < K : Client > (folder : & Path)
+contract::failures::async fn upstream_statuses_map_to_the_contracts_codes < K : Client > ()
+contract::setup::async fn a_login_trades_a_password_for_a_key < K : Client > ()
+contract::setup::async fn an_account_is_read_with_its_key_and_checked_for_its_version < K : Client > ()
+contract::setup::fn a_client_refuses_a_certificate_bundle_it_cannot_trust < K : Client > (folder : & Path)
 cover::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Cover { pub content_type : & 'static str , pub bytes : Vec < u8 > , }
 cover::const COVER_TYPES: [& str ; 4]
 cover::const MAX_COVER: usize
@@ -47,6 +57,7 @@ download::const MAX_ORIGINAL_BYTES: u64
 fn is_key (value : & str) -> bool
 impl wordperch_library_provider_api :: LibraryFailure : From < Failure >
 impl wordperch_library_provider_api :: LibraryFailure::fn from (failure : Failure) -> Self
+macro kavita_contract
 pub use browse :: Filter ;
 pub use browse :: SeriesPage ;
 pub use catalog :: Page ;

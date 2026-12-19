@@ -82,7 +82,5 @@
   "glob_reexports": {
     "crates/contract/src/types.rs": 28
   },
-  "contracts_pending": [
-    "wordperch-kavita-api"
-  ]
+  "contracts_pending": []
 }
