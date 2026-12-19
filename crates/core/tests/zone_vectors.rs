@@ -1,5 +1,3 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
-
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -10,11 +8,13 @@ use wordperch_core::java::{self, Refusal};
 
 const CHANGED_AFTER_2026B: [&str; 1] = ["Africa/Casablanca"];
 
+#[cfg(test)]
 fn vectors() -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/time/zones.json");
     serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap()
 }
 
+#[cfg(test)]
 fn text(value: &Value) -> &str {
     value.as_str().unwrap()
 }

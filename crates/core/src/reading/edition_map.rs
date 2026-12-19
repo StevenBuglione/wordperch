@@ -108,7 +108,7 @@ pub fn place(old: &str, texts: &Texts, href: &str, offset: i32) -> Option<(Strin
         {
             end = newline;
         }
-        let needle = &old[at(offset)..at(end)];
+        let needle = old.get(at(offset)..at(end)).unwrap_or_default();
         if is_blank(needle) || length(needle) < SHORTEST.min(len - offset) {
             continue;
         }
@@ -127,7 +127,9 @@ pub fn place_before(old: &str, texts: &Texts, href: &str, offset: i32) -> Option
     }
     for size in [PASSAGE, 60, 24] {
         let mut start = (offset - size).max(0);
-        let newline = old[..at(offset)]
+        let newline = old
+            .get(..at(offset))
+            .unwrap_or_default()
             .iter()
             .rposition(|u| *u == u16::from(b'\n'))
             .map(self::offset);
@@ -137,7 +139,7 @@ pub fn place_before(old: &str, texts: &Texts, href: &str, offset: i32) -> Option
         {
             start = newline + 1;
         }
-        let needle = &old[at(start)..at(offset)];
+        let needle = old.get(at(start)..at(offset)).unwrap_or_default();
         if is_blank(needle) || length(needle) < SHORTEST.min(offset) {
             continue;
         }

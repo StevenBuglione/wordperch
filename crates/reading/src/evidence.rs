@@ -154,7 +154,12 @@ pub fn complete_chapter<L: wordperch_reading_api::library::Library<wordperch_sto
         EditionKind::Text
     };
     let recorded = recorded(db, user, edition)?;
-    let completion = chapters::complete_chapter(&sections, &ranges, &recorded, kind, href, mode, now)
+    let progress = chapters::ChapterProgress {
+        sections: &sections,
+        ranges: &ranges,
+        recorded: &recorded,
+    };
+    let completion = chapters::complete_chapter(progress, kind, href, mode, now)
         .map_err(|Failure(code)| Error::Failure(code))?;
     if let Some(changed) = &completion.changed {
         db.execute(
@@ -302,11 +307,10 @@ pub fn acknowledge(
         Some(row) => position::section_text(db, edition, &row.href)?,
         None => None,
     };
+    let claim = rules::WriterClaim { boot, session, edition };
     let decided = rules::acknowledge(
         row.as_ref(),
-        boot,
-        session,
-        edition,
+        claim,
         batch,
         revision,
         text.as_deref(),

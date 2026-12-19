@@ -221,14 +221,20 @@ pub fn change<B: SharedBook>(
         command.offset.unwrap_or(state.resume_offset)
     };
     require_point(&text, offset)?;
-    let mut update = plan(state, actor, command, now, handover, next_href, offset);
+    let step = Change {
+        state,
+        actor,
+        command,
+        now,
+    };
+    let mut update = plan(step, handover, next_href, offset);
     let bookmark = BOOKMARKS.contains(&action) || (action == "heartbeat" && state.playing);
     if bookmark {
         update.checkpoint_revision = book
             .save_place(&update.href, offset, state.checkpoint_revision)?
             .ok_or(Failure("shared_checkpoint_conflict"))?;
     }
-    let read = observed(state, command, now, &text, offset, update.checkpoint_revision, book)?;
+    let read = observed(step, &text, offset, update.checkpoint_revision, book)?;
     if action == "heartbeat"
         && let Some(read) = &read
     {
@@ -263,15 +269,21 @@ fn admit(state: &Session, actor: &str, command: &Command, now: i64) -> Result<bo
     }
 }
 
-fn plan(
-    state: &Session,
-    actor: &str,
-    command: &Command,
+#[derive(Clone, Copy)]
+struct Change<'a> {
+    state: &'a Session,
+    actor: &'a str,
+    command: &'a Command,
     now: i64,
-    handover: bool,
-    href: String,
-    offset: i32,
-) -> Update {
+}
+
+fn plan(step: Change<'_>, handover: bool, href: String, offset: i32) -> Update {
+    let Change {
+        state,
+        actor,
+        command,
+        now,
+    } = step;
     let action = command.action.as_str();
     let heartbeat = action == "heartbeat";
     let playing = match action {
@@ -326,14 +338,15 @@ fn plan(
 }
 
 fn observed<B: SharedBook>(
-    state: &Session,
-    command: &Command,
-    now: i64,
+    step: Change<'_>,
     text: &str,
     offset: i32,
     base: i32,
     book: &mut B,
 ) -> Result<Option<Read>, B::Error> {
+    let Change {
+        state, command, now, ..
+    } = step;
     let (Some(end), Some(start), Some(at)) = (command.observed_end, state.evidence_offset, state.evidence_at) else {
         return Ok(None);
     };

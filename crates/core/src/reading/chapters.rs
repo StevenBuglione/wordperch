@@ -40,7 +40,7 @@ pub fn read_through(section: &ChapterSection, ranges: &[ConfirmedRange]) -> bool
     }
     let text = units(&section.text);
     let len = length(&text);
-    is_blank(&text[at(prefix.min(len))..at(end.min(len))])
+    is_blank(text.get(at(prefix.min(len))..at(end.min(len))).unwrap_or_default())
 }
 
 pub fn completed_chapters(
@@ -73,15 +73,25 @@ pub struct Completion {
     pub chapters: Vec<CompletedChapter>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChapterProgress<'a> {
+    pub sections: &'a [ChapterSection],
+    pub ranges: &'a [ConfirmedRange],
+    pub recorded: &'a [CompletedChapter],
+}
+
 pub fn complete_chapter(
-    sections: &[ChapterSection],
-    ranges: &[ConfirmedRange],
-    recorded: &[CompletedChapter],
+    progress: ChapterProgress<'_>,
     kind: EditionKind<'_>,
     href: &str,
     mode: &str,
     now: i64,
 ) -> Result<Completion, Failure> {
+    let ChapterProgress {
+        sections,
+        ranges,
+        recorded,
+    } = progress;
     let href_length = href.encode_utf16().count();
     if !COMPLETION_MODES.contains(&mode) || !(1..=1024).contains(&href_length) {
         return Err(Failure("invalid_completion"));

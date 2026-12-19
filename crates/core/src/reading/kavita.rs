@@ -153,7 +153,7 @@ pub fn kavita_place(hrefs: &[String], progress: Option<&KavitaProgress>) -> Opti
         i64::from(progress.pages_read) * count / i64::from(progress.pages)
     };
     let index = usize::try_from(index.clamp(0, count - 1)).unwrap_or(0);
-    Some(ReadPlace::new(hrefs[index].clone(), 0, at))
+    Some(ReadPlace::new(hrefs.get(index)?.clone(), 0, at))
 }
 
 fn order(hrefs: &[String], place: &ReadPlace) -> (i64, i32) {
@@ -213,7 +213,7 @@ pub fn anchor_offset(text: &str, scroll_id: Option<&str>) -> i32 {
         return 0;
     };
     let index = usize::try_from(n.saturating_sub(2).max(0)).unwrap_or(0).min(last);
-    i32::try_from(starts[index]).unwrap_or(i32::MAX)
+    i32::try_from(starts.get(index).copied().unwrap_or_default()).unwrap_or(i32::MAX)
 }
 
 pub fn kavita_place_from<E>(

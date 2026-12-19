@@ -71,9 +71,9 @@ impl ConfirmedReach {
     }
 
     pub fn prefix(&self, href: &str) -> i32 {
-        match self.sections.iter().position(|s| s.href == href) {
-            Some(i) if i < self.index => self.sections[i].end,
-            Some(i) if i == self.index => self.offset,
+        match self.sections.iter().enumerate().find(|(_, s)| s.href == href) {
+            Some((i, section)) if i < self.index => section.end,
+            Some((i, _)) if i == self.index => self.offset,
             _ => 0,
         }
     }
@@ -91,7 +91,11 @@ impl ConfirmedReach {
         if self.index == 0 && self.offset == 0 {
             return None;
         }
-        Some(ReadPlace::new(self.sections[self.index].href.clone(), self.offset, 0))
+        Some(ReadPlace::new(
+            self.sections.get(self.index)?.href.clone(),
+            self.offset,
+            0,
+        ))
     }
 
     pub fn view(&self) -> ReadingReach {
@@ -148,7 +152,7 @@ pub fn read_to_place<E: From<Failure>>(
         if end > 0 && !valid_offsets(&text, 0, end) {
             end -= 1;
         }
-        if end > 0 && !is_blank(&text[..at(end)]) {
+        if end > 0 && !is_blank(text.get(..at(end)).unwrap_or_default()) {
             ranges.push(ConfirmedRange {
                 href: href.clone(),
                 start: 0,

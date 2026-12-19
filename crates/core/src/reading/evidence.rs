@@ -21,7 +21,7 @@ pub fn reading_dwell(
     if !(1..=i64::from(MAX_UNITS_PER_BATCH)).contains(&span) || !valid_offsets(text, start, end) {
         return Err(INVALID);
     }
-    let words = i64::try_from(visible_runs(&text[at(start)..at(end)])).unwrap_or(i64::MAX);
+    let words = i64::try_from(visible_runs(text.get(at(start)..at(end)).unwrap_or_default())).unwrap_or(i64::MAX);
     if words == 0 {
         return Err(INVALID);
     }
@@ -45,7 +45,11 @@ pub fn writer_start(
     if busy {
         return Err(Failure("reading_writer_busy"));
     }
-    Ok(if is_blank(&text[..at(offset)]) { 0 } else { offset })
+    Ok(if is_blank(text.get(..at(offset)).unwrap_or_default()) {
+        0
+    } else {
+        offset
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,20 +103,22 @@ fn same_session(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |diff, (x, y)| diff | (x ^ y)) == 0
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "every value the decision reads, as its own argument"
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WriterClaim<'a> {
+    pub boot: &'a str,
+    pub session: &'a [u8],
+    pub edition: &'a str,
+}
+
 pub fn acknowledge(
     row: Option<&WriterRow>,
-    boot: &str,
-    session: &[u8],
-    edition: &str,
+    claim: WriterClaim<'_>,
     batch: &ReadingBatch,
     checkpoint_revision: i32,
     text: Option<&str>,
     now: i64,
 ) -> Result<Acknowledgement, Failure> {
+    let WriterClaim { boot, session, edition } = claim;
     let writer = row
         .filter(|w| {
             w.server_epoch == boot
@@ -188,7 +194,7 @@ pub fn reading_time(text: &str, start: i32, end: i32, elapsed_millis: i64, now_m
     if end <= start || start < 0 || end > length(&text) {
         return None;
     }
-    let words = i64::try_from(visible_runs(&text[at(start)..at(end)])).unwrap_or(i64::MAX);
+    let words = i64::try_from(visible_runs(text.get(at(start)..at(end)).unwrap_or_default())).unwrap_or(i64::MAX);
     if words == 0 {
         return None;
     }
