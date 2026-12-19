@@ -1,3 +1,5 @@
+#[cfg(feature = "contract")]
+pub mod contract;
 use workspace_hack as _;
 
 pub mod agent_tokens;
