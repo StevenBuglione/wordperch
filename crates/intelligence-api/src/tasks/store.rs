@@ -1,12 +1,16 @@
+use crate::Hosts;
+use crate::tasks::model::AdminTasks;
+use crate::tasks::model::Event;
 use crate::tasks::model::Origin;
 use crate::tasks::model::Status;
+use crate::tasks::model::StepKind;
+use crate::tasks::model::Task;
 use crate::tasks::model::TaskKind;
 use crate::tasks::model::TaskProvider;
-use std::collections::HashMap;
+use crate::tasks::model::Tasks as TaskList;
 use std::future::Future;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
-use wordperch_core::thrown::{self, NO_MATCH};
-use wordperch_core::utf16;
+use std::sync::Arc;
+use wordperch_core::db::Db;
 
 #[derive(Debug, Clone)]
 pub struct Start {
@@ -53,4 +57,51 @@ pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
+pub trait Tasks<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn new(store: Arc<D::Store>) -> Arc<Self>;
+    fn now(&self) -> i64;
+    fn store(&self) -> &Arc<D::Store>;
+    fn running(&self, id: &str) -> Option<Arc<I::Handle>>;
+    fn start(self: &Arc<Self>, start: Start) -> Result<Arc<I::Handle>, D::Failure>;
+    fn run<T: Send>(
+        &self,
+        handle: &Arc<I::Handle>,
+        work: impl Future<Output = Result<T, D::Failure>> + Send,
+    ) -> impl Future<Output = Result<T, D::Failure>> + Send;
+    fn within<T: Send, F, W>(
+        self: &Arc<Self>,
+        current: Option<&Arc<I::Handle>>,
+        link: Option<&Link>,
+        start: Start,
+        work: W,
+    ) -> impl Future<Output = Result<T, D::Failure>> + Send
+    where
+        W: FnOnce(Arc<I::Handle>) -> F + Send,
+        F: Future<Output = Result<T, D::Failure>> + Send;
+    fn list(&self, reader: &str) -> Result<TaskList, D::Failure>;
+    fn get(&self, reader: &str, id: &str) -> Result<Option<Task>, D::Failure>;
+    fn cancel(&self, reader: &str, id: &str) -> Result<Task, D::Failure>;
+    fn admin(&self) -> Result<AdminTasks, D::Failure>;
+    fn cancel_background(&self, id: &str) -> Result<Task, D::Failure>;
+    fn subscribe(&self, reader: &str) -> Result<I::Subscription, D::Failure>;
+}
+
+pub trait Handle<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn id(&self) -> String;
+    fn stopped(&self) -> bool;
+    fn running(&self, kind: StepKind, label: &str, count: Option<i32>);
+    fn provider(&self, provider: TaskProvider);
+    fn text(&self, delta: &str);
+    fn cancel(&self, by: &str) -> bool;
+    fn end(&self, status: Status, problem: Option<&str>);
+}
+
+pub trait Subscription<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn next(&mut self) -> impl Future<Output = Option<Event>> + Send;
+}
+
+pub trait StoreCalls<D: Db, I: Hosts<D>> {
+    fn sweep(db: &D::Conn, now: i64) -> Result<usize, D::Failure>;
 }

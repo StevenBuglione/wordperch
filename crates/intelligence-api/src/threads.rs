@@ -1,18 +1,19 @@
+use crate::Hosts;
 use crate::tasks::model::Context;
 use crate::tasks::model::Message;
 use crate::tasks::model::ModelChoice;
 use crate::tasks::model::Part;
 use crate::tasks::model::Scope;
+use crate::tasks::model::SendResult;
 use crate::tasks::model::Thread;
+use crate::tasks::model::ThreadPage;
+use crate::tasks::model::Threads as ThreadList;
 use crate::tasks::store::Link;
 use serde::Deserialize;
-use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 use wordperch_core::db::Db;
-use wordperch_core::thrown::Start;
-use wordperch_core::utf16;
 
 #[derive(Debug, Clone, Default)]
 pub struct Answer {
@@ -83,3 +84,68 @@ pub type AccountsOf<'a, D, R> = &'a dyn Fn(&<D as Db>::Conn) -> Result<R, <D as 
 pub type SharedAccounts<D, R> = Arc<dyn Fn(&<D as Db>::Conn) -> Result<R, <D as Db>::Failure> + Send + Sync>;
 pub type Answerer<D> =
     Arc<dyn Fn(Question) -> Pin<Box<dyn Future<Output = Result<Answer, <D as Db>::Failure>> + Send>> + Send + Sync>;
+
+pub trait Threads<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn new(tasks: Arc<I::Tasks>) -> Self;
+    fn tasks(&self) -> &Arc<I::Tasks>;
+    fn create(
+        &self,
+        reader: &str,
+        input: &NewThread,
+        book_title: Option<&str>,
+        id: &str,
+        accounts: AccountsOf<'_, D, I::ReaderAccounts>,
+    ) -> Result<Thread, D::Failure>;
+    fn favor(&self, reader: &str, favorites: &[ModelChoice]) -> Result<(), D::Failure>;
+    fn list(
+        &self,
+        db: &D::Conn,
+        reader: &str,
+        filter: &Filter,
+        accounts: AccountsOf<'_, D, I::ReaderAccounts>,
+    ) -> Result<ThreadList, D::Failure>;
+    fn page(
+        &self,
+        db: &D::Conn,
+        reader: &str,
+        id: &str,
+        accounts: AccountsOf<'_, D, I::ReaderAccounts>,
+    ) -> Result<ThreadPage, D::Failure>;
+    fn change(
+        &self,
+        reader: &str,
+        id: &str,
+        change: &ThreadChange,
+        accounts: AccountsOf<'_, D, I::ReaderAccounts>,
+    ) -> Result<Thread, D::Failure>;
+    fn delete(&self, reader: &str, id: &str, accounts: AccountsOf<'_, D, I::ReaderAccounts>) -> Result<(), D::Failure>;
+    fn stop(
+        &self,
+        reader: &str,
+        id: &str,
+        accounts: AccountsOf<'_, D, I::ReaderAccounts>,
+    ) -> Result<Thread, D::Failure>;
+    fn stop_task(
+        &self,
+        reader: &str,
+        task: &str,
+        accounts: AccountsOf<'_, D, I::ReaderAccounts>,
+    ) -> Result<bool, D::Failure>;
+    fn send(
+        self: &Arc<Self>,
+        reader: &str,
+        id: &str,
+        input: &Outgoing,
+        shared: &SharedAccounts<D, I::ReaderAccounts>,
+        answer: Answerer<D>,
+    ) -> Result<SendResult, D::Failure>;
+}
+
+pub trait ReaderAccounts<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn read(db: &D::Conn, reader: &str, ids: Vec<String>) -> Result<Self, D::Failure>;
+}
+
+pub trait ThreadsCalls<D: Db, I: Hosts<D>> {
+    fn chosen(db: &D::Conn, reader: &str) -> Result<Vec<(String, ModelChoice)>, D::Failure>;
+    fn recent(db: &D::Conn, reader: &str) -> Result<Vec<ModelChoice>, D::Failure>;
+}

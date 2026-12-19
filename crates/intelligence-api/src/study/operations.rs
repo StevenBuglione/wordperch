@@ -1,10 +1,13 @@
+use crate::Hosts;
 use crate::rules::study::StudyPage;
+use crate::rules::study::StudyRequest;
 use crate::tasks::wire::Mode;
 use crate::tasks::wire::Obj;
 use crate::tasks::wire::Wire;
 use serde_json::Value;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::future::Future;
+use std::sync::Arc;
+use wordperch_core::db::Db;
 
 pub const STALE: &str = "intelligence_conflict";
 
@@ -123,4 +126,56 @@ impl Wire for Status {
             .put("status", self.status)
             .done()
     }
+}
+
+pub trait Operations<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn seal(&self, fields: &[&str]) -> String;
+    fn session(&self, reader: &str, display: bool, digest: &[u8]) -> String;
+    fn prepare(
+        &self,
+        reader: &str,
+        session: &str,
+        book: &str,
+        request: &StudyRequest,
+        plan: &Plan,
+        now: i64,
+    ) -> Result<Prepared, D::Failure>;
+    fn lookup(
+        &self,
+        reader: &str,
+        session: &str,
+        id: &str,
+        book: Option<&str>,
+        preparation: Option<&str>,
+        now: i64,
+    ) -> Result<Option<Arc<I::Ticket>>, D::Failure>;
+    fn finish_quiz(&self, reader: &str, book: &str, edition: &str, page: &StudyPage, now: i64);
+    fn invalidate(&self, reader: &str, book: Option<&str>, session: Option<&str>) -> Vec<String>;
+}
+
+pub trait Ticket<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn needs_confirmation(&self) -> bool;
+    fn confirmed(&self) -> bool;
+    fn dispatched(&self) -> bool;
+    fn final_grades(&self) -> Option<Vec<bool>>;
+    fn ensure_live(&self, now: i64) -> Result<(), D::Failure>;
+    fn confirm(&self, token: Option<&str>, now: i64) -> Result<(), D::Failure>;
+    fn status(&self, cancel: bool) -> Status;
+    fn publish(
+        &self,
+        now: i64,
+        commit: impl FnOnce() -> Result<StudyPage, D::Failure>,
+    ) -> Result<StudyPage, D::Failure>;
+    fn completed(&self, now: i64) -> Result<StudyPage, D::Failure>;
+    fn save(
+        &self,
+        input: &Save,
+        now: i64,
+        write: impl FnOnce(Option<&str>) -> Result<String, D::Failure>,
+    ) -> Result<String, D::Failure>;
+    fn check_plan(&self, proof: &str, dispatch: bool, now: i64) -> Result<(), D::Failure>;
+    fn acquire(&self, proof: &str, dispatch: bool, now: i64) -> Result<bool, D::Failure>;
+    fn wait(&self) -> impl Future<Output = Result<StudyPage, D::Failure>> + Send;
+    fn fail(&self, stopped: bool) -> &'static str;
+    fn finished(&self) -> bool;
 }

@@ -2,11 +2,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::rules::study::{StudyPage, StudyRequest};
-use serde_json::Value;
 use tokio::sync::watch;
 use wordperch_store::{Error, Result};
 
-use crate::tasks::wire::{Mode, Obj, Wire};
 pub use wordperch_intelligence_api::study::operations::{Account, Plan, Run, STALE, Save, StudyCost};
 pub use wordperch_intelligence_api::study::operations::{Prepared, Status};
 

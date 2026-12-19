@@ -1,3 +1,4 @@
+use crate::Hosts;
 use crate::preferences::Preferences;
 use crate::tasks::model::ModelChoice;
 use crate::tasks::wire::Mode;
@@ -8,7 +9,7 @@ use crate::threads::ANSWERED;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::future::Future;
-use std::pin::Pin;
+use wordperch_core::db::Db;
 use wordperch_core::utf16;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -373,4 +374,8 @@ pub fn capitalized(text: &str) -> String {
     chars
         .next()
         .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
+}
+
+pub trait OpenRouterList<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn all(&self) -> impl Future<Output = Option<Vec<Model>>> + Send;
 }

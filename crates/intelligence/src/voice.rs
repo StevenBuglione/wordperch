@@ -1,18 +1,12 @@
 use rusqlite::Connection;
-use serde_json::{Map, Value};
-use wordperch_core::utf16;
 use wordperch_store::{Error, Result};
 
 use crate::providers::accounts::CODEX_NOT_FOR_YOU;
-use crate::providers::codex::realtime::primitive;
 use crate::{assistant, settings, usage};
 
 pub mod session;
 
 pub use session::{Incoming, Outgoing, Talk, Wire, deny, talk};
-use wordperch_intelligence_api::voice::MAX_HREF;
-use wordperch_intelligence_api::voice::MAX_OFFSET;
-use wordperch_intelligence_api::voice::int_or_null;
 pub use wordperch_intelligence_api::voice::parse;
 pub use wordperch_intelligence_api::voice::string;
 pub use wordperch_intelligence_api::voice::{Open, Opening};
@@ -64,6 +58,8 @@ pub fn passage<C: crate::Config>(db: &Connection, reader: &str, book: &str, href
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::{Map, Value};
+    use wordperch_intelligence_api::voice::{MAX_HREF, MAX_OFFSET, int_or_null, opening};
 
     fn open(book: &str) -> Opening {
         Opening::Open(Open {

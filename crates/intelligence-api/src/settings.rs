@@ -1,4 +1,7 @@
+use crate::Hosts;
+use crate::config::Config;
 use serde::{Deserialize, Serialize};
+use wordperch_core::db::Db;
 use wordperch_core::utf16;
 
 pub const DEFAULT_FREE_MODEL: &str = "meta/muse-ember-1.1:free";
@@ -210,4 +213,12 @@ pub fn endpoint_tag(tag: &str) -> bool {
                 && p.chars()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'))
         })
+}
+
+pub trait SettingsCalls<D: Db, I: Hosts<D>> {
+    fn codex_operator(db: &D::Conn) -> Result<Option<String>, D::Failure>;
+    fn read(db: &D::Conn, providers: &Providers) -> Result<Body, D::Failure>;
+    fn reader_open_code(db: &D::Conn) -> Result<ReaderOpenCode, D::Failure>;
+    fn write<C: Config<D>>(tx: &D::Tx<'_>, change: &Change, reader: Option<&str>, now: i64)
+    -> Result<bool, D::Failure>;
 }

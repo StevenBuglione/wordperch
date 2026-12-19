@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use rusqlite::{Connection, params};
-use serde::Serialize;
 use wordperch_core::utf16;
 pub use wordperch_intelligence_api::agent_tokens::Activity;
 pub use wordperch_intelligence_api::agent_tokens::{Change, Input};

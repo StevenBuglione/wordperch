@@ -1,5 +1,8 @@
+use crate::Hosts;
+use crate::config::Config;
 use crate::consents;
 use serde::{Deserialize, Serialize};
+use wordperch_core::db::Db;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -63,4 +66,14 @@ pub struct ReaderUsage {
     pub reader: String,
     pub name: String,
     pub usage: Summary,
+}
+
+pub trait UsageCalls<D: Db, I: Hosts<D>> {
+    fn find(db: &D::Conn, reader: &str, id: &str) -> Result<Option<Receipt>, D::Failure>;
+    fn readers<C: Config<D>>(db: &D::Conn, now: i64) -> Result<Vec<ReaderUsage>, D::Failure>;
+    fn reconcilable(db: &D::Conn, reader: &str, id: &str) -> Result<Option<(String, String)>, D::Failure>;
+    fn resolve(db: &D::Conn, reader: &str, id: &str, not_charged: bool) -> Result<Receipt, D::Failure>;
+    fn set_privacy(db: &D::Conn, reader: &str, book: &str, change: &Privacy) -> Result<Privacy, D::Failure>;
+    fn summary<C: Config<D>>(db: &D::Conn, reader: &str, now: i64) -> Result<Summary, D::Failure>;
+    fn usage(db: &D::Conn, reader: &str, now: i64) -> Result<Vec<Receipt>, D::Failure>;
 }

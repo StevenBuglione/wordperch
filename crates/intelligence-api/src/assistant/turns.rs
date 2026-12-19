@@ -1,10 +1,7 @@
+use crate::Hosts;
+use crate::config::Config;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
-use wordperch_content::java::chars::compare_to_ignore_case;
-use wordperch_core::reading::anchor::valid_offsets;
-use wordperch_core::reading::units;
-use wordperch_core::thrown::{self, Start};
-use wordperch_core::utf16;
+use wordperch_core::db::Db;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -113,4 +110,13 @@ pub struct Receipt {
     pub presentation_revision: Option<i32>,
     #[serde(default)]
     pub cancelled: bool,
+}
+
+pub trait TurnsCalls<D: Db, I: Hosts<D>> {
+    fn run_turn<C: Config<D>>(
+        db: &D::Conn,
+        principal: &str,
+        request: &TurnRequest,
+        now: i64,
+    ) -> Result<TurnResponse, D::Failure>;
 }

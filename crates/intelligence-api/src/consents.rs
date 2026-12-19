@@ -1,4 +1,6 @@
+use crate::Hosts;
 use serde::{Deserialize, Serialize};
+use wordperch_core::db::Db;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -69,3 +71,9 @@ pub const MAXIMUM: Bounds = Bounds {
     per_task: 1_000_000,
     daily: 10_000_000,
 };
+
+pub trait ConsentsCalls<D: Db, I: Hosts<D>> {
+    fn accept(db: &D::Conn, reader: &str, provider: &str, change: &Change, now: i64) -> Result<Consent, D::Failure>;
+    fn terms(db: &D::Conn, reader: &str, provider: &str) -> Result<Terms, D::Failure>;
+    fn withdraw(db: &D::Conn, reader: &str, provider: &str) -> Result<(), D::Failure>;
+}

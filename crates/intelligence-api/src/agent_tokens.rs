@@ -1,7 +1,7 @@
+use crate::Hosts;
 use serde::Deserialize;
 use serde::Serialize;
-use std::collections::HashMap;
-use wordperch_core::utf16;
+use wordperch_core::db::Db;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -49,4 +49,12 @@ pub struct Activity {
     pub book_id: Option<String>,
     pub summary: String,
     pub at: i64,
+}
+
+pub trait AgentTokensCalls<D: Db, I: Hosts<D>> {
+    fn allow_changes(db: &D::Conn, principal: &str, id: &str, allow: bool) -> Result<Token, D::Failure>;
+    fn create(db: &D::Conn, principal: &str, label: &str, allow_changes: bool, now: i64)
+    -> Result<Created, D::Failure>;
+    fn list(db: &D::Conn, principal: &str) -> Result<List, D::Failure>;
+    fn revoke(db: &D::Conn, principal: &str, id: &str, now: i64) -> Result<(), D::Failure>;
 }

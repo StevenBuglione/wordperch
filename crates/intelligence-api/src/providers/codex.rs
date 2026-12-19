@@ -1,8 +1,6 @@
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use crate::Hosts;
 use std::time::Duration;
-use zeroize::Zeroizing;
+use wordperch_core::db::Db;
 pub mod realtime;
 
 #[derive(Debug, Clone, Copy)]
@@ -22,4 +20,8 @@ impl Default for Times {
             disconnect: Duration::from_secs(30),
         }
     }
+}
+
+pub trait CodexProvider<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn models(&self, reader: &str) -> Vec<(String, String)>;
 }

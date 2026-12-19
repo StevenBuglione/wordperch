@@ -1,0 +1,11 @@
+use crate::Hosts;
+use crate::config::Config;
+use crate::rules::recap::RecapScopes;
+use crate::rules::scope::Scope;
+use wordperch_core::db::Db;
+
+pub trait ScopeCalls<D: Db, I: Hosts<D>> {
+    fn behind<C: Config<D>>(db: &D::Conn, principal: &str, book: &str) -> Result<bool, D::Failure>;
+    fn read_scope<C: Config<D>>(db: &D::Conn, principal: &str, edition: &str, book: &str) -> Result<Scope, D::Failure>;
+    fn recap<C: Config<D>>(db: &D::Conn, principal: &str, book: &str) -> Result<RecapScopes, D::Failure>;
+}

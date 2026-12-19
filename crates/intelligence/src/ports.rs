@@ -1,3 +1,30 @@
+mod agent_tokens;
+mod assistant_asking;
+mod assistant_history;
+mod assistant_models;
+mod assistant_offer;
+mod assistant_scope;
+mod assistant_turns;
+mod catalog;
+mod consents;
+mod gate_ledger;
+mod preferences;
+mod providers_accounts;
+mod providers_codex;
+mod providers_readers;
+mod providers_routes;
+mod settings;
+mod study_cache;
+mod study_model;
+mod study_operations;
+mod study_settings;
+mod study_store;
+mod tasks_store;
+mod threads;
+mod usage;
+mod voice;
+mod voice_session;
+
 impl wordperch_intelligence_api::Hosts<wordperch_store::Sqlite> for crate::Intelligence {
     type Tasks = crate::tasks::store::Tasks;
     type Handle = crate::tasks::store::Handle;
@@ -13,4 +40,5 @@ impl wordperch_intelligence_api::Hosts<wordperch_store::Sqlite> for crate::Intel
     type Choice = crate::assistant::models::Choice;
     type OpenRouterList = crate::catalog::OpenRouterList;
     type ReaderProviders = crate::providers::readers::ReaderProviders;
+    type Subscription = crate::tasks::store::Subscription;
 }

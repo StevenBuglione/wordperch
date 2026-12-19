@@ -1,6 +1,6 @@
 use crate::rules::turns;
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::{Map, Value};
 use wordperch_content::java::chars::compare_to_ignore_case;
 use wordperch_core::reading::anchor::valid_offsets;
@@ -11,8 +11,8 @@ use wordperch_store::{Error, Result};
 
 use super::decode;
 pub(super) use wordperch_intelligence_api::assistant::turns::CandidateOption;
-pub use wordperch_intelligence_api::assistant::turns::Citation;
-pub use wordperch_intelligence_api::assistant::turns::Receipt;
+pub(super) use wordperch_intelligence_api::assistant::turns::Citation;
+pub(super) use wordperch_intelligence_api::assistant::turns::Receipt;
 pub use wordperch_intelligence_api::assistant::turns::TurnRequest;
 pub use wordperch_intelligence_api::assistant::turns::TurnResponse;
 

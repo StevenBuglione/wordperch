@@ -33,4 +33,5 @@ pub trait Hosts<D: wordperch_core::db::Db>: Sized + Send + Sync + 'static {
     type Choice: Send + Sync + std::fmt::Debug + 'static;
     type OpenRouterList: Send + Sync + std::fmt::Debug + 'static;
     type ReaderProviders: Send + Sync + std::fmt::Debug + 'static;
+    type Subscription: Send + Sync + std::fmt::Debug + 'static;
 }

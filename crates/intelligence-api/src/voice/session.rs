@@ -1,3 +1,7 @@
+use crate::Hosts;
+use crate::config::Config;
+use std::future::Future;
+use wordperch_core::db::Db;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Incoming {
     Text(String),
@@ -36,7 +40,7 @@ impl Default for Limits {
     }
 }
 
-pub struct Talk<D: wordperch_core::db::Db, I: crate::Hosts<D>> {
+pub struct Talk<D: Db, I: Hosts<D>> {
     pub tasks: std::sync::Arc<I::Tasks>,
     pub provider: I::CodexProvider,
     pub reader: String,
@@ -47,7 +51,7 @@ pub struct Talk<D: wordperch_core::db::Db, I: crate::Hosts<D>> {
     pub limits: Limits,
 }
 
-impl<D: wordperch_core::db::Db, I: crate::Hosts<D>> std::fmt::Debug for Talk<D, I> {
+impl<D: Db, I: Hosts<D>> std::fmt::Debug for Talk<D, I> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Talk")
             .field("tasks", &self.tasks)
@@ -60,4 +64,9 @@ impl<D: wordperch_core::db::Db, I: crate::Hosts<D>> std::fmt::Debug for Talk<D, 
             .field("limits", &self.limits)
             .finish()
     }
+}
+
+pub trait SessionCalls<D: Db, I: Hosts<D>> {
+    fn deny(socket: &impl Wire, code: &str, words: &str) -> impl Future<Output = ()> + Send;
+    fn talk<C: Config<D>>(talk: Talk<D, I>, socket: &mut impl Wire) -> impl Future<Output = ()> + Send;
 }

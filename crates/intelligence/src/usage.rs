@@ -1,5 +1,4 @@
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
-use serde::Serialize;
 use wordperch_store::{Error, Result};
 
 use crate::consents;

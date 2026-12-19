@@ -1,12 +1,11 @@
 use std::sync::Arc;
 
-use crate::rules::ask::StudySource;
-use crate::rules::study::{StudyDraft, StudyLine, StudyRequest};
+use crate::rules::study::StudyDraft;
 use wordperch_store::{Error, Result};
 
 use crate::gate::{self, Account, Call, Gated, Library, Provider, Request};
 use crate::providers::formats::RouterFormat;
-use crate::providers::task::{self, Draft, StudyItem, StudySpec, TaskRequest};
+use crate::providers::task::{self, Draft, TaskRequest};
 use crate::tasks::store::{Handle, Tasks};
 use wordperch_intelligence_api::study::model::lines;
 pub use wordperch_intelligence_api::study::model::{partial, task_request};

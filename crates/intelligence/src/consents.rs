@@ -1,11 +1,9 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::Serialize;
 use wordperch_store::{Error, Result};
 
 pub use crate::gate::CURRENCY;
 pub use wordperch_intelligence_api::consents::Bounds;
 pub use wordperch_intelligence_api::consents::Change;
-use wordperch_intelligence_api::consents::MAXIMUM;
 pub use wordperch_intelligence_api::consents::Spend;
 pub use wordperch_intelligence_api::consents::{Consent, Terms};
 

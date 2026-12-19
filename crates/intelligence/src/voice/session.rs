@@ -8,10 +8,10 @@ use wordperch_store::Error;
 use super::{MODEL, SIGNED_OUT, parse, string};
 use crate::gate::{self, Record, Usage};
 use crate::providers::codex::realtime::{Event, EventFn, MAX_TEXT};
-use crate::providers::codex::{CodexProblem, CodexProvider, VoiceSession};
+use crate::providers::codex::{CodexProblem, VoiceSession};
 use crate::providers::{Failure, Problem};
 use crate::tasks::model::{Sent, Status, StepKind, TaskKind, TaskProvider};
-use crate::tasks::store::{Handle, Start, Tasks};
+use crate::tasks::store::{Handle, Start};
 pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Wire};
 
 const DROPPED: &str = "ChatGPT's voice stopped. Tap Reconnect to try again.";

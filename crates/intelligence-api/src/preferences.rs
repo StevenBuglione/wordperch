@@ -1,9 +1,10 @@
+use crate::Hosts;
 use crate::tasks::model::ModelChoice;
 use crate::tasks::wire::Mode;
 use crate::tasks::wire::Wire;
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use wordperch_core::thrown::Start;
+use wordperch_core::db::Db;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -90,4 +91,8 @@ pub fn auto() -> String {
 pub struct Stored {
     pub revision: i64,
     pub settings: Preferences,
+}
+
+pub trait PreferencesCalls<D: Db, I: Hosts<D>> {
+    fn read(db: &D::Conn, reader: &str) -> Result<Stored, D::Failure>;
 }

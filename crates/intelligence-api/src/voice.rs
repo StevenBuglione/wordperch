@@ -1,5 +1,8 @@
+use crate::Hosts;
+use crate::config::Config;
 use crate::providers::codex::realtime::primitive;
 use serde_json::{Map, Value};
+use wordperch_core::db::Db;
 use wordperch_core::utf16;
 pub mod session;
 
@@ -77,3 +80,14 @@ pub fn int_or_null(content: &str) -> Option<i32> {
 pub const MAX_HREF: usize = 512;
 
 pub const MAX_OFFSET: i32 = 50_000_000;
+
+pub trait VoiceCalls<D: Db, I: Hosts<D>> {
+    fn passage<C: Config<D>>(
+        db: &D::Conn,
+        reader: &str,
+        book: &str,
+        href: &str,
+        offset: i32,
+    ) -> Result<String, D::Failure>;
+    fn refusal(db: &D::Conn, reader: &str) -> Result<Option<(&'static str, &'static str)>, D::Failure>;
+}

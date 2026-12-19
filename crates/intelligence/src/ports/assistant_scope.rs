@@ -1,0 +1,34 @@
+use crate::rules::recap::RecapScopes;
+use crate::rules::scope::Scope;
+use rusqlite::Connection;
+use wordperch_store::Result;
+
+impl wordperch_intelligence_api::assistant::scope::ScopeCalls<wordperch_store::Sqlite, crate::Intelligence>
+    for crate::Intelligence
+{
+    #[inline]
+    fn behind<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        principal: &str,
+        book: &str,
+    ) -> Result<bool> {
+        crate::assistant::behind::<C>(db, principal, book)
+    }
+    #[inline]
+    fn read_scope<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        principal: &str,
+        edition: &str,
+        book: &str,
+    ) -> Result<Scope> {
+        crate::assistant::read_scope::<C>(db, principal, edition, book)
+    }
+    #[inline]
+    fn recap<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        db: &Connection,
+        principal: &str,
+        book: &str,
+    ) -> Result<RecapScopes> {
+        crate::assistant::recap::<C>(db, principal, book)
+    }
+}
