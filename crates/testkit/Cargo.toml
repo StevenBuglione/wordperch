@@ -43,6 +43,8 @@ provider-contract = ["dep:regex", "dep:tracing", "dep:wordperch-core", "dep:word
 bollard = { version = "0.22", default-features = false, features = ["pipe"] }
 futures-util = { version = "0.3", default-features = false }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tempfile = "3"
+wordperch-agents = { path = "../agents" }
 
 [[test]]
 name = "provider_contract"

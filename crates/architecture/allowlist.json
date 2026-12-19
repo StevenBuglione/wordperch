@@ -1,9 +1,7 @@
 {
   "edges": [
-    "wordperch-http -> wordperch-agents (normal, adapter -> domain)",
     "wordperch-http -> wordperch-intelligence (normal, adapter -> domain)",
     "wordperch-intelligence -> wordperch-accounts (normal, domain -> domain)",
-    "wordperch-intelligence -> wordperch-agents (normal, domain -> domain)",
     "wordperch-intelligence -> wordperch-library (normal, domain -> domain)",
     "wordperch-intelligence -> wordperch-notify (normal, domain -> domain)",
     "wordperch-intelligence -> wordperch-reading (normal, domain -> domain)"

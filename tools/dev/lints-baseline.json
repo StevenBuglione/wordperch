@@ -9,14 +9,13 @@
     "let_underscore_drop": 1
   },
   "agents": {
-    "clippy::as_conversions": 2,
-    "clippy::excessive_nesting": 7,
-    "clippy::indexing_slicing": 11,
+    "clippy::as_conversions": 1,
+    "clippy::excessive_nesting": 5,
+    "clippy::indexing_slicing": 9,
     "clippy::too_many_arguments": 2,
     "clippy::too_many_lines": 1,
     "clippy::wildcard_enum_match_arm": 4,
-    "let_underscore_drop": 17,
-    "trivial_casts": 1
+    "let_underscore_drop": 17
   },
   "conformance": {
     "clippy::as_conversions": 10,

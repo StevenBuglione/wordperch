@@ -28,7 +28,10 @@ fn image() -> String {
 async fn on_fake(kind: Kind) -> (tempfile::TempDir, FakeEngine, AgentRuntime) {
     let dir = tempfile::tempdir().unwrap();
     let engine = FakeEngine::start(kind, dir.path()).unwrap();
-    let places = discovery::candidates(Some(dir.path()))[..2].to_vec();
+    let places = discovery::candidates(Some(dir.path()))
+        .into_iter()
+        .take(2)
+        .collect::<Vec<_>>();
     let status = discovery::detect(&places, false, discovery::current_uid()).await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
     let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
@@ -41,8 +44,9 @@ fn kinds() -> [(Kind, &'static str); 2] {
 
 fn vector(name: &str, engine: &str) -> Value {
     let vectors = fixture("intelligence/sandbox.json");
-    vectors["specs"]
-        .as_array()
+    vectors
+        .get("specs")
+        .and_then(Value::as_array)
         .unwrap()
         .iter()
         .find(|s| s["name"] == name && s["engine"] == engine)
@@ -92,7 +96,7 @@ async fn a_weakened_container_is_refused_before_it_exists() {
     run.user = "0:0".into();
     let refused = runtime.start(&run).await.unwrap_err();
     assert_eq!(refused.message(), "sandbox: the AGENT runs as a non-root user");
-    assert_eq!(engine.created(), [] as [Value; 0]);
+    assert_eq!(engine.created(), Vec::<Value>::new());
     assert!(
         runtime
             .start(&Run::new(Role::Agent, &image(), &["x"], "Claude"))
@@ -254,13 +258,11 @@ async fn the_egress_proxy_joins_both_networks_and_its_log_is_counted() {
     }
     let proxy_id = runtime.image(proxy).await.unwrap();
     engine.script(&proxy_id, transcript);
-    let image: wordperch_agents::supervisor::ImageFn = {
-        let id = proxy_id.clone();
-        Arc::new(move || {
-            let id = id.clone();
-            Box::pin(async move { Ok(id) })
-        })
-    };
+    let image_id = proxy_id.clone();
+    let image: wordperch_agents::supervisor::ImageFn = Arc::new(move || {
+        let id = image_id.clone();
+        Box::pin(async move { Ok(id) })
+    });
     let policy = |provider: &str| {
         (provider == "claude")
             .then(|| EgressPolicy::new(vec!["anthropic.com".into(), "*.anthropic.com".into()], false).unwrap())
