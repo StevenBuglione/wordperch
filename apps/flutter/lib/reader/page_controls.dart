@@ -158,11 +158,19 @@ class PageControls extends StatelessWidget {
         : (d.w * .052).clamp(24.0, 100.0);
     final upper = ((short ? 52 : 72) / d.h).clamp(.04, .2);
     final background = Tones.of(context).canvas;
+    final phone =
+        d.mobile &&
+        !short &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.25 &&
+        d.w >= 380;
     final actions = FutureBuilder<String?>(
       future: ask == null ? null : account,
       builder: (_, s) => ReadingDock(
         r,
         contents: () => open(contents),
+        display: phone
+            ? () => open(() => ReadingTools(session, book, r).display(context))
+            : null,
         xray: !session.reader.canAsk
             ? null
             : () => open(() => ReadingTools(session, book, r).xray(context)),
@@ -243,10 +251,14 @@ class PageControls extends StatelessWidget {
                         ],
                         stops: [
                           0,
-                          upper,
-                          upper * 1.6,
-                          .44,
-                          compact && !slim ? 0.68 : 0.76,
+                          phone ? upper * .55 : upper,
+                          phone ? upper : upper * 1.6,
+                          phone ? .67 : .44,
+                          phone
+                              ? .88
+                              : compact && !slim
+                              ? 0.68
+                              : 0.76,
                           1,
                         ],
                       ),
@@ -262,17 +274,47 @@ class PageControls extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        pageButton(
-                          words.clientCloseBook,
-                          PageIcon.chevronLeft,
-                          back,
-                        ),
-                        const Spacer(),
-                        pageButton(
-                          words.readerChromeMore,
-                          PageIcon.ellipsis,
-                          () => more(context),
-                        ),
+                        if (phone) ...[
+                          GlassSurface(
+                            child: pageButton(
+                              words.clientCloseBook,
+                              PageIcon.chevronLeft,
+                              back,
+                            ),
+                          ),
+                          gap(10),
+                          Expanded(
+                            child: text(
+                              book.title,
+                              16,
+                              lines: 1,
+                              bold: true,
+                              align: TextAlign.center,
+                            ),
+                          ),
+                          gap(10),
+                          GlassSurface(child: BookmarkButton(places, r)),
+                          gap(8),
+                          GlassSurface(
+                            child: pageButton(
+                              words.readerChromeMore,
+                              PageIcon.ellipsis,
+                              () => more(context),
+                            ),
+                          ),
+                        ] else ...[
+                          pageButton(
+                            words.clientCloseBook,
+                            PageIcon.chevronLeft,
+                            back,
+                          ),
+                          const Spacer(),
+                          pageButton(
+                            words.readerChromeMore,
+                            PageIcon.ellipsis,
+                            () => more(context),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -301,19 +343,20 @@ class PageControls extends StatelessWidget {
                           (toggle, hideInfo) => Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: PageHeading(
-                                      session,
-                                      book,
-                                      r,
-                                      quiet: false,
+                              if (!phone)
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: PageHeading(
+                                        session,
+                                        book,
+                                        r,
+                                        quiet: false,
+                                      ),
                                     ),
-                                  ),
-                                  display(quiet: false),
-                                ],
-                              ),
+                                    display(quiet: false),
+                                  ],
+                                ),
                               PageTimeline(
                                 r,
                                 showLabel: progress,

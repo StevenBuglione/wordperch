@@ -54,6 +54,35 @@ void main() {
       expect(calls, ['Notebook']);
     },
   );
+  testWidgets(
+    'Minimizing leaves the book and its chapter list under the player',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(402, 874);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ReaderApplication(fixture()));
+      await t.pumpAndSettle();
+      await click(t, 'Details');
+      await click(t, 'Listen');
+      await click(t, 'Minimize');
+      expect(button('Chapters'), findsOneWidget);
+      final held = t.widget<MiniPlayer>(find.byType(MiniPlayer)).item;
+      await click(t, 'Continue listening');
+      expect(
+        t.widget<ListenView>(find.byType(ListenView)).resume,
+        same(held.player),
+      );
+      await click(t, 'Minimize');
+      await click(t, 'Home');
+      expect(
+        t.widget<MiniPlayer>(find.byType(MiniPlayer)).item.player,
+        same(held.player),
+      );
+      expect(button('Chapters'), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpAndSettle();
+    },
+  );
   for (final tv in [false, true]) {
     testWidgets('One speaker from reader through dock and back, TV $tv', (
       t,
@@ -117,7 +146,37 @@ void main() {
         await t.pumpAndSettle();
         MiniPlayer dock() => t.widget<MiniPlayer>(find.byType(MiniPlayer));
         expect(dock().compact, isTrue);
-        await click(t, 'Continue listening');
+        final short = await t.startGesture(
+          t.getCenter(button('Continue listening')),
+        );
+        await short.moveBy(const Offset(0, -28));
+        await short.moveBy(const Offset(0, -93));
+        await t.pump();
+        await short.cancel();
+        await t.pumpAndSettle();
+        expect(dock().item.player, same(player));
+        await t.timedDrag(
+          button('Continue listening'),
+          const Offset(0, -114),
+          const Duration(milliseconds: 780),
+        );
+        await t.pumpAndSettle();
+        expect(
+          t.widget<ListenView>(find.byType(ListenView)).resume,
+          same(player),
+        );
+        await t.drag(find.byType(PlayerPull), const Offset(0, 78));
+        await t.pump(const Duration(milliseconds: 49));
+        final second = await t.startGesture(const Offset(120, 205));
+        await second.moveBy(const Offset(0, 48));
+        await second.moveBy(const Offset(0, 75));
+        await t.pump();
+        await second.cancel();
+        await t.pumpAndSettle();
+        expect(
+          t.widget<ListenView>(find.byType(ListenView)).resume,
+          same(player),
+        );
         await t.drag(find.byType(PlayerPull), const Offset(0, 285));
         await t.pumpAndSettle();
         expect(dock().compact, isTrue);

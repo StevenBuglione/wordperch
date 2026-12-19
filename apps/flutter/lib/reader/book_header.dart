@@ -228,14 +228,15 @@ class _BookControls extends StatelessWidget {
               tv: tv,
               size: size,
             ),
-          action(
-            w.clientBookActions,
-            Icons.more_horiz,
-            more,
-            only: true,
-            tv: tv,
-            size: size,
-          ),
+          if (!d.mobile || d.short)
+            action(
+              w.clientBookActions,
+              Icons.more_horiz,
+              more,
+              only: true,
+              tv: tv,
+              size: size,
+            ),
         ];
         if (d.mobile && !d.short) {
           return Wrap(

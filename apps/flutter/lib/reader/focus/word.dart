@@ -76,18 +76,25 @@ class FocusWord extends StatelessWidget {
     this.value, {
     required this.phrase,
     this.tv = false,
+    this.showAnchor = true,
     super.key,
   });
   final WordMetrics metrics;
   final String value;
-  final bool phrase, tv;
+  final bool phrase, tv, showAnchor;
   @override
   Widget build(BuildContext context) {
     final at = metrics.at;
-    final tick = SizedBox(
-      width: tv ? 3 : 2,
-      height: tv ? 36 : 18,
-      child: const ColoredBox(color: Colors.white38),
+    final tick = Visibility(
+      visible: showAnchor,
+      maintainSize: true,
+      maintainAnimation: true,
+      maintainState: true,
+      child: SizedBox(
+        width: tv ? 3 : 2,
+        height: tv ? 36 : 18,
+        child: const ColoredBox(color: Colors.white38),
+      ),
     );
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: tv ? 120 : 24),

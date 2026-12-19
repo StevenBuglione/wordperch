@@ -3,8 +3,10 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/edition.dart';
+import 'package:wordperch_playground/data/highlights.dart';
 import 'package:wordperch_playground/data/offline/platform_store.dart';
 import 'package:wordperch_playground/data/progress.dart';
+import 'package:wordperch_playground/data/reading_models.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/studio/catalog.dart';
@@ -45,6 +47,22 @@ void main() {
   );
   for (final tv in [false, true]) {
     test(
+      'Studio shows filtered highlights without exposing personal notes on TV $tv',
+      () async {
+        final api = StudioLibrary('standard').open(tv: tv);
+        addTearDown(api.close);
+        final repo = Highlights(api);
+        final page = await repo.page(const HighlightFilter(book: 'test'));
+        expect(page.rows.single['quote'], contains('Mara'));
+        expect(page.rows.single['note'], tv ? isEmpty : contains('bridge'));
+        expect(page.rows.single.containsKey('body'), isFalse);
+        expect(
+          (await repo.page(const HighlightFilter(words: 'no-match'))).rows,
+          isEmpty,
+        );
+      },
+    );
+    test(
       'Studio resolves each book through its own reader contract, TV $tv',
       () async {
         final api = StudioLibrary('standard').open(tv: tv);
@@ -69,6 +87,25 @@ void main() {
       },
     );
   }
+  test(
+    'Studio model preferences start with sources only and cannot survive a reset',
+    () async {
+      ReadingModels setup(String state) {
+        final api = StudioLibrary(state).open(tv: false);
+        addTearDown(api.close);
+        return ReadingModels(api, 'u');
+      }
+
+      final models = setup('standard');
+      final first = await models.read();
+      expect(first.defaultModel, 'source');
+      final changed = await models.save(first, {'defaultModel': 'auto'});
+      expect(changed.defaultModel, 'auto');
+      await expectLater(models.save(first, {}), throwsA(isA<ApiFailure>()));
+      expect((await setup('standard').read()).defaultModel, 'source');
+      await expectLater(setup('restricted').read(), throwsA(isA<ApiFailure>()));
+    },
+  );
   test(
     'Empty, error, retry, long title, missing cover and restricted reader are distinct',
     () async {

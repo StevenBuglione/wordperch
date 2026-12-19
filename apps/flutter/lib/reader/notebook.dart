@@ -545,18 +545,21 @@ class NotebookPageState extends State<NotebookPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           ?browse.leading,
-                          Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Semantics(
-                              header: true,
-                              child: text(
-                                c.words.notesRecentTitle,
-                                tv ? 34 : 23,
-                                bold: true,
-                                tracking: -.65,
+                          if (!d.mobile ||
+                              index.due.isNotEmpty ||
+                              MediaQuery.textScalerOf(c).scale(1) > 1.25)
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Semantics(
+                                header: true,
+                                child: text(
+                                  c.words.notesRecentTitle,
+                                  tv ? 34 : 23,
+                                  bold: true,
+                                  tracking: -.65,
+                                ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),

@@ -11,6 +11,8 @@ import 'chat/reader_pane.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'listen_controller.dart';
+import 'listening_guide.dart';
 import 'reading_session.dart';
 import 'xray_person.dart';
 
@@ -20,14 +22,21 @@ Future<void> openXray(
   CatalogBook book,
   ReadingSession reader, {
   String? name,
+  ListenController? listening,
 }) async {
   if (!session.reader.canAsk) return;
   reader.pause();
-  final result = await showPanel<XrayTarget>(
-    context,
-    _Guide(session, book, reader, name),
-  );
+  final guide = _Guide(session, book, reader, name);
+  final result = listening == null
+      ? await showPanel<XrayTarget>(context, guide)
+      : await showModalBottomSheet<XrayTarget>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Tones.of(context).canvas,
+          builder: (c) => ListeningGuide(session, book, listening, guide),
+        );
   if (result == null || !context.mounted) return;
+  listening?.pause();
   switch (result) {
     case Mentions(:final name):
       await findInBook(context, reader, book.id, initial: name);
@@ -192,10 +201,15 @@ class _GuideState extends State<_Guide> {
                 bold: true,
                 color: muted,
               ),
-              for (final e in entries.where((e) => e['kind'] == kind))
+              for (final e in entries.where((e) => e['kind'] == kind)) ...[
+                gap(7),
                 ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: text(e['name'] as String, 20, book: true),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  tileColor: Tones.of(context).ink.withValues(alpha: .065),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                  title: text(e['name'] as String, 17, bold: true),
                   subtitle: Text(
                     scope == 'book'
                         ? '${e['total']} mentions · First in chapter ${e['firstChapter']}'
@@ -204,6 +218,7 @@ class _GuideState extends State<_Guide> {
                   trailing: const WpGlyph(Icons.chevron_right),
                   onTap: () => select(e['name'] as String),
                 ),
+              ],
             ],
           if (scope == 'book') _SavedGuide(widget.session, widget.book.id),
         ],

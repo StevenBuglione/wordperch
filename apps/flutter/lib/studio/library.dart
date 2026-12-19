@@ -30,9 +30,12 @@ class StudioLibrary {
   final chats = SampleChats();
   final study = SampleStudy();
   bool _signedOut;
+  Json _preferences = {'defaultModel': 'source'};
+  int _revision = 0;
 
   final _places = <String, Json>{};
   var _failed = false;
+  static const _progress = [24, 37, 50, 63, 18, 83, 45, 9];
   static const series = {'id': 12, 'name': 'The Harbour novels', 'books': 2};
   static const writer = {'id': '003', 'name': 'Mae Linden', 'books': 2};
   static const chapters = ['The crossing', 'The map room', 'The last ferry'];
@@ -62,8 +65,8 @@ class StudioLibrary {
       'chapters': 3,
       'minutes': 126 + i * 14,
       'minutesLeft': 96 + i * 14,
-      'progressPercent': i < 4 ? 24 + i * 13 : 0,
-      'status': i < 4 ? 'reading' : 'unread',
+      'progressPercent': i < _progress.length ? _progress[i] : 0,
+      'status': i < _progress.length ? 'reading' : 'unread',
     };
   }
 
@@ -129,6 +132,23 @@ class StudioLibrary {
     final body = r.body.isNotEmpty && r.body.startsWith('{')
         ? jsonDecode(r.body) as Json
         : <String, dynamic>{};
+    if (path == 'highlights' && r.method == 'GET') {
+      return jsonReply(notes.highlights(query, display: tv));
+    }
+    if (path == 'me/intelligence') {
+      if (state == 'restricted' || _signedOut) return http.Response('{}', 403);
+      if (r.method == 'PATCH') {
+        if (tv) return http.Response('{}', 403);
+        if (body['revision'] != _revision) return http.Response('{}', 409);
+        _preferences = body['settings'] as Json;
+        _revision++;
+      }
+      return jsonReply({
+        'settings': _preferences,
+        'revision': _revision,
+        'models': <Json>[],
+      });
+    }
     if (path.startsWith('me/ai/')) {
       if (state == 'restricted') return http.Response('{}', 403);
       final answer = chats.reply(r.method, path, body, books);
@@ -155,7 +175,7 @@ class StudioLibrary {
         'canRead': true,
         'notes': <Json>[],
         'books': books,
-        'reading': books.take(4).toList(),
+        'reading': books.take(_progress.length).toList(),
         'featured': ?books.firstOrNull,
         if (state == 'offline') 'libraryOffline': true,
       });

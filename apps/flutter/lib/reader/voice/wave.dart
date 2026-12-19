@@ -33,21 +33,25 @@ class _Wave extends State<TalkWave> with SingleTickerProviderStateMixin {
       Tones.dark => const Color(0xff6fc7c9),
       Tones.contrast => const Color(0xff9aeef0),
     };
-    return Container(
-      width: double.infinity,
-      height: 132,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: RadialGradient(
-          radius: 1.3,
-          colors: [tide.withValues(alpha: .18), colors.control],
+    return RepaintBoundary(
+      child: Container(
+        width: double.infinity,
+        height: 118,
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            radius: .6,
+            colors: [
+              tide.withValues(alpha: widget.moving ? .19 : .09),
+              tide.withValues(alpha: 0),
+            ],
+          ),
         ),
-      ),
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(end: widget.moving ? 1 : 0),
-        duration: motion(context, 180),
-        builder: (_, value, _) =>
-            CustomPaint(painter: _Bars(clock, live, value, tide)),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: widget.moving ? 1 : 0),
+          duration: motion(context, 180),
+          builder: (_, value, _) =>
+              CustomPaint(painter: _Bars(clock, live, value, tide)),
+        ),
       ),
     );
   }
@@ -61,8 +65,8 @@ class _Bars extends CustomPainter {
   final Color tide;
   @override
   void paint(Canvas canvas, Size size) {
-    const count = 23;
-    final gap = size.width * .012, span = size.width * .66;
+    const count = 33;
+    final gap = size.width * .009, span = size.width * .72;
     final w = (span - gap * (count - 1)) / count;
     final ink = Paint();
     for (var i = 0; i < count; i++) {
@@ -78,7 +82,7 @@ class _Bars extends CustomPainter {
         w,
         h,
       );
-      ink.color = i > count * .7 ? tide.withValues(alpha: .45) : tide;
+      ink.color = tide.withValues(alpha: .35 + .65 * shape);
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect, Radius.circular(w / 2)),
         ink,

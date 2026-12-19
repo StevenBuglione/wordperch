@@ -14,6 +14,7 @@ void main() {
         for (final s in scenes.entries) s.key: [s.value.$1, s.value.$2],
       },
       'states': states,
+      'privateJourneys': privateJourneys.toList(),
       'journeys': {
         for (final j in journeys.entries)
           j.key: [for (final step in j.value) step.$1],

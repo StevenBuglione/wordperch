@@ -46,7 +46,11 @@ article{flex:1;min-width:0;display:flex;flex-direction:column;background:#141517
 #frame,#reference{position:relative;overflow:hidden;background:#0a0a0b;border-radius:7px;box-shadow:0 0 0 1px #ffffff22,0 14px 38px #0004}
 #frame.phone,#reference.phone{border-radius:calc(var(--zoom,1) * 34px)}
 iframe{border:none;display:block;transform-origin:0 0;background:#0a0a0b}
-#reference img{display:block;width:100%;height:100%}
+#reference img,#reference video{display:block;object-fit:contain;width:100%;height:100%}
+#reference [hidden]{display:none}
+#loop:not([hidden]){display:flex;gap:4px}
+#comparison{flex-wrap:wrap}
+#loop button,#loop select{padding:0 9px}
 #board.overlay{isolation:isolate}
 #board.overlay #reference{position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:none;clip-path:inset(0 var(--cut,50%) 0 0)}
 #board.diff #reference{clip-path:none;mix-blend-mode:difference}
@@ -92,3 +96,5 @@ footer{min-height:68px;padding:8px 12px;gap:9px}#walk{min-width:0;flex:1}#track{
 @media(max-width:420px){#comparison{gap:8px;font-size:11px;padding:4px 8px}#forget{padding:0 5px}}
 @media(max-width:360px){nav button{padding:0 7px}header{padding:0 5px}.brand svg{width:20px}}
 @media(max-height:480px){header{height:44px}footer{min-height:52px;padding-block:4px}#bar{min-height:43px}}
+
+.filmstrip{display:block;text-align:right;color:#8fc5ff;font-size:13px;text-underline-offset:3px;margin:6px 0 12px}

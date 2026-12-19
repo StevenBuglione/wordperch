@@ -7,6 +7,7 @@ import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
+import 'phone_account.dart';
 
 class LibraryControls extends StatelessWidget {
   const LibraryControls({
@@ -27,6 +28,7 @@ class LibraryControls extends StatelessWidget {
     final w = context.words;
     final d = displayOf(context);
     final tv = d.couch;
+    final phone = PhoneAccount.of(context);
     final sorts = {
       'added': w.libraryRecentlyAdded,
       'title': w.librarySortTitle,
@@ -54,7 +56,9 @@ class LibraryControls extends StatelessWidget {
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: tv ? 26 : 14),
           height: tv ? 74 : 46,
-          decoration: pane(fill: Tones.of(context).ink.withValues(alpha: .055)),
+          decoration: phone != null
+              ? null
+              : pane(fill: Tones.of(context).ink.withValues(alpha: .055)),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 8,
@@ -170,8 +174,21 @@ class LibraryControls extends StatelessWidget {
             ),
           ),
         ),
-        if (showSort) sortButton,
-        SizedBox.square(dimension: tv ? 74 : 46, child: filter),
+        if (phone != null) ...[
+          GlassSurface(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showSort) sortButton,
+                SizedBox.square(dimension: 46, child: filter),
+              ],
+            ),
+          ),
+          phone,
+        ] else ...[
+          if (showSort) sortButton,
+          SizedBox.square(dimension: tv ? 74 : 46, child: filter),
+        ],
       ],
     );
   }

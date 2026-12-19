@@ -8,7 +8,8 @@ import 'package:http/http.dart' as http;
 import 'sample_books.dart';
 
 class PrintedSamples {
-  final _pages = <int, Future<Uint8List>>{};
+  final _pages = <(int, String), Future<Uint8List>>{};
+  final _words = <int, List<Map<String, Object>>>{};
   Future<http.Response> reply(String path, String layout) async {
     final comic = layout == 'comic';
     final pdf = layout == 'pdf';
@@ -26,24 +27,68 @@ class PrintedSamples {
         200,
       );
     }
-    if (path.endsWith('/words')) {
-      return http.Response(jsonEncode({'href': 'a', 'words': <Object>[]}), 200);
-    }
-    final n = int.tryParse(path.split('/').last) ?? 0;
+    final words = path.endsWith('/words');
+    final parts = path.split('/');
+    final n = int.tryParse(parts[parts.length - (words ? 2 : 1)]) ?? 0;
     if (n < 1 || n > 3) return http.Response('', 404);
+    final page = await _pages.putIfAbsent((
+      n,
+      layout,
+    ), () => _paint(n, comic, pdf));
+    if (words) {
+      return http.Response(
+        jsonEncode({
+          'href': 'abc'[n - 1],
+          'words': pdf ? _words[n] : <Object>[],
+        }),
+        200,
+      );
+    }
     return http.Response.bytes(
-      await _pages.putIfAbsent(n, () => _paint(n, comic)),
+      page,
       200,
       headers: {'Content-Type': 'image/png'},
     );
   }
 
-  Future<Uint8List> _paint(int n, bool comic) async {
+  Future<Uint8List> _paint(int n, bool comic, bool pdf) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(2);
     const paper = Color(0xfff8f3e8), ink = Color(0xff192634);
     canvas.drawColor(paper, BlendMode.src);
-    void write(String s, double y, double size, {bool centered = false}) {
+    if (!comic && !pdf) {
+      canvas.drawRect(
+        const Rect.fromLTWH(0, 0, 600, 900),
+        Paint()
+          ..shader = const LinearGradient(
+            colors: [
+              Color(0xff706049),
+              Color(0xffdeccac),
+              Color(0xfff7ecd2),
+              Color(0xffe4d4b6),
+            ],
+            stops: [0, .06, .38, 1],
+          ).createShader(const Rect.fromLTWH(0, 0, 600, 900)),
+      );
+      canvas.rotate(-.009);
+      canvas.drawRect(
+        const Rect.fromLTWH(54, 72, 492, 1),
+        Paint()..color = ink,
+      );
+      canvas.drawOval(
+        const Rect.fromLTWH(265, 79, 70, 32),
+        Paint()
+          ..color = ink
+          ..style = PaintingStyle.stroke,
+      );
+    }
+    void write(
+      String s,
+      double y,
+      double size, {
+      bool centered = false,
+      int? offset,
+    }) {
       final painter = TextPainter(
         text: TextSpan(
           text: s,
@@ -58,6 +103,24 @@ class PrintedSamples {
         textAlign: centered ? TextAlign.center : TextAlign.start,
       )..layout(minWidth: 480, maxWidth: 480);
       painter.paint(canvas, Offset(60, y));
+      if (pdf && offset != null) {
+        for (final match in RegExp(r'\S+').allMatches(s)) {
+          final boxes = painter.getBoxesForSelection(
+            TextSelection(baseOffset: match.start, extentOffset: match.end),
+          );
+          if (boxes.isEmpty) continue;
+          final box = boxes.first.toRect();
+          (_words[n] ??= []).add({
+            'text': match.group(0)!,
+            'start': offset + match.start,
+            'end': offset + match.end,
+            'x': (60 + box.left) / 600,
+            'y': (y + box.top) / 900,
+            'w': box.width / 600,
+            'h': box.height / 900,
+          });
+        }
+      }
       painter.dispose();
     }
 
@@ -124,11 +187,13 @@ class PrintedSamples {
       );
       write(chapter, 97, 24);
     } else {
-      write(chapter, 118, 42, centered: true);
+      if (!pdf) write(['I', 'II', 'III'][n - 1], 84, 17, centered: true);
+      write(chapter, 118, 42, centered: true, offset: 0);
       write(
         '${book.line} The old iron key was still cold. Mara held it close as she walked down the path to the water. A single lamp moved between the windows of the house on the far bank.\n\nShe had drawn the coastline from memory so many times that the curves felt like handwriting. Only the river had changed. It was wider now, and the little bridge had gone.\n\n“Who has the other map?” she asked. Jory looked up from the ferry steps. For a moment the only sound was the water moving under the boards.',
         226,
         24,
+        offset: chapter.length + 2,
       );
     }
     write('$n', 855, 17, centered: true);

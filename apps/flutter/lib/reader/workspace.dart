@@ -383,23 +383,70 @@ class _Workspace extends State<Workspace> {
     super.dispose();
   }
 
-  void open(CatalogBook book) => showPage<void>(
-    context,
-    BookDetails(
-      session,
-      book,
-      open,
-      read,
-      listen: (book) => read(book, null, null, true),
-    ),
-    location: ReaderLocation(['book', book.id], book.title),
-  );
+  void open(CatalogBook book) {
+    final localDock = GlobalKey();
+    unawaited(
+      showPage<void>(
+        context,
+        ListenableBuilder(
+          listenable: listening,
+          builder: (context, _) {
+            final item = listening.item;
+            return BookDetails(
+              session,
+              book,
+              open,
+              read,
+              listen: (book) => read(book, null, null, true, null, localDock),
+              dock: item == null
+                  ? null
+                  : MiniPlayer(
+                      session,
+                      item,
+                      () => read(item.book, null, null, true, null, localDock),
+                      key: localDock,
+                    ),
+              navigation: (c) {
+                void returnToShelf() =>
+                    Navigator.of(c).popUntil((r) => r.isFirst);
+                return PrimaryBar(
+                  prefs:
+                      StyleScope.of(c)?.settings.chrome ??
+                      Personalization.defaults,
+                  selected: selected,
+                  select: (next) {
+                    returnToShelf();
+                    if (next != selected ||
+                        search.searching && next == Destination.library) {
+                      tab(next, reopen: true);
+                    }
+                  },
+                  searching:
+                      selected == Destination.library && search.searching,
+                  search: () {
+                    returnToShelf();
+                    findBooks();
+                  },
+                  homeTab: homeTab,
+                  notebookTab: notebookTab,
+                  chats: widget.reader.canAsk,
+                );
+              },
+            );
+          },
+        ),
+        location: ReaderLocation(['book', book.id], book.title),
+      ),
+    );
+  }
+
   Future<void> read(
     CatalogBook book, [
     String? href,
     ReaderCitation? citation,
     bool listen = false,
     String? person,
+    GlobalKey? sourceDock,
   ]) async {
     if (listening.saving) return;
     final parked = listening.item;
@@ -423,7 +470,7 @@ class _Workspace extends State<Workspace> {
         return;
       }
     }
-    final origin = dockKey.currentContext?.findRenderObject();
+    final origin = (sourceDock ?? dockKey).currentContext?.findRenderObject();
     final dockBounds = same && origin is RenderBox && origin.hasSize
         ? origin.localToGlobal(Offset.zero) & origin.size
         : null;
@@ -470,7 +517,10 @@ class _Workspace extends State<Workspace> {
       person = null;
       if (!mounted) return;
       if (listening.item != null) {
-        Navigator.of(context).popUntil((r) => r.isFirst);
+        final d = displayOf(context);
+        if (!fromDetails || !d.mobile || d.short) {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+        }
         return;
       }
       session.refresh();

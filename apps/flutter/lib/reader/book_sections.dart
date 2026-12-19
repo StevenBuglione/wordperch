@@ -21,11 +21,15 @@ class BookTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
+    final d = displayOf(context);
+    final tv = d.couch;
     final w = context.words;
     final items = <(String, int?)>[
       (w.libraryBookChapters, detail.count),
-      (w.libraryBookNotebook, detail.annotations),
+      (
+        d.mobile && !d.short ? w.notesKindNotes : w.libraryBookNotebook,
+        detail.annotations,
+      ),
       if (!tv)
         (w.libraryDetails, null)
       else if (detail.enrichments.isNotEmpty)

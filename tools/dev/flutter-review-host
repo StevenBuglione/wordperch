@@ -78,7 +78,7 @@ def serve():
             self.send_header("X-Frame-Options", "SAMEORIGIN")
             self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; "
                              "style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; "
-                             "worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'")
+                             "media-src blob:; worker-src 'self' blob:; frame-ancestors 'self'; object-src 'none'")
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
             if compress:
@@ -106,7 +106,8 @@ def complete_bundle(root):
             return False
         return all(
             (root / path).is_file() and (root / path).stat().st_size
-            for path in ("index.html", "review.js", "kit.js", "review.css", "flutter/index.html", "flutter/flutter_bootstrap.js",
+            for path in ("index.html", "review.js", "kit.js", "pairing.js", "frames.html", "frames.js", "review.css",
+                         "flutter/index.html", "flutter/flutter_bootstrap.js",
                          "flutter/assets/assets/river-gate.jpg", "flutter/assets/assets/library-review.jpg",
                          "flutter/assets/assets/more-jackets.jpg", "flutter/canvaskit/canvaskit.wasm")
         )

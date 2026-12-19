@@ -73,15 +73,13 @@ class ManuscriptView extends StatelessWidget {
         if (plainHint == null) af.PageBlockKeys.type: AccessiblePageBuilder(),
         af.ParagraphBlockKeys.type: af.ParagraphBlockComponentBuilder(
           configuration: paragraph,
-          showPlaceholder: plainHint != null
-              ? null
-              : (editor, node) {
-                  if (editor.document.root.children.length == 1) return true;
-                  final selection = editor.selection;
-                  return selection != null &&
-                      selection.isSingle &&
-                      editor.getNodeAtPath(selection.start.path) == node;
-                },
+          showPlaceholder: (editor, node) {
+            if (editor.document.root.children.length == 1) return true;
+            final selection = editor.selection;
+            return selection != null &&
+                selection.isSingle &&
+                editor.getNodeAtPath(selection.start.path) == node;
+          },
         ),
         af.HeadingBlockKeys.type: af.HeadingBlockComponentBuilder(
           configuration: af.BlockComponentConfiguration(

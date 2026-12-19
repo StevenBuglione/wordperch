@@ -64,65 +64,46 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
         children: [
-          text(context.words.readerTalkPassage, 21, bold: true),
-          text(widget.heading, 13, color: muted, lines: 1),
-          if (!short) TalkWave(listening || talk.phase == TalkPhase.answering),
-          Center(
-            child: Container(
-              decoration: pane(
-                fill: listening
-                    ? Colors.red.withValues(alpha: .16)
-                    : Tones.of(context).control,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              child: listening
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.circle,
-                          color: Colors.redAccent,
-                          size: 9,
-                        ),
-                        gap(8),
-                        Flexible(
-                          child: text(
-                            context.words.studyVoiceMicOn,
-                            13,
-                            bold: true,
-                          ),
-                        ),
-                      ],
-                    )
-                  : ExcludeSemantics(
-                      child: text(
-                        '•  •  •',
-                        12,
-                        color:
-                            talk.answering || talk.phase == TalkPhase.connecting
-                            ? white
-                            : muted,
-                      ),
-                    ),
-            ),
+          text(
+            context.words.readerTalkPassage,
+            23,
+            tracking: -.6,
+            bold: true,
+            align: TextAlign.center,
           ),
+          text(
+            widget.heading,
+            15,
+            color: muted,
+            lines: 2,
+            align: TextAlign.center,
+          ),
+          if (!short) TalkWave(listening || talk.phase == TalkPhase.answering),
+          if (listening)
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  const Icon(Icons.circle, color: Colors.redAccent, size: 9),
+                  Flexible(
+                    child: text(context.words.studyVoiceMicOn, 14, bold: true),
+                  ),
+                ],
+              ),
+            ),
           Semantics(
             liveRegion: true,
-            child: text(
-              talk.status,
-              15,
-              color: muted,
-              height: 1.35,
-              align: TextAlign.center,
-            ),
+            child: text(talk.status, 18, height: 1.35, align: TextAlign.center),
           ),
           if (talk.hearing.trim().isNotEmpty || talk.lines.isNotEmpty)
             _Transcript(talk),
           Wrap(
-            spacing: 16,
+            alignment: WrapAlignment.center,
+            spacing: 12,
             runSpacing: 4,
             children: [
-              text(context.words.clientScopeThisBookOnly, 13),
+              text(context.words.clientScopeThisBookOnly, 13, color: muted),
               text('Account: ${talk.account}', 13),
               text(
                 talk.spoken
@@ -244,12 +225,12 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
             height: 56,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: danger ? const Color(0xffbc3138) : colors.control,
+              color: danger ? const Color(0xffbc3138) : colors.ink,
             ),
             child: WpGlyph(
               icon,
               size: 26,
-              color: danger ? Colors.white : colors.ink,
+              color: danger ? Colors.white : colors.canvas,
             ),
           ),
           gap(5),

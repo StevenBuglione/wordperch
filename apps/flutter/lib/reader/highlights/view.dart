@@ -9,6 +9,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../phone_account.dart';
 import 'export.dart';
 import 'filters.dart';
 import 'index.dart';
@@ -124,16 +125,17 @@ class HighlightViewState extends State<HighlightView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  text(
-                                    context.words.settingsHighlights,
-                                    tv
-                                        ? 54
-                                        : d.mobile
-                                        ? 30
-                                        : 36,
-                                    bold: true,
-                                    lines: 1,
-                                  ),
+                                  if (PhoneAccount.of(context) == null)
+                                    text(
+                                      context.words.settingsHighlights,
+                                      tv
+                                          ? 54
+                                          : d.mobile
+                                          ? 30
+                                          : 36,
+                                      bold: true,
+                                      lines: 1,
+                                    ),
                                   text(
                                     summary(),
                                     tv ? 24 : 14,

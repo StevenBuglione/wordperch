@@ -13,6 +13,7 @@ import '../ask.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import 'pane_motion.dart';
 
 Future<void> askFromReading(
   BuildContext context,
@@ -73,7 +74,36 @@ class ReaderAskHost extends StatefulWidget {
 
 enum _Layout { sheet, dock, floating, full }
 
-class ReaderAskHostState extends State<ReaderAskHost> {
+class ReaderAskHostState extends State<ReaderAskHost>
+    with SingleTickerProviderStateMixin {
+  late final _motion = PaneMotion(this);
+  bool get sheet => MediaQuery.sizeOf(context).width < 840;
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  void resize(bool full) {
+    setState(() => _full = full);
+    _motion.move(context, full ? 2 : 1);
+  }
+
+  void restore() {
+    setState(() => _bar = false);
+    _motion.move(context, _full ? 2 : 1);
+  }
+
+  void hide(VoidCallback done) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (sheet && !_bar) {
+      _motion.move(context, 0, after: done);
+    } else {
+      _motion.level.value = 0;
+      done();
+    }
+  }
+
   ReadingQuestion? _question;
   bool _bar = false, _full = false, _floating = false;
   Key _key = UniqueKey();
@@ -99,7 +129,52 @@ class ReaderAskHostState extends State<ReaderAskHost> {
     } on Object catch (_) {}
   }
 
-  void open(ReadingQuestion question) {
+  Future<void> Function()? _annotate;
+  Future<void> source(ReadingQuestion question) async {
+    final quote = question.quote;
+    if (quote == null) return;
+    final action = _annotate;
+    final edit = await showPanel<bool>(
+      context,
+      Builder(
+        builder: (c) {
+          final w = c.words;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: text(w.aiSelectedPassage, 20, bold: true)),
+                  circle(
+                    w.commonClose,
+                    Icons.close,
+                    () => Navigator.pop(c),
+                    flat: true,
+                  ),
+                ],
+              ),
+              gap(12),
+              text(quote, 21, book: true, height: 1.42),
+              gap(16),
+              text(widget.book.title, 15, color: muted),
+              if (action != null) ...[gap(20), _addNote(c)],
+            ],
+          );
+        },
+      ),
+    );
+    if (mounted && _question == question && edit == true) await action?.call();
+  }
+
+  Widget _addNote(BuildContext c) => action(
+    c.words.clientAddNote,
+    Icons.edit_note,
+    () => Navigator.pop(c, true),
+    primary: true,
+  );
+
+  void open(ReadingQuestion question, {Future<void> Function()? annotate}) {
     final s = widget.session;
     if (!s.reader.canAsk ||
         s.offline ||
@@ -111,21 +186,26 @@ class ReaderAskHostState extends State<ReaderAskHost> {
     setState(() {
       _key = UniqueKey();
       _question = question;
+      _annotate = annotate;
       _full = false;
       _bar = false;
     });
+    _motion.move(context, 1);
   }
 
   bool dismiss() {
     if (_question == null) return false;
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _question = null);
+    hide(
+      () => setState(() {
+        _question = null;
+        _annotate = null;
+      }),
+    );
     return true;
   }
 
   void minimize() {
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _bar = true);
+    hide(() => setState(() => _bar = true));
   }
 
   @override
@@ -177,7 +257,7 @@ class ReaderAskHostState extends State<ReaderAskHost> {
         _Layout.full => Rect.fromLTWH(0, 0, width, height),
       };
       final radius = switch (layout) {
-        _Layout.sheet => const BorderRadius.vertical(top: Radius.circular(20)),
+        _Layout.sheet => const BorderRadius.vertical(top: Radius.circular(28)),
         _Layout.floating => BorderRadius.circular(20),
         _ => BorderRadius.zero,
       };
@@ -197,16 +277,29 @@ class ReaderAskHostState extends State<ReaderAskHost> {
           if (question != null) ...[
             Positioned.fill(
               child: modal
-                  ? ModalBarrier(
-                      color: Colors.black54,
-                      dismissible: !_full,
-                      onDismiss: dismiss,
-                      semanticsLabel: context.words.commonClose,
+                  ? AnimatedBuilder(
+                      animation: _motion.level,
+                      builder: (context, child) => ModalBarrier(
+                        color: Colors.black.withValues(
+                          alpha: .52 * _motion.level.value.clamp(0.0, 1.0),
+                        ),
+                        dismissible: !_full,
+                        onDismiss: dismiss,
+                        semanticsLabel: context.words.commonClose,
+                      ),
                     )
                   : const SizedBox.shrink(),
             ),
-            Positioned.fromRect(
-              rect: rect,
+            AnimatedBuilder(
+              animation: _motion.level,
+              builder: (context, child) => Positioned.fromRect(
+                rect: _motion.place(
+                  rect,
+                  Size(width, height),
+                  sheet: width < 840,
+                ),
+                child: child!,
+              ),
               child: Offstage(
                 offstage: _bar,
                 child: ExcludeFocus(
@@ -231,9 +324,13 @@ class ReaderAskHostState extends State<ReaderAskHost> {
                           paneHeader: (title) => _PaneHeader(
                             title,
                             close: dismiss,
-                            expand: _full
+                            motion: width < 840 ? _motion : null,
+                            height: height,
+                            resize: resize,
+                            source: question.quote == null
                                 ? null
-                                : () => setState(() => _full = true),
+                                : () => source(question),
+                            expand: _full ? null : () => resize(true),
                             minimize: minimize,
                           ),
                         ),
@@ -261,7 +358,7 @@ class ReaderAskHostState extends State<ReaderAskHost> {
                           children: [
                             Expanded(child: text(about, 15, lines: 1)),
                             TextButton(
-                              onPressed: () => setState(() => _bar = false),
+                              onPressed: restore,
                               child: Text(context.words.aiOpen),
                             ),
                             TextButton(
@@ -282,64 +379,126 @@ class ReaderAskHostState extends State<ReaderAskHost> {
   );
 }
 
-class _PaneHeader extends StatefulWidget {
+class _PaneHeader extends StatelessWidget {
   const _PaneHeader(
     this.title, {
     required this.close,
+    required this.height,
+    required this.resize,
+    required this.motion,
     required this.minimize,
     required this.expand,
+    required this.source,
   });
   final String title;
   final VoidCallback close, minimize;
-  final VoidCallback? expand;
+  final VoidCallback? expand, source;
+  final PaneMotion? motion;
+  final double height;
+  final ValueChanged<bool> resize;
   @override
-  State<_PaneHeader> createState() => _PaneHeaderState();
-}
-
-class _PaneHeaderState extends State<_PaneHeader> {
-  double distance = 0;
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onVerticalDragStart: (_) => distance = 0,
-    onVerticalDragUpdate: (e) => distance += e.delta.dy,
-    onVerticalDragEnd: (e) {
-      if (distance > 64 || distance > 10 && (e.primaryVelocity ?? 0) > 550) {
-        widget.close();
-      }
-    },
-    child: Row(
-      children: [
-        if (widget.expand == null)
-          IconButton(
-            tooltip: context.words.adminBackToReading,
-            onPressed: widget.close,
-            icon: const WpGlyph(Icons.arrow_back_ios_new, size: 18),
-          ),
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: text(widget.title, 15, lines: 1, bold: true, color: muted),
-          ),
+  Widget build(BuildContext context) {
+    final travel = motion;
+    void finish([double? velocity]) =>
+        travel?.finish(context, expand == null, velocity, resize, minimize);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragStart: travel == null ? null : (_) => travel.begin(height),
+      onVerticalDragUpdate: travel == null
+          ? null
+          : (d) => travel.update(context, d.delta.dy, height),
+      onVerticalDragEnd: travel == null
+          ? null
+          : (d) => finish(d.primaryVelocity ?? 0),
+      onVerticalDragCancel: travel == null ? null : finish,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerCancel: (_) => finish(),
+        child: Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            if (travel != null && expand != null)
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: muted.withValues(alpha: .44),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            Padding(
+              padding: EdgeInsets.only(
+                top: travel != null && expand != null ? 6 : 0,
+              ),
+              child: Row(
+                children: [
+                  if (expand == null)
+                    IconButton(
+                      tooltip: context.words.adminBackToReading,
+                      onPressed: close,
+                      icon: const WpGlyph(Icons.arrow_back_ios_new, size: 18),
+                    ),
+                  Expanded(
+                    child: source == null
+                        ? Semantics(
+                            header: true,
+                            child: text(
+                              title,
+                              15,
+                              lines: 1,
+                              bold: true,
+                              color: muted,
+                            ),
+                          )
+                        : Press(
+                            context.words.aiSelectedPassage,
+                            source!,
+                            SizedBox(
+                              height: 44,
+                              child: Row(
+                                spacing: 6,
+                                children: [
+                                  const WpGlyph(
+                                    Icons.format_quote_rounded,
+                                    size: 19,
+                                  ),
+                                  Flexible(
+                                    child: text(
+                                      context.words.aiSelectedPassage,
+                                      15,
+                                      lines: 1,
+                                      bold: true,
+                                    ),
+                                  ),
+                                  const WpGlyph(Icons.expand_more, size: 16),
+                                ],
+                              ),
+                            ),
+                          ),
+                  ),
+                  if (expand != null) ...[
+                    IconButton(
+                      tooltip: context.words.aiOpenFullScreen,
+                      onPressed: expand,
+                      icon: const WpGlyph(Icons.open_in_new, size: 18),
+                    ),
+                    IconButton(
+                      tooltip: context.words.studyMinimize,
+                      onPressed: minimize,
+                      icon: const WpGlyph(Icons.remove, size: 18),
+                    ),
+                    IconButton(
+                      tooltip: context.words.commonClose,
+                      onPressed: close,
+                      icon: const WpGlyph(Icons.close, size: 18),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
-        if (widget.expand != null) ...[
-          IconButton(
-            tooltip: context.words.aiOpenFullScreen,
-            onPressed: widget.expand,
-            icon: const WpGlyph(Icons.open_in_new, size: 18),
-          ),
-          IconButton(
-            tooltip: context.words.studyMinimize,
-            onPressed: widget.minimize,
-            icon: const WpGlyph(Icons.remove, size: 18),
-          ),
-          IconButton(
-            tooltip: context.words.commonClose,
-            onPressed: widget.close,
-            icon: const WpGlyph(Icons.close, size: 18),
-          ),
-        ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }

@@ -14,13 +14,14 @@ class ReadingDock extends StatefulWidget {
     this.ask,
     this.xray,
     this.talk,
+    this.display,
     this.chooseMode,
     this.close,
     this.initiallyChoosing = false,
   });
   final ReadingSession reader;
   final VoidCallback contents;
-  final VoidCallback? ask, xray, talk, chooseMode, close;
+  final VoidCallback? ask, xray, talk, chooseMode, close, display;
   final bool initiallyChoosing;
   @override
   State<ReadingDock> createState() => _ReadingDock();
@@ -37,12 +38,14 @@ class _ReadingDock extends State<ReadingDock> {
         ? w.settingsFocus
         : w.settingsPage;
     final items = <(String, IconData, VoidCallback)>[
-      if (widget.xray case final xray?)
-        (w.settingsXray, Icons.auto_awesome_outlined, xray),
       (w.readerContents, Icons.list, widget.contents),
+      if (widget.xray case final xray?)
+        (w.settingsXray, Icons.center_focus_strong, xray),
       if (widget.ask case final ask?)
         (w.readerAsk, Icons.chat_bubble_outline_rounded, ask),
       if (widget.talk case final talk?) (w.readerTalk, Icons.graphic_eq, talk),
+      if (widget.display case final display?)
+        (w.settingsDisplay, Icons.text_fields, display),
     ];
     return LayoutBuilder(
       builder: (context, box) {
@@ -55,7 +58,11 @@ class _ReadingDock extends State<ReadingDock> {
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: wide ? 10 : 2,
+              spacing: wide
+                  ? 10
+                  : widget.display != null
+                  ? 7
+                  : 2,
               children: [
                 Press(
                   w.clientReadingMode,
@@ -81,7 +88,7 @@ class _ReadingDock extends State<ReadingDock> {
                   ),
                 ),
                 for (final item in items)
-                  if (wide && item.$2 == Icons.auto_awesome_outlined)
+                  if (wide && item.$1 == w.settingsXray)
                     Press(
                       item.$1,
                       item.$3,

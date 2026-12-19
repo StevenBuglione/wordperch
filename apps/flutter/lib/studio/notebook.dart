@@ -59,6 +59,42 @@ class SampleNotebook {
     'n': [_note('n', 0, 'The old map is incomplete.')],
   };
 
+  Json highlights(Map<String, String> filters, {required bool display}) {
+    final from = int.tryParse(filters['from'] ?? '') ?? 0;
+    final search = (filters['q'] ?? '').toLowerCase();
+    final entries = [
+      for (final note in _notes.values.take(3))
+        {
+          ...note,
+          'updatedAt': note['createdAt'],
+          'note': display ? '' : (note['body'] as String).split('\n').first,
+          'tags': <String>['passage'],
+        }..remove('body'),
+    ];
+    final matches = entries
+        .where(
+          (row) =>
+              (filters['book'] == null || filters['book'] == row['bookId']) &&
+              (filters['tag'] == null || filters['tag'] == 'passage') &&
+              (row['createdAt'] as int) >= from &&
+              [
+                row['bookTitle'],
+                row['quote'],
+                row['note'],
+              ].join(' ').toLowerCase().contains(search),
+        )
+        .toList();
+    return {
+      'total': matches.length,
+      'highlights': matches,
+      'tags': [if (entries.isNotEmpty) 'passage'],
+      'books': [
+        for (final row in entries)
+          {'id': row['bookId'], 'title': row['bookTitle'], 'count': 1},
+      ],
+    };
+  }
+
   Object? reply(String method, String path, Json input, List<Json> books) {
     if (path == 'notebook' || path == 'notes/search') {
       return {

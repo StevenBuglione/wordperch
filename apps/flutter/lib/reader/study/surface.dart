@@ -281,7 +281,21 @@ class _StudySurfaceState extends State<StudySurface> {
     if (originalNote) {
       return NoteAnswer(widget.session, widget.note!, read, widget.onClose);
     }
-    if (scope != null) return RecapSetup(request, scope, change);
+    if (scope != null) {
+      final d = displayOf(context);
+      final setup = RecapSetup(request, scope, change);
+      if (!d.mobile || d.short) return setup;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          text(context.words.studyRecap, 27, tracking: -.8, bold: true),
+          gap(5),
+          text(widget.title, 18, color: muted, lines: 2),
+          gap(8),
+          setup,
+        ],
+      );
+    }
     if (error != null || page?.message != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,

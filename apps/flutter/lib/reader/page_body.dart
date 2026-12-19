@@ -32,7 +32,7 @@ class PageBody extends StatefulWidget {
   final ReadingSession reader;
   final Widget end;
   final ValueChanged<PickedWord>? lookup;
-  final void Function(String quote, bool explain)? ask;
+  final void Function(String quote, bool explain, ReadRange range)? ask;
   final ValueChanged<ReadRange> note;
   final ValueChanged<ReadRange>? highlight;
   @override
@@ -322,12 +322,12 @@ class _PageBody extends State<PageBody> {
                     (
                       'Ask about selection',
                       Icons.chat_bubble_outline,
-                      () => widget.ask!(quote, false),
+                      () => widget.ask!(quote, false, range),
                     ),
                     (
                       'Explain',
                       Icons.lightbulb_outline,
-                      () => widget.ask!(quote, true),
+                      () => widget.ask!(quote, true, range),
                     ),
                   ],
                   if (picked(value) case final PickedWord word)

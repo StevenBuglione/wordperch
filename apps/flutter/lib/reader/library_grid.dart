@@ -196,6 +196,8 @@ class _LibraryGrid extends State<LibraryGrid> {
     final inset = libraryInset(context);
     final directory =
         d.mobile && !d.short && status == 'all' && sort == 'added' && !allBooks;
+    final shelf = directory && books.length > 3;
+    void showBooks() => setState(() => allBooks = true);
     final w = context.words;
     Widget section(String title, IconData icon, VoidCallback action) => Press(
       title,
@@ -280,7 +282,7 @@ class _LibraryGrid extends State<LibraryGrid> {
                   section(
                     w.libraryBooks,
                     Icons.local_library_outlined,
-                    () => setState(() => allBooks = true),
+                    showBooks,
                   ),
                   if (!widget.session.offline) ...[
                     section(
@@ -299,7 +301,7 @@ class _LibraryGrid extends State<LibraryGrid> {
                       status = 'saved';
                       reset();
                     }),
-                  if (books.isNotEmpty) ...[
+                  if (books.isNotEmpty && !shelf) ...[
                     gap(28),
                     text(w.libraryRecentlyAdded, 22, bold: true, tracking: -.6),
                   ],
@@ -352,6 +354,20 @@ class _LibraryGrid extends State<LibraryGrid> {
               },
             ),
           )
+        else if (shelf)
+          SliverToBoxAdapter(
+            child: BookShelf(
+              widget.session,
+              (
+                title: w.libraryRecentlyAdded,
+                builtIn: 'recent',
+                books: books,
+                reason: null,
+              ),
+              widget.open,
+              seeAll: showBooks,
+            ),
+          )
         else
           CoverGrid(widget.session, books, widget.open),
         SliverToBoxAdapter(
@@ -370,7 +386,7 @@ class _LibraryGrid extends State<LibraryGrid> {
                         : const SizedBox.shrink()
                   : books.isEmpty
                   ? Notice(context.words.notesNoBooks)
-                  : cursor != null
+                  : !shelf && cursor != null
                   ? action(
                       context.words.libraryShowMore,
                       Icons.expand_more,

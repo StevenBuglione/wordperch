@@ -82,22 +82,31 @@ class BookCover extends StatelessWidget {
                 )
               : null,
           child: FutureBuilder(
-            key: ValueKey(book.id),
+            key: ValueKey((session, book.id)),
             future: session.cover(book.id),
-            builder: (c, s) => s.data == null
-                ? fallback
-                : Image(
-                    image: ResizeImage(
+            builder: (c, s) {
+              final provider = s.data == null
+                  ? session.lastCover(book.id)
+                  : ResizeImage(
                       s.data!,
                       width: (width * pixels).ceil().clamp(1, 1536),
                       height: (height * pixels).ceil().clamp(1, 2048),
                       policy: ResizeImagePolicy.fit,
-                    ),
-                    filterQuality: FilterQuality.low,
-                    fit: BoxFit.cover,
-                    excludeFromSemantics: true,
-                    errorBuilder: (_, _, _) => fallback,
-                  ),
+                    );
+              if (provider == null) return fallback;
+              return Image(
+                image: provider,
+                gaplessPlayback: true,
+                filterQuality: FilterQuality.low,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+                frameBuilder: (_, child, frame, _) {
+                  if (frame != null) session.rememberCover(book.id, provider);
+                  return child;
+                },
+                errorBuilder: (_, _, _) => fallback,
+              );
+            },
           ),
         ),
       ),
@@ -128,7 +137,7 @@ class BookLight extends StatelessWidget {
           Tones.of(context) == Tones.dark &&
           (StyleScope.of(context)?.settings.chrome.enabled('ambient') ?? true))
         FutureBuilder(
-          key: ValueKey(book!.id),
+          key: ValueKey((session, book!.id)),
           future: session.cover(book!.id),
           builder: (c, s) => s.data == null
               ? const SizedBox.shrink()

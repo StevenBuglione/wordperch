@@ -2,21 +2,39 @@
 const kit = (() => {
   const files = new Map();
   let attached = false, active = null;
-  const extras = ['profile','xray','mini','playing','expand25','expand50','expand75','expand100'];
-  const path = {
-    'Read and listen':['home','library','search','search','details','reader','reader','reader','listen','playing','mini','mini','mini','playing','playing','listen','home','search'],
-    'Read a chapter':['home','details','reader','details','home'],
-    'Browse the library':['home','library','details','library'],
-    'Focus reading':['reader','reader','reader','focus','focus','focus','focus'],
-    'Ask about a book':['ask','chats','conversation','chats'],
-    'Revisit a note':['notes','draft','library']
-  };
+  let clip=null, start=0, end=0, callback=null;
+  function pauseFilm(){
+    const film=$('film');
+    film.pause();
+    if(callback!==null)film.cancelVideoFrameCallback(callback);
+    callback=null;
+  }
+  function replay(){
+    const film=$('film');
+    if(!clip || !end)return;
+    pauseFilm();
+    film.currentTime=start;
+    film.playbackRate=Number($('rate').value);
+    film.play().catch(()=>notice('Use the local video controls to play this clip.'));
+  }
+  function monitor(){
+    const film=$('film');
+    if(!clip||!end||film.paused)return;
+    if(film.currentTime>=end) film.currentTime=start;
+    if(film.requestVideoFrameCallback && callback===null) {
+      callback=film.requestVideoFrameCallback(()=>{callback=null;monitor();});
+    }
+  }
+  function showRange(){
+    $('comparison').querySelector('span').textContent='Local clip · '+start.toFixed(2)+'–'+end.toFixed(2)+' s';
+  }
   function selected() {
-    if ($('kitState').value) return $('kitState').value;
-    return (cursor && path[$('flow').value]?.[cursor - 1]) || $('scene').value;
+    return $('kitState').value || pairing.match(
+      $('scene').value, display, $('flow').value, cursor - 1, $('pull').value
+    );
   }
   function has() {
-    return attached || refs.has(display);
+    return !!clip || attached || refs.has(display);
   }
   function detach() {
     if (active) URL.revokeObjectURL(active);
@@ -26,6 +44,9 @@ const kit = (() => {
     const image = $('reference').firstElementChild;
     const caption = $('comparison').querySelector('span');
     detach();
+    image.hidden=!!clip;
+    $('film').hidden=$('loop').hidden=!clip;
+    if(clip){showRange();return;}
     if (!attached) {
       image.src = refs.get(display);
       caption.textContent = 'Local capture';
@@ -33,7 +54,7 @@ const kit = (() => {
     }
     const state = selected();
     const file = files.get(display+'-'+state);
-    const title = model.scenes[state]?.[1] || state;
+    const title = pairing.names[state] || model.scenes[state]?.[1] || state || model.scenes[$('scene').value]?.[1];
     if (!file) {
       caption.textContent = 'Missing · '+title;
       image.removeAttribute('src');
@@ -47,6 +68,16 @@ const kit = (() => {
   }
   function clear() {
     detach();
+    if(clip){
+      pauseFilm();
+      $('film').removeAttribute('src');
+      $('film').load();
+      URL.revokeObjectURL(clip);
+      clip=null;start=0;end=0;
+      $('filmFile').value='';
+      $('film').hidden=$('loop').hidden=true;
+      $('reference').firstElementChild.hidden=false;
+    }
     attached = false;
     files.clear();
     $('kitState').hidden = true;
@@ -55,8 +86,37 @@ const kit = (() => {
     $('kitLabel').textContent = 'Load kit';
   }
   function init() {
-    const states = [...Object.keys(model.scenes),...extras];
-    for (const id of states) $('kitState').add(new Option(model.scenes[id]?.[1] || id,id));
+    const film=$('film');
+    $('filmLabel').onclick=()=>$('filmFile').click();
+    $('filmFile').onchange=()=>{
+      const file=$('filmFile').files[0];
+      if(!file||!file.type.startsWith('video/'))return;
+      clear();
+      clip=URL.createObjectURL(file);
+      film.muted=true;film.loop=true;
+      film.src=clip;
+      $('mode').value='split';
+      closeMenu();workspace('compare');
+    };
+    film.onloadedmetadata=()=>{
+      if(!clip||!Number.isFinite(film.duration))return;
+      end=film.duration;showRange();
+    };
+    film.onerror=()=>{if(clip){clear();workspace('live');notice('This browser cannot play the selected clip.');}};
+    film.onplay=monitor;
+    film.ontimeupdate=monitor;
+    $('inPoint').onclick=()=>{
+      if(film.currentTime>=end)return notice('Choose a frame before the end of the range.');
+      start=film.currentTime;showRange();
+    };
+    $('outPoint').onclick=()=>{
+      if(film.currentTime<=start)return notice('Choose a frame after the start of the range.');
+      end=film.currentTime;showRange();
+    };
+    $('rate').onchange=()=>film.playbackRate=Number($('rate').value);
+    $('restart').onclick=replay;
+    const states = [...new Set([...Object.keys(model.scenes),...Object.keys(pairing.names)])];
+    for (const id of states) $('kitState').add(new Option(pairing.names[id] || model.scenes[id]?.[1] || id,id));
     const keys = new Set(Object.keys(model.displays).flatMap(id=>states.map(s=>id+'-'+s)));
     $('kitState').onchange=()=>workspace('compare');
     $('kitFiles').onchange=()=>{
@@ -76,5 +136,5 @@ const kit = (() => {
       notice('References stay in this tab. Discard clears the imported set.');
     };
   }
-  return {init, has, clear, show, attached:()=>attached};
+  return {init, has, clear, show, pauseFilm, replay, attached:()=>attached};
 })();

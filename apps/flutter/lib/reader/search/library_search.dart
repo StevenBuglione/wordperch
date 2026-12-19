@@ -15,6 +15,7 @@ import '../cover_grid.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook_index.dart';
+import '../phone_account.dart';
 import '../shelves.dart';
 import 'result_list.dart';
 import 'results_model.dart';
@@ -161,6 +162,7 @@ class _LibrarySearch extends State<LibrarySearch> {
   Widget build(BuildContext context) {
     final d = displayOf(context), w = context.words;
     final book = widget.last ?? active;
+    final profile = PhoneAccount.of(context);
     final results = ListenableBuilder(
       listenable: model,
       builder: (context, _) {
@@ -332,18 +334,51 @@ class _LibrarySearch extends State<LibrarySearch> {
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
+          if (profile != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 6),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: text(
+                          w.appTabSearch,
+                          34,
+                          bold: true,
+                          tracking: -1,
+                          lines: 1,
+                        ),
+                      ),
+                    ),
+                    GlassSurface(
+                      child: circle(
+                        w.commonBack,
+                        Icons.close,
+                        widget.back,
+                        flat: true,
+                      ),
+                    ),
+                    gap(10),
+                    profile,
+                  ],
+                ),
+              ),
+            ),
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.only(top: d.mobile ? 12 : 18, bottom: 14),
               child: Row(
                 spacing: 8,
                 children: [
-                  circle(
-                    w.commonBack,
-                    Icons.arrow_back_ios_new,
-                    widget.back,
-                    flat: true,
-                  ),
+                  if (profile == null)
+                    circle(
+                      w.commonBack,
+                      Icons.arrow_back_ios_new,
+                      widget.back,
+                      flat: true,
+                    ),
                   Expanded(
                     child: TweenAnimationBuilder<double>(
                       duration: motion(context, 235),
@@ -379,13 +414,13 @@ class _LibrarySearch extends State<LibrarySearch> {
                             minHeight: 44,
                             minWidth: 44,
                           ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 10,
+                          contentPadding: EdgeInsets.symmetric(
+                            vertical: profile == null ? 10 : 16,
                             horizontal: 16,
                           ),
                           border: const OutlineInputBorder(
                             borderSide: BorderSide.none,
-                            borderRadius: BorderRadius.all(Radius.circular(24)),
+                            borderRadius: BorderRadius.all(Radius.circular(32)),
                           ),
                         ),
                       ),

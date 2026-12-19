@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Frame review · WordPerch Studio</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.4 system-ui,sans-serif;background:#101113;color:#fafafa;margin:0;min-height:100dvh;display:flex;flex-direction:column}
+header,footer,.tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:15px 3vw}header{border-bottom:1px solid #32343a}strong{font-size:18px;letter-spacing:-.4px;margin-right:auto}
+button,select,label{font:inherit;color:inherit;border-radius:14px;background:#292b30;min-height:44px;max-width:100%;padding:0 14px;border:1px solid #393b40;cursor:pointer}
+label{display:flex;align-items:center}button:hover,select:hover,label:hover{background:#36393e}button:disabled{opacity:.4;cursor:auto}
+#item{flex:1;min-width:min(300px,90vw)}[hidden]{display:none!important}
+main{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:0 3vw;flex:1}
+figure{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
+figcaption,#status,small{color:#c2c5ca}
+img{display:block;object-fit:contain;width:100%;height:max(310px,calc(100dvh - 245px));background:#090a0b;border-radius:12px}
+#status{margin-right:auto}input[type=range]{accent-color:#69b1ff;width:min(32vw,300px)}
+@media(max-width:700px) and (orientation:portrait){main{grid-template-columns:1fr}img{height:34dvh}header,.tools,footer{padding-block:9px}header small{width:100%}strong{font-size:16px}}
+</style>
+</head>
+<body>
+<header><strong>Studio &nbsp; / &nbsp; Frame review</strong><small id="build">Files stay in this tab.</small>
+<button id="choose">Open local folder</button>
+<input type="file" hidden multiple webkitdirectory id="files"><button id="clear" hidden>Clear</button></header>
+<div class="tools">
+<select id="device" aria-label="Display"></select>
+<select id="item" aria-label="Screen or action"></select>
+<button id="prev" aria-label="Previous screen">←</button><button id="next" aria-label="Next screen">→</button>
+</div>
+<main>
+<figure><figcaption id="left">Design reference</figcaption><img id="original" alt="Choose a folder with Kit and Review subfolders"></figure>
+<figure><figcaption id="right">Studio</figcaption><img id="current" alt="No local capture loaded"></figure>
+</main>
+<footer><span id="status" role="status">Select the local review directory containing Kit, Review and optionally Before.</span>
+<input id="time" aria-label="Motion sample" type="range" step="1" min="0" max="0" value="0" hidden>
+<button id="play" hidden>Replay samples</button></footer>
+<script src="pairing.js"></script>
+<script src="frames.js"></script>
+</body></html>

@@ -265,12 +265,12 @@ class _FocusFrameState extends State<FocusFrame> {
               ),
               if (r.playing) ...[
                 Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
+                  left: stacked && width < 520 ? 22 : 0,
+                  right: stacked && width < 520 ? 22 : 0,
+                  bottom: stacked && width < 520 ? 6 : 0,
                   child: LinearProgressIndicator(
                     semanticsLabel: w.clientChapterProgress,
-                    minHeight: 2,
+                    minHeight: stacked && width < 520 ? 3 : 2,
                     value: r.fraction,
                     color: Colors.white,
                     backgroundColor: glass,

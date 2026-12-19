@@ -6,7 +6,7 @@ import 'listen_controller.dart';
 
 typedef ListeningItem = ({CatalogBook book, ListenController player});
 
-class ListeningDock with WidgetsBindingObserver {
+class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
   ListeningItem? _item;
   bool _saving = false;
   ListeningItem? get item => _item;
@@ -16,12 +16,14 @@ class ListeningDock with WidgetsBindingObserver {
     assert(_item == null);
     _item = item;
     WidgetsBinding.instance.addObserver(this);
+    notifyListeners();
   }
 
   ListeningItem take() {
     final value = _item!;
     _item = null;
     WidgetsBinding.instance.removeObserver(this);
+    notifyListeners();
     return value;
   }
 
@@ -44,14 +46,24 @@ class ListeningDock with WidgetsBindingObserver {
     player.pause();
     try {
       if (!await player.r.save() || player != _item?.player) return false;
-      dispose();
+      _stop();
       return true;
     } finally {
       _saving = false;
     }
   }
 
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    final last = _item;
+    _item = null;
+    last?.player.dispose();
+    last?.player.r.dispose();
+    super.dispose();
+  }
+
+  void _stop() {
     if (_item == null) return;
     final player = take().player;
     player.dispose();

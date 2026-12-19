@@ -1,0 +1,137 @@
+'use strict';
+(async () => {
+  const $ = id=>document.getElementById(id);
+  const bundle = window.localEvidence;
+  const model = bundle?.model || await (await fetch('manifest.json')).json();
+  const records = [], urls = [];
+  let images = bundle?.images || {}, timer = null, frames = [], reference;
+  const device = $('device'), item = $('item'), time = $('time');
+  for(const [id,[name]] of Object.entries(model.displays))device.add(new Option(name,id));
+  function add(group,title,scene,flow,index) {
+    records.push({title,scene,flow,index});
+    let list = [...item.children].find(g=>g.label===group);
+    if(!list){list=document.createElement('optgroup');list.label=group;item.append(list);}
+    list.append(new Option(title,scene));
+  }
+  for(const [scene,[group,title]] of Object.entries(model.scenes))add(group,title,scene);
+  for(const [flow,steps] of Object.entries(model.journeys)){
+    steps.forEach((title,i)=>add(flow,(i+1)+' · '+title,flow.replaceAll(' ','-')+'-'+i,flow,i));
+  }
+  for(const phase of [25,50,75])add('Listening','Pull '+phase+'%','pull'+phase);
+  add('Listening','Release and return','cancel');
+  for(const key of ['loading','empty','offline','error','retry','missing','long','restricted','contrast','solid','largeType','reduced']){
+    add('Environment',model.states[key]||({retry:'After retry',contrast:'High contrast',solid:'Solid controls',largeType:'200% type',reduced:'Reduced motion'})[key],'case-'+key);
+  }
+  function stop(){
+    clearInterval(timer);timer=null;
+    $('play').textContent='Replay samples';
+  }
+  function show(id,source){
+    const el=$(id);
+    if(source){el.src=source;el.alt=$(id==='original'?'left':'right').textContent;}
+    else{el.removeAttribute('src');el.alt='No matching frame';}
+  }
+  function paint(){
+    const [src,label,paired]=frames[Number(time.value)];
+    const [left,caption]=paired||reference;
+    $('left').textContent=caption;
+    show('original',left);
+    $('right').textContent='Studio · '+label;
+    show('current',src);
+  }
+  function refresh(){
+    stop();
+    const {scene,title,flow,index} = records.find(record=>record.scene===item.value);
+    const id=device.value, key=id+'-'+scene;
+    if(bundle)$('build').textContent=bundle.builds?.[id]||bundle.build;
+    const lookup=(group,name)=>images[group+'/'+id+'-'+name+'.png'];
+    const match=pairing.match(scene,id,flow,index);
+    const exact=match && lookup('Kit',match);
+    const before=lookup('Before',scene);
+    const prior=flow && index ? lookup('Review',flow.replaceAll(' ','-')+'-'+(index-1)) :
+      scene==='cancel'?lookup('Review','pull75'):null;
+    const guarded=pairing.roleGuard(id,scene);
+    const remote=pairing.remoteVariant(id,scene);
+    const area=model.scenes[scene]?.[0];
+    const related=({'Understand':'ask','Write':'notes','Read':'reader','Manage':'profile',
+      'Browse':'library','Administration':'settings'})[area];
+    const ref=guarded?null:remote?lookup('Review',scene.startsWith('listen')?'listen':'controls'):
+      exact || before || prior || lookup('Kit',related) || lookup('Review','home');
+    const caption=guarded?'Private action · unavailable on TV':remote?'TV remote layout · no touch sheet':exact?'Kit · '+(pairing.names[match]||match):
+      before?'Earlier Studio · no kit frame':prior?'Previous step · no kit frame':
+      lookup('Kit',related)?'Related kit layout · '+related:'Home for context · no kit frame';
+    reference=[ref,caption];
+    frames=[];
+    if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
+    for(let i=0;i<4;i++){
+      const src=lookup('Review',scene+'-frame'+i);
+      const ms=bundle?.times?.[key]?.[i]?.elapsedMs;
+      const phase=pairing.phase(flow,index,i);
+      const photo=phase&&lookup('Kit',phase);
+      if(src)frames.push([src,ms===undefined?'Sample '+(i+1):ms+' ms after input',
+        photo?[photo,'Kit guide · '+pairing.names[phase]+' · independent timing']:null]);
+    }
+    frames.push([lookup('Review',scene),guarded?'Restricted path':remote?'Remote controls':title]);
+    time.max=frames.length-1;
+    time.value=time.max;
+    time.hidden=$('play').hidden=frames.length<2;
+    const ready=frames.at(-1)[0];
+    $('status').textContent=!ready?'Capture unavailable · '+key:guarded?'Check that no private editor or administration is visible.':
+      frames.length>1?'Sampled frames only. Replay speed is illustrative.':
+      exact?'Check layout, type and control placement.':'No equivalent in the original kit. Review the adaptation.';
+    paint();
+    history.replaceState(null,'','#'+new URLSearchParams({display:id,scene}));
+  }
+  function change(delta) {
+    item.selectedIndex=(item.selectedIndex+delta+records.length)%records.length;
+    refresh();
+  }
+  function reset(){
+    stop();
+    for(const url of urls)URL.revokeObjectURL(url);
+    urls.length=0;images={};$('files').value='';$('clear').hidden=true;
+    for(const id of ['original','current'])show(id,null);
+    time.hidden=$('play').hidden=true;
+    $('status').textContent='Select the local review directory containing Kit, Review and optionally Before.';
+  }
+  $('choose').onclick=()=>$('files').click();
+  $('clear').onclick=reset;
+  $('files').onchange=()=>{
+    const files=[...$('files').files];
+    reset();
+    for(const file of files) {
+      if(file.type!=='image/png'||file.size>12*1024*1024)continue;
+      const path=file.webkitRelativePath.split('/').slice(-2).join('/');
+      if(!/^(Kit|Review|Before)\/[a-zA-Z0-9-]+\.png$/.test(path))continue;
+      const url=URL.createObjectURL(file);
+      images[path]=url;urls.push(url);
+    }
+    $('build').textContent=urls.length+' local images';
+    $('clear').hidden=false;
+    refresh();
+  };
+  $('prev').onclick=()=>change(-1);
+  $('next').onclick=()=>change(1);
+  item.onchange=device.onchange=refresh;
+  time.oninput=()=>{stop();paint();};
+  $('play').onclick=()=>{
+    if(timer){stop();return;}
+    time.value=0;paint();$('play').textContent='Pause';
+    timer=setInterval(()=>{
+      time.stepUp();paint();
+      if(time.value===time.max)stop();
+    },480);
+  };
+  document.addEventListener('keydown',e=>{
+    if(['SELECT','INPUT'].includes(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();change(e.key==='ArrowLeft'?-1:1);}
+  });
+  const q=new URLSearchParams(location.hash.slice(1));
+  if(Object.hasOwn(model.displays,q.get('display')))device.value=q.get('display');
+  if(records.some(r=>r.scene===q.get('scene')))item.value=q.get('scene');
+  if(bundle){
+    $('choose').hidden=true;
+    $('build').textContent=bundle.build;
+    refresh();
+  }
+})();

@@ -119,10 +119,23 @@ class LibrarySession extends ChangeNotifier {
   final _ways = <String, Future<ReadingWay>>{};
   Future<ReadingWay> openingWay(String id) => _ways[id] ??=
       ReadingSettings.open(id, reader: reader.id).then((s) => s.way);
+  final _visibleCovers = <String, ResizeImage>{};
+  ResizeImage? lastCover(String id) => _visibleCovers[id];
+
+  void rememberCover(String id, ResizeImage image) {
+    if (_disposed || !_covers.containsKey(id)) return;
+    final prior = _visibleCovers[id];
+    if (prior == null || (prior.width ?? 0) < (image.width ?? 0)) {
+      _visibleCovers[id] = image;
+    }
+  }
+
   Future<MemoryImage?> cover(String id) {
     final found = _covers.remove(id);
     if (_covers.length >= 36) {
-      final _ = _covers.remove(_covers.keys.first);
+      final oldest = _covers.keys.first;
+      final _ = _visibleCovers.remove(oldest);
+      final _ = _covers.remove(oldest);
     }
     return _covers[id] = found ?? _load(id);
   }
@@ -155,6 +168,7 @@ class LibrarySession extends ChangeNotifier {
     notebook.reviews?.dispose();
     notes.queue?.dispose();
     _covers.clear();
+    _visibleCovers.clear();
     super.dispose();
   }
 }

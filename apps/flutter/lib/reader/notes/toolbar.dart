@@ -46,6 +46,64 @@ class NotesToolbar extends StatelessWidget {
     };
     final dense = d.short || d.w < 390;
     if (recent) {
+      if (d.mobile &&
+          due == 0 &&
+          MediaQuery.textScalerOf(context).scale(1) <= 1.25) {
+        return Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: text(
+                      w.notesRecentTitle,
+                      23,
+                      bold: true,
+                      tracking: -.65,
+                      lines: 1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            GlassSurface(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showBrowser != null)
+                    circle(
+                      w.notesSearch,
+                      Icons.search,
+                      showBrowser!,
+                      flat: true,
+                    ),
+                  if (create != null && index.catalog.entries.any(selectable))
+                    circle(
+                      w.notesSelect,
+                      Icons.check_circle_outline,
+                      () => tool('select'),
+                      flat: true,
+                    ),
+                  _Options(index, tool, grouped: true),
+                ],
+              ),
+            ),
+            if (create != null)
+              GlassSurface(
+                child: circle(
+                  w.notesNewNote,
+                  Icons.edit_square,
+                  create!,
+                  flat: true,
+                ),
+              ),
+          ],
+        );
+      }
       return Row(
         mainAxisAlignment: MainAxisAlignment.end,
         spacing: 8,
@@ -207,7 +265,8 @@ class NotesToolbar extends StatelessWidget {
 }
 
 class _Options extends StatelessWidget {
-  const _Options(this.index, this.tool);
+  const _Options(this.index, this.tool, {this.grouped = false});
+  final bool grouped;
   final NotebookIndex index;
   final ValueChanged<String> tool;
   @override
@@ -218,7 +277,7 @@ class _Options extends StatelessWidget {
     final compact = prefs?.enabled('compactNotes', fallback: false) == true;
     final connections = prefs?.enabled('connections') ?? true;
     return DecoratedBox(
-      decoration: pane(),
+      decoration: grouped ? const BoxDecoration() : pane(),
       child: PopupMenuButton<String>(
         tooltip: w.clientNotebookTools,
         iconSize: tv ? 34 : 22,

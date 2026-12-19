@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../reader/annotation_editor.dart';
 import '../reader/chat/composer.dart';
 import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
@@ -17,11 +18,14 @@ import '../reader/page_body.dart';
 import '../reader/player_pull.dart';
 import '../reader/printed_reader.dart';
 import '../reader/tv_page.dart';
+import '../ui/editor/manuscript_view.dart';
 import 'catalog.dart';
+import 'frame_samples.dart';
 
 class Driver {
   Driver(this.canvas, this.display, this.resize);
   final GlobalKey canvas;
+  FrameSamples? _recording;
   final String Function() display;
   final ValueChanged<String> resize;
 
@@ -52,6 +56,8 @@ class Driver {
         found.putIfAbsent('text:${w.data}', () => e);
       }
       if (w is RawImage && w.image != null) found['@art'] = e;
+      if (w is AnnotationEditor) found['@annotation'] = e;
+      if (w is ManuscriptView) found['@manuscript'] = e;
       if (w is NoteList) found['@notebook'] = e;
       if (w is NoteDetail) found['@detail'] = e;
       if (w is PrintedReader) found['@print'] = e;
@@ -86,12 +92,17 @@ class Driver {
     throw StateError('Could not find $name on ${display()}');
   }
 
-  Future<void> _tap(Element element) async {
-    await Scrollable.ensureVisible(
-      element,
-      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-    );
-    await WidgetsBinding.instance.endOfFrame;
+  Future<void> _tap(String label) async {
+    late Element element;
+    for (var frame = 0; frame < 4; frame++) {
+      element = await _wait(label);
+      await Scrollable.ensureVisible(
+        element,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      await WidgetsBinding.instance.endOfFrame;
+      if (element.mounted) break;
+    }
     if (!element.mounted) throw StateError('Control moved');
     final render = element.findRenderObject()! as RenderBox;
     final point = render.localToGlobal(render.size.center(Offset.zero));
@@ -103,10 +114,12 @@ class Driver {
     }
     binding.handlePointerEvent(PointerDownEvent(pointer: 42, position: point));
     await Future<void>.delayed(const Duration(milliseconds: 65));
+    _recording?.begin();
     binding.handlePointerEvent(PointerUpEvent(pointer: 42, position: point));
   }
 
   Future<void> drag(Offset from, double delta) async {
+    _recording?.begin();
     final binding = WidgetsBinding.instance;
     var point = from;
     binding.handlePointerEvent(PointerDownEvent(pointer: 43, position: from));
@@ -133,8 +146,21 @@ class Driver {
   }
 
   Future<void> step(String name, int index) async {
+    if (display() == 'tv' && privateJourneys.contains(name)) {
+      throw StateError('Choose a personal display to edit notes.');
+    }
     final (_, action, expect) = journeys[name]![index];
     await perform(action, expect);
+  }
+
+  Future<void> explainSelection() async {
+    final body = (await _wait('@page')).widget as PageBody;
+    const line =
+        'Only the river had changed. It was wider now, and the little bridge had gone.';
+    final at = body.reader.text.indexOf(line);
+    if (at < 0 || body.ask == null) throw StateError('Missing passage');
+    _recording?.begin();
+    body.ask!(line, true, (start: at, end: at + line.length));
   }
 
   Future<void> prepare(String scene) async {
@@ -146,20 +172,67 @@ class Driver {
       if (scene == 'quick') await perform('Quick settings', 'text:Reading');
       return;
     }
+    if (const {'selection', 'source', 'passageDraft'}.contains(scene)) {
+      if (tv) return;
+      await _wait('@page');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await explainSelection();
+      await _wait('Selected passage');
+      await Future<void>.delayed(const Duration(milliseconds: 640));
+      if (scene != 'selection') await perform('Selected passage', 'Add note');
+      if (scene == 'passageDraft') await _tap('Add note');
+      return;
+    }
     if (scene == 'talk' && tv) return;
+    if (scene.startsWith('listen') && scene != 'listen') {
+      if (tv) return;
+      await _wait('@listen');
+      await Future<void>.delayed(const Duration(milliseconds: 560));
+      if (scene == 'listenChapters') {
+        await _tap('Contents');
+        return;
+      }
+      await perform('More', 'Sleep timer');
+      final name = const {
+        'listenVoice': 'Voice',
+        'listenSleep': 'Sleep timer',
+        'listenXray': 'X-Ray',
+      }[scene];
+      if (name != null) await _tap(name);
+      return;
+    }
+    if (scene == 'recapSetup' ||
+        scene == 'recapStory' ||
+        scene == 'quiz' ||
+        scene == 'quizReview') {
+      await _wait('Catch me up');
+      await Future<void>.delayed(const Duration(milliseconds: 510));
+      if (scene.startsWith('quiz')) {
+        await perform('Quiz me|text:Quiz me', 'text:What opens this chapter?');
+        if (scene == 'quizReview') {
+          await _tap('text:A train arrived before dawn.');
+        }
+      } else {
+        await perform('Catch me up', 'Recap');
+        if (scene == 'recapStory') await _tap('Recap');
+      }
+      return;
+    }
     if (scene == 'models' || scene == 'picker') {
       await _wait('@model');
       await Future<void>.delayed(const Duration(milliseconds: 660));
-      await _tap(await _wait(scene == 'picker' ? 'Choose a book' : '@model'));
+      await _tap(scene == 'picker' ? 'Choose a book' : '@model');
       return;
     }
     if (scene == 'note' || scene == 'editor') {
       await step('Revisit a note', 1);
-      if (scene == 'editor' && !tv) await _tap(await _wait('Edit note'));
+      if (scene == 'editor' && !tv) await _tap('Edit note');
       return;
     }
     final target = {
       'controls': '',
+      'pageMore': tv ? '' : 'More',
+      'mode': tv ? '' : 'Reading mode',
       'askPane': tv ? 'Ask about this page' : 'Ask',
       'person': 'X-Ray',
       'talk': 'Talk',
@@ -172,22 +245,36 @@ class Driver {
     await Future<void>.delayed(const Duration(milliseconds: 520));
     await perform('@center', 'Reading mode');
     if (target.isNotEmpty) {
-      await _tap(await _wait(target));
+      await _tap(target);
       await Future<void>.delayed(const Duration(milliseconds: 430));
-      if (scene == 'person') await _tap(await _wait('text:Mara'));
+      if (scene == 'person') await _tap('text:Mara');
     }
   }
 
   Future<void> perform(String action, String expect) async {
     final tv = display() == 'tv';
     switch (action) {
+      case '@explain' when !tv:
+        await explainSelection();
+      case '@compose' when !tv:
+        const thought =
+            'What changed at the crossing?\n\nMara trusts the river in front of her more than the old map.';
+        final editor = await _wait('@manuscript|@input');
+        _recording?.begin();
+        if (editor.widget case final ManuscriptView view) {
+          await view.buffer.replacePlain(thought, thought.length);
+        } else {
+          final field = (editor as StatefulElement).state as EditableTextState;
+          field.updateEditingValue(const TextEditingValue(text: thought));
+        }
+        FocusManager.instance.primaryFocus?.unfocus();
       case '@query' when tv:
         for (final letter in 'river'.split('')) {
-          await _tap(await _wait('text:$letter'));
+          await _tap('text:$letter');
         }
       case '@query':
+        await _tap('@input');
         final input = await _wait('@input');
-        await _tap(input);
         if (!input.mounted) throw StateError('Search field moved');
         final field = (input as StatefulElement).state as EditableTextState;
         field.updateEditingValue(
@@ -228,15 +315,16 @@ class Driver {
         await Navigator.maybePop(await _wait('@page'));
         await _wait('@notebook');
         await Future<void>.delayed(const Duration(milliseconds: 430));
-        await _tap(await _wait('Library'));
+        await _tap('Library');
       case '@library':
         if (!controls.containsKey('@notebook')) {
           final route = controls['@detail']!;
           await Navigator.maybePop(route);
           await Future<void>.delayed(const Duration(milliseconds: 440));
         }
-        await _tap(await _wait('Library'));
+        await _tap('Library');
       case '@back':
+        _recording?.begin();
         final route = controls.values.first;
         if (!await Navigator.maybePop(route)) {
           throw StateError('No previous screen');
@@ -256,13 +344,13 @@ class Driver {
           }
         }
       case '@center':
-        await _tap(await _wait('@focus|@page'));
+        await _tap('@focus|@page');
       case 'Reading mode' when display() == 'tv':
         await _wait('Focus');
       case '@start':
         await _wait('@art');
       default:
-        await _tap(await _wait(action));
+        await _tap(action);
     }
     await Future<void>.delayed(const Duration(milliseconds: 520));
     if (expect == '@mini' || action == '@back') {
@@ -317,6 +405,23 @@ class Driver {
   }
 
   Future<String> handle(String command) async {
+    if (command.startsWith('sample/')) {
+      if (_recording != null) throw StateError('Capture in progress');
+      final samples = FrameSamples(canvas);
+      _recording = samples;
+      try {
+        final action = command.substring(7);
+        if (action == 'release') samples.begin();
+        final state = await handle(action);
+        return jsonEncode({
+          'state': jsonDecode(state),
+          'frames': await samples.finish(),
+        });
+      } finally {
+        samples.dispose();
+        _recording = null;
+      }
+    }
     final parts = command.split('/');
     if (inspection != null &&
         {'step', 'resize', 'release'}.contains(parts.first)) {
@@ -326,6 +431,8 @@ class Driver {
     switch (parts.first) {
       case 'pull':
         await inspect(parts.last);
+      case 'retry':
+        await perform('Try again|Retry', 'Continue reading');
       case 'resize':
         final target = preset(parts.last);
         if (target.couch == preset(display()).couch) resize(target.name);
@@ -357,6 +464,7 @@ class Driver {
     return jsonEncode({
       'display': display(),
       'controls': c.keys.where((k) => !k.startsWith('text:')).toList(),
+      'href': page?.reader.href,
       'offset': page?.reader.offset ?? stage?.r.offset ?? listening?.offset,
       'narrating': dock?.item.player.playing ?? listening?.narrating?.call(),
       'compact': dock?.compact,

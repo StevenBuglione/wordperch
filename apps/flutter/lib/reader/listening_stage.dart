@@ -11,6 +11,7 @@ import 'listen_options.dart';
 import 'listen_passage.dart';
 import 'listening_controls.dart';
 import 'reading_dock.dart';
+import 'xray.dart';
 
 class ListeningStage extends StatefulWidget {
   const ListeningStage(
@@ -39,6 +40,12 @@ class _ListeningStage extends State<ListeningStage> {
   void switchView() => setState(() => readAlong = !readAlong);
   Future<void> tools() async {
     final w = context.words, p = widget.player, d = widget.dock;
+    final display = displayOf(context);
+    Future<void> explore() async {
+      p.pause();
+      await openXray(context, widget.session, widget.book, p.r, listening: p);
+    }
+
     final choices = <(String, IconData, VoidCallback)>[
       if (d.chooseMode case final choose?)
         (w.clientReadingMode, Icons.chrome_reader_mode_outlined, choose),
@@ -48,7 +55,11 @@ class _ListeningStage extends State<ListeningStage> {
         switchView,
       ),
       if (d.xray case final xray?)
-        (w.settingsXray, Icons.auto_awesome_outlined, xray),
+        (
+          w.settingsXray,
+          Icons.center_focus_strong,
+          display.mobile && !display.short ? explore : xray,
+        ),
       if (d.ask case final ask?)
         (w.readerAsk, Icons.chat_bubble_outline_rounded, ask),
       (
@@ -140,6 +151,7 @@ class _ListeningStage extends State<ListeningStage> {
           gapY: gapY,
         );
         final image = Hero(
+          createRectTween: (a, b) => RectTween(begin: a, end: b),
           tag: ('listening', widget.book.id),
           child: AnimatedScale(
             scale: p.playing ? 1 : .91,

@@ -224,7 +224,7 @@ void main() {
         await click(t, 'Close book');
       }
       expect(button(start), findsOneWidget);
-      await click(t, 'Notebook');
+      await click(t, d.mobile && !d.short ? 'Notes' : 'Notebook');
       expect(find.text('Remember the lamp'), findsOneWidget);
       await click(t, 'Chapter 1, book lies, Remember the lamp');
       expect(

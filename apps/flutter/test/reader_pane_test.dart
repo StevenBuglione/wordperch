@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/domain/reading_question.dart';
 import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/reader/annotation_editor.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/chat/reader_pane.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
@@ -97,7 +98,32 @@ void main() {
           expect(find.text('Still working'), findsOneWidget);
           t.view.resetViewInsets();
           await t.pumpAndSettle();
-          await tool('Minimize');
+          if (d == Display.phone) {
+            final start = t.getCenter(find.byTooltip('Minimize'));
+            final gesture = await t.startGesture(start);
+            await gesture.moveBy(const Offset(0, 34));
+            await gesture.moveBy(const Offset(0, 108));
+            await t.pump();
+            expect(
+              t.getCenter(find.byTooltip('Minimize')).dy,
+              greaterThan(start.dy + 90),
+            );
+            await gesture.cancel();
+            await t.pumpAndSettle();
+            expect(t.getCenter(find.byTooltip('Minimize')), start);
+            await t.drag(find.byTooltip('Minimize'), const Offset(0, -151));
+            await t.pumpAndSettle();
+            expect(find.byTooltip('Back to reading'), findsOneWidget);
+            await t.drag(
+              find.byTooltip('Back to reading'),
+              const Offset(0, 151),
+            );
+            await t.pumpAndSettle();
+            await t.drag(find.byTooltip('Minimize'), const Offset(0, 145));
+            await t.pumpAndSettle();
+          } else {
+            await tool('Minimize');
+          }
           expect(find.text('Still working'), findsNothing);
           await t.tap(find.widgetWithText(TextButton, 'Open'));
           await t.pumpAndSettle();
@@ -155,6 +181,41 @@ void main() {
             findsOneWidget,
           );
           expect(t.state(find.byType(PageBody)), same(page));
+          if (d == Display.phone) {
+            final body = t.widget<PageBody>(find.byType(PageBody));
+            final position = body.reader.href;
+            const passage = 'book lies open';
+            final start = body.reader.text.indexOf(passage);
+            expect(start, isNonNegative);
+            body.ask!(passage, false, (
+              start: start,
+              end: start + passage.length,
+            ));
+            await t.pumpAndSettle();
+            await click(t, 'Selected passage');
+            await click(t, 'Add note');
+            final annotation = t
+                .widget<AnnotationEditor>(find.byType(AnnotationEditor))
+                .passage!;
+            expect(annotation.href, position);
+            expect(
+              annotation.text.substring(annotation.start, annotation.end),
+              passage,
+            );
+            await t.binding.handlePopRoute();
+            await t.pumpAndSettle();
+            expect(button('Selected passage'), findsOneWidget);
+            final savedText = body.reader.text;
+            body.reader.text = 'Chapter changed';
+            await click(t, 'Selected passage');
+            await click(t, 'Add note');
+            expect(find.byType(AnnotationEditor), findsNothing);
+            body.reader.text = savedText;
+            await tool('Close');
+            expect(t.state(find.byType(PageBody)), same(page));
+            expect(body.reader.href, position);
+            expect(writes, hasLength(3));
+          }
         }
         await t.pumpWidget(const SizedBox.shrink());
         await t.pumpAndSettle();

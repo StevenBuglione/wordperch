@@ -497,14 +497,33 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     ),
                     highlight: widget.session.api.isDisplay ? null : highlight,
                     ask: canAsk && !d.couch && !widget.session.api.isDisplay
-                        ? (quote, explain) {
+                        ? (quote, explain, range) {
                             r.pause();
+                            final href = r.href;
+                            final text = r.text;
                             askHost.currentState?.open(
                               ReadingQuestion(
                                 chapter: r.chapter(r.href),
                                 quote: quote,
                                 explain: explain,
                               ),
+                              annotate: () async {
+                                if (!mounted ||
+                                    reader != r ||
+                                    r.href != href ||
+                                    r.text != text) {
+                                  if (mounted) {
+                                    toast(
+                                      context,
+                                      context
+                                          .words
+                                          .clientThatPassageIsNoLongerInThis,
+                                    );
+                                  }
+                                  return;
+                                }
+                                await note(range);
+                              },
                             );
                           }
                         : null,

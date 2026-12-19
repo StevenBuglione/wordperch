@@ -4,6 +4,7 @@ import '../kit.dart';
 import '../ui/browse_layout.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'phone_account.dart';
 
 class NotebookViews extends StatelessWidget {
   const NotebookViews({
@@ -48,40 +49,70 @@ class NotebookViews extends StatelessWidget {
                   d.short ? 0 : 4,
                 ),
                 child: Row(
-                  spacing: tv ? 42 : 22,
+                  spacing: tv
+                      ? 42
+                      : d.mobile
+                      ? 10
+                      : 22,
                   children: [
-                    for (final value in [false, true])
-                      Flexible(
-                        child: Semantics(
-                          selected: value == highlights,
-                          header: value == highlights,
-                          child: Press(
-                            value
-                                ? context.words.notesKindHighlights
-                                : context.words.notesKindNotes,
-                            () => switchTo(value),
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: tv ? 68 : 44,
-                              ),
-                              child: Center(
-                                widthFactor: 1,
-                                child: text(
+                    Expanded(
+                      child: Row(
+                        spacing: tv
+                            ? 42
+                            : d.mobile
+                            ? 12
+                            : 22,
+                        children: [
+                          for (final value in [false, true])
+                            Flexible(
+                              flex: d.mobile && !d.short && value == highlights
+                                  ? 2
+                                  : 1,
+                              child: Semantics(
+                                selected: value == highlights,
+                                header: value == highlights,
+                                child: Press(
                                   value
                                       ? context.words.notesKindHighlights
-                                      : context.words.appTabNotes,
-                                  value == highlights ? d.titleSize : d.meta,
-                                  bold: value == highlights,
-                                  tracking: value == highlights ? -.95 : 0,
-                                  color: value == highlights ? white : muted,
-                                  lines: 1,
+                                      : context.words.notesKindNotes,
+                                  () => switchTo(value),
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: tv ? 68 : 44,
+                                    ),
+                                    child: Center(
+                                      widthFactor: 1,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: text(
+                                          value
+                                              ? context
+                                                    .words
+                                                    .notesKindHighlights
+                                              : context.words.appTabNotes,
+                                          value == highlights
+                                              ? d.titleSize
+                                              : d.meta,
+                                          bold: value == highlights,
+                                          tracking: value == highlights
+                                              ? -.95
+                                              : 0,
+                                          color: value == highlights
+                                              ? white
+                                              : muted,
+                                          lines: 1,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  focusNode: value ? highlightsFocus : null,
                                 ),
                               ),
                             ),
-                            focusNode: value ? highlightsFocus : null,
-                          ),
-                        ),
+                        ],
                       ),
+                    ),
+                    ?PhoneAccount.of(context),
                   ],
                 ),
               ),

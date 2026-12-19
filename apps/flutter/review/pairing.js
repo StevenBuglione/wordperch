@@ -1,0 +1,49 @@
+'use strict';
+const pairing = (() => {
+  const phases = [25,50,75];
+  const paths = {
+    'Read and listen':['home','library','search','results','details','reader','controls','mode','listen','playing','mini','mini','compactBar','playing','playing','listen','home','results'],
+    'Read a chapter':['home','details','reader','details','home'],
+    'Browse the library':['home','library','details','library'],
+    'Focus reading':['reader','controls','mode','focusIdle','focusIdle','focus','focusIdle'],
+    'Ask about a book':['ask','chats','conversation','chats'],
+    'From passage to note':['reader','selection','source','passageDraft','passageDraft','selection','reader'],
+    'Revisit a note':['notes','note','library']
+  };
+  const names = {
+    settings:'Quick settings in kit', reader:'Page in kit', mini:'Mini player',
+    playing:'Playing', sidebar:'Sidebar', compactBar:'Collapsed tabs', focus:'Focus playing', expand100:'Expanded',
+    ...Object.fromEntries(phases.flatMap(n=>[
+      ['pull'+n,'Pull '+n+'%'],['expand'+n,'Expand '+n+'%'],['collapse'+n,'Minimize '+n+'%']
+    ]))
+  };
+  const missing = new Set(['settings','focus','reader','xray']);
+  const privateScenes = ['versions','draft','editor','talk','devices','selection','source','passageDraft'];
+  function remoteVariant(display,scene) {
+    return display==='tv' && (scene==='mode'||scene==='pageMore'||scene.startsWith('listen')&&scene!=='listen');
+  }
+  function roleGuard(display,scene) {
+    return display==='tv' && (scene.startsWith('admin') || privateScenes.includes(scene));
+  }
+  function match(scene,display,flow,index,pull) {
+    if (phases.includes(Number(pull))) return 'pull'+pull;
+    const step=paths[flow]?.[index];
+    if(roleGuard(display,scene)||remoteVariant(display,scene))return null;
+    if(display==='tv' && step==='note')return null;
+    if(step==='mini' && index===10 && ['phone','small'].includes(display))return null;
+    if(step==='focus')return 'focus';
+    const key=step||scene;
+    if(key==='listenXray')return 'xray';
+    if(key==='quick')return 'settings';
+    if(key==='controls')return 'reader';
+    if(key==='compactBar')return display==='small'||display==='phone'?'compactBar':'mini';
+    return missing.has(key)?null:key;
+  }
+  function phase(flow,index,n) {
+    if(flow!=='Read and listen')return null;
+    if(index===13)return 'expand'+(n+1)*25;
+    if(index===10 && n<3)return 'collapse'+(n+1)*25;
+    return null;
+  }
+  return {match, names, roleGuard, remoteVariant, phase};
+})();

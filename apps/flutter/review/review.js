@@ -83,7 +83,7 @@ function workspace(next) {
   $('message').hidden=true;
   for (const name of ['live','grid','compare']) $(name).setAttribute('aria-pressed',String(view===name));
   $('reference').hidden = $('mode').hidden = $('comparison').hidden = view!=='compare';
-  if (view==='compare') kit.show();
+  if (view==='compare') kit.show();else kit.pauseFilm();
   $('board').hidden = view==='grid';
   $('gallery').hidden = view!=='grid';
   $('pin').disabled = !ready || view==='grid';
@@ -162,19 +162,27 @@ async function load(resize=false,restore=0) {
   const sameRole=(target==='tv')===(display==='tv');
   const keep=resize && sameRole && ready && player;
   display=target;
+  for(const choice of $('flow').options){
+    choice.hidden=choice.disabled=display==='tv'&&model.privateJourneys.includes(choice.value);
+  }
+  const privateFlow=$('flow').selectedOptions[0].disabled;
+  if(privateFlow)$('flow').selectedIndex=0;
   $('pull').value='0';
   enable(false);
   $('gallery').replaceChildren();
   if(view==='grid'||!kit.has())workspace('live');
   if(resize&&!keep)restore=cursor;
+  if(privateFlow)restore=0;
   if(!keep) cursor=0;
   progress();
   updateLink();
   const admin=$('scene').value.startsWith('admin');
   if($('scene').value==='signin'){
     notice('Sample sign-in only. Do not enter real account information.');
-  }else if(display==='tv'&&(admin||['versions','draft','editor','talk','devices'].includes($('scene').value))){
+  }else if(pairing.roleGuard(display,$('scene').value)){
     notice('This action is private. The display stays in the reader.');
+  }else if(pairing.remoteVariant(display,$('scene').value)){
+    notice('TV uses the remote controls in place of this touch sheet.');
   }else if(admin && $('state').value!=='owner'){
     notice('Reader access only. Choose Sample owner in Environment to review administration.');
   }
@@ -269,6 +277,7 @@ async function advance(automatic) {
   try{
     do{
       progress(steps[cursor]);
+      if(!automatic && view==='compare')kit.replay();
       await drive(player,'step/'+name+'/'+cursor);
       if(ticket!==generation)return;
       cursor++;
@@ -334,6 +343,7 @@ async function init(){
     try{
       await drive(player,'pull/'+phase);
       if(phase==='slow')$('pull').value='0';
+      if(view==='compare' && kit.attached())kit.show();
     }catch(e){
       $('pull').value='0';
       notice(e.message);

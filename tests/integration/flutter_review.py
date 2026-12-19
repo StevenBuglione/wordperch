@@ -1,6 +1,7 @@
 """Verify the locally built Studio with a browser. Only loopback Studio origins are accepted."""
 import argparse
 import asyncio
+import base64
 import hashlib
 from io import BytesIO
 import json
@@ -94,11 +95,37 @@ async def turn_page(page, display, state):
             display, "page turn", forward, state["offset"], position)
 
 
+async def sample_step(page, action, stem, output):
+    result = await command(page, "sample/" + action)
+    frames = result["frames"]
+    assert frames, f"Missing samples for {action}"
+    for index, frame in enumerate(frames):
+        png = base64.b64decode(frame.pop("png"), validate=True)
+        (output / f"{stem}-frame{index}.png").write_bytes(png)
+    (output / f"{stem}.json").write_text(json.dumps(frames))
+    return result["state"]
+
+
 async def walkthrough(page, display, name, steps, args):
     await open_screen(page, args.url, display, "home")
     previous = None
     for index in range(len(steps)):
-        state = await command(page, f"step/{name}/{index}")
+        action = f"step/{name}/{index}"
+        stem = f"{display}-{name.replace(' ', '-')}-{index}"
+        if args.motion and index:
+            state = await sample_step(page, action, stem, args.output)
+        else:
+            state = await command(page, action)
+        if name == "From passage to note":
+            if index == 0:
+                location = (state["href"], state["offset"])
+            elif index in (3, 4):
+                assert "@annotation" in state["controls"], state
+            elif index == 5:
+                assert "@annotation" not in state["controls"] and "Selected passage" in state["controls"], state
+            elif index == 6:
+                assert "Selected passage" not in state["controls"], state
+                assert location == (state["href"], state["offset"]), state
         if name == "Read and listen":
             if index in (3, 4, 17):
                 await command(page, "settle")
@@ -121,8 +148,43 @@ async def walkthrough(page, display, name, steps, args):
         if name == "Focus reading" and index == 5:
             await page.wait_for_timeout(480)
             assert (await command(page, "probe"))["offset"] > state["offset"], state
-        await capture(page, f"{display}-{name.replace(' ', '-')}-{index}", args)
+        await capture(page, stem, args)
+        if args.motion and name == "Read and listen" and index == 8 and display != "tv":
+            for phase in (25, 50, 75):
+                result = await command(page, f"pull/{phase}")
+                assert abs(result["pull"] - (1 - phase / 100)) < .01, result
+                await capture(page, f"{display}-pull{phase}", args)
+            await sample_step(page, "release", display + "-cancel", args.output)
+            await capture(page, f"{display}-cancel", args)
         previous = state
+
+
+async def variations(page, display, args, failures):
+    cases = {
+        **{key: {"state": key} for key in ("empty", "loading", "error", "offline", "missing", "long")},
+        "restricted": {"state": "restricted", "scene": "ask"},
+        "contrast": {"theme": "contrast"},
+        "solid": {"material": "solid"},
+        "largeType": {"scale": 2},
+        "reduced": {"motion": "reduced", "scene": "listen"},
+    }
+    for name, params in cases.items():
+        try:
+            options = {"display": display, "scene": "home", **params}
+            await page.goto(args.url + "flutter/index.html?" + urlencode(options))
+            await page.wait_for_function("typeof wpStudio === 'function'")
+            await page.wait_for_timeout(1900 if name != "loading" else 550)
+            if name in ("long", "contrast", "solid", "largeType"):
+                await command(page, "settle")
+            result = await command(page, "probe")
+            assert result["display"] == display, result
+            await capture(page, f"{display}-case-{name}", args)
+            if name == "error":
+                await command(page, "retry")
+                await command(page, "settle")
+                await capture(page, f"{display}-case-retry", args)
+        except Exception as error:
+            failures.append((name, str(error)[:300]))
 
 
 async def display_check(browser, model, display, args, limit):
@@ -137,6 +199,8 @@ async def display_check(browser, model, display, args, limit):
         failures = []
         checks = {}
         try:
+            if args.variants:
+                await variations(page, display, args, failures)
             for scene in args.scenes if args.scenes is not None else model["scenes"]:
                 try:
                     state = await open_screen(page, args.url, display, scene)
@@ -151,6 +215,8 @@ async def display_check(browser, model, display, args, limit):
             if len(eligible) >= 10 and len(set(eligible.values())) < 10:
                 failures.append(("scenes", "Too many identical screens"))
             for name in args.journeys if args.journeys is not None else model["journeys"]:
+                if display == "tv" and name in model["privateJourneys"]:
+                    continue
                 try:
                     await walkthrough(page, display, name, model["journeys"][name], args)
                 except Exception as error:
@@ -304,12 +370,29 @@ async def run(args):
         try:
             context = await browser.new_context(service_workers="block")
             model = await (await context.request.get(args.url + "manifest.json", max_redirects=0)).json()
-            assert len(model["displays"]) == 12 and len(model["journeys"]) == 6
+            assert len(model["displays"]) == 12 and len(model["journeys"]) == 7
             if args.workspace or not any((args.devices, args.scenes is not None, args.journeys is not None)):
                 await workspace(browser, args)
                 if args.workspace:
                     return
             devices = args.devices or model["displays"]
+            if args.output:
+                app = await context.request.get(args.url + "flutter/main.dart.js", max_redirects=0)
+                assert app.ok, "Missing Studio application"
+                fingerprint = hashlib.sha256(await app.body()).hexdigest()
+                for device in devices:
+                    assert device in model["displays"]
+                    record = args.output / f"{device}-build.txt"
+                    stamp = f"{args.engine} · CanvasKit · simulated · {fingerprint}\n"
+                    temporary = record.with_suffix(f".{os.getpid()}.tmp")
+                    temporary.write_text(stamp)
+                    try:
+                        os.link(temporary, record)
+                    except FileExistsError:
+                        if record.read_text() != stamp:
+                            raise ValueError("Use a fresh output directory for this build and engine")
+                    finally:
+                        temporary.unlink()
             limit = asyncio.Semaphore(args.jobs)
             results = await asyncio.gather(*(display_check(browser, model, d, args, limit) for d in devices))
             assert all(results), "Studio matrix failed"
@@ -328,4 +411,9 @@ if __name__ == "__main__":
     parser.add_argument("--devices", nargs="+")
     parser.add_argument("--scenes", nargs="*")
     parser.add_argument("--journeys", nargs="*")
-    asyncio.run(run(parser.parse_args()))
+    parser.add_argument("--variants", action="store_true", help="Also review recovery, fallback and accessibility states")
+    parser.add_argument("--motion", action="store_true", help="Sample transitions and inspect the player drag")
+    arguments = parser.parse_args()
+    if arguments.motion and not arguments.output:
+        parser.error("--motion requires --output")
+    asyncio.run(run(arguments))

@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+
+import '../kit.dart';
 
 class ReaderRoute<T> extends MaterialPageRoute<T> {
   ReaderRoute({
@@ -33,12 +36,18 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
       : super.reverseTransitionDuration;
 
   void beginPull() {
-    if (!isCurrent || controller == null || controller!.isAnimating) return;
+    if (!isCurrent || controller == null) return;
+    if (controller!.isAnimating && (!_interactive || _commitFrom != null)) {
+      return;
+    }
+    controller!.stop();
     listening = true;
     dragging = true;
     _interactive = true;
     _commitFrom = null;
   }
+
+  double get displacement => dragging && !reduced ? 1 - controller!.value : 0;
 
   void pull(double amount) {
     if (!dragging || !isCurrent || reduced) return;
@@ -54,11 +63,15 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
       minimize();
     } else if (!reduced) {
       unawaited(
-        controller!.animateTo(
-          1,
-          duration: const Duration(milliseconds: 205),
-          curve: Curves.easeOutCubic,
-        ),
+        controller!
+            .animateTo(
+              1,
+              duration: const Duration(milliseconds: 205),
+              curve: Curves.easeOutCubic,
+            )
+            .then<void>((_) {
+              if (!dragging) _interactive = false;
+            }),
       );
     }
   }
@@ -106,17 +119,40 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
         : animation.status == AnimationStatus.forward
         ? 1 - Curves.easeOutCubic.transform(animation.value)
         : Curves.easeOutCubic.transform(phase);
-    final shift = follow ? raw : from * (1 - t);
     final frame = Offset.zero & size;
     final rect = Rect.lerp(
       frame.translate(0, size.height * (follow ? raw : from)),
       target,
       t,
     )!;
-    final radius = (raw * 140).clamp(0.0, 36.0);
+    final radius = (rect.top * .22)
+        .clamp(0.0, 38.0)
+        .clamp(0.0, rect.height / 2);
+    final transparent =
+        !AccessScope.opaque(context) && !MediaQuery.highContrastOf(context);
+    final content =
+        1 - const Interval(.06, .82, curve: Curves.easeInOut).transform(t);
+    final color = Tones.of(context).raised;
     return ClipRRect(
       clipper: _PlayerBounds(rect, radius),
-      child: FractionalTranslation(translation: Offset(0, shift), child: child),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (t > 0 && content < 1)
+            if (transparent)
+              BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 17, sigmaY: 17),
+                child: ColoredBox(color: color.withValues(alpha: .43)),
+              )
+            else
+              ColoredBox(color: color),
+          Transform.translate(
+            key: const ValueKey('listening-surface'),
+            offset: Offset(0, rect.top),
+            child: Opacity(opacity: content, child: child),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -151,8 +187,8 @@ class _PlayerPull extends State<PlayerPull> {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onVerticalDragStart: (_) {
-        distance = 0;
         route.beginPull();
+        distance = route.displacement * height;
       },
       onVerticalDragUpdate: (event) {
         distance = (distance + event.delta.dy).clamp(0.0, height);
@@ -166,7 +202,11 @@ class _PlayerPull extends State<PlayerPull> {
         );
       },
       onVerticalDragCancel: () => route.release(false, widget.minimize),
-      child: widget.child,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerCancel: (_) => route.release(false, widget.minimize),
+        child: widget.child,
+      ),
     );
   }
 }

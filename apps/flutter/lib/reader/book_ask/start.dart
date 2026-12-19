@@ -8,6 +8,7 @@ import '../artwork.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../study/book_intro.dart';
 
 class BookAskStart extends StatelessWidget {
   const BookAskStart(this.session, this.book, this.ask, {super.key});
@@ -35,6 +36,52 @@ class BookAskStart extends StatelessWidget {
       (Icons.quiz_outlined, w.studyQuizMe, 'Quiz me'),
       (Icons.edit_note, w.studyExploreMyNotes, 'My notes'),
     ];
+    if (d.mobile && !short) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StudyBookIntro(
+            session,
+            book,
+            caption: w.studyAskWithinPages,
+            action: action(
+              w.studyCatchMeUp,
+              Icons.history,
+              () => ask(CatchUpAsk.recap.prompt),
+              primary: true,
+              size: 48,
+            ),
+          ),
+          gap(16),
+          Semantics(
+            header: true,
+            child: text(w.studyExploreThisBook, 22, bold: true, tracking: -.6),
+          ),
+          gap(8),
+          for (final (i, (icon, label, prompt)) in choices.indexed) ...[
+            if (i > 0)
+              Divider(height: 1, indent: 44, color: Tones.of(context).control),
+            Press(
+              label,
+              () => ask(prompt),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 53),
+                child: Row(
+                  spacing: 16,
+                  children: [
+                    WpGlyph(icon, size: 24),
+                    Expanded(child: text(label, 18)),
+                    const WpGlyph(Icons.chevron_right, color: muted, size: 19),
+                  ],
+                ),
+              ),
+              radius: 12,
+              grow: false,
+            ),
+          ],
+        ],
+      );
+    }
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= 520;

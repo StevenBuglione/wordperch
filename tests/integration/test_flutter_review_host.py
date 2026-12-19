@@ -22,7 +22,8 @@ class HostTest(unittest.TestCase):
             displays = [f"d{i}" for i in range(12)]
             (root / "manifest.json").write_text(json.dumps(dict(
                 displays=displays, scenes=["home", "reader", "components"], journeys=["Test"], states=["standard"])))
-            for name in ["index.html", "review.js", "kit.js", "review.css", "flutter/index.html", "flutter/flutter_bootstrap.js",
+            for name in ["index.html", "review.js", "kit.js", "pairing.js", "frames.html", "frames.js", "review.css",
+                         "flutter/index.html", "flutter/flutter_bootstrap.js",
                          "flutter/assets/assets/river-gate.jpg", "flutter/assets/assets/library-review.jpg",
                          "flutter/assets/assets/more-jackets.jpg", "flutter/canvaskit/canvaskit.wasm"]:
                 file = root / name
@@ -37,6 +38,10 @@ class HostTest(unittest.TestCase):
                 mark = assets / f"mark-{name}.svg"
                 mark.write_bytes(b"<svg/>")
             self.assertTrue(complete(root))
+            for name in ["pairing.js", "frames.html", "frames.js"]:
+                (root / name).write_bytes(b"")
+                self.assertFalse(complete(root))
+                (root / name).write_bytes(b"fixture")
             self.assertEqual(HOST["TYPES"][mark.suffix], "image/svg+xml")
             client.write_bytes(b"connected reader")
             self.assertFalse(complete(root))

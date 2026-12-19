@@ -30,6 +30,8 @@ class BookDetails extends StatefulWidget {
     this.open,
     this.read, {
     required this.listen,
+    this.navigation,
+    this.dock,
     super.key,
   });
   final LibrarySession session;
@@ -37,6 +39,8 @@ class BookDetails extends StatefulWidget {
   final BookAction open;
   final void Function(CatalogBook, String?, [ReaderCitation?]) read;
   final BookAction listen;
+  final WidgetBuilder? navigation;
+  final Widget? dock;
   @override
   State<BookDetails> createState() => _BookDetails();
 }
@@ -127,16 +131,24 @@ class _BookDetails extends State<BookDetails> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
+    final portrait = d.mobile && !d.short;
     return Scaffold(
-      body: SafeArea(
-        child: BookLight(
-          widget.session,
-          widget.book,
-          dim: .08,
-          Stack(
+      body: BookLight(
+        widget.session,
+        widget.book,
+        dim: .08,
+        SafeArea(
+          child: Stack(
             fit: StackFit.expand,
             children: [
-              Pending(view, content, retry: refresh),
+              Padding(
+                padding: EdgeInsets.only(
+                  bottom: portrait && widget.navigation != null
+                      ? (widget.dock == null ? 72 : 132)
+                      : 0,
+                ),
+                child: Pending(view, content, retry: refresh),
+              ),
               if (!d.couch)
                 Positioned(
                   left: 16,
@@ -145,6 +157,35 @@ class _BookDetails extends State<BookDetails> {
                     context.words.commonBack,
                     Icons.arrow_back_ios_new,
                     () => Navigator.pop(context),
+                  ),
+                ),
+              if (portrait)
+                Positioned(
+                  top: 6,
+                  right: 16,
+                  child: GlassSurface(
+                    child: circle(
+                      context.words.clientBookActions,
+                      Icons.more_horiz,
+                      menu,
+                      flat: true,
+                    ),
+                  ),
+                ),
+              if (portrait &&
+                  widget.navigation != null &&
+                  MediaQuery.viewInsetsOf(context).bottom == 0)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: MediaQuery.paddingOf(context).bottom >= 18 ? 0 : 10,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      ?widget.dock,
+                      Builder(builder: widget.navigation!),
+                    ],
                   ),
                 ),
             ],

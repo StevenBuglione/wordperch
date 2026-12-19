@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Index private reference and capture folders for offline visual review."""
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+
+
+ROOT = Path(__file__).resolve().parents[2]
+APP = ROOT / "apps/flutter"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path, help="Private directory with Kit, Review and optional Before")
+    parser.add_argument("--build", type=Path, default=APP / "build/review")
+    parser.add_argument("--renderer", default="Chromium · CanvasKit · simulated displays")
+    args = parser.parse_args()
+    root = args.folder.resolve(strict=True)
+    if root.is_relative_to(ROOT) or root == Path.home():
+        parser.error("Choose a dedicated folder outside the repository")
+    os.umask(0o077)
+    model = json.loads((args.build / "manifest.json").read_text())
+    bundle = args.build / "flutter/main.dart.js"
+    fingerprint = sha256(bundle.read_bytes()).hexdigest()
+    images = {}
+    for group in ("Kit", "Before", "Review"):
+        source = root / group
+        if source.is_symlink():
+            parser.error("Choose local directories without links")
+        for image in source.glob("*.png"):
+            if image.is_symlink() or not re.fullmatch(r"[a-zA-Z0-9-]+\.png", image.name):
+                continue
+            if image.name.split("-", 1)[0] not in model["displays"]:
+                continue
+            name = image.relative_to(root).as_posix()
+            images[name] = name
+    if not any(k.startswith("Review/") for k in images):
+        parser.error("No Studio captures in Review")
+    times = {}
+    for data in (root / "Review").glob("*.json"):
+        if not data.is_symlink() and f"Review/{data.stem}.png" in images:
+            times[data.stem] = [{"elapsedMs": v.get("elapsedMs")} for v in json.loads(data.read_text())]
+    builds = {}
+    for device in model["displays"]:
+        file = root / "Review" / f"{device}-build.txt"
+        if file.exists() and not file.is_symlink():
+            prefix, space, code = file.read_text().strip().rpartition(" ")
+            if re.fullmatch(r"[a-f0-9]{64}", code):
+                builds[device] = prefix + space + code[:12]
+    payload = json.dumps({
+        "builds": builds,
+        "times": times,
+        "model": model, "images": images,
+        "build": f"No capture stamp · reference build {fingerprint[:12]} · {args.renderer}",
+    }, ensure_ascii=True).replace("<", "\\u003c")
+    page = (APP / "review/frames.html").read_text()
+    page = page.replace("<head>", """<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">""")
+    page = page.replace('<script src="pairing.js"></script>', '<script>window.localEvidence=' + payload + ';</script>\n' +
+                        '<script>' + (APP / "review/pairing.js").read_text() + '</script>')
+    page = page.replace('<script src="frames.js"></script>', '<script>' + (APP / "review/frames.js").read_text() + '</script>')
+    out = root / "Review.html"
+    with (root / ".review.tmp").open("x") as stream:
+        stream.write(page)
+    (root / ".review.tmp").replace(out)
+    print(f"{len(images)} frames available at {out}")
+
+
+if __name__ == "__main__":
+    main()

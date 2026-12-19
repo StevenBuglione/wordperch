@@ -149,6 +149,7 @@ class _FocusStageState extends State<FocusStage> {
                       value,
                       phrase: p.count > 1,
                       tv: d.couch,
+                      showAnchor: !d.mobile || d.short || !r.playing,
                     ),
                   );
                 },

@@ -179,6 +179,7 @@ void main() {
     );
     await t.pumpAndSettle();
     await click(t, 'Notebook');
+    await click(t, 'Chapter 1 The Lantern');
     await click(t, 'Pin note');
     expect(button('Unpin note'), findsOneWidget);
     await click(t, '#river');

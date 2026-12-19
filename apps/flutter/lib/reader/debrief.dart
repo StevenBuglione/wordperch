@@ -11,6 +11,7 @@ import 'ask.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'study/book_intro.dart';
 
 class Debrief extends StatefulWidget {
   const Debrief(this.session, this.book, this.chapter, this.read, {super.key});
@@ -97,7 +98,11 @@ class _Debrief extends State<Debrief> {
           gap(12),
           text(
             item['quote'] as String,
-            tv ? 28 : 18,
+            tv
+                ? 28
+                : displayOf(context).mobile
+                ? 22
+                : 18,
             lines: 6,
             book: true,
             height: 1.45,
@@ -141,7 +146,8 @@ class _Debrief extends State<Debrief> {
 
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
+    final d = displayOf(context), tv = d.couch;
+    final phone = d.mobile && !d.short;
     return Subpage(
       'Chapter ${widget.chapter}',
       Pending(result, (data) {
@@ -186,14 +192,21 @@ class _Debrief extends State<Debrief> {
                   child: ListView(
                     padding: const EdgeInsets.all(18),
                     children: [
-                      text(
-                        widget.book.title,
-                        tv ? 34 : 22,
-                        book: true,
-                        lines: 2,
-                      ),
+                      if (phone)
+                        StudyBookIntro(
+                          widget.session,
+                          widget.book,
+                          caption: met.isEmpty ? null : met.join('  ·  '),
+                        )
+                      else
+                        text(
+                          widget.book.title,
+                          tv ? 34 : 22,
+                          book: true,
+                          lines: 2,
+                        ),
                       gap(18),
-                      if (met.isNotEmpty) ...[
+                      if (!phone && met.isNotEmpty) ...[
                         Text(
                           'Met in this chapter — ${met.join(', ')}.',
                           style: TextStyle(fontSize: tv ? 24 : 16),

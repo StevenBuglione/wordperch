@@ -6,6 +6,7 @@ import 'components.dart';
 import 'destinations.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'phone_account.dart';
 import 'phone_bar.dart';
 
 class WorkspaceFrame extends StatefulWidget {
@@ -91,7 +92,11 @@ class _Frame extends State<WorkspaceFrame> {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final visible = !widget.expandedNote && !(keyboard && d.mobile);
     final playing = widget.player;
-    final inset = d.short ? 6.0 : 10.0;
+    final inset = d.short
+        ? 6.0
+        : d.mobile
+        ? 0.0
+        : 10.0;
     final browse =
         selected == Destination.home || selected == Destination.library;
     final bottom = keyboard || !visible
@@ -154,7 +159,10 @@ class _Frame extends State<WorkspaceFrame> {
                 padding: EdgeInsets.only(bottom: browse ? 0 : bottom),
                 child: NotificationListener<ScrollUpdateNotification>(
                   onNotification: onScroll,
-                  child: widget.body,
+                  child: PhoneAccount(
+                    button: d.mobile && !d.short ? widget.account : null,
+                    child: widget.body,
+                  ),
                 ),
               ),
               if (d.mobile &&
@@ -187,8 +195,8 @@ class _Frame extends State<WorkspaceFrame> {
               if (visible && !keyboard && (d.mobile || playing != null))
                 Positioned(
                   bottom: inset,
-                  left: d.short ? 10 : 20,
-                  right: d.short ? 10 : 20,
+                  left: d.short ? 10 : 16,
+                  right: d.short ? 10 : 16,
                   child: Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(

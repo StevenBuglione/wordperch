@@ -192,6 +192,7 @@ class _ReaderApplication extends State<ReaderApplication> {
 
   Widget _entry(BuildContext context) => Scaffold(
     body: SafeArea(
+      minimum: EdgeInsets.only(bottom: displayOf(context).mobile ? 10 : 0),
       child: Pending(
         start,
         (s) => Builder(
