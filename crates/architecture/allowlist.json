@@ -89,7 +89,6 @@
     "crates/contract/src/types.rs": 28
   },
   "contracts_pending": [
-    "wordperch-kavita-api",
-    "wordperch-notify-api"
+    "wordperch-kavita-api"
   ]
 }

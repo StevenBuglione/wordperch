@@ -38,5 +38,6 @@ zeroize = "1.9"
 wordperch-notify-api = { path = "../notify-api" }
 
 [dev-dependencies]
+wordperch-notify-api = { path = "../notify-api", features = ["contract"] }
 tokio = { version = "1", features = ["macros", "rt"] }
 wordperch-testkit = { path = "../testkit" }
