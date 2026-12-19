@@ -133,12 +133,7 @@ impl ViewNode {
                 head(out, "section");
                 field(out, "title", title);
                 out.push_str(",\"children\":[");
-                for (index, child) in children.iter().enumerate() {
-                    if index > 0 {
-                        out.push(',');
-                    }
-                    child.write(out);
-                }
+                list(out, children, |out, child| child.write(out));
                 out.push(']');
                 optional(out, "footnote", footnote.as_deref());
             }
@@ -181,7 +176,7 @@ impl ViewNode {
                 field(out, "label", label);
                 raw(out, "value", &double_to_string(*value));
             }
-            _ => self.write_interactive(out),
+            Self::Action { .. } | Self::Toggle { .. } | Self::Choice { .. } => self.write_interactive(out),
         }
         out.push('}');
     }
@@ -225,22 +220,34 @@ impl ViewNode {
                 field(out, "label", label);
                 field(out, "action", action);
                 out.push_str(",\"options\":[");
-                for (index, option) in options.iter().enumerate() {
-                    if index > 0 {
-                        out.push(',');
-                    }
+                list(out, options, |out, option| {
                     out.push_str("{\"value\":");
                     out.push_str(&quote(&option.value));
                     out.push_str(",\"label\":");
                     out.push_str(&quote(&option.label));
                     out.push('}');
-                }
+                });
                 out.push(']');
                 field(out, "selected", selected);
                 optional(out, "accessibilityLabel", accessibility_label.as_deref());
             }
-            _ => {}
+            Self::Section { .. }
+            | Self::Text { .. }
+            | Self::Row { .. }
+            | Self::Chips { .. }
+            | Self::Link { .. }
+            | Self::Button { .. }
+            | Self::Progress { .. } => {}
         }
+    }
+}
+
+fn list<T>(out: &mut String, items: &[T], mut write: impl FnMut(&mut String, &T)) {
+    for (index, item) in items.iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        write(out, item);
     }
 }
 
@@ -390,7 +397,7 @@ impl Check<'_> {
                     self.add("a progress value must be from 0 to 1");
                 }
             }
-            _ => self.interactive(node),
+            ViewNode::Action { .. } | ViewNode::Toggle { .. } | ViewNode::Choice { .. } => self.interactive(node),
         }
     }
 
@@ -427,7 +434,13 @@ impl Check<'_> {
                 selected,
                 accessibility_label,
             } => self.choice(label, action, options, selected, accessibility_label.as_deref()),
-            _ => {}
+            ViewNode::Section { .. }
+            | ViewNode::Text { .. }
+            | ViewNode::Row { .. }
+            | ViewNode::Chips { .. }
+            | ViewNode::Link { .. }
+            | ViewNode::Button { .. }
+            | ViewNode::Progress { .. } => {}
         }
     }
 

@@ -25,9 +25,9 @@ where
     assert_eq!(held("info", host.info(NOBODY)), None);
     empty("running", &host.running());
     assert!(host.plugin(NOBODY).is_none());
-    not_found("approve", host.approve(NOBODY, &[]).await);
-    not_found("enable", host.set_enabled(NOBODY, true).await);
-    not_found("configure", host.configure(NOBODY, &[]).await);
+    not_found("approve", &host.approve(NOBODY, &[]).await);
+    not_found("enable", &host.set_enabled(NOBODY, true).await);
+    not_found("configure", &host.configure(NOBODY, &[]).await);
     assert!(!held("uninstall", host.uninstall(NOBODY, false).await));
     host.close().await;
 }

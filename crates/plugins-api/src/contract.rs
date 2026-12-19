@@ -66,12 +66,8 @@ fn invalid<T: Debug, F: Debug>(step: &str, result: Result<T, HostError<F>>) -> S
     }
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
-fn not_found<T: Debug, F: Debug>(step: &str, result: Result<T, HostError<F>>) {
-    match result {
-        Err(HostError::NotFound) => {}
-        other => panic!("{step}: {other:?}"),
-    }
+fn not_found<T: Debug, F: Debug>(step: &str, result: &Result<T, HostError<F>>) {
+    assert!(matches!(result, Err(HostError::NotFound)), "{step}: {result:?}");
 }
 
 fn empty<T: Debug>(step: &str, items: &[T]) {
