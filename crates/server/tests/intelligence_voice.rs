@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_server::Domains;
@@ -20,12 +21,12 @@ use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
 
 #[derive(Debug)]
 struct Socket {
-    incoming: tokio::sync::mpsc::Receiver<Incoming>,
-    outgoing: tokio::sync::mpsc::Sender<Outgoing>,
+    incoming: mpsc::Receiver<Incoming>,
+    outgoing: mpsc::Sender<Outgoing>,
 }
 
 impl Wire for Socket {
-    fn recv(&mut self) -> impl std::future::Future<Output = Option<Incoming>> + Send {
+    fn recv(&mut self) -> impl Future<Output = Option<Incoming>> + Send {
         self.incoming.recv()
     }
 

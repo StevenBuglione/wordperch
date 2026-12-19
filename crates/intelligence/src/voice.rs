@@ -58,8 +58,7 @@ pub fn passage<C: crate::Config>(db: &Connection, reader: &str, book: &str, href
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{Map, Value};
-    use wordperch_intelligence_api::voice::{MAX_HREF, MAX_OFFSET, int_or_null, opening};
+    use wordperch_intelligence_api::voice::{int_or_null, opening};
 
     fn open(book: &str) -> Opening {
         Opening::Open(Open {
