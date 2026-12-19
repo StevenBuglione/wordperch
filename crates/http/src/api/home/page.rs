@@ -1,6 +1,8 @@
 use wordperch_accounts_api::display::Display as _;
 mod excerpt;
+mod progress;
 mod rows;
+mod when_offline;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
@@ -9,23 +11,19 @@ use rusqlite::Connection;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_core::reading::kavita::{KavitaProgress, kavita_place, kavita_time};
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::View;
-use wordperch_library_api::home::books;
 use wordperch_library_api::home::books::Series;
 use wordperch_library_api::home::cinema::{Book, CatchUp, Home, Loan, Passage, Summary};
 use wordperch_library_api::home::date::Date;
 use wordperch_library_api::home::editions::Edition;
 use wordperch_library_api::offline;
 use wordperch_library_api::{
-    catalog::query::QueryCalls as _, catalog::sync::Sync as _, copies::Copies as _, home::books::Books as _,
-    home::cinema::Cinema as _, home::editions::Editions as _, loans::Loans as _, notebook::Notebook as _,
-    offline::Offline as _,
+    catalog::query::QueryCalls as _, catalog::sync::Sync as _, home::books::Books as _, home::cinema::Cinema as _,
+    home::editions::Editions as _, loans::Loans as _, notebook::Notebook as _,
 };
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_reading_api::marks::MarksCalls as _;
-use wordperch_reading_api::position::Position as _;
 use wordperch_store::{Error, now};
 
 use super::super::Api;
@@ -34,7 +32,10 @@ use super::super::catalog::{Reader, reader, with_upstream};
 use super::super::support::{error, query as param};
 use super::{State, live};
 use crate::Services;
+use progress::in_progress;
+pub(super) use progress::{Listed, last_read};
 use rows::{catch_up, shelves};
+use when_offline::offline_home;
 
 pub(super) struct Ask {
     pub(super) reader: Reader,
@@ -218,69 +219,6 @@ async fn edition<S: Services>(
     Ok((day, edition))
 }
 
-async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader) -> Result<Response, Stop> {
-    let originals = api.prepare.dirs.originals();
-    let home = api
-        .db(move |store| {
-            store.read(|db| {
-                let now = now();
-                if !S::AccountsReader::still_current(db, &reader.grant, &reader.connection, now)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
-                let mut readable = Vec::new();
-                for (work, title) in S::LibraryOffline::books(db, &reader.grant.id, now)? {
-                    if S::LibraryOffline::copy(db, &work, &originals)?.is_some() {
-                        readable.push((work, title));
-                    }
-                }
-                let ids: Vec<String> = readable.iter().map(|(w, _)| w.clone()).collect();
-                let summaries = S::LibraryHomeCinema::summaries(db, &reader.grant.id, &ids)?;
-                let device = reader.device.is_some();
-                let mut list = Vec::new();
-                for (work, title) in &readable {
-                    let cover = if device {
-                        format!("display/covers/{work}")
-                    } else {
-                        format!("books/{work}/cover")
-                    };
-                    let mut book = Book::cinema(work, title, "", summaries.get(work), cover);
-                    book.author = S::LibraryCatalogQuery::book(db, &reader.connection, work)?
-                        .and_then(|b| b.author().map(str::to_owned));
-                    list.push(book);
-                }
-                let leave_off = leave_off::<S>(db, &reader.grant.id)?;
-                let mut reading: Vec<Book> = list
-                    .iter()
-                    .filter(|b| started(&summaries, b) && !leave_off.contains(&b.id))
-                    .cloned()
-                    .collect();
-                reading.sort_by_key(|b| std::cmp::Reverse(summaries.get(&b.id).map_or(0, |s| s.recency)));
-                let featured = reading
-                    .first()
-                    .or_else(|| list.iter().find(|b| !leave_off.contains(&b.id)))
-                    .cloned();
-                Ok(Home {
-                    device_name: device_name::<S>(db, &reader)?,
-                    reader_name: reader.grant.name.clone(),
-                    can_read: true,
-                    reading: without(reading, featured.as_ref()),
-                    featured,
-                    books: list,
-                    notes: S::LibraryNotebook::brief(db, &reader.grant.id, 24)?,
-                    presentation: None,
-                    up_next: Vec::new(),
-                    catch_up: Vec::new(),
-                    passage: None,
-                    shelves: Vec::new(),
-                    library_offline: true,
-                    no_library: false,
-                })
-            })
-        })
-        .await?;
-    Ok(ok(&home))
-}
-
 fn started(summaries: &HashMap<String, Summary>, book: &Book) -> bool {
     summaries.get(&book.id).is_some_and(|s| s.checkpoint) && book.progress_percent < 100
 }
@@ -305,148 +243,6 @@ fn device_name<S: Services>(db: &Connection, reader: &Reader) -> wordperch_store
         return Ok(None);
     };
     S::AccountsDisplay::device_name(db, device)
-}
-
-pub(super) type Progress = HashMap<String, KavitaProgress>;
-
-pub(super) fn last_read(progress: &Progress, id: &str) -> i64 {
-    kavita_time(progress.get(id).and_then(|p| p.last_read_at.as_deref()))
-}
-
-fn at_kavita<S: Services>(
-    db: &Connection,
-    book: Book,
-    summary: &Summary,
-    progress: Option<&KavitaProgress>,
-) -> wordperch_store::Result<Book> {
-    let hrefs = S::ReadingPosition::section_hrefs(db, &summary.edition)?;
-    let Some(place) = kavita_place(&hrefs, progress) else {
-        return Ok(book);
-    };
-    let at = S::LibraryHomeCinema::position(db, &summary.edition, Some(&place.href), 0)?;
-    Ok(book.at(place.href, &at))
-}
-
-pub(super) struct Listed {
-    books: Vec<Book>,
-    summaries: HashMap<String, Summary>,
-    pub(super) progress: Progress,
-    pub(super) ordered: Vec<(String, KavitaProgress)>,
-    pub(super) started: Vec<(Book, i64)>,
-    pub(super) kavita_only: Vec<(Book, i64)>,
-}
-
-fn listed<S: Services>(
-    tx: &Connection,
-    ask: &Ask,
-    every: &[books::Book],
-) -> wordperch_store::Result<(Vec<Book>, HashMap<String, Summary>)> {
-    let (by_id, by_series) = S::LibraryHomeBooks::index(every);
-    let (connection, libraries) = (&ask.reader.connection, ask.library_ids());
-    let mut paired: Vec<(String, &Series)> = Vec::new();
-    for row in &ask.rows {
-        let first = match S::LibraryCopies::first_of(tx, connection, &row.id)? {
-            Some(copy) => copy.work,
-            None => S::LibraryCopies::find_or_create(tx, connection, &row.id, "0", now(), || Ok(None))?.work,
-        };
-        let all: Vec<String> = by_series
-            .get(S::LibraryCatalogQuery::qualify(&row.id).as_str())
-            .map_or_else(Vec::new, |list| {
-                list.iter()
-                    .filter(|b| b.allowed(&libraries, ask.age))
-                    .take(60)
-                    .map(|b| b.id.clone())
-                    .collect()
-            });
-        let ids = if all.len() > 1 { all } else { vec![first] };
-        for id in ids {
-            if paired.iter().all(|(known, _)| *known != id) {
-                paired.push((id, row));
-            }
-        }
-    }
-    let ids: Vec<String> = paired.iter().map(|(id, _)| id.clone()).collect();
-    let summaries = S::LibraryHomeCinema::summaries(tx, &ask.reader.grant.id, &ids)?;
-    let mut list = Vec::with_capacity(paired.len());
-    for (id, row) in &paired {
-        let known = match by_id.get(id.as_str()) {
-            Some(b) => Some(b.title.clone()),
-            None if !ask.source.ready() => S::LibraryCatalogQuery::book(tx, connection, id)?.map(|b| b.title),
-            None => None,
-        };
-        let title = known
-            .filter(|t| !utf16::is_blank(t))
-            .unwrap_or_else(|| row.name.clone());
-        let library = ask.library(&row.library_id).unwrap_or_default();
-        let mut book = Book::cinema(id, &title, library, summaries.get(id), ask.cover(id));
-        if book.author.is_none() {
-            book.author = ask.authors.get(&row.id).cloned().flatten();
-        }
-        list.push(book);
-    }
-    Ok((list, summaries))
-}
-
-fn in_progress<S: Services>(tx: &Connection, ask: &Ask, every: &[books::Book]) -> wordperch_store::Result<Listed> {
-    let (list, summaries) = listed::<S>(tx, ask, every)?;
-    let principal = &ask.reader.grant.id;
-    let ordered = if ask.source == Source::Catalogue {
-        S::LibraryHomeBooks::kavita_progress(tx, principal, &ask.reader.connection)?
-    } else {
-        Vec::new()
-    };
-    let progress: Progress = ordered.iter().cloned().collect();
-    let mut started = Vec::new();
-    for book in list.iter().filter(|b| started_book(&summaries, b)) {
-        let s = &summaries[&book.id];
-        let kept = progress.get(&book.id);
-        let newer = kept.filter(|p| p.pages > 0 && last_read(&progress, &book.id) > s.saved_at);
-        let shown = match newer {
-            Some(p) => at_kavita::<S>(tx, book.clone(), s, Some(p))?,
-            None => book.clone(),
-        };
-        started.push((shown, s.saved_at.max(last_read(&progress, &book.id))));
-    }
-    let mut elsewhere: Vec<&(String, KavitaProgress)> = ordered
-        .iter()
-        .filter(|(_, p)| p.pages > 0 && p.pages_read < p.pages)
-        .collect();
-    elsewhere.sort_by(|a, b| {
-        let at = |p: &KavitaProgress| p.last_read_at.clone().unwrap_or_default();
-        utf16::compare(&at(&b.1), &at(&a.1))
-    });
-    let mut kavita_only = Vec::new();
-    for (id, p) in elsewhere {
-        let Some(b) = S::LibraryCatalogQuery::book(tx, &ask.reader.connection, id)?
-            .filter(|b| S::LibraryCatalogQuery::view_allows(&ask.view, b))
-        else {
-            continue;
-        };
-        if started.iter().any(|(s, _)| s.id == b.id) {
-            continue;
-        }
-        let summary = summaries.get(&b.id);
-        let library = ask.library(&b.library_id).unwrap_or_default();
-        let mut book = Book::cinema(&b.id, &b.title, library, summary, ask.cover(&b.id));
-        book.author = b.author().map(str::to_owned);
-        book.progress_percent = (p.pages_read.wrapping_mul(100) / p.pages).clamp(1, 99);
-        if let Some(s) = summary {
-            book = at_kavita::<S>(tx, book, s, progress.get(&b.id))?;
-        }
-        kavita_only.push((book, last_read(&progress, &b.id)));
-    }
-    Ok(Listed {
-        books: list,
-        summaries,
-        progress,
-        ordered,
-        started,
-        kavita_only,
-    })
-}
-
-fn started_book(summaries: &HashMap<String, Summary>, book: &Book) -> bool {
-    started(summaries, book)
 }
 
 fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch_store::Result<Home> {
@@ -476,20 +272,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
     } else {
         borrowed::<S>(tx, ask, now)?
     };
-    let mut reading: Vec<(Book, i64)> = listed.started.iter().chain(&listed.kavita_only).cloned().collect();
-    reading.extend(
-        borrowed
-            .iter()
-            .filter(|(_, s)| s.is_some())
-            .map(|(b, s)| (b.clone(), s.unwrap_or(0))),
-    );
-    let recency = |b: &Book| listed.summaries.get(&b.id).map_or(0, |s| s.recency);
-    reading.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| recency(&b.0).cmp(&recency(&a.0))));
-    let reading: Vec<Book> = reading
-        .into_iter()
-        .map(|(b, _)| b)
-        .filter(|b| !leave_off.contains(&b.id) && !shelved.contains(&b.id))
-        .collect();
+    let reading = reading_order(&listed, &borrowed, &leave_off, &shelved);
     let up_next = up_next::<S>(tx, ask, &listed, &reading)?;
     let hidden: HashSet<String> = if ask.source.searching() {
         HashSet::new()
@@ -540,6 +323,28 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         library_offline: false,
         no_library: ask.libraries.is_empty(),
     })
+}
+
+fn reading_order(
+    listed: &Listed,
+    borrowed: &[(Book, Option<i64>)],
+    leave_off: &HashSet<String>,
+    shelved: &HashSet<&String>,
+) -> Vec<Book> {
+    let mut reading: Vec<(Book, i64)> = listed.started.iter().chain(&listed.kavita_only).cloned().collect();
+    reading.extend(
+        borrowed
+            .iter()
+            .filter(|(_, s)| s.is_some())
+            .map(|(b, s)| (b.clone(), s.unwrap_or(0))),
+    );
+    let recency = |b: &Book| listed.summaries.get(&b.id).map_or(0, |s| s.recency);
+    reading.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| recency(&b.0).cmp(&recency(&a.0))));
+    reading
+        .into_iter()
+        .map(|(b, _)| b)
+        .filter(|b| !leave_off.contains(&b.id) && !shelved.contains(&b.id))
+        .collect()
 }
 
 fn cards_due<S: Services>(tx: &Connection, principal: &str, now: i64) -> wordperch_store::Result<Option<CatchUp>> {
