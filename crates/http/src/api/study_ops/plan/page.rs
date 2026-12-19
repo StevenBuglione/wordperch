@@ -7,7 +7,9 @@ use wordperch_intelligence_api::study::operations::Operations as _;
 
 use wordperch_intelligence_api::rules::ask::study_sources;
 use wordperch_intelligence_api::rules::scope::Scope;
-use wordperch_intelligence_api::rules::study::{StudyHistory, StudyPage, StudyRequest, StudySource, build_study_page};
+use wordperch_intelligence_api::rules::study::{
+    Progress, StudyHistory, StudyPage, StudyRequest, StudySource, build_study_page,
+};
 use wordperch_intelligence_api::study::compose;
 use wordperch_intelligence_api::tasks::wire::{Mode, Wire};
 
@@ -50,8 +52,7 @@ pub(super) async fn plan_page<S: Services>(
         reading.up_to,
         &sources,
         None,
-        &history.summary(),
-        history.record.complete,
+        Progress::new(&history.summary(), history.record.complete),
         compose,
     );
     if let Some(original) = original {

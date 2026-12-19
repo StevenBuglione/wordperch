@@ -13,7 +13,7 @@ use wordperch_intelligence_api::assistant::models::Choice as _;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
 use wordperch_intelligence_api::providers::routes::AccountRoute as _;
-use wordperch_intelligence_api::study::operations::{Operations as _, STALE, Ticket as _};
+use wordperch_intelligence_api::study::operations::{Operations as _, Owner, STALE, Ticket as _};
 use wordperch_intelligence_api::study::store::StoreCalls as _;
 use wordperch_library_api::notes::Notes as _;
 
@@ -282,7 +282,7 @@ fn original<S: Services>(
     }
     let session = operations.session(&reader.grant.id, reader.grant.display, &reader.grant.session()?);
     let first = operations
-        .lookup(&reader.grant.id, &session, anchor, Some(book), None, now())?
+        .lookup(Owner::new(&reader.grant.id, &session), anchor, Some(book), None, now())?
         .ok_or_else(stale)?;
     if comparable::<S>(&first, input, anchor) {
         Ok(first)

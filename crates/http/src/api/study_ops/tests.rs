@@ -4,6 +4,8 @@ use http_body_util::BodyExt as _;
 
 use super::*;
 
+const ANN: Owner<'static> = Owner::new("ann", "s1");
+
 fn page(mode: &str, message: &str) -> StudyPage {
     StudyPage {
         message: Some(message.into()),
@@ -102,9 +104,9 @@ fn a_comparison_asks_the_first_question_again_of_another_model() {
         comparison_allowed: allowed,
         cost: None,
     };
-    ops.prepare("ann", "s1", "b1", &request, &planned(true, Some(account())), 100)
+    ops.prepare(ANN, "b1", &request, &planned(true, Some(account())), 100)
         .unwrap();
-    let first = ops.lookup("ann", "s1", FIRST, None, None, 100).unwrap().unwrap();
+    let first = ops.lookup(ANN, FIRST, None, None, 100).unwrap().unwrap();
     let again = StudyRequest {
         operation_id: Some("5eedd200-0000-4000-8000-000000000002".into()),
         compare_to: Some(FIRST.into()),
@@ -134,9 +136,9 @@ fn a_comparison_asks_the_first_question_again_of_another_model() {
         operation_id: Some(closed.into()),
         ..request.clone()
     };
-    ops.prepare("ann", "s1", "b1", &unallowed, &planned(false, Some(account())), 100)
+    ops.prepare(ANN, "b1", &unallowed, &planned(false, Some(account())), 100)
         .unwrap();
-    let first = ops.lookup("ann", "s1", closed, None, None, 100).unwrap().unwrap();
+    let first = ops.lookup(ANN, closed, None, None, 100).unwrap().unwrap();
     assert!(!plan::comparable::<crate::Tested>(
         &first,
         &StudyRequest {
@@ -151,9 +153,8 @@ fn a_comparison_asks_the_first_question_again_of_another_model() {
         operation_id: Some(passages.into()),
         ..request
     };
-    ops.prepare("ann", "s1", "b1", &alone, &planned(true, None), 100)
-        .unwrap();
-    let first = ops.lookup("ann", "s1", passages, None, None, 100).unwrap().unwrap();
+    ops.prepare(ANN, "b1", &alone, &planned(true, None), 100).unwrap();
+    let first = ops.lookup(ANN, passages, None, None, 100).unwrap().unwrap();
     assert!(
         !plan::comparable::<crate::Tested>(
             &first,

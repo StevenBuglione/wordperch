@@ -51,20 +51,20 @@ fn a_priced_comparison(
         ..plan("p")
     };
     let ops = Operations::default();
-    ops.prepare("ann", "s1", "b1", &recap(), &first, 100).unwrap();
+    ops.prepare(("ann", "s1"), "b1", &recap(), &first, 100).unwrap();
     let second = Plan {
         account: Some(account),
         dispatch: true,
         cost: Some(cost),
         ..plan("q")
     };
-    let prepared = ops.prepare("ann", "s1", "b1", &comparison(), &second, 100).unwrap();
+    let prepared = ops.prepare(("ann", "s1"), "b1", &comparison(), &second, 100).unwrap();
     let token = prepared
         .confirmation
         .clone()
         .ok_or("a paid comparison asks to confirm its cost")
         .unwrap();
-    let ticket = ops.lookup("ann", "s1", SECOND, None, None, 100).unwrap().unwrap();
+    let ticket = ops.lookup(("ann", "s1"), SECOND, None, None, 100).unwrap().unwrap();
     (token, ticket)
 }
 

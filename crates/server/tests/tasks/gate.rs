@@ -60,13 +60,9 @@ async fn the_gate_records_and_settles_a_call() {
     let tasks = Tasks::new(Arc::clone(&store));
     let provider = Scripted::answering("By the river.");
     let reply = gate::run_local::<Domains>(
-        &tasks,
-        None,
-        &Open,
-        &provider,
+        gate::Local::new(&tasks, None, &Open, &provider, true),
         call("claude", "allowance", false),
         request(),
-        true,
     )
     .await
     .unwrap();
@@ -88,13 +84,9 @@ async fn the_gate_refuses_before_anything_is_sent() {
     let tasks = Tasks::new(Arc::clone(&store));
     let provider = Scripted::answering("never");
     let off = gate::run_local::<Domains>(
-        &tasks,
-        None,
-        &Open,
-        &provider,
+        gate::Local::new(&tasks, None, &Open, &provider, false),
         call("openrouter", "unknown", false),
         request(),
-        false,
     )
     .await;
     assert!(matches!(off, Err(Error::Failure("openrouter_unavailable"))));
@@ -103,13 +95,9 @@ async fn the_gate_refuses_before_anything_is_sent() {
         "nothing starts where models don't run"
     );
     let consent = gate::run_local::<Domains>(
-        &tasks,
-        None,
-        &Open,
-        &provider,
+        gate::Local::new(&tasks, None, &Open, &provider, true),
         call("openrouter", "unknown", false),
         request(),
-        true,
     )
     .await;
     assert!(matches!(
@@ -119,13 +107,9 @@ async fn the_gate_refuses_before_anything_is_sent() {
     assert_eq!(receipt(&store), None);
     assert_eq!(tasks.get("ann", OP).unwrap().unwrap().status, Status::Refused);
     let free = gate::run_local::<Domains>(
-        &tasks,
-        None,
-        &Open,
-        &provider,
+        gate::Local::new(&tasks, None, &Open, &provider, true),
         call("openrouter", "unknown", true),
         request(),
-        true,
     )
     .await;
     assert!(matches!(free, Err(Error::Failure("openrouter_free_consent_required"))));
@@ -144,13 +128,9 @@ async fn the_gate_refuses_before_anything_is_sent() {
         })
         .unwrap();
     let limited = gate::run_local::<Domains>(
-        &tasks,
-        None,
-        &Open,
-        &provider,
+        gate::Local::new(&tasks, None, &Open, &provider, true),
         call("claude", "allowance", false),
         request(),
-        true,
     )
     .await;
     assert!(matches!(limited, Err(Error::Failure("intelligence_limit_daily"))));
@@ -172,13 +152,9 @@ async fn a_spend_bound_is_reserved_and_a_refusal_costs_nothing() {
         .unwrap();
     let refusing = Scripted::failing(vec![], "openrouter_credit", Outcome::Refused);
     let out = gate::run_local::<Domains>(
-        &tasks,
-        None,
-        &Open,
-        &refusing,
+        gate::Local::new(&tasks, None, &Open, &refusing, true),
         call("openrouter", "unknown", false),
         request(),
-        true,
     )
     .await;
     assert!(matches!(out, Err(Error::Failure("openrouter_credit"))));
@@ -195,7 +171,7 @@ async fn a_spend_bound_is_reserved_and_a_refusal_costs_nothing() {
     };
     let mut second = call("openrouter", "unknown", false);
     second.operation = Some("11111111-2222-4333-8444-777777777777".into());
-    gate::run_local::<Domains>(&tasks, None, &Open, &paid, second, request(), true)
+    gate::run_local::<Domains>(gate::Local::new(&tasks, None, &Open, &paid, true), second, request())
         .await
         .unwrap();
     let spent = store.read(|db| gate::spent(db, "ann", "openrouter", 0)).unwrap();
@@ -214,13 +190,9 @@ async fn stop_during_a_call_cancels_its_receipt() {
         let tasks = Arc::clone(&tasks);
         tokio::spawn(async move {
             gate::run_local::<Domains>(
-                &tasks,
-                None,
-                &Open,
-                &slow,
+                gate::Local::new(&tasks, None, &Open, &slow, true),
                 call("claude", "allowance", false),
                 request(),
-                true,
             )
             .await
         })

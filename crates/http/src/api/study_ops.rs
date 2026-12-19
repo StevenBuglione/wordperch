@@ -6,7 +6,7 @@ use std::sync::Arc;
 use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
 use wordperch_intelligence_api::study::cache::Cache as _;
-use wordperch_intelligence_api::study::operations::{Operations as _, Run, STALE, Save, Ticket as _};
+use wordperch_intelligence_api::study::operations::{Operations as _, Owner, Run, STALE, Save, Ticket as _};
 use wordperch_intelligence_api::study::store::StoreCalls as _;
 use wordperch_library_api::notes::Notes as _;
 
@@ -187,8 +187,7 @@ async fn prepare<S: Services>(
     let operations = api.study.operations();
     let planned = plan::plan(api, &reader, &book, &input, &operations, true).await?;
     let prepared = operations.prepare(
-        &reader.grant.id,
-        &session::<S>(&operations, &reader)?,
+        Owner::new(&reader.grant.id, &session::<S>(&operations, &reader)?),
         &book,
         &input,
         &planned.ticket(),
@@ -211,7 +210,7 @@ async fn status<S: Services>(
     let reader = act(api, token, display, false, |_, g, _| Ok(g.clone())).await?;
     let operations = api.study.operations();
     let mine = operations.session(&reader.id, reader.display, &reader.session()?);
-    let ticket = operations.lookup(&reader.id, &mine, &id, None, None, now())?;
+    let ticket = operations.lookup(Owner::new(&reader.id, &mine), &id, None, None, now())?;
     Ok(full(&ticket.ok_or_else(stale)?.status(cancel)))
 }
 
@@ -228,8 +227,7 @@ async fn ticket<S: Services>(
     let reader = signed_in(api, parts, display).await?;
     let operations = api.study.operations();
     let found = operations.lookup(
-        &reader.grant.id,
-        &session::<S>(&operations, &reader)?,
+        Owner::new(&reader.grant.id, &session::<S>(&operations, &reader)?),
         &run.operation_id,
         Some(book),
         Some(&run.preparation_id),
@@ -272,8 +270,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
     let operations = api.study.operations();
     let mine = session::<S>(&operations, &reader)?;
     let found = operations.lookup(
-        &reader.grant.id,
-        &mine,
+        Owner::new(&reader.grant.id, &mine),
         &selection.operation_id,
         Some(&book),
         None,

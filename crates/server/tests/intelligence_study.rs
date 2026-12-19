@@ -87,7 +87,7 @@ fn stale<T>(result: Result<T, Error>) -> bool {
 #[tokio::test]
 async fn a_ticket_runs_once_and_others_wait_for_its_page() {
     let ops = Operations::default();
-    let prepared = ops.prepare("ann", "s1", "b1", &recap(), &plan("p"), 100).unwrap();
+    let prepared = ops.prepare(("ann", "s1"), "b1", &recap(), &plan("p"), 100).unwrap();
     let shown = prepared.wire(Mode::Full);
     assert_eq!(
         (
@@ -106,18 +106,18 @@ async fn a_ticket_runs_once_and_others_wait_for_its_page() {
         ),
         (json!(220), json!(true), Value::Null)
     );
-    let again = ops.prepare("ann", "s1", "b1", &recap(), &plan("p"), 101).unwrap();
+    let again = ops.prepare(("ann", "s1"), "b1", &recap(), &plan("p"), 101).unwrap();
     assert_eq!(
         again.preparation_id, prepared.preparation_id,
         "the same request is the same ticket"
     );
-    assert!(stale(ops.prepare("ann", "s1", "b1", &recap(), &plan("other"), 101)));
-    assert!(stale(ops.prepare("ann", "s2", "b1", &recap(), &plan("p"), 101)));
-    assert!(stale(ops.lookup("ann", "s1", OP, Some("b1"), Some("wrong"), 101)));
-    assert!(ops.lookup("bob", "s1", OP, None, None, 101).unwrap().is_none());
+    assert!(stale(ops.prepare(("ann", "s1"), "b1", &recap(), &plan("other"), 101)));
+    assert!(stale(ops.prepare(("ann", "s2"), "b1", &recap(), &plan("p"), 101)));
+    assert!(stale(ops.lookup(("ann", "s1"), OP, Some("b1"), Some("wrong"), 101)));
+    assert!(ops.lookup(("bob", "s1"), OP, None, None, 101).unwrap().is_none());
 
     let ticket = ops
-        .lookup("ann", "s1", OP, Some("b1"), Some(&prepared.preparation_id), 101)
+        .lookup(("ann", "s1"), OP, Some("b1"), Some(&prepared.preparation_id), 101)
         .unwrap()
         .unwrap();
     assert!(stale(ticket.check_plan("other", false, 101)));
@@ -154,8 +154,8 @@ async fn a_ticket_runs_once_and_others_wait_for_its_page() {
 #[tokio::test]
 async fn cancelled_expired_and_signed_out_tickets_end() {
     let ops = Operations::default();
-    ops.prepare("ann", "s1", "b1", &recap(), &plan("p"), 100).unwrap();
-    let ticket = ops.lookup("ann", "s1", OP, None, None, 100).unwrap().unwrap();
+    ops.prepare(("ann", "s1"), "b1", &recap(), &plan("p"), 100).unwrap();
+    let ticket = ops.lookup(("ann", "s1"), OP, None, None, 100).unwrap().unwrap();
     assert!(
         stale(ticket.confirm(Some("guess"), 100)),
         "a wrong token ends the preparation"
@@ -168,9 +168,9 @@ async fn cancelled_expired_and_signed_out_tickets_end() {
         operation_id: Some("5eedd200-0000-4000-8000-000000000002".into()),
         ..StudyRequest::default()
     };
-    ops.prepare("ann", "s2", "b1", &second, &plan("p"), 100).unwrap();
+    ops.prepare(("ann", "s2"), "b1", &second, &plan("p"), 100).unwrap();
     assert!(
-        ops.lookup("ann", "s2", "5eedd200-0000-4000-8000-000000000002", None, None, 221)
+        ops.lookup(("ann", "s2"), "5eedd200-0000-4000-8000-000000000002", None, None, 221)
             .unwrap()
             .is_none()
     );
@@ -180,10 +180,10 @@ async fn cancelled_expired_and_signed_out_tickets_end() {
             operation_id: Some(format!("5eedd200-0000-4000-8000-0000000001{n:02}")),
             ..StudyRequest::default()
         };
-        ops.prepare("ann", if n % 2 == 0 { "s1" } else { "s2" }, "b1", &id, &plan("p"), 300)
-            .unwrap();
+        let session = if n % 2 == 0 { "s1" } else { "s2" };
+        ops.prepare(("ann", session), "b1", &id, &plan("p"), 300).unwrap();
     }
-    let busy = ops.prepare("ann", "s1", "b1", &recap(), &plan("p"), 300);
+    let busy = ops.prepare(("ann", "s1"), "b1", &recap(), &plan("p"), 300);
     assert!(matches!(busy, Err(Error::Failure("local_provider_busy"))));
     assert_eq!(
         ops.invalidate("ann", None, Some("s1")).len(),
@@ -260,7 +260,7 @@ async fn a_model_writes_a_grounded_study_set_through_the_gate() {
     ]})
     .to_string();
     let provider = Scripted::answering(&set);
-    let draft = model::draft::<Domains>(&tasks, None, &Open, &provider, call(), &task, true)
+    let draft = model::draft::<Domains>(gate::Local::new(&tasks, None, &Open, &provider, true), call(), &task)
         .await
         .unwrap();
     assert_ne!(draft.items.len(), 0);
@@ -272,7 +272,7 @@ async fn a_model_writes_a_grounded_study_set_through_the_gate() {
         model::study_draft(&task, "no JSON"),
         Err(Error::Failure(model::UNAVAILABLE))
     ));
-    let off = model::draft::<Domains>(&tasks, None, &Open, &provider, call(), &task, false).await;
+    let off = model::draft::<Domains>(gate::Local::new(&tasks, None, &Open, &provider, false), call(), &task).await;
     assert!(off.is_err(), "a provider that may not run sends nothing");
 }
 
@@ -381,8 +381,8 @@ async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
             .unwrap()
     };
     let ops = Operations::default();
-    ops.prepare("ann", "s1", "b1", &recap(), &plan("p"), 100).unwrap();
-    let ticket = ops.lookup("ann", "s1", OP, None, None, 100).unwrap().unwrap();
+    ops.prepare(("ann", "s1"), "b1", &recap(), &plan("p"), 100).unwrap();
+    let ticket = ops.lookup(("ann", "s1"), OP, None, None, 100).unwrap().unwrap();
     assert!(!ticket.dispatched());
     let held = Call {
         study: Some(Arc::<wordperch_intelligence::study::operations::Ticket>::clone(&ticket)),

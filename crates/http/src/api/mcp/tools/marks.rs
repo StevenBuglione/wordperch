@@ -10,7 +10,7 @@ use wordperch_reading_api::position::Position as _;
 
 use wordperch_library_api::{bookmarks, notes};
 use wordperch_mcp_api::rpc::Arguments;
-use wordperch_mcp_api::tokens::AgentAccess;
+use wordperch_mcp_api::tokens::{Activity, AgentAccess};
 use wordperch_store::Error;
 
 use super::super::super::Api;
@@ -56,15 +56,14 @@ pub(super) async fn create_note<S: Services>(
         S::LibraryNotes::validate(&input)?;
         input.chapter = S::LibraryNotes::chapter(db, &edition, &input.href)?;
         let note = S::LibraryNotes::insert(db, principal, &book, &edition, &input, now)?;
-        S::McpTokens::log(
-            db,
-            &access,
-            "create_note",
-            Some(&book),
-            &format!("Added a note in {title}"),
-            0,
-            now,
-        )?;
+        let summary = format!("Added a note in {title}");
+        let activity = Activity {
+            tool: "create_note",
+            book: Some(&book),
+            summary: &summary,
+            chars: 0,
+        };
+        S::McpTokens::log(db, &access, activity, now)?;
         Ok(note)
     })
     .await?;
@@ -122,16 +121,20 @@ pub(super) async fn bookmark<S: Services>(
         };
         S::LibraryBookmarks::validate(&input)?;
         let chapter = S::LibraryNotes::chapter(db, &edition, &input.href)?;
-        let mark = S::LibraryBookmarks::insert(db, principal, &book, &edition, &input, chapter, now)?;
-        S::McpTokens::log(
-            db,
-            &access,
-            "add_bookmark",
-            Some(&book),
-            &format!("Added a bookmark in {title}"),
-            0,
-            now,
-        )?;
+        let at = wordperch_library_api::ReaderEdition {
+            principal,
+            book: &book,
+            edition: &edition,
+        };
+        let mark = S::LibraryBookmarks::insert(db, at, &input, chapter, now)?;
+        let summary = format!("Added a bookmark in {title}");
+        let activity = Activity {
+            tool: "add_bookmark",
+            book: Some(&book),
+            summary: &summary,
+            chars: 0,
+        };
+        S::McpTokens::log(db, &access, activity, now)?;
         Ok(mark)
     })
     .await?;

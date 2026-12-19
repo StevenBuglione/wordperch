@@ -7,8 +7,8 @@ fn a_finished_round_keeps_its_grades_on_its_tickets() {
         mode: "quiz".into(),
         ..recap()
     };
-    ops.prepare("ann", "s1", "b1", &quiz, &plan("p"), 100).unwrap();
-    let ticket = ops.lookup("ann", "s1", OP, None, None, 100).unwrap().unwrap();
+    ops.prepare(("ann", "s1"), "b1", &quiz, &plan("p"), 100).unwrap();
+    let ticket = ops.lookup(("ann", "s1"), OP, None, None, 100).unwrap().unwrap();
     assert!(ticket.acquire("p", false, 100).unwrap());
     let round = page(json!({"mode": "quiz", "session": "r1"}));
     ticket.publish(100, || Ok(round.clone())).unwrap();
