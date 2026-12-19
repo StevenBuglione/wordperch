@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::utf16;
 use wordperch_crypto::webpush;
 pub use wordperch_notify_api::push::{Config, Device, DeviceInput, Endpoint, Message, Rules, TestResult};
-use wordperch_reading::inbox::Item;
+use wordperch_reading_api::inbox::Item;
 use wordperch_store::{Error, Result};
 
 pub const FORMS: [&str; 3] = ["phone", "tablet", "computer"];
@@ -22,7 +22,8 @@ pub fn endpoint_form(endpoint: &str, allow_private: bool) -> Result<Endpoint> {
     if utf16::utf16_len(endpoint) > 1000 {
         return Err(refused);
     }
-    let uri = wordperch_accounts::identity::java_server_uri(endpoint).ok_or(Error::Failure("invalid_push_endpoint"))?;
+    let uri =
+        wordperch_accounts_api::identity::java_server_uri(endpoint).ok_or(Error::Failure("invalid_push_endpoint"))?;
     if uri.scheme != "https" && !(allow_private && uri.scheme == "http") {
         return Err(refused);
     }

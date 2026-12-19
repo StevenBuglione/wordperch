@@ -42,7 +42,10 @@ wordperch-reading = { path = "../reading" }
 wordperch-kavita = { path = "../kavita" }
 
 [dev-dependencies]
+rusqlite.workspace = true
 tempfile = "3"
+tokio = { version = "1", features = ["test-util"] }
+wordperch-plugins = { path = "../plugins" }
 wordperch-testkit = { path = "../testkit" }
 
 [lib]

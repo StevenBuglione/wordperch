@@ -1,7 +1,7 @@
 use std::future::Future;
 
-use wordperch_notify::hooks::{Called, Hook, Hooks};
-use wordperch_notify::targets::Event;
+use wordperch_notify_api::hooks::{Called, Hook, Hooks};
+use wordperch_notify_api::targets::Event;
 
 use crate::bindings::exports::wordperch::plugin::hooks::{
     EventBook, EventChapter, EventHighlight, EventQuiz, ReaderEvent,

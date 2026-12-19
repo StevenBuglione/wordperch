@@ -9,12 +9,6 @@
     "wordperch-intelligence -> wordperch-library (normal, domain -> domain)",
     "wordperch-intelligence -> wordperch-notify (normal, domain -> domain)",
     "wordperch-intelligence -> wordperch-reading (normal, domain -> domain)",
-    "wordperch-library -> wordperch-accounts (dev, domain -> domain)",
-    "wordperch-library -> wordperch-accounts (normal, domain -> domain)",
-    "wordperch-mcp -> wordperch-accounts (normal, domain -> domain)",
-    "wordperch-notify -> wordperch-accounts (normal, domain -> domain)",
-    "wordperch-notify -> wordperch-reading (normal, domain -> domain)",
-    "wordperch-plugins -> wordperch-notify (normal, domain -> domain)",
     "wordperch-reading -> wordperch-library (normal, domain -> domain)",
     "wordperch-study -> wordperch-reading (normal, domain -> domain)"
   ],

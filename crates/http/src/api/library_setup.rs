@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use wordperch_accounts_api::household::Household as _;
+use wordperch_accounts_api::owner::Owner as _;
 use wordperch_library_api::source::SourceCalls as _;
 
 use axum::extract::Request;
@@ -207,10 +208,25 @@ async fn preview<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
                 version: &version,
                 libraries,
             };
-            store.write(|tx| S::LibrarySource::review(tx, &token, &next, wordperch_store::now()))
+            store.write(|tx| {
+                let now = wordperch_store::now();
+                owner_signed_in::<S>(tx, &token, now)?;
+                S::LibrarySource::review(tx, &token, &next, now)
+            })
         })
         .await?;
     Ok(ok(&preview))
+}
+
+fn owner_signed_in<S: Services>(
+    db: &<wordperch_store::Sqlite as wordperch_core::db::Db>::Conn,
+    token: &str,
+    now: i64,
+) -> wordperch_store::Result<()> {
+    match S::AccountsOwner::for_session(db, Some(token), now)? {
+        Some(_) => Ok(()),
+        None => Err(Error::Failure("owner_required")),
+    }
 }
 
 fn uuid_shaped(id: &str) -> bool {
@@ -234,7 +250,13 @@ async fn activate<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Res
     let _setup = api.library_setup.lock().await;
     let (owner_token, id) = (token.clone(), input.review_id.clone());
     let review = api
-        .db(move |store| store.read(|db| S::LibrarySource::reviewed(db, &owner_token, &id, wordperch_store::now())))
+        .db(move |store| {
+            store.read(|db| {
+                let now = wordperch_store::now();
+                owner_signed_in::<S>(db, &owner_token, now)?;
+                S::LibrarySource::reviewed(db, &owner_token, &id, now)
+            })
+        })
         .await?;
     let base = parsed(api, &review.origin)?;
     let kavita = client(api, &base)?;
@@ -245,7 +267,13 @@ async fn activate<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Res
     }
     let id = input.review_id;
     let generation = api
-        .db(move |store| store.write(|tx| S::LibrarySource::activate(tx, &token, &id, wordperch_store::now())))
+        .db(move |store| {
+            store.write(|tx| {
+                let now = wordperch_store::now();
+                owner_signed_in::<S>(tx, &token, now)?;
+                S::LibrarySource::activate(tx, &token, &id, now)
+            })
+        })
         .await?;
     rebuild(api);
     Ok(ok(&Activated { generation }))

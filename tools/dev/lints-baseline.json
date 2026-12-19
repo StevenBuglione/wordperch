@@ -5,7 +5,7 @@
     "clippy::panic": 1,
     "clippy::too_many_arguments": 3,
     "clippy::too_many_lines": 2,
-    "clippy::wildcard_enum_match_arm": 6,
+    "clippy::wildcard_enum_match_arm": 5,
     "let_underscore_drop": 1
   },
   "agents": {
@@ -120,7 +120,7 @@
   "library": {
     "clippy::allow_attributes_without_reason": 1,
     "clippy::as_conversions": 10,
-    "clippy::excessive_nesting": 12,
+    "clippy::excessive_nesting": 11,
     "clippy::indexing_slicing": 100,
     "clippy::redundant_type_annotations": 1,
     "clippy::too_many_arguments": 7,
@@ -170,7 +170,7 @@
   "plugins": {
     "clippy::allow_attributes_without_reason": 5,
     "clippy::as_conversions": 3,
-    "clippy::clone_on_ref_ptr": 11,
+    "clippy::clone_on_ref_ptr": 8,
     "clippy::disallowed_methods": 2,
     "clippy::excessive_nesting": 8,
     "clippy::indexing_slicing": 17,

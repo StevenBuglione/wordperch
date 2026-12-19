@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use unicode_normalization::UnicodeNormalization as _;
-use wordperch_accounts::{identity, owner};
+use wordperch_accounts_api::identity;
 use wordperch_core::utf16;
 use wordperch_crypto::tokens::{verifier, verifier_matches};
 pub use wordperch_library_api::source::{ArchiveCounts, Preview, Review, Reviewed, Source};
@@ -135,15 +135,7 @@ fn archive_counts(db: &Connection, source: &str) -> rusqlite::Result<ArchiveCoun
     )
 }
 
-fn owner_signed_in(db: &Connection, token: &str, now: i64) -> Result<()> {
-    match owner::for_session(db, Some(token), now)? {
-        Some(_) => Ok(()),
-        None => Err(Error::Failure("owner_required")),
-    }
-}
-
 pub fn review(tx: &Transaction<'_>, token: &str, next: &Reviewed<'_>, now: i64) -> Result<Preview> {
-    owner_signed_in(tx, token, now)?;
     let current = active(tx)?.ok_or(Error::Failure("source_not_configured"))?;
     let id = wordperch_store::uuid()?;
     let expires = now + REVIEW_SECONDS;
@@ -200,7 +192,6 @@ fn kept(db: &Connection, token: &str, id: &str, now: i64) -> Result<Review> {
 }
 
 pub fn reviewed(db: &Connection, token: &str, id: &str, now: i64) -> Result<Review> {
-    owner_signed_in(db, token, now)?;
     let review = kept(db, token, id, now)?;
     let current = active(db)?.map(|s| s.id);
     let known = current.is_some_and(|c| c == review.previous || review.activated.as_ref() == Some(&c));
@@ -212,7 +203,6 @@ pub fn reviewed(db: &Connection, token: &str, id: &str, now: i64) -> Result<Revi
 }
 
 pub fn activate(tx: &Transaction<'_>, token: &str, id: &str, now: i64) -> Result<i64> {
-    owner_signed_in(tx, token, now)?;
     let review = kept(tx, token, id, now)?;
     let current = active(tx)?.ok_or(Error::Failure("source_not_configured"))?;
     if review.activated.as_deref() == Some(current.id.as_str()) {

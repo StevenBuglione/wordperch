@@ -112,10 +112,10 @@ impl Lab {
         let store = store(dir.path());
         let http = Recorded::new();
         let log = Arc::new(Mutex::new(Vec::new()));
-        let lines = log.clone();
+        let lines = Arc::clone(&log);
         let services = Services {
-            store: store.clone(),
-            http: http.clone(),
+            store: Arc::clone(&store),
+            http: Arc::<Recorded>::clone(&http),
             library: Arc::new(OneBook),
             log: Arc::new(move |line| lines.lock().unwrap().push(line.to_owned())),
             clock,

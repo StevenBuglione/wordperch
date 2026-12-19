@@ -40,7 +40,13 @@ pub fn turn_shaped(secret: &str) -> bool {
     shaped(secret, TURN_TOKEN_PREFIX)
 }
 
-pub fn authenticate(db: &Connection, token: &str, connection: &str, now: i64) -> Result<Option<AgentAccess>> {
+pub fn authenticate(
+    db: &Connection,
+    token: &str,
+    connection: &str,
+    now: i64,
+    permitted: impl FnOnce(&str) -> Result<bool>,
+) -> Result<Option<AgentAccess>> {
     let digest = verifier(token);
     let row = db
         .query_row(
@@ -69,7 +75,7 @@ pub fn authenticate(db: &Connection, token: &str, connection: &str, now: i64) ->
     if now - last >= 60 {
         db.execute("UPDATE api_key SET last_used_at=? WHERE id=?", params![now, id])?;
     }
-    let permitted = wordperch_accounts::permissions::read(db, &principal)?.intelligence;
+    let permitted = permitted(&principal)?;
     Ok(Some(AgentAccess {
         principal,
         token: id,

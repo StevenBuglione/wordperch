@@ -208,10 +208,10 @@ fn folder(input: Option<&str>) -> Result<String> {
     Ok(folder.to_owned())
 }
 
-pub fn webhook_form(url: &str, allow_private: bool) -> Result<wordperch_accounts::identity::ServerUri<'_>> {
+pub fn webhook_form(url: &str, allow_private: bool) -> Result<wordperch_accounts_api::identity::ServerUri<'_>> {
     let refused = Error::Failure("invalid_automation");
     let trimmed = utf16::trim(url);
-    let uri = wordperch_accounts::identity::java_server_uri(trimmed).ok_or(Error::Failure("invalid_automation"))?;
+    let uri = wordperch_accounts_api::identity::java_server_uri(trimmed).ok_or(Error::Failure("invalid_automation"))?;
     if utf16::utf16_len(url) > 1000 || uri.host.is_empty() {
         return Err(refused);
     }

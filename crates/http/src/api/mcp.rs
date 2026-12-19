@@ -1,6 +1,7 @@
 mod tools;
 
 use std::sync::Arc;
+use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 
 use axum::body::{Body, Bytes, to_bytes};
@@ -120,7 +121,9 @@ async fn agent_access<S: Services>(api: &Arc<Api<S>>, token: &str) -> Result<Opt
     Ok(api
         .db(move |store| {
             store.write(|tx| match S::AccountsReader::active_connection(tx)? {
-                Some(connection) => authenticate(tx, &token, &connection, now()),
+                Some(connection) => authenticate(tx, &token, &connection, now(), |principal| {
+                    Ok(S::AccountsPermissions::read(tx, principal)?.intelligence)
+                }),
                 None => Ok(None),
             })
         })
