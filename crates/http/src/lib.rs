@@ -1,5 +1,7 @@
 use workspace_hack as _;
 
+pub mod hosts;
+
 pub mod api;
 mod mimes;
 mod opds;
@@ -221,6 +223,34 @@ pub trait Services: Send + Sync + 'static {
     type McpTools: wordperch_mcp_api::tools::Tools<wordperch_store::Sqlite>;
     type PluginHost: wordperch_plugins_api::host::Host<wordperch_store::Sqlite> + wordperch_notify_api::hooks::Hooks;
     type PluginRegistries: wordperch_plugins_api::registry::Registries<wordperch_store::Sqlite, Host = Self::PluginHost>;
+    type Ai: wordperch_intelligence_api::Hosts<wordperch_store::Sqlite>;
+    type AiAgentTokens: wordperch_intelligence_api::agent_tokens::AgentTokensCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiAsking: wordperch_intelligence_api::assistant::asking::AskingCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiHistory: wordperch_intelligence_api::assistant::history::HistoryCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiModels: wordperch_intelligence_api::assistant::models::ModelsCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiOffer: wordperch_intelligence_api::assistant::offer::OfferCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiScope: wordperch_intelligence_api::assistant::scope::ScopeCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiTurns: wordperch_intelligence_api::assistant::turns::TurnsCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiConsents: wordperch_intelligence_api::consents::ConsentsCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiLedger: wordperch_intelligence_api::gate::ledger::LedgerCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiPreferences: wordperch_intelligence_api::preferences::PreferencesCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiSettings: wordperch_intelligence_api::settings::SettingsCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiStudyModel: wordperch_intelligence_api::study::model::ModelCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiStudySettings: wordperch_intelligence_api::study::settings::SettingsCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiStudyStore: wordperch_intelligence_api::study::store::StoreCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiTaskStore: wordperch_intelligence_api::tasks::store::StoreCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiThreads: wordperch_intelligence_api::threads::ThreadsCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiUsage: wordperch_intelligence_api::usage::UsageCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiVoice: wordperch_intelligence_api::voice::VoiceCalls<wordperch_store::Sqlite, Self::Ai>;
+    type AiVoiceSession: wordperch_intelligence_api::voice::session::SessionCalls<wordperch_store::Sqlite, Self::Ai>;
+    fn ai_accounts(
+        store: std::sync::Arc<wordperch_store::Store>,
+        aead: std::sync::Arc<dyn Fn() -> Option<std::sync::Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
+        host: Option<&std::sync::Arc<wordperch_agents::host::AgentHost>>,
+        openrouter_api: String,
+    ) -> hosts::Accounts<Self>;
+    fn openrouter_models() -> hosts::OpenRouterList<Self>;
+    fn agent_plans() -> wordperch_agents::host::PlanSource;
 }
 
 #[derive(Debug)]

@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
-use wordperch_accounts_api::vault::{self, Slot};
+use wordperch_accounts_api::vault;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_store::Store;
 

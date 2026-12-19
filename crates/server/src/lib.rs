@@ -87,4 +87,46 @@ impl wordperch_http::Services for Wired {
     type McpTools = wordperch_mcp::Mcp;
     type PluginHost = wordperch_plugins::Host;
     type PluginRegistries = wordperch_plugins::registry::Registries;
+    type Ai = wordperch_intelligence::Intelligence;
+    type AiAgentTokens = wordperch_intelligence::Intelligence;
+    type AiAsking = wordperch_intelligence::Intelligence;
+    type AiHistory = wordperch_intelligence::Intelligence;
+    type AiModels = wordperch_intelligence::Intelligence;
+    type AiOffer = wordperch_intelligence::Intelligence;
+    type AiScope = wordperch_intelligence::Intelligence;
+    type AiTurns = wordperch_intelligence::Intelligence;
+    type AiConsents = wordperch_intelligence::Intelligence;
+    type AiLedger = wordperch_intelligence::Intelligence;
+    type AiPreferences = wordperch_intelligence::Intelligence;
+    type AiSettings = wordperch_intelligence::Intelligence;
+    type AiStudyModel = wordperch_intelligence::Intelligence;
+    type AiStudySettings = wordperch_intelligence::Intelligence;
+    type AiStudyStore = wordperch_intelligence::Intelligence;
+    type AiTaskStore = wordperch_intelligence::Intelligence;
+    type AiThreads = wordperch_intelligence::Intelligence;
+    type AiUsage = wordperch_intelligence::Intelligence;
+    type AiVoice = wordperch_intelligence::Intelligence;
+    type AiVoiceSession = wordperch_intelligence::Intelligence;
+
+    fn ai_accounts(
+        store: std::sync::Arc<wordperch_store::Store>,
+        aead: std::sync::Arc<dyn Fn() -> Option<std::sync::Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
+        host: Option<&std::sync::Arc<wordperch_agents::host::AgentHost>>,
+        openrouter_api: String,
+    ) -> wordperch_intelligence::providers::accounts::Accounts {
+        wordperch_intelligence::wiring::accounts::<<Self as wordperch_http::Services>::AccountsVault>(
+            store,
+            aead,
+            host,
+            openrouter_api,
+        )
+    }
+
+    fn openrouter_models() -> wordperch_intelligence::catalog::OpenRouterList {
+        wordperch_intelligence::wiring::openrouter_list()
+    }
+
+    fn agent_plans() -> wordperch_agents::host::PlanSource {
+        wordperch_intelligence::providers::plans::source()
+    }
 }

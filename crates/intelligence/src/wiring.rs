@@ -1,0 +1,44 @@
+use std::sync::Arc;
+
+use wordperch_accounts_api::vault::Vault;
+use wordperch_agents::host::AgentHost;
+use wordperch_store::{Sqlite, Store};
+
+use crate::catalog::{Fetch, OpenRouterList};
+use crate::openrouter::Addresses;
+use crate::providers::accounts::{Accounts, Wiring};
+use crate::providers::hosting::Hosting;
+use crate::providers::keys::Keys;
+use crate::providers::opencode;
+use crate::providers::router::{self, AeadFn};
+
+const TRUST_STORE: &str = "/etc/ssl/certs/ca-certificates.crt";
+
+pub fn accounts<V: Vault<Sqlite>>(
+    store: Arc<Store>,
+    aead: AeadFn,
+    host: Option<&Arc<AgentHost>>,
+    openrouter_api: String,
+) -> Accounts {
+    let hosting = host.map_or_else(Hosting::unavailable, Hosting::of);
+    let wiring = Wiring {
+        store,
+        aead,
+        relay: opencode::bundled_relay(hosting.runtime.clone(), TRUST_STORE.into()),
+        hosting,
+        openrouter_api,
+        keys: Keys::of::<V>(),
+    };
+    let env = |name: &str| std::env::var(name).ok();
+    Accounts::new(&env, wiring)
+}
+
+#[must_use]
+pub fn openrouter_list() -> OpenRouterList {
+    let var = |name: &str| std::env::var(name).ok();
+    let fetch: Fetch = match Addresses::read(&var) {
+        Ok(addresses) => router::catalogue(addresses.models),
+        Err(_) => Box::new(|| Box::pin(async { None })),
+    };
+    OpenRouterList::new(fetch)
+}

@@ -17,6 +17,7 @@ pub mod tasks;
 pub mod threads;
 pub mod usage;
 pub mod voice;
+pub mod wiring;
 
 pub trait Config: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite> {}
 
