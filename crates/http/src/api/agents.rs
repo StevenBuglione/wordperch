@@ -1,8 +1,7 @@
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
-use regex::Regex;
 use serde_json::json;
 use wordperch_agents::host::{AgentHost, Env};
 
@@ -11,8 +10,14 @@ use super::account::{Call, Private, finish, ok, owner};
 use super::support::{error, private, private_json};
 use crate::Services;
 
-#[expect(clippy::expect_used, reason = "fixed pattern")]
-static PROGRAM: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z][a-z0-9-]{0,31}$").expect("pattern"));
+fn program_name(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.first().is_some_and(u8::is_ascii_lowercase)
+        && bytes.len() <= 32
+        && bytes
+            .iter()
+            .all(|&b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -118,14 +123,14 @@ fn not_found() -> Response {
 }
 
 fn update(host: &AgentHost, program: &str) -> Response {
-    if !PROGRAM.is_match(program) || !host.images.request(program) {
+    if !program_name(program) || !host.images.request(program) {
         return not_found();
     }
     private_json(StatusCode::ACCEPTED, &json!({"status": "checking"}))
 }
 
 async fn rollback(host: &AgentHost, program: &str) -> Response {
-    if !PROGRAM.is_match(program) {
+    if !program_name(program) {
         return not_found();
     }
     match host.images.rollback(program).await {
@@ -136,5 +141,34 @@ async fn rollback(host: &AgentHost, program: &str) -> Response {
             &json!({"code": "rollback_unavailable", "message": message}),
         ),
         Err(wordperch_agents::Error::Engine(message)) => super::support::internal(&message),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_program_name_matches_the_pattern_it_replaced() {
+        let pattern = regex::Regex::new("^[a-z][a-z0-9-]{0,31}$").unwrap();
+        let long = "a".repeat(32);
+        let longer = "a".repeat(33);
+        for text in [
+            "",
+            "a",
+            "claude",
+            "codex-2",
+            "open-code",
+            "Claude",
+            "1abc",
+            "-a",
+            "a_b",
+            "a\n",
+            "é",
+            "aé",
+            "ab c",
+            &long,
+            &longer,
+        ] {
+            assert_eq!(super::program_name(text), pattern.is_match(text), "{text:?}");
+        }
     }
 }

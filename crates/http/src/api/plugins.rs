@@ -282,28 +282,63 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     };
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    let result = match route {
-        Route::List => admin::list(api, &plugins, &call.parts).await,
-        Route::Install => admin::install(api, &plugins, &mut call).await,
-        Route::Approve(id) => admin::approve(api, &plugins, &mut call, id).await,
-        Route::Enable(id) => admin::enable(api, &plugins, &call.parts, id, true).await,
-        Route::Disable(id) => admin::enable(api, &plugins, &call.parts, id, false).await,
-        Route::Settings(id) => admin::settings(api, &plugins, &mut call, id).await,
-        Route::Uninstall(id) => admin::uninstall(api, &plugins, &call.parts, id).await,
-        Route::Registries => registries::list(api, &plugins, &call.parts).await,
-        Route::AddRegistry => registries::add(api, &plugins, &mut call).await,
-        Route::RemoveRegistry(id) => registries::remove(api, &plugins, &call.parts, id).await,
-        Route::Listing(id) => registries::listing(api, &plugins, &call.parts, id).await,
-        Route::InstallFrom(id) => registries::install(api, &plugins, &mut call, id).await,
-        Route::Mine => registries::mine(api, &plugins, &call.parts).await,
-        Route::Choose(id) => registries::choose(api, &plugins, &mut call, id).await,
-        Route::Endpoint(id, path) => endpoints::serve(api, &plugins, &mut call, id, path).await,
-        Route::Views => views::list(api, &plugins, &call.parts).await,
-        Route::Act(id, view) => views::act(api, &plugins, &mut call, id, view).await,
-        Route::Suggestions(book) => suggestions::serve(api, &plugins, &call.parts, book).await,
-        Route::Providers => providers::serve(api, &plugins, &call.parts).await,
-    };
-    Ok(finish(Private::After, result))
+    Ok(finish(Private::After, dispatch(api, &plugins, &mut call, route).await))
+}
+
+async fn dispatch<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    call: &mut Call,
+    route: Route,
+) -> Result<Response, Stop> {
+    match route {
+        Route::List => admin::list(api, plugins, &call.parts).await,
+        Route::Install => admin::install(api, plugins, call).await,
+        Route::Approve(id) => admin::approve(api, plugins, call, id).await,
+        Route::Enable(id) => admin::enable(api, plugins, &call.parts, id, true).await,
+        Route::Disable(id) => admin::enable(api, plugins, &call.parts, id, false).await,
+        Route::Settings(id) => admin::settings(api, plugins, call, id).await,
+        Route::Uninstall(id) => admin::uninstall(api, plugins, &call.parts, id).await,
+        Route::Registries => registries::list(api, plugins, &call.parts).await,
+        Route::AddRegistry => registries::add(api, plugins, call).await,
+        Route::RemoveRegistry(id) => registries::remove(api, plugins, &call.parts, id).await,
+        Route::Listing(id) => registries::listing(api, plugins, &call.parts, id).await,
+        Route::InstallFrom(id) => registries::install(api, plugins, call, id).await,
+        Route::Mine => registries::mine(api, plugins, &call.parts).await,
+        Route::Choose(id) => registries::choose(api, plugins, call, id).await,
+        route @ (Route::Endpoint(..) | Route::Views | Route::Act(..) | Route::Suggestions(_) | Route::Providers) => {
+            extension(api, plugins, call, route).await
+        }
+    }
+}
+
+async fn extension<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins<S>,
+    call: &mut Call,
+    route: Route,
+) -> Result<Response, Stop> {
+    match route {
+        Route::Endpoint(id, path) => endpoints::serve(api, plugins, call, id, path).await,
+        Route::Views => views::list(api, plugins, &call.parts).await,
+        Route::Act(id, view) => views::act(api, plugins, call, id, view).await,
+        Route::Suggestions(book) => suggestions::serve(api, plugins, &call.parts, book).await,
+        Route::Providers => providers::serve(api, plugins, &call.parts).await,
+        Route::List
+        | Route::Install
+        | Route::Approve(_)
+        | Route::Enable(_)
+        | Route::Disable(_)
+        | Route::Settings(_)
+        | Route::Uninstall(_)
+        | Route::Registries
+        | Route::AddRegistry
+        | Route::RemoveRegistry(_)
+        | Route::Listing(_)
+        | Route::InstallFrom(_)
+        | Route::Mine
+        | Route::Choose(_) => Err(super::account::misrouted()),
+    }
 }
 
 #[derive(Clone)]

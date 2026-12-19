@@ -139,7 +139,14 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
         .clone()
         .ok_or_else(|| Stop::Failed("library_changed".into()))?;
     let (kavita, key, libraries, restricted) = resolve(api, connection, &principal).await?;
-    match sync_now(api, &kavita, connection, &principal, &key, &libraries, restricted, run).await {
+    let syncing = Syncing {
+        kavita: &kavita,
+        connection,
+        principal: &principal,
+        key: &key,
+        run,
+    };
+    match sync_now(api, syncing, &libraries, restricted).await {
         Ok(()) => Ok(()),
         Err(SyncStop::Superseded) => {
             let (c, p, subject) = (connection.to_owned(), principal.clone(), run.subject.clone());
@@ -205,7 +212,7 @@ impl From<Error> for Reach {
     fn from(error: Error) -> Self {
         match error {
             Error::Failure(_) => Self::Reader,
-            _ => Self::Unexpected,
+            Error::Store(_) | Error::Random(_) | Error::Internal(_) | Error::Unhandled(_) => Self::Unexpected,
         }
     }
 }
@@ -316,17 +323,35 @@ fn millis() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-#[expect(clippy::too_many_arguments, reason = "the sync's inputs, as the job resolved them")]
-async fn sync_now<S: Services>(
+struct Syncing<'a, K> {
+    kavita: &'a K,
+    connection: &'a str,
+    principal: &'a str,
+    key: &'a str,
+    run: &'a Run,
+}
+
+impl<K> Clone for Syncing<'_, K> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<K> Copy for Syncing<'_, K> {}
+
+async fn sync_now<S: Services, K: Client>(
     api: &Arc<Api<S>>,
-    kavita: &impl Client,
-    connection: &str,
-    principal: &str,
-    key: &str,
+    syncing: Syncing<'_, K>,
     libraries: &[String],
     restricted: bool,
-    run: &Run,
 ) -> Result<(), SyncStop> {
+    let Syncing {
+        kavita,
+        connection,
+        principal,
+        key,
+        run,
+    } = syncing;
     let generation = millis();
     let (c, p) = (connection.to_owned(), principal.to_owned());
     catalog_write(api, move |tx| Ok(S::LibraryCatalogSync::begin(tx, &p, &c, now())?)).await?;
@@ -341,7 +366,7 @@ async fn sync_now<S: Services>(
         }
         page += 1;
     }
-    let listed = Arc::new(listed);
+    let listed: Arc<[SeriesListing]> = Arc::from(listed);
     let (c, p, l) = (connection.to_owned(), principal.to_owned(), Arc::clone(&listed));
     let stale = catalog_write(api, move |tx| {
         S::LibraryCatalogSync::store_listed(tx, &p, &c, &l, generation)
@@ -358,7 +383,7 @@ async fn sync_now<S: Services>(
     })
     .await?;
     progress(api, run, fresh, total).await?;
-    read_again(api, kavita, connection, principal, key, &listed, &stale, run).await?;
+    read_again(api, syncing, &listed, &stale).await?;
     let (c, p, l, r) = (
         connection.to_owned(),
         principal.to_owned(),
@@ -383,17 +408,19 @@ async fn sync_now<S: Services>(
     Ok(())
 }
 
-#[expect(clippy::too_many_arguments, reason = "the sync's state, passed along")]
-async fn read_again<S: Services>(
+async fn read_again<S: Services, K: Client>(
     api: &Arc<Api<S>>,
-    kavita: &impl Client,
-    connection: &str,
-    principal: &str,
-    key: &str,
-    listed: &Arc<Vec<SeriesListing>>,
+    syncing: Syncing<'_, K>,
+    listed: &[SeriesListing],
     stale: &[String],
-    run: &Run,
 ) -> Result<(), SyncStop> {
+    let Syncing {
+        kavita,
+        connection,
+        principal,
+        key,
+        run,
+    } = syncing;
     let gate = Arc::new(tokio::sync::Semaphore::new(6));
     let mut done = listed.len() - stale.len();
     for chunk in stale.chunks(48) {

@@ -150,20 +150,22 @@ async fn libraries<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Resp
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-#[expect(dead_code, reason = "parsed for its refusals; no kind can be added in production")]
 struct NewLibrary {
-    provider: String,
-    name: String,
-    location: String,
-    #[serde(default)]
-    credential: Option<String>,
+    #[serde(rename = "provider")]
+    _provider: String,
+    #[serde(rename = "name")]
+    _name: String,
+    #[serde(rename = "location")]
+    _location: String,
+    #[serde(default, rename = "credential")]
+    _credential: Option<String>,
     #[serde(default, rename = "readerAccounts")]
-    reader_accounts: bool,
+    _reader_accounts: bool,
 }
 
 async fn add_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
-    let _: NewLibrary = call.json(8_192, "invalid_library").await?;
+    drop::<NewLibrary>(call.json(8_192, "invalid_library").await?);
     Err(Stop::Fail(Error::Failure("invalid_library")))
 }
 

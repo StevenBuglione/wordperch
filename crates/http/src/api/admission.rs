@@ -152,20 +152,12 @@ pub(super) async fn sign_in<S: Services>(
     let Some((kavita, aead)) = ready.upstream else {
         return error(StatusCode::SERVICE_UNAVAILABLE, "reader_unavailable");
     };
-    let bytes = match body(request, 512).await {
-        Ok(bytes) => bytes,
-        Err(refused) => return refused,
-    };
-    let text = match text(&bytes) {
-        Ok(text) => text,
-        Err(refused) => return refused,
-    };
     let Credentials {
         key,
         username,
         password,
         invitation,
-    } = match credentials(text) {
+    } = match sent_credentials(request).await {
         Ok(found) => found,
         Err(refused) => return refused,
     };
@@ -217,20 +209,27 @@ pub(super) async fn sign_in<S: Services>(
         })
         .await;
     match signed_in {
-        Ok((token, profile)) => {
-            let cookie = Cookie {
-                name: "wordperch-reader",
-                value: &token,
-                max_age: READER_COOKIE_SECONDS,
-                expires_epoch: false,
-                path: api.cookie_path(),
-                secure: origin.starts_with("https:"),
-                same_site: "Strict",
-            };
-            cookie_first(private_json(StatusCode::OK, &profile), &cookie)
-        }
+        Ok((token, profile)) => signed_in_reply(api, &token, &profile, &origin),
         Err(e) => failure(&e),
     }
+}
+
+async fn sent_credentials(request: Request) -> Result<Credentials, Response> {
+    let bytes = body(request, 512).await?;
+    credentials(text(&bytes)?)
+}
+
+fn signed_in_reply<S: Services, T: serde::Serialize>(api: &Api<S>, token: &str, profile: &T, origin: &str) -> Response {
+    let cookie = Cookie {
+        name: "wordperch-reader",
+        value: token,
+        max_age: READER_COOKIE_SECONDS,
+        expires_epoch: false,
+        path: api.cookie_path(),
+        secure: origin.starts_with("https:"),
+        same_site: "Strict",
+    };
+    cookie_first(private_json(StatusCode::OK, profile), &cookie)
 }
 
 #[derive(Deserialize)]

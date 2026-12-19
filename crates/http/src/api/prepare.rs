@@ -369,15 +369,12 @@ async fn settle<S: Services>(
     let (state, book, path) = (Arc::clone(api), book.to_owned(), path.to_owned());
     let settled = api
         .db(move |store| {
-            Ok(read_file::<S>(
-                &state.prepare,
-                store,
-                &book,
-                &path,
-                &digest,
-                title,
-                revision,
-            ))
+            let file = Downloaded {
+                book: &book,
+                path: &path,
+                digest: &digest,
+            };
+            Ok(read_file::<S>(&state.prepare, store, file, title, revision))
         })
         .await?;
     match settled {
@@ -387,15 +384,21 @@ async fn settle<S: Services>(
     }
 }
 
+#[derive(Clone, Copy)]
+struct Downloaded<'a> {
+    book: &'a str,
+    path: &'a std::path::Path,
+    digest: &'a str,
+}
+
 fn read_file<S: Services>(
     state: &State,
     store: &wordperch_store::Store,
-    book: &str,
-    path: &std::path::Path,
-    digest: &str,
+    file: Downloaded<'_>,
     title: String,
     revision: Option<String>,
 ) -> Result<Staged, Unread> {
+    let Downloaded { book, path, digest } = file;
     let io = |e: std::io::Error| Unread::Internal(e.to_string());
     let format = format::detect(path).map_err(io)?;
     let size = std::fs::metadata(path).map_err(io)?.len();

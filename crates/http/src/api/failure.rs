@@ -1,5 +1,15 @@
-#[expect(clippy::too_many_lines, reason = "one arm per status, one table")]
 pub(crate) fn failure_status(code: &str) -> Option<u16> {
+    refusals(code)
+        .or_else(|| missing(code))
+        .or_else(|| conflicts(code))
+        .or_else(|| provider_conflicts(code))
+        .or_else(|| refused_input(code))
+        .or_else(|| unreadable_books(code))
+        .or_else(|| refused_requests(code))
+        .or_else(|| unavailable(code))
+}
+
+fn refusals(code: &str) -> Option<u16> {
     Some(match code {
         "openrouter_credit" => 402,
         "reader_admission_closed"
@@ -39,6 +49,12 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         | "codex_handoff_other_reader"
         | "codex_account"
         | "codex_operator_only" => 403,
+        _ => return None,
+    })
+}
+
+fn missing(code: &str) -> Option<u16> {
+    Some(match code {
         "book_not_found"
         | "copy_not_found"
         | "decision_not_found"
@@ -90,6 +106,12 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         | "openrouter_sign_in_invalid"
         | "codex_handoff_invalid"
         | "codex_sign_in_invalid" => 404,
+        _ => return None,
+    })
+}
+
+fn conflicts(code: &str) -> Option<u16> {
+    Some(match code {
         "invitation_limit"
         | "display_pairing_pending"
         | "operation_reused"
@@ -149,8 +171,14 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         | "automation_target_unavailable"
         | "loan_exists"
         | "loan_renewed"
-        | "borrower_has_book"
-        | "claude_signed_out"
+        | "borrower_has_book" => 409,
+        _ => return None,
+    })
+}
+
+fn provider_conflicts(code: &str) -> Option<u16> {
+    Some(match code {
+        "claude_signed_out"
         | "claude_cancelled"
         | "intelligence_account_required"
         | "openrouter_signed_out"
@@ -164,6 +192,12 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         | "claude_sign_in_setting"
         | "openrouter_sign_in_setting"
         | "codex_sign_in_setting" => 409,
+        _ => return None,
+    })
+}
+
+fn refused_input(code: &str) -> Option<u16> {
+    Some(match code {
         "font_too_large" => 413,
         "intelligence_spend_invalid"
         | "invalid_kavita_origin"
@@ -202,8 +236,14 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         | "invalid_push_device"
         | "invalid_push_endpoint"
         | "invalid_question"
-        | "invalid_anchor"
-        | "invalid_epub"
+        | "invalid_anchor" => 422,
+        _ => return None,
+    })
+}
+
+fn unreadable_books(code: &str) -> Option<u16> {
+    Some(match code {
+        "invalid_epub"
         | "unsupported_epub"
         | "unsupported_epub_encryption"
         | "epub_text_limit"
@@ -218,8 +258,14 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         | "invalid_fb2"
         | "unsupported_kindle_book"
         | "unsupported_ebook_drm"
-        | "not_a_pdf"
-        | "invalid_page_request"
+        | "not_a_pdf" => 422,
+        _ => return None,
+    })
+}
+
+fn refused_requests(code: &str) -> Option<u16> {
+    Some(match code {
+        "invalid_page_request"
         | "invalid_reading_batch"
         | "invalid_study_schedule"
         | "invalid_credential"
@@ -253,6 +299,12 @@ pub(crate) fn failure_status(code: &str) -> Option<u16> {
         | "codex_sign_in_failed"
         | "codex_sign_in_code_format" => 422,
         "display_client_incompatible" => 426,
+        _ => return None,
+    })
+}
+
+fn unavailable(code: &str) -> Option<u16> {
+    Some(match code {
         "display_pairing_limit"
         | "local_provider_busy"
         | "too_many_bookmarks"
