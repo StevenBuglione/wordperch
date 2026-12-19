@@ -1,6 +1,14 @@
+use crate::hosts::{Choice, Tasks};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_intelligence_api::assistant::asking::AskingCalls as _;
+use wordperch_intelligence_api::assistant::models::{Choice as _, ModelsCalls as _};
+use wordperch_intelligence_api::assistant::offer::{Bound, Offer, OfferCalls as _};
+use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
+use wordperch_intelligence_api::providers::routes::AccountRoute as _;
+use wordperch_intelligence_api::tasks::store::{Link, Start, Tasks as _};
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -9,15 +17,10 @@ use axum::response::Response;
 use serde::Deserialize;
 use serde_json::Value;
 use wordperch_core::{thrown, utf16};
-use wordperch_intelligence::assistant as intelligence;
-use wordperch_intelligence::assistant::models::{self, Choice};
-use wordperch_intelligence::assistant::offer::{self, Bound, Offer};
-use wordperch_intelligence::gate;
-use wordperch_intelligence::rules::ask::{self as asking, AskAnswer, Asked};
-use wordperch_intelligence::rules::scope::Scope;
-use wordperch_intelligence::rules::words::{Dictionary, Lookup, WordInput, WordLocation, WordLookup};
-use wordperch_intelligence::rules::xray;
-use wordperch_intelligence::tasks::store::{Link, Start, Tasks};
+use wordperch_intelligence_api::rules::ask::{AskAnswer, Asked};
+use wordperch_intelligence_api::rules::scope::Scope;
+use wordperch_intelligence_api::rules::words::{Dictionary, Lookup, WordInput, WordLocation, WordLookup};
+use wordperch_intelligence_api::rules::{ask as asking, xray};
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -27,8 +30,7 @@ use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::reading::param;
 use super::running::{self, Calls};
-use crate::Ports;
-use crate::Services;
+use crate::{Ports, Services};
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -187,7 +189,7 @@ async fn scope_of<S: Services>(
     let edition = super::books::edition(api, reader, book).await?;
     let (e, b) = (edition.clone(), book.to_owned());
     let scope = read_current(api, reader, move |db, user| {
-        intelligence::read_scope::<Ports<S>>(db, user, &e, &b)
+        S::AiScope::read_scope::<Ports<S>>(db, user, &e, &b)
     })
     .await?;
     Ok((title, edition, scope))
@@ -200,17 +202,17 @@ async fn choose<S: Services>(
     task: &'static str,
     requested: Option<String>,
     picked: Option<&str>,
-) -> Result<Option<Choice>, Stop> {
+) -> Result<Option<Choice<S>>, Stop> {
     let routes = running::routes(api).await?;
     let b = book.to_owned();
     let choice = read_current(api, reader, move |db, user| {
-        models::resolve(db, user, &b, task, requested.as_deref(), &routes)
+        S::AiModels::resolve(db, user, &b, task, requested.as_deref(), &routes)
     })
     .await?;
     Ok(choice.map(|c| c.picking(&reader.grant.id, picked)))
 }
 
-async fn checked<S: Services>(api: &Arc<Api<S>>, calls: &Calls<S>, choice: Option<&Choice>) -> Result<(), Stop> {
+async fn checked<S: Services>(api: &Arc<Api<S>>, calls: &Calls<S>, choice: Option<&Choice<S>>) -> Result<(), Stop> {
     let (book, edition, scope, choice) = (
         calls.book.clone(),
         calls.edition.clone(),
@@ -218,17 +220,17 @@ async fn checked<S: Services>(api: &Arc<Api<S>>, calls: &Calls<S>, choice: Optio
         choice.cloned(),
     );
     read_current(api, &calls.reader, move |db, user| {
-        models::recheck(db, user, &book, choice.as_ref())?;
-        intelligence::check_scope::<Ports<S>>(db, user, &book, &edition, &scope, None)
+        S::AiModels::recheck(db, user, &book, choice.as_ref())?;
+        S::AiAsking::check_scope::<Ports<S>>(db, user, &book, &edition, &scope, None)
     })
     .await
 }
 
 async fn answered<S: Services>(
     calls: &Calls<S>,
-    tasks: Option<&Arc<Tasks>>,
+    tasks: Option<&Arc<Tasks<S>>>,
     asked: Asked,
-    choice: Option<&Choice>,
+    choice: Option<&Choice<S>>,
     (task, subject, operation): (&str, Option<&str>, Option<&str>),
 ) -> Result<AskAnswer, Stop> {
     let pending = match asked {
@@ -239,21 +241,21 @@ async fn answered<S: Services>(
         return Ok(pending.without_model());
     };
     let runner = calls.runner(calls.gated(tasks, None, None));
-    let drafted = runner
-        .answer::<Ports<S>>(choice, task, &pending.brief, subject, operation)
-        .await;
-    Ok(models::finish(pending, drafted, false)?)
+    let drafted = S::AiModels::run_answer::<Ports<S>>(&runner, choice, task, &pending.brief, subject, operation).await;
+    Ok(S::AiModels::finish(pending, drafted, false)?)
 }
 
 async fn conversation<S: Services>(
     calls: &Calls<S>,
-    tasks: &Arc<Tasks>,
-    choice: &Choice,
+    tasks: &Arc<Tasks<S>>,
+    choice: &Choice<S>,
     link: &Link,
     (question, previous, operation): (&str, Option<&str>, Option<&str>),
 ) -> Result<AskAnswer, Stop> {
     if !running::RUNS {
-        return Err(refused(gate::run_refusal(Some(choice.route.id()))));
+        return Err(refused(wordperch_intelligence_api::gate::run_refusal(Some(
+            choice.route().id(),
+        ))));
     }
     let id = match operation {
         Some(id) => id.to_owned(),
@@ -262,7 +264,7 @@ async fn conversation<S: Services>(
     let mut start = Start::new(
         Some(calls.reader.grant.id.clone()),
         id,
-        gate::kind("ask", false),
+        S::AiLedger::kind("ask", false),
         question,
     );
     start.book = Some(calls.book.clone());
@@ -273,14 +275,14 @@ async fn conversation<S: Services>(
             match asking::ask(&calls.scope, question, previous) {
                 Asked::Done(answer) => Ok(*answer),
                 Asked::Pending(pending) if choice.prose() => {
-                    let written = runner.prose::<Ports<S>>(choice, &pending.brief, operation).await;
-                    models::prose(*pending, written)
+                    let written = S::AiModels::run_prose::<Ports<S>>(&runner, choice, &pending.brief, operation).await;
+                    S::AiModels::prose(*pending, written)
                 }
                 Asked::Pending(pending) => {
-                    let drafted = runner
-                        .answer::<Ports<S>>(choice, "ask", &pending.brief, None, operation)
-                        .await;
-                    models::finish(*pending, drafted, true)
+                    let drafted =
+                        S::AiModels::run_answer::<Ports<S>>(&runner, choice, "ask", &pending.brief, None, operation)
+                            .await;
+                    S::AiModels::finish(*pending, drafted, true)
                 }
             }
         })
@@ -360,17 +362,13 @@ pub(super) async fn ask<S: Services>(
     if choice.is_some() {
         with_book_titled(api, reader, book).await?;
     }
-    let (b, note, up_to, edition) = (
-        book.to_owned(),
-        input.note_id.clone(),
-        answer.up_to,
-        calls.edition.clone(),
-    );
+    let (b, note) = (book.to_owned(), input.note_id.clone());
+    let (up_to, edition) = (answer.up_to, calls.edition.clone());
     let scope = Arc::clone(&calls.scope);
     write_current(api, reader, move |tx, user, now| {
-        models::recheck(tx, user, &b, choice.as_ref())?;
-        intelligence::check_scope::<Ports<S>>(tx, user, &b, &edition, &scope, note.as_deref())?;
-        intelligence::record_ask::<Ports<S>>(tx, user, &b, &question, up_to, now)
+        S::AiModels::recheck(tx, user, &b, choice.as_ref())?;
+        S::AiAsking::check_scope::<Ports<S>>(tx, user, &b, &edition, &scope, note.as_deref())?;
+        S::AiAsking::record_ask::<Ports<S>>(tx, user, &b, &question, up_to, now)
     })
     .await?;
     Ok(answer)
@@ -470,10 +468,8 @@ pub(super) async fn word<S: Services>(
     let tasks = running::tasks(api)?;
     let runner = calls.runner(calls.gated(&tasks, None, link));
     if let Some((word, sentence)) = lookup.define().map(|(w, s)| (w.to_owned(), s.to_owned())) {
-        let reply = runner
-            .word::<Ports<S>>(&choice, &word, &sentence, None, key.as_deref())
-            .await;
-        models::looked_up(|r| lookup.defined(r), reply)?;
+        let reply = S::AiModels::run_word::<Ports<S>>(&runner, &choice, &word, &sentence, None, key.as_deref()).await;
+        S::AiModels::looked_up(|r| lookup.defined(r), reply)?;
     }
     if let Some((word, sentence, language)) = lookup.translate(true) {
         let operation = key.as_deref().map(|key| {
@@ -483,10 +479,10 @@ pub(super) async fn word<S: Services>(
                 key.to_owned()
             }
         });
-        let reply = runner
-            .word::<Ports<S>>(&choice, &word, &sentence, Some(language), operation.as_deref())
-            .await;
-        models::looked_up(|r| lookup.translated(r), reply)?;
+        let reply =
+            S::AiModels::run_word::<Ports<S>>(&runner, &choice, &word, &sentence, Some(language), operation.as_deref())
+                .await;
+        S::AiModels::looked_up(|r| lookup.translated(r), reply)?;
     }
     with_book_titled(api, reader, book).await?;
     checked(api, &calls, Some(&choice)).await?;
@@ -551,14 +547,14 @@ async fn person<S: Services>(
     Ok(out)
 }
 
-fn offer_for<S: Services>(calls: &Calls<S>, choice: &Choice, clean: &str) -> Result<Offer, Stop> {
+fn offer_for<S: Services>(calls: &Calls<S>, choice: &Choice<S>, clean: &str) -> Result<Offer, Stop> {
     let last = calls
         .scope
         .passages
         .last()
         .ok_or(Error::Internal("a person counted with no passages"))?;
     let grant = &calls.reader.grant;
-    let session = offer::session(&grant.id, grant.display, &grant.session()?);
+    let session = S::AiOffer::session(&grant.id, grant.display, &grant.session()?);
     let bound = Bound {
         session: &session,
         book: &calls.book,
@@ -567,16 +563,16 @@ fn offer_for<S: Services>(calls: &Calls<S>, choice: &Choice, clean: &str) -> Res
         href: &last.href,
         end: last.end,
         profile: &choice.profile(),
-        preferences: choice.gate.preferences,
-        privacy: choice.gate.book,
+        preferences: choice.gate().preferences,
+        privacy: choice.gate().book,
     };
-    Ok(offer::offer(choice.model(), &bound))
+    Ok(S::AiOffer::offer(choice.model(), &bound))
 }
 
 async fn described<S: Services>(
     api: &Arc<Api<S>>,
     calls: &Calls<S>,
-    choice: &Choice,
+    choice: &Choice<S>,
     (clean, kind): (&str, &str),
     operation: &str,
 ) -> Result<Value, Stop> {

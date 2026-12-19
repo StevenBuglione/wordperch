@@ -1,11 +1,14 @@
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_intelligence_api::agent_tokens::AgentTokensCalls as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_core::utf16;
-use wordperch_intelligence::agent_tokens::{self, Change, Input};
+use wordperch_intelligence_api::agent_tokens::Change;
+use wordperch_intelligence_api::agent_tokens::Input;
+
 use wordperch_store::now;
 
 use crate::Services;
@@ -39,7 +42,7 @@ pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answe
     let answer = async {
         let principal = early(principal(api, parts).await)?;
         let list = api
-            .db(move |store| store.read(|db| agent_tokens::list(db, &principal)))
+            .db(move |store| store.read(|db| S::AiAgentTokens::list(db, &principal)))
             .await?;
         Ok(ok(&list))
     };
@@ -56,7 +59,7 @@ pub(super) async fn create<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> A
         let input: Input = super::object(call, 1000, "invalid_agent_token").await?;
         let created = api
             .db(move |store| {
-                store.write(|tx| agent_tokens::create(tx, &principal, &input.label, input.allow_changes, now()))
+                store.write(|tx| S::AiAgentTokens::create(tx, &principal, &input.label, input.allow_changes, now()))
             })
             .await?;
         Ok(private_json(StatusCode::CREATED, &created))
@@ -74,7 +77,9 @@ pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: 
         token_id(&id)?;
         let change: Change = super::object(call, 200, "invalid_agent_token").await?;
         let token = api
-            .db(move |store| store.write(|tx| agent_tokens::allow_changes(tx, &principal, &id, change.allow_changes)))
+            .db(move |store| {
+                store.write(|tx| S::AiAgentTokens::allow_changes(tx, &principal, &id, change.allow_changes))
+            })
             .await?;
         Ok(ok(&token))
     };
@@ -88,7 +93,7 @@ pub(super) async fn revoke<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: St
         }
         let principal = principal(api, parts).await?;
         token_id(&id)?;
-        api.db(move |store| store.write(|tx| agent_tokens::revoke(tx, &principal, &id, now())))
+        api.db(move |store| store.write(|tx| S::AiAgentTokens::revoke(tx, &principal, &id, now())))
             .await?;
         Ok(no_content())
     };

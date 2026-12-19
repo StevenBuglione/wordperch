@@ -1,46 +1,53 @@
+mod check;
 mod compare;
 
+use crate::hosts::{Cache, Choice, Gated, Operations, Ticket};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_intelligence_api::assistant::asking::AskingCalls as _;
+use wordperch_intelligence_api::assistant::models::{Choice as _, ModelsCalls as _};
+use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
+use wordperch_intelligence_api::providers::routes::AccountRoute as _;
+use wordperch_intelligence_api::study::cache::Cache as _;
+use wordperch_intelligence_api::study::model::ModelCalls as _;
+use wordperch_intelligence_api::study::operations::{Operations as _, STALE, Ticket as _};
+use wordperch_intelligence_api::study::store::StoreCalls as _;
 use wordperch_library_api::notes::Notes as _;
 
 use rusqlite::Connection;
-use wordperch_intelligence::assistant::models::{self, Choice};
-use wordperch_intelligence::assistant::{self as intelligence, read_scope, record_ask};
-use wordperch_intelligence::gate::{self, Gated};
-use wordperch_intelligence::providers::task as gate_task;
-use wordperch_intelligence::rules::ask::study_sources;
-use wordperch_intelligence::rules::study::{
+use wordperch_intelligence_api::providers::task as gate_task;
+use wordperch_intelligence_api::rules::ask::study_sources;
+use wordperch_intelligence_api::rules::study::{
     StudyDraft, StudyHistory, StudyPage, StudyRequest, StudySource, build_study_page,
 };
-use wordperch_intelligence::study::cache::Cache;
-use wordperch_intelligence::study::operations::{self as operations, Operations, STALE, Ticket};
-use wordperch_intelligence::study::{compose, model, store as kept};
-use wordperch_intelligence::tasks::wire::{Mode, Wire};
+use wordperch_intelligence_api::study::compose;
+use wordperch_intelligence_api::tasks::wire::{Mode, Wire};
+
 use wordperch_store::{Error, Result, now};
 
 use super::{Api, Stop, stale};
-use crate::Ports;
-use crate::Services;
 use crate::api::book::{with_book, with_book_titled};
 use crate::api::catalog::Reader;
 use crate::api::running;
+use crate::{Ports, Services};
+use check::Check;
 use compare::compares_with;
 
 pub(super) type Emit = tokio::sync::mpsc::UnboundedSender<StudyPage>;
 
-pub(super) struct Planned {
+pub(super) struct Planned<S: Services> {
     pub(super) preview: StudyPage,
     pub(super) edition: String,
     pub(super) proof: String,
     pub(super) dispatch: bool,
-    choice: Option<Choice>,
+    choice: Option<Choice<S>>,
     work: Option<Work>,
     comparison_allowed: bool,
-    cost: Option<operations::StudyCost>,
-    original: Option<Arc<Ticket>>,
+    cost: Option<wordperch_intelligence_api::study::operations::StudyCost>,
+    original: Option<Arc<Ticket<S>>>,
 }
 
 struct Work {
@@ -53,16 +60,16 @@ struct Work {
     cached: Option<StudyDraft>,
 }
 
-impl Planned {
-    pub(super) fn ticket(&self) -> operations::Plan {
-        operations::Plan {
+impl<S: Services> Planned<S> {
+    pub(super) fn ticket(&self) -> wordperch_intelligence_api::study::operations::Plan {
+        wordperch_intelligence_api::study::operations::Plan {
             preview: self.preview.clone(),
             edition: self.edition.clone(),
             proof: self.proof.clone(),
             account: self.choice.as_ref().map(|c| {
-                let declared = c.route.declaration();
-                operations::Account {
-                    choice: c.gate.clone(),
+                let declared = c.route().declaration();
+                wordperch_intelligence_api::study::operations::Account {
+                    choice: c.gate().clone(),
                     payer: declared.payer.to_owned(),
                     label: declared.label.to_owned(),
                 }
@@ -74,53 +81,12 @@ impl Planned {
     }
 }
 
-#[derive(Clone)]
-struct Check {
-    reader: Reader,
-    book: String,
-    edition: String,
-    input: StudyRequest,
-    sources: Vec<StudySource>,
-    up_to: Option<i32>,
-    revision: i32,
-    choice: Option<gate::Choice>,
-    ticket: Option<Arc<Ticket>>,
-    original: Option<Arc<Ticket>>,
-}
-
-impl Check {
-    fn validate<S: Services>(&self, db: &Connection, live: bool) -> Result<()> {
-        if let Some(original) = &self.original {
-            original_holds(db, &self.reader.grant.id, &self.book, original, self.choice.is_some())?;
-        }
-        if live && let Some(ticket) = &self.ticket {
-            ticket.ensure_live(now())?;
-        }
-        let id = &self.reader.grant.id;
-        current::<S>(db, &self.reader, &self.book, &self.edition)?;
-        if let Some(choice) = &self.choice {
-            gate::check(db, id, &self.book, choice)?;
-        }
-        let reading = read_scope::<Ports<S>>(db, id, &self.edition, &self.book)?;
-        if reading.up_to != self.up_to || study_sources(&reading, &self.input.sources()) != self.sources {
-            return Err(Error::Failure("invalid_question"));
-        }
-        if self.ticket.is_some()
-            && self.input.mode == "quiz"
-            && kept::load(db, id, &self.book, &self.edition)?.revision != self.revision
-        {
-            return Err(Error::Failure(STALE));
-        }
-        Ok(())
-    }
-}
-
 struct Studying<S: Services> {
     api: Arc<Api<S>>,
-    check: Check,
+    check: Check<S>,
 }
 
-impl<S: Services> gate::Library<wordperch_store::Sqlite> for Studying<S> {
+impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sqlite> for Studying<S> {
     fn book_title<'a>(
         &'a self,
         _reader: &'a str,
@@ -134,7 +100,7 @@ impl<S: Services> gate::Library<wordperch_store::Sqlite> for Studying<S> {
     }
 
     fn evidence(&self, db: &Connection) -> Result<()> {
-        self.check.validate::<S>(db, true)
+        self.check.validate(db, true)
     }
 }
 
@@ -196,14 +162,14 @@ fn encoded(value: &impl Wire) -> String {
     value.wire(Mode::Lean).to_string()
 }
 
-fn immediate(
-    operations: &Operations,
+fn immediate<S: Services>(
+    operations: &Operations<S>,
     reader: &Reader,
     book: &str,
     edition: &str,
     input: &StudyRequest,
     page: StudyPage,
-) -> Planned {
+) -> Planned<S> {
     let proof = operations.seal(&[
         "deterministic",
         edition,
@@ -230,9 +196,9 @@ pub(super) async fn plan<S: Services>(
     reader: &Reader,
     book: &str,
     input: &StudyRequest,
-    operations: &Operations,
+    operations: &Operations<S>,
     quote: bool,
-) -> std::result::Result<Planned, Stop> {
+) -> std::result::Result<Planned<S>, Stop> {
     check(input)?;
     with_book(api, reader, book).await?;
     let original = match &input.compare_to {
@@ -268,7 +234,7 @@ pub(super) async fn plan<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 current::<S>(db, &r, &b, &e)?;
-                kept::load(db, &r.grant.id, &b, &e)
+                S::AiStudyStore::load(db, &r.grant.id, &b, &e)
             })
         })
         .await?;
@@ -304,8 +270,8 @@ fn original<S: Services>(
     book: &str,
     input: &StudyRequest,
     anchor: &str,
-    operations: &Operations,
-) -> std::result::Result<Arc<Ticket>, Stop> {
+    operations: &Operations<S>,
+) -> std::result::Result<Arc<Ticket<S>>, Stop> {
     let route = input
         .choice
         .as_deref()
@@ -322,34 +288,40 @@ fn original<S: Services>(
     let first = operations
         .lookup(&reader.grant.id, &session, anchor, Some(book), None, now())?
         .ok_or_else(stale)?;
-    if comparable(&first, input, anchor) {
+    if comparable::<S>(&first, input, anchor) {
         Ok(first)
     } else {
         Err(stale())
     }
 }
 
-pub(super) fn comparable(first: &Ticket, input: &StudyRequest, anchor: &str) -> bool {
-    let Some(account) = &first.account else {
+pub(super) fn comparable<S: Services>(first: &Ticket<S>, input: &StudyRequest, anchor: &str) -> bool {
+    let Some(account) = &first.account() else {
         return false;
     };
     let again = StudyRequest {
         choice: input.choice.clone(),
         operation_id: input.operation_id.clone(),
         compare_to: Some(anchor.to_owned()),
-        ..first.request.clone()
+        ..first.request().clone()
     };
-    first.comparison_allowed
+    first.comparison_allowed()
         && input.choice.as_deref() != Some(account.choice.route.provider.id.as_str())
         && again == *input
 }
 
-fn original_holds(db: &Connection, reader: &str, book: &str, original: &Ticket, chosen: bool) -> Result<()> {
+fn original_holds<S: Services>(
+    db: &Connection,
+    reader: &str,
+    book: &str,
+    original: &Ticket<S>,
+    chosen: bool,
+) -> Result<()> {
     original.ensure_live(now())?;
-    if let Some(account) = &original.account {
-        gate::check(db, reader, book, &account.choice)?;
+    if let Some(account) = &original.account() {
+        S::AiLedger::check(db, reader, book, &account.choice)?;
     }
-    if !chosen || gate::privacy(db, reader, book)?.1 {
+    if !chosen || S::AiLedger::privacy(db, reader, book)?.1 {
         return Err(Error::Failure(STALE));
     }
     Ok(())
@@ -360,22 +332,22 @@ async fn compared<S: Services>(
     reader: &Reader,
     book: &str,
     input: &StudyRequest,
-    planned: &mut Planned,
-    original: Option<Arc<Ticket>>,
+    planned: &mut Planned<S>,
+    original: Option<Arc<Ticket<S>>>,
     quote: bool,
 ) -> std::result::Result<(), Stop> {
-    let route = planned.choice.as_ref().map(|c| Arc::clone(&c.route));
+    let route = planned.choice.as_ref().map(|c| Arc::clone(c.route()));
     let (r, b) = (reader.grant.id.clone(), book.to_owned());
     if let Some(first) = &original {
         let (first, chosen) = (Arc::clone(first), route.is_some());
-        api.db(move |store| store.read(|db| original_holds(db, &r, &b, &first, chosen)))
+        api.db(move |store| store.read(|db| original_holds::<S>(db, &r, &b, &first, chosen)))
             .await?;
     } else if api.config.intelligence.comparisons
         && input.mode != "quiz"
         && let Some(route) = &route
     {
         let private = api
-            .db(move |store| store.read(|db| Ok(gate::privacy(db, &r, &b)?.1)))
+            .db(move |store| store.read(|db| Ok(S::AiLedger::privacy(db, &r, &b)?.1)))
             .await?;
         let others = running::routes_for(api, &reader.grant.id).await?;
         planned.comparison_allowed = !private
@@ -387,13 +359,13 @@ async fn compared<S: Services>(
         && planned.dispatch
         && let (Some(first), Some(route)) = (&original, &route)
         && !route.free()
-        && gate::consent_required(route.id())
+        && S::AiLedger::consent_required(route.id())
     {
         let (r, mode, provider) = (reader.grant.id.clone(), input.mode.clone(), route.id());
-        let compares = first.request.operation_id.clone().unwrap_or_default();
-        let since = now() - gate::DAY;
+        let compares = first.request().operation_id.clone().unwrap_or_default();
+        let since = now() - wordperch_intelligence_api::gate::DAY;
         let cost = api
-            .db(move |store| store.read(|db| gate::quote(db, &r, provider, &mode, since, &compares)))
+            .db(move |store| store.read(|db| S::AiLedger::quote(db, &r, provider, &mode, since, &compares)))
             .await?;
         planned.cost = Some(cost);
     }
@@ -407,14 +379,14 @@ async fn grade<S: Services>(
     book: &str,
     edition: &str,
     input: &StudyRequest,
-    operations: &Operations,
-) -> std::result::Result<Planned, Stop> {
+    operations: &Operations<S>,
+) -> std::result::Result<Planned<S>, Stop> {
     let (r, b, e, i) = (reader.clone(), book.to_owned(), edition.to_owned(), input.clone());
     let page = api
         .db(move |store| {
             store.write(|tx| {
                 current::<S>(tx, &r, &b, &e)?;
-                let state = kept::load(tx, &r.grant.id, &b, &e)?;
+                let state = S::AiStudyStore::load(tx, &r.grant.id, &b, &e)?;
                 if state.active.is_none() && state.last_session.is_some() && i.session == state.last_session {
                     return Ok(StudyPage {
                         record: state.summary(),
@@ -425,17 +397,17 @@ async fn grade<S: Services>(
                 let answered = state.answer(&i).map_err(Error::Failure)?;
                 if !answered
                     .page
-                    .authorized(&read_scope::<Ports<S>>(tx, &r.grant.id, &e, &b)?)
+                    .authorized(&S::AiScope::read_scope::<Ports<S>>(tx, &r.grant.id, &e, &b)?)
                 {
                     return Err(Error::Failure("invalid_question"));
                 }
-                kept::save(tx, &r.grant.id, &b, &e, &answered.history)?;
+                S::AiStudyStore::save(tx, &r.grant.id, &b, &e, &answered.history)?;
                 let next = &answered.history;
                 if let Some(session) = &answered.page.session
                     && next.active.is_none()
                     && next.last_session.as_ref() == Some(session)
                 {
-                    kept::quiz_completed::<Ports<S>>(tx, &r.grant.id, session, &b, &answered.page, now())?;
+                    S::AiStudyStore::quiz_completed::<Ports<S>>(tx, &r.grant.id, session, &b, &answered.page, now())?;
                 }
                 Ok(answered.page)
             })
@@ -450,17 +422,17 @@ async fn plan_page<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
-    (edition, original): (&str, Option<&Arc<Ticket>>),
+    (edition, original): (&str, Option<&Arc<Ticket<S>>>),
     input: &StudyRequest,
     history: StudyHistory,
-    operations: &Operations,
-) -> std::result::Result<Planned, Stop> {
+    operations: &Operations<S>,
+) -> std::result::Result<Planned<S>, Stop> {
     let (r, b, e) = (reader.clone(), book.to_owned(), edition.to_owned());
     let reading = api
         .db(move |store| {
             store.read(|db| {
                 current::<S>(db, &r, &b, &e)?;
-                read_scope::<Ports<S>>(db, &r.grant.id, &e, &b)
+                S::AiScope::read_scope::<Ports<S>>(db, &r.grant.id, &e, &b)
             })
         })
         .await?;
@@ -492,7 +464,7 @@ async fn plan_page<S: Services>(
         compose,
     );
     if let Some(original) = original {
-        compares_with(original, input, &sources, reading.up_to, edition)?;
+        compares_with::<S>(original, input, &sources, reading.up_to, edition)?;
     }
     if sources.is_empty() {
         let (r, b, e) = (reader.clone(), book.to_owned(), edition.to_owned());
@@ -500,7 +472,7 @@ async fn plan_page<S: Services>(
             .db(move |store| {
                 store.read(|db| {
                     current::<S>(db, &r, &b, &e)?;
-                    intelligence::behind::<Ports<S>>(db, &r.grant.id, &b)
+                    S::AiScope::behind::<Ports<S>>(db, &r.grant.id, &b)
                 })
             })
             .await?;
@@ -514,7 +486,7 @@ async fn plan_page<S: Services>(
         };
         return Ok(immediate(operations, reader, book, edition, input, page));
     }
-    if wordperch_intelligence::rules::study::source_only_question(input, &sources).is_some() {
+    if wordperch_intelligence_api::rules::study::source_only_question(input, &sources).is_some() {
         return Ok(immediate(operations, reader, book, edition, input, preview));
     }
     let routes = running::routes(api).await?;
@@ -528,7 +500,7 @@ async fn plan_page<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 require_current::<S>(db, &r, now())?;
-                models::resolve(db, &r.grant.id, &b, &mode, requested.as_deref(), &routes)
+                S::AiModels::resolve(db, &r.grant.id, &b, &mode, requested.as_deref(), &routes)
             })
         })
         .await?;
@@ -556,16 +528,16 @@ struct Read {
 }
 
 #[expect(clippy::too_many_arguments, reason = "the key seals each of them")]
-fn sealed(
-    operations: &Operations,
-    cache: &Cache,
+fn sealed<S: Services>(
+    operations: &Operations<S>,
+    cache: &Cache<S>,
     reader: &Reader,
     (book, edition): (&str, &str),
     input: &StudyRequest,
     preview: StudyPage,
     read: Read,
-    choice: Option<Choice>,
-) -> Planned {
+    choice: Option<Choice<S>>,
+) -> Planned<S> {
     let Read {
         sources,
         history,
@@ -584,11 +556,11 @@ fn sealed(
         String::new()
     };
     let reach = up_to.map_or_else(|| "null".to_owned(), |u| u.to_string());
-    let profile = choice.as_ref().map_or_default(Choice::profile);
+    let profile = choice.as_ref().map_or_default(Choice::<S>::profile);
     let generation = choice.as_ref().map_or_default(|c| c.model().to_owned());
     let revisions = choice.as_ref().map_or_else(
         || ("null".to_owned(), "null".to_owned()),
-        |c| (c.gate.preferences.to_string(), c.gate.book.to_string()),
+        |c| (c.gate().preferences.to_string(), c.gate().book.to_string()),
     );
     let key = operations.seal(&[
         "study-v1",
@@ -655,8 +627,8 @@ pub(super) async fn start<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
-    planned: &Planned,
-    ticket: Option<Arc<Ticket>>,
+    planned: &Planned<S>,
+    ticket: Option<Arc<Ticket<S>>>,
     emit: Option<&Emit>,
 ) -> std::result::Result<StudyPage, Stop> {
     let Some(work) = &planned.work else {
@@ -670,7 +642,7 @@ pub(super) async fn start<S: Services>(
         sources: work.sources.clone(),
         up_to: work.up_to,
         revision: work.history.revision,
-        choice: planned.choice.as_ref().map(|c| c.gate.clone()),
+        choice: planned.choice.as_ref().map(|c| c.gate().clone()),
         ticket,
         original: planned.original.clone(),
     };
@@ -709,11 +681,11 @@ pub(super) async fn start<S: Services>(
         .db(move |store| {
             let commit = || {
                 store.write(|tx| {
-                    check.validate::<S>(tx, false)?;
+                    check.validate(tx, false)?;
                     commit::<S>(tx, &check, page.clone(), &history, |tx, reach| {
                         let (id, at) = (&check.reader.grant.id, now());
                         if dispatched && let Some(operation) = &check.input.operation_id {
-                            gate::settle(tx, id, operation, if accepted { "completed" } else { "sources" }, at)?;
+                            S::AiLedger::settle(tx, id, operation, if accepted { "completed" } else { "sources" }, at)?;
                         }
                         if fresh {
                             let asked = match check.input.mode.as_str() {
@@ -721,7 +693,14 @@ pub(super) async fn start<S: Services>(
                                 "explain" => "Explain a highlight",
                                 _ => "Recap my reading",
                             };
-                            record_ask::<Ports<S>>(tx, id, &check.book, asked, check.input.chapter.or(reach), at)?;
+                            S::AiAsking::record_ask::<Ports<S>>(
+                                tx,
+                                id,
+                                &check.book,
+                                asked,
+                                check.input.chapter.or(reach),
+                                at,
+                            )?;
                         }
                         Ok(())
                     })
@@ -741,9 +720,9 @@ pub(super) async fn start<S: Services>(
 
 async fn written<S: Services>(
     api: &Arc<Api<S>>,
-    check: &Check,
+    check: &Check<S>,
     work: &Work,
-    choice: &Choice,
+    choice: &Choice<S>,
     emit: Option<&Emit>,
 ) -> std::result::Result<StudyDraft, Stop> {
     let tasks = running::tasks(api)?;
@@ -751,7 +730,7 @@ async fn written<S: Services>(
         api: api.clone(),
         check: check.clone(),
     };
-    let gated = Gated {
+    let gated = Gated::<S> {
         tasks: &tasks,
         current: None,
         link: None,
@@ -759,34 +738,44 @@ async fn written<S: Services>(
         runs: running::RUNS,
     };
     let reader = &check.reader.grant.id;
-    let mut task = model::task_request(reader, &work.input, &work.sources, &work.history.record.weak);
-    let call = gate::Call {
+    let mut task = wordperch_intelligence_api::study::model::task_request(
+        reader,
+        &work.input,
+        &work.sources,
+        &work.history.record.weak,
+    );
+    let call = wordperch_intelligence_api::gate::Call {
         reader: reader.clone(),
         book: check.book.clone(),
         task: work.input.mode.clone(),
-        choice: choice.gate.clone(),
+        choice: choice.gate().clone(),
         operation: work.input.operation_id.clone(),
         title: None,
         compares: check.ticket.as_ref().and_then(|t| {
-            let ticket = gate::Ticket {
+            let ticket = wordperch_intelligence_api::gate::Ticket {
                 needs_confirmation: t.needs_confirmation(),
                 confirmed: t.confirmed(),
             };
-            t.request.compare_to.clone().map(|id| (id, ticket))
+            t.request().compare_to.clone().map(|id| (id, ticket))
         }),
         study: wordperch_intelligence_api::gate::dispatching(check.ticket.clone()),
     };
     let Some(emit) = emit else {
-        return Ok(model::written::<Ports<S>>(&gated, choice.route.as_ref(), call, task).await?);
+        return Ok(S::AiStudyModel::written::<Ports<S>>(&gated, choice.route().as_ref(), call, task).await?);
     };
     let (sender, mut partials) = tokio::sync::mpsc::unbounded_channel();
     let grounding = task.clone();
     task.progress = Some(Arc::new(move |draft: &gate_task::Draft| {
-        if let Some(partial) = model::partial(&grounding, draft) {
+        if let Some(partial) = wordperch_intelligence_api::study::model::partial(&grounding, draft) {
             let _ = sender.send(partial);
         }
     }));
-    let mut run = Box::pin(model::written::<Ports<S>>(&gated, choice.route.as_ref(), call, task));
+    let mut run = Box::pin(S::AiStudyModel::written::<Ports<S>>(
+        &gated,
+        choice.route().as_ref(),
+        call,
+        task,
+    ));
     let mut shown = 0;
     loop {
         tokio::select! {
@@ -804,7 +793,7 @@ async fn written<S: Services>(
 
 async fn show<S: Services>(
     api: &Arc<Api<S>>,
-    check: &Check,
+    check: &Check<S>,
     work: &Work,
     partial: &StudyDraft,
     shown: usize,
@@ -829,8 +818,9 @@ async fn show<S: Services>(
     let (checked, page) = (check.clone(), frame.clone());
     api.db(move |store| {
         store.read(|db| {
-            checked.validate::<S>(db, true)?;
-            let reading = read_scope::<Ports<S>>(db, &checked.reader.grant.id, &checked.edition, &checked.book)?;
+            checked.validate(db, true)?;
+            let reading =
+                S::AiScope::read_scope::<Ports<S>>(db, &checked.reader.grant.id, &checked.edition, &checked.book)?;
             if page.authorized(&reading) {
                 Ok(())
             } else {
@@ -851,13 +841,13 @@ async fn show<S: Services>(
 
 fn commit<S: Services>(
     tx: &Connection,
-    check: &Check,
+    check: &Check<S>,
     page: StudyPage,
     history: &StudyHistory,
     kept: impl FnOnce(&Connection, Option<i32>) -> Result<()>,
 ) -> Result<StudyPage> {
     let (reader, book, edition, input) = (&check.reader.grant.id, &check.book, &check.edition, &check.input);
-    let now_reading = read_scope::<Ports<S>>(tx, reader, edition, book)?;
+    let now_reading = S::AiScope::read_scope::<Ports<S>>(tx, reader, edition, book)?;
     if !page.authorized(&now_reading)
         || input.note_id.is_some() && study_sources(&now_reading, &input.sources()) != check.sources
     {
@@ -867,7 +857,7 @@ fn commit<S: Services>(
     if input.mode != "quiz" || page.questions.is_empty() {
         return Ok(page);
     }
-    let latest = kept::load(tx, reader, book, edition)?;
+    let latest = S::AiStudyStore::load(tx, reader, book, edition)?;
     if latest.revision != history.revision {
         return Ok(latest
             .active
@@ -889,19 +879,19 @@ fn commit<S: Services>(
         revision: latest.revision + 1,
         ..latest
     };
-    kept::save(tx, reader, book, edition, &next)?;
+    S::AiStudyStore::save(tx, reader, book, edition, &next)?;
     Ok(fresh)
 }
 
 pub(super) async fn recheck<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
-    ticket: &Arc<Ticket>,
+    ticket: &Arc<Ticket<S>>,
     page: StudyPage,
     review: bool,
 ) -> std::result::Result<StudyPage, Stop> {
-    let book = ticket.book.clone();
-    with_book(api, reader, &book).await?;
+    let book = ticket.book();
+    with_book(api, reader, book).await?;
     let (r, t) = (reader.clone(), ticket.clone());
     Ok(api
         .db(move |store| store.read(|db| rechecked::<S>(db, &r, &t, page, review)))
@@ -911,28 +901,28 @@ pub(super) async fn recheck<S: Services>(
 fn rechecked<S: Services>(
     db: &Connection,
     reader: &Reader,
-    ticket: &Ticket,
+    ticket: &Ticket<S>,
     page: StudyPage,
     review: bool,
 ) -> Result<StudyPage> {
     let stale = || Error::Failure(STALE);
-    let (id, book) = (&reader.grant.id, &ticket.book);
+    let (id, book) = (&reader.grant.id, &ticket.book());
     require_current::<S>(db, reader, now())?;
-    if S::LibraryNotes::edition_for(db, id, book)?.as_deref() != Some(ticket.edition.as_str()) {
+    if S::LibraryNotes::edition_for(db, id, book)?.as_deref() != Some(ticket.edition()) {
         return Err(stale());
     }
-    let reading = read_scope::<Ports<S>>(db, id, &ticket.edition, book)?;
+    let reading = S::AiScope::read_scope::<Ports<S>>(db, id, ticket.edition(), book)?;
     if !page.authorized(&reading) || page.session.is_none() && page.up_to != reading.up_to {
         return Err(stale());
     }
     if page.session.is_none() {
-        return if page.sources == study_sources(&reading, &ticket.request.sources()) {
+        return if page.sources == study_sources(&reading, &ticket.request().sources()) {
             Ok(page)
         } else {
             Err(stale())
         };
     }
-    let history = kept::load(db, id, book, &ticket.edition)?;
+    let history = S::AiStudyStore::load(db, id, book, ticket.edition())?;
     if review && history.active.is_none() && history.last_session == page.session {
         let grades = ticket.final_grades().ok_or_else(stale)?;
         if grades.len() != page.questions.len() || !grades.starts_with(&page.results) {
@@ -970,8 +960,8 @@ pub(super) async fn execute<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
-    ticket: Arc<Ticket>,
-    planned: Planned,
+    ticket: Arc<Ticket<S>>,
+    planned: Planned<S>,
     emit: &Emit,
 ) -> std::result::Result<StudyPage, Stop> {
     if !ticket.acquire(&planned.proof, planned.dispatch, now())? {
@@ -990,15 +980,15 @@ pub(super) async fn execute<S: Services>(
     }
     .await;
     if let Err(stop) = &ran {
-        let stopped = matches!(stop, Stop::Fail(Error::Failure(code)) if *code == wordperch_intelligence::tasks::problems::STOPPED);
+        let stopped = matches!(stop, Stop::Fail(Error::Failure(code)) if *code == wordperch_intelligence_api::tasks::problems::STOPPED);
         let state = ticket.fail(stopped);
         if state != "completed"
             && ticket.dispatched()
-            && let Some(operation) = ticket.request.operation_id.clone()
+            && let Some(operation) = ticket.request().operation_id.clone()
         {
             let reader = reader.grant.id.clone();
             let _ = api
-                .db(move |store| store.write(|tx| gate::settle(tx, &reader, &operation, state, now())))
+                .db(move |store| store.write(|tx| S::AiLedger::settle(tx, &reader, &operation, state, now())))
                 .await;
         }
     }
@@ -1028,14 +1018,14 @@ pub(super) fn account_problem(code: &str) -> &'static str {
             "Your OpenRouter key’s credit limit is used up, or too low for this. Raise it at openrouter.ai. Nothing was sent."
         }
         "openrouter_account" => {
-            "OpenRouter won’t run this model with your key. Check its privacy settings at openrouter.ai. Nothing was sent."
+            "OpenRouter won’t run this model with your key. Check<S> its privacy settings at openrouter.ai. Nothing was sent."
         }
         "openrouter_quota" => {
             "This could cost more than your limit for one request. You can raise it in Settings, under Intelligence. Nothing was sent."
         }
         "openrouter_unavailable" => "OpenRouter isn’t answering right now. Try again in a moment. Nothing was sent.",
         "openrouter_failed" | "openrouter_outcome_unknown" => {
-            "OpenRouter couldn’t finish this answer. Check Usage in Settings before trying again."
+            "OpenRouter couldn’t finish this answer. Check<S> Usage in Settings before trying again."
         }
         _ => "Your reading position changed. Reopen this review.",
     }

@@ -43,6 +43,7 @@ wordperch-library = { path = "../library" }
 wordperch-reading = { path = "../reading" }
 wordperch-kavita = { path = "../kavita" }
 wordperch-mcp = { path = "../mcp" }
+wordperch-agents = { path = "../agents" }
 
 [dev-dependencies]
 base64 = "0.23"
@@ -51,7 +52,6 @@ regex = "1"
 rusqlite.workspace = true
 sha2 = "0.11"
 tempfile = "3"
-wordperch-agents = { path = "../agents" }
 wordperch-content = { path = "../content" }
 wordperch-testkit = { path = "../testkit", features = ["provider-contract"] }
 zeroize = "1.9"

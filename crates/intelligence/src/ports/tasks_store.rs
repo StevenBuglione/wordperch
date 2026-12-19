@@ -96,15 +96,15 @@ impl wordperch_intelligence_api::tasks::store::Handle<wordperch_store::Sqlite, c
     }
     #[inline]
     fn running(&self, kind: StepKind, label: &str, count: Option<i32>) {
-        Handle::running(self, kind, label, count)
+        Handle::running(self, kind, label, count);
     }
     #[inline]
     fn provider(&self, provider: TaskProvider) {
-        Handle::provider(self, provider)
+        Handle::provider(self, provider);
     }
     #[inline]
     fn text(&self, delta: &str) {
-        Handle::text(self, delta)
+        Handle::text(self, delta);
     }
     #[inline]
     fn cancel(&self, by: &str) -> bool {
@@ -112,13 +112,17 @@ impl wordperch_intelligence_api::tasks::store::Handle<wordperch_store::Sqlite, c
     }
     #[inline]
     fn end(&self, status: Status, problem: Option<&str>) {
-        Handle::end(self, status, problem)
+        Handle::end(self, status, problem);
     }
 }
 
 impl wordperch_intelligence_api::tasks::store::Subscription<wordperch_store::Sqlite, crate::Intelligence>
     for Subscription
 {
+    #[inline]
+    fn snapshot(&self) -> &Event {
+        &self.snapshot
+    }
     #[inline]
     fn next(&mut self) -> impl std::future::Future<Output = Option<Event>> + Send {
         Subscription::next(self)

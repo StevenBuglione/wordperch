@@ -2,14 +2,20 @@ use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::vault::Vault as _;
+use wordperch_intelligence_api::consents::ConsentsCalls as _;
+use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
+use wordperch_intelligence_api::settings::SettingsCalls as _;
+use wordperch_intelligence_api::usage::UsageCalls as _;
 
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use wordperch_accounts_api::vault;
-use wordperch_intelligence::gate::{self, Usage as Reported};
-use wordperch_intelligence::usage::{self, Privacy, Resolution};
-use wordperch_intelligence::{consents, generation, settings};
+use wordperch_intelligence_api::gate::Usage as Reported;
+use wordperch_intelligence_api::generation;
+use wordperch_intelligence_api::usage::Privacy;
+use wordperch_intelligence_api::usage::Resolution;
+
 use wordperch_store::{Error, now};
 
 use crate::Services;
@@ -56,7 +62,7 @@ async fn change_privacy<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: S
         if g.id != id {
             return Err(Error::Failure("sign_in_required"));
         }
-        usage::set_privacy(db, &g.id, &book, &change)
+        S::AiUsage::set_privacy(db, &g.id, &book, &change)
     })
     .await?;
     Ok(ok(&privacy))
@@ -68,7 +74,7 @@ pub(super) async fn usage<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answ
         let expected = expected(parts);
         let list = act(api, token, false, false, move |db, g, now| {
             same_reader(expected.as_deref(), &g.id)?;
-            usage::usage(db, &g.id, now)
+            S::AiUsage::usage(db, &g.id, now)
         })
         .await?;
         Ok(ok(&list))
@@ -87,7 +93,7 @@ async fn check_receipt<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String
     let (e, i) = (expected.clone(), id.clone());
     let (reader, target) = act(api, token.clone(), false, false, move |db, g, _| {
         same_reader(e.as_deref(), &g.id)?;
-        Ok((g.id.clone(), usage::reconcilable(db, &g.id, &i)?))
+        Ok((g.id.clone(), S::AiUsage::reconcilable(db, &g.id, &i)?))
     })
     .await?;
     let billed = match target {
@@ -98,7 +104,7 @@ async fn check_receipt<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String
         let i = id.clone();
         act(api, token.clone(), false, true, move |db, g, now| {
             if g.id == reader {
-                gate::report(db, &g.id, &i, Some(("failed", now)), &billed)?;
+                S::AiLedger::report(db, &g.id, &i, Some(("failed", now)), &billed)?;
             }
             Ok(())
         })
@@ -106,7 +112,7 @@ async fn check_receipt<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String
     }
     let receipt = act(api, token, false, false, move |db, g, _| {
         same_reader(expected.as_deref(), &g.id)?;
-        usage::find(db, &g.id, &id)?.ok_or(Error::Failure("intelligence_receipt_not_found"))
+        S::AiUsage::find(db, &g.id, &id)?.ok_or(Error::Failure("intelligence_receipt_not_found"))
     })
     .await?;
     Ok(ok(&receipt))
@@ -116,16 +122,16 @@ async fn route_model<S: Services>(api: &Arc<Api<S>>) -> Result<Option<String>, S
     if let Some(model) = &api.config.ai.providers.openrouter {
         return Ok(Some(model.clone()));
     }
-    let owner = api.db(|store| store.read(settings::reader_open_code)).await?;
+    let owner = api.db(|store| store.read(S::AiSettings::reader_open_code)).await?;
     if !owner.on {
         return Ok(None);
     }
-    let model = if settings::is_free_model(&owner.free_model) {
+    let model = if wordperch_intelligence_api::settings::is_free_model(&owner.free_model) {
         owner.free_model
     } else {
-        settings::DEFAULT_FREE_MODEL.to_owned()
+        wordperch_intelligence_api::settings::DEFAULT_FREE_MODEL.to_owned()
     };
-    Ok(settings::route_model_allowed(&model).then_some(model))
+    Ok(wordperch_intelligence_api::settings::route_model_allowed(&model).then_some(model))
 }
 
 async fn lookup<S: Services>(
@@ -223,7 +229,7 @@ pub(super) async fn resolve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id:
         let expected = expected(&call.parts);
         let receipt = act(api, token, false, true, move |db, g, _| {
             same_reader(expected.as_deref(), &g.id)?;
-            usage::resolve(db, &g.id, &id, change.not_charged)
+            S::AiUsage::resolve(db, &g.id, &id, change.not_charged)
         })
         .await?;
         Ok(ok(&receipt))
@@ -258,19 +264,20 @@ pub(super) async fn consent<S: Services>(api: &Arc<Api<S>>, call: &mut Call, pro
         match method {
             Method::GET => {
                 let terms = api
-                    .db(move |store| store.write(|tx| consents::terms(tx, &reader, &provider)))
+                    .db(move |store| store.write(|tx| S::AiConsents::terms(tx, &reader, &provider)))
                     .await?;
                 Ok(ok(&terms))
             }
             Method::PUT => {
-                let change: consents::Change = super::object(call, 1024, "intelligence_spend_invalid").await?;
+                let change: wordperch_intelligence_api::consents::Change =
+                    super::object(call, 1024, "intelligence_spend_invalid").await?;
                 let consent = api
-                    .db(move |store| store.write(|tx| consents::accept(tx, &reader, &provider, &change, now())))
+                    .db(move |store| store.write(|tx| S::AiConsents::accept(tx, &reader, &provider, &change, now())))
                     .await?;
                 Ok(ok(&consent))
             }
             _ => {
-                api.db(move |store| store.write(|tx| consents::withdraw(tx, &reader, &provider)))
+                api.db(move |store| store.write(|tx| S::AiConsents::withdraw(tx, &reader, &provider)))
                     .await?;
                 Ok(no_content())
             }

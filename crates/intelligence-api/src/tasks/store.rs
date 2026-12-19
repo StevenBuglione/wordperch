@@ -99,6 +99,7 @@ pub trait Handle<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 's
 }
 
 pub trait Subscription<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn snapshot(&self) -> &Event;
     fn next(&mut self) -> impl Future<Output = Option<Event>> + Send;
 }
 

@@ -43,7 +43,7 @@ impl Agents {
     }
 
     pub(super) async fn host<S: Services>(&self, api: &Api<S>) -> Option<Arc<AgentHost>> {
-        let host = self.0.get_or_try_init(|| build(&api.config.state, false)).await;
+        let host = self.0.get_or_try_init(|| build::<S>(&api.config.state, false)).await;
         match host {
             Ok(host) => Some(Arc::clone(host)),
             Err(problem) => {
@@ -54,9 +54,9 @@ impl Agents {
     }
 }
 
-async fn build(state: &std::path::Path, sweep: bool) -> Result<Arc<AgentHost>, String> {
+async fn build<S: Services>(state: &std::path::Path, sweep: bool) -> Result<Arc<AgentHost>, String> {
     let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
-    let plans = wordperch_intelligence::providers::plans::source();
+    let plans = S::agent_plans();
     let host = if sweep {
         AgentHost::system_swept(env, state, plans).await
     } else {
@@ -65,8 +65,8 @@ async fn build(state: &std::path::Path, sweep: bool) -> Result<Arc<AgentHost>, S
     host.map(Arc::new)
 }
 
-pub(super) async fn before_serving(state: &std::path::Path) -> Option<Arc<AgentHost>> {
-    match build(state, true).await {
+pub(super) async fn before_serving<S: Services>(state: &std::path::Path) -> Option<Arc<AgentHost>> {
+    match build::<S>(state, true).await {
         Ok(host) => Some(host),
         Err(problem) => {
             tracing::warn!(%problem, "the agent runtime's settings are refused");

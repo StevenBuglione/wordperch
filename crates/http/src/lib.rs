@@ -20,7 +20,8 @@ use axum::response::{IntoResponse, Response};
 
 pub use reader::require_client as require_reader_client;
 pub use release::Release;
-pub use wordperch_intelligence::settings::AiOptions;
+pub use wordperch_intelligence_api::settings::AiOptions;
+
 pub use wordperch_notify_api::automations::Options as AutomationOptions;
 pub use wordperch_notify_api::sender::Options as PushOptions;
 
@@ -137,7 +138,7 @@ fn json(status: StatusCode, body: String) -> Response {
     response
 }
 
-pub trait Services: Send + Sync + 'static {
+pub trait Services: std::fmt::Debug + Clone + Copy + Default + Send + Sync + 'static {
     type Jobs: wordperch_jobs_api::Queue<wordperch_store::Sqlite>
         + wordperch_jobs_api::Backup<wordperch_store::Sqlite>
         + Send
@@ -244,9 +245,9 @@ pub trait Services: Send + Sync + 'static {
     type AiVoice: wordperch_intelligence_api::voice::VoiceCalls<wordperch_store::Sqlite, Self::Ai>;
     type AiVoiceSession: wordperch_intelligence_api::voice::session::SessionCalls<wordperch_store::Sqlite, Self::Ai>;
     fn ai_accounts(
-        store: std::sync::Arc<wordperch_store::Store>,
-        aead: std::sync::Arc<dyn Fn() -> Option<std::sync::Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
-        host: Option<&std::sync::Arc<wordperch_agents::host::AgentHost>>,
+        store: Arc<wordperch_store::Store>,
+        aead: Arc<dyn Fn() -> Option<Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
+        host: Option<&Arc<wordperch_agents::host::AgentHost>>,
         openrouter_api: String,
     ) -> hosts::Accounts<Self>;
     fn openrouter_models() -> hosts::OpenRouterList<Self>;
@@ -267,7 +268,7 @@ impl<S: Services> wordperch_intelligence_api::config::Config<wordperch_store::Sq
 }
 
 #[cfg(test)]
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Tested;
 
 #[cfg(test)]
@@ -353,4 +354,41 @@ impl Services for Tested {
     type McpTools = wordperch_mcp::Mcp;
     type PluginHost = wordperch_plugins::Host;
     type PluginRegistries = wordperch_plugins::registry::Registries;
+    type Ai = wordperch_intelligence::Intelligence;
+    type AiAgentTokens = wordperch_intelligence::Intelligence;
+    type AiAsking = wordperch_intelligence::Intelligence;
+    type AiHistory = wordperch_intelligence::Intelligence;
+    type AiModels = wordperch_intelligence::Intelligence;
+    type AiOffer = wordperch_intelligence::Intelligence;
+    type AiScope = wordperch_intelligence::Intelligence;
+    type AiTurns = wordperch_intelligence::Intelligence;
+    type AiConsents = wordperch_intelligence::Intelligence;
+    type AiLedger = wordperch_intelligence::Intelligence;
+    type AiPreferences = wordperch_intelligence::Intelligence;
+    type AiSettings = wordperch_intelligence::Intelligence;
+    type AiStudyModel = wordperch_intelligence::Intelligence;
+    type AiStudySettings = wordperch_intelligence::Intelligence;
+    type AiStudyStore = wordperch_intelligence::Intelligence;
+    type AiTaskStore = wordperch_intelligence::Intelligence;
+    type AiThreads = wordperch_intelligence::Intelligence;
+    type AiUsage = wordperch_intelligence::Intelligence;
+    type AiVoice = wordperch_intelligence::Intelligence;
+    type AiVoiceSession = wordperch_intelligence::Intelligence;
+
+    fn ai_accounts(
+        store: Arc<wordperch_store::Store>,
+        aead: Arc<dyn Fn() -> Option<Arc<wordperch_crypto::tink::Aead>> + Send + Sync>,
+        host: Option<&Arc<wordperch_agents::host::AgentHost>>,
+        openrouter_api: String,
+    ) -> wordperch_intelligence::providers::accounts::Accounts {
+        wordperch_intelligence::wiring::accounts::<<Self as Services>::AccountsVault>(store, aead, host, openrouter_api)
+    }
+
+    fn openrouter_models() -> wordperch_intelligence::catalog::OpenRouterList {
+        wordperch_intelligence::wiring::openrouter_list()
+    }
+
+    fn agent_plans() -> wordperch_agents::host::PlanSource {
+        wordperch_intelligence::providers::plans::source()
+    }
 }

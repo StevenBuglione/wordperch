@@ -70,3 +70,7 @@ pub trait SessionCalls<D: Db, I: Hosts<D>> {
     fn deny(socket: &impl Wire, code: &str, words: &str) -> impl Future<Output = ()> + Send;
     fn talk<C: Config<D>>(talk: Talk<D, I>, socket: &mut impl Wire) -> impl Future<Output = ()> + Send;
 }
+
+pub const POLICY: u16 = 1008;
+pub const NORMAL: u16 = 1000;
+pub const INTERNAL: u16 = 1011;

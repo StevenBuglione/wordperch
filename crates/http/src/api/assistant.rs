@@ -1,5 +1,8 @@
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_intelligence_api::assistant::history::HistoryCalls as _;
+use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::assistant::turns::TurnsCalls as _;
 use wordperch_study_api::search::Search as _;
 
 use axum::extract::Request;
@@ -7,8 +10,11 @@ use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_core::utf16;
-use wordperch_intelligence::assistant::{self as intelligence, TurnRequest};
-use wordperch_intelligence::rules::{debrief, scope::Scope, xray};
+use wordperch_intelligence_api::assistant::turns::TurnRequest;
+use wordperch_intelligence_api::rules::debrief;
+use wordperch_intelligence_api::rules::scope::Scope;
+use wordperch_intelligence_api::rules::xray;
+
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -107,7 +113,7 @@ async fn read_scope<S: Services>(
     let edition = super::books::edition(api, &reader, book).await?;
     let b = book.to_owned();
     let scope = read_current(api, &reader, move |db, user| {
-        intelligence::read_scope::<Ports<S>>(db, user, &edition, &b)
+        S::AiScope::read_scope::<Ports<S>>(db, user, &edition, &b)
     })
     .await?;
     Ok((reader, scope))
@@ -130,7 +136,7 @@ async fn xray_route<S: Services>(
     let mut index = xray::xray_index(&scope, &which, href.as_deref(), from, to).map_err(|f| refused(f.0))?;
     let (p, b) = (reader.grant.id.clone(), book);
     index.behind = api
-        .db(move |store| store.read(|db| intelligence::behind::<Ports<S>>(db, &p, &b)))
+        .db(move |store| store.read(|db| S::AiScope::behind::<Ports<S>>(db, &p, &b)))
         .await?;
     Ok(ok(&index))
 }
@@ -160,7 +166,7 @@ async fn recap_route<S: Services>(
     let reader = reader(api, token, display).await?;
     with_book(api, &reader, &book).await?;
     let scopes = read_current(api, &reader, move |db, user| {
-        intelligence::recap::<Ports<S>>(db, user, &book)
+        S::AiScope::recap::<Ports<S>>(db, user, &book)
     })
     .await?;
     Ok(ok(&scopes))
@@ -191,7 +197,7 @@ async fn turn_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<R
     let response = if let Some(edition) = request.edition_id.clone() {
         checked_edition(api, &reader, &edition, false).await?;
         in_edition(api, &reader, move |db, user, now| {
-            intelligence::run_turn::<Ports<S>>(db, user, &request, now)
+            S::AiTurns::run_turn::<Ports<S>>(db, user, &request, now)
         })
         .await?
     } else {
@@ -202,7 +208,7 @@ async fn turn_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<R
                 if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                intelligence::run_turn::<Ports<S>>(tx, &g.id, &request, now)
+                S::AiTurns::run_turn::<Ports<S>>(tx, &g.id, &request, now)
             })
         })
         .await?
@@ -218,8 +224,8 @@ async fn clear_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Re
     let reader = reader(api, token.clone(), false).await?;
     let removed = api.study.forget(&reader.grant.id, None);
     act(api, token, false, true, move |db, grant, _| {
-        intelligence::forget_operations(db, &grant.id, &removed)?;
-        intelligence::clear_history(db, &grant.id)
+        S::AiHistory::forget_operations(db, &grant.id, &removed)?;
+        S::AiHistory::clear_history(db, &grant.id)
     })
     .await?;
     Ok(no_content())

@@ -1,8 +1,14 @@
 mod socket;
 
+use crate::hosts::Talk;
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_intelligence_api::providers::codex::CodexProvider as _;
+use wordperch_intelligence_api::threads::Threads as _;
+use wordperch_intelligence_api::voice::VoiceCalls as _;
+use wordperch_intelligence_api::voice::session::SessionCalls as _;
 
 use axum::extract::FromRequestParts as _;
 use axum::extract::Request;
@@ -12,9 +18,12 @@ use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use serde_json::json;
 use socket::Socket;
-use wordperch_intelligence::providers::AccountProvider as _;
-use wordperch_intelligence::providers::AccountStatus;
-use wordperch_intelligence::voice::{self, Incoming, Opening, Outgoing, Talk, deny};
+use wordperch_intelligence_api::providers::AccountStatus;
+use wordperch_intelligence_api::voice;
+use wordperch_intelligence_api::voice::Opening;
+use wordperch_intelligence_api::voice::session::Incoming;
+use wordperch_intelligence_api::voice::session::Outgoing;
+
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -62,7 +71,10 @@ async fn availability<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
         None => Some(("codex_voice_unavailable", voice::OFF)),
         Some(provider) => {
             let who = reader.clone();
-            match api.db(move |store| store.read(|db| voice::refusal(db, &who))).await? {
+            match api
+                .db(move |store| store.read(|db| S::AiVoice::refusal(db, &who)))
+                .await?
+            {
                 Some(refusal) => Some(refusal),
                 None => (provider.status(&reader).await.ok() != Some(AccountStatus::Connected))
                     .then_some(("signed_out", voice::SIGNED_OUT)),
@@ -125,15 +137,17 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
     };
     let open = match voice::opening(text) {
         Opening::Open(open) => open,
-        Opening::Denied(code, words) => return deny(socket, code, words).await,
+        Opening::Denied(code, words) => return S::AiVoiceSession::deny(socket, code, words).await,
         Opening::Dropped => return,
     };
     let (title, passage) = match fence(api, token, &open).await {
         Ok(found) => found,
-        Err(Fence::Denied(code)) => return deny(socket, code, voice::passage_words(code)).await,
+        Err(Fence::Denied(code)) => {
+            return S::AiVoiceSession::deny(socket, code, voice::passage_words(code)).await;
+        }
         Err(Fence::Thrown) => return,
     };
-    let talk = Talk {
+    let talk = Talk::<S> {
         tasks: match api.threads() {
             Ok(threads) => Arc::clone(threads.tasks()),
             Err(_) => return,
@@ -146,14 +160,14 @@ async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket:
         spoken: open.spoken,
         limits: voice::session::Limits::default(),
     };
-    voice::talk::<Ports<S>>(talk, socket).await;
+    S::AiVoiceSession::talk::<Ports<S>>(talk, socket).await;
 }
 
 async fn admitted<S: Services>(
     api: &Arc<Api<S>>,
     connection: &Connection,
     socket: &Socket,
-) -> Option<(String, String, wordperch_intelligence::providers::codex::CodexProvider)> {
+) -> Option<(String, String, crate::hosts::CodexProvider<S>)> {
     let provider = match &connection.token {
         Some(_) if connection.served => super::ai_accounts::accounts(api)
             .await
@@ -162,7 +176,7 @@ async fn admitted<S: Services>(
         _ => None,
     };
     let (Some(token), Some(provider)) = (connection.token.clone(), provider) else {
-        deny(socket, "sign_in_required", voice::SIGNED_OUT).await;
+        S::AiVoiceSession::deny(socket, "sign_in_required", voice::SIGNED_OUT).await;
         return None;
     };
     let held = token.clone();
@@ -170,15 +184,18 @@ async fn admitted<S: Services>(
         .db(move |store| S::AccountsReader::signed_in(store, Some(&held), false, now()))
         .await
     else {
-        deny(socket, "sign_in_required", voice::SIGNED_OUT).await;
+        S::AiVoiceSession::deny(socket, "sign_in_required", voice::SIGNED_OUT).await;
         return None;
     };
     let reader = grant.id;
     let who = reader.clone();
-    match api.db(move |store| store.read(|db| voice::refusal(db, &who))).await {
+    match api
+        .db(move |store| store.read(|db| S::AiVoice::refusal(db, &who)))
+        .await
+    {
         Ok(None) => Some((token, reader, provider)),
         Ok(Some((code, words))) => {
-            deny(socket, code, words).await;
+            S::AiVoiceSession::deny(socket, code, words).await;
             None
         }
         Err(_) => {
@@ -215,7 +232,7 @@ async fn fence<S: Services>(api: &Arc<Api<S>>, token: String, open: &voice::Open
         open.offset,
     );
     let passage = api
-        .db(move |store| store.read(|db| voice::passage::<Ports<S>>(db, &id, &book, &href, offset)))
+        .db(move |store| store.read(|db| S::AiVoice::passage::<Ports<S>>(db, &id, &book, &href, offset)))
         .await
         .map_err(|e| thrown(Stop::Fail(e)))?;
     Ok((wordperch_core::utf16::take(&title, 200).into_owned(), passage))

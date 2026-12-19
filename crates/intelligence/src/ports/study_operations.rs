@@ -46,7 +46,7 @@ impl wordperch_intelligence_api::study::operations::Operations<wordperch_store::
     }
     #[inline]
     fn finish_quiz(&self, reader: &str, book: &str, edition: &str, page: &StudyPage, now: i64) {
-        Operations::finish_quiz(self, reader, book, edition, page, now)
+        Operations::finish_quiz(self, reader, book, edition, page, now);
     }
     #[inline]
     fn invalidate(&self, reader: &str, book: Option<&str>, session: Option<&str>) -> Vec<String> {
@@ -55,6 +55,30 @@ impl wordperch_intelligence_api::study::operations::Operations<wordperch_store::
 }
 
 impl wordperch_intelligence_api::study::operations::Ticket<wordperch_store::Sqlite, crate::Intelligence> for Ticket {
+    #[inline]
+    fn account(&self) -> Option<&wordperch_intelligence_api::study::operations::Account> {
+        self.account.as_ref()
+    }
+    #[inline]
+    fn comparison_allowed(&self) -> bool {
+        self.comparison_allowed
+    }
+    #[inline]
+    fn book(&self) -> &str {
+        &self.book
+    }
+    #[inline]
+    fn request(&self) -> &StudyRequest {
+        &self.request
+    }
+    #[inline]
+    fn proof(&self) -> &str {
+        &self.proof
+    }
+    #[inline]
+    fn edition(&self) -> &str {
+        &self.edition
+    }
     #[inline]
     fn needs_confirmation(&self) -> bool {
         Ticket::needs_confirmation(self)

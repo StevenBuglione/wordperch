@@ -38,7 +38,7 @@ impl std::fmt::Debug for QrReference {
 pub trait ReaderProviders<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
     fn declaration(&self) -> &Declaration;
     fn status(&self, reader: &str) -> impl Future<Output = Result<AccountStatus, D::Failure>> + Send;
-    fn handoff(&self, reader: &str, _surface: Surface) -> Result<QrReference, D::Failure>;
+    fn handoff(&self, reader: &str, surface: Surface) -> Result<QrReference, D::Failure>;
     fn redeem(
         &self,
         reader: &str,

@@ -8,9 +8,18 @@ use crate::rules::words::WordDraft;
 use crate::tasks::model::TaskProvider;
 use rusqlite::Connection;
 use std::sync::Arc;
+use wordperch_intelligence_api::assistant::models::Runner;
 use wordperch_store::Result;
 
 impl wordperch_intelligence_api::assistant::models::Choice<wordperch_store::Sqlite, crate::Intelligence> for Choice {
+    #[inline]
+    fn route(&self) -> &Arc<AccountRoute> {
+        &self.route
+    }
+    #[inline]
+    fn gate(&self) -> &crate::gate::Choice {
+        &self.gate
+    }
     #[inline]
     fn model(&self) -> &str {
         Choice::model(self)
@@ -36,6 +45,49 @@ impl wordperch_intelligence_api::assistant::models::Choice<wordperch_store::Sqli
 impl wordperch_intelligence_api::assistant::models::ModelsCalls<wordperch_store::Sqlite, crate::Intelligence>
     for crate::Intelligence
 {
+    fn run_answer<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        runner: &Runner<'_, wordperch_store::Sqlite, crate::Intelligence>,
+        choice: &Choice,
+        task: &str,
+        brief: &crate::rules::ask::Brief,
+        subject: Option<&str>,
+        operation: Option<&str>,
+    ) -> impl Future<Output = Result<AskDraft>> + Send {
+        let local = crate::assistant::models::Runner {
+            gated: runner.gated,
+            reader: runner.reader,
+            book: runner.book,
+        };
+        async move { local.answer::<C>(choice, task, brief, subject, operation).await }
+    }
+    fn run_prose<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        runner: &Runner<'_, wordperch_store::Sqlite, crate::Intelligence>,
+        choice: &Choice,
+        brief: &crate::rules::ask::Brief,
+        operation: Option<&str>,
+    ) -> impl Future<Output = Result<Prose>> + Send {
+        let local = crate::assistant::models::Runner {
+            gated: runner.gated,
+            reader: runner.reader,
+            book: runner.book,
+        };
+        async move { local.prose::<C>(choice, brief, operation).await }
+    }
+    fn run_word<C: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>>(
+        runner: &Runner<'_, wordperch_store::Sqlite, crate::Intelligence>,
+        choice: &Choice,
+        word: &str,
+        sentence: &str,
+        language: Option<&str>,
+        operation: Option<&str>,
+    ) -> impl Future<Output = Result<WordDraft>> + Send {
+        let local = crate::assistant::models::Runner {
+            gated: runner.gated,
+            reader: runner.reader,
+            book: runner.book,
+        };
+        async move { local.word::<C>(choice, word, sentence, language, operation).await }
+    }
     #[inline]
     fn finish(pending: Pending, drafted: Result<AskDraft>, strict: bool) -> Result<AskAnswer> {
         crate::assistant::models::finish(pending, drafted, strict)

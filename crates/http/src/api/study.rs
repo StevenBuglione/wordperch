@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
 use wordperch_study_api::Common as _;
 use wordperch_study_api::jobs::Jobs as _;
 use wordperch_study_api::notes::Notes as _;
@@ -274,7 +275,7 @@ pub(super) fn spawn_sweep<S: Services>(api: &Arc<Api<S>>) {
                     store.write(|tx| {
                         let now = wordperch_store::now();
                         S::Study::sweep(tx, now)?;
-                        wordperch_intelligence::gate::expire_receipts(tx, now)
+                        S::AiLedger::expire_receipts(tx, now)
                     })
                 })
                 .await;

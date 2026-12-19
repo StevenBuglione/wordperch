@@ -91,3 +91,7 @@ pub trait VoiceCalls<D: Db, I: Hosts<D>> {
     ) -> Result<String, D::Failure>;
     fn refusal(db: &D::Conn, reader: &str) -> Result<Option<(&'static str, &'static str)>, D::Failure>;
 }
+
+pub const OFF: &str = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray.";
+pub const SIGNED_OUT: &str = "Connect ChatGPT in Settings, Your AI accounts, then try Talk again.";
+pub const ACCOUNT: &str = "ChatGPT";

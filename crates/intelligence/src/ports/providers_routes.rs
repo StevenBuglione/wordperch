@@ -15,6 +15,14 @@ impl wordperch_intelligence_api::providers::routes::AccountRoute<wordperch_store
     for AccountRoute
 {
     #[inline]
+    fn entry(&self) -> &crate::providers::accounts::Entry {
+        &self.entry
+    }
+    #[inline]
+    fn chooses_model(&self) -> bool {
+        self.chooses_model
+    }
+    #[inline]
     fn id(&self) -> &'static str {
         AccountRoute::id(self)
     }

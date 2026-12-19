@@ -1,11 +1,13 @@
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_intelligence_api::settings::SettingsCalls as _;
+use wordperch_intelligence_api::usage::UsageCalls as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
-use wordperch_intelligence::settings::{self, Change};
-use wordperch_intelligence::usage;
+use wordperch_intelligence_api::settings::Change;
+
 use wordperch_store::{Error, now};
 
 use crate::Ports;
@@ -22,17 +24,17 @@ pub(super) async fn usage<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answ
     let answer = async {
         owner(api, parts).await?;
         let totals = api
-            .db(|store| store.read(|db| usage::readers::<Ports<S>>(db, now())))
+            .db(|store| store.read(|db| S::AiUsage::readers::<Ports<S>>(db, now())))
             .await?;
         Ok(ok(&totals))
     };
     (Private::Before, answer.await)
 }
 
-async fn current<S: Services>(api: &Arc<Api<S>>) -> Result<settings::Body, Stop> {
+async fn current<S: Services>(api: &Arc<Api<S>>) -> Result<wordperch_intelligence_api::settings::Body, Stop> {
     let providers = api.config.ai.providers.clone();
     Ok(api
-        .db(move |store| store.read(|db| settings::read(db, &providers)))
+        .db(move |store| store.read(|db| S::AiSettings::read(db, &providers)))
         .await?)
 }
 
@@ -84,18 +86,21 @@ async fn change_settings<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Res
     let refused_voice = body.codex_voice == Some(true)
         && body.codex_operator != Some(true)
         && (body.codex_operator == Some(false)
-            || api.db(|store| store.read(settings::codex_operator)).await?.is_none());
+            || api
+                .db(|store| store.read(S::AiSettings::codex_operator))
+                .await?
+                .is_none());
     if refused_voice {
         return Err(conflict("codex_voice_operator_required"));
     }
     let applied = api
-        .db(move |store| store.write(|tx| settings::write::<Ports<S>>(tx, &body, reader.as_deref(), now())))
+        .db(move |store| store.write(|tx| S::AiSettings::write::<Ports<S>>(tx, &body, reader.as_deref(), now())))
         .await?;
     if !applied {
         return Err(Stop::Reply(error(StatusCode::BAD_REQUEST, "invalid_settings")));
     }
     if names_open_code {
-        let after = api.db(|store| store.read(settings::reader_open_code)).await?;
+        let after = api.db(|store| store.read(S::AiSettings::reader_open_code)).await?;
         if let Some(refused) = api.config.ai.open_code_refusal(&after) {
             return Err(Stop::Reply(failure(&Error::Unhandled(refused.to_owned()))));
         }

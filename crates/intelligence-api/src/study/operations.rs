@@ -128,9 +128,10 @@ impl Wire for Status {
     }
 }
 
-pub trait Operations<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+pub trait Operations<D: Db, I: Hosts<D>>: Default + Send + Sync + Sized + std::fmt::Debug + 'static {
     fn seal(&self, fields: &[&str]) -> String;
     fn session(&self, reader: &str, display: bool, digest: &[u8]) -> String;
+    #[expect(clippy::too_many_arguments, reason = "each argument keys the sealed plan")]
     fn prepare(
         &self,
         reader: &str,
@@ -140,6 +141,7 @@ pub trait Operations<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug 
         plan: &Plan,
         now: i64,
     ) -> Result<Prepared, D::Failure>;
+    #[expect(clippy::too_many_arguments, reason = "each argument scopes the ticket lookup")]
     fn lookup(
         &self,
         reader: &str,
@@ -153,7 +155,13 @@ pub trait Operations<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug 
     fn invalidate(&self, reader: &str, book: Option<&str>, session: Option<&str>) -> Vec<String>;
 }
 
-pub trait Ticket<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+pub trait Ticket<D: Db, I: Hosts<D>>: crate::gate::Dispatch + Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn account(&self) -> Option<&Account>;
+    fn comparison_allowed(&self) -> bool;
+    fn book(&self) -> &str;
+    fn request(&self) -> &StudyRequest;
+    fn proof(&self) -> &str;
+    fn edition(&self) -> &str;
     fn needs_confirmation(&self) -> bool;
     fn confirmed(&self) -> bool;
     fn dispatched(&self) -> bool;

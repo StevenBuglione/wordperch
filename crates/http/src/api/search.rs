@@ -1,6 +1,7 @@
 use std::cmp::Reverse;
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::search::Search as _;
 use wordperch_library_api::catalog::states::States as _;
@@ -11,8 +12,9 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use serde::Serialize;
 use wordperch_core::utf16;
-use wordperch_intelligence::assistant as intelligence;
-use wordperch_intelligence::rules::xray::{PersonResult, people_matching};
+use wordperch_intelligence_api::rules::xray::PersonResult;
+use wordperch_intelligence_api::rules::xray::people_matching;
+
 use wordperch_library_api::catalog::query::{Query, View};
 use wordperch_store::{Error, now};
 
@@ -202,7 +204,7 @@ async fn people_in<S: Services>(
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let scope = intelligence::read_scope::<Ports<S>>(db, &g.id, &edition, &b)?;
+                let scope = S::AiScope::read_scope::<Ports<S>>(db, &g.id, &edition, &b)?;
                 Ok(Some(people_matching(&scope, &text, &b, &listed.title)))
             })
         })
@@ -225,7 +227,7 @@ async fn people_in<S: Services>(
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let scope = intelligence::read_scope::<Ports<S>>(db, &g.id, &edition, &b)?;
+                let scope = S::AiScope::read_scope::<Ports<S>>(db, &g.id, &edition, &b)?;
                 Ok(people_matching(&scope, &text, &b, &title))
             })
         })

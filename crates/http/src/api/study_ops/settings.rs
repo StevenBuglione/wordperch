@@ -1,12 +1,16 @@
 use std::sync::Arc;
+use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
+use wordperch_intelligence_api::providers::routes::AccountRoute as _;
+use wordperch_intelligence_api::study::settings::SettingsCalls as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use serde_json::Value;
-use wordperch_intelligence::catalog::ModelOption;
-use wordperch_intelligence::providers::AccountStatus;
-use wordperch_intelligence::study::settings::{self as intelligence, Change};
+use wordperch_intelligence_api::catalog::ModelOption;
+use wordperch_intelligence_api::providers::AccountStatus;
+use wordperch_intelligence_api::study::settings::Change;
+
 use wordperch_store::Error;
 
 use super::{Api, Call, Private, Stop, act, early, json, private, reader, token, trusted, untrusted};
@@ -61,9 +65,9 @@ async fn intelligence_state<S: Services>(
             return Err(Error::Failure("sign_in_required"));
         }
         if let Some(change) = &change {
-            intelligence::update(db, &g.id, change, &models, now)?;
+            S::AiStudySettings::update(db, &g.id, change, &models, now)?;
         }
-        intelligence::state::<Ports<S>>(db, &g.id, display, book.as_deref(), &models, now)
+        S::AiStudySettings::state::<Ports<S>>(db, &g.id, display, book.as_deref(), &models, now)
     })
     .await?;
     Ok(answer(&state))

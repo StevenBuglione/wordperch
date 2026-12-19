@@ -1,13 +1,16 @@
+use crate::hosts::{AccountRoute, Gated, Handle, Tasks};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
+use wordperch_intelligence_api::assistant::asking::AskingCalls as _;
+use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_intelligence_api::providers::routes::AccountRoute as _;
+use wordperch_intelligence_api::threads::Threads as _;
 
 use rusqlite::Connection;
-use wordperch_intelligence::assistant;
-use wordperch_intelligence::gate::{self, Gated};
-use wordperch_intelligence::providers::routes::AccountRoute;
-use wordperch_intelligence::rules::scope::Scope;
-use wordperch_intelligence::tasks::store::{Handle, Link, Tasks};
+use wordperch_intelligence_api::rules::scope::Scope;
+use wordperch_intelligence_api::tasks::store::Link;
+
 use wordperch_store::{Error, Result};
 
 use super::Api;
@@ -19,7 +22,7 @@ use crate::Services;
 
 pub(super) const RUNS: bool = true;
 
-pub(super) async fn routes<S: Services>(api: &Arc<Api<S>>) -> std::result::Result<Vec<Arc<AccountRoute>>, Stop> {
+pub(super) async fn routes<S: Services>(api: &Arc<Api<S>>) -> std::result::Result<Vec<Arc<AccountRoute<S>>>, Stop> {
     if !super::ai::accounts_possible(api).await {
         return Ok(Vec::new());
     }
@@ -30,13 +33,13 @@ pub(super) async fn routes<S: Services>(api: &Arc<Api<S>>) -> std::result::Resul
 pub(super) async fn routes_for<S: Services>(
     api: &Arc<Api<S>>,
     reader: &str,
-) -> std::result::Result<Vec<Arc<AccountRoute>>, Stop> {
+) -> std::result::Result<Vec<Arc<AccountRoute<S>>>, Stop> {
     let mut routes = routes(api).await?;
-    routes.retain(|r| (r.entry.not_for)(reader).is_none());
+    routes.retain(|r| (r.entry().not_for)(reader).is_none());
     Ok(routes)
 }
 
-pub(super) fn tasks<S: Services>(api: &Arc<Api<S>>) -> std::result::Result<Arc<Tasks>, Stop> {
+pub(super) fn tasks<S: Services>(api: &Arc<Api<S>>) -> std::result::Result<Arc<Tasks<S>>, Stop> {
     Ok(Arc::clone(api.threads()?.tasks()))
 }
 
@@ -52,11 +55,11 @@ pub(super) struct Calls<S: Services> {
 impl<S: Services> Calls<S> {
     pub(super) fn gated<'a>(
         &'a self,
-        tasks: &'a Arc<Tasks>,
-        current: Option<&'a Arc<Handle>>,
+        tasks: &'a Arc<Tasks<S>>,
+        current: Option<&'a Arc<Handle<S>>>,
         link: Option<&'a Link>,
-    ) -> Gated<'a> {
-        Gated {
+    ) -> Gated<'a, S> {
+        Gated::<'a, S> {
             tasks,
             current,
             link,
@@ -65,8 +68,8 @@ impl<S: Services> Calls<S> {
         }
     }
 
-    pub(super) fn runner<'a>(&'a self, gated: Gated<'a>) -> assistant::models::Runner<'a> {
-        assistant::models::Runner {
+    pub(super) fn runner<'a>(&'a self, gated: Gated<'a, S>) -> crate::hosts::Runner<'a, S> {
+        crate::hosts::Runner::<'a, S> {
             gated,
             reader: &self.reader.grant.id,
             book: &self.book,
@@ -74,7 +77,7 @@ impl<S: Services> Calls<S> {
     }
 }
 
-impl<S: Services> gate::Library<wordperch_store::Sqlite> for Calls<S> {
+impl<S: Services> wordperch_intelligence_api::gate::Library<wordperch_store::Sqlite> for Calls<S> {
     fn book_title<'a>(
         &'a self,
         _reader: &'a str,
@@ -84,7 +87,7 @@ impl<S: Services> gate::Library<wordperch_store::Sqlite> for Calls<S> {
     }
 
     fn evidence(&self, db: &Connection) -> Result<()> {
-        assistant::check_scope::<Ports<S>>(
+        S::AiAsking::check_scope::<Ports<S>>(
             db,
             &self.reader.grant.id,
             &self.book,

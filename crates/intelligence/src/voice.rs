@@ -9,14 +9,11 @@ pub mod session;
 pub use session::{Incoming, Outgoing, Talk, Wire, deny, talk};
 pub use wordperch_intelligence_api::voice::parse;
 pub use wordperch_intelligence_api::voice::string;
+pub use wordperch_intelligence_api::voice::{ACCOUNT, OFF, SIGNED_OUT};
 pub use wordperch_intelligence_api::voice::{Open, Opening};
 pub use wordperch_intelligence_api::voice::{opening, passage_words, place_valid};
-
-pub const OFF: &str = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray.";
 pub const UNAVAILABLE: &str = "Talking with ChatGPT isn't available on this server's version.";
-pub const SIGNED_OUT: &str = "Connect ChatGPT in Settings, Your AI accounts, then try Talk again.";
 pub const MODEL: &str = "ChatGPT voice";
-pub const ACCOUNT: &str = "ChatGPT";
 
 const PASSAGE_CHARS: usize = 4_000;
 

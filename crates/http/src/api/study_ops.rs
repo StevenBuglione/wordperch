@@ -1,7 +1,13 @@
 mod plan;
 mod settings;
 
+use crate::hosts::{Cache, Operations, Ticket};
 use std::sync::Arc;
+use wordperch_intelligence_api::assistant::scope::ScopeCalls as _;
+use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
+use wordperch_intelligence_api::study::cache::Cache as _;
+use wordperch_intelligence_api::study::operations::{Operations as _, Run, STALE, Save, Ticket as _};
+use wordperch_intelligence_api::study::store::StoreCalls as _;
 use wordperch_library_api::notes::Notes as _;
 
 use axum::body::Body;
@@ -11,12 +17,9 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use tokio::io::AsyncWriteExt as _;
 use wordperch_core::reading::shared::is_uuid;
-use wordperch_intelligence::rules::study::{StudyPage, StudyRequest};
-use wordperch_intelligence::study::cache::Cache;
-use wordperch_intelligence::study::operations::{Operations, Run, STALE, Save, Ticket};
-use wordperch_intelligence::study::store as kept;
-use wordperch_intelligence::study::wire::line;
-use wordperch_intelligence::tasks::wire::{Mode, Wire};
+use wordperch_intelligence_api::rules::study::{StudyPage, StudyRequest};
+use wordperch_intelligence_api::study::wire::line;
+use wordperch_intelligence_api::tasks::wire::{Mode, Wire};
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -25,17 +28,16 @@ use super::book::with_book;
 use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::support::{json, private};
-use crate::Ports;
-use crate::Services;
+use crate::{Ports, Services};
 
 #[derive(Debug, Default)]
-pub(super) struct State {
-    operations: Arc<Operations>,
-    cache: Cache,
+pub(super) struct State<S: Services> {
+    operations: Arc<Operations<S>>,
+    cache: Cache<S>,
 }
 
-impl State {
-    fn operations(&self) -> Arc<Operations> {
+impl<S: Services> State<S> {
+    fn operations(&self) -> Arc<Operations<S>> {
         Arc::clone(&self.operations)
     }
 
@@ -157,7 +159,7 @@ async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool)
     reader(api, token, display).await
 }
 
-fn session(operations: &Operations, reader: &Reader) -> Result<String, Stop> {
+fn session<S: Services>(operations: &Operations<S>, reader: &Reader) -> Result<String, Stop> {
     let digest = reader.grant.session()?;
     Ok(operations.session(&reader.grant.id, reader.grant.display, &digest))
 }
@@ -186,7 +188,7 @@ async fn prepare<S: Services>(
     let planned = plan::plan(api, &reader, &book, &input, &operations, true).await?;
     let prepared = operations.prepare(
         &reader.grant.id,
-        &session(&operations, &reader)?,
+        &session::<S>(&operations, &reader)?,
         &book,
         &input,
         &planned.ticket(),
@@ -219,7 +221,7 @@ async fn ticket<S: Services>(
     book: &str,
     run: &Run,
     display: bool,
-) -> Result<(Reader, Arc<Ticket>), Stop> {
+) -> Result<(Reader, Arc<Ticket<S>>), Stop> {
     if !is_uuid(&run.operation_id) || !is_uuid(&run.preparation_id) {
         return Err(stale());
     }
@@ -227,7 +229,7 @@ async fn ticket<S: Services>(
     let operations = api.study.operations();
     let found = operations.lookup(
         &reader.grant.id,
-        &session(&operations, &reader)?,
+        &session::<S>(&operations, &reader)?,
         &run.operation_id,
         Some(book),
         Some(&run.preparation_id),
@@ -245,7 +247,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
     }
     let reader = signed_in(api, &call.parts, display).await?;
     let operations = api.study.operations();
-    let mine = session(&operations, &reader)?;
+    let mine = session::<S>(&operations, &reader)?;
     let found = operations.lookup(
         &reader.grant.id,
         &mine,
@@ -263,28 +265,23 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
                 store.write(|tx| {
                     let at = now();
                     plan::require_current::<S>(tx, &reader, at)?;
-                    if let Some(account) = &ticket.account {
-                        wordperch_intelligence::gate::check(tx, &reader.grant.id, &book, &account.choice)?;
+                    if let Some(account) = &ticket.account() {
+                        S::AiLedger::check(tx, &reader.grant.id, &book, &account.choice)?;
                     }
                     let edition = S::LibraryNotes::edition_for(tx, &reader.grant.id, &book)?;
-                    if edition.as_deref() != Some(ticket.edition.as_str()) {
+                    if edition.as_deref() != Some(ticket.edition()) {
                         return Err(Error::Failure(STALE));
                     }
-                    let reading = wordperch_intelligence::assistant::read_scope::<Ports<S>>(
-                        tx,
-                        &reader.grant.id,
-                        &ticket.edition,
-                        &book,
-                    )?;
+                    let reading = S::AiScope::read_scope::<Ports<S>>(tx, &reader.grant.id, ticket.edition(), &book)?;
                     if !page.authorized(&reading) {
                         return Err(Error::Failure(STALE));
                     }
-                    let where_ = kept::Kept {
+                    let where_ = wordperch_intelligence_api::study::store::Kept {
                         reader: &reader.grant.id,
                         book: &book,
-                        edition: &ticket.edition,
+                        edition: ticket.edition(),
                     };
-                    kept::save_paragraph::<Ports<S>>(tx, &where_, &page, &selection, previous, at)
+                    S::AiStudyStore::save_paragraph::<Ports<S>>(tx, &where_, &page, &selection, previous, at)
                 })
             })
         })
@@ -303,7 +300,7 @@ async fn restore<S: Services>(
     let input: Run = private_request(api, call, 512).await?;
     let (reader, ticket) = ticket(api, &call.parts, &book, &input, display).await?;
     let page = ticket.completed(now())?;
-    if page.preparing || page.mode != ticket.request.mode {
+    if page.preparing || page.mode != ticket.request().mode {
         return Err(stale());
     }
     if page.mode == "quiz" && page.session.is_some() {
@@ -316,8 +313,8 @@ async fn restore<S: Services>(
     }
     let page = plan::recheck(api, &reader, &ticket, page, false).await?;
     let operations = api.study.operations();
-    let again = plan::plan(api, &reader, &book, &ticket.request, &operations, false).await?;
-    if again.proof != ticket.proof {
+    let again = plan::plan(api, &reader, &book, ticket.request(), &operations, false).await?;
+    if again.proof != ticket.proof() {
         return Err(stale());
     }
     ticket.ensure_live(now())?;
@@ -329,11 +326,11 @@ async fn run<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
     let (reader, ticket) = ticket(api, &call.parts, &book, &input, display).await?;
     ticket.confirm(input.confirmation.as_deref(), now())?;
     let operations = api.study.operations();
-    let planned = plan::plan(api, &reader, &book, &ticket.request, &operations, false).await?;
+    let planned = plan::plan(api, &reader, &book, ticket.request(), &operations, false).await?;
     ticket.check_plan(&planned.proof, planned.dispatch, now())?;
     let first = StudyPage {
         preparing: true,
-        ..StudyPage::of(&ticket.request.mode)
+        ..StudyPage::of(&ticket.request().mode)
     };
     let api = api.clone();
     let mut reply = stream(
@@ -475,8 +472,8 @@ mod tests {
         assert_eq!(lines(stream(page("recap", "first"), Some(broken))).await.len(), 1);
     }
 
-    fn account() -> wordperch_intelligence::study::operations::Account {
-        let provider = wordperch_intelligence::tasks::model::TaskProvider {
+    fn account() -> wordperch_intelligence_api::study::operations::Account {
+        let provider = wordperch_intelligence_api::tasks::model::TaskProvider {
             id: "account:openrouter".into(),
             label: "OpenRouter".into(),
             monogram: "O".into(),
@@ -485,7 +482,7 @@ mod tests {
             via: None,
             free: false,
         };
-        let route = wordperch_intelligence::gate::Route {
+        let route = wordperch_intelligence_api::gate::Route {
             id: "openrouter".into(),
             charge: "unknown".into(),
             paid: true,
@@ -493,8 +490,8 @@ mod tests {
             provider,
             recipient: "openrouter".into(),
         };
-        wordperch_intelligence::study::operations::Account {
-            choice: wordperch_intelligence::gate::Choice {
+        wordperch_intelligence_api::study::operations::Account {
+            choice: wordperch_intelligence_api::gate::Choice {
                 route,
                 model: "synthetic/a".into(),
                 preferences: 0,
@@ -509,13 +506,13 @@ mod tests {
     #[test]
     fn a_comparison_asks_the_first_question_again_of_another_model() {
         const FIRST: &str = "5eedd200-0000-4000-8000-000000000001";
-        let ops = Operations::default();
+        let ops = Operations::<crate::Tested>::default();
         let request = StudyRequest {
             operation_id: Some(FIRST.into()),
             choice: Some("account:openrouter".into()),
             ..StudyRequest::default()
         };
-        let planned = |allowed: bool, account| wordperch_intelligence::study::operations::Plan {
+        let planned = |allowed: bool, account| wordperch_intelligence_api::study::operations::Plan {
             preview: StudyPage::of("recap"),
             edition: "e1".into(),
             proof: "p".into(),
@@ -533,17 +530,23 @@ mod tests {
             choice: Some("account:claude".into()),
             ..request.clone()
         };
-        assert!(plan::comparable(&first, &again, FIRST));
+        assert!(plan::comparable::<crate::Tested>(&first, &again, FIRST));
         let same_model = StudyRequest {
             choice: request.choice.clone(),
             ..again.clone()
         };
-        assert!(!plan::comparable(&first, &same_model, FIRST), "a second model");
+        assert!(
+            !plan::comparable::<crate::Tested>(&first, &same_model, FIRST),
+            "a second model"
+        );
         let other_question = StudyRequest {
             depth: "deep".into(),
             ..again.clone()
         };
-        assert!(!plan::comparable(&first, &other_question, FIRST), "the same question");
+        assert!(
+            !plan::comparable::<crate::Tested>(&first, &other_question, FIRST),
+            "the same question"
+        );
 
         let closed = "5eedd200-0000-4000-8000-000000000003";
         let unallowed = StudyRequest {
@@ -553,7 +556,7 @@ mod tests {
         ops.prepare("ann", "s1", "b1", &unallowed, &planned(false, Some(account())), 100)
             .unwrap();
         let first = ops.lookup("ann", "s1", closed, None, None, 100).unwrap().unwrap();
-        assert!(!plan::comparable(
+        assert!(!plan::comparable::<crate::Tested>(
             &first,
             &StudyRequest {
                 compare_to: Some(closed.into()),
@@ -571,7 +574,7 @@ mod tests {
             .unwrap();
         let first = ops.lookup("ann", "s1", passages, None, None, 100).unwrap().unwrap();
         assert!(
-            !plan::comparable(
+            !plan::comparable::<crate::Tested>(
                 &first,
                 &StudyRequest {
                     compare_to: Some(passages.into()),

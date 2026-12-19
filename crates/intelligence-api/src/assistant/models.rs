@@ -8,8 +8,11 @@ use crate::tasks::model::TaskProvider;
 use std::sync::Arc;
 use wordperch_core::db::Db;
 
-pub trait Choice<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+pub trait Choice<D: Db, I: Hosts<D>>: Clone + Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn route(&self) -> &Arc<I::AccountRoute>;
+    fn gate(&self) -> &crate::gate::Choice;
     fn model(&self) -> &str;
+    #[must_use]
     fn picking(self, reader: &str, picked: Option<&str>) -> Self;
     fn prose(&self) -> bool;
     fn provider(&self) -> TaskProvider;
@@ -17,6 +20,28 @@ pub trait Choice<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 's
 }
 
 pub trait ModelsCalls<D: Db, I: Hosts<D>> {
+    fn run_answer<C: crate::config::Config<D>>(
+        runner: &Runner<'_, D, I>,
+        choice: &I::Choice,
+        task: &str,
+        brief: &crate::rules::ask::Brief,
+        subject: Option<&str>,
+        operation: Option<&str>,
+    ) -> impl Future<Output = Result<AskDraft, D::Failure>> + Send;
+    fn run_prose<C: crate::config::Config<D>>(
+        runner: &Runner<'_, D, I>,
+        choice: &I::Choice,
+        brief: &crate::rules::ask::Brief,
+        operation: Option<&str>,
+    ) -> impl Future<Output = Result<Prose, D::Failure>> + Send;
+    fn run_word<C: crate::config::Config<D>>(
+        runner: &Runner<'_, D, I>,
+        choice: &I::Choice,
+        word: &str,
+        sentence: &str,
+        language: Option<&str>,
+        operation: Option<&str>,
+    ) -> impl Future<Output = Result<WordDraft, D::Failure>> + Send;
     fn finish(pending: Pending, drafted: Result<AskDraft, D::Failure>, strict: bool) -> Result<AskAnswer, D::Failure>;
     fn looked_up(
         phase: impl FnOnce(Result<WordDraft, String>) -> Result<(), String>,
@@ -32,4 +57,28 @@ pub trait ModelsCalls<D: Db, I: Hosts<D>> {
         requested: Option<&str>,
         routes: &[Arc<I::AccountRoute>],
     ) -> Result<Option<I::Choice>, D::Failure>;
+}
+
+pub struct Runner<'a, D: Db, I: Hosts<D>> {
+    pub gated: crate::gate::Gated<'a, D, I>,
+    pub reader: &'a str,
+    pub book: &'a str,
+}
+
+impl<D: Db, I: Hosts<D>> Clone for Runner<'_, D, I> {
+    #[inline]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<D: Db, I: Hosts<D>> Copy for Runner<'_, D, I> {}
+
+impl<D: Db, I: Hosts<D>> std::fmt::Debug for Runner<'_, D, I> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Runner")
+            .field("reader", &self.reader)
+            .field("book", &self.book)
+            .finish_non_exhaustive()
+    }
 }

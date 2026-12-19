@@ -59,17 +59,17 @@ mod tv;
 mod voice;
 mod writer;
 
-use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, OnceLock};
-
+use crate::Services;
 use axum::extract::Request;
 use axum::http::Method;
 use axum::response::Response;
-use wordperch_store::Store;
-
-use crate::Services;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, OnceLock};
 use table::{admits, intelligence, pages, segment};
+use wordperch_intelligence_api::tasks::store::Tasks as _;
+use wordperch_intelligence_api::threads::Threads as _;
+use wordperch_store::Store;
 
 #[derive(Debug)]
 pub struct ApiConfig {
@@ -87,7 +87,7 @@ pub struct ApiConfig {
     pub push: wordperch_notify_api::sender::Options,
     pub push_round: std::time::Duration,
     pub automation: wordperch_notify_api::automations::Options,
-    pub ai: wordperch_intelligence::settings::AiOptions,
+    pub ai: wordperch_intelligence_api::settings::AiOptions,
     pub intelligence: Intelligence,
     pub plugins: Plugins,
 }
@@ -112,8 +112,8 @@ pub struct Startup {
 impl Startup {
     pub async fn before_serving<S: Services>(config: &ApiConfig) -> Self {
         library_start::before_serving::<S>(config);
-        let ai_swept = ai::sweep_before_start(&config.state);
-        let agent_host = agents::before_serving(&config.state).await;
+        let ai_swept = ai::sweep_before_start::<S>(&config.state);
+        let agent_host = agents::before_serving::<S>(&config.state).await;
         Self { ai_swept, agent_host }
     }
 }
@@ -139,12 +139,12 @@ pub struct Api<S: Services> {
     access_written: std::sync::Mutex<std::collections::HashMap<String, i64>>,
     live_writers: std::sync::Mutex<std::collections::HashMap<String, (i64, Option<String>)>>,
     prepare: prepare::State,
-    threads: OnceLock<Arc<wordperch_intelligence::threads::Threads>>,
+    threads: OnceLock<Arc<crate::hosts::Threads<S>>>,
     sweep_pending: bool,
     agent_host: agents::Agents,
-    ai_accounts: ai_accounts::Held,
-    open_router: ai::OpenRouterModels,
-    study: study_ops::State,
+    ai_accounts: ai_accounts::Held<S>,
+    open_router: ai::OpenRouterModels<S>,
+    study: study_ops::State<S>,
     plugins: plugins::Held<S>,
     queue: jobs::Queue,
     home: home::State,
@@ -591,7 +591,7 @@ impl<S: Services> Api<S> {
         Ok(self.store.get_or_init(|| store).clone())
     }
 
-    fn threads(&self) -> Result<Arc<wordperch_intelligence::threads::Threads>, wordperch_store::Error> {
+    fn threads(&self) -> Result<Arc<crate::hosts::Threads<S>>, wordperch_store::Error> {
         if let Some(threads) = self.threads.get() {
             return Ok(threads.clone());
         }
@@ -600,10 +600,10 @@ impl<S: Services> Api<S> {
             .threads
             .get_or_init(|| {
                 if self.sweep_pending {
-                    ai::sweep_late(&store);
+                    ai::sweep_late::<S>(&store);
                 }
-                let tasks = wordperch_intelligence::tasks::store::Tasks::new(store);
-                Arc::new(wordperch_intelligence::threads::Threads::new(tasks))
+                let tasks = crate::hosts::Tasks::<S>::new(store);
+                Arc::new(crate::hosts::Threads::<S>::new(tasks))
             })
             .clone())
     }

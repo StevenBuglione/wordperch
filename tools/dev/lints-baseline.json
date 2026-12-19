@@ -95,21 +95,21 @@
     "clippy::allow_attributes_without_reason": 1,
     "clippy::as_conversions": 4,
     "clippy::clone_on_ref_ptr": 19,
-    "clippy::excessive_nesting": 27,
+    "clippy::excessive_nesting": 25,
     "clippy::indexing_slicing": 25,
     "clippy::panic": 1,
     "clippy::too_many_arguments": 7,
-    "clippy::too_many_lines": 2,
+    "clippy::too_many_lines": 1,
     "clippy::wildcard_enum_match_arm": 18,
-    "let_underscore_drop": 43,
+    "let_underscore_drop": 42,
     "trivial_casts": 2
   },
   "intelligence-api": {
     "clippy::as_conversions": 23,
-    "clippy::excessive_nesting": 14,
+    "clippy::excessive_nesting": 16,
     "clippy::indexing_slicing": 219,
     "clippy::too_many_arguments": 7,
-    "clippy::too_many_lines": 5,
+    "clippy::too_many_lines": 6,
     "clippy::wildcard_enum_match_arm": 3
   },
   "jobs": {

@@ -6,6 +6,7 @@ use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_intelligence_api::usage::UsageCalls as _;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_plugins_api::host::Host as _;
@@ -339,7 +340,7 @@ struct Page {
     sign_in_email: Option<String>,
     set_by: Option<String>,
     groups: Vec<String>,
-    usage: wordperch_intelligence::usage::Summary,
+    usage: wordperch_intelligence_api::usage::Summary,
 }
 
 struct Facts {
@@ -349,7 +350,7 @@ struct Facts {
     email: Option<String>,
     set_by: Option<String>,
     groups: Vec<String>,
-    usage: wordperch_intelligence::usage::Summary,
+    usage: wordperch_intelligence_api::usage::Summary,
 }
 
 async fn page<S: Services>(api: &Arc<Api<S>>, id: String) -> Result<Response, Stop> {
@@ -357,7 +358,7 @@ async fn page<S: Services>(api: &Arc<Api<S>>, id: String) -> Result<Response, St
     let read = api
         .db(move |store| {
             store.read(|db| {
-                let usage = wordperch_intelligence::usage::summary::<Ports<S>>(db, &reader, now())?;
+                let usage = S::AiUsage::summary::<Ports<S>>(db, &reader, now())?;
                 let name =
                     S::AccountsOwnerReaders::name(db, &reader)?.ok_or(Error::Failure("provider_reader_not_found"))?;
                 let linked = S::AccountsOwnerReaders::oidc_linked(db, &reader)?;

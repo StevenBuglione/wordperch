@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_intelligence_api::assistant::history::HistoryCalls as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_reading_api::forget::Forget as _;
 use wordperch_reading_api::restore::Restore as _;
@@ -55,7 +56,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 async fn forget_study<S: Services>(api: &Arc<Api<S>>, reader: &str, book: Option<&str>) -> Result<(), Stop> {
     let removed = api.study.forget(reader, book);
     let reader = reader.to_owned();
-    api.db(move |store| store.write(|db| wordperch_intelligence::assistant::forget_operations(db, &reader, &removed)))
+    api.db(move |store| store.write(|db| S::AiHistory::forget_operations(db, &reader, &removed)))
         .await?;
     Ok(())
 }

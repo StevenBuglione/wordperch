@@ -1,14 +1,18 @@
+use crate::hosts::{Accounts, Entry};
 use std::sync::{Arc, Weak};
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::vault::Vault as _;
+use wordperch_intelligence_api::providers::accounts::Accounts as _;
+use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
 
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
-use wordperch_intelligence::providers::accounts::{Accounts, Entry, Wiring};
-use wordperch_intelligence::providers::hosting::Hosting;
-use wordperch_intelligence::providers::{AccountStatus, Surface, code, opencode};
+use wordperch_intelligence_api::providers::AccountStatus;
+use wordperch_intelligence_api::providers::Surface;
+use wordperch_intelligence_api::providers::code;
+
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -20,7 +24,6 @@ const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
 
 const OPENROUTER_API: &str = "https://openrouter.ai/api/v1";
-const TRUST_STORE: &str = "/etc/ssl/certs/ca-certificates.crt";
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -59,33 +62,40 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-#[derive(Debug, Default)]
-pub(super) struct Held(tokio::sync::OnceCell<Arc<Accounts>>);
+pub(super) struct Held<S: Services>(tokio::sync::OnceCell<Arc<Accounts<S>>>);
 
-pub(super) async fn accounts<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<Accounts>, Stop> {
+impl<S: Services> Default for Held<S> {
+    fn default() -> Self {
+        Self(tokio::sync::OnceCell::new())
+    }
+}
+
+impl<S: Services> std::fmt::Debug for Held<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Held").field(&self.0).finish()
+    }
+}
+
+pub(super) async fn accounts<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<Accounts<S>>, Stop> {
     let held = api
         .ai_accounts
         .0
         .get_or_try_init(|| async {
             let store = api.store()?;
             let host = api.agent_host.host(api).await;
-            let hosting = host.as_ref().map_or_else(Hosting::unavailable, Hosting::of);
             let weak: Weak<Api<S>> = Arc::downgrade(api);
-            let wiring = Wiring {
+            let openrouter_api = api
+                .config
+                .ai
+                .openrouter_api
+                .clone()
+                .unwrap_or_else(|| OPENROUTER_API.to_owned());
+            Ok::<_, Error>(Arc::new(S::ai_accounts(
                 store,
-                aead: Arc::new(move || weak.upgrade().and_then(|api| api.aead())),
-                relay: opencode::bundled_relay(hosting.runtime.clone(), TRUST_STORE.into()),
-                hosting,
-                openrouter_api: api
-                    .config
-                    .ai
-                    .openrouter_api
-                    .clone()
-                    .unwrap_or_else(|| OPENROUTER_API.to_owned()),
-                keys: wordperch_intelligence::providers::keys::Keys::of::<S::AccountsVault>(),
-            };
-            let env = |name: &str| std::env::var(name).ok();
-            Ok::<_, Error>(Arc::new(Accounts::new(&env, wiring)))
+                Arc::new(move || weak.upgrade().and_then(|api| api.aead())),
+                host.as_ref(),
+                openrouter_api,
+            )))
         })
         .await?;
     Ok(Arc::clone(held))
@@ -135,7 +145,7 @@ async fn signer<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(String
     Ok((reader(api, parts, false).await?, surface(parts)))
 }
 
-async fn entry<S: Services>(api: &Arc<Api<S>>, provider: &str) -> Result<Entry, Stop> {
+async fn entry<S: Services>(api: &Arc<Api<S>>, provider: &str) -> Result<Entry<S>, Stop> {
     let accounts = accounts(api).await?;
     let provider = provider.to_owned();
     Ok(api.db(move |_| accounts.get(&provider)).await?)
@@ -237,8 +247,8 @@ struct Started {
     user_code: Option<String>,
 }
 
-impl From<wordperch_intelligence::providers::readers::Pending> for Started {
-    fn from(pending: wordperch_intelligence::providers::readers::Pending) -> Self {
+impl From<wordperch_intelligence_api::providers::readers::Pending> for Started {
+    fn from(pending: wordperch_intelligence_api::providers::readers::Pending) -> Self {
         Self {
             flow: pending.id,
             authorize_url: pending.authorize_url,

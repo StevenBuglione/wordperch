@@ -28,7 +28,7 @@ pub trait Hosts<D: wordperch_core::db::Db>: Sized + Send + Sync + 'static {
     type Cache: study::cache::Cache<D, Self>;
     type Accounts: providers::accounts::Accounts<D, Self>;
     type CodexProvider: providers::codex::CodexProvider<D, Self>;
-    type AccountRoute: providers::routes::AccountRoute<D, Self>;
+    type AccountRoute: providers::routes::AccountRoute<D, Self> + gate::Account<D, Self>;
     type Choice: assistant::models::Choice<D, Self>;
     type OpenRouterList: catalog::OpenRouterList<D, Self>;
     type ReaderProviders: providers::readers::ReaderProviders<D, Self>;

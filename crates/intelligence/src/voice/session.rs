@@ -12,14 +12,12 @@ use crate::providers::codex::{CodexProblem, VoiceSession};
 use crate::providers::{Failure, Problem};
 use crate::tasks::model::{Sent, Status, StepKind, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start};
+pub use wordperch_intelligence_api::voice::session::{INTERNAL, NORMAL, POLICY};
 pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Wire};
 
 const DROPPED: &str = "ChatGPT's voice stopped. Tap Reconnect to try again.";
 const NOT_STARTED: &str = "ChatGPT's voice can't start on this server right now. Try again later.";
 const LIMIT: &str = "You've reached your AI limit for now.";
-pub const POLICY: u16 = 1008;
-pub const NORMAL: u16 = 1000;
-pub const INTERNAL: u16 = 1011;
 
 pub async fn deny(socket: &impl Wire, code: &str, words: &str) {
     socket

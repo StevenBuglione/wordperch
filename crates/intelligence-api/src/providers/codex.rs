@@ -1,4 +1,5 @@
 use crate::Hosts;
+use std::future::Future;
 use std::time::Duration;
 use wordperch_core::db::Db;
 pub mod realtime;
@@ -22,6 +23,10 @@ impl Default for Times {
     }
 }
 
-pub trait CodexProvider<D: Db, I: Hosts<D>>: Send + Sync + Sized + std::fmt::Debug + 'static {
+pub trait CodexProvider<D: Db, I: Hosts<D>>: Clone + Send + Sync + Sized + std::fmt::Debug + 'static {
+    fn status<'a>(
+        &'a self,
+        reader: &'a str,
+    ) -> impl Future<Output = Result<crate::providers::AccountStatus, crate::providers::Failure>> + Send + 'a;
     fn models(&self, reader: &str) -> Vec<(String, String)>;
 }

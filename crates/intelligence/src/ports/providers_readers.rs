@@ -22,8 +22,8 @@ impl wordperch_intelligence_api::providers::readers::ReaderProviders<wordperch_s
         ReaderProviders::status(self, reader)
     }
     #[inline]
-    fn handoff(&self, reader: &str, _surface: Surface) -> Result<QrReference> {
-        ReaderProviders::handoff(self, reader, _surface)
+    fn handoff(&self, reader: &str, surface: Surface) -> Result<QrReference> {
+        ReaderProviders::handoff(self, reader, surface)
     }
     #[inline]
     fn redeem(&self, reader: &str, surface: Surface, reference: &str) -> impl Future<Output = Result<Pending>> + Send {
@@ -49,7 +49,7 @@ impl wordperch_intelligence_api::providers::readers::ReaderProviders<wordperch_s
     }
     #[inline]
     fn cancel_sign_in(&self, reader: &str, flow: &str) {
-        ReaderProviders::cancel_sign_in(self, reader, flow)
+        ReaderProviders::cancel_sign_in(self, reader, flow);
     }
     #[inline]
     fn disconnect(&self, reader: &str) -> impl Future<Output = Result<bool>> + Send {
@@ -57,7 +57,7 @@ impl wordperch_intelligence_api::providers::readers::ReaderProviders<wordperch_s
     }
     #[inline]
     fn cancel(&self, reader: &str) {
-        ReaderProviders::cancel(self, reader)
+        ReaderProviders::cancel(self, reader);
     }
     #[inline]
     fn usage(&self, reader: &str, reference: &str) -> impl Future<Output = Option<Usage>> + Send {

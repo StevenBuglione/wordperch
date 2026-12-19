@@ -1,6 +1,15 @@
+use crate::hosts::{Answerer, ReaderAccounts, SharedAccounts, Threads};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_intelligence_api::catalog::{Favorites, OpenRouterList as _};
+use wordperch_intelligence_api::preferences::PreferencesCalls as _;
+use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
+use wordperch_intelligence_api::providers::routes::AccountRoute as _;
+use wordperch_intelligence_api::tasks::store::{StoreCalls as _, Subscription as _, Tasks as _};
+use wordperch_intelligence_api::threads::{
+    Filter, NewThread, Outgoing, Question, ReaderAccounts as _, ThreadChange, Threads as _, ThreadsCalls as _,
+};
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -10,18 +19,11 @@ use axum::response::{IntoResponse, Response};
 use rusqlite::OptionalExtension as _;
 use tokio::io::AsyncWriteExt as _;
 use wordperch_core::utf16;
-use wordperch_intelligence::assistant::answers;
-use wordperch_intelligence::catalog::{self, Favorites};
-use wordperch_intelligence::openrouter;
-use wordperch_intelligence::preferences;
-use wordperch_intelligence::providers::AccountStatus;
-use wordperch_intelligence::providers::router;
-use wordperch_intelligence::tasks::model::Event;
-use wordperch_intelligence::tasks::model::{Message, Part, Role};
-use wordperch_intelligence::tasks::wire::{self, Mode, Wire};
-use wordperch_intelligence::threads::{
-    self, Answerer, Filter, NewThread, Outgoing, Question, ReaderAccounts, SharedAccounts, ThreadChange, Threads,
-};
+use wordperch_intelligence_api::assistant::answers;
+use wordperch_intelligence_api::catalog;
+use wordperch_intelligence_api::providers::AccountStatus;
+use wordperch_intelligence_api::tasks::model::{Event, Message, Part, Role};
+use wordperch_intelligence_api::tasks::wire::{self, Mode, Wire};
 use wordperch_store::Error;
 
 use super::Api;
@@ -228,7 +230,7 @@ async fn early_reader<S: Services>(
 
 async fn on_threads<S: Services, T: Send + 'static>(
     api: &Arc<Api<S>>,
-    work: impl FnOnce(&Arc<Threads>) -> wordperch_store::Result<T> + Send + 'static,
+    work: impl FnOnce(&Arc<Threads<S>>) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {
     let threads = api.threads()?;
     Ok(tokio::task::spawn_blocking(move || work(&threads))
@@ -236,11 +238,11 @@ async fn on_threads<S: Services, T: Send + 'static>(
         .unwrap_or_else(|_| Err(Error::Internal("the request's database work failed")))?)
 }
 
-fn accounts(
+fn accounts<S: Services>(
     reader: String,
     ids: Vec<String>,
-) -> impl Fn(&rusqlite::Connection) -> wordperch_store::Result<ReaderAccounts> {
-    move |db| ReaderAccounts::read(db, &reader, ids.clone())
+) -> impl Fn(&rusqlite::Connection) -> wordperch_store::Result<ReaderAccounts<S>> {
+    move |db| ReaderAccounts::<S>::read(db, &reader, ids.clone())
 }
 
 async fn account_ids<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Vec<String>, Stop> {
@@ -286,7 +288,7 @@ async fn cancel_route<S: Services>(
     id_in(&id, 1..=64, "ai_task_not_found")?;
     let ids = account_ids(api, &reader).await?;
     let task = on_threads(api, move |t| {
-        t.stop_task(&reader, &id, &accounts(reader.clone(), ids.clone()))?;
+        t.stop_task(&reader, &id, &accounts::<S>(reader.clone(), ids.clone()))?;
         t.tasks().cancel(&reader, &id)
     })
     .await?;
@@ -298,7 +300,7 @@ async fn events_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
     let mut feed = on_threads(api, move |t| t.tasks().subscribe(&reader)).await?;
     let (mut writer, out) = tokio::io::duplex(64 * 1024);
     tokio::spawn(async move {
-        let mut lines = std::collections::VecDeque::from([feed.snapshot.clone()]);
+        let mut lines = std::collections::VecDeque::from([feed.snapshot().clone()]);
         loop {
             while let Some(event) = lines.pop_front() {
                 if writer.write_all(wire::line(&event).as_bytes()).await.is_err() || writer.flush().await.is_err() {
@@ -339,7 +341,7 @@ async fn threads_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: b
     let list = on_threads(api, move |t| {
         t.tasks()
             .store()
-            .read(|db| t.list(db, &reader, &filter, &accounts(reader.clone(), ids.clone())))
+            .read(|db| t.list(db, &reader, &filter, &accounts::<S>(reader.clone(), ids.clone())))
     })
     .await?;
     Ok(reply(&list))
@@ -364,7 +366,7 @@ async fn create_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: 
             &input,
             title.as_deref(),
             &id,
-            &accounts(reader.clone(), ids.clone()),
+            &accounts::<S>(reader.clone(), ids.clone()),
         )
     })
     .await?;
@@ -386,7 +388,7 @@ async fn models_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
     }))
     .await;
     let options: Vec<_> = routes.iter().zip(states).map(|(r, state)| r.option(state)).collect();
-    let choosing: Vec<_> = routes.iter().filter(|r| r.chooses_model).collect();
+    let choosing: Vec<_> = routes.iter().filter(|r| r.chooses_model()).collect();
     let choosers: Vec<String> = choosing
         .iter()
         .filter(|r| r.id() == "openrouter")
@@ -403,9 +405,9 @@ async fn models_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
         api.open_router.list().all().await.unwrap_or_default()
     };
     let models = act(api, token, display, false, move |db, grant, _| {
-        let settings = preferences::read(db, &grant.id)?.settings;
-        let chosen = threads::chosen(db, &grant.id)?;
-        let recent = threads::recent(db, &grant.id)?;
+        let settings = S::AiPreferences::read(db, &grant.id)?.settings;
+        let chosen = S::AiThreads::chosen(db, &grant.id)?;
+        let recent = S::AiThreads::recent(db, &grant.id)?;
         Ok(catalog::of(&catalog::Inputs {
             options: &options,
             settings: Some(&settings),
@@ -421,25 +423,23 @@ async fn models_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
     Ok(reply(&models))
 }
 
-#[derive(Default)]
-pub(super) struct OpenRouterModels(std::sync::OnceLock<catalog::OpenRouterList>);
+pub(super) struct OpenRouterModels<S: Services>(std::sync::OnceLock<crate::hosts::OpenRouterList<S>>);
 
-impl std::fmt::Debug for OpenRouterModels {
+impl<S: Services> Default for OpenRouterModels<S> {
+    fn default() -> Self {
+        Self(std::sync::OnceLock::new())
+    }
+}
+
+impl<S: Services> std::fmt::Debug for OpenRouterModels<S> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("OpenRouterModels")
     }
 }
 
-impl OpenRouterModels {
-    fn list(&self) -> &catalog::OpenRouterList {
-        self.0.get_or_init(|| {
-            let var = |name: &str| std::env::var(name).ok();
-            let fetch: catalog::Fetch = match openrouter::Addresses::read(&var) {
-                Ok(addresses) => router::catalogue(addresses.models),
-                Err(_) => Box::new(|| Box::pin(async { None })),
-            };
-            catalog::OpenRouterList::new(fetch)
-        })
+impl<S: Services> OpenRouterModels<S> {
+    fn list(&self) -> &crate::hosts::OpenRouterList<S> {
+        self.0.get_or_init(S::openrouter_models)
     }
 }
 
@@ -464,7 +464,7 @@ async fn thread_route<S: Services>(
     let page = on_threads(api, move |t| {
         t.tasks()
             .store()
-            .read(|db| t.page(db, &reader, &id, &accounts(reader.clone(), ids.clone())))
+            .read(|db| t.page(db, &reader, &id, &accounts::<S>(reader.clone(), ids.clone())))
     })
     .await?;
     Ok(reply(&page))
@@ -482,7 +482,7 @@ async fn change_route<S: Services>(
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let ids = account_ids(api, &reader).await?;
     let thread = on_threads(api, move |t| {
-        t.change(&reader, &id, &input, &accounts(reader.clone(), ids.clone()))
+        t.change(&reader, &id, &input, &accounts::<S>(reader.clone(), ids.clone()))
     })
     .await?;
     Ok(reply(&thread))
@@ -499,7 +499,7 @@ async fn delete_route<S: Services>(
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let ids = account_ids(api, &reader).await?;
     on_threads(api, move |t| {
-        t.delete(&reader, &id, &accounts(reader.clone(), ids.clone()))
+        t.delete(&reader, &id, &accounts::<S>(reader.clone(), ids.clone()))
     })
     .await?;
     let mut response = StatusCode::NO_CONTENT.into_response();
@@ -518,7 +518,7 @@ async fn stop_route<S: Services>(
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let ids = account_ids(api, &reader).await?;
     let thread = on_threads(api, move |t| {
-        t.stop(&reader, &id, &accounts(reader.clone(), ids.clone()))
+        t.stop(&reader, &id, &accounts::<S>(reader.clone(), ids.clone()))
     })
     .await?;
     Ok(reply(&thread))
@@ -536,7 +536,7 @@ async fn send_route<S: Services>(
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let answerer = answers(api.clone(), token, display);
     let ids = account_ids(api, &reader).await?;
-    let shared: SharedAccounts = Arc::new(accounts(reader.clone(), ids));
+    let shared: SharedAccounts<S> = Arc::new(accounts::<S>(reader.clone(), ids));
     let sent = on_threads(api, move |t| t.send(&reader, &id, &input, &shared, answerer)).await?;
     Ok(reply(&sent))
 }
@@ -561,7 +561,7 @@ async fn thread_answer<S: Services>(
     token: Option<String>,
     display: bool,
     question: Question,
-) -> Result<threads::Answer, Stop> {
+) -> Result<wordperch_intelligence_api::threads::Answer, Stop> {
     let book = question.thread.book.clone().ok_or(Error::Failure("book_not_found"))?;
     let text_of = |m: &Message| {
         m.parts
@@ -635,7 +635,7 @@ async fn admin_cancel_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: S
     Ok(reply(&task))
 }
 
-pub(super) fn sweep_before_start(state: &std::path::Path) -> bool {
+pub(super) fn sweep_before_start<S: Services>(state: &std::path::Path) -> bool {
     let file = state.join(wordperch_store::DATABASE_FILE);
     if !file.exists() {
         return true;
@@ -645,7 +645,7 @@ pub(super) fn sweep_before_start(state: &std::path::Path) -> bool {
         return false;
     }
     match wordperch_store::Store::open(&file) {
-        Ok(store) => sweep_late(&store),
+        Ok(store) => sweep_late::<S>(&store),
         Err(error) => {
             tracing::warn!(%error, "the AI task sweep could not open the database");
             false
@@ -653,9 +653,8 @@ pub(super) fn sweep_before_start(state: &std::path::Path) -> bool {
     }
 }
 
-pub(super) fn sweep_late(store: &wordperch_store::Store) -> bool {
-    let swept = store
-        .write(|tx| wordperch_intelligence::tasks::store::sweep(tx, wordperch_intelligence::tasks::store::now_ms()));
+pub(super) fn sweep_late<S: Services>(store: &wordperch_store::Store) -> bool {
+    let swept = store.write(|tx| S::AiTaskStore::sweep(tx, wordperch_intelligence_api::tasks::store::now_ms()));
     match swept {
         Ok(count) => {
             tracing::info!(count, "AI tasks left running by the last start were marked failed");

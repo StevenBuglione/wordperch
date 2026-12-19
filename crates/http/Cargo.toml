@@ -42,7 +42,6 @@ wordperch-agents = { path = "../agents" }
 wordperch-contract = { path = "../contract" }
 wordperch-content = { path = "../content" }
 wordperch-crypto = { path = "../crypto" }
-wordperch-intelligence = { path = "../intelligence" }
 wordperch-core = { path = "../core" }
 wordperch-jobs-api = { path = "../jobs-api" }
 wordperch-library-provider-api = { path = "../library-provider-api" }
@@ -62,6 +61,7 @@ wordperch-mcp-api = { path = "../mcp-api" }
 wordperch-plugins-api = { path = "../plugins-api" }
 
 [dev-dependencies]
+wordperch-intelligence = { path = "../intelligence" }
 wordperch-mcp = { path = "../mcp" }
 wordperch-kavita = { path = "../kavita" }
 wordperch-plugins = { path = "../plugins" }
