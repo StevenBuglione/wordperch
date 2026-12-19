@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use super::annotations::{pair_tv, signed_out};
 use super::{Context, Scenario, coded, refused, seeded};
 use crate::client::{As, Reply};
+use crate::json::Lookup as _;
 
 pub const BACKUP: &str = "a backup";
 
@@ -36,19 +37,23 @@ fn owner(cx: &Context<'_>) -> String {
 }
 
 fn job<'r>(reply: &'r Reply, id: &str) -> anyhow::Result<&'r Value> {
-    reply.json()?["jobs"]
+    reply
+        .json()?
+        .at("jobs")
         .as_array()
-        .and_then(|jobs| jobs.iter().find(|j| j["id"] == id))
+        .and_then(|jobs| jobs.iter().find(|j| j.at("id") == id))
         .with_context(|| format!("no job {id} in {}", reply.json().unwrap_or(&Value::Null)))
 }
 
 fn seeded_order(reply: &Reply) -> anyhow::Result<Vec<String>> {
-    Ok(reply.json()?["jobs"]
+    Ok(reply
+        .json()?
+        .at("jobs")
         .as_array()
         .context("no jobs")?
         .iter()
         .filter(|j| seeded(j))
-        .filter_map(|j| j["id"].as_str().map(str::to_owned))
+        .filter_map(|j| j.at("id").as_str().map(str::to_owned))
         .collect())
 }
 
@@ -102,7 +107,7 @@ fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(As::Cookie(&owner(cx)), "/api/v2/admin/jobs")?
         .expect(200)?;
     let advice = |id: &str| -> anyhow::Result<String> {
-        Ok(job(&listed, id)?["advice"].as_str().unwrap_or_default().to_owned())
+        Ok(job(&listed, id)?.at("advice").as_str().unwrap_or_default().to_owned())
     };
     ensure!(
         advice("seeded-backup")?.starts_with("The server couldn't write")
@@ -111,9 +116,9 @@ fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
         listed.json()?
     );
     ensure!(
-        job(&listed, "seeded-first")?["actions"] == json!(["pause", "cancel", "down"]),
+        *job(&listed, "seeded-first")?.at("actions") == json!(["pause", "cancel", "down"]),
         "the first waiting job offers {}",
-        job(&listed, "seeded-first")?["actions"]
+        job(&listed, "seeded-first")?.at("actions")
     );
     act(cx, "seeded-third", "up")?.expect(200)?;
     let moved = act(cx, "seeded-first", "down")?.expect(200)?;
@@ -133,7 +138,7 @@ fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
     let resumed = act(cx, "seeded-other", "resume")?.expect(200)?;
     let other = job(&resumed, "seeded-other")?;
     ensure!(
-        other["state"] == "queued" && other["failure"].is_null() && other["finishedAt"].is_null(),
+        other.at("state") == "queued" && other.at("failure").is_null() && other.at("finishedAt").is_null(),
         "the failure didn't resume: {other}"
     );
     Ok(())
@@ -141,10 +146,12 @@ fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
 
 fn readers(cx: &Context<'_>) -> anyhow::Result<()> {
     let mine = cx.client.get(cx.reader(), "/api/v2/jobs")?.expect(200)?;
-    let jobs = mine.json()?["jobs"].as_array().context("no jobs")?;
+    let jobs = mine.json()?.at("jobs").as_array().context("no jobs")?;
     ensure!(
-        jobs.iter().any(|j| j["id"] == "seeded-second")
-            && jobs.iter().all(|j| j["reader"].is_null() && j["actions"] == json!([])),
+        jobs.iter().any(|j| j.at("id") == "seeded-second")
+            && jobs
+                .iter()
+                .all(|j| j.at("reader").is_null() && *j.at("actions") == json!([])),
         "a reader's jobs: {}",
         mine.json()?
     );
@@ -185,7 +192,7 @@ pub(super) fn next_second() {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .subsec_nanos();
-    std::thread::sleep(Duration::from_millis(1_050).saturating_sub(Duration::from_nanos(into.into())));
+    crate::clock::pause(Duration::from_millis(1_050).saturating_sub(Duration::from_nanos(into.into())));
 }
 
 fn backup(cx: &Context<'_>) -> anyhow::Result<()> {
@@ -195,10 +202,12 @@ fn backup(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .post(As::Cookie(&owner), "/api/v2/admin/jobs/backup", &json!({}))?
         .expect(200)?;
-    let new = started.json()?["jobs"]
+    let new = started
+        .json()?
+        .at("jobs")
         .as_array()
-        .and_then(|jobs| jobs.iter().find(|j| j["kind"] == "backup" && !seeded(j)))
-        .and_then(|j| j["id"].as_str())
+        .and_then(|jobs| jobs.iter().find(|j| j.at("kind") == "backup" && !seeded(j)))
+        .and_then(|j| j.at("id").as_str())
         .context("no backup was queued")?
         .to_owned();
     finished(cx, &new)?;
@@ -208,7 +217,7 @@ fn backup(cx: &Context<'_>) -> anyhow::Result<()> {
     for id in [new.as_str(), "seeded-backup"] {
         let done = job(&listed, id)?;
         ensure!(
-            done["done"] == done["total"] && done["failure"].is_null() && done["actions"] == json!([]),
+            done.at("done") == done.at("total") && done.at("failure").is_null() && *done.at("actions") == json!([]),
             "the backup didn't finish cleanly: {done}"
         );
     }
@@ -219,10 +228,10 @@ fn finished(cx: &Context<'_>, id: &str) -> anyhow::Result<()> {
     let owner = owner(cx);
     cx.client
         .wait_for(As::Cookie(&owner), "/api/v2/admin/jobs", 60, |reply| {
-            job(reply, id).is_ok_and(|j| !matches!(j["state"].as_str(), Some("queued" | "running")))
+            job(reply, id).is_ok_and(|j| !matches!(j.at("state").as_str(), Some("queued" | "running")))
         })?;
     let listed = cx.client.unrecorded()?.get(As::Cookie(&owner), "/api/v2/admin/jobs")?;
     let job = job(&listed, id)?;
-    ensure!(job["state"] == "done", "the backup ended {job}");
+    ensure!(job.at("state") == "done", "the backup ended {job}");
     Ok(())
 }

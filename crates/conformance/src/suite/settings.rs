@@ -2,8 +2,9 @@ use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
 
-use super::{Context, Scenario, cookie, refused, text};
+use super::{Context, Scenario, cookie, nth, refused, text};
 use crate::client::{As, NO_ORIGIN, Payload, Reply};
+use crate::json::Lookup as _;
 
 const ME: &str = "/api/v2/me";
 const TV: &str = "/api/v2/display/me";
@@ -177,7 +178,7 @@ fn preferences(cx: &Context<'_>) -> anyhow::Result<()> {
         let path = format!("{base}/preferences");
         signed_out(cx, &Method::GET, &path, None)?;
         let read = cx.client.get(who, &path)?.expect(200)?;
-        ensure!(read.json()?["values"]["ask.keepDays"] == "90", "{}", read.json()?);
+        ensure!(read.json()?.at("values").at("ask.keepDays") == "90", "{}", read.json()?);
         body_refusals(cx, who, &Method::PUT, &path, 8_000, "invalid_preferences")?;
         signed_out(
             cx,
@@ -204,7 +205,7 @@ fn preferences(cx: &Context<'_>) -> anyhow::Result<()> {
             .send_payload(Method::PUT, who, &path, Payload::Raw("application/json", twice), &[])?
             .expect(200)?;
         ensure!(
-            changed.json()?["values"]["notify.quiet"] == "off",
+            changed.json()?.at("values").at("notify.quiet") == "off",
             "{}",
             changed.json()?
         );
@@ -270,7 +271,10 @@ fn statistics(cx: &Context<'_>) -> anyhow::Result<()> {
     body_refusals(cx, cx.reader(), &Method::PUT, &goals, 1_000, "invalid_goals")?;
     signed_out(cx, &Method::PUT, &goals, Some(&json!({"revision": 0})))?;
     let stats = cx.client.get(cx.reader(), &format!("{ME}/stats"))?.expect(200)?;
-    let revision = stats.json()?["goals"]["revision"]
+    let revision = stats
+        .json()?
+        .at("goals")
+        .at("revision")
         .as_i64()
         .context("no goals revision")?;
     for invalid in [
@@ -279,7 +283,7 @@ fn statistics(cx: &Context<'_>) -> anyhow::Result<()> {
         json!({"booksPerYear": 1001}),
     ] {
         let mut change = invalid;
-        change["revision"] = json!(revision);
+        change.put("revision", json!(revision))?;
         refused(
             &send(cx, Method::PUT, cx.reader(), &goals, &change)?,
             422,
@@ -305,7 +309,7 @@ fn statistics(cx: &Context<'_>) -> anyhow::Result<()> {
         &json!({"booksPerYear": 12, "minutesPerDay": 30, "revision": revision}),
     )?
     .expect(200)?;
-    ensure!(set.json()?["revision"] == json!(revision + 1), "{}", set.json()?);
+    ensure!(*set.json()?.at("revision") == json!(revision + 1), "{}", set.json()?);
     send(cx, Method::PUT, cx.reader(), &goals, &json!({"revision": revision + 1}))?.expect(200)?;
     Ok(())
 }
@@ -330,7 +334,7 @@ fn fonts(cx: &Context<'_>) -> anyhow::Result<()> {
         signed_out(cx, &Method::GET, &list, None)?;
         let listed = cx.client.get(who, &list)?.expect(200)?;
         ensure!(
-            listed.json()?["fonts"].as_array().is_some_and(|f| f.len() == 1),
+            listed.json()?.at("fonts").as_array().is_some_and(|f| f.len() == 1),
             "{}",
             listed.json()?
         );
@@ -381,7 +385,7 @@ fn fonts(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     let renamed = send(cx, Method::PUT, cx.reader(), &path, &json!({"family": "  My Inter  "}))?.expect(200)?;
     ensure!(
-        renamed.json()?["fonts"][0]["family"] == "My Inter",
+        renamed.json()?.at("fonts").at(0).at("family") == "My Inter",
         "{}",
         renamed.json()?
     );
@@ -419,14 +423,18 @@ fn add_font(
 }
 
 fn variant(font: &[u8], n: u16) -> anyhow::Result<Vec<u8>> {
-    let tables = usize::from(u16::from_be_bytes([font[4], font[5]]));
+    let count = font.get(4..6).context("the font has no table count")?;
+    let tables = usize::from(u16::from_be_bytes(count.try_into()?));
     let post = (0..tables)
         .map(|i| 12 + 16 * i)
-        .find(|&at| &font[at..at + 4] == b"post")
+        .find(|&at| font.get(at..at + 4).is_some_and(|tag| tag == b"post"))
         .context("the font has no post table")?;
-    let offset = u32::from_be_bytes(font[post + 8..post + 12].try_into()?) as usize;
+    let offset = font.get(post + 8..post + 12).context("the post entry is cut short")?;
+    let offset = usize::try_from(u32::from_be_bytes(offset.try_into()?))?;
     let mut font = font.to_vec();
-    font[offset + 8..offset + 10].copy_from_slice(&n.to_be_bytes());
+    font.get_mut(offset + 8..offset + 10)
+        .context("the post table is cut short")?
+        .copy_from_slice(&n.to_be_bytes());
     Ok(font)
 }
 
@@ -454,7 +462,13 @@ fn adding_fonts(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let mut damaged = ttf.clone();
     damaged.truncate(ttf.len() / 3);
-    let unreadable: [&[u8]; 5] = [b"", b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n", b"OTTO", &damaged, &ttf[..200]];
+    let unreadable: [&[u8]; 5] = [
+        b"",
+        b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n",
+        b"OTTO",
+        &damaged,
+        ttf.get(..200).context("a short font")?,
+    ];
     for bytes in unreadable {
         refused(&add_font(cx, cx.reader(), "", bytes, &[])?, 422, "font_unreadable")?;
     }
@@ -481,10 +495,10 @@ fn adding_fonts(cx: &Context<'_>) -> anyhow::Result<()> {
         let added = add_font(cx, cx.reader(), &format!("?name={name}"), &fixture(file)?, &[])?.expect(200)?;
         ids.push(text(added.json()?, "id")?.clone());
     }
-    ensure!(ids[2] == ids[3], "{ids:?}");
+    ensure!(nth(&ids, 2)? == nth(&ids, 3)?, "{ids:?}");
     let again = add_font(cx, cx.reader(), "?name=again.ttf", &ttf, &[])?.expect(200)?;
     ensure!(
-        again.json()?["id"] == ids[0] && again.json()?["fileName"] == "inter-latin.ttf",
+        *again.json()?.at("id") == *nth(&ids, 0)? && again.json()?.at("fileName") == "inter-latin.ttf",
         "{}",
         again.json()?
     );
@@ -530,14 +544,14 @@ fn font_names_and_limit(cx: &Context<'_>, mut ids: Vec<String>) -> anyhow::Resul
         "font_limit",
     )?;
     let again = add_font(cx, cx.reader(), "", &variant(&base, 1)?, &[])?.expect(200)?;
-    ensure!(again.json()?["id"] == ids[first_named], "{}", again.json()?);
+    ensure!(*again.json()?.at("id") == *nth(&ids, first_named)?, "{}", again.json()?);
     for id in &ids {
         cx.client
             .delete(cx.reader(), &format!("{ME}/fonts/{id}"))?
             .expect(204)?;
     }
     let listed = cx.client.get(cx.reader(), &format!("{ME}/fonts"))?.expect(200)?;
-    ensure!(listed.json()?["fonts"] == json!([]), "{}", listed.json()?);
+    ensure!(*listed.json()?.at("fonts") == json!([]), "{}", listed.json()?);
     Ok(())
 }
 
@@ -613,7 +627,7 @@ fn shelf_reads(cx: &Context<'_>, later: &str) -> anyhow::Result<()> {
         signed_out(cx, &Method::GET, &path, None)?;
         let shelf = cx.client.get(who, &path)?.expect(200)?;
         ensure!(
-            shelf.json()?["mine"] == true && shelf.json()?["books"] == 0,
+            shelf.json()?.at("mine") == true && shelf.json()?.at("books") == 0,
             "{}",
             shelf.json()?
         );
@@ -628,7 +642,7 @@ fn shelf_reads(cx: &Context<'_>, later: &str) -> anyhow::Result<()> {
     if let Some(other) = cx.state.get("other") {
         let path = format!("{ME}/shelves/{later}");
         let theirs = cx.client.get(As::Cookie(&other), &path)?.expect(200)?;
-        ensure!(theirs.json()?["mine"] == false, "{}", theirs.json()?);
+        ensure!(theirs.json()?.at("mine") == false, "{}", theirs.json()?);
         refused(
             &send(cx, Method::PUT, As::Cookie(&other), &path, &json!({"name": "Mine now"}))?,
             404,
@@ -684,11 +698,11 @@ fn shelf_changes(cx: &Context<'_>, later: &str, smart: &str) -> anyhow::Result<(
         &json!({"name": "Later, maybe", "description": "", "sort": "title", "shared": true, "home": true}),
     )?
     .expect(200)?;
-    ensure!(changed.json()?["description"].is_null(), "{}", changed.json()?);
+    ensure!(changed.json()?.at("description").is_null(), "{}", changed.json()?);
     let rules = json!({"name": "Quick reads", "kind": "smart",
         "rules": {"minHours": 1.5e-7, "maxHours": 12345.5e-1, "authors": ["writer-1"], "ratings": ["loved", "unrated"]}});
     let changed = send(cx, Method::PUT, cx.reader(), &format!("{ME}/shelves/{smart}"), &rules)?.expect(200)?;
-    ensure!(changed.json()?["books"].is_null(), "{}", changed.json()?);
+    ensure!(changed.json()?.at("books").is_null(), "{}", changed.json()?);
     Ok(())
 }
 
@@ -734,7 +748,7 @@ fn shelf_books(cx: &Context<'_>, later: &str, smart: &str) -> anyhow::Result<()>
         &json!({"add": [book, "gone-book-1", book, "gone-book-2", "gone-book-3"], "remove": ["gone-book-3"]}),
     )?
     .expect(200)?;
-    ensure!(held.json()?["books"] == 3, "{}", held.json()?);
+    ensure!(held.json()?.at("books") == 3, "{}", held.json()?);
     send(
         cx,
         Method::POST,
@@ -797,7 +811,7 @@ fn books_order(cx: &Context<'_>, path: &str, smart: &str) -> anyhow::Result<()> 
         .client
         .get(cx.reader(), path.trim_end_matches("/books"))?
         .expect(200)?;
-    ensure!(shelf.json()?["books"] == 3, "{}", shelf.json()?);
+    ensure!(shelf.json()?.at("books") == 3, "{}", shelf.json()?);
     Ok(())
 }
 
@@ -817,11 +831,13 @@ fn shelf_order(cx: &Context<'_>, later: &str, smart: &str) -> anyhow::Result<()>
         )?;
     }
     let listed = cx.client.get(cx.reader(), &format!("{ME}/shelves"))?.expect(200)?;
-    let mine: Vec<Value> = listed.json()?["mine"]
+    let mine: Vec<Value> = listed
+        .json()?
+        .at("mine")
         .as_array()
         .context("no shelves")?
         .iter()
-        .map(|s| s["id"].clone())
+        .map(|s| s.at("id").clone())
         .collect();
     let mut reversed = mine.clone();
     reversed.reverse();
@@ -840,7 +856,7 @@ fn marks(cx: &Context<'_>) -> anyhow::Result<()> {
         let path = format!("{base}/books/{book}/marks");
         signed_out(cx, &Method::GET, &path, None)?;
         let marks = cx.client.get(who, &path)?.expect(200)?;
-        ensure!(marks.json()?["next"] == true, "{}", marks.json()?);
+        ensure!(marks.json()?.at("next") == true, "{}", marks.json()?);
         cx.client
             .get(who, &format!("{base}/books/a-book-nobody-has/marks"))?
             .expect(200)?;
@@ -913,7 +929,7 @@ fn feedback(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let listed = cx.client.get(As::Cookie(&owner), list)?.expect(200)?;
     ensure!(
-        listed.json()?["items"].as_array().is_some_and(|i| i.len() >= 2),
+        listed.json()?.at("items").as_array().is_some_and(|i| i.len() >= 2),
         "{}",
         listed.json()?
     );
@@ -1011,7 +1027,7 @@ pub(crate) fn next_second() {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
-    std::thread::sleep(std::time::Duration::from_nanos(
+    crate::clock::pause(std::time::Duration::from_nanos(
         1_000_000_000 - u64::from(now.subsec_nanos()) + 20_000_000,
     ));
 }

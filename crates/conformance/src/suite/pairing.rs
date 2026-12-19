@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::{Context, Scenario, cookie, refused, text};
 use crate::client::{As, NO_ORIGIN, Reply};
+use crate::json::Lookup as _;
 
 const PAIRINGS: &str = "/api/v2/pairings";
 
@@ -26,7 +27,7 @@ pub(super) fn cleared_scenario() -> Scenario {
 fn cleared(cx: &Context<'_>) -> anyhow::Result<()> {
     let window = std::time::Duration::from_secs(122);
     if let Some(wait) = cx.client.since_exchange().and_then(|d| window.checked_sub(d)) {
-        std::thread::sleep(wait);
+        crate::clock::pause(wait);
     }
     cx.pace("display-pairing", 2)?;
     let tv = request(cx, "Last TV")?;
@@ -136,7 +137,7 @@ fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&review(cx, "BBBBBBBB")?, 404, "display_pairing_invalid")?;
     let candidate = review(cx, &tv.code)?.expect(200)?;
     ensure!(
-        candidate.json()?["id"] == Value::String(tv.id.clone()) && candidate.json()?["name"] == "Living room TV",
+        *candidate.json()?.at("id") == Value::String(tv.id.clone()) && candidate.json()?.at("name") == "Living room TV",
         "review found {}",
         candidate.json()?
     );
@@ -164,14 +165,14 @@ fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     let first = exchange(cx, &tv)?.expect(200)?;
     let first_cookie = cookie(&first, "wordperch-display")?;
     ensure!(
-        first.json()?["id"] == Value::String(tv.id.clone()),
+        *first.json()?.at("id") == Value::String(tv.id.clone()),
         "the TV became {}",
         first.json()?
     );
     let again = exchange(cx, &tv)?.expect(200)?;
     let display = cookie(&again, "wordperch-display")?;
     ensure!(
-        again.json()?["id"] == first.json()?["id"],
+        again.json()?.at("id") == first.json()?.at("id"),
         "a replay made another device"
     );
     refused(
@@ -181,7 +182,7 @@ fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     let me = cx.client.get(As::Cookie(&display), "/api/v2/display")?.expect(200)?;
     ensure!(
-        me.json()?["id"] == Value::String(tv.id.clone()),
+        *me.json()?.at("id") == Value::String(tv.id.clone()),
         "the TV sees {}",
         me.json()?
     );
@@ -191,7 +192,7 @@ fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
         .as_array()
         .context("devices isn't a list")?
         .iter()
-        .any(|d| d["id"] == Value::String(tv.id.clone()));
+        .any(|d| *d.at("id") == Value::String(tv.id.clone()));
     ensure!(listed, "the TV isn't listed: {}", devices.json()?);
     let device = format!("/api/v2/devices/{}", tv.id);
     refused(

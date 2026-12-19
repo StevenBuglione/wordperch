@@ -4,6 +4,7 @@ use serde_json::json;
 
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, NO_ORIGIN, Reply};
+use crate::json::Lookup as _;
 
 const ADMIN: &str = "/api/v2/admin/keys";
 const MINE: &str = "/api/v2/me/keys";
@@ -33,17 +34,22 @@ fn made(cx: &Context<'_>, who: As<'_>, list: &str, label: &str, scopes: &[&str])
         .post(who, list, &json!({"label": label, "scopes": scopes}))?
         .expect(201)?;
     let body = reply.json()?;
-    let id = body["key"]["id"].as_str().context("the new key has no id")?.to_owned();
+    let id = body
+        .at("key")
+        .at("id")
+        .as_str()
+        .context("the new key has no id")?
+        .to_owned();
     Ok((id, text(body, "secret")?))
 }
 
 fn used(cx: &Context<'_>, who: As<'_>, list: &str, id: &str, uses: u64) -> anyhow::Result<()> {
     cx.client.wait_for(who, list, 10, |r| {
         r.body.as_ref().is_some_and(|b| {
-            b["keys"]
+            b.at("keys")
                 .as_array()
-                .and_then(|keys| keys.iter().find(|k| k["id"] == id))
-                .is_some_and(|k| k["uses"].as_u64() == Some(uses))
+                .and_then(|keys| keys.iter().find(|k| k.at("id") == id))
+                .is_some_and(|k| k.at("uses").as_u64() == Some(uses))
         })
     })
 }
@@ -74,8 +80,8 @@ impl Uses<'_, '_> {
         self.cx.client.wait_for(self.who, self.list, 10, |r| {
             r.body
                 .as_ref()
-                .and_then(|b| b["keys"].as_array()?.iter().find(|k| k["id"] == id).cloned())
-                .is_some_and(|k| k["uses"].as_u64() == Some(self.count) && k["lastUsedAt"].is_number())
+                .and_then(|b| b.at("keys").as_array()?.iter().find(|k| k.at("id") == id).cloned())
+                .is_some_and(|k| k.at("uses").as_u64() == Some(self.count) && k.at("lastUsedAt").is_number())
         })
     }
 }
@@ -215,7 +221,7 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
     let key = As::Cookie(&jar);
     let me = cx.client.get(key, "/api/v2/me")?.expect(200)?;
     ensure!(
-        me.json()?["role"] == "reader",
+        me.json()?.at("role") == "reader",
         "the key isn't its reader: {}",
         me.json()?
     );
@@ -247,8 +253,14 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
         .wait_for(cx.reader(), MINE, 10, |r| {
             r.body
                 .as_ref()
-                .and_then(|b| b["keys"].as_array()?.iter().find(|k| k["id"] == id.as_str()).cloned())
-                .is_some_and(|k| k["uses"].as_u64() == Some(0) && k["lastUsedAt"].is_null())
+                .and_then(|b| {
+                    b.at("keys")
+                        .as_array()?
+                        .iter()
+                        .find(|k| k.at("id") == id.as_str())
+                        .cloned()
+                })
+                .is_some_and(|k| k.at("uses").as_u64() == Some(0) && k.at("lastUsedAt").is_null())
         })
         .context("the cookie's key was logged")?;
     cx.client.delete(cx.reader(), &format!("{MINE}/{id}"))?.expect(204)?;
@@ -262,11 +274,11 @@ fn owner_key(cx: &Context<'_>) -> anyhow::Result<()> {
     let replacement = std::cell::RefCell::new(None);
     cx.client.wait_for(owner, ADMIN, 10, |r| {
         let found = r.body.as_ref().and_then(|b| {
-            let keys = b["keys"].as_array()?;
+            let keys = b.at("keys").as_array()?;
             let key = keys
                 .iter()
-                .find(|k| k["label"] == "Replacement" && k["revokedAt"].is_null())?;
-            key["id"].as_str().map(str::to_owned)
+                .find(|k| k.at("label") == "Replacement" && k.at("revokedAt").is_null())?;
+            key.at("id").as_str().map(str::to_owned)
         });
         *replacement.borrow_mut() = found;
         true

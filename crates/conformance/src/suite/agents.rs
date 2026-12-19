@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::{Context, Scenario, refused};
 use crate::client::As;
+use crate::json::Lookup as _;
 
 const RUNTIME: &str = "/api/v2/admin/agent-runtime";
 
@@ -19,24 +20,25 @@ fn runtime(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = As::Cookie(&owner);
     let view = cx.client.get(owner, RUNTIME)?.expect(200)?;
     let view = view.json()?;
-    let claude = view["harnesses"]
+    let claude = view
+        .at("harnesses")
         .as_array()
-        .and_then(|h| h.iter().find(|h| h["id"] == "claude"))
+        .and_then(|h| h.iter().find(|h| h.at("id") == "claude"))
         .cloned()
         .unwrap_or(Value::Null);
-    if view["engine"].is_null() {
-        ensure!(view["unavailable"].is_string(), "no engine, and why: {view}");
-        ensure!(claude["state"] == "needs_engine", "Claude needs an engine: {view}");
+    if view.at("engine").is_null() {
+        ensure!(view.at("unavailable").is_string(), "no engine, and why: {view}");
+        ensure!(claude.at("state") == "needs_engine", "Claude needs an engine: {view}");
     } else {
-        let rootless = view["engine"]["rootless"] == json!(true);
+        let rootless = *view.at("engine").at("rootless") == json!(true);
         ensure!(
-            view["warning"].is_string() != rootless,
+            view.at("warning").is_string() != rootless,
             "a rootful engine is warned about: {view}"
         );
-        ensure!(claude["state"] == "not_installed", "Claude is not installed: {view}");
+        ensure!(claude.at("state") == "not_installed", "Claude is not installed: {view}");
     }
-    ensure!(claude["installed"].is_null(), "no Claude image: {view}");
-    ensure!(view["egress"] == json!([]), "no proxies before a run: {view}");
+    ensure!(claude.at("installed").is_null(), "no Claude image: {view}");
+    ensure!(*view.at("egress") == json!([]), "no proxies before a run: {view}");
     for program in ["claude", "openrouter", "Claude", "no_such", &"a".repeat(33)] {
         for action in ["update", "rollback"] {
             let target = format!("{RUNTIME}/{program}/{action}");

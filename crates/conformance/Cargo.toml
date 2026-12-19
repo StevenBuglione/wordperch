@@ -29,5 +29,6 @@ serde_json.workspace = true
 tokio = { version = "1", features = ["rt"] }
 # WebSocket replies (#268): a plain blocking client to a local server, no TLS.
 tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
+wordperch-core = { path = "../core" }
 wordperch-testkit = { path = "../testkit" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

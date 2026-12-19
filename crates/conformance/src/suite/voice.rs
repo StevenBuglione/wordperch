@@ -4,7 +4,8 @@ use serde_json::{Value, json};
 
 use super::annotations::{pair_tv, signed_out};
 use super::{Context, Scenario};
-use crate::client::{As, Frame};
+use crate::client::{As, Frame, Talk};
+use crate::json::Lookup as _;
 
 const AVAILABILITY: &str = "/api/v2/me/voice";
 const LIVE: &str = "/api/v2/me/voice/live";
@@ -49,18 +50,18 @@ fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
 }
 
 fn denied(reply: &crate::client::Reply, code: &str, reason: &str) -> anyhow::Result<()> {
-    let frames = &reply.json()?["frames"];
+    let frames = reply.json()?.at("frames");
     ensure!(
-        frames[0] == json!({"type": "denied", "code": code, "reason": reason}) && frames[1]["close"] == 1008,
+        *frames.at(0) == json!({"type": "denied", "code": code, "reason": reason}) && frames.at(1).at("close") == 1008,
         "refused with {code}: {frames}"
     );
     Ok(())
 }
 
 fn closed(reply: &crate::client::Reply, code: u64, reason: &str) -> anyhow::Result<()> {
-    let first: &Value = &reply.json()?["frames"][0];
+    let first: &Value = reply.json()?.at("frames").at(0);
     ensure!(
-        first["close"] == code && first["reason"] == reason,
+        first.at("close") == code && first.at("reason") == reason,
         "closed {code}: {:?}",
         reply.body
     );
@@ -71,11 +72,27 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     let open = [Frame::Text(
         r#"{"type":"open","bookId":"b1","href":"c1.xhtml","offset":0}"#.into(),
     )];
-    let foreign = cx
-        .client
-        .websocket(cx.reader(), LIVE, Some("https://elsewhere.example"), &[], 4, 10)?;
+    let foreign = cx.client.websocket(
+        cx.reader(),
+        LIVE,
+        Some("https://elsewhere.example"),
+        Talk {
+            send: &[],
+            frames: 4,
+            seconds: 10,
+        },
+    )?;
     closed(&foreign, 1008, "untrusted_origin")?;
-    let bare = cx.client.websocket(cx.reader(), LIVE, Some(""), &open, 4, 10)?;
+    let bare = cx.client.websocket(
+        cx.reader(),
+        LIVE,
+        Some(""),
+        Talk {
+            send: &open,
+            frames: 4,
+            seconds: 10,
+        },
+    )?;
     closed(&bare, 1008, "untrusted_origin")?;
     let forged = format!("wordperch-reader={}", "A".repeat(43));
     let tv = tv(cx)?;
@@ -83,11 +100,29 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         .into_iter()
         .enumerate()
     {
-        let reply = cx.client.websocket(who, LIVE, None, &open, 4, 10)?;
+        let reply = cx.client.websocket(
+            who,
+            LIVE,
+            None,
+            Talk {
+                send: &open,
+                frames: 4,
+                seconds: 10,
+            },
+        )?;
         denied(&reply, "sign_in_required", SIGNED_OUT).with_context(|| format!("session {n}"))?;
     }
     cx.client
-        .websocket(As::Bearer(&format!("wpk_{}", "A".repeat(43))), LIVE, None, &[], 4, 10)?
+        .websocket(
+            As::Bearer(&format!("wpk_{}", "A".repeat(43))),
+            LIVE,
+            None,
+            Talk {
+                send: &[],
+                frames: 4,
+                seconds: 10,
+            },
+        )?
         .expect(401)?;
     Ok(())
 }

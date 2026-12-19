@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use super::annotations::{pair_tv, signed_out, untrusted};
 use super::{Context, Scenario, refused, text};
 use crate::client::As;
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const THREADS: &str = "/api/v2/me/ai/threads";
@@ -188,7 +189,7 @@ fn person(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = format!("/api/v2/books/{}/xray/person", cx.book);
     let mara = cx.client.get(cx.reader(), &format!("{path}?name=Mara"))?.expect(200)?;
     ensure!(
-        mara.json()?["total"].as_i64().is_some_and(|t| t > 0),
+        mara.json()?.at("total").as_i64().is_some_and(|t| t > 0),
         "Mara is counted: {:?}",
         mara.body
     );
@@ -211,7 +212,7 @@ fn person(cx: &Context<'_>) -> anyhow::Result<()> {
         "intelligence_conflict",
     )?;
     let mut stale = offer.clone();
-    stale["operationId"] = json!("not-an-operation");
+    stale.put("operationId", json!("not-an-operation"))?;
     refused(&cx.client.post(cx.reader(), &path, &stale)?, 422, "invalid_xray")?;
     refused(
         &cx.client
@@ -267,10 +268,12 @@ pub(super) fn answered(cx: &Context<'_>, who: As<'_>, id: &str, count: usize) ->
     for _ in 0..200 {
         let page = quiet.get(who, &format!("{THREADS}/{id}"))?.expect(200)?;
         let page = page.json()?;
-        if page["messages"].as_array().is_some_and(|m| m.len() >= count) && page["thread"]["liveTask"].is_null() {
+        if page.at("messages").as_array().is_some_and(|m| m.len() >= count)
+            && page.at("thread").at("liveTask").is_null()
+        {
             return Ok(());
         }
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        crate::clock::pause(std::time::Duration::from_millis(100));
     }
     anyhow::bail!("conversation {id} was never answered")
 }

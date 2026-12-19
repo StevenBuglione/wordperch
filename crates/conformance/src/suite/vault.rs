@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use super::annotations::{pair_tv, signed_out};
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, NO_ORIGIN, Payload};
+use crate::json::Lookup as _;
 
 pub(super) const LIST: &str = "/api/v2/me/credentials";
 pub(super) const OPENROUTER: &str = "/api/v2/me/credentials/intelligence/openrouter";
@@ -46,16 +47,16 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 }
 
 pub(super) fn credential<'v>(list: &'v Value, provider: &str) -> Option<&'v Value> {
-    list["credentials"]
+    list.at("credentials")
         .as_array()?
         .iter()
-        .find(|c| c["provider"] == provider)
+        .find(|c| c.at("provider") == provider)
 }
 
 fn listing(cx: &Context<'_>) -> anyhow::Result<()> {
     let list = cx.client.get(cx.reader(), LIST)?.expect(200)?;
     let openai = credential(list.json()?, "openai").context("the seeded OpenAI key")?;
-    ensure!(openai["state"] == "expired", "{openai}");
+    ensure!(openai.at("state") == "expired", "{openai}");
     signed_out(cx, &Method::GET, LIST, None)?;
     refused(
         &cx.client.get(As::Cookie(&cx.owner_cookie()), LIST)?,
@@ -93,13 +94,16 @@ fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
         .put(cx.reader(), OPENROUTER, &json!({"secret": FIRST, "label": "Lab key"}))?
         .expect(200)?;
     let first = linked.json()?.clone();
-    ensure!(first["state"] == "linked" && first["label"] == "Lab key", "{first}");
+    ensure!(
+        first.at("state") == "linked" && first.at("label") == "Lab key",
+        "{first}"
+    );
     let replaced = cx
         .client
         .put(cx.reader(), OPENROUTER, &json!({"secret": format!("  {SECOND}\n")}))?
         .expect(200)?;
     ensure!(
-        replaced.json()?["handle"] == first["handle"] && replaced.json()?["label"].is_null(),
+        replaced.json()?.at("handle") == first.at("handle") && replaced.json()?.at("label").is_null(),
         "{:?}",
         replaced.body
     );

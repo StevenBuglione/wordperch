@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use super::annotations::{pair_tv, signed_out};
 use super::{Context, Scenario, coded, refused, text};
 use crate::client::{As, NO_ORIGIN, Reply};
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const TURNS: &str = "/api/v2/assistant/turns";
@@ -102,9 +103,11 @@ fn read_aids(cx: &Context<'_>, who: As<'_>, base: &str, href: &str) -> anyhow::R
     let book = format!("{base}/books/{}", cx.book);
     let index = cx.client.get(who, &format!("{book}/xray"))?.expect(200)?;
     ensure!(
-        index.json()?["entries"]
+        index
+            .json()?
+            .at("entries")
             .as_array()
-            .is_some_and(|e| e.iter().any(|e| e["name"] == "Mara")),
+            .is_some_and(|e| e.iter().any(|e| e.at("name") == "Mara")),
         "the book's X-Ray: {}",
         index.json()?
     );
@@ -129,7 +132,7 @@ fn read_aids(cx: &Context<'_>, who: As<'_>, base: &str, href: &str) -> anyhow::R
     }
     let first = cx.client.get(who, &format!("{book}/debrief?chapter=1"))?.expect(200)?;
     ensure!(
-        first.json()?["moments"].as_array().is_some_and(|m| !m.is_empty()),
+        first.json()?.at("moments").as_array().is_some_and(|m| !m.is_empty()),
         "the first chapter's debrief: {}",
         first.json()?
     );
@@ -146,7 +149,7 @@ fn read_aids(cx: &Context<'_>, who: As<'_>, base: &str, href: &str) -> anyhow::R
     }
     refused(&cx.client.get(who, &format!("{book}/debrief"))?, 422, "invalid_xray")?;
     let recap = cx.client.get(who, &format!("{book}/recap-scopes"))?.expect(200)?;
-    ensure!(recap.json()?["upTo"] == 1, "the recap: {}", recap.json()?);
+    ensure!(recap.json()?.at("upTo") == 1, "the recap: {}", recap.json()?);
     Ok(())
 }
 
@@ -158,7 +161,7 @@ fn search_notes(cx: &Context<'_>) -> anyhow::Result<()> {
     let found = search(cx, "lantern")?.expect(200)?;
     let hits = found.json()?.as_array().context("no hits")?;
     ensure!(
-        hits.len() >= 2 && hits.iter().all(|h| h["noteId"] != seeded(1).as_str()),
+        hits.len() >= 2 && hits.iter().all(|h| h.at("noteId") != seeded(1).as_str()),
         "the lantern notes: {}",
         found.json()?
     );
@@ -235,7 +238,7 @@ fn choose(cx: &Context<'_>, screen: i32) -> anyhow::Result<String> {
     )?
     .expect(200)?;
     ensure!(
-        asked.json()?["intent"] == "clarify_selection",
+        asked.json()?.at("intent") == "clarify_selection",
         "a choice: {}",
         asked.json()?
     );
@@ -254,7 +257,7 @@ fn turns(cx: &Context<'_>) -> anyhow::Result<()> {
     let second = json!({"query": "the second one", "pendingTurnId": pending, "screenRevision": 2});
     let chosen = turn(cx, &second)?.expect(200)?;
     ensure!(
-        chosen.json()?["receipt"]["chosenHref"] == "a.xhtml",
+        chosen.json()?.at("receipt").at("chosenHref") == "a.xhtml",
         "the second: {}",
         chosen.json()?
     );
@@ -301,7 +304,7 @@ fn lookups(cx: &Context<'_>, edition: &str, href: &str) -> anyhow::Result<()> {
     )?
     .expect(200)?;
     ensure!(
-        found.json()?["citations"].as_array().is_some_and(|c| !c.is_empty()),
+        found.json()?.at("citations").as_array().is_some_and(|c| !c.is_empty()),
         "a lookup: {}",
         found.json()?
     );
@@ -323,7 +326,7 @@ fn lookups(cx: &Context<'_>, edition: &str, href: &str) -> anyhow::Result<()> {
 fn replays(cx: &Context<'_>) -> anyhow::Result<()> {
     let kept = turn(cx, &json!({"query": "anything", "operationId": "seeded-operation"}))?.expect(200)?;
     ensure!(
-        kept.json()?["turnId"] == seeded(22).as_str(),
+        kept.json()?.at("turnId") == seeded(22).as_str(),
         "the kept reply: {}",
         kept.json()?
     );

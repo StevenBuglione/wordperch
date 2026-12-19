@@ -5,6 +5,7 @@ use serde_json::json;
 use super::annotations::{pair_tv, signed_out, untrusted};
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, NO_ORIGIN, Payload};
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const NDJSON: (&str, &str) = ("Accept", "application/x-ndjson");
@@ -46,7 +47,7 @@ fn tasks(cx: &Context<'_>) -> anyhow::Result<()> {
     let base = "/api/v2/me/ai/tasks";
     let list = cx.client.get(cx.reader(), base)?.expect(200)?;
     ensure!(
-        list.json()?["recent"].as_array().is_some_and(|r| r.len() >= 5),
+        list.json()?.at("recent").as_array().is_some_and(|r| r.len() >= 5),
         "the week's tasks are listed: {:?}",
         list.body
     );
@@ -72,11 +73,11 @@ fn tasks(cx: &Context<'_>) -> anyhow::Result<()> {
     let stream = cx
         .client
         .stream(cx.reader(), &format!("{base}/events"), 1, 10, |line| {
-            line["type"] == "snapshot"
+            line.at("type") == "snapshot"
         })?
         .expect(200)?;
     ensure!(
-        stream.json()?["lines"][0]["type"] == "snapshot",
+        stream.json()?.at("lines").at(0).at("type") == "snapshot",
         "the stream opens with a snapshot: {:?}",
         stream.body
     );
@@ -159,7 +160,7 @@ fn thread_changes(cx: &Context<'_>) -> anyhow::Result<()> {
         )?
         .expect(200)?;
     ensure!(
-        about.json()?["bookTitle"].is_string(),
+        about.json()?.at("bookTitle").is_string(),
         "a conversation about a book names it: {:?}",
         about.body
     );
@@ -230,7 +231,7 @@ fn models(cx: &Context<'_>) -> anyhow::Result<()> {
                                        {"account": "account:claude"}]});
     let echoed = cx.client.put(cx.reader(), favorites, &starred)?.expect(200)?;
     ensure!(
-        echoed.json()?["favorites"].as_array().is_some_and(|f| f.len() == 2),
+        echoed.json()?.at("favorites").as_array().is_some_and(|f| f.len() == 2),
         "the favourites are echoed: {:?}",
         echoed.body
     );
@@ -290,7 +291,7 @@ fn on_tv(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     cx.client
         .stream(As::Cookie(&tv), &format!("{base}/tasks/events"), 1, 10, |line| {
-            line["type"] == "snapshot"
+            line.at("type") == "snapshot"
         })?
         .expect(200)?;
     let made = cx

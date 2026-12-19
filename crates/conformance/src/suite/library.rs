@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use super::owner::owner_body_refusals;
 use super::{Context, Scenario, cookie, refused, text};
 use crate::client::As;
+use crate::json::Lookup as _;
 
 const CONNECT: &str = "/api/v2/admin/library";
 const PREVIEW: &str = "/api/v2/admin/library/replacement/preview";
@@ -92,11 +93,11 @@ fn connect_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         "kavita_origin_already_bound",
     )?;
     let again = post(configuration(&format!("{kavita}//"), &format!("\t{READER} ")))?.expect(200)?;
-    ensure!(again.json()?["version"] == json!("0.9.1.4"), "{}", again.json()?);
+    ensure!(*again.json()?.at("version") == json!("0.9.1.4"), "{}", again.json()?);
     let found = json!({"libraries": ["Stories"], "books": 1, "titles": ["The Lantern"]});
-    ensure!(again.json()?["found"] == found, "{}", again.json()?);
+    ensure!(*again.json()?.at("found") == found, "{}", again.json()?);
     let admin = post(configuration(kavita, ADMIN))?.expect(200)?;
-    ensure!(admin.json()?["version"] == json!("v0.9.1.4"), "{}", admin.json()?);
+    ensure!(*admin.json()?.at("version") == json!("v0.9.1.4"), "{}", admin.json()?);
     post(configuration(kavita, ADMIN))?.expect(200)?;
     refused(&post(configuration(kavita, MOVED))?, 409, "source_changed")
 }
@@ -119,10 +120,10 @@ fn replacement_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     let review = post(PREVIEW, configuration(&elsewhere(cx), ADMIN))?.expect(200)?;
     let body = review.json()?;
     ensure!(
-        body["currentGeneration"] == json!(1)
-            && body["nextGeneration"] == json!(2)
-            && body["availableLibraries"] == json!(1)
-            && body["matchesCurrentInstallation"] == json!(true),
+        *body.at("currentGeneration") == json!(1)
+            && *body.at("nextGeneration") == json!(2)
+            && *body.at("availableLibraries") == json!(1)
+            && *body.at("matchesCurrentInstallation") == json!(true),
         "{body}"
     );
     let id = text(body, "reviewId")?;
@@ -162,7 +163,9 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<String> {
 fn library_reads(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
     let deadline = Instant::now() + Duration::from_secs(30);
     cx.client.wait_for(As::Cookie(reader), "/api/v2/books", 30, |reply| {
-        reply.status != 200 || reply.body.as_ref().is_some_and(|b| !b["counts"].is_null()) || Instant::now() > deadline
+        reply.status != 200
+            || reply.body.as_ref().is_some_and(|b| !b.at("counts").is_null())
+            || Instant::now() > deadline
     })?;
     cx.client.get(As::Cookie(reader), "/api/v2/books")?.expect(200)?;
     cx.client.get(As::Cookie(reader), "/api/v2/home")?.expect(200)?;
@@ -171,13 +174,13 @@ fn library_reads(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
 
 fn empty_wall(cx: &Context<'_>) -> anyhow::Result<()> {
     let wall = cx.client.get(As::Nobody, "/api/v2/showcase")?.expect(200)?;
-    ensure!(wall.json()?["covers"] == json!([]), "{}", wall.json()?);
+    ensure!(*wall.json()?.at("covers") == json!([]), "{}", wall.json()?);
     refused(&cx.client.get(As::Nobody, "/api/v2/showcase/0")?, 404, "book_not_found")
 }
 
 fn library_configured(cx: &Context<'_>) -> anyhow::Result<bool> {
     let reply = cx.client.get(As::Nobody, "/api/v2/capabilities")?.expect(200)?;
-    match reply.json()?["libraryConfigured"].as_bool() {
+    match reply.json()?.at("libraryConfigured").as_bool() {
         Some(configured) => Ok(configured),
         None => bail!("no libraryConfigured in {}", reply.json()?),
     }
@@ -213,7 +216,7 @@ fn connect_fresh(cx: &Context<'_>) -> anyhow::Result<()> {
     library_reads(cx, &reader)?;
     empty_wall(cx)?;
     let setup = cx.client.get(As::Cookie(&owner), "/api/v2/admin/setup")?.expect(200)?;
-    ensure!(setup.json()?["found"] == expected["found"], "{}", setup.json()?);
+    ensure!(setup.json()?.at("found") == expected.at("found"), "{}", setup.json()?);
     cx.state.set("fresh reader", reader);
     Ok(())
 }
@@ -224,7 +227,7 @@ fn replace(cx: &Context<'_>) -> anyhow::Result<()> {
     let review = post(PREVIEW, configuration(&format!(" {}/ ", elsewhere(cx)), ADMIN))?.expect(200)?;
     let body = review.json()?;
     ensure!(
-        body["origin"] == json!(elsewhere(cx)) && body["archived"]["readers"] == json!(1),
+        *body.at("origin") == json!(elsewhere(cx)) && *body.at("archived").at("readers") == json!(1),
         "{body}"
     );
     let id = text(body, "reviewId")?;
@@ -240,7 +243,7 @@ fn replace(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(As::Cookie(&owner), "/api/v2/admin/libraries")?
         .expect(200)?;
     ensure!(
-        libraries.json()?["libraries"][0]["location"] == json!(elsewhere(cx)),
+        *libraries.json()?.at("libraries").at(0).at("location") == json!(elsewhere(cx)),
         "{}",
         libraries.json()?
     );

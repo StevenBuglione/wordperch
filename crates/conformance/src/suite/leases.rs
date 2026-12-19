@@ -6,6 +6,7 @@ use super::annotations::pair_tv;
 use super::settings::body_refusals;
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, NO_ORIGIN, Reply};
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const FIRST: &str = "31111111-1111-4111-8111-111111111111";
@@ -49,11 +50,10 @@ fn after_words(text: &str, from: i64, words: usize) -> i64 {
     for c in text.chars() {
         let blank = c.is_whitespace();
         if at >= from {
-            if inside && blank {
-                seen += 1;
-                if seen == words {
-                    return at;
-                }
+            let ended = inside && blank;
+            seen += usize::from(ended);
+            if ended && seen == words {
+                return at;
             }
             inside = !blank;
         }
@@ -68,7 +68,9 @@ fn post(cx: &Context<'_>, who: As<'_>, path: &str, body: &Value) -> anyhow::Resu
 
 fn with(body: &Value, key: &str, value: Value) -> Value {
     let mut out = body.clone();
-    out[key] = value;
+    if let Some(fields) = out.as_object_mut() {
+        fields.insert(key.to_owned(), value);
+    }
     out
 }
 
@@ -80,7 +82,7 @@ fn writer(cx: &Context<'_>) -> anyhow::Result<()> {
     start_refusals(cx, &format!("{web}/writer"), cx.reader(), &start, &edition)?;
     let lease = post(cx, cx.reader(), &format!("{web}/writer"), &start)?.expect(200)?;
     let epoch = text_of(&lease, "epoch")?;
-    let offset = lease.json()?["offset"].as_i64().context("no offset")?;
+    let offset = lease.json()?.at("offset").as_i64().context("no offset")?;
     let far = after_words(&words, offset, 60).min(offset + 2048);
     let early = json!({"epoch": epoch, "sequence": 1, "end": far, "operationId": FIRST});
     refused(&post(cx, cx.reader(), &web, &early)?, 409, "reading_batch_too_early")?;
@@ -94,7 +96,7 @@ fn writer(cx: &Context<'_>) -> anyhow::Result<()> {
     batches(cx, &edition, &epoch, &words, offset, &tv)?;
     let found = cx.client.get(cx.reader(), &format!("{web}?href={href}"))?.expect(200)?;
     ensure!(
-        found.json()?["ranges"].as_array().is_some_and(|r| !r.is_empty()),
+        found.json()?.at("ranges").as_array().is_some_and(|r| !r.is_empty()),
         "nothing confirmed: {}",
         found.json()?
     );
@@ -109,7 +111,7 @@ fn place_revision(cx: &Context<'_>, edition: &str) -> anyhow::Result<i64> {
         .client
         .get(cx.reader(), &format!("/api/v2/editions/{edition}/progress"))?;
     Ok(if place.status == 200 {
-        place.json()?["revision"].as_i64().context("no revision")?
+        place.json()?.at("revision").as_i64().context("no revision")?
     } else {
         0
     })
@@ -141,7 +143,7 @@ fn start_refusals(cx: &Context<'_>, path: &str, who: As<'_>, start: &Value, edit
     let ahead = with(
         start,
         "baseRevision",
-        json!(start["baseRevision"].as_i64().unwrap_or(0) + 1),
+        json!(start.at("baseRevision").as_i64().unwrap_or(0) + 1),
     );
     refused(&post(cx, who, path, &ahead)?, 409, "reading_revision_changed")
 }
@@ -169,16 +171,16 @@ fn batches(cx: &Context<'_>, edition: &str, epoch: &str, text: &str, offset: i64
         409,
         "reading_writer_expired",
     )?;
-    std::thread::sleep(PAUSE);
+    crate::clock::pause(PAUSE);
     let counted = batch;
     let ack = post(cx, cx.reader(), web, &counted)?.expect(200)?;
     ensure!(
-        ack.json()?["sequence"] == 1 && ack.json()?["end"] == near,
+        ack.json()?.at("sequence") == 1 && ack.json()?.at("end") == near,
         "the batch: {}",
         ack.json()?
     );
     let again = post(cx, cx.reader(), web, &counted)?.expect(200)?;
-    ensure!(again.json()?["end"] == near, "the replay: {}", again.json()?);
+    ensure!(again.json()?.at("end") == near, "the replay: {}", again.json()?);
     refused(
         &post(cx, cx.reader(), web, &with(&counted, "operationId", json!(SECOND)))?,
         409,
@@ -234,7 +236,7 @@ fn tv_writer(cx: &Context<'_>, display: &str, tv: &str, href: &str, text: &str) 
     )?;
     let lease = post(cx, As::Cookie(tv), &path, &start)?.expect(200)?;
     let epoch = text_of(&lease, "epoch")?;
-    let offset = lease.json()?["offset"].as_i64().context("no offset")?;
+    let offset = lease.json()?.at("offset").as_i64().context("no offset")?;
     let near = after_words(text, offset, 3);
     let batch = json!({"epoch": epoch, "sequence": 1, "end": near, "operationId": SECOND});
     refused(
@@ -242,7 +244,7 @@ fn tv_writer(cx: &Context<'_>, display: &str, tv: &str, href: &str, text: &str) 
         409,
         "reading_writer_expired",
     )?;
-    std::thread::sleep(PAUSE);
+    crate::clock::pause(PAUSE);
     post(cx, As::Cookie(tv), display, &batch)?.expect(200)?;
     for who in [As::Nobody, As::Cookie(UNKNOWN_TV)] {
         refused(
@@ -265,13 +267,13 @@ fn shared(cx: &Context<'_>) -> anyhow::Result<()> {
     let first = post(cx, cx.reader(), &web, &start)?.expect(200)?;
     let snapshot = first.json()?;
     ensure!(
-        snapshot["revision"] == 1 && snapshot["writer"] == "web" && snapshot["playing"] == false,
+        snapshot.at("revision") == 1 && snapshot.at("writer") == "web" && snapshot.at("playing") == false,
         "the new session: {snapshot}"
     );
     for (who, path) in [(cx.reader(), web.as_str()), (As::Cookie(&tv), display)] {
         let seen = cx.client.get(who, path)?.expect(200)?;
         ensure!(
-            seen.json()?["epoch"] == snapshot["epoch"],
+            seen.json()?.at("epoch") == snapshot.at("epoch"),
             "the session seen: {}",
             seen.json()?
         );
@@ -358,7 +360,9 @@ fn shared_start_refusals(cx: &Context<'_>, web: &str, start: &Value, edition: &s
 fn texts(cx: &Context<'_>, who: As<'_>, path: &str, href: &str) -> anyhow::Result<()> {
     let found = cx.client.get(who, &format!("{path}/text?href={href}"))?.expect(200)?;
     ensure!(
-        found.json()?["href"] == href && found.json()?["text"].is_string() && found.json()?["sha256"].is_string(),
+        found.json()?.at("href") == href
+            && found.json()?.at("text").is_string()
+            && found.json()?.at("sha256").is_string(),
         "the text: {}",
         found.json()?
     );
@@ -441,9 +445,9 @@ impl Session<'_, '_> {
         }
         let reply = post(self.cx, who, &path, &command)?;
         if reply.status == 200 {
-            let snapshot = &reply.json()?["snapshot"];
+            let snapshot = reply.json()?.at("snapshot");
             self.epoch = text(snapshot, "epoch")?;
-            self.revision = snapshot["revision"].as_i64().context("no revision")?;
+            self.revision = snapshot.at("revision").as_i64().context("no revision")?;
         }
         Ok(reply)
     }
@@ -471,19 +475,19 @@ impl Session<'_, '_> {
             409,
             "reading_writer_busy",
         )?;
-        std::thread::sleep(PAUSE);
+        crate::clock::pause(PAUSE);
         let counted = json!({"offset": far, "observedEnd": near});
         let replayed = self.revision;
         let heartbeat = self.send(false, &op(4), "heartbeat", &counted)?.expect(200)?;
         ensure!(
-            heartbeat.json()?["acceptedRevision"] == replayed + 1,
+            heartbeat.json()?.at("acceptedRevision") == replayed + 1,
             "the heartbeat: {}",
             heartbeat.json()?
         );
         self.revision = replayed;
         let again = self.send(false, &op(4), "heartbeat", &counted)?.expect(200)?;
         ensure!(
-            again.json()?["acceptedRevision"] == replayed + 1,
+            again.json()?.at("acceptedRevision") == replayed + 1,
             "the replay: {}",
             again.json()?
         );
@@ -500,7 +504,7 @@ impl Session<'_, '_> {
     fn handed_over(&mut self, start: &Value) -> anyhow::Result<()> {
         let offered = self.send(false, &op(6), "offer", &json!({"offset": 4}))?.expect(200)?;
         ensure!(
-            offered.json()?["snapshot"]["pending"] == "tv",
+            offered.json()?.at("snapshot").at("pending") == "tv",
             "the offer: {}",
             offered.json()?
         );
@@ -512,7 +516,7 @@ impl Session<'_, '_> {
         let old = self.epoch.clone();
         let taken = self.send(true, &op(8), "accept", &json!({}))?.expect(200)?;
         ensure!(
-            taken.json()?["snapshot"]["writer"] == "tv" && self.epoch != old,
+            taken.json()?.at("snapshot").at("writer") == "tv" && self.epoch != old,
             "the TV's: {}",
             taken.json()?
         );
@@ -541,7 +545,7 @@ impl Session<'_, '_> {
         let next = self.send(true, &op(11), "next", &json!({}))?;
         match next.status {
             200 => {
-                let href = text(&next.json()?["snapshot"], "href")?;
+                let href = text(next.json()?.at("snapshot"), "href")?;
                 texts(self.cx, As::Cookie(self.tv), self.display, &href)?;
             }
             _ => refused(&next, 422, "invalid_anchor")?,
@@ -549,10 +553,14 @@ impl Session<'_, '_> {
         self.send(true, &op(12), "pause", &json!({}))?.expect(200)?;
         self.send(true, &op(13), "offer", &json!({}))?.expect(200)?;
         let back = self.send(false, &op(14), "accept", &json!({}))?.expect(200)?;
-        ensure!(back.json()?["snapshot"]["writer"] == "web", "back: {}", back.json()?);
+        ensure!(
+            back.json()?.at("snapshot").at("writer") == "web",
+            "back: {}",
+            back.json()?
+        );
         let seen = self.cx.client.get(As::Cookie(self.tv), self.display)?.expect(200)?;
         ensure!(
-            seen.json()?["revision"] == self.revision,
+            seen.json()?.at("revision") == self.revision,
             "the TV's view: {}",
             seen.json()?
         );

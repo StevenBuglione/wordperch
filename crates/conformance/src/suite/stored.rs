@@ -4,6 +4,7 @@ use serde_json::json;
 use super::annotations::pair_tv;
 use super::{Context, Scenario, refused, text};
 use crate::client::As;
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 
@@ -28,15 +29,15 @@ fn stored_text(cx: &Context<'_>) -> anyhow::Result<()> {
     let (edition, href) = cx.chapter()?;
     let base = format!("/api/v2/editions/{edition}");
     let manifest = cx.client.get(cx.reader(), &format!("{base}/manifest"))?.expect(200)?;
-    let first = &manifest.json()?["blocks"][0];
+    let first = manifest.json()?.at("blocks").at(0);
     let id = text(first, "id")?;
-    ensure!(first["href"] == href.as_str(), "the first block's section: {first}");
+    ensure!(first.at("href") == href.as_str(), "the first block's section: {first}");
     let block = cx
         .client
         .get(cx.reader(), &format!("{base}/blocks/{id}"))?
         .expect(200)?;
     ensure!(
-        block.json()?["descriptor"]["id"] == id.as_str() && block.json()?["text"].is_string(),
+        block.json()?.at("descriptor").at("id") == id.as_str() && block.json()?.at("text").is_string(),
         "the block: {}",
         block.json()?
     );
@@ -56,7 +57,7 @@ fn stored_text(cx: &Context<'_>) -> anyhow::Result<()> {
     if export.status == 200 {
         ensure!(
             export.header_values("content-disposition") == ["attachment; filename=wordperch-publication.json"]
-                && export.json()?["format"] == "wordperch-publication-v1",
+                && export.json()?.at("format") == "wordperch-publication-v1",
             "the export: {}",
             export.json()?
         );
@@ -90,7 +91,7 @@ fn section(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(As::Cookie(&tv), &format!("{path}?href={href}"))?
         .expect(200)?;
     ensure!(
-        found.json()?["href"] == href.as_str() && found.json()?["text"].is_string(),
+        found.json()?.at("href") == href.as_str() && found.json()?.at("text").is_string(),
         "the section: {}",
         found.json()?
     );

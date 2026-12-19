@@ -4,8 +4,9 @@ use serde_json::json;
 
 use super::annotations::pair_tv;
 use super::settings::{body_refusals, send};
-use super::{Context, Scenario, refused, seeded, text};
+use super::{Context, Scenario, nth, refused, seeded, text};
 use crate::client::{As, Reply};
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 
@@ -53,14 +54,14 @@ fn both(cx: &Context<'_>, tv: &str) -> anyhow::Result<Vec<(String, &'static str)
 fn synced(cx: &Context<'_>) -> anyhow::Result<()> {
     let other = browser(cx)?;
     cx.client.wait_for(As::Cookie(&other), "/api/v2/books", 90, |reply| {
-        reply.status == 200 && reply.json().is_ok_and(|b| b["counts"].is_object())
+        reply.status == 200 && reply.json().is_ok_and(|b| b.at("counts").is_object())
     })?;
     cx.client
         .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 60, |reply| {
             reply.json().is_ok_and(|jobs| {
-                jobs["jobs"].as_array().is_some_and(|jobs| {
+                jobs.at("jobs").as_array().is_some_and(|jobs| {
                     jobs.iter()
-                        .all(|j| j["kind"] != "catalog_sync" || j["state"] == "done" || seeded(j))
+                        .all(|j| j.at("kind") != "catalog_sync" || j.at("state") == "done" || seeded(j))
                 })
             })
         })?;
@@ -68,7 +69,9 @@ fn synced(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn ids(reply: &Reply) -> anyhow::Result<Vec<String>> {
-    reply.json()?["books"]
+    reply
+        .json()?
+        .at("books")
         .as_array()
         .context("no books")?
         .iter()
@@ -81,8 +84,8 @@ fn pages(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<Vec<usize>
     let mut sizes = Vec::new();
     let mut next = cx.client.get(who, path)?.expect(200)?;
     loop {
-        sizes.push(next.json()?["books"].as_array().map_or(0, Vec::len));
-        let Some(cursor) = next.json()?["nextCursor"].as_str().map(str::to_owned) else {
+        sizes.push(next.json()?.at("books").as_array().map_or(0, Vec::len));
+        let Some(cursor) = next.json()?.at("nextCursor").as_str().map(str::to_owned) else {
             return Ok(sizes);
         };
         ensure!(sizes.len() < 5, "{path} pages on and on");
@@ -101,14 +104,20 @@ fn books(cx: &Context<'_>) -> anyhow::Result<()> {
         let path = format!("{base}/books");
         signed_out(cx, &path)?;
         let first = cx.client.get(who, &path)?.expect(200)?;
-        ensure!(first.json()?["counts"]["all"] == 64, "{}", first.json()?["counts"]);
         ensure!(
-            first.json()?["libraries"] == json!(["Archive"]),
+            first.json()?.at("counts").at("all") == 64,
             "{}",
-            first.json()?["libraries"]
+            first.json()?.at("counts")
+        );
+        ensure!(
+            *first.json()?.at("libraries") == json!(["Archive"]),
+            "{}",
+            first.json()?.at("libraries")
         );
         cursors.push(
-            first.json()?["nextCursor"]
+            first
+                .json()?
+                .at("nextCursor")
                 .as_str()
                 .context("one page only")?
                 .to_owned(),
@@ -139,20 +148,26 @@ fn books(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let other = browser(cx)?;
     for (who, target) in [
-        (As::Cookie(&tv), format!("/api/v2/display/books?cursor={}", cursors[0])),
-        (cx.reader(), format!("/api/v2/books?cursor={}", cursors[0])),
+        (
+            As::Cookie(&tv),
+            format!("/api/v2/display/books?cursor={}", nth(&cursors, 0)?),
+        ),
+        (cx.reader(), format!("/api/v2/books?cursor={}", nth(&cursors, 0)?)),
         (
             As::Cookie(&other),
-            format!("/api/v2/books?sort=title&cursor={}", cursors[0]),
+            format!("/api/v2/books?sort=title&cursor={}", nth(&cursors, 0)?),
         ),
-        (As::Cookie(&other), format!("/api/v2/books?cursor={}", cursors[1])),
+        (
+            As::Cookie(&other),
+            format!("/api/v2/books?cursor={}", nth(&cursors, 1)?),
+        ),
     ] {
         refused(&cx.client.get(who, &target)?, 422, "invalid_catalog_cursor")?;
     }
     cx.client
         .get(
             As::Cookie(&other),
-            &format!("/api/v2/books?status=all&sort=added&cursor={}", cursors[0]),
+            &format!("/api/v2/books?status=all&sort=added&cursor={}", nth(&cursors, 0)?),
         )?
         .expect(200)?;
     Ok(())
@@ -207,7 +222,7 @@ fn groups(cx: &Context<'_>) -> anyhow::Result<()> {
         }
         let series = cx.client.get(who, &format!("{base}/series"))?.expect(200)?;
         ensure!(
-            series.json()?["series"].as_array().is_some_and(|s| s.len() == 8),
+            series.json()?.at("series").as_array().is_some_and(|s| s.len() == 8),
             "the series of several books: {}",
             series.json()?
         );
@@ -232,7 +247,7 @@ fn groups(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let other = browser(cx)?;
     let gaps = cx.client.get(As::Cookie(&other), "/api/v2/series/2")?.expect(200)?;
-    ensure!(gaps.json()?["missing"] == json!([3, 6]), "{}", gaps.json()?);
+    ensure!(*gaps.json()?.at("missing") == json!([3, 6]), "{}", gaps.json()?);
     let preferences = "/api/v2/me/preferences";
     for value in ["hide", "show"] {
         let change = json!({"values": {"library.missingVolumes": value}});
@@ -268,7 +283,7 @@ fn shelves_and_lists(cx: &Context<'_>) -> anyhow::Result<()> {
         Method::POST,
         me,
         &format!("{shelves}/{pile}/books"),
-        &json!({"add": [&some[5], &some[1], &some[9]]}),
+        &json!({"add": [nth(&some, 5)?, nth(&some, 1)?, nth(&some, 9)?]}),
     )?
     .expect(200)?;
     let rules = json!({"genres": ["fantasy"], "states": ["unread", "finished"]});
@@ -300,12 +315,12 @@ fn shelves_and_lists(cx: &Context<'_>) -> anyhow::Result<()> {
         signed_out(cx, &path)?;
         let listed = cx.client.get(who, &path)?.expect(200)?;
         ensure!(
-            listed.json()?["libraries"] == json!([{"id": "2", "name": "Archive"}]),
+            *listed.json()?.at("libraries") == json!([{"id": "2", "name": "Archive"}]),
             "{}",
             listed.json()?
         );
         for query in [
-            format!("?book={}", some[5]),
+            format!("?book={}", nth(&some, 5)?),
             "?book=".to_owned(),
             format!("?book={}", "b".repeat(201)),
         ] {
@@ -328,13 +343,13 @@ fn lists(cx: &Context<'_>, who: As<'_>, base: &str, some: &[String]) -> anyhow::
     signed_out(cx, &format!("{path}/7"))?;
     let all = cx.client.get(who, &path)?.expect(200)?;
     ensure!(
-        all.json()?["lists"].as_array().is_some_and(|l| l.len() == 3),
+        all.json()?.at("lists").as_array().is_some_and(|l| l.len() == 3),
         "{}",
         all.json()?
     );
     for query in [
         format!("?book={}", cx.book),
-        format!("?book={}", some[0]),
+        format!("?book={}", nth(some, 0)?),
         "?book=".to_owned(),
         format!("?book={}", "b".repeat(65)),
     ] {
@@ -412,7 +427,7 @@ fn signed_out(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
 fn reader_reads(cx: &Context<'_>) -> anyhow::Result<()> {
     let capabilities = cx.client.get(cx.reader(), "/api/v2/reader/capabilities")?.expect(200)?;
     ensure!(
-        capabilities.json()?["canBrowse"] == true,
+        capabilities.json()?.at("canBrowse") == true,
         "the reader can't browse: {}",
         capabilities.json()?
     );
@@ -424,7 +439,7 @@ fn reader_reads(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let keys = cx.client.get(cx.reader(), "/api/v2/me/keys")?.expect(200)?;
     ensure!(
-        keys.json()?["libraries"].as_array().is_some_and(|l| !l.is_empty()),
+        keys.json()?.at("libraries").as_array().is_some_and(|l| !l.is_empty()),
         "a key can't be limited to any library: {}",
         keys.json()?
     );

@@ -5,6 +5,7 @@ use rusqlite::{Connection, OpenFlags};
 use super::annotations::pair_tv;
 use super::{Context, Scenario};
 use crate::client::As;
+use crate::json::Lookup as _;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
@@ -94,7 +95,7 @@ fn stored_presentation(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(stored == 1, "no TV {device} to present on");
     cx.client
         .wait_for(As::Cookie(&tv), "/api/v2/display/home", 5, |home| {
-            home.status == 200 && home.json().is_ok_and(|home| home["presentation"].is_null())
+            home.status == 200 && home.json().is_ok_and(|home| home.at("presentation").is_null())
         })
         .context("TV Home showed the stored presentation, or didn't answer")?;
     cx.client

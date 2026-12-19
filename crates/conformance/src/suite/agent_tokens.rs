@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 
 use super::annotations::signed_out;
 use super::settings::next_second;
-use super::{Context, Scenario, refused, text};
+use super::{Context, Scenario, nth, refused, text};
 use crate::client::{As, NO_ORIGIN, Payload};
+use crate::json::Lookup as _;
 
 const AGENTS: &str = "/api/v2/me/agents";
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
@@ -37,19 +38,19 @@ fn listed(cx: &Context<'_>) -> anyhow::Result<Value> {
 
 fn listing(cx: &Context<'_>) -> anyhow::Result<()> {
     let list = listed(cx)?;
-    let tokens = list["tokens"].as_array().context("no tokens")?;
+    let tokens = list.at("tokens").as_array().context("no tokens")?;
     ensure!(tokens.len() == 10, "{list}");
-    let first = &tokens[0];
+    let first = nth(tokens, 0)?;
     ensure!(
-        first["label"] == "Seeded helper 9" && tokens[9]["revokedAt"].is_number(),
+        first.at("label") == "Seeded helper 9" && nth(tokens, 9)?.at("revokedAt").is_number(),
         "active tokens first, newest first: {list}"
     );
     let helper = tokens
         .iter()
-        .find(|t| t["label"] == "Seeded helper 1")
+        .find(|t| t.at("label") == "Seeded helper 1")
         .context("the first seeded token")?;
     ensure!(
-        helper["changes"] == 1 && helper["recent"].as_array().is_some_and(|r| r.len() == 2),
+        helper.at("changes") == 1 && helper.at("recent").as_array().is_some_and(|r| r.len() == 2),
         "{helper}"
     );
     signed_out(cx, &Method::GET, AGENTS, None)?;
@@ -71,9 +72,11 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
     let body = made.json()?;
     let secret = text(body, "secret")?;
     ensure!(secret.starts_with("wpa_"), "{body}");
-    let token = &body["token"];
+    let token = body.at("token");
     ensure!(
-        token["label"] == "Desk agent" && token["allowChanges"] == true && token["hint"] == secret[secret.len() - 4..],
+        token.at("label") == "Desk agent"
+            && token.at("allowChanges") == true
+            && *token.at("hint") == secret[secret.len() - 4..],
         "{body}"
     );
     let id = text(token, "id")?;
@@ -89,8 +92,11 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
             &[],
         )?
         .expect(200)?;
-    ensure!(off.json()?["allowChanges"] == false, "{:?}", off.body);
-    ensure!(listed(cx)?["tokens"][0]["id"] == id, "the newest token is first");
+    ensure!(off.json()?.at("allowChanges") == false, "{:?}", off.body);
+    ensure!(
+        *listed(cx)?.at("tokens").at(0).at("id") == *id,
+        "the newest token is first"
+    );
     cx.client.delete(cx.reader(), &path)?.expect(204)?;
     cx.client.delete(cx.reader(), &path)?.expect(204)?;
     let patched = cx.client.send(
@@ -103,13 +109,17 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(matches!(patched.status, 200 | 404 | 409), "{}", patched.status);
     next_second();
     let again = create(cx, &json!({"label": "Reading agent"}))?.expect(201)?;
-    ensure!(again.json()?["token"]["allowChanges"] == false, "{:?}", again.body);
-    let again = text(&again.json()?["token"], "id")?;
+    ensure!(
+        again.json()?.at("token").at("allowChanges") == false,
+        "{:?}",
+        again.body
+    );
+    let again = text(again.json()?.at("token"), "id")?;
     cx.client
         .delete(cx.reader(), &format!("{AGENTS}/{again}"))?
         .expect(204)?;
     let list = listed(cx)?;
-    ensure!(list["tokens"].as_array().is_some_and(|t| t.len() == 12), "{list}");
+    ensure!(list.at("tokens").as_array().is_some_and(|t| t.len() == 12), "{list}");
     Ok(())
 }
 

@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use super::annotations::{pair_tv, signed_out, untrusted};
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Payload};
+use crate::json::Lookup as _;
 
 const SETTINGS: &str = "/api/v2/admin/settings";
 const MODEL: &str = "synthetic/lantern-small:free";
@@ -53,21 +54,21 @@ fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
 fn listed(cx: &Context<'_>) -> anyhow::Result<()> {
     let off = cx.client.get(cx.reader(), BASE)?.expect(200)?;
     ensure!(
-        off.json()?["connections"] == json!([]),
+        *off.json()?.at("connections") == json!([]),
         "nothing is listed: {:?}",
         off.body
     );
     signed_out(cx, &Method::GET, BASE, None)?;
     owner_change(cx, true)?;
     let on = cx.client.get(cx.reader(), BASE)?.expect(200)?;
-    let first = &on.json()?["connections"][0];
+    let first = on.json()?.at("connections").at(0);
     ensure!(
-        first["provider"] == "openrouter" && first["harness"] == "opencode",
+        first.at("provider") == "openrouter" && first.at("harness") == "opencode",
         "{first}"
     );
     let tv = tv(cx)?;
     let seen = cx.client.get(As::Cookie(&tv), BASE)?.expect(200)?;
-    ensure!(seen.json()?["signInHere"] == false, "a TV never signs in here");
+    ensure!(seen.json()?.at("signInHere") == false, "a TV never signs in here");
     for path in [
         format!("{BASE}/nobody/sign-in"),
         format!("{BASE}/claude/sign-in"),
@@ -88,7 +89,7 @@ pub(super) fn begin(cx: &Context<'_>) -> anyhow::Result<String> {
         .post(cx.reader(), &format!("{BASE}/openrouter/sign-in"), &json!({}))?
         .expect(200)?;
     let body = started.json()?;
-    ensure!(body["domain"] == "openrouter.ai", "{body}");
+    ensure!(body.at("domain") == "openrouter.ai", "{body}");
     text(body, "flow")
 }
 
@@ -113,7 +114,7 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
     let flow = begin(cx)?;
     let at = format!("{path}/{flow}");
     let progress = cx.client.get(cx.reader(), &at)?.expect(200)?;
-    ensure!(progress.json()?["state"] == "waiting", "{:?}", progress.body);
+    ensure!(progress.json()?.at("state") == "waiting", "{:?}", progress.body);
     refused(
         &complete(cx, &flow, "not-a-key")?,
         422,
@@ -142,7 +143,7 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
     untrusted(cx, Method::DELETE, &at, None)?;
     cx.client.delete(cx.reader(), &at)?.expect(204)?;
     let gone = cx.client.get(cx.reader(), &at)?.expect(200)?;
-    ensure!(gone.json()?["state"] == "cancelled", "{:?}", gone.body);
+    ensure!(gone.json()?.at("state") == "cancelled", "{:?}", gone.body);
     disconnect(cx)
 }
 
@@ -153,9 +154,9 @@ fn disconnect(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = tv(cx)?;
     refused(&cx.client.delete(As::Cookie(&tv), &path)?, 403, "ai_sign_in_on_tv")?;
     let removed = cx.client.delete(cx.reader(), &path)?.expect(200)?;
-    ensure!(removed.json()?["provider"] == "openrouter", "{:?}", removed.body);
+    ensure!(removed.json()?.at("provider") == "openrouter", "{:?}", removed.body);
     let after = cx.client.get(cx.reader(), BASE)?.expect(200)?;
-    let state: &Value = &after.json()?["connections"][0]["state"];
+    let state: &Value = after.json()?.at("connections").at(0).at("state");
     ensure!(state == "signed_out", "{state}");
     refused(
         &cx.client.delete(cx.reader(), &format!("{BASE}/nobody"))?,
@@ -182,7 +183,7 @@ fn handoff(cx: &Context<'_>) -> anyhow::Result<()> {
     let reference = text(made.json()?, "reference")?;
     refused(&redeem(cx, As::Cookie(&tv), &reference)?, 403, "ai_sign_in_on_tv")?;
     let started = redeem(cx, cx.reader(), &reference)?.expect(200)?;
-    ensure!(started.json()?["domain"] == "openrouter.ai", "{:?}", started.body);
+    ensure!(started.json()?.at("domain") == "openrouter.ai", "{:?}", started.body);
     refused(&redeem(cx, cx.reader(), &reference)?, 404, "openrouter_handoff_invalid")?;
     refused(&redeem(cx, cx.reader(), "nothing")?, 404, "openrouter_handoff_invalid")?;
     for _ in 0..3 {
@@ -195,6 +196,6 @@ fn handoff(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     owner_change(cx, false)?;
     let off = cx.client.get(cx.reader(), BASE)?.expect(200)?;
-    ensure!(off.json()?["connections"] == json!([]), "{:?}", off.body);
+    ensure!(*off.json()?.at("connections") == json!([]), "{:?}", off.body);
     Ok(())
 }

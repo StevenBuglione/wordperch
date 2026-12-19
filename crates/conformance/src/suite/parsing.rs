@@ -3,6 +3,7 @@ use reqwest::Method;
 
 use super::{Context, Scenario, refused};
 use crate::client::{As, NO_ORIGIN, Payload, Reply};
+use crate::json::Lookup as _;
 
 const KEY: &str = "5ef03c00-0000-4000-8000-000000000001";
 
@@ -289,7 +290,7 @@ fn walks() -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
         entry(8, 0, (crc, size, size), NAME, &text),
         entry(0, 12, (crc, size, size), NAME, &text),
         [entry(0, 0, (0, 0, 0), b"\xff", b""), stored].concat(),
-        entry(0, 0, (crc, size, size), NAME, &text[..10]),
+        entry(0, 0, (crc, size, size), NAME, text.get(..10).unwrap_or_default()),
         lenient(r#""quoteStart":0,"extra":1"#),
         lenient(r#""quoteStart":"x","quoteStart":0"#),
         lenient(r#""quoteStart":0.0"#),
@@ -302,7 +303,7 @@ fn bundles(cx: &Context<'_>) -> anyhow::Result<()> {
     for (n, bundle) in read.iter().enumerate() {
         let reply = import(cx, "", bundle, &[])?;
         ensure!(
-            reply.status == 200 && reply.json()?["unbound"] == 1,
+            reply.status == 200 && reply.json()?.at("unbound") == 1,
             "bundle {n} read: {} {:?}",
             reply.status,
             reply.body

@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Reply};
+use crate::json::Lookup as _;
 
 const LINK: &str = "/api/v2/me/export-link";
 const EXPORT: &str = "/api/v2/me/export";
@@ -85,10 +86,10 @@ fn ticket(cx: &Context<'_>, choices: &Value) -> anyhow::Result<String> {
 }
 
 fn names(reply: &Reply) -> anyhow::Result<Vec<String>> {
-    let entries = reply.json()?["zip"].as_array().context("expected a ZIP reply")?;
+    let entries = reply.json()?.at("zip").as_array().context("expected a ZIP reply")?;
     Ok(entries
         .iter()
-        .filter_map(|e| e["name"].as_str().map(str::to_owned))
+        .filter_map(|e| e.at("name").as_str().map(str::to_owned))
         .collect())
 }
 
@@ -115,7 +116,7 @@ fn next_second() {
     let since = |t: std::time::SystemTime| t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     let now = since(std::time::SystemTime::now());
     let wait = std::time::Duration::from_secs(now.as_secs() + 1).saturating_sub(now);
-    std::thread::sleep(wait + std::time::Duration::from_millis(5));
+    crate::clock::pause(wait + std::time::Duration::from_millis(5));
 }
 
 fn export(cx: &Context<'_>) -> anyhow::Result<()> {
@@ -174,7 +175,7 @@ fn choices(cx: &Context<'_>) -> anyhow::Result<()> {
     };
     let json = fetch(json!({"format": "json"}))?;
     ensure!(
-        json.json()?["format"] == "wordperch-reader-archive",
+        json.json()?.at("format") == "wordperch-reader-archive",
         "expected wordperch.json alone"
     );
     ensure!(disposition(&json) == "attachment; filename=wordperch-data.json");

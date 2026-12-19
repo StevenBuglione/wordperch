@@ -1,9 +1,12 @@
 use anyhow::{Context as _, ensure};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use reqwest::Method;
 use serde_json::{Value, json};
 
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Reply};
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const SIGN_IN: &str = "Sign in with a reading-app password from WordPerch's Settings.\n";
@@ -32,27 +35,8 @@ pub(super) fn limit_scenario() -> Scenario {
     }
 }
 
-fn base64(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::new();
-    for chunk in bytes.chunks(3) {
-        let n = chunk
-            .iter()
-            .enumerate()
-            .fold(0_u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
-        for i in 0..4 {
-            if i <= chunk.len() {
-                out.push(char::from(ALPHABET[(n >> (18 - 6 * i) & 63) as usize]));
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
-}
-
 pub(super) fn basic(login: &str, secret: &str) -> String {
-    format!("Basic {}", base64(format!("{login}:{secret}").as_bytes()))
+    format!("Basic {}", STANDARD.encode(format!("{login}:{secret}").as_bytes()))
 }
 
 pub(super) fn get(cx: &Context<'_>, authorization: Option<&str>, path: &str) -> anyhow::Result<Reply> {
@@ -62,7 +46,7 @@ pub(super) fn get(cx: &Context<'_>, authorization: Option<&str>, path: &str) -> 
 
 pub(super) fn feed(reply: Reply) -> anyhow::Result<Vec<String>> {
     let reply = reply.expect(200)?;
-    let lines = reply.json()?["xml"].as_array().context("the reply is no feed")?;
+    let lines = reply.json()?.at("xml").as_array().context("the reply is no feed")?;
     Ok(lines.iter().filter_map(Value::as_str).map(str::to_owned).collect())
 }
 
@@ -94,9 +78,9 @@ pub(super) fn password(cx: &Context<'_>, who: As<'_>, label: &str) -> anyhow::Re
         .post(who, "/api/v2/me/reading-apps", &json!({ "label": label }))?
         .expect(201)?;
     let body = made.json()?;
-    let login = text(&body["password"], "login")?;
+    let login = text(body.at("password"), "login")?;
     let secret = text(body, "secret")?;
-    Ok((text(&body["password"], "id")?, login, secret))
+    Ok((text(body.at("password"), "id")?, login, secret))
 }
 
 fn archive_app(cx: &Context<'_>) -> anyhow::Result<String> {
@@ -147,7 +131,7 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
     first([auth.as_str(), "Bearer not-a-key"])?.expect(200)?;
     let loose = format!(
         "bAsIc {}",
-        base64(format!(" {} : {} ", login.to_uppercase(), secret.to_uppercase()).as_bytes())
+        STANDARD.encode(format!(" {} : {} ", login.to_uppercase(), secret.to_uppercase()).as_bytes())
     );
     for who in [auth.as_str(), loose.as_str(), unpadded.as_str()] {
         let root = feed(get(cx, Some(who), "/opds/")?)?;
@@ -159,7 +143,7 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(As::Cookie(&other), "/api/v2/me/reading-apps")?
         .expect(200)?;
     ensure!(
-        listed.json()?["passwords"][0]["lastUsedAt"].is_number(),
+        listed.json()?.at("passwords").at(0).at("lastUsedAt").is_number(),
         "{}",
         listed.json()?
     );
@@ -262,9 +246,9 @@ fn downloads(cx: &Context<'_>) -> anyhow::Result<()> {
         .unrecorded()?
         .get(As::Cookie(cx.reader), "/api/v2/me/reading-apps")?
         .expect(200)?;
-    let mine = &listed.json()?["passwords"][0];
+    let mine = listed.json()?.at("passwords").at(0);
     ensure!(
-        mine["downloads"] == 1 && mine["recent"][0]["bookId"] == cx.book,
+        mine.at("downloads") == 1 && mine.at("recent").at(0).at("bookId") == cx.book,
         "{mine}"
     );
     let other = cx.state.get("other").context("no second reader")?;

@@ -4,6 +4,7 @@ use serde_json::json;
 use super::vault::{LIST, credential};
 use super::{Context, Scenario, cookie, refused, text};
 use crate::client::As;
+use crate::json::Lookup as _;
 
 const KAVITA: &str = "/api/v2/me/credentials/library/kavita";
 
@@ -38,7 +39,7 @@ fn relink(cx: &Context<'_>) -> anyhow::Result<()> {
         .put(cx.reader(), KAVITA, &json!({"secret": format!(" {} ", reader.key)}))?
         .expect(200)?;
     ensure!(
-        linked.json()?["provider"] == "kavita" && linked.json()?["state"] == "linked",
+        linked.json()?.at("provider") == "kavita" && linked.json()?.at("state") == "linked",
         "{}",
         linked.json()?
     );
@@ -72,7 +73,7 @@ fn unlink(cx: &Context<'_>) -> anyhow::Result<()> {
     let session = cookie(&again, "wordperch-reader")?;
     let list = cx.client.get(As::Cookie(&session), LIST)?.expect(200)?;
     ensure!(
-        credential(list.json()?, "kavita").is_some_and(|k| k["state"] == "linked"),
+        credential(list.json()?, "kavita").is_some_and(|k| k.at("state") == "linked"),
         "{}",
         list.json()?
     );

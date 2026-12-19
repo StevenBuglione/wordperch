@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::{Context, Scenario, coded, refused, text};
 use crate::client::{As, Payload, Reply};
+use crate::json::Lookup as _;
 
 const OVERVIEW: &str = "/api/v2/admin/overview";
 const UNKNOWN: &str = "5ef05d00-0000-4000-8000-000000000000";
@@ -31,7 +32,8 @@ pub(super) fn counts_waiting_plugin(cx: &Context<'_>) -> anyhow::Result<()> {
     let page = cx.client.get(As::Cookie(&cookie), OVERVIEW)?.expect(200)?;
     let body = page.json()?;
     ensure!(
-        body["plugins"].as_i64().is_some_and(|n| n >= 1) && body["pluginsWaiting"].as_i64().is_some_and(|n| n >= 1),
+        body.at("plugins").as_i64().is_some_and(|n| n >= 1)
+            && body.at("pluginsWaiting").as_i64().is_some_and(|n| n >= 1),
         "overview: {body}"
     );
     Ok(())
@@ -47,7 +49,7 @@ fn overview(cx: &Context<'_>) -> anyhow::Result<()> {
     let page = cx.client.get(owner, OVERVIEW)?.expect(200)?;
     let body = page.json()?;
     ensure!(
-        body["readers"].as_i64().is_some_and(|n| n >= 1) && body["health"].is_object(),
+        body.at("readers").as_i64().is_some_and(|n| n >= 1) && body.at("health").is_object(),
         "overview: {body}"
     );
     refused(&cx.client.get(cx.reader(), OVERVIEW)?, 403, "owner_required")?;
@@ -55,9 +57,11 @@ fn overview(cx: &Context<'_>) -> anyhow::Result<()> {
     let readers = cx.client.get(owner, "/api/v2/admin/readers")?.expect(200)?;
     let me = reader_id(cx)?;
     ensure!(
-        readers.json()?["readers"]
+        readers
+            .json()?
+            .at("readers")
             .as_array()
-            .is_some_and(|all| all.iter().any(|r| r["id"] == me.as_str())),
+            .is_some_and(|all| all.iter().any(|r| r.at("id") == me.as_str())),
         "the reader isn't listed: {}",
         readers.json()?
     );
@@ -134,10 +138,10 @@ fn permissions(cx: &Context<'_>) -> anyhow::Result<()> {
     let changed = send(cx, Method::PUT, owner, &page, Some(&narrow))?.expect(200)?;
     let body = changed.json()?;
     ensure!(
-        body["setBy"] == "owner"
-            && body["permissions"]["libraries"] == json!([1, 2, "Shelf"])
-            && body["permissions"]["download"] == false
-            && body["permissions"]["dailyRequests"] == 5,
+        body.at("setBy") == "owner"
+            && *body.at("permissions").at("libraries") == json!([1, 2, "Shelf"])
+            && body.at("permissions").at("download") == false
+            && body.at("permissions").at("dailyRequests") == 5,
         "the owner's choice: {body}"
     );
     refused(
@@ -153,15 +157,15 @@ fn permissions(cx: &Context<'_>) -> anyhow::Result<()> {
     let groups = send(cx, Method::DELETE, owner, &page, None)?.expect(200)?;
     let body = groups.json()?;
     ensure!(
-        body["setBy"] == "groups"
-            && body["permissions"]["libraries"].is_null()
-            && body["permissions"]["download"] == true
-            && body["permissions"]["monthlyRequests"] == 50,
+        body.at("setBy") == "groups"
+            && body.at("permissions").at("libraries").is_null()
+            && body.at("permissions").at("download") == true
+            && body.at("permissions").at("monthlyRequests") == 50,
         "handed back to the groups: {body}"
     );
     send(cx, Method::PUT, owner, &page, Some(&json!({})))?.expect(200)?;
     let cleared = send(cx, Method::DELETE, owner, &page, None)?.expect(200)?;
-    ensure!(cleared.json()?["permissions"]["dailyRequests"].is_null());
+    ensure!(cleared.json()?.at("permissions").at("dailyRequests").is_null());
     Ok(())
 }
 
@@ -209,7 +213,7 @@ fn sign_in_email(cx: &Context<'_>) -> anyhow::Result<()> {
         "provider_reader_not_found",
     )?;
     let set = send(cx, Method::PUT, owner, &page, Some(&named))?.expect(200)?;
-    let email = set.json()?["signInEmail"].clone();
+    let email = set.json()?.at("signInEmail").clone();
     ensure!(email.is_string(), "no email kept: {}", set.json()?);
 
     if let Some(other) = cx.state.get("other") {
@@ -245,12 +249,12 @@ fn sign_in_email(cx: &Context<'_>) -> anyhow::Result<()> {
         "provider_reader_not_found",
     )?;
     let unlinked = send(cx, Method::DELETE, owner, &unlink, None)?.expect(200)?;
-    ensure!(unlinked.json()?["oidcLinked"] == false, "{}", unlinked.json()?);
+    ensure!(unlinked.json()?.at("oidcLinked") == false, "{}", unlinked.json()?);
 
     let blank = send(cx, Method::PUT, owner, &page, Some(&json!({"email": "   "})))?.expect(200)?;
-    ensure!(blank.json()?["signInEmail"].is_null(), "{}", blank.json()?);
+    ensure!(blank.json()?.at("signInEmail").is_null(), "{}", blank.json()?);
     send(cx, Method::PUT, owner, &page, Some(&named))?.expect(200)?;
     let none = send(cx, Method::PUT, owner, &page, Some(&json!({})))?.expect(200)?;
-    ensure!(none.json()?["signInEmail"].is_null(), "{}", none.json()?);
+    ensure!(none.json()?.at("signInEmail").is_null(), "{}", none.json()?);
     Ok(())
 }

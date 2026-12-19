@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 use super::{Context, Scenario, refused};
 use crate::client::{As, NO_ORIGIN, Payload, Reply};
+use crate::json::Lookup as _;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
@@ -57,8 +58,13 @@ fn token(cx: &Context<'_>, changes: bool) -> anyhow::Result<(String, String)> {
     };
     let made = make(cx, &json!({"label": label, "allowChanges": changes}))?;
     let body = made.json()?;
-    let secret = body["secret"].as_str().context("a new token's secret")?.to_owned();
-    let id = body["token"]["id"].as_str().context("a new token's id")?.to_owned();
+    let secret = body.at("secret").as_str().context("a new token's secret")?.to_owned();
+    let id = body
+        .at("token")
+        .at("id")
+        .as_str()
+        .context("a new token's id")?
+        .to_owned();
     cx.state.set(secret_key, secret.clone());
     cx.state.set(id_key, id.clone());
     Ok((secret, id))
@@ -67,7 +73,7 @@ fn token(cx: &Context<'_>, changes: bool) -> anyhow::Result<(String, String)> {
 fn make(cx: &Context<'_>, input: &Value) -> anyhow::Result<Reply> {
     let made = cx.client.post(cx.reader(), AGENTS, input)?.expect(201)?;
     let into = SystemTime::now().duration_since(UNIX_EPOCH)?.subsec_millis();
-    std::thread::sleep(Duration::from_millis(u64::from(1000 - into) + 10));
+    crate::clock::pause(Duration::from_millis(u64::from(1000 - into) + 10));
     Ok(made)
 }
 
@@ -85,24 +91,26 @@ pub(super) fn call(cx: &Context<'_>, token: &str, name: &str, arguments: &Value)
 }
 
 pub(super) fn result(reply: &Reply) -> anyhow::Result<Value> {
-    let result = &reply.json()?["result"];
-    ensure!(result["isError"] == false, "the tool failed: {result}");
-    Ok(result["structuredContent"].clone())
+    let result = reply.json()?.at("result");
+    ensure!(result.at("isError") == false, "the tool failed: {result}");
+    Ok(result.at("structuredContent").clone())
 }
 
 pub(super) fn failed(reply: &Reply, reason: &str) -> anyhow::Result<()> {
-    let result = &reply.json()?["result"];
+    let result = reply.json()?.at("result");
     ensure!(
-        result["isError"] == true && result["structuredContent"]["error"] == reason,
+        result.at("isError") == true && result.at("structuredContent").at("error") == reason,
         "expected {reason}: {result}"
     );
     Ok(())
 }
 
 fn wrong(reply: &Reply, text: &str) -> anyhow::Result<()> {
-    let result = &reply.json()?["result"];
+    let result = reply.json()?.at("result");
     ensure!(
-        result["isError"] == true && result["content"][0]["text"] == text && result.get("structuredContent").is_none(),
+        result.at("isError") == true
+            && result.at("content").at(0).at("text") == text
+            && result.get("structuredContent").is_none(),
         "expected {text:?}: {result}"
     );
     Ok(())
@@ -134,7 +142,7 @@ fn protocol(cx: &Context<'_>) -> anyhow::Result<()> {
         .mcp(Some(&reader), &rpc(1, "initialize", &hello), &[])?
         .expect(200)?;
     ensure!(
-        init.json()?["result"]["protocolVersion"] == "2025-06-18",
+        init.json()?.at("result").at("protocolVersion") == "2025-06-18",
         "{:?}",
         init.body
     );
@@ -164,7 +172,11 @@ fn protocol(cx: &Context<'_>) -> anyhow::Result<()> {
             .mcp(Some(token), &rpc(3, "tools/list", &json!({})), &[])?
             .expect(200)?;
         ensure!(
-            list.json()?["result"]["tools"].as_array().is_some_and(|t| t.len() >= 8),
+            list.json()?
+                .at("result")
+                .at("tools")
+                .as_array()
+                .is_some_and(|t| t.len() >= 8),
             "{:?}",
             list.body
         );
@@ -243,7 +255,10 @@ fn reading(cx: &Context<'_>) -> anyhow::Result<()> {
     let (reader, _) = token(cx, false)?;
     let book = cx.book;
     let shelf = result(&call(cx, &reader, "search_library", &json!({}))?)?;
-    let title = shelf["books"][0]["title"]
+    let title = shelf
+        .at("books")
+        .at(0)
+        .at("title")
         .as_str()
         .context("a book on the shelf")?
         .to_owned();
@@ -267,7 +282,7 @@ fn reading(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     let page = result(&call(cx, &reader, "get_book", &json!({"book_id": book}))?)?;
     ensure!(
-        page["sections"].as_array().is_some_and(|s| !s.is_empty()),
+        page.at("sections").as_array().is_some_and(|s| !s.is_empty()),
         "the book's sections: {page}"
     );
     result(&call(cx, &reader, "get_reading_position", &json!({"book_id": book}))?)?;
@@ -291,7 +306,7 @@ fn reading(cx: &Context<'_>) -> anyhow::Result<()> {
         "limit must be from 1 to 100.",
     )?;
     call(cx, &reader, "list_notes", &json!({"limit": 1.0}))?;
-    if let Some(note) = highlights["highlights"][0]["id"].as_str() {
+    if let Some(note) = highlights.at("highlights").at(0).at("id").as_str() {
         result(&call(cx, &reader, "get_note", &json!({"note_id": note}))?)?;
     }
     failed(
@@ -357,7 +372,7 @@ fn changes(cx: &Context<'_>) -> anyhow::Result<()> {
     let (editor, _) = token(cx, true)?;
     let book = cx.book;
     let unknown = call(cx, &reader, "add_bookmark", &json!({"book_id": book}))?;
-    ensure!(unknown.json()?["error"]["code"] == -32_602, "{:?}", unknown.body);
+    ensure!(unknown.json()?.at("error").at("code") == -32_602, "{:?}", unknown.body);
     failed(
         &call(
             cx,
@@ -386,7 +401,11 @@ fn changes(cx: &Context<'_>) -> anyhow::Result<()> {
         "get_passage",
         &json!({"book_id": book, "section": 0, "length": 30}),
     )?;
-    let read = page.json()?["result"]["structuredContent"]["text"]
+    let read = page
+        .json()?
+        .at("result")
+        .at("structuredContent")
+        .at("text")
         .as_str()
         .map(str::to_owned);
     if let Some(quote) = read.filter(|q| q.trim().chars().count() >= 4) {
@@ -413,8 +432,8 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     let (editor, _) = token(cx, true)?;
     let ping = rpc(1, "ping", &json!({}));
     let made = make(cx, &json!({"label": "Conformance gone"}))?;
-    let gone = made.json()?["secret"].as_str().context("a secret")?.to_owned();
-    let id = made.json()?["token"]["id"].as_str().context("an id")?.to_owned();
+    let gone = made.json()?.at("secret").as_str().context("a secret")?.to_owned();
+    let id = made.json()?.at("token").at("id").as_str().context("an id")?.to_owned();
     cx.client.mcp(Some(&gone), &ping, &[])?.expect(200)?;
     cx.client.delete(cx.reader(), &format!("{AGENTS}/{id}"))?.expect(204)?;
     cx.client.mcp(Some(&gone), &ping, &[])?.expect(401)?;
@@ -461,7 +480,7 @@ fn client(cx: &Context<'_>) -> anyhow::Result<()> {
         let tools = agent.tools().await?;
         let names: Vec<String> = tools
             .iter()
-            .filter_map(|t| t["name"].as_str().map(str::to_owned))
+            .filter_map(|t| t.at("name").as_str().map(str::to_owned))
             .collect();
         let found = agent.call("search_library", json!({})).await?;
         let passage = agent
@@ -471,15 +490,18 @@ fn client(cx: &Context<'_>) -> anyhow::Result<()> {
         Ok::<_, anyhow::Error>((server, names, found, passage))
     })?;
     ensure!(
-        server["serverInfo"]["name"] == "wordperch",
+        server.at("serverInfo").at("name") == "wordperch",
         "the server's name: {server}"
     );
     ensure!(
         names.len() == 10 && names.iter().any(|n| n == "add_bookmark"),
         "the tools: {names:?}"
     );
-    ensure!(found["isError"] == false, "search_library: {found}");
-    ensure!(passage["content"][0]["type"] == "text", "get_passage: {passage}");
+    ensure!(found.at("isError") == false, "search_library: {found}");
+    ensure!(
+        passage.at("content").at(0).at("type") == "text",
+        "get_passage: {passage}"
+    );
     cx.client.mcp(None, &rpc(1, "ping", &json!({})), &[])?.expect(401)?;
     Ok(())
 }

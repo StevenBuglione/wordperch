@@ -4,6 +4,7 @@ use serde_json::json;
 
 use super::{Context, Scenario, refused};
 use crate::client::{As, NO_ORIGIN};
+use crate::json::Lookup as _;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
@@ -25,7 +26,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 fn precedence(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let me = cx.client.get(As::Cookie(&owner), "/api/v2/me")?.expect(200)?;
-    ensure!(me.json()?["role"] == "instance_administrator", "{}", me.json()?);
+    ensure!(me.json()?.at("role") == "instance_administrator", "{}", me.json()?);
     for reader in [
         "wordperch-reader=forged",
         "wordperch-reader=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -39,7 +40,7 @@ fn precedence(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let both = format!("{}; {owner}", cx.reader);
     let me = cx.client.get(As::Cookie(&both), "/api/v2/me")?.expect(200)?;
-    ensure!(me.json()?["role"] == "reader", "{}", me.json()?);
+    ensure!(me.json()?.at("role") == "reader", "{}", me.json()?);
     Ok(())
 }
 

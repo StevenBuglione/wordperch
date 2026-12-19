@@ -61,6 +61,7 @@ use reqwest::Method;
 use serde_json::{Value, json};
 
 use crate::client::{As, Client, Reply};
+use crate::json::Lookup as _;
 use crate::{Descriptor, Server};
 
 #[derive(Debug, Default)]
@@ -179,7 +180,11 @@ impl<'a> Context<'a> {
             .client
             .get(self.reader(), &format!("/api/v2/editions/{edition}/manifest"))?
             .expect(200)?;
-        let href = manifest.json()?["blocks"][0]["href"]
+        let href = manifest
+            .json()?
+            .at("blocks")
+            .at(0)
+            .at("href")
             .as_str()
             .context("the manifest has no block")?
             .to_owned();
@@ -307,14 +312,19 @@ pub fn fresh_scenarios() -> Vec<Scenario> {
 }
 
 fn text(value: &Value, key: &str) -> anyhow::Result<String> {
-    value[key]
+    value
+        .at(key)
         .as_str()
         .map(str::to_owned)
         .with_context(|| format!("no string {key} in {value}"))
 }
 
+fn nth<T>(items: &[T], n: usize) -> anyhow::Result<&T> {
+    items.get(n).with_context(|| format!("no item {n} of {}", items.len()))
+}
+
 fn seeded(job: &Value) -> bool {
-    job["title"].as_str().is_some_and(|t| t.starts_with("Seeded: "))
+    job.at("title").as_str().is_some_and(|t| t.starts_with("Seeded: "))
 }
 
 fn coded(reply: &Reply, status: u16) -> anyhow::Result<String> {
@@ -385,7 +395,7 @@ fn cross_site(cx: &Context<'_>) -> anyhow::Result<()> {
 fn account(cx: &Context<'_>) -> anyhow::Result<()> {
     let me = cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?;
     ensure!(
-        me.json()?["role"] == "reader",
+        me.json()?.at("role") == "reader",
         "the reader isn't a reader: {}",
         me.json()?
     );
@@ -394,7 +404,7 @@ fn account(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(As::Cookie(&cx.owner_cookie()), "/api/v2/me")?
         .expect(200)?;
     ensure!(
-        owner.json()?["role"] == "instance_administrator",
+        owner.json()?.at("role") == "instance_administrator",
         "the owner isn't the administrator: {}",
         owner.json()?
     );
@@ -403,11 +413,11 @@ fn account(cx: &Context<'_>) -> anyhow::Result<()> {
 
 fn catalog(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client.wait_for(cx.reader(), "/api/v2/books", 30, |reply| {
-        reply.status == 200 && reply.json().is_ok_and(|shelf| !shelf["counts"].is_null())
+        reply.status == 200 && reply.json().is_ok_and(|shelf| !shelf.at("counts").is_null())
     })?;
     let shelf = cx.client.get(cx.reader(), "/api/v2/books")?.expect(200)?;
     ensure!(
-        shelf.json()?["books"].as_array().is_some_and(|b| !b.is_empty()),
+        shelf.json()?.at("books").as_array().is_some_and(|b| !b.is_empty()),
         "the shelf is empty"
     );
     cx.client
@@ -447,7 +457,7 @@ fn bookmarks(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(text(second.json()?, "id")? == id, "the same place was bookmarked twice");
     let list = cx.client.get(cx.reader(), &path)?.expect(200)?;
     ensure!(
-        list.json()?["bookmarks"].as_array().is_some_and(|b| b.len() == 1),
+        list.json()?.at("bookmarks").as_array().is_some_and(|b| b.len() == 1),
         "one bookmark expected"
     );
     cx.client
@@ -456,7 +466,7 @@ fn bookmarks(cx: &Context<'_>) -> anyhow::Result<()> {
     coded(&cx.client.delete(cx.reader(), &format!("/api/v2/bookmarks/{id}"))?, 404)?;
     let list = cx.client.get(cx.reader(), &path)?.expect(200)?;
     ensure!(
-        list.json()?["bookmarks"].as_array().is_some_and(Vec::is_empty),
+        list.json()?.at("bookmarks").as_array().is_some_and(Vec::is_empty),
         "the bookmark stayed"
     );
     Ok(())

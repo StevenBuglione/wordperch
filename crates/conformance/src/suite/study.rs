@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::{Context, Scenario, coded, refused, text};
 use crate::client::{As, NO_ORIGIN};
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 
@@ -48,7 +49,7 @@ fn study_jobs(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(cx.reader(), &format!("{base}?href={href}"))?
         .expect(200)?;
     ensure!(
-        latest.json()?["id"] == job(5).as_str() && latest.json()?["state"] == "failed",
+        latest.json()?.at("id") == job(5).as_str() && latest.json()?.at("state") == "failed",
         "the latest job is the one the sweep failed: {}",
         latest.json()?
     );
@@ -64,7 +65,7 @@ fn study_jobs(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     let done = cx.client.get(cx.reader(), &format!("{base}/{}", job(1)))?.expect(200)?;
     ensure!(
-        done.json()?["result"]["href"] == href.as_str(),
+        done.json()?.at("result").at("href") == href.as_str(),
         "a finished job: {}",
         done.json()?
     );
@@ -85,7 +86,7 @@ fn study_jobs(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&cross, 403, "untrusted_origin")?;
     let cancelled = cx.client.delete(cx.reader(), &queued)?.expect(200)?;
     ensure!(
-        cancelled.json()?["state"] == "cancelled",
+        cancelled.json()?.at("state") == "cancelled",
         "cancelling: {}",
         cancelled.json()?
     );
@@ -94,7 +95,11 @@ fn study_jobs(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .delete(cx.reader(), &format!("{base}/{}", job(3)))?
         .expect(200)?;
-    ensure!(ended.json()?["state"] == "succeeded", "an ended job: {}", ended.json()?);
+    ensure!(
+        ended.json()?.at("state") == "succeeded",
+        "an ended job: {}",
+        ended.json()?
+    );
     refused(
         &cx.client.delete(cx.reader(), &format!("{base}/x"))?,
         404,
@@ -129,7 +134,7 @@ fn study_notes(cx: &Context<'_>) -> anyhow::Result<()> {
         .post(cx.reader(), &base, &json!({"jobId": job(1)}))?
         .expect(200)?;
     ensure!(
-        kept.json()?["id"] == note(1).as_str(),
+        kept.json()?.at("id") == note(1).as_str(),
         "the kept note: {}",
         kept.json()?
     );
@@ -137,7 +142,7 @@ fn study_notes(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .post(cx.reader(), &base, &json!({"jobId": job(3)}))?
         .expect(200)?;
-    ensure!(new.json()?["revision"] == 1, "a new note: {}", new.json()?);
+    ensure!(new.json()?.at("revision") == 1, "a new note: {}", new.json()?);
     refused(
         &cx.client.post(cx.reader(), &base, &json!({"jobId": job(4)}))?,
         409,
@@ -188,7 +193,7 @@ fn revisions(cx: &Context<'_>, base: &str, one: &str) -> anyhow::Result<()> {
         json!({"revision": 2, "operationId": "5eed4000-0000-4000-8000-000000000001", "reflection": "  Now I see.  "});
     let changed = revise(cx, &revisions, &change)?.expect(200)?;
     ensure!(
-        changed.json()?["revision"] == 3 && changed.json()?["reflection"] == "Now I see.",
+        changed.json()?.at("revision") == 3 && changed.json()?.at("reflection") == "Now I see.",
         "a reflection: {}",
         changed.json()?
     );
@@ -205,7 +210,7 @@ fn revisions(cx: &Context<'_>, base: &str, one: &str) -> anyhow::Result<()> {
     let back = json!({"revision": 3, "operationId": "5eed4000-0000-4000-8000-000000000004", "restoreRevision": 2});
     let restored = revise(cx, &revisions, &back)?.expect(200)?;
     ensure!(
-        restored.json()?["reflection"] == "A first thought.",
+        restored.json()?.at("reflection") == "A first thought.",
         "restored: {}",
         restored.json()?
     );
@@ -215,7 +220,7 @@ fn revisions(cx: &Context<'_>, base: &str, one: &str) -> anyhow::Result<()> {
     let first = json!({"revision": 2, "operationId": "5eed4000-0000-4000-8000-000000000005", "restoreRevision": 1});
     let original = revise(cx, &old, &first)?.expect(200)?;
     ensure!(
-        original.json()?["reflection"] == "Kept from the old notebook.",
+        original.json()?.at("reflection") == "Kept from the old notebook.",
         "the first reflection: {}",
         original.json()?
     );
@@ -352,18 +357,18 @@ fn local_model(cx: &Context<'_>) -> anyhow::Result<()> {
 fn reading_apps(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = "/api/v2/me/reading-apps";
     let list = cx.client.get(cx.reader(), path)?.expect(200)?;
-    let seeded = &list.json()?["passwords"];
+    let seeded = list.json()?.at("passwords");
     ensure!(
-        seeded[0]["downloads"] == 2 && seeded[0]["recent"].as_array().map(Vec::len) == Some(2),
+        seeded.at(0).at("downloads") == 2 && seeded.at(0).at("recent").as_array().map(Vec::len) == Some(2),
         "the seeded passwords: {seeded}"
     );
     let created = cx
         .client
         .post(cx.reader(), path, &json!({"label": "  Kobo  "}))?
         .expect(201)?;
-    let id = text(&created.json()?["password"], "id")?;
+    let id = text(created.json()?.at("password"), "id")?;
     ensure!(
-        created.json()?["password"]["label"] == "Kobo",
+        created.json()?.at("password").at("label") == "Kobo",
         "made: {}",
         created.json()?
     );
@@ -385,7 +390,7 @@ fn reading_apps(cx: &Context<'_>) -> anyhow::Result<()> {
             .client
             .post(cx.reader(), path, &json!({"label": format!("App {n}")}))?
             .expect(201)?;
-        made.push(text(&more.json()?["password"], "id")?);
+        made.push(text(more.json()?.at("password"), "id")?);
     }
     refused(
         &cx.client.post(cx.reader(), path, &json!({"label": "One more"}))?,

@@ -8,6 +8,7 @@ use super::annotations::{pair_tv, signed_out};
 use super::settings::send;
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Reply};
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const WALL: &str = "/api/v2/showcase";
@@ -62,10 +63,10 @@ fn shelf(cx: &Context<'_>, who: As<'_>) -> anyhow::Result<BTreeMap<String, Strin
     let mut path = "/api/v2/books".to_owned();
     for _ in 0..10 {
         let page = cx.client.get(who, &path)?.expect(200)?;
-        for book in page.json()?["books"].as_array().context("no books")? {
+        for book in page.json()?.at("books").as_array().context("no books")? {
             books.insert(text(book, "title")?, text(book, "id")?);
         }
-        match page.json()?["nextCursor"].as_str() {
+        match page.json()?.at("nextCursor").as_str() {
             Some(cursor) => path = format!("/api/v2/books?cursor={cursor}"),
             None => return Ok(books),
         }
@@ -81,7 +82,9 @@ fn book<'a>(books: &'a BTreeMap<String, String>, title: &str) -> anyhow::Result<
 }
 
 fn listed(reply: &Reply) -> anyhow::Result<Vec<String>> {
-    reply.json()?["covers"]
+    reply
+        .json()?
+        .at("covers")
         .as_array()
         .context("the wall lists no covers")?
         .iter()
@@ -114,14 +117,14 @@ fn counted(cx: &Context<'_>, expected: usize) -> anyhow::Result<()> {
         .wait_for(As::Cookie(&owner), "/api/v2/admin/overview", 0, |r| {
             r.body
                 .as_ref()
-                .is_some_and(|b| b["signInCovers"].as_u64() == u64::try_from(expected).ok())
+                .is_some_and(|b| b.at("signInCovers").as_u64() == u64::try_from(expected).ok())
         })
         .with_context(|| format!("Admin doesn't count {expected} covers on the wall"))
 }
 
 fn empty_wall(cx: &Context<'_>) -> anyhow::Result<()> {
     let wall = cx.client.get(As::Nobody, WALL)?.expect(200)?;
-    ensure!(wall.json()?["name"].is_string(), "{}", wall.json()?);
+    ensure!(wall.json()?.at("name").is_string(), "{}", wall.json()?);
     wall_is(cx, 0)?;
     for slot in ["0", "23", "24", "-1", "%2B0", "007", "slot", "99999999999"] {
         refused(
@@ -245,7 +248,14 @@ fn forwarded(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     let loans = format!("/api/v2/books/{}/loans", cx.book);
     let made = send(cx, Method::POST, cx.reader(), &loans, &json!({"borrower": me}))?.expect(201)?;
-    let loan = made.json()?["lent"][0]["id"].as_str().context("no loan")?.to_owned();
+    let loan = made
+        .json()?
+        .at("lent")
+        .at(0)
+        .at("id")
+        .as_str()
+        .context("no loan")?
+        .to_owned();
     for base in ["/api/v2", "/api/v2/display"] {
         let who = if base == "/api/v2" {
             other.clone()
@@ -280,7 +290,7 @@ fn wall_setting(cx: &Context<'_>, on: bool) -> anyhow::Result<()> {
     )?
     .expect(200)?;
     ensure!(
-        changed.json()?["signInCovers"] == Value::Bool(on),
+        *changed.json()?.at("signInCovers") == Value::Bool(on),
         "{}",
         changed.json()?
     );

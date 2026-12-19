@@ -7,6 +7,7 @@ use super::settings::body_refusals;
 use super::thrown::thrown;
 use super::{Context, Scenario, coded, refused, text};
 use crate::client::{As, Payload};
+use crate::json::Lookup as _;
 
 pub const DAILY: &str = "Home";
 
@@ -58,7 +59,7 @@ fn homes(cx: &Context<'_>) -> anyhow::Result<()> {
             .client
             .get(As::Cookie(&reader), &format!("/api/v2/home{query}"))?
             .expect(200)?;
-        ensure!(home.json()?["libraryOffline"] == false, "{}", home.json()?);
+        ensure!(home.json()?.at("libraryOffline") == false, "{}", home.json()?);
     }
     for query in ["", "?utcOffset=60"] {
         cx.client
@@ -71,7 +72,7 @@ fn homes(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         for query in ["harbour", "+Lantern", "nothing+like+it"] {
             let home = cx.client.get(who, &format!("{path}?query={query}"))?.expect(200)?;
-            ensure!(home.json()?["shelves"] == json!([]), "{query}: {}", home.json()?);
+            ensure!(*home.json()?.at("shelves") == json!([]), "{query}: {}", home.json()?);
         }
     }
     let id = cx.state.get("home-tv-id").context("no TV paired")?;
@@ -101,7 +102,7 @@ fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
     coded(&cx.client.get(As::Nobody, ADMIN)?, 403)?;
     coded(&cx.client.put(cx.reader(), ADMIN, &json!({"pin": "winter"}))?, 403)?;
     let view = cx.client.get(As::Cookie(&owner), ADMIN)?.expect(200)?;
-    ensure!(view.json()?["aiAvailable"] == false, "{}", view.json()?);
+    ensure!(view.json()?.at("aiAvailable") == false, "{}", view.json()?);
     body_refusals(cx, As::Cookie(&owner), &Method::PUT, ADMIN, 2048, "invalid_home_change")?;
     for wrong in [
         json!({"turnOff": "no-such-theme"}),
@@ -128,7 +129,7 @@ fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let back = change(cx, &json!({"frozen": false, "pin": "", "turnOn": "summer"}))?;
     ensure!(
-        back["pinned"].is_null() && back["frozen"].is_null(),
+        back.at("pinned").is_null() && back.at("frozen").is_null(),
         "the controls didn't go back: {back}"
     );
     read_back(cx)
@@ -137,7 +138,7 @@ fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
 fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);
     let view = cx.client.get(As::Cookie(&owner), ADMIN)?.expect(200)?;
-    let today = text(&view.json()?["today"], "day")?;
+    let today = text(view.json()?.at("today"), "day")?;
     coded(
         &cx.client.post(
             cx.reader(),
@@ -187,7 +188,9 @@ fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
                     "words": ["mystery", "Mystery", "fantasy", "history"]}),
         )?
         .expect(200)?;
-    let id = added.json()?["dates"]
+    let id = added
+        .json()?
+        .at("dates")
         .as_array()
         .and_then(|d| d.first())
         .map(|d| text(d, "id"))
@@ -205,7 +208,7 @@ fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let removed = cx.client.delete(As::Cookie(&owner), &path)?.expect(200)?;
     ensure!(
-        removed.json()?["dates"].as_array().is_some_and(Vec::is_empty) && removed.json()?["pinned"].is_null(),
+        removed.json()?.at("dates").as_array().is_some_and(Vec::is_empty) && removed.json()?.at("pinned").is_null(),
         "the date stayed: {}",
         removed.json()?
     );

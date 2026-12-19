@@ -6,6 +6,7 @@ use super::ai_accounts::{begin, complete, key, owner_change};
 use super::annotations::{pair_tv, signed_out, untrusted};
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Reply};
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const ACCOUNT: &str = "account:openrouter";
@@ -33,7 +34,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 }
 
 fn lines(reply: &Reply) -> anyhow::Result<&Vec<Value>> {
-    let lines = reply.json()?["lines"].as_array().context("not a stream")?;
+    let lines = reply.json()?.at("lines").as_array().context("not a stream")?;
     ensure!(!lines.is_empty(), "an empty stream: {:?}", reply.body);
     Ok(lines)
 }
@@ -109,10 +110,10 @@ fn quiz(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
     cx.client
         .post_stream(cx.reader(), path, &json!({"mode": "quiz", "count": 3}), 20)?
         .expect(200)?;
-    let session = page["session"].clone();
-    let questions = page["questions"].as_array().cloned().unwrap_or_default();
+    let session = page.at("session").clone();
+    let questions = page.at("questions").as_array().cloned().unwrap_or_default();
     for (index, question) in questions.iter().enumerate() {
-        let body = json!({"mode": "grade", "session": session, "index": index, "picks": question["correct"]});
+        let body = json!({"mode": "grade", "session": session, "index": index, "picks": question.at("correct")});
         cx.client.post_stream(cx.reader(), path, &body, 20)?.expect(200)?;
     }
     let again = json!({"mode": "grade", "session": session, "index": 0, "picks": [0]});
@@ -129,7 +130,7 @@ fn prepared(cx: &Context<'_>, who: As<'_>, base: &str, body: &Value) -> anyhow::
 }
 
 fn ran(cx: &Context<'_>, who: As<'_>, base: &str, prepared: &Value) -> anyhow::Result<Reply> {
-    let run = json!({"operationId": prepared["operationId"], "preparationId": prepared["preparationId"]});
+    let run = json!({"operationId": prepared.at("operationId"), "preparationId": prepared.at("preparationId")});
     cx.client.post_stream(who, &format!("{base}/run"), &run, 20)
 }
 
@@ -148,7 +149,7 @@ fn tickets(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .get(cx.reader(), &format!("{operations}/{}", seeded(1)))?
         .expect(200)?;
-    let run = json!({"operationId": first["operationId"], "preparationId": first["preparationId"]});
+    let run = json!({"operationId": first.at("operationId"), "preparationId": first.at("preparationId")});
     cx.client
         .post(cx.reader(), &format!("{base}/restore"), &run)?
         .expect(200)?;
@@ -172,7 +173,7 @@ fn tickets(cx: &Context<'_>) -> anyhow::Result<()> {
         &json!({"mode": "quiz", "count": 2, "restart": true, "operationId": seeded(2)}),
     )?;
     ran(cx, cx.reader(), &base, &quiz)?.expect(200)?;
-    let review = json!({"operationId": quiz["operationId"], "preparationId": quiz["preparationId"]});
+    let review = json!({"operationId": quiz.at("operationId"), "preparationId": quiz.at("preparationId")});
     refused(
         &cx.client.post(cx.reader(), &format!("{base}/restore"), &review)?,
         409,
@@ -238,7 +239,7 @@ fn on_tv(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(As::Cookie(&tv), "/api/v2/display/intelligence")?
         .expect(200)?;
     ensure!(
-        settings.json()?["usage"].is_null(),
+        settings.json()?.at("usage").is_null(),
         "a TV sees no totals: {:?}",
         settings.body
     );
@@ -272,10 +273,10 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
         403,
         "checkpoint_reader_changed",
     )?;
-    let revision = state["revision"].as_i64().context("no revision")?;
-    let mut changed = state["settings"].clone();
-    changed["defaultModel"] = json!("source");
-    changed["tasks"] = json!({"quiz": "auto"});
+    let revision = state.at("revision").as_i64().context("no revision")?;
+    let mut changed = state.at("settings").clone();
+    changed.put("defaultModel", json!("source"))?;
+    changed.put("tasks", json!({"quiz": "auto"}))?;
     let after = cx
         .client
         .send(
@@ -286,7 +287,7 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
             &[],
         )?
         .expect(200)?;
-    let now = after.json()?["revision"].as_i64().context("no revision")?;
+    let now = after.json()?.at("revision").as_i64().context("no revision")?;
     for (body, status, code) in [
         (
             json!({"revision": revision, "settings": changed}),
@@ -315,7 +316,7 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
             code,
         )?;
     }
-    let back = json!({"revision": now, "settings": state["settings"]});
+    let back = json!({"revision": now, "settings": state.at("settings")});
     untrusted(cx, Method::PATCH, path, Some(&back))?;
     cx.client
         .send(Method::PATCH, cx.reader(), path, Some(&back), &[])?
@@ -338,14 +339,14 @@ pub(super) fn accounts() -> Vec<Scenario> {
 fn tasks_set(cx: &Context<'_>, tasks: &Value, default: &str) -> anyhow::Result<Reply> {
     let state = cx.client.get(cx.reader(), SETTINGS)?.expect(200)?;
     let state = state.json()?;
-    let mut settings = state["settings"].clone();
-    settings["tasks"] = tasks.clone();
-    settings["defaultModel"] = json!(default);
+    let mut settings = state.at("settings").clone();
+    settings.put("tasks", tasks.clone())?;
+    settings.put("defaultModel", json!(default))?;
     cx.client.send(
         Method::PATCH,
         cx.reader(),
         SETTINGS,
-        Some(&json!({"revision": state["revision"], "settings": settings})),
+        Some(&json!({"revision": state.at("revision"), "settings": settings})),
         &[],
     )
 }
@@ -368,7 +369,7 @@ fn with_account(cx: &Context<'_>) -> anyhow::Result<()> {
     complete(cx, &flow, &key("5e"))?.expect(200)?;
     let listed = cx.client.get(cx.reader(), SETTINGS)?.expect(200)?;
     ensure!(
-        listed.json()?["models"].to_string().contains(ACCOUNT),
+        listed.json()?.at("models").to_string().contains(ACCOUNT),
         "{:?}",
         listed.body
     );
@@ -399,9 +400,9 @@ fn with_account(cx: &Context<'_>) -> anyhow::Result<()> {
         &base,
         &json!({"mode": "recap", "operationId": seeded(30)}),
     )?;
-    ensure!(first["destination"] == "openrouter", "{first}");
+    ensure!(first.at("destination") == "openrouter", "{first}");
     let run = ran(cx, cx.reader(), &base, &first)?.expect(200)?;
-    ensure!(last(&run)?["mode"] == "error", "{:?}", run.body);
+    ensure!(last(&run)?.at("mode") == "error", "{:?}", run.body);
     cx.pace("display-pairing", 1)?;
     cx.client
         .get(cx.reader(), &format!("/api/v2/intelligence/operations/{}", seeded(30)))?
@@ -410,7 +411,7 @@ fn with_account(cx: &Context<'_>) -> anyhow::Result<()> {
         &cx.client.post(
             cx.reader(),
             &format!("{base}/restore"),
-            &json!({"operationId": seeded(30), "preparationId": first["preparationId"]}),
+            &json!({"operationId": seeded(30), "preparationId": first.at("preparationId")}),
         )?,
         409,
         "intelligence_conflict",

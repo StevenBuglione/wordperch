@@ -6,6 +6,7 @@ use super::annotations::pair_tv;
 use super::settings::body_refusals;
 use super::{Context, Scenario, coded, refused};
 use crate::client::{As, NO_ORIGIN, Payload, Reply};
+use crate::json::Lookup as _;
 
 pub(super) const ADMIN: &str = "/api/v2/admin/plugins";
 const REGISTRIES: &str = "/api/v2/admin/plugin-registries";
@@ -57,7 +58,7 @@ fn upload(cx: &Context<'_>, name: &str) -> anyhow::Result<Reply> {
 pub(super) fn install(cx: &Context<'_>, name: &str, id: &str, permissions: &[&str]) -> anyhow::Result<String> {
     let uploaded = upload(cx, name)?.expect(201)?;
     ensure!(
-        uploaded.json()?["status"] == "AWAITING_APPROVAL",
+        uploaded.json()?.at("status") == "AWAITING_APPROVAL",
         "{name} uploaded as {}",
         uploaded.json()?
     );
@@ -69,7 +70,7 @@ pub(super) fn install(cx: &Context<'_>, name: &str, id: &str, permissions: &[&st
             &json!({"permissions": permissions}),
         )?
         .expect(200)?;
-    Ok(approved.json()?["status"].as_str().unwrap_or_default().to_owned())
+    Ok(approved.json()?.at("status").as_str().unwrap_or_default().to_owned())
 }
 
 pub(super) fn remove(cx: &Context<'_>, id: &str) -> anyhow::Result<()> {
@@ -93,7 +94,7 @@ fn admin_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let listed = cx.client.get(owner, ADMIN)?.expect(200)?;
     ensure!(
-        listed.json()?["plugins"] == json!([]),
+        *listed.json()?.at("plugins") == json!([]),
         "plugins at the start: {}",
         listed.json()?
     );
@@ -248,7 +249,7 @@ fn reader_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     let suggestions = format!("/api/v2/books/{}/suggestions", cx.book);
     refused(&cx.client.get(As::Nobody, &suggestions)?, 401, "sign_in_required")?;
     let found = cx.client.get(cx.reader(), &suggestions)?.expect(200)?;
-    ensure!(found.json()?["suggestions"] == json!([]), "{}", found.json()?);
+    ensure!(*found.json()?.at("suggestions") == json!([]), "{}", found.json()?);
     refused(
         &cx.client.get(As::Nobody, "/api/v2/providers")?,
         401,
@@ -279,7 +280,7 @@ fn view_refusals(cx: &Context<'_>, owner: &str, tv: &str) -> anyhow::Result<()> 
     )?;
     for who in [cx.reader(), As::Cookie(tv), As::Cookie(owner)] {
         let shown = cx.client.get(who, &format!("{VIEWS}?slot=home"))?.expect(200)?;
-        ensure!(shown.json()?["views"] == json!([]), "{}", shown.json()?);
+        ensure!(*shown.json()?.at("views") == json!([]), "{}", shown.json()?);
     }
     refused(
         &cx.client.get(cx.reader(), &format!("{VIEWS}?slot=book_detail"))?,
@@ -334,7 +335,7 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
     let hello = format!("/api/v2/plugins/{GREETER}/api/hello/Ada");
     let uploaded = upload(cx, "greeter-v1")?.expect(201)?;
     ensure!(
-        uploaded.json()?["status"] == "AWAITING_APPROVAL",
+        uploaded.json()?.at("status") == "AWAITING_APPROVAL",
         "{}",
         uploaded.json()?
     );
@@ -351,12 +352,16 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .post(As::Cookie(&owner), &approve, &json!({"permissions": ["storage"]}))?
         .expect(200)?;
-    ensure!(approved.json()?["status"] == "ACTIVE", "{}", approved.json()?);
+    ensure!(approved.json()?.at("status") == "ACTIVE", "{}", approved.json()?);
     for who in [cx.reader(), As::Cookie(&tv), As::Cookie(&owner)] {
         cx.client.get(who, &hello)?.expect(200)?;
         cx.client.get(who, &format!("{hello}?b=2&a=1&b=3"))?.expect(200)?;
         let shown = cx.client.get(who, &format!("{VIEWS}?slot=home"))?.expect(200)?;
-        ensure!(shown.json()?["views"][0]["view"] == "greeting", "{}", shown.json()?);
+        ensure!(
+            shown.json()?.at("views").at(0).at("view") == "greeting",
+            "{}",
+            shown.json()?
+        );
     }
     for missing in ["hello", "hello/Ada/again", "Hello/Ada"] {
         refused(
@@ -379,19 +384,22 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .post(As::Cookie(&owner), &format!("{ADMIN}/{GREETER}/disable"), &json!({}))?;
     ensure!(
-        off.expect(200)?.json()?["status"] == "DISABLED",
+        off.expect(200)?.json()?.at("status") == "DISABLED",
         "greeter didn't turn off"
     );
     refused(&cx.client.get(cx.reader(), &hello)?, 404, "plugin_endpoint_not_found")?;
     let on = cx
         .client
         .post(As::Cookie(&owner), &format!("{ADMIN}/{GREETER}/enable"), &json!({}))?;
-    ensure!(on.expect(200)?.json()?["status"] == "ACTIVE", "greeter didn't turn on");
+    ensure!(
+        on.expect(200)?.json()?.at("status") == "ACTIVE",
+        "greeter didn't turn on"
+    );
     cx.client.get(cx.reader(), &hello)?.expect(200)?;
     let upgraded = upload(cx, "greeter-v2")?.expect(201)?;
-    ensure!(upgraded.json()?["status"] == "ACTIVE", "{}", upgraded.json()?);
+    ensure!(upgraded.json()?.at("status") == "ACTIVE", "{}", upgraded.json()?);
     let answer = cx.client.get(cx.reader(), &hello)?.expect(200)?;
-    ensure!(answer.json()?["version"] == 2, "{}", answer.json()?);
+    ensure!(answer.json()?.at("version") == 2, "{}", answer.json()?);
     cx.client.get(As::Cookie(&owner), ADMIN)?.expect(200)?;
     remove(cx, GREETER)?;
     refused(&cx.client.get(cx.reader(), &hello)?, 404, "plugin_endpoint_not_found")?;
@@ -401,7 +409,7 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
         "plugin_not_found",
     )?;
     let listed = cx.client.get(As::Cookie(&owner), ADMIN)?.expect(200)?;
-    ensure!(listed.json()?["plugins"] == json!([]), "{}", listed.json()?);
+    ensure!(*listed.json()?.at("plugins") == json!([]), "{}", listed.json()?);
     Ok(())
 }
 
@@ -419,7 +427,7 @@ fn views(cx: &Context<'_>) -> anyhow::Result<()> {
     let settings = format!("{VIEWS}?slot=settings");
     for (who, count) in [(cx.reader(), 1), (As::Cookie(&tv), 1), (As::Cookie(&owner), 2)] {
         let shown = cx.client.get(who, &settings)?.expect(200)?;
-        let views = shown.json()?["views"].as_array().map_or(0, Vec::len);
+        let views = shown.json()?.at("views").as_array().map_or(0, Vec::len);
         ensure!(views == count, "{count} views expected: {}", shown.json()?);
     }
     let add = json!({"slot": "settings", "action": "add"});
@@ -468,7 +476,15 @@ fn views(cx: &Context<'_>) -> anyhow::Result<()> {
     let place = format!("{VIEWS}?slot=reader&book={}&href=chapter-1.xhtml", cx.book);
     for who in [cx.reader(), As::Cookie(&tv)] {
         let shown = cx.client.get(who, &place)?.expect(200)?;
-        let text = shown.json()?["views"][0]["node"]["children"][0]["text"].clone();
+        let text = shown
+            .json()?
+            .at("views")
+            .at(0)
+            .at("node")
+            .at("children")
+            .at(0)
+            .at("text")
+            .clone();
         ensure!(text == "title=withheld", "{}", shown.json()?);
     }
     refused(&cx.client.get(As::Cookie(&owner), &place)?, 401, "sign_in_required")?;
@@ -495,7 +511,7 @@ fn guarded(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     let listed = cx.client.get(As::Cookie(&owner), ADMIN)?.expect(200)?;
     ensure!(
-        listed.json()?["plugins"][0]["problem"].is_string(),
+        listed.json()?.at("plugins").at(0).at("problem").is_string(),
         "{}",
         listed.json()?
     );
@@ -510,6 +526,6 @@ fn guarded(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(answer.json()? == &json!("for the owner"), "{}", answer.json()?);
     let suggestions = format!("/api/v2/books/{}/suggestions", cx.book);
     let found = cx.client.get(cx.reader(), &suggestions)?.expect(200)?;
-    ensure!(found.json()?["suggestions"] == json!([]), "{}", found.json()?);
+    ensure!(*found.json()?.at("suggestions") == json!([]), "{}", found.json()?);
     remove(cx, "fixture.boundary")
 }

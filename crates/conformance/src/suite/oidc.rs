@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use super::{Context, Scenario, coded, text};
 use crate::Oidc;
 use crate::client::{As, Reply};
+use crate::json::Lookup as _;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
@@ -98,8 +99,8 @@ impl<'a> Provider<'a> {
             "issuer": self.oidc.issuer, "clientId": self.oidc.client_id, "name": self.oidc.name,
             "roleClaim": "groups", "adminGroups": [self.oidc.admin_group], "readerGroups": [],
         });
-        if secret {
-            body["clientSecret"] = json!(self.oidc.client_secret);
+        if secret && let Some(fields) = body.as_object_mut() {
+            fields.insert("clientSecret".to_owned(), json!(self.oidc.client_secret));
         }
         body
     }
@@ -131,6 +132,15 @@ struct Started {
     location: Url,
     query: HashMap<String, String>,
     binding: String,
+}
+
+impl Started {
+    fn nonce(&self) -> anyhow::Result<&str> {
+        self.query
+            .get("nonce")
+            .map(String::as_str)
+            .context("the sign-in started with no nonce")
+    }
 }
 
 fn now() -> i64 {
@@ -378,7 +388,7 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
         ("passwordSignInForced", json!(false)),
     ];
     for (key, value) in expected {
-        ensure!(body[key] == value, "{key} is {}, not {value}", body[key]);
+        ensure!(*body.at(key) == value, "{key} is {}, not {value}", body.at(key));
     }
     ensure!(body.get("clientSecret").is_none(), "the client secret left the server");
     ensure!(coded(&cx.client.get(cx.reader(), "/api/v2/admin/sign-in")?, 403)? == "owner_required");
@@ -399,17 +409,17 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     ensure!(coded(&elsewhere, 403)? == "untrusted_origin");
     let mut wrong = p.settings(false);
-    wrong["issuer"] = json!("ftp://provider.invalid");
+    wrong.put("issuer", json!("ftp://provider.invalid"))?;
     ensure!(coded(&cx.client.put(owner(), "/api/v2/admin/sign-in", &wrong)?, 422)? == "oidc_misconfigured");
 
     let off = cx
         .client
         .put(owner(), "/api/v2/admin/sign-in/password", &json!({"on": false}))?
         .expect(200)?;
-    ensure!(off.json()?["passwordSignIn"] == false, "password sign-in stayed on");
+    ensure!(off.json()?.at("passwordSignIn") == false, "password sign-in stayed on");
     let methods = cx.client.get(As::Nobody, "/api/v2/auth/methods")?.expect(200)?;
     ensure!(
-        methods.json()?["kavita"] == false,
+        methods.json()?.at("kavita") == false,
         "methods still offer Kavita: {}",
         methods.json()?
     );
@@ -433,7 +443,7 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
             &json!([{"group": READER_GROUP, "download": false}]),
         )?
         .expect(200)?;
-    let saved = &groups.json()?["groups"];
+    let saved = groups.json()?.at("groups");
     ensure!(
         *saved
             == json!([{"group": READER_GROUP, "libraries": null, "download": false, "upload": true,
@@ -451,7 +461,7 @@ fn removal(cx: &Context<'_>) -> anyhow::Result<()> {
         .expect(200)?;
     let body = removed.json()?;
     ensure!(
-        body["source"].is_null() && body["issuer"].is_null() && body["hasSecret"] == false,
+        body.at("source").is_null() && body.at("issuer").is_null() && body.at("hasSecret") == false,
         "the provider stayed: {body}"
     );
     ensure!(
@@ -486,7 +496,7 @@ fn removal(cx: &Context<'_>) -> anyhow::Result<()> {
             &p.settings(true),
         )?
         .expect(200)?;
-    ensure!(saved.json()?["hasSecret"] == true && saved.json()?["source"] == "admin");
+    ensure!(saved.json()?.at("hasSecret") == true && saved.json()?.at("source") == "admin");
     let kept = cx
         .client
         .put(
@@ -495,9 +505,12 @@ fn removal(cx: &Context<'_>) -> anyhow::Result<()> {
             &p.settings(false),
         )?
         .expect(200)?;
-    ensure!(kept.json()?["hasSecret"] == true, "saving without a secret dropped it");
+    ensure!(
+        kept.json()?.at("hasSecret") == true,
+        "saving without a secret dropped it"
+    );
     let methods = cx.client.get(As::Nobody, "/api/v2/auth/methods")?.expect(200)?;
-    ensure!(methods.json()?["oidc"]["name"] == p.oidc.name.as_str());
+    ensure!(methods.json()?.at("oidc").at("name") == p.oidc.name.as_str());
     Ok(())
 }
 
@@ -513,7 +526,7 @@ fn email_link(cx: &Context<'_>) -> anyhow::Result<()> {
             &json!({"email": READER_EMAIL}),
         )?
         .expect(200)?;
-    ensure!(named.json()?["signInEmail"] == READER_EMAIL);
+    ensure!(named.json()?.at("signInEmail") == READER_EMAIL);
 
     p.user(
         "conformance-reader",
@@ -522,7 +535,7 @@ fn email_link(cx: &Context<'_>) -> anyhow::Result<()> {
         "conformance-reader-session-1",
     )?;
     let started = start(cx, &p, As::Nobody, false)?;
-    let nonce = &started.query["nonce"];
+    let nonce = started.nonce()?;
     let (verifier, principal, expires, state, binding) =
         pending(cx, nonce)?.context("start wrote no pending sign-in")?;
     ensure!(
@@ -550,9 +563,9 @@ fn email_link(cx: &Context<'_>) -> anyhow::Result<()> {
     let me = cx.client.get(As::Cookie(&cookie), "/api/v2/me")?.expect(200)?;
     ensure!(text(me.json()?, "id")? == reader, "the provider signed in someone else");
     let mine = cx.client.get(As::Cookie(&cookie), "/api/v2/me/sign-in")?.expect(200)?;
-    let linked = &mine.json()?["linked"];
+    let linked = mine.json()?.at("linked");
     ensure!(
-        linked["linkedAt"].is_i64() && linked["signedInAt"].is_i64(),
+        linked.at("linkedAt").is_i64() && linked.at("signedInAt").is_i64(),
         "not linked: {}",
         mine.json()?
     );
@@ -565,11 +578,11 @@ fn email_link(cx: &Context<'_>) -> anyhow::Result<()> {
         .expect(200)?;
     let page = page.json()?;
     ensure!(
-        page["setBy"] == "groups" && page["groups"] == json!([READER_GROUP]) && page["oidcLinked"] == true,
+        page.at("setBy") == "groups" && *page.at("groups") == json!([READER_GROUP]) && page.at("oidcLinked") == true,
         "permissions page: {page}"
     );
     ensure!(
-        page["permissions"]["download"] == false,
+        page.at("permissions").at("download") == false,
         "the group's permissions weren't applied: {page}"
     );
 
@@ -604,7 +617,7 @@ fn owner_group(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     let owner = format!("wordperch-owner={}", cookie.token()?);
     let me = cx.client.get(As::Cookie(&owner), "/api/v2/me")?.expect(200)?;
-    ensure!(me.json()?["role"] == "instance_administrator", "me: {}", me.json()?);
+    ensure!(me.json()?.at("role") == "instance_administrator", "me: {}", me.json()?);
     cx.client
         .get(As::Cookie(&owner), "/api/v2/admin/sign-in")?
         .expect(200)?;
@@ -645,7 +658,7 @@ fn callbacks(cx: &Context<'_>) -> anyhow::Result<()> {
         "a forged state signed in"
     );
     ensure!(
-        pending(cx, &started.query["nonce"])?.is_some(),
+        pending(cx, started.nonce()?)?.is_some(),
         "a forged state spent the real one"
     );
 
@@ -704,7 +717,7 @@ fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
 
     p.user("conformance-reader-2", None, &[], "conformance-reader-2-session")?;
     let started = start(cx, &p, cx.reader(), true)?;
-    let (_, principal, ..) = pending(cx, &started.query["nonce"])?.context("no pending link")?;
+    let (_, principal, ..) = pending(cx, started.nonce()?)?.context("no pending link")?;
     ensure!(
         principal.as_deref() == Some(reader.as_str()),
         "the link is for {principal:?}"
@@ -718,7 +731,7 @@ fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     let mine = cx.client.get(cx.reader(), "/api/v2/me/sign-in")?.expect(200)?;
     ensure!(
-        mine.json()?["linked"]["linkedAt"].is_i64() && mine.json()?["linked"]["signedInAt"].is_null(),
+        mine.json()?.at("linked").at("linkedAt").is_i64() && mine.json()?.at("linked").at("signedInAt").is_null(),
         "me/sign-in: {}",
         mine.json()?
     );
@@ -745,7 +758,7 @@ fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
     let unlinked = cx.client.delete(cx.reader(), "/api/v2/me/sign-in/oidc")?.expect(204)?;
     no_store(&unlinked)?;
     let mine = cx.client.get(cx.reader(), "/api/v2/me/sign-in")?.expect(200)?;
-    ensure!(mine.json()?["linked"].is_null(), "still linked: {}", mine.json()?);
+    ensure!(mine.json()?.at("linked").is_null(), "still linked: {}", mine.json()?);
     let (outcome, _) = sign_in(cx, &p, As::Nobody, false)?;
     ensure!(
         outcome == "oidc_not_linked",
@@ -760,7 +773,7 @@ fn linking(cx: &Context<'_>) -> anyhow::Result<()> {
             &json!({"email": null}),
         )?
         .expect(200)?;
-    ensure!(cleared.json()?["signInEmail"].is_null() && cleared.json()?["oidcLinked"] == false);
+    ensure!(cleared.json()?.at("signInEmail").is_null() && cleared.json()?.at("oidcLinked") == false);
     cx.client
         .put(
             As::Cookie(&cx.owner_cookie()),

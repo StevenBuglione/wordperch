@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, NO_ORIGIN, Reply};
+use crate::json::Lookup as _;
 
 const ADMIN: &str = "/api/v2/admin/keys";
 const MINE: &str = "/api/v2/me/keys";
@@ -34,9 +35,14 @@ fn created(reply: &Reply) -> anyhow::Result<(String, String)> {
         secret.starts_with("wpk_") && secret.len() == 47,
         "a key isn't wpk_ and 43 characters"
     );
-    let id = body["key"]["id"].as_str().context("the new key has no id")?.to_owned();
+    let id = body
+        .at("key")
+        .at("id")
+        .as_str()
+        .context("the new key has no id")?
+        .to_owned();
     ensure!(
-        body["key"]["hint"] == Value::String(secret[secret.len() - 4..].to_owned()),
+        *body.at("key").at("hint") == Value::String(secret[secret.len() - 4..].to_owned()),
         "the hint isn't the key's last four characters"
     );
     Ok((id, secret))
@@ -46,7 +52,7 @@ fn logged(cx: &Context<'_>, who: As<'_>, list: &str, uses: u64) -> anyhow::Resul
     cx.client.wait_for(who, list, 10, |r| {
         r.body
             .as_ref()
-            .is_some_and(|b| b["keys"][0]["uses"].as_u64() == Some(uses))
+            .is_some_and(|b| b.at("keys").at(0).at("uses").as_u64() == Some(uses))
     })
 }
 
@@ -55,7 +61,7 @@ fn admin_keys(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = As::Cookie(&owner);
     let list = cx.client.get(owner, ADMIN)?.expect(200)?;
     ensure!(
-        list.json()?["keys"].as_array().is_some_and(Vec::is_empty),
+        list.json()?.at("keys").as_array().is_some_and(Vec::is_empty),
         "the owner already has keys: {}",
         list.json()?
     );
@@ -81,7 +87,7 @@ fn admin_keys(cx: &Context<'_>) -> anyhow::Result<()> {
     let (id, secret) = created(&cx.client.post(owner, ADMIN, &script)?.expect(201)?)?;
     let list = cx.client.get(owner, ADMIN)?.expect(200)?;
     ensure!(
-        list.json()?["keys"].as_array().is_some_and(|k| k.len() == 1),
+        list.json()?.at("keys").as_array().is_some_and(|k| k.len() == 1),
         "one key expected: {}",
         list.json()?
     );
@@ -96,7 +102,7 @@ fn admin_keys(cx: &Context<'_>) -> anyhow::Result<()> {
     logged(cx, owner, ADMIN, 4)?;
     let list = cx.client.get(owner, ADMIN)?.expect(200)?;
     ensure!(
-        list.json()?["keys"][0]["uses"].as_u64() == Some(4),
+        list.json()?.at("keys").at(0).at("uses").as_u64() == Some(4),
         "four uses expected: {}",
         list.json()?
     );
@@ -122,7 +128,7 @@ fn admin_keys(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     let list = cx.client.get(owner, ADMIN)?.expect(200)?;
     ensure!(
-        list.json()?["keys"][0]["revokedAt"].is_number(),
+        list.json()?.at("keys").at(0).at("revokedAt").is_number(),
         "the key isn't revoked: {}",
         list.json()?
     );
@@ -168,7 +174,7 @@ fn reader_keys(cx: &Context<'_>) -> anyhow::Result<()> {
     let (id, secret) = created(&cx.client.post(cx.reader(), MINE, &script)?.expect(201)?)?;
     let list = cx.client.get(cx.reader(), MINE)?.expect(200)?;
     ensure!(
-        list.json()?["keys"].as_array().is_some_and(|k| k.len() == 1),
+        list.json()?.at("keys").as_array().is_some_and(|k| k.len() == 1),
         "one key expected: {}",
         list.json()?
     );

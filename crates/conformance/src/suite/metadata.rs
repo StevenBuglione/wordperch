@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, NO_ORIGIN, Payload, Reply};
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 
@@ -47,7 +48,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 fn jobs(cx: &Context<'_>) -> anyhow::Result<()> {
     let list = cx.client.get(cx.reader(), "/api/v2/metadata/batches")?.expect(200)?;
     ensure!(
-        list.json()?["batches"].as_array().map(Vec::len) == Some(3),
+        list.json()?.at("batches").as_array().map(Vec::len) == Some(3),
         "batches: {}",
         list.json()?
     );
@@ -56,7 +57,7 @@ fn jobs(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(cx.reader(), &format!("/api/v2/metadata/batches/{}", id(1)))?
         .expect(200)?;
     ensure!(
-        batch.json()?["blocked"] == 1,
+        batch.json()?.at("blocked") == 1,
         "the sweep blocks the stopped run: {}",
         batch.json()?
     );
@@ -79,7 +80,7 @@ fn jobs(cx: &Context<'_>) -> anyhow::Result<()> {
         .post(cx.reader(), &format!("{}/cancel", job(11)), &json!({}))?
         .expect(200)?;
     ensure!(
-        cancelled.json()?["state"] == "cancelled",
+        cancelled.json()?.at("state") == "cancelled",
         "cancelled: {}",
         cancelled.json()?
     );
@@ -90,7 +91,7 @@ fn jobs(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .post(cx.reader(), &format!("{}/retry", job(12)), &json!({}))?
         .expect(200)?;
-    ensure!(retried.json()?["attempt"] == 2, "retried: {}", retried.json()?);
+    ensure!(retried.json()?.at("attempt") == 2, "retried: {}", retried.json()?);
     refused(
         &cx.client.post(cx.reader(), &format!("{}/retry", job(10)), &json!({}))?,
         409,
@@ -143,7 +144,7 @@ fn schedules(cx: &Context<'_>) -> anyhow::Result<()> {
     let one = format!("/api/v2/metadata/schedules/{}", id(41));
     let seen = cx.client.get(cx.reader(), &one)?.expect(200)?;
     ensure!(
-        seen.json()?["nextRunLocal"].is_string(),
+        seen.json()?.at("nextRunLocal").is_string(),
         "the next run: {}",
         seen.json()?
     );
@@ -168,7 +169,7 @@ fn schedules(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(cx.reader(), &format!("/api/v2/metadata/jobs/{}", id(15)))?
         .expect(200)?;
     ensure!(
-        queued.json()?["state"] == "cancelled",
+        queued.json()?.at("state") == "cancelled",
         "pausing cancels its work: {}",
         queued.json()?
     );
@@ -201,7 +202,7 @@ fn schedules(cx: &Context<'_>) -> anyhow::Result<()> {
         .send(Method::DELETE, cx.reader(), &single, None, &[NO_ORIGIN])?;
     refused(&cross, 403, "untrusted_origin")?;
     let deleted = cx.client.delete(cx.reader(), &single)?.expect(200)?;
-    ensure!(deleted.json()?["deleted"] == true, "deleted: {}", deleted.json()?);
+    ensure!(deleted.json()?.at("deleted") == true, "deleted: {}", deleted.json()?);
     refused(
         &cx.client.get(cx.reader(), &single)?,
         404,
@@ -234,8 +235,8 @@ fn creating(cx: &Context<'_>) -> anyhow::Result<()> {
             "local_provider_unavailable",
         )?;
         let mut named = body.clone();
-        named["providerId"] = json!("ollama");
-        named["remoteConsent"] = json!(true);
+        named.put("providerId", json!("ollama"))?;
+        named.put("remoteConsent", json!(true))?;
         refused(&cx.client.post(cx.reader(), path, &named)?, 404, "provider_not_found")?;
         refused(&cx.client.post(As::Nobody, path, body)?, 401, "sign_in_required")?;
         let cross = cx
@@ -282,7 +283,7 @@ fn made(cx: &Context<'_>) -> anyhow::Result<(Option<usize>, Option<usize>)> {
     let batches = cx.client.get(cx.reader(), "/api/v2/metadata/batches")?.expect(200)?;
     let schedules = cx.client.get(cx.reader(), "/api/v2/metadata/schedules")?.expect(200)?;
     Ok((
-        batches.json()?["batches"].as_array().map(Vec::len),
+        batches.json()?.at("batches").as_array().map(Vec::len),
         schedules.json()?.as_array().map(Vec::len),
     ))
 }
@@ -312,7 +313,7 @@ fn fields(cx: &Context<'_>) -> anyhow::Result<()> {
     let base = format!("/api/v2/editions/{edition}/enrichments");
     let shown = cx.client.get(cx.reader(), &base)?.expect(200)?;
     ensure!(
-        shown.json()?["fields"].as_array().map(Vec::len) == Some(2),
+        shown.json()?.at("fields").as_array().map(Vec::len) == Some(2),
         "the fields: {}",
         shown.json()?
     );
@@ -320,7 +321,7 @@ fn fields(cx: &Context<'_>) -> anyhow::Result<()> {
     let edit = json!({"expectedRevision": 1, "operationId": op(1), "valueText": "  Better.  "});
     let edited = patch(cx, &summary, &edit)?.expect(200)?;
     ensure!(
-        edited.json()?["revision"] == 2 && edited.json()?["protected"] == true,
+        edited.json()?.at("revision") == 2 && edited.json()?.at("protected") == true,
         "{}",
         edited.json()?
     );
@@ -534,14 +535,18 @@ fn imports(cx: &Context<'_>, export: &Reply, href: &str) -> anyhow::Result<()> {
         manifest("0".repeat(64).as_str(), "wordperch-metadata-bundle-v1").as_bytes(),
     )]);
     let counted = import(cx, "", &unbound, None)?.expect(200)?;
-    ensure!(counted.json()?["unbound"] == 1, "a dry run: {}", counted.json()?);
+    ensure!(counted.json()?.at("unbound") == 1, "a dry run: {}", counted.json()?);
     refused(
         &import(cx, "?dryRun=false", &unbound, None)?,
         422,
         "invalid_enrichment_import",
     )?;
     let kept = import(cx, "?dryRun=false", &unbound, Some(&op(10)))?.expect(200)?;
-    ensure!(kept.json()?["unboundId"].is_string(), "kept unbound: {}", kept.json()?);
+    ensure!(
+        kept.json()?.at("unboundId").is_string(),
+        "kept unbound: {}",
+        kept.json()?
+    );
     import(cx, "?dryRun=false", &unbound, Some(&op(10)))?.expect(200)?;
     reimport(cx, export, href)?;
     let future = stored_zip(&[(
@@ -585,31 +590,36 @@ fn imports(cx: &Context<'_>, export: &Reply, href: &str) -> anyhow::Result<()> {
 }
 
 fn reimport(cx: &Context<'_>, export: &Reply, href: &str) -> anyhow::Result<()> {
-    let line = export.json()?["zip"][0]["lines"][0]
+    let line = export
+        .json()?
+        .at("zip")
+        .at(0)
+        .at("lines")
+        .at(0)
         .as_str()
         .context("the export has no manifest")?;
     let mut own: Value = serde_json::from_str(line)?;
-    let first = own["fields"][0].clone();
+    let first = own.at("fields").at(0).clone();
     ensure!(first.is_object(), "the export has no field: {own}");
     let mut changed = first.clone();
-    changed["valueText"] = json!("Imported view.");
+    changed.put("valueText", json!("Imported view."))?;
     let mut created = first.clone();
-    created["fieldKey"] = json!("summary/imported");
+    created.put("fieldKey", json!("summary/imported"))?;
     let quoted = json!({"quoteHref": href, "quoteStart": 0, "quoteEnd": 0, "quote": ""});
     let wrong = json!({"quoteHref": href, "quoteStart": 0, "quoteEnd": 1, "quote": "\u{1}"});
     for (key, value) in quoted.as_object().into_iter().flatten() {
-        created[key] = value.clone();
+        created.put(key, value.clone())?;
     }
     let mut conflict = first.clone();
-    conflict["fieldKey"] = json!("summary/wrong");
+    conflict.put("fieldKey", json!("summary/wrong"))?;
     for (key, value) in wrong.as_object().into_iter().flatten() {
-        conflict[key] = value.clone();
+        conflict.put(key, value.clone())?;
     }
-    own["fields"] = json!([first, changed, created, conflict]);
+    own.put("fields", json!([first, changed, created, conflict]))?;
     let own = stored_zip(&[("manifest.json", own.to_string().as_bytes())]);
     let counted = import(cx, "", &own, None)?.expect(200)?;
     ensure!(
-        counted.json()?["skipped"] == 1 && counted.json()?["conflict"] == 1 && counted.json()?["create"] == 1,
+        counted.json()?.at("skipped") == 1 && counted.json()?.at("conflict") == 1 && counted.json()?.at("create") == 1,
         "a dry run of the reader's own bundle: {}",
         counted.json()?
     );
@@ -621,7 +631,7 @@ fn owner(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let owner = As::Cookie(&owner);
     let jobs = cx.client.get(owner, "/api/v2/admin/metadata/jobs")?.expect(200)?;
-    ensure!(jobs.json()?["jobs"].is_array(), "the owner's jobs: {}", jobs.json()?);
+    ensure!(jobs.json()?.at("jobs").is_array(), "the owner's jobs: {}", jobs.json()?);
     let job = |n: u8, action: &str| format!("/api/v2/admin/metadata/jobs/{}/{action}", id(n));
     cx.client.post(owner, &job(16, "cancel"), &json!({}))?.expect(200)?;
     cx.client.post(owner, &job(16, "retry"), &json!({}))?.expect(200)?;

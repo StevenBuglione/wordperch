@@ -7,6 +7,7 @@ use ring::{aead, agreement, digest, hkdf, signature};
 use serde_json::{Value, json};
 
 use crate::Receivers;
+use crate::json::Lookup as _;
 
 const DEVICE_SCALAR: [u8; 32] = [
     0x2a, 0x71, 0x0c, 0x5e, 0x93, 0x44, 0x18, 0xd7, 0x6b, 0x02, 0xf9, 0x3c, 0x81, 0x57, 0xae, 0x10, 0x46, 0xcd, 0x29,
@@ -87,25 +88,26 @@ impl Stand {
             if std::time::Instant::now() > deadline {
                 bail!("{prefix} received {} of {count} requests in {seconds} s", seen.len());
             }
-            std::thread::sleep(Duration::from_millis(100));
+            crate::clock::pause(Duration::from_millis(100));
         }
     }
 }
 
 fn received(value: &Value) -> anyhow::Result<Received> {
-    let text = |key: &str| value[key].as_str().map(str::to_owned).context("a recorded request");
-    let headers = value["headers"]
+    let text = |key: &str| value.at(key).as_str().map(str::to_owned).context("a recorded request");
+    let headers = value
+        .at("headers")
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|h| Some((h[0].as_str()?.to_owned(), h[1].as_str()?.to_owned())))
+        .filter_map(|h| Some((h.at(0).as_str()?.to_owned(), h.at(1).as_str()?.to_owned())))
         .collect();
     Ok(Received {
         method: text("method")?,
         path: text("path")?,
         headers,
         body: STANDARD.decode(text("body")?)?,
-        at: value["at"].as_f64().unwrap_or_default(),
+        at: value.at("at").as_f64().unwrap_or_default(),
     })
 }
 
@@ -156,15 +158,17 @@ fn expand(prk: &hkdf::Prk, info: &[&[u8]], len: usize) -> anyhow::Result<Vec<u8>
 
 pub fn open(body: &[u8]) -> anyhow::Result<(u32, Vec<u8>)> {
     ensure!(body.len() > 21, "a Web Push body of {} bytes", body.len());
-    let salt = &body[..16];
-    let rs = u32::from_be_bytes(body[16..20].try_into()?);
-    let id_len = usize::from(body[20]);
+    let (salt, rest) = body.split_first_chunk::<16>().context("no salt")?;
+    let (rs, rest) = rest.split_first_chunk::<4>().context("no record size")?;
+    let rs = u32::from_be_bytes(*rs);
+    let (&id_len, rest) = rest.split_first().context("no key ID length")?;
+    let id_len = usize::from(id_len);
     ensure!(
         id_len == 65,
         "the key ID is {id_len} bytes, not the sender's 65-byte key"
     );
-    let sender = &body[21..21 + id_len];
-    let mut sealed = body[21 + id_len..].to_vec();
+    let (sender, sealed) = rest.split_at_checked(id_len).context("the sender's key is cut short")?;
+    let mut sealed = sealed.to_vec();
     let ua_public = device_public()?;
     let peer = agreement::UnparsedPublicKey::new(&agreement::ECDH_P256, sender);
     let secret = agreement::agree_ephemeral(device_key()?, &peer, <[u8]>::to_vec)
@@ -185,24 +189,28 @@ pub fn open(body: &[u8]) -> anyhow::Result<(u32, Vec<u8>)> {
             &mut sealed,
         )
         .map_err(|_| anyhow::anyhow!("the message doesn't open with the device's keys"))?;
-    let end = plain
+    let unpadded = plain
         .iter()
         .rposition(|b| *b != 0)
+        .and_then(|end| plain.get(..=end))
         .context("a record of padding only")?;
-    ensure!(plain[end] == 2, "the last record's delimiter is {}, not 2", plain[end]);
-    Ok((rs, plain[..end].to_vec()))
+    let (&delimiter, record) = unpadded.split_last().context("a record of padding only")?;
+    ensure!(delimiter == 2, "the last record's delimiter is {delimiter}, not 2");
+    Ok((rs, record.to_vec()))
 }
 
 pub fn vapid(header: &str) -> anyhow::Result<(String, Value)> {
     let rest = header.strip_prefix("vapid t=").context("not a VAPID header")?;
     let (token, key) = rest.split_once(", k=").context("no k=")?;
     let parts: Vec<&str> = token.split('.').collect();
-    ensure!(parts.len() == 3, "the token has {} parts", parts.len());
-    let head: Value = serde_json::from_slice(&unb64(parts[0])?)?;
+    let [header, claims, signed] = parts.as_slice() else {
+        bail!("the token has {} parts", parts.len());
+    };
+    let head: Value = serde_json::from_slice(&unb64(header)?)?;
     ensure!(head == json!({"typ": "JWT", "alg": "ES256"}), "token header {head}");
     let public = unb64(key)?;
     signature::UnparsedPublicKey::new(&signature::ECDSA_P256_SHA256_FIXED, &public)
-        .verify(format!("{}.{}", parts[0], parts[1]).as_bytes(), &unb64(parts[2])?)
+        .verify(format!("{header}.{claims}").as_bytes(), &unb64(signed)?)
         .map_err(|_| anyhow::anyhow!("the VAPID signature doesn't verify with its key"))?;
-    Ok((key.to_owned(), serde_json::from_slice(&unb64(parts[1])?)?))
+    Ok((key.to_owned(), serde_json::from_slice(&unb64(claims)?)?))
 }

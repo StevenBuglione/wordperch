@@ -52,7 +52,7 @@ enum Command {
 
 fn main() -> ExitCode {
     #[expect(deprecated, reason = "ring is the provider the workspace allows")]
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    drop(rustls::crypto::ring::default_provider().install_default());
     match run() {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
@@ -130,7 +130,9 @@ fn compare(
     owner: Option<&String>,
     contract: &Arc<Contract>,
 ) -> anyhow::Result<bool> {
-    let (a, b) = (&servers[0], &servers[1]);
+    let [a, b] = servers else {
+        anyhow::bail!("compare needs two servers, not {}", servers.len());
+    };
     let client_a = Client::new(&a.origin, Arc::clone(contract))?;
     let client_b = Client::new(&b.origin, Arc::clone(contract))?;
     let mut passed = true;

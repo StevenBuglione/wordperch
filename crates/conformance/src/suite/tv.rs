@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use super::settings::body_refusals;
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Reply};
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const FIRST_MOVE: &str = "11111111-1111-4111-8111-111111111111";
@@ -41,7 +42,9 @@ fn put(cx: &Context<'_>, who: As<'_>, path: &str, body: &Value) -> anyhow::Resul
 
 fn with(body: &Value, key: &str, value: Value) -> Value {
     let mut out = body.clone();
-    out[key] = value;
+    if let Some(fields) = out.as_object_mut() {
+        fields.insert(key.to_owned(), value);
+    }
     out
 }
 
@@ -88,17 +91,23 @@ fn word(cx: &Context<'_>) -> anyhow::Result<()> {
         refused(&cx.client.post(cx.reader(), &share, &bad)?, 422, "invalid_anchor")?;
     }
     let first = cx.client.post(cx.reader(), &share, &good)?.expect(200)?;
-    ensure!(first.json()?["revision"] == 1, "the first revision: {}", first.json()?);
+    ensure!(
+        first.json()?.at("revision") == 1,
+        "the first revision: {}",
+        first.json()?
+    );
     let epoch = text(first.json()?, "epoch")?;
     let shown = cx.client.get(As::Cookie(&tv), reading)?.expect(200)?;
     ensure!(
-        shown.json()?["revision"] == 1 && shown.json()?["word"].is_string() && shown.json()?["title"].is_string(),
+        shown.json()?.at("revision") == 1
+            && shown.json()?.at("word").is_string()
+            && shown.json()?.at("title").is_string(),
         "the TV's word: {}",
         shown.json()?
     );
     moves(cx, &share, &elsewhere, &device, &epoch, &href)?;
     let shown = cx.client.get(As::Cookie(&tv), reading)?.expect(200)?;
-    ensure!(shown.json()?["revision"] == 2, "the moved word: {}", shown.json()?);
+    ensure!(shown.json()?.at("revision") == 2, "the moved word: {}", shown.json()?);
     Ok(())
 }
 
@@ -125,7 +134,7 @@ fn moves(cx: &Context<'_>, path: &str, elsewhere: &str, device: &str, epoch: &st
         moved.json()?
     );
     let again = put(cx, cx.reader(), path, &step)?.expect(200)?;
-    ensure!(again.json()?["revision"] == 2, "the replay: {}", again.json()?);
+    ensure!(again.json()?.at("revision") == 2, "the replay: {}", again.json()?);
     let reused = with(&step, "offset", json!(5));
     refused(&put(cx, cx.reader(), path, &reused)?, 409, "display_command_conflict")?;
     let behind = with(&step, "operationId", json!(SECOND_MOVE));
@@ -146,7 +155,7 @@ fn shared(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&cx.client.post(cx.reader(), &share, &good)?, 409, "shared_writer_busy")?;
     cx.client.delete(cx.reader(), &session)?.expect(204)?;
     let again = cx.client.post(cx.reader(), &share, &good)?.expect(200)?;
-    ensure!(again.json()?["revision"] == 1, "a new word: {}", again.json()?);
+    ensure!(again.json()?.at("revision") == 1, "a new word: {}", again.json()?);
     cx.client.get(As::Cookie(&tv), "/api/v2/display/reading")?.expect(200)?;
     Ok(())
 }
@@ -194,7 +203,9 @@ fn remote(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(cx.reader(), &format!("/api/v2/devices/{device}/now"))?
         .expect(200)?;
     ensure!(
-        seen.json()?["live"] == true && seen.json()?["title"] == "The Lantern" && seen.json()?["mode"] == "pages",
+        seen.json()?.at("live") == true
+            && seen.json()?.at("title") == "The Lantern"
+            && seen.json()?.at("mode") == "pages",
         "the phone's view: {}",
         seen.json()?
     );
@@ -206,11 +217,13 @@ fn remote(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn actions(reply: &Reply) -> anyhow::Result<Vec<&str>> {
-    reply.json()?["commands"]
+    reply
+        .json()?
+        .at("commands")
         .as_array()
         .context("no commands")?
         .iter()
-        .map(|c| c["action"].as_str().context("a command without an action"))
+        .map(|c| c.at("action").as_str().context("a command without an action"))
         .collect()
 }
 

@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::{Context, Scenario, cookie, refused, text};
 use crate::client::{As, NO_ORIGIN};
+use crate::json::Lookup as _;
 
 const SIGN_IN: &str = "/api/v2/auth/kavita";
 const INVITE: &str = "/api/v2/admin/reader-invitations";
@@ -46,7 +47,7 @@ fn password(cx: &Context<'_>) -> anyhow::Result<()> {
     let session = cookie(&signed, "wordperch-reader")?;
     let me = cx.client.get(As::Cookie(&session), "/api/v2/me")?.expect(200)?;
     ensure!(
-        me.json()?["id"] == cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?.json()?["id"],
+        me.json()?.at("id") == cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?.json()?.at("id"),
         "a password sign-in reached another reader"
     );
     refused(
@@ -154,7 +155,7 @@ fn invitations(cx: &Context<'_>) -> anyhow::Result<()> {
     let with = |invitation: Option<&str>| {
         let mut body = json!({"key": other.key});
         if let Some(code) = invitation {
-            body["invitation"] = Value::String(code.to_owned());
+            body.put("invitation", Value::String(code.to_owned()))?;
         }
         cx.client.post(As::Nobody, SIGN_IN, &body)
     };
@@ -180,7 +181,7 @@ fn invitations(cx: &Context<'_>) -> anyhow::Result<()> {
         )?
         .expect(200)?;
     ensure!(
-        admitted.json()?["name"] == Value::String(other.username.clone()),
+        *admitted.json()?.at("name") == Value::String(other.username.clone()),
         "admitted {}",
         admitted.json()?
     );
@@ -210,7 +211,7 @@ fn setup(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let progress = cx.client.get(As::Cookie(&owner), SETUP)?.expect(200)?;
     ensure!(
-        progress.json()?["invitations"].as_u64() >= Some(1),
+        progress.json()?.at("invitations").as_u64() >= Some(1),
         "the checklist counts no invitation: {}",
         progress.json()?
     );
@@ -242,12 +243,14 @@ fn setup(cx: &Context<'_>) -> anyhow::Result<()> {
         )?;
     }
     let changed = cx.client.post(As::Cookie(&owner), SETUP, &seen)?.expect(200)?;
-    let preview = changed.json()?["steps"]
+    let preview = changed
+        .json()?
+        .at("steps")
         .as_array()
-        .and_then(|steps| steps.iter().find(|s| s["id"] == "preview"))
+        .and_then(|steps| steps.iter().find(|s| s.at("id") == "preview"))
         .cloned();
     ensure!(
-        preview.is_some_and(|s| s["state"] == "done"),
+        preview.is_some_and(|s| s.at("state") == "done"),
         "preview isn't done: {}",
         changed.json()?
     );

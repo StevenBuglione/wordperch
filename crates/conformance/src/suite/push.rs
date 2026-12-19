@@ -3,8 +3,9 @@ use reqwest::Method;
 use serde_json::{Value, json};
 
 use super::settings::{body_refusals, next_second, send};
-use super::{Context, Scenario, refused, text};
+use super::{Context, Scenario, nth, refused, text};
 use crate::client::{As, NO_ORIGIN, Reply};
+use crate::json::Lookup as _;
 use crate::receivers::{self, DEVICE_AUTH, Received, Stand};
 
 const ME: &str = "/api/v2/me";
@@ -91,8 +92,8 @@ fn observe_stored(cx: &Context<'_>, stand: &Stand, label: &str) -> anyhow::Resul
 }
 
 fn message_id(message: &Value) -> Value {
-    let (Some(id), Some(at)) = (message["id"].as_str(), message["at"].as_i64()) else {
-        return message["id"].clone();
+    let (Some(id), Some(at)) = (message.at("id").as_str(), message.at("at").as_i64()) else {
+        return message.at("id").clone();
     };
     match id.rsplit_once('-') {
         Some((prefix @ ("test" | "inbox"), time)) if time == at.to_string() => json!(format!("{prefix}-<at>")),
@@ -104,10 +105,10 @@ fn observe_push(cx: &Context<'_>, request: &Received, key: &str) -> anyhow::Resu
     let (rs, plain) = receivers::open(&request.body)?;
     let mut message: Value = serde_json::from_slice(&plain).context("the opened message isn't JSON")?;
     let id = text(&message, "id")?;
-    message["id"] = message_id(&message);
+    message.put("id", message_id(&message))?;
     let authorization = request.header("authorization").context("no Authorization")?;
     let (signer, claims) = receivers::vapid(authorization)?;
-    let expires = claims["exp"].as_f64().unwrap_or_default() - request.at;
+    let expires = claims.at("exp").as_f64().unwrap_or_default() - request.at;
     let headers = |name: &str| request.header(name).map(str::to_owned);
     let seen = json!({
         "method": request.method, "path": request.path,
@@ -115,7 +116,7 @@ fn observe_push(cx: &Context<'_>, request: &Received, key: &str) -> anyhow::Resu
         "ttl": headers("ttl"), "urgency": headers("urgency"),
         "topicOfMessage": request.header("topic") == Some(receivers::topic(&id).as_str()),
         "signedByServerKey": signer == key,
-        "audience": claims["aud"], "subject": claims["sub"],
+        "audience": claims.at("aud"), "subject": claims.at("sub"),
         "expiresInTwelveHours": (43_200.0 - expires).abs() < 120.0,
         "claims": claims.as_object().map(|c| c.keys().cloned().collect::<Vec<_>>()),
         "recordSize": rs, "length": request.body.len(), "message": message,
@@ -127,7 +128,7 @@ fn observe_push(cx: &Context<'_>, request: &Received, key: &str) -> anyhow::Resu
 
 fn observe_relay(cx: &Context<'_>, stand: &Stand, request: &Received, ids: &[String]) -> anyhow::Result<()> {
     let body: Value = serde_json::from_slice(&request.body).context("the wake-up isn't JSON")?;
-    let collapse = body["collapse"].as_str().unwrap_or_default();
+    let collapse = body.at("collapse").as_str().unwrap_or_default();
     let bearer = format!("Bearer {}", stand.receivers.relay_secret);
     cx.client.observe(
         &format!("relay: {}", request.path),
@@ -136,7 +137,7 @@ fn observe_relay(cx: &Context<'_>, stand: &Stand, request: &Received, ids: &[Str
             "authorization": request.header("authorization") == Some(bearer.as_str()),
             "contentType": request.header("content-type"),
             "keys": body.as_object().map(|b| b.keys().cloned().collect::<Vec<_>>()),
-            "token": body["token"], "collapseIsTopic": ids.iter().any(|id| receivers::topic(id) == collapse),
+            "token": body.at("token"), "collapseIsTopic": ids.iter().any(|id| receivers::topic(id) == collapse),
         }),
     );
     Ok(())
@@ -154,14 +155,14 @@ fn registration(cx: &Context<'_>) -> anyhow::Result<()> {
     let config = format!("{ME}/push/config");
     refused(&cx.client.get(As::Nobody, &config)?, 401, "sign_in_required")?;
     let read = cx.client.get(cx.reader(), &config)?.expect(200)?;
-    ensure!(read.json()?["relay"] == true, "{}", read.json()?);
+    ensure!(read.json()?.at("relay") == true, "{}", read.json()?);
     let path = device_path("sign-up-1");
     body_refusals(cx, cx.reader(), &Method::PUT, &path, 4_000, "invalid_push_device")?;
     let good = web(&stand, "/push/sign-up-1", "  Reading\t phone ")?;
     endpoint_refusals(cx, &stand, &good)?;
     device_refusals(cx, &good)?;
     let mut loopback = good.clone();
-    loopback["endpoint"] = json!("http://localhost:9/push");
+    loopback.put("endpoint", json!("http://localhost:9/push"))?;
     refused(
         &send(cx, Method::PUT, As::Nobody, &path, &loopback)?,
         422,
@@ -173,7 +174,7 @@ fn registration(cx: &Context<'_>) -> anyhow::Result<()> {
         "sign_in_required",
     )?;
     let mut extra = good.clone();
-    extra["kinds"] = json!("all");
+    extra.put("kinds", json!("all"))?;
     refused(
         &send(cx, Method::PUT, cx.reader(), &path, &extra)?,
         400,
@@ -182,8 +183,8 @@ fn registration(cx: &Context<'_>) -> anyhow::Result<()> {
     register(cx, "sign-up-1", &good)?;
     register(cx, "sign-up-relay", &relay_device("Reading tablet"))?;
     let mut renamed = good.clone();
-    renamed["name"] = json!("Phone \u{e9}t\u{e9}");
-    renamed["utcOffsetMinutes"] = json!(-840);
+    renamed.put("name", json!("Phone \u{e9}t\u{e9}"))?;
+    renamed.put("utcOffsetMinutes", json!(-840))?;
     register(cx, "sign-up-1", &renamed)?;
     observe_stored(cx, &stand, "registered")?;
     limit_and_removal(cx, &stand, &good)
@@ -208,18 +209,18 @@ fn endpoint_refusals(cx: &Context<'_>, stand: &Stand, good: &Value) -> anyhow::R
         "http://224.0.0.1/push".into(),
     ] {
         let mut body = good.clone();
-        body["endpoint"] = json!(endpoint);
+        body.put("endpoint", json!(endpoint))?;
         let reply = send(cx, Method::PUT, cx.reader(), &device_path("sign-up-1"), &body)?;
         refused(&reply, 422, "invalid_push_endpoint").with_context(|| endpoint.clone())?;
     }
     let mut both = good.clone();
-    both["endpoint"] = json!("ftp://push.example/x");
+    both.put("endpoint", json!("ftp://push.example/x"))?;
     refused(
         &send(cx, Method::PUT, cx.reader(), &device_path("short"), &both)?,
         422,
         "invalid_push_endpoint",
     )?;
-    both["transport"] = json!("smoke");
+    both.put("transport", json!("smoke"))?;
     refused(
         &send(cx, Method::PUT, cx.reader(), &device_path("sign-up-1"), &both)?,
         422,
@@ -230,10 +231,10 @@ fn endpoint_refusals(cx: &Context<'_>, stand: &Stand, good: &Value) -> anyhow::R
 
 fn device_refusals(cx: &Context<'_>, good: &Value) -> anyhow::Result<()> {
     let mut flipped = receivers::device_public()?;
-    flipped[64] ^= 1;
+    *flipped.get_mut(64).context("the device key is short")? ^= 1;
     let cases: Vec<(&str, &str, Value, &str)> = vec![
-        ("short", "name", good["name"].clone(), "invalid_push_device"),
-        ("has.a.dot", "name", good["name"].clone(), "invalid_push_device"),
+        ("short", "name", good.at("name").clone(), "invalid_push_device"),
+        ("has.a.dot", "name", good.at("name").clone(), "invalid_push_device"),
         ("sign-up-1", "name", json!(" \t "), "invalid_push_device"),
         ("sign-up-1", "name", json!("n".repeat(61)), "invalid_push_device"),
         ("sign-up-1", "name", json!("Bell\u{7}"), "invalid_push_device"),
@@ -257,13 +258,13 @@ fn device_refusals(cx: &Context<'_>, good: &Value) -> anyhow::Result<()> {
     ];
     for (id, field, value, code) in cases {
         let mut body = good.clone();
-        body[field] = value;
+        body.put(field, value)?;
         let reply = send(cx, Method::PUT, cx.reader(), &device_path(id), &body)?;
         refused(&reply, 422, code).with_context(|| format!("{id} {field}"))?;
     }
     for token in ["abc", &RELAY_TOKEN.to_uppercase(), &"a".repeat(201)] {
         let mut body = relay_device("Tablet");
-        body["endpoint"] = json!(token);
+        body.put("endpoint", json!(token))?;
         let reply = send(cx, Method::PUT, cx.reader(), &device_path("sign-up-relay"), &body)?;
         refused(&reply, 422, "invalid_push_device")?;
     }
@@ -332,19 +333,19 @@ fn test_alerts(cx: &Context<'_>) -> anyhow::Result<()> {
     register(cx, "alert-relay", &relay_device("Reading iPad"))?;
     let before = now();
     let sent = alert(cx, "alert-web")?.expect(200)?;
-    ensure!(sent.json()?["sent"] == true, "{}", sent.json()?);
+    ensure!(sent.json()?.at("sent") == true, "{}", sent.json()?);
     let pushed = stand.wait("/push/alert-web", 1, 10)?;
-    observe_push(cx, &pushed[0], &key)?;
+    observe_push(cx, nth(&pushed, 0)?, &key)?;
     alert(cx, "alert-relay")?.expect(200)?;
     let woken = stand.wait("/relay/", 1, 10)?;
     let ids: Vec<String> = (before - 1..=now() + 1).map(|t| format!("test-{t}")).collect();
-    observe_relay(cx, &stand, &woken[0], &ids)?;
+    observe_relay(cx, &stand, nth(&woken, 0)?, &ids)?;
     observe_stored(cx, &stand, "alerted")?;
     stand.answer("/push/alert-web", 500, "  push\n\tservice   down ", 1)?;
     stand.answer("/relay/v1/wake", 503, "", 1)?;
     for id in ["alert-web", "alert-relay"] {
         let failed = alert(cx, id)?.expect(200)?;
-        ensure!(failed.json()?["sent"] == false, "{}", failed.json()?);
+        ensure!(failed.json()?.at("sent") == false, "{}", failed.json()?);
     }
     observe_stored(cx, &stand, "failed once")?;
     stand.answer("/push/alert-web", 400, &"x".repeat(200), 1)?;
@@ -412,7 +413,7 @@ fn round(cx: &Context<'_>) -> anyhow::Result<()> {
     let earlier = earlier.json()?;
     let kept: Value = ["notify.admin", "notify.whileReading", "notify.quiet"]
         .iter()
-        .map(|n| ((*n).to_owned(), earlier["values"][n].clone()))
+        .map(|n| ((*n).to_owned(), earlier.at("values").at(n).clone()))
         .collect::<serde_json::Map<_, _>>()
         .into();
     preferences(
@@ -426,7 +427,7 @@ fn round(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     register(cx, "round-relay", &relay_device("Round iPad"))?;
     let count_id = first_wave(cx, &stand, &key)?;
-    observe_relay(cx, &stand, &stand.wait("/relay/", 1, 20)?[0], &[count_id])?;
+    observe_relay(cx, &stand, nth(&stand.wait("/relay/", 1, 20)?, 0)?, &[count_id])?;
     settle();
     observe_stored(cx, &stand, "after the count")?;
     preferences(cx, &json!({"notify.admin": "inbox"}))?;
@@ -434,9 +435,9 @@ fn round(cx: &Context<'_>) -> anyhow::Result<()> {
     answered_feedback(cx, 1)?;
     preferences(cx, &json!({"notify.admin": "every"}))?;
     let single = stand.wait("/push/round-count", 2, 20)?;
-    let one = observe_push(cx, &single[1], &key)?;
-    let one_id = text(&one["message"], "id")?;
-    observe_relay(cx, &stand, &stand.wait("/relay/", 2, 20)?[1], &[one_id])?;
+    let one = observe_push(cx, nth(&single, 1)?, &key)?;
+    let one_id = text(one.at("message"), "id")?;
+    observe_relay(cx, &stand, nth(&stand.wait("/relay/", 2, 20)?, 1)?, &[one_id])?;
     settle();
     observe_stored(cx, &stand, "after one more")?;
     for id in ["round-count", "round-gone", "round-refused", "round-relay"] {
@@ -450,14 +451,18 @@ fn first_wave(cx: &Context<'_>, stand: &Stand, key: &str) -> anyhow::Result<Stri
     answered_feedback(cx, 4)?;
     preferences(cx, &json!({"notify.admin": "every"}))?;
     let counted = stand.wait("/push/round-count", 1, 20)?;
-    let count = observe_push(cx, &counted[0], key)?;
-    observe_push(cx, &stand.wait("/push/round-gone", 1, 20)?[0], key)?;
-    for request in &stand.wait("/push/round-refused", 2, 20)?[..2] {
+    let count = observe_push(cx, nth(&counted, 0)?, key)?;
+    observe_push(cx, nth(&stand.wait("/push/round-gone", 1, 20)?, 0)?, key)?;
+    for request in stand
+        .wait("/push/round-refused", 2, 20)?
+        .get(..2)
+        .context("two refused pushes")?
+    {
         observe_push(cx, request, key)?;
     }
-    Ok(format!("inbox-{}", count["message"]["at"]))
+    Ok(format!("inbox-{}", count.at("message").at("at")))
 }
 
 fn settle() {
-    std::thread::sleep(std::time::Duration::from_millis(1_000));
+    crate::clock::pause(std::time::Duration::from_millis(1_000));
 }

@@ -5,6 +5,8 @@ use std::sync::Mutex;
 use anyhow::Context;
 use serde_json::{Value, json};
 
+use crate::json::Lookup as _;
+
 #[derive(Debug)]
 pub struct Operation {
     pub id: String,
@@ -14,17 +16,30 @@ pub struct Operation {
 }
 
 impl Operation {
+    fn of(template: &str, method: &str, operation: &Value) -> Option<Self> {
+        let id = operation.get("operationId").and_then(Value::as_str)?;
+        Some(Self {
+            id: id.to_owned(),
+            method: method.to_uppercase(),
+            segments: template.split('/').map(str::to_owned).collect(),
+            responses: operation.at("responses").clone(),
+        })
+    }
+
     fn matches(&self, method: &str, path: &str) -> bool {
         if !self.method.eq_ignore_ascii_case(method) {
             return false;
         }
         let mut parts: Vec<&str> = path.split('/').collect();
-        if self.segments.last().is_some_and(|s| s == "{path}") && parts.len() > self.segments.len() {
-            let rest = parts.split_off(self.segments.len() - 1).join("/");
+        if let Some((last, head)) = self.segments.split_last()
+            && last == "{path}"
+            && parts.len() > self.segments.len()
+        {
+            let rest = parts.split_off(head.len()).join("/");
             if rest.split('/').any(str::is_empty) {
                 return false;
             }
-            return self.segments[..self.segments.len() - 1]
+            return head
                 .iter()
                 .zip(&parts)
                 .all(|(t, p)| if t.starts_with('{') { !p.is_empty() } else { t == p });
@@ -56,21 +71,12 @@ impl Contract {
         let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
         let document: Value = serde_json::from_str(&text)?;
         let mut operations = Vec::new();
-        for (template, item) in document["paths"].as_object().context("the contract has no paths")? {
-            for (method, operation) in item.as_object().into_iter().flatten() {
-                let Some(id) = operation.get("operationId").and_then(Value::as_str) else {
-                    continue;
-                };
-                operations.push(Operation {
-                    id: id.to_owned(),
-                    method: method.to_uppercase(),
-                    segments: template.split('/').map(str::to_owned).collect(),
-                    responses: operation["responses"].clone(),
-                });
-            }
+        for (template, item) in document.at("paths").as_object().context("the contract has no paths")? {
+            let listed = item.as_object().into_iter().flatten();
+            operations.extend(listed.filter_map(|(method, operation)| Operation::of(template, method, operation)));
         }
         Ok(Self {
-            components: document["components"].clone(),
+            components: document.at("components").clone(),
             operations,
             validators: Mutex::default(),
         })

@@ -1,10 +1,12 @@
 use workspace_hack as _;
 
 pub mod client;
+pub mod clock;
 pub mod compare;
 pub mod contract;
 pub mod database;
 pub mod golden;
+pub mod json;
 pub mod load;
 pub mod receivers;
 pub mod suite;

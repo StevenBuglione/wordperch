@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 
 use super::annotations::pair_tv;
 use super::settings::{next_second, send};
-use super::{Context, Scenario, refused, text};
+use super::{Context, Scenario, nth, refused, text};
 use crate::client::As;
+use crate::json::Lookup as _;
 
 const ME: &str = "/api/v2/me";
 const TV: &str = "/api/v2/display/me";
@@ -33,11 +34,12 @@ fn inbox(cx: &Context<'_>, who: As<'_>, base: &str) -> anyhow::Result<Value> {
 }
 
 fn of_kind<'v>(inbox: &'v Value, kind: &str) -> Vec<&'v Value> {
-    inbox["items"]
+    inbox
+        .at("items")
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|i| i["kind"] == kind)
+        .filter(|i| i.at("kind") == kind)
         .collect()
 }
 
@@ -130,7 +132,7 @@ fn answers_and_drafts(cx: &Context<'_>) -> anyhow::Result<()> {
         .send(Method::POST, cx.reader(), &format!("{ME}/inbox/seen"), None, &[])?
         .expect(204)?;
     let seen = inbox(cx, As::Cookie(&tv), TV)?;
-    ensure!(seen["unread"] == 0, "{seen}");
+    ensure!(seen.at("unread") == 0, "{seen}");
     for id in made {
         cx.client
             .delete(cx.reader(), &format!("/api/v2/note-drafts/{id}"))?
@@ -169,7 +171,11 @@ fn news_and_loans(cx: &Context<'_>) -> anyhow::Result<()> {
     if lent.status != 201 {
         return refused(&lent, 409, "borrower_has_book");
     }
-    let loan = lent.json()?["lent"][0]["id"]
+    let loan = lent
+        .json()?
+        .at("lent")
+        .at(0)
+        .at("id")
         .as_str()
         .context("no open loan")?
         .to_owned();
@@ -200,7 +206,7 @@ fn news_and_loans(cx: &Context<'_>) -> anyhow::Result<()> {
         "the reply outlived the loan: {after}"
     );
     ensure!(
-        of_kind(&after, "loan").iter().all(|l| l["bookId"].is_null()),
+        of_kind(&after, "loan").iter().all(|l| l.at("bookId").is_null()),
         "a loan note still opens the book: {after}"
     );
     Ok(())
@@ -212,8 +218,11 @@ fn held(cx: &Context<'_>, them: As<'_>, borrower: &str) -> anyhow::Result<()> {
         let reply = of_kind(&read, "reply");
         ensure!(
             reply.len() == 1
-                && reply[0]["waitsFor"] == 1
-                && reply[0]["body"].as_str().is_some_and(|b| b.starts_with(words)),
+                && nth(&reply, 0)?.at("waitsFor") == 1
+                && nth(&reply, 0)?
+                    .at("body")
+                    .as_str()
+                    .is_some_and(|b| b.starts_with(words)),
             "{read}"
         );
         Ok(())
@@ -234,7 +243,11 @@ fn held(cx: &Context<'_>, them: As<'_>, borrower: &str) -> anyhow::Result<()> {
         .client
         .get(them, &format!("/api/v2/editions/{edition}/manifest"))?
         .expect(200)?;
-    let href = manifest.json()?["blocks"][0]["href"]
+    let href = manifest
+        .json()?
+        .at("blocks")
+        .at(0)
+        .at("href")
         .as_str()
         .context("the manifest has no block")?
         .to_owned();
@@ -264,7 +277,9 @@ fn held(cx: &Context<'_>, them: As<'_>, borrower: &str) -> anyhow::Result<()> {
     let opened = inbox(cx, them, ME)?;
     let reply = of_kind(&opened, "reply");
     ensure!(
-        reply.len() == 1 && reply[0]["waitsFor"].is_null() && reply[0]["body"] == "Fixed in the new file",
+        reply.len() == 1
+            && nth(&reply, 0)?.at("waitsFor").is_null()
+            && nth(&reply, 0)?.at("body") == "Fixed in the new file",
         "{opened}"
     );
     Ok(())

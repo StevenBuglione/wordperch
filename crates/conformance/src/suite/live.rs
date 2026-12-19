@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 
 use super::annotations::pair_tv;
 use super::opds::{basic, feed, get, links, password};
-use super::{Context, Scenario, cookie, refused, text};
+use super::{Context, Scenario, cookie, nth, refused, text};
 use crate::client::As;
+use crate::json::Lookup as _;
 
 const LIVE: &str = "synthetic-third";
 const HELD: &str = "5ef04000-0000-4000-8000-000000000001";
@@ -42,7 +43,7 @@ fn reader(cx: &Context<'_>) -> anyhow::Result<String> {
 }
 
 fn books(page: &Value) -> usize {
-    page["books"].as_array().map_or(0, Vec::len)
+    page.at("books").as_array().map_or(0, Vec::len)
 }
 
 fn shelf(cx: &Context<'_>) -> anyhow::Result<()> {
@@ -60,14 +61,14 @@ fn shelf(cx: &Context<'_>) -> anyhow::Result<()> {
         ensure!(
             next.starts_with("live.")
                 && books(page) == 30
-                && page["total"] == 40
-                && page["libraries"] == json!(["Archive"])
-                && page["syncing"].is_null(),
+                && page.at("total") == 40
+                && *page.at("libraries") == json!(["Archive"])
+                && page.at("syncing").is_null(),
             "the live shelf: {page}"
         );
         let second = cx.client.get(who, &format!("{path}?cursor={next}"))?.expect(200)?;
         ensure!(
-            books(second.json()?) == 10 && second.json()?["nextCursor"].is_null(),
+            books(second.json()?) == 10 && second.json()?.at("nextCursor").is_null(),
             "the live shelf's last page: {}",
             second.json()?
         );
@@ -80,14 +81,16 @@ fn shelf(cx: &Context<'_>) -> anyhow::Result<()> {
         cursors.push(next);
     }
     refused(
-        &cx.client
-            .get(As::Cookie(&tv), &format!("/api/v2/display/books?cursor={}", cursors[0]))?,
+        &cx.client.get(
+            As::Cookie(&tv),
+            &format!("/api/v2/display/books?cursor={}", nth(&cursors, 0)?),
+        )?,
         422,
         "invalid_catalog_cursor",
     )?;
     refused(
         &cx.client
-            .get(As::Cookie(&me), &format!("/api/v2/books?cursor={}", cursors[1]))?,
+            .get(As::Cookie(&me), &format!("/api/v2/books?cursor={}", nth(&cursors, 1)?))?,
         422,
         "invalid_catalog_cursor",
     )
@@ -97,7 +100,7 @@ fn filters(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<()> {
     for query in ["status=reading", "series=2", "status=finished&sort=title"] {
         let empty = cx.client.get(who, &format!("{path}?{query}"))?.expect(200)?;
         ensure!(
-            books(empty.json()?) == 0 && empty.json()?["total"] == 0,
+            books(empty.json()?) == 0 && empty.json()?.at("total") == 0,
             "{query}: {}",
             empty.json()?
         );
@@ -136,7 +139,7 @@ fn filters(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<()> {
     ] {
         let page = cx.client.get(who, &format!("{path}?query={query}"))?.expect(200)?;
         ensure!(
-            books(page.json()?) == found && page.json()?["total"].is_null(),
+            books(page.json()?) == found && page.json()?.at("total").is_null(),
             "{query}: {}",
             page.json()?
         );
@@ -150,10 +153,10 @@ fn home(cx: &Context<'_>) -> anyhow::Result<()> {
     let first = cx.client.get(As::Cookie(&me), "/api/v2/home")?.expect(200)?;
     let page = first.json()?;
     ensure!(
-        books(page) == 40 && page["shelves"] == json!([]) && page["libraryOffline"] == false,
+        books(page) == 40 && *page.at("shelves") == json!([]) && page.at("libraryOffline") == false,
         "the live Home: {page}"
     );
-    let book = text(&page["books"][0], "id")?;
+    let book = text(page.at("books").at(0), "id")?;
     for (who, path) in [
         (As::Cookie(&me), "/api/v2/home"),
         (As::Cookie(&tv), "/api/v2/display/home"),
@@ -163,7 +166,7 @@ fn home(cx: &Context<'_>) -> anyhow::Result<()> {
             .get(who, &format!("{path}?utcOffset=-300&wpm=200"))?
             .expect(200)?;
         ensure!(
-            home.json()?["featured"]["id"] == book.as_str(),
+            home.json()?.at("featured").at("id") == book.as_str(),
             "the newest series leads Home: {}",
             home.json()?
         );
@@ -216,11 +219,13 @@ fn lists(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = cx.state.get("live-tv").context("no TV paired")?;
     for (who, prefix) in [(As::Cookie(&me), "/api/v2"), (As::Cookie(&tv), "/api/v2/display")] {
         let authors = cx.client.get(who, &format!("{prefix}/authors"))?.expect(200)?;
-        let names: Vec<&str> = authors.json()?["authors"]
+        let names: Vec<&str> = authors
+            .json()?
+            .at("authors")
             .as_array()
             .context("no authors")?
             .iter()
-            .filter_map(|a| a["name"].as_str())
+            .filter_map(|a| a.at("name").as_str())
             .collect();
         ensure!(
             names.len() == 9 && names.first() == Some(&"Ana Ruiz") && names.contains(&"zoë quill"),
@@ -228,7 +233,7 @@ fn lists(cx: &Context<'_>) -> anyhow::Result<()> {
         );
         let series = cx.client.get(who, &format!("{prefix}/series"))?.expect(200)?;
         ensure!(
-            series.json()?["series"].as_array().is_some_and(|s| s.len() == 3),
+            series.json()?.at("series").as_array().is_some_and(|s| s.len() == 3),
             "Kavita's collections: {}",
             series.json()?
         );

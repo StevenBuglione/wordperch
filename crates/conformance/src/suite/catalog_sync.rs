@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use super::{Context, Scenario, refused};
 use crate::client::As;
+use crate::json::Lookup as _;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![Scenario {
@@ -21,17 +22,19 @@ fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 30, |reply| {
             reply.json().is_ok_and(|jobs| {
-                jobs["jobs"].as_array().is_some_and(|jobs| {
+                jobs.at("jobs").as_array().is_some_and(|jobs| {
                     jobs.iter()
-                        .any(|j| j["kind"] == "catalog_sync" && j["reader"] == "other" && j["state"] == "done")
+                        .any(|j| j.at("kind") == "catalog_sync" && j.at("reader") == "other" && j.at("state") == "done")
                 })
             })
         })?;
     let shelf = cx.client.get(As::Cookie(&other), "/api/v2/books")?.expect(200)?;
     ensure!(
-        shelf.json()?["books"]
+        shelf
+            .json()?
+            .at("books")
             .as_array()
-            .is_some_and(|books| !books.is_empty() && books.iter().all(|b| b["library"] == "Archive")),
+            .is_some_and(|books| !books.is_empty() && books.iter().all(|b| b.at("library") == "Archive")),
         "the new reader sees books outside their library: {}",
         shelf.json()?
     );
@@ -39,15 +42,15 @@ fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .get(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs")?
         .expect(200)?;
-    let open: Vec<&Value> = jobs.json()?["jobs"].as_array().map_or_else(Vec::new, |jobs| {
+    let open: Vec<&Value> = jobs.json()?.at("jobs").as_array().map_or_else(Vec::new, |jobs| {
         jobs.iter()
-            .filter(|j| j["kind"] == "catalog_sync" && j["state"] != "done" && !super::seeded(j))
+            .filter(|j| j.at("kind") == "catalog_sync" && j.at("state") != "done" && !super::seeded(j))
             .collect()
     });
     ensure!(open.is_empty(), "a catalogue sync didn't finish: {open:?}");
-    let runs = jobs.json()?["jobs"].as_array().map_or(0, |jobs| {
+    let runs = jobs.json()?.at("jobs").as_array().map_or(0, |jobs| {
         jobs.iter()
-            .filter(|j| j["kind"] == "catalog_sync" && j["reader"] == "other")
+            .filter(|j| j.at("kind") == "catalog_sync" && j.at("reader") == "other")
             .count()
     });
     ensure!(runs == 1, "the new reader's sync ran {runs} times");

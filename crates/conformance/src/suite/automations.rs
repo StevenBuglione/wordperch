@@ -4,10 +4,12 @@ use std::path::Path;
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
+use wordperch_core::numeric::Approx;
 
 use super::settings::{body_refusals, next_second, send};
-use super::{Context, Scenario, refused, text};
+use super::{Context, Scenario, nth, refused, text};
 use crate::client::{As, Reply};
+use crate::json::Lookup as _;
 use crate::receivers::{Received, Stand};
 
 const AUTOMATIONS: &str = "/api/v2/me/automations";
@@ -43,8 +45,8 @@ fn made(cx: &Context<'_>, body: &Value) -> anyhow::Result<(String, Option<String
     let reply = create(cx, body)?.expect(201)?;
     let json = reply.json()?;
     Ok((
-        text(&json["automation"], "id")?,
-        json["secret"].as_str().map(str::to_owned),
+        text(json.at("automation"), "id")?,
+        json.at("secret").as_str().map(str::to_owned),
     ))
 }
 
@@ -77,17 +79,16 @@ fn observe_webhook(cx: &Context<'_>, request: &Received, secret: &str) -> anyhow
     let body: Value = serde_json::from_slice(&request.body).context("the webhook's body isn't JSON")?;
     let timestamp = request.header("x-wordperch-timestamp").unwrap_or_default();
     let signature = format!("sha256={}", hmac_hex(secret, timestamp, &request.body));
-    #[expect(clippy::cast_precision_loss, reason = "seconds since 1970")]
     let on_time = timestamp
         .parse::<i64>()
-        .is_ok_and(|t| (t as f64 - request.at).abs() < 5.0);
+        .is_ok_and(|t| (Approx::<f64>::approx(t) - request.at).abs() < 5.0);
     cx.client.observe(
         &format!("webhook: {}", request.path),
         json!({
             "method": request.method, "path": request.path,
             "contentType": request.header("content-type"), "userAgent": request.header("user-agent"),
             "event": request.header("x-wordperch-event"),
-            "deliveryIsTheEventId": request.header("x-wordperch-delivery") == body["id"].as_str(),
+            "deliveryIsTheEventId": request.header("x-wordperch-delivery") == body.at("id").as_str(),
             "signed": request.header("x-wordperch-signature") == Some(signature.as_str()),
             "timestampIsNow": on_time, "body": body,
         }),
@@ -124,6 +125,14 @@ fn observe_exports(cx: &Context<'_>, label: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn mask_updated(line: &str) -> String {
+    if line.starts_with("updated: ") {
+        "updated: <time>".into()
+    } else {
+        line.to_owned()
+    }
+}
+
 fn walk(root: &Path, dir: &Path, files: &mut serde_json::Map<String, Value>) -> anyhow::Result<()> {
     let mut entries: Vec<_> = std::fs::read_dir(dir)?.collect::<Result<_, _>>()?;
     entries.sort_by_key(std::fs::DirEntry::file_name);
@@ -135,16 +144,7 @@ fn walk(root: &Path, dir: &Path, files: &mut serde_json::Map<String, Value>) -> 
             walk(root, &path, files)?;
         } else {
             let text = std::fs::read_to_string(&path)?;
-            let masked: Vec<String> = text
-                .split('\n')
-                .map(|l| {
-                    if l.starts_with("updated: ") {
-                        "updated: <time>".into()
-                    } else {
-                        l.to_owned()
-                    }
-                })
-                .collect();
+            let masked: Vec<String> = text.split('\n').map(mask_updated).collect();
             files.insert(name, Value::String(masked.join("\n")));
         }
     }
@@ -175,7 +175,7 @@ fn refusals(cx: &Context<'_>, stand: &Stand) -> anyhow::Result<()> {
         ("plugin", json!("recorder")),
     ] {
         let mut body = good.clone();
-        body[key] = value;
+        body.put(key, value)?;
         cases.push(body);
     }
     cases.push(json!({"target": "markdown", "label": "Up", "events": ["book.finished"], "folder": "../up"}));
@@ -233,9 +233,9 @@ fn setup(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     ensure!(none.is_none(), "a Readwise token came back");
     test(cx, &hook)?;
-    observe_webhook(cx, &stand.wait("/hook/settings", 1, 20)?[0], &secret)?;
+    observe_webhook(cx, nth(&stand.wait("/hook/settings", 1, 20)?, 0)?, &secret)?;
     test(cx, &readwise)?;
-    observe_readwise(cx, &stand.wait("/api/v2/auth/", 1, 20)?[0])?;
+    observe_readwise(cx, nth(&stand.wait("/api/v2/auth/", 1, 20)?, 0)?)?;
     test(cx, &folder)?;
     observe_exports(cx, "after the test")?;
     stand.answer("/hook/settings", 500, "", 1)?;
@@ -291,13 +291,13 @@ fn changes(cx: &Context<'_>, id: &str) -> anyhow::Result<()> {
 
 fn limit(cx: &Context<'_>) -> anyhow::Result<()> {
     let listed = cx.client.get(cx.reader(), AUTOMATIONS)?.expect(200)?;
-    let have = listed.json()?["automations"].as_array().map_or(0, Vec::len);
+    let have = listed.json()?.at("automations").as_array().map_or(0, Vec::len);
     let mut extra = Vec::new();
     for n in have..20 {
         let body =
             json!({"target": "markdown", "label": format!("Shelf {n}"), "events": ["book.added"], "folder": "Shelf"});
         let reply = create(cx, &body)?.expect(201)?;
-        extra.push(text(&reply.json()?["automation"], "id")?);
+        extra.push(text(reply.json()?.at("automation"), "id")?);
     }
     let one_more = json!({"target": "markdown", "label": "One more", "events": ["book.added"], "folder": "Shelf"});
     refused(&create(cx, &one_more)?, 429, "automation_limit")?;
@@ -337,8 +337,8 @@ fn delivery(cx: &Context<'_>) -> anyhow::Result<()> {
         kept.push(text(reply.json()?, "id")?);
     }
     let refused_once = stand.wait("/hook/round", 2, 30)?;
-    observe_webhook(cx, &refused_once[0], &secret)?;
-    observe_webhook(cx, &refused_once[1], &secret)?;
+    observe_webhook(cx, nth(&refused_once, 0)?, &secret)?;
+    observe_webhook(cx, nth(&refused_once, 1)?, &secret)?;
     for request in stand.wait("/api/v2/highlights/", 2, 30)? {
         observe_readwise(cx, &request)?;
     }
@@ -352,7 +352,7 @@ fn delivery(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .post(cx.reader(), &format!("{}/retry", path(&hook)), &json!({}))?
         .expect(200)?;
-    observe_webhook(cx, &stand.wait("/hook/round", 3, 30)?[2], &secret)?;
+    observe_webhook(cx, nth(&stand.wait("/hook/round", 3, 30)?, 2)?, &secret)?;
     settle();
     cx.client
         .get(cx.reader(), &format!("{}/deliveries", path(&hook)))?
@@ -370,5 +370,5 @@ fn delivery(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn settle() {
-    std::thread::sleep(std::time::Duration::from_millis(1_000));
+    crate::clock::pause(std::time::Duration::from_millis(1_000));
 }

@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::ai_accounts::{begin, complete, key, owner_change};
 use super::{Context, Scenario, refused, text};
+use crate::json::Lookup as _;
 
 const ACCOUNT: &str = "account:openrouter";
 const SETTINGS: &str = "/api/v2/me/intelligence";
@@ -29,14 +30,14 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 fn set_tasks(cx: &Context<'_>, tasks: &Value) -> anyhow::Result<()> {
     let state = cx.client.get(cx.reader(), SETTINGS)?.expect(200)?;
     let state = state.json()?;
-    let mut settings = state["settings"].clone();
-    settings["tasks"] = tasks.clone();
+    let mut settings = state.at("settings").clone();
+    settings.put("tasks", tasks.clone())?;
     cx.client
         .send(
             Method::PATCH,
             cx.reader(),
             SETTINGS,
-            Some(&json!({"revision": state["revision"], "settings": settings})),
+            Some(&json!({"revision": state.at("revision"), "settings": settings})),
             &[],
         )?
         .expect(200)?;
@@ -76,7 +77,7 @@ fn refused_runs(cx: &Context<'_>) -> anyhow::Result<()> {
         ),
     ] {
         let mut body = body;
-        body["operationId"] = json!(operation(n));
+        body.put("operationId", json!(operation(n)))?;
         cx.client.post(cx.reader(), &ask, &body)?.expect(200)?;
     }
     cx.client.post(
@@ -150,13 +151,13 @@ fn offered(cx: &Context<'_>) -> anyhow::Result<()> {
     set_tasks(cx, &json!({"xray": ACCOUNT}))?;
     let path = format!("/api/v2/books/{}/xray/person", cx.book);
     let mara = cx.client.get(cx.reader(), &format!("{path}?name=Mara"))?.expect(200)?;
-    let offer = mara.json()?["offer"].clone();
-    ensure!(offer["model"].is_string(), "an offer is made: {:?}", mara.body);
+    let offer = mara.json()?.at("offer").clone();
+    ensure!(offer.at("model").is_string(), "an offer is made: {:?}", mara.body);
     cx.client
         .get(cx.reader(), &format!("{path}?name=Nobody%20Here"))?
         .expect(200)?;
     let mut forged = offer.clone();
-    forged["model"] = json!("synthetic/other");
+    forged.put("model", json!("synthetic/other"))?;
     refused(
         &cx.client.post(
             cx.reader(),
@@ -183,7 +184,7 @@ fn offered(cx: &Context<'_>) -> anyhow::Result<()> {
             &json!({"name": "Mara", "offer": offer, "operationId": operation(9)}),
         )?
         .expect(200)?;
-    ensure!(described.json()?["offer"].is_null(), "{:?}", described.body);
+    ensure!(described.json()?.at("offer").is_null(), "{:?}", described.body);
     set_tasks(cx, &json!({}))?;
     disconnect(cx).context("signing out")
 }

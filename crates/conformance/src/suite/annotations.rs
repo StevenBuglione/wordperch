@@ -3,8 +3,9 @@ use reqwest::Method;
 use serde_json::{Value, json};
 
 use super::settings::{body_refusals, next_second, send};
-use super::{Context, Scenario, cookie, refused, text};
+use super::{Context, Scenario, cookie, nth, refused, text};
 use crate::client::{As, NO_ORIGIN, Reply};
+use crate::json::Lookup as _;
 
 const NOTES: &str = "/api/v2/notes";
 const FAR: i64 = 99_999_999_999;
@@ -163,7 +164,7 @@ fn delete_note(cx: &Context<'_>, id: &str) -> anyhow::Result<()> {
 }
 
 fn revision(note: &Value) -> i64 {
-    note["revision"].as_i64().unwrap_or_default()
+    note.at("revision").as_i64().unwrap_or_default()
 }
 
 fn revisions(cx: &Context<'_>) -> anyhow::Result<()> {
@@ -212,7 +213,7 @@ fn revisions(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let listed = cx.client.get(cx.reader(), &history)?.expect(200)?;
     ensure!(
-        listed.json()?["revisions"].as_array().is_some_and(|r| r.len() >= 2),
+        listed.json()?.at("revisions").as_array().is_some_and(|r| r.len() >= 2),
         "{}",
         listed.json()?
     );
@@ -350,7 +351,7 @@ fn restores(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
     )?
     .expect(200)?;
     ensure!(
-        back.json()?["body"] == "First thought" && revision(back.json()?) == 4,
+        back.json()?.at("body") == "First thought" && revision(back.json()?) == 4,
         "{}",
         back.json()?
     );
@@ -414,7 +415,7 @@ fn places(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let placed = send(cx, Method::POST, cx.reader(), &place, &spot)?.expect(200)?;
     ensure!(
-        placed.json()?["placement"].is_null() && placed.json()?["start"] == 27,
+        placed.json()?.at("placement").is_null() && placed.json()?.at("start") == 27,
         "{}",
         placed.json()?
     );
@@ -433,11 +434,13 @@ fn suggestions(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .get(cx.reader(), &format!("{NOTES}/suggestions"))?
         .expect(200)?;
-    let offered: Vec<String> = listed.json()?["suggestions"]
+    let offered: Vec<String> = listed
+        .json()?
+        .at("suggestions")
         .as_array()
         .context("no suggestions")?
         .iter()
-        .filter_map(|s| s["id"].as_str().map(str::to_owned))
+        .filter_map(|s| s.at("id").as_str().map(str::to_owned))
         .collect();
     ensure!(offered.len() >= 2, "{}", listed.json()?);
     let accept = format!("{NOTES}/suggestions/accept");
@@ -450,7 +453,11 @@ fn suggestions(cx: &Context<'_>) -> anyhow::Result<()> {
         Some(&json!({"operation": operation, "ids": []})),
     )?;
     for (invalid, status, code) in [
-        (json!({"operation": "x", "ids": [offered[0]]}), 422, "invalid_note"),
+        (
+            json!({"operation": "x", "ids": [nth(&offered, 0)?]}),
+            422,
+            "invalid_note",
+        ),
         (
             json!({"operation": operation, "ids": [MISSING]}),
             404,
@@ -462,13 +469,13 @@ fn suggestions(cx: &Context<'_>) -> anyhow::Result<()> {
     }
     let nothing = json!({"operation": "00000000-0000-4000-8000-0000000000a0", "ids": []});
     send(cx, Method::POST, cx.reader(), &accept, &nothing)?.expect(200)?;
-    let batch = json!({"operation": operation, "ids": [offered[0], offered[0]]});
+    let batch = json!({"operation": operation, "ids": [nth(&offered, 0)?, nth(&offered, 0)?]});
     let first = send(cx, Method::POST, cx.reader(), &accept, &batch)?.expect(200)?;
     let again = send(cx, Method::POST, cx.reader(), &accept, &batch)?.expect(200)?;
     ensure!(first.json()? == again.json()?, "{} != {}", first.json()?, again.json()?);
-    let rest = json!({"operation": "00000000-0000-4000-8000-0000000000a2", "ids": offered[1..]});
+    let rest = json!({"operation": "00000000-0000-4000-8000-0000000000a2", "ids": offered.get(1..).context("one note offered")?});
     send(cx, Method::POST, cx.reader(), &accept, &rest)?.expect(200)?;
-    skips(cx, &offered[0])?;
+    skips(cx, nth(&offered, 0)?)?;
     for id in ids {
         let gone = cx.client.delete(cx.reader(), &format!("{NOTES}/{id}"))?;
         ensure!(matches!(gone.status, 204 | 404), "deleting a note: {}", gone.status);
@@ -533,7 +540,7 @@ fn notebook(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         signed_out(cx, &Method::GET, path, None)?;
         let page = cx.client.get(who, path)?.expect(200)?;
-        let entries = page.json()?["notes"].as_array().context("no notes")?.clone();
+        let entries = page.json()?.at("notes").as_array().context("no notes")?.clone();
         let last = entries.last().context("an empty notebook")?;
         let id = text(last, "id")?;
         for at in [0, FAR] {
@@ -554,8 +561,8 @@ fn notebook(cx: &Context<'_>) -> anyhow::Result<()> {
             )?;
         }
         for (card, review) in cards.iter().zip(reviews.iter_mut()) {
-            if let Some(found) = entries.iter().find(|e| e["id"] == card["id"]) {
-                *review = found["review"].clone();
+            if let Some(found) = entries.iter().find(|e| e.at("id") == card.at("id")) {
+                *review = found.at("review").clone();
             }
         }
     }
@@ -581,7 +588,7 @@ fn grades(cx: &Context<'_>, tv: &str, reviews: &[String]) -> anyhow::Result<()> 
     .into_iter()
     .enumerate()
     {
-        let review = &reviews[n];
+        let review = nth(reviews, n)?;
         let operation = format!("00000000-0000-4000-8000-0000000000b{n}");
         let grade = json!({"reviewId": review, "revision": 0, "recalled": n == 0, "operationId": operation});
         body_refusals(cx, who, &Method::POST, path, 512, "invalid_card_grade")?;
@@ -606,7 +613,7 @@ fn grades(cx: &Context<'_>, tv: &str, reviews: &[String]) -> anyhow::Result<()> 
             replay.json()?
         );
         let mut reused = grade.clone();
-        reused["recalled"] = json!(n != 0);
+        reused.put("recalled", json!(n != 0))?;
         refused(&send(cx, Method::POST, who, path, &reused)?, 409, "operation_reused")?;
         let later = json!({"reviewId": review, "revision": 1, "recalled": true,
             "operationId": format!("00000000-0000-4000-8000-0000000000c{n}")});
@@ -697,7 +704,7 @@ fn highlights(cx: &Context<'_>) -> anyhow::Result<()> {
             )?;
         }
         let first = cx.client.get(who, &format!("{path}?q=jory"))?.expect(200)?;
-        let shown = first.json()?["highlights"].as_array().context("no highlights")?;
+        let shown = first.json()?.at("highlights").as_array().context("no highlights")?;
         if let Some(last) = shown.first() {
             let id = text(last, "id")?;
             for at in [0, FAR] {
@@ -845,7 +852,7 @@ fn drafts(cx: &Context<'_>, tv: &str, href: &str) -> anyhow::Result<()> {
         .expect(204)?;
     let left = cx.client.get(cx.reader(), "/api/v2/note-drafts")?.expect(200)?;
     ensure!(
-        left.json()?["drafts"].as_array().is_some_and(Vec::is_empty),
+        left.json()?.at("drafts").as_array().is_some_and(Vec::is_empty),
         "{}",
         left.json()?
     );
@@ -912,10 +919,10 @@ fn loans(cx: &Context<'_>) -> anyhow::Result<()> {
 
 fn loan_id(reply: &Reply) -> anyhow::Result<String> {
     let body = reply.json()?;
-    body["lent"]
+    body.at("lent")
         .as_array()
         .and_then(|l| l.first())
-        .and_then(|l| l["id"].as_str())
+        .and_then(|l| l.at("id").as_str())
         .map(str::to_owned)
         .with_context(|| format!("no open loan in {body}"))
 }

@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 
 use super::annotations::signed_out;
 use super::vault::{GOOD, LIST, credential};
-use super::{Context, Scenario, refused, text};
+use super::{Context, Scenario, nth, refused, text};
 use crate::client::{As, NO_ORIGIN};
+use crate::json::Lookup as _;
 use crate::receivers::Stand;
 
 const SETTINGS: &str = "/api/v2/admin/settings";
@@ -66,7 +67,7 @@ fn server_settings(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&cx.client.get(As::Nobody, SETTINGS)?, 403, "owner_required")?;
     let renamed = change(cx, &json!({"name": " Den\tLibrary  ", "offlineCacheGb": 20}))?.expect(200)?;
     ensure!(
-        renamed.json()?["name"] == "Den Library" && renamed.json()?["offlineCacheGb"] == 20,
+        renamed.json()?.at("name") == "Den Library" && renamed.json()?.at("offlineCacheGb") == 20,
         "{:?}",
         renamed.body
     );
@@ -103,8 +104,8 @@ fn server_settings(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     refused(&cx.client.put(cx.reader(), SETTINGS, &body)?, 403, "owner_required")?;
     refused(&cx.client.put(As::Nobody, SETTINGS, &body)?, 403, "owner_required")?;
-    let restore = json!({"name": before["name"], "offlineCacheGb": before["offlineCacheGb"],
-        "claudeReaders": before["claudeReaders"], "codexVoice": false});
+    let restore = json!({"name": before.at("name"), "offlineCacheGb": before.at("offlineCacheGb"),
+        "claudeReaders": before.at("claudeReaders"), "codexVoice": false});
     let after = change(cx, &restore)?.expect(200)?;
     ensure!(after.json()? == &before, "{:?} after {before}", after.body);
     Ok(())
@@ -131,7 +132,7 @@ fn open_code(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     let on = change(cx, &json!({"readerOpenCode": {"on": true, "freeModel": MODEL}}))?.expect(200)?;
     ensure!(
-        on.json()?["readerOpenCode"] == json!({"on": true, "freeModel": MODEL, "fixed": false}),
+        *on.json()?.at("readerOpenCode") == json!({"on": true, "freeModel": MODEL, "fixed": false}),
         "{:?}",
         on.body
     );
@@ -169,31 +170,31 @@ fn receipts(cx: &Context<'_>) -> anyhow::Result<()> {
     stand.answer(&generation("gen-5eed8000billed"), 200, &record.to_string(), 1)?;
     let billed = receipt(cx, 1)?;
     ensure!(
-        billed["charge"] == "confirmed" && billed["cost"] == 124 && billed["inputTokens"] == 812,
+        billed.at("charge") == "confirmed" && billed.at("cost") == 124 && billed.at("inputTokens") == 812,
         "{billed}"
     );
     let asked = stand.requests("/openrouter/")?;
     ensure!(
-        asked.len() == 1 && asked[0].header("authorization") == Some(&*format!("Bearer {GOOD}")),
+        asked.len() == 1 && nth(&asked, 0)?.header("authorization") == Some(&*format!("Bearer {GOOD}")),
         "{asked:?}"
     );
     for n in [2, 4, 5, 6] {
         let seen = receipt(cx, n)?;
-        ensure!(n == 6 || seen["charge"] == "unknown", "{seen}");
+        ensure!(n == 6 || seen.at("charge") == "unknown", "{seen}");
     }
     ensure!(
         stand.requests("/openrouter/")?.len() == 2,
         "only the record kept is asked"
     );
     stand.answer(&generation("gen-5eed8000refused"), 401, r#"{"error":{"code":401}}"#, 1)?;
-    ensure!(receipt(cx, 3)?["charge"] == "unknown", "a refused key");
+    ensure!(receipt(cx, 3)?.at("charge") == "unknown", "a refused key");
     let list = cx.client.get(cx.reader(), LIST)?.expect(200)?;
     let key = credential(list.json()?, "openrouter").context("the key")?;
-    ensure!(key["state"] == "needs_relink", "{key}");
+    ensure!(key.at("state") == "needs_relink", "{key}");
     receipt_refusals(cx)?;
     change(cx, &json!({"readerOpenCode": {"on": false, "freeModel": MODEL}}))?.expect(200)?;
     stand.clear("/openrouter/")?;
-    ensure!(receipt(cx, 2)?["charge"] == "unknown", "an unknown charge");
+    ensure!(receipt(cx, 2)?.at("charge") == "unknown", "an unknown charge");
     ensure!(stand.requests("/openrouter/")?.is_empty(), "OpenRouter was asked");
     cx.client
         .delete(cx.reader(), &format!("{LIST}/{}", text(key, "handle")?))?
@@ -249,12 +250,12 @@ fn resolve(cx: &Context<'_>) -> anyhow::Result<()> {
         ensure!(reply.status >= 400, "{odd}: {}", reply.status);
     }
     let settled = cx.client.put(cx.reader(), &path, &body)?.expect(200)?;
-    ensure!(settled.json()?["resolution"] == "not_charged", "{:?}", settled.body);
+    ensure!(settled.json()?.at("resolution") == "not_charged", "{:?}", settled.body);
     let back = cx
         .client
         .put(cx.reader(), &path, &json!({"notCharged": false}))?
         .expect(200)?;
-    ensure!(back.json()?["resolution"].is_null(), "{:?}", back.body);
+    ensure!(back.json()?.at("resolution").is_null(), "{:?}", back.body);
     cx.client.put(cx.reader(), &path, &body)?.expect(200)?;
     let confirmed = format!("{USAGE}/{}", seeded(6));
     refused(
@@ -354,12 +355,12 @@ fn denied(cx: &Context<'_>, path: &str, body: &Value) -> anyhow::Result<()> {
 fn consents(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = "/api/v2/me/ai/openrouter/consent";
     let terms = cx.client.get(cx.reader(), path)?.expect(200)?;
-    ensure!(terms.json()?["consent"].is_null(), "{:?}", terms.body);
+    ensure!(terms.json()?.at("consent").is_null(), "{:?}", terms.body);
     let openai = cx
         .client
         .get(cx.reader(), "/api/v2/me/ai/openai/consent")?
         .expect(200)?;
-    ensure!(openai.json()?["consent"]["revision"] == 1, "{:?}", openai.body);
+    ensure!(openai.json()?.at("consent").at("revision") == 1, "{:?}", openai.body);
     for bad in [
         json!({}),
         json!({"perTask": 0, "daily": 10}),
@@ -386,7 +387,7 @@ fn consents(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .put(cx.reader(), path, &json!({"perTask": 20_000, "daily": 200_000}))?
         .expect(200)?;
-    ensure!(accepted.json()?["revision"] == 1, "{:?}", accepted.body);
+    ensure!(accepted.json()?.at("revision") == 1, "{:?}", accepted.body);
     refused(
         &cx.client
             .put(cx.reader(), path, &json!({"perTask": 20_000, "daily": 200_000}))?,
@@ -401,7 +402,7 @@ fn consents(cx: &Context<'_>) -> anyhow::Result<()> {
             &json!({"perTask": 30_000, "daily": 300_000, "revision": 1}),
         )?
         .expect(200)?;
-    ensure!(raised.json()?["revision"] == 2, "{:?}", raised.body);
+    ensure!(raised.json()?.at("revision") == 2, "{:?}", raised.body);
     refused(
         &cx.client
             .put(cx.reader(), path, &json!({"perTask": 1, "daily": 1, "revision": 1}))?,

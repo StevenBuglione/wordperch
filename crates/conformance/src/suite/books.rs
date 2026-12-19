@@ -6,6 +6,7 @@ use super::annotations::{pair_tv, signed_out, untrusted};
 use super::settings::{body_refusals, send};
 use super::{Context, Scenario, refused, text};
 use crate::client::As;
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const ME: &str = "/api/v2/me";
@@ -70,7 +71,8 @@ fn both<'a>(cx: &Context<'a>, tv: &'a str) -> [(As<'a>, &'static str); 2] {
 
 fn archive_book(cx: &Context<'_>, other: &str) -> anyhow::Result<String> {
     let list = cx.client.get(As::Cookie(other), "/api/v2/me/lists/7")?.expect(200)?;
-    list.json()?["books"]
+    list.json()?
+        .at("books")
         .as_array()
         .and_then(|b| b.first())
         .map(|b| text(b, "id"))
@@ -89,7 +91,9 @@ fn invalid_notes(href: &str) -> Vec<Value> {
         ("id", json!("short")),
     ] {
         let mut note = base(0, 4);
-        note[key] = value;
+        if let Some(fields) = note.as_object_mut() {
+            fields.insert(key.to_owned(), value);
+        }
         invalid.push(note);
     }
     invalid
@@ -129,9 +133,13 @@ fn notes(cx: &Context<'_>) -> anyhow::Result<()> {
             )?;
         }
         let headers = [("X-WordPerch-Reader", me.as_str())];
-        let made = cx
-            .client
-            .send(Method::POST, who, &path, Some(&note), &headers[..1 - n])?;
+        let made = cx.client.send(
+            Method::POST,
+            who,
+            &path,
+            Some(&note),
+            headers.get(..1 - n).context("a checkpoint header")?,
+        )?;
         let made = made.expect(201)?;
         let again = send(cx, Method::POST, who, &path, &note)?.expect(201)?;
         ensure!(made.json()? == again.json()?, "{} then {}", made.json()?, again.json()?);
@@ -160,7 +168,7 @@ fn drafts(cx: &Context<'_>, tv: &str, href: &str) -> anyhow::Result<()> {
     body_refusals(cx, tv, &Method::POST, &path, 16_000, "invalid_note")?;
     signed_out(cx, &Method::POST, &path, Some(&draft))?;
     let mut unnamed = draft.clone();
-    unnamed["id"] = Value::Null;
+    unnamed.put("id", Value::Null)?;
     for invalid in invalid_notes(href).into_iter().chain([unnamed]) {
         refused(&send(cx, Method::POST, tv, &path, &invalid)?, 422, "invalid_note")?;
     }
@@ -181,7 +189,7 @@ fn drafts(cx: &Context<'_>, tv: &str, href: &str) -> anyhow::Result<()> {
     send(cx, Method::POST, tv, &path, &draft)?.expect(201)?;
     let left = cx.client.get(cx.reader(), "/api/v2/note-drafts")?.expect(200)?;
     ensure!(
-        left.json()?["drafts"].as_array().is_some_and(Vec::is_empty),
+        left.json()?.at("drafts").as_array().is_some_and(Vec::is_empty),
         "{}",
         left.json()?
     );
@@ -264,7 +272,7 @@ fn bookmarks(cx: &Context<'_>) -> anyhow::Result<()> {
         ensure!(made.json()? == again.json()?, "{} then {}", made.json()?, again.json()?);
         let listed = cx.client.get(who, &path)?.expect(200)?;
         ensure!(
-            listed.json()?["bookmarks"].as_array().is_some_and(|b| b.len() == 1),
+            listed.json()?.at("bookmarks").as_array().is_some_and(|b| b.len() == 1),
             "{}",
             listed.json()?
         );
@@ -317,13 +325,24 @@ fn lending(cx: &Context<'_>) -> anyhow::Result<()> {
     .expect(200)?;
     refused(&send(cx, Method::POST, cx.reader(), &path, &ask)?, 403, "lending_off")?;
     let off = cx.client.get(cx.reader(), &path)?.expect(200)?;
-    ensure!(off.json()?["enabled"] == false, "{}", off.json()?);
+    ensure!(off.json()?.at("enabled") == false, "{}", off.json()?);
     send(cx, Method::PUT, As::Cookie(&owner), settings, &json!({"lending": true}))?.expect(200)?;
     let made = send(cx, Method::POST, cx.reader(), &path, &ask)?.expect(201)?;
-    let loan = made.json()?["lent"][0]["id"].as_str().context("no loan")?.to_owned();
+    let loan = made
+        .json()?
+        .at("lent")
+        .at(0)
+        .at("id")
+        .as_str()
+        .context("no loan")?
+        .to_owned();
     refused(&send(cx, Method::POST, cx.reader(), &path, &ask)?, 409, "loan_exists")?;
     let theirs = cx.client.get(As::Cookie(&other), &path)?.expect(200)?;
-    ensure!(theirs.json()?["borrowed"]["canRenew"] == true, "{}", theirs.json()?);
+    ensure!(
+        theirs.json()?.at("borrowed").at("canRenew") == true,
+        "{}",
+        theirs.json()?
+    );
     cx.client
         .get(As::Cookie(&other), &format!("/api/v2/books/{}/notes", cx.book))?
         .expect(200)?;

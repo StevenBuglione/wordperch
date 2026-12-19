@@ -4,10 +4,12 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
 use serde::Serialize;
+use wordperch_core::numeric::{Approx, Saturate};
 
 use crate::Descriptor;
 use crate::client::{As, Client};
 use crate::contract::Contract;
+use crate::json::Lookup as _;
 
 enum Step {
     Read(&'static str, String),
@@ -36,7 +38,7 @@ fn steps(book: &str, edition: &str, href: &str, block: &str) -> Vec<Step> {
 
 fn opened(client: &Client, cookie: &str, book: &str) -> anyhow::Result<(String, String, String)> {
     client.wait_for(As::Cookie(cookie), "/api/v2/books", 90, |reply| {
-        reply.status == 200 && reply.json().is_ok_and(|b| b["counts"].is_object())
+        reply.status == 200 && reply.json().is_ok_and(|b| b.at("counts").is_object())
     })?;
     client.wait_for(As::Cookie(cookie), "/api/v2/search?query=lantern", 90, |reply| {
         reply.status == 200
@@ -50,16 +52,22 @@ fn opened(client: &Client, cookie: &str, book: &str) -> anyhow::Result<(String, 
             &[],
         )?
         .expect(200)?;
-    let edition = copy.json()?["editionId"]
+    let edition = copy
+        .json()?
+        .at("editionId")
         .as_str()
         .context("the prepared copy has no edition")?
         .to_owned();
     let manifest = client
         .get(As::Cookie(cookie), &format!("/api/v2/editions/{edition}/manifest"))?
         .expect(200)?;
-    let first = &manifest.json()?["blocks"][0];
-    let href = first["href"].as_str().context("the manifest has no block")?.to_owned();
-    let block = first["id"].as_str().context("the first block has no id")?.to_owned();
+    let first = manifest.json()?.at("blocks").at(0);
+    let href = first
+        .at("href")
+        .as_str()
+        .context("the manifest has no block")?
+        .to_owned();
+    let block = first.at("id").as_str().context("the first block has no id")?.to_owned();
     Ok((edition, href, block))
 }
 
@@ -79,7 +87,7 @@ fn perform(client: &Client, cookie: &str, step: &Step, n: usize, timed: &mut Vec
             let id = added
                 .as_ref()
                 .and_then(|r| r.json().ok())
-                .and_then(|j| j["id"].as_str().map(str::to_owned));
+                .and_then(|j| j.at("id").as_str().map(str::to_owned));
             if let Some(id) = id {
                 let start = Instant::now();
                 let removed = ok(client.delete(As::Cookie(cookie), &format!("/api/v2/bookmarks/{id}")));
@@ -141,6 +149,52 @@ pub struct Latency {
     pub max: f64,
 }
 
+type Samples = Mutex<BTreeMap<&'static str, Vec<f64>>>;
+
+type Errors = Mutex<BTreeMap<&'static str, usize>>;
+
+fn tally(timed: &mut Vec<(&'static str, Option<f64>)>, samples: &Samples, errors: &Errors) {
+    for (label, ms) in timed.drain(..) {
+        match ms {
+            Some(ms) => samples
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .entry(label)
+                .or_default()
+                .push(ms),
+            None => {
+                *errors
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .entry(label)
+                    .or_default() += 1;
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Load<'a> {
+    cookie: &'a str,
+    steps: &'a [Step],
+    deadline: Instant,
+    samples: &'a Samples,
+    errors: &'a Errors,
+}
+
+fn hammer(client: &Client, load: Load<'_>, worker: usize) {
+    let mut i = worker;
+    let mut timed = Vec::new();
+    while Instant::now() < load.deadline {
+        let Some(step) = load.steps.get(i % load.steps.len()) else {
+            break;
+        };
+        perform(client, load.cookie, step, worker, &mut timed);
+        i += 1;
+        tally(&mut timed, load.samples, load.errors);
+    }
+}
+
 pub fn run(
     descriptor: &Descriptor,
     name: Option<&str>,
@@ -154,8 +208,8 @@ pub fn run(
     let cookie = descriptor.reader_cookie.as_str();
     let (edition, href, block) = opened(&warm, cookie, &descriptor.book)?;
     let steps = steps(&descriptor.book, &edition, &href, &block);
-    let samples: Arc<Mutex<BTreeMap<&'static str, Vec<f64>>>> = Arc::default();
-    let errors: Arc<Mutex<BTreeMap<&'static str, usize>>> = Arc::default();
+    let samples: Arc<Samples> = Arc::default();
+    let errors: Arc<Errors> = Arc::default();
     let mut warmed = Vec::new();
     for step in &steps {
         perform(&warm, cookie, step, workers, &mut warmed);
@@ -167,33 +221,18 @@ pub fn run(
             let (steps, samples, errors) = (&steps, Arc::clone(&samples), Arc::clone(&errors));
             let client = Client::lean_json(&server.origin, Arc::clone(contract))?;
             handles.push(scope.spawn(move || {
-                let mut i = worker;
-                let mut timed = Vec::new();
-                while Instant::now() < deadline {
-                    perform(&client, cookie, &steps[i % steps.len()], worker, &mut timed);
-                    i += 1;
-                    for (label, ms) in timed.drain(..) {
-                        match ms {
-                            Some(ms) => samples
-                                .lock()
-                                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                                .entry(label)
-                                .or_default()
-                                .push(ms),
-                            None => {
-                                *errors
-                                    .lock()
-                                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                                    .entry(label)
-                                    .or_default() += 1;
-                            }
-                        }
-                    }
-                }
+                let load = Load {
+                    cookie,
+                    steps,
+                    deadline,
+                    samples: &samples,
+                    errors: &errors,
+                };
+                hammer(&client, load, worker);
             }));
         }
         for handle in handles {
-            let _ = handle.join();
+            drop(handle.join());
         }
         Ok(())
     })?;
@@ -210,8 +249,7 @@ pub fn run(
         .collect();
     let errors = failed.values().sum::<usize>();
     let requests = samples.values().map(Vec::len).sum::<usize>() + errors;
-    #[expect(clippy::cast_precision_loss, reason = "request counts are far below 2^52")]
-    let per_second = requests as f64 / seconds as f64;
+    let per_second = Approx::<f64>::approx(requests) / Approx::<f64>::approx(seconds);
     let routes = samples
         .into_iter()
         .map(|(label, mut ms)| (label.to_owned(), latency(&mut ms)))
@@ -235,13 +273,7 @@ pub fn run(
 fn latency(ms: &mut [f64]) -> Latency {
     ms.sort_by(f64::total_cmp);
     let at = |q: f64| {
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            clippy::cast_precision_loss,
-            reason = "an index into the samples"
-        )]
-        let i = ((ms.len() as f64 - 1.0) * q).round() as usize;
+        let i: usize = ((Approx::<f64>::approx(ms.len()) - 1.0) * q).round().saturate();
         ms.get(i).copied().unwrap_or_default()
     };
     Latency {

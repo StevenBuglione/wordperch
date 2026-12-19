@@ -4,6 +4,7 @@ use reqwest::Method;
 use super::annotations::{pair_tv, signed_out};
 use super::{Context, Scenario, refused};
 use crate::client::As;
+use crate::json::Lookup as _;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
@@ -72,7 +73,8 @@ fn catalogue(cx: &Context<'_>) -> anyhow::Result<()> {
             .expect(200)?;
         let body = found.json()?;
         ensure!(
-            body["books"].as_array().is_some_and(|b| b.len() > 2) && body["top"]["id"] == body["books"][0]["id"],
+            body.at("books").as_array().is_some_and(|b| b.len() > 2)
+                && body.at("top").at("id") == body.at("books").at(0).at("id"),
             "harbour: {body}"
         );
         let writers = cx
@@ -80,7 +82,7 @@ fn catalogue(cx: &Context<'_>) -> anyhow::Result<()> {
             .get(who, &format!("{base}/search?query=elodie"))?
             .expect(200)?;
         ensure!(
-            writers.json()?["authors"][0]["name"] == "Élodie Marchand",
+            writers.json()?.at("authors").at(0).at("name") == "Élodie Marchand",
             "elodie: {}",
             writers.json()?
         );
@@ -88,7 +90,7 @@ fn catalogue(cx: &Context<'_>) -> anyhow::Result<()> {
             .client
             .get(who, &format!("{base}/search?query=harbor"))?
             .expect(200)?;
-        ensure!(near.json()?["suggestion"] == "Harbour", "harbor: {}", near.json()?);
+        ensure!(near.json()?.at("suggestion") == "Harbour", "harbor: {}", near.json()?);
     }
     Ok(())
 }
@@ -106,9 +108,10 @@ fn people_and_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         }
         let met = cx.client.get(who, &format!("{base}/search?query=mara"))?.expect(200)?;
         ensure!(
-            met.json()?["people"]
+            met.json()?
+                .at("people")
                 .as_array()
-                .is_some_and(|p| p.iter().any(|p| p["name"] == "Mara")),
+                .is_some_and(|p| p.iter().any(|p| p.at("name") == "Mara")),
             "the people met: {}",
             met.json()?
         );

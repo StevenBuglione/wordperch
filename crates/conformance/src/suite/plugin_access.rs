@@ -4,8 +4,9 @@ use serde_json::{Value, json};
 
 use super::plugins::{ADMIN, VIEW_LAB, VIEWS, install, owner, remove};
 use super::settings::{next_second, send};
-use super::{Context, Scenario, refused, text};
+use super::{Context, Scenario, nth, refused, text};
 use crate::client::{As, Reply};
+use crate::json::Lookup as _;
 
 const OWNER_KEYS: &str = "/api/v2/admin/keys";
 const READER_KEYS: &str = "/api/v2/me/keys";
@@ -37,7 +38,12 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 
 fn created(reply: &Reply) -> anyhow::Result<(String, String)> {
     let body = reply.json()?;
-    let id = body["key"]["id"].as_str().context("the new key has no id")?.to_owned();
+    let id = body
+        .at("key")
+        .at("id")
+        .as_str()
+        .context("the new key has no id")?
+        .to_owned();
     Ok((id, text(body, "secret")?))
 }
 
@@ -45,23 +51,25 @@ fn logged(cx: &Context<'_>, who: As<'_>, list: &str, uses: u64) -> anyhow::Resul
     cx.client.wait_for(who, list, 10, |r| {
         r.body
             .as_ref()
-            .is_some_and(|b| b["keys"][0]["uses"].as_u64() == Some(uses))
+            .is_some_and(|b| b.at("keys").at(0).at("uses").as_u64() == Some(uses))
     })
 }
 
 fn room(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
     let list = cx.client.unrecorded()?.get(owner, OWNER_KEYS)?.expect(200)?;
-    let mut live: Vec<(&str, &str)> = list.json()?["keys"]
+    let mut live: Vec<(&str, &str)> = list
+        .json()?
+        .at("keys")
         .as_array()
         .context("no keys")?
         .iter()
-        .filter(|k| k["revokedAt"].is_null() && k["expired"] == false)
-        .filter_map(|k| Some((k["label"].as_str()?, k["id"].as_str()?)))
+        .filter(|k| k.at("revokedAt").is_null() && k.at("expired") == false)
+        .filter_map(|k| Some((k.at("label").as_str()?, k.at("id").as_str()?)))
         .collect();
     live.sort_unstable();
     if live.len() >= KEY_LIMIT {
         cx.client
-            .delete(owner, &format!("{OWNER_KEYS}/{}", live[0].1))?
+            .delete(owner, &format!("{OWNER_KEYS}/{}", nth(&live, 0)?.1))?
             .expect(204)?;
     }
     Ok(())
@@ -69,8 +77,8 @@ fn room(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
 
 fn newest(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
     let list = cx.client.unrecorded()?.get(owner, OWNER_KEYS)?.expect(200)?;
-    let key = &list.json()?["keys"][0];
-    let seen = json!({"label": key["label"], "scopes": key["scopes"], "uses": key["uses"]});
+    let key = list.json()?.at("keys").at(0);
+    let seen = json!({"label": key.at("label"), "scopes": key.at("scopes"), "uses": key.at("uses")});
     cx.client.observe(OWNER_KEYS, seen);
     Ok(())
 }
@@ -100,7 +108,7 @@ fn bearer_keys(cx: &Context<'_>) -> anyhow::Result<()> {
             .client
             .send(Method::GET, owner, ADMIN, None, &[("Authorization", header)])?
             .expect(200)?;
-        ensure!(listed.json()?["plugins"].is_array(), "{}", listed.json()?);
+        ensure!(listed.json()?.at("plugins").is_array(), "{}", listed.json()?);
     }
     cx.client.delete(owner, &format!("{OWNER_KEYS}/{id}"))?.expect(204)?;
     refused(&cx.client.get(key, ADMIN)?, 401, "api_key_invalid")?;
@@ -120,7 +128,7 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(mine.json()?.is_object(), "{}", mine.json()?);
     let settings = cx.client.get(key, &format!("{VIEWS}?slot=settings"))?.expect(200)?;
     ensure!(
-        settings.json()?["views"].as_array().map_or(0, Vec::len) == 1,
+        settings.json()?.at("views").as_array().map_or(0, Vec::len) == 1,
         "{}",
         settings.json()?
     );
@@ -131,7 +139,15 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
     let place = format!("{VIEWS}?slot=reader&book={}&href=chapter-1.xhtml", cx.book);
     let shown = cx.client.get(key, &place)?.expect(200)?;
     ensure!(
-        shown.json()?["views"][0]["node"]["children"][0]["text"] == "title=withheld",
+        shown
+            .json()?
+            .at("views")
+            .at(0)
+            .at("node")
+            .at("children")
+            .at(0)
+            .at("text")
+            == "title=withheld",
         "{}",
         shown.json()?
     );
@@ -139,13 +155,13 @@ fn cookie_key(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .get(key, &format!("/api/v2/books/{}/suggestions", cx.book))?
         .expect(200)?;
-    ensure!(found.json()?["suggestions"] == json!([]), "{}", found.json()?);
+    ensure!(*found.json()?.at("suggestions") == json!([]), "{}", found.json()?);
     cx.client.get(key, "/api/v2/providers")?.expect(200)?;
     refused(&cx.client.get(key, HELLO)?, 404, "plugin_endpoint_not_found")?;
     cx.client.get(key, AUTOMATIONS)?.expect(200)?;
     let list = cx.client.get(cx.reader(), READER_KEYS)?.expect(200)?;
     ensure!(
-        list.json()?["keys"][0]["uses"] == 0,
+        list.json()?.at("keys").at(0).at("uses") == 0,
         "a key in a cookie was logged: {}",
         list.json()?
     );
@@ -177,13 +193,28 @@ fn borrowed(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&cx.client.get(other, &detail)?, 404, "book_not_found")?;
     let loans = format!("/api/v2/books/{}/loans", cx.book);
     let made = send(cx, Method::POST, cx.reader(), &loans, &json!({"borrower": me}))?.expect(201)?;
-    let loan = made.json()?["lent"][0]["id"].as_str().context("no loan")?.to_owned();
+    let loan = made
+        .json()?
+        .at("lent")
+        .at(0)
+        .at("id")
+        .as_str()
+        .context("no loan")?
+        .to_owned();
     for path in [&detail, &place, &suggestions] {
         cx.client.get(other, path)?.expect(200)?;
     }
     let shown = cx.client.get(other, &place)?.expect(200)?;
     ensure!(
-        shown.json()?["views"][0]["node"]["children"][0]["text"] == "title=withheld",
+        shown
+            .json()?
+            .at("views")
+            .at(0)
+            .at("node")
+            .at("children")
+            .at(0)
+            .at("text")
+            == "title=withheld",
         "{}",
         shown.json()?
     );
@@ -211,7 +242,7 @@ fn hooked(cx: &Context<'_>) -> anyhow::Result<()> {
     let hook = json!({"target": "hook", "label": "Recorder", "events": ["highlight.created"],
                       "plugin": HOOKS, "hook": "recorder"});
     let made = send(cx, Method::POST, cx.reader(), AUTOMATIONS, &hook)?.expect(201)?;
-    let at = format!("{AUTOMATIONS}/{}", text(&made.json()?["automation"], "id")?);
+    let at = format!("{AUTOMATIONS}/{}", text(made.json()?.at("automation"), "id")?);
     cx.client
         .post(cx.reader(), &format!("{at}/test"), &json!({}))?
         .expect(200)?;
@@ -226,7 +257,7 @@ fn hooked(cx: &Context<'_>) -> anyhow::Result<()> {
     )?;
     let deliveries = format!("{at}/deliveries");
     cx.client.wait_for(cx.reader(), &deliveries, 30, delivered)?;
-    std::thread::sleep(std::time::Duration::from_millis(1_000));
+    crate::clock::pause(std::time::Duration::from_millis(1_000));
     cx.client.get(cx.reader(), &deliveries)?.expect(200)?;
     cx.client.get(cx.reader(), AUTOMATIONS)?.expect(200)?;
     cx.client.delete(cx.reader(), &at)?.expect(204)?;
@@ -238,8 +269,8 @@ fn hooked(cx: &Context<'_>) -> anyhow::Result<()> {
 
 fn delivered(reply: &Reply) -> bool {
     reply.body.as_ref().is_some_and(|b: &Value| {
-        b["deliveries"]
+        b.at("deliveries")
             .as_array()
-            .is_some_and(|d| d.iter().any(|d| d["state"] == "delivered"))
+            .is_some_and(|d| d.iter().any(|d| d.at("state") == "delivered"))
     })
 }

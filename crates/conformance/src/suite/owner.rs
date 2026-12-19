@@ -2,8 +2,9 @@ use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
 
-use super::{Context, Scenario, cookie, refused, text};
+use super::{Context, Scenario, cookie, nth, refused, text};
 use crate::client::{As, NO_ORIGIN, Payload, Reply};
+use crate::json::Lookup as _;
 
 const LIBRARIES: &str = "/api/v2/admin/libraries";
 const MATCHES: &str = "/api/v2/admin/works/matches";
@@ -131,14 +132,14 @@ fn device_now(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = cookie(&exchanged, "wordperch-display")?;
     let now = format!("/api/v2/devices/{id}/now");
     let quiet = c.get(cx.reader(), &now)?.expect(200)?;
-    ensure!(quiet.json()?["live"] == json!(false), "{}", quiet.json()?);
+    ensure!(*quiet.json()?.at("live") == json!(false), "{}", quiet.json()?);
     refused(&c.get(As::Cookie(&tv), &now)?, 401, "sign_in_required")?;
     let (edition, href) = cx.chapter()?;
     let report = json!({"mode": "listen", "bookId": cx.book, "editionId": edition, "title": "The Lantern",
         "chapter": "One", "href": href, "offset": 12, "playing": true});
     c.put(As::Cookie(&tv), "/api/v2/display/now", &report)?.expect(200)?;
     let reading = c.get(cx.reader(), &now)?.expect(200)?;
-    ensure!(reading.json()?["bookId"] == json!(cx.book), "{}", reading.json()?);
+    ensure!(*reading.json()?.at("bookId") == json!(cx.book), "{}", reading.json()?);
     c.put(As::Cookie(&tv), "/api/v2/display/now", &json!({"mode": "home"}))?
         .expect(200)?;
     c.get(cx.reader(), &now)?.expect(200)?;
@@ -156,12 +157,13 @@ fn works(cx: &Context<'_>) -> anyhow::Result<()> {
         refused(&cx.client.get(who, MATCHES)?, 403, "owner_required")?;
     }
     let first = matches(cx)?;
-    ensure!(first["links"][0]["copy"] == json!(LINKED), "{first}");
-    let reasons: Vec<&str> = first["suggestions"]
+    ensure!(*first.at("links").at(0).at("copy") == json!(LINKED), "{first}");
+    let reasons: Vec<&str> = first
+        .at("suggestions")
         .as_array()
         .context("no suggestions")?
         .iter()
-        .filter_map(|s| s["reason"].as_str())
+        .filter_map(|s| s.at("reason").as_str())
         .collect();
     ensure!(reasons.contains(&"isbn") && reasons.contains(&"title"), "{first}");
     owner_body_refusals(cx, &Method::POST, DECISIONS, 2_048, "invalid_decision")?;
@@ -180,7 +182,7 @@ fn works(cx: &Context<'_>) -> anyhow::Result<()> {
     decide(cx.book, LOOKALIKE)?.expect(204)?;
     let decided = matches(cx)?;
     ensure!(
-        decided["decisions"].as_array().is_some_and(|d| d.len() == 1),
+        decided.at("decisions").as_array().is_some_and(|d| d.len() == 1),
         "{decided}"
     );
     let reverse = |a: &str, b: &str| format!("{DECISIONS}/{a}/{b}");
@@ -210,12 +212,15 @@ fn split(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(&post(&path(LOOKALIKE, LINKED))?, 404, "copy_not_found")?;
     refused(&post(&path(LOOKALIKE, LOOKALIKE))?, 409, "copy_not_linked")?;
     let split = post(&path(cx.book, LINKED))?.expect(200)?;
-    ensure!(split.json()?["work"] == json!(LINKED), "{}", split.json()?);
+    ensure!(*split.json()?.at("work") == json!(LINKED), "{}", split.json()?);
     refused(&post(&path(cx.book, LINKED))?, 404, "copy_not_found")?;
     refused(&post(&path(LINKED, LINKED))?, 409, "copy_not_linked")?;
     let after = matches(cx)?;
-    ensure!(after["links"].as_array().is_some_and(Vec::is_empty), "{after}");
-    ensure!(after["decisions"][0]["decision"] == json!("different"), "{after}");
+    ensure!(after.at("links").as_array().is_some_and(Vec::is_empty), "{after}");
+    ensure!(
+        *after.at("decisions").at(0).at("decision") == json!("different"),
+        "{after}"
+    );
     Ok(())
 }
 
@@ -259,9 +264,14 @@ fn accounts(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn listed(reply: &Reply) -> anyhow::Result<Vec<String>> {
-    let list = reply.json()?["libraries"].as_array().context("no libraries")?;
+    let list = reply.json()?.at("libraries").as_array().context("no libraries")?;
     list.iter()
-        .map(|l| l["id"].as_str().map(str::to_owned).context("a library without an ID"))
+        .map(|l| {
+            l.at("id")
+                .as_str()
+                .map(str::to_owned)
+                .context("a library without an ID")
+        })
         .collect()
 }
 
@@ -273,7 +283,7 @@ fn libraries(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let list = c.get(As::Cookie(&owner), LIBRARIES)?.expect(200)?;
     let ids = listed(&list)?;
-    ensure!(ids.len() == 3 && ids[1] == "member-shelf", "{}", list.json()?);
+    ensure!(ids.len() == 3 && nth(&ids, 1)? == "member-shelf", "{}", list.json()?);
     owner_body_refusals(cx, &Method::POST, LIBRARIES, 8_192, "invalid_library")?;
     for body in [
         json!({"provider": "opds", "name": "Annex", "location": "https://annex.example"}),
@@ -303,7 +313,7 @@ fn library_changes(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let who = As::Cookie(&owner);
     let c = cx.client;
-    let home = listed(&c.get(who, LIBRARIES)?.expect(200)?)?[0].clone();
+    let home = nth(&listed(&c.get(who, LIBRARIES)?.expect(200)?)?, 0)?.clone();
     let order = format!("{LIBRARIES}/order");
     for ids in [
         json!(["member-shelf"]),
@@ -315,7 +325,7 @@ fn library_changes(cx: &Context<'_>) -> anyhow::Result<()> {
     let ordered = c
         .put(who, &order, &json!({"ids": ["member-attic", "member-shelf"]}))?
         .expect(200)?;
-    ensure!(listed(&ordered)?[1] == "member-attic", "{}", ordered.json()?);
+    ensure!(nth(&listed(&ordered)?, 1)? == "member-attic", "{}", ordered.json()?);
     let change = |id: &str, body: Value| c.put(who, &format!("{LIBRARIES}/{id}"), &body);
     refused(&change(&home, json!({"enabled": false}))?, 409, "first_library_fixed")?;
     refused(&change("member-shelf", json!({}))?, 422, "invalid_library")?;
@@ -338,7 +348,7 @@ fn library_changes(cx: &Context<'_>) -> anyhow::Result<()> {
     change("member-attic", json!({"readerAccounts": false}))?.expect(200)?;
     let off = change("member-shelf", json!({"enabled": false}))?.expect(200)?;
     ensure!(
-        off.json()?["libraries"][2]["state"] == json!("disabled"),
+        *off.json()?.at("libraries").at(2).at("state") == json!("disabled"),
         "{}",
         off.json()?
     );

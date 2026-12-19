@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::contract::Contract;
 
 mod live;
-pub use live::{Frame, PING};
+pub use live::{Frame, PING, Talk};
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Exchange {
@@ -124,6 +124,14 @@ pub enum Payload<'a> {
     None,
     Json(&'a Value),
     Raw(&'a str, &'a [u8]),
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Call<'a> {
+    who: As<'a>,
+    target: &'a str,
+    payload: Payload<'a>,
+    headers: &'a [(&'a str, &'a str)],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -333,7 +341,13 @@ impl Client {
         headers: &[(&str, &str)],
     ) -> anyhow::Result<Reply> {
         let name = method.as_str().to_owned();
-        let reply = self.exchange(method, who, target, payload, headers, false)?;
+        let call = Call {
+            who,
+            target,
+            payload,
+            headers,
+        };
+        let reply = self.exchange(method, call, false)?;
         if self.record {
             self.record(&name, target, &reply, Judge::Nothing);
         }
@@ -342,7 +356,13 @@ impl Client {
 
     pub fn thrown(&self, method: Method, who: As<'_>, target: &str, payload: Payload<'_>) -> anyhow::Result<Reply> {
         let name = method.as_str().to_owned();
-        let reply = self.exchange(method, who, target, payload, &[], false)?;
+        let call = Call {
+            who,
+            target,
+            payload,
+            headers: &[],
+        };
+        let reply = self.exchange(method, call, false)?;
         if self.record {
             self.record(&name, target, &reply, Judge::Nothing);
         }
@@ -357,7 +377,13 @@ impl Client {
         payload: Payload<'_>,
         headers: &[(&str, &str)],
     ) -> anyhow::Result<Reply> {
-        self.exchange(method, who, target, payload, headers, self.record)
+        let call = Call {
+            who,
+            target,
+            payload,
+            headers,
+        };
+        self.exchange(method, call, self.record)
     }
 
     pub fn wait_for(
@@ -369,26 +395,30 @@ impl Client {
     ) -> anyhow::Result<()> {
         let deadline = std::time::Instant::now() + Duration::from_secs(seconds);
         loop {
-            let reply = self.exchange(Method::GET, who, target, Payload::None, &[], false)?;
+            let call = Call {
+                who,
+                target,
+                payload: Payload::None,
+                headers: &[],
+            };
+            let reply = self.exchange(Method::GET, call, false)?;
             if done(&reply) {
                 return Ok(());
             }
             if std::time::Instant::now() > deadline {
                 bail!("GET {target} didn't settle in {seconds} s");
             }
-            std::thread::sleep(Duration::from_millis(50));
+            crate::clock::pause(Duration::from_millis(50));
         }
     }
 
-    fn exchange(
-        &self,
-        method: Method,
-        who: As<'_>,
-        target: &str,
-        payload: Payload<'_>,
-        headers: &[(&str, &str)],
-        record: bool,
-    ) -> anyhow::Result<Reply> {
+    fn exchange(&self, method: Method, call: Call<'_>, record: bool) -> anyhow::Result<Reply> {
+        let Call {
+            who,
+            target,
+            payload,
+            headers,
+        } = call;
         let name = method.as_str().to_owned();
         let mut request = self.request(method, who, target, headers);
         match payload {
@@ -505,7 +535,7 @@ impl Client {
             Value::String(text) => Value::String(self.origin_neutral_text(text)),
             Value::Array(items) => Value::Array(items.iter().map(|v| self.origin_neutral(v)).collect()),
             Value::Object(map) => Value::Object(map.iter().map(|(k, v)| (k.clone(), self.origin_neutral(v))).collect()),
-            other => other.clone(),
+            other @ (Value::Null | Value::Bool(_) | Value::Number(_)) => other.clone(),
         }
     }
 }
@@ -584,7 +614,7 @@ pub fn unzipped(zip: &[u8]) -> Option<Value> {
     };
     let end = (0..=zip.len().checked_sub(22)?)
         .rev()
-        .find(|&at| zip[at..at + 4] == *b"PK\x05\x06")?;
+        .find(|&at| zip.get(at..at + 4).is_some_and(|magic| magic == b"PK\x05\x06"))?;
     let (count, mut at) = (le16(end + 10)?, le32(end + 16)?);
     let mut entries = Vec::with_capacity(count);
     for _ in 0..count {
@@ -619,8 +649,8 @@ pub fn mask_times(line: &str) -> String {
         digits(at, 4)
             && digits(at + 5, 2)
             && digits(at + 8, 2)
-            && b[at + 4] == b[at + 7]
-            && matches!(b[at + 4], b'-' | b'/')
+            && b.get(at + 4)
+                .is_some_and(|&separator| b.get(at + 7) == Some(&separator) && matches!(separator, b'-' | b'/'))
     };
     let mut out = String::with_capacity(line.len());
     let mut i = 0;
@@ -631,7 +661,7 @@ pub fn mask_times(line: &str) -> String {
             i += c.len_utf8().max(1);
             continue;
         }
-        let mut end = i + 10;
+        let end = i + 10;
         let clock = b.get(end) == Some(&b'T')
             && digits(end + 1, 2)
             && b.get(end + 3) == Some(&b':')
@@ -639,13 +669,7 @@ pub fn mask_times(line: &str) -> String {
             && b.get(end + 6) == Some(&b':')
             && digits(end + 7, 2);
         if clock {
-            end += 9;
-            if b.get(end) == Some(&b'.') {
-                end += 1;
-                while b.get(end).is_some_and(u8::is_ascii_digit) {
-                    end += 1;
-                }
-            }
+            let end = fraction_end(b, end + 9);
             if b.get(end) == Some(&b'Z') {
                 out.push_str("<instant>");
                 i = end + 1;
@@ -658,14 +682,26 @@ pub fn mask_times(line: &str) -> String {
     timed_numbers(&out)
 }
 
+fn fraction_end(b: &[u8], mut end: usize) -> usize {
+    if b.get(end) == Some(&b'.') {
+        end += 1;
+        while b.get(end).is_some_and(u8::is_ascii_digit) {
+            end += 1;
+        }
+    }
+    end
+}
+
 fn timed_numbers(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(open) = rest.find('"') {
         let bytes = rest.as_bytes();
         let mut close = open + 1;
-        while close < bytes.len() && bytes[close] != b'"' {
-            close += if bytes[close] == b'\\' { 2 } else { 1 };
+        while let Some(&byte) = bytes.get(close)
+            && byte != b'"'
+        {
+            close += if byte == b'\\' { 2 } else { 1 };
         }
         if close >= bytes.len() {
             break;

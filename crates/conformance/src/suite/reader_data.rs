@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Payload, Reply};
+use crate::json::Lookup as _;
 
 const IMPORT: &str = "/api/v2/me/import";
 const LINK: &str = "/api/v2/me/export-link";
@@ -42,7 +43,7 @@ fn exported(cx: &Context<'_>) -> anyhow::Result<Value> {
     let path = text(link.json()?, "path")?;
     let reply = cx.client.get(As::Nobody, &format!("/{path}"))?.expect(200)?;
     let archive = reply.json()?.clone();
-    ensure!(archive["format"] == "wordperch-reader-archive", "{archive}");
+    ensure!(archive.at("format") == "wordperch-reader-archive", "{archive}");
     Ok(archive)
 }
 
@@ -60,9 +61,9 @@ fn forget(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.state.set("reader-data-archive", before.to_string());
     c.delete(cx.reader(), &path)?.expect(204)?;
     let after = exported(cx)?;
-    let notes = after["notes"].as_array().context("no notes")?;
+    let notes = after.at("notes").as_array().context("no notes")?;
     ensure!(
-        notes.iter().all(|n| n["anchor"]["bookId"] != cx.book),
+        notes.iter().all(|n| n.at("anchor").at("bookId") != cx.book),
         "a note about the book stayed"
     );
     c.delete(cx.reader(), &path)?.expect(204)?;
@@ -157,8 +158,8 @@ fn import_oddities(cx: &Context<'_>) -> anyhow::Result<()> {
             500,
         ),
         (Local { flags: 8, ..deflated }.zip(b"wordperch.json"), 500),
-        (deflated.zip(b"wordperch.json")[..50].to_vec(), 500),
-        (stored.zip(b"wordperch.json")[..35].to_vec(), 500),
+        (cut(&deflated.zip(b"wordperch.json"), 50)?, 500),
+        (cut(&stored.zip(b"wordperch.json"), 35)?, 500),
         (
             [&b"PK\x03\x04\x14\0\0\0\x08\0"[..], &[0; 16], b"\x01\0\0\0a\xff\xff"].concat(),
             500,
@@ -245,6 +246,13 @@ impl<'a> Local<'a> {
     }
 }
 
+fn cut(zip: &[u8], length: usize) -> anyhow::Result<Vec<u8>> {
+    Ok(zip
+        .get(..length)
+        .context("the archive is shorter than the cut")?
+        .to_vec())
+}
+
 fn report(reply: Reply) -> anyhow::Result<Value> {
     Ok(reply.expect(200)?.json()?.clone())
 }
@@ -255,9 +263,9 @@ fn import(cx: &Context<'_>) -> anyhow::Result<()> {
         .get("reader-data-archive")
         .context("the forget scenario exported nothing")?;
     let back = report(post(cx, cx.reader(), "application/json", archive.as_bytes(), &[])?)?;
-    ensure!(back["alreadyHere"].is_number(), "{back}");
+    ensure!(back.at("alreadyHere").is_number(), "{back}");
     let again = report(post(cx, cx.reader(), "application/json", archive.as_bytes(), &[])?)?;
-    ensure!(again["notes"] == 0 && again["bookmarks"] == 0, "{again}");
+    ensure!(again.at("notes") == 0 && again.at("bookmarks") == 0, "{again}");
     let written = serde_json::to_vec(&written(cx, &serde_json::from_str(&archive)?)?)?;
     report(post(cx, cx.reader(), "application/json", &written, &[])?)?;
     for compressed in [false, true] {
@@ -267,16 +275,20 @@ fn import(cx: &Context<'_>) -> anyhow::Result<()> {
             ("other/wordperch.json", b"{}".as_slice(), false),
         ];
         let reply = report(post(cx, cx.reader(), "application/zip", &zip(&entries), &[])?)?;
-        ensure!(reply["notes"] == 0, "{reply}");
+        ensure!(reply.at("notes") == 0, "{reply}");
     }
     Ok(())
 }
 
 fn written(cx: &Context<'_>, export: &Value) -> anyhow::Result<Value> {
     let (_, href) = cx.chapter()?;
-    let sha = export["notes"][0]["anchor"]["editionSha256"]
+    let sha = export
+        .at("notes")
+        .at(0)
+        .at("anchor")
+        .at("editionSha256")
         .as_str()
-        .or_else(|| export["places"][0]["anchor"]["editionSha256"].as_str())
+        .or_else(|| export.at("places").at(0).at("anchor").at("editionSha256").as_str())
         .unwrap_or_default()
         .to_owned();
     let changed = "f".repeat(64);

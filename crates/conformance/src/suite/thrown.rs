@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::{Context, Scenario};
 use crate::client::{As, Payload, Reply, fnv};
+use crate::json::Lookup as _;
 
 const SETTINGS: &str = "/api/v2/admin/settings";
 const UNREADABLE_PROVIDER: &str = "5ef03d00-0000-4000-8000-000000000002";
@@ -67,8 +68,8 @@ fn unreadable(cx: &Context<'_>) -> anyhow::Result<()> {
 fn unbuildable_route(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let before = cx.client.get(As::Cookie(&owner), SETTINGS)?.expect(200)?;
-    let kept: Value = before.json()?["readerOpenCode"].clone();
-    let model = kept["freeModel"].as_str().context("no free model")?.to_owned();
+    let kept: Value = before.json()?.at("readerOpenCode").clone();
+    let model = kept.at("freeModel").as_str().context("no free model")?.to_owned();
     let change = |open_code: Value| {
         let body = json!({ "readerOpenCode": open_code });
         cx.client
@@ -77,12 +78,12 @@ fn unbuildable_route(cx: &Context<'_>) -> anyhow::Result<()> {
     thrown(&change(json!({"on": true, "freeModel": ROUTER}))?, "model")?;
     let written = cx.client.get(As::Cookie(&owner), SETTINGS)?.expect(200)?;
     ensure!(
-        written.json()?["readerOpenCode"] == json!({"on": true, "freeModel": ROUTER, "fixed": false}),
+        *written.json()?.at("readerOpenCode") == json!({"on": true, "freeModel": ROUTER, "fixed": false}),
         "{}",
         written.json()?
     );
-    let body = json!({"readerOpenCode": {"on": kept["on"], "freeModel": model}});
+    let body = json!({"readerOpenCode": {"on": kept.at("on"), "freeModel": model}});
     let restored = cx.client.put(As::Cookie(&owner), SETTINGS, &body)?.expect(200)?;
-    ensure!(restored.json()?["readerOpenCode"] == kept, "{}", restored.json()?);
+    ensure!(*restored.json()?.at("readerOpenCode") == kept, "{}", restored.json()?);
     Ok(())
 }

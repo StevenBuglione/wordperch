@@ -3,7 +3,8 @@ use reqwest::Method;
 use serde_json::Value;
 
 use super::{Context, Scenario};
-use crate::client::{As, NO_ORIGIN};
+use crate::client::{As, NO_ORIGIN, Talk};
+use crate::json::Lookup as _;
 
 fn ai(n: u8) -> String {
     format!("5eed7000-0000-4000-8000-0000000000{n:02}")
@@ -19,9 +20,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 }
 
 fn listed(reply: &Value, key: &str, id: &str) -> bool {
-    reply[key]
+    reply
+        .at(key)
         .as_array()
-        .is_some_and(|items| items.iter().any(|item| item["id"] == id))
+        .is_some_and(|items| items.iter().any(|item| item.at("id") == id))
 }
 
 fn plumbing(cx: &Context<'_>) -> anyhow::Result<()> {
@@ -40,11 +42,11 @@ fn plumbing(cx: &Context<'_>) -> anyhow::Result<()> {
     let stream = cx
         .client
         .stream(cx.reader(), "/api/v2/me/ai/tasks/events", 1, 10, |line| {
-            line["type"] == "snapshot"
+            line.at("type") == "snapshot"
         })?
         .expect(200)?;
     ensure!(
-        stream.json()?["lines"][0]["type"] == "snapshot",
+        stream.json()?.at("lines").at(0).at("type") == "snapshot",
         "the stream opens with a snapshot: {:?}",
         stream.body
     );
@@ -67,20 +69,29 @@ fn plumbing(cx: &Context<'_>) -> anyhow::Result<()> {
         cx.reader(),
         "/api/v2/me/voice/live",
         Some("https://elsewhere.example"),
-        &[],
-        4,
-        10,
+        Talk {
+            send: &[],
+            frames: 4,
+            seconds: 10,
+        },
     )?;
     ensure!(
-        foreign.json()?["frames"][0]["close"] == 1008,
+        foreign.json()?.at("frames").at(0).at("close") == 1008,
         "another site's page is closed: {:?}",
         foreign.body
     );
-    let denied = cx
-        .client
-        .websocket(cx.reader(), "/api/v2/me/voice/live", None, &[], 4, 10)?;
+    let denied = cx.client.websocket(
+        cx.reader(),
+        "/api/v2/me/voice/live",
+        None,
+        Talk {
+            send: &[],
+            frames: 4,
+            seconds: 10,
+        },
+    )?;
     ensure!(
-        denied.json()?["frames"][0]["type"] == "denied",
+        denied.json()?.at("frames").at(0).at("type") == "denied",
         "a reader without a voice is told so: {:?}",
         denied.body
     );

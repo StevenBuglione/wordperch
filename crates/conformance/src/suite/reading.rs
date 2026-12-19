@@ -6,6 +6,7 @@ use super::annotations::pair_tv;
 use super::settings::{body_refusals, next_second};
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, NO_ORIGIN, Payload, Reply};
+use crate::json::Lookup as _;
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 
@@ -44,7 +45,9 @@ fn revision(cx: &Context<'_>, path: &str) -> anyhow::Result<i64> {
     let reply = cx.client.get(cx.reader(), path)?;
     Ok(match reply.status {
         204 => 0,
-        200 => reply.json()?["revision"]
+        200 => reply
+            .json()?
+            .at("revision")
             .as_i64()
             .context("a place without a revision")?,
         other => anyhow::bail!("progress: {other}"),
@@ -98,19 +101,19 @@ fn places(cx: &Context<'_>) -> anyhow::Result<()> {
         "the save's ETag"
     );
     ensure!(
-        saved.json()?["savedBy"] == "Conformance phone",
+        saved.json()?.at("savedBy") == "Conformance phone",
         "the device's name: {}",
         saved.json()?
     );
     let again = put(cx, cx.reader(), &path, &body, &ok)?.expect(200)?;
-    ensure!(again.json()?["revision"] == next, "a replay saved again");
+    ensure!(again.json()?.at("revision") == next, "a replay saved again");
     let moved = json!({"href": href, "offset": 4});
     refused(&put(cx, cx.reader(), &path, &moved, &ok)?, 409, "operation_reused")?;
     let stale = [ok[0], ("Idempotency-Key", "conformance-place-0002"), ok[2]];
     let behind = put(cx, cx.reader(), &path, &moved, &stale)?;
     refused(&behind, 412, "checkpoint_changed")?;
     ensure!(
-        behind.json()?["current"]["revision"] == next,
+        behind.json()?.at("current").at("revision") == next,
         "the newer place: {}",
         behind.json()?
     );
@@ -168,7 +171,7 @@ fn tv_places(cx: &Context<'_>) -> anyhow::Result<()> {
     let (edition, href) = cx.chapter()?;
     let path = format!("/api/v2/display/editions/{edition}/progress");
     let opened = cx.client.get(As::Cookie(&tv), &path)?.expect(200)?;
-    let current = opened.json()?["revision"].as_i64().context("no revision")?;
+    let current = opened.json()?.at("revision").as_i64().context("no revision")?;
     body_refusals(
         cx,
         As::Cookie(&tv),
@@ -197,17 +200,17 @@ fn tv_places(cx: &Context<'_>) -> anyhow::Result<()> {
     let behind = json!({"href": href, "offset": 2, "expectedRevision": current + 7});
     let kept = put(cx, As::Cookie(&tv), &path, &behind, &[])?.expect(200)?;
     ensure!(
-        kept.json()?["saved"] == false,
+        kept.json()?.at("saved") == false,
         "a newer place was overwritten: {}",
         kept.json()?
     );
     let saved = put(cx, As::Cookie(&tv), &path, &body, &[])?.expect(200)?;
-    let place = &saved.json()?["checkpoint"];
+    let place = saved.json()?.at("checkpoint");
     ensure!(
-        saved.json()?["saved"] == true && place["revision"] == current + 1,
+        saved.json()?.at("saved") == true && place.at("revision") == current + 1,
         "the TV's save: {place}"
     );
-    ensure!(place["savedBy"] == "Study TV", "the TV's name: {place}");
+    ensure!(place.at("savedBy") == "Study TV", "the TV's name: {place}");
     let blind = json!({"href": href, "offset": 0});
     put(cx, As::Cookie(&tv), &path, &blind, &[])?.expect(200)?;
     cx.client.get(As::Cookie(&tv), &path)?.expect(200)?;
@@ -267,7 +270,7 @@ fn ranges(cx: &Context<'_>, edition: &str, href: &str) -> anyhow::Result<()> {
         .client
         .get(cx.reader(), &format!("{path}?href={href}"))?
         .expect(200)?;
-    ensure!(found.json()?["ranges"].is_array(), "no ranges: {}", found.json()?);
+    ensure!(found.json()?.at("ranges").is_array(), "no ranges: {}", found.json()?);
     let long = "a".repeat(1025);
     for query in ["", "?href=", "?other=1", &format!("?href={long}")] {
         refused(
@@ -362,7 +365,7 @@ impl<'a> Down<'a> {
 
 impl Drop for Down<'_> {
     fn drop(&mut self) {
-        let _ = switch(self.0, false);
+        drop(switch(self.0, false));
     }
 }
 
@@ -386,7 +389,7 @@ fn library_down(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .get(cx.reader(), &format!("/api/v2/editions/{edition}/progress"))?
         .expect(200)?;
-    ensure!(place.json()?["href"].is_string(), "no place: {}", place.json()?);
+    ensure!(place.json()?.at("href").is_string(), "no place: {}", place.json()?);
     cx.client
         .get(cx.reader(), &format!("/api/v2/editions/{edition}/chapters"))?
         .expect(200)?;

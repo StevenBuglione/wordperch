@@ -20,6 +20,13 @@ pub enum Frame {
     Close,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct Talk<'a> {
+    pub send: &'a [Frame],
+    pub frames: usize,
+    pub seconds: u64,
+}
+
 impl Client {
     pub fn stream(
         &self,
@@ -82,15 +89,8 @@ impl Client {
         let streamed = headers
             .get("content-type")
             .is_some_and(|t| t.as_bytes().starts_with(b"application/x-ndjson"));
-        let mut read = Vec::new();
         let body = if streamed {
-            for line in BufReader::new(response).lines() {
-                let Ok(line) = line else { break };
-                if !line.is_empty() {
-                    read.push(serde_json::from_str(&line).unwrap_or(Value::String(line)));
-                }
-            }
-            json!({ "lines": read })
+            json!({ "lines": ndjson(response) })
         } else {
             response.json().unwrap_or(Value::Null)
         };
@@ -111,15 +111,7 @@ impl Client {
         Ok(reply)
     }
 
-    pub fn websocket(
-        &self,
-        who: As<'_>,
-        target: &str,
-        origin: Option<&str>,
-        send: &[Frame],
-        frames: usize,
-        seconds: u64,
-    ) -> anyhow::Result<Reply> {
+    pub fn websocket(&self, who: As<'_>, target: &str, origin: Option<&str>, talk: Talk<'_>) -> anyhow::Result<Reply> {
         let url = format!("{}{target}", self.origin.replacen("http", "ws", 1));
         let mut request = url.as_str().into_client_request()?;
         let origin = origin.unwrap_or(&self.origin);
@@ -139,16 +131,8 @@ impl Client {
         }
         let reply = match tungstenite::connect(request) {
             Ok((mut socket, response)) => {
-                let mut headers = reqwest::header::HeaderMap::new();
-                for (name, value) in response.headers() {
-                    if let (Ok(name), Ok(value)) = (
-                        reqwest::header::HeaderName::from_bytes(name.as_ref()),
-                        reqwest::header::HeaderValue::from_bytes(value.as_bytes()),
-                    ) {
-                        headers.append(name, value);
-                    }
-                }
-                let read = exchange_frames(&mut socket, send, frames, seconds)?;
+                let headers = handshake_headers(&response);
+                let read = exchange_frames(&mut socket, talk)?;
                 Reply {
                     status: response.status().as_u16(),
                     body: Some(json!({ "frames": read })),
@@ -188,12 +172,32 @@ impl Client {
     }
 }
 
-fn exchange_frames(
-    socket: &mut WebSocket<MaybeTlsStream<TcpStream>>,
-    send: &[Frame],
-    frames: usize,
-    seconds: u64,
-) -> anyhow::Result<Vec<Value>> {
+fn ndjson(response: reqwest::blocking::Response) -> Vec<Value> {
+    let mut read = Vec::new();
+    for line in BufReader::new(response).lines() {
+        let Ok(line) = line else { break };
+        if !line.is_empty() {
+            read.push(serde_json::from_str(&line).unwrap_or(Value::String(line)));
+        }
+    }
+    read
+}
+
+fn handshake_headers(response: &tungstenite::handshake::client::Response) -> reqwest::header::HeaderMap {
+    let mut headers = reqwest::header::HeaderMap::new();
+    for (name, value) in response.headers() {
+        if let (Ok(name), Ok(value)) = (
+            reqwest::header::HeaderName::from_bytes(name.as_ref()),
+            reqwest::header::HeaderValue::from_bytes(value.as_bytes()),
+        ) {
+            headers.append(name, value);
+        }
+    }
+    headers
+}
+
+fn exchange_frames(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>, talk: Talk<'_>) -> anyhow::Result<Vec<Value>> {
+    let Talk { send, frames, seconds } = talk;
     if let MaybeTlsStream::Plain(stream) = socket.get_mut() {
         stream.set_read_timeout(Some(Duration::from_secs(seconds)))?;
     }
@@ -221,7 +225,7 @@ fn exchange_frames(
             Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => {}
         }
     }
-    let _ = socket.close(None);
+    drop(socket.close(None));
     Ok(read)
 }
 

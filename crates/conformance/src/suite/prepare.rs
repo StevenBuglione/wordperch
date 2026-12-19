@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use super::annotations::pair_tv;
 use super::{Context, Scenario, coded, refused, text};
 use crate::client::{As, NO_ORIGIN, Reply};
+use crate::json::Lookup as _;
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
@@ -50,7 +51,7 @@ impl<'a> Download<'a> {
 
 impl Drop for Download<'_> {
     fn drop(&mut self) {
-        let _ = switch(self.0, "epub");
+        drop(switch(self.0, "epub"));
     }
 }
 
@@ -82,7 +83,7 @@ fn settle(cx: &Context<'_>, version: &str) -> anyhow::Result<()> {
             reply
                 .body
                 .as_ref()
-                .and_then(|b| b[name].as_str())
+                .and_then(|b| b.at(name).as_str())
                 .unwrap_or_default()
                 .to_owned()
         };
@@ -94,7 +95,7 @@ fn settle(cx: &Context<'_>, version: &str) -> anyhow::Result<()> {
             std::time::Instant::now() < deadline,
             "the book never read as {version}: {got}"
         );
-        std::thread::sleep(std::time::Duration::from_millis(500));
+        crate::clock::pause(std::time::Duration::from_millis(500));
     }
 }
 
@@ -176,9 +177,10 @@ fn pdf(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 60, |reply| {
             reply.body.as_ref().is_some_and(|b| {
-                b["jobs"]
-                    .as_array()
-                    .is_some_and(|jobs| jobs.iter().any(|j| j["kind"] == "pdf_pages" && j["state"] == "done"))
+                b.at("jobs").as_array().is_some_and(|jobs| {
+                    jobs.iter()
+                        .any(|j| j.at("kind") == "pdf_pages" && j.at("state") == "done")
+                })
             })
         })
         .context("the pages were not drawn ahead")?;
@@ -192,7 +194,11 @@ fn pdf(cx: &Context<'_>) -> anyhow::Result<()> {
 fn pdf_pages(cx: &Context<'_>, edition: &str, tv: &str) -> anyhow::Result<()> {
     let pages = format!("/api/v2/editions/{edition}/pages");
     let layout = cx.client.get(cx.reader(), &pages)?.expect(200)?;
-    let href = layout.json()?["pages"][0]["href"]
+    let href = layout
+        .json()?
+        .at("pages")
+        .at(0)
+        .at("href")
         .as_str()
         .context("no first page")?
         .to_owned();
@@ -334,7 +340,11 @@ fn ebooks(cx: &Context<'_>) -> anyhow::Result<()> {
             .client
             .get(cx.reader(), &format!("/api/v2/editions/{edition}/manifest"))?
             .expect(200)?;
-        let href = manifest.json()?["blocks"][0]["href"]
+        let href = manifest
+            .json()?
+            .at("blocks")
+            .at(0)
+            .at("href")
             .as_str()
             .context("the manifest has no block")?
             .to_owned();
@@ -406,9 +416,9 @@ fn comics(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 120, |reply| {
             reply.body.as_ref().is_some_and(|b| {
-                b["jobs"].as_array().is_some_and(|jobs| {
-                    let pages = jobs.iter().filter(|j| j["kind"] == "pdf_pages" && !super::seeded(j));
-                    pages.clone().count() >= 8 && pages.into_iter().all(|j| j["state"] == "done")
+                b.at("jobs").as_array().is_some_and(|jobs| {
+                    let pages = jobs.iter().filter(|j| j.at("kind") == "pdf_pages" && !super::seeded(j));
+                    pages.clone().count() >= 8 && pages.into_iter().all(|j| j.at("state") == "done")
                 })
             })
         })
@@ -418,7 +428,7 @@ fn comics(cx: &Context<'_>) -> anyhow::Result<()> {
 fn comic_pages(cx: &Context<'_>, edition: &str, count: usize) -> anyhow::Result<()> {
     let pages = format!("/api/v2/editions/{edition}/pages");
     let layout = cx.client.get(cx.reader(), &pages)?.expect(200)?;
-    let listed = layout.json()?["pages"].as_array().map_or(0, Vec::len);
+    let listed = layout.json()?.at("pages").as_array().map_or(0, Vec::len);
     ensure!(listed == count, "{count} pages, {listed} listed");
     let page = cx
         .client
@@ -480,7 +490,11 @@ fn epub(cx: &Context<'_>) -> anyhow::Result<()> {
         .client
         .get(cx.reader(), &format!("/api/v2/editions/{edition}/manifest"))?
         .expect(200)?;
-    let href = manifest.json()?["blocks"][0]["href"]
+    let href = manifest
+        .json()?
+        .at("blocks")
+        .at(0)
+        .at("href")
         .as_str()
         .context("the manifest has no block")?
         .to_owned();
@@ -527,10 +541,12 @@ fn offline(cx: &Context<'_>) -> anyhow::Result<()> {
         .send()?;
     ensure!(down.status().as_u16() == 204, "the stand-in didn't go down");
     let kept = prepare(cx);
-    let _ = reqwest::blocking::Client::new()
-        .post(format!("{}/stand-in/down", cx.descriptor.kavita.trim_end_matches('/')))
-        .body("false")
-        .send();
+    drop(
+        reqwest::blocking::Client::new()
+            .post(format!("{}/stand-in/down", cx.descriptor.kavita.trim_end_matches('/')))
+            .body("false")
+            .send(),
+    );
     let kept: Value = kept?.expect(200)?.json()?.clone();
     ensure!(!text(&kept, "editionId")?.is_empty(), "no copy: {kept}");
     let again = text(prepare(cx)?.expect(200)?.json()?, "editionId")?;
