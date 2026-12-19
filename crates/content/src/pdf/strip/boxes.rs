@@ -1,3 +1,5 @@
+use wordperch_core::numeric::Approx;
+
 use super::position::Position;
 use super::{PARAGRAPH, Stripped, Word};
 
@@ -40,18 +42,19 @@ impl Stripped {
             } else {
                 (i * count / units.len().max(1)).min(count - 1)
             };
-            &self.positions[word.glyphs[index]]
+            word.glyphs.get(index).and_then(|&at| self.positions.get(at))
         };
         let mut out = Vec::new();
         let mut start: Option<usize> = None;
         for i in 0..=units.len() {
-            let space = i == units.len() || is_split(units[i]);
+            let space = units.get(i).is_none_or(|&unit| is_split(unit));
             if !space && start.is_none() {
                 start = Some(i);
             }
             if let (true, Some(from)) = (space, start) {
-                let boxes: Vec<&Position> = (from..i).map(glyph).collect();
-                out.push(word_box(&wordperch_core::utf16::from_units(&units[from..i]), &boxes));
+                let boxes: Vec<&Position> = (from..i).filter_map(glyph).collect();
+                let text = units.get(from..i).unwrap_or_default();
+                out.push(word_box(&wordperch_core::utf16::from_units(text), &boxes));
                 start = None;
             }
         }
@@ -72,6 +75,10 @@ pub(super) fn word_box(text: &str, boxes: &[&Position]) -> WordBox {
         left: fold(f32::INFINITY, &|p| p.x, f32::min),
         right: fold(f32::NEG_INFINITY, &|p| p.x + p.width, f32::max),
         base: fold(f32::NEG_INFINITY, &|p| p.y, f32::max),
-        size: fold(f32::NEG_INFINITY, &|p| (p.font_pt as f32).max(p.height), f32::max),
+        size: fold(
+            f32::NEG_INFINITY,
+            &|p| Approx::<f32>::approx(p.font_pt).max(p.height),
+            f32::max,
+        ),
     }
 }

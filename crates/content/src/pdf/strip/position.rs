@@ -32,8 +32,8 @@ impl Position {
         };
         let end_x = glyph.x + glyph.advance * ux;
         let end_y = glyph.y + glyph.advance * uy;
-        let dir = direction(glyph.matrix);
-        let rotation = f32::from(page.rotation);
+        let direction = direction(glyph.matrix);
+        let rotation = page.rotation;
         let geometry = Geometry {
             x: glyph.x,
             y: glyph.y,
@@ -44,10 +44,10 @@ impl Position {
         };
         Self {
             text: glyph.text.clone(),
-            dir,
-            x_dir_adj: geometry.x_rot(dir),
-            y_dir_adj: geometry.y_adj(dir),
-            width_dir_adj: geometry.width_rot(dir),
+            dir: f32::from(direction),
+            x_dir_adj: geometry.x_rot(direction),
+            y_dir_adj: geometry.y_adj(direction),
+            width_dir_adj: geometry.width_rot(direction),
             height: glyph.height,
             space: glyph.space,
             font_size: glyph.font_size,
@@ -71,8 +71,8 @@ pub(super) struct Geometry {
 }
 
 impl Geometry {
-    fn x_rot(&self, rotation: f32) -> f32 {
-        match rotation as u16 {
+    fn x_rot(&self, rotation: u16) -> f32 {
+        match rotation {
             0 => self.x,
             90 => self.y,
             180 => self.width - self.x,
@@ -81,8 +81,8 @@ impl Geometry {
         }
     }
 
-    fn y_lower_left_rot(&self, rotation: f32) -> f32 {
-        match rotation as u16 {
+    fn y_lower_left_rot(&self, rotation: u16) -> f32 {
+        match rotation {
             0 => self.y,
             90 => self.width - self.x,
             180 => self.height - self.y,
@@ -91,16 +91,16 @@ impl Geometry {
         }
     }
 
-    fn y_adj(&self, rotation: f32) -> f32 {
-        if rotation == 0.0 || rotation == 180.0 {
+    fn y_adj(&self, rotation: u16) -> f32 {
+        if rotation == 0 || rotation == 180 {
             self.height - self.y_lower_left_rot(rotation)
         } else {
             self.width - self.y_lower_left_rot(rotation)
         }
     }
 
-    fn width_rot(&self, rotation: f32) -> f32 {
-        if rotation == 90.0 || rotation == 270.0 {
+    fn width_rot(&self, rotation: u16) -> f32 {
+        if rotation == 90 || rotation == 270 {
             (self.end_y - self.y).abs()
         } else {
             (self.end_x - self.x).abs()
@@ -108,17 +108,17 @@ impl Geometry {
     }
 }
 
-pub(super) fn direction([a, b, c, d]: [f32; 4]) -> f32 {
+pub(super) fn direction([a, b, c, d]: [f32; 4]) -> u16 {
     if a > 0.0 && b.abs() < d && c.abs() < a && d > 0.0 {
-        0.0
+        0
     } else if a < 0.0 && b.abs() < d.abs() && c.abs() < a.abs() && d < 0.0 {
-        180.0
+        180
     } else if a.abs() < c.abs() && b > 0.0 && c < 0.0 && d.abs() < b {
-        90.0
+        90
     } else if a.abs() < c && b < 0.0 && c > 0.0 && d.abs() < b.abs() {
-        270.0
+        270
     } else {
-        0.0
+        0
     }
 }
 
@@ -145,37 +145,61 @@ pub(super) fn compare_positions(p1: &Position, p2: &Position) -> Ordering {
 
 pub(super) fn sort_positions(positions: &[Position]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..positions.len()).collect();
-    if tim_sort(&mut order, |a, b| compare_positions(&positions[*a], &positions[*b])).is_ok() {
+    if tim_sort(&mut order, |a, b| compare_at(positions, *a, *b)).is_ok() {
         return order;
     }
     let mut order: Vec<usize> = (0..positions.len()).collect();
     let mut aux = order.clone();
-    let n = order.len();
     let mut block = 1;
-    while block < n {
-        let mut start = 0;
-        while start < n {
-            let (mid, to) = (start + block, (start + 2 * block).min(n));
-            if mid < n {
-                let (mut i, mut j) = (start, mid);
-                for slot in aux.iter_mut().take(to).skip(start) {
-                    let take_right = i == mid
-                        || (j < to && compare_positions(&positions[order[j]], &positions[order[i]]) == Ordering::Less);
-                    if take_right {
-                        *slot = order[j];
-                        j += 1;
-                    } else {
-                        *slot = order[i];
-                        i += 1;
-                    }
-                }
-                order[start..to].copy_from_slice(&aux[start..to]);
-            }
-            start += 2 * block;
-        }
+    while block < order.len() {
+        merge_pass(positions, &mut order, &mut aux, block);
         block <<= 1;
     }
     order
+}
+
+fn compare_at(positions: &[Position], a: usize, b: usize) -> Ordering {
+    match (positions.get(a), positions.get(b)) {
+        (Some(p1), Some(p2)) => compare_positions(p1, p2),
+        _ => Ordering::Equal,
+    }
+}
+
+fn merge_pass(positions: &[Position], order: &mut [usize], aux: &mut [usize], block: usize) {
+    let n = order.len();
+    let mut start = 0;
+    while start < n {
+        let to = (start + 2 * block).min(n);
+        if start + block < n
+            && let (Some(run), Some(merged)) = (order.get_mut(start..to), aux.get_mut(start..to))
+            && let Some((left, right)) = run.split_at_checked(block)
+        {
+            merge_runs(positions, left, right, merged);
+            run.copy_from_slice(merged);
+        }
+        start += 2 * block;
+    }
+}
+
+fn merge_runs(positions: &[Position], left: &[usize], right: &[usize], merged: &mut [usize]) {
+    let (mut i, mut j) = (0, 0);
+    for slot in merged {
+        *slot = match (left.get(i), right.get(j)) {
+            (Some(&l), Some(&r)) if compare_at(positions, r, l) == Ordering::Less => {
+                j += 1;
+                r
+            }
+            (Some(&l), _) => {
+                i += 1;
+                l
+            }
+            (None, Some(&r)) => {
+                j += 1;
+                r
+            }
+            (None, None) => break,
+        };
+    }
 }
 
 pub(super) fn contains(outer: &Position, inner: &Position) -> bool {

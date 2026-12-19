@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use wordperch_core::numeric::{Approx, Saturate};
 use wordperch_core::utf16;
 
 use crate::helper::{Helper, HelperError, Job, JobResult, Reply};
@@ -33,7 +34,7 @@ pub fn words_file(page: usize) -> String {
 }
 
 pub fn is_pdf(head: &[u8]) -> bool {
-    head[..head.len().min(1024)].windows(5).any(|w| w == b"%PDF-")
+    head.get(..1024).unwrap_or(head).windows(5).any(|w| w == b"%PDF-")
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -122,13 +123,13 @@ pub fn plan(outline: &[OutlineEntry], pages: usize) -> Vec<Part> {
             title: None,
         });
     }
-    let keys: Vec<usize> = starts.keys().copied().collect();
-    for (i, start) in keys.iter().enumerate() {
-        let end = keys.get(i + 1).copied().unwrap_or(pages);
+    let mut entries = starts.into_iter().peekable();
+    while let Some((start, title)) = entries.next() {
+        let end = entries.peek().map_or(pages, |(next, _)| *next);
         parts.push(Part {
-            first: *start,
+            first: start,
             last: end - 1,
-            title: starts[start].clone(),
+            title,
         });
     }
     parts
@@ -163,19 +164,13 @@ pub struct DrawnPage {
     pub height: u32,
     pub bytes: u64,
 }
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss,
-    reason = "PDFBox's (int) Math.max(Math.floor(points * scale), 1)"
-)]
 pub fn drawn_size(page: &SourcePage, width: u32) -> Option<(u32, u32)> {
     let (w, h) = page.size();
     if w <= 0.0 || h <= 0.0 {
         return None;
     }
-    let scale = (width as f32 / w).min(MAX_PAGE_PIXELS_HIGH / h);
-    let px = |points: f32| f64::from(points * scale).floor().max(1.0) as u32;
+    let scale = (Approx::<f32>::approx(width) / w).min(MAX_PAGE_PIXELS_HIGH / h);
+    let px = |points: f32| Saturate::<u32>::saturate(f64::from(points * scale).floor().max(1.0));
     let (box_w, box_h) = (px(page.width), px(page.height));
     Some(if page.rotation.is_multiple_of(180) {
         (box_w, box_h)
@@ -198,7 +193,12 @@ fn unexpected() -> PdfError {
 pub fn read(helper: &Helper, path: &Path) -> Result<PdfBook, PdfError> {
     match reply(helper.run(Job::PdfRead { path: path.to_owned() }))? {
         JobResult::Pdf(source) => build(&source),
-        _ => Err(unexpected()),
+        JobResult::Echo { .. }
+        | JobResult::Limits { .. }
+        | JobResult::Pdfium { .. }
+        | JobResult::PdfPage(_)
+        | JobResult::Comic(_)
+        | JobResult::ComicPage(_) => Err(unexpected()),
     }
 }
 
@@ -209,7 +209,12 @@ pub fn read_words(helper: &Helper, path: &Path, page: usize) -> Result<BTreeMap<
         page: page_index,
     }))? {
         JobResult::Pdf(source) => words(&source, page),
-        _ => Err(unexpected()),
+        JobResult::Echo { .. }
+        | JobResult::Limits { .. }
+        | JobResult::Pdfium { .. }
+        | JobResult::PdfPage(_)
+        | JobResult::Comic(_)
+        | JobResult::ComicPage(_) => Err(unexpected()),
     }
 }
 
@@ -230,7 +235,12 @@ pub fn render(
         output,
     }))? {
         JobResult::PdfPage(drawn) => Ok(drawn),
-        _ => Err(unexpected()),
+        JobResult::Echo { .. }
+        | JobResult::Limits { .. }
+        | JobResult::Pdfium { .. }
+        | JobResult::Pdf(_)
+        | JobResult::Comic(_)
+        | JobResult::ComicPage(_) => Err(unexpected()),
     }
 }
 #[cfg(test)]

@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use wordperch_core::java::float::float_to_string;
+use wordperch_core::numeric::{Approx, Saturate};
 use wordperch_core::utf16;
 
 use super::{PdfError, PdfSource, SourcePage, WordLine, chapter, is_page_number, json_string, plan};
@@ -49,13 +50,8 @@ impl PdfWords {
     }
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    reason = "a 32-bit float cut to an integer, toward zero, and back"
-)]
 fn round(value: f32) -> f32 {
-    ((value.clamp(0.0, 1.0) * 10000.0) as i32) as f32 / 10000.0
+    Approx::<f32>::approx(Saturate::<i32>::saturate(value.clamp(0.0, 1.0) * 10000.0)) / 10000.0
 }
 
 fn index_of(text: &[u16], needle: &[u16], from: usize) -> Option<usize> {
@@ -104,6 +100,9 @@ pub fn page_words(page: &SourcePage, lines: &[WordLine], text: &str, from: usize
         let Some((start, end)) = matched else {
             continue;
         };
+        let Some(matched_units) = units.get(start..end) else {
+            continue;
+        };
         cursor = end;
         let top = word.base - word.size * 0.8;
         let bottom = word.base + word.size * 0.22;
@@ -114,7 +113,7 @@ pub fn page_words(page: &SourcePage, lines: &[WordLine], text: &str, from: usize
             y: round(top / page_h),
             w: round((word.right - word.left) / page_w),
             h: round((bottom - top) / page_h),
-            text: utf16::from_units(&units[start..end]),
+            text: utf16::from_units(matched_units),
         });
     }
     found
@@ -129,14 +128,19 @@ pub fn words(source: &PdfSource, page: usize) -> Result<BTreeMap<usize, PdfWords
         .iter()
         .find(|p| (p.first..=p.last).contains(&page))
         .ok_or_else(|| PdfError::refused("page_not_found"))?;
-    let texts = (part.first..=part.last).map(|p| source.pages[p].text.as_deref().unwrap_or(""));
+    let Some(part_pages) = source.pages.get(part.first..=part.last) else {
+        return Err(PdfError::refused("page_not_found"));
+    };
+    let texts = part_pages.iter().map(|p| p.text.as_deref().unwrap_or(""));
     let chapter = chapter(texts, part.title.as_deref());
     let href = part.href();
-    Ok((part.first..=part.last)
-        .map(|at| {
-            let source_page = &source.pages[at];
+    Ok(part_pages
+        .iter()
+        .zip(&chapter.words)
+        .zip(part.first..)
+        .map(|((source_page, &from), at)| {
             let lines = source_page.lines.as_deref().unwrap_or(&[]);
-            let words = page_words(source_page, lines, &chapter.text, chapter.words[at - part.first]);
+            let words = page_words(source_page, lines, &chapter.text, from);
             (
                 at,
                 PdfWords {

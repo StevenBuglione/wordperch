@@ -1,10 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::print_stderr
-)]
+#![cfg(test)]
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -60,7 +54,7 @@ impl SplitMix {
     }
 
     fn below(&mut self, n: u64) -> usize {
-        ((self.next() >> 1) % n) as usize
+        usize::try_from((self.next() >> 1) % n).unwrap()
     }
 }
 
@@ -78,7 +72,11 @@ fn digest(lines: impl Iterator<Item = String>) -> (usize, String) {
 fn check_sweep(sweep: &Value, lines: impl Iterator<Item = String>) {
     let (count, sha) = digest(lines);
     let name = str_of(&sweep["name"]);
-    assert_eq!(count as u64, sweep["count"].as_u64().unwrap(), "{name}");
+    assert_eq!(
+        u64::try_from(count).unwrap(),
+        sweep["count"].as_u64().unwrap(),
+        "{name}"
+    );
     assert_eq!(
         sha,
         str_of(&sweep["sha256"]),
@@ -97,7 +95,7 @@ fn ranges(value: &Value) -> BTreeSet<u32> {
         .as_array()
         .unwrap()
         .iter()
-        .flat_map(|r| r[0].as_u64().unwrap() as u32..=r[1].as_u64().unwrap() as u32)
+        .flat_map(|r| u32::try_from(r[0].as_u64().unwrap()).unwrap()..=u32::try_from(r[1].as_u64().unwrap()).unwrap())
         .collect()
 }
 

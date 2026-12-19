@@ -1,3 +1,5 @@
+use wordperch_core::numeric::Approx;
+
 use super::position::{Position, completely_contains, contains};
 
 pub(super) fn is_diacritic(text: &str) -> bool {
@@ -67,7 +69,7 @@ pub(super) fn collect(positions: Vec<Position>) -> Vec<Position> {
     let mut seen: std::collections::HashMap<String, Vec<(f32, f32)>> = std::collections::HashMap::new();
     let mut kept: Vec<Position> = Vec::new();
     for position in positions {
-        let tolerance = position.width / position.text.encode_utf16().count().max(1) as f32 / 3.0;
+        let tolerance = position.width / Approx::<f32>::approx(position.text.encode_utf16().count().max(1)) / 3.0;
         let same = seen.entry(position.text.clone()).or_default();
         let duplicate = same.iter().any(|(x, y)| {
             *x >= position.x - tolerance
@@ -98,8 +100,9 @@ pub(super) fn remove_contained_spaces(order: &mut Vec<usize>, positions: &[Posit
     let mut previous: Option<usize> = None;
     for &at in order.iter() {
         if let Some(prev) = previous
-            && positions[at].text == " "
-            && completely_contains(&positions[prev], &positions[at])
+            && let (Some(current), Some(before)) = (positions.get(at), positions.get(prev))
+            && current.text == " "
+            && completely_contains(before, current)
         {
             continue;
         }

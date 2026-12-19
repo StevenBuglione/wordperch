@@ -129,7 +129,10 @@ pub fn build(source: &PdfSource) -> Result<PdfBook, PdfError> {
     let mut pages = Vec::new();
     let mut headings = Vec::new();
     for part in &parts {
-        let texts = (part.first..=part.last).map(|p| source.pages[p].text.as_deref().unwrap_or(""));
+        let Some(part_pages) = source.pages.get(part.first..=part.last) else {
+            return Err(PdfError::refused("invalid_pdf"));
+        };
+        let texts = part_pages.iter().map(|p| p.text.as_deref().unwrap_or(""));
         let chapter = chapter(texts, part.title.as_deref());
         total += utf16::utf16_len(&chapter.text);
         if total > MAX_TEXT {
@@ -137,8 +140,7 @@ pub fn build(source: &PdfSource) -> Result<PdfBook, PdfError> {
         }
         letter_count += letters(&chapter.text) - part.title.as_deref().map_or(0, letters);
         let href = part.href();
-        for (i, start) in chapter.starts.iter().enumerate() {
-            let (width, height) = sizes[part.first + i];
+        for (&(width, height), start) in sizes.iter().skip(part.first).zip(&chapter.starts) {
             pages.push(LayoutPage {
                 width,
                 height,

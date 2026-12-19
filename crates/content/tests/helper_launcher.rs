@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![cfg(test)]
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;

@@ -7,6 +7,7 @@ use wordperch_content::java::float::{double_to_string, float_to_string};
 use wordperch_content::java::text::{collapse_whitespace, decode_utf8, is_regex_space, is_regex_z_or_space};
 use wordperch_content::java::uri::{Uri, url_decode};
 use wordperch_content::order::{natural_order, sort_pages};
+use wordperch_core::numeric::{Approx, Wrap};
 
 use super::{SplitMix, check_sweep, every_code_point, fixture, opt_str, ranges, str_of, unhex};
 
@@ -14,7 +15,7 @@ fn random_floats(seed: u64, count: usize) -> impl Iterator<Item = f32> {
     let mut random = SplitMix(seed);
     std::iter::from_fn(move || {
         loop {
-            let value = f32::from_bits(random.next() as u32);
+            let value = f32::from_bits(Wrap::<u32>::wrap(random.next()));
             if !value.is_nan() {
                 return Some(value);
             }
@@ -40,7 +41,7 @@ fn random_doubles(seed: u64, count: usize) -> impl Iterator<Item = f64> {
 fn floats_and_doubles_print_as_jdk_17_prints_them() {
     let vectors = fixture("java-float.json");
     for case in vectors["floats"].as_array().unwrap() {
-        let value = f32::from_bits(case[0].as_u64().unwrap() as u32);
+        let value = f32::from_bits(Wrap::<u32>::wrap(case[0].as_u64().unwrap()));
         assert_eq!(float_to_string(value), str_of(&case[1]), "bits {}", case[0]);
     }
     for case in vectors["doubles"].as_array().unwrap() {
@@ -48,9 +49,18 @@ fn floats_and_doubles_print_as_jdk_17_prints_them() {
         assert_eq!(double_to_string(value), str_of(&case[1]), "bits {}", case[0]);
     }
     let sweeps = vectors["sweeps"].as_array().unwrap();
-    check_sweep(&sweeps[0], (0..=10_000).map(|k| float_to_string(k as f32 / 10000.0)));
-    check_sweep(&sweeps[1], (0..=1_440_000).map(|n| float_to_string(n as f32 / 100.0)));
-    check_sweep(&sweeps[2], (0..=100_000).map(|n| float_to_string(n as f32)));
+    check_sweep(
+        &sweeps[0],
+        (0..=10_000).map(|k| float_to_string(Approx::<f32>::approx(k) / 10000.0)),
+    );
+    check_sweep(
+        &sweeps[1],
+        (0..=1_440_000).map(|n| float_to_string(Approx::<f32>::approx(n) / 100.0)),
+    );
+    check_sweep(
+        &sweeps[2],
+        (0..=100_000).map(|n| float_to_string(Approx::<f32>::approx(n))),
+    );
     check_sweep(&sweeps[3], random_floats(3, 300_000).map(float_to_string));
     check_sweep(
         &sweeps[4],
@@ -69,7 +79,7 @@ fn random_bytes(random: &mut SplitMix) -> Vec<u8> {
     (0..len)
         .map(|_| {
             if random.below(5) == 0 {
-                random.below(256) as u8
+                u8::try_from(random.below(256)).unwrap()
             } else {
                 UTF8_PALETTE[random.below(28)]
             }
@@ -113,14 +123,14 @@ fn character_classes_are_unicode_13s() {
         char_test(wordperch_core::utf16::is_whitespace),
     );
     every_code_point("Character.isDigit", &ranges(&vectors["javaIsDigit"]), |cp| {
-        cp <= 0xFFFF && is_digit_unit(cp as u16)
+        u16::try_from(cp).is_ok_and(is_digit_unit)
     });
     let mut digits = std::collections::BTreeMap::new();
     for run in vectors["javaHexDigit"].as_array().unwrap() {
         let (first, last, value) = (
-            run[0].as_u64().unwrap() as u32,
-            run[1].as_u64().unwrap() as u32,
-            run[2].as_u64().unwrap() as u32,
+            u32::try_from(run[0].as_u64().unwrap()).unwrap(),
+            u32::try_from(run[1].as_u64().unwrap()).unwrap(),
+            u32::try_from(run[2].as_u64().unwrap()).unwrap(),
         );
         for cp in first..=last {
             digits.insert(cp, value + cp - first);
@@ -133,8 +143,11 @@ fn character_classes_are_unicode_13s() {
     let mut case = std::collections::BTreeMap::new();
     for row in vectors["javaCase"].as_array().unwrap() {
         case.insert(
-            row[0].as_u64().unwrap() as u32,
-            (row[1].as_u64().unwrap() as u32, row[2].as_u64().unwrap() as u32),
+            u32::try_from(row[0].as_u64().unwrap()).unwrap(),
+            (
+                u32::try_from(row[1].as_u64().unwrap()).unwrap(),
+                u32::try_from(row[2].as_u64().unwrap()).unwrap(),
+            ),
         );
     }
     let wrong: Vec<String> = (0..=0x10_FFFF)
@@ -246,7 +259,7 @@ fn comic_pages_sort_in_the_recorded_natural_order() {
             .as_array()
             .unwrap()
             .iter()
-            .map(|i| i.as_u64().unwrap() as usize)
+            .map(|i| usize::try_from(i.as_u64().unwrap()).unwrap())
             .collect();
         assert_eq!(hash_map_order(&names), expected, "{names:?}");
     }

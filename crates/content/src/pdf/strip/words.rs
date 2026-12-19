@@ -16,7 +16,9 @@ pub(super) fn normalize(items: &[Item], positions: &[Position]) -> Vec<Word> {
                 });
             }
             Item::Glyph(at) => {
-                text.push_str(&positions[*at].text);
+                if let Some(position) = positions.get(*at) {
+                    text.push_str(&position.text);
+                }
                 glyphs.push(*at);
             }
         }
@@ -36,15 +38,17 @@ pub(super) fn normalize_word(word: &str) -> String {
         return handle_direction(word);
     }
     let mut out = String::with_capacity(word.len() * 2);
-    for (i, &c) in units.iter().enumerate() {
+    let mut previous = None;
+    for &c in &units {
         if !is_presentation_form(c) {
             out.push(c);
-        } else if c == '\u{FDF2}' && i > 0 && matches!(units[i - 1], '\u{627}' | '\u{FE8D}') {
+        } else if c == '\u{FDF2}' && matches!(previous, Some('\u{627}' | '\u{FE8D}')) {
             out.push_str("\u{644}\u{644}\u{647}");
         } else {
             let normal: String = unicode_normalization::UnicodeNormalization::nfkc(c.to_string().as_str()).collect();
             out.push_str(java_trim(&normal));
         }
+        previous = Some(c);
     }
     handle_direction(&out)
 }
@@ -97,8 +101,9 @@ pub(super) fn handle_direction(word: &str) -> String {
     let (levels, runs) = info.visual_runs(paragraph, paragraph.range.clone());
     let mut out = String::with_capacity(word.len());
     for run in runs {
-        let level = levels[run.start];
-        let text = &word[run];
+        let (Some(level), Some(text)) = (levels.get(run.start), word.get(run)) else {
+            continue;
+        };
         if level.is_rtl() {
             out.extend(text.chars().rev().map(mirror));
         } else {

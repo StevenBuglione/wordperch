@@ -36,7 +36,7 @@ fn mime_base64_decodes_as_the_jdk_does() {
     let mut random = SplitMix(266);
     let lines = (0..100_000).map(|_| {
         let text: String = (0..random.below(15))
-            .map(|_| palette[random.below(palette.len() as u64)])
+            .map(|_| palette[random.below(u64::try_from(palette.len()).unwrap())])
             .collect();
         mime(&text)
     });
@@ -128,7 +128,7 @@ fn kepub_spans_come_out_as_recorded() {
     let lines: Vec<String> = (0..50_000)
         .map(|_| {
             let html: String = (0..=random.below(14))
-                .map(|_| KEPUB_TOKENS[random.below(KEPUB_TOKENS.len() as u64)])
+                .map(|_| KEPUB_TOKENS[random.below(u64::try_from(KEPUB_TOKENS.len()).unwrap())])
                 .collect();
             units(&ebooks::unwrap(&html))
         })
@@ -146,13 +146,27 @@ fn decode(charset: &str, bytes: &[u8]) -> String {
     units(&xml::java_decode(charset, bytes).unwrap_or_else(|| panic!("no decoder for {charset}")))
 }
 
+fn palette_byte(random: &mut SplitMix) -> u8 {
+    if random.below(5) == 0 {
+        u8::try_from(random.below(256)).unwrap()
+    } else {
+        PALETTE[random.below(u64::try_from(PALETTE.len()).unwrap())]
+    }
+}
+
 fn charset_sweep(charset: &str, name: &str) -> Vec<String> {
     match name {
         "pairs" => (0..0x1_0000u32)
-            .map(|n| decode(charset, &[(n >> 8) as u8, n as u8]))
+            .map(|n| {
+                let [_, _, high, low] = n.to_be_bytes();
+                decode(charset, &[high, low])
+            })
             .collect(),
         "triples" => (0..0x1_0000u32)
-            .map(|n| decode(charset, &[0x8F, (n >> 8) as u8, n as u8]))
+            .map(|n| {
+                let [_, _, high, low] = n.to_be_bytes();
+                decode(charset, &[0x8F, high, low])
+            })
             .collect(),
         "quads" => {
             let mut lines = Vec::new();
@@ -170,15 +184,7 @@ fn charset_sweep(charset: &str, name: &str) -> Vec<String> {
             let mut random = SplitMix(2022);
             (0..100_000)
                 .map(|_| {
-                    let bytes: Vec<u8> = (0..=random.below(16))
-                        .map(|_| {
-                            if random.below(5) == 0 {
-                                random.below(256) as u8
-                            } else {
-                                PALETTE[random.below(PALETTE.len() as u64)]
-                            }
-                        })
-                        .collect();
+                    let bytes: Vec<u8> = (0..=random.below(16)).map(|_| palette_byte(&mut random)).collect();
                     decode(charset, &bytes)
                 })
                 .collect()

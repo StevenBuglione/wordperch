@@ -98,11 +98,12 @@ pub fn paragraphs(page_text: &str) -> Vec<String> {
 
 fn broken_word(text: &str, line: &str) -> bool {
     let units: Vec<u16> = text.encode_utf16().collect();
-    let n = units.len();
     let unit_char = |u: u16| char::from_u32(u32::from(u));
-    n > 1
-        && units[n - 1] == u16::from(b'-')
-        && unit_char(units[n - 2]).is_some_and(utf16::is_letter)
+    let [.., before, last] = units.as_slice() else {
+        return false;
+    };
+    *last == u16::from(b'-')
+        && unit_char(*before).is_some_and(utf16::is_letter)
         && line
             .encode_utf16()
             .next()
@@ -120,7 +121,8 @@ fn equals_ignore_case(a: &[u16], b: &[u16]) -> bool {
 }
 
 fn starts_with_ignore_case(text: &[u16], prefix: &[u16]) -> bool {
-    text.len() >= prefix.len() && equals_ignore_case(&text[..prefix.len()], prefix)
+    text.get(..prefix.len())
+        .is_some_and(|head| equals_ignore_case(head, prefix))
 }
 
 fn with_title(blocks: Vec<String>, title: Option<&str>) -> (Vec<String>, usize) {
@@ -136,10 +138,11 @@ fn with_title(blocks: Vec<String>, title: Option<&str>) -> (Vec<String>, usize) 
     with_space.push(u16::from(b' '));
     if equals_ignore_case(&first_units, &title_units) {
         (blocks, 0)
-    } else if starts_with_ignore_case(&first_units, &with_space) {
-        let head = utf16::from_units(&first_units[..title_units.len()]);
-        let rest = utf16::from_units(&first_units[title_units.len() + 1..]);
-        let mut out = vec![head, rest];
+    } else if starts_with_ignore_case(&first_units, &with_space)
+        && let Some((head, rest)) = first_units.split_at_checked(title_units.len())
+        && let Some(rest) = rest.get(1..)
+    {
+        let mut out = vec![utf16::from_units(head), utf16::from_units(rest)];
         out.extend(blocks.into_iter().skip(1));
         (out, 1)
     } else {
@@ -178,7 +181,13 @@ pub fn chapter<'a>(pages: impl IntoIterator<Item = &'a str>, title: Option<&str>
     for block in &blocks {
         offsets.push(offsets.last().copied().unwrap_or(0) + utf16::utf16_len(block) + 2);
     }
-    let at = |index: usize| if index < blocks.len() { offsets[index] } else { length };
+    let at = |index: usize| {
+        if index < blocks.len() {
+            offsets.get(index).copied().unwrap_or(length)
+        } else {
+            length
+        }
+    };
     let starts = first_block
         .iter()
         .enumerate()

@@ -1,11 +1,3 @@
-#![allow(
-    clippy::float_cmp,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss,
-    clippy::manual_midpoint,
-    reason = "a port of PDFBox's float arithmetic, which compares floats exactly and averages as (a + b) / 2"
-)]
 mod boxes;
 mod diacritics;
 mod layout;
@@ -84,6 +76,8 @@ pub fn strip(page: &GlyphPage) -> Stripped {
 
 #[cfg(test)]
 mod tests {
+    use wordperch_core::numeric::Approx;
+
     use super::words::normalize_word;
     use super::*;
 
@@ -114,7 +108,7 @@ mod tests {
     fn run(text: &str, x: f32, y: f32) -> Vec<Glyph> {
         text.chars()
             .enumerate()
-            .map(|(i, c)| glyph(&c.to_string(), x + 6.0 * i as f32, y, 6.0))
+            .map(|(i, c)| glyph(&c.to_string(), x + 6.0 * Approx::<f32>::approx(i), y, 6.0))
             .collect()
     }
 

@@ -47,7 +47,7 @@ fn archives_read_as_java_util_zip_reads_them() {
                         "{name}: {wanted:?} reads, but Java fails: {found}"
                     );
                     assert_eq!(
-                        bytes.len() as u64,
+                        u64::try_from(bytes.len()).unwrap(),
                         found["length"].as_u64().unwrap(),
                         "{name}: {wanted:?} length"
                     );

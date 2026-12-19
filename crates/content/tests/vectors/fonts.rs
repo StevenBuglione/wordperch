@@ -1,6 +1,7 @@
 use std::fs;
 
 use wordperch_content::fonts;
+use wordperch_core::numeric::Wrap;
 
 use super::{fixture, root, sha256_hex, str_of};
 
@@ -19,8 +20,8 @@ fn fonts_are_checked_and_normalised_as_recorded() {
         for d in v["damage"].as_array().unwrap() {
             let (at, value) = (d[0].as_i64().unwrap(), d[1].as_u64().unwrap());
             match usize::try_from(at) {
-                Ok(at) => bytes[at] = value as u8,
-                Err(_) => bytes.truncate(value as usize),
+                Ok(at) => bytes[at] = Wrap::<u8>::wrap(value),
+                Err(_) => bytes.truncate(usize::try_from(value).unwrap()),
             }
         }
         let label = format!("{input} {}", v["damage"]);

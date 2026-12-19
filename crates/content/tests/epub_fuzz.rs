@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use wordperch_content::html::{self, text};
 use wordperch_content::xml;
 
@@ -12,7 +14,7 @@ impl Rng {
     }
 
     fn below(&mut self, n: usize) -> usize {
-        usize::try_from(self.next() % n as u64).unwrap_or(0)
+        usize::try_from(self.next() % u64::try_from(n).unwrap()).unwrap_or(0)
     }
 
     fn pick<'a>(&mut self, items: &[&'a str]) -> &'a str {
@@ -76,6 +78,8 @@ fn random_xml_bytes_never_panic() {
                 _ => bytes.insert(at, u8::try_from(rng.below(256)).unwrap_or(0)),
             }
         }
-        let _ = xml::with_document(&bytes, |doc| doc.elements_by_tag_name_ns("*", "title").count());
+        drop(xml::with_document(&bytes, |doc| {
+            doc.elements_by_tag_name_ns("*", "title").count()
+        }));
     }
 }

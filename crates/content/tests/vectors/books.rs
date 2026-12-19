@@ -18,7 +18,7 @@ fn every_books_blocks_are_cut_as_recorded() {
             .collect();
         for (r, (_, text)) in resources.iter().zip(&pairs) {
             assert_eq!(
-                text.encode_utf16().count() as u64,
+                u64::try_from(text.encode_utf16().count()).unwrap(),
                 r["utf16Length"].as_u64().unwrap(),
                 "{name}"
             );
