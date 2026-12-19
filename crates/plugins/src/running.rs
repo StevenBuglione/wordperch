@@ -367,25 +367,25 @@ impl Running {
                 .map(|(key, _)| key.clone())
                 .collect();
             stopped.extend(idle.iter().filter_map(|key| pool.remove(key)));
-            if !pool.contains_key(caller) && pool.len() >= self.limits.instances {
-                let oldest = pool
+            if !pool.contains_key(caller)
+                && pool.len() >= self.limits.instances
+                && let Some(oldest) = pool
                     .iter()
                     .min_by_key(|(_, slot)| (slot.cell.try_lock().is_err(), slot.used))
-                    .map(|(key, _)| key.clone());
-                if let Some(oldest) = oldest {
-                    (self.env.services.log)(&format!(
-                        "plugin {}: {} instances are running; the least recently used one was stopped",
-                        self.env.id, self.limits.instances
-                    ));
-                    stopped.extend(pool.remove(&oldest));
-                }
+                    .map(|(key, _)| key.clone())
+            {
+                (self.env.services.log)(&format!(
+                    "plugin {}: {} instances are running; the least recently used one was stopped",
+                    self.env.id, self.limits.instances
+                ));
+                stopped.extend(pool.remove(&oldest));
             }
             let slot = pool.entry(caller.clone()).or_insert_with(|| Slot {
                 cell: Arc::new(tokio::sync::Mutex::new(None)),
                 used: now,
             });
             slot.used = now;
-            slot.cell.clone()
+            Arc::clone(&slot.cell)
         };
         for slot in stopped {
             tokio::spawn(stop(slot.cell));
@@ -415,25 +415,8 @@ impl Running {
             let every = Duration::from_secs(u64::from(schedule.every_seconds));
             let name = schedule.name.clone();
             let weak: Weak<Self> = Arc::downgrade(self);
-            let mut stopping = self.stopping.subscribe();
-            handles.push(tokio::spawn(async move {
-                loop {
-                    tokio::select! {
-                        () = tokio::time::sleep(every) => {}
-                        _ = stopping.wait_for(|stop| *stop) => return,
-                    }
-                    let Some(running) = weak.upgrade() else { return };
-                    if running.closing() {
-                        return;
-                    }
-                    if let Err(error) = running.tick(&name).await {
-                        (running.env.services.log)(&format!(
-                            "plugin {} warning: scheduled task '{name}' failed ({error})",
-                            running.env.id
-                        ));
-                    }
-                }
-            }));
+            let stopping = self.stopping.subscribe();
+            handles.push(tokio::spawn(repeat(weak, name, every, stopping)));
         }
     }
 
@@ -442,7 +425,7 @@ impl Running {
         self.stopping.send_replace(true);
         let schedules: Vec<JoinHandle<()>> = lock(&self.schedules).drain(..).collect();
         for handle in schedules {
-            let _ = handle.await;
+            drop(handle.await);
         }
         let slots: Vec<Slot> = lock(&self.pool).drain().map(|(_, slot)| slot).collect();
         for slot in slots {
@@ -459,16 +442,37 @@ impl Drop for Running {
     }
 }
 
+async fn repeat(weak: Weak<Running>, name: String, every: Duration, mut stopping: tokio::sync::watch::Receiver<bool>) {
+    loop {
+        tokio::select! {
+            () = tokio::time::sleep(every) => {}
+            _ = stopping.wait_for(|stop| *stop) => return,
+        }
+        let Some(running) = weak.upgrade() else { return };
+        if running.closing() {
+            return;
+        }
+        if let Err(error) = running.tick(&name).await {
+            (running.env.services.log)(&format!(
+                "plugin {} warning: scheduled task '{name}' failed ({error})",
+                running.env.id
+            ));
+        }
+    }
+}
+
 async fn stop(cell: Cell) {
     let Ok(mut guard) = cell.try_lock() else { return };
     let Some(mut live) = guard.take() else { return };
     drop(guard);
     arm(&mut live.store, STOP_TIMEOUT, 10_000_000);
-    let _ = tokio::time::timeout(
-        STOP_TIMEOUT,
-        live.plugin.wordperch_plugin_plugin().call_stop(&mut live.store),
-    )
-    .await;
+    drop(
+        tokio::time::timeout(
+            STOP_TIMEOUT,
+            live.plugin.wordperch_plugin_plugin().call_stop(&mut live.store),
+        )
+        .await,
+    );
 }
 
 fn flatten<T>(result: Result<T, String>) -> Result<T, CallError> {
@@ -485,7 +489,7 @@ fn describe(error: &CallError) -> String {
 
 fn arm(store: &mut Store<State>, limit: Duration, fuel: u64) {
     store.data_mut().deadline = Instant::now() + limit;
-    let _ = store.set_fuel(fuel);
+    drop(store.set_fuel(fuel));
     store.set_epoch_deadline(1);
 }
 
@@ -497,7 +501,7 @@ async fn new_live(
     limits: Limits,
 ) -> Result<Live, String> {
     let state = State {
-        env: env.clone(),
+        env: Arc::clone(env),
         caller: caller.clone(),
         limits: StoreLimitsBuilder::new()
             .memory_size(limits.memory)

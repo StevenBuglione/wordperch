@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, reason = "tests fail by panicking")]
 
 use std::path::PathBuf;
 
@@ -19,20 +19,20 @@ struct Probe {
 impl types::Host for Probe {}
 
 impl log::Host for Probe {
-    fn info(&mut self, message: String) -> impl Future<Output = wasmtime::Result<()>> {
+    fn info(&mut self, message: String) -> wasmtime::Result<()> {
         self.logged.push(format!("info {message}"));
-        std::future::ready(Ok(()))
+        Ok(())
     }
 
-    fn warn(&mut self, message: String) -> impl Future<Output = wasmtime::Result<()>> {
+    fn warn(&mut self, message: String) -> wasmtime::Result<()> {
         self.logged.push(format!("warn {message}"));
-        std::future::ready(Ok(()))
+        Ok(())
     }
 }
 
 impl clock::Host for Probe {
-    fn now_seconds(&mut self) -> impl Future<Output = wasmtime::Result<i64>> {
-        std::future::ready(Ok(1_766_000_000))
+    fn now_seconds(&mut self) -> wasmtime::Result<i64> {
+        Ok(1_766_000_000)
     }
 }
 

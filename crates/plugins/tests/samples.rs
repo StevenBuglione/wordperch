@@ -189,7 +189,7 @@ impl library::wordperch::plugin::library_upstream::Host for Upstream {
         let ada = serde_json::json!({"id": "1", "name": "ada", "createdAt": "2024-01-01T00:00:00Z",
             "administrator": false, "canDownload": true, "ageLimit": null});
         let answer = match op.as_str() {
-            "account" if input["credential"] == ADA => ada,
+            "account" if input.get("credential").and_then(serde_json::Value::as_str) == Some(ADA) => ada,
             "account" => serde_json::Value::Null,
             "series" => {
                 serde_json::json!([{"id": "10", "section": "1", "name": "The Lantern Keeper", "createdAt": "2024",
@@ -205,7 +205,7 @@ impl library::wordperch::plugin::library_upstream::Host for Upstream {
 
     fn read(&mut self, _handle: i32, _max: u32) -> Result<Vec<u8>, String> {
         let end = (self.read + 8).min(BOOK.len());
-        let chunk = BOOK[self.read..end].to_vec();
+        let chunk = BOOK.get(self.read..end).unwrap_or_default().to_vec();
         self.read = end;
         Ok(chunk)
     }

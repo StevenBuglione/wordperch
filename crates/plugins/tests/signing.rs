@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, reason = "tests fail by panicking")]
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -13,7 +13,11 @@ fn vectors() -> Value {
 }
 
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
-    value[name].as_str().unwrap_or_else(|| panic!("{name} is text"))
+    value
+        .get(name)
+        .and_then(Value::as_str)
+        .ok_or(name)
+        .expect("a text field")
 }
 
 #[test]
@@ -88,7 +92,7 @@ fn what_the_sign_command_prints_verifies_here() {
     let package = signing::decode_base64(text(&vectors, "package")).expect("the package");
     let sha256 = wordperch_crypto::tokens::to_hex(&Sha256::digest(&package));
     assert_eq!(text(&entry["package"], "sha256"), sha256);
-    assert_eq!(entry["package"]["size"].as_u64(), Some(package.len() as u64));
+    assert_eq!(entry["package"]["size"].as_u64(), u64::try_from(package.len()).ok());
     let key = signing::decode_key(text(&vectors, "publicKey")).expect("a key");
     assert_eq!(text(&entry["signature"], "key"), signing::key_id(&key));
     let signature = signing::decode_base64(text(&entry["signature"], "ed25519")).expect("base64");

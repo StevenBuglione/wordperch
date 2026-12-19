@@ -32,8 +32,11 @@ impl Upstream for Service {
 }
 
 fn provider(service: &Arc<ContractUpstream>) -> WasmLibraryProvider {
-    WasmLibraryProvider::new(&component("hello-library-contract"), Arc::new(Service(service.clone())))
-        .expect("a library provider")
+    WasmLibraryProvider::new(
+        &component("hello-library-contract"),
+        Arc::new(Service(Arc::clone(service))),
+    )
+    .expect("a library provider")
 }
 
 wordperch_testkit::library_contract!(ContractIds::Numbers, async {

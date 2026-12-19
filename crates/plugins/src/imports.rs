@@ -1,8 +1,3 @@
-#![allow(
-    clippy::unused_async_trait_impl,
-    reason = "the bindings make every import async; the ones that only read the database answer at once"
-)]
-
 use std::collections::BTreeSet;
 use std::fmt::Debug;
 use std::sync::Arc;
@@ -130,13 +125,13 @@ fn failed(error: wordperch_store::StoreError) -> wasmtime::Error {
 impl types::Host for State {}
 
 impl log::Host for State {
-    async fn info(&mut self, message: String) -> wasmtime::Result<()> {
+    fn info(&mut self, message: String) -> wasmtime::Result<()> {
         let cut: String = message.chars().take(2000).collect();
         (self.env.services.log)(&format!("plugin {}: {cut}", self.env.id));
         Ok(())
     }
 
-    async fn warn(&mut self, message: String) -> wasmtime::Result<()> {
+    fn warn(&mut self, message: String) -> wasmtime::Result<()> {
         let cut: String = message.chars().take(2000).collect();
         (self.env.services.log)(&format!("plugin {} warning: {cut}", self.env.id));
         Ok(())
@@ -144,20 +139,20 @@ impl log::Host for State {
 }
 
 impl clock::Host for State {
-    async fn now_seconds(&mut self) -> wasmtime::Result<i64> {
+    fn now_seconds(&mut self) -> wasmtime::Result<i64> {
         Ok((self.env.services.clock)())
     }
 }
 
 impl settings::Host for State {
-    async fn get(&mut self, key: String) -> wasmtime::Result<Option<String>> {
+    fn get(&mut self, key: String) -> wasmtime::Result<Option<String>> {
         let record = state::record(self.store(), &self.env.id).map_err(failed)?;
         Ok(record.and_then(|record| record.setting(&key).map(str::to_owned)))
     }
 }
 
 impl storage::Host for State {
-    async fn get(&mut self, key: String) -> wasmtime::Result<Option<String>> {
+    fn get(&mut self, key: String) -> wasmtime::Result<Option<String>> {
         self.require(STORAGE)?;
         if !valid_key(&key) {
             return Ok(None);
@@ -165,7 +160,7 @@ impl storage::Host for State {
         state::get(self.store(), &self.env.id, &key).map_err(failed)
     }
 
-    async fn put(&mut self, key: String, value: String) -> wasmtime::Result<Result<(), String>> {
+    fn put(&mut self, key: String, value: String) -> wasmtime::Result<Result<(), String>> {
         self.require(STORAGE)?;
         if let Err(reason) = check_put(&key, &value) {
             return Ok(Err(reason));
@@ -174,19 +169,19 @@ impl storage::Host for State {
         Ok(Ok(()))
     }
 
-    async fn delete(&mut self, key: String) -> wasmtime::Result<()> {
+    fn delete(&mut self, key: String) -> wasmtime::Result<()> {
         self.require(STORAGE)?;
         state::remove(self.store(), &self.env.id, &key).map_err(failed)
     }
 
-    async fn keys(&mut self, prefix: String) -> wasmtime::Result<Vec<String>> {
+    fn keys(&mut self, prefix: String) -> wasmtime::Result<Vec<String>> {
         self.require(STORAGE)?;
         state::keys(self.store(), &self.env.id, &prefix).map_err(failed)
     }
 }
 
 impl reader_storage::Host for State {
-    async fn get(&mut self, key: String) -> wasmtime::Result<Result<Option<String>, String>> {
+    fn get(&mut self, key: String) -> wasmtime::Result<Result<Option<String>, String>> {
         self.require(STORAGE)?;
         let full = match self.reader_key(&key) {
             Ok(full) if !key.is_empty() && valid_key(&full) => full,
@@ -196,7 +191,7 @@ impl reader_storage::Host for State {
         Ok(Ok(state::get(self.store(), &self.env.id, &full).map_err(failed)?))
     }
 
-    async fn put(&mut self, key: String, value: String) -> wasmtime::Result<Result<(), String>> {
+    fn put(&mut self, key: String, value: String) -> wasmtime::Result<Result<(), String>> {
         self.require(STORAGE)?;
         let full = match self.reader_key(&key) {
             Ok(full) => full,
@@ -212,7 +207,7 @@ impl reader_storage::Host for State {
         Ok(Ok(()))
     }
 
-    async fn delete(&mut self, key: String) -> wasmtime::Result<Result<(), String>> {
+    fn delete(&mut self, key: String) -> wasmtime::Result<Result<(), String>> {
         self.require(STORAGE)?;
         match self.reader_key(&key) {
             Ok(full) => {
@@ -223,7 +218,7 @@ impl reader_storage::Host for State {
         }
     }
 
-    async fn keys(&mut self, prefix: String) -> wasmtime::Result<Result<Vec<String>, String>> {
+    fn keys(&mut self, prefix: String) -> wasmtime::Result<Result<Vec<String>, String>> {
         self.require(STORAGE)?;
         let Some(own) = self.caller.storage_prefix() else {
             return Ok(Err("This call has no reader, so it has no reader storage.".into()));
@@ -255,13 +250,15 @@ impl State {
             return Err(denied(&format!("{NETWORK_PREFIX}*")));
         }
         let allowed = crate::http::allow(
-            &self.env.id,
-            &self.env.granted,
+            crate::http::Requester {
+                plugin: &self.env.id,
+                granted: &self.env.granted,
+                loopback_http: self.env.loopback_http,
+            },
             method,
             url,
             headers,
             body,
-            self.env.loopback_http,
         );
         let request = match allowed {
             Ok(request) => request,
@@ -305,7 +302,7 @@ impl http::Host for State {
 }
 
 impl library::Host for State {
-    async fn book(&mut self, id: String) -> wasmtime::Result<Option<library::BookFacts>> {
+    fn book(&mut self, id: String) -> wasmtime::Result<Option<library::BookFacts>> {
         self.require(LIBRARY_READ)?;
         let book = self.env.services.library.book(&self.caller, &id);
         Ok(book.map(|book| library::BookFacts {

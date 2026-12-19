@@ -124,7 +124,7 @@ async fn a_slow_call_finishes_on_version_1_after_the_upgrade() {
     let v1 = running(&lab, "greeter-v1", GREETER, &["storage"]).await;
     let began = Instant::now();
     let slow = {
-        let v1 = v1.clone();
+        let v1 = Arc::clone(&v1);
         tokio::spawn(async move { get(&v1, &ada(), "slow", &[], &[]).await })
     };
     tokio::time::sleep(Duration::from_millis(100)).await;

@@ -63,9 +63,13 @@ fn small_order(key: &[u8]) -> bool {
         bytes[31] = 0x7f;
         bytes
     }
-    ENCODINGS
-        .iter()
-        .any(|bad| bad[..31] == key[..31] && bad[31] == key[31] & 0x7f)
+    let Some((last, rest)) = key.split_last() else {
+        return false;
+    };
+    ENCODINGS.iter().any(|bad| {
+        let [bad_rest @ .., bad_last] = bad;
+        bad_rest == rest && *bad_last == last & 0x7f
+    })
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, reason = "tests fail by panicking")]
 
 use std::path::PathBuf;
 
@@ -22,14 +22,14 @@ struct Host {
 impl types::Host for Host {}
 
 impl log::Host for Host {
-    fn info(&mut self, message: String) -> impl Future<Output = wasmtime::Result<()>> {
+    fn info(&mut self, message: String) -> wasmtime::Result<()> {
         self.logged.push(format!("info {message}"));
-        std::future::ready(Ok(()))
+        Ok(())
     }
 
-    fn warn(&mut self, message: String) -> impl Future<Output = wasmtime::Result<()>> {
+    fn warn(&mut self, message: String) -> wasmtime::Result<()> {
         self.logged.push(format!("warn {message}"));
-        std::future::ready(Ok(()))
+        Ok(())
     }
 }
 

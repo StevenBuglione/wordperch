@@ -1,0 +1,141 @@
+use std::collections::BTreeSet;
+use std::sync::Arc;
+use std::time::SystemTime;
+
+use wordperch_contract::types::PluginInfo;
+
+use super::{Entry, Host, HostError, lock};
+use crate::manifest::{SettingType, length};
+use crate::package::{self, InvalidPlugin};
+use crate::state::{self, Record};
+
+impl Host {
+    pub async fn install(&self, bytes: Arc<[u8]>) -> Result<PluginInfo, HostError> {
+        if bytes.len() > package::MAX_BYTES {
+            return Err(InvalidPlugin("The plugin is larger than 64 MiB.".into()).into());
+        }
+        let package = self.inspect(Arc::clone(&bytes)).await?;
+        let id = package.manifest.id.clone();
+        let _changing = self.0.changes.lock().await;
+        let temp = self.0.incoming.join(format!("upload-{}.wasm", &package.sha256[..16]));
+        std::fs::write(&temp, &bytes)?;
+        let target = self.0.directory.join(format!("{id}.wasm"));
+        let others: Vec<String> = lock(&self.0.shared)
+            .known
+            .iter()
+            .filter_map(|entry| match entry {
+                Entry::Valid { file, package } if package.manifest.id == id => Some(file.clone()),
+                Entry::Valid { .. } | Entry::Invalid { .. } | Entry::Java { .. } => None,
+            })
+            .collect();
+        for other in others {
+            let path = self.0.directory.join(other);
+            if path != target {
+                drop(std::fs::remove_file(path));
+            }
+        }
+        let placed = std::fs::rename(&temp, &target).and_then(|()| {
+            let file = std::fs::File::options().write(true).open(&target)?;
+            file.set_modified(SystemTime::now() - self.0.options.settle)
+        });
+        if let Err(error) = placed {
+            drop(std::fs::remove_file(&temp));
+            return Err(error.into());
+        }
+        lock(&self.0.shared).compiled.insert(package.sha256.clone(), package);
+        self.reconcile_locked().await?;
+        self.info(&id)?
+            .ok_or_else(|| HostError::Invalid("The plugin disappeared during installation.".into()))
+    }
+
+    pub async fn uninstall(&self, id: &str, keep_data: bool) -> Result<bool, HostError> {
+        let _changing = self.0.changes.lock().await;
+        let file = lock(&self.0.shared).known.iter().find_map(|entry| match entry {
+            Entry::Valid { file, package } if package.manifest.id == id => Some(file.clone()),
+            Entry::Java { file, id: java } if java == id => Some(file.clone()),
+            Entry::Valid { .. } | Entry::Invalid { .. } | Entry::Java { .. } => None,
+        });
+        let Some(file) = file else { return Ok(false) };
+        match std::fs::remove_file(self.0.directory.join(file)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
+        self.reconcile_locked().await?;
+        if !keep_data {
+            state::delete(&self.0.services.store, id)?;
+        }
+        Ok(true)
+    }
+
+    pub async fn approve(&self, id: &str, permissions: &[String]) -> Result<PluginInfo, HostError> {
+        let _changing = self.0.changes.lock().await;
+        let (_, package) = self.valid(id).ok_or(HostError::NotFound)?;
+        let requested: BTreeSet<String> = package.manifest.permissions.iter().cloned().collect();
+        if permissions.iter().cloned().collect::<BTreeSet<_>>() != requested {
+            return Err(HostError::Invalid(
+                "Approve the exact permissions the plugin requests.".into(),
+            ));
+        }
+        let store = &self.0.services.store;
+        let settings = state::record(store, id)?.map_or_else(Vec::new, |record| record.settings);
+        state::save(
+            store,
+            &Record {
+                id: id.to_owned(),
+                enabled: true,
+                granted: requested,
+                settings,
+            },
+        )?;
+        lock(&self.0.shared).failures.remove(id);
+        self.settled(id).await
+    }
+
+    pub async fn set_enabled(&self, id: &str, enabled: bool) -> Result<PluginInfo, HostError> {
+        let _changing = self.0.changes.lock().await;
+        self.valid(id).ok_or(HostError::NotFound)?;
+        let store = &self.0.services.store;
+        let record = state::record(store, id)?.unwrap_or_else(|| Record::new(id));
+        state::save(store, &Record { enabled, ..record })?;
+        if enabled {
+            lock(&self.0.shared).failures.remove(id);
+        }
+        self.settled(id).await
+    }
+
+    pub async fn configure(&self, id: &str, values: &[(String, String)]) -> Result<PluginInfo, HostError> {
+        let _changing = self.0.changes.lock().await;
+        let (_, package) = self.valid(id).ok_or(HostError::NotFound)?;
+        for (key, value) in values {
+            let spec = package
+                .manifest
+                .setting(key)
+                .ok_or_else(|| HostError::Invalid(format!("Unknown setting '{key}'.")))?;
+            if length(value) > 4000 {
+                return Err(HostError::Invalid(
+                    "Setting values are limited to 4000 characters.".into(),
+                ));
+            }
+            if spec.kind == SettingType::Boolean && !["", "true", "false"].contains(&value.as_str()) {
+                return Err(HostError::Invalid(format!("'{key}' is true or false.")));
+            }
+        }
+        let store = &self.0.services.store;
+        let mut record = state::record(store, id)?.unwrap_or_else(|| Record::new(id));
+        for (key, value) in values {
+            match record.settings.iter_mut().find(|(saved, _)| saved == key) {
+                Some((_, saved)) => saved.clone_from(value),
+                None => record.settings.push((key.clone(), value.clone())),
+            }
+        }
+        record.settings.retain(|(_, value)| !value.is_empty());
+        state::save(store, &record)?;
+        lock(&self.0.shared).failures.remove(id);
+        self.settled(id).await
+    }
+
+    async fn settled(&self, id: &str) -> Result<PluginInfo, HostError> {
+        self.reconcile_locked().await?;
+        self.info(id)?.ok_or(HostError::NotFound)
+    }
+}

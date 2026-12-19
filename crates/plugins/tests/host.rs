@@ -2,6 +2,7 @@
 
 mod common;
 
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use common::{LAB, LAB_PERMISSIONS, Lab, ann, fixture, get, lab_with, put};
@@ -123,9 +124,7 @@ async fn settings_are_checked_saved_in_order_and_read_live() {
         r#"200 "s3cr3t""#
     );
     assert!(
-        lab.host
-            .plugin(LAB)
-            .is_some_and(|now| std::sync::Arc::ptr_eq(&now, &running)),
+        lab.host.plugin(LAB).is_some_and(|now| Arc::ptr_eq(&now, &running)),
         "settings don't restart it"
     );
 
@@ -153,7 +152,7 @@ async fn upgrade_and_uninstall_need_no_restart_and_calls_in_progress_finish() {
     let v1 = lab.running_lab().await;
     assert_eq!(put(&v1, &ann(), "store/{key}", "kept", "\"yes\"").await, "200 true");
     let slow = {
-        let v1 = v1.clone();
+        let v1 = Arc::clone(&v1);
         tokio::spawn(async move { get(&v1, &ann(), "sleep", &[], &[("ms", "800")]).await })
     };
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -275,7 +274,9 @@ async fn wait_for(
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    panic!("the folder was never picked up: {:?}", lab.host.list());
+    let list = lab.host.list().unwrap();
+    assert!(done(&list), "the folder was never picked up: {list:?}");
+    list
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

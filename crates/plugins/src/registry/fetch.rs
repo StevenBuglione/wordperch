@@ -21,11 +21,7 @@ impl Fetcher {
     pub(super) fn new() -> Result<Self, Failure> {
         let mut roots = rustls::RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-        #[expect(
-            deprecated,
-            reason = "aws-lc-rs's OpenSSL licence isn't allowed, so ring, without post-quantum exchange"
-        )]
-        let provider = rustls::crypto::ring::default_provider();
+        let provider = crate::http::ring();
         let unavailable = |_| Failure::new("registry_unreachable", 502, "The registry didn't answer.");
         let tls = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
             .with_safe_default_protocol_versions()
@@ -87,7 +83,7 @@ impl Fetcher {
         let mut body = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(|_| unreachable())? {
             body.extend_from_slice(&chunk);
-            if body.len() as u64 > max {
+            if u64::try_from(body.len()).unwrap_or(u64::MAX) > max {
                 return Err(Failure::new(
                     "registry_too_large",
                     502,

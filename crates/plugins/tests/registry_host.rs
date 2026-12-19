@@ -2,6 +2,8 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use common::{LAB, LAB_PERMISSIONS, Lab, fixture};
 use wordperch_contract::types::PluginStatus;
 use wordperch_plugins::registry::wire::{InstallRequest, RegistryInput};
@@ -31,7 +33,7 @@ async fn a_registry_installs_through_the_host() {
         entry("fixture.liar", &fixture("probe"), &[]),
     ])
     .unwrap();
-    let registries = Registries::new(lab.store.clone())
+    let registries = Registries::new(Arc::clone(&lab.store))
         .unwrap()
         .allowing_loopback_http_for_tests();
     let input = RegistryInput {

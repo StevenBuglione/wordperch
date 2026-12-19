@@ -21,7 +21,11 @@ mod world {
     wasmtime::component::bindgen!({
         world: "library-plugin",
         path: "../../plugins/wit",
-        imports: { default: async | trappable },
+        imports: {
+            "wordperch:plugin/library-upstream.upstream": trappable,
+            "wordperch:plugin/library-upstream.read": trappable,
+            default: async | trappable,
+        },
         exports: { default: async },
     });
 }
@@ -29,7 +33,7 @@ mod world {
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 const FUEL: u64 = 10_000_000_000;
 const MEMORY: usize = 16 * 1024 * 1024;
-const MOST_READ: u32 = 64 * 1024;
+const MOST_READ: usize = 64 * 1024;
 const IMPORTS: [&str; 2] = [
     "wordperch:plugin/library-upstream@2.0.0",
     "wordperch:plugin/library-types@2.0.0",
@@ -105,7 +109,7 @@ impl WasmLibraryProvider {
 
     async fn fresh(&self) -> Result<Live, LibraryFailure> {
         let state = State {
-            upstream: self.upstream.clone(),
+            upstream: Arc::clone(&self.upstream),
             files: HashMap::new(),
             sink: None,
             limits: StoreLimitsBuilder::new()
@@ -126,7 +130,7 @@ impl WasmLibraryProvider {
                 UpdateDeadline::Yield(1)
             })
         });
-        let _ = store.set_fuel(FUEL);
+        drop(store.set_fuel(FUEL));
         store.set_epoch_deadline(1);
         let plugin = LibraryPlugin::instantiate_async(&mut store, &self.component, &self.linker)
             .await
@@ -149,7 +153,7 @@ impl WasmLibraryProvider {
             state.deadline = Instant::now() + CALL_TIMEOUT;
             state.sink = sink;
             state.files.clear();
-            let _ = live.store.set_fuel(FUEL);
+            drop(live.store.set_fuel(FUEL));
             live.store.set_epoch_deadline(1);
             let answer = call(&mut live.store, live.plugin.wordperch_plugin_library_provider()).await;
             let state = live.store.data_mut();
@@ -172,23 +176,19 @@ fn failure(error: &wasmtime::Error) -> LibraryFailure {
 
 fn tick(engine: &Engine) {
     let weak = engine.weak();
-    let _ = std::thread::Builder::new().name("library-epoch".into()).spawn(move || {
+    drop(std::thread::Builder::new().name("library-epoch".into()).spawn(move || {
         while let Some(engine) = weak.upgrade() {
             engine.increment_epoch();
             drop(engine);
-            std::thread::sleep(Duration::from_millis(10));
+            std::thread::park_timeout(Duration::from_millis(10));
         }
-    });
+    }));
 }
 
 impl library_types::Host for State {}
 
-#[expect(
-    clippy::unused_async_trait_impl,
-    reason = "the bindings make every import async; the stand-in service answers at once"
-)]
 impl library_upstream::Host for State {
-    async fn upstream(&mut self, op: String, input: String) -> wasmtime::Result<Result<String, String>> {
+    fn upstream(&mut self, op: String, input: String) -> wasmtime::Result<Result<String, String>> {
         let Ok(input) = serde_json::from_str::<Value>(&input) else {
             return Ok(Err("contract".into()));
         };
@@ -197,13 +197,15 @@ impl library_upstream::Host for State {
             Err(Refused::Unavailable) => return Ok(Err("unavailable".into())),
             Err(Refused::Contract) => return Ok(Err("contract".into())),
         };
-        if op == "file" && answer.is_object() {
-            let book = input["book"].as_str().unwrap_or_default();
-            match self.upstream.open(&input["account"], book) {
+        if op == "file"
+            && let Some(object) = answer.as_object_mut()
+        {
+            let book = input.get("book").and_then(Value::as_str).unwrap_or_default();
+            match self.upstream.open(input.get("account").unwrap_or(&Value::Null), book) {
                 Some(file) => {
                     let handle = i32::try_from(self.files.len()).unwrap_or(i32::MAX) + 1;
                     self.files.insert(handle, file);
-                    answer["handle"] = handle.into();
+                    object.insert("handle".into(), handle.into());
                 }
                 None => answer = Value::Null,
             }
@@ -211,11 +213,11 @@ impl library_upstream::Host for State {
         Ok(Ok(answer.to_string()))
     }
 
-    async fn read(&mut self, handle: i32, max: u32) -> wasmtime::Result<Result<Vec<u8>, String>> {
+    fn read(&mut self, handle: i32, max: u32) -> wasmtime::Result<Result<Vec<u8>, String>> {
         let Some(file) = self.files.get_mut(&handle) else {
             return Ok(Err("no such file".into()));
         };
-        let mut bytes = vec![0; max.min(MOST_READ) as usize];
+        let mut bytes = vec![0; usize::try_from(max).map_or(MOST_READ, |max| max.min(MOST_READ))];
         Ok(match file.read(&mut bytes) {
             Ok(n) => {
                 bytes.truncate(n);
@@ -231,6 +233,13 @@ impl library_upstream::Host for State {
         };
         Ok(sink.send(bytes).await.map_err(|_| "the sink is closed".to_owned()))
     }
+}
+
+async fn drain(mut received: mpsc::Receiver<Vec<u8>>, sink: &mut dyn ContentSink) -> Result<(), LibraryFailure> {
+    while let Some(bytes) = received.recv().await {
+        sink.write(&bytes).await?;
+    }
+    Ok(())
 }
 
 fn size(value: u32) -> i32 {
@@ -418,14 +427,7 @@ impl LibraryProvider for WasmLibraryProvider {
             let limit = i64::try_from(limit).unwrap_or(i64::MAX);
             let (sender, received) = mpsc::channel::<Vec<u8>>(1);
             let call = self.run(Some(sender), async |s, p| p.call_content(s, link, book, limit).await);
-            let drain = async {
-                let mut received = received;
-                while let Some(bytes) = received.recv().await {
-                    sink.write(&bytes).await?;
-                }
-                Ok::<(), LibraryFailure>(())
-            };
-            let (receipt, drained) = tokio::join!(call, drain);
+            let (receipt, drained) = tokio::join!(call, drain(received, sink));
             drained.map_err(|_| LibraryFailure::UNAVAILABLE)?;
             let r = receipt?;
             Ok(ContentReceipt {

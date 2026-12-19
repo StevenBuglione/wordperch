@@ -73,11 +73,10 @@ pub fn manifest(bytes: &[u8]) -> Result<Manifest, InvalidPlugin> {
     if bytes.starts_with(MODULE) {
         return Err(invalid("This is a WebAssembly module, not a component."));
     }
-    if !bytes.starts_with(COMPONENT) {
+    let Some(body) = bytes.strip_prefix(COMPONENT) else {
         return Err(invalid("The file is not a WebAssembly component."));
-    }
-    let sections = custom_sections(&bytes[COMPONENT.len()..])
-        .ok_or_else(|| invalid("The file is not a WebAssembly component."))?;
+    };
+    let sections = custom_sections(body).ok_or_else(|| invalid("The file is not a WebAssembly component."))?;
     let mut found = sections.into_iter().filter(|(_, name, _)| *name == SECTION.as_bytes());
     let (Some((_, _, body)), None) = (found.next(), found.next()) else {
         return Err(invalid(
@@ -169,21 +168,21 @@ fn leb128(bytes: &[u8]) -> Option<(u32, &[u8])> {
     for (index, byte) in bytes.iter().take(5).enumerate() {
         value |= u32::from(byte & 0x7f) << (7 * index);
         if byte & 0x80 == 0 {
-            return Some((value, &bytes[index + 1..]));
+            return bytes.get(index + 1..).map(|rest| (value, rest));
         }
     }
     None
 }
 
 pub fn with_manifest(bytes: &[u8], manifest: &str) -> Vec<u8> {
-    let body = &bytes[COMPONENT.len().min(bytes.len())..];
+    let body = bytes.get(COMPONENT.len()..).unwrap_or_default();
     let end = custom_sections(body)
         .and_then(|sections| sections.into_iter().find(|(_, name, _)| *name == SECTION.as_bytes()))
         .map_or(bytes.len(), |(start, _, _)| COMPONENT.len() + start);
     let mut payload = encode(SECTION.len());
     payload.extend_from_slice(SECTION.as_bytes());
     payload.extend_from_slice(manifest.as_bytes());
-    let mut out = bytes[..end].to_vec();
+    let mut out = bytes.get(..end).unwrap_or(bytes).to_vec();
     out.push(0);
     out.extend(encode(payload.len()));
     out.extend(payload);

@@ -58,15 +58,25 @@ pub trait PluginHttp: Send + Sync + Debug {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refused(pub String);
 
+#[derive(Debug, Clone, Copy)]
+pub struct Requester<'a, G> {
+    pub plugin: &'a str,
+    pub granted: G,
+    pub loopback_http: bool,
+}
+
 pub fn allow(
-    plugin: &str,
-    granted: impl IntoIterator<Item = impl AsRef<str>>,
+    requester: Requester<'_, impl IntoIterator<Item = impl AsRef<str>>>,
     method: Method,
     url: &str,
     headers: Vec<(String, String)>,
     body: Option<(String, String)>,
-    loopback_http: bool,
 ) -> Result<Outbound, Refused> {
+    let Requester {
+        plugin,
+        granted,
+        loopback_http,
+    } = requester;
     let refused = |reason: &str| Refused(reason.to_owned());
     let parsed = reqwest::Url::parse(url).map_err(|_| refused("The address is not a valid URL."))?;
     let host = parsed
@@ -123,14 +133,18 @@ pub struct Reqwest {
     client: reqwest::Client,
 }
 
+#[expect(
+    deprecated,
+    reason = "aws-lc-rs's OpenSSL licence isn't allowed, so ring, without post-quantum exchange"
+)]
+pub(crate) fn ring() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 fn tls() -> rustls::ClientConfig {
     static TLS: OnceLock<rustls::ClientConfig> = OnceLock::new();
     TLS.get_or_init(|| {
-        #[expect(
-            deprecated,
-            reason = "aws-lc-rs's OpenSSL licence isn't allowed, so ring, without post-quantum exchange"
-        )]
-        let provider = rustls::crypto::ring::default_provider();
+        let provider = ring();
         let mut roots = rustls::RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         rustls::ClientConfig::builder_with_provider(Arc::new(provider))
@@ -258,7 +272,17 @@ mod tests {
     use super::*;
 
     fn check(url: &str, granted: &[&str], loopback: bool) -> Result<Outbound, Refused> {
-        allow("fixture.lab", granted, Method::Get, url, Vec::new(), None, loopback)
+        allow(
+            Requester {
+                plugin: "fixture.lab",
+                granted,
+                loopback_http: loopback,
+            },
+            Method::Get,
+            url,
+            Vec::new(),
+            None,
+        )
     }
 
     #[test]
@@ -296,13 +320,15 @@ mod tests {
     #[test]
     fn the_server_sets_the_agent_and_content_type() {
         let sent = allow(
-            "fixture.lab",
-            ["network:upstream.example"],
+            Requester {
+                plugin: "fixture.lab",
+                granted: ["network:upstream.example"],
+                loopback_http: false,
+            },
             Method::Post,
             "https://upstream.example/",
             vec![("Accept".into(), "application/json".into())],
             Some(("{}".into(), "application/json".into())),
-            false,
         )
         .unwrap_or_else(|refused| panic!("{refused:?}"));
         assert_eq!(
@@ -314,23 +340,27 @@ mod tests {
             ]
         );
         let big = allow(
-            "p",
-            ["network:upstream.example"],
+            Requester {
+                plugin: "p",
+                granted: ["network:upstream.example"],
+                loopback_http: false,
+            },
             Method::Post,
             "https://upstream.example/",
             Vec::new(),
             Some(("x".repeat(MAX_SENT + 1), "text/plain".into())),
-            false,
         );
         assert_eq!(big, Err(Refused("Requests are limited to 1 MiB.".into())));
         let agent = allow(
-            "p",
-            ["network:upstream.example"],
+            Requester {
+                plugin: "p",
+                granted: ["network:upstream.example"],
+                loopback_http: false,
+            },
             Method::Get,
             "https://upstream.example/",
             vec![("user-agent".into(), "me".into())],
             None,
-            false,
         );
         assert_eq!(agent, Err(Refused("The server sets user-agent itself.".into())));
     }

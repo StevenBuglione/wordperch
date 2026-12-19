@@ -27,7 +27,7 @@ fn vectors() -> PathBuf {
 }
 
 fn read(name: &str) -> String {
-    std::fs::read_to_string(vectors().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))
+    std::fs::read_to_string(vectors().join(name)).expect(name)
 }
 
 pub(crate) fn shipped(file: &str) -> Arc<[u8]> {
@@ -48,13 +48,13 @@ pub(crate) fn shipped(file: &str) -> Arc<[u8]> {
 
 fn cases() -> Vec<Value> {
     let vectors: Value = serde_json::from_str(&read("cases.json")).unwrap();
-    assert_eq!(vectors["cacheSeconds"], 30 * 24 * 3600);
+    assert_eq!(vectors.get("cacheSeconds"), Some(&json!(30 * 24 * 3600)));
     let rust: Value = serde_json::from_str(&read("rust.json")).unwrap();
-    let mut cases = vectors["cases"].as_array().unwrap().clone();
-    for difference in rust["differences"].as_array().unwrap() {
+    let mut cases = vectors.get("cases").and_then(Value::as_array).unwrap().clone();
+    for difference in rust.get("differences").and_then(Value::as_array).unwrap() {
         let case = cases
             .iter_mut()
-            .find(|c| c["name"] == difference["case"])
+            .find(|c| c.get("name") == difference.get("case"))
             .expect("a case");
         for (field, value) in difference.as_object().unwrap() {
             if field != "case" && field != "why" {
