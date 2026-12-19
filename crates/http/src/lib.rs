@@ -192,6 +192,21 @@ pub trait Services: Send + Sync + 'static {
     type LibrarySource: wordperch_library_api::source::SourceCalls<wordperch_store::Sqlite>;
     type LibrarySuggestions: wordperch_library_api::suggestions::Suggestions<wordperch_store::Sqlite>;
     type LibraryWorks: wordperch_library_api::works::Works<wordperch_store::Sqlite>;
+    type ReadingAccount: wordperch_reading_api::account::Account<wordperch_store::Sqlite>;
+    type ReadingDisplay: wordperch_reading_api::display::Display<wordperch_store::Sqlite>;
+    type ReadingEdition: wordperch_reading_api::edition::Edition<wordperch_store::Sqlite>;
+    type ReadingEvidence: wordperch_reading_api::evidence::Evidence<wordperch_store::Sqlite>;
+    type ReadingExport: wordperch_reading_api::export::Export<wordperch_store::Sqlite>;
+    type ReadingFeedback: wordperch_reading_api::feedback::Feedback<wordperch_store::Sqlite>;
+    type ReadingForget: wordperch_reading_api::forget::Forget<wordperch_store::Sqlite>;
+    type ReadingInbox: wordperch_reading_api::inbox::InboxCalls<wordperch_store::Sqlite>;
+    type ReadingMarks: wordperch_reading_api::marks::MarksCalls<wordperch_store::Sqlite>;
+    type ReadingPosition: wordperch_reading_api::position::Position<wordperch_store::Sqlite>;
+    type ReadingPrepared: wordperch_reading_api::prepared::Prepared<wordperch_store::Sqlite>;
+    type ReadingRemote: wordperch_reading_api::remote::Remote<wordperch_store::Sqlite>;
+    type ReadingRestore: wordperch_reading_api::restore::Restore<wordperch_store::Sqlite>;
+    type ReadingShared: wordperch_reading_api::shared::Shared<wordperch_store::Sqlite>;
+    type ReadingStats: wordperch_reading_api::stats::StatsCalls<wordperch_store::Sqlite>;
 }
 
 #[cfg(test)]
@@ -252,4 +267,19 @@ impl Services for Tested {
     type LibrarySource = wordperch_library::Library;
     type LibrarySuggestions = wordperch_library::Library;
     type LibraryWorks = wordperch_library::Library;
+    type ReadingAccount = wordperch_reading::Reading;
+    type ReadingDisplay = wordperch_reading::Reading;
+    type ReadingEdition = wordperch_reading::Reading;
+    type ReadingEvidence = wordperch_reading::Reading;
+    type ReadingExport = wordperch_reading::Reading;
+    type ReadingFeedback = wordperch_reading::Reading;
+    type ReadingForget = wordperch_reading::Reading;
+    type ReadingInbox = wordperch_reading::Reading;
+    type ReadingMarks = wordperch_reading::Reading;
+    type ReadingPosition = wordperch_reading::Reading;
+    type ReadingPrepared = wordperch_reading::Reading;
+    type ReadingRemote = wordperch_reading::Reading;
+    type ReadingRestore = wordperch_reading::Reading;
+    type ReadingShared = wordperch_reading::Reading;
+    type ReadingStats = wordperch_reading::Reading;
 }

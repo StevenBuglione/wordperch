@@ -4,12 +4,13 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use wordperch_library_api::home::books::Books as _;
 use wordperch_library_api::home::shelves::Shelves as _;
+use wordperch_reading_api::account::Account as _;
+use wordperch_reading_api::marks::MarksCalls as _;
 
 use rusqlite::Connection;
 use wordperch_library_api::home::books::Book;
 use wordperch_library_api::home::shelves;
 use wordperch_library_api::home::shelves::{DEFAULT_WPM, History};
-use wordperch_reading::{account, marks};
 use wordperch_store::Result;
 
 use super::page::{Ask, Listed, last_read};
@@ -73,9 +74,9 @@ fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookS
     set
 }
 
-fn history(db: &Connection, ask: &Ask, listed: &Listed) -> Result<History> {
+fn history<S: Services>(db: &Connection, ask: &Ask, listed: &Listed) -> Result<History> {
     let principal = &ask.reader.grant.id;
-    let mut finished = marks::marked(db, principal, "finished")?;
+    let mut finished = S::ReadingMarks::marked(db, principal, "finished")?;
     for (id, p) in &listed.ordered {
         if p.pages > 0 && p.pages_read >= p.pages && !finished.contains(id) {
             finished.push(id.clone());
@@ -102,8 +103,8 @@ fn history(db: &Connection, ask: &Ask, listed: &Listed) -> Result<History> {
         }
         best.map(|(id, _)| id.clone())
     });
-    let mut taken = marks::marked(db, principal, "hidden")?;
-    taken.extend(marks::marked(db, principal, "next")?);
+    let mut taken = S::ReadingMarks::marked(db, principal, "hidden")?;
+    taken.extend(S::ReadingMarks::marked(db, principal, "next")?);
     Ok(History {
         finished,
         started,
@@ -138,7 +139,7 @@ pub(super) fn rows<S: Services>(
     now: i64,
 ) -> Result<Curated> {
     let principal = &ask.reader.grant.id;
-    let history = history(db, ask, listed)?;
+    let history = history::<S>(db, ask, listed)?;
     let themes: Vec<shelves::Theme> = ask
         .edition
         .iter()
@@ -153,7 +154,7 @@ pub(super) fn rows<S: Services>(
             pinned: r.pinned,
         })
         .collect();
-    let preferences = account::preferences(db, principal)?;
+    let preferences = S::ReadingAccount::preferences(db, principal)?;
     let missing_notes = preferences
         .values
         .get("library.missingVolumes")

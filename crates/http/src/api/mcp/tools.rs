@@ -8,6 +8,8 @@ use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_reading_api::evidence::Evidence as _;
+use wordperch_reading_api::position::Position as _;
 
 use rusqlite::{Connection, params};
 use serde::Serialize;
@@ -21,7 +23,6 @@ use wordperch_mcp::rpc::{self, Arguments, Bad, Call};
 use wordperch_mcp::tokens::{self, AgentAccess};
 use wordperch_mcp::tools::{AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, explain};
 use wordperch_mcp::turn::{ToolEvent, TurnGrant};
-use wordperch_reading::{evidence, position};
 use wordperch_store::{Error, now};
 
 use super::super::Api;
@@ -182,10 +183,10 @@ async fn agent_book<S: Services>(
             store.read(|db| {
                 let reach = edition
                     .as_deref()
-                    .map(|e| evidence::confirmed_reach(db, &p, e))
+                    .map(|e| S::ReadingEvidence::confirmed_reach(db, &p, e))
                     .transpose()?;
                 let hrefs = match edition.as_deref() {
-                    Some(e) => position::section_hrefs(db, e)?,
+                    Some(e) => S::ReadingPosition::section_hrefs(db, e)?,
                     None => Vec::new(),
                 };
                 let state = S::LibraryCatalogStates::reading_states(db, &p, &c)?.remove(&b);
@@ -567,7 +568,7 @@ async fn create_note<S: Services>(
         }
         let edition = S::LibraryNotes::edition_for(db, principal, &book)?.ok_or(Error::Failure("passage_not_read"))?;
         let (href, start, end) =
-            find_read(db, principal, &edition, &text)?.ok_or(Error::Failure("passage_not_read"))?;
+            find_read::<S>(db, principal, &edition, &text)?.ok_or(Error::Failure("passage_not_read"))?;
         let mut input = notes::Input {
             href,
             start,
@@ -617,8 +618,8 @@ async fn bookmark<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &A
             S::LibraryNotes::edition_for(db, principal, &book)?.ok_or(Error::Failure("reading_place_required"))?;
         let (href, offset) = match quote {
             None => {
-                let place =
-                    position::checkpoint(db, principal, &edition)?.ok_or(Error::Failure("reading_place_required"))?;
+                let place = S::ReadingPosition::checkpoint(db, principal, &edition)?
+                    .ok_or(Error::Failure("reading_place_required"))?;
                 (place.href, place.offset)
             }
             Some(quote) => {
@@ -630,11 +631,11 @@ async fn bookmark<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &A
                     return Err(Error::Failure("book_private_from_ai"));
                 }
                 let (href, start, _) =
-                    find_read(db, principal, &edition, text)?.ok_or(Error::Failure("passage_not_read"))?;
+                    find_read::<S>(db, principal, &edition, text)?.ok_or(Error::Failure("passage_not_read"))?;
                 (href, start)
             }
         };
-        let source = evidence::evidence_text(db, &edition, &href)?;
+        let source = S::ReadingEvidence::evidence_text(db, &edition, &href)?;
         let input = bookmarks::Input {
             excerpt: excerpt(&source, offset, &title),
             href,

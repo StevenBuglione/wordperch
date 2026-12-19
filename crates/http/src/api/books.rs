@@ -4,6 +4,9 @@ use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_library_api::bookmarks::Bookmarks as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_reading_api::feedback::Feedback as _;
+use wordperch_reading_api::marks::MarksCalls as _;
+use wordperch_reading_api::stats::StatsCalls as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -16,7 +19,7 @@ use wordperch_accounts_api::reader::Grant;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::text::WHOLE_SERIES;
 use wordperch_library_api::{bookmarks, notes};
-use wordperch_reading::{feedback, marks, stats};
+use wordperch_reading_api::{feedback, marks, stats};
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -311,7 +314,7 @@ async fn mark<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool, bo
         with_book(api, &reader, &book).await?;
     }
     let marked = act(api, token, display, true, move |db, g, now| {
-        marks::mark(db, &g.id, &book, &change, now)
+        S::ReadingMarks::mark(db, &g.id, &book, &change, now)
     })
     .await?;
     Ok(ok(&marked))
@@ -333,7 +336,7 @@ async fn start_over<S: Services>(
         with_book(api, &reader, &book).await?;
     }
     act(api, token, display, true, move |db, g, _| {
-        Ok(marks::start_over(db, &g.id, &book)?)
+        Ok(S::ReadingMarks::start_over(db, &g.id, &book)?)
     })
     .await?;
     Ok(no_content())
@@ -353,7 +356,7 @@ async fn change_finish<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Resul
         with_book(api, &reader, &change.book_id).await?;
     }
     let finishes = act(api, token, false, true, move |db, g, now| {
-        stats::change_finish(db, &g.id, &change, now)
+        S::ReadingStats::change_finish(db, &g.id, &change, now)
     })
     .await?;
     Ok(ok(&json!({ "finishes": finishes })))
@@ -372,7 +375,7 @@ async fn send_feedback<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display:
         }
     }
     let item = act(api, token, display, true, move |db, g, now| {
-        feedback::send(db, &g.id, &g.name, &input, now)
+        S::ReadingFeedback::send(db, &g.id, &g.name, &input, now)
     })
     .await?;
     Ok(created(&item))

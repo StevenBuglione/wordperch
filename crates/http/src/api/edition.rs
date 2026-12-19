@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use wordperch_accounts_api::Common as _;
 use wordperch_accounts_api::permissions::Permissions as _;
+use wordperch_reading_api::edition::Edition as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -9,7 +10,7 @@ use axum::response::Response;
 use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_accounts_api::permissions;
 use wordperch_crypto::tokens::verifier;
-use wordperch_reading::edition::{self as stored, Metadata};
+use wordperch_reading_api::edition::Metadata;
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -62,14 +63,17 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 async fn manifest<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
-    let manifest = in_edition(api, &reader, move |db, _, _| stored::manifest(db, &edition)).await?;
+    let manifest = in_edition(api, &reader, move |db, _, _| S::ReadingEdition::manifest(db, &edition)).await?;
     Ok(ok(&manifest))
 }
 
 async fn block<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String, id: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
-    let block = in_edition(api, &reader, move |db, _, _| stored::block(db, &edition, &id)).await?;
+    let block = in_edition(api, &reader, move |db, _, _| {
+        S::ReadingEdition::block(db, &edition, &id)
+    })
+    .await?;
     Ok(ok(&block))
 }
 
@@ -84,7 +88,10 @@ async fn publication<S: Services>(
     }
     let reader = signed_in(api, parts, false, false).await?;
     checked_edition(api, &reader, &edition, false).await?;
-    let found = in_edition(api, &reader, move |db, _, _| stored::publication(db, &edition)).await?;
+    let found = in_edition(api, &reader, move |db, _, _| {
+        S::ReadingEdition::publication(db, &edition)
+    })
+    .await?;
     let package = match found {
         Metadata::Found(package) => package,
         Metadata::None => return Ok(private_no_content()),
@@ -172,6 +179,9 @@ async fn section<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String)
     )?;
     let reader = super::catalog::reader(api, token, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
-    let found = in_edition(api, &reader, move |db, _, _| stored::section(db, &edition, &wanted)).await?;
+    let found = in_edition(api, &reader, move |db, _, _| {
+        S::ReadingEdition::section(db, &edition, &wanted)
+    })
+    .await?;
     Ok(ok(&found))
 }

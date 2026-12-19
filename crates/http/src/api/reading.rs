@@ -1,5 +1,7 @@
 use std::sync::Arc;
 use wordperch_accounts_api::Common as _;
+use wordperch_reading_api::evidence::Evidence as _;
+use wordperch_reading_api::position::Position as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -8,7 +10,7 @@ use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use wordperch_core::reading::checkpoint::{self as rules, Checkpoint as Place, CheckpointRequest};
 use wordperch_core::utf16;
-use wordperch_reading::{evidence, position};
+use wordperch_reading_api::position;
 use wordperch_store::Error;
 
 use super::Api;
@@ -176,7 +178,7 @@ async fn progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String
     let opened = checked_edition(api, &reader, &edition, true).await?;
     let connection = reader.connection.clone();
     let place = in_edition(api, &reader, move |db, user, _| {
-        position::opening(db, user, &edition, &connection, opened.live.as_ref())
+        S::ReadingPosition::opening(db, user, &edition, &connection, opened.live.as_ref())
     })
     .await?;
     Ok(match place {
@@ -194,7 +196,7 @@ async fn tv_progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: Str
     let reader = signed_in(api, parts, true, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
     let place = in_edition(api, &reader, move |db, user, _| {
-        position::checkpoint(db, user, &edition)
+        S::ReadingPosition::checkpoint(db, user, &edition)
     })
     .await?;
     Ok(place.map_or_else(private_no_content, |place| ok(&Checkpoint::from(place))))
@@ -244,7 +246,7 @@ async fn save_progress<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition:
         device: body.device,
     };
     let saved = in_edition(api, &reader, move |db, user, _| {
-        position::save(db, user, &edition, &operation, expected, &request)
+        S::ReadingPosition::save(db, user, &edition, &operation, expected, &request)
     })
     .await?;
     Ok(saved_reply(saved))
@@ -318,7 +320,7 @@ async fn save_tv_progress<S: Services>(api: &Arc<Api<S>>, call: &mut Call, editi
             None => None,
         };
         let label = rules::device_label(name.as_deref());
-        position::save_tv(
+        S::ReadingPosition::save_tv(
             db,
             user,
             &edition,
@@ -383,21 +385,22 @@ async fn recovery<S: Services>(
         Ok(match step {
             Step::Export => {
                 let fresh = wordperch_crypto::tokens::secret_token().map_err(|e| Error::Random(e.to_string()))?;
-                let made = position::export_recovery(db, user, &edition, &fresh, &wordperch_store::uuid()?, now)?;
+                let made =
+                    S::ReadingPosition::export_recovery(db, user, &edition, &fresh, &wordperch_store::uuid()?, now)?;
                 ok(&RecoveryCode {
                     code: made.code,
                     expires_at: made.expires_at,
                 })
             }
             Step::Preview => {
-                let preview = position::preview_recovery(db, user, &edition, &code, now)?;
+                let preview = S::ReadingPosition::preview_recovery(db, user, &edition, &code, now)?;
                 ok(&RecoveryPreview {
                     source_generation: preview.source_generation,
                     href: preview.href,
                     offset: preview.offset,
                 })
             }
-            Step::Restore => ok(&Checkpoint::from(position::restore_recovery(
+            Step::Restore => ok(&Checkpoint::from(S::ReadingPosition::restore_recovery(
                 db, user, &edition, &code, now,
             )?)),
         })
@@ -439,7 +442,7 @@ async fn chapters<S: Services>(
     let reader = signed_in(api, parts, display, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
     let done = in_edition(api, &reader, move |db, user, _| {
-        evidence::completed_chapters(db, user, &edition)
+        S::ReadingEvidence::completed_chapters(db, user, &edition)
     })
     .await?;
     Ok(completed(done))
@@ -467,7 +470,7 @@ async fn complete<S: Services>(
     checked_edition(api, &reader, &edition, false).await?;
     let mode = if display { "tv".to_owned() } else { body.mode };
     let done = in_edition(api, &reader, move |db, user, now| {
-        evidence::complete_chapter(db, user, &edition, &body.href, &mode, now)
+        S::ReadingEvidence::complete_chapter(db, user, &edition, &body.href, &mode, now)
     })
     .await?;
     Ok(completed(done))
@@ -488,7 +491,10 @@ async fn reach<S: Services>(
 ) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
-    let view = in_edition(api, &reader, move |db, user, _| evidence::reach(db, user, &edition)).await?;
+    let view = in_edition(api, &reader, move |db, user, _| {
+        S::ReadingEvidence::reach(db, user, &edition)
+    })
+    .await?;
     Ok(ok(&Reach {
         href: view.href,
         offset: view.offset,
@@ -525,7 +531,7 @@ async fn ranges<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) 
     let reader = signed_in(api, parts, false, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
     let found = in_edition(api, &reader, move |db, user, _| {
-        evidence::ranges_in(db, user, &edition, &href)
+        S::ReadingEvidence::ranges_in(db, user, &edition, &href)
     })
     .await?;
     Ok(ok(&Ranges {

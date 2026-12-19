@@ -4,6 +4,7 @@ use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::copies::Copies as _;
 use wordperch_library_api::loans::Loans as _;
 use wordperch_library_api::offline::Offline as _;
+use wordperch_reading_api::position::Position as _;
 
 use rusqlite::Connection;
 use wordperch_core::reading::kavita::ProgressLocator;
@@ -43,7 +44,7 @@ pub(super) async fn checked_edition<S: Services>(
 ) -> Result<Opened, Stop> {
     let e = edition.to_owned();
     let book = api
-        .db(move |store| store.read(|db| wordperch_reading::position::book_of(db, &e)))
+        .db(move |store| store.read(|db| S::ReadingPosition::book_of(db, &e)))
         .await?
         .ok_or_else(|| refused("book_not_found"))?;
     match readable_book(api, reader, &book, live).await {

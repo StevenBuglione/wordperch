@@ -1,3 +1,5 @@
+mod service;
+
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -7,28 +9,7 @@ use wordperch_library::notes;
 use wordperch_store::Result;
 
 use crate::evidence;
-
-pub const REUSABLE_TEXT_VERSIONS: [&str; 3] = ["wp-epub-text-1", "wp-kepub-1", "wp-fb2-1"];
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Section {
-    pub href: String,
-    pub text: String,
-    pub sha256: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct Contents<'a> {
-    pub sections: &'a [Section],
-    pub blocks: &'a [wordperch_content::blocks::Block],
-    pub metadata: &'a str,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Carried {
-    pub moved: i32,
-    pub lost_place: bool,
-}
+pub use wordperch_reading_api::prepared::{Carried, Contents, REUSABLE_TEXT_VERSIONS, Section};
 
 pub fn prepared_from(db: &Connection, book: &str, digest: &str) -> Result<Option<(String, String)>> {
     Ok(db

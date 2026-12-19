@@ -1,3 +1,5 @@
+mod service;
+
 use std::collections::HashSet;
 use std::fmt::Write as _;
 
@@ -9,48 +11,8 @@ use wordperch_store::{Error, Result};
 
 use crate::archive::{self, cell, int};
 use crate::text;
-
-fn zip_format() -> String {
-    "zip".into()
-}
-
-const fn yes() -> bool {
-    true
-}
-
-fn word_perch() -> String {
-    "WordPerch".into()
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Options {
-    #[serde(default = "zip_format")]
-    pub format: String,
-    #[serde(default = "yes")]
-    pub notes: bool,
-    #[serde(default = "yes")]
-    pub reading: bool,
-    #[serde(default = "yes")]
-    pub ask: bool,
-    #[serde(default = "word_perch")]
-    pub folder: String,
-    #[serde(default)]
-    pub book: Option<String>,
-}
-
-impl Default for Options {
-    fn default() -> Self {
-        Self {
-            format: zip_format(),
-            notes: true,
-            reading: true,
-            ask: true,
-            folder: word_perch(),
-            book: None,
-        }
-    }
-}
+pub use wordperch_reading_api::export::{File, Options};
+use wordperch_reading_api::export::{word_perch, yes};
 
 pub fn options_checked(this: &Options) -> Result<Options> {
     let book_ok = this
@@ -79,13 +41,6 @@ pub fn options_checked(this: &Options) -> Result<Options> {
         folder: if name.is_empty() { word_perch() } else { name },
         ..this.clone()
     })
-}
-
-#[derive(Debug, Clone)]
-pub struct File {
-    pub bytes: Vec<u8>,
-    pub name: String,
-    pub zip: bool,
 }
 
 pub fn file_name(title: &str) -> String {

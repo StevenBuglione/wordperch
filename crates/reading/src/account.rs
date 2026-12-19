@@ -1,9 +1,11 @@
+mod service;
+
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use wordperch_library::catalog::title;
+pub use wordperch_reading_api::account::{AiLog, AiRead, Change, Data, Preferences, Values};
 use wordperch_store::{Error, Result};
 
 const ROUTES: &[&str] = &["every", "phone", "inbox", "off"];
@@ -22,39 +24,6 @@ pub const DEFAULTS: &[(&str, &str, &[&str])] = &[
     ("ui.language", "device", LANGUAGES),
     ("library.missingVolumes", "show", &["show", "hide"]),
 ];
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Preferences {
-    pub values: Map<String, Value>,
-}
-
-impl Preferences {
-    fn value(&self, name: &str) -> &str {
-        self.values.get(name).and_then(Value::as_str).unwrap_or_default()
-    }
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Change {
-    pub values: Values,
-}
-
-#[derive(Debug, Clone)]
-pub struct Values(pub Vec<(String, String)>);
-
-impl<'de> Deserialize<'de> for Values {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
-        Map::<String, Value>::deserialize(deserializer)?
-            .into_iter()
-            .map(|(k, v)| match v {
-                Value::String(v) => Ok((k, v)),
-                _ => Err(serde::de::Error::custom("a setting's value is text")),
-            })
-            .collect::<std::result::Result<_, _>>()
-            .map(Values)
-    }
-}
 
 pub fn preferences(db: &Connection, principal: &str) -> rusqlite::Result<Preferences> {
     let stored: HashMap<String, String> = db
@@ -114,17 +83,6 @@ pub fn prune(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<()>
         params![principal, now - days * 86_400],
     )?;
     Ok(())
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Data {
-    pub books: i64,
-    pub since: Option<i64>,
-    pub notes: i64,
-    pub highlights: i64,
-    pub asks: i64,
-    pub ask_keep_days: i64,
 }
 
 fn count(db: &Connection, sql: &str, principal: &str) -> rusqlite::Result<i64> {
@@ -187,22 +145,6 @@ pub fn data(db: &Connection, principal: &str) -> rusqlite::Result<Data> {
 
 pub fn kavita_time(value: &str) -> i64 {
     wordperch_core::reading::kavita::kavita_time(Some(value))
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiRead {
-    pub at: i64,
-    pub feature: &'static str,
-    pub book_id: Option<String>,
-    pub title: String,
-    pub read: String,
-    pub why: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct AiLog {
-    pub entries: Vec<AiRead>,
 }
 
 fn title_of(db: &Connection, book: Option<&str>) -> rusqlite::Result<String> {

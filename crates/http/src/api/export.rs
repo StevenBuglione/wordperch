@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
+use wordperch_reading_api::export::Export as _;
 
 use axum::body::Body;
 use axum::http::{HeaderValue, StatusCode, header};
@@ -7,7 +8,8 @@ use axum::response::{IntoResponse as _, Response};
 use rusqlite::OptionalExtension as _;
 use serde_json::json;
 use wordperch_core::utf16;
-use wordperch_reading::export::{self, Options};
+use wordperch_reading_api::export;
+use wordperch_reading_api::export::Options;
 use wordperch_store::Error;
 
 use super::Api;
@@ -60,7 +62,7 @@ async fn make_link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Re
         Options::default()
     };
     let token = token(api, &call.parts, false).await?;
-    export::options_checked(&options)?;
+    S::ReadingExport::options_checked(&options)?;
     let reader = act(api, token, false, false, |_, grant, now| Ok((grant.id.clone(), now))).await?;
     let ticket = wordperch_crypto::tokens::secret_token().map_err(|e| Error::Random(e.to_string()))?;
     let (reader, now) = reader;
@@ -79,7 +81,7 @@ async fn export_file<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<
     } else {
         let token = token(api, &call.parts, false).await?;
         act(api, token, false, false, |db, grant, now| {
-            export::export(db, &grant.id, &grant.name, now, &Options::default())
+            S::ReadingExport::export(db, &grant.id, &grant.name, now, &Options::default())
         })
         .await?
     };
@@ -119,7 +121,7 @@ async fn by_ticket<S: Services>(api: &Arc<Api<S>>, ticket: &str) -> Result<expor
                     )
                     .optional()?;
                 let name = name.ok_or(Error::Failure("sign_in_required"))?;
-                export::export(db, &reader, &name, now, &options)
+                S::ReadingExport::export(db, &reader, &name, now, &options)
             })
         })
         .await?)

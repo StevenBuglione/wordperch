@@ -1,0 +1,19 @@
+use super::{Connection, FinishChange, Goals, GoalsChange, Result, Stats, java};
+use wordperch_store::Sqlite;
+
+impl wordperch_reading_api::stats::StatsCalls<Sqlite> for crate::Reading {
+    #[inline]
+    fn stats(db: &Connection, principal: &str, zone: &java::Zone, now_millis: i64) -> Result<Stats> {
+        super::stats(db, principal, zone, now_millis)
+    }
+
+    #[inline]
+    fn change_finish(db: &Connection, principal: &str, change: &FinishChange, now: i64) -> Result<Vec<i64>> {
+        super::change_finish(db, principal, change, now)
+    }
+
+    #[inline]
+    fn set_goals(db: &Connection, principal: &str, change: &GoalsChange, now: i64) -> Result<Goals> {
+        super::set_goals(db, principal, change, now)
+    }
+}

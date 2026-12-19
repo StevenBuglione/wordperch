@@ -1,11 +1,13 @@
 use std::sync::Arc;
+use wordperch_reading_api::evidence::Evidence as _;
+use wordperch_reading_api::position::Position as _;
 
 use axum::http::request::Parts;
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use wordperch_core::reading::evidence::ReadingBatch;
 use wordperch_crypto::tokens::verifier;
-use wordperch_reading::{evidence, position};
+use wordperch_reading_api::evidence;
 use wordperch_store::{Error, now_millis};
 
 use super::Api;
@@ -116,7 +118,7 @@ async fn start<S: Services>(
     let lease = in_edition(api, &reader, move |db, user, _| {
         let session = tv.map_or_else(|| grant.session(), Ok)?;
         let base_revision = if display {
-            position::checkpoint(db, user, &edition)?.map_or(0, |c| c.revision)
+            S::ReadingPosition::checkpoint(db, user, &edition)?.map_or(0, |c| c.revision)
         } else {
             body.base_revision
         };
@@ -125,7 +127,7 @@ async fn start<S: Services>(
             offset: body.offset,
             base_revision,
         };
-        evidence::start_writer(db, user, &session, &edition, start, now_millis(), &boot, &epoch)
+        S::ReadingEvidence::start_writer(db, user, &session, &edition, start, now_millis(), &boot, &epoch)
     })
     .await?;
     Ok(ok(&Writer {
@@ -176,7 +178,7 @@ async fn batch<S: Services>(
     };
     let ack = in_edition(api, &reader, move |db, user, _| {
         let session = tv.map_or_else(|| grant.session(), Ok)?;
-        evidence::acknowledge(db, user, &session, &edition, &batch, now_millis(), &boot)
+        S::ReadingEvidence::acknowledge(db, user, &session, &edition, &batch, now_millis(), &boot)
     })
     .await?;
     Ok(ok(&Ack {
@@ -201,7 +203,7 @@ async fn release<S: Services>(
     let reader = reader(api, token, display).await?;
     let session = tv.map_or_else(|| reader.grant.session(), Ok)?;
     let user = reader.grant.id.clone();
-    api.db(move |store| store.write(|tx| evidence::stop_writer(tx, &user, &session, &edition, &epoch)))
+    api.db(move |store| store.write(|tx| S::ReadingEvidence::stop_writer(tx, &user, &session, &edition, &epoch)))
         .await?;
     Ok(private_no_content())
 }

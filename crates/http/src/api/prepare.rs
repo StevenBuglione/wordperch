@@ -12,13 +12,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
 use wordperch_library_api::offline::Offline as _;
+use wordperch_reading_api::prepared::Prepared as _;
 
 use rusqlite::{Connection, OptionalExtension as _};
 use serde::{Deserialize, Serialize};
 use wordperch_content::helper::{Helper, Limits};
 use wordperch_kavita::MAX_ORIGINAL_BYTES;
 use wordperch_library_api::offline;
-use wordperch_reading::prepared::{self, Contents};
+use wordperch_reading_api::prepared;
+use wordperch_reading_api::prepared::Contents;
 use wordperch_store::{Error, now};
 
 pub(in crate::api) use files::Dirs;
@@ -406,7 +408,7 @@ fn read_file<S: Services>(
     let kept = state.dirs.original::<S>(digest);
     if format.reusable()
         && let Some((edition, version)) = store
-            .read(|db| prepared::prepared_from(db, book, digest))
+            .read(|db| S::ReadingPrepared::prepared_from(db, book, digest))
             .map_err(|e| Unread::Internal(e.to_string()))?
         && files::is_file(&kept)
     {
@@ -483,7 +485,7 @@ async fn store<S: Services>(
                 }
                 let edition = match (&input.existing, &input.read) {
                     (Some(existing), _) => existing.clone(),
-                    (None, Some(read)) => prepared::store(
+                    (None, Some(read)) => S::ReadingPrepared::store(
                         tx,
                         &id,
                         &book,
@@ -497,8 +499,8 @@ async fn store<S: Services>(
                     )?,
                     (None, None) => return Err(Error::Internal("nothing to store")),
                 };
-                prepared::carry_over(tx, &reader.grant.id, &book, &edition, now)?;
-                let carried = prepared::carry_places(tx, &reader.grant.id, &book, &edition)?;
+                S::ReadingPrepared::carry_over(tx, &reader.grant.id, &book, &edition, now)?;
+                let carried = S::ReadingPrepared::carry_places(tx, &reader.grant.id, &book, &edition)?;
                 let layout = match &input.read {
                     Some(read) => read.layout.as_ref().map(|(_, name)| (*name).to_owned()),
                     None => None,

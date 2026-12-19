@@ -5,8 +5,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use wordperch_core::java;
 use wordperch_library::shelves::{self, Rules};
-
-pub const FORMAT: &str = "wordperch-reader-archive";
+pub use wordperch_reading_api::archive::FORMAT;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

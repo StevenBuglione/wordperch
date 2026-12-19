@@ -1,44 +1,11 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::{Deserialize, Serialize};
 use wordperch_core::utf16;
 use wordperch_library::catalog::title;
 use wordperch_library::inbox::{Post, post};
+pub use wordperch_reading_api::feedback::{Change, Input, Item, List, Reply};
 use wordperch_store::{Error, Result};
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Item {
-    pub id: String,
-    pub reader: String,
-    pub kind: String,
-    pub book_id: Option<String>,
-    pub book_title: Option<String>,
-    pub body: String,
-    pub diagnostics: Option<String>,
-    pub state: String,
-    pub created_at: i64,
-    pub reply: Option<String>,
-    pub reply_up_to: Option<i32>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct List {
-    pub items: Vec<Item>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Change {
-    pub state: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Reply {
-    pub body: String,
-    #[serde(default)]
-    pub up_to_chapter: Option<i32>,
-}
 
 pub fn list(db: &Connection) -> rusqlite::Result<List> {
     let rows: Vec<Item> = db
@@ -130,17 +97,6 @@ pub fn reply(db: &Connection, id: &str, reply: &str, up_to: Option<i32>, now: i6
         },
         now,
     )
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Input {
-    pub kind: String,
-    pub body: String,
-    #[serde(default)]
-    pub book_id: Option<String>,
-    #[serde(default)]
-    pub diagnostics: Option<String>,
 }
 
 pub fn send(db: &Connection, principal: &str, reader: &str, input: &Input, now: i64) -> Result<Item> {

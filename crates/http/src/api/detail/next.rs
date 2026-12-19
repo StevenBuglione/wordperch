@@ -1,6 +1,7 @@
 use std::sync::{Arc, LazyLock};
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
+use wordperch_reading_api::account::Account as _;
 
 use regex::Regex;
 use rusqlite::OptionalExtension as _;
@@ -108,7 +109,7 @@ pub(super) async fn next_issue<S: Services>(api: &Arc<Api<S>>, reader: &Reader, 
     let hide = api
         .db(move |store| {
             store.read(|db| {
-                Ok(wordperch_reading::account::preferences(db, &p)?
+                Ok(S::ReadingAccount::preferences(db, &p)?
                     .values
                     .get("library.missingVolumes")
                     .is_some_and(|v| v == "hide"))

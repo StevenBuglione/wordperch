@@ -1,6 +1,8 @@
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_reading_api::display::Display as _;
+use wordperch_reading_api::remote::Remote as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -9,8 +11,9 @@ use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use wordperch_core::utf16;
 use wordperch_crypto::tokens::verifier;
-use wordperch_reading::display::{self, Attachment, Command, Reading, Share};
-use wordperch_reading::remote::{self, Report, is_uuid};
+use wordperch_reading_api::display::{Attachment, Command, Reading, Share};
+use wordperch_reading_api::remote;
+use wordperch_reading_api::remote::Report;
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -93,7 +96,7 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: String)
     }
     let token = token(api, &call.parts, false).await?;
     let body: ShareBody = call.json(2048, "invalid_display_request").await?;
-    if !is_uuid(&body.device_id) || !href_fits(&body.href) {
+    if !S::ReadingRemote::is_uuid(&body.device_id) || !href_fits(&body.href) {
         return Err(invalid());
     }
     let reader = reader(api, token, false).await?;
@@ -106,7 +109,7 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: String)
             href: &body.href,
             offset: body.offset,
         };
-        display::share(db, user, &edition, &opened.title, &session, &place, &epoch, now)
+        S::ReadingDisplay::share(db, user, &edition, &opened.title, &session, &place, &epoch, now)
     })
     .await?;
     Ok(ok(&revision))
@@ -119,7 +122,7 @@ async fn move_word<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: Str
     let token = token(api, &call.parts, false).await?;
     let body: MoveBody = call.json(2048, "invalid_display_request").await?;
     let ids = [&body.device_id, &body.epoch, &body.operation_id];
-    if !ids.iter().all(|id| is_uuid(id)) || !href_fits(&body.href) || body.revision < 1 {
+    if !ids.iter().all(|id| S::ReadingRemote::is_uuid(id)) || !href_fits(&body.href) || body.revision < 1 {
         return Err(invalid());
     }
     let reader = reader(api, token, false).await?;
@@ -135,7 +138,7 @@ async fn move_word<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: Str
             href: &body.href,
             offset: body.offset,
         };
-        display::command(db, user, &edition, &session, &command, now)
+        S::ReadingDisplay::command(db, user, &edition, &session, &command, now)
     })
     .await?;
     Ok(ok(&revision))
@@ -150,8 +153,8 @@ async fn reading<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respon
         .db(move |store| {
             store.read(|db| {
                 let now = now();
-                let device = display::display_self(db, &tv, now)?;
-                display::attachment(db, &device, now)
+                let device = S::ReadingDisplay::display_self(db, &tv, now)?;
+                S::ReadingDisplay::attachment(db, &device, now)
             })
         })
         .await?;
@@ -161,8 +164,8 @@ async fn reading<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respon
     let phone = phone(api, attached.reader_session.clone()).await?;
     checked_edition(api, &phone, &attached.edition, false).await?;
     let shown = in_edition(api, &phone, move |db, _, now| {
-        let device = display::display_self(db, &tv, now)?;
-        let Some(current) = display::attachment(db, &device, now)? else {
+        let device = S::ReadingDisplay::display_self(db, &tv, now)?;
+        let Some(current) = S::ReadingDisplay::attachment(db, &device, now)? else {
             return Ok(None);
         };
         if current.edition != attached.edition || current.reader_session != attached.reader_session {
@@ -176,7 +179,7 @@ async fn reading<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respon
             revision,
             ..
         } = current;
-        let word = display::word(db, &edition, &href, offset)?;
+        let word = S::ReadingDisplay::word(db, &edition, &href, offset)?;
         Ok(Some(Reading { title, word, revision }))
     })
     .await?;
@@ -248,7 +251,9 @@ async fn report<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
         .ok_or(Stop::Fail(Error::Failure("sign_in_required")))?;
     if let Some(book) = &body.book_id {
         let d = device.clone();
-        let known = api.db(move |store| store.read(|db| remote::book_of(db, &d))).await?;
+        let known = api
+            .db(move |store| store.read(|db| S::ReadingRemote::book_of(db, &d)))
+            .await?;
         if known.as_ref() != Some(book) {
             with_book(api, &reader, book).await?;
         }
@@ -265,7 +270,7 @@ async fn report<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     };
     let principal = reader.grant.id.clone();
     let commands = api
-        .db(move |store| store.write(|tx| remote::report(tx, &device, &principal, &report, now())))
+        .db(move |store| store.write(|tx| S::ReadingRemote::report(tx, &device, &principal, &report, now())))
         .await?;
     Ok(ok(&Requests { commands }))
 }
@@ -282,16 +287,16 @@ async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, device: String) ->
     }
     let token = token(api, &call.parts, false).await?;
     let body: RequestBody = call.json(2048, "invalid_display_request").await?;
-    if !is_uuid(&device) {
+    if !S::ReadingRemote::is_uuid(&device) {
         return Err(invalid());
     }
     let reader = reader(api, token, false).await?;
-    if let Some(book) = remote::opens(&body.action) {
+    if let Some(book) = S::ReadingRemote::opens(&body.action) {
         with_book(api, &reader, book).await?;
     }
     let id = wordperch_store::uuid()?;
     in_edition(api, &reader, move |db, user, now| {
-        remote::command(db, user, &device, &body.action, &id, now)
+        S::ReadingRemote::command(db, user, &device, &body.action, &id, now)
     })
     .await?;
     let mut reply = StatusCode::ACCEPTED.into_response();

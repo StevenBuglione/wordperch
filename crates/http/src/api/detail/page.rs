@@ -6,6 +6,8 @@ use wordperch_library_api::{
     catalog::query::QueryCalls as _, catalog::states::States as _, catalog::text::Text as _, loans::Loans as _,
     notes::Notes as _,
 };
+use wordperch_reading_api::evidence::Evidence as _;
+use wordperch_reading_api::position::Position as _;
 use wordperch_study_api::enrichments::Enrichments as _;
 
 use rusqlite::Connection;
@@ -17,7 +19,6 @@ use wordperch_library_api::catalog::query::{Book, Query};
 use wordperch_library_api::catalog::states;
 use wordperch_library_api::catalog::states::Summary;
 use wordperch_library_api::shelves::JavaDouble;
-use wordperch_reading::{evidence, position};
 use wordperch_store::{Error, now};
 
 use super::super::Api;
@@ -352,7 +353,7 @@ fn kavita_progress<S: Services>(
     summary: Option<&Summary>,
     book: &mut CinemaBook,
 ) -> wordperch_store::Result<()> {
-    let progress = position::kavita_progress(tx, &reader.grant.id, &reader.connection, id)
+    let progress = S::ReadingPosition::kavita_progress(tx, &reader.grant.id, &reader.connection, id)
         .ok()
         .flatten()
         .filter(|p| p.pages > 0 && p.pages_read > 0)
@@ -367,7 +368,7 @@ fn kavita_progress<S: Services>(
     let Some(summary) = summary else {
         return Ok(());
     };
-    let hrefs = position::section_hrefs(tx, &summary.edition)?;
+    let hrefs = S::ReadingPosition::section_hrefs(tx, &summary.edition)?;
     if let Some(place) = kavita_place(&hrefs, Some(&progress)) {
         let at = S::LibraryCatalogStates::position(tx, &summary.edition, Some(&place.href), 0)?;
         book.section_href = Some(place.href);
@@ -497,7 +498,7 @@ fn sections<S: Services>(
             *counts.entry(href).or_insert(0) += n;
         }
     }
-    let done: HashSet<String> = evidence::completed_chapters(db, principal, edition)?
+    let done: HashSet<String> = S::ReadingEvidence::completed_chapters(db, principal, edition)?
         .into_iter()
         .map(|c| c.href)
         .collect();

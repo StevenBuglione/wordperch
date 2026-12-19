@@ -26,6 +26,7 @@ wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
 wordperch-library = { path = "../library" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+wordperch-reading-api = { path = "../reading-api" }
 
 [dev-dependencies]
 sha2 = "0.11"

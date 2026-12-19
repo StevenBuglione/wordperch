@@ -1,3 +1,5 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 use wordperch_library::suggestions;
 use wordperch_store::Result;

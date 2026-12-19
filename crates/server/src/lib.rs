@@ -56,4 +56,19 @@ impl wordperch_http::Services for Wired {
     type LibrarySource = wordperch_library::Library;
     type LibrarySuggestions = wordperch_library::Library;
     type LibraryWorks = wordperch_library::Library;
+    type ReadingAccount = wordperch_reading::Reading;
+    type ReadingDisplay = wordperch_reading::Reading;
+    type ReadingEdition = wordperch_reading::Reading;
+    type ReadingEvidence = wordperch_reading::Reading;
+    type ReadingExport = wordperch_reading::Reading;
+    type ReadingFeedback = wordperch_reading::Reading;
+    type ReadingForget = wordperch_reading::Reading;
+    type ReadingInbox = wordperch_reading::Reading;
+    type ReadingMarks = wordperch_reading::Reading;
+    type ReadingPosition = wordperch_reading::Reading;
+    type ReadingPrepared = wordperch_reading::Reading;
+    type ReadingRemote = wordperch_reading::Reading;
+    type ReadingRestore = wordperch_reading::Reading;
+    type ReadingShared = wordperch_reading::Reading;
+    type ReadingStats = wordperch_reading::Reading;
 }

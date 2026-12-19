@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::copies::Copies as _;
+use wordperch_reading_api::position::Position as _;
 
 use rusqlite::OptionalExtension as _;
 use serde::Serialize;
@@ -8,7 +9,6 @@ use wordperch_core::reading::kavita::ProgressLocator;
 use wordperch_core::utf16;
 use wordperch_kavita::Failure;
 use wordperch_library_api::catalog::text::WHOLE_SERIES;
-use wordperch_reading::position;
 use wordperch_store::Error;
 
 use super::super::Api;
@@ -97,7 +97,13 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
                     .prepare("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
                     .query_map([edition], |r| Ok((r.get(0)?, r.get::<_, Option<i32>>(1)?.unwrap_or(0))))?
                     .collect::<rusqlite::Result<_>>()?;
-                let place = position::opening_place(db, &reader.grant.id, edition, &reader.connection, live.as_ref())?;
+                let place = S::ReadingPosition::opening_place(
+                    db,
+                    &reader.grant.id,
+                    edition,
+                    &reader.connection,
+                    live.as_ref(),
+                )?;
                 let first = lengths
                     .iter()
                     .find(|(_, length)| *length > 0)
@@ -127,7 +133,7 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
                     .optional()?
                     .flatten()
                     .and_then(|f| creator(&f));
-                let revision = position::checkpoint(db, &reader.grant.id, edition)?.map_or(0, |c| c.revision);
+                let revision = S::ReadingPosition::checkpoint(db, &reader.grant.id, edition)?.map_or(0, |c| c.revision);
                 let length = i32::try_from(utf16::utf16_len(&text)).unwrap_or(i32::MAX);
                 Ok(BookOpen {
                     edition_id: copy.edition_id.clone(),

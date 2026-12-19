@@ -1,7 +1,10 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::checkpoint::{self, Checkpoint, CheckpointRequest, Receipt, Save};
 use wordperch_core::reading::kavita::{self, KavitaProgress, ProgressLocator};
 use wordperch_library::catalog::sync;
+pub use wordperch_reading_api::position::{RecoveryCode, RecoveryPreview, Saved};
 use wordperch_store::{Error, Result};
 
 pub const RECOVERY_SECONDS: i64 = 30 * 24 * 3600;
@@ -47,13 +50,6 @@ pub fn book_of(db: &Connection, edition: &str) -> Result<Option<String>> {
             r.get(0)
         })
         .optional()?)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Saved {
-    Saved(Checkpoint),
-    Stale(Option<Checkpoint>),
-    Conflict,
 }
 
 pub fn save(
@@ -237,12 +233,6 @@ pub fn kavita_progress(db: &Connection, user: &str, connection: &str, book: &str
     Ok(found)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecoveryCode {
-    pub code: String,
-    pub expires_at: i64,
-}
-
 pub fn export_recovery(
     db: &Connection,
     reader: &str,
@@ -274,13 +264,6 @@ pub fn export_recovery(
         code: code.to_owned(),
         expires_at: expires,
     })
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RecoveryPreview {
-    pub source_generation: i32,
-    pub href: String,
-    pub offset: i32,
 }
 
 struct Recovery {

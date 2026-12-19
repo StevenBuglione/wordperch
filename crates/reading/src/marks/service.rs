@@ -1,0 +1,29 @@
+use super::{Change, Connection, Marks, Result};
+use wordperch_store::Sqlite;
+
+impl wordperch_reading_api::marks::MarksCalls<Sqlite> for crate::Reading {
+    #[inline]
+    fn marks(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Marks> {
+        super::marks(db, principal, book)
+    }
+
+    #[inline]
+    fn marked(db: &Connection, principal: &str, mark: &str) -> rusqlite::Result<Vec<String>> {
+        super::marked(db, principal, mark)
+    }
+
+    #[inline]
+    fn reorder_up_next(db: &Connection, principal: &str, books: &[String], now: i64) -> rusqlite::Result<()> {
+        super::reorder_up_next(db, principal, books, now)
+    }
+
+    #[inline]
+    fn mark(db: &Connection, principal: &str, book: &str, change: &Change, now: i64) -> Result<Marks> {
+        super::mark(db, principal, book, change, now)
+    }
+
+    #[inline]
+    fn start_over(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<()> {
+        super::start_over(db, principal, book)
+    }
+}

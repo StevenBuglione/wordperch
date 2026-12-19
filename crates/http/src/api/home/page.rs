@@ -9,6 +9,8 @@ use wordperch_library_api::{
     home::cinema::Cinema as _, home::editions::Editions as _, loans::Loans as _, notebook::Notebook as _,
     offline::Offline as _,
 };
+use wordperch_reading_api::marks::MarksCalls as _;
+use wordperch_reading_api::position::Position as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
@@ -24,7 +26,6 @@ use wordperch_library_api::home::date::Date;
 use wordperch_library_api::home::editions::Edition;
 use wordperch_library_api::offline;
 use wordperch_library_provider_api::AgeLimit;
-use wordperch_reading::{marks, position};
 use wordperch_store::{Error, now};
 
 use super::super::Api;
@@ -247,7 +248,7 @@ async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader) -> Result<
                         .and_then(|b| b.author().map(str::to_owned));
                     list.push(book);
                 }
-                let leave_off = leave_off(db, &reader.grant.id)?;
+                let leave_off = leave_off::<S>(db, &reader.grant.id)?;
                 let mut reading: Vec<Book> = list
                     .iter()
                     .filter(|b| started(&summaries, b) && !leave_off.contains(&b.id))
@@ -291,9 +292,11 @@ fn without(books: Vec<Book>, featured: Option<&Book>) -> Vec<Book> {
         .collect()
 }
 
-fn leave_off(db: &Connection, principal: &str) -> rusqlite::Result<HashSet<String>> {
-    let mut out: HashSet<String> = marks::marked(db, principal, "finished")?.into_iter().collect();
-    out.extend(marks::marked(db, principal, "hidden")?);
+fn leave_off<S: Services>(db: &Connection, principal: &str) -> rusqlite::Result<HashSet<String>> {
+    let mut out: HashSet<String> = S::ReadingMarks::marked(db, principal, "finished")?
+        .into_iter()
+        .collect();
+    out.extend(S::ReadingMarks::marked(db, principal, "hidden")?);
     Ok(out)
 }
 
@@ -317,7 +320,7 @@ fn at_kavita<S: Services>(
     summary: &Summary,
     progress: Option<&KavitaProgress>,
 ) -> wordperch_store::Result<Book> {
-    let hrefs = position::section_hrefs(db, &summary.edition)?;
+    let hrefs = S::ReadingPosition::section_hrefs(db, &summary.edition)?;
     let Some(place) = kavita_place(&hrefs, progress) else {
         return Ok(book);
     };
@@ -459,7 +462,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         Arc::default()
     };
     let listed = in_progress::<S>(tx, ask, &every)?;
-    let leave_off = leave_off(tx, principal)?;
+    let leave_off = leave_off::<S>(tx, principal)?;
     let curated = if ask.source == Source::Catalogue {
         super::curated::rows::<S>(state, tx, ask, &listed, &every, now)?
     } else {
@@ -492,7 +495,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
     let hidden: HashSet<String> = if ask.source.searching() {
         HashSet::new()
     } else {
-        marks::marked(tx, principal, "hidden")?.into_iter().collect()
+        S::ReadingMarks::marked(tx, principal, "hidden")?.into_iter().collect()
     };
     let featured = reading
         .first()
@@ -594,7 +597,7 @@ fn up_next<S: Services>(
     reading: &[Book],
 ) -> wordperch_store::Result<Vec<Book>> {
     let mut out = Vec::new();
-    let queued = marks::marked(tx, &ask.reader.grant.id, "next")?;
+    let queued = S::ReadingMarks::marked(tx, &ask.reader.grant.id, "next")?;
     for id in queued.iter().filter(|id| reading.iter().all(|b| b.id != **id)).take(12) {
         if let Some(book) = listed.books.iter().find(|b| b.id == *id) {
             out.push(book.clone());

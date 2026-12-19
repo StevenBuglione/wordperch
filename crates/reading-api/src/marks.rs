@@ -1,0 +1,48 @@
+use serde::Deserialize;
+use serde::Serialize;
+use wordperch_core::db::Db;
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Marks {
+    pub finished: bool,
+    pub hidden: bool,
+    pub next: bool,
+    pub rating: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UpNextOrder {
+    pub books: Vec<String>,
+}
+
+impl UpNextOrder {
+    pub fn valid(&self) -> bool {
+        self.books.len() <= 200
+            && self
+                .books
+                .iter()
+                .all(|b| (1..=64).contains(&wordperch_core::utf16::utf16_len(b)))
+    }
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Change {
+    #[serde(default)]
+    pub finished: Option<bool>,
+    #[serde(default)]
+    pub hidden: Option<bool>,
+    #[serde(default)]
+    pub next: Option<bool>,
+    #[serde(default)]
+    pub rating: Option<String>,
+}
+
+pub trait MarksCalls<D: Db> {
+    fn marks(db: &D::Conn, principal: &str, book: &str) -> Result<Marks, D::Error>;
+    fn marked(db: &D::Conn, principal: &str, mark: &str) -> Result<Vec<String>, D::Error>;
+    fn reorder_up_next(db: &D::Conn, principal: &str, books: &[String], now: i64) -> Result<(), D::Error>;
+    fn mark(db: &D::Conn, principal: &str, book: &str, change: &Change, now: i64) -> Result<Marks, D::Failure>;
+    fn start_over(db: &D::Conn, principal: &str, book: &str) -> Result<(), D::Error>;
+}

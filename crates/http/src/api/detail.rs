@@ -5,6 +5,7 @@ mod page;
 use std::sync::Arc;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
+use wordperch_reading_api::evidence::Evidence as _;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -12,7 +13,6 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use serde::Serialize;
 use serde_json::json;
-use wordperch_reading::evidence;
 use wordperch_store::Error;
 
 use super::Api;
@@ -166,7 +166,7 @@ async fn read_to_place<S: Services>(
                 if !prepare::still::<S>(tx, &reader)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                evidence::count_read_to_place(tx, &reader.grant.id, &edition)
+                S::ReadingEvidence::count_read_to_place(tx, &reader.grant.id, &edition)
             })
         })
         .await?;

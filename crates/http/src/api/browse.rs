@@ -7,6 +7,7 @@ use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::shelves::Shelves as _;
+use wordperch_reading_api::account::Account as _;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -979,7 +980,7 @@ fn series_page<S: Services>(
     id: &str,
 ) -> wordperch_store::Result<(SeriesDetail, bool)> {
     let states = S::LibraryCatalogStates::reading_states(db, principal, connection)?;
-    let hide = wordperch_reading::account::preferences(db, principal)?
+    let hide = S::ReadingAccount::preferences(db, principal)?
         .values
         .get("library.missingVolumes")
         .is_some_and(|v| v == "hide");

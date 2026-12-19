@@ -1,28 +1,11 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::Serialize;
 use wordperch_core::utf16;
+pub use wordperch_reading_api::remote::{Now, Report, Request};
 use wordperch_store::{Error, Result};
 
 const LIVE_SECONDS: i64 = 20;
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Now {
-    pub device_id: String,
-    pub device: String,
-    pub live: bool,
-    pub mode: Option<String>,
-    pub book_id: Option<String>,
-    pub title: Option<String>,
-    pub chapter: Option<String>,
-    pub href: Option<String>,
-    pub offset: Option<i32>,
-    pub playing: Option<bool>,
-    pub passage: Option<String>,
-    pub passage_start: Option<i32>,
-    pub passage_end: Option<i32>,
-    pub updated_at: Option<i64>,
-}
 
 type Row = (
     Option<String>,
@@ -135,24 +118,6 @@ pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<N
 const COMMAND_SECONDS: i64 = 30;
 const MODES: [&str; 4] = ["home", "pages", "focus", "listen"];
 const ACTIONS: [&str; 4] = ["pause", "play", "next", "previous"];
-
-#[derive(Debug, Default, Clone)]
-pub struct Report {
-    pub mode: String,
-    pub book_id: Option<String>,
-    pub edition_id: Option<String>,
-    pub title: Option<String>,
-    pub chapter: Option<String>,
-    pub href: Option<String>,
-    pub offset: Option<i32>,
-    pub playing: Option<bool>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Request {
-    pub id: String,
-    pub action: String,
-}
 
 pub fn book_of(db: &Connection, device: &str) -> Result<Option<String>> {
     Ok(db

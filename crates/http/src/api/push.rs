@@ -5,6 +5,8 @@ use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::loans::Loans as _;
+use wordperch_reading_api::account::Account as _;
+use wordperch_reading_api::inbox::InboxCalls as _;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -17,7 +19,7 @@ use wordperch_notify::guard::{self, Policy};
 use wordperch_notify::push::{self as devices, Config, Device, DeviceInput, Message, TestResult};
 use wordperch_notify::sender::{self, Outcome};
 use wordperch_notify::vapid;
-use wordperch_reading::inbox::Inbox;
+use wordperch_reading_api::inbox::Inbox;
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -209,7 +211,7 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
         let (found, prefs, last_read) = api
             .db(move |store| {
                 store.read(|db| {
-                    let prefs = wordperch_reading::account::preferences(db, &p)?.values;
+                    let prefs = S::ReadingAccount::preferences(db, &p)?.values;
                     Ok((devices::for_principal(db, &p)?, prefs, devices::last_read_at(db, &p)?))
                 })
             })
@@ -278,7 +280,7 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
                     .into_iter()
                     .map(|l| l.book)
                     .collect();
-                wordperch_reading::inbox::inbox(tx, &id, now, &mut |ids: &[String]| {
+                S::ReadingInbox::inbox(tx, &id, now, &mut |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
                         .into_iter()
                         .collect();

@@ -1,65 +1,13 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::Serialize;
 use serde_json::Value;
 use wordperch_core::thrown::{self, Start};
 use wordperch_core::utf16;
+pub use wordperch_reading_api::edition::{
+    BlockDescriptor, Manifest, Metadata, Publication, PublicationExport, Section, TextBlock,
+};
 use wordperch_store::{Error, Result};
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BlockDescriptor {
-    pub id: String,
-    pub href: String,
-    pub spine_index: i32,
-    pub start: i32,
-    pub end: i32,
-    pub sha256: String,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Manifest {
-    pub edition_id: String,
-    pub source_sha256: String,
-    pub text_version: String,
-    pub blocks: Vec<BlockDescriptor>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct TextBlock {
-    pub descriptor: BlockDescriptor,
-    pub text: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Publication {
-    pub title: Option<String>,
-    pub creators: Vec<String>,
-    pub languages: Vec<String>,
-    pub publisher: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PublicationExport {
-    pub format: &'static str,
-    pub source_sha256: String,
-    pub text_version: String,
-    pub publication: Publication,
-}
-
-#[derive(Debug)]
-pub enum Metadata {
-    Found(PublicationExport),
-    None,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Section {
-    pub href: String,
-    pub text: String,
-    pub sha256: String,
-}
 
 #[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
 const fn int(value: i64) -> i32 {

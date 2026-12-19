@@ -7,6 +7,7 @@ use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_reading_api::remote::Remote as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -142,8 +143,8 @@ async fn readers<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respon
     Ok(ok(&readers))
 }
 
-fn reader_id(id: &str) -> Result<(), Stop> {
-    if wordperch_reading::remote::is_uuid(id) {
+fn reader_id<S: Services>(id: &str) -> Result<(), Stop> {
+    if S::ReadingRemote::is_uuid(id) {
         Ok(())
     } else {
         Err(Stop::Fail(Error::Failure("provider_reader_not_found")))
@@ -158,7 +159,7 @@ async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: &str) -
         }
         owner_session(api, parts).await?;
     }
-    reader_id(id)
+    reader_id::<S>(id)
 }
 
 fn known<S: Services>(db: &rusqlite::Connection, id: &str) -> wordperch_store::Result<()> {
@@ -169,7 +170,7 @@ fn known<S: Services>(db: &rusqlite::Connection, id: &str) -> wordperch_store::R
 
 async fn permissions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     owner(api, parts).await?;
-    reader_id(&id)?;
+    reader_id::<S>(&id)?;
     page(api, id).await
 }
 

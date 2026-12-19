@@ -6,7 +6,6 @@
     "wordperch-http -> wordperch-mcp (normal, adapter -> domain)",
     "wordperch-http -> wordperch-notify (normal, adapter -> domain)",
     "wordperch-http -> wordperch-plugins (normal, adapter -> domain)",
-    "wordperch-http -> wordperch-reading (normal, adapter -> domain)",
     "wordperch-intelligence -> wordperch-accounts (normal, domain -> domain)",
     "wordperch-intelligence -> wordperch-agents (normal, domain -> domain)",
     "wordperch-intelligence -> wordperch-library (normal, domain -> domain)",
@@ -79,7 +78,6 @@
     "crates/plugins/src/host.rs": 745,
     "crates/plugins/tests/registry.rs": 635,
     "crates/reading/src/export.rs": 682,
-    "crates/reading/src/restore.rs": 809,
     "crates/store/src/writes.rs": 800,
     "crates/store/tests/common/readers.rs": 1086,
     "crates/testkit/src/engine.rs": 865,
@@ -93,6 +91,7 @@
     "crates/contract/src/types.rs": 28
   },
   "contracts_pending": [
-    "wordperch-library-api"
+    "wordperch-library-api",
+    "wordperch-reading-api"
   ]
 }

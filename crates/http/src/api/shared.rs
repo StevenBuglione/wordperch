@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use wordperch_reading_api::shared::Shared as _;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -7,7 +8,8 @@ use axum::response::Response;
 use serde::Deserialize;
 use wordperch_core::reading::shared::{Command, is_uuid};
 use wordperch_crypto::tokens::verifier;
-use wordperch_reading::shared::{self as sessions, Access};
+use wordperch_reading_api::shared as sessions;
+use wordperch_reading_api::shared::Access;
 use wordperch_store::{Error, now_millis};
 
 use super::Api;
@@ -97,7 +99,7 @@ async fn with_shared<S: Services, T: Send + 'static>(
             let web = verifier(&token);
             let (e, w) = (edition.clone(), web);
             let access = api
-                .db(move |store| store.read(|db| sessions::web_access(db, &e, &w, now_millis())))
+                .db(move |store| store.read(|db| S::ReadingShared::web_access(db, &e, &w, now_millis())))
                 .await?;
             let reader = reader(api, Some(token), false).await?;
             let Some(access) = access else { return Ok(None) };
@@ -108,7 +110,7 @@ async fn with_shared<S: Services, T: Send + 'static>(
             let tv = verifier(&token.ok_or_else(signed_out)?);
             let t = tv;
             let access = api
-                .db(move |store| store.read(|db| sessions::tv_access(db, &t, now_millis())))
+                .db(move |store| store.read(|db| S::ReadingShared::tv_access(db, &t, now_millis())))
                 .await?;
             let Some(access) = access else { return Ok(None) };
             (access.clone(), phone(api, access.web_session).await?, Again::Tv(tv))
@@ -118,8 +120,8 @@ async fn with_shared<S: Services, T: Send + 'static>(
     in_edition(api, &reader, move |db, user, _| {
         let now = now_millis();
         let current = match again {
-            Again::Web { edition, session } => sessions::web_access(db, &edition, &session, now)?,
-            Again::Tv(tv) => sessions::tv_access(db, &tv, now)?,
+            Again::Web { edition, session } => S::ReadingShared::web_access(db, &edition, &session, now)?,
+            Again::Tv(tv) => S::ReadingShared::tv_access(db, &tv, now)?,
         };
         match current {
             Some(current) if current == access => action(db, user, &current, now).map(Some),
@@ -138,7 +140,7 @@ async fn read<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: Option<Str
     let side = side(api, parts, edition).await?;
     let boot = api.config.boot.clone();
     let session = with_shared(api, side, move |db, _, access, now| {
-        sessions::snapshot(db, access, now, &boot)
+        S::ReadingShared::snapshot(db, access, now, &boot)
     })
     .await?;
     Ok(session.map_or_else(private_no_content, |session| ok(&session)))
@@ -147,7 +149,10 @@ async fn read<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: Option<Str
 async fn text<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: Option<String>) -> Result<Response, Stop> {
     let side = side(api, parts, edition).await?;
     let href = href(parts).filter(|h| href_fits(h)).ok_or_else(invalid)?;
-    let text = with_shared(api, side, move |db, _, access, _| sessions::text(db, access, &href)).await?;
+    let text = with_shared(api, side, move |db, _, access, _| {
+        S::ReadingShared::text(db, access, &href)
+    })
+    .await?;
     Ok(ok(&text.ok_or_else(missing)?))
 }
 
@@ -187,7 +192,7 @@ async fn command<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: Optio
     }
     let boot = api.config.boot.clone();
     let reply = with_shared(api, side, move |db, user, access, now| {
-        sessions::command(db, user, access, actor, &command, now, &boot)
+        S::ReadingShared::command(db, user, access, actor, &command, now, &boot)
     })
     .await?;
     Ok(ok(&reply.ok_or_else(missing)?))
@@ -222,7 +227,7 @@ async fn start<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: String)
             offset: body.offset,
             wpm: body.wpm,
         };
-        sessions::start(db, &edition, user, &web, &opened.title, &request, now_millis(), &boot)
+        S::ReadingShared::start(db, &edition, user, &web, &opened.title, &request, now_millis(), &boot)
     })
     .await?;
     Ok(ok(&snapshot))
@@ -236,7 +241,7 @@ async fn stop<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) ->
     let reader = reader(api, token, false).await?;
     let (grant, boot) = (reader.grant.clone(), api.config.boot.clone());
     in_edition(api, &reader, move |db, _, _| {
-        sessions::stop(db, &edition, &grant.session()?, now_millis(), &boot)
+        S::ReadingShared::stop(db, &edition, &grant.session()?, now_millis(), &boot)
     })
     .await?;
     Ok(private_no_content())

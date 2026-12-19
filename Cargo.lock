@@ -4379,6 +4379,7 @@ dependencies = [
  "wordperch-notify",
  "wordperch-plugins",
  "wordperch-reading",
+ "wordperch-reading-api",
  "wordperch-store",
  "wordperch-study",
  "wordperch-study-api",
@@ -4603,7 +4604,20 @@ dependencies = [
  "wordperch-core",
  "wordperch-crypto",
  "wordperch-library",
+ "wordperch-reading-api",
  "wordperch-store",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-reading-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-content",
+ "wordperch-core",
+ "wordperch-library-api",
  "workspace-hack",
 ]
 
@@ -4633,6 +4647,7 @@ dependencies = [
  "wordperch-jobs",
  "wordperch-library",
  "wordperch-notify",
+ "wordperch-reading",
  "wordperch-store",
  "wordperch-study",
  "wordperch-testkit",

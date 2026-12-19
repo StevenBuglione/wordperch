@@ -7,6 +7,11 @@ use wordperch_library_api::fonts::FontsCalls as _;
 use wordperch_library_api::inbox::Inbox as _;
 use wordperch_library_api::members::Members as _;
 use wordperch_library_api::shelves::Shelves as _;
+use wordperch_reading_api::account::Account as _;
+use wordperch_reading_api::feedback::Feedback as _;
+use wordperch_reading_api::marks::MarksCalls as _;
+use wordperch_reading_api::remote::Remote as _;
+use wordperch_reading_api::stats::StatsCalls as _;
 
 use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::Request;
@@ -20,7 +25,7 @@ use wordperch_accounts_api::reader::Grant;
 
 use wordperch_core::utf16;
 use wordperch_library_api::fonts;
-use wordperch_reading::{account, feedback, marks, remote, stats};
+use wordperch_reading_api::{account, feedback, marks, stats};
 use wordperch_store::Error;
 
 use super::Api;
@@ -290,12 +295,18 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Personal(route) => return super::reader_data::serve(api, call.back(), route).await,
         Route::Preferences { display } => (
             Private::Before,
-            read(api, &call.parts, display, |db, g| Ok(account::preferences(db, &g.id)?)).await,
+            read(api, &call.parts, display, |db, g| {
+                Ok(S::ReadingAccount::preferences(db, &g.id)?)
+            })
+            .await,
         ),
         Route::ChangePreferences { display } => (Private::Before, change_preferences(api, &mut call, display).await),
         Route::Data { display } => (
             Private::Before,
-            read(api, &call.parts, display, |db, g| Ok(account::data(db, &g.id)?)).await,
+            read(api, &call.parts, display, |db, g| {
+                Ok(S::ReadingAccount::data(db, &g.id)?)
+            })
+            .await,
         ),
         Route::Stats { display } => (Private::Before, reading_stats(api, &call.parts, display).await),
         Route::SetGoals => (Private::Before, set_goals(api, &mut call).await),
@@ -313,7 +324,10 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::InboxSeen { display } => (Private::After, inbox_seen(api, &call.parts, display).await),
         Route::AiLog { display } => (
             Private::Before,
-            read(api, &call.parts, display, |db, g| Ok(account::ai_log(db, &g.id)?)).await,
+            read(api, &call.parts, display, |db, g| {
+                Ok(S::ReadingAccount::ai_log(db, &g.id)?)
+            })
+            .await,
         ),
         Route::Feedback => (Private::Before, feedback_list(api, &call.parts).await),
         Route::MarkFeedback(id) => (Private::After, mark_feedback(api, &mut call, id).await),
@@ -353,7 +367,7 @@ async fn change_preferences<S: Services>(api: &Arc<Api<S>>, call: &mut Call, dis
     let token = token(api, &call.parts, display).await?;
     let values = change.values.0;
     let changed = act(api, token, display, true, move |db, g, now| {
-        account::change(db, &g.id, &values, now)
+        S::ReadingAccount::change(db, &g.id, &values, now)
     })
     .await?;
     Ok(ok(&changed))
@@ -367,7 +381,7 @@ async fn reading_stats<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: b
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
     let stats = act(api, token, display, false, move |db, g, _| {
-        stats::stats(db, &g.id, &zone, now_millis)
+        S::ReadingStats::stats(db, &g.id, &zone, now_millis)
     })
     .await?;
     Ok(ok(&stats))
@@ -380,7 +394,7 @@ async fn set_goals<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Re
     let change: stats::GoalsChange = call.json(1_000, "invalid_goals").await?;
     let token = token(api, &call.parts, false).await?;
     let goals = act(api, token, false, true, move |db, g, now| {
-        stats::set_goals(db, &g.id, &change, now)
+        S::ReadingStats::set_goals(db, &g.id, &change, now)
     })
     .await?;
     Ok(ok(&goals))
@@ -535,7 +549,7 @@ async fn book_marks<S: Services>(
     early(id_in(&id, 1..=64, "book_not_found"))?;
     let token = token(api, parts, display).await?;
     let marks = act(api, token, display, false, move |db, g, _| {
-        Ok(marks::marks(db, &g.id, &id)?)
+        Ok(S::ReadingMarks::marks(db, &g.id, &id)?)
     })
     .await?;
     Ok(ok(&marks))
@@ -551,7 +565,7 @@ async fn up_next<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool)
         return Err(Stop::Fail(Error::Failure("invalid_preferences")));
     }
     act(api, token, display, true, move |db, g, now| {
-        Ok(marks::reorder_up_next(db, &g.id, &order.books, now)?)
+        Ok(S::ReadingMarks::reorder_up_next(db, &g.id, &order.books, now)?)
     })
     .await?;
     Ok(no_content())
@@ -571,11 +585,11 @@ async fn inbox_seen<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool
 
 async fn device_now<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
-    if !remote::is_uuid(&id) {
+    if !S::ReadingRemote::is_uuid(&id) {
         return Err(Stop::Fail(Error::Failure("invalid_display_request")));
     }
     let now = act(api, token, false, false, move |db, g, now| {
-        remote::now(db, &g.id, &id, now)
+        S::ReadingRemote::now(db, &g.id, &id, now)
     })
     .await?;
     Ok(ok(&now))
@@ -651,7 +665,9 @@ pub(super) async fn library<S: Services>(api: &Api<S>) -> Result<(), Stop> {
 async fn feedback_list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     library(api).await?;
-    let list = api.db(|store| store.read(|db| Ok(feedback::list(db)?))).await?;
+    let list = api
+        .db(|store| store.read(|db| Ok(S::ReadingFeedback::list(db)?)))
+        .await?;
     Ok(ok(&list))
 }
 
@@ -667,7 +683,7 @@ async fn mark_feedback<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: Stri
     source_owner(api, &call.parts, &id).await?;
     let change: feedback::Change = call.json(2_048, "invalid_feedback").await?;
     library(api).await?;
-    api.db(move |store| store.write(|tx| feedback::mark(tx, &id, &change.state, wordperch_store::now())))
+    api.db(move |store| store.write(|tx| S::ReadingFeedback::mark(tx, &id, &change.state, wordperch_store::now())))
         .await?;
     Ok(no_content())
 }
@@ -677,7 +693,7 @@ async fn reply_feedback<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: Str
     let reply: feedback::Reply = call.json(2_048, "invalid_feedback").await?;
     library(api).await?;
     api.db(move |store| {
-        store.write(|tx| feedback::reply(tx, &id, &reply.body, reply.up_to_chapter, wordperch_store::now()))
+        store.write(|tx| S::ReadingFeedback::reply(tx, &id, &reply.body, reply.up_to_chapter, wordperch_store::now()))
     })
     .await?;
     Ok(no_content())

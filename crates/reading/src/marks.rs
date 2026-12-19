@@ -1,32 +1,10 @@
+mod service;
+
 use std::collections::HashSet;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::{Deserialize, Serialize};
+pub use wordperch_reading_api::marks::{Change, Marks, UpNextOrder};
 use wordperch_store::{Error, Result};
-
-#[derive(Debug, Clone, Default, Serialize)]
-pub struct Marks {
-    pub finished: bool,
-    pub hidden: bool,
-    pub next: bool,
-    pub rating: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct UpNextOrder {
-    pub books: Vec<String>,
-}
-
-impl UpNextOrder {
-    pub fn valid(&self) -> bool {
-        self.books.len() <= 200
-            && self
-                .books
-                .iter()
-                .all(|b| (1..=64).contains(&wordperch_core::utf16::utf16_len(b)))
-    }
-}
 
 pub fn marks(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Marks> {
     let set: HashSet<String> = db
@@ -67,19 +45,6 @@ pub fn reorder_up_next(db: &Connection, principal: &str, books: &[String], now: 
         update.execute(params![now - i, principal, book])?;
     }
     Ok(())
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Change {
-    #[serde(default)]
-    pub finished: Option<bool>,
-    #[serde(default)]
-    pub hidden: Option<bool>,
-    #[serde(default)]
-    pub next: Option<bool>,
-    #[serde(default)]
-    pub rating: Option<String>,
 }
 
 pub fn mark(db: &Connection, principal: &str, book: &str, change: &Change, now: i64) -> Result<Marks> {

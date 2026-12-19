@@ -1,3 +1,5 @@
+mod service;
+
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -10,6 +12,7 @@ use wordperch_library::events;
 use wordperch_store::{Error, Result};
 
 use crate::position;
+pub use wordperch_reading_api::evidence::{Lease, Start};
 
 const COMIC_TEXT_VERSION: &str = "wp-comic-1";
 
@@ -239,20 +242,6 @@ pub fn shared_writer_active(db: &Connection, user: &str, boot: &str, now_ms: i64
         )
         .optional()?
         .is_some())
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Lease {
-    pub epoch: String,
-    pub expires_at: i64,
-    pub offset: i32,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Start<'a> {
-    pub href: &'a str,
-    pub offset: i32,
-    pub base_revision: i32,
 }
 
 #[expect(

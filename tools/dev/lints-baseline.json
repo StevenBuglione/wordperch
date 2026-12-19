@@ -185,7 +185,10 @@
     "clippy::redundant_type_annotations": 1,
     "clippy::too_many_arguments": 5,
     "clippy::too_many_lines": 1,
-    "clippy::wildcard_enum_match_arm": 2
+    "clippy::wildcard_enum_match_arm": 1
+  },
+  "reading-api": {
+    "clippy::wildcard_enum_match_arm": 1
   },
   "samples": {
     "clippy::allow_attributes": 2,

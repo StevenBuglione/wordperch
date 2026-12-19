@@ -2,6 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_reading_api::forget::Forget as _;
+use wordperch_reading_api::restore::Restore as _;
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -9,8 +11,7 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use wordperch_core::utf16;
-use wordperch_reading::forget;
-use wordperch_reading::restore::{self, Here, Incoming, Unpacked};
+use wordperch_reading_api::restore::{Here, Incoming, Unpacked};
 use wordperch_store::Error;
 
 use super::Api;
@@ -69,7 +70,7 @@ async fn forget_book<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String
     with_book(api, &reader, &book).await?;
     forget_study(api, &reader.grant.id, Some(&book)).await?;
     act(api, token, false, true, move |db, grant, _| {
-        forget::forget_book(db, &grant.id, &book)
+        S::ReadingForget::forget_book(db, &grant.id, &book)
     })
     .await?;
     Ok(no_content())
@@ -83,7 +84,7 @@ async fn delete_profile<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result
     let reader = reader(api, token.clone(), false).await?;
     forget_study(api, &reader.grant.id, None).await?;
     act(api, token, false, true, |db, grant, _| {
-        forget::delete_profile(db, &grant.id)
+        S::ReadingForget::delete_profile(db, &grant.id)
     })
     .await?;
     let origin = parts
@@ -127,8 +128,8 @@ async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     call.body = Body::from(bytes.clone());
     let token = token(api, &call.parts, false).await?;
     let reader = reader(api, token, false).await?;
-    let archive = match restore::unpack(&bytes) {
-        Unpacked::Text(text) => restore::parse(&text)?,
+    let archive = match S::ReadingRestore::unpack(&bytes) {
+        Unpacked::Text(text) => S::ReadingRestore::parse(&text)?,
         Unpacked::Missing => return Err(Stop::Fail(Error::Failure("invalid_archive"))),
         Unpacked::Thrown(Some(message)) => return Err(Stop::Fail(Error::Unhandled(message))),
         Unpacked::Thrown(None) => {
@@ -151,7 +152,7 @@ async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
                     visible: &visible,
                     editions: &editions,
                 };
-                restore::restore(tx, &g.id, &archive, &here, now)
+                S::ReadingRestore::restore(tx, &g.id, &archive, &here, now)
             })
         })
         .await?;

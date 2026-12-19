@@ -1,0 +1,22 @@
+[package]
+name = "wordperch-reading-api"
+description = "The reading contract: its value types and the calls it offers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+wordperch-content = { path = "../content" }
+wordperch-core = { path = "../core" }
+wordperch-library-api = { path = "../library-api" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

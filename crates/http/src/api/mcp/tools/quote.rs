@@ -4,10 +4,11 @@ use serde_json::json;
 use wordperch_core::utf16;
 use wordperch_library_api::events::Events as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_reading_api::evidence::Evidence as _;
+use wordperch_reading_api::position::Position as _;
 
 use wordperch_mcp::tokens::{self, AgentAccess};
 use wordperch_mcp::tools::AGENT_BOOK_CHARS;
-use wordperch_reading::{evidence, position};
 use wordperch_store::Error;
 
 use super::Ask;
@@ -25,12 +26,12 @@ pub(super) fn quote<S: Services>(
         return Err(Error::Failure("book_private_from_ai"));
     }
     let edition = S::LibraryNotes::edition_for(db, principal, book)?.ok_or(Error::Failure("passage_not_read"))?;
-    let hrefs = position::section_hrefs(db, &edition)?;
+    let hrefs = S::ReadingPosition::section_hrefs(db, &edition)?;
     let href = usize::try_from(ask.section)
         .ok()
         .and_then(|i| hrefs.get(i))
         .ok_or(Error::Failure("invalid_passage"))?;
-    let readable = evidence::confirmed_reach(db, principal, &edition)?.prefix(href);
+    let readable = S::ReadingEvidence::confirmed_reach(db, principal, &edition)?.prefix(href);
     if ask.offset >= readable {
         return Err(Error::Failure("passage_not_read"));
     }
@@ -39,7 +40,9 @@ pub(super) fn quote<S: Services>(
     if allowed <= 0 {
         return Err(Error::Failure("passage_allowance_used"));
     }
-    let text: Vec<u16> = evidence::evidence_text(db, &edition, href)?.encode_utf16().collect();
+    let text: Vec<u16> = S::ReadingEvidence::evidence_text(db, &edition, href)?
+        .encode_utf16()
+        .collect();
     let length = i32::try_from(text.len()).unwrap_or(i32::MAX);
     if ask.offset > length {
         return Err(Error::Internal("the passage starts past its section"));
@@ -73,20 +76,22 @@ pub(super) const fn is_high_surrogate(u: u16) -> bool {
     matches!(u, 0xD800..=0xDBFF)
 }
 
-pub(super) fn find_read(
+pub(super) fn find_read<S: Services>(
     db: &Connection,
     principal: &str,
     edition: &str,
     quote: &str,
 ) -> wordperch_store::Result<Option<(String, i32, i32)>> {
-    let reach = evidence::confirmed_reach(db, principal, edition)?;
+    let reach = S::ReadingEvidence::confirmed_reach(db, principal, edition)?;
     let wanted: Vec<u16> = quote.encode_utf16().collect();
-    for href in position::section_hrefs(db, edition)? {
+    for href in S::ReadingPosition::section_hrefs(db, edition)? {
         let readable = reach.prefix(&href);
         if readable <= 0 {
             continue;
         }
-        let text: Vec<u16> = evidence::evidence_text(db, edition, &href)?.encode_utf16().collect();
+        let text: Vec<u16> = S::ReadingEvidence::evidence_text(db, edition, &href)?
+            .encode_utf16()
+            .collect();
         let read = &text[..unit(readable).min(text.len())];
         if let Some(at) = read.windows(wanted.len()).position(|w| w == wanted.as_slice()) {
             let at = i32::try_from(at).unwrap_or(i32::MAX);

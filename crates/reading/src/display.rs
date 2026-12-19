@@ -1,53 +1,15 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::Serialize;
 use wordperch_core::reading::anchor::valid_offsets;
 use wordperch_core::utf16;
+pub use wordperch_reading_api::display::{Attachment, Command, Reading, Revision, Share};
 use wordperch_store::{Error, Result};
 
 const SESSION_SECONDS: i64 = 15 * 60;
 const LEASE_SECONDS: i64 = 30;
 const MAX_REVISION: i32 = 1_000;
 const WORD_WINDOW: usize = 512;
-
-#[derive(Debug, Serialize)]
-pub struct Revision {
-    pub epoch: String,
-    pub revision: i32,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Reading {
-    pub title: String,
-    pub word: String,
-    pub revision: i32,
-}
-
-#[derive(Debug)]
-pub struct Share<'a> {
-    pub device: &'a str,
-    pub href: &'a str,
-    pub offset: i32,
-}
-
-#[derive(Debug)]
-pub struct Command<'a> {
-    pub device: &'a str,
-    pub epoch: &'a str,
-    pub revision: i32,
-    pub operation: &'a str,
-    pub href: &'a str,
-    pub offset: i32,
-}
-
-#[derive(Debug, Clone)]
-pub struct Attachment {
-    pub edition: String,
-    pub href: String,
-    pub offset: i32,
-    pub title: String,
-    pub reader_session: Vec<u8>,
-    pub revision: i32,
-}
 
 #[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
 const fn int(value: i64) -> i32 {

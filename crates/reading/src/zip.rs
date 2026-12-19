@@ -1,7 +1,7 @@
-use wordperch_core::java;
+mod service;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TooLarge;
+use wordperch_core::java;
+pub use wordperch_reading_api::zip::TooLarge;
 
 fn u16_of(value: usize) -> Result<u16, TooLarge> {
     u16::try_from(value).map_err(|_| TooLarge)

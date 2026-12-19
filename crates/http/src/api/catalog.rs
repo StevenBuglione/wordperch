@@ -9,6 +9,7 @@ use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::loans::Loans as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_library_api::suggestions::Suggestions as _;
+use wordperch_reading_api::inbox::InboxCalls as _;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -572,7 +573,7 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
                     .into_iter()
                     .map(|l| l.book)
                     .collect();
-                wordperch_reading::inbox::inbox(tx, &g.id, now, &mut |ids: &[String]| {
+                S::ReadingInbox::inbox(tx, &g.id, now, &mut |ids: &[String]| {
                     let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
                         .into_iter()
                         .collect();

@@ -4,7 +4,7 @@ use sha2::{Digest as _, Sha256};
 use wordperch_content::blocks::{self, Block, hex};
 use wordperch_content::helper::Helper;
 use wordperch_content::{comic, ebooks, epub, pdf};
-use wordperch_reading::prepared::{REUSABLE_TEXT_VERSIONS, Section};
+use wordperch_reading_api::prepared::{REUSABLE_TEXT_VERSIONS, Section};
 
 pub(super) const MAX_EPUB_BYTES: u64 = 32 * 1024 * 1024;
 

@@ -1,7 +1,6 @@
-use std::collections::HashSet;
+mod service;
 
 use rusqlite::{Connection, OptionalExtension as _};
-use serde::Serialize;
 use wordperch_core::reading::ConfirmedRange;
 use wordperch_core::reading::reach::{ConfirmedReach, EvidenceSection};
 use wordperch_core::utf16;
@@ -11,33 +10,13 @@ use wordperch_library::notes;
 use wordperch_store::{Error, Result};
 
 use crate::account;
+pub use wordperch_reading_api::inbox::{Inbox, Item, Visible};
 
 const DAY: i64 = 86_400;
 const MONTH: i64 = 30 * DAY;
 const NEWEST: usize = 60;
 const MANY: usize = 3;
 const CHAPTER_MIN_CHARS: usize = 1000;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Item {
-    pub id: String,
-    pub kind: String,
-    pub title: String,
-    pub body: String,
-    pub book_id: Option<String>,
-    pub at: i64,
-    pub unread: bool,
-    pub waits_for: Option<i32>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Inbox {
-    pub items: Vec<Item>,
-    pub unread: usize,
-}
-
-pub type Visible<'a, E> = dyn FnMut(&[String]) -> std::result::Result<HashSet<String>, E> + 'a;
 
 struct News<'a, 'v> {
     db: &'a Connection,

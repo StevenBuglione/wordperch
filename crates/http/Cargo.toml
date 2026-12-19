@@ -50,15 +50,16 @@ wordperch-mcp = { path = "../mcp" }
 wordperch-notify = { path = "../notify" }
 # The WebAssembly plugin host, built only while the front door runs plugins (M9, #269).
 wordperch-plugins = { path = "../plugins" }
-wordperch-reading = { path = "../reading" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 zeroize = "1.9"
 wordperch-study-api = { path = "../study-api" }
 wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-library-api = { path = "../library-api" }
+wordperch-reading-api = { path = "../reading-api" }
 
 [dev-dependencies]
+wordperch-reading = { path = "../reading" }
 wordperch-library = { path = "../library" }
 tempfile = "3"
 wordperch-jobs = { path = "../jobs" }
