@@ -18,17 +18,17 @@ pub trait Plugin {
     }
 
     fn render(&self, view: &str, request: ViewRequest) -> Result<Option<ViewNode>, String> {
-        let _ = (view, request);
+        drop((view, request));
         Ok(None)
     }
 
     fn act(&self, view: &str, action: ViewAction) -> Result<Option<ViewNode>, String> {
-        let _ = (view, action);
+        drop((view, action));
         Ok(None)
     }
 
     fn deliver(&self, hook: &str, event: ReaderEvent) -> Result<(), HookFailure> {
-        let _ = event;
+        drop(event);
         Err(HookFailure {
             message: format!("The plugin has no hook {hook}."),
             retry: false,
@@ -37,7 +37,7 @@ pub trait Plugin {
     }
 
     fn lookup(&self, source: &str, query: BookQuery) -> Result<Vec<MetadataCandidate>, String> {
-        let _ = (source, query);
+        drop((source, query));
         Ok(Vec::new())
     }
 
@@ -47,12 +47,12 @@ pub trait Plugin {
     }
 
     fn study_question(&self, assistant: &str, passage: Passage) -> Result<Question, String> {
-        let _ = passage;
+        drop(passage);
         Err(format!("no assistant {assistant}"))
     }
 
     fn chapter_summary(&self, assistant: &str, passage: Passage, language: &str) -> Result<Summary, String> {
-        let _ = (passage, language);
+        drop((passage, language));
         Err(format!("no assistant {assistant}"))
     }
 
@@ -70,11 +70,11 @@ pub trait Exports: 'static {
 
 impl<T: Exports> exports::plugin::Guest for T {
     fn start() -> Result<Contributions, String> {
-        T::with(|plugin| plugin.start())
+        T::with(Plugin::start)
     }
 
     fn stop() {
-        T::with(|plugin| plugin.stop());
+        T::with(Plugin::stop);
     }
 }
 

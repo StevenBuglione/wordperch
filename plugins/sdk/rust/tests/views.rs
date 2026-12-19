@@ -1,17 +1,17 @@
 use serde_json::Value;
 use wordperch_plugin::{ChoiceOption, ViewNode, view_limits};
 
-fn vectors() -> Value {
+fn vectors() -> Result<Value, Box<dyn std::error::Error>> {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../../tests/fixtures/plugins/views.json"
     );
-    serde_json::from_str(&std::fs::read_to_string(path).expect("views.json")).expect("JSON")
+    Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
 }
 
 #[test]
 fn every_tree_reads_and_writes_as_its_vectors_say() {
-    let vectors = vectors();
+    let vectors = vectors().expect("views.json");
     let trees = vectors["trees"].as_array().expect("trees");
     assert!(trees.len() >= 36, "{} trees", trees.len());
     for tree in trees {
@@ -37,7 +37,8 @@ fn every_tree_reads_and_writes_as_its_vectors_say() {
 
 #[test]
 fn the_limits_match_the_vectors() {
-    let limits = &vectors()["limits"];
+    let vectors = vectors().expect("views.json");
+    let limits = &vectors["limits"];
     assert_eq!(limits["parts"], view_limits::PARTS);
     assert_eq!(limits["depth"], view_limits::DEPTH);
     assert_eq!(limits["children"], view_limits::CHILDREN);
@@ -47,7 +48,7 @@ fn the_limits_match_the_vectors() {
 
 #[test]
 fn the_builders_write_what_the_server_sends() {
-    let vectors = vectors();
+    let vectors = vectors().expect("views.json");
     let named = |name: &str| -> String {
         let trees = vectors["trees"].as_array().unwrap();
         trees.iter().find(|t| t["name"] == name).unwrap()["json"]

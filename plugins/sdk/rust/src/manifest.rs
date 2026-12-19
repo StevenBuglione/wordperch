@@ -39,7 +39,7 @@ pub struct Manifest {
     pub name: String,
     pub version: String,
     pub api: i32,
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub api_minor: i32,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
@@ -51,8 +51,8 @@ pub struct Manifest {
     pub settings: Vec<SettingSpec>,
 }
 
-fn is_zero(value: &i32) -> bool {
-    *value == 0
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,7 +60,7 @@ fn is_zero(value: &i32) -> bool {
 pub struct SettingSpec {
     pub key: String,
     pub label: String,
-    #[serde(default, rename = "type", skip_serializing_if = "SettingType::is_text")]
+    #[serde(default, rename = "type", skip_serializing_if = "is_default")]
     pub kind: SettingType,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub required: bool,
@@ -77,23 +77,16 @@ pub enum SettingType {
     Boolean,
 }
 
-impl SettingType {
-    fn is_text(&self) -> bool {
-        *self == Self::Text
-    }
-}
-
 impl Manifest {
     pub fn parse(json: &str) -> Result<Self, String> {
-        let fields = match serde_json::from_str::<Value>(json) {
-            Ok(Value::Object(fields)) => fields,
-            _ => return Err("plugin.json is not a JSON object".into()),
+        let Ok(Value::Object(fields)) = serde_json::from_str::<Value>(json) else {
+            return Err("plugin.json is not a JSON object".into());
         };
         serde_json::from_value(Value::Object(fields.clone())).map_err(|error| plain(&error, &fields))
     }
 
     pub fn to_json(&self) -> String {
-        serde_json::to_string(self).expect("a manifest is JSON")
+        serde_json::to_string(self).unwrap_or_default()
     }
 
     pub fn problems(&self) -> Vec<String> {
@@ -267,8 +260,9 @@ pub fn id(text: &str) -> bool {
             let bytes = part.as_bytes();
             let shortest = if index == 0 { 2 } else { 1 };
             (shortest..=40).contains(&bytes.len())
-                && bytes[0].is_ascii_lowercase()
-                && bytes[1..].iter().all(|b| lower_digit_dash(*b))
+                && bytes.split_first().is_some_and(|(first, rest)| {
+                    first.is_ascii_lowercase() && rest.iter().all(|b| lower_digit_dash(*b))
+                })
         })
 }
 
@@ -293,14 +287,15 @@ pub fn host(text: &str) -> bool {
             let bytes = label.as_bytes();
             (1..=63).contains(&bytes.len())
                 && bytes.iter().all(|b| lower_digit_dash(*b))
-                && bytes[0] != b'-'
-                && bytes[bytes.len() - 1] != b'-'
+                && bytes.first() != Some(&b'-')
+                && bytes.last() != Some(&b'-')
         })
 }
 
 pub fn setting_key(text: &str) -> bool {
     let bytes = text.as_bytes();
     (1..=40).contains(&bytes.len())
-        && bytes[0].is_ascii_lowercase()
-        && bytes[1..].iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_')
+        && bytes.split_first().is_some_and(|(first, rest)| {
+            first.is_ascii_lowercase() && rest.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_')
+        })
 }

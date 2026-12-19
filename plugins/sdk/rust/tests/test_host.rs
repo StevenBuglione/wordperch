@@ -31,7 +31,10 @@ impl Counter {
 
     fn hello(&self, request: &Request) -> Result<Response, String> {
         self.asked.set(self.asked.get() + 1);
-        let calls = storage::get("calls").map_or(0, |c| c.parse::<u32>().unwrap()) + 1;
+        let calls = match storage::get("calls") {
+            Some(calls) => calls.parse::<u32>().map_err(|error| error.to_string())?,
+            None => 0,
+        } + 1;
         storage::put("calls", &calls.to_string())?;
         let greeting = settings::get("greeting").unwrap_or_else(|| "Hello".into());
         let name = request.param("name").unwrap_or_default();
@@ -45,7 +48,7 @@ impl Counter {
         ))
     }
 
-    fn favourite(&self, request: &Request) -> Result<Response, String> {
+    fn favourite(_counter: &Self, request: &Request) -> Result<Response, String> {
         #[derive(serde::Deserialize)]
         struct Body {
             book: String,
@@ -90,8 +93,14 @@ impl Plugin for Counter {
         let answer = http::get(&url, &[("Accept", "application/json")]).map_err(|e| format!("{e:?}"))?;
         let found: serde_json::Value = answer.json()?;
         Ok(vec![MetadataCandidate {
-            reference: format!("catalog:{}", found["key"].as_str().unwrap_or_default()),
-            title: found["title"].as_str().map(str::to_owned),
+            reference: format!(
+                "catalog:{}",
+                found.get("key").and_then(serde_json::Value::as_str).unwrap_or_default()
+            ),
+            title: found
+                .get("title")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned),
             authors: Vec::new(),
             description: None,
             first_published_year: None,
@@ -217,7 +226,7 @@ fn views_are_checked_with_their_declared_actions() {
         tree.to_json(),
         r#"{"type":"section","title":"Counter","children":[{"type":"row","label":"Greetings","value":"0"},{"type":"action","label":"Reset","action":"reset","style":"SECONDARY","accessibilityLabel":null},{"type":"text","text":"Middlemarch","style":"BODY"}],"footnote":null}"#
     );
-    assert!(host.problems("calls", &tree).is_empty());
+    assert_eq!(host.problems("calls", &tree), Vec::<String>::new());
     let after = host
         .act("calls", ViewAction::new("reset", request).with_on(true))
         .unwrap()

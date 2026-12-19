@@ -112,7 +112,7 @@ mod tests {
             r#"{"type":"section","title":"Counter","children":[{"type":"row","label":"Count","value":"2"},{"type":"action","label":"Add one","action":"add","style":"SECONDARY","accessibilityLabel":null}],"footnote":null}"#
         );
         assert!(count(&host, "bob").contains(r#""value":"0""#));
-        assert!(host.problems("counter", &after).is_empty());
+        assert_eq!(host.problems("counter", &after), Vec::<String>::new());
     }
 
     #[test]
@@ -125,12 +125,12 @@ mod tests {
             )
             .unwrap()
             .unwrap();
-        assert!(!host.problems("counter", &broken).is_empty());
+        assert_ne!(host.problems("counter", &broken), Vec::<String>::new());
         let unsafe_link = host
             .render("unsafe", ViewRequest::new(Caller::reader("ann")))
             .unwrap()
             .unwrap();
-        assert!(!host.problems("unsafe", &unsafe_link).is_empty());
+        assert_ne!(host.problems("unsafe", &unsafe_link), Vec::<String>::new());
         let owner = host
             .act("owner", ViewAction::new("go", ViewRequest::new(Caller::owner())))
             .unwrap();

@@ -1,17 +1,17 @@
 use serde_json::{Value, json};
 use wordperch_plugin::manifest::{self, API_MAJOR, FIELDS, Manifest};
 
-fn schema() -> Value {
+fn schema() -> Result<Value, Box<dyn std::error::Error>> {
     let path = format!(
         "{}/../../../tools/plugin-kit/plugin.schema.json",
         env!("CARGO_MANIFEST_DIR")
     );
-    serde_json::from_str(&std::fs::read_to_string(&path).expect("the schema")).expect("JSON")
+    Ok(serde_json::from_str(&std::fs::read_to_string(&path)?)?)
 }
 
 #[test]
 fn the_fields_are_the_sdks() {
-    let schema = schema();
+    let schema = schema().expect("the schema");
     assert_eq!(
         schema["additionalProperties"],
         json!(false),

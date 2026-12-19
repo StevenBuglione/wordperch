@@ -1,4 +1,4 @@
-use super::State;
+use super::{State, fail};
 use crate::manifest::NETWORK_PREFIX;
 use crate::text::length;
 use crate::{HttpError, HttpResult};
@@ -40,6 +40,7 @@ impl Recorded {
         }
     }
 
+    #[must_use]
     pub fn with_header(mut self, name: &str, value: &str) -> Self {
         if let Ok(result) = &mut self.answer {
             match result.headers.iter_mut().find(|(key, _)| key == name) {
@@ -87,7 +88,9 @@ pub(super) fn send(
         .map(str::to_owned)
         .collect();
     if grants.is_empty() {
-        panic!("http: The owner has not granted '{NETWORK_PREFIX}*'. The server traps here, which stops the call.");
+        fail(format!(
+            "http: The owner has not granted '{NETWORK_PREFIX}*'. The server traps here, which stops the call."
+        ));
     }
     let host = allowed(url, &grants).map_err(HttpError::Refused)?;
     if let Some((name, _)) = headers
@@ -114,7 +117,7 @@ pub(super) fn send(
         body: body.map(|(b, _)| b.to_owned()),
     });
     let recorded = state.recorded.iter().find(|r| r.method == method && r.url == url);
-    let answer = recorded.unwrap_or_else(|| panic!("no recorded answer for {method} {url} (host {host})"));
+    let answer = recorded.unwrap_or_else(|| fail(format!("no recorded answer for {method} {url} (host {host})")));
     match &answer.answer {
         Ok(result) if result.body.len() > MAX_BODY => {
             Err(HttpError::Failed("The response is larger than 4 MiB.".into()))

@@ -98,7 +98,7 @@ mod tests {
             view.to_json(),
             r#"{"type":"section","title":"Greeter","children":[{"type":"text","text":"Hello from version 1","style":"BODY"}],"footnote":null}"#
         );
-        assert!(host.problems("greeting", &view).is_empty());
+        assert_eq!(host.problems("greeting", &view), Vec::<String>::new());
         host.tick("tick").unwrap();
         host.tick("tick").unwrap();
         assert_eq!(host.storage()["ticks"], "2");

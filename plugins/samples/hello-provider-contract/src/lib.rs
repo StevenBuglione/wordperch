@@ -1,19 +1,23 @@
 mod provider;
 #[cfg(test)]
 mod tests;
-#[allow(
-    dead_code,
-    unreachable_pub,
-    reason = "the SDK's text rules, shared by source: this world can't link the SDK"
-)]
 #[path = "../../../sdk/rust/src/text.rs"]
-mod text;
+pub mod text;
 
-wit_bindgen::generate!({
-    world: "provider-plugin",
-    path: "../../wit",
-});
+#[expect(
+    clippy::mem_forget,
+    clippy::same_length_and_capacity,
+    reason = "wit-bindgen generates this code"
+)]
+mod bindings {
+    wit_bindgen::generate!({
+        world: "provider-plugin",
+        path: "../../wit",
+        default_bindings_module: "crate::bindings",
+    });
+}
 
+use bindings::{exports, wordperch};
 use exports::wordperch::plugin::provider::Guest;
 use provider::Model;
 use wordperch::plugin::provider_model;
@@ -51,4 +55,4 @@ impl Guest for Component {
     }
 }
 
-export!(Component);
+bindings::export!(Component);

@@ -1,34 +1,37 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use ring::rand::SystemRandom;
-use ring::signature::Ed25519KeyPair;
+use ring::signature::{Ed25519KeyPair, KeyPair};
 use serde_json::Value;
 use wordperch_plugin_cli::keys::{DOMAIN, Signed, SigningKey, key_id, message, sha256_hex, verify};
 
-fn vectors() -> Value {
+fn vectors() -> Result<Value, Box<dyn std::error::Error>> {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../../tests/fixtures/crypto/plugin-signatures.json"
     );
-    serde_json::from_str(&std::fs::read_to_string(path).expect("plugin-signatures.json")).expect("JSON")
+    Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
 }
 
 fn text(value: &Value) -> &str {
-    value.as_str().expect("a string")
+    value.as_str().unwrap_or_default()
 }
 
-fn seed(vectors: &Value) -> [u8; 32] {
+fn seed(vectors: &Value) -> Option<[u8; 32]> {
     let hex = text(&vectors["privateSeed"]);
     let bytes: Vec<u8> = (0..32)
-        .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap())
-        .collect();
-    bytes.try_into().unwrap()
+        .map(|i| {
+            hex.get(2 * i..2 * i + 2)
+                .and_then(|pair| u8::from_str_radix(pair, 16).ok())
+        })
+        .collect::<Option<_>>()?;
+    bytes.try_into().ok()
 }
 
 #[test]
 fn signing_makes_the_recorded_signature() {
-    let vectors = vectors();
-    let key = SigningKey::from_seed(seed(&vectors)).unwrap();
+    let vectors = vectors().expect("plugin-signatures.json");
+    let key = SigningKey::from_seed(seed(&vectors).expect("the seed")).unwrap();
     assert_eq!(DOMAIN, text(&vectors["domain"]));
     assert_eq!(key.public_base64(), text(&vectors["publicKey"]));
     assert_eq!(key.key_id(), text(&vectors["keyId"]));
@@ -56,7 +59,7 @@ fn signing_makes_the_recorded_signature() {
 
 #[test]
 fn verification_is_the_servers() {
-    let vectors = vectors();
+    let vectors = vectors().expect("plugin-signatures.json");
     for case in vectors["cases"].as_array().unwrap() {
         let name = text(&case["name"]);
         let expected = case["rustAccepts"].as_bool().unwrap();
@@ -68,8 +71,8 @@ fn verification_is_the_servers() {
 
 #[test]
 fn key_files_are_the_java_tools() {
-    let vectors = vectors();
-    let seed = seed(&vectors);
+    let vectors = vectors().expect("plugin-signatures.json");
+    let seed = seed(&vectors).expect("the seed");
     let key = SigningKey::from_seed(seed).unwrap();
     let file = key.file_text();
     let mut pkcs8 = vec![
@@ -90,7 +93,6 @@ fn key_files_are_the_java_tools() {
 
     let v2 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
     let pair = Ed25519KeyPair::from_pkcs8(v2.as_ref()).unwrap();
-    use ring::signature::KeyPair;
     let public = STANDARD.encode(pair.public_key().as_ref());
     let v2_file = format!("private {}\npublic {public}\n", STANDARD.encode(v2.as_ref()));
     assert_eq!(SigningKey::read(&v2_file, "v2.key").unwrap().public_base64(), public);

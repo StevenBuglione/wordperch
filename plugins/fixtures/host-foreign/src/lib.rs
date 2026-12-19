@@ -1,17 +1,26 @@
-wit_bindgen::generate!({
-    inline: r"
-        package fixture:foreign;
-        interface env { get: func() -> string; }
-        world foreign {
-            import env;
-            include wordperch:plugin/wordperch-plugin@2.0.0;
-        }
-    ",
-    path: "../../wit",
-    world: "fixture:foreign/foreign",
-    generate_all,
-});
+#[expect(
+    clippy::mem_forget,
+    clippy::same_length_and_capacity,
+    reason = "wit-bindgen generates this code"
+)]
+mod bindings {
+    wit_bindgen::generate!({
+        inline: r"
+            package fixture:foreign;
+            interface env { get: func() -> string; }
+            world foreign {
+                import env;
+                include wordperch:plugin/wordperch-plugin@2.0.0;
+            }
+        ",
+        path: "../../wit",
+        world: "fixture:foreign/foreign",
+        generate_all,
+        default_bindings_module: "crate::bindings",
+    });
+}
 
+use bindings::{exports, fixture};
 use exports::wordperch::plugin::{assistants, endpoints, hooks, metadata, plugin, schedules, views};
 use fixture::foreign::env;
 
@@ -81,4 +90,4 @@ impl schedules::Guest for Foreign {
     }
 }
 
-export!(Foreign);
+bindings::export!(Foreign);

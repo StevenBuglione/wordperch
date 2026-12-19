@@ -5,7 +5,10 @@ use crate::{
     View, ViewSlot,
 };
 
-#[allow(clippy::derivable_impls)]
+#[expect(
+    clippy::derivable_impls,
+    reason = "wit-bindgen generates Contributions, so it can't derive Default"
+)]
 impl Default for Contributions {
     fn default() -> Self {
         Self {
@@ -20,6 +23,7 @@ impl Default for Contributions {
 }
 
 impl Contributions {
+    #[must_use]
     pub fn endpoint(mut self, method: Method, path: &str, access: Access) -> Self {
         self.endpoints.push(Endpoint {
             method,
@@ -29,11 +33,13 @@ impl Contributions {
         self
     }
 
+    #[must_use]
     pub fn routes<P>(mut self, router: &Router<P>) -> Self {
         self.endpoints.extend(router.endpoints());
         self
     }
 
+    #[must_use]
     pub fn view(mut self, id: &str, slot: ViewSlot, access: Access, actions: &[&str]) -> Self {
         let actions = actions.iter().map(|a| (*a).to_owned()).collect();
         self.views.push(View {
@@ -45,6 +51,7 @@ impl Contributions {
         self
     }
 
+    #[must_use]
     pub fn hook(mut self, id: &str, label: &str, events: &[&str]) -> Self {
         let events = events.iter().map(|e| (*e).to_owned()).collect();
         self.hooks.push(Hook {
@@ -55,6 +62,7 @@ impl Contributions {
         self
     }
 
+    #[must_use]
     pub fn metadata_source(mut self, id: &str, label: &str) -> Self {
         self.metadata_sources.push(MetadataSource {
             id: id.into(),
@@ -63,6 +71,7 @@ impl Contributions {
         self
     }
 
+    #[must_use]
     pub fn reading_assistant(mut self, id: &str, model: &str, destination: Destination) -> Self {
         self.reading_assistants.push(ReadingAssistant {
             id: id.into(),
@@ -72,6 +81,7 @@ impl Contributions {
         self
     }
 
+    #[must_use]
     pub fn schedule(mut self, name: &str, every_seconds: u32) -> Self {
         self.schedules.push(Schedule {
             name: name.into(),
@@ -104,7 +114,7 @@ pub fn contribution_problems(manifest: &Manifest, contributions: &Contributions)
         for kind in &hook.events {
             need(&format!("{}{kind}", manifest::EVENTS_PREFIX), "A hook", &mut problems);
         }
-        if contributions.hooks[..index].iter().any(|h| h.id == hook.id) {
+        if contributions.hooks.iter().take(index).any(|h| h.id == hook.id) {
             problems.push(format!("The hook {} is already registered.", hook.id));
         }
     }
@@ -116,7 +126,7 @@ pub fn contribution_problems(manifest: &Manifest, contributions: &Contributions)
             problems
                 .push("A view declares at most 50 actions, each 1 to 40 lowercase letters, digits and dashes.".into());
         }
-        if contributions.views[..index].iter().any(|v| v.id == view.id) {
+        if contributions.views.iter().take(index).any(|v| v.id == view.id) {
             problems.push(format!("The view {} is already registered.", view.id));
         }
     }
@@ -124,9 +134,10 @@ pub fn contribution_problems(manifest: &Manifest, contributions: &Contributions)
         if !endpoint_path(&endpoint.path) {
             problems.push("Endpoint paths are lowercase segments, with {name} placeholders.".into());
         }
-        let earlier = &contributions.endpoints[..index];
-        if earlier
+        if contributions
+            .endpoints
             .iter()
+            .take(index)
             .any(|e| e.method == endpoint.method && e.path == endpoint.path)
         {
             let method = method_name(endpoint.method);

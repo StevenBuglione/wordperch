@@ -81,7 +81,7 @@ impl Upstream for StandIn {
     fn read(&self, handle: i32, max: u32) -> Result<Vec<u8>, String> {
         assert_eq!(handle, 3);
         let mut at = self.read_at.borrow_mut();
-        let end = (*at + 16.min(max as usize)).min(BOOK.len());
+        let end = (*at + 16.min(usize::try_from(max).unwrap())).min(BOOK.len());
         let chunk = BOOK[*at..end].to_vec();
         *at = end;
         Ok(chunk)
@@ -175,9 +175,9 @@ fn listings_page_and_filter_as_the_contract_says() {
 fn a_book_streams_to_the_sink_with_a_receipt_for_exactly_its_bytes() {
     let provider = provider();
     let receipt = provider.content(ADA, "100", 1_000).unwrap();
-    assert_eq!(receipt.bytes, BOOK.len() as i64);
+    assert_eq!(receipt.bytes, i64::try_from(BOOK.len()).unwrap());
     assert_eq!(receipt.sha256, sha256::hex(BOOK));
-    assert_eq!(receipt.declared_bytes, Some(BOOK.len() as i64));
+    assert_eq!(receipt.declared_bytes, Some(i64::try_from(BOOK.len()).unwrap()));
     assert_eq!(provider_sunk(&provider), BOOK);
     assert_eq!(self::provider().content(ADA, "100", 10).unwrap_err(), TOO_LARGE);
     let cover = self::provider().cover(ADA, "10", Some("101")).unwrap();

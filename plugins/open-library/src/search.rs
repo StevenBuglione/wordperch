@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -12,13 +14,12 @@ pub(crate) fn url(query: &BookQuery) -> Option<String> {
         return None;
     }
     let mut url = String::from(SEARCH);
-    match &query.isbn {
-        Some(isbn) => push(&mut url, "isbn", isbn),
-        None => {
-            push(&mut url, "title", &query.title);
-            if let Some(author) = query.authors.first() {
-                push(&mut url, "author", author);
-            }
+    if let Some(isbn) = &query.isbn {
+        push(&mut url, "isbn", isbn);
+    } else {
+        push(&mut url, "title", &query.title);
+        if let Some(author) = query.authors.first() {
+            push(&mut url, "author", author);
         }
     }
     Some(url)
@@ -37,7 +38,9 @@ fn encode(value: &str) -> String {
         match byte {
             b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'-' | b'*' | b'_' => out.push(char::from(byte)),
             b' ' => out.push('+'),
-            _ => out.push_str(&format!("%{byte:02X}")),
+            _ => {
+                let _ = write!(out, "%{byte:02X}");
+            }
         }
     }
     out
@@ -118,7 +121,7 @@ fn int<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<i32>, D::Err
             let whole = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
             whole.then(|| quoted.parse::<i64>().ok()).flatten()
         }
-        _ => None,
+        Value::Bool(_) | Value::Array(_) | Value::Object(_) => None,
     };
     number
         .and_then(|n| i32::try_from(n).ok())

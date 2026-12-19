@@ -1,5 +1,5 @@
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{self, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::process::ExitCode;
@@ -26,7 +26,7 @@ fn main() -> ExitCode {
             let fixture = flag(&mut args, "--fixture");
             let unchecked = flag(&mut args, "--unchecked");
             match args.as_slice() {
-                [module, manifest, out] => run_pack(module, manifest, out, fixture, unchecked),
+                [module, manifest, out] => Ok(run_pack(module, manifest, out, fixture, unchecked)),
                 _ => Err(Usage),
             }
         }
@@ -39,13 +39,13 @@ fn main() -> ExitCode {
             }
         }
         "keygen" => match args.as_slice() {
-            [file] => run_keygen(file),
+            [file] => Ok(run_keygen(file)),
             _ => Err(Usage),
         },
         "sign" => {
             let any = flag(&mut args, "--any-file");
             match args.as_slice() {
-                [key, package] => run_sign(key, package, any),
+                [key, package] => Ok(run_sign(key, package, any)),
                 _ => Err(Usage),
             }
         }
@@ -55,13 +55,21 @@ fn main() -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
         Err(Usage) => {
-            eprintln!("{USAGE}");
+            complain(format_args!("{USAGE}"));
             ExitCode::from(2)
         }
     }
 }
 
 struct Usage;
+
+fn say(line: std::fmt::Arguments<'_>) {
+    drop(writeln!(io::stdout(), "{line}"));
+}
+
+fn complain(line: std::fmt::Arguments<'_>) {
+    drop(writeln!(io::stderr(), "{line}"));
+}
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|error| format!("{path}: {error}"))
@@ -75,42 +83,42 @@ fn or_refuse<T>(path: &str, result: Result<T, Vec<String>>) -> Option<T> {
                 problems,
                 advice: Vec::new(),
             };
-            eprintln!("{}", report_text(path, &report));
+            complain(format_args!("{}", report_text(path, &report)));
             None
         }
     }
 }
 
-fn run_pack(module: &str, manifest: &str, out: &str, fixture: bool, unchecked: bool) -> Result<bool, Usage> {
+fn run_pack(module: &str, manifest: &str, out: &str, fixture: bool, unchecked: bool) -> bool {
     let inputs = read(module).and_then(|wasm| {
         let json = fs::read_to_string(manifest).map_err(|error| format!("{manifest}: {error}"))?;
         Ok((wasm, json))
     });
     let Some((wasm, json)) = or_refuse(module, inputs.map_err(|e| vec![e])) else {
-        return Ok(false);
+        return false;
     };
     let packed = if unchecked {
         encode(&wasm, &json).inspect(|package| {
             for problem in inspect(package, fixture).report.problems {
-                println!("{out}: the server will refuse it: {problem}");
+                say(format_args!("{out}: the server will refuse it: {problem}"));
             }
         })
     } else {
         pack(&wasm, &json, fixture)
     };
     let Some(package) = or_refuse(out, packed) else {
-        return Ok(false);
+        return false;
     };
     if let Err(error) = fs::write(out, &package) {
-        eprintln!("{out}: {error}");
-        return Ok(false);
+        complain(format_args!("{out}: {error}"));
+        return false;
     }
-    println!(
+    say(format_args!(
         "packed {out}: {} bytes, sha256 {}",
         package.len(),
         wordperch_plugin_cli::keys::sha256_hex(&package)
-    );
-    Ok(true)
+    ));
+    true
 }
 
 fn run_check(targets: &[String], fixture: bool) -> bool {
@@ -132,17 +140,17 @@ fn run_check(targets: &[String], fixture: bool) -> bool {
             Ok(bytes) => manifest::check(&String::from_utf8_lossy(&bytes)).1,
         };
         all_ok &= report.ok();
-        println!("{}", report_text(&shown, &report));
+        say(format_args!("{}", report_text(&shown, &report)));
     }
     all_ok
 }
 
-fn run_keygen(file: &str) -> Result<bool, Usage> {
+fn run_keygen(file: &str) -> bool {
     let key = match SigningKey::generate() {
         Ok(key) => key,
         Err(error) => {
-            eprintln!("{error}");
-            return Ok(false);
+            complain(format_args!("{error}"));
+            return false;
         }
     };
     let written = OpenOptions::new()
@@ -152,41 +160,45 @@ fn run_keygen(file: &str) -> Result<bool, Usage> {
         .open(file)
         .and_then(|mut out| out.write_all(key.file_text().as_bytes()));
     if let Err(error) = written {
-        let reason = if error.kind() == std::io::ErrorKind::AlreadyExists {
+        let reason = if error.kind() == io::ErrorKind::AlreadyExists {
             format!("{file} already exists; not overwriting a key.")
         } else {
             format!("{file}: {error}")
         };
-        eprintln!("{reason}");
-        return Ok(false);
+        complain(format_args!("{reason}"));
+        return false;
     }
-    println!("Public key (add this in Admin): {}", key.public_base64());
-    println!("Key id: {}", key.key_id());
-    println!("Keep {file} private. Anyone with it can sign packages as you.");
-    Ok(true)
+    say(format_args!("Public key (add this in Admin): {}", key.public_base64()));
+    say(format_args!("Key id: {}", key.key_id()));
+    say(format_args!(
+        "Keep {file} private. Anyone with it can sign packages as you."
+    ));
+    true
 }
 
-fn run_sign(key_file: &str, package: &str, any_file: bool) -> Result<bool, Usage> {
+fn run_sign(key_file: &str, package: &str, any_file: bool) -> bool {
     let key = fs::read_to_string(key_file)
         .map_err(|error| format!("{key_file}: {error}"))
         .and_then(|text| SigningKey::read(&text, key_file));
     let Some(key) = or_refuse(key_file, key.map_err(|e| vec![e])) else {
-        return Ok(false);
+        return false;
     };
     let Some(bytes) = or_refuse(package, read(package).map_err(|e| vec![e])) else {
-        return Ok(false);
+        return false;
     };
     if !any_file {
         let report = inspect(&bytes, false).report;
         if !report.ok() {
-            eprintln!("{}", report_text(package, &report));
-            eprintln!("Not signed: the server would refuse this package. --any-file signs any file.");
-            return Ok(false);
+            complain(format_args!("{}", report_text(package, &report)));
+            complain(format_args!(
+                "Not signed: the server would refuse this package. --any-file signs any file."
+            ));
+            return false;
         }
     }
     let name = Path::new(package)
         .file_name()
         .map_or_else(|| package.into(), |n| n.to_string_lossy().into_owned());
-    println!("{}", key.sign(&bytes).index_lines(&name));
-    Ok(true)
+    say(format_args!("{}", key.sign(&bytes).index_lines(&name)));
+    true
 }

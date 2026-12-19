@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use ring::digest::{SHA256, digest};
@@ -15,7 +17,10 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
 }
 
 pub fn message(sha256_hex: &str) -> String {
@@ -62,9 +67,13 @@ fn small_order(key: &[u8]) -> bool {
         top(0xed),
         top(0xee),
     ];
-    ENCODINGS
-        .iter()
-        .any(|bad| bad[..31] == key[..31] && bad[31] == key[31] & 0x7f)
+    let Some((key_last, key_rest)) = key.split_last() else {
+        return false;
+    };
+    ENCODINGS.iter().any(|bad| {
+        let [bad_rest @ .., bad_last] = bad;
+        bad_rest == key_rest && *bad_last == key_last & 0x7f
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,6 +96,14 @@ impl Signed {
 pub struct SigningKey {
     seed: [u8; 32],
     pair: Ed25519KeyPair,
+}
+
+impl std::fmt::Debug for SigningKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SigningKey")
+            .field("key_id", &self.key_id())
+            .finish_non_exhaustive()
+    }
 }
 
 impl SigningKey {

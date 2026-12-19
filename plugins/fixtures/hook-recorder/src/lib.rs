@@ -15,10 +15,16 @@ fn greedy_refused() -> Result<bool, String> {
     Ok(!contribution_problems(&manifest, &greedy()).is_empty())
 }
 
-fn put(key: &str, value: &str) {
-    if let Err(reason) = storage::put(key, value) {
-        panic!("storage: {reason}");
+fn failed(message: String) -> HookFailure {
+    HookFailure {
+        message,
+        retry: false,
+        retry_after_seconds: None,
     }
+}
+
+fn put(key: &str, value: &str) -> Result<(), HookFailure> {
+    storage::put(key, value).map_err(|reason| failed(format!("storage: {reason}")))
 }
 
 impl Plugin for HookRecorder {
@@ -47,7 +53,7 @@ impl Plugin for HookRecorder {
         let busy = event.highlight.as_ref().is_some_and(|h| h.quote.contains("busy"));
         let tried = format!("tried:{}", event.id);
         if busy && storage::get(&tried).is_none() {
-            put(&tried, "1");
+            put(&tried, "1")?;
             return Err(HookFailure {
                 message: "The recorder is busy.".into(),
                 retry: true,
@@ -56,10 +62,10 @@ impl Plugin for HookRecorder {
         }
         let seen = format!("seen:{}", event.id);
         if storage::get(&seen).is_none() {
-            put(&seen, &event.kind);
+            put(&seen, &event.kind)?;
             let count = storage::get("count").map_or(Ok(0), |c| c.parse::<i32>());
-            let count = count.unwrap_or_else(|e| panic!("count: {e}"));
-            put("count", &(count + 1).to_string());
+            let count = count.map_err(|e| failed(format!("count: {e}")))?;
+            put("count", &(count + 1).to_string())?;
         }
         Ok(())
     }

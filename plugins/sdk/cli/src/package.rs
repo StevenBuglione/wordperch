@@ -99,28 +99,29 @@ fn walk<'a>(bytes: &'a [u8], found: &mut Inspection, sections: &mut Vec<&'a [u8]
     let mut parser = Parser::new(0);
     let mut offset = 0;
     loop {
-        let (consumed, payload) = match parser.parse(&bytes[offset..], true)? {
+        let (consumed, payload) = match parser.parse(bytes.get(offset..).unwrap_or_default(), true)? {
             Chunk::Parsed { consumed, payload } => (consumed, payload),
             Chunk::NeedMoreData(_) => unreachable!("the whole package is in memory"),
         };
         offset += consumed;
-        match payload {
-            Payload::ComponentImportSection(reader) => {
-                for import in reader {
-                    found.imports.push(import?.name.0.to_owned());
-                }
+        if let Payload::ComponentImportSection(reader) = payload {
+            for import in reader {
+                found.imports.push(import?.name.0.to_owned());
             }
-            Payload::ComponentExportSection(reader) => {
-                for export in reader {
-                    found.exports.push(export?.name.0.to_owned());
-                }
+        } else if let Payload::ComponentExportSection(reader) = payload {
+            for export in reader {
+                found.exports.push(export?.name.0.to_owned());
             }
-            Payload::CustomSection(custom) if custom.name() == SECTION => sections.push(custom.data()),
-            Payload::ModuleSection { unchecked_range, .. } | Payload::ComponentSection { unchecked_range, .. } => {
-                offset += unchecked_range.len();
-            }
-            Payload::End(_) => return Ok(()),
-            _ => {}
+        } else if let Payload::CustomSection(custom) = &payload
+            && custom.name() == SECTION
+        {
+            sections.push(custom.data());
+        } else if let Payload::ModuleSection { unchecked_range, .. }
+        | Payload::ComponentSection { unchecked_range, .. } = &payload
+        {
+            offset += unchecked_range.len();
+        } else if let Payload::End(_) = payload {
+            return Ok(());
         }
     }
 }
@@ -242,7 +243,7 @@ fn append_section(wasm: &mut Vec<u8>, name: &str, data: &[u8]) {
 fn leb128(mut value: usize) -> Vec<u8> {
     let mut out = Vec::new();
     loop {
-        let byte = (value & 0x7f) as u8;
+        let byte = u8::try_from(value & 0x7f).unwrap_or_default();
         value >>= 7;
         if value == 0 {
             out.push(byte);

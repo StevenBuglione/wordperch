@@ -31,23 +31,30 @@ trait Fields {
     fn int(&self, key: &str) -> i64;
     fn flag(&self, key: &str) -> bool;
     fn list(&self, key: &str) -> Vec<Value>;
+    fn field(&self, key: &str) -> &Value;
 }
+
+static NULL: Value = Value::Null;
 
 impl Fields for Value {
     fn text(&self, key: &str) -> String {
-        self[key].as_str().unwrap_or_default().to_owned()
+        self.field(key).as_str().unwrap_or_default().to_owned()
     }
 
     fn int(&self, key: &str) -> i64 {
-        self[key].as_i64().unwrap_or_default()
+        self.field(key).as_i64().unwrap_or_default()
     }
 
     fn flag(&self, key: &str) -> bool {
-        self[key].as_bool().unwrap_or_default()
+        self.field(key).as_bool().unwrap_or_default()
     }
 
     fn list(&self, key: &str) -> Vec<Value> {
-        self[key].as_array().cloned().unwrap_or_default()
+        self.field(key).as_array().cloned().unwrap_or_default()
+    }
+
+    fn field(&self, key: &str) -> &Value {
+        self.get(key).unwrap_or(&NULL)
     }
 }
 
@@ -73,8 +80,8 @@ impl<U: Upstream> Provider<U> {
         &self.upstream
     }
 
-    fn ask(&self, op: &str, input: Value) -> Result<Value, Failure> {
-        match self.upstream.upstream(op, &input) {
+    fn ask(&self, op: &str, input: &Value) -> Result<Value, Failure> {
+        match self.upstream.upstream(op, input) {
             Ok(answer) => serde_json::from_str(&answer).map_err(|_| CONTRACT.into()),
             Err(reason) if reason == "unavailable" => Err(UNAVAILABLE.into()),
             Err(_) => Err(CONTRACT.into()),
@@ -82,7 +89,7 @@ impl<U: Upstream> Provider<U> {
     }
 
     fn who(&self, link: &str) -> Result<Value, Failure> {
-        let account = self.ask("account", json!({ "credential": link }))?;
+        let account = self.ask("account", &json!({ "credential": link }))?;
         if account.is_null() {
             Err(KEY_REJECTED.into())
         } else {
@@ -92,7 +99,7 @@ impl<U: Upstream> Provider<U> {
 
     fn visible(&self, account: &Value) -> Result<Vec<Value>, Failure> {
         Ok(self
-            .ask("series", json!({ "account": account }))?
+            .ask("series", &json!({ "account": account }))?
             .as_array()
             .cloned()
             .unwrap_or_default())
@@ -111,13 +118,13 @@ impl<U: Upstream> Provider<U> {
     }
 
     fn read_count(&self, account: &Value, book: &str) -> Result<i32, Failure> {
-        let position = self.ask("position", json!({ "account": account, "book": book }))?;
+        let position = self.ask("position", &json!({ "account": account, "book": book }))?;
         Ok(i32::from(!position.is_null()))
     }
 
     pub(crate) fn installation(&self, link: &str) -> Result<LibraryInstallation, Failure> {
         let account = self.who(link)?;
-        let installation = self.ask("installation", json!({}))?;
+        let installation = self.ask("installation", &json!({}))?;
         let administrator = account.flag("administrator");
         Ok(LibraryInstallation {
             install_id: administrator.then(|| installation.text("id")),
@@ -133,7 +140,7 @@ impl<U: Upstream> Provider<U> {
             name: account.text("name"),
             created_at: account.text("createdAt"),
             can_download: account.flag("canDownload"),
-            age_limit: account["ageLimit"].as_i64().map(|rating| AgeLimit {
+            age_limit: account.field("ageLimit").as_i64().map(|rating| AgeLimit {
                 rating: int32(rating),
                 include_unrated: true,
             }),
@@ -142,7 +149,7 @@ impl<U: Upstream> Provider<U> {
 
     pub(crate) fn libraries(&self, link: &str) -> Result<Vec<LibrarySection>, Failure> {
         let account = self.who(link)?;
-        let sections = self.ask("sections", json!({ "account": account }))?;
+        let sections = self.ask("sections", &json!({ "account": account }))?;
         let sections = sections.as_array().cloned().unwrap_or_default();
         Ok(sections
             .iter()
@@ -184,12 +191,12 @@ impl<U: Upstream> Provider<U> {
     pub(crate) fn books(&self, link: &str, id: &str) -> Result<Vec<BookListing>, Failure> {
         let account = self.who(link)?;
         let s = self.series(&account, id)?;
-        let author = &s["author"];
+        let author = s.field("author");
         let mut listed = Vec::new();
         for b in s.list("books") {
             listed.push(BookListing {
                 id: b.text("id"),
-                number: b["number"].as_f64(),
+                number: b.field("number").as_f64(),
                 volume_name: None,
                 title: Some(b.text("title")),
                 title_name: Some(b.text("title")),
@@ -211,8 +218,8 @@ impl<U: Upstream> Provider<U> {
                     .collect(),
                 age_rating: int32(s.int("ageRating")),
                 release_date: Some(b.text("released")),
-                language: optional(&b["language"]),
-                isbn: optional(&b["isbn"]),
+                language: optional(b.field("language")),
+                isbn: optional(b.field("isbn")),
                 word_count: b.int("words"),
                 formats: vec![".epub".into()],
                 created_at: Some(s.text("createdAt")),
@@ -242,7 +249,7 @@ impl<U: Upstream> Provider<U> {
         let account = self.who(link)?;
         let collections = match filter {
             Some(SeriesFilter::Collection(_)) => self
-                .ask("collections", json!({ "account": account }))?
+                .ask("collections", &json!({ "account": account }))?
                 .as_array()
                 .cloned()
                 .unwrap_or_default(),
@@ -252,7 +259,7 @@ impl<U: Upstream> Provider<U> {
         all.sort_by_key(|s| std::cmp::Reverse(s.text("createdAt")));
         all.retain(|s| match filter {
             None => true,
-            Some(SeriesFilter::Author(person)) => s["author"].text("id") == *person,
+            Some(SeriesFilter::Author(person)) => s.field("author").text("id") == *person,
             Some(SeriesFilter::Collection(wanted)) => collections.iter().any(|c| {
                 c.text("id") == *wanted && c.list("series").iter().any(|id| id.as_str() == Some(&s.text("id")))
             }),
@@ -261,7 +268,7 @@ impl<U: Upstream> Provider<U> {
         Ok(SeriesPage {
             rows: rows.iter().map(series_ref).collect(),
             has_more,
-            total: Some(int32(all.len() as i64)),
+            total: Some(int32(i64::try_from(all.len()).unwrap_or(i64::MAX))),
         })
     }
 
@@ -274,7 +281,11 @@ impl<U: Upstream> Provider<U> {
         let year = s
             .list("books")
             .first()
-            .and_then(|b| b["released"].as_str().map(|r| r.chars().take(4).collect::<String>()))
+            .and_then(|b| {
+                b.field("released")
+                    .as_str()
+                    .map(|r| r.chars().take(4).collect::<String>())
+            })
             .and_then(|year| year.parse::<i32>().ok());
         Ok(SeriesDescription {
             summary: Some(s.text("summary")),
@@ -285,7 +296,7 @@ impl<U: Upstream> Provider<U> {
                 .map(str::to_owned)
                 .collect(),
             release_year: year,
-            writers: vec![s["author"].text("name")],
+            writers: vec![s.field("author").text("name")],
         })
     }
 
@@ -295,7 +306,8 @@ impl<U: Upstream> Provider<U> {
             return Ok(Vec::new());
         }
         let found = self.visible(&self.who(link)?)?.into_iter().filter(|s| {
-            s.text("name").to_lowercase().contains(&words) || s["author"].text("name").to_lowercase().contains(&words)
+            s.text("name").to_lowercase().contains(&words)
+                || s.field("author").text("name").to_lowercase().contains(&words)
         });
         Ok(found.map(|s| series_ref(&s)).collect())
     }
@@ -303,8 +315,8 @@ impl<U: Upstream> Provider<U> {
     pub(crate) fn authors(&self, link: &str) -> Result<Vec<Person>, Failure> {
         let mut seen: Vec<Value> = Vec::new();
         for s in self.visible(&self.who(link)?)? {
-            if !seen.contains(&s["author"]) {
-                seen.push(s["author"].clone());
+            if !seen.contains(s.field("author")) {
+                seen.push(s.field("author").clone());
             }
         }
         Ok(seen
@@ -319,7 +331,7 @@ impl<U: Upstream> Provider<U> {
     pub(crate) fn collections(&self, link: &str) -> Result<Vec<LibraryCollection>, Failure> {
         let account = self.who(link)?;
         let visible: Vec<String> = self.visible(&account)?.iter().map(|s| s.text("id")).collect();
-        let all = self.ask("collections", json!({ "account": account }))?;
+        let all = self.ask("collections", &json!({ "account": account }))?;
         let all = all.as_array().cloned().unwrap_or_default();
         Ok(all
             .iter()
@@ -331,7 +343,7 @@ impl<U: Upstream> Provider<U> {
                 LibraryCollection {
                     id: c.text("id"),
                     title: Some(c.text("title")),
-                    item_count: Some(int32(count.count() as i64)),
+                    item_count: Some(int32(i64::try_from(count.count()).unwrap_or(i64::MAX))),
                 }
             })
             .collect())
@@ -345,7 +357,7 @@ impl<U: Upstream> Provider<U> {
         {
             return Err(NOT_FOUND.into());
         }
-        let image = self.ask("cover", json!({ "account": account, "series": id }))?;
+        let image = self.ask("cover", &json!({ "account": account, "series": id }))?;
         if image.is_null() {
             return Err(NOT_FOUND.into());
         }
@@ -366,7 +378,7 @@ impl<U: Upstream> Provider<U> {
         if !account.flag("canDownload") {
             return Err(DOWNLOAD_DENIED.into());
         }
-        let file = self.ask("file", json!({ "account": account, "book": book }))?;
+        let file = self.ask("file", &json!({ "account": account, "book": book }))?;
         if file.is_null() {
             return Err(BOOK_NOT_FOUND.into());
         }
@@ -385,7 +397,7 @@ impl<U: Upstream> Provider<U> {
             if chunk.is_empty() {
                 break;
             }
-            written += chunk.len() as i64;
+            written = written.saturating_add(i64::try_from(chunk.len()).unwrap_or(i64::MAX));
             if written > limit {
                 return Err(TOO_LARGE.into());
             }
@@ -404,15 +416,15 @@ impl<U: Upstream> Provider<U> {
         if !self.holds(&account, book)? {
             return Err(NOT_FOUND.into());
         }
-        let position = self.ask("position", json!({ "account": account, "book": book }))?;
+        let position = self.ask("position", &json!({ "account": account, "book": book }))?;
         if position.is_null() {
             return Ok(None);
         }
         Ok(Some(ProgressLocator {
             book: book.into(),
-            section: position["section"].as_i64().map(int32),
-            anchor: optional(&position["anchor"]),
-            updated_at: optional(&position["updatedAt"]),
+            section: position.field("section").as_i64().map(int32),
+            anchor: optional(position.field("anchor")),
+            updated_at: optional(position.field("updatedAt")),
         }))
     }
 }
@@ -430,5 +442,5 @@ fn page_of<T: Clone>(all: &[T], page: i32, size: i32) -> (Vec<T>, bool) {
     let from = usize::try_from(((page - 1) * size).max(0)).unwrap_or(usize::MAX);
     let take = usize::try_from(size.max(0)).unwrap_or(0);
     let rows = all.iter().skip(from).take(take).cloned().collect();
-    (rows, page * size < all.len() as i64)
+    (rows, page * size < i64::try_from(all.len()).unwrap_or(i64::MAX))
 }

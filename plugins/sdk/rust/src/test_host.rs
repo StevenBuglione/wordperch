@@ -26,9 +26,8 @@ pub enum CallError {
     Failed(String),
 }
 
-#[derive(Default)]
 pub(crate) struct State {
-    pub(crate) manifest: Option<Manifest>,
+    pub(crate) manifest: Manifest,
     pub(crate) caller: Option<Caller>,
     pub(crate) settings: BTreeMap<String, String>,
     pub(crate) storage: BTreeMap<String, String>,
@@ -42,8 +41,16 @@ pub(crate) struct State {
 
 impl State {
     pub(crate) fn manifest(&self) -> &Manifest {
-        self.manifest.as_ref().expect("a manifest")
+        &self.manifest
     }
+}
+
+#[expect(
+    clippy::panic,
+    reason = "the test host fails the plugin's test where the server would refuse the plugin or trap"
+)]
+pub(crate) fn fail(message: String) -> ! {
+    std::panic::panic_any(message)
 }
 
 thread_local! {
@@ -52,7 +59,7 @@ thread_local! {
 
 pub(crate) fn current<R>(use_state: impl FnOnce(&mut State) -> R) -> R {
     let state = CURRENT.with(|current| current.borrow().clone()).unwrap_or_else(|| {
-        panic!("wordperch_plugin: host imports work only in a component or inside a TestHost call (TestHost::run)")
+        fail("wordperch_plugin: host imports work only in a component or inside a TestHost call (TestHost::run)".into())
     });
     let mut state = state.borrow_mut();
     use_state(&mut state)
@@ -68,9 +75,24 @@ pub struct TestHost<P> {
     instances: RefCell<BTreeMap<String, Rc<Started<P>>>>,
 }
 
+impl<P> std::fmt::Debug for TestHost<P> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TestHost").finish_non_exhaustive()
+    }
+}
+
+struct Restore(Option<Rc<RefCell<State>>>, Option<Caller>, Rc<RefCell<State>>);
+
+impl Drop for Restore {
+    fn drop(&mut self) {
+        self.2.borrow_mut().caller = self.1.take();
+        CURRENT.with(|current| *current.borrow_mut() = self.0.take());
+    }
+}
+
 impl<P: Plugin + Default> TestHost<P> {
     pub fn new(manifest: &str) -> Self {
-        let manifest = Manifest::parse(manifest).unwrap_or_else(|problem| panic!("plugin.json: {problem}"));
+        let manifest = Manifest::parse(manifest).unwrap_or_else(|problem| fail(format!("plugin.json: {problem}")));
         let problems = manifest.problems();
         assert!(
             problems.is_empty(),
@@ -78,9 +100,16 @@ impl<P: Plugin + Default> TestHost<P> {
             problems.join("; ")
         );
         let state = State {
-            manifest: Some(manifest),
+            manifest,
+            caller: None,
+            settings: BTreeMap::new(),
+            storage: BTreeMap::new(),
+            books: BTreeMap::new(),
             clock: 1_700_000_000,
-            ..State::default()
+            recorded: Vec::new(),
+            sent: Vec::new(),
+            logs: Vec::new(),
+            sleeps: Vec::new(),
         };
         Self {
             state: Rc::new(RefCell::new(state)),
@@ -88,21 +117,25 @@ impl<P: Plugin + Default> TestHost<P> {
         }
     }
 
+    #[must_use]
     pub fn with_setting(self, key: &str, value: &str) -> Self {
         self.state.borrow_mut().settings.insert(key.into(), value.into());
         self
     }
 
+    #[must_use]
     pub fn with_storage(self, key: &str, value: &str) -> Self {
         self.state.borrow_mut().storage.insert(key.into(), value.into());
         self
     }
 
+    #[must_use]
     pub fn with_book(self, book: BookFacts) -> Self {
         self.state.borrow_mut().books.insert(book.id.clone(), book);
         self
     }
 
+    #[must_use]
     pub fn with_answer(self, answer: Recorded) -> Self {
         self.record(answer);
         self
@@ -141,16 +174,9 @@ impl<P: Plugin + Default> TestHost<P> {
     }
 
     pub fn run<R>(&self, caller: Option<&Caller>, body: impl FnOnce() -> R) -> R {
-        let previous = CURRENT.with(|current| current.borrow_mut().replace(self.state.clone()));
+        let previous = CURRENT.with(|current| current.borrow_mut().replace(Rc::clone(&self.state)));
         let previous_caller = std::mem::replace(&mut self.state.borrow_mut().caller, caller.cloned());
-        struct Restore(Option<Rc<RefCell<State>>>, Option<Caller>, Rc<RefCell<State>>);
-        impl Drop for Restore {
-            fn drop(&mut self) {
-                self.2.borrow_mut().caller = self.1.take();
-                CURRENT.with(|current| *current.borrow_mut() = self.0.take());
-            }
-        }
-        let _restore = Restore(previous, previous_caller, self.state.clone());
+        let _restore = Restore(previous, previous_caller, Rc::clone(&self.state));
         body()
     }
 
@@ -161,7 +187,7 @@ impl<P: Plugin + Default> TestHost<P> {
             Some(caller) => format!("reader {}", caller.reader_id.as_deref().unwrap_or_default()),
         };
         if let Some(started) = self.instances.borrow().get(&key) {
-            return started.clone();
+            return Rc::clone(started);
         }
         let plugin = P::default();
         let contributions = self.run(caller, || plugin.start()).and_then(|contributions| {
@@ -173,7 +199,7 @@ impl<P: Plugin + Default> TestHost<P> {
             }
         });
         let started = Rc::new(Started { plugin, contributions });
-        self.instances.borrow_mut().insert(key, started.clone());
+        self.instances.borrow_mut().insert(key, Rc::clone(&started));
         started
     }
 
@@ -182,7 +208,7 @@ impl<P: Plugin + Default> TestHost<P> {
         let contributions = started
             .contributions
             .as_ref()
-            .unwrap_or_else(|e| panic!("Could not start: {e}"));
+            .unwrap_or_else(|e| fail(format!("Could not start: {e}")));
         self.run(caller, || body(&started.plugin, contributions))
     }
 
@@ -252,7 +278,7 @@ impl<P: Plugin + Default> TestHost<P> {
         let actions = self.on(None, |_, contributions| {
             let declared = contributions.views.iter().find(|v| v.id == view);
             declared
-                .unwrap_or_else(|| panic!("the plugin declares no view {view}"))
+                .unwrap_or_else(|| fail(format!("the plugin declares no view {view}")))
                 .actions
                 .clone()
         });

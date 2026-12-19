@@ -177,11 +177,13 @@ mod tests {
 
         host.act(SETTINGS, ViewAction::new("depth", request(ADA)).with_value("searching"))
             .expect("acted");
-        let selected =
-            |host: &TestHost<HelloAssistant>| match &children(host.render(SETTINGS, request(ADA)).unwrap())[1] {
-                ViewNode::Choice { selected, .. } => selected.clone(),
-                other => panic!("{other:?}"),
+        let selected = |host: &TestHost<HelloAssistant>| {
+            let parts = children(host.render(SETTINGS, request(ADA)).unwrap());
+            let ViewNode::Choice { selected, .. } = &parts[1] else {
+                panic!("{:?}", parts[1]);
             };
+            selected.clone()
+        };
         assert_eq!(selected(&host), "searching");
         host.act(
             SETTINGS,

@@ -11,6 +11,11 @@ mod view;
 pub mod test_host;
 
 #[doc(hidden)]
+#[expect(
+    clippy::mem_forget,
+    clippy::same_length_and_capacity,
+    reason = "wit-bindgen generates this code"
+)]
 pub mod bindings {
     wit_bindgen::generate!({
         world: "fixture",

@@ -1,15 +1,17 @@
-use super::{Logged, State, current};
+use super::{Logged, State, current, fail};
 use crate::manifest;
 use crate::text::{length, take};
 
 fn granted(state: &State, permission: &str, import: &str) {
     if !state.manifest().asks(permission) {
-        panic!("{import}: The owner has not granted '{permission}'. The server traps here, which stops the call.");
+        fail(format!(
+            "{import}: The owner has not granted '{permission}'. The server traps here, which stops the call."
+        ));
     }
 }
 
 pub(crate) mod log {
-    use super::*;
+    use super::{Logged, current, take};
 
     pub(crate) fn info(message: &str) {
         current(|state| state.logs.push(Logged::Info(take(message, 2000).to_owned())));
@@ -21,7 +23,7 @@ pub(crate) mod log {
 }
 
 pub(crate) mod clock {
-    use super::*;
+    use super::current;
 
     pub(crate) fn now_seconds() -> i64 {
         current(|state| state.clock)
@@ -29,7 +31,7 @@ pub(crate) mod clock {
 }
 
 pub(crate) mod settings {
-    use super::*;
+    use super::current;
 
     pub(crate) fn get(key: &str) -> Option<String> {
         current(|state| state.settings.get(key).cloned())
@@ -37,7 +39,7 @@ pub(crate) mod settings {
 }
 
 pub(crate) mod storage {
-    use super::*;
+    use super::{State, current, granted, length, manifest};
 
     pub(super) fn valid_key(key: &str) -> bool {
         (1..=200).contains(&length(key))
@@ -94,7 +96,7 @@ pub(crate) mod storage {
 
 pub(crate) mod reader_storage {
     use super::storage::{delete_in, get_in, keys_in, put_in, valid_key};
-    use super::*;
+    use super::{State, current, granted, manifest};
 
     fn prefix(state: &mut State) -> Result<String, String> {
         granted(state, manifest::STORAGE, "reader-storage");
@@ -157,7 +159,7 @@ pub(crate) mod http {
 }
 
 pub(crate) mod library {
-    use super::*;
+    use super::{current, granted, manifest};
     use crate::BookFacts;
 
     pub(crate) fn book(id: &str) -> Option<BookFacts> {
@@ -170,7 +172,7 @@ pub(crate) mod library {
 
 #[cfg(feature = "fixture")]
 pub(crate) mod testing {
-    use super::*;
+    use super::current;
 
     pub(crate) fn sleep(millis: u32) {
         current(|state| state.sleeps.push(millis));

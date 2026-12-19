@@ -54,16 +54,19 @@ pub fn java_double(value: f64) -> String {
         return format!("{sign}0.0");
     }
     let scientific = format!("{:e}", value.abs());
-    let (mantissa, exponent) = scientific.split_once('e').expect("scientific notation");
-    let exponent: i32 = exponent.parse().expect("an exponent");
+    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
+    let exponent: i32 = exponent.parse().unwrap_or_default();
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
     let magnitude = value.abs();
     if (1e-3..1e7).contains(&magnitude) {
         let point = exponent + 1;
         let text = if point <= 0 {
-            format!("0.{}{digits}", "0".repeat(point.unsigned_abs() as usize))
+            format!(
+                "0.{}{digits}",
+                "0".repeat(usize::try_from(point.unsigned_abs()).unwrap_or_default())
+            )
         } else {
-            let point = point as usize;
+            let point = usize::try_from(point).unwrap_or_default();
             if digits.len() > point {
                 format!("{}.{}", &digits[..point], &digits[point..])
             } else {

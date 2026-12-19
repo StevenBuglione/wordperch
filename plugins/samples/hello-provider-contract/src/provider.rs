@@ -79,7 +79,10 @@ pub(crate) fn run(model: &impl Model, request: &TaskRequest) -> Result<TaskResul
     if !model.ready() {
         return Err(failure("unavailable", None));
     }
-    let reply = ask(model, &instructions(request), &request.passages[0])?;
+    let Some(passage) = request.passages.first() else {
+        return Err(failure("unsupported", None));
+    };
+    let reply = ask(model, &instructions(request), passage)?;
     let draft = if request.task == "explain" {
         Draft::Explanation((text(&reply, "meaning"), text(&reply, "evidence")))
     } else {

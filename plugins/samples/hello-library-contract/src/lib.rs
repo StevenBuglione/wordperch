@@ -1,19 +1,23 @@
 mod provider;
-#[allow(
-    dead_code,
-    unreachable_pub,
-    reason = "the SDK's digest, shared by source: this world can't link the SDK"
-)]
 #[path = "../../../sdk/rust/src/sha256.rs"]
-mod sha256;
+pub mod sha256;
 #[cfg(test)]
 mod tests;
 
-wit_bindgen::generate!({
-    world: "library-plugin",
-    path: "../../wit",
-});
+#[expect(
+    clippy::mem_forget,
+    clippy::same_length_and_capacity,
+    reason = "wit-bindgen generates this code"
+)]
+mod bindings {
+    wit_bindgen::generate!({
+        world: "library-plugin",
+        path: "../../wit",
+        default_bindings_module: "crate::bindings",
+    });
+}
 
+use bindings::{exports, wordperch};
 use exports::wordperch::plugin::library_provider::Guest;
 use provider::{Failure, Provider, Upstream};
 use serde_json::Value;
@@ -107,4 +111,4 @@ impl Guest for Component {
     }
 }
 
-export!(Component);
+bindings::export!(Component);

@@ -109,7 +109,7 @@ mod tests {
     #[test]
     fn on_a_server_without_test_loopback_every_request_is_refused_before_it_is_sent() {
         let host = TestHost::<BoundaryLab>::new(include_str!("../plugin.json"));
-        assert!(host.start().unwrap().metadata_sources.is_empty());
+        assert_eq!(host.start().unwrap().metadata_sources, Vec::new());
         let answer = host.call(&Caller::reader("r1"), Method::Get, "probe/9").unwrap();
         assert_eq!(
             answer.body.as_deref(),
@@ -121,7 +121,7 @@ mod tests {
                 r#""largeRequest":"IllegalArgumentException"}"#
             ))
         );
-        assert!(host.sent().is_empty());
+        assert_eq!(host.sent(), Vec::new());
         assert_eq!(
             host.call(&Caller::reader("r1"), Method::Get, "owner"),
             Err(CallError::OwnerRequired)

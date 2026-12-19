@@ -1,8 +1,19 @@
-wit_bindgen::generate!({
-    world: "wordperch-plugin",
-    path: "../../wit",
-});
+#[expect(
+    clippy::mem_forget,
+    clippy::same_length_and_capacity,
+    reason = "wit-bindgen generates this code"
+)]
+mod bindings {
+    wit_bindgen::generate!({
+        world: "wordperch-plugin",
+        path: "../../wit",
+        default_bindings_module: "crate::bindings",
+    });
+}
 
+use std::fmt::Write as _;
+
+use bindings::{exports, wordperch};
 use exports::wordperch::plugin::{assistants, endpoints, hooks, metadata, plugin, schedules, views};
 use wordperch::plugin::types::{Access, Caller, Method};
 use wordperch::plugin::{clock, log};
@@ -77,7 +88,9 @@ fn escape(text: &str) -> String {
         match c {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
-            c if u32::from(c) < 0x20 => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c if u32::from(c) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", u32::from(c));
+            }
             c => out.push(c),
         }
     }
@@ -134,4 +147,4 @@ impl schedules::Guest for Probe {
     }
 }
 
-export!(Probe);
+bindings::export!(Probe);

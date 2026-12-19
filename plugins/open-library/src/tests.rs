@@ -75,11 +75,7 @@ fn cases() -> Vec<Case> {
         .map(|mut case| {
             let name = case["name"].clone();
             for difference in differences.iter().filter(|d| d["case"] == name) {
-                for (field, value) in difference.as_object().expect("an object") {
-                    if field != "case" && field != "why" {
-                        case[field] = value.clone();
-                    }
-                }
+                apply(&mut case, difference);
             }
             serde_json::from_value(case).expect("a case")
         })
@@ -92,6 +88,14 @@ fn cases() -> Vec<Case> {
         );
     }
     cases
+}
+
+fn apply(case: &mut Value, difference: &Value) {
+    for (field, value) in difference.as_object().expect("an object") {
+        if field != "case" && field != "why" {
+            case[field] = value.clone();
+        }
+    }
 }
 
 fn query(case: &Case) -> BookQuery {

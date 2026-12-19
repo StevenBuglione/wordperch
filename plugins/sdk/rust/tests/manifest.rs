@@ -25,7 +25,7 @@ fn a_valid_manifest_has_no_problems_and_writes_compactly() {
 fn the_probe_fixture_manifest_writes_as_before() {
     let json = include_str!("../../../fixtures/probe/plugin.json");
     let manifest = Manifest::parse(json).unwrap();
-    assert!(manifest.problems().is_empty());
+    assert_eq!(manifest.problems(), Vec::<String>::new());
     assert_eq!(manifest.to_json(), json.trim());
 }
 

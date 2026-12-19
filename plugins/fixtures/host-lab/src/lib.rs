@@ -1,8 +1,18 @@
-wit_bindgen::generate!({
-    world: "fixture",
-    path: "../../wit",
-});
+#[expect(
+    clippy::mem_forget,
+    clippy::same_length_and_capacity,
+    reason = "wit-bindgen generates this code"
+)]
+mod bindings {
+    wit_bindgen::generate!({
+        world: "fixture",
+        path: "../../wit",
+        default_bindings_module: "crate::bindings",
+    });
+}
 
+use bindings::{exports, wordperch};
+use std::fmt::Write as _;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use exports::wordperch::plugin::{assistants, endpoints, hooks, metadata, plugin, schedules, views};
@@ -87,18 +97,18 @@ impl plugin::Guest for Lab {
     fn stop() {}
 }
 
-fn ok(body: String) -> Result<endpoints::Response, String> {
-    Ok(endpoints::Response {
+fn ok(body: String) -> endpoints::Response {
+    endpoints::Response {
         status: 200,
         body: Some(body),
-    })
+    }
 }
 
-fn refused(status: u16, reason: &str) -> Result<endpoints::Response, String> {
-    Ok(endpoints::Response {
+fn refused(status: u16, reason: &str) -> endpoints::Response {
+    endpoints::Response {
         status,
         body: Some(format!(r#"{{"error":{}}}"#, quote(reason))),
-    })
+    }
 }
 
 fn param<'a>(request: &'a endpoints::Request, name: &str) -> &'a str {
@@ -120,7 +130,7 @@ fn query<'a>(request: &'a endpoints::Request, name: &str) -> &'a str {
 
 impl endpoints::Guest for Lab {
     fn handle(request: endpoints::Request) -> Result<endpoints::Response, String> {
-        match (request.method, request.path.as_str()) {
+        Ok(match (request.method, request.path.as_str()) {
             (Method::Get, "store/{key}") => ok(optional(storage::get(param(&request, "key")))),
             (Method::Put, "store/{key}") => {
                 match storage::put(param(&request, "key"), request.body.as_deref().unwrap_or("")) {
@@ -176,16 +186,16 @@ impl endpoints::Guest for Lab {
                 testing::sleep(query(&request, "ms").parse().unwrap_or(0));
                 ok("true".into())
             }
-            (Method::Get, "trap") => panic!("trapped on purpose"),
+            (Method::Get, "trap") => std::process::abort(),
             (Method::Get, "count") => {
                 let count = COUNT.fetch_add(1, Ordering::Relaxed) + 1;
                 ok(format!(r#"{{"count":{count},"caller":{}}}"#, caller(&request.caller)))
             }
-            _ => Ok(endpoints::Response {
+            _ => endpoints::Response {
                 status: 404,
                 body: None,
-            }),
-        }
+            },
+        })
     }
 }
 
@@ -244,7 +254,9 @@ fn quote(text: &str) -> String {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
-            c if u32::from(c) < 0x20 => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c if u32::from(c) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", u32::from(c));
+            }
             c => out.push(c),
         }
     }
@@ -316,4 +328,4 @@ impl assistants::Guest for Lab {
     }
 }
 
-export!(Lab);
+bindings::export!(Lab);
