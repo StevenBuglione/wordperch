@@ -7,8 +7,10 @@ mod relay;
 
 use std::ffi::OsString;
 use std::fmt::Write as _;
+use std::io::Write as _;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::process::ExitCode;
 use std::time::Duration;
 
 use anyhow::{Context as _, bail};
@@ -152,13 +154,13 @@ fn plugins_folder(set: Option<String>, state: &std::path::Path) -> PathBuf {
                 out.pop();
             }
             Component::CurDir => {}
-            other => out.push(other),
+            other @ (Component::Prefix(_) | Component::RootDir | Component::Normal(_)) => out.push(other),
         }
     }
     out
 }
 
-fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<ExitCode> {
     #[expect(deprecated, reason = "ring is the provider the workspace allows")]
     drop(rustls::crypto::ring::default_provider().install_default());
     let cli = Cli::parse();
@@ -167,18 +169,21 @@ fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
     match cli.command {
-        Some(Command::Line(args)) => commands::run(commands::Line::parse(&args)),
+        Some(Command::Line(args)) => Ok(commands::run(commands::Line::parse(&args))),
         Some(Command::Plugins {
             action: Plugins::Install { file, grant },
         }) => install_plugin(&file, &grant),
         None => {
             let settings = Settings::from_env()?;
-            migrate_store();
+            if let Err(problem) = migrate_store() {
+                return Ok(commands::refused(&problem));
+            }
             wordperch_http::require_reader_client(&settings.web, voice_trial()).map_err(anyhow::Error::msg)?;
             tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
                 .build()?
                 .block_on(serve(settings))
+                .map(|()| ExitCode::SUCCESS)
         }
     }
 }
@@ -196,40 +201,27 @@ fn voice_trial() -> bool {
         && port("WORDPERCH_LOCAL_PORT").is_some_and(|local| Some(local) == port("WORDPERCH_PORT"))
 }
 
-#[expect(clippy::print_stderr, reason = "a refusal is printed on standard error")]
-fn migrate_store() {
-    let migrated = wordperch_store::Folders::from_env()
-        .map_err(|error| error.to_string())
-        .and_then(|folders| {
-            wordperch_store::migrate(&folders.state, &folders.assets).map_err(|error| error.to_string())
-        });
-    match migrated {
-        Ok(migrated) => {
-            let version = migrated
-                .version
-                .as_ref()
-                .map_or("none", wordperch_store::SchemaVersion::as_str);
-            if migrated.restored {
-                tracing::warn!("put back the database from before an interrupted upgrade");
-            }
-            tracing::info!(version, applied = migrated.applied, "the database is at its schema");
-        }
-        Err(problem) => {
-            eprintln!("WordPerch could not start or run the command: {problem}");
-            std::process::exit(1)
-        }
+fn migrate_store() -> Result<(), String> {
+    let folders = wordperch_store::Folders::from_env().map_err(|error| error.to_string())?;
+    let migrated = wordperch_store::migrate(&folders.state, &folders.assets).map_err(|error| error.to_string())?;
+    let version = migrated
+        .version
+        .as_ref()
+        .map_or("none", wordperch_store::SchemaVersion::as_str);
+    if migrated.restored {
+        tracing::warn!("put back the database from before an interrupted upgrade");
     }
+    tracing::info!(version, applied = migrated.applied, "the database is at its schema");
+    Ok(())
 }
 
-#[expect(
-    clippy::print_stdout,
-    reason = "the command's answer, for the release command to show"
-)]
-fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<()> {
+fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<ExitCode> {
     let bytes = std::fs::read(file).with_context(|| format!("could not read {}", file.display()))?;
     let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     let api = api_config(&var, port(&var)?)?;
-    migrate_store();
+    if let Err(problem) = migrate_store() {
+        return Ok(commands::refused(&problem));
+    }
     let installed = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
@@ -237,8 +229,8 @@ fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<(
             &api, bytes, grants,
         ))
         .map_err(anyhow::Error::msg)?;
-    println!("{installed}");
-    Ok(())
+    writeln!(std::io::stdout(), "{installed}")?;
+    Ok(ExitCode::SUCCESS)
 }
 
 async fn serve(settings: Settings) -> anyhow::Result<()> {

@@ -1,7 +1,8 @@
 use std::ffi::OsString;
-use std::io;
+use std::io::{self, Write as _};
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use wordperch_store::snapshot::{self, SnapshotError};
 use wordperch_store::{DATABASE_FILE, Folders, Store};
@@ -30,25 +31,26 @@ pub(crate) enum Line {
 impl Line {
     pub(crate) fn parse(args: &[OsString]) -> Self {
         let words: Vec<&str> = args.iter().map(|a| a.to_str().unwrap_or("\u{0}")).collect();
-        let path = |i: usize| PathBuf::from(&args[i]);
-        match words.as_slice() {
-            ["backup", "verify", _] => Self::Verify(path(2)),
-            ["backup", "restore", _, _] => Self::Restore(path(2), path(3)),
-            ["relay"] => Self::Relay,
-            ["backup", "export-since", _, _] => Self::ExportSince(path(2), path(3)),
-            ["backup", "import-writes", _] => Self::ImportWrites(path(2)),
-            ["backup", "create", _] => Self::Create(path(2)),
-            ["backup", "create-with-originals", _] => Self::CreateWithOriginals(path(2)),
-            ["admin", "claim"] => Self::Claim,
-            ["admin", "recover"] => Self::Recover,
-            ["admin", "init-key"] => Self::InitKey,
-            ["agents", "check"] => Self::AgentsCheck,
+        match (words.as_slice(), args) {
+            (["backup", "verify", _], [_, _, source]) => Self::Verify(source.into()),
+            (["backup", "restore", _, _], [_, _, source, target]) => Self::Restore(source.into(), target.into()),
+            (["relay"], _) => Self::Relay,
+            (["backup", "export-since", _, _], [_, _, snapshot, target]) => {
+                Self::ExportSince(snapshot.into(), target.into())
+            }
+            (["backup", "import-writes", _], [_, _, file]) => Self::ImportWrites(file.into()),
+            (["backup", "create", _], [_, _, target]) => Self::Create(target.into()),
+            (["backup", "create-with-originals", _], [_, _, target]) => Self::CreateWithOriginals(target.into()),
+            (["admin", "claim"], _) => Self::Claim,
+            (["admin", "recover"], _) => Self::Recover,
+            (["admin", "init-key"], _) => Self::InitKey,
+            (["agents", "check"], _) => Self::AgentsCheck,
             _ => Self::Usage,
         }
     }
 }
 
-pub(crate) fn run(line: Line) -> ! {
+pub(crate) fn run(line: Line) -> ExitCode {
     let answer = match line {
         Line::Relay => crate::relay::command(),
         Line::AgentsCheck => agents_check(),
@@ -68,34 +70,35 @@ pub(crate) fn run(line: Line) -> ! {
     finish(answer)
 }
 
-#[expect(
-    clippy::print_stdout,
-    clippy::print_stderr,
-    reason = "the command's answer and its failure are its output"
-)]
-fn finish(answer: Result<Option<String>, String>) -> ! {
+fn finish(answer: Result<Option<String>, String>) -> ExitCode {
     match answer {
-        Ok(line) => {
-            if let Some(line) = line {
-                println!("{line}");
+        Ok(None) => ExitCode::SUCCESS,
+        Ok(Some(line)) => {
+            if writeln!(io::stdout(), "{line}").is_ok() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
             }
-            std::process::exit(0)
         }
-        Err(problem) => {
-            eprintln!("WordPerch could not start or run the command: {problem}");
-            std::process::exit(1)
-        }
+        Err(problem) => refused(&problem),
     }
 }
 
-#[expect(clippy::print_stderr, reason = "the check's progress goes to standard error")]
+pub(crate) fn refused(problem: &str) -> ExitCode {
+    drop(writeln!(
+        io::stderr(),
+        "WordPerch could not start or run the command: {problem}"
+    ));
+    ExitCode::FAILURE
+}
+
 fn agents_check() -> Result<Option<String>, String> {
     let check = wordperch_intelligence::providers::check::Check::system();
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .map_err(|e| e.to_string())?
-        .block_on(check.run(&|line| eprintln!("{line}")))
+        .block_on(check.run(&|line| drop(writeln!(io::stderr(), "{line}"))))
         .map(Some)
 }
 
@@ -152,14 +155,16 @@ fn init_key(file: Option<OsString>) -> Result<(), String> {
 
 fn file_error(path: &Path, error: &io::Error) -> String {
     let path = path.display();
-    match error.kind() {
-        io::ErrorKind::AlreadyExists | io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied => path.to_string(),
-        _ => {
-            let reason = error.to_string();
-            let reason = reason.split(" (os error").next().unwrap_or_default();
-            format!("{path}: {reason}")
-        }
+    let bare = matches!(
+        error.kind(),
+        io::ErrorKind::AlreadyExists | io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied
+    );
+    if bare {
+        return path.to_string();
     }
+    let reason = error.to_string();
+    let reason = reason.split(" (os error").next().unwrap_or_default();
+    format!("{path}: {reason}")
 }
 
 fn said(error: SnapshotError) -> String {

@@ -14,18 +14,13 @@ struct Relay {
     secret: String,
 }
 
-#[expect(clippy::print_stderr, reason = "the command's error goes to standard error")]
-pub(crate) fn command() -> ! {
-    let served = tokio::runtime::Builder::new_multi_thread()
+pub(crate) fn command() -> Result<Option<String>, String> {
+    tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .map_err(|e| e.to_string())
-        .and_then(|runtime| runtime.block_on(run(&|name| std::env::var(name).ok())));
-    if let Err(message) = served {
-        eprintln!("WordPerch could not start or run the command: {message}");
-        std::process::exit(1);
-    }
-    std::process::exit(0)
+        .and_then(|runtime| runtime.block_on(run(&|name| std::env::var(name).ok())))
+        .map(|()| None)
 }
 
 async fn run(var: &(dyn Fn(&str) -> Option<String> + Sync)) -> Result<(), String> {
@@ -180,13 +175,13 @@ fn decode(segment: &str) -> Option<Vec<u8>> {
     let bytes = segment.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
-    while at < bytes.len() {
-        if bytes[at] == b'%' {
+    while let Some(&byte) = bytes.get(at) {
+        if byte == b'%' {
             let hex = std::str::from_utf8(bytes.get(at + 1..at + 3)?).ok()?;
             out.push(u8::from_str_radix(hex, 16).ok()?);
             at += 3;
         } else {
-            out.push(bytes[at]);
+            out.push(byte);
             at += 1;
         }
     }
