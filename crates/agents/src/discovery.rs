@@ -138,7 +138,7 @@ pub fn current_uid() -> Option<u32> {
     let probe = std::env::temp_dir().join(format!("wp-uid-{}", std::process::id()));
     std::fs::write(&probe, b"").ok()?;
     let uid = std::fs::metadata(&probe).ok().map(|m| m.uid());
-    let _ = std::fs::remove_file(&probe);
+    drop(std::fs::remove_file(&probe));
     uid
 }
 

@@ -1,10 +1,10 @@
-#![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
-
 use std::collections::BTreeMap;
+use std::error::Error;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
+use wordperch_agents::Refused;
 use wordperch_agents::discovery::{self, EngineFacts, EngineKind};
 use wordperch_agents::images::{FileLedger, ImageFacts, ImageLedger as _, ImageReport, LedgerEntry, ProgramImages};
 use wordperch_agents::recipes::{self, EgressPlans};
@@ -15,9 +15,11 @@ use wordperch_agents::status::{self, Harness, HarnessState, HarnessStatus, Runti
 use wordperch_agents::supervisor::{EgressRefusal, EgressState, EgressStatus};
 use wordperch_agents::updates::{Outcome, UpdateRecord};
 
-fn fixture(path: &str) -> Value {
+fn fixture(path: &str) -> Result<Value, Box<dyn Error>> {
     let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/");
-    serde_json::from_str(&std::fs::read_to_string(format!("{file}{path}")).unwrap()).unwrap()
+    Ok(serde_json::from_str(&std::fs::read_to_string(format!(
+        "{file}{path}"
+    ))?)?)
 }
 
 const VOLUME: &str = "wp-agent-claude-00112233445566778899aabbccddeeff";
@@ -32,8 +34,13 @@ fn run(role: Role, image: &str, command: &[&str], provider: &str, change: impl F
     run
 }
 
-fn runs() -> Vec<Run> {
+fn runs() -> Result<Vec<Run>, Refused> {
     let i = image();
+    let internal = Network::internal(
+        "wp-agent-opencode-int",
+        "http://10.89.0.2:3128",
+        vec!["10.89.0.3".into()],
+    )?;
     let mut list = vec![
         run(Role::Agent, &i, &["claude", "-p"], "claude", |_| {}),
         run(Role::Agent, &i, &["opencode", "run"], "opencode", |r| {
@@ -44,12 +51,7 @@ fn runs() -> Vec<Run> {
                 ("HOME".into(), "/profile".into()),
             ]);
             r.volume = Some(VOLUME.into());
-            r.network = Network::internal(
-                "wp-agent-opencode-int",
-                "http://10.89.0.2:3128",
-                vec!["10.89.0.3".into()],
-            )
-            .unwrap();
+            r.network = internal;
             r.memory_mib = 2048;
             r.processes = 512;
         }),
@@ -88,7 +90,7 @@ fn runs() -> Vec<Run> {
     }));
     list.push(run(Role::Agent, &i, &["x"], "claude", |r| r.memory_mib = 0));
     list.push(run(Role::Agent, &i, &["x"], "claude", |r| r.processes = 5000));
-    list
+    Ok(list)
 }
 
 fn gate(spec: &Value, role: &str) -> Value {
@@ -105,10 +107,10 @@ fn gate(spec: &Value, role: &str) -> Value {
 
 #[test]
 fn create_bodies_and_the_gate_match_the_vectors() {
-    let vectors = fixture("intelligence/sandbox.json");
+    let vectors = fixture("intelligence/sandbox.json").unwrap();
     let specs = vectors["specs"].as_array().unwrap();
     let mut index = 0;
-    for run in runs() {
+    for run in runs().unwrap() {
         for kind in [EngineKind::Podman, EngineKind::Docker] {
             let expected = &specs[index];
             index += 1;
@@ -129,18 +131,18 @@ fn create_bodies_and_the_gate_match_the_vectors() {
     }
 }
 
-fn unhex(text: &str) -> Vec<u8> {
+fn unhex(text: &str) -> Option<Vec<u8>> {
     (0..text.len())
         .step_by(2)
-        .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+        .map(|i| text.get(i..i + 2).and_then(|pair| u8::from_str_radix(pair, 16).ok()))
         .collect()
 }
 
 #[test]
 fn volume_names_match_the_vectors() {
-    let vectors = fixture("crypto/agents.json");
+    let vectors = fixture("crypto/agents.json").unwrap();
     for case in vectors["volumeNames"].as_array().unwrap() {
-        let key = unhex(case["key"].as_str().unwrap());
+        let key = unhex(case["key"].as_str().unwrap()).unwrap();
         let named = volume_name(
             &key,
             case["provider"].as_str().unwrap(),
@@ -156,7 +158,7 @@ fn volume_names_match_the_vectors() {
 
 #[test]
 fn recipes_match_the_vectors() {
-    let vectors = fixture("intelligence/runtime.json");
+    let vectors = fixture("intelligence/runtime.json").unwrap();
     let harnesses: Vec<Value> = recipes::harnesses()
         .iter()
         .map(|h| json!({"program": h.program, "label": h.label, "version": h.version}))
@@ -255,17 +257,7 @@ fn agent_runs() -> AgentRuns {
     runs
 }
 
-#[test]
-fn the_owners_view_matches_the_vectors() {
-    let claude = Harness::new("claude", "Claude", "2.1.337");
-    let codex = Harness::new("codex", "ChatGPT plan with Codex", "0.177.4");
-    let report = |engine, warning: Option<&str>, unavailable: Option<&str>, harnesses| RuntimeReport {
-        engine,
-        warning: warning.map(str::to_owned),
-        unavailable: unavailable.map(str::to_owned),
-        harnesses,
-    };
-    let needs = vec![status(&claude, None, HarnessState::NeedsEngine)];
+fn podman_parts(runs: &AgentRuns) -> ViewParts<'_> {
     let image_facts = ImageFacts {
         image: image(),
         program: "claude".into(),
@@ -274,14 +266,7 @@ fn the_owners_view_matches_the_vectors() {
         sha256: "e1".repeat(32),
     };
     let previous = format!("sha256:{}", "b2".repeat(32));
-    let runs = agent_runs();
-    let empty = AgentRuns::default();
-    let daily = |runs| ViewParts {
-        schedule: "daily",
-        runs: Some(runs),
-        ..ViewParts::default()
-    };
-    let podman = ViewParts {
+    ViewParts {
         schedule: "manual",
         last: BTreeMap::from([
             (
@@ -319,8 +304,29 @@ fn the_owners_view_matches_the_vectors() {
             },
         )]),
         egress: egress_states(),
-        runs: Some(&runs),
+        runs: Some(runs),
+    }
+}
+
+#[test]
+fn the_owners_view_matches_the_vectors() {
+    let claude = Harness::new("claude", "Claude", "2.1.337");
+    let codex = Harness::new("codex", "ChatGPT plan with Codex", "0.177.4");
+    let report = |engine, warning: Option<&str>, unavailable: Option<&str>, harnesses| RuntimeReport {
+        engine,
+        warning: warning.map(str::to_owned),
+        unavailable: unavailable.map(str::to_owned),
+        harnesses,
     };
+    let needs = vec![status(&claude, None, HarnessState::NeedsEngine)];
+    let runs = agent_runs();
+    let empty = AgentRuns::default();
+    let daily = |runs| ViewParts {
+        schedule: "daily",
+        runs: Some(runs),
+        ..ViewParts::default()
+    };
+    let podman = podman_parts(&runs);
     let rootful = ViewParts {
         egress: egress_states(),
         ..daily(&empty)
@@ -350,7 +356,7 @@ fn the_owners_view_matches_the_vectors() {
             rootful,
         ),
     ];
-    let vectors = fixture("intelligence/runtime.json");
+    let vectors = fixture("intelligence/runtime.json").unwrap();
     let views = vectors["views"].as_array().unwrap();
     assert_eq!(views.len(), cases.len());
     for ((report, parts), want) in cases.iter().zip(views) {
@@ -361,7 +367,7 @@ fn the_owners_view_matches_the_vectors() {
 
 #[test]
 fn the_image_ledger_file_matches_the_vectors() {
-    let vectors = fixture("intelligence/runtime.json");
+    let vectors = fixture("intelligence/runtime.json").unwrap();
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("agent-images.json");
     let ledger = FileLedger::new(&file);

@@ -106,6 +106,14 @@ pub fn pause(failures: u32) -> Duration {
     Duration::from_secs(300u64.min(1u64 << failures.saturating_sub(1).min(9)))
 }
 
+async fn check_every(me: std::sync::Weak<EgressSupervisor>, every: Duration) {
+    loop {
+        tokio::time::sleep(every).await;
+        let Some(me) = me.upgrade() else { return };
+        me.check().await;
+    }
+}
+
 impl EgressSupervisor {
     pub fn new(runtime: AgentRuntime, image: ImageFn, policy: PolicyFn, clock: Clock) -> Self {
         Self {
@@ -160,7 +168,7 @@ impl EgressSupervisor {
         };
         for (provider, entry) in entries {
             let mut slot = entry.slot.lock().await;
-            let _ = self.ensure(&provider, &mut slot, &entry.counters, true).await;
+            drop(self.ensure(&provider, &mut slot, &entry.counters, true).await);
         }
     }
 
@@ -209,14 +217,7 @@ impl EgressSupervisor {
         if health.is_some() || self.closed.load(Ordering::SeqCst) {
             return;
         }
-        let me = Arc::downgrade(self);
-        *health = Some(tokio::spawn(async move {
-            loop {
-                tokio::time::sleep(every).await;
-                let Some(me) = me.upgrade() else { return };
-                me.check().await;
-            }
-        }));
+        *health = Some(tokio::spawn(check_every(Arc::downgrade(self), every)));
     }
 
     pub async fn close(&self) {

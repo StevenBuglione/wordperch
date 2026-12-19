@@ -29,6 +29,14 @@ impl std::fmt::Debug for ContainerProcess {
     }
 }
 
+async fn forward(target: &mut Option<DuplexStream>, bytes: &[u8]) {
+    if let Some(pipe) = target
+        && pipe.write_all(bytes).await.is_err()
+    {
+        *target = None;
+    }
+}
+
 impl ContainerProcess {
     pub(crate) fn new(engine: Engine, container: String, attached: Attached) -> Self {
         let (out_write, out_read) = tokio::io::duplex(PIPE);
@@ -53,11 +61,7 @@ impl ContainerProcess {
                     LogOutput::StdErr { message } => (&mut err, message),
                     LogOutput::StdIn { .. } => continue,
                 };
-                if let Some(pipe) = target
-                    && pipe.write_all(&bytes).await.is_err()
-                {
-                    *target = None;
-                }
+                forward(target, &bytes).await;
             }
             drop((out, err));
             let code = wait(&engine, &container).await.unwrap_or(KILLED);
@@ -78,8 +82,8 @@ impl ContainerProcess {
 
     pub async fn close_input(&self) {
         if let Some(mut input) = self.stdin.lock().await.take() {
-            let _ = input.flush().await;
-            let _ = input.shutdown().await;
+            drop(input.flush().await);
+            drop(input.shutdown().await);
         }
     }
 
@@ -121,10 +125,11 @@ impl ContainerProcess {
         let seconds = grace.as_secs().max(1);
         let path = format!("/containers/{}/stop?t={seconds}", self.container);
         let limit = Duration::from_secs(seconds + 30);
-        let _ = self
-            .engine
-            .call_for("POST", &path, None, &[204, 304, 404, 409], limit)
-            .await;
+        drop(
+            self.engine
+                .call_for("POST", &path, None, &[204, 304, 404, 409], limit)
+                .await,
+        );
         let code = self.wait_for(Duration::from_secs(5)).await;
         if code.is_none() {
             self.destroy().await;
@@ -134,7 +139,7 @@ impl ContainerProcess {
 
     pub async fn destroy(&self) {
         let path = format!("/containers/{}/kill", self.container);
-        let _ = self.engine.call("POST", &path, None, &[204, 404, 409]).await;
+        drop(self.engine.call("POST", &path, None, &[204, 404, 409]).await);
         remove(&self.engine, &self.container, &self.gone).await;
     }
 }
@@ -153,5 +158,5 @@ async fn remove(engine: &Engine, container: &str, gone: &AtomicBool) {
         return;
     }
     let path = format!("/containers/{container}?force=1&v=1");
-    let _ = engine.call("DELETE", &path, None, &[200, 204, 404, 409]).await;
+    drop(engine.call("DELETE", &path, None, &[200, 204, 404, 409]).await);
 }

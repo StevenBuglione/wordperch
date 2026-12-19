@@ -118,7 +118,12 @@ impl std::fmt::Debug for Images {
 
 impl Images {
     pub fn manual(runtime: AgentRuntime, state: &Path, plans: PlanSource, env: Env, hosting: Hosting) -> Self {
-        managed(runtime, state, plans, env, "manual", hosting, Arc::new(SystemTime::now))
+        let plans = ImagePlans {
+            source: plans,
+            env,
+            hosting,
+        };
+        managed(runtime, state, plans, "manual", Arc::new(SystemTime::now))
     }
 
     pub fn schedule(&self) -> &'static str {
@@ -141,7 +146,7 @@ impl Images {
                 if !updates.programs().iter().any(|p| p == program) {
                     return false;
                 }
-                let _ = requests.send(program.to_owned());
+                drop(requests.send(program.to_owned()));
                 true
             }
         }
@@ -228,13 +233,7 @@ impl Egress {
     pub fn proxy(&self) -> ProxyFn {
         match self {
             Self::None => Arc::new(|_| Box::pin(async { Err(Error::refused(discovery::NONE)) })),
-            Self::Supervised { supervisor, .. } => {
-                let supervisor = Arc::clone(supervisor);
-                Arc::new(move |provider: String| {
-                    let supervisor = Arc::clone(&supervisor);
-                    Box::pin(async move { supervisor.url(&provider).await })
-                })
-            }
+            Self::Supervised { supervisor, .. } => supervised_proxy(Arc::clone(supervisor)),
         }
     }
 
@@ -325,7 +324,12 @@ impl AgentHost {
             prepare: Arc::clone(&prepare),
             proxy: egress.proxy(),
         };
-        let images = managed(images_runtime, state, plans, env, schedule, hosting, clock);
+        let plans = ImagePlans {
+            source: plans,
+            env,
+            hosting,
+        };
+        let images = managed(images_runtime, state, plans, schedule, clock);
         Ok(Self {
             runtime: Some(runtime),
             images,
@@ -354,15 +358,25 @@ impl AgentHost {
     }
 }
 
-fn managed(
-    runtime: AgentRuntime,
-    state: &Path,
-    plans: PlanSource,
+fn supervised_proxy(supervisor: Arc<EgressSupervisor>) -> ProxyFn {
+    Arc::new(move |provider: String| {
+        let supervisor = Arc::clone(&supervisor);
+        Box::pin(async move { supervisor.url(&provider).await })
+    })
+}
+
+struct ImagePlans {
+    source: PlanSource,
     env: Env,
-    schedule: &'static str,
     hosting: Hosting,
-    clock: Clock,
-) -> Images {
+}
+
+fn managed(runtime: AgentRuntime, state: &Path, plans: ImagePlans, schedule: &'static str, clock: Clock) -> Images {
+    let ImagePlans {
+        source: plans,
+        env,
+        hosting,
+    } = plans;
     let ledger = Arc::new(FileLedger::new(&state.join("agent-images.json")));
     let images = Arc::new(RecipeImages::new(runtime.clone(), ledger, BTreeSet::new()));
     let plans_runtime = runtime.clone();
@@ -381,7 +395,7 @@ fn managed(
     tokio::spawn(async move {
         while let Some(program) = queue.recv().await {
             let Some(updates) = worker.upgrade() else { return };
-            let _ = updates.check_now(&program).await;
+            drop(updates.check_now(&program).await);
         }
     });
     Images::Managed {

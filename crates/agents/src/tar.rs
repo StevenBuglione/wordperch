@@ -48,16 +48,15 @@ impl std::fmt::Debug for TarFile {
 }
 
 fn text(header: &[u8], offset: usize, length: usize) -> String {
-    let field = &header[offset..offset + length];
-    let end = field.iter().position(|b| *b == 0).unwrap_or(length);
-    String::from_utf8_lossy(&field[..end]).into_owned()
+    let field = header.get(offset..offset + length).unwrap_or_default();
+    let value = field.split(|b| *b == 0).next().unwrap_or(field);
+    String::from_utf8_lossy(value).into_owned()
 }
 
 pub fn read(archive: &[u8], limit: usize) -> Result<Vec<TarFile>, Refused> {
     let mut files = Vec::new();
     let mut at = 0usize;
-    while at + 512 <= archive.len() {
-        let header = &archive[at..at + 512];
+    while let Some(header) = archive.get(at..).and_then(<[u8]>::first_chunk::<512>) {
         if header.iter().all(|b| *b == 0) {
             break;
         }
@@ -79,12 +78,14 @@ pub fn read(archive: &[u8], limit: usize) -> Result<Vec<TarFile>, Refused> {
         let size = usize::try_from(size).unwrap_or(usize::MAX);
         match header[156] {
             b'0' | 0 => {
-                if size > limit || start.saturating_add(size) > archive.len() {
-                    return Err(Refused::new("sandbox: a file read back was too large"));
+                let too_large = || Refused::new("sandbox: a file read back was too large");
+                if size > limit {
+                    return Err(too_large());
                 }
+                let bytes = archive.get(start..start.saturating_add(size)).ok_or_else(too_large)?;
                 files.push(TarFile {
                     path: name,
-                    bytes: archive[start..start + size].to_vec(),
+                    bytes: bytes.to_vec(),
                 });
             }
             b'5' => {}
@@ -98,7 +99,9 @@ pub fn read(archive: &[u8], limit: usize) -> Result<Vec<TarFile>, Refused> {
 fn field(header: &mut [u8], offset: usize, length: usize, value: &str) {
     let bytes = value.as_bytes();
     let n = bytes.len().min(length);
-    header[offset..offset + n].copy_from_slice(&bytes[..n]);
+    if let (Some(target), Some(source)) = (header.get_mut(offset..offset + n), bytes.get(..n)) {
+        target.copy_from_slice(source);
+    }
 }
 
 fn octal(header: &mut [u8], offset: usize, length: usize, value: u64) {
@@ -119,7 +122,15 @@ pub fn write(entries: &[TarEntry]) -> Vec<u8> {
         octal(&mut header, 100, 8, u64::from(entry.mode & 0xfff));
         octal(&mut header, 108, 8, u64::from(entry.uid));
         octal(&mut header, 116, 8, u64::from(entry.gid));
-        octal(&mut header, 124, 12, entry.bytes.as_ref().map_or(0, |b| b.len() as u64));
+        octal(
+            &mut header,
+            124,
+            12,
+            entry
+                .bytes
+                .as_ref()
+                .map_or(0, |b| u64::try_from(b.len()).unwrap_or(u64::MAX)),
+        );
         octal(&mut header, 136, 12, 0);
         header[156] = if directory { b'5' } else { b'0' };
         field(&mut header, 257, 6, "ustar");

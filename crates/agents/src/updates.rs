@@ -75,6 +75,16 @@ impl std::fmt::Debug for ImageUpdates {
     }
 }
 
+async fn tick_every(me: std::sync::Weak<ImageUpdates>, delay: Duration, every: Duration) {
+    tokio::time::sleep(delay).await;
+    loop {
+        let Some(updates) = me.upgrade() else { return };
+        updates.tick().await;
+        drop(updates);
+        tokio::time::sleep(every).await;
+    }
+}
+
 impl ImageUpdates {
     pub fn new(images: Arc<RecipeImages>, plans: PlansFn, busy: BusyFn, clock: Clock) -> Self {
         Self {
@@ -177,16 +187,7 @@ impl ImageUpdates {
     }
 
     pub fn start(self: &Arc<Self>, delay: Duration, every: Duration) -> tokio::task::JoinHandle<()> {
-        let me = Arc::downgrade(self);
-        tokio::spawn(async move {
-            tokio::time::sleep(delay).await;
-            loop {
-                let Some(updates) = me.upgrade() else { return };
-                updates.tick().await;
-                drop(updates);
-                tokio::time::sleep(every).await;
-            }
-        })
+        tokio::spawn(tick_every(Arc::downgrade(self), delay, every))
     }
 }
 
