@@ -1,0 +1,172 @@
+use serde::{Deserialize, Serialize};
+
+use crate::wire::Wire;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiAccount {
+    pub provider: String,
+    pub state: AiAccountState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum AiAccountState {
+    #[serde(rename = "signed_out")]
+    SignedOut,
+    #[serde(rename = "connected")]
+    Connected,
+    #[serde(rename = "other_account")]
+    OtherAccount,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiCode {
+    #[wire(max_length = 2048)]
+    pub code: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiConnection {
+    pub provider: String,
+    pub label: String,
+    pub domain: String,
+    pub state: AiConnectionState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub method: Option<AiConnectionMethod>,
+    #[serde(default)]
+    #[wire(optional, nullable, format = "int64")]
+    pub last_used_at: Option<i64>,
+    #[wire(
+        description = "For an api_key provider, the vault slot (kind/provider) its key is pasted into with linkCredential."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub credential: Option<String>,
+    #[wire(description = "The reading tasks the provider declared it may run for this reader.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub tasks: Option<Vec<String>>,
+    #[wire(description = "Who pays, as the provider declared it for consent screens.")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub cost: Option<String>,
+    #[wire(description = "What the provider receives and keeps, as it declared it for consent screens.")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub data_handling: Option<String>,
+    #[wire(
+        description = "With not_for_you: why this reader can't connect it yet, such as ChatGPT through Codex, which serves only the server's operator."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub reason: Option<String>,
+    #[wire(description = "The harness that runs it, such as opencode (#207): Settings lists it under that harness.")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub harness: Option<String>,
+    #[wire(
+        description = "The provider's declared badge letters (#202), such as OR: the chat's account picker draws them (#211)."
+    )]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub monogram: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum AiConnectionMethod {
+    #[serde(rename = "device_code")]
+    DeviceCode,
+    #[serde(rename = "paste_code")]
+    PasteCode,
+    #[serde(rename = "api_key")]
+    ApiKey,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum AiConnectionState {
+    #[serde(rename = "signed_out")]
+    SignedOut,
+    #[serde(rename = "connected")]
+    Connected,
+    #[serde(rename = "needs_sign_in")]
+    NeedsSignIn,
+    #[serde(rename = "other_account")]
+    OtherAccount,
+    #[serde(rename = "unavailable")]
+    Unavailable,
+    #[serde(rename = "not_for_you")]
+    NotForYou,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiConnections {
+    pub connections: Vec<AiConnection>,
+    #[wire(description = "False on a TV, which shows Connect from your phone instead.")]
+    pub sign_in_here: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiDisconnected {
+    pub provider: String,
+    pub removed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiHandoff {
+    pub reference: String,
+    #[wire(format = "int64")]
+    pub expires_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiHandoffRedeem {
+    #[wire(max_length = 256)]
+    pub reference: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiSignInProgress {
+    pub provider: String,
+    pub state: AiSignInProgressState,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum AiSignInProgressState {
+    #[serde(rename = "waiting")]
+    Waiting,
+    #[serde(rename = "connected")]
+    Connected,
+    #[serde(rename = "refused")]
+    Refused,
+    #[serde(rename = "expired")]
+    Expired,
+    #[serde(rename = "cancelled")]
+    Cancelled,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct AiSignInStarted {
+    pub flow: String,
+    #[wire(description = "The provider's own page")]
+    pub authorize_url: String,
+    pub domain: String,
+    #[wire(format = "int64")]
+    pub expires_at: i64,
+    #[wire(description = "For a device-code sign-in: the code the reader enters on the provider's page.")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub user_code: Option<String>,
+}

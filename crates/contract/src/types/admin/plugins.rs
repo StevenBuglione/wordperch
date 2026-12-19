@@ -1,0 +1,161 @@
+use serde::{Deserialize, Serialize};
+
+use crate::types::SettingInfo;
+use crate::wire::Wire;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginInfo {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub description: String,
+    pub author: String,
+    pub status: PluginStatus,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub problem: Option<String>,
+    pub file: String,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub permissions: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub granted: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(optional)]
+    pub settings: Option<Vec<SettingInfo>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginList {
+    pub plugins: Vec<PluginInfo>,
+    pub retained_after_unload: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginProblem {
+    pub code: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginRegistry {
+    pub id: String,
+    pub label: String,
+    pub url: String,
+    pub keys: Vec<PluginRegistryKey>,
+    #[wire(format = "int64")]
+    pub added_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginRegistryEntry {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub description: String,
+    pub publisher: String,
+    pub permissions: Vec<String>,
+    #[wire(description = "Asked for beyond what the installed version was granted")]
+    pub new_permissions: Vec<String>,
+    #[wire(description = "The trusted key that signed the package's digest; null when none did")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub signed_by: Option<String>,
+    pub compatible: bool,
+    #[wire(description = "The installed version")]
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub installed: Option<String>,
+    pub action: PluginRegistryEntryAction,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+#[wire(inline)]
+pub enum PluginRegistryEntryAction {
+    #[serde(rename = "install")]
+    Install,
+    #[serde(rename = "update")]
+    Update,
+    #[serde(rename = "installed")]
+    Installed,
+    #[serde(rename = "unavailable")]
+    Unavailable,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginRegistryInput {
+    #[wire(min_length = 1, max_length = 60)]
+    pub label: String,
+    #[wire(description = "The index, https only")]
+    #[wire(max_length = 2000)]
+    pub url: String,
+    #[wire(
+        schema = r#"{"type": "array", "minItems": 1, "maxItems": 5, "items": {"type": "string", "description": "A raw 32-byte ed25519 public key in base64"}}"#
+    )]
+    pub public_keys: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginRegistryInstall {
+    pub plugin: String,
+    pub version: String,
+    #[wire(description = "The permissions the owner saw and approves")]
+    pub permissions: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginRegistryKey {
+    #[wire(description = "The first 16 hex characters of the key's SHA-256")]
+    pub id: String,
+    #[wire(format = "int64")]
+    pub added_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginRegistryList {
+    pub registries: Vec<PluginRegistry>,
+    #[wire(description = "WordPerch's own shipped keys, trusted for every registry")]
+    pub default_keys: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginRegistryListing {
+    pub registry: PluginRegistry,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub name: Option<String>,
+    pub plugins: Vec<PluginRegistryEntry>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]
+pub enum PluginStatus {
+    #[serde(rename = "ACTIVE")]
+    Active,
+    #[serde(rename = "AWAITING_APPROVAL")]
+    AwaitingApproval,
+    #[serde(rename = "NEEDS_SETTINGS")]
+    NeedsSettings,
+    #[serde(rename = "DISABLED")]
+    Disabled,
+    #[serde(rename = "FAILED")]
+    Failed,
+    #[serde(rename = "INVALID")]
+    Invalid,
+}
