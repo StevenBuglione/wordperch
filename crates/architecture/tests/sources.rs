@@ -102,3 +102,48 @@ fn http_clippy_extends_the_workspace_config() {
         "crates/http/clippy.toml must be clippy.toml plus the rusqlite methods"
     );
 }
+
+const LAUNCHERS: &[&str] = &[
+    "process::Command",
+    "Command::new",
+    "tokio::process",
+    "CommandExt",
+    "process::Child",
+    "posix_spawn",
+    "libc::fork",
+    "libc::vfork",
+    "libc::exec",
+    "unistd::fork",
+    "unistd::exec",
+    "pre_exec",
+];
+
+const LAUNCHES: &[&str] = &["crates/content/src/helper.rs", "crates/architecture/src/lib.rs"];
+
+#[test]
+fn only_the_helper_and_the_architecture_tests_start_host_processes() {
+    let workspace = Workspace::load();
+    let shipped: Vec<String> = tracked_rust_files(&workspace.root)
+        .into_iter()
+        .map(|path| path.to_string_lossy().replace('\\', "/"))
+        .filter(|path| path.split('/').nth(2) == Some("src") && path.starts_with("crates/"))
+        .collect();
+    for expected in ["crates/agents/src/runtime.rs", "crates/agents/src/engine.rs"] {
+        assert!(shipped.iter().any(|p| p == expected), "{expected} was not scanned");
+    }
+    let offenders: Vec<String> = shipped
+        .iter()
+        .filter(|path| !LAUNCHES.contains(&path.as_str()))
+        .filter_map(|path| {
+            let text = std::fs::read_to_string(workspace.root.join(path)).unwrap_or_default();
+            LAUNCHERS
+                .iter()
+                .find(|launcher| text.contains(*launcher))
+                .map(|launcher| format!("{path} ({launcher})"))
+        })
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "agent programs run in a container, never as a host process: {offenders:#?}"
+    );
+}

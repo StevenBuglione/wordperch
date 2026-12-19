@@ -6,7 +6,7 @@ The [Rust server](../v2.0/platform/rust-server.md) lives in the Cargo workspace 
 tools/dev/cargo build                 # the whole workspace
 tools/dev/cargo nextest run           # tests, each in its own process
 tools/dev/cargo clippy --all-targets
-tools/dev/cargo xtask deps-check      # crate boundaries
+tools/dev/cargo nextest run -p wordperch-architecture  # layers, boundaries and source rules
 bacon                                 # re-run check, clippy or tests on save (in the dev shell)
 tools/dev/rust-gate check             # what the main gate runs, without the shipping build
 tools/dev/rust-gate                   # exactly what the main gate runs
@@ -80,11 +80,11 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 `tools/dev/rust-gate` runs, in order:
 
 1. `cargo fmt --check`
-2. `xtask deps-check`
+2. `xtask comments` and `tools/dev/ratchet`: no comments, and no baseline grows
 3. `xtask contract --check` and `xtask dart --check`
 4. `xtask sql-check`: every SQL statement in the server's code is prepared against a freshly migrated database
 5. `clippy -D warnings`
-6. nextest
+6. nextest, including the [architecture tests](rust-architecture.md)
 7. doctests
 8. `cargo deny`
 9. `hakari verify`
@@ -205,7 +205,7 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 
 ## Server map
 
-[`wordperch-server`](../../crates/server/src/main.rs) is the entry point for the server, its `admin`, `backup`, `plugins` and `agents` commands, and the notification relay. It serves the Flutter web reader at `/reader/` and the [v2 API](../../contracts/v2/setup.openapi.json) under `/api/v2/`, both beneath a configured base path. [`wordperch-http`](../../crates/http/src/api) holds the routes, one module per area with the table in `api.rs`; the crates below hold the rules and the storage behind them. `cargo xtask deps-check` keeps their boundaries.
+[`wordperch-server`](../../crates/server/src/main.rs) is the entry point for the server, its `admin`, `backup`, `plugins` and `agents` commands, and the notification relay. It serves the Flutter web reader at `/reader/` and the [v2 API](../../contracts/v2/setup.openapi.json) under `/api/v2/`, both beneath a configured base path. [`wordperch-http`](../../crates/http/src/api) holds the routes, one module per area with the table in `api.rs`; the crates below hold the rules and the storage behind them. The [architecture tests](rust-architecture.md) keep their boundaries.
 
 | Concern | Source |
 | --- | --- |

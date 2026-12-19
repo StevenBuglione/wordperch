@@ -81,7 +81,6 @@ fi
 step format;        cargo fmt --all --check
 step comments;      cargo xtask comments
 step ratchet;       tools/dev/ratchet "${WORDPERCH_RATCHET_BASE:-HEAD^}"
-step boundaries;    cargo xtask deps-check
 step contract;      cargo xtask contract --check
 step dart-client;   cargo xtask dart --check
 # Every SQL statement written in the server's code prepares against a freshly migrated database (#270).

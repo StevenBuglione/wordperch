@@ -7,9 +7,7 @@
 mod comments;
 mod contract;
 mod dart;
-mod deps;
 mod lints;
-mod processes;
 mod sql;
 
 use std::path::PathBuf;
@@ -25,7 +23,6 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Task {
-    DepsCheck,
     Contract {
         #[arg(long)]
         check: bool,
@@ -49,7 +46,6 @@ enum Task {
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse().task {
-        Task::DepsCheck => deps::check().and(processes::check()),
         Task::Contract { check, equivalent } => contract::run(check, equivalent.as_deref()),
         Task::Dart { check } => dart::run(check),
         Task::SqlCheck => sql::check(),

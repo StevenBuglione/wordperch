@@ -1,0 +1,52 @@
+# Rust architecture
+
+The server is a modular monolith: one binary, built from crates that each own one part of the product and reach the others only through contracts. The architecture tests in [`crates/architecture`](../../crates/architecture) and the lint ratchet hold every rule below in the gate, so a change that breaks one fails before it reaches `main`.
+
+## Layers
+
+Every crate declares its layer in `[package.metadata.wordperch] layer = "..."`.
+
+| Layer | What it holds | It may depend on |
+|---|---|---|
+| `platform` | Building blocks with no product rules: `core` (including the `Db` and `Pool` traits), `store`, `crypto`, `content`, `content-helper`, `openui`, `wire-derive`, `contract`, `agents`, `net` | other platform crates |
+| `api` | One crate per domain, `crates/<domain>-api`: its traits, value types and failures, plus a `contract` feature with the tests every implementation must pass | other api crates and `core`. Never an IO crate: rusqlite, tokio, reqwest, hyper, axum, wasmtime, bollard or `store` |
+| `domain` | The implementation, `crates/<domain>` | its own api crate, other api crates and platform crates. Never another domain crate |
+| `adapter` | `http`, the way in | api and platform crates. Never a domain crate, except in its own tests |
+| `root` | `server`: `lib.rs` names the implementation of every trait in one `Wired` type, and `main.rs` is the command line | anything. Nothing depends on it |
+| `tooling` | `testkit`, `conformance`, `architecture` and `xtask` | anything, as dev-dependencies. Never shipped |
+
+A domain's tests may use `testkit` and `store`'s testing support, but never another domain. Third-party crates are confined too: axum to the adapters and the root, wasmtime to `plugins`, bollard to `agents`, pdfium and unrar to the content helper, and rmcp to `mcp`, the domain that serves the WordPerch MCP tools.
+
+## The service pattern
+
+A domain's api crate declares traits generic over the database, `D: Db`. Their methods are associated functions with no `self`, which take borrowed inputs and return `Result<T, D::Failure>`:
+
+```rust
+pub trait Queue<D: Db> {
+    fn submit(db: &D::Conn, job: Submission<'_>, now: i64) -> Result<String, D::Failure>;
+}
+```
+
+The domain crate implements them on a zero-sized type. Each method is an `#[inline]` call to the function that does the work. The adapter is generic over `Services`, which has one associated type per trait, and calls `S::Jobs::submit(tx, ...)` inside the same transaction closure as before. The root sets `type Jobs = wordperch_jobs::Jobs;` on `Wired`, the only place the concrete types are named.
+
+This costs nothing at run time. Every call is resolved at compile time and inlined, so there are no boxes, no vtables and no extra clones. The handlers are monomorphised once, in `server`.
+
+A domain that keeps state (an account store, a task list, a running session) declares a host trait with `&self` methods and an associated type for it in a `Hosts` trait. `intelligence-api` is the largest example. A domain that needs another domain declares what it needs as an associated type of its own `Config` trait, and the root fills it in.
+
+Async trait methods return `impl Future<Output = ...> + Send`. `async-trait` is banned because it boxes every call. Existing `dyn` code for network-bound providers stays as it is.
+
+## What the gate rejects
+
+- **Layers and boundaries** (`tests/boundaries.rs`, `tests/rules.rs`, `tests/confinement.rs`): a dependency that crosses the table above, a member without a layer, workspace lint settings or edition 2024, and a banned crate (`async-trait`, `lazy_static`, `once_cell`, `openssl`).
+- **Contracts** (`tests/public_api.rs`): every api crate's public surface is snapshotted in `public-api.txt`, and a change fails until the snapshot is updated with `UPDATE_PUBLIC_API=1`. Every api crate that has an implementation ships a `contract` feature, and the implementation runs it in `tests/contract.rs`.
+- **Comments** (`cargo xtask comments`): none in Rust, Dart, Kotlin or Swift.
+- **Sources** (`tests/sources.rs`): no file over 600 lines; no `pub use` glob; no process launcher outside the content helper; no SQL in `http` outside the files in `crates/http/sql-exempt.json`, enforced by `crates/http/clippy.toml`.
+- **Lints** (`cargo xtask lints`): the workspace lint set, with `pedantic` and the restriction lints in `Cargo.toml`. A lint is silenced only by `#[expect(lint, reason = "...")]`.
+
+Some files still break a rule from before it existed. They are listed in a baseline: `tools/dev/lints-baseline.json`, `long_files` and `glob_reexports` in `crates/architecture/allowlist.json`, and `crates/http/sql-exempt.json`. `tools/dev/ratchet` fails the gate if any baseline grows. A test also fails when a listed entry is fixed, until the entry is removed, so the lists only shrink.
+
+## Adding a domain
+
+Run `cargo xtask new-domain <name>`. It creates `crates/<name>-api` with a trait, a failure type and a contract, and `crates/<name>` with an implementation and `tests/contract.rs`, both in the right layers. It also adds the empty public-API snapshot. Grow the trait and its contract together. When `http` needs the domain, add an associated type to `Services` in `crates/http/src/lib.rs` and set it on `Wired` in `crates/server/src/lib.rs`.
+
+Rationale lives here and in tests, not in comments.

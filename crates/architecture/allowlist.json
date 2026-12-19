@@ -1,5 +1,4 @@
 {
-  "edges": [],
   "long_files": {
     "crates/agents/src/runtime.rs": 605,
     "crates/conformance/src/client.rs": 718,
@@ -67,6 +66,5 @@
   },
   "glob_reexports": {
     "crates/contract/src/types.rs": 28
-  },
-  "contracts_pending": []
+  }
 }

@@ -1,8 +1,6 @@
 use std::collections::BTreeSet;
 
-use wordperch_architecture::{
-    ALLOWLIST, BANNED, LAYERS, Workspace, allowed_set, kind_name, may_depend, may_dev_depend,
-};
+use wordperch_architecture::{BANNED, LAYERS, Workspace, kind_name, may_depend, may_dev_depend};
 
 #[test]
 fn every_member_declares_a_known_layer() {
@@ -21,7 +19,6 @@ fn every_member_declares_a_known_layer() {
 #[test]
 fn dependencies_follow_the_layers() {
     let workspace = Workspace::load();
-    let allowed = allowed_set(&workspace.allowlist(), "edges");
     let mut found = BTreeSet::new();
     for package in workspace.members() {
         let Some(from) = workspace.layer(&package.name) else {
@@ -46,15 +43,9 @@ fn dependencies_follow_the_layers() {
             }
         }
     }
-    let new: Vec<&String> = found.difference(&allowed).collect();
-    let gone: Vec<&String> = allowed.difference(&found).collect();
     assert!(
-        new.is_empty(),
-        "dependencies that cross the layers (see docs/contributing/rust-architecture.md): {new:#?}"
-    );
-    assert!(
-        gone.is_empty(),
-        "remove these fixed entries from {ALLOWLIST}: {gone:#?}"
+        found.is_empty(),
+        "dependencies that cross the layers (see docs/contributing/rust-architecture.md): {found:#?}"
     );
 }
 

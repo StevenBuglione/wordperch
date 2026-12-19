@@ -13,7 +13,7 @@ says. The reasons for components are in [Plugins become WebAssembly components](
    [`plugins/wit/plugin.wit`](../../../plugins/wit/plugin.wit) (`wordperch:plugin@2.0.0`), with its manifest in a custom
    section. The WIT is the contract. A core module with no component wrapper is refused.
 2. **The host is wasmtime, in the server's process.** `crates/plugins` runs wasmtime 51 with the component
-   model and Cranelift. It is the only crate that may depend on wasmtime (`cargo xtask deps-check`).
+   model and Cranelift. It is the only crate that may depend on wasmtime (the architecture tests).
 3. **No WASI.** A plugin has no file, socket, environment or clock of its own. It reaches the world only through the
    host's imports (`log`, `clock`, `settings`, `storage`, `reader-storage`, `http`, `library`), and each import checks
    the plugin's grants.

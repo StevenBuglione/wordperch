@@ -163,7 +163,7 @@ Preparing a book, and every route that reads a book's file, are in `crates/conte
 
 - **Text never moves.** A text version promises the same text, blocks, metadata, markup and layout for the same file. `tests/fixtures/formats/` records the expected output for every book in `tests/fixtures` and for a synthetic corpus of awkward inputs (`tests/fixtures/formats.py`); `./tools/verify fixture-parity` checks it. Generated files (converted EPUBs, drawn pages) are caches and may differ.
 - **The rules underneath** (`wordperch_content::java`): float formatting, UTF-8 decoding with replacements, `\s`, `\p{Z}` and digits from Unicode 13, simple case mapping, URI and URL decoding for hrefs, and the sort and map orders comic pages are listed in. `wordperch_content::zip` reads archives entry by entry from the central directory.
-- **Native code runs in a helper process.** pdfium (PDF) and UnRAR (CBR) are C and C++ libraries that read whatever a library holds, so the server never links them. For each such job it starts `wordperch-content-helper`, installed next to `wordperch` (or named by `WORDPERCH_CONTENT_HELPER`). It writes one JSON request to its standard input and reads one JSON reply (`wordperch_content::helper`, protocol 1). The helper caps its own address space, CPU time and file size and turns off core dumps before it reads anything. The server runs it with an empty environment, kills it at a timeout and stops reading past an output limit. A crash, a timeout or an unreadable reply fails that job only. `xtask deps-check` keeps `pdfium-render` and `unrar` in the helper. The helper does not yet confine what it can read (seccomp or Landlock); it is given paths the server checked.
+- **Native code runs in a helper process.** pdfium (PDF) and UnRAR (CBR) are C and C++ libraries that read whatever a library holds, so the server never links them. For each such job it starts `wordperch-content-helper`, installed next to `wordperch` (or named by `WORDPERCH_CONTENT_HELPER`). It writes one JSON request to its standard input and reads one JSON reply (`wordperch_content::helper`, protocol 1). The helper caps its own address space, CPU time and file size and turns off core dumps before it reads anything. The server runs it with an empty environment, kills it at a timeout and stops reading past an output limit. A crash, a timeout or an unreadable reply fails that job only. The architecture tests keep `pdfium-render` and `unrar` in the helper. The helper does not yet confine what it can read (seccomp or Landlock); it is given paths the server checked.
 - **Kavita's original.** `Kavita::download` streams `Download/chapter` to a file, hashing as it writes, at most 512 MiB, within 8 seconds. 401 and 403 are `download_denied`, 404 `book_not_found`, too large `epub_size_limit`, an empty or short body `incomplete_epub`, anything else `upstream_unavailable`.
 
 ### Preparing and the book routes
@@ -436,13 +436,13 @@ The device-side desktop connector is retired ([#171](https://github.com/StevenBu
 | `wordperch-wire-derive` | The JSON Schema derive for wire types |
 | `workspace-hack`, `xtask` | One feature set per dependency; workspace tasks |
 
-`cargo xtask deps-check` enforces these boundaries in the gate:
+The [architecture tests](../../contributing/rust-architecture.md) in `crates/architecture` enforce these boundaries in the gate:
 - axum only in the HTTP adapter and the binary;
 - wasmtime only in the plugin host;
 - bollard only in the agent runtime;
 - pdfium-render and unrar only in the content helper, which uses no IO crates and no workspace crate but `wordperch-content`;
 - no IO in the pure crates;
-- no process launcher in shipped code except the content helper's (`xtask/src/processes.rs`);
+- no process launcher in shipped code except the content helper's (`crates/architecture/tests/sources.rs`);
 - the conformance suite reaches the server only over HTTP.
 
 ## Tests
