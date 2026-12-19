@@ -523,7 +523,7 @@ async fn send_route<S: Services>(
     let (reader, token) = reader_id(api, &call.parts, display).await?;
     let input: Outgoing = call.json(16_384, "invalid_question").await.map_err(again)?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
-    let answerer = answers(api.clone(), token, display);
+    let answerer = answers(Arc::clone(api), token, display);
     let ids = account_ids(api, &reader).await?;
     let shared: SharedAccounts<S> = Arc::new(accounts::<S>(reader.clone(), ids));
     let sent = on_threads(api, move |t| t.send(&reader, &id, &input, &shared, answerer)).await?;
@@ -532,7 +532,7 @@ async fn send_route<S: Services>(
 
 fn answers<S: Services>(api: Arc<Api<S>>, token: Option<String>, display: bool) -> Answerer {
     Arc::new(move |question: Question| {
-        let (api, token) = (api.clone(), token.clone());
+        let (api, token) = (Arc::clone(&api), token.clone());
         Box::pin(async move { thread_answer(&api, token, display, question).await.map_err(failed) })
     })
 }

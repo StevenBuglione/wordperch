@@ -42,7 +42,7 @@ fn cap<S: Services>(db: &Connection) -> wordperch_store::Result<i64> {
 
 pub(in crate::api) async fn evict<S: Services>(api: &Arc<Api<S>>, keep: Option<&str>) {
     let _one = api.prepare.evicting.lock().await;
-    let (state, keep) = (api.clone(), keep.map(str::to_owned));
+    let (state, keep) = (Arc::clone(api), keep.map(str::to_owned));
     let evicted = api
         .db(move |store| {
             let dirs = &state.prepare.dirs;
@@ -65,8 +65,8 @@ pub(in crate::api) async fn evict<S: Services>(api: &Arc<Api<S>>, keep: Option<&
                 }
                 let _guard = lock(&state.prepare.originals_lock);
                 if store.write(|tx| Ok::<_, Error>(S::LibraryOffline::evict(tx, &candidate, now())?))? {
-                    let _ = std::fs::remove_file(dirs.original::<S>(&candidate.sha256));
-                    let _ = std::fs::remove_file(dirs.converted(&candidate.sha256));
+                    drop(std::fs::remove_file(dirs.original::<S>(&candidate.sha256)));
+                    drop(std::fs::remove_file(dirs.converted(&candidate.sha256)));
                 }
                 total -= candidate.bytes;
             }

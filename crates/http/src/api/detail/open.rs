@@ -54,13 +54,13 @@ async fn live<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Op
         .flatten()?;
     let (own, loan) = book_copy(api, reader, book).await.ok()?;
     if loan.is_some() {
-        let _ = closed(api, reader, loan.as_ref(), Ok(())).await;
+        drop(closed(api, reader, loan.as_ref(), Ok(())).await);
         return None;
     }
     let found = match own.upstream.kavita.progress(&own.upstream.key, &chapter).await {
         Ok(found) => found,
         Err(Failure(code)) => {
-            let _ = library_failed(api, reader, code).await;
+            drop(library_failed(api, reader, code).await);
             return None;
         }
     };

@@ -22,11 +22,11 @@ pub(super) fn every<S: Services>(state: &State, db: &Connection, keeps: bool) ->
         && let Some((at, kept)) = lock(&state.every).as_ref()
         && *at == version
     {
-        return Ok(kept.clone());
+        return Ok(Arc::clone(kept));
     }
     let built = Arc::new(S::LibraryHomeBooks::every_book(db)?);
     if keeps {
-        *lock(&state.every) = Some((version, built.clone()));
+        *lock(&state.every) = Some((version, Arc::clone(&built)));
     }
     Ok(built)
 }
@@ -39,7 +39,7 @@ fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookS
         && let Some((at, kept)) = lock(&state.sets).get(&key)
         && *at == version
     {
-        return kept.clone();
+        return Arc::clone(kept);
     }
     let active = &ask.reader.connection;
     let mut all: Vec<&Book> = every.iter().filter(|b| b.allowed(&key.0, ask.age)).collect();
@@ -69,7 +69,7 @@ fn book_set(state: &State, every: &[Book], ask: &Ask, version: u64) -> Arc<BookS
         if sets.len() > 32 {
             sets.clear();
         }
-        sets.insert(key, (version, set.clone()));
+        sets.insert(key, (version, Arc::clone(&set)));
     }
     set
 }
@@ -175,7 +175,7 @@ pub(super) fn rows<S: Services>(
         && let Some((kept, rows)) = lock(&state.curated).get(principal)
         && *kept == inputs
     {
-        return Ok(rows.clone());
+        return Ok(Arc::clone(rows));
     }
     let set = book_set(state, every, ask, version);
     let curated = S::LibraryHomeShelves::curate(&shelves::Ask {
@@ -198,7 +198,7 @@ pub(super) fn rows<S: Services>(
             .collect(),
     );
     if ask.keeps {
-        lock(&state.curated).insert(principal.clone(), (inputs, rows.clone()));
+        lock(&state.curated).insert(principal.clone(), (inputs, Arc::clone(&rows)));
     }
     Ok(rows)
 }

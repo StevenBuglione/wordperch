@@ -112,7 +112,7 @@ fn age_key(age: Option<AgeLimit>) -> Option<(i32, bool)> {
 }
 
 pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
-    let api = api.clone();
+    let api = Arc::clone(api);
     tokio::spawn(async move {
         let soon = Duration::from_secs(30);
         let mut wait = soon;

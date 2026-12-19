@@ -267,7 +267,7 @@ fn markdown<S: Services>(note: &notes::Note) -> Response {
 }
 
 pub(super) fn spawn_sweep<S: Services>(api: &Arc<Api<S>>) {
-    let api = api.clone();
+    let api = Arc::clone(api);
     tokio::spawn(async move {
         loop {
             let swept = api

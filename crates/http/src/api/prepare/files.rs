@@ -70,7 +70,7 @@ pub(in crate::api) fn write_atomically(target: &Path, bytes: &[u8]) -> std::io::
         file.write_all(bytes)?;
         fs::rename(&part, target)
     })();
-    let _ = fs::remove_file(&part);
+    drop(fs::remove_file(&part));
     written
 }
 

@@ -99,14 +99,14 @@ async fn read(
             None => return,
             Some(Err(error)) => {
                 if let Some(size) = too_big(error) {
-                    let _ = control.send(Control::TooBig(size)).await;
+                    drop(control.send(Control::TooBig(size)).await);
                 }
                 return;
             }
             Some(Ok(Message::Text(text))) => Incoming::Text(text.as_str().to_owned()),
             Some(Ok(Message::Binary(data))) => Incoming::Binary(data.to_vec()),
             Some(Ok(Message::Pong(data))) => {
-                let _ = control.send(Control::Pong(data.to_vec())).await;
+                drop(control.send(Control::Pong(data.to_vec())).await);
                 continue;
             }
             Some(Ok(Message::Ping(_) | Message::Close(_))) => continue,
@@ -224,7 +224,7 @@ mod tests {
                     run(ws, timing, |mut socket| async move {
                         while let Some(frame) = socket.incoming.recv().await {
                             if let Incoming::Text(text) = frame {
-                                let _ = socket.outgoing.send(Outgoing::Text(text)).await;
+                                drop(socket.outgoing.send(Outgoing::Text(text)).await);
                             }
                         }
                     })

@@ -140,8 +140,8 @@ impl Caches {
             lock(&self.layouts).put(digest.to_owned(), Arc::new(layout));
         }
         let target = dirs.pages(digest).join(layout_file(comic));
-        let _ = std::fs::create_dir_all(dirs.pages(digest));
-        let _ = files::write_atomically(&target, json.as_bytes());
+        drop(std::fs::create_dir_all(dirs.pages(digest)));
+        drop(files::write_atomically(&target, json.as_bytes()));
     }
 
     pub(in crate::api) fn markup(&self, key: &str) -> Option<Arc<String>> {
@@ -177,7 +177,7 @@ async fn gated<S: Services, T: Send + 'static>(
         .acquire()
         .await
         .map_err(|e| Unread::Internal(e.to_string()))?;
-    let api = api.clone();
+    let api = Arc::clone(api);
     tokio::task::spawn_blocking(move || work(&api))
         .await
         .map_err(|e| Unread::Internal(e.to_string()))
@@ -202,7 +202,7 @@ pub(in crate::api) async fn layout<S: Services>(api: &Arc<Api<S>>, digest: &str)
     let kept = dirs.pages(digest).join(layout_file(comic));
     if let Some(layout) = std::fs::read_to_string(&kept).ok().as_deref().and_then(Layout::parse) {
         let layout = Arc::new(layout);
-        lock(&api.prepare.pages.layouts).put(digest.to_owned(), layout.clone());
+        lock(&api.prepare.pages.layouts).put(digest.to_owned(), Arc::clone(&layout));
         return Ok(layout);
     }
     let d = digest.to_owned();
@@ -267,7 +267,7 @@ fn draw<S: Services>(
             .map_err(|e| format::pdf_failure(&e))
     };
     let moved = drawn.and_then(|()| std::fs::rename(&part, target).map_err(|e| Unread::Internal(e.to_string())));
-    let _ = std::fs::remove_file(&part);
+    drop(std::fs::remove_file(&part));
     moved?;
     std::fs::read(target).map_err(|e| Unread::Internal(e.to_string()))
 }
@@ -283,7 +283,7 @@ pub(in crate::api) async fn page<S: Services>(
     if let Some(bytes) = files::read(&kept) {
         return Ok((false, bytes));
     }
-    let (layout, digest) = (layout.clone(), digest.to_owned());
+    let (layout, digest) = (Arc::clone(layout), digest.to_owned());
     gated(api, move |api| {
         if let Some(bytes) = files::read(&kept) {
             return Ok((false, bytes));
@@ -310,9 +310,12 @@ pub(in crate::api) async fn words<S: Services>(api: &Arc<Api<S>>, digest: &str, 
         }
         let helper = helper(api)?;
         let chapter = pdf::read_words(helper, &original, page - 1).map_err(|e| format::pdf_failure(&e))?;
-        let _ = std::fs::create_dir_all(&dir);
+        drop(std::fs::create_dir_all(&dir));
         for (n, words) in &chapter {
-            let _ = files::write_atomically(&dir.join(pdf::words_file(n + 1)), words.to_json().as_bytes());
+            drop(files::write_atomically(
+                &dir.join(pdf::words_file(n + 1)),
+                words.to_json().as_bytes(),
+            ));
         }
         chapter
             .get(&(page - 1))
@@ -366,7 +369,7 @@ pub(in crate::api) async fn queue_rest<S: Services>(
 }
 
 pub(in crate::api) fn spawn<S: Services>(api: &Arc<Api<S>>) {
-    let api = api.clone();
+    let api = Arc::clone(api);
     tokio::spawn(async move {
         let share = Share {
             kind: PDF_PAGES_JOB,

@@ -57,7 +57,7 @@ pub(super) async fn offline_copy<S: Services>(
 }
 
 pub(super) fn prefetch<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) {
-    let (api, reader, book) = (api.clone(), reader.clone(), book.to_owned());
+    let (api, reader, book) = (Arc::clone(api), reader.clone(), book.to_owned());
     tokio::spawn(async move {
         let Some(next) = super::super::browse::next_in_series(&api, &reader, &book).await else {
             return;
@@ -75,10 +75,10 @@ pub(super) fn prefetch<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &s
             .is_some();
         if kept {
             if let Ok(readable) = super::access::open(&api, &reader, &next).await {
-                let _ = super::access::close(&api, &reader, &next, &readable, Ok(())).await;
+                drop(super::access::close(&api, &reader, &next, &readable, Ok(())).await);
             }
         } else {
-            let _ = Box::pin(prepare(&api, &reader, &next, false)).await;
+            drop(Box::pin(prepare(&api, &reader, &next, false)).await);
         }
         lock(&api.prepare.prefetching).remove(&key);
     });

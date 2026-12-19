@@ -152,12 +152,12 @@ impl Default for Queue {
 impl Queue {
     pub(super) async fn started(&self) {
         let mut started = self.started.subscribe();
-        let _ = started.wait_for(|done| *done).await;
+        drop(started.wait_for(|done| *done).await);
     }
 }
 
 pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
-    let api = api.clone();
+    let api = Arc::clone(api);
     tokio::spawn(async move {
         let share = Share {
             kind: backup::KIND,
@@ -178,7 +178,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
                 }
             }
             if pruned.is_none_or(|at| at.elapsed() >= Duration::from_secs(3_600)) {
-                let _ = api.db(|store| store.write(|tx| Ok(S::Jobs::prune(tx, now())?))).await;
+                drop(api.db(|store| store.write(|tx| Ok(S::Jobs::prune(tx, now())?))).await);
                 pruned = Some(Instant::now());
             }
             if *api.queue.started.borrow() {

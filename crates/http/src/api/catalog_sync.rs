@@ -57,7 +57,7 @@ impl From<Failure> for SyncStop {
 }
 
 pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
-    let api = api.clone();
+    let api = Arc::clone(api);
     tokio::spawn(async move {
         let running = Arc::new(Mutex::new(HashSet::<String>::new()));
         api.queue.started().await;
@@ -93,7 +93,7 @@ async fn round<S: Services>(api: &Arc<Api<S>>, running: &Arc<Mutex<HashSet<Strin
             .await?;
         let Some(run) = claimed else { return Ok(()) };
         lock(running).insert(run.id.clone());
-        let (api, running, connection) = (api.clone(), running.clone(), connection.clone());
+        let (api, running, connection) = (Arc::clone(api), Arc::clone(running), connection.clone());
         tokio::spawn(async move {
             launch(&api, &connection, &run).await;
             lock(&running).remove(&run.id);
@@ -143,16 +143,18 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
         Ok(()) => Ok(()),
         Err(SyncStop::Superseded) => {
             let (c, p, subject) = (connection.to_owned(), principal.clone(), run.subject.clone());
-            let _ = write(api, move |tx| {
-                let open = S::Jobs::open_state(tx, KIND, &subject)?;
-                Ok(S::LibraryCatalogSync::stopped(
-                    tx,
-                    &p,
-                    &c,
-                    if open.is_none() { STOPPED_BY_OWNER } else { "paused" },
-                )?)
-            })
-            .await;
+            drop(
+                write(api, move |tx| {
+                    let open = S::Jobs::open_state(tx, KIND, &subject)?;
+                    Ok(S::LibraryCatalogSync::stopped(
+                        tx,
+                        &p,
+                        &c,
+                        if open.is_none() { STOPPED_BY_OWNER } else { "paused" },
+                    )?)
+                })
+                .await,
+            );
             Err(Stop::Superseded)
         }
         Err(SyncStop::Reason(reason)) => {
@@ -225,7 +227,7 @@ pub(super) async fn with_upstream<S: Services>(
         })
         .await?;
     let kavita = base.and_then(|b| api.kavita(&b)).ok_or(Reach::Unexpected)?;
-    let (c, l, a) = (connection.to_owned(), linked.clone(), aead.clone());
+    let (c, l, a) = (connection.to_owned(), linked.clone(), Arc::clone(&aead));
     let key = api
         .db(move |store| Ok(S::AccountsUpstream::key(store, &a, &l, &c, now())))
         .await?
@@ -340,7 +342,7 @@ async fn sync_now<S: Services>(
         page += 1;
     }
     let listed = Arc::new(listed);
-    let (c, p, l) = (connection.to_owned(), principal.to_owned(), listed.clone());
+    let (c, p, l) = (connection.to_owned(), principal.to_owned(), Arc::clone(&listed));
     let stale = catalog_write(api, move |tx| {
         S::LibraryCatalogSync::store_listed(tx, &p, &c, &l, generation)
     })
@@ -398,7 +400,7 @@ async fn read_again<S: Services>(
         let reads: Vec<_> = chunk
             .iter()
             .map(|id| {
-                let (gate, kavita, key, id) = (gate.clone(), kavita.clone(), key.to_owned(), id.clone());
+                let (gate, kavita, key, id) = (Arc::clone(&gate), kavita.clone(), key.to_owned(), id.clone());
                 tokio::spawn(async move {
                     let _permit = gate.acquire_owned().await;
                     kavita.books(&key, &id).await

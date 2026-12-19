@@ -160,7 +160,7 @@ fn plugins_folder(set: Option<String>, state: &std::path::Path) -> PathBuf {
 
 fn main() -> anyhow::Result<()> {
     #[expect(deprecated, reason = "ring is the provider the workspace allows")]
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    drop(rustls::crypto::ring::default_provider().install_default());
     let cli = Cli::parse();
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("WORDPERCH_LOG").unwrap_or_else(|_| "info".into()))
@@ -265,9 +265,9 @@ async fn serve(settings: Settings) -> anyhow::Result<()> {
         let _ = closing_tx.send(true);
     });
     let server = tokio::spawn(async move { server.await });
-    let _ = closing.wait_for(|closing| *closing).await;
+    drop(closing.wait_for(|closing| *closing).await);
     tracing::info!("stopping");
-    let _ = tokio::time::timeout(Duration::from_secs(10), server).await;
+    drop(tokio::time::timeout(Duration::from_secs(10), server).await);
     closer.close().await;
     Ok(())
 }

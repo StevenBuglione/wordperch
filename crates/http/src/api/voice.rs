@@ -117,10 +117,12 @@ async fn live<S: Services>(api: &Arc<Api<S>>, mut call: Call) -> Response {
 
 async fn session<S: Services>(api: &Arc<Api<S>>, connection: Connection, socket: &mut Socket) {
     if !connection.trusted {
-        let _ = socket
-            .outgoing
-            .send(Outgoing::Close(voice::session::POLICY, "untrusted_origin".into()))
-            .await;
+        drop(
+            socket
+                .outgoing
+                .send(Outgoing::Close(voice::session::POLICY, "untrusted_origin".into()))
+                .await,
+        );
         return;
     }
     let Some((token, reader, provider)) = admitted(api, &connection, socket).await else {
@@ -199,10 +201,12 @@ async fn admitted<S: Services>(
             None
         }
         Err(_) => {
-            let _ = socket
-                .outgoing
-                .send(Outgoing::Close(voice::session::INTERNAL, String::new()))
-                .await;
+            drop(
+                socket
+                    .outgoing
+                    .send(Outgoing::Close(voice::session::INTERNAL, String::new()))
+                    .await,
+            );
             None
         }
     }

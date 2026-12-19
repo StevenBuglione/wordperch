@@ -45,11 +45,11 @@ impl<S: Services> Api<S> {
             return None;
         }
         if let Some(key) = self.identity.key.get() {
-            return Some(key.clone());
+            return Some(Arc::clone(key));
         }
         let path = self.config.key_file.as_ref()?;
         match wordperch_crypto::tink::read_key(path) {
-            Ok(key) => Some(self.identity.key.get_or_init(|| Arc::new(key)).clone()),
+            Ok(key) => Some(Arc::clone(self.identity.key.get_or_init(|| Arc::new(key)))),
             Err(e) => {
                 tracing::warn!(error = %e, "the installation key could not be read");
                 None
@@ -61,7 +61,7 @@ impl<S: Services> Api<S> {
         self: &Arc<Self>,
         key: Option<Arc<Aead>>,
     ) -> wordperch_store::Result<Option<Arc<S::AccountsOidc>>> {
-        let api = self.clone();
+        let api = Arc::clone(self);
         let settings = self
             .db(move |store| store.read(|db| S::AccountsIdentity::provider(db, &api.config.identity, key.as_deref())))
             .await?;
@@ -79,10 +79,10 @@ impl<S: Services> Api<S> {
             && *kept == settings
             && *made == generation
         {
-            return client.clone();
+            return Arc::clone(client);
         }
         let client = Arc::new(S::AccountsOidc::new(settings.clone()));
-        *slot = Some((settings, generation, client.clone()));
+        *slot = Some((settings, generation, Arc::clone(&client)));
         client
     }
 
@@ -145,7 +145,7 @@ async fn source_owner<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Re
 }
 
 async fn setup<S: Services>(api: &Arc<Api<S>>, key: Option<Arc<Aead>>) -> Response {
-    let reader = api.clone();
+    let reader = Arc::clone(api);
     let page = api
         .db(move |store| store.read(|db| S::AccountsIdentity::setup(db, &reader.config.identity, key.as_deref())))
         .await;
@@ -166,7 +166,7 @@ async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -
 
 pub(super) async fn methods<S: Services>(api: &Arc<Api<S>>) -> Response {
     let key = api.installation_key().await;
-    let reader = api.clone();
+    let reader = Arc::clone(api);
     let answer = api
         .db(move |store| {
             store.read(|db| {
@@ -189,7 +189,7 @@ pub(super) async fn mine<S: Services>(api: &Arc<Api<S>>, request: Request) -> Re
         Ok(principal) => principal,
     };
     let key = api.installation_key().await;
-    let reader = api.clone();
+    let reader = Arc::clone(api);
     let answer = api
         .db(move |store| {
             store.read(|db| {
@@ -253,7 +253,7 @@ pub(super) async fn save<S: Services>(api: &Arc<Api<S>>, request: Request) -> Re
         Ok(change) => change,
         Err(refused) => return refused,
     };
-    let reader = api.clone();
+    let reader = Arc::clone(api);
     let opened = key.clone();
     let checked = api
         .db(move |store| {
@@ -304,7 +304,7 @@ pub(super) async fn remove<S: Services>(api: &Arc<Api<S>>, request: Request) -> 
         return refused;
     }
     let key = api.installation_key().await;
-    let reader = api.clone();
+    let reader = Arc::clone(api);
     let removed = api
         .db(move |store| store.write(|tx| S::AccountsIdentity::remove(tx, &reader.config.identity)))
         .await;
@@ -326,7 +326,7 @@ pub(super) async fn password<S: Services>(api: &Arc<Api<S>>, request: Request) -
         Ok(change) => change,
         Err(refused) => return refused,
     };
-    let reader = api.clone();
+    let reader = Arc::clone(api);
     let opened = key.clone();
     let set = api
         .db(move |store| {

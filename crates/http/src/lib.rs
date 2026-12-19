@@ -56,7 +56,7 @@ pub fn serving<S: Services>(front: FrontDoor) -> (Router, Closer<S>) {
         base: front.base,
         release: front.release,
     });
-    let closer = Closer(state.api.clone());
+    let closer = Closer(Arc::clone(&state.api));
     (Router::new().fallback(serve::<S>).with_state(state), closer)
 }
 

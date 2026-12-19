@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use wordperch_library_api::source::SourceCalls as _;
 
@@ -25,7 +26,7 @@ impl<S: Services> Api<S> {
 
     async fn opens_library(&self) -> bool {
         let Ok(store) = self.store() else { return false };
-        let read = store.clone();
+        let read = Arc::clone(&store);
         let existing =
             tokio::task::spawn_blocking(move || read.read(|db| Ok::<_, Error>(S::LibrarySource::active(db)?)))
                 .await

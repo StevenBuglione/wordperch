@@ -278,10 +278,10 @@ impl<S: Services> Api<S> {
 
     fn aead(&self) -> Option<Arc<wordperch_crypto::tink::Aead>> {
         if let Some(aead) = self.identity.key.get() {
-            return Some(aead.clone());
+            return Some(Arc::clone(aead));
         }
         let aead = Arc::new(wordperch_crypto::tink::read_key(self.config.key_file.as_deref()?).ok()?);
-        Some(self.identity.key.get_or_init(|| aead).clone())
+        Some(Arc::clone(self.identity.key.get_or_init(|| aead)))
     }
 
     fn kavita(&self, base: &str) -> Option<S::KavitaClient> {
@@ -585,34 +585,31 @@ impl<S: Services> Api<S> {
 
     fn store(&self) -> Result<Arc<Store>, wordperch_store::Error> {
         if let Some(store) = self.store.get() {
-            return Ok(store.clone());
+            return Ok(Arc::clone(store));
         }
         let store = Arc::new(Store::open(self.config.state.join(wordperch_store::DATABASE_FILE))?);
-        Ok(self.store.get_or_init(|| store).clone())
+        Ok(Arc::clone(self.store.get_or_init(|| store)))
     }
 
     fn threads(&self) -> Result<Arc<crate::hosts::Threads<S>>, wordperch_store::Error> {
         if let Some(threads) = self.threads.get() {
-            return Ok(threads.clone());
+            return Ok(Arc::clone(threads));
         }
         let store = self.store()?;
-        Ok(self
-            .threads
-            .get_or_init(|| {
-                if self.sweep_pending {
-                    ai::sweep_late::<S>(&store);
-                }
-                let tasks = crate::hosts::Tasks::<S>::new(store);
-                Arc::new(crate::hosts::Threads::<S>::new(tasks))
-            })
-            .clone())
+        Ok(Arc::clone(self.threads.get_or_init(|| {
+            if self.sweep_pending {
+                ai::sweep_late::<S>(&store);
+            }
+            let tasks = crate::hosts::Tasks::<S>::new(store);
+            Arc::new(crate::hosts::Threads::<S>::new(tasks))
+        })))
     }
 
     async fn db<T: Send + 'static>(
         self: &Arc<Self>,
         work: impl FnOnce(&Store) -> wordperch_store::Result<T> + Send + 'static,
     ) -> wordperch_store::Result<T> {
-        let api = self.clone();
+        let api = Arc::clone(self);
         tokio::task::spawn_blocking(move || {
             let store = api.store()?;
             work(&store)

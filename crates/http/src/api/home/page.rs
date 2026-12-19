@@ -151,7 +151,7 @@ pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display:
     if snapshot {
         (ask.day, ask.edition) = edition(api, &ask.reader, offset).await?;
     }
-    let api2 = api.clone();
+    let api2 = Arc::clone(api);
     let home = api
         .db(move |store| store.write(|tx| assemble::<S>(tx, &api2.home, &ask)))
         .await?;

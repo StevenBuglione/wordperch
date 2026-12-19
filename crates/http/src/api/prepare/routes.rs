@@ -179,13 +179,13 @@ async fn markup<S: Services>(
     if let Some(found) = api.prepare.pages.markup(&key) {
         return Ok(json_body(found.as_str().to_owned()));
     }
-    let (state, digest) = (api.clone(), prepared.digest.clone());
+    let (state, digest) = (Arc::clone(api), prepared.digest.clone());
     let found = tokio::task::spawn_blocking(move || chapter_markup(&state, &digest, &href))
         .await
         .map_err(super::internal)?
         .map_err(unread)?;
     let found = Arc::new(found);
-    api.prepare.pages.keep_markup(key, found.clone());
+    api.prepare.pages.keep_markup(key, Arc::clone(&found));
     Ok(json_body(found.as_str().to_owned()))
 }
 
@@ -247,7 +247,7 @@ async fn image<S: Services>(
     let entry = bounded(parts, "path")?;
     let reader = signed(api, token, display).await?;
     let prepared = prepared_file(api, reader, &edition).await?;
-    let (state, digest) = (api.clone(), prepared.digest.clone());
+    let (state, digest) = (Arc::clone(api), prepared.digest.clone());
     let found = tokio::task::spawn_blocking(move || {
         let original = state.prepare.dirs.original::<S>(&digest);
         match format::kept(&original) {
@@ -463,7 +463,7 @@ pub(in crate::api) async fn original_for<S: Services>(
     if !S::LibraryOffline::is_digest(&digest) {
         return Err(Stop::Fail(Error::Internal("an edition's digest is malformed")));
     }
-    let (state, d) = (api.clone(), digest.clone());
+    let (state, d) = (Arc::clone(api), digest.clone());
     let checked = tokio::task::spawn_blocking(move || whole(&state, &d))
         .await
         .map_err(super::internal)?;

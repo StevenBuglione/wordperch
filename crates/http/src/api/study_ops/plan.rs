@@ -725,7 +725,7 @@ async fn written<S: Services>(
 ) -> std::result::Result<StudyDraft, Stop> {
     let tasks = running::tasks(api)?;
     let library = Studying {
-        api: api.clone(),
+        api: Arc::clone(api),
         check: check.clone(),
     };
     let gated = Gated::<S> {
@@ -765,7 +765,7 @@ async fn written<S: Services>(
     let grounding = task.clone();
     task.progress = Some(Arc::new(move |draft: &gate_task::Draft| {
         if let Some(partial) = wordperch_intelligence_api::study::model::partial(&grounding, draft) {
-            let _ = sender.send(partial);
+            drop(sender.send(partial));
         }
     }));
     let mut run = Box::pin(S::AiStudyModel::written::<Ports<S>>(
@@ -829,10 +829,10 @@ async fn show<S: Services>(
     if let Some(ticket) = &check.ticket {
         ticket.ensure_live(now())?;
     }
-    let _ = emit.send(StudyPage {
+    drop(emit.send(StudyPage {
         preparing: true,
         ..frame
-    });
+    }));
     Ok(count)
 }
 
@@ -889,7 +889,7 @@ pub(super) async fn recheck<S: Services>(
 ) -> std::result::Result<StudyPage, Stop> {
     let book = ticket.book();
     with_book(api, reader, book).await?;
-    let (r, t) = (reader.clone(), ticket.clone());
+    let (r, t) = (reader.clone(), Arc::clone(ticket));
     Ok(api
         .db(move |store| store.read(|db| rechecked::<S>(db, &r, &t, page, review)))
         .await?)
@@ -968,7 +968,7 @@ pub(super) async fn execute<S: Services>(
         return Ok(page);
     }
     let ran = async {
-        let page = start(api, reader, book, &planned, Some(ticket.clone()), Some(emit)).await?;
+        let page = start(api, reader, book, &planned, Some(Arc::clone(&ticket)), Some(emit)).await?;
         if !ticket.finished() {
             let page = recheck(api, reader, &ticket, page, false).await?;
             return Ok(ticket.publish(now(), || Ok(page))?);
@@ -984,9 +984,10 @@ pub(super) async fn execute<S: Services>(
             && let Some(operation) = ticket.request().operation_id.clone()
         {
             let reader = reader.grant.id.clone();
-            let _ = api
-                .db(move |store| store.write(|tx| S::AiLedger::settle(tx, &reader, &operation, state, now())))
-                .await;
+            drop(
+                api.db(move |store| store.write(|tx| S::AiLedger::settle(tx, &reader, &operation, state, now())))
+                    .await,
+            );
         }
     }
     ran

@@ -294,7 +294,7 @@ pub(in crate::api) async fn book_detail<S: Services>(
         })
         .await?;
     if !prepared && opened.can_read {
-        let _ = prepare::prepare(api, reader, id, true).await;
+        drop(prepare::prepare(api, reader, id, true).await);
     }
     let series = facts.filter(|f| f.shelf.len() > 1).map(|f| BookSeries {
         id: f.book.upstream_series,

@@ -193,11 +193,12 @@ async fn ask_openrouter<S: Services>(
     match reply.status().as_u16() {
         401 => {
             let principal = reader.to_owned();
-            let _ = api
-                .db(move |store| {
+            drop(
+                api.db(move |store| {
                     store.write(|tx| S::AccountsVault::needs_relink(tx, &principal, vault::OPENROUTER, now()))
                 })
-                .await;
+                .await,
+            );
             Ok(None)
         }
         200 => {

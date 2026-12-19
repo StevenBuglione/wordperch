@@ -43,7 +43,7 @@ pub(super) async fn prepare<S: Services>(api: &Arc<Api<S>>) -> Ready<S::KavitaCl
     }
     let Some(aead) = api.aead() else { return unserved };
     let environment = api.config.identity.clone();
-    let key = aead.clone();
+    let key = Arc::clone(&aead);
     let found = api
         .db(move |store| {
             store.read(|db| -> wordperch_store::Result<_> {

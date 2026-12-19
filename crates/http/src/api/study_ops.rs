@@ -329,7 +329,7 @@ async fn run<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, disp
         preparing: true,
         ..StudyPage::of(&ticket.request().mode)
     };
-    let api = api.clone();
+    let api = Arc::clone(api);
     let mut reply = stream(
         first,
         Some(Box::new(move |emit| {
@@ -357,7 +357,7 @@ async fn study<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, di
         let page = plan::start(api, &reader, &book, &planned, None, None).await?;
         return Ok(stream(page, None));
     }
-    let (api, first) = (api.clone(), planned.preview.clone());
+    let (api, first) = (Arc::clone(api), planned.preview.clone());
     Ok(stream(
         first,
         Some(Box::new(move |emit| {
@@ -382,14 +382,14 @@ fn stream(first: StudyPage, rest: Option<Work>) -> Response {
             tokio::select! {
                 biased;
                 Some(partial) = partials.recv() => {
-                    let _ = writer.write_all(line(&partial).as_bytes()).await;
-                    let _ = writer.flush().await;
+                    drop(writer.write_all(line(&partial).as_bytes()).await);
+                    drop(writer.flush().await);
                 }
                 ended = &mut work => break ended,
             }
         };
         while let Ok(partial) = partials.try_recv() {
-            let _ = writer.write_all(line(&partial).as_bytes()).await;
+            drop(writer.write_all(line(&partial).as_bytes()).await);
         }
         let last = match ended {
             Ok(page) => page,
@@ -399,8 +399,8 @@ fn stream(first: StudyPage, rest: Option<Work>) -> Response {
             },
             Err(_) => return,
         };
-        let _ = writer.write_all(line(&last).as_bytes()).await;
-        let _ = writer.flush().await;
+        drop(writer.write_all(line(&last).as_bytes()).await);
+        drop(writer.flush().await);
     });
     let mut response = (
         StatusCode::OK,

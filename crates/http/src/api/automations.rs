@@ -305,7 +305,7 @@ async fn guarded(work: impl Future<Output = Result<Outcome, Stop>>) -> Outcome {
 }
 
 pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
-    let api = api.clone();
+    let api = Arc::clone(api);
     tokio::spawn(async move {
         loop {
             if api.serves_library().await && round(&api).await.is_err() {

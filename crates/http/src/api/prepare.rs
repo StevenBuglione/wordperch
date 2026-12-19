@@ -182,7 +182,7 @@ pub(in crate::api) async fn prepare<S: Services>(
         prefetch(api, reader, book);
     }
     if fresh {
-        let (api, keep) = (api.clone(), copy.source_sha256.clone());
+        let (api, keep) = (Arc::clone(api), copy.source_sha256.clone());
         tokio::spawn(async move { evict(&api, Some(&keep)).await });
     }
     Ok(copy)
@@ -252,7 +252,7 @@ async fn fetch<S: Services>(
         Ok(digest) => settle(api, book, &path, digest, readable.title.clone(), revision).await,
         Err(stop) => Err(stop),
     };
-    let _ = tokio::fs::remove_file(&path).await;
+    drop(tokio::fs::remove_file(&path).await);
     staged
 }
 
@@ -321,7 +321,7 @@ fn check_reused<S: Services>(
         }
         checks.insert(book.to_owned(), Instant::now());
     }
-    let (api, book, digest) = (api.clone(), book.to_owned(), digest.to_owned());
+    let (api, book, digest) = (Arc::clone(api), book.to_owned(), digest.to_owned());
     let (kavita, key, series, chapter) = (
         readable.upstream.kavita.clone(),
         readable.upstream.key.clone(),
@@ -346,7 +346,7 @@ fn check_reused<S: Services>(
             return;
         };
         let fetched = kavita.download(&key, &pick, &path, MAX_ORIGINAL_BYTES).await;
-        let _ = tokio::fs::remove_file(&path).await;
+        drop(tokio::fs::remove_file(&path).await);
         if let Ok(receipt) = fetched
             && receipt.sha256 != digest
         {
@@ -366,7 +366,7 @@ async fn settle<S: Services>(
     title: String,
     revision: Option<String>,
 ) -> Result<Staged, Stop> {
-    let (state, book, path) = (api.clone(), book.to_owned(), path.to_owned());
+    let (state, book, path) = (Arc::clone(api), book.to_owned(), path.to_owned());
     let settled = api
         .db(move |store| {
             Ok(read_file::<S>(
@@ -517,7 +517,7 @@ async fn store<S: Services>(
 
 pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
     pages::spawn(api);
-    let api = api.clone();
+    let api = Arc::clone(api);
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;

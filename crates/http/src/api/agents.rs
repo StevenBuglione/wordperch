@@ -78,7 +78,7 @@ pub(super) async fn before_serving<S: Services>(state: &std::path::Path) -> Opti
 pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
     let api = Arc::clone(api);
     tokio::spawn(async move {
-        let _ = api.agent_host.host(&api).await;
+        drop(api.agent_host.host(&api).await);
     });
 }
 

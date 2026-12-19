@@ -109,11 +109,13 @@ async fn serve(listener: tokio::net::TcpListener, relay: Arc<Relay>) {
         let relay = Arc::clone(&relay);
         tokio::spawn(async move {
             let service = hyper::service::service_fn(move |request| answer(Arc::clone(&relay), request));
-            let _ = hyper::server::conn::http1::Builder::new()
-                .title_case_headers(true)
-                .auto_date_header(false)
-                .serve_connection(hyper_util::rt::TokioIo::new(stream), service)
-                .await;
+            drop(
+                hyper::server::conn::http1::Builder::new()
+                    .title_case_headers(true)
+                    .auto_date_header(false)
+                    .serve_connection(hyper_util::rt::TokioIo::new(stream), service)
+                    .await,
+            );
         });
     }
 }

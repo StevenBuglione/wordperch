@@ -73,7 +73,7 @@ pub(super) async fn check<S: Services>(
 
 pub(super) fn logged<S: Services>(api: &Arc<Api<S>>, key: Option<KeyUse>, reply: Response) -> Response {
     if let Some(key) = key {
-        let (api, status) = (api.clone(), reply.status());
+        let (api, status) = (Arc::clone(api), reply.status());
         tokio::spawn(async move { key.logged(&api, status).await });
     }
     reply
@@ -89,7 +89,7 @@ impl KeyUse {
     }
 
     async fn logged<S: Services>(&self, api: &Arc<Api<S>>, status: StatusCode) {
-        let (access, method, path) = (self.access.clone(), self.method.clone(), self.path.clone());
+        let (access, method, path) = (Arc::clone(&self.access), self.method.clone(), self.path.clone());
         let written = api
             .db(move |store| {
                 store.write(|tx| {

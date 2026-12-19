@@ -84,9 +84,9 @@ impl<S: Services> Api<S> {
 
 async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins<S>, String> {
     let store = api.store().map_err(|e| e.to_string())?;
-    let books = Arc::new(library::Books::new::<S>(store.clone()));
-    let library: Arc<dyn Library> = books.clone();
-    let services = S::PluginHost::services(store.clone(), Some(library))?;
+    let books = Arc::new(library::Books::new::<S>(Arc::clone(&store)));
+    let library: Arc<dyn Library> = Arc::<library::Books>::clone(&books);
+    let services = S::PluginHost::services(Arc::clone(&store), Some(library))?;
     let registries = S::PluginRegistries::new(store).map_err(|failure| failure.detail)?;
     let folder = api.config.plugins.folder.clone();
     let host = tokio::task::spawn_blocking(move || S::PluginHost::open(folder, services))
@@ -135,7 +135,7 @@ async fn place<S: Services>(
     grants: &[String],
 ) -> Result<wordperch_contract::types::PluginInfo, HostError<Error>> {
     host.reconcile().await?;
-    let package = host.inspect(bytes.clone()).await?;
+    let package = host.inspect(Arc::clone(&bytes)).await?;
     let id = package.id.clone();
     let wanted: std::collections::BTreeSet<&str> = grants.iter().map(String::as_str).collect();
     let granted = |info: &wordperch_contract::types::PluginInfo| {
@@ -160,7 +160,7 @@ async fn place<S: Services>(
 }
 
 pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
-    let api = api.clone();
+    let api = Arc::clone(api);
     tokio::spawn(async move {
         api.plugin_host().await;
     });
