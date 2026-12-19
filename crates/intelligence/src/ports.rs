@@ -34,7 +34,6 @@ impl wordperch_intelligence_api::Hosts<wordperch_store::Sqlite> for crate::Intel
     type Ticket = crate::study::operations::Ticket;
     type Cache = crate::study::cache::Cache;
     type Accounts = crate::providers::accounts::Accounts;
-    type Entry = crate::providers::accounts::Entry;
     type CodexProvider = crate::providers::codex::CodexProvider;
     type AccountRoute = crate::providers::routes::AccountRoute;
     type Choice = crate::assistant::models::Choice;

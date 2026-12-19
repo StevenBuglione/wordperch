@@ -19,19 +19,18 @@ pub mod usage;
 pub mod voice;
 
 pub trait Hosts<D: wordperch_core::db::Db>: Sized + Send + Sync + 'static {
-    type Tasks: Send + Sync + std::fmt::Debug + 'static;
-    type Handle: Send + Sync + std::fmt::Debug + 'static;
-    type Threads: Send + Sync + std::fmt::Debug + 'static;
-    type ReaderAccounts: Send + Sync + std::fmt::Debug + 'static;
-    type Operations: Send + Sync + std::fmt::Debug + 'static;
-    type Ticket: Send + Sync + std::fmt::Debug + 'static;
-    type Cache: Send + Sync + std::fmt::Debug + 'static;
-    type Accounts: Send + Sync + std::fmt::Debug + 'static;
-    type Entry: Send + Sync + std::fmt::Debug + 'static;
-    type CodexProvider: Send + Sync + std::fmt::Debug + 'static;
-    type AccountRoute: Send + Sync + std::fmt::Debug + 'static;
-    type Choice: Send + Sync + std::fmt::Debug + 'static;
-    type OpenRouterList: Send + Sync + std::fmt::Debug + 'static;
-    type ReaderProviders: Send + Sync + std::fmt::Debug + 'static;
-    type Subscription: Send + Sync + std::fmt::Debug + 'static;
+    type Tasks: tasks::store::Tasks<D, Self>;
+    type Handle: tasks::store::Handle<D, Self>;
+    type Threads: threads::Threads<D, Self>;
+    type ReaderAccounts: threads::ReaderAccounts<D, Self>;
+    type Operations: study::operations::Operations<D, Self>;
+    type Ticket: study::operations::Ticket<D, Self>;
+    type Cache: study::cache::Cache<D, Self>;
+    type Accounts: providers::accounts::Accounts<D, Self>;
+    type CodexProvider: providers::codex::CodexProvider<D, Self>;
+    type AccountRoute: providers::routes::AccountRoute<D, Self>;
+    type Choice: assistant::models::Choice<D, Self>;
+    type OpenRouterList: catalog::OpenRouterList<D, Self>;
+    type ReaderProviders: providers::readers::ReaderProviders<D, Self>;
+    type Subscription: tasks::store::Subscription<D, Self>;
 }

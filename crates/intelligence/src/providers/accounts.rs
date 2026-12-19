@@ -24,27 +24,8 @@ pub const OPENCODE_DATA: &str = "OpenCode on your server sends the passage you c
 pub const FREE_BUSY: &str = "openrouter_free_busy";
 pub const FREE_TERMS_REQUIRED: &str = "openrouter_free_consent_required";
 
-pub type NotForFn = Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>;
-
-#[derive(Clone)]
-pub struct Entry {
-    pub id: &'static str,
-    pub label: &'static str,
-    pub domain: &'static str,
-    pub connections: Arc<ReaderProviders>,
-    pub method: &'static str,
-    pub slot: Option<Slot>,
-    pub not_for: NotForFn,
-    pub harness: Option<&'static str>,
-    pub cost: Option<&'static str>,
-    pub data_handling: Option<&'static str>,
-}
-
-impl std::fmt::Debug for Entry {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Entry({})", self.id)
-    }
-}
+pub use wordperch_intelligence_api::providers::accounts::NotForFn;
+pub type Entry = wordperch_intelligence_api::providers::accounts::Entry<wordperch_store::Sqlite, crate::Intelligence>;
 
 #[derive(Clone)]
 pub struct Wiring {
