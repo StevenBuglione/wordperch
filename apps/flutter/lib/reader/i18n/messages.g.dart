@@ -692,6 +692,7 @@ class ReaderStrings {
   String get aiFreeSaveFailed => _language == 'es' ? "No se pudo guardar. Revisa tu conexión e inténtalo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ šåʋé ţĥåţ. Çĥéçķ ýöûŕ çöññéçţîöñ åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Couldn’t save that. Check your connection and try again.";
   String get aiFreeScan => _language == 'es' ? "Escanea con tu teléfono para aceptar allí. Aquí no hay que escribir nada." : kDebugMode && _language == 'en-XA' ? "⟦Šçåñ ŵîţĥ ýöûŕ þĥöñé ţö åĝŕéé ţĥéŕé. Ñöţĥîñĝ ţö ţýþé ĥéŕé. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Scan with your phone to agree there. Nothing to type here.";
   String get aiFreeTitle => _language == 'es' ? "Antes de usar un modelo gratuito" : kDebugMode && _language == 'en-XA' ? "⟦Ɓéƒöŕé ýöû ûšé å ƒŕéé ɱöđéļ ŏñé ţŵŏ⟧" : "Before you use a free model";
+  String get aiGreeting => _language == 'es' ? "¿Qué tienes en mente?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ’š öñ ýöûŕ ḿîñđ? öñé ţŵö⟧" : "What’s on your mind?";
   String get aiGroupEarlier => _language == 'es' ? "Antes" : kDebugMode && _language == 'en-XA' ? "⟦Éåŕļîéŕ ŏñ⟧" : "Earlier";
   String get aiGroupPinned => _language == 'es' ? "Fijados" : kDebugMode && _language == 'en-XA' ? "⟦Þîññéđ ŏñ⟧" : "Pinned";
   String get aiGroupThisWeek => _language == 'es' ? "Esta semana" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŵééķ ŏñé⟧" : "This week";
@@ -2003,6 +2004,7 @@ class ReaderStrings {
   String get notesReasonTagged => _language == 'es' ? "Etiqueta añadida" : kDebugMode && _language == 'en-XA' ? "⟦Ţåĝ åđđéđ ŏñé⟧" : "Tag added";
   String get notesRecallFallback => _language == 'es' ? "¿Qué guardaste aquí?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ đîđ ýöû šåʋé ĥéŕé? ŏñé ţŵŏ⟧" : "What did you save here?";
   String get notesRecentEntries => _language == 'es' ? "Entradas recientes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ éñţŕîéš ŏñé⟧" : "Recent entries";
+  String get notesRecentTitle => _language == 'es' ? "Notas recientes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ Ñöţéš öñé⟧" : "Recent Notes";
   String get notesRefresh => _language == 'es' ? "Actualizar las notas" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéƒŕéšĥ ñöţéš ŏñé⟧" : "Refresh notes";
   String get notesRejectAnswer => _language == 'es' ? "Su respuesta no está en las notas que cita." : kDebugMode && _language == 'en-XA' ? "⟦Îţš åñšŵéŕ îšñ’ţ îñ ţĥé ñöţéš îţ çîţéš. ŏñé ţŵŏ ţĥŕé⟧" : "Its answer isn’t in the notes it cites.";
   String get notesRejectCardLength => _language == 'es' ? "Falta la pregunta o la respuesta, o es demasiado larga." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ǫûéšţîöñ öŕ åñšŵéŕ îš ɱîššîñĝ öŕ ţöö ļöñĝ. ŏñé ţŵŏ ţĥŕéé⟧" : "The question or answer is missing or too long.";

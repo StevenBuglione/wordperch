@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../reader/chat/composer.dart';
 import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
 import '../reader/focus/stage.dart';
@@ -61,6 +62,7 @@ class Driver {
         found[w.reader.narrating?.call() == true ? '@speaking' : '@silent'] = e;
       }
       if (w is MiniPlayer) found['@mini'] = e;
+      if (w is ChatModel) found['@model'] = e;
       if (w is EditableText) found['@input'] = e;
       if (w is RemoteKey && w.target == PlayerTarget.speed) found['@speed'] = e;
       if (w is FocusSpeed) found['@speed'] = e;
@@ -136,8 +138,24 @@ class Driver {
   }
 
   Future<void> prepare(String scene) async {
-    final target = const {
+    final tv = display() == 'tv';
+    if (scene == 'talk' && tv) return;
+    if (scene == 'models' || scene == 'picker') {
+      await _wait('@model');
+      await Future<void>.delayed(const Duration(milliseconds: 660));
+      await _tap(await _wait(scene == 'picker' ? 'Choose a book' : '@model'));
+      return;
+    }
+    if (scene == 'note' || scene == 'editor') {
+      await step('Revisit a note', 1);
+      if (scene == 'editor' && !tv) await _tap(await _wait('Edit note'));
+      return;
+    }
+    final target = {
       'controls': '',
+      'askPane': tv ? 'Ask about this page' : 'Ask',
+      'person': 'X-Ray',
+      'talk': 'Talk',
       'chapters': 'Contents',
       'display': 'Display',
       'xray': 'X-Ray',
@@ -149,6 +167,7 @@ class Driver {
     if (target.isNotEmpty) {
       await _tap(await _wait(target));
       await Future<void>.delayed(const Duration(milliseconds: 430));
+      if (scene == 'person') await _tap(await _wait('text:Mara'));
     }
   }
 

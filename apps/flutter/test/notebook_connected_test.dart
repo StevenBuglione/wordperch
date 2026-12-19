@@ -192,6 +192,10 @@ void main() {
           );
           await t.pumpAndSettle();
           await click(t, 'Notebook');
+          if (!d.short) {
+            expect(find.text('Recent Notes'), findsOneWidget);
+            expect(button('Edit note'), findsNothing);
+          }
           await click(t, 'Chapter 1 The Lantern');
           if (d.couch) {
             expect(find.text('Select for controls'), findsOneWidget);

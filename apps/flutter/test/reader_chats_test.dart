@@ -45,6 +45,7 @@ void main() {
       );
       await t.pumpAndSettle();
       await click(t, 'Ask');
+      expect(find.text('What’s on your mind?'), findsOneWidget);
       final field = find.byType(TextField).last;
       expect(t.getCenter(button('Send')).dy, closeTo(t.getCenter(field).dy, 6));
       expect(

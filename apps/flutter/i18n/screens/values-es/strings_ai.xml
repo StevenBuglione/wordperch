@@ -237,4 +237,5 @@
     <string name="ai_model_vision">Imágenes</string>
     <string name="ai_model_star">Añadir %1$s a favoritos</string>
     <string name="ai_model_unstar">Quitar %1$s de favoritos</string>
+    <string name="ai_greeting">¿Qué tienes en mente?</string>
 </resources>

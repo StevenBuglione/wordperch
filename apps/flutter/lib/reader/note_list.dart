@@ -19,6 +19,7 @@ class NoteList extends StatelessWidget {
     this.leading,
     this.session,
     this.compact = false,
+    this.recent = false,
     this.onHover,
     super.key,
   });
@@ -29,7 +30,7 @@ class NoteList extends StatelessWidget {
   final Json? selected;
   final Set<String>? chosen;
   final Widget? leading;
-  final bool compact;
+  final bool compact, recent;
   @override
   Widget build(BuildContext context) {
     final list = index.visible;
@@ -97,15 +98,21 @@ class NoteList extends StatelessWidget {
             child: Press(
               '${note.title} ${note.book}',
               () => open(n),
-              _NoteRow(
-                note,
-                session,
-                dense: dense,
-                same: same,
-                active: active,
-                checked: chosen?.contains(note.id),
-                pinned: index.pins.ids.contains(note.id),
-              ),
+              recent && session != null
+                  ? _RecentNote(
+                      session!,
+                      note,
+                      pinned: index.pins.ids.contains(note.id),
+                    )
+                  : _NoteRow(
+                      note,
+                      session,
+                      dense: dense,
+                      same: same,
+                      active: active,
+                      checked: chosen?.contains(note.id),
+                      pinned: index.pins.ids.contains(note.id),
+                    ),
               radius: tv ? 24 : 18,
             ),
           ),
@@ -273,6 +280,64 @@ class _NoteRow extends StatelessWidget {
           ),
           if (d.mobile && !dense && checked == null)
             WpGlyph(Icons.chevron_right, size: 16, color: t.secondary),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecentNote extends StatelessWidget {
+  const _RecentNote(this.session, this.note, {required this.pinned});
+  final LibrarySession session;
+  final NoteFacts note;
+  final bool pinned;
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    final tv = d.couch;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        vertical: tv ? 21 : 16,
+        horizontal: tv ? 18 : 2,
+      ),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            width: .6,
+            color: Tones.of(context).ink.withValues(alpha: .18),
+          ),
+        ),
+      ),
+      child: Row(
+        spacing: tv ? 30 : 16,
+        children: [
+          NoteCover(session, note, tv ? 76 : 50),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                text(
+                  note.title.isEmpty ? note.headline : note.title,
+                  tv
+                      ? 32
+                      : d.mobile
+                      ? 19
+                      : 21,
+                  bold: true,
+                  tracking: -.45,
+                  lines: 2,
+                ),
+                text(note.book, tv ? 25 : 16, lines: 2, color: muted),
+              ],
+            ),
+          ),
+          if (pinned)
+            WpGlyph(
+              Icons.bookmark,
+              size: tv ? 25 : 17,
+              semanticLabel: context.words.notesPinned,
+            ),
         ],
       ),
     );

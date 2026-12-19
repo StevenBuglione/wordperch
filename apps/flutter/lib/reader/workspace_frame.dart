@@ -251,7 +251,9 @@ class _Frame extends State<WorkspaceFrame> {
                   future: widget.session.home,
                   builder: (_, snapshot) => BookLight(
                     widget.session,
-                    snapshot.data?.featured,
+                    selected == Destination.home
+                        ? snapshot.data?.featured
+                        : null,
                     const SizedBox.expand(),
                     dim: selected == Destination.home
                         ? .025

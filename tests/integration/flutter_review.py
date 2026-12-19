@@ -43,7 +43,7 @@ async def open_screen(page, origin, display, scene):
     if scene in ("home", "library", "details", "author", "series", "search", "pdf", "comic", "scan"):
         await command(page, "settle")
         await page.wait_for_timeout(950)
-    elif scene in ("ask", "notes"):
+    elif scene in ("ask", "notes", "picker", "models", "editor", "note"):
         await page.wait_for_timeout(2100)
     else:
         await page.wait_for_timeout(800 if marker else 1650)

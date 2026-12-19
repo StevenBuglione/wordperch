@@ -9,6 +9,7 @@ import '../data/note_changes.dart';
 import '../domain/note_facts.dart';
 import '../domain/proposal/local.dart';
 import '../domain/study_shortcuts.dart';
+import '../kit.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'export_page.dart';
@@ -16,6 +17,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'note_browser.dart';
 import 'note_handoff.dart';
+import 'note_list.dart';
 import 'note_review.dart';
 import 'note_suggestions.dart';
 import 'notebook_index.dart';
@@ -60,6 +62,7 @@ class NotebookPageState extends State<NotebookPage> {
   final find = FocusNode(debugLabel: 'Find notes');
   String? selected;
   bool hideList = false;
+  bool browsing = false;
   bool _inspect = false;
   Set<String>? chosen;
   void choose(Json item) {
@@ -166,7 +169,12 @@ class NotebookPageState extends State<NotebookPage> {
         ).accepts(event, keyboard)) {
       return KeyEventResult.ignored;
     }
-    if (!split && expanded && back()) {
+    if (!browsing || expanded) {
+      setState(() {
+        browsing = true;
+        hideList = false;
+        if (!split) expanded = false;
+      });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) find.requestFocus();
       });
@@ -224,7 +232,7 @@ class NotebookPageState extends State<NotebookPage> {
       setState(() => chosen = null);
       return true;
     }
-    if (split || !expanded) return false;
+    if (!expanded) return false;
     setState(() => expanded = false);
     return true;
   }
@@ -426,6 +434,14 @@ class NotebookPageState extends State<NotebookPage> {
       }
       final list = index.visible;
       final selectedItem = list.where((n) => n['id'] == selected).firstOrNull;
+      final recent =
+          !short &&
+          !expanded &&
+          chosen == null &&
+          !browsing &&
+          !index.filtering &&
+          index.order == NoteOrder.recent &&
+          index.visible.isNotEmpty;
       final focus = selectedItem ?? (split ? list.firstOrNull : null);
       final detail = split || (expanded && selectedItem != null);
       final single = !split && detail;
@@ -470,15 +486,30 @@ class NotebookPageState extends State<NotebookPage> {
       );
       return CallbackShortcuts(
         bindings: {
-          if (single || chosen != null)
+          if (single || chosen != null || split && expanded)
             const SingleActivator(LogicalKeyboardKey.escape): back,
         },
         child: NoteWorkspace(
           hideList: collapsible && hideList,
-          split: split,
+          split: split && !recent,
           single: single,
           toolbar: NotesToolbar(
             index,
+            recent: recent,
+            showBrowser: () {
+              setState(() {
+                browsing = recent;
+                if (!recent) {
+                  expanded = false;
+                  hideList = false;
+                }
+              });
+              if (browsing) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) find.requestFocus();
+                });
+              }
+            },
             hideList: hideList,
             toggleList: collapsible
                 ? () => setState(() => hideList = !hideList)
@@ -498,7 +529,40 @@ class NotebookPageState extends State<NotebookPage> {
                   hasBook: widget.hasBook,
                 )
               : null,
-          browse: browse,
+          browse: recent
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: tv ? 1240 : 930),
+                    child: NoteList(
+                      index,
+                      (n) {
+                        select(n);
+                        if (tv && n['href'] != null) unawaited(route(n));
+                      },
+                      session: widget.session,
+                      recent: true,
+                      leading: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ?browse.leading,
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Semantics(
+                              header: true,
+                              child: text(
+                                c.words.notesRecentTitle,
+                                tv ? 34 : 23,
+                                bold: true,
+                                tracking: -.65,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              : browse,
           detail: focus == null ? const SizedBox.shrink() : preview(focus),
         ),
       );

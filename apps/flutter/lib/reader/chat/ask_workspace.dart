@@ -59,33 +59,46 @@ class AskWorkspace extends StatelessWidget {
                 onThread: onThread,
                 paneHeader: (title) => Row(
                   children: [
-                    if (!inline || !history)
-                      circle(
-                        words.appTabChats,
-                        Icons.short_text_rounded,
-                        () => toggle(true),
-                        flat: true,
-                        size: d.couch ? 64 : 44,
-                      ),
-                    if (title != words.appTabAsk)
-                      Expanded(
+                    Expanded(
+                      child: Semantics(
+                        header: true,
                         child: text(
                           title,
-                          d.couch ? 28 : 16,
-                          align: TextAlign.center,
+                          title == words.appTabAsk
+                              ? d.couch
+                                    ? 44
+                                    : 34
+                              : d.couch
+                              ? 28
+                              : 18,
+                          tracking: -1,
                           lines: 1,
                           bold: true,
                         ),
-                      )
-                    else
-                      const Spacer(),
+                      ),
+                    ),
                     ?activityButton,
-                    circle(
-                      words.aiNewChat,
-                      Icons.edit_square,
-                      () => open(null),
-                      flat: true,
-                      size: d.couch ? 64 : 44,
+                    GlassSurface(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!inline || !history)
+                            circle(
+                              words.appTabChats,
+                              Icons.history_rounded,
+                              () => toggle(true),
+                              flat: true,
+                              size: d.couch ? 64 : 44,
+                            ),
+                          circle(
+                            words.aiNewChat,
+                            Icons.edit_square,
+                            () => open(null),
+                            flat: true,
+                            size: d.couch ? 64 : 44,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

@@ -29,17 +29,13 @@ class ReaderWelcome extends StatelessWidget {
       builder: (context, snapshot) {
         final book = chat.book ?? snapshot.data?.askBook;
         final selected = chat.bookContext != null;
-        final width = tv
-            ? 195.0
-            : d.h < 700
-            ? 78.0
-            : d.mobile
-            ? 105.0
-            : d.split && !d.wide
-            ? 168.0
-            : d.h >= 900
-            ? 141.0
-            : 110.0;
+        final width =
+            d.h *
+            (tv
+                ? .126
+                : d.mobile
+                ? .122
+                : .111);
         void attach() {
           if (selected || book == null) {
             pick();
@@ -73,34 +69,26 @@ class ReaderWelcome extends StatelessWidget {
                   gap(d.h < 700 ? 14 : 24),
                 ],
                 text(
-                  book?.title ?? 'Ask about your books',
+                  words.aiGreeting,
                   tv
-                      ? 64
+                      ? 46
                       : d.mobile
-                      ? 33
-                      : d.h < 700
-                      ? 38
-                      : d.wide
-                      ? 55
-                      : 46,
-                  book: true,
+                      ? 25
+                      : 32,
                   align: TextAlign.center,
                   lines: 2,
-                  height: 1.1,
+                  height: 1.14,
+                  tracking: -.85,
+                  bold: true,
                 ),
                 if (book != null)
                   action(
                     selected ? 'Change book' : words.aiAskAboutBook(book.title),
-                    Icons.menu_book_outlined,
+                    null,
                     attach,
                     flat: true,
                     tv: tv,
-                    arrow: true,
-                    caption: selected
-                        ? words.notesChooseBook
-                        : book.chapter == null
-                        ? 'Ask about this book'
-                        : 'Through Chapter ${book.chapter}',
+                    caption: book.title,
                     tint: muted,
                   )
                 else
@@ -110,7 +98,11 @@ class ReaderWelcome extends StatelessWidget {
                     color: muted,
                     align: TextAlign.center,
                   ),
-                if (composer != null) ...[gap(18), composer!, gap(12)],
+                if (composer != null) ...[
+                  gap(d.mobile ? 22 : 46),
+                  composer!,
+                  gap(12),
+                ],
                 if (book != null && !d.short)
                   ValueListenableBuilder(
                     valueListenable: chat.draft,

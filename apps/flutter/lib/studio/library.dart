@@ -297,7 +297,7 @@ class StudioLibrary {
           'kind': 'person',
           'total': 8,
           'firstChapter': 1,
-          'chapters': [4, 3, 1],
+          'chapters': [4],
           'connections': [
             {'name': name == 'Mara' ? 'Jory' : 'Mara'},
           ],
@@ -306,6 +306,7 @@ class StudioLibrary {
       if (path.endsWith('/xray')) {
         return jsonReply({
           'scope': query['scope'] ?? 'book',
+          'upTo': 1,
           'entries': [
             {
               'name': 'Mara',
@@ -315,6 +316,22 @@ class StudioLibrary {
               'firstChapter': 1,
               'summary': 'A mapmaker’s daughter.',
             },
+            if (i == 0) ...[
+              {
+                'name': 'Jory',
+                'kind': 'person',
+                'mentions': 2,
+                'total': 2,
+                'firstChapter': 1,
+              },
+              {
+                'name': 'The far bank',
+                'kind': 'place',
+                'mentions': 1,
+                'total': 1,
+                'firstChapter': 1,
+              },
+            ],
           ],
         });
       }

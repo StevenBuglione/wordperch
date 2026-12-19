@@ -19,13 +19,16 @@ class NotesToolbar extends StatelessWidget {
     this.hideList = false,
     this.toggleList,
     this.inline,
+    this.recent = false,
+    this.showBrowser,
     this.chosen,
     super.key,
   });
   final NotebookIndex index;
   final VoidCallback? create;
   final ValueChanged<String> tool;
-  final bool opening, split, hideList;
+  final bool opening, split, hideList, recent;
+  final VoidCallback? showBrowser;
   final VoidCallback? toggleList;
   final Widget? inline;
   final int? chosen;
@@ -42,6 +45,35 @@ class NotesToolbar extends StatelessWidget {
       NoteOrder.chapter => w.notesOrderByChapter,
     };
     final dense = d.short || d.w < 390;
+    if (recent) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        spacing: 8,
+        children: [
+          if (due > 0)
+            Flexible(
+              child: action(
+                w.notesDueCount(due, due),
+                Icons.check_circle_outline,
+                () => tool('review'),
+                tv: tv,
+              ),
+            ),
+          if (showBrowser != null)
+            circle(
+              w.notesSearch,
+              Icons.search,
+              showBrowser!,
+              size: tv ? 66 : 44,
+            ),
+          if (create != null && index.catalog.entries.any(selectable))
+            circle(w.notesSelect, Icons.check, () => tool('select')),
+          _Options(index, tool),
+          if (create != null)
+            circle(w.notesNewNote, Icons.edit_square, create!),
+        ],
+      );
+    }
     if (chosen case final int count) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -103,6 +135,11 @@ class NotesToolbar extends StatelessWidget {
           ? 4
           : 10,
       children: [
+        if (showBrowser != null &&
+            !d.short &&
+            !index.filtering &&
+            index.order == NoteOrder.recent)
+          circle(w.notesRecentTitle, Icons.history, showBrowser!, flat: true),
         if (toggleList != null)
           IconButton(
             tooltip: hideList ? w.clientShowNotes : w.clientHideNotes,

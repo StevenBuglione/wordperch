@@ -71,7 +71,8 @@ class NotebookViews extends StatelessWidget {
                                       ? context.words.notesKindHighlights
                                       : context.words.appTabNotes,
                                   value == highlights ? d.titleSize : d.meta,
-                                  book: value == highlights,
+                                  bold: value == highlights,
+                                  tracking: value == highlights ? -.95 : 0,
                                   color: value == highlights ? white : muted,
                                   lines: 1,
                                 ),

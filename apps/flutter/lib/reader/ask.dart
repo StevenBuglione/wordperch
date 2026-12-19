@@ -222,42 +222,33 @@ class _AskPage extends State<AskPage> {
                   box.maxWidth < 620 &&
                   !tv &&
                   !tight;
-              final composer = ChatComposer(
+              final input = ChatComposer(
                 m,
                 models: models,
                 send: send,
                 pick: freeContext ? pickBook : null,
                 modelInHeader: topModel,
               );
+              final composer = topModel
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ChatModel(m, models),
+                        Flexible(child: input),
+                      ],
+                    )
+                  : input;
               final centered =
                   welcome &&
-                  !displayOf(context).mobile &&
-                  !tv &&
-                  box.maxHeight > 550 &&
+                  box.maxHeight > 505 &&
+                  MediaQuery.viewInsetsOf(context).bottom == 0 &&
                   m.error == null;
               final content = Padding(
                 padding: insets,
                 child: Column(
                   children: [
                     if (widget.paneHeader != null && (!conversation || !tight))
-                      if (topModel)
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            widget.paneHeader!(title),
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: (box.maxWidth - 210).clamp(
-                                  96.0,
-                                  240.0,
-                                ),
-                              ),
-                              child: ChatModel(m, models),
-                            ),
-                          ],
-                        )
-                      else
-                        widget.paneHeader!(title)
+                      widget.paneHeader!(title)
                     else if (widget.header && (!tight || unavailable))
                       Padding(
                         padding: EdgeInsets.symmetric(vertical: tv ? 16 : 0),
@@ -310,14 +301,24 @@ class _AskPage extends State<AskPage> {
                           child: Align(
                             alignment: Alignment.topCenter,
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 760),
+                              constraints: BoxConstraints(
+                                maxWidth: tv ? 1040 : 760,
+                              ),
                               child: m.messages.isEmpty && !m.responding
                                   ? welcome
                                         ? ReaderWelcome(
                                             m,
                                             widget.session,
                                             pickBook,
-                                            centered ? composer : null,
+                                            centered
+                                                ? ConstrainedBox(
+                                                    constraints: BoxConstraints(
+                                                      maxHeight: tv ? 254 : 250,
+                                                      maxWidth: tv ? 1020 : 680,
+                                                    ),
+                                                    child: composer,
+                                                  )
+                                                : null,
                                           )
                                         : _EmptyChat(
                                             m,
