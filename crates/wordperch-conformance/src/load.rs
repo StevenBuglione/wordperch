@@ -210,7 +210,7 @@ pub fn run(
         .collect();
     let errors = failed.values().sum::<usize>();
     let requests = samples.values().map(Vec::len).sum::<usize>() + errors;
-    #[allow(clippy::cast_precision_loss, reason = "request counts are far below 2^52")]
+    #[expect(clippy::cast_precision_loss, reason = "request counts are far below 2^52")]
     let per_second = requests as f64 / seconds as f64;
     let routes = samples
         .into_iter()
@@ -235,7 +235,7 @@ pub fn run(
 fn latency(ms: &mut [f64]) -> Latency {
     ms.sort_by(f64::total_cmp);
     let at = |q: f64| {
-        #[allow(
+        #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             clippy::cast_precision_loss,

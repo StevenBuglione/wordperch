@@ -245,11 +245,11 @@ pub fn word_in_book(scope: &Scope, word: &str) -> (i32, Option<i32>, Vec<WordMom
     let moments = if hits.len() <= 5 {
         hits
     } else {
-        #[allow(clippy::cast_precision_loss, reason = "a small count")]
+        #[expect(clippy::cast_precision_loss, reason = "a small count")]
         let step = (hits.len() - 1) as f64 / 4.0;
         let mut picked: Vec<WordMoment> = Vec::new();
         for i in 0..5 {
-            #[allow(
+            #[expect(
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,
                 reason = "a small non-negative index, truncated toward zero"

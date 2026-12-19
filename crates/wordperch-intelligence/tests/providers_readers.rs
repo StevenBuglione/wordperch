@@ -186,9 +186,7 @@ impl Recorded {
 }
 
 impl Receipt for Recorded {
-    fn sending(
-        &self,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = wordperch_accounts::Result<()>> + Send + '_>> {
+    fn sending(&self) -> std::pin::Pin<Box<dyn Future<Output = wordperch_accounts::Result<()>> + Send + '_>> {
         Box::pin(async {
             if self.refuse {
                 return Err(Error::Failure("intelligence_limit_daily"));

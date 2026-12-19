@@ -7,7 +7,7 @@ use wordperch_domain::utf16;
 use super::{CodexFailure, CodexProblem, MAX_AUTH};
 
 fn pattern(text: &str) -> Regex {
-    #[allow(clippy::expect_used, reason = "fixed patterns")]
+    #[expect(clippy::expect_used, reason = "fixed patterns")]
     Regex::new(text).expect("pattern")
 }
 

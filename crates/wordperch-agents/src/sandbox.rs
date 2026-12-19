@@ -34,16 +34,16 @@ const UNSAFE_SECURITY: [&str; 5] = [
 ];
 const NO_NEW_PRIVILEGES: [&str; 3] = ["no-new-privileges", "no-new-privileges:true", "no-new-privileges=true"];
 
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static IMAGE_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new("^sha256:[0-9a-f]{64}$").expect("pattern"));
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static FORBIDDEN_ENV: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(DOCKER_|CONTAINER_HOST|PODMAN_|SSH_AUTH_SOCK|XDG_RUNTIME_DIR|WAYLAND_|DISPLAY|DBUS_)")
         .expect("pattern")
 });
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static USER: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$").expect("pattern"));
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static IPV4: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$").expect("pattern"));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

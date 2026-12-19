@@ -308,7 +308,7 @@ impl Inner {
             .await?
             .ok_or(Failure::new(Problem::SignedOut))?;
         let cancelled = AtomicBool::new(false);
-        let answer = session::explain(&program, &self.times, model, &request.passages[0], &cancelled)
+        let answer = explain(&program, &self.times, model, &request.passages[0], &cancelled)
             .await
             .map_err(|f| failure(&f, Problem::Failed))?;
         Ok(TaskResult {
@@ -406,7 +406,7 @@ impl AccountProvider for ClaudeProvider {
             let Some(program) = self.0.session(reader, false).await? else {
                 return Ok(Disconnection::Removed);
             };
-            let after = session::sign_out(&program, &self.0.times).await.ok();
+            let after = sign_out(&program, &self.0.times).await.ok();
             if after != Some(ClaudeAccount::SignedOut) {
                 return Ok(Disconnection::Unconfirmed);
             }

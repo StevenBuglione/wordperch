@@ -66,15 +66,48 @@ fn tracked(root: &Path) -> anyhow::Result<Vec<PathBuf>> {
         .output()
         .context("running git ls-files")?;
     if !listed.status.success() {
-        bail!("git ls-files failed");
+        let mut found = Vec::new();
+        walk(root, root, &mut found)?;
+        found.sort();
+        return Ok(found);
     }
     Ok(listed
         .stdout
         .split(|b| *b == 0)
         .filter(|p| !p.is_empty())
         .map(|p| PathBuf::from(String::from_utf8_lossy(p).into_owned()))
-        .filter(|p| p.exists())
+        .filter(|p| root.join(p).exists())
         .collect())
+}
+
+const SKIPPED: [&str; 8] = [
+    "target",
+    "build",
+    "node_modules",
+    "Pods",
+    "ephemeral",
+    "generated",
+    ".dart_tool",
+    ".gradle",
+];
+
+const CHECKED: [&str; 5] = ["rs", "dart", "kt", "kts", "swift"];
+
+fn walk(root: &Path, dir: &Path, found: &mut Vec<PathBuf>) -> anyhow::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if entry.file_type()?.is_dir() {
+            if !name.starts_with('.') && !SKIPPED.contains(&name.as_ref()) {
+                walk(root, &path, found)?;
+            }
+        } else if path.extension().is_some_and(|e| CHECKED.iter().any(|c| e == *c)) {
+            found.push(path.strip_prefix(root)?.to_path_buf());
+        }
+    }
+    Ok(())
 }
 
 fn doc_attributes(source: &str) -> usize {

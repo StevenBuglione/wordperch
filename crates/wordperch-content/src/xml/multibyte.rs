@@ -337,7 +337,7 @@ fn cns(plane: usize, b1: u8, b2: u8) -> u16 {
 fn cns_planes() -> Box<[u16]> {
     let mut planes = vec![REPLACEMENT; 3 * 94 * 94];
     let mut raw = Vec::new();
-    if flate2::read::DeflateDecoder::new(&include_bytes!("cns11643.bin")[..])
+    if flate2::read::DeflateDecoder::new(&include_bytes!("multibyte/cns11643.bin")[..])
         .read_to_end(&mut raw)
         .is_err()
     {

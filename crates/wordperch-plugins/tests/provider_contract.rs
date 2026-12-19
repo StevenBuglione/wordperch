@@ -57,7 +57,7 @@ struct Host(Arc<StandIn>);
 
 impl wit::Host for Host {}
 
-#[allow(
+#[expect(
     clippy::unused_async_trait_impl,
     reason = "the bindings make every import async; only `complete` can stall"
 )]

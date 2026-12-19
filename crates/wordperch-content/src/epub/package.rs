@@ -132,7 +132,7 @@ fn escape_href(href: &str) -> String {
         } else {
             for b in c.encode_utf8(&mut [0; 4]).bytes() {
                 out.push('%');
-                out.push_str(&crate::blocks::hex(&[b]).to_ascii_uppercase());
+                out.push_str(&hex(&[b]).to_ascii_uppercase());
             }
         }
     }

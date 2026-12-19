@@ -28,7 +28,7 @@ fn now() -> f64 {
 impl Context<'_> {
     pub(super) fn pace(&self, bucket: &'static str, needed: u32) -> anyhow::Result<u32> {
         let window = self.client.window(bucket);
-        #[allow(clippy::cast_precision_loss, reason = "Unix seconds are far below 2^52")]
+        #[expect(clippy::cast_precision_loss, reason = "Unix seconds are far below 2^52")]
         let left = window.map(|w| (w.reset as f64 - now(), w.remaining));
         let mine = left.is_some_and(|(left, remaining)| left.abs() < MARGIN || (left > 0.0 && remaining < needed));
         let live = left.is_some_and(|(left, _)| left > 0.0);
@@ -38,7 +38,7 @@ impl Context<'_> {
             .decide(format!("{}/{bucket}/{nth}", self.scenario), (mine, mine || !live));
         if wait || (new && live) {
             if let Some(w) = window {
-                #[allow(clippy::cast_precision_loss, reason = "Unix seconds are far below 2^52")]
+                #[expect(clippy::cast_precision_loss, reason = "Unix seconds are far below 2^52")]
                 let wait = w.reset as f64 + 0.25 - now();
                 if wait > 0.0 {
                     std::thread::sleep(Duration::from_secs_f64(wait));
@@ -46,7 +46,7 @@ impl Context<'_> {
             }
             self.client.forget_window(bucket);
         }
-        #[allow(clippy::cast_precision_loss, reason = "Unix seconds are far below 2^52")]
+        #[expect(clippy::cast_precision_loss, reason = "Unix seconds are far below 2^52")]
         let left = match self.client.window(bucket) {
             Some(w) if (w.reset as f64) > now() => w.remaining,
             _ => limit(bucket),

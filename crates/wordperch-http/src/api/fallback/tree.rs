@@ -325,12 +325,12 @@ pub(super) fn header(headers: &HeaderMap, name: &str, value: &str) -> Option<Qua
     })
 }
 
-#[allow(clippy::cast_possible_truncation, reason = "clamped to a thousand either way")]
+#[expect(clippy::cast_possible_truncation, reason = "clamped to a thousand either way")]
 fn thousandths(q: f64) -> Quality {
     (q.clamp(-1.0, 1.0) * 1000.0).round() as Quality
 }
 
-#[allow(clippy::expect_used, reason = "the checked-in route tree, which its tests read")]
+#[expect(clippy::expect_used, reason = "the checked-in route tree, which its tests read")]
 fn selector(text: &str) -> Selector {
     if let Some(method) = text.strip_prefix("(method:").and_then(|t| t.strip_suffix(')')) {
         return Selector::Method(Method::from_bytes(method.as_bytes()).expect("the tree writes a method"));

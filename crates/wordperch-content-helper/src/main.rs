@@ -92,7 +92,7 @@ fn serve() -> Result<Reply, String> {
         .unwrap_or_else(|_| Reply::Failed { code: code.into() }))
 }
 
-#[allow(clippy::print_stderr)]
+#[expect(clippy::print_stderr)]
 fn main() -> ExitCode {
     match serve() {
         Ok(reply) => {

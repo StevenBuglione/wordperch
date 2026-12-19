@@ -468,7 +468,7 @@ impl Library for Open {
         &'a self,
         _reader: &'a str,
         _book: &'a str,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<String, Error>> + Send + 'a>> {
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<String, Error>> + Send + 'a>> {
         Box::pin(async { Ok("The Lantern".to_owned()) })
     }
 
@@ -667,7 +667,7 @@ async fn a_spend_bound_is_reserved_and_a_refusal_costs_nothing() {
         ..Usage::default()
     };
     let paid = Scripted {
-        ending: wordperch_intelligence::gate::scripted::Ending::Answer(Outcome::Finished(usage)),
+        ending: gate::scripted::Ending::Answer(Outcome::Finished(usage)),
         ..Scripted::answering("Yes.")
     };
     let mut second = call("openrouter", "unknown", false);

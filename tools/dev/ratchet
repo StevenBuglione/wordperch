@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+import json
+import subprocess
+import sys
+
+FILES = ["tools/dev/lints-baseline.json", "crates/architecture/allowlist.json"]
+
+
+def flatten(value, prefix=""):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from flatten(item, f"{prefix}{key}/")
+    elif isinstance(value, list):
+        for item in value:
+            yield f"{prefix}{item}", 1
+    elif isinstance(value, (int, float)):
+        yield prefix.rstrip("/"), value
+
+
+def load(revision, path):
+    if revision is None:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    shown = subprocess.run(["git", "show", f"{revision}:{path}"], capture_output=True, text=True)
+    return json.loads(shown.stdout) if shown.returncode == 0 else None
+
+
+def main():
+    base = sys.argv[1] if len(sys.argv) > 1 else "HEAD^"
+    grown = []
+    for path in FILES:
+        before = load(base, path)
+        if before is None:
+            continue
+        old = dict(flatten(before))
+        for key, count in flatten(load(None, path)):
+            if count > old.get(key, 0):
+                grown.append(f"{path}: {key}: {old.get(key, 0)} -> {count}")
+    if grown:
+        print("ratchet: these baselines may only shrink. Fix the new findings instead:", file=sys.stderr)
+        print("\n".join(grown), file=sys.stderr)
+        return 1
+    print(f"ratchet: no baseline grew since {base}")
+    return 0
+
+
+sys.exit(main())

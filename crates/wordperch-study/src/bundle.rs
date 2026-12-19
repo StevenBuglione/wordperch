@@ -444,7 +444,7 @@ mod tests {
     #[test]
     fn walks_a_bundle_as_the_jdk_does() {
         for (case, bundle, read) in walks() {
-            assert_eq!(super::manifest(&bundle).is_ok(), read, "{case}");
+            assert_eq!(manifest(&bundle).is_ok(), read, "{case}");
         }
     }
 

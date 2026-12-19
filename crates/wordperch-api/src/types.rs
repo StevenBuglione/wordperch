@@ -66,7 +66,7 @@ pub use setup::*;
 pub use showcase::*;
 pub use voice::*;
 
-#[allow(clippy::too_many_lines, reason = "one line per type")]
+#[expect(clippy::too_many_lines, reason = "one line per type")]
 pub fn register_all(registry: &mut crate::wire::Registry) {
     registry.include::<AcceptSuggestions>();
     registry.include::<AdminAiTasks>();

@@ -524,7 +524,7 @@ fn write(store: &Store, task: &Task) -> Result<()> {
                 retryable=?,summary=?,stopped_by=? WHERE id=?",
             rusqlite::params![
                 task.status.as_str(),
-                super::wire::text(&task.steps, Mode::Lean),
+                text(&task.steps, Mode::Lean),
                 task.provider.as_ref().map(|p| text(p, Mode::Lean)),
                 task.finished_at,
                 task.problem,

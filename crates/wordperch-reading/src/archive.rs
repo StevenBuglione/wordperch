@@ -147,7 +147,7 @@ impl Archive {
     }
 }
 
-#[allow(clippy::cast_possible_truncation, reason = "JDBC's getInt narrows the same way")]
+#[expect(clippy::cast_possible_truncation, reason = "JDBC's getInt narrows the same way")]
 pub(crate) const fn int(value: i64) -> i32 {
     value as i32
 }

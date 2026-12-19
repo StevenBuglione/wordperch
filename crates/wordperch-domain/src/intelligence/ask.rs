@@ -287,7 +287,7 @@ fn note_for<'a>(scope: &'a Scope, within: Option<&[i32]>, focus: &[Vec<u16>], te
     })
 }
 
-#[allow(clippy::too_many_arguments, reason = "composeAnswer's own parameters")]
+#[expect(clippy::too_many_arguments, reason = "composeAnswer's own parameters")]
 fn pending(
     scope: &Scope,
     q: &str,
@@ -324,7 +324,7 @@ fn pending(
     } else {
         let mut picked: Vec<AskMoment> = Vec::new();
         for i in 0..5 {
-            #[allow(clippy::cast_precision_loss, reason = "a small count")]
+            #[expect(clippy::cast_precision_loss, reason = "a small count")]
             let m = &fallback[super::text::round(f64::from(i) * (fallback.len() - 1) as f64 / 4.0)];
             if !picked.contains(m) {
                 picked.push(m.clone());

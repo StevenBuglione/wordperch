@@ -109,7 +109,7 @@ pub fn quoted(db: &Connection, token: &str, book: &str, since: i64) -> Result<i3
         params![token, book, since],
         |r| r.get(0),
     )?;
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation)]
     Ok(total as i32)
 }
 

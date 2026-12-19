@@ -411,7 +411,7 @@ async fn lend(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response,
         loans::lend(db, &b, &g.id, &borrower, now, offset)
     })
     .await?;
-    let again = super::catalog::reader(api, token, false).await?;
+    let again = reader(api, token, false).await?;
     Ok(created(&loans_of(api, &again, book).await?))
 }
 

@@ -171,7 +171,7 @@ pub fn wants(db: &Connection, kind: &str, subject: &str, within: i64, now: i64) 
     Ok(open_state(db, kind, subject)?.is_none() && !finished_since(db, kind, subject, now - within)?)
 }
 
-#[allow(clippy::too_many_arguments, reason = "`submit`'s arguments and the window")]
+#[expect(clippy::too_many_arguments, reason = "`submit`'s arguments and the window")]
 pub fn submit_unless_finished(
     db: &Connection,
     id: &str,

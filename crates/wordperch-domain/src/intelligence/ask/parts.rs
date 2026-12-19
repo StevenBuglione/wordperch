@@ -289,7 +289,7 @@ fn notes_part(scope: &Scope, so: &str) -> AskPart {
     }
 }
 
-#[allow(clippy::too_many_arguments, reason = "builtParts' shared state for its chart")]
+#[expect(clippy::too_many_arguments, reason = "builtParts' shared state for its chart")]
 fn chart(
     question: &str,
     q: &[u16],

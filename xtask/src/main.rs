@@ -8,6 +8,7 @@ mod comments;
 mod contract;
 mod dart;
 mod deps;
+mod lints;
 mod processes;
 mod sql;
 
@@ -40,6 +41,10 @@ enum Task {
         #[arg(long)]
         strip: bool,
     },
+    Lints {
+        #[arg(long)]
+        record: bool,
+    },
 }
 
 fn main() -> anyhow::Result<()> {
@@ -49,5 +54,6 @@ fn main() -> anyhow::Result<()> {
         Task::Dart { check } => dart::run(check),
         Task::SqlCheck => sql::check(),
         Task::Comments { strip } => comments::run(strip),
+        Task::Lints { record } => lints::run(record),
     }
 }

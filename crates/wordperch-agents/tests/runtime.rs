@@ -92,7 +92,7 @@ async fn a_weakened_container_is_refused_before_it_exists() {
     run.user = "0:0".into();
     let refused = runtime.start(&run).await.unwrap_err();
     assert_eq!(refused.message(), "sandbox: the AGENT runs as a non-root user");
-    assert_eq!(engine.created(), [] as [serde_json::Value; 0]);
+    assert_eq!(engine.created(), [] as [Value; 0]);
     assert!(
         runtime
             .start(&Run::new(Role::Agent, &image(), &["x"], "Claude"))

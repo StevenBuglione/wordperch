@@ -5,7 +5,7 @@ pub(crate) struct Allowed {
     pub file: &'static str,
     pub function: &'static str,
     pub statement: &'static str,
-    #[allow(dead_code, reason = "read by people: why the entry is here")]
+    #[expect(dead_code, reason = "read by people: why the entry is here")]
     pub reason: &'static str,
 }
 

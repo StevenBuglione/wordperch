@@ -56,7 +56,7 @@ impl EngineSocket {
 }
 
 #[derive(Debug, Clone)]
-#[allow(clippy::large_enum_variant, reason = "made once per detection")]
+#[expect(clippy::large_enum_variant, reason = "made once per detection")]
 pub enum EngineStatus {
     Ready {
         facts: EngineFacts,

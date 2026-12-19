@@ -122,7 +122,7 @@ fn snapshot(
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 pub fn commit(
     db: &Connection,
     principal: &str,

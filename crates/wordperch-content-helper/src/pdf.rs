@@ -264,7 +264,7 @@ fn raws(page: &PdfPage<'_>, left: f32, bottom: f32) -> Result<Vec<Raw>, String> 
     Ok(out)
 }
 
-#[allow(clippy::float_cmp, reason = "the same glyph: pdfium copies its position exactly")]
+#[expect(clippy::float_cmp, reason = "the same glyph: pdfium copies its position exactly")]
 fn same_glyph(last: &Raw, next: &Raw) -> bool {
     last.x == next.x && last.y == next.y && last.along == next.along && next.text != " "
 }
@@ -292,7 +292,7 @@ fn space_widths(raws: &[Raw]) -> HashMap<&str, f32> {
 
 const HEIGHT_OF_LOOSE_BOX: f32 = 0.625;
 
-#[allow(clippy::cast_possible_truncation, reason = "PDFBox's getFontSizeInPt, an (int) cast")]
+#[expect(clippy::cast_possible_truncation, reason = "PDFBox's getFontSizeInPt, an (int) cast")]
 fn glyph_page(page: &PdfPage<'_>) -> Result<GlyphPage, String> {
     let (left, bottom, width, height) = crop_box(page)?;
     let raws = raws(page, left, bottom)?;

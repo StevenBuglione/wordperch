@@ -365,7 +365,7 @@ pub struct Stripped {
     positions: Vec<Position>,
 }
 
-#[allow(clippy::struct_excessive_bools, reason = "PositionWrapper's four flags")]
+#[expect(clippy::struct_excessive_bools, reason = "PositionWrapper's four flags")]
 #[derive(Debug, Clone, Copy, Default)]
 struct Marks {
     line_start: bool,
@@ -408,7 +408,7 @@ impl Writer {
     }
 }
 
-#[allow(clippy::struct_field_names, reason = "writePage's local variables, named as there")]
+#[expect(clippy::struct_field_names, reason = "writePage's local variables, named as there")]
 struct Page<'a> {
     positions: &'a [Position],
     marks: Vec<Marks>,

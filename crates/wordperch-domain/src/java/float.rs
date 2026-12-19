@@ -135,7 +135,7 @@ fn n5bits(p5: i32) -> i32 {
 
 fn estimate_dec_exp(fract_bits: i64, bin_exp: i32) -> i32 {
     let d2 = f64::from_bits((1023u64 << 52) | (fract_bits as u64 & ((1 << 52) - 1)));
-    #[allow(clippy::approx_constant, reason = "the JDK's own constant, digit for digit")]
+    #[expect(clippy::approx_constant, reason = "the JDK's own constant, digit for digit")]
     let d = (d2 - 1.5) * 0.289_529_654 + 0.176_091_259 + f64::from(bin_exp) * 0.301_029_995_663_981;
     d.floor() as i32
 }

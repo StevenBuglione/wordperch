@@ -24,7 +24,7 @@ const MAX_PASSAGE_BYTES: usize = 24 * 1024;
 const MAX_REPLY_BYTES: usize = 1 << 20;
 const MAX_CATALOG_BYTES: usize = 16 << 20;
 
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 mod patterns {
     use super::{LazyLock, Regex};
 

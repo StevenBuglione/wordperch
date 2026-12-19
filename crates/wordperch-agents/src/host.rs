@@ -80,7 +80,7 @@ pub fn waiting_plans(env: &Env, _hosting: &Hosting) -> Vec<HarnessPlan> {
 pub fn lazy_image<F, Fut>(build: F) -> ImageFn
 where
     F: Fn() -> Fut + Send + Sync + 'static,
-    Fut: std::future::Future<Output = Result<String, Error>> + Send + 'static,
+    Fut: Future<Output = Result<String, Error>> + Send + 'static,
 {
     let cell: Arc<tokio::sync::Mutex<Option<String>>> = Arc::default();
     let maker = Arc::new(build);

@@ -183,7 +183,7 @@ fn tick(engine: &Engine) {
 
 impl library_types::Host for State {}
 
-#[allow(
+#[expect(
     clippy::unused_async_trait_impl,
     reason = "the bindings make every import async; the stand-in service answers at once"
 )]

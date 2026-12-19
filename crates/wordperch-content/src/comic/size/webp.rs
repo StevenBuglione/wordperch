@@ -81,7 +81,7 @@ struct Header {
     height: i32,
 }
 
-#[allow(clippy::cast_possible_truncation, reason = "readBits(n).toInt() of at most 24 bits")]
+#[expect(clippy::cast_possible_truncation, reason = "readBits(n).toInt() of at most 24 bits")]
 fn extended(input: &mut Input<'_>, bits: &mut Bits, header: &mut Header) -> Read<()> {
     if header.length != 10 || bits.read(input, 1)? != 0 {
         return Err(Failed);
@@ -111,7 +111,7 @@ fn extended(input: &mut Input<'_>, bits: &mut Bits, header: &mut Header) -> Read
     Ok(())
 }
 
-#[allow(clippy::cast_possible_truncation, reason = "readBits(n).toInt() of at most 14 bits")]
+#[expect(clippy::cast_possible_truncation, reason = "readBits(n).toInt() of at most 14 bits")]
 fn read_header(input: &mut Input<'_>, bits: &mut Bits) -> Read<Header> {
     input.set_big_endian(false);
     if input.bytes(4)? != b"RIFF" {
@@ -161,7 +161,7 @@ fn read_header(input: &mut Input<'_>, bits: &mut Bits) -> Read<Header> {
     Ok(header)
 }
 
-#[allow(clippy::cast_possible_truncation, reason = "readBits(24).toInt()")]
+#[expect(clippy::cast_possible_truncation, reason = "readBits(24).toInt()")]
 fn first_frame(input: &mut Input<'_>, bits: &mut Bits, header: &Header) -> Read<(i32, i32)> {
     input.seek(header.start + header.length)?;
     while i64::try_from(input.pos()).map_err(|_| Failed)? < header.file_size {

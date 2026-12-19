@@ -223,7 +223,7 @@ pub(super) async fn with_upstream_and<T, F>(
     also: impl FnOnce(Kavita, Zeroizing<String>) -> F,
 ) -> Result<(Upstream, T), Stop>
 where
-    F: std::future::Future<Output = T>,
+    F: Future<Output = T>,
 {
     let aead = api.aead().ok_or_else(super::served::unavailable)?;
     let c = reader.connection.clone();

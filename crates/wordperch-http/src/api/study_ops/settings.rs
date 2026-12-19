@@ -86,7 +86,7 @@ pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> (Private, Result<
         let change: Change = call.json(4096, "invalid_preferences").await?;
         if change.settings.tasks.values().any(|v| !v.is_string()) {
             return Err(Stop::Reply(crate::api::support::error(
-                axum::http::StatusCode::BAD_REQUEST,
+                StatusCode::BAD_REQUEST,
                 "invalid_preferences",
             )));
         }

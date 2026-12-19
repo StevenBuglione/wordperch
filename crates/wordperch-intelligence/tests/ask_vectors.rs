@@ -367,7 +367,7 @@ fn ask_word_and_people_answer_as_the_vectors_say() {
 
 #[test]
 fn answer_layouts_are_shown() {
-    for layout in wordperch_domain::intelligence::ask::ANSWER_LAYOUTS {
+    for layout in ask::ANSWER_LAYOUTS {
         assert!(!wordperch_openui::answer(Some(layout)).is_empty(), "{layout}");
     }
     for evidence in ["Compare", "Trail", "Sources"] {

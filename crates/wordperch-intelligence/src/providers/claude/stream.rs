@@ -9,7 +9,7 @@ use super::{ClaudeFailure, ClaudeModel, ClaudeProblem};
 use crate::providers::codex::{Answer, passage_answer};
 
 fn pattern(text: &str) -> Regex {
-    #[allow(clippy::expect_used, reason = "fixed patterns")]
+    #[expect(clippy::expect_used, reason = "fixed patterns")]
     Regex::new(text).expect("pattern")
 }
 

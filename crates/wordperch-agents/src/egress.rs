@@ -16,12 +16,12 @@ pub const KEEP: usize = 1000;
 pub const USER: &str = "65534:65534";
 pub const LABEL: &str = "dev.wordperch.egress.sha256";
 
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static HOST: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
         .expect("pattern")
 });
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static IPV4: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$").expect("pattern"));
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

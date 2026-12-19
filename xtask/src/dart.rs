@@ -539,7 +539,7 @@ impl Models<'_> {
         self.out.push_str(&out);
     }
 
-    #[allow(clippy::too_many_lines, reason = "one generator, read top to bottom")]
+    #[expect(clippy::too_many_lines, reason = "one generator, read top to bottom")]
     fn class(
         &mut self,
         dart: &str,
@@ -792,7 +792,7 @@ impl Models<'_> {
     }
 }
 
-#[allow(clippy::too_many_lines, reason = "one generator, read top to bottom")]
+#[expect(clippy::too_many_lines, reason = "one generator, read top to bottom")]
 fn calls(contract: &Value, models: &Models<'_>) -> anyhow::Result<String> {
     let mut out = String::new();
     out.push_str(

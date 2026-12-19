@@ -14,7 +14,7 @@ pub const AES_GCM_TYPE_URL: &str = "type.googleapis.com/google.crypto.tink.AesGc
 
 pub const MAX_KEY_FILE: u64 = 4096;
 
-#[allow(clippy::struct_field_names, reason = "the fields keep Tink's proto names")]
+#[expect(clippy::struct_field_names, reason = "the fields keep Tink's proto names")]
 mod proto {
     use std::fmt;
 

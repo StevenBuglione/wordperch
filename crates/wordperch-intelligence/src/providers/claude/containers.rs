@@ -20,7 +20,7 @@ pub const NONCE: &str = "WORDPERCH_RESULT_NONCE";
 const STORE_CONFLICT: i64 = 3;
 pub const WORKING_DIRECTORY: &str = "/work";
 
-#[allow(clippy::expect_used, reason = "fixed pattern")]
+#[expect(clippy::expect_used, reason = "fixed pattern")]
 static IMAGE_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new("^sha256:[0-9a-f]{64}$").expect("pattern"));
 
 static LOCKS: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = LazyLock::new(Mutex::default);
@@ -126,7 +126,7 @@ pub fn kind(arguments: &[String]) -> &'static str {
     }
 }
 
-#[allow(clippy::needless_pass_by_value, reason = "passed to map_err")]
+#[expect(clippy::needless_pass_by_value, reason = "passed to map_err")]
 pub(crate) fn sandboxed(failure: Error) -> ClaudeFailure {
     ClaudeFailure::with(ClaudeProblem::Sandbox, failure.message())
 }

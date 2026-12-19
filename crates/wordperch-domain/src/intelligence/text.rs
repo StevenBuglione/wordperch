@@ -261,7 +261,7 @@ pub(crate) fn join(parts: &[&[u16]], sep: &str) -> Vec<u16> {
 }
 
 pub(crate) fn round(value: f64) -> usize {
-    #[allow(
+    #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "a small non-negative index"

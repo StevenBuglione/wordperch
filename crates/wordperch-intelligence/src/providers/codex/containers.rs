@@ -13,7 +13,7 @@ use wordperch_agents::tar::{self, TarEntry};
 use super::{AUTH, BINARY, CodexFailure, CodexProblem, MAX_AUTH, MAX_MODELS, MODELS, PROVIDER, SCHEMA, stream};
 
 fn pattern(text: &str) -> Regex {
-    #[allow(clippy::expect_used, reason = "fixed patterns")]
+    #[expect(clippy::expect_used, reason = "fixed patterns")]
     Regex::new(text).expect("pattern")
 }
 
@@ -85,7 +85,7 @@ pub fn schema() -> String {
     .to_string()
 }
 
-#[allow(clippy::needless_pass_by_value, reason = "passed to map_err")]
+#[expect(clippy::needless_pass_by_value, reason = "passed to map_err")]
 fn sandboxed(failure: Error) -> CodexFailure {
     CodexFailure::new(CodexProblem::Sandbox, failure.message())
 }

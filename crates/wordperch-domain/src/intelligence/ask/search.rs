@@ -113,7 +113,7 @@ pub fn ask_passages(scope: &Scope, question: &str, limit: usize, within: Option<
 fn spread(len: usize, n: usize) -> Vec<usize> {
     let mut out: Vec<usize> = Vec::new();
     for i in 0..n {
-        #[allow(clippy::cast_precision_loss, reason = "small counts")]
+        #[expect(clippy::cast_precision_loss, reason = "small counts")]
         let at = round(i as f64 * (len - 1) as f64 / (n.saturating_sub(1).max(1)) as f64);
         if !out.contains(&at) {
             out.push(at);

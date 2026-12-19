@@ -22,17 +22,17 @@ pub enum SignInMethod {
     DeviceCode,
 }
 
-#[allow(clippy::trivially_copy_pass_by_ref, reason = "serde passes a reference")]
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde passes a reference")]
 fn is_true(value: &bool) -> bool {
     *value
 }
 
-#[allow(clippy::trivially_copy_pass_by_ref, reason = "serde passes a reference")]
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde passes a reference")]
 fn is_1024(value: &i64) -> bool {
     *value == 1024
 }
 
-#[allow(clippy::trivially_copy_pass_by_ref, reason = "serde passes a reference")]
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde passes a reference")]
 fn is_256(value: &i64) -> bool {
     *value == 256
 }
@@ -201,7 +201,7 @@ pub fn harnesses() -> Vec<crate::status::Harness> {
         .collect()
 }
 
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static HOOK_HOST: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         "^(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\\.[a-z][a-z0-9-]*$",

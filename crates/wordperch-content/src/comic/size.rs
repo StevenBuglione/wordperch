@@ -172,7 +172,7 @@ fn format(data: &[u8]) -> Option<Format> {
     data.starts_with(&[0xFF, 0xD8]).then_some(Format::Jpeg)
 }
 
-#[allow(clippy::cast_precision_loss, reason = "sizes are 32-bit floats made from integers")]
+#[expect(clippy::cast_precision_loss, reason = "sizes are 32-bit floats made from integers")]
 pub fn size(data: &[u8]) -> Option<(f32, f32)> {
     dimensions(data).map(|(width, height)| (width as f32, height as f32))
 }

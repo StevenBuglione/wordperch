@@ -4,7 +4,7 @@
 )]
 
 #[path = "common/readers.rs"]
-#[allow(dead_code, reason = "this test reads the facts, not the table lists")]
+#[expect(dead_code, reason = "this test reads the facts, not the table lists")]
 mod readers;
 
 use std::fs;

@@ -260,7 +260,7 @@ fn substance(page: &StudyPage) -> bool {
         if said.len() < EXPLANATION_MIN_WORDS {
             return false;
         }
-        #[allow(clippy::cast_precision_loss, reason = "a count of words")]
+        #[expect(clippy::cast_precision_loss, reason = "a count of words")]
         let copied = |i: &usize| run(&said, &lowered(&u(&page.sources[*i].quote))) as f64 >= 0.8 * said.len() as f64;
         if b.sources.iter().any(copied) || seen.contains(&said) {
             return false;

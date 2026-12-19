@@ -256,7 +256,7 @@ pub fn xray_person(scope: &Scope, name: &str) -> XrayPerson {
     } else {
         let mut out: Vec<&super::names::Hit> = Vec::new();
         for i in 0..5 {
-            #[allow(
+            #[expect(
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,
                 clippy::cast_precision_loss,

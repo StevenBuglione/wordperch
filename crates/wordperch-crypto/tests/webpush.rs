@@ -32,7 +32,7 @@ fn entries<'a>(value: &'a Value, name: &str) -> &'a Vec<Value> {
 }
 
 fn fixed(private: &[u8]) -> Sender {
-    #[allow(
+    #[expect(
         deprecated,
         reason = "ring's fixed random source is how a recorded scalar becomes an ECDH key"
     )]

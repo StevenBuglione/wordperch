@@ -21,7 +21,7 @@ const UNAVAILABLE: &str = "local_provider_unavailable";
 pub const CODEX_DEFAULT_LABEL: &str = "Codex's choice";
 pub const CODEX_DEFAULT_ABOUT: &str = "Codex picks the model for your plan.";
 
-#[allow(clippy::expect_used, reason = "fixed pattern")]
+#[expect(clippy::expect_used, reason = "fixed pattern")]
 static OPENROUTER_MODEL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}/[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$").expect("pattern")
 });

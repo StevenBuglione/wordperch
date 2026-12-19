@@ -93,7 +93,7 @@ pub fn is_page(name: &str) -> bool {
         && !name.contains("/__MACOSX/")
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,

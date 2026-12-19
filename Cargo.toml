@@ -26,9 +26,16 @@ serde_json = { version = "1.0.145", features = ["preserve_order"] }
 thiserror = "2.0.21"
 
 [workspace.lints.rust]
-unsafe_code = "deny"
+unsafe_code = "forbid"
 unreachable_pub = "warn"
 missing_debug_implementations = "warn"
+unused_qualifications = "warn"
+unused_lifetimes = "warn"
+elided_lifetimes_in_paths = "warn"
+let_underscore_drop = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unit_bindings = "warn"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
@@ -38,11 +45,30 @@ missing_panics_doc = "allow"
 must_use_candidate = "allow"
 unwrap_used = "warn"
 expect_used = "warn"
+panic = "warn"
+exit = "warn"
 dbg_macro = "deny"
 print_stdout = "warn"
 print_stderr = "warn"
 todo = "deny"
 unimplemented = "deny"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+indexing_slicing = "warn"
+as_conversions = "warn"
+clone_on_ref_ptr = "warn"
+rc_buffer = "warn"
+mem_forget = "warn"
+str_to_string = "warn"
+redundant_type_annotations = "warn"
+wildcard_enum_match_arm = "warn"
+mod_module_files = "warn"
+excessive_nesting = "warn"
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
+large_futures = "warn"
+disallowed_methods = "warn"
+cognitive_complexity = "warn"
 
 # Development: workspace crates use forge or Cranelift (tools/dev/cargo picks), dependencies are optimised once.
 [profile.dev]

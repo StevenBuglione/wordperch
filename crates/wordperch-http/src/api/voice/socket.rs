@@ -276,7 +276,7 @@ mod tests {
         let mut client = connect(&url).await;
         client.send(Client::text("one")).await.unwrap();
         let mut pings = 0;
-        let deadline = tokio::time::Instant::now() + Duration::from_millis(700);
+        let deadline = Instant::now() + Duration::from_millis(700);
         while let Ok(Some(Ok(message))) = tokio::time::timeout_at(deadline, client.next()).await {
             match message {
                 Client::Ping(data) => {

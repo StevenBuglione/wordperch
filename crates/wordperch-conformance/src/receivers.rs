@@ -121,7 +121,7 @@ pub fn topic(id: &str) -> String {
     b64(digest::digest(&digest::SHA256, id.as_bytes()).as_ref())[..32].to_owned()
 }
 
-#[allow(
+#[expect(
     deprecated,
     reason = "ring's fixed-bytes source is the only way to give it a known ECDH key"
 )]

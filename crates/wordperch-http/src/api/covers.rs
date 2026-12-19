@@ -144,11 +144,9 @@ async fn wall(api: &Arc<Api>) -> Result<Option<Showcase>, Stop> {
 
 async fn showcase(api: &Arc<Api>) -> Result<Response, Stop> {
     let slots = match wall(api).await? {
-        Some(wall) => tokio::task::spawn_blocking(move || wall.slots()).await.map_err(|_| {
-            Stop::Fail(wordperch_accounts::Error::Internal(
-                "the sign-in wall could not be read",
-            ))
-        })?,
+        Some(wall) => tokio::task::spawn_blocking(move || wall.slots())
+            .await
+            .map_err(|_| Stop::Fail(Error::Internal("the sign-in wall could not be read")))?,
         None => Vec::new(),
     };
     let name = api
@@ -170,11 +168,7 @@ async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
     };
     let found = tokio::task::spawn_blocking(move || wall.cover(slot))
         .await
-        .map_err(|_| {
-            Stop::Fail(wordperch_accounts::Error::Internal(
-                "the sign-in wall could not be read",
-            ))
-        })?;
+        .map_err(|_| Stop::Fail(Error::Internal("the sign-in wall could not be read")))?;
     let (kind, image) = match found {
         Ok(Some(found)) => found,
         Ok(None) => return Ok(error(StatusCode::NOT_FOUND, "book_not_found")),

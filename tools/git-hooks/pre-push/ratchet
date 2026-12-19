@@ -1,0 +1,2 @@
+#!/bin/sh
+exec tools/dev/ratchet origin/main

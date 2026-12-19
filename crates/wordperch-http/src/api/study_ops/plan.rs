@@ -566,7 +566,7 @@ struct Read {
     up_to: Option<i32>,
 }
 
-#[allow(clippy::too_many_arguments, reason = "the key seals each of them")]
+#[expect(clippy::too_many_arguments, reason = "the key seals each of them")]
 fn sealed(
     operations: &Operations,
     cache: &Cache,

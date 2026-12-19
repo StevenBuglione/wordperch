@@ -23,7 +23,7 @@ struct TypeOptions {
 }
 
 #[derive(Default)]
-#[allow(clippy::struct_excessive_bools, reason = "one flag per attribute")]
+#[expect(clippy::struct_excessive_bools, reason = "one flag per attribute")]
 struct FieldOptions {
     optional: bool,
     nullable: bool,

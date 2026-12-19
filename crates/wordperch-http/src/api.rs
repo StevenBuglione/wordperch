@@ -374,7 +374,7 @@ impl Api {
         Ok((request, key))
     }
 
-    #[allow(clippy::too_many_lines, reason = "the route table: one arm per route")]
+    #[expect(clippy::too_many_lines, reason = "the route table: one arm per route")]
     pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
         let Some(route) = self.route(request.method(), request.uri().path()) else {
             return Err(request);
@@ -484,7 +484,7 @@ impl Api {
         plugins::route(method, local).map(Route::Plugins)
     }
 
-    #[allow(clippy::too_many_lines, reason = "the route table: one arm per route")]
+    #[expect(clippy::too_many_lines, reason = "the route table: one arm per route")]
     fn route(&self, method: &Method, path: &str) -> Option<Route> {
         let local = path.strip_prefix(self.base.as_str())?;
         if local.starts_with("/opds") {

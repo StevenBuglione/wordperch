@@ -419,7 +419,7 @@ impl Library for Open {
         &'a self,
         _reader: &'a str,
         _book: &'a str,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<String, Error>> + Send + 'a>> {
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<String, Error>> + Send + 'a>> {
         Box::pin(async { Ok("The Lantern".to_owned()) })
     }
 
@@ -502,7 +502,7 @@ impl gate::Account for Writing {
         _reader: &'a str,
         request: TaskRequest,
         receipt: &'a dyn gate::Receipt,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
         Box::pin(async move {
             receipt.sending().await?;
             let study = request.study.clone().unwrap();
@@ -565,7 +565,7 @@ impl gate::Account for Failing {
         _reader: &'a str,
         _request: TaskRequest,
         receipt: &'a dyn gate::Receipt,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
         Box::pin(async move {
             receipt.sending().await?;
             Err(Error::Failure("openrouter_failed"))
@@ -638,7 +638,7 @@ impl gate::Account for Streaming {
         _reader: &'a str,
         request: TaskRequest,
         receipt: &'a dyn gate::Receipt,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
         Box::pin(async move {
             receipt.sending().await?;
             let item = |quote: &str| StudyItem {

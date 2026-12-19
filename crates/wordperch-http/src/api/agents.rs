@@ -10,7 +10,7 @@ use super::Api;
 use super::account::{Call, Private, finish, ok, owner};
 use super::support::{error, private, private_json};
 
-#[allow(clippy::expect_used, reason = "fixed pattern")]
+#[expect(clippy::expect_used, reason = "fixed pattern")]
 static PROGRAM: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z][a-z0-9-]{0,31}$").expect("pattern"));
 
 #[derive(Debug, Clone)]

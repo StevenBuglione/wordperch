@@ -25,12 +25,10 @@ impl Api {
     async fn opens_library(&self) -> bool {
         let Ok(store) = self.store() else { return false };
         let read = store.clone();
-        let existing = tokio::task::spawn_blocking(move || {
-            read.read(|db| Ok::<_, wordperch_accounts::Error>(source::active(db)?))
-        })
-        .await
-        .ok()
-        .and_then(Result::ok);
+        let existing = tokio::task::spawn_blocking(move || read.read(|db| Ok::<_, Error>(source::active(db)?)))
+            .await
+            .ok()
+            .and_then(Result::ok);
         let Some(existing) = existing else { return false };
         let Some(origin) = existing
             .as_ref()

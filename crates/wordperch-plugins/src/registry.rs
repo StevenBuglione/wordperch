@@ -63,8 +63,8 @@ impl From<Failure> for Error {
     }
 }
 
-impl From<wordperch_store::rusqlite::Error> for Error {
-    fn from(error: wordperch_store::rusqlite::Error) -> Self {
+impl From<rusqlite::Error> for Error {
+    fn from(error: rusqlite::Error) -> Self {
         Self::Store(error.into())
     }
 }

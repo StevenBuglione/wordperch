@@ -1,0 +1,19 @@
+[package]
+name = "wordperch-architecture"
+description = "The workspace's architecture rules, checked by cargo test: layers, dependencies and source limits."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "tooling"
+
+[lints]
+workspace = true
+
+[dependencies]
+cargo_metadata = "0.23"
+serde_json.workspace = true
+workspace-hack = { path = "../workspace-hack" }

@@ -13,7 +13,7 @@ use crate::runs::AgentRuns;
 use crate::supervisor::{EgressState, EgressStatus};
 use crate::updates::{Outcome, UpdateRecord};
 
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static PROGRAM: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z][a-z0-9-]{0,39}$").expect("pattern"));
 
 #[derive(Debug, Clone, PartialEq, Eq)]

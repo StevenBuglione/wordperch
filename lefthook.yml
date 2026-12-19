@@ -18,3 +18,5 @@ pre-push:
       use_stdin: true
     comments:
       runner: sh
+    ratchet:
+      runner: sh

@@ -176,7 +176,7 @@ const MD5_K: [u32; 64] = [
     0xeb86_d391,
 ];
 
-#[allow(clippy::many_single_char_names, reason = "the names RFC 1321 gives them")]
+#[expect(clippy::many_single_char_names, reason = "the names RFC 1321 gives them")]
 fn md5(bytes: &[u8]) -> [u8; 16] {
     let mut message = bytes.to_vec();
     let bits = (bytes.len() as u64).wrapping_mul(8);

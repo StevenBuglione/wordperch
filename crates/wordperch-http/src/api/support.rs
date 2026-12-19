@@ -164,7 +164,7 @@ pub(crate) fn malformed_escape(text: &str) -> bool {
     })
 }
 
-pub(crate) fn header(headers: &HeaderMap, name: impl axum::http::header::AsHeaderName) -> Option<String> {
+pub(crate) fn header(headers: &HeaderMap, name: impl header::AsHeaderName) -> Option<String> {
     headers
         .get(name)
         .map(|v| v.as_bytes().iter().map(|&b| char::from(b)).collect())

@@ -2,3 +2,13 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-print-in-tests = true
 doc-valid-idents = ["OpenAPI", "OpenID", "OpenCode", "OpenRouter", "OpenUI", "WordPerch", "WebAssembly", "JavaScript", "SQLite", "WebSockets", "ETag", "ETags", "SHA-256", "PostgreSQL", "TypeScript", "ChatGPT", "KEPUB", "..",]
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+too-many-lines-threshold = 80
+cognitive-complexity-threshold = 20
+too-many-arguments-threshold = 6
+excessive-nesting-threshold = 4
+disallowed-methods = [
+  { path = "std::thread::sleep", reason = "blocks a runtime thread: use tokio::time::sleep, or a blocking task" },
+  { path = "tokio::task::block_in_place", reason = "stalls the runtime: move the work to spawn_blocking" },
+]

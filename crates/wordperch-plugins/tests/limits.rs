@@ -359,7 +359,6 @@ async fn timings() {
     let per_100m = started.elapsed();
     let report =
         format!("compile {compile:?}, first call {first:?}, warm call {warm:?}, 10^8 fuel spun in {per_100m:?}");
-    #[allow(clippy::print_stderr, reason = "the measurement is the output")]
     {
         eprintln!("{report}");
     }

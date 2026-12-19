@@ -570,7 +570,7 @@ impl PdfWords {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     reason = "a 32-bit float cut to an integer, toward zero, and back"
@@ -676,7 +676,7 @@ pub struct DrawnPage {
     pub bytes: u64,
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,

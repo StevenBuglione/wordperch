@@ -80,12 +80,13 @@ if [[ ${1:-} == conformance || ${1:-} == conformance-run ]]; then
 fi
 step format;        cargo fmt --all --check
 step comments;      cargo xtask comments
+step ratchet;       tools/dev/ratchet "${WORDPERCH_RATCHET_BASE:-HEAD^}"
 step boundaries;    cargo xtask deps-check
 step contract;      cargo xtask contract --check
 step dart-client;   cargo xtask dart --check
 # Every SQL statement written in the server's code prepares against a freshly migrated database (#270).
 step sql-statements; cargo xtask sql-check
-step clippy;        cargo clippy --workspace --all-targets --locked -- -D warnings
+step clippy;        cargo xtask lints
 step tests;         cargo nextest run --workspace --locked --no-tests=pass
 step doctests;      cargo test --workspace --doc --locked --quiet
 step dependencies;  cargo deny --locked check
@@ -93,7 +94,6 @@ step dependencies;  cargo deny --locked check
 step guest-dependencies; cargo deny --manifest-path plugins/Cargo.toml --locked check
 # Their SDK, the `wordperch-plugin` command and the fixtures' own tests, natively.
 step guests;        cargo fmt --manifest-path plugins/Cargo.toml --all --check
-                    cargo clippy --manifest-path plugins/Cargo.toml --workspace --all-targets --locked -- -D warnings
                     cargo test --manifest-path plugins/Cargo.toml --workspace --locked --quiet
 # The committed fixture packages are what their sources build (`nix build .#plugin-fixtures`). Builders without a
 # downloading Nix daemon (WORDPERCH_RUST=rustup) leave it to the ones with.

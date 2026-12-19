@@ -38,7 +38,7 @@ fn sign(value: i64) -> Ordering {
     value.cmp(&0)
 }
 
-#[allow(clippy::many_single_char_names, reason = "the names of the order's definition")]
+#[expect(clippy::many_single_char_names, reason = "the names of the order's definition")]
 pub fn natural_order(a: &str, b: &str) -> Ordering {
     let a: Vec<u16> = a.encode_utf16().collect();
     let b: Vec<u16> = b.encode_utf16().collect();

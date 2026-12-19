@@ -29,7 +29,7 @@ const CURSOR_SECONDS: i64 = 15 * 60;
 const DEFAULT_WPM: i64 = 250;
 
 pub(super) fn provider_json<S: serde::Serializer>(id: &str, out: S) -> Result<S::Ok, S::Error> {
-    serde::Serialize::serialize(&wordperch_accounts::permissions::provider_id(id), out)
+    Serialize::serialize(&wordperch_accounts::permissions::provider_id(id), out)
 }
 
 #[expect(clippy::ref_option, reason = "serde's serialize_with passes the field by reference")]

@@ -143,12 +143,10 @@ pub struct Operations {
 }
 
 impl Operations {
-    #[allow(clippy::unused_self, reason = "one key for the process")]
     pub fn seal(&self, fields: &[&str]) -> String {
         crate::assistant::offer::seal(fields)
     }
 
-    #[allow(clippy::unused_self, reason = "one key for the process")]
     pub fn session(&self, reader: &str, display: bool, digest: &[u8]) -> String {
         crate::assistant::offer::session(reader, display, digest)
     }

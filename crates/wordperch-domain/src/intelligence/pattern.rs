@@ -207,7 +207,7 @@ impl Regex {
         }
     }
 
-    #[allow(clippy::too_many_arguments, reason = "the repetition's state")]
+    #[expect(clippy::too_many_arguments, reason = "the repetition's state")]
     fn rep(&self, p: &P, min: usize, max: usize, n: usize, t: &[u16], i: usize, g: &mut Groups, k: Next<'_>) -> bool {
         if n < max
             && self.m(p, t, i, g, &mut |j, g: &mut Groups| {

@@ -15,22 +15,22 @@ use crate::sandbox::{self, LABEL, PREFIX, PROFILE, Role, Run};
 use crate::tar::{self, TarEntry};
 use crate::{Error, Refused};
 
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static PINNED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^[a-z0-9][a-z0-9._/-]{0,200}@sha256:[0-9a-f]{64}$").expect("pattern"));
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static IMAGE_REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("^(?:[a-z0-9][a-z0-9._/-]{0,200}(:[A-Za-z0-9._-]{1,128})?(@sha256:[0-9a-f]{64})?|sha256:[0-9a-f]{64})$")
         .expect("pattern")
 });
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static CONTAINER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new("^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$").expect("pattern"));
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static PROVIDER: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z][a-z0-9]{0,23}$").expect("pattern"));
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static LABEL_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z0-9.-]{1,80}$").expect("pattern"));
-#[allow(clippy::expect_used, reason = "fixed patterns")]
+#[expect(clippy::expect_used, reason = "fixed patterns")]
 static LABEL_VALUE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[A-Za-z0-9._-]{1,80}$").expect("pattern"));
 
 pub const VOLUME_KEY: &str = "agent-volume.key";

@@ -33,7 +33,7 @@ impl Registry {
 }
 
 #[must_use]
-#[allow(
+#[expect(
     clippy::expect_used,
     reason = "a malformed literal is a bug in the source, caught by the contract test"
 )]

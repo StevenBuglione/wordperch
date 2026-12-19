@@ -152,7 +152,7 @@ fn glyph(s: &mut Streams<'_>, i: usize, x_min: &mut i32, out: &mut Vec<u8>) -> R
     }
 }
 
-#[allow(
+#[expect(
     clippy::many_single_char_names,
     reason = "the names of the WOFF2 specification's glyph reconstruction"
 )]

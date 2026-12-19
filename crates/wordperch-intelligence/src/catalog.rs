@@ -24,7 +24,7 @@ pub struct ModelOption {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[allow(
+#[expect(
     clippy::struct_excessive_bools,
     reason = "the model's features, as the menu lists them"
 )]
@@ -422,7 +422,7 @@ impl OpenRouterList {
     }
 }
 
-#[allow(
+#[expect(
     clippy::result_unit_err,
     reason = "a list that can't be read is refused without a reason the caller uses"
 )]

@@ -146,9 +146,9 @@ pub struct TaskResult {
     pub usage: Usage,
 }
 
-#[allow(clippy::expect_used, reason = "fixed pattern")]
+#[expect(clippy::expect_used, reason = "fixed pattern")]
 pub static MARKER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([0-9]{1,3})]").expect("pattern"));
-#[allow(clippy::expect_used, reason = "fixed pattern")]
+#[expect(clippy::expect_used, reason = "fixed pattern")]
 static SPACED_MARKER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"([ \t\n\x0B\x0C\r]*)\[([0-9]{1,3})]").expect("pattern"));
 

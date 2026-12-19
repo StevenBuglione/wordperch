@@ -1,0 +1,296 @@
+{
+  "fixtures": {
+    "clippy::assert_is_empty": 6,
+    "clippy::format_push_string": 2,
+    "clippy::mem_forget": 3,
+    "clippy::panic": 3,
+    "clippy::same_length_and_capacity": 3,
+    "clippy::unnecessary_wraps": 2
+  },
+  "open-library": {
+    "clippy::excessive_nesting": 1,
+    "clippy::format_push_string": 1,
+    "clippy::single_match_else": 1,
+    "clippy::wildcard_enum_match_arm": 1
+  },
+  "samples": {
+    "clippy::allow_attributes": 2,
+    "clippy::as_conversions": 10,
+    "clippy::cast_possible_wrap": 6,
+    "clippy::cast_sign_loss": 1,
+    "clippy::expect_used": 2,
+    "clippy::format_collect": 1,
+    "clippy::indexing_slicing": 25,
+    "clippy::many_single_char_names": 1,
+    "clippy::mem_forget": 2,
+    "clippy::needless_pass_by_value": 1,
+    "clippy::same_length_and_capacity": 2,
+    "clippy::unreadable_literal": 72,
+    "clippy::unused_self": 1,
+    "clippy::wildcard_enum_match_arm": 1
+  },
+  "sdk": {
+    "clippy::allow_attributes": 1,
+    "clippy::allow_attributes_without_reason": 1,
+    "clippy::as_conversions": 4,
+    "clippy::assert_is_empty": 2,
+    "clippy::cast_possible_truncation": 1,
+    "clippy::cast_sign_loss": 1,
+    "clippy::clone_on_ref_ptr": 4,
+    "clippy::excessive_nesting": 3,
+    "clippy::expect_used": 16,
+    "clippy::format_collect": 2,
+    "clippy::indexing_slicing": 28,
+    "clippy::items_after_statements": 3,
+    "clippy::manual_assert": 2,
+    "clippy::manual_let_else": 1,
+    "clippy::many_single_char_names": 1,
+    "clippy::match_same_arms": 1,
+    "clippy::mem_forget": 1,
+    "clippy::needless_pass_by_value": 1,
+    "clippy::panic": 7,
+    "clippy::print_stderr": 7,
+    "clippy::print_stdout": 7,
+    "clippy::redundant_closure_for_method_calls": 2,
+    "clippy::return_self_not_must_use": 29,
+    "clippy::same_length_and_capacity": 1,
+    "clippy::too_many_lines": 1,
+    "clippy::trivially_copy_pass_by_ref": 2,
+    "clippy::unnecessary_wraps": 3,
+    "clippy::unreadable_literal": 72,
+    "clippy::unused_self": 1,
+    "clippy::unwrap_used": 4,
+    "clippy::wildcard_enum_match_arm": 3,
+    "clippy::wildcard_imports": 6,
+    "let_underscore_drop": 6,
+    "missing_debug_implementations": 4
+  },
+  "wordperch-accounts": {
+    "clippy::as_conversions": 1,
+    "clippy::indexing_slicing": 9,
+    "clippy::panic": 1,
+    "clippy::too_many_arguments": 3,
+    "clippy::too_many_lines": 2,
+    "clippy::wildcard_enum_match_arm": 7,
+    "let_underscore_drop": 1
+  },
+  "wordperch-agents": {
+    "clippy::as_conversions": 2,
+    "clippy::excessive_nesting": 7,
+    "clippy::indexing_slicing": 11,
+    "clippy::too_many_arguments": 2,
+    "clippy::too_many_lines": 1,
+    "clippy::wildcard_enum_match_arm": 4,
+    "let_underscore_drop": 17,
+    "trivial_casts": 1
+  },
+  "wordperch-api": {
+    "clippy::wildcard_enum_match_arm": 4
+  },
+  "wordperch-conformance": {
+    "clippy::as_conversions": 10,
+    "clippy::disallowed_methods": 16,
+    "clippy::excessive_nesting": 14,
+    "clippy::indexing_slicing": 308,
+    "clippy::too_many_arguments": 2,
+    "clippy::too_many_lines": 14,
+    "clippy::wildcard_enum_match_arm": 4,
+    "let_underscore_drop": 6
+  },
+  "wordperch-content": {
+    "clippy::allow_attributes_without_reason": 2,
+    "clippy::as_conversions": 277,
+    "clippy::disallowed_methods": 1,
+    "clippy::excessive_nesting": 57,
+    "clippy::indexing_slicing": 518,
+    "clippy::panic": 5,
+    "clippy::too_many_lines": 2,
+    "clippy::wildcard_enum_match_arm": 20,
+    "let_underscore_drop": 8
+  },
+  "wordperch-content-helper": {
+    "clippy::allow_attributes_without_reason": 3,
+    "clippy::as_conversions": 12,
+    "clippy::excessive_nesting": 1,
+    "clippy::indexing_slicing": 4,
+    "clippy::panic": 2,
+    "clippy::wildcard_enum_match_arm": 4,
+    "trivial_casts": 1
+  },
+  "wordperch-crypto": {
+    "clippy::allow_attributes_without_reason": 2,
+    "clippy::as_conversions": 2,
+    "clippy::excessive_nesting": 2,
+    "clippy::indexing_slicing": 22,
+    "clippy::panic": 5,
+    "clippy::wildcard_enum_match_arm": 1,
+    "let_underscore_drop": 2
+  },
+  "wordperch-domain": {
+    "clippy::allow_attributes_without_reason": 3,
+    "clippy::as_conversions": 85,
+    "clippy::excessive_nesting": 18,
+    "clippy::indexing_slicing": 284,
+    "clippy::panic": 5,
+    "clippy::too_many_arguments": 9,
+    "clippy::too_many_lines": 5,
+    "clippy::wildcard_enum_match_arm": 8
+  },
+  "wordperch-http": {
+    "clippy::allow_attributes_without_reason": 1,
+    "clippy::as_conversions": 8,
+    "clippy::clone_on_ref_ptr": 67,
+    "clippy::cognitive_complexity": 5,
+    "clippy::excessive_nesting": 45,
+    "clippy::indexing_slicing": 40,
+    "clippy::rc_buffer": 6,
+    "clippy::too_many_arguments": 7,
+    "clippy::too_many_lines": 6,
+    "clippy::wildcard_enum_match_arm": 27,
+    "elided_lifetimes_in_paths": 3,
+    "let_underscore_drop": 34
+  },
+  "wordperch-intelligence": {
+    "clippy::as_conversions": 11,
+    "clippy::clone_on_ref_ptr": 48,
+    "clippy::excessive_nesting": 30,
+    "clippy::indexing_slicing": 54,
+    "clippy::panic": 5,
+    "clippy::too_many_arguments": 8,
+    "clippy::too_many_lines": 5,
+    "clippy::wildcard_enum_match_arm": 23,
+    "let_underscore_drop": 46,
+    "trivial_casts": 8
+  },
+  "wordperch-jobs": {
+    "clippy::as_conversions": 1,
+    "clippy::indexing_slicing": 1,
+    "clippy::too_many_arguments": 1
+  },
+  "wordperch-kavita": {
+    "clippy::as_conversions": 6,
+    "clippy::excessive_nesting": 1,
+    "clippy::indexing_slicing": 8,
+    "let_underscore_drop": 2,
+    "trivial_casts": 1
+  },
+  "wordperch-library": {
+    "clippy::allow_attributes_without_reason": 1,
+    "clippy::as_conversions": 12,
+    "clippy::excessive_nesting": 12,
+    "clippy::indexing_slicing": 104,
+    "clippy::redundant_type_annotations": 1,
+    "clippy::too_many_arguments": 7,
+    "clippy::too_many_lines": 2,
+    "clippy::wildcard_enum_match_arm": 4,
+    "let_underscore_drop": 1
+  },
+  "wordperch-mcp": {
+    "clippy::allow_attributes_without_reason": 2,
+    "clippy::as_conversions": 1,
+    "clippy::clone_on_ref_ptr": 1,
+    "clippy::excessive_nesting": 2,
+    "clippy::indexing_slicing": 31,
+    "clippy::panic": 1,
+    "clippy::too_many_arguments": 1,
+    "clippy::too_many_lines": 2,
+    "clippy::wildcard_enum_match_arm": 3,
+    "let_underscore_drop": 1
+  },
+  "wordperch-notify": {
+    "clippy::as_conversions": 4,
+    "clippy::excessive_nesting": 2,
+    "clippy::indexing_slicing": 2,
+    "clippy::too_many_arguments": 1,
+    "clippy::wildcard_enum_match_arm": 5,
+    "let_underscore_drop": 2
+  },
+  "wordperch-opds": {
+    "clippy::allow_attributes_without_reason": 1,
+    "clippy::as_conversions": 1
+  },
+  "wordperch-openui": {
+    "clippy::allow_attributes_without_reason": 1,
+    "clippy::excessive_nesting": 9,
+    "clippy::indexing_slicing": 37,
+    "clippy::wildcard_enum_match_arm": 6
+  },
+  "wordperch-plugins": {
+    "clippy::allow_attributes_without_reason": 5,
+    "clippy::as_conversions": 3,
+    "clippy::clone_on_ref_ptr": 11,
+    "clippy::disallowed_methods": 2,
+    "clippy::excessive_nesting": 8,
+    "clippy::indexing_slicing": 17,
+    "clippy::panic": 4,
+    "clippy::too_many_arguments": 1,
+    "clippy::too_many_lines": 1,
+    "clippy::wildcard_enum_match_arm": 7,
+    "let_underscore_drop": 8
+  },
+  "wordperch-reading": {
+    "clippy::as_conversions": 14,
+    "clippy::cognitive_complexity": 1,
+    "clippy::excessive_nesting": 1,
+    "clippy::indexing_slicing": 61,
+    "clippy::redundant_type_annotations": 1,
+    "clippy::too_many_arguments": 5,
+    "clippy::too_many_lines": 1,
+    "clippy::wildcard_enum_match_arm": 2
+  },
+  "wordperch-server": {
+    "clippy::disallowed_methods": 1,
+    "clippy::exit": 5,
+    "clippy::indexing_slicing": 3,
+    "clippy::wildcard_enum_match_arm": 2,
+    "let_underscore_drop": 7
+  },
+  "wordperch-store": {
+    "clippy::as_conversions": 3,
+    "clippy::disallowed_methods": 3,
+    "clippy::excessive_nesting": 5,
+    "clippy::exit": 6,
+    "clippy::indexing_slicing": 20,
+    "clippy::panic": 8,
+    "clippy::too_many_lines": 1,
+    "clippy::wildcard_enum_match_arm": 10,
+    "elided_lifetimes_in_paths": 1,
+    "let_underscore_drop": 10
+  },
+  "wordperch-study": {
+    "clippy::allow_attributes_without_reason": 1,
+    "clippy::as_conversions": 2,
+    "clippy::indexing_slicing": 25,
+    "clippy::too_many_arguments": 1,
+    "clippy::wildcard_enum_match_arm": 1,
+    "let_underscore_drop": 1
+  },
+  "wordperch-testkit": {
+    "clippy::as_conversions": 10,
+    "clippy::clone_on_ref_ptr": 6,
+    "clippy::disallowed_methods": 1,
+    "clippy::excessive_nesting": 11,
+    "clippy::indexing_slicing": 58,
+    "clippy::panic": 12,
+    "clippy::too_many_lines": 1,
+    "clippy::wildcard_enum_match_arm": 5,
+    "let_underscore_drop": 17,
+    "trivial_casts": 6
+  },
+  "wordperch-wire-derive": {
+    "clippy::cognitive_complexity": 1,
+    "clippy::excessive_nesting": 24,
+    "clippy::too_many_lines": 1,
+    "clippy::wildcard_enum_match_arm": 1,
+    "let_underscore_drop": 6
+  },
+  "xtask": {
+    "clippy::as_conversions": 2,
+    "clippy::cognitive_complexity": 1,
+    "clippy::excessive_nesting": 35,
+    "clippy::indexing_slicing": 20,
+    "clippy::too_many_lines": 1,
+    "clippy::unnested_or_patterns": 1,
+    "clippy::wildcard_enum_match_arm": 15
+  }
+}

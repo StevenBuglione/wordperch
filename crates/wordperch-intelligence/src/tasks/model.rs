@@ -87,21 +87,21 @@ wire_enum!(
     ToolState { Running => "running", Done => "done", Failed => "failed", Refused => "refused" }
 );
 
-#[allow(clippy::derivable_impls, reason = "the macro makes the enum")]
+#[expect(clippy::derivable_impls, reason = "the macro makes the enum")]
 impl Default for ReasoningState {
     fn default() -> Self {
         Self::Done
     }
 }
 
-#[allow(clippy::derivable_impls, reason = "the macro makes the enum")]
+#[expect(clippy::derivable_impls, reason = "the macro makes the enum")]
 impl Default for ReasoningSource {
     fn default() -> Self {
         Self::Raw
     }
 }
 
-#[allow(clippy::derivable_impls, reason = "the macro makes the enum")]
+#[expect(clippy::derivable_impls, reason = "the macro makes the enum")]
 impl Default for ToolState {
     fn default() -> Self {
         Self::Running

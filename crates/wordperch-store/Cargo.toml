@@ -9,6 +9,9 @@ publish = false
 # The migrations in `migrations/` are embedded byte for byte, so their schema-history checksums never change.
 build = "build.rs"
 
+[package.metadata.wordperch]
+layer = "platform"
+
 [lints]
 workspace = true
 
