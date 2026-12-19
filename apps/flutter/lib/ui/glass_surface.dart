@@ -13,7 +13,7 @@ class GlassSurface extends StatelessWidget {
   static Color selection(BuildContext context) => switch (Tones.of(context)) {
     Tones.paper => const Color(0xff0057a8),
     Tones.contrast => Colors.white,
-    _ => const Color(0xff68c8ff),
+    _ => const Color(0xff29acff),
   };
 
   @override
@@ -33,7 +33,7 @@ class GlassSurface extends StatelessWidget {
           colors: clear
               ? light
                     ? const [Color(0xeafffefb), Color(0xdde7e5df)]
-                    : const [Color(0x9a2c2e32), Color(0xa0121317)]
+                    : const [Color(0x9228282b), Color(0x991b1b1e)]
               : [tone.raised, tone.raised],
         ),
       ),
@@ -56,7 +56,7 @@ class GlassSurface extends StatelessWidget {
           foregroundPainter: _EdgeLight(radius, light, clear),
           child: clear
               ? BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  filter: ui.ImageFilter.blur(sigmaX: 15, sigmaY: 15),
                   child: panel,
                 )
               : panel,
@@ -76,7 +76,7 @@ class _EdgeLight extends CustomPainter {
     final color = light ? Colors.black : Colors.white;
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeWidth = .85;
     if (clear) {
       paint.shader = LinearGradient(
         begin: Alignment.topLeft,

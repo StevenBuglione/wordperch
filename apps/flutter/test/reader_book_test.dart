@@ -220,6 +220,7 @@ void main() {
         await t.binding.handlePopRoute();
         await t.pumpAndSettle();
       } else {
+        await click(t, 'More');
         await click(t, 'Close book');
       }
       expect(button(start), findsOneWidget);

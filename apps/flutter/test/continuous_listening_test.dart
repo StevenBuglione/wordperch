@@ -12,6 +12,48 @@ import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
 void main() {
+  testWidgets(
+    'Sliding across the connected bar chooses exactly one destination',
+    (t) async {
+      final calls = <String>[];
+      final labels = ['Home', 'Library', 'Ask', 'Notebook', 'Search'];
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 358,
+                child: GlassTabs(
+                  phone: true,
+                  tv: false,
+                  index: 0,
+                  labels: true,
+                  tabs: [
+                    for (final name in labels)
+                      (
+                        title: name,
+                        icon: Icons.book,
+                        focus: null,
+                        open: () => calls.add(name),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final start = t.getCenter(button('Home'));
+      await t.dragFrom(start, t.getCenter(button('Notebook')) - start);
+      await t.pumpAndSettle();
+      expect(calls, ['Notebook']);
+      final gesture = await t.startGesture(start);
+      await gesture.moveBy(const Offset(130, 0));
+      await gesture.cancel();
+      await t.pumpAndSettle();
+      expect(calls, ['Notebook']);
+    },
+  );
   for (final tv in [false, true]) {
     testWidgets('One speaker from reader through dock and back, TV $tv', (
       t,

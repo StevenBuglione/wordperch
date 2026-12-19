@@ -112,11 +112,13 @@ class BookLight extends StatelessWidget {
     this.child, {
     super.key,
     this.dim = .32,
+    this.immersive = false,
   });
   final LibrarySession session;
   final CatalogBook? book;
   final Widget child;
   final double dim;
+  final bool immersive;
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
@@ -140,6 +142,7 @@ class BookLight extends StatelessWidget {
                       ),
                       b.biggest,
                       dim,
+                      immersive: immersive,
                     ),
                   ),
                 ),

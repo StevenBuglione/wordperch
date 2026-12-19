@@ -22,7 +22,7 @@ class HostTest(unittest.TestCase):
             displays = [f"d{i}" for i in range(12)]
             (root / "manifest.json").write_text(json.dumps(dict(
                 displays=displays, scenes=["home", "reader", "components"], journeys=["Test"], states=["standard"])))
-            for name in ["index.html", "review.js", "review.css", "flutter/index.html", "flutter/flutter_bootstrap.js",
+            for name in ["index.html", "review.js", "kit.js", "review.css", "flutter/index.html", "flutter/flutter_bootstrap.js",
                          "flutter/assets/assets/river-gate.jpg", "flutter/assets/assets/library-review.jpg",
                          "flutter/assets/assets/more-jackets.jpg", "flutter/canvaskit/canvaskit.wasm"]:
                 file = root / name

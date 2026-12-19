@@ -12,6 +12,7 @@ import '../domain/ai_account.dart';
 import '../domain/personalization.dart';
 import '../domain/reader_citation.dart';
 import '../domain/study_shortcuts.dart';
+import '../kit.dart';
 import 'activity_page.dart';
 import 'ask.dart';
 import 'book_ask/page.dart';
@@ -93,6 +94,7 @@ class _Workspace extends State<Workspace> {
   );
   final search = SearchRoute();
   final listening = ListeningDock();
+  final dockKey = GlobalKey();
   Destination? searchOrigin;
   bool sidebar = false;
   void findBooks() {
@@ -421,6 +423,10 @@ class _Workspace extends State<Workspace> {
         return;
       }
     }
+    final origin = dockKey.currentContext?.findRenderObject();
+    final dockBounds = same && origin is RenderBox && origin.hasSize
+        ? origin.localToGlobal(Offset.zero) & origin.size
+        : null;
     var resume = same ? listening.take().player : null;
     if (resume != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -439,6 +445,7 @@ class _Workspace extends State<Workspace> {
             arguments: ReaderLocation(['reader', reading.id], reading.title),
           ),
           listening: resume != null || listen,
+          dockBounds: resume != null ? dockBounds : null,
           reduced: MediaQuery.disableAnimationsOf(context),
           builder: (_) => ReadingPage(
             session,
@@ -700,6 +707,14 @@ class _Workspace extends State<Workspace> {
       homeTab: homeTab,
       notebookTab: notebookTab,
       chats: chats,
+      leading: !d.mobile && !d.couch && !d.narrow
+          ? circle(
+              context.words.settingsNavigation,
+              Icons.view_sidebar_outlined,
+              () => setState(() => sidebar = !sidebar),
+              flat: true,
+            )
+          : null,
       sidebar: pinned,
       searching: selected == Destination.library && search.searching,
       search: findBooks,
@@ -748,6 +763,7 @@ class _Workspace extends State<Workspace> {
               playing,
               () => read(playing.book),
               compact: compact,
+              key: dockKey,
             ),
       back: back,
     );

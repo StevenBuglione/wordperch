@@ -106,7 +106,7 @@ def complete_bundle(root):
             return False
         return all(
             (root / path).is_file() and (root / path).stat().st_size
-            for path in ("index.html", "review.js", "review.css", "flutter/index.html", "flutter/flutter_bootstrap.js",
+            for path in ("index.html", "review.js", "kit.js", "review.css", "flutter/index.html", "flutter/flutter_bootstrap.js",
                          "flutter/assets/assets/river-gate.jpg", "flutter/assets/assets/library-review.jpg",
                          "flutter/assets/assets/more-jackets.jpg", "flutter/canvaskit/canvaskit.wasm")
         )

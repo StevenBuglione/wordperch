@@ -14,7 +14,7 @@ typedef GlassTabItem = ({
   FocusNode? focus,
 });
 
-class GlassTabs extends StatelessWidget {
+class GlassTabs extends StatefulWidget {
   const GlassTabs({
     super.key,
     required this.tabs,
@@ -22,35 +22,66 @@ class GlassTabs extends StatelessWidget {
     required this.phone,
     required this.tv,
     required this.labels,
+    this.leading,
   });
   final List<GlassTabItem> tabs;
   final int index;
   final bool phone, tv, labels;
 
+  final Widget? leading;
+  @override
+  State<GlassTabs> createState() => _Tabs();
+}
+
+class _Tabs extends State<GlassTabs> {
+  double? drag;
   @override
   Widget build(BuildContext context) {
+    final phone = widget.phone,
+        tv = widget.tv,
+        labels = widget.labels,
+        tabs = widget.tabs,
+        index = widget.index;
+    final margin = widget.leading == null ? 0.0 : 44.0;
     final tone = Tones.of(context);
     final size = MediaQuery.textScalerOf(context).scale(1);
     final height = tv
         ? 68.0
         : phone && labels
         ? 54.0
-        : 48.0;
+        : 44.0;
     final width = tv
         ? 164.0
         : labels && !phone
-        ? 110.0
+        ? 86.0
         : 52.0;
     return LayoutBuilder(
       builder: (context, box) {
         final compact =
-            !tv && !phone && (size > 1.3 || box.maxWidth < tabs.length * 98);
+            !tv &&
+            !phone &&
+            (size > 1.3 || box.maxWidth < tabs.length * 78 + margin);
         final barWidth = phone
             ? box.maxWidth
-            : (width * tabs.length + 8).clamp(0.0, box.maxWidth);
-        final unit = (barWidth - 8) / tabs.length;
+            : (width * tabs.length + 8 + margin).clamp(0.0, box.maxWidth);
+        final unit = (barWidth - 8 - margin) / tabs.length;
+        final location =
+            drag?.clamp(0.0, tabs.length - 1.0) ?? index.toDouble();
+        final onIndex = location.round();
+        void update(double x) {
+          final logical = Directionality.of(context) == TextDirection.rtl
+              ? barWidth - x
+              : x;
+          setState(
+            () => drag = ((logical - 4 - margin) / unit - .5).clamp(
+              0.0,
+              tabs.length - 1.0,
+            ),
+          );
+        }
+
         Widget item(int n) {
-          final tab = tabs[n], on = n == index;
+          final tab = tabs[n], on = n == onIndex;
           final icon = phone || compact || !labels || tab.icon == Icons.search;
           final color = on ? GlassSurface.selection(context) : tone.ink;
           final title = FittedBox(
@@ -58,7 +89,7 @@ class GlassTabs extends StatelessWidget {
             child: text(
               tab.title,
               phone
-                  ? 10.5
+                  ? 11.0
                   : tv
                   ? 24
                   : 16,
@@ -69,7 +100,7 @@ class GlassTabs extends StatelessWidget {
             ),
           );
           return Semantics(
-            selected: on,
+            selected: n == index,
             child: Press(
               tab.title,
               tab.open,
@@ -80,7 +111,7 @@ class GlassTabs extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   spacing: 2,
                   children: [
-                    if (icon) NavigationMark(tab.icon, color, tv ? 30 : 23),
+                    if (icon) NavigationMark(tab.icon, color, tv ? 30 : 24),
                     if (!icon || phone && labels)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -98,37 +129,66 @@ class GlassTabs extends StatelessWidget {
 
         return SizedBox(
           width: barWidth,
-          child: GlassSurface(
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: Stack(
-                children: [
-                  if (index >= 0)
-                    AnimatedPositionedDirectional(
-                      duration: motion(context, 285),
-                      curve: Curves.easeOutCubic,
-                      start: index * unit,
-                      top: 0,
-                      height: height,
-                      width: unit,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(80),
-                          color: tone == Tones.paper
-                              ? Colors.white
-                              : const Color(0x8004070d),
-                          border: Border.all(
-                            color: tone.ink.withValues(alpha: .12),
-                            width: .7,
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            onHorizontalDragStart: phone
+                ? (e) => update(e.localPosition.dx)
+                : null,
+            onHorizontalDragUpdate: phone
+                ? (e) => update(e.localPosition.dx)
+                : null,
+            onHorizontalDragCancel: phone
+                ? () => setState(() => drag = null)
+                : null,
+            onHorizontalDragEnd: phone
+                ? (_) {
+                    final n = drag?.round();
+                    setState(() => drag = null);
+                    if (n != null && n >= 0 && n < tabs.length && n != index) {
+                      tabs[n].open();
+                    }
+                  }
+                : null,
+            child: Listener(
+              onPointerCancel: (_) => setState(() => drag = null),
+              child: GlassSurface(
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Stack(
+                    children: [
+                      if (index >= 0)
+                        AnimatedPositionedDirectional(
+                          duration: drag != null
+                              ? Duration.zero
+                              : motion(context, 285),
+                          curve: Curves.easeOutCubic,
+                          start: margin + location * unit,
+                          top: 0,
+                          height: height,
+                          width: unit,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(80),
+                              color: tone == Tones.paper
+                                  ? Colors.white
+                                  : const Color(0x8004070d),
+                              border: Border.all(
+                                color: tone.ink.withValues(alpha: .12),
+                                width: .7,
+                              ),
+                            ),
                           ),
                         ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ?widget.leading,
+                          for (int i = 0; i < tabs.length; i++) item(i),
+                        ],
                       ),
-                    ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [for (int i = 0; i < tabs.length; i++) item(i)],
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),

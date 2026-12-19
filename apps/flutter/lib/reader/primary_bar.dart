@@ -21,13 +21,14 @@ class PrimaryBar extends StatelessWidget {
     this.search,
     this.searching = false,
     this.sidebar = false,
+    this.leading,
   });
   final Personalization prefs;
   final Destination? selected;
   final ValueChanged<Destination> select;
   final FocusNode homeTab, notebookTab;
   final bool chats;
-  final Widget? ask;
+  final Widget? ask, leading;
   final VoidCallback? search;
   final bool searching, sidebar;
 
@@ -105,6 +106,7 @@ class PrimaryBar extends StatelessWidget {
     }
     final bar = GlassTabs(
       tabs: items,
+      leading: leading,
       index: index,
       phone: d.mobile,
       tv: d.couch,

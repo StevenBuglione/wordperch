@@ -441,7 +441,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     load,
                     offline: widget.session.offline,
                   );
-                  Widget dock() {
+                  ReadingDock dock() {
                     final tools = ReadingTools(widget.session, widget.book, r);
                     void paused(VoidCallback open) {
                       r.stopVoice?.call();
@@ -459,17 +459,18 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   }
 
                   if (r.listening) {
-                    return SafeArea(
-                      child: ListenView(
-                        r,
-                        widget.session,
-                        widget.book,
-                        close,
-                        dock(),
-                        resume: returning,
-                        minimize: widget.minimize == null ? null : minimize,
-                        transferred: () => transferred,
-                      ),
+                    return ListenView(
+                      r,
+                      widget.session,
+                      widget.book,
+                      close,
+                      dock(),
+                      bookmark: widget.session.offline
+                          ? null
+                          : BookmarkButton(places, r),
+                      resume: returning,
+                      minimize: widget.minimize == null ? null : minimize,
+                      transferred: () => transferred,
                     );
                   }
                   returning = null;

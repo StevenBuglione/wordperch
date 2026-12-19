@@ -10,13 +10,16 @@ class CoverLight extends StatefulWidget {
     this.dim, {
     super.key,
     this.tile,
+    this.immersive = false,
   }) : art = null;
   const CoverLight.fromArt(this.art, this.size, this.dim, {super.key})
-    : tile = null,
+    : immersive = false,
+      tile = null,
       image = null;
   final ImageProvider? image;
   final CustomPainter? art;
   final int? tile;
+  final bool immersive;
   final Size size;
   final double dim;
 
@@ -39,6 +42,7 @@ class _CoverLight extends State<CoverLight> {
   void didUpdateWidget(CoverLight old) {
     super.didUpdateWidget(old);
     if (old.image != widget.image ||
+        old.immersive != widget.immersive ||
         old.tile != widget.tile ||
         old.dim != widget.dim ||
         old.art != widget.art ||
@@ -128,30 +132,70 @@ class _CoverLight extends State<CoverLight> {
           width: target.width * 1.32,
           height: target.height * 1.32,
         ),
-        Paint()..filterQuality = FilterQuality.low,
+        Paint()
+          ..filterQuality = FilterQuality.low
+          ..colorFilter = widget.immersive
+              ? const ColorFilter.matrix([
+                  1.51,
+                  -.38,
+                  -.04,
+                  0,
+                  4,
+                  -.12,
+                  1.25,
+                  -.04,
+                  0,
+                  4,
+                  -.12,
+                  -.38,
+                  1.59,
+                  0,
+                  4,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                ])
+              : null,
       );
-      for (final gradient in const [
-        LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0x440a0a0b),
-            Color(0x160a0a0b),
-            Color(0xc90a0a0b),
-            Color(0xff0a0a0b),
-          ],
-          stops: [0, .42, .77, 1],
-        ),
-        LinearGradient(
-          colors: [
-            Color(0x700a0a0b),
-            Color(0x000a0a0b),
-            Color(0x000a0a0b),
-            Color(0x700a0a0b),
-          ],
-          stops: [0, .44, .56, 1],
-        ),
-      ]) {
+      for (final gradient
+          in widget.immersive
+              ? const [
+                  LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x33000000),
+                      Color(0x09000000),
+                      Color(0x64120e16),
+                      Color(0x9c000000),
+                    ],
+                    stops: [0, .31, .64, 1],
+                  ),
+                ]
+              : const [
+                  LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x440a0a0b),
+                      Color(0x160a0a0b),
+                      Color(0xc90a0a0b),
+                      Color(0xff0a0a0b),
+                    ],
+                    stops: [0, .42, .77, 1],
+                  ),
+                  LinearGradient(
+                    colors: [
+                      Color(0x700a0a0b),
+                      Color(0x000a0a0b),
+                      Color(0x000a0a0b),
+                      Color(0x700a0a0b),
+                    ],
+                    stops: [0, .44, .56, 1],
+                  ),
+                ]) {
         layer.drawRect(frame, Paint()..shader = gradient.createShader(frame));
       }
       layer.drawColor(

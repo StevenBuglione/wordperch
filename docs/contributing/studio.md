@@ -78,6 +78,12 @@ Open **Environment** to compare **Controls → Frosted** and **Solid**. For a mo
 
 Useful fragments for a local Studio address are `#display=phone&scene=home&flow=Read+and+listen`, `#display=phone&scene=home&flow=Read+and+listen&step=13` and `#display=tablet&scene=listen`. A copied link with a step replays the sample from Home. A live resize within the same device role keeps the running reader. Crossing the TV boundary creates a new session.
 
+### Compare against a design reference
+
+Use **Environment → Load kit** to select one or more local PNGs. Name each file after its display and state, such as `phone-listen.png` or `tablet-home.png`. Use the identifiers from the Studio manifest. The additional reference names are `profile`, `xray`, `mini`, `playing`, `expand25`, `expand50`, `expand75` and `expand100`. The reference follows the selected destination or journey step. For free exploration, choose the exact state in Environment. Check the label before comparing a partial transition. A missing reference clears the picture and remains a review gap.
+
+The browser holds accepted images as tab-local files. Their bytes, paths and names stay out of links, repository assets and the server. Discard clears the imported set. Capture replaces it with a local application screenshot. Keep personal material on the review workstation. Use synthetic images for automated tests. Neither file presence nor completion of a scripted journey establishes visual approval.
+
 ### Other workflows
 
 In **Ask about a book**, open the saved conversation, inspect its chapter citation, then return to Chats. Try sending a follow-up or choosing a different sample model. Explanations, quiz grading and recaps use checked study responses. The samples are illustrative and never contact an inference service. The conversations reset with the reader.

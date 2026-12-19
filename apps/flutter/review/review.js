@@ -75,7 +75,7 @@ function layout() {
   $('wipe').hidden = $('mode').value !== 'wipe';
 }
 function workspace(next) {
-  if (next === 'compare' && !refs.has(display)) {
+  if (next === 'compare' && !kit.has()) {
     notice('Capture this display first, then change a screen or appearance.');
     return;
   }
@@ -83,7 +83,7 @@ function workspace(next) {
   $('message').hidden=true;
   for (const name of ['live','grid','compare']) $(name).setAttribute('aria-pressed',String(view===name));
   $('reference').hidden = $('mode').hidden = $('comparison').hidden = view!=='compare';
-  if (view==='compare') $('reference').firstElementChild.src = refs.get(display);
+  if (view==='compare') kit.show();
   $('board').hidden = view==='grid';
   $('gallery').hidden = view!=='grid';
   $('pin').disabled = !ready || view==='grid';
@@ -104,6 +104,7 @@ function progress(label) {
   }));
   const step=label ?? (cursor===0?'Press play or explore freely':cursor===steps.length?'Complete · explore or replay':steps[cursor-1]);
   $('step').textContent=display==='tv'&&step==='Cancel a short pull'?'Focus Minimize with the remote':step;
+  if (view==='compare' && kit.attached()) kit.show();
   $('play').setAttribute('aria-label',running?'Pause journey':'Play journey');
   $('play').firstElementChild.firstElementChild.setAttribute('d',running?'M6 4h4v16H6Zm8 0h4v16h-4Z':'M6 4 20 12 6 20Z');
 }
@@ -164,7 +165,7 @@ async function load(resize=false,restore=0) {
   $('pull').value='0';
   enable(false);
   $('gallery').replaceChildren();
-  if(view==='grid'||!refs.has(display))workspace('live');
+  if(view==='grid'||!kit.has())workspace('live');
   if(resize&&!keep)restore=cursor;
   if(!keep) cursor=0;
   progress();
@@ -355,12 +356,14 @@ async function init(){
   $('pin').onclick=async()=>{
     const target=display;
     try{
-      refs.set(target,await drive(player,'snapshot'));
+      const snapshot=await drive(player,'snapshot');
+      kit.clear();
+      refs.set(target,snapshot);
       notice('Captured '+model.displays[target][0]+' in this tab. Change a setting, then compare.');
       if(view==='compare')workspace('compare');
     }catch(e){notice(e.message);}
   };
-  $('forget').onclick=()=>{refs.delete(display);$('reference').firstElementChild.removeAttribute('src');workspace('live');};
+  $('forget').onclick=()=>{kit.clear();refs.delete(display);$('reference').firstElementChild.removeAttribute('src');workspace('live');};
   $('copy').onclick=async()=>{
     try{await navigator.clipboard.writeText(location.href);notice('Copied the sample setup. Drafts and captures stay here.');}
     catch{window.prompt('Copy the sample setup link',location.href);}
@@ -378,6 +381,8 @@ async function init(){
   window.addEventListener('keydown',e=>{if(e.key==='Escape'){present(false);closeMenu();}});
   window.addEventListener('hashchange',openLink);
   new ResizeObserver(layout).observe($('stage'));
+  $('kitLabel').onclick=()=>$('kitFiles').click();
+  kit.init();
   await openLink();
 }
 init().catch(e=>{$('status').textContent='Studio could not open. '+e.message;});

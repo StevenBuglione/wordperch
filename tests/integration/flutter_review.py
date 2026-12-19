@@ -193,6 +193,19 @@ async def workspace(browser, args):
         await page.set_viewport_size(dict(width=1520, height=960))
         await command(page.frames[1], "settle")
         await snap("home")
+        sample = await page.locator("#frame").screenshot()
+        await page.set_input_files("#kitFiles", [
+            {"name": "web-home.png", "mimeType": "image/png", "buffer": sample},
+            {"name": "ignore.png", "mimeType": "image/png", "buffer": sample},
+        ])
+        await expect(page.locator("#kitLabel")).to_have_text("1 local")
+        await expect(page.locator("#comparison")).to_contain_text("Kit · Home")
+        assert await page.locator("#reference img").evaluate("img => img.src.startsWith('blob:')")
+        await page.select_option("#kitState", "library")
+        await expect(page.locator("#comparison")).to_contain_text("Missing · Library")
+        assert await page.locator("#reference img").get_attribute("src") is None
+        await page.click("#forget")
+        await expect(page.locator("#kitState")).to_be_hidden()
         await page.click("#pin")
         await expect(page.locator("#message")).to_contain_text("Captured")
         await page.select_option("#theme", "paper")

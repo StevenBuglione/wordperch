@@ -7,6 +7,7 @@
 <meta name="color-scheme" content="dark">
 <title>WordPerch Studio</title>
 <link rel="stylesheet" href="review.css">
+<script src="kit.js" defer></script>
 <script src="review.js" defer></script>
 </head>
 <body>
@@ -26,6 +27,9 @@
     <div id="scenes" role="group" aria-label="Reader screens"></div>
     <section class="options">
       <div class="row"><h2>Environment</h2><button id="defaults">Restore</button></div>
+      <label>Reference <button type="button" id="kitLabel" title="Choose local PNG files">Load kit</button></label>
+      <input type="file" accept="image/png" multiple hidden id="kitFiles">
+      <select hidden id="kitState" aria-label="Reference state"><option value="">Follow the journey</option></select>
       <label>Library<select id="state"></select></label>
       <label>Appearance<select id="theme"><option value="dark">Dark</option><option value="paper">Paper</option><option value="contrast">High contrast</option></select></label>
       <label>Controls<select id="material"><option value="glass">Frosted</option><option value="solid">Solid</option></select></label>

@@ -229,14 +229,18 @@ void main() {
       await t.tap(find.text('Listen'));
       await t.pumpAndSettle();
       expect(events, isEmpty);
-      expect(t.getCenter(button('Play')).dx, closeTo(d.w / 2, 1));
+      if (d.short) {
+        expect(t.getCenter(button('Play')).dx, greaterThan(d.w / 2));
+      } else {
+        expect(t.getCenter(button('Play')).dx, closeTo(d.w / 2, 1));
+      }
       await click(t, d.couch ? 'Ahead a sentence' : 'Next sentence');
       expect(events, isEmpty);
       await click(t, 'Play');
       expect(events, ['speak']);
       await click(t, 'Pause');
       expect(events, ['speak', 'stop']);
-      if (d.couch) await click(t, 'More');
+      await click(t, 'More');
       await click(t, 'Sleep timer');
       await t.tap(find.text('15 minutes'));
       await t.pumpAndSettle();
@@ -249,7 +253,10 @@ void main() {
       await t.tap(find.text('1.5×'));
       await t.pumpAndSettle();
       expect(button('1.5×'), findsOneWidget);
-      if (!d.couch) await click(t, 'Reading mode');
+      if (!d.couch) {
+        await click(t, 'More');
+        await click(t, 'Reading mode');
+      }
       await t.tap(find.text('Page'));
       await t.pumpAndSettle();
       expect(

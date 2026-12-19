@@ -122,7 +122,7 @@ class _Frame extends State<WorkspaceFrame> {
       children: [
         if (!d.mobile && visible && !widget.sidebar)
           SizedBox(
-            height: tv ? 104 : 78,
+            height: tv ? 98 : 64,
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: tv
@@ -133,14 +133,7 @@ class _Frame extends State<WorkspaceFrame> {
               ),
               child: Row(
                 children: [
-                  if (!d.narrow)
-                    SizedBox(
-                      width: tv ? 172 : 102,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: tv ? null : GlassSurface(child: toggle),
-                      ),
-                    ),
+                  if (!d.narrow) SizedBox(width: tv ? 172 : 102),
                   Expanded(child: Align(child: widget.nav)),
                   SizedBox(
                     width: tv ? 172 : 102,
@@ -204,8 +197,8 @@ class _Frame extends State<WorkspaceFrame> {
                             : d.mobile
                             ? 440
                             : tv
-                            ? 640
-                            : 480,
+                            ? 950
+                            : 690,
                       ),
                       child: d.mobile
                           ? PhoneBar(
