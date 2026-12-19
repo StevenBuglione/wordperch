@@ -53,9 +53,13 @@ impl Cleanup {
 
     async fn now(&self) {
         let all: Vec<_> = std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner));
-        for process in all.iter().rev() {
-            process.destroy().await;
-        }
+        destroy_all(all).await;
+    }
+}
+
+async fn destroy_all(all: Vec<Arc<ContainerProcess>>) {
+    for process in all.iter().rev() {
+        process.destroy().await;
     }
 }
 
@@ -66,11 +70,7 @@ impl Drop for Cleanup {
             return;
         }
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
-            handle.spawn(async move {
-                for process in all.iter().rev() {
-                    process.destroy().await;
-                }
-            });
+            handle.spawn(destroy_all(all));
         }
     }
 }
@@ -186,7 +186,7 @@ impl OpenCodeContainers {
         let started = cleanup.keep(self.runtime.start(&run).await.map_err(|e| sandbox(&e))?);
         read_log(&started, Arc::clone(log));
         let bearer = zeroize::Zeroizing::new(json!({"bearer": key.reveal()}).to_string());
-        let _ = started.write(bearer.as_bytes()).await;
+        drop(started.write(bearer.as_bytes()).await);
         started.close_input().await;
         log.wait(Duration::from_secs(30), |l| {
             l.any(|x| x.event().as_deref() == Some("start"))

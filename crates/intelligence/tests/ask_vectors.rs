@@ -361,7 +361,7 @@ fn ask_word_and_people_answer_as_the_vectors_say() {
             person["offer"] = Value::Null;
             assert_eq!(person, p["person"], "{at} person {}", p["name"]);
         }
-        let _ = name_stats(&scope);
+        drop(name_stats(&scope));
     }
 }
 

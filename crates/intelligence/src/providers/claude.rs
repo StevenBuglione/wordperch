@@ -194,7 +194,14 @@ fn failure(problem: &ClaudeFailure, otherwise: Problem) -> Failure {
         ClaudeProblem::SignedOut => Problem::SignedOut,
         ClaudeProblem::Account => Problem::Account,
         ClaudeProblem::Cancelled => Problem::Cancelled,
-        _ => otherwise,
+        ClaudeProblem::Binary
+        | ClaudeProblem::Profile
+        | ClaudeProblem::SignIn
+        | ClaudeProblem::Isolation
+        | ClaudeProblem::Model
+        | ClaudeProblem::Response
+        | ClaudeProblem::Evidence
+        | ClaudeProblem::Timeout => otherwise,
     };
     Failure {
         problem: category,
@@ -300,15 +307,18 @@ impl Inner {
             Some(alias) => ClaudeModel::of(alias).ok_or(Failure::new(Problem::Unsupported))?,
             None => ClaudeModel::Haiku,
         };
-        if request.task != "explain" || request.study.is_some() || request.passages.len() != 1 {
+        if request.task != "explain" || request.study.is_some() {
             return Err(Failure::new(Problem::Unsupported));
         }
+        let [passage] = request.passages.as_slice() else {
+            return Err(Failure::new(Problem::Unsupported));
+        };
         let program = self
             .session(&request.reader, false)
             .await?
             .ok_or(Failure::new(Problem::SignedOut))?;
         let cancelled = AtomicBool::new(false);
-        let answer = explain(&program, &self.times, model, &request.passages[0], &cancelled)
+        let answer = explain(&program, &self.times, model, passage, &cancelled)
             .await
             .map_err(|f| failure(&f, Problem::Failed))?;
         Ok(TaskResult {
@@ -397,7 +407,8 @@ impl AccountProvider for ClaudeProvider {
                     },
                     detail: f.detail,
                 })?;
-            Ok(Box::new(Flow(flow)) as Box<dyn SignIn>)
+            let flow: Box<dyn SignIn> = Box::new(Flow(flow));
+            Ok(flow)
         })
     }
 

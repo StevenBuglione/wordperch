@@ -109,7 +109,7 @@ impl Tasks {
     }
 
     fn publish(&self, reader: Option<String>, event: Event) {
-        let _ = self.events.send((reader, event));
+        drop(self.events.send((reader, event)));
     }
 
     pub fn running(&self, id: &str) -> Option<Arc<Handle>> {
@@ -158,13 +158,12 @@ impl Tasks {
         ));
         {
             let mut live = lock(&self.live);
-            if let Some(existing) = live.get(&start.id) {
-                if existing.reader != start.reader {
-                    return Err(Error::Failure("operation_reused"));
-                }
-                return Ok(existing.clone());
+            match live.get(&start.id) {
+                Some(existing) if existing.reader != start.reader => return Err(Error::Failure("operation_reused")),
+                Some(existing) => return Ok(Arc::clone(existing)),
+                None => {}
             }
-            live.insert(start.id.clone(), handle.clone());
+            live.insert(start.id.clone(), Arc::clone(&handle));
         }
         if let Err(e) = self.store.write(|tx| insert(tx, &start, &handle.task())) {
             lock(&self.live).remove(&start.id);
@@ -218,7 +217,7 @@ impl Tasks {
             if let Some(provider) = start.provider {
                 current.provider(provider);
             }
-            return work(current.clone()).await;
+            return work(Arc::clone(current)).await;
         }
         start.thread = link.map(|l| l.thread.clone());
         start.message = link.map(|l| l.message.clone());
@@ -226,7 +225,7 @@ impl Tasks {
         start.cancellable = true;
         start.book_title = None;
         let handle = self.start(start)?;
-        self.run(&handle, work(handle.clone())).await
+        self.run(&handle, work(Arc::clone(&handle))).await
     }
 
     pub fn list(&self, reader: &str) -> Result<TaskList> {
@@ -419,7 +418,7 @@ pub const fn mode(kind: TaskKind) -> Option<&'static str> {
         TaskKind::Recap => Some("recap"),
         TaskKind::Quiz | TaskKind::Compare | TaskKind::StudyPrompt => Some("study"),
         TaskKind::Talk => Some("talk"),
-        _ => None,
+        TaskKind::PrepareBooks | TaskKind::HomeEdition | TaskKind::Preview | TaskKind::Other => None,
     }
 }
 

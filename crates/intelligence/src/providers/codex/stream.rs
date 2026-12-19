@@ -1,38 +1,37 @@
 use std::sync::LazyLock;
 
-use regex::Regex;
 use serde_json::{Map, Value};
 use wordperch_core::utf16;
 
 use super::{CodexFailure, CodexProblem, MAX_AUTH};
+use crate::providers::pattern::Pattern;
 
-fn pattern(text: &str) -> Regex {
-    #[expect(clippy::expect_used, reason = "fixed patterns")]
-    Regex::new(text).expect("pattern")
+fn pattern(text: &str) -> Pattern {
+    Pattern::new(text)
 }
 
-static ANSI: LazyLock<Regex> = LazyLock::new(|| pattern("\u{1b}\\[[0-9;?]*[A-Za-z]|\u{1b}\\][^\u{7}]*\u{7}"));
-static URL: LazyLock<Regex> = LazyLock::new(|| pattern("https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~%/?&=+-]*)?"));
-static CODE: LazyLock<Regex> = LazyLock::new(|| pattern("^[A-Z0-9]{4,8}(-[A-Z0-9]{4,8})+$"));
-static HOSTS: LazyLock<Regex> =
+static ANSI: LazyLock<Pattern> = LazyLock::new(|| pattern("\u{1b}\\[[0-9;?]*[A-Za-z]|\u{1b}\\][^\u{7}]*\u{7}"));
+static URL: LazyLock<Pattern> = LazyLock::new(|| pattern("https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~%/?&=+-]*)?"));
+static CODE: LazyLock<Pattern> = LazyLock::new(|| pattern("^[A-Z0-9]{4,8}(-[A-Z0-9]{4,8})+$"));
+static HOSTS: LazyLock<Pattern> =
     LazyLock::new(|| pattern("^(auth\\.openai\\.com|([a-z0-9-]+\\.)*openai\\.com|([a-z0-9-]+\\.)*chatgpt\\.com)$"));
-static SETTING_OFF: LazyLock<Regex> = LazyLock::new(|| {
+static SETTING_OFF: LazyLock<Pattern> = LazyLock::new(|| {
     pattern(
         "(?i)device[ -]?(code|auth)[^\n]{0,80}(not (enabled|allowed|available)|disabled|turned off)|\
          (enable|turn on|allow) device[ -]?code",
     )
 });
-static SIGNED_OUT: LazyLock<Regex> = LazyLock::new(|| {
+static SIGNED_OUT: LazyLock<Pattern> = LazyLock::new(|| {
     pattern(
         "(?i)\\b401\\b|unauthori[sz]ed|refresh[ _]token|token (has )?expired|sign(ed)? ?in again|log ?in again|\
          not (logged|signed) in|re-?authenticate",
     )
 });
-static ACCOUNT: LazyLock<Regex> = LazyLock::new(|| {
+static ACCOUNT: LazyLock<Pattern> = LazyLock::new(|| {
     pattern("(?i)usage limit|rate limit|quota|\\b429\\b|upgrade your plan|not (available|included) (on|in) your plan")
 });
-static THREAD: LazyLock<Regex> = LazyLock::new(|| pattern("^[A-Za-z0-9_-]{1,120}$"));
-static SLUG: LazyLock<Regex> = LazyLock::new(|| pattern("^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$"));
+static THREAD: LazyLock<Pattern> = LazyLock::new(|| pattern("^[A-Za-z0-9_-]{1,120}$"));
+static SLUG: LazyLock<Pattern> = LazyLock::new(|| pattern("^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$"));
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct DevicePrompt {
@@ -100,7 +99,7 @@ fn content(value: Option<&Value>) -> Option<String> {
         Value::String(text) => Some(text.clone()),
         Value::Number(number) => Some(number.to_string()),
         Value::Bool(flag) => Some(flag.to_string()),
-        _ => None,
+        Value::Null | Value::Array(_) | Value::Object(_) => None,
     }
 }
 

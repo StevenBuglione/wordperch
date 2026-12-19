@@ -20,20 +20,23 @@ const MAX_BINARY: usize = 512 << 20;
 pub fn unpack(archive: &[u8]) -> Result<Vec<u8>, String> {
     let mut tar = Vec::new();
     flate2::read::GzDecoder::new(archive)
-        .take((MAX_BINARY + (1 << 20)) as u64)
+        .take(u64::try_from(MAX_BINARY + (1 << 20)).unwrap_or(u64::MAX))
         .read_to_end(&mut tar)
         .map_err(|_| "The Codex archive is not a gzip'd tar".to_owned())?;
-    let mut files = tar::read(&tar, MAX_BINARY).map_err(|e| e.0)?;
-    let single = files.len() == 1
-        && files[0]
-            .path
-            .rsplit('/')
-            .next()
-            .is_some_and(|name| name.starts_with("codex"));
-    if !single {
-        return Err("The Codex archive does not hold exactly one Codex program".to_owned());
+    let files = tar::read(&tar, MAX_BINARY).map_err(|e| e.0)?;
+    let mut files = files.into_iter();
+    match (files.next(), files.next()) {
+        (Some(only), None)
+            if only
+                .path
+                .rsplit('/')
+                .next()
+                .is_some_and(|name| name.starts_with("codex")) =>
+        {
+            Ok(only.bytes)
+        }
+        _ => Err("The Codex archive does not hold exactly one Codex program".to_owned()),
     }
-    Ok(files.remove(0).bytes)
 }
 
 fn entry(path: &str, bytes: Option<Vec<u8>>, mode: u32) -> Result<TarEntry, String> {
@@ -122,7 +125,7 @@ async fn qualify(runtime: AgentRuntime, prepare: ImageFn, proxy: ProxyFn, image:
         Err(failure) => return did_not_start(&failure.to_string()),
     };
     let checked = version(&runtime, &containers, &reader).await;
-    let _ = containers.remove_volume(&reader).await;
+    drop(containers.remove_volume(&reader).await);
     match checked {
         Ok(printed) if printed.contains(VERSION) => Vec::new(),
         Ok(_) => vec!["Codex reported another version".to_owned()],
@@ -140,7 +143,7 @@ async fn version(runtime: &AgentRuntime, containers: &CodexContainers, reader: &
     process.close_input().await;
     let mut printed = Vec::new();
     if let Some(stdout) = process.stdout() {
-        let _ = stdout.take(4096).read_to_end(&mut printed).await;
+        drop(stdout.take(4096).read_to_end(&mut printed).await);
     }
     if process.wait_for(Duration::from_secs(60)).await.is_none() {
         process.destroy().await;

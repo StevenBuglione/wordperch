@@ -150,7 +150,7 @@ fn int(value: Option<&Value>) -> Option<i64> {
     match value? {
         Value::Number(n) => n.to_string().parse::<i32>().ok().map(i64::from),
         Value::String(s) => s.parse::<i32>().ok().map(i64::from),
-        _ => None,
+        Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => None,
     }
 }
 

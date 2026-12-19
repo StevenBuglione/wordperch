@@ -14,6 +14,13 @@ use crate::tasks::model::{Message, Part, Role, SendResult, Thread};
 use crate::tasks::problems::{STOPPED, words};
 use crate::tasks::store::Link;
 
+#[derive(Clone, Copy)]
+struct Sending<'a> {
+    reader: &'a str,
+    id: &'a str,
+    operation: &'a str,
+}
+
 impl Threads {
     pub fn send(
         self: &Arc<Self>,
@@ -95,7 +102,7 @@ impl Threads {
                 message: message.id.clone(),
             },
         };
-        self.spawn_answer(reader, id, asked, &stop, (shared.clone(), answer));
+        self.spawn_answer(reader, id, asked, &stop, (Arc::clone(shared), answer));
         Ok(SendResult {
             message,
             thread,
@@ -127,7 +134,7 @@ impl Threads {
         stop: &watch::Sender<bool>,
         (accounts, answer): (SharedAccounts, Answerer),
     ) {
-        let (threads, reader, id) = (self.clone(), reader.to_owned(), id.to_owned());
+        let (threads, reader, id) = (Arc::clone(self), reader.to_owned(), id.to_owned());
         let mut stopped = stop.subscribe();
         let operation = asked.operation.clone();
         let started = std::time::Instant::now();
@@ -139,21 +146,40 @@ impl Threads {
             };
             let reply = reply.unwrap_or_else(|failure| problem_answer(&failure));
             let elapsed = i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX);
-            let finish = threads.clone();
-            let _ =
-                tokio::task::spawn_blocking(move || finish.finish(&reader, &id, &operation, reply, elapsed, &accounts))
-                    .await;
+            let finish = Arc::clone(&threads);
+            drop(
+                tokio::task::spawn_blocking(move || {
+                    finish.finish(
+                        Sending {
+                            reader: &reader,
+                            id: &id,
+                            operation: &operation,
+                        },
+                        reply,
+                        elapsed,
+                        &accounts,
+                    );
+                })
+                .await,
+            );
         });
     }
 
-    fn finish(&self, reader: &str, id: &str, operation: &str, reply: Answer, elapsed: i64, accounts: &SharedAccounts) {
+    fn finish(&self, sending: Sending<'_>, reply: Answer, elapsed: i64, accounts: &SharedAccounts) {
+        let Sending { reader, id, operation } = sending;
         let task = self.tasks.get(reader, operation).ok().flatten();
         let mut parts = self.tasks.trail(operation);
         let line = reply.line.clone().or_else(|| {
             reply.parts.iter().find_map(|p| match p {
                 Part::Text { text } => Some(text.clone()),
                 Part::Problem { message, .. } => Some(message.clone()),
-                _ => None,
+                Part::Citation { .. }
+                | Part::OpenUi { .. }
+                | Part::Action { .. }
+                | Part::FollowUps { .. }
+                | Part::Card { .. }
+                | Part::Reasoning { .. }
+                | Part::ToolCall(_) => None,
             })
         });
         parts.extend(reply.parts);
@@ -170,7 +196,8 @@ impl Threads {
             scope: reply.scope,
             created_at: self.tasks.now(),
         };
-        let first_line = line.map(|l| utf16::take(utf16::lines(&l)[0], 160).into_owned());
+        let first_line =
+            line.map(|l| utf16::take(utf16::lines(&l).first().copied().unwrap_or_default(), 160).into_owned());
         let saved = self.tasks.store().write(|tx| {
             let exists = tx
                 .query_row("SELECT 1 FROM ai_thread WHERE id=?", [id], |_| Ok(()))
@@ -203,7 +230,7 @@ impl Threads {
 fn problem_answer(failure: &Error) -> Answer {
     let (code, retryable) = match failure {
         Error::Failure(code) => (*code, RETRYABLE.contains(code)),
-        _ => ("server_error", true),
+        Error::Store(_) | Error::Random(_) | Error::Internal(_) | Error::Unhandled(_) => ("server_error", true),
     };
     Answer {
         parts: vec![Part::Problem {

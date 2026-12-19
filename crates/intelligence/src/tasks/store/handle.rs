@@ -89,7 +89,7 @@ impl Handle {
         state.task = shown.clone();
         drop(state);
         if let Some(tasks) = self.tasks.upgrade() {
-            let _ = write(tasks.store(), &shown);
+            drop(write(tasks.store(), &shown));
         }
         Some(shown)
     }
@@ -238,7 +238,9 @@ impl Handle {
         };
         if let Some(tasks) = self.tasks.upgrade() {
             let now = tasks.now();
-            lock(&tasks.trails).get_or_insert(&task.id).thought(delta, source, now);
+            if let Some(trail) = lock(&tasks.trails).get_or_insert(&task.id) {
+                trail.thought(delta, source, now);
+            }
         }
         self.publish(Event::Reasoning {
             id: task.id,
@@ -258,8 +260,10 @@ impl Handle {
             result: call.result.as_deref().map(|r| one_line(r, 160)),
             ..call
         };
-        if let Some(tasks) = self.tasks.upgrade() {
-            lock(&tasks.trails).get_or_insert(&task.id).call(shown.clone());
+        if let Some(tasks) = self.tasks.upgrade()
+            && let Some(trail) = lock(&tasks.trails).get_or_insert(&task.id)
+        {
+            trail.call(shown.clone());
         }
         self.publish(Event::Tool {
             id: task.id,

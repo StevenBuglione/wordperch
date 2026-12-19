@@ -132,13 +132,13 @@ impl<C: crate::Config> Receipt<Sqlite, crate::Intelligence> for Gate<'_, C> {
 
     fn reference(&self, id: &str) {
         let (reader, operation) = (&self.call.reader, &self.operation);
-        let _ = self.tasks.store().write(|tx| reference(tx, reader, operation, id));
+        drop(self.tasks.store().write(|tx| reference(tx, reader, operation, id)));
     }
 
     fn settle(&self, outcome: Outcome) {
         let (reader, id) = (self.call.reader.as_str(), self.operation.as_str());
         let now = wordperch_store::now();
-        let _ = self.tasks.store().write(|tx| match &outcome {
+        drop(self.tasks.store().write(|tx| match &outcome {
             Outcome::Finished(usage) => report(tx, reader, id, None, usage),
             Outcome::Rejected(usage) | Outcome::Reconciled(usage) => {
                 report(tx, reader, id, Some(("failed", now)), usage)
@@ -146,7 +146,7 @@ impl<C: crate::Config> Receipt<Sqlite, crate::Intelligence> for Gate<'_, C> {
             Outcome::Refused => refuse(tx, reader, id, now),
             Outcome::Unsent => withdraw(tx, reader, id),
             Outcome::Unknown => settle(tx, reader, id, "unknown", now),
-        });
+        }));
     }
 
     fn task(&self) -> &Arc<Handle> {
@@ -154,15 +154,51 @@ impl<C: crate::Config> Receipt<Sqlite, crate::Intelligence> for Gate<'_, C> {
     }
 }
 
-pub async fn run_local<C: crate::Config>(
-    tasks: &Arc<Tasks>,
-    current: Option<&Arc<Handle>>,
-    library: &dyn Library<Sqlite>,
-    provider: &dyn Provider,
-    call: Call,
-    request: Request,
-    runs: bool,
-) -> Result<Reply> {
+#[derive(Clone, Copy)]
+pub struct Local<'a> {
+    pub tasks: &'a Arc<Tasks>,
+    pub current: Option<&'a Arc<Handle>>,
+    pub library: &'a dyn Library<Sqlite>,
+    pub provider: &'a dyn Provider,
+    pub runs: bool,
+}
+
+impl<'a> Local<'a> {
+    #[inline]
+    pub const fn new(
+        tasks: &'a Arc<Tasks>,
+        current: Option<&'a Arc<Handle>>,
+        library: &'a dyn Library<Sqlite>,
+        provider: &'a dyn Provider,
+        runs: bool,
+    ) -> Self {
+        Self {
+            tasks,
+            current,
+            library,
+            provider,
+            runs,
+        }
+    }
+}
+
+impl std::fmt::Debug for Local<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Local")
+            .field("current", &self.current)
+            .field("runs", &self.runs)
+            .finish_non_exhaustive()
+    }
+}
+
+pub async fn run_local<C: crate::Config>(local: Local<'_>, call: Call, request: Request) -> Result<Reply> {
+    let Local {
+        tasks,
+        current,
+        library,
+        provider,
+        runs,
+    } = local;
     let asked = Request {
         model: call.choice.model.clone(),
         ..request.clone()
@@ -287,9 +323,11 @@ async fn run_with<C: crate::Config, T: Send>(
         .await;
     if call.study.is_none() && matches!(result, Err(Error::Failure(STOPPED))) {
         let now = wordperch_store::now();
-        let _ = tasks
-            .store()
-            .write(|tx| settle(tx, &call.reader, &id, "cancelled", now));
+        drop(
+            tasks
+                .store()
+                .write(|tx| settle(tx, &call.reader, &id, "cancelled", now)),
+        );
     }
     result
 }
@@ -332,15 +370,19 @@ async fn dispatch<C: crate::Config, T>(
     let settles = gate.started() && call.study.is_none();
     if let Some(state) = state.filter(|_| settles) {
         let now = wordperch_store::now();
-        let _ = tasks
-            .store()
-            .write(|tx| settle(tx, &call.reader, &gate.operation, state, now));
+        drop(
+            tasks
+                .store()
+                .write(|tx| settle(tx, &call.reader, &gate.operation, state, now)),
+        );
     }
     if checked.is_ok() && settles {
         let now = wordperch_store::now();
-        let _ = tasks
-            .store()
-            .write(|tx| settle(tx, &call.reader, &gate.operation, "completed", now));
+        drop(
+            tasks
+                .store()
+                .write(|tx| settle(tx, &call.reader, &gate.operation, "completed", now)),
+        );
     }
     checked
 }

@@ -139,16 +139,26 @@ pub struct Runner<'a> {
     pub book: &'a str,
 }
 
+#[derive(Clone, Copy)]
+struct Job<'a> {
+    choice: &'a Choice,
+    task: &'a str,
+    operation: Option<&'a str>,
+}
+
 impl Runner<'_> {
     async fn run<C: crate::Config>(
         &self,
-        choice: &Choice,
-        task: &str,
-        operation: Option<&str>,
+        job: Job<'_>,
         title: String,
         mut request: TaskRequest,
         stream: bool,
     ) -> Result<TaskResult> {
+        let Job {
+            choice,
+            task,
+            operation,
+        } = job;
         request.model.clone_from(&choice.requested);
         let call = gate::Call {
             reader: self.reader.to_owned(),
@@ -183,7 +193,18 @@ impl Runner<'_> {
             ..TaskRequest::new(self.reader, if subject.is_none() { "ask" } else { "xray" }, excerpts)
         };
         let title = subject.unwrap_or(&brief.question).to_owned();
-        let result = self.run::<C>(choice, task, operation, title, request, false).await?;
+        let result = self
+            .run::<C>(
+                Job {
+                    choice,
+                    task,
+                    operation,
+                },
+                title,
+                request,
+                false,
+            )
+            .await?;
         match result.draft {
             Draft::Answer {
                 title,
@@ -200,7 +221,9 @@ impl Runner<'_> {
                 because,
                 moments: moments(citations),
                 follow_ups,
-                open_ui: form.map(|f| ANSWER_LAYOUTS[layout(f)].to_owned()),
+                open_ui: form
+                    .and_then(|f| ANSWER_LAYOUTS.get(layout(f)))
+                    .map(|l| (*l).to_owned()),
             }),
             Draft::Entity {
                 name,
@@ -217,7 +240,12 @@ impl Runner<'_> {
                 follow_ups: Vec::new(),
                 open_ui: None,
             }),
-            _ => Err(Error::Failure(UNAVAILABLE)),
+            Draft::Explanation { .. }
+            | Draft::Question { .. }
+            | Draft::Summary { .. }
+            | Draft::Definition { .. }
+            | Draft::StudySet(_)
+            | Draft::Prose { .. } => Err(Error::Failure(UNAVAILABLE)),
         }
     }
 
@@ -234,7 +262,16 @@ impl Runner<'_> {
             ..TaskRequest::new(self.reader, "ask", brief.excerpts.clone())
         };
         let ran = self
-            .run::<C>(choice, "ask", operation, brief.question.clone(), request, true)
+            .run::<C>(
+                Job {
+                    choice,
+                    task: "ask",
+                    operation,
+                },
+                brief.question.clone(),
+                request,
+                true,
+            )
             .await;
         match ran {
             Ok(TaskResult {
@@ -264,7 +301,18 @@ impl Runner<'_> {
         } else {
             format!("Define “{word}”")
         };
-        let result = self.run::<C>(choice, "word", operation, title, request, false).await?;
+        let result = self
+            .run::<C>(
+                Job {
+                    choice,
+                    task: "word",
+                    operation,
+                },
+                title,
+                request,
+                false,
+            )
+            .await?;
         match result.draft {
             Draft::Definition {
                 part_of_speech,
@@ -277,7 +325,13 @@ impl Runner<'_> {
                 translation,
                 sentence,
             }),
-            _ => Err(Error::Failure(UNAVAILABLE)),
+            Draft::Explanation { .. }
+            | Draft::Question { .. }
+            | Draft::Summary { .. }
+            | Draft::Answer { .. }
+            | Draft::Entity { .. }
+            | Draft::StudySet(_)
+            | Draft::Prose { .. } => Err(Error::Failure(UNAVAILABLE)),
         }
     }
 }

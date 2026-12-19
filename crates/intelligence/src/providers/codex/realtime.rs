@@ -192,7 +192,7 @@ impl Realtime {
         if self.shared.closed.load(Ordering::SeqCst) {
             return;
         }
-        let _ = self.call(&format!("{PREFIX}stop"), json!({"threadId": id})).await;
+        drop(self.call(&format!("{PREFIX}stop"), json!({"threadId": id})).await);
     }
 
     fn thread(&self) -> Option<String> {
@@ -219,7 +219,7 @@ impl Realtime {
             )),
             Ok(Ok(reply)) => reply.map(|value| match value {
                 Value::Object(map) => Some(map),
-                _ => None,
+                Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => None,
             }),
         }
     }
@@ -246,6 +246,12 @@ impl Shared {
         }
     }
 
+    fn receive_line(&self, line: &str) {
+        if let Ok(Value::Object(packet)) = serde_json::from_str::<Value>(line) {
+            self.receive(&packet);
+        }
+    }
+
     async fn read(self: Arc<Self>, stdout: Option<DuplexStream>) {
         let Some(stdout) = stdout else {
             return self.end(Event::Closed(Some("App Server exited".into())));
@@ -262,11 +268,7 @@ impl Shared {
                         "App Server sent an oversized message",
                     ));
                 }
-                Ok(Some(line)) => {
-                    if let Ok(Value::Object(packet)) = serde_json::from_str::<Value>(&line) {
-                        self.receive(&packet);
-                    }
-                }
+                Ok(Some(line)) => self.receive_line(&line),
                 Err(lines::Stop::TooLong) => {
                     return self.fail(CodexFailure::new(
                         CodexProblem::Failed,
@@ -301,7 +303,7 @@ impl Shared {
         match name {
             "started" => {
                 if let Some(ready) = lock(&self.started).take() {
-                    let _ = ready.send(Ok(()));
+                    drop(ready.send(Ok(())));
                 }
                 (self.events)(Event::Started);
             }
@@ -328,10 +330,10 @@ impl Shared {
         let failure = error.map(|e| classify(&primitive(e.get("message")).unwrap_or_else(|| "refused".into())));
         match (pending, failure) {
             (Pending::Call(reply), None) => {
-                let _ = reply.send(Ok(packet.get("result").cloned().unwrap_or_else(|| json!({}))));
+                drop(reply.send(Ok(packet.get("result").cloned().unwrap_or_else(|| json!({})))));
             }
             (Pending::Call(reply), Some(failure)) => {
-                let _ = reply.send(Err(failure));
+                drop(reply.send(Err(failure)));
             }
             (Pending::Notice, Some(failure)) => self.fail(classify(&failure.to_string())),
             (Pending::Notice, None) => {}
@@ -340,7 +342,7 @@ impl Shared {
 
     fn fail(&self, failure: CodexFailure) {
         if let Some(ready) = lock(&self.started).take() {
-            let _ = ready.send(Err(failure.clone()));
+            drop(ready.send(Err(failure.clone())));
         }
         self.end(Event::Failed(failure.problem, failure.detail));
     }
@@ -351,12 +353,12 @@ impl Shared {
         }
         let ended = || CodexFailure::new(CodexProblem::Failed, "The voice ended");
         if let Some(ready) = lock(&self.started).take() {
-            let _ = ready.send(Err(ended()));
+            drop(ready.send(Err(ended())));
         }
         let pending: Vec<Pending> = lock(&self.pending).drain().map(|(_, p)| p).collect();
         for waiting in pending {
             if let Pending::Call(reply) = waiting {
-                let _ = reply.send(Err(ended()));
+                drop(reply.send(Err(ended())));
             }
         }
         (self.events)(event);

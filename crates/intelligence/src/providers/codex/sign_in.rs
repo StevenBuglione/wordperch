@@ -11,7 +11,7 @@ use super::{
     login_arguments, refusal, setting_off, sign_in_failure,
 };
 use crate::providers::lines::Lines;
-use crate::providers::{AccountProvider, AccountStatus, BoxFuture, Disconnection, Failure, Problem, SignIn};
+use crate::providers::{AccountStatus, BoxFuture, Disconnection, Failure, Problem, SignIn};
 
 struct Session {
     inner: Arc<Inner>,
@@ -33,7 +33,7 @@ impl Session {
         if let Some(process) = process {
             process.destroy().await;
         }
-        let _ = self.containers.remove_volume(&self.reader).await;
+        drop(self.containers.remove_volume(&self.reader).await);
         lock(&self.guard).take();
     }
 
@@ -47,11 +47,7 @@ impl Session {
         let reading = tokio::spawn(async move {
             let mut lines = Lines::new(stream);
             while let Ok(Some(line)) = lines.next().await {
-                let mut kept = lock(&output);
-                if kept.len() < 65536 {
-                    kept.push_str(&line);
-                    kept.push('\n');
-                }
+                keep(&output, &line);
             }
         });
         lock(&self.readers).push(reading);
@@ -60,7 +56,7 @@ impl Session {
     async fn drained(&self) {
         let readers: Vec<_> = lock(&self.readers).drain(..).collect();
         for reading in readers {
-            let _ = tokio::time::timeout(Duration::from_secs(1), reading).await;
+            drop(tokio::time::timeout(Duration::from_secs(1), reading).await);
         }
     }
 
@@ -78,25 +74,29 @@ impl Session {
             }
             let alive = process.is_alive();
             if !alive || tokio::time::Instant::now() > deadline {
-                if !alive {
-                    self.drained().await;
-                    if let Some(found) = super::stream::prompt(&self.output()) {
-                        return Ok(found);
-                    }
-                }
-                if setting_off(&self.output()) {
-                    return Err(CodexFailure::new(CodexProblem::SignInSetting, SETTING_OFF));
-                }
-                let exit = process
-                    .exit_value()
-                    .map_or_else(|| "none".to_owned(), |c| c.to_string());
-                return Err(CodexFailure::new(
-                    CodexProblem::SignIn,
-                    format!("Codex showed no device sign-in (exit {exit})"),
-                ));
+                return self.ended(&process, alive).await;
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
+    }
+
+    async fn ended(&self, process: &ContainerProcess, alive: bool) -> Result<DevicePrompt, CodexFailure> {
+        if !alive {
+            self.drained().await;
+            if let Some(found) = super::stream::prompt(&self.output()) {
+                return Ok(found);
+            }
+        }
+        if setting_off(&self.output()) {
+            return Err(CodexFailure::new(CodexProblem::SignInSetting, SETTING_OFF));
+        }
+        let exit = process
+            .exit_value()
+            .map_or_else(|| "none".to_owned(), |c| c.to_string());
+        Err(CodexFailure::new(
+            CodexProblem::SignIn,
+            format!("Codex showed no device sign-in (exit {exit})"),
+        ))
     }
 
     async fn complete(&self) -> Result<AccountStatus, CodexFailure> {
@@ -222,7 +222,7 @@ impl Inner {
         let task = tokio::spawn(async move {
             let outcome = finishing.complete().await.map_err(|p| sign_in_failure(&p));
             finishing.end().await;
-            let _ = done.send(Some(outcome));
+            drop(done.send(Some(outcome)));
         });
         Ok(Box::new(DeviceSignIn {
             prompt,
@@ -240,9 +240,17 @@ impl Inner {
             .map_err(|_| Failure::with(Problem::Unavailable, "another Codex step is running for this reader"))?;
         self.vault.remove(reader).await;
         if let Ok(containers) = self.pinned().await {
-            let _ = containers.remove_volume(reader).await;
+            drop(containers.remove_volume(reader).await);
         }
         drop(held);
         Ok(Disconnection::Removed)
+    }
+}
+
+fn keep(output: &Mutex<String>, line: &str) {
+    let mut kept = lock(output);
+    if kept.len() < 65536 {
+        kept.push_str(line);
+        kept.push('\n');
     }
 }

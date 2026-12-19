@@ -1,4 +1,4 @@
-use crate::rules::study::{StudyHistory, StudyPage, clipped};
+use crate::rules::study::{StudyBlock, StudyHistory, StudyPage, clipped};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::thrown::Start;
 use wordperch_core::utf16;
@@ -97,6 +97,20 @@ fn recap_scope(page: &StudyPage) -> Option<String> {
     })
 }
 
+fn note_body(page: &StudyPage, block: &StudyBlock, quote: &str, card: bool) -> String {
+    if card {
+        let quote = clipped(utf16::trim(&squeeze(quote)), 150);
+        format!(
+            "What does this passage mean?\n“{quote}”\n\n{}\n\n#flashcard",
+            block.text
+        )
+    } else {
+        let scope = recap_scope(page).map_or_else(String::new, |s| format!("\n\n{s}"));
+        let tag = if page.mode == "explain" { "explanation" } else { "recap" };
+        format!("{}{scope}\n\n#{tag}", block.text)
+    }
+}
+
 pub fn save_paragraph<C: crate::Config>(
     db: &Connection,
     kept: &Kept<'_>,
@@ -118,7 +132,11 @@ pub fn save_paragraph<C: crate::Config>(
     {
         return Err(stale());
     }
-    let source = &page.sources[block.sources[0]];
+    let source = block
+        .sources
+        .first()
+        .and_then(|&s| page.sources.get(s))
+        .ok_or_else(stale)?;
     let text: Option<String> = db
         .query_row(
             "SELECT text FROM reading_resource WHERE edition_id=? AND href=?",
@@ -142,17 +160,7 @@ pub fn save_paragraph<C: crate::Config>(
         }
         return Ok(previous.to_owned());
     }
-    let body = if selection.format == "card" {
-        let quote = clipped(utf16::trim(&squeeze(&source.quote)), 150);
-        format!(
-            "What does this passage mean?\n“{quote}”\n\n{}\n\n#flashcard",
-            block.text
-        )
-    } else {
-        let scope = recap_scope(page).map_or_else(String::new, |s| format!("\n\n{s}"));
-        let tag = if page.mode == "explain" { "explanation" } else { "recap" };
-        format!("{}{scope}\n\n#{tag}", block.text)
-    };
+    let body = note_body(page, block, &source.quote, selection.format == "card");
     let same: Option<String> = db
         .query_row(
             "SELECT id FROM reader_note WHERE principal_id=? AND book_id=? AND edition_id=?

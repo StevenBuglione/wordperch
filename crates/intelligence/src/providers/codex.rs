@@ -120,7 +120,14 @@ fn sign_in_failure(problem: &CodexFailure) -> Failure {
     let category = match problem.problem {
         CodexProblem::Sandbox => Problem::Unavailable,
         CodexProblem::SignInSetting => Problem::SignInSetting,
-        _ => Problem::SignInFailed,
+        CodexProblem::SignedOut
+        | CodexProblem::Account
+        | CodexProblem::SignIn
+        | CodexProblem::Tool
+        | CodexProblem::Evidence
+        | CodexProblem::Failed
+        | CodexProblem::Cancelled
+        | CodexProblem::Timeout => Problem::SignInFailed,
     };
     Failure::with(category, problem.detail.clone())
 }
@@ -352,7 +359,7 @@ impl Step {
             .write_back(&self.containers, &self.reader, &self.stored)
             .await;
         self.inner.remember(&self.containers, &self.reader).await;
-        let _ = self.containers.remove_volume(&self.reader).await;
+        drop(self.containers.remove_volume(&self.reader).await);
         self.guard.take();
     }
 }
@@ -375,7 +382,7 @@ async fn explain(
         if let Some(stderr) = process.stderr() {
             tokio::spawn(lines::all(stderr, 0));
         }
-        let _ = process.write(prompt(passage).as_bytes()).await;
+        drop(process.write(prompt(passage).as_bytes()).await);
         process.close_input().await;
         let printed = match stdout {
             Some(stdout) => lines::all(stdout, MAX_OUTPUT).await,
@@ -395,9 +402,12 @@ impl Inner {
             return Err(Failure::new(Problem::Unsupported));
         }
         let model = picked.or_else(|| self.model.clone());
-        if request.task != "explain" || request.study.is_some() || request.passages.len() != 1 {
+        if request.task != "explain" || request.study.is_some() {
             return Err(Failure::new(Problem::Unsupported));
         }
+        let [passage] = request.passages.as_slice() else {
+            return Err(Failure::new(Problem::Unsupported));
+        };
         let arguments = explain_arguments(model.as_deref()).map_err(|f| failure(&f))?;
         let stored = self
             .vault
@@ -408,7 +418,7 @@ impl Inner {
         let guard = self.claim(&reader)?;
         let step = Step::new(Arc::clone(&self), containers, &reader, stored, guard);
         let (_stop, stopped) = tokio::sync::oneshot::channel::<()>();
-        let passage = request.passages[0].clone();
+        let passage = passage.clone();
         let limit = self.times.run;
         let ran = tokio::spawn(async move { stepped(step, arguments, passage, limit, stopped).await }).await;
         let answer = ran.unwrap_or_else(|_| Err(CodexFailure::new(CodexProblem::Failed, "the step ended")));

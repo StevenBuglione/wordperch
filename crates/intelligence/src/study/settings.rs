@@ -109,7 +109,7 @@ pub fn update(db: &Connection, reader: &str, change: &Change, models: &[ModelOpt
         .favorites
         .iter()
         .enumerate()
-        .all(|(i, f)| !settings.favorites[..i].contains(f));
+        .all(|(i, f)| !settings.favorites.iter().take(i).any(|g| g == f));
     let invalid = !settings.local_only
         || settings.tasks.keys().any(|k| !READING_TASKS.contains(&k.as_str()))
         || settings.favorites.len() > 32

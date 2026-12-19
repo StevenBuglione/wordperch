@@ -107,9 +107,10 @@ impl AccountProvider for Scripted {
     }
     fn begin_sign_in<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>> {
         Box::pin(async {
-            Ok(Box::new(KeySignIn {
+            let flow: Box<dyn SignIn> = Box::new(KeySignIn {
                 submitted: Arc::default(),
-            }) as Box<dyn SignIn>)
+            });
+            Ok(flow)
         })
     }
     fn disconnect<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
@@ -162,7 +163,7 @@ fn scripted(act: Act, usage: Option<Usage>) -> (Arc<Scripted>, ReaderProviders) 
         act: Mutex::new(act),
         usage,
     });
-    let readers = ReaderProviders::new(provider.clone(), Identity::OpenRouter);
+    let readers = ReaderProviders::new(Arc::<Scripted>::clone(&provider), Identity::OpenRouter);
     (provider, readers)
 }
 
@@ -233,10 +234,10 @@ fn request(task: &str) -> TaskRequest {
     TaskRequest::new("ann", task, vec![PASSAGE.into()])
 }
 
-fn code(result: wordperch_store::Result<impl std::fmt::Debug>) -> &'static str {
+fn code(result: wordperch_store::Result<impl std::fmt::Debug>) -> String {
     match result {
-        Err(Error::Failure(code)) => code,
-        other => panic!("not a failure: {other:?}"),
+        Err(Error::Failure(code)) => code.to_owned(),
+        other => format!("not a failure: {other:?}"),
     }
 }
 
@@ -251,33 +252,33 @@ fn explanation(evidence: &str) -> Draft {
 async fn a_task_settles_its_receipt_as_it_ended() {
     let (_dir, handle) = handle();
     let (_, readers) = scripted(Act::Answer(explanation("keel bell rang twice")), None);
-    let receipt = Recorded::new(handle.clone());
+    let receipt = Recorded::new(Arc::clone(&handle));
     let done = readers.run("ann", request("explain"), &receipt).await.unwrap();
     assert_eq!(done.usage.cost, Some(7));
     assert_eq!(receipt.log(), ["sending", "finished"]);
     let (_, readers) = scripted(Act::Answer(explanation("not in the book")), None);
-    let receipt = Recorded::new(handle.clone());
+    let receipt = Recorded::new(Arc::clone(&handle));
     assert_eq!(
         code(readers.run("ann", request("explain"), &receipt).await),
         "openrouter_failed"
     );
     assert_eq!(receipt.log(), ["sending", "rejected"]);
     let (_, readers) = scripted(Act::Fail(Problem::Quota), None);
-    let receipt = Recorded::new(handle.clone());
+    let receipt = Recorded::new(Arc::clone(&handle));
     assert_eq!(
         code(readers.run("ann", request("explain"), &receipt).await),
         "openrouter_quota"
     );
     assert_eq!(receipt.log(), ["sending", "refused"]);
     let (_, readers) = scripted(Act::NamedThenFail(Problem::Failed), Some(usage(3)));
-    let receipt = Recorded::new(handle.clone());
+    let receipt = Recorded::new(Arc::clone(&handle));
     assert_eq!(
         code(readers.run("ann", request("explain"), &receipt).await),
         "openrouter_failed"
     );
     assert_eq!(receipt.log(), ["sending", "reference gen-1", "reconciled"]);
     let (_, readers) = scripted(Act::NamedThenFail(Problem::Failed), None);
-    let receipt = Recorded::new(handle.clone());
+    let receipt = Recorded::new(Arc::clone(&handle));
     readers.run("ann", request("explain"), &receipt).await.unwrap_err();
     assert_eq!(receipt.log(), ["sending", "reference gen-1", "unknown"]);
     let mut receipt = Recorded::new(handle);
@@ -293,7 +294,7 @@ async fn a_task_settles_its_receipt_as_it_ended() {
 async fn only_permitted_tasks_run_and_prechecks_and_reasons_apply() {
     let (_dir, handle) = handle();
     let (_, readers) = scripted(Act::Fail(Problem::Quota), None);
-    let receipt = Recorded::new(handle.clone());
+    let receipt = Recorded::new(Arc::clone(&handle));
     assert_eq!(
         code(readers.run("ann", request("quiz"), &receipt).await),
         "intelligence_conflict"
@@ -334,9 +335,9 @@ async fn one_task_per_reader_and_stop_ends_it() {
     let (_dir, handle) = handle();
     let (_, readers) = scripted(Act::Hang, None);
     let readers = Arc::new(readers);
-    let receipt = Arc::new(Recorded::new(handle.clone()));
+    let receipt = Arc::new(Recorded::new(Arc::clone(&handle)));
     let running = {
-        let (readers, receipt) = (readers.clone(), receipt.clone());
+        let (readers, receipt) = (Arc::clone(&readers), Arc::clone(&receipt));
         tokio::spawn(async move { code(readers.run("ann", request("explain"), &*receipt).await) })
     };
     for _ in 0..200 {
@@ -360,7 +361,7 @@ async fn one_task_per_reader_and_stop_ends_it() {
 #[tokio::test]
 async fn sign_ins_belong_to_one_reader_and_expire() {
     let clock = Arc::new(AtomicI64::new(1_000));
-    let time = clock.clone();
+    let time = Arc::clone(&clock);
     let (_, readers) = scripted(Act::Fail(Problem::Failed), None);
     let readers = readers.clock(Arc::new(move || time.load(Ordering::SeqCst)));
     assert_eq!(
@@ -405,7 +406,7 @@ async fn sign_ins_belong_to_one_reader_and_expire() {
 #[tokio::test]
 async fn a_handoff_is_redeemed_once_by_the_same_reader() {
     let clock = Arc::new(AtomicI64::new(5_000));
-    let time = clock.clone();
+    let time = Arc::clone(&clock);
     let (_, readers) = scripted(Act::Fail(Problem::Failed), None);
     let readers = readers.clock(Arc::new(move || time.load(Ordering::SeqCst)));
     let reference = readers.handoff("ann", Surface::Tv).unwrap();

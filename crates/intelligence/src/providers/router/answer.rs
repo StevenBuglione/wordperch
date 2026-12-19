@@ -110,8 +110,9 @@ impl Prepared {
     }
 
     pub fn prompt(&self) -> String {
-        self.packet["messages"]
-            .as_array()
+        self.packet
+            .get("messages")
+            .and_then(Value::as_array)
             .into_iter()
             .flatten()
             .map(|m| m["content"].as_str().unwrap_or(""))

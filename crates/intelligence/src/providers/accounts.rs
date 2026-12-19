@@ -43,6 +43,16 @@ impl std::fmt::Debug for Wiring {
     }
 }
 
+fn permitted(db: &rusqlite::Connection, all: Vec<Entry>) -> wordperch_store::Result<Vec<Entry>> {
+    let mut kept = Vec::new();
+    for entry in all {
+        if allowed(db, entry.id)? {
+            kept.push(entry);
+        }
+    }
+    Ok(kept)
+}
+
 pub fn allowed(db: &rusqlite::Connection, id: &str) -> wordperch_store::Result<bool> {
     Ok(match id {
         "claude" => settings::value(db, "ai.claude_readers")?.as_deref() == Some("true"),
@@ -409,15 +419,7 @@ impl Accounts {
 
     pub fn entries(&self) -> wordperch_store::Result<Vec<Entry>> {
         let all = self.all()?;
-        self.wiring.store.read(|db| {
-            let mut kept = Vec::new();
-            for entry in all {
-                if allowed(db, entry.id)? {
-                    kept.push(entry);
-                }
-            }
-            Ok(kept)
-        })
+        self.wiring.store.read(|db| permitted(db, all))
     }
 
     pub fn routes(&self) -> wordperch_store::Result<Vec<Arc<AccountRoute>>> {

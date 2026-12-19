@@ -25,7 +25,9 @@ impl std::fmt::Debug for Vault {
 fn reason(error: &Error) -> String {
     match error {
         Error::Failure(code) => (*code).to_owned(),
-        _ => "reader_unavailable".to_owned(),
+        Error::Store(_) | Error::Random(_) | Error::Internal(_) | Error::Unhandled(_) => {
+            "reader_unavailable".to_owned()
+        }
     }
 }
 
@@ -127,8 +129,9 @@ impl Vault {
     pub async fn needs_relink(&self, reader: &str) {
         let reader = reader.to_owned();
         let keys = self.keys;
-        let _ = self
-            .blocking(move |store, _| store.write(|tx| (keys.needs_relink)(tx, &reader, CODEX, now())))
-            .await;
+        drop(
+            self.blocking(move |store, _| store.write(|tx| (keys.needs_relink)(tx, &reader, CODEX, now())))
+                .await,
+        );
     }
 }

@@ -7,6 +7,7 @@ pub mod hosting;
 pub mod keys;
 pub mod lines;
 pub mod opencode;
+mod pattern;
 pub mod plans;
 pub mod readers;
 pub mod router;

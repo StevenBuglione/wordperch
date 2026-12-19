@@ -2,7 +2,6 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
-use regex::Regex;
 use tokio::io::AsyncReadExt as _;
 use tokio::sync::watch;
 use wordperch_agents::Error;
@@ -15,13 +14,13 @@ use wordperch_agents::sandbox::{Network, Role, Run};
 use super::stream::{CREDENTIALS_LIMIT, CredentialsReport};
 use super::{BINARY, ClaudeFailure, ClaudeModel, ClaudeProblem, LABEL, LAUNCH, LAUNCH_LABEL, PROVIDER};
 use crate::providers::codex::INSTRUCTIONS;
+use crate::providers::pattern::Pattern;
 
 pub const NONCE: &str = "WORDPERCH_RESULT_NONCE";
 const STORE_CONFLICT: i64 = 3;
 pub const WORKING_DIRECTORY: &str = "/work";
 
-#[expect(clippy::expect_used, reason = "fixed pattern")]
-static IMAGE_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new("^sha256:[0-9a-f]{64}$").expect("pattern"));
+static IMAGE_ID: LazyLock<Pattern> = LazyLock::new(|| Pattern::new("^sha256:[0-9a-f]{64}$"));
 
 static LOCKS: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = LazyLock::new(Mutex::default);
 
@@ -327,17 +326,17 @@ async fn reported(mut stderr: tokio::io::DuplexStream, marker: &[u8]) -> Option<
     let mut line = zeroize::Zeroizing::new(Vec::new());
     let mut buffer = [0u8; 8192];
     let mut check = |line: &mut Vec<u8>| {
-        if line.len() > marker.len() && line.starts_with(marker) {
-            report = std::str::from_utf8(&line[marker.len()..])
-                .ok()
-                .and_then(CredentialsReport::parse);
+        if line.len() > marker.len()
+            && let Some(rest) = line.strip_prefix(marker)
+        {
+            report = std::str::from_utf8(rest).ok().and_then(CredentialsReport::parse);
         }
         line.clear();
     };
     loop {
         let read = match stderr.read(&mut buffer).await {
             Ok(0) | Err(_) => break,
-            Ok(n) => &buffer[..n],
+            Ok(n) => buffer.get(..n).unwrap_or(&buffer),
         };
         for byte in read {
             if *byte == b'\n' {
@@ -375,7 +374,7 @@ impl ClaudeRun {
     pub async fn wait(&self) -> i64 {
         let code = self.process.wait().await;
         if let Some(settled) = &self.settled {
-            let _ = settled.clone().wait_for(|done| *done).await;
+            drop(settled.clone().wait_for(|done| *done).await);
         }
         code
     }
@@ -415,6 +414,12 @@ impl std::fmt::Debug for Program {
     }
 }
 
+async fn settle(settled: Option<watch::Receiver<bool>>) {
+    if let Some(mut settled) = settled {
+        drop(settled.wait_for(|done| *done).await);
+    }
+}
+
 impl Program {
     pub async fn start(&self, arguments: &[String]) -> Result<ClaudeRun, ClaudeFailure> {
         let kind = kind(arguments);
@@ -433,9 +438,7 @@ impl Program {
                 let (runs, process, settled) = (Arc::clone(runs), Arc::clone(&run.process), run.settled.clone());
                 tokio::spawn(async move {
                     let code = process.wait().await;
-                    if let Some(mut settled) = settled {
-                        let _ = settled.wait_for(|done| *done).await;
-                    }
+                    settle(settled).await;
                     runs.exited(&handle, Some(code));
                 });
             }

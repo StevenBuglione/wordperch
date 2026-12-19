@@ -35,7 +35,7 @@ pub async fn exec(
         tokio::spawn(crate::providers::lines::all(stderr, 0));
     }
     if let Some(input) = input {
-        let _ = process.write(input.as_bytes()).await;
+        drop(process.write(input.as_bytes()).await);
     }
     process.close_input().await;
     if tokio::time::timeout(limit, run.wait()).await.is_err() {
@@ -64,7 +64,12 @@ pub async fn exec(
 
 async fn bounded(stdout: tokio::io::DuplexStream) -> Result<String, ClaudeFailure> {
     let mut bytes = Vec::new();
-    let _ = stdout.take(LIMIT as u64 + 1).read_to_end(&mut bytes).await;
+    drop(
+        stdout
+            .take(u64::try_from(LIMIT).unwrap_or(u64::MAX).saturating_add(1))
+            .read_to_end(&mut bytes)
+            .await,
+    );
     if bytes.len() > LIMIT {
         return Err(ClaudeFailure::new(ClaudeProblem::Response));
     }
@@ -140,7 +145,7 @@ impl Transcript {
             std::mem::take(&mut *self.reads.lock().unwrap_or_else(PoisonError::into_inner));
         let _ = tokio::time::timeout(Duration::from_secs(5), async {
             for read in reads {
-                let _ = read.await;
+                drop(read.await);
             }
         })
         .await;
@@ -268,7 +273,7 @@ async fn addresses(stdout: tokio::io::DuplexStream, found: oneshot::Sender<Strin
         let candidate = trimmed.rsplit(' ').next().unwrap_or(trimmed);
         if found.is_some() && valid_authorize_url(candidate) {
             if let Some(found) = found.take() {
-                let _ = found.send(candidate.to_owned());
+                drop(found.send(candidate.to_owned()));
             }
         } else {
             transcript.add(&line);

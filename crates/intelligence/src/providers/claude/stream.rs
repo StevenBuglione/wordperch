@@ -1,23 +1,22 @@
 use std::sync::LazyLock;
 
 use base64::Engine as _;
-use regex::Regex;
 use serde_json::{Map, Value};
 use wordperch_core::utf16;
 
 use super::{ClaudeFailure, ClaudeModel, ClaudeProblem};
 use crate::providers::codex::{Answer, passage_answer};
+use crate::providers::pattern::Pattern;
 
-fn pattern(text: &str) -> Regex {
-    #[expect(clippy::expect_used, reason = "fixed patterns")]
-    Regex::new(text).expect("pattern")
+fn pattern(text: &str) -> Pattern {
+    Pattern::new(text)
 }
 
-static SHA256: LazyLock<Regex> = LazyLock::new(|| pattern("^[0-9a-f]{64}$"));
-static SCOPE: LazyLock<Regex> = LazyLock::new(|| pattern("^[a-z:_.-]{1,64}$"));
-static ESCAPES: LazyLock<Regex> = LazyLock::new(|| pattern("\u{1b}\\[[0-9;?]*[A-Za-z]|\u{1b}\\][^\u{07}]*\u{07}"));
-static ADDRESSES: LazyLock<Regex> = LazyLock::new(|| pattern("https?://[^ \t\n\u{0B}\u{0C}\r]+"));
-static TOKENS: LazyLock<Regex> = LazyLock::new(|| pattern("[A-Za-z0-9_\\-.~#+/=%]{16,}"));
+static SHA256: LazyLock<Pattern> = LazyLock::new(|| pattern("^[0-9a-f]{64}$"));
+static SCOPE: LazyLock<Pattern> = LazyLock::new(|| pattern("^[a-z:_.-]{1,64}$"));
+static ESCAPES: LazyLock<Pattern> = LazyLock::new(|| pattern("\u{1b}\\[[0-9;?]*[A-Za-z]|\u{1b}\\][^\u{07}]*\u{07}"));
+static ADDRESSES: LazyLock<Pattern> = LazyLock::new(|| pattern("https?://[^ \t\n\u{0B}\u{0C}\r]+"));
+static TOKENS: LazyLock<Pattern> = LazyLock::new(|| pattern("[A-Za-z0-9_\\-.~#+/=%]{16,}"));
 
 pub const CREDENTIALS_LIMIT: usize = 64 << 10;
 
@@ -50,7 +49,7 @@ fn primitive(value: &Value) -> Option<String> {
         Value::String(s) => Some(s.clone()),
         Value::Number(n) => Some(n.to_string()),
         Value::Bool(b) => Some(b.to_string()),
-        _ => None,
+        Value::Null | Value::Array(_) | Value::Object(_) => None,
     }
 }
 
@@ -162,16 +161,19 @@ impl Events {
         for part in parts(message)? {
             match text(part, "type") {
                 Some("text" | "thinking" | "redacted_thinking") => {}
-                Some("tool_use") => {
-                    if text(part, "name") != Some("StructuredOutput") {
-                        return Err(fail(ClaudeProblem::Isolation));
-                    }
-                    let id = text(part, "id").ok_or_else(|| fail(ClaudeProblem::Response))?;
-                    self.structured.push(id.to_owned());
-                }
+                Some("tool_use") => self.tool_use(part)?,
                 _ => return Err(fail(ClaudeProblem::Isolation)),
             }
         }
+        Ok(())
+    }
+
+    fn tool_use(&mut self, part: &Map<String, Value>) -> Result<(), ClaudeFailure> {
+        if text(part, "name") != Some("StructuredOutput") {
+            return Err(fail(ClaudeProblem::Isolation));
+        }
+        let id = text(part, "id").ok_or_else(|| fail(ClaudeProblem::Response))?;
+        self.structured.push(id.to_owned());
         Ok(())
     }
 
@@ -296,8 +298,7 @@ pub fn valid_authorize_url(text: &str) -> bool {
 fn uri_query(query: &str) -> bool {
     let bytes: Vec<char> = query.chars().collect();
     let mut i = 0;
-    while i < bytes.len() {
-        let c = bytes[i];
+    while let Some(&c) = bytes.get(i) {
         if c == '%' {
             let hex = |at: usize| bytes.get(at).is_some_and(char::is_ascii_hexdigit);
             if !(hex(i + 1) && hex(i + 2)) {

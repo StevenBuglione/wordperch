@@ -40,13 +40,20 @@ pub fn passage<C: crate::Config>(db: &Connection, reader: &str, book: &str, href
         .position(|p| p.href == href && offset >= p.start && offset < p.end.max(p.start + 1))
         .ok_or(Error::Failure("passage_out_of_reach"))?;
     let mut joined: Vec<u16> = Vec::new();
-    for (i, p) in passages[at.saturating_sub(2)..=at].iter().enumerate() {
+    for (i, p) in passages
+        .get(at.saturating_sub(2)..=at)
+        .unwrap_or_default()
+        .iter()
+        .enumerate()
+    {
         if i > 0 {
             joined.extend("\n\n".encode_utf16());
         }
         joined.extend_from_slice(&p.text);
     }
-    let kept = &joined[joined.len().saturating_sub(PASSAGE_CHARS)..];
+    let kept = joined
+        .get(joined.len().saturating_sub(PASSAGE_CHARS)..)
+        .unwrap_or_default();
     Ok(char::decode_utf16(kept.iter().copied())
         .map(|c| c.unwrap_or('?'))
         .collect())

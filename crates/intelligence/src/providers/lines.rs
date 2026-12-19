@@ -37,23 +37,27 @@ impl<R: AsyncRead + Unpin> Lines<R> {
                 Some(at) => (at + 1, true),
                 None => (available.len(), false),
             };
-            line.extend_from_slice(&available[..used]);
+            line.extend_from_slice(available.get(..used).unwrap_or(available));
             self.reader.consume(used);
             if line.len() > self.max + 2 {
                 return Err(Stop::TooLong);
             }
             if ended {
-                line.pop();
-                if line.last() == Some(&b'\r') {
-                    line.pop();
-                }
-                if line.len() > self.max {
-                    return Err(Stop::TooLong);
-                }
-                return Ok(Some(text(line)));
+                return ended_line(line, self.max);
             }
         }
     }
+}
+
+fn ended_line(mut line: Vec<u8>, max: usize) -> Result<Option<String>, Stop> {
+    line.pop();
+    if line.last() == Some(&b'\r') {
+        line.pop();
+    }
+    if line.len() > max {
+        return Err(Stop::TooLong);
+    }
+    Ok(Some(text(line)))
 }
 
 fn text(bytes: Vec<u8>) -> String {
@@ -68,7 +72,7 @@ pub async fn all<R: AsyncRead + Unpin>(mut stream: R, limit: usize) -> Vec<u8> {
             Ok(0) | Err(_) => return kept,
             Ok(n) => {
                 let room = limit.saturating_sub(kept.len()).min(n);
-                kept.extend_from_slice(&buffer[..room]);
+                kept.extend_from_slice(buffer.get(..room).unwrap_or_default());
             }
         }
     }

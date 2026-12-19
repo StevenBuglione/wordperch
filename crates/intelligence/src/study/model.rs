@@ -1,12 +1,9 @@
-use std::sync::Arc;
-
 use crate::rules::study::StudyDraft;
 use wordperch_store::{Error, Result};
 
-use crate::gate::{self, Account, Call, Gated, Library, Provider, Request};
+use crate::gate::{self, Account, Call, Gated, Request};
 use crate::providers::formats::RouterFormat;
 use crate::providers::task::{self, Draft, TaskRequest};
-use crate::tasks::store::{Handle, Tasks};
 use wordperch_intelligence_api::study::model::lines;
 pub use wordperch_intelligence_api::study::model::{partial, task_request};
 
@@ -30,23 +27,21 @@ pub async fn written<C: crate::Config>(
 ) -> Result<StudyDraft> {
     match gate::run_task::<C>(gated, account, call, task, false).await?.draft {
         Draft::StudySet(items) => Ok(lines(items)),
-        _ => Err(Error::Failure(UNAVAILABLE)),
+        Draft::Explanation { .. }
+        | Draft::Question { .. }
+        | Draft::Summary { .. }
+        | Draft::Answer { .. }
+        | Draft::Entity { .. }
+        | Draft::Definition { .. }
+        | Draft::Prose { .. } => Err(Error::Failure(UNAVAILABLE)),
     }
 }
 
-pub async fn draft<C: crate::Config>(
-    tasks: &Arc<Tasks>,
-    current: Option<&Arc<Handle>>,
-    library: &dyn Library<wordperch_store::Sqlite>,
-    provider: &dyn Provider,
-    call: Call,
-    task: &TaskRequest,
-    runs: bool,
-) -> Result<StudyDraft> {
+pub async fn draft<C: crate::Config>(local: gate::Local<'_>, call: Call, task: &TaskRequest) -> Result<StudyDraft> {
     let request = Request {
         passages: i32::try_from(task.passages.len()).unwrap_or(i32::MAX),
         model: call.choice.model.clone(),
     };
-    let reply = gate::run_local::<C>(tasks, current, library, provider, call, request, runs).await?;
+    let reply = gate::run_local::<C>(local, call, request).await?;
     study_draft(task, &reply.text)
 }

@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-use regex::Regex;
 use wordperch_agents::Error;
 use wordperch_agents::host::ProxyFn;
 use wordperch_agents::images::PROGRAM_LABEL;
@@ -11,14 +10,14 @@ use wordperch_agents::sandbox::{Network, Role, Run};
 use wordperch_agents::tar::{self, TarEntry};
 
 use super::{AUTH, BINARY, CodexFailure, CodexProblem, MAX_AUTH, MAX_MODELS, MODELS, PROVIDER, SCHEMA, stream};
+use crate::providers::pattern::Pattern;
 
-fn pattern(text: &str) -> Regex {
-    #[expect(clippy::expect_used, reason = "fixed patterns")]
-    Regex::new(text).expect("pattern")
+fn pattern(text: &str) -> Pattern {
+    Pattern::new(text)
 }
 
-static IMAGE_ID: LazyLock<Regex> = LazyLock::new(|| pattern("^sha256:[0-9a-f]{64}$"));
-static MODEL: LazyLock<Regex> = LazyLock::new(|| pattern("^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$"));
+static IMAGE_ID: LazyLock<Pattern> = LazyLock::new(|| pattern("^sha256:[0-9a-f]{64}$"));
+static MODEL: LazyLock<Pattern> = LazyLock::new(|| pattern("^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$"));
 
 pub fn environment() -> BTreeMap<String, String> {
     [

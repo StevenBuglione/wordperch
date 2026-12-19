@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::json;
 use wordperch_agents::discovery;
-use wordperch_agents::host::{Env, PlanSource, lazy_image};
-use wordperch_agents::images::{ImageLayout, ProgramSource};
+use wordperch_agents::host::{Env, PlanSource, ProxyFn, lazy_image};
+use wordperch_agents::images::{ImageLayout, ProgramSource, SmokeFn};
 use wordperch_agents::recipes::ImageRecipe;
 use wordperch_agents::tar::TarEntry;
 use wordperch_agents::updates::HarnessPlan;
@@ -48,6 +48,18 @@ fn proxy_image() -> ImageMaker {
         lazy_image(move || {
             let runtime = runtime.clone();
             async move { wordperch_agents::egress::build_image(&runtime, PROXY).await }
+        })
+    })
+}
+
+fn missing_proxy() -> ImageMaker {
+    Arc::new(|_| {
+        Arc::new(|| {
+            Box::pin(async {
+                Err(wordperch_agents::Error::refused(
+                    "This server was built without the egress proxy",
+                ))
+            })
         })
     })
 }
@@ -95,25 +107,29 @@ fn plans(programs: &[(&'static str, Vec<String>)]) -> PlanSource {
                 let mut plan = plan(program, smoke.clone());
                 let (inner, proxy) = (Arc::clone(&plan.smoke), Arc::clone(&hosting.proxy));
                 let provider = if *program == "opencode" { "openrouter" } else { program }.to_owned();
-                plan.smoke = Arc::new(move |image| {
-                    let (inner, proxy, provider) = (Arc::clone(&inner), Arc::clone(&proxy), provider.clone());
-                    Box::pin(async move {
-                        match proxy(provider).await {
-                            Ok(_) => inner(image).await,
-                            Err(e) => vec![e.message().to_owned()],
-                        }
-                    })
-                });
+                plan.smoke = behind_proxy(inner, proxy, provider);
                 plan
             })
             .collect()
     })
 }
 
+fn behind_proxy(inner: SmokeFn, proxy: ProxyFn, provider: String) -> SmokeFn {
+    Arc::new(move |image| {
+        let (inner, proxy, provider) = (Arc::clone(&inner), Arc::clone(&proxy), provider.clone());
+        Box::pin(async move {
+            match proxy(provider).await {
+                Ok(_) => inner(image).await,
+                Err(e) => vec![e.message().to_owned()],
+            }
+        })
+    })
+}
+
 fn check(env: Env, dir: &Path, plans: PlanSource) -> Check {
     Check {
         env,
-        places: discovery::candidates(Some(dir))[..2].to_vec(),
+        places: discovery::candidates(Some(dir)).into_iter().take(2).collect(),
         plans,
         egress_image: proxy_image(),
         prepare_image: proxy_image(),
@@ -349,15 +365,7 @@ async fn a_proxy_that_cannot_start_leaves_every_provider_off() {
         dir.path(),
         plans(&[("claude", vec![])]),
     );
-    check.egress_image = Arc::new(|_| {
-        Arc::new(|| {
-            Box::pin(async {
-                Err(wordperch_agents::Error::refused(
-                    "This server was built without the egress proxy",
-                ))
-            })
-        })
-    });
+    check.egress_image = missing_proxy();
     let (answer, log) = run(&check).await;
     let why =
         "The egress proxy did not start: The proxy could not start: This server was built without the egress proxy";

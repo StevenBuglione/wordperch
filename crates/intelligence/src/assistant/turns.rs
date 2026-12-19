@@ -27,11 +27,11 @@ fn without_defaults<T: Serialize>(value: &T) -> Value {
                 .map(|(k, v)| match v {
                     Value::Array(items) => (k, Value::Array(items.iter().map(without_defaults).collect())),
                     Value::Object(_) => (k, without_defaults(&v)),
-                    v => (k, v),
+                    Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => (k, v),
                 })
                 .collect::<Map<String, Value>>(),
         ),
-        other => other,
+        other @ (Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_)) => other,
     }
 }
 
@@ -313,8 +313,11 @@ fn citations<C: crate::Config>(
                 i32::try_from(start).unwrap_or(i32::MAX),
                 i32::try_from(stop).unwrap_or(i32::MAX),
             );
-            if stop > start && valid_offsets(&text, from, to) {
-                let quote = utf16::from_units(&text[start..stop]);
+            if stop > start
+                && valid_offsets(&text, from, to)
+                && let Some(units) = text.get(start..stop)
+            {
+                let quote = utf16::from_units(units);
                 found.push(Citation {
                     edition_id: edition.to_owned(),
                     href,
@@ -338,7 +341,7 @@ fn sentence(permitted: &[u16], terms: &[String]) -> Result<Option<(usize, usize)
     let dot = u16::from(b'.');
     let last = permitted.len().checked_sub(1);
     let start = last
-        .and_then(|last| permitted[..=at.min(last)].iter().rposition(|&u| u == dot))
+        .and_then(|last| permitted.get(..=at.min(last))?.iter().rposition(|&u| u == dot))
         .map_or(0, |i| i + 1);
     let mut from = start;
     while from < at {

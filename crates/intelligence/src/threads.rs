@@ -214,7 +214,12 @@ impl Threads {
 
     pub fn favor(&self, reader: &str, favorites: &[ModelChoice]) -> Result<()> {
         let refused = Err(Error::Failure("invalid_preferences"));
-        if favorites.len() > 24 || favorites.iter().enumerate().any(|(i, f)| favorites[..i].contains(f)) {
+        if favorites.len() > 24
+            || favorites
+                .iter()
+                .enumerate()
+                .any(|(i, f)| favorites.iter().take(i).any(|g| g == f))
+        {
             return refused;
         }
         for favorite in favorites {

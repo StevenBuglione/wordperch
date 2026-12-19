@@ -69,16 +69,17 @@ impl Trail {
 pub(super) struct Trails(Vec<(String, Trail)>);
 
 impl Trails {
-    pub(super) fn get_or_insert(&mut self, id: &str) -> &mut Trail {
-        if let Some(at) = self.0.iter().position(|(k, _)| k == id) {
-            return &mut self.0[at].1;
-        }
-        self.0.push((id.to_owned(), Trail::default()));
-        if self.0.len() > MAX_TRAILS {
-            self.0.remove(0);
-        }
-        let last = self.0.len() - 1;
-        &mut self.0[last].1
+    pub(super) fn get_or_insert(&mut self, id: &str) -> Option<&mut Trail> {
+        let at = if let Some(at) = self.0.iter().position(|(k, _)| k == id) {
+            at
+        } else {
+            self.0.push((id.to_owned(), Trail::default()));
+            if self.0.len() > MAX_TRAILS {
+                self.0.remove(0);
+            }
+            self.0.len() - 1
+        };
+        self.0.get_mut(at).map(|(_, trail)| trail)
     }
 
     pub(super) fn get(&mut self, id: &str) -> Option<&mut Trail> {

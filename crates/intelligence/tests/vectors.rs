@@ -276,18 +276,6 @@ fn frames() -> Vec<Event> {
         Status::Failed,
         Status::Refused,
     ];
-    let steps = [
-        StepKind::Waiting,
-        StepKind::Finding,
-        StepKind::Reading,
-        StepKind::CheckingNotes,
-        StepKind::Sending,
-        StepKind::Writing,
-        StepKind::Listening,
-        StepKind::Speaking,
-        StepKind::Saving,
-        StepKind::Other,
-    ];
     let changed = |t: Task| Event::Changed(Box::new(t));
     let mut out = vec![
         Event::Snapshot(vec![]),
@@ -302,11 +290,33 @@ fn frames() -> Vec<Event> {
         }));
     }
     out.push(changed(full()));
+    out.extend(stream_frames());
+    out.push(Event::Ping);
+    out.extend(conversation_frames());
+    out
+}
+
+fn stream_frames() -> Vec<Event> {
+    let steps = [
+        StepKind::Waiting,
+        StepKind::Finding,
+        StepKind::Reading,
+        StepKind::CheckingNotes,
+        StepKind::Sending,
+        StepKind::Writing,
+        StepKind::Listening,
+        StepKind::Speaking,
+        StepKind::Saving,
+        StepKind::Other,
+    ];
     let id = || "t1".to_owned();
-    out.extend(steps.iter().map(|k| Event::Step {
-        id: id(),
-        step: step(*k, "Working", 1_700_000_000_000, None),
-    }));
+    let mut out: Vec<Event> = steps
+        .iter()
+        .map(|k| Event::Step {
+            id: id(),
+            step: step(*k, "Working", 1_700_000_000_000, None),
+        })
+        .collect();
     out.push(Event::Step {
         id: id(),
         step: step(StepKind::Reading, "Reading", 1, Some((2, "Read 3 passages", 3))),
@@ -342,8 +352,6 @@ fn frames() -> Vec<Event> {
             call: call(state, true),
         });
     }
-    out.push(Event::Ping);
-    out.extend(conversation_frames());
     out
 }
 

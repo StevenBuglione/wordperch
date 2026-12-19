@@ -88,7 +88,7 @@ pub fn verify(candidate: &Path, published: &BTreeMap<String, String>) -> Result<
     loop {
         match file.read(&mut buffer) {
             Ok(0) => break,
-            Ok(n) => digest.update(&buffer[..n]),
+            Ok(n) => digest.update(buffer.get(..n).unwrap_or(&buffer)),
             Err(_) => return Err(BinaryRefusal::NotAFile),
         }
     }
@@ -313,7 +313,7 @@ async fn qualify(
     };
     let reader = format!("qualification-{id}");
     let checked = checks(&runtime, &containers, &install, &reader).await;
-    let _ = containers.remove_volume(&reader).await;
+    drop(containers.remove_volume(&reader).await);
     match checked {
         Ok(failures) => failures,
         Err(message) => did_not_start(&message),
@@ -338,7 +338,7 @@ async fn checks(
     }
     let mut printed = Vec::new();
     if let Some(stdout) = process.stdout() {
-        let _ = stdout.take(4096).read_to_end(&mut printed).await;
+        drop(stdout.take(4096).read_to_end(&mut printed).await);
     }
     if process.wait_for(Duration::from_secs(60)).await.is_none() {
         process.destroy().await;

@@ -119,20 +119,24 @@ impl Check {
             image,
             Arc::new(SystemTime::now),
         );
-        let checked = self.with_proxy(&status, &egress, agents, results, facts, log).await;
+        let engine = Engine {
+            status: &status,
+            egress: &egress,
+        };
+        let checked = self.with_proxy(engine, agents, results, facts, log).await;
         egress.close().await;
         checked
     }
 
     async fn with_proxy(
         &self,
-        status: &EngineStatus,
-        egress: &Egress,
+        engine: Engine<'_>,
         agents: &[String],
         results: &mut Results,
         facts: &mut Map<String, Value>,
         log: &(dyn Fn(&str) + Sync),
     ) -> Result<Option<String>, String> {
+        let Engine { status, egress } = engine;
         for agent in agents {
             if let Err(failure) = egress.url(agent).await {
                 return Ok(Some(format!("The egress proxy did not start: {}", failure.message())));
@@ -157,9 +161,15 @@ impl Check {
             }
             Err(refused) => Err(refused.0),
         };
-        let _ = std::fs::remove_dir_all(&ledger);
+        drop(std::fs::remove_dir_all(&ledger));
         checked
     }
+}
+
+#[derive(Clone, Copy)]
+struct Engine<'a> {
+    status: &'a EngineStatus,
+    egress: &'a Egress,
 }
 
 async fn images_checks(

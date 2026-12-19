@@ -180,15 +180,16 @@ struct Receipt {
     cost: Decimal,
 }
 
+fn fixed_route(fixed: OpenRouter) -> ReaderRoute {
+    Arc::new(move |_, _| {
+        let route = fixed.clone();
+        Box::pin(async move { Ok(route) })
+    })
+}
+
 impl OpenCodeProvider {
     pub fn new(router: OpenRouter, hosting: Hosting, relay: ImageFn, for_reader: Option<ReaderRoute>) -> Self {
-        let fixed = router.clone();
-        let for_reader = for_reader.unwrap_or_else(|| {
-            Arc::new(move |_, _| {
-                let route = fixed.clone();
-                Box::pin(async move { Ok(route) })
-            })
-        });
+        let for_reader = for_reader.unwrap_or_else(|| fixed_route(router.clone()));
         Self {
             router,
             hosting,

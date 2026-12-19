@@ -2,7 +2,6 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-use regex::Regex;
 use wordperch_core::utf16;
 use zeroize::Zeroizing;
 
@@ -31,21 +30,22 @@ const MAX_PASSAGE_BYTES: usize = 24 * 1024;
 const MAX_REPLY_BYTES: usize = 1 << 20;
 const MAX_CATALOG_BYTES: usize = 16 << 20;
 
-#[expect(clippy::expect_used, reason = "fixed patterns")]
 mod patterns {
-    use super::{LazyLock, Regex};
+    use super::LazyLock;
+    use crate::providers::pattern::Pattern;
 
-    fn whole(pattern: &str) -> Regex {
-        Regex::new(&format!("^(?:{pattern})$")).expect("pattern")
+    fn whole(pattern: &str) -> Pattern {
+        Pattern::new(&format!("^(?:{pattern})$"))
     }
 
-    pub(super) static KEY: LazyLock<Regex> = LazyLock::new(|| whole("sk-or-v1-[0-9a-f]{64}"));
-    pub(super) static GENERATION: LazyLock<Regex> = LazyLock::new(|| whole("gen-[A-Za-z0-9_-]{1,128}"));
-    pub(super) static LANGUAGE: LazyLock<Regex> = LazyLock::new(|| whole("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?"));
-    pub(super) static MODEL: LazyLock<Regex> =
+    pub(super) static KEY: LazyLock<Pattern> = LazyLock::new(|| whole("sk-or-v1-[0-9a-f]{64}"));
+    pub(super) static GENERATION: LazyLock<Pattern> = LazyLock::new(|| whole("gen-[A-Za-z0-9_-]{1,128}"));
+    pub(super) static LANGUAGE: LazyLock<Pattern> = LazyLock::new(|| whole("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?"));
+    pub(super) static MODEL: LazyLock<Pattern> =
         LazyLock::new(|| whole("[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*(:[a-z0-9]+)?"));
-    pub(super) static TAG: LazyLock<Regex> = LazyLock::new(|| whole("[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*){0,2}"));
-    pub(super) static NUMBER: LazyLock<Regex> =
+    pub(super) static TAG: LazyLock<Pattern> =
+        LazyLock::new(|| whole("[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*){0,2}"));
+    pub(super) static NUMBER: LazyLock<Pattern> =
         LazyLock::new(|| whole("[0-9]{1,9}([.][0-9]{1,18})?([eE][-+]?[0-9]{1,2})?"));
 }
 

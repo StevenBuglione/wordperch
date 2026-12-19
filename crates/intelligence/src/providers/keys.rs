@@ -76,7 +76,10 @@ impl VaultKeys {
 fn reason(error: &wordperch_store::Error) -> String {
     match error {
         wordperch_store::Error::Failure(code) => (*code).to_owned(),
-        _ => "vault_unavailable".to_owned(),
+        wordperch_store::Error::Store(_)
+        | wordperch_store::Error::Random(_)
+        | wordperch_store::Error::Internal(_)
+        | wordperch_store::Error::Unhandled(_) => "vault_unavailable".to_owned(),
     }
 }
 

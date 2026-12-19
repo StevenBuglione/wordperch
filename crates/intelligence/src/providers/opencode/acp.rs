@@ -60,12 +60,50 @@ fn long(value: Option<&Value>) -> Option<i64> {
     match value? {
         Value::Number(n) => n.as_i64(),
         Value::String(s) => s.parse().ok(),
-        _ => None,
+        Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => None,
     }
 }
 
 fn lock(state: &Mutex<AcpState>) -> std::sync::MutexGuard<'_, AcpState> {
     state.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+async fn pump(process: Arc<ContainerProcess>, state: Arc<Mutex<AcpState>>, wake: Arc<Notify>) {
+    if let Some(out) = process.stdout() {
+        read_all(&process, &state, &wake, out).await;
+    }
+    lock(&state).ended = true;
+    wake.notify_waiters();
+}
+
+async fn read_all(process: &ContainerProcess, state: &Mutex<AcpState>, wake: &Notify, out: tokio::io::DuplexStream) {
+    let mut lines = Lines::bounded(out, MAX_OUTPUT);
+    let mut size = 0usize;
+    loop {
+        let line = match lines.next().await {
+            Ok(Some(line)) => line,
+            Err(crate::providers::lines::Stop::TooLong) => {
+                refuse(
+                    state,
+                    OpenCodeFailure::new(OpenCodeProblem::Failed, "OpenCode wrote too much"),
+                );
+                break;
+            }
+            _ => break,
+        };
+        size += line.encode_utf16().count();
+        if size > MAX_OUTPUT {
+            refuse(
+                state,
+                OpenCodeFailure::new(OpenCodeProblem::Failed, "OpenCode wrote too much"),
+            );
+            break;
+        }
+        if let Ok(Value::Object(message)) = serde_json::from_str::<Value>(&line) {
+            handle(process, state, message).await;
+        }
+        wake.notify_waiters();
+    }
 }
 
 fn refuse(state: &Mutex<AcpState>, failure: OpenCodeFailure) {
@@ -84,39 +122,7 @@ impl Acp {
         };
         drop(acp.process.stderr());
         let (process, state, wake) = (Arc::clone(&acp.process), Arc::clone(&acp.state), Arc::clone(&acp.wake));
-        tokio::spawn(async move {
-            if let Some(out) = process.stdout() {
-                let mut lines = Lines::bounded(out, MAX_OUTPUT);
-                let mut size = 0usize;
-                loop {
-                    let line = match lines.next().await {
-                        Ok(Some(line)) => line,
-                        Err(crate::providers::lines::Stop::TooLong) => {
-                            refuse(
-                                &state,
-                                OpenCodeFailure::new(OpenCodeProblem::Failed, "OpenCode wrote too much"),
-                            );
-                            break;
-                        }
-                        _ => break,
-                    };
-                    size += line.encode_utf16().count();
-                    if size > MAX_OUTPUT {
-                        refuse(
-                            &state,
-                            OpenCodeFailure::new(OpenCodeProblem::Failed, "OpenCode wrote too much"),
-                        );
-                        break;
-                    }
-                    if let Ok(Value::Object(message)) = serde_json::from_str::<Value>(&line) {
-                        handle(&process, &state, message).await;
-                    }
-                    wake.notify_waiters();
-                }
-            }
-            lock(&state).ended = true;
-            wake.notify_waiters();
-        });
+        tokio::spawn(pump(process, state, wake));
         acp
     }
 
@@ -133,32 +139,10 @@ impl Acp {
             state.next - 1
         };
         let message = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
-        let _ = self.process.write(format!("{message}\n").as_bytes()).await;
+        drop(self.process.write(format!("{message}\n").as_bytes()).await);
         loop {
-            {
-                let mut state = lock(&self.state);
-                if let Some(refused) = &state.refused {
-                    return Err(refused.clone());
-                }
-                if let Some(reply) = state.replies.remove(&id) {
-                    if reply.get("error").is_some_and(Value::is_object) {
-                        return Err(OpenCodeFailure::new(
-                            OpenCodeProblem::Failed,
-                            format!("OpenCode refused {method}"),
-                        ));
-                    }
-                    return Ok(reply
-                        .get("result")
-                        .and_then(Value::as_object)
-                        .cloned()
-                        .unwrap_or_default());
-                }
-                if state.ended {
-                    return Err(OpenCodeFailure::new(
-                        OpenCodeProblem::Failed,
-                        format!("OpenCode ended during {method}"),
-                    ));
-                }
+            if let Some(done) = self.answered(id, method) {
+                return done;
             }
             if stop() {
                 self.cancel().await;
@@ -178,11 +162,38 @@ impl Acp {
         }
     }
 
+    fn answered(&self, id: i64, method: &str) -> Option<Result<Map<String, Value>, OpenCodeFailure>> {
+        let mut state = lock(&self.state);
+        if let Some(refused) = &state.refused {
+            return Some(Err(refused.clone()));
+        }
+        if let Some(reply) = state.replies.remove(&id) {
+            if reply.get("error").is_some_and(Value::is_object) {
+                return Some(Err(OpenCodeFailure::new(
+                    OpenCodeProblem::Failed,
+                    format!("OpenCode refused {method}"),
+                )));
+            }
+            return Some(Ok(reply
+                .get("result")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default()));
+        }
+        if state.ended {
+            return Some(Err(OpenCodeFailure::new(
+                OpenCodeProblem::Failed,
+                format!("OpenCode ended during {method}"),
+            )));
+        }
+        None
+    }
+
     async fn cancel(&self) {
         let session = lock(&self.state).session.clone();
         if let Some(session) = session {
             let message = json!({"jsonrpc": "2.0", "method": "session/cancel", "params": {"sessionId": session}});
-            let _ = self.process.write(format!("{message}\n").as_bytes()).await;
+            drop(self.process.write(format!("{message}\n").as_bytes()).await);
         }
     }
 
@@ -228,7 +239,10 @@ impl Acp {
                 "the turn did not end normally",
             ));
         }
-        Ok(state.updates[start.min(state.updates.len())..]
+        Ok(state
+            .updates
+            .get(start.min(state.updates.len())..)
+            .unwrap_or_default()
             .iter()
             .filter(|u| text(u, "sessionUpdate").as_deref() == Some("agent_message_chunk"))
             .filter_map(|u| u.get("content").and_then(Value::as_object))
@@ -260,7 +274,7 @@ pub(super) async fn handle(process: &ContainerProcess, state: &Mutex<AcpState>, 
         } else {
             json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "refused by WordPerch"}})
         };
-        let _ = process.write(format!("{reply}\n").as_bytes()).await;
+        drop(process.write(format!("{reply}\n").as_bytes()).await);
         refuse(
             state,
             OpenCodeFailure::new(OpenCodeProblem::Tool, "OpenCode asked for a tool or a file"),

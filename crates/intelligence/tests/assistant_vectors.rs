@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::expect_used)]
+#![allow(clippy::unwrap_used, clippy::expect_used, reason = "a failed step fails the test")]
 
 use std::collections::HashMap;
 use std::fs;
@@ -129,7 +129,10 @@ fn check_scope(n: usize, case: &Value) {
     let recap = serde_json::to_value(recap_scopes(&scope, &completions)).unwrap();
     assert_eq!(recap, case["recap"], "case {n}: recap");
     for s in list(&case["sentences"]) {
-        let passage = &scope.passages[usize::try_from(s["passage"].as_u64().unwrap()).unwrap()];
+        let passage = scope
+            .passages
+            .get(usize::try_from(s["passage"].as_u64().unwrap()).unwrap())
+            .unwrap();
         let at = usize::try_from(s["at"].as_u64().unwrap()).unwrap();
         let got = utf16::from_units(&sentence_around(&passage.text, at));
         assert_eq!(got, text(&s["sentence"]), "case {n}: sentence {s}");

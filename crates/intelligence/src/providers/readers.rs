@@ -485,7 +485,7 @@ fn bounded(
             first
         };
         if first {
-            let _ = named.send(id.to_owned());
+            drop(named.send(id.to_owned()));
             outer(id);
         }
     });

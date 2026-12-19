@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::realtime::{self, Event, EventFn, Realtime};
-use super::{CodexProblem, CodexProvider, Step, failure};
+use super::{CodexProblem, CodexProvider, Step, Vault, failure};
 use crate::providers::Failure;
 
 const REPLY: Duration = Duration::from_secs(30);
@@ -71,8 +71,7 @@ impl CodexProvider {
         let who = reader.to_owned();
         let watched: EventFn = Arc::new(move |event: Event| {
             if matches!(event, Event::Failed(CodexProblem::SignedOut, _)) {
-                let (vault, who) = (vault.clone(), who.clone());
-                tokio::spawn(async move { vault.needs_relink(&who).await });
+                relink(vault.clone(), who.clone());
             }
             events(event);
         });
@@ -86,4 +85,8 @@ impl CodexProvider {
             }
         }
     }
+}
+
+fn relink(vault: Vault, who: String) {
+    tokio::spawn(async move { vault.needs_relink(&who).await });
 }

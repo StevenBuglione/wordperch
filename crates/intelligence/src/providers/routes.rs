@@ -1,6 +1,5 @@
 use std::sync::{Arc, LazyLock};
 
-use regex::Regex;
 use wordperch_store::{Error, Result};
 
 use super::accounts::Entry;
@@ -11,6 +10,7 @@ use super::task::{Draft, StudyItem, TaskRequest, TaskResult};
 use super::{BoxFuture, Declaration};
 use crate::catalog::{Model, ModelOption, account_of};
 use crate::gate::{self, Receipt};
+use crate::providers::pattern::Pattern;
 use crate::tasks::model::TaskProvider;
 use crate::threads::ACCOUNT_PREFIX;
 
@@ -21,10 +21,8 @@ const UNAVAILABLE: &str = "local_provider_unavailable";
 pub const CODEX_DEFAULT_LABEL: &str = "Codex's choice";
 pub const CODEX_DEFAULT_ABOUT: &str = "Codex picks the model for your plan.";
 
-#[expect(clippy::expect_used, reason = "fixed pattern")]
-static OPENROUTER_MODEL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}/[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$").expect("pattern")
-});
+static OPENROUTER_MODEL: LazyLock<Pattern> =
+    LazyLock::new(|| Pattern::new(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}/[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$"));
 
 #[derive(Clone)]
 pub struct AccountRoute {

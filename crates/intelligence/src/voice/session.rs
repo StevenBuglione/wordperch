@@ -41,7 +41,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     let started = Instant::now();
     let (sender, mut events) = mpsc::channel(512);
     let events_fn: EventFn = Arc::new(move |event| {
-        let _ = sender.try_send(event);
+        drop(sender.try_send(event));
     });
     let session = match talk
         .provider
@@ -117,13 +117,13 @@ async fn receipt<C: crate::Config>(talk: &Talk, socket: &impl Wire) -> Option<St
 async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, failure: &Failure) {
     let signed_out = matches!(failure.problem, Problem::SignedOut | Problem::Account);
     let (reader, now) = (talk.reader.as_str(), wordperch_store::now());
-    let _ = talk.tasks.store().write(|tx| {
+    drop(talk.tasks.store().write(|tx| {
         if signed_out {
             gate::refuse(tx, reader, receipt, now)
         } else {
             gate::withdraw(tx, reader, receipt)
         }
-    });
+    }));
     if signed_out {
         deny(socket, "signed_out", SIGNED_OUT).await;
     } else {
@@ -133,10 +133,11 @@ async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, failure: &Failu
 
 fn settle(talk: &Talk, receipt: &str) {
     let (reader, now) = (talk.reader.as_str(), wordperch_store::now());
-    let _ = talk
-        .tasks
-        .store()
-        .write(|tx| gate::report(tx, reader, receipt, Some(("completed", now)), &Usage::default()));
+    drop(
+        talk.tasks
+            .store()
+            .write(|tx| gate::report(tx, reader, receipt, Some(("completed", now)), &Usage::default())),
+    );
 }
 
 fn start_task(talk: &Talk) -> Option<Arc<Handle>> {
@@ -206,39 +207,37 @@ impl Live {
                 () = stopped(&mut stop) => Next::Stopped,
                 () = tokio::time::sleep(Duration::from_secs(wait.max(1).unsigned_abs())) => Next::Waited,
             };
-            match next {
-                Next::Frame(None) => return "closed",
-                Next::Frame(Some(Incoming::Binary(pcm))) => {
-                    if self.listening_until > 0 {
-                        let _ = session.audio(&pcm).await;
-                    }
+            let ending = match next {
+                Next::Frame(None) => Some("closed"),
+                Next::Frame(Some(Incoming::Binary(pcm))) if self.listening_until > 0 => {
+                    let _ = session.audio(&pcm).await;
+                    None
                 }
-                Next::Frame(Some(Incoming::Text(text))) => {
-                    if let Some(ending) = self.message(session, &text, &mut idle_until).await {
-                        return ending;
-                    }
-                }
-                Next::Event(event) => {
-                    if let Some(ending) = self.forward(socket, event).await {
-                        return ending;
-                    }
-                }
-                Next::Stopped => return "stopped",
-                Next::Waited => {
-                    let at = now();
-                    if at >= end_at {
-                        return "time_limit";
-                    }
-                    if at >= idle_until {
-                        return "idle";
-                    }
-                    if (1..=at).contains(&self.listening_until) {
-                        self.listening_until = 0;
-                        socket.text(&json!({"type": "heard", "text": "", "final": true})).await;
-                    }
-                }
+                Next::Frame(Some(Incoming::Binary(_))) => None,
+                Next::Frame(Some(Incoming::Text(text))) => self.message(session, &text, &mut idle_until).await,
+                Next::Event(event) => self.forward(socket, event).await,
+                Next::Stopped => Some("stopped"),
+                Next::Waited => self.waited(socket, idle_until, end_at).await,
+            };
+            if let Some(ending) = ending {
+                return ending;
             }
         }
+    }
+
+    async fn waited(&mut self, socket: &mut impl Wire, idle_until: i64, end_at: i64) -> Option<&'static str> {
+        let at = now();
+        if at >= end_at {
+            return Some("time_limit");
+        }
+        if at >= idle_until {
+            return Some("idle");
+        }
+        if (1..=at).contains(&self.listening_until) {
+            self.listening_until = 0;
+            socket.text(&json!({"type": "heard", "text": "", "final": true})).await;
+        }
+        None
     }
 
     async fn message(&mut self, session: &VoiceSession, text: &str, idle_until: &mut i64) -> Option<&'static str> {
