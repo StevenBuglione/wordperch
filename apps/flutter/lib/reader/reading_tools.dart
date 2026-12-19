@@ -1,15 +1,14 @@
-import '../ui/wp_glyph.dart';
-import '../kit.dart';
-import 'i18n/language.dart';
-import 'xray.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
+import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'display_options.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
-import 'display_options.dart';
+import 'xray.dart';
 
 class ReadingTools {
   const ReadingTools(this.session, this.book, this.r);

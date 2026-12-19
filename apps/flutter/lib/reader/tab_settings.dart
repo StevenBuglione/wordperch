@@ -1,15 +1,14 @@
-import '../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 
-import '../domain/personalization.dart';
-import 'components.dart';
-import 'home_settings.dart';
-import 'i18n/language_picker.dart';
 import '../data/reader_account.dart';
+import '../domain/personalization.dart';
+import '../ui/wp_glyph.dart';
+import 'components.dart';
 import 'destinations.dart';
 import 'device_style.dart';
+import 'home_settings.dart';
 import 'i18n/language.dart';
+import 'i18n/language_picker.dart';
 
 class TabSettings extends StatelessWidget {
   const TabSettings({required this.chats, this.account, super.key});

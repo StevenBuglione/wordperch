@@ -8,10 +8,10 @@ import 'package:wordperch_playground/domain/study_shortcuts.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 
+import 'library_test.dart' show click;
+import 'reader_chats_test.dart' show saved;
 import 'reader_models_test.dart' show models, ok;
 import 'reader_ui_test.dart' show fixture;
-import 'reader_chats_test.dart' show saved;
-import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
 const _book = {

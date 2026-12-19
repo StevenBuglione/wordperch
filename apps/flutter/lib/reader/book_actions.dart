@@ -1,20 +1,19 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-import '../data/book_privacy.dart';
-import 'intelligence/book_privacy.dart';
-import 'loan_actions.dart';
-import 'collections/membership.dart';
-import '../data/remote.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../data/book_privacy.dart';
 import '../data/catalog.dart';
+import '../data/remote.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
+import 'collections/membership.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'inbox.dart';
+import 'intelligence/book_privacy.dart';
 import 'library_session.dart';
+import 'loan_actions.dart';
 
 enum BookMenuResult { finish, returned }
 
@@ -37,7 +36,7 @@ class _BookActions extends State<BookActions> {
     try {
       await remote.command(device.id, 'open:${widget.book.id}');
       if (mounted) Navigator.pop(context, device);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         setState(() => busy = false);
         toast(
@@ -58,7 +57,7 @@ class _BookActions extends State<BookActions> {
       await task();
       widget.session.refresh();
       if (mounted) Navigator.pop(context);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         setState(() => busy = false);
         toast(context, humanError(e));

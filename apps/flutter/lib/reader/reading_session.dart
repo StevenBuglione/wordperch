@@ -1,30 +1,29 @@
-import '../domain/note_facts.dart';
-import '../domain/study_forms.dart';
-import 'focus/playback.dart';
-import '../domain/focus_line.dart';
-import '../domain/reader_citation.dart';
-import '../data/reader_fonts.dart';
-import '../domain/reading_pace.dart';
-import '../data/catalog.dart';
-import '../data/offline/downloads.dart';
-import '../data/offline/saved_copy.dart';
-import '../data/notes.dart';
-import 'chapter_style.dart';
-import '../data/reader_lookup.dart';
-import '../domain/print_layout.dart';
-import '../data/print_pages.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../data/catalog.dart';
 import '../data/edition.dart';
+import '../data/notes.dart';
+import '../data/offline/downloads.dart';
+import '../data/offline/saved_copy.dart';
+import '../data/print_pages.dart';
 import '../data/progress.dart';
-import '../data/reading_settings.dart';
+import '../data/reader_fonts.dart';
+import '../data/reader_lookup.dart';
 import '../data/reading_journal.dart';
+import '../data/reading_settings.dart';
+import '../domain/focus_line.dart';
+import '../domain/note_facts.dart';
+import '../domain/print_layout.dart';
+import '../domain/reader_citation.dart';
+import '../domain/reading_pace.dart';
+import '../domain/study_forms.dart';
 import '../domain/text_anchor.dart';
 import '../features/reader/reading_controller.dart';
+import 'chapter_style.dart';
+import 'focus/playback.dart';
 
 class ReadingSession extends ChangeNotifier {
   ReadingSession._(this.editions, this.edition, this.journal, this.look) {
@@ -147,7 +146,7 @@ class ReadingSession extends ChangeNotifier {
         pageFamily = loaded;
         notifyListeners();
       }
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   late final images = PrintPages(
@@ -356,7 +355,7 @@ class ReadingSession extends ChangeNotifier {
         (_) => r.journal.step(),
       );
       return r;
-    } catch (_) {
+    } on Object catch (_) {
       r.dispose();
       rethrow;
     }
@@ -444,7 +443,7 @@ class ReadingSession extends ChangeNotifier {
 
   void pace(int next) {
     wpm = next.clamp(150, look.top);
-    look.set("focusWpm", wpm.toString());
+    look.set('focusWpm', wpm.toString());
     playback.restart();
     notifyListeners();
   }
@@ -553,7 +552,7 @@ class ReadingSession extends ChangeNotifier {
         if (editions.saved == null && book != null) {
           unawaited(storage.keepCurrent(book!, edition, checkpoint));
         }
-      } catch (_) {}
+      } on Object catch (_) {}
     }
     if (ok && place == (href: href, offset: offset)) changed = false;
     return ok;

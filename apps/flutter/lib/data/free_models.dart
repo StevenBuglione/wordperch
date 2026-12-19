@@ -23,7 +23,7 @@ class FreeModels {
       final settings = (await _read()).settings!;
       return !settings.openRouterFreeOnly ||
           settings.openRouterFreeAcceptedAt != null;
-    } catch (_) {
+    } on Object catch (_) {
       return false;
     }
   }

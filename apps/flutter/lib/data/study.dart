@@ -150,8 +150,9 @@ class StudyRun {
     final choice = request['choice'] as String?;
     if (request['compareTo'] != null ||
         choice != null &&
-            RegExp(r'^(practice|notes-sample|notes-chatgpt|passage-plan):')
-                .hasMatch(choice)) {
+            RegExp(
+              r'^(practice|notes-sample|notes-chatgpt|passage-plan):',
+            ).hasMatch(choice)) {
       throw _approval;
     }
     final body = {...request, 'operationId': id};
@@ -256,8 +257,9 @@ class StudyRun {
             e.status != 0) {
           rethrow;
         }
-        final status = await ApiCalls(_study.api)
-            .readerStudyStatus(id: id, reader: _study.reader);
+        final status = await ApiCalls(
+          _study.api,
+        ).readerStudyStatus(id: id, reader: _study.reader);
         if (status.operation != id ||
             !{'running', 'completed'}.contains(status.status)) {
           rethrow;

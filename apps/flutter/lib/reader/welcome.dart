@@ -1,10 +1,9 @@
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import 'device_style.dart';
+import 'i18n/language.dart';
 
 class Welcome extends StatelessWidget {
   const Welcome(this.name, {super.key});

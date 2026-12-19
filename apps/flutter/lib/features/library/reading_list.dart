@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../catalog/samples.dart';
 import '../../domain/book.dart';

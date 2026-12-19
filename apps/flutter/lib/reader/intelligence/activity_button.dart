@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/ai_accounts.dart';
@@ -9,14 +6,16 @@ import '../../data/remote.dart';
 import '../../data/spending.dart';
 import '../../domain/activity.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../book_actions.dart';
 import '../chat/terms.dart';
 import '../components.dart';
 import '../finished_book.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import '../remote_screen.dart';
-import 'accounts.dart';
 import 'account_detail.dart';
+import 'accounts.dart';
 import 'activity_panel.dart';
 import 'consent.dart';
 
@@ -42,7 +41,7 @@ class ActivityButton extends StatelessWidget {
     if (session.api.isDisplay || displayOf(context).couch) return;
     try {
       await review(context, job);
-    } catch (e) {
+    } on Object catch (e) {
       if (context.mounted) toast(context, humanError(e));
     }
   }

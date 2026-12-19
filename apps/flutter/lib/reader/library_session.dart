@@ -1,32 +1,30 @@
-import '../data/answer_saves.dart';
-import '../data/alerts/alerts.dart';
-import '../data/conversations.dart';
-import '../data/task_feed.dart';
-import '../data/reader_fonts.dart';
-import '../data/offline/font_cache.dart';
-import '../data/shelf_repository.dart';
-import 'tv_link.dart';
-import '../data/offline/downloads.dart';
-import '../data/offline/saved_books.dart';
-import '../data/offline/platform_store.dart';
-
 import 'dart:async';
-
-import '../data/offline/notes.dart';
-import '../data/offline/cards.dart';
-import '../data/offline/storage.dart';
-import '../data/reading_settings.dart';
-import '../data/browse.dart';
-import '../data/reader_account.dart';
-import '../data/notebook.dart';
 
 import 'package:flutter/material.dart';
 
 import '../data/access.dart';
+import '../data/alerts/alerts.dart';
+import '../data/answer_saves.dart';
 import '../data/api.dart';
+import '../data/browse.dart';
 import '../data/catalog.dart';
+import '../data/conversations.dart';
 import '../data/discovery.dart';
+import '../data/notebook.dart';
 import '../data/notes.dart';
+import '../data/offline/cards.dart';
+import '../data/offline/downloads.dart';
+import '../data/offline/font_cache.dart';
+import '../data/offline/notes.dart';
+import '../data/offline/platform_store.dart';
+import '../data/offline/saved_books.dart';
+import '../data/offline/storage.dart';
+import '../data/reader_account.dart';
+import '../data/reader_fonts.dart';
+import '../data/reading_settings.dart';
+import '../data/shelf_repository.dart';
+import '../data/task_feed.dart';
+import 'tv_link.dart';
 
 class LibrarySession extends ChangeNotifier {
   LibrarySession(this.access, this.reader, {this.offline = false});
@@ -44,7 +42,7 @@ class LibrarySession extends ChangeNotifier {
       if (await downloads!.books.connect() && !_disposed) {
         await downloads?.sendPlaces();
       }
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   void resumePending(void Function(String) notice) {

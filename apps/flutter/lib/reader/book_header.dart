@@ -1,10 +1,9 @@
-import '../ui/cover_layout.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/discovery.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/cover_layout.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'book_overview.dart';
@@ -87,7 +86,7 @@ class BookHeading extends StatelessWidget {
             label,
             open,
             ConstrainedBox(
-              constraints: BoxConstraints(minHeight: 44),
+              constraints: const BoxConstraints(minHeight: 44),
               child: Align(
                 alignment: centered ? Alignment.center : Alignment.centerLeft,
                 widthFactor: 1,

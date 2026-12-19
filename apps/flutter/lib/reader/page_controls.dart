@@ -1,20 +1,19 @@
-import '../ui/wp_glyph.dart';
-import 'focus/progress.dart';
-import 'page_icons.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
-import 'page_heading.dart';
-import 'reading_dock.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'display_options.dart';
+import 'focus/progress.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'page_heading.dart';
+import 'page_icons.dart';
 import 'page_timeline.dart';
 import 'places.dart';
+import 'reading_dock.dart';
 import 'reading_session.dart';
 import 'reading_tools.dart';
 

@@ -1,5 +1,3 @@
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,6 +5,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/reader_slider.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'places.dart';
 import 'print_controller.dart';
@@ -50,7 +49,7 @@ class _PrintedReader extends State<PrintedReader> {
   Future<void> run(Future<void> Function() fn) async {
     try {
       await fn();
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     }
   }

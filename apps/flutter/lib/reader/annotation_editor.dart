@@ -1,26 +1,25 @@
-import '../ui/wp_glyph.dart';
-import '../data/api.dart';
-import '../domain/study_forms.dart';
-import 'study/entry_controls.dart';
-import 'study/entry_hints.dart';
-import 'i18n/language.dart';
-import 'note_comparison.dart';
-import '../domain/study_entry.dart';
-import '../data/notebook.dart';
-import 'note_history.dart';
-
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
-import 'package:flutter/services.dart';
-import 'package:flutter/semantics.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
+import '../data/api.dart';
+import '../data/notebook.dart';
 import '../data/notes.dart';
+import '../domain/study_entry.dart';
+import '../domain/study_forms.dart';
 import '../features/notebook/manuscript.dart';
 import '../features/notebook/manuscript_view.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'i18n/language.dart';
+import 'note_comparison.dart';
+import 'note_history.dart';
+import 'study/entry_controls.dart';
+import 'study/entry_hints.dart';
 
 typedef Passage = ({
   String book,
@@ -189,7 +188,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         widget.onSaved?.call(saved.id);
         Navigator.pop(context, true);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => saving = false);
@@ -254,7 +253,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       try {
         await Notebook(widget.notes).remove(widget.original!);
         if (mounted) Navigator.pop(context, true);
-      } catch (e) {
+      } on Object catch (e) {
         if (mounted) {
           setState(() => saving = false);
           toast(context, humanError(e));

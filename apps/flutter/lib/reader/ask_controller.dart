@@ -1,16 +1,15 @@
-import '../domain/reading_question.dart';
-import '../data/task_feed.dart';
-
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/conversations.dart';
 import '../data/discovery.dart';
+import '../data/task_feed.dart';
+import '../domain/reading_question.dart';
 import 'components.dart';
 
 class AskController extends ChangeNotifier {
@@ -107,7 +106,7 @@ class AskController extends ChangeNotifier {
     try {
       final result = await remote.models();
       if (version == _refresh) catalog(result);
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   Json? thread;
@@ -220,7 +219,7 @@ class AskController extends ChangeNotifier {
       thread = next;
       _picked = null;
       _catalog?.defaults[next['mode'] as String? ?? 'ask'] = model.id;
-    } catch (e) {
+    } on Object catch (e) {
       error = humanError(e);
     } finally {
       busy = false;
@@ -268,7 +267,7 @@ class AskController extends ChangeNotifier {
         _picked = null;
       }
       _apply(page, version);
-    } catch (e) {
+    } on Object catch (e) {
       if (current == _generation) {
         error = humanError(e);
         if (!_closed && responding) _schedule();
@@ -351,7 +350,7 @@ class AskController extends ChangeNotifier {
       final before = _changes;
       final page = await remote.load(id);
       if (!_closed) _apply(page, before);
-    } catch (e) {
+    } on Object catch (e) {
       error = switch (e is ApiFailure ? e.code : '') {
         'ai_model_required' =>
           'Connect an AI account to ask. Nothing was sent.',
@@ -387,7 +386,7 @@ class AskController extends ChangeNotifier {
         final page = await remote.load(id);
         if (!_closed) _apply(page, version);
       }
-    } catch (e) {
+    } on Object catch (e) {
       error = humanError(e);
     } finally {
       busy = false;

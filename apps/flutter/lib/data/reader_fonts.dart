@@ -10,10 +10,8 @@ import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
 import 'offline/font_cache.dart';
 
-typedef RegisterFamily = Future<void> Function(
-  String alias,
-  List<Uint8List> faces,
-);
+typedef RegisterFamily =
+    Future<void> Function(String alias, List<Uint8List> faces);
 Future<void> _register(String name, List<Uint8List> faces) async {
   final loader = FontLoader(name);
   for (final bytes in faces) {
@@ -101,7 +99,7 @@ class ReaderFonts {
     final pending = _loading.putIfAbsent(alias, () => _load(files, alias));
     try {
       return await pending;
-    } catch (_) {
+    } on Object catch (_) {
       _loading.removeWhere(
         (key, value) => key == alias && identical(value, pending),
       );

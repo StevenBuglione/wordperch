@@ -1,5 +1,3 @@
-import '../ui/wp_glyph.dart';
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -8,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../data/api.dart';
 import '../data/notebook.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'notes/suggestion_preview.dart';
@@ -76,7 +75,7 @@ class _NoteSuggestions extends State<NoteSuggestions> {
           current.where((item) => !done.contains(item['id'])).toList(),
         );
       });
-    } catch (error) {
+    } on Object catch (error) {
       if (!mounted) return;
       final w = context.words;
       final message = humanError(error);

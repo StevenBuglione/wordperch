@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -8,8 +5,10 @@ import '../../data/offline/platform_store.dart';
 import '../../data/offline/storage.dart';
 import '../../data/vault.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import '../session_host.dart';
 import 'activity.dart' show ago;
@@ -174,7 +173,7 @@ class _DetailState extends State<_Detail> {
       } else if (mounted) {
         Navigator.pop(context, true);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);
@@ -291,14 +290,15 @@ class _KeyDialogState extends State<_KeyDialog> {
         field.clear();
         Navigator.pop(context, true);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         setState(() {
           busy = false;
           error = switch (e is ApiFailure ? e.code : '') {
             'invalid_credential' =>
               'That wasn’t accepted. Check it and try again.',
-            'upstream_identity_changed' => 'That key belongs to another Kavita account. Use the one for the account you signed in with.',
+            'upstream_identity_changed' =>
+              'That key belongs to another Kavita account. Use the one for the account you signed in with.',
             _ => humanError(e),
           };
         });

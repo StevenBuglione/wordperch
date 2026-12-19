@@ -9,8 +9,8 @@ import 'package:wordperch_playground/domain/book_search.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 
-import 'reader_ui_test.dart' show fixture;
 import 'library_test.dart' show click;
+import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
 Future<void> xray(WidgetTester t) async {

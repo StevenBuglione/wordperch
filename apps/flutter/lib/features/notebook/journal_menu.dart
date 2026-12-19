@@ -3,11 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
-import '../../kit.dart';
 import '../../books.dart';
-
-import 'note.dart';
+import '../../kit.dart';
 import 'journal.dart';
+import 'note.dart';
 
 class JournalMenu {
   JournalMenu(this.context, this.library, this.refresh);

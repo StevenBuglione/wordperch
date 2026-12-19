@@ -126,7 +126,7 @@ class SavedBooks {
     await files.put(path, value);
     try {
       await _publish(entries);
-    } catch (_) {
+    } on Object catch (_) {
       if (old != null) {
         await files.put(path, old);
       } else {
@@ -202,7 +202,7 @@ class SavedBooks {
         }),
       );
       await _replace(id, source, entries);
-    } catch (_) {
+    } on Object catch (_) {
       await _removePages(id, count);
       rethrow;
     }

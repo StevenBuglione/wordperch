@@ -8,8 +8,8 @@ import 'package:wordperch_playground/features/notebook/voice_editor.dart';
 import 'package:wordperch_playground/playground.dart';
 import 'package:wordperch_playground/presets.dart';
 
-import 'review_test.dart' show start, button, checkpoint;
 import 'library_test.dart' show click;
+import 'review_test.dart' show start, button, checkpoint;
 
 void main() {
   testWidgets('Coach, source and answer stay on one ungraded card', (t) async {

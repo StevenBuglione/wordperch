@@ -1,11 +1,11 @@
-import 'package:wordperch_playground/app/route_host.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
-import 'package:wordperch_playground/features/notebook/document_view.dart';
-import 'package:wordperch_playground/features/notebook/paper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/app/route_host.dart';
 import 'package:wordperch_playground/books.dart';
+import 'package:wordperch_playground/features/notebook/document_view.dart';
+import 'package:wordperch_playground/features/notebook/paper.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/playground.dart';
 import 'package:wordperch_playground/presets.dart';

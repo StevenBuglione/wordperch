@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 
 import 'catalog_index.dart';
 import 'recall.dart';

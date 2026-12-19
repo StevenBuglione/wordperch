@@ -1,17 +1,16 @@
-import '../study/person_link.dart';
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/navigation.dart';
 import '../../app/destination.dart';
+import '../../app/navigation.dart';
 import '../../books.dart';
 import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import '../../ui/tool_page.dart';
+import '../../ui/wp_glyph.dart';
 import '../library/covers.dart';
+import '../study/person_link.dart';
 import 'reading_controller.dart';
 
 part 'selection_tools.dart';

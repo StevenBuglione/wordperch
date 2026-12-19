@@ -1,11 +1,10 @@
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/notes.dart';
 import '../kit.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 
 class NoteComparison extends StatefulWidget {
   const NoteComparison(this.notes, this.change, {super.key});
@@ -17,7 +16,7 @@ class NoteComparison extends StatefulWidget {
 
 class _NoteComparison extends State<NoteComparison> {
   bool saving = false;
-  late var synced = read();
+  late Future<Annotation> synced = read();
   Future<Annotation> read() async {
     final change = widget.change;
     final entries = await widget.notes.remote(change['bookId'] as String);
@@ -33,7 +32,7 @@ class _NoteComparison extends State<NoteComparison> {
     try {
       await queue.resolve(widget.change, mineAt: mine ? note.revision : null);
       if (mounted) Navigator.pop(context, true);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => saving = false);

@@ -1,10 +1,9 @@
-import 'wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../presets.dart';
 import 'browse_layout.dart';
+import 'wp_glyph.dart';
 
 class Rail extends StatefulWidget {
   const Rail(
@@ -168,7 +167,7 @@ class _RailState extends State<Rail> {
                           spacing: d.couch ? 12 : 6,
                           children: [
                             text(
-                              widget.title.replaceFirst("  ›", ""),
+                              widget.title.replaceFirst('  ›', ''),
                               d.couch
                                   ? 41
                                   : d.split

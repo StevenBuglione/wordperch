@@ -55,7 +55,7 @@ class SignInController extends ChangeNotifier {
     if (previous == null) return;
     try {
       await accounts.cancel(account, previous.flow);
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   Future<void> start({bool scan = false}) async {
@@ -104,7 +104,7 @@ class SignInController extends ChangeNotifier {
         );
         _poll(version, signIn.expires);
       }
-    } catch (_) {
+    } on Object catch (_) {
       if (version == _generation) _show(ConnectionStep.failed);
     }
   }
@@ -127,7 +127,7 @@ class SignInController extends ChangeNotifier {
         state = step == ConnectionStep.qr
             ? (await accounts.connected(account.id) ? 'connected' : 'waiting')
             : await accounts.progress(account, offer!.flow);
-      } catch (_) {}
+      } on Object catch (_) {}
       if (_closed || version != _generation) return;
       final next = switch (state) {
         'connected' => ConnectionStep.connected,
@@ -182,7 +182,7 @@ class SignInController extends ChangeNotifier {
             ? ConnectionStep.connected
             : ConnectionStep.refused,
       );
-    } catch (_) {
+    } on Object catch (_) {
       offer = null;
       await _cancel(pending);
       if (!_closed) {

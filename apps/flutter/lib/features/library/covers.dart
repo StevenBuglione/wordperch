@@ -1,5 +1,3 @@
-import '../../ui/browse_layout.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +5,7 @@ import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/browse_layout.dart';
 import 'catalog_index.dart';
 
 export '../../ui/browse_layout.dart';

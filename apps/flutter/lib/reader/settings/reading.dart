@@ -1,5 +1,3 @@
-import '../hyphenation.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/offline/downloads.dart';
@@ -12,6 +10,7 @@ import '../device_style.dart';
 import '../display_options.dart';
 import '../download_controls.dart';
 import '../home_settings.dart';
+import '../hyphenation.dart';
 import '../i18n/language.dart';
 import '../spacing_options.dart';
 import '../typefaces.dart';

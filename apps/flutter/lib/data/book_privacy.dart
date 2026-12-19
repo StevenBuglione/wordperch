@@ -14,8 +14,9 @@ class BookPrivacy {
 
   Future<PrivacyState> read() async {
     _guard();
-    final state = await ApiCalls(api)
-        .readerIntelligence(book: book, reader: reader);
+    final state = await ApiCalls(
+      api,
+    ).readerIntelligence(book: book, reader: reader);
     return (
       revision: state.bookRevision ?? 0,
       blocked: state.bookPrivate ?? false,

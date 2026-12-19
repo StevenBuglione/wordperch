@@ -1,17 +1,14 @@
-import 'paper.dart' show BlockKind;
-import '../../ui/wp_glyph.dart';
-
+import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/navigation.dart';
+import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import '../../books.dart';
-
-import 'package:appflowy_editor/appflowy_editor.dart' as af;
-
+import '../../ui/wp_glyph.dart';
 import 'manuscript_view.dart';
+import 'paper.dart' show BlockKind;
 
 class DocumentView extends StatefulWidget {
   const DocumentView(

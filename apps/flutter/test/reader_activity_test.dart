@@ -83,15 +83,17 @@ void main() {
     expect(ActivityJob(refused).action(true), JobAction.review);
     expect(ActivityJob(refused).refusal.fix, JobFix.book);
     expect(
-      ActivityJob({...refused, 'problem': 'openrouter_spend_limits_required'})
-          .refusal
-          .fix,
+      ActivityJob({
+        ...refused,
+        'problem': 'openrouter_spend_limits_required',
+      }).refusal.fix,
       JobFix.consent,
     );
     expect(
-      ActivityJob({...refused, 'problem': 'openrouter_free_consent_required'})
-          .refusal
-          .fix,
+      ActivityJob({
+        ...refused,
+        'problem': 'openrouter_free_consent_required',
+      }).refusal.fix,
       JobFix.terms,
     );
     expect(
@@ -99,8 +101,11 @@ void main() {
       JobAction.open,
     );
     expect(
-      ActivityJob({...refused, 'problem': 'unknown', 'thread': null})
-          .action(true),
+      ActivityJob({
+        ...refused,
+        'problem': 'unknown',
+        'thread': null,
+      }).action(true),
       isNull,
     );
   });

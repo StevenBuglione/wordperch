@@ -1,15 +1,7 @@
-import 'catalog/notebook_tour.dart';
-
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:appflowy_editor/appflowy_editor.dart'
     show AppFlowyEditorLocalizations;
-
-import 'catalog/ask_tour.dart';
-import 'catalog/tours.dart';
-import 'features/accounts/profile.dart';
-import 'features/reader/narration.dart';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'app/destination.dart';
@@ -17,6 +9,11 @@ import 'app/navigation.dart';
 import 'app/route_host.dart';
 import 'books.dart';
 import 'bridge.dart' if (dart.library.js_interop) 'bridge_web.dart';
+import 'catalog/ask_tour.dart';
+import 'catalog/notebook_tour.dart';
+import 'catalog/tours.dart';
+import 'features/accounts/profile.dart';
+import 'features/reader/narration.dart';
 import 'kit.dart';
 import 'presets.dart';
 
@@ -224,7 +221,7 @@ class _ActiveReaderState extends State<_ActiveReader> {
         data: MediaQuery.of(c).copyWith(
           disableAnimations:
               still ||
-              c.select<Profile, bool>((p) => p.on("Reduce motion")) ||
+              c.select<Profile, bool>((p) => p.on('Reduce motion')) ||
               MediaQuery.disableAnimationsOf(c),
         ),
         child: child!,

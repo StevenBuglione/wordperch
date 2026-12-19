@@ -1,15 +1,12 @@
 import '../../data/api.dart';
 import '../../data/reader_automations.dart';
 
-typedef ChangeAutomation = Future<void> Function(
-  Future<AutomationSummary> Function(),
-);
+typedef ChangeAutomation =
+    Future<void> Function(Future<AutomationSummary> Function());
 
-String activityDate(int seconds) =>
-    DateTime.fromMillisecondsSinceEpoch(seconds * 1000)
-        .toLocal()
-        .toString()
-        .substring(0, 16);
+String activityDate(int seconds) => DateTime.fromMillisecondsSinceEpoch(
+  seconds * 1000,
+).toLocal().toString().substring(0, 16);
 
 String ago(int seconds, {int? now}) {
   final elapsed =
@@ -49,8 +46,9 @@ String deliverySummary(Json row) {
       'readwise' => 'Readwise',
       _ => 'Plugin',
     },
-    [for (final kind in row['events'] as List) eventLabel(kind as String)]
-        .join(', '),
+    [
+      for (final kind in row['events'] as List) eventLabel(kind as String),
+    ].join(', '),
     status,
     if ((row['waiting'] as int? ?? 0) > 0) '${row['waiting']} waiting',
   ].join(' · ');

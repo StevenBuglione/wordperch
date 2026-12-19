@@ -1,13 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/note_pins.dart';
-import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/data/notebook.dart';
+import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/domain/note_facts.dart';
 import 'package:wordperch_playground/reader/notebook_index.dart';
 
-import 'reader_ui_test.dart' show fixture;
 import 'queue_fixture.dart';
+import 'reader_ui_test.dart' show fixture;
 
 Json row(
   String id,

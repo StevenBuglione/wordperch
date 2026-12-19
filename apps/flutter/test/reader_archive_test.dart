@@ -1,20 +1,19 @@
-import 'support/settings.dart';
-
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:wordperch_playground/presets.dart';
-import 'package:wordperch_playground/reader/application.dart';
-import 'package:wordperch_playground/reader/archive_actions.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/reader_exports.dart';
 import 'package:wordperch_playground/domain/import_report.dart';
+import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/archive_actions.dart';
 
-import 'reader_ui_test.dart' show fixture;
 import 'library_test.dart' show click;
+import 'reader_ui_test.dart' show fixture;
+import 'support/settings.dart';
 
 void main() {
   test(
@@ -36,42 +35,45 @@ void main() {
       expect(report, isNot(contains('Four')));
     },
   );
-  test('book archive uses a single server-scoped ticket and unmodified import bytes', () async {
-    final ticket = 'f' * 43;
-    final bytes = Uint8List.fromList([80, 75, 0, 1, 2, 255]);
-    const options = {'book': 'b', 'format': 'markdown', 'folder': 'Notes'};
-    final api = fixture(
-      intercept: (r) async {
-        expect(r.method, 'POST');
-        if (r.url.path.endsWith('/export-link')) {
-          expect(jsonDecode(r.body), {
-            ...options,
-            'notes': true,
-            'reading': true,
-            'ask': true,
-          });
-          return http.Response(
-            jsonEncode({'path': 'api/v2/me/export?ticket=$ticket'}),
-            200,
-          );
-        }
-        expect(r.url.path, '/api/v2/me/import');
-        expect(r.headers['content-type'], 'application/octet-stream');
-        expect(r.bodyBytes, bytes);
-        return http.Response('{"notes":1}', 200);
-      },
-    );
-    final client = ReaderExports(api);
-    expect(
-      (await client.archive(options)).toString(),
-      'https://example.test/api/v2/me/export?ticket=$ticket',
-    );
-    expect(await client.restore(bytes), {'notes': 1});
-    await expectLater(
-      api.call(Operation.postMeImport, archive: bytes, body: options),
-      throwsArgumentError,
-    );
-  });
+  test(
+    'book archive uses a single server-scoped ticket and unmodified import bytes',
+    () async {
+      final ticket = 'f' * 43;
+      final bytes = Uint8List.fromList([80, 75, 0, 1, 2, 255]);
+      const options = {'book': 'b', 'format': 'markdown', 'folder': 'Notes'};
+      final api = fixture(
+        intercept: (r) async {
+          expect(r.method, 'POST');
+          if (r.url.path.endsWith('/export-link')) {
+            expect(jsonDecode(r.body), {
+              ...options,
+              'notes': true,
+              'reading': true,
+              'ask': true,
+            });
+            return http.Response(
+              jsonEncode({'path': 'api/v2/me/export?ticket=$ticket'}),
+              200,
+            );
+          }
+          expect(r.url.path, '/api/v2/me/import');
+          expect(r.headers['content-type'], 'application/octet-stream');
+          expect(r.bodyBytes, bytes);
+          return http.Response('{"notes":1}', 200);
+        },
+      );
+      final client = ReaderExports(api);
+      expect(
+        (await client.archive(options)).toString(),
+        'https://example.test/api/v2/me/export?ticket=$ticket',
+      );
+      expect(await client.restore(bytes), {'notes': 1});
+      await expectLater(
+        api.call(Operation.postMeImport, archive: bytes, body: options),
+        throwsArgumentError,
+      );
+    },
+  );
   test('paired display cannot export, restore or delete reader data', () async {
     final attempts = <String>[];
     final api = fixture(

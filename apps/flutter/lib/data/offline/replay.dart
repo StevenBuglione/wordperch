@@ -50,7 +50,7 @@ abstract class Replay {
   Future<void> _run() async {
     try {
       await storage.drain(send);
-    } catch (_) {
+    } on Object catch (_) {
       if (active) notice?.call(storageMessage);
     } finally {
       _busy = false;

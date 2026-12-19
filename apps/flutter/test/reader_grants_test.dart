@@ -1,18 +1,17 @@
-import 'support/settings.dart';
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/reader_grants.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/connections/grants.dart';
-import 'package:wordperch_playground/data/api.dart';
-import 'package:wordperch_playground/data/reader_grants.dart';
 
-import 'reader_ui_test.dart' show fixture;
 import 'library_test.dart' show click;
+import 'reader_ui_test.dart' show fixture;
+import 'support/settings.dart';
 
 void main() {
   test(

@@ -1,9 +1,8 @@
-import '../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../speech/dictation.dart';
+import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
 
 class SpeechPrompt extends StatefulWidget {

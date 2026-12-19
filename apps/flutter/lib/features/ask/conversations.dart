@@ -1,7 +1,8 @@
-import 'exchange.dart';
-export 'exchange.dart';
-
 import 'package:flutter/foundation.dart';
+
+import 'exchange.dart';
+
+export 'exchange.dart';
 
 const assistantModels = [
   ('Sonnet 5.5', 'Claude · Everyday reading'),

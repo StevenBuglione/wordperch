@@ -4,10 +4,10 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:wordperch_playground/data/api.dart';
-import 'package:wordperch_playground/data/api/models.g.dart' show InboxItem;
 import 'package:wordperch_playground/data/alerts/alerts.dart';
 import 'package:wordperch_playground/data/alerts/device.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' show InboxItem;
 import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/domain/alert_policy.dart';
 
@@ -111,32 +111,35 @@ void main() {
       13,
     ]);
   });
-  test('local reminders skip today, preserve Android slack and avoid duplicate reminders', () {
-    final prefs = {
-      'alerts.device': 'on',
-      'alerts.pref.notify.reminder': '21:00',
-    };
-    final policy = AlertPolicy('phone', prefs);
-    const nine = 21 * 3600 - 330 * 60;
-    List<int> due(int now, [int slack = 0]) =>
-        policy.reminders(now: now, offsetMinutes: 330, slackSeconds: slack);
-    expect(due(nine - 60).length, 7);
-    expect(due(nine - 60).first, nine);
-    expect(due(nine + 1).first, nine + 86400);
-    expect(due(nine + 300, 600).first, nine + 305);
-    expect(due(nine + 600, 600).first, nine + 86400);
-    prefs['alerts.readDay'] = '0';
-    expect(due(nine - 60).first, nine + 86400);
-    prefs.remove('alerts.readDay');
-    prefs['alerts.remindedDay'] = '0';
-    expect(due(nine + 60, 600).first, nine + 86400);
-    expect(
-      AlertPolicy('computer', prefs).reminders(now: 0, offsetMinutes: 0),
-      isEmpty,
-    );
-    prefs['alerts.device'] = 'off';
-    expect(due(0), isEmpty);
-  });
+  test(
+    'local reminders skip today, preserve Android slack and avoid duplicate reminders',
+    () {
+      final prefs = {
+        'alerts.device': 'on',
+        'alerts.pref.notify.reminder': '21:00',
+      };
+      final policy = AlertPolicy('phone', prefs);
+      const nine = 21 * 3600 - 330 * 60;
+      List<int> due(int now, [int slack = 0]) =>
+          policy.reminders(now: now, offsetMinutes: 330, slackSeconds: slack);
+      expect(due(nine - 60).length, 7);
+      expect(due(nine - 60).first, nine);
+      expect(due(nine + 1).first, nine + 86400);
+      expect(due(nine + 300, 600).first, nine + 305);
+      expect(due(nine + 600, 600).first, nine + 86400);
+      prefs['alerts.readDay'] = '0';
+      expect(due(nine - 60).first, nine + 86400);
+      prefs.remove('alerts.readDay');
+      prefs['alerts.remindedDay'] = '0';
+      expect(due(nine + 60, 600).first, nine + 86400);
+      expect(
+        AlertPolicy('computer', prefs).reminders(now: 0, offsetMinutes: 0),
+        isEmpty,
+      );
+      prefs['alerts.device'] = 'off';
+      expect(due(0), isEmpty);
+    },
+  );
   final now = DateTime.utc(2026, 6, 1, 12);
   final seconds = now.millisecondsSinceEpoch ~/ 1000;
   late List<http.Request> calls;

@@ -1,17 +1,16 @@
-import '../../ui/person_badge.dart';
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
+import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/person_badge.dart';
+import '../../ui/wp_glyph.dart';
 import '../library/covers.dart';
-import '../../catalog/samples.dart';
-import 'practice_session.dart';
 import 'practice.dart';
+import 'practice_session.dart';
 
 const quizRoutes = {
   Destination.sceneQuiz,

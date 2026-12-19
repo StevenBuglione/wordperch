@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../i18n/language.dart';
-import '../reading_session.dart';
 import '../listen_controller.dart';
+import '../reading_session.dart';
 
 class ProgressPopover extends StatefulWidget {
   const ProgressPopover(

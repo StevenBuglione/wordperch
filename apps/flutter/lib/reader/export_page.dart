@@ -1,13 +1,12 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/reader_exports.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 
 class ExportPage extends StatefulWidget {
   const ExportPage(this.api, {this.book, this.title, super.key});
@@ -45,7 +44,7 @@ class _ExportPage extends State<ExportPage> {
       if (!mounted) return;
       await openDownload(link);
       if (mounted) toast(context, context.words.notesExportStarted);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);

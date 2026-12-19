@@ -1,10 +1,9 @@
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 
 final _tag = RegExp(
   r'(^|[^\p{L}\p{N}_&])#[\p{L}\p{N}][\p{L}\p{N}_-]{0,39}',

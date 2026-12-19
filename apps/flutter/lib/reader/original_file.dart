@@ -1,12 +1,11 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/reader_exports.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 
 class OriginalFile extends StatefulWidget {
   const OriginalFile(this.api, this.book, {super.key});
@@ -26,7 +25,7 @@ class _OriginalFile extends State<OriginalFile> {
       if (!mounted) return;
       await openDownload(uri);
       if (mounted) toast(context, context.words.libraryBookOriginalDownloading);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);

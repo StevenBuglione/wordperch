@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../library/covers.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +5,8 @@ import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/wp_glyph.dart';
+import '../library/covers.dart';
 import 'profile.dart';
 
 class ProfileMenu extends StatefulWidget {
@@ -132,7 +131,7 @@ class _Menu extends State<ProfileMenu> {
                             'AI activity',
                             () => open(Destination.activity),
                             icon: Icons.auto_awesome_outlined,
-                            subtitle: p.on("Stopped") ? null : "1 running",
+                            subtitle: p.on('Stopped') ? null : '1 running',
                           ),
                           gap(5),
                           _MenuItem(

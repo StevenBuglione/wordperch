@@ -43,7 +43,7 @@ class RecentSearches {
           bucket[_key] = _items.isEmpty ? null : _items.join('\n');
         }
       });
-    } catch (_) {
+    } on Object catch (_) {
       _items = update(_items);
     }
   }

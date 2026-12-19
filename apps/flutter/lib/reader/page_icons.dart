@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../ui/wp_glyph.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 
 enum PageIcon {
   bookOpen(Icons.menu_book),

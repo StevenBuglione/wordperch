@@ -16,9 +16,9 @@ class NoteChanges {
 
   Future<Annotation?> current(String book, String id) async {
     checkReader();
-    final data = (await notes.remote(book))
-        .where((v) => v['id'] == id && v['bookId'] == book)
-        .firstOrNull;
+    final data = (await notes.remote(
+      book,
+    )).where((v) => v['id'] == id && v['bookId'] == book).firstOrNull;
     return data == null ? null : Annotation.fromJson(data);
   }
 
@@ -142,7 +142,7 @@ class ChangeRun {
         created = await store.create(_newId, place, proposal.body!);
       }
       status = ChangeStatus.applied;
-    } catch (e) {
+    } on Object catch (e) {
       status = _retry(e) ? ChangeStatus.waiting : ChangeStatus.refused;
       message = _retry(e) ? ChangeMessage.offline : ChangeMessage.refused;
     } finally {
@@ -193,7 +193,7 @@ class ChangeRun {
         created = null;
       }
       status = ChangeStatus.undone;
-    } catch (e) {
+    } on Object catch (e) {
       message = e is ApiFailure && e.code == 'note_changed'
           ? ChangeMessage.undoBlocked
           : _retry(e)

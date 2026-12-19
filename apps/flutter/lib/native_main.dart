@@ -1,26 +1,23 @@
-import 'data/offline/platform_store.dart';
-import 'data/offline/storage.dart';
-import 'native/account_preview.dart';
-import 'native/background_inbox.dart';
-import 'data/reading_settings.dart';
-import 'reader/device_style.dart';
-
-import 'package:flutter_localizations/flutter_localizations.dart';
-
-import 'native/server_field.dart';
-import 'reader/i18n/language.dart';
-import 'reader/server_step.dart';
-import 'reader/television.dart';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
 
 import 'data/api.dart';
 import 'data/native_session.dart';
+import 'data/offline/platform_store.dart';
+import 'data/offline/storage.dart';
+import 'data/reading_settings.dart';
 import 'kit.dart';
+import 'native/account_preview.dart';
+import 'native/background_inbox.dart';
 import 'native/installation.dart';
+import 'native/server_field.dart';
 import 'reader/application.dart';
+import 'reader/device_style.dart';
+import 'reader/i18n/language.dart';
+import 'reader/server_step.dart';
+import 'reader/television.dart';
 
 @pragma('vm:entry-point')
 Future<void> checkInbox() async {
@@ -96,7 +93,7 @@ class _NativeReader extends State<NativeReader> {
         server.text = install.server.toString();
         api = buildApi(install.server!);
       }
-    } catch (_) {
+    } on Object catch (_) {
       locked = true;
       error = (w) => w.optionsStatusStorage;
     } finally {
@@ -131,7 +128,7 @@ class _NativeReader extends State<NativeReader> {
       error = (w) => e.status == 0
           ? w.appConnectUnreachable(address)
           : w.appConnectNotWordperch;
-    } catch (_) {
+    } on Object catch (_) {
       error = (w) => w.optionsStatusStorage;
     } finally {
       if (mounted) setState(() => busy = false);
@@ -142,7 +139,7 @@ class _NativeReader extends State<NativeReader> {
     try {
       await installations.vault.write(api!.server.origin, null);
       await installations.remember(null);
-    } catch (_) {
+    } on Object catch (_) {
       if (mounted) {
         setState(() {
           api = null;

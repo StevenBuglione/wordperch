@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,7 +5,9 @@ import '../../data/api.dart';
 import '../../data/discovery.dart' show items;
 import '../../domain/chat_answer.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 
 class ReaderTurn extends StatelessWidget {
   const ReaderTurn(this.message, {super.key});
@@ -165,7 +164,7 @@ class AssistantTurn extends StatelessWidget {
                       if (context.mounted) {
                         toast(context, context.words.aiCopied);
                       }
-                    } catch (_) {
+                    } on Object catch (_) {
                       if (context.mounted) {
                         toast(
                           context,

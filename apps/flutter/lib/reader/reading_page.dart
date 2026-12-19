@@ -1,38 +1,37 @@
-import 'reading_dock.dart';
-import 'tv_page.dart';
-import 'focus/next.dart';
-import 'xray.dart';
-import 'i18n/language.dart';
-import 'voice/talk.dart';
-import 'chat/reader_pane.dart';
-import '../domain/reading_question.dart';
-import '../domain/reader_citation.dart';
-import 'chapter_end.dart';
-import 'tv_places.dart';
-import 'device_style.dart';
-import 'listen_view.dart';
-import 'word_sheet.dart';
-import 'book_search.dart';
-import 'printed_reader.dart';
-import 'places.dart';
-import '../data/bookmarks.dart';
-import 'note_handoff.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'reading_frame.dart';
+import '../data/bookmarks.dart';
 import '../data/catalog.dart';
+import '../domain/reader_citation.dart';
+import '../domain/reading_question.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import 'annotation_editor.dart';
+import 'book_search.dart';
+import 'chapter_end.dart';
+import 'chat/reader_pane.dart';
 import 'components.dart';
+import 'device_style.dart';
+import 'focus/next.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
+import 'listen_view.dart';
+import 'note_handoff.dart';
 import 'page_body.dart';
 import 'page_controls.dart';
+import 'places.dart';
+import 'printed_reader.dart';
+import 'reading_dock.dart';
+import 'reading_frame.dart';
 import 'reading_session.dart';
 import 'reading_tools.dart';
+import 'tv_page.dart';
+import 'tv_places.dart';
+import 'voice/talk.dart';
+import 'word_sheet.dart';
+import 'xray.dart';
 
 class ReadingPage extends StatefulWidget {
   const ReadingPage(
@@ -253,7 +252,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         destination?.call();
         Navigator.pop(context, next);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (!mounted) return;
       final leave = await showDialog<bool>(
         context: context,
@@ -286,7 +285,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     setState(() => busy = true);
     try {
       await reader!.load(section, offset);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);
@@ -317,7 +316,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
         toast(context, context.words.readerOriginalHighlighted);
         await r.refreshMarks();
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       marking = false;

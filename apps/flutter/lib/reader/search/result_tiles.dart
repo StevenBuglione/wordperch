@@ -1,11 +1,10 @@
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/browse.dart';
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../artwork.dart';
 import '../components.dart';
 import '../i18n/language.dart';

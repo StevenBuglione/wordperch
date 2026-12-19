@@ -1,9 +1,8 @@
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
+import '../i18n/language.dart';
 import 'common.dart';
 import 'disclosures.dart';
 import 'metadata.dart';

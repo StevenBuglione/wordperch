@@ -1,10 +1,9 @@
-import '../ui/tab_face.dart';
-import '../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 
 import '../domain/personalization.dart';
 import '../kit.dart';
+import '../ui/tab_face.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'destinations.dart';
 import 'i18n/language.dart';

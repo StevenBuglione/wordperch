@@ -1,13 +1,12 @@
-import '../../ui/wp_glyph.dart';
-import 'menu_rows.dart';
-
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
+import 'menu_rows.dart';
 
 typedef PlayerAction = (String, VoidCallback);
 

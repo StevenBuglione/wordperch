@@ -1,14 +1,13 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-import 'library_session.dart';
-import 'remote_screen.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/pairing.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'i18n/language.dart';
+import 'library_session.dart';
+import 'remote_screen.dart';
 
 class DevicesPage extends StatefulWidget {
   const DevicesPage(this.session, {super.key, this.initialCode});
@@ -20,7 +19,7 @@ class DevicesPage extends StatefulWidget {
 
 class _DevicesPage extends State<DevicesPage> {
   late final service = Pairing(widget.session.api);
-  late var list = service.devices();
+  late Future<List<Json>> list = service.devices();
   final field = TextEditingController();
   bool busy = false;
   @override
@@ -83,7 +82,7 @@ class _DevicesPage extends State<DevicesPage> {
         field.clear();
         refresh();
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         toast(
           context,

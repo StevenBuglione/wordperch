@@ -13,29 +13,32 @@ import 'library_test.dart' show click;
 import 'review_test.dart' show start;
 
 void main() {
-  test('a restored revision keeps marks, structured references and a complete table', () async {
-    final n = Note('Ideas', 'Opening');
-    final source = Note('First', 'A passage');
-    addTearDown(n.dispose);
-    addTearDown(source.dispose);
-    final m = n.manuscript;
-    m.select(0, 0);
-    await m.mark('italic');
-    await m.insert([backlink(source), EvidenceGrid.blank().block]);
-    final original = n.document;
-    n.checkpoint();
-    n.revise('${n.body.text}\nMore', name: 'Later');
-    expect(m.content.parts.first.runs.first['marks'], {'italic': true});
-    await m.remove(1);
-    expect(source.related([n]), isEmpty);
-    n.restore();
-    expect(n.document, original);
-    expect(source.related([n]), {n});
-    expect(n.title.text, 'Ideas');
-    n.body.text = 'No protected blocks';
-    expect(n.document, original);
-    expect(n.body.text, Paper.decode(original).plain);
-  });
+  test(
+    'a restored revision keeps marks, structured references and a complete table',
+    () async {
+      final n = Note('Ideas', 'Opening');
+      final source = Note('First', 'A passage');
+      addTearDown(n.dispose);
+      addTearDown(source.dispose);
+      final m = n.manuscript;
+      m.select(0, 0);
+      await m.mark('italic');
+      await m.insert([backlink(source), EvidenceGrid.blank().block]);
+      final original = n.document;
+      n.checkpoint();
+      n.revise('${n.body.text}\nMore', name: 'Later');
+      expect(m.content.parts.first.runs.first['marks'], {'italic': true});
+      await m.remove(1);
+      expect(source.related([n]), isEmpty);
+      n.restore();
+      expect(n.document, original);
+      expect(source.related([n]), {n});
+      expect(n.title.text, 'Ideas');
+      n.body.text = 'No protected blocks';
+      expect(n.document, original);
+      expect(n.body.text, Paper.decode(original).plain);
+    },
+  );
   test('evidence table preserves a rectangular snapshot and TSV columns', () {
     final table = EvidenceGrid.blank().paste('Tide\tMoon\tDay\r\nA\tB\r\n');
     expect(table.width, 3);

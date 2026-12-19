@@ -3,13 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
-import '../../catalog/samples.dart';
 import '../../books.dart';
+import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import '../../ui/tool_page.dart';
-import 'home.dart';
 import 'covers.dart';
+import 'home.dart';
 
 class BrowseTools extends StatefulWidget {
   const BrowseTools(this.d, this.page, {super.key, this.collection});

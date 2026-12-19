@@ -1,19 +1,3 @@
-import '../domain/ai_account.dart';
-import 'intelligence/accounts.dart';
-import '../data/free_models.dart';
-import 'chat/terms.dart';
-import 'export_page.dart';
-import 'typefaces.dart';
-import 'debrief.dart';
-import 'finished_book.dart';
-import 'home_settings.dart';
-import 'collections/arrange.dart';
-import 'collections/shelf_page.dart';
-import 'remote_screen.dart';
-import 'accessibility.dart';
-import 'settings/reading.dart';
-import 'device_style.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -21,18 +5,33 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/browse.dart';
 import '../data/catalog.dart';
+import '../data/free_models.dart';
 import '../data/notes.dart';
+import '../domain/ai_account.dart';
+import 'accessibility.dart';
 import 'annotation_editor.dart';
+import 'chat/terms.dart';
 import 'collection_page.dart';
+import 'collections/arrange.dart';
+import 'collections/shelf_page.dart';
 import 'components.dart';
+import 'debrief.dart';
+import 'device_style.dart';
+import 'export_page.dart';
+import 'finished_book.dart';
+import 'home_settings.dart';
 import 'inbox.dart';
+import 'intelligence/accounts.dart';
 import 'library_session.dart';
 import 'note_history.dart';
 import 'note_suggestions.dart';
 import 'notes/passage_review.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pairing.dart';
+import 'remote_screen.dart';
+import 'settings/reading.dart';
 import 'shelves.dart';
+import 'typefaces.dart';
 
 class WorkspaceLinks {
   WorkspaceLinks(
@@ -245,7 +244,7 @@ class WorkspaceLinks {
             );
           }
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (context.mounted && active()) toast(context, humanError(e));
     }
   }

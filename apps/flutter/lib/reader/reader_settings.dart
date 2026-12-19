@@ -1,37 +1,36 @@
-import '../ui/wp_glyph.dart';
+import 'package:flutter/material.dart';
+
 import '../data/release.dart';
-import 'settings/version.dart';
-import 'settings/summary.dart';
+import '../ui/wp_glyph.dart';
+import 'accessibility.dart';
+import 'account_preferences.dart';
 import 'activity_page.dart';
+import 'archive_actions.dart';
+import 'components.dart';
+import 'connections/credentials.dart';
+import 'connections/library.dart';
+import 'device_style.dart';
+import 'download_controls.dart';
+import 'i18n/language.dart';
+import 'i18n/language_picker.dart';
+import 'inbox.dart';
+import 'intelligence/accounts.dart';
+import 'library_session.dart';
+import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
+import 'pairing.dart';
+import 'pending_notes.dart';
+import 'provider_sign_in.dart';
+import 'reader_exit.dart';
+import 'session_host.dart';
 import 'settings/frame.dart';
 import 'settings/menu.dart';
+import 'settings/reading.dart';
+import 'settings/summary.dart';
+import 'settings/version.dart';
 import 'settings/voice.dart';
 import 'shelves.dart';
 import 'tab_settings.dart';
-import 'i18n/language.dart';
-import 'i18n/language_picker.dart';
-import 'reader_exit.dart';
-import 'session_host.dart';
-import 'connections/credentials.dart';
-import 'intelligence/accounts.dart';
-import 'archive_actions.dart';
 import 'typefaces.dart';
-import 'download_controls.dart';
-import 'accessibility.dart';
-import 'pending_notes.dart';
-import 'device_style.dart';
-import 'settings/reading.dart';
-
-import 'package:flutter/material.dart';
-
-import 'account_preferences.dart';
-import 'components.dart';
-import 'inbox.dart';
-import 'library_session.dart';
-import 'connections/library.dart';
-import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
-import 'pairing.dart';
-import 'provider_sign_in.dart';
 
 class ReaderSettings extends StatefulWidget {
   const ReaderSettings(

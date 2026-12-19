@@ -1,6 +1,6 @@
-import 'access_scope.dart';
-
 import 'package:flutter/material.dart';
+
+import 'access_scope.dart';
 
 const base = Color(0xff0a0a0b),
     gold = Color(0xfff4c26b),

@@ -1,5 +1,3 @@
-import '../../ui/wp_glyph.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,14 +9,15 @@ import '../../data/offline/platform_store.dart';
 import '../../data/offline/storage.dart';
 import '../../data/recent_searches.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../cover_grid.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook_index.dart';
 import '../shelves.dart';
-import 'results_model.dart';
 import 'result_list.dart';
+import 'results_model.dart';
 import 'tv_keyboard.dart';
 
 class LibrarySearch extends StatefulWidget {
@@ -87,7 +86,7 @@ class _LibrarySearch extends State<LibrarySearch> {
           titles = value.titles;
         });
       }
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   void refresh() => unawaited(model.find(input.text.trim(), refresh: true));
@@ -153,7 +152,7 @@ class _LibrarySearch extends State<LibrarySearch> {
         match['quote'] as String?,
         person ? match['name'] as String : null,
       );
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted && run == jump) toast(context, humanError(e));
     }
   }
@@ -183,7 +182,7 @@ class _LibrarySearch extends State<LibrarySearch> {
             model.query,
             key: ValueKey(model.query),
             suggest: (v) => changed(v, now: true),
-            note: (item) => visit(item),
+            note: visit,
             person: (item) => visit(item, person: true),
             ask: session.reader.canAsk
                 ? () =>
@@ -357,8 +356,9 @@ class _LibrarySearch extends State<LibrarySearch> {
                               : w.librarySearchPlaceholder,
                           filled: true,
                           isDense: true,
-                          fillColor: Tones.of(context).ink
-                              .withValues(alpha: .06),
+                          fillColor: Tones.of(
+                            context,
+                          ).ink.withValues(alpha: .06),
                           prefixIcon: const WpGlyph(Icons.search, size: 20),
                           prefixIconConstraints: const BoxConstraints(
                             minHeight: 44,

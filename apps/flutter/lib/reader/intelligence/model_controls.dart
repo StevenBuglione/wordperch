@@ -1,20 +1,19 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/ai_accounts.dart';
 import '../../data/api.dart';
+import '../../data/model_usage.dart';
 import '../../data/reading_models.dart';
 import '../../data/spending.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../panel_row.dart';
 import 'consent.dart';
 import 'free_options.dart';
 import 'model_guide.dart';
-import '../../data/model_usage.dart';
-import 'usage_section.dart';
 import 'model_overview.dart';
+import 'usage_section.dart';
 
 class ModelControls extends StatefulWidget {
   const ModelControls(
@@ -51,7 +50,7 @@ class _ModelControlsState extends State<ModelControls> {
           loading = false;
         });
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         setState(() {
           notice = humanError(e);
@@ -80,7 +79,7 @@ class _ModelControlsState extends State<ModelControls> {
       if (!mounted) return false;
       setState(() => current = next);
       return true;
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         notice = humanError(e);
         await reload();

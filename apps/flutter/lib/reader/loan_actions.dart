@@ -1,18 +1,17 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../data/lending.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'download_controls.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 
-String _date(BuildContext context, int seconds) =>
-    MaterialLocalizations.of(context)
-        .formatMediumDate(DateTime.fromMillisecondsSinceEpoch(seconds * 1000));
+String _date(BuildContext context, int seconds) => MaterialLocalizations.of(
+  context,
+).formatMediumDate(DateTime.fromMillisecondsSinceEpoch(seconds * 1000));
 
 class LoanLine extends StatelessWidget {
   const LoanLine(this.loan, {super.key});
@@ -42,7 +41,7 @@ class LoanActions extends StatefulWidget {
 
 class _LoanActions extends State<LoanActions> {
   late final lending = Lending(widget.session.api, widget.book.id);
-  late var request = lending.load();
+  late Future<BookLoans> request = lending.load();
 
   Future<void> open(BookLoans loans) async {
     final result = await showPage<bool>(
@@ -100,8 +99,8 @@ class _Loans extends StatefulWidget {
 }
 
 class _LoanPage extends State<_Loans> {
-  late var data = widget.initial;
-  late var borrowed = data.borrowed;
+  late BookLoans data = widget.initial;
+  late BorrowedCopy? borrowed = data.borrowed;
   bool busy = false;
   String? message;
 
@@ -122,7 +121,7 @@ class _LoanPage extends State<_Loans> {
       } else {
         widget.changed();
       }
-    } catch (e) {
+    } on Object catch (e) {
       message = humanError(e);
     } finally {
       if (mounted) setState(() => busy = false);

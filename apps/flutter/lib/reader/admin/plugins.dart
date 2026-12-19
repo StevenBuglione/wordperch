@@ -1,12 +1,11 @@
 import 'dart:typed_data';
 
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
 import 'common.dart';
 import 'plugin_registry.dart';
 

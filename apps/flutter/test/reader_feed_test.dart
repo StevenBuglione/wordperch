@@ -10,10 +10,10 @@ import 'package:wordperch_playground/data/conversations.dart';
 import 'package:wordperch_playground/data/task_feed.dart';
 import 'package:wordperch_playground/domain/chat_answer.dart';
 import 'package:wordperch_playground/domain/task_state.dart';
+import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/ask_controller.dart';
 import 'package:wordperch_playground/reader/chat/transcript.dart';
 import 'package:wordperch_playground/reader/components.dart';
-import 'package:wordperch_playground/presets.dart';
 
 import 'library_test.dart' show click;
 import 'reader_chats_test.dart' show saved;
@@ -71,17 +71,18 @@ void main() {
       final parts = utf8.encode(
         'bad frame\n\n{"type":"text","delta":"É 🌊"}\n{"type":"ping"}',
       );
-      final lines = await splitLines(Stream.fromIterable(parts.map((v) => [v])))
-          .map(utf8.decode)
-          .toList();
+      final lines = await splitLines(
+        Stream.fromIterable(parts.map((v) => [v])),
+      ).map(utf8.decode).toList();
       expect(lines, [
         'bad frame',
         '{"type":"text","delta":"É 🌊"}',
         '{"type":"ping"}',
       ]);
       await expectLater(
-        splitLines(Stream.value(List.filled(1024 * 1024 + 1, 98)))
-            .drain<void>(),
+        splitLines(
+          Stream.value(List.filled(1024 * 1024 + 1, 98)),
+        ).drain<void>(),
         throwsA(isA<ApiFailure>()),
       );
     },
@@ -149,9 +150,7 @@ void main() {
       }),
     );
 
-    api.onUnauthorized = () {
-      ended.complete();
-    };
+    api.onUnauthorized = ended.complete;
     final feed = TaskFeed(Conversations(api, 'r'))
       ..start()
       ..start();

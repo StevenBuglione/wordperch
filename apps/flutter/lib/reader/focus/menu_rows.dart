@@ -1,6 +1,6 @@
-import '../spacing_options.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
+import '../spacing_options.dart';
 
 typedef PlayerChoice = ({
   String title,
@@ -41,12 +41,12 @@ Map<String, PlayerChoice> menuRows(
   final theme = look.get('theme');
 
   final labels = {
-    "compact": w.readerLayoutCompact,
-    "normal": w.readerLayoutNormal,
-    "relaxed": w.readerLayoutRelaxed,
-    "airy": w.readerLayoutAiry,
+    'compact': w.readerLayoutCompact,
+    'normal': w.readerLayoutNormal,
+    'relaxed': w.readerLayoutRelaxed,
+    'airy': w.readerLayoutAiry,
   };
-  final family = look.get("font") ?? "newsreader";
+  final family = look.get('font') ?? 'newsreader';
   final fonts = r.fonts?.catalog;
   String pct(double v) => w.readerPercent((v * 100).round());
   return page
@@ -78,10 +78,10 @@ Map<String, PlayerChoice> menuRows(
             ),
             'spacing': row(
               w.readerPageLayout,
-              look.get("spacing") ?? 'normal',
+              look.get('spacing') ?? 'normal',
               labels,
               label:
-                  labels[look.get("spacing") ?? 'normal'] ??
+                  labels[look.get('spacing') ?? 'normal'] ??
                   w.readerLayoutNormal,
             ),
           },

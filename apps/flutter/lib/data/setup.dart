@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import 'access.dart';
 import 'api.dart';
 import 'api/models.g.dart'
     show InviteReaderRequest, LibraryConfiguration, SetupChange;
-import 'access.dart';
 import 'catalog.dart';
 import 'discovery.dart';
 
@@ -56,7 +56,7 @@ class SetupSession extends ChangeNotifier {
         throw const ApiFailure(403, 'browser_required');
       }
       await action();
-    } catch (e) {
+    } on Object catch (e) {
       problem = e is ApiFailure
           ? switch (e.status) {
               401 || 403 => 'Check the address, credentials and server code.',

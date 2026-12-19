@@ -1,10 +1,9 @@
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/study.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 
 typedef KeptParagraphs = Set<(String, int, String)>;
 
@@ -39,7 +38,7 @@ class _ParagraphSaveState extends State<ParagraphSave> {
     try {
       await widget.study.save(widget.plan, widget.index, widget.format);
       kept.add(key);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);

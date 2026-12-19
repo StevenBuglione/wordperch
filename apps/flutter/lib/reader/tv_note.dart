@@ -110,10 +110,11 @@ class _TvNoteState extends State<TvNote> {
         });
       }
       if (mounted) {
-        Navigator.of(context)
-            .pop(draft ? context.words.tvNoteSent : context.words.tvNoteSaved);
+        Navigator.of(
+          context,
+        ).pop(draft ? context.words.tvNoteSent : context.words.tvNoteSaved);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (!mounted) return;
       setState(() {
         closing = false;

@@ -1,10 +1,9 @@
-import 'page_icons.dart';
-
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../ui/scan_code.dart';
 import 'i18n/language.dart';
+import 'page_icons.dart';
 
 class ServerStep extends StatelessWidget {
   const ServerStep({
@@ -97,7 +96,7 @@ class ServerStep extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0,
                               fontVariations: const [
-                                FontVariation("wght", 700),
+                                FontVariation('wght', 700),
                               ],
                             ),
                         textAlign: TextAlign.center,

@@ -6,12 +6,12 @@ import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import '../accounts/profile.dart';
-import '../library/covers.dart';
-import 'discovery.dart';
-import 'content.dart';
 import '../ask/composer.dart';
 import '../ask/conversations.dart';
 import '../ask/voice.dart';
+import '../library/covers.dart';
+import 'content.dart';
+import 'discovery.dart';
 import 'visual.dart';
 
 class Discussion extends StatefulWidget {

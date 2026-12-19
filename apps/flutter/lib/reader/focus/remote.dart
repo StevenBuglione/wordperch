@@ -1,8 +1,5 @@
 import 'dart:async';
 
-import 'light.dart';
-import 'listen_transport.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -13,8 +10,10 @@ import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_session.dart';
-import 'remote_key.dart';
+import 'light.dart';
+import 'listen_transport.dart';
 import 'remote_bar.dart';
+import 'remote_key.dart';
 import 'stage.dart';
 
 class RemotePlayer extends StatefulWidget {
@@ -230,8 +229,9 @@ class _RemotePlayerState extends State<RemotePlayer> {
     }
     final w = context.words;
     bool option(String name) =>
-        StyleScope.of(context)?.settings.chrome
-            .enabled(name, fallback: false) ??
+        StyleScope.of(
+          context,
+        )?.settings.chrome.enabled(name, fallback: false) ??
         false;
     final controls = RemoteBar(
       widget.session,

@@ -1,10 +1,9 @@
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/wp_glyph.dart';
 import 'catalog_index.dart';
 import 'covers.dart';
 import 'search_model.dart';

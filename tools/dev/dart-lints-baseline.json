@@ -1,0 +1,299 @@
+{
+  "lib/catalog/notebook_tour.dart": {
+    "discarded_futures": 1
+  },
+  "lib/data/offline/downloads.dart": {
+    "avoid_dynamic_calls": 3
+  },
+  "lib/data/offline/replay.dart": {
+    "discarded_futures": 1
+  },
+  "lib/data/print_pages.dart": {
+    "discarded_futures": 2
+  },
+  "lib/data/setup.dart": {
+    "discarded_futures": 1
+  },
+  "lib/data/task_feed.dart": {
+    "discarded_futures": 1
+  },
+  "lib/data/web_history.dart": {
+    "discarded_futures": 1
+  },
+  "lib/domain/activity.dart": {
+    "avoid_dynamic_calls": 1
+  },
+  "lib/features/ask/ask.dart": {
+    "discarded_futures": 6
+  },
+  "lib/features/ask/history.dart": {
+    "discarded_futures": 1
+  },
+  "lib/features/ask/keep_answer.dart": {
+    "discarded_futures": 1
+  },
+  "lib/features/ask/panels.dart": {
+    "discarded_futures": 2
+  },
+  "lib/features/ideas/discussion.dart": {
+    "discarded_futures": 1
+  },
+  "lib/features/library/details.dart": {
+    "discarded_futures": 1
+  },
+  "lib/features/library/library_page.dart": {
+    "discarded_futures": 1
+  },
+  "lib/features/library/search_page.dart": {
+    "discarded_futures": 3
+  },
+  "lib/features/notebook/connections.dart": {
+    "discarded_futures": 4
+  },
+  "lib/features/notebook/editing.dart": {
+    "discarded_futures": 4
+  },
+  "lib/features/notebook/editor_codec.dart": {
+    "avoid_dynamic_calls": 2
+  },
+  "lib/features/notebook/journal_menu.dart": {
+    "discarded_futures": 2
+  },
+  "lib/features/notebook/manuscript.dart": {
+    "discarded_futures": 2
+  },
+  "lib/features/notebook/note.dart": {
+    "avoid_dynamic_calls": 1,
+    "discarded_futures": 1
+  },
+  "lib/features/notebook/pinned_passages.dart": {
+    "discarded_futures": 1
+  },
+  "lib/features/notebook/reading_blocks.dart": {
+    "discarded_futures": 1
+  },
+  "lib/features/notebook/references.dart": {
+    "avoid_dynamic_calls": 3
+  },
+  "lib/features/notebook/research_view.dart": {
+    "discarded_futures": 2
+  },
+  "lib/features/notebook/study_review.dart": {
+    "discarded_futures": 1
+  },
+  "lib/features/notebook/table_view.dart": {
+    "discarded_futures": 2
+  },
+  "lib/features/notebook/writing_session.dart": {
+    "discarded_futures": 3
+  },
+  "lib/features/reader/player.dart": {
+    "discarded_futures": 1
+  },
+  "lib/features/reader/reader_bar.dart": {
+    "discarded_futures": 2
+  },
+  "lib/native_main.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/admin/common.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/admin/libraries.dart": {
+    "avoid_dynamic_calls": 3,
+    "discarded_futures": 1
+  },
+  "lib/reader/admin/permissions.dart": {
+    "avoid_dynamic_calls": 1
+  },
+  "lib/reader/annotation_editor.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/ask.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/ask_controller.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/book_search.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/chat/chats.dart": {
+    "discarded_futures": 4
+  },
+  "lib/reader/chat/reader_pane.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/collections/shelf_index.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/collections/shelf_page.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/collections/smart_rules.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/debrief.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/finished_book.dart": {
+    "discarded_futures": 3
+  },
+  "lib/reader/focus/frame.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/focus/remote_bar.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/highlights/view.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/intelligence/book_privacy.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/intelligence/departure.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/intelligence/device_controls.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/intelligence/model_controls.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/intelligence/model_overview.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/intelligence/recent_activity.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/intelligence/sign_in.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/library_grid.dart": {
+    "discarded_futures": 4
+  },
+  "lib/reader/library_session.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/listen_controller.dart": {
+    "discarded_futures": 4
+  },
+  "lib/reader/note_review.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/notebook.dart": {
+    "discarded_futures": 4
+  },
+  "lib/reader/notebook_index.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/on_tv.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/page_body.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/pair_screen.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/pairing.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/print_controller.dart": {
+    "only_throw_errors": 1
+  },
+  "lib/reader/print_image.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/printed_reader.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/provider_sign_in.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/reading_page.dart": {
+    "discarded_futures": 4
+  },
+  "lib/reader/remote_screen.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/settings/frame.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/setup_page.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/study/comparison.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/study/entry_hints.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/study/evidence.dart": {
+    "discarded_futures": 2
+  },
+  "lib/reader/study/narration.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/study/quiz.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/study/story.dart": {
+    "discarded_futures": 3
+  },
+  "lib/reader/study/surface.dart": {
+    "discarded_futures": 4
+  },
+  "lib/reader/tv_places.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/word_sheet.dart": {
+    "discarded_futures": 1
+  },
+  "lib/reader/workspace.dart": {
+    "discarded_futures": 6
+  },
+  "lib/reader/workspace_links.dart": {
+    "discarded_futures": 2
+  },
+  "lib/ui/cover_light.dart": {
+    "discarded_futures": 2
+  },
+  "test/catch_up_test.dart": {
+    "avoid_dynamic_calls": 3
+  },
+  "test/reader_activity_test.dart": {
+    "prefer_const_constructors": 1
+  },
+  "test/reader_answer_test.dart": {
+    "avoid_dynamic_calls": 1,
+    "discarded_futures": 1
+  },
+  "test/reader_chats_test.dart": {
+    "avoid_dynamic_calls": 3
+  },
+  "test/reader_controls_test.dart": {
+    "avoid_dynamic_calls": 1
+  },
+  "test/reader_feed_test.dart": {
+    "avoid_dynamic_calls": 1
+  },
+  "test/reader_lookup_test.dart": {
+    "avoid_dynamic_calls": 2
+  },
+  "test/reader_pane_test.dart": {
+    "avoid_dynamic_calls": 1
+  },
+  "test/reader_spending_test.dart": {
+    "avoid_dynamic_calls": 3
+  },
+  "test/reader_ui_test.dart": {
+    "avoid_dynamic_calls": 2
+  },
+  "test/reader_voice_wire_test.dart": {
+    "close_sinks": 1
+  },
+  "test/saved_books_test.dart": {
+    "avoid_dynamic_calls": 1
+  }
+}

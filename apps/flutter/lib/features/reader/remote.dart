@@ -1,5 +1,3 @@
-import '../../ui/wp_glyph.dart';
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/wp_glyph.dart';
 import '../library/covers.dart';
 import 'reading_controller.dart';
 

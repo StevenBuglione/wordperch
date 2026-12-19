@@ -1,12 +1,11 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/highlights.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import 'export.dart';
 import 'filters.dart';
@@ -72,7 +71,7 @@ class HighlightViewState extends State<HighlightView> {
     opening = true;
     try {
       await widget.open(row);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       opening = false;

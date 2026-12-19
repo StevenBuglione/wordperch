@@ -1,5 +1,3 @@
-import '../i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -10,6 +8,7 @@ import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../device_style.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import 'smart_rules.dart';
 
@@ -51,7 +50,7 @@ class _ShelfEditor extends State<ShelfEditor> {
       try {
         final result = await widget.session.shelves.preview(draft.rules, wpm);
         if (mounted && revision == version) setState(() => count = result);
-      } catch (_) {}
+      } on Object catch (_) {}
     });
   }
 
@@ -82,7 +81,7 @@ class _ShelfEditor extends State<ShelfEditor> {
       );
       widget.session.refresh();
       if (mounted) Navigator.pop(context, result);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         setState(() {
           saving = false;

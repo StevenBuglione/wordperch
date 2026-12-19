@@ -1,9 +1,8 @@
-import '../domain/activity.dart';
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../domain/activity.dart';
 import '../domain/task_state.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
@@ -64,7 +63,7 @@ class TaskFeed extends ChangeNotifier {
       }
     } on ApiFailure catch (e) {
       terminal = const {401, 403, 404, 405}.contains(e.status);
-    } catch (_) {
+    } on Object catch (_) {
     } finally {
       if (!cancel.isCompleted) cancel.complete();
       _abort = null;

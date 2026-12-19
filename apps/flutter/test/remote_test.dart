@@ -3,21 +3,20 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/access.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/data/catalog.dart';
-import 'package:wordperch_playground/data/remote.dart';
 import 'package:wordperch_playground/data/progress.dart';
+import 'package:wordperch_playground/data/remote.dart';
+import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/reader/remote_screen.dart';
 import 'package:wordperch_playground/reader/tv_link.dart';
-import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/reader/tv_places.dart';
-import 'package:wordperch_playground/presets.dart';
 
 import 'reader_ui_test.dart' show fixture;
-
-import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 
 final book = CatalogBook.fromJson({
   'id': 'test',

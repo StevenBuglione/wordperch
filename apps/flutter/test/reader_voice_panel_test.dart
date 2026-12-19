@@ -7,9 +7,9 @@ import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/voice/conversation.dart';
 import 'package:wordperch_playground/reader/voice/panel.dart';
 
+import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'reader_voice_test.dart' show Socket, Device, at;
-import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
 void main() {

@@ -1,12 +1,11 @@
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/navigation.dart';
 import '../../app/destination.dart';
+import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/wp_glyph.dart';
 import 'covers.dart';
 import 'search_model.dart';
 import 'search_results.dart';

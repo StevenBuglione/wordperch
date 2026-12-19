@@ -1,10 +1,9 @@
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import 'layout.dart';
 
 class RecapSetup extends StatefulWidget {

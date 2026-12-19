@@ -1,15 +1,14 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
 import '../../data/discovery.dart';
+import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
 import '../artwork.dart';
-import '../device_style.dart';
-import '../library_session.dart';
 import '../components.dart';
+import '../device_style.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
 
 typedef _Entry = ({String id, String name, CatalogBook? book});
 

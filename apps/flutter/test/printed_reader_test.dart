@@ -7,8 +7,8 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/print_image.dart';
 import 'package:wordperch_playground/reader/printed_reader.dart';
 
-import 'reader_ui_test.dart' show fixture;
 import 'library_test.dart' show click;
+import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
 void main() {

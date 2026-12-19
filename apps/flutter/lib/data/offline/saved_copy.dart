@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../api.dart';
+import '../api/models.g.dart' as wire;
 import '../catalog.dart';
 import '../progress.dart';
 import 'book_files.dart';
-import '../api/models.g.dart' as wire;
 
 class SavedEntry {
   SavedEntry(this.data);
@@ -40,7 +40,7 @@ class SavedCopy {
     try {
       final encoded = await files.read('page-$id-${index + 1}');
       if (encoded != null && encoded.isNotEmpty) return base64Decode(encoded);
-    } catch (_) {}
+    } on Object catch (_) {}
     throw const ApiFailure(0, 'not_saved');
   }
 

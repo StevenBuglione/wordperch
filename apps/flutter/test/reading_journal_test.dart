@@ -4,8 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
-import 'package:wordperch_playground/data/discovery.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' show Home;
+import 'package:wordperch_playground/data/discovery.dart';
 import 'package:wordperch_playground/data/progress.dart';
 import 'package:wordperch_playground/data/reading_journal.dart';
 

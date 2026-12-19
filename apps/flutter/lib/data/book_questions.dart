@@ -1,8 +1,8 @@
 import 'dart:async';
 
+import '../domain/book_answer.dart';
 import 'api.dart';
 import 'api/models.g.dart' show AskRequest;
-import '../domain/book_answer.dart';
 
 const passageQuestion =
     'Explain the first passage in plain language. Why does it matter?';

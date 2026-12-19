@@ -3,9 +3,9 @@ import 'package:collection/collection.dart';
 import '../note_facts.dart';
 
 const studyMarkers = {'flashcard', 'reflection', 'explanation', 'recap'};
-bool marked(NoteFacts note) =>
-    RegExp(r'\n\n#(flashcard|reflection|explanation|recap)$')
-        .hasMatch(note.body);
+bool marked(NoteFacts note) => RegExp(
+  r'\n\n#(flashcard|reflection|explanation|recap)$',
+).hasMatch(note.body);
 bool selectable(NoteFacts n) =>
     n.note['revision'] is int &&
     n.note['bookId'] is String &&
@@ -51,9 +51,10 @@ class ProposalPart {
 
 typedef ProposalDraft = ({String layout, List<ProposalPart> parts});
 
-final _common = 'about after again their there these those where which while would could should being other every still through before never something that this with from have were when what they them then than into went said does came will your just like only also back some more very been here over'
-    .split(' ')
-    .toSet();
+final _common =
+    'about after again their there these those where which while would could should being other every still through before never something that this with from have were when what they them then than into went said does came will your just like only also back some more very been here over'
+        .split(' ')
+        .toSet();
 Set<String> _words(NoteFacts note) => RegExp(r'[\p{L}]{4,}', unicode: true)
     .allMatches('${note.prose} ${note.quote}'.toLowerCase())
     .map((m) => m[0]!)

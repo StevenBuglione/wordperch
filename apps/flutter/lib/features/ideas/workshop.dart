@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import '../library/covers.dart';
-import '../../catalog/samples.dart';
 import 'discovery.dart';
 
 class Membership extends StatelessWidget {
@@ -30,7 +30,7 @@ class Membership extends StatelessWidget {
         gap(10),
         Semantics(
           label: 'Member count by month',
-          value: List.generate(7, (i) => f.members(i)).join(', '),
+          value: List.generate(7, f.members).join(', '),
           child: SizedBox(
             width: double.infinity,
             height: d.couch

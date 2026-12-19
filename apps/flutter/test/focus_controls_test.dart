@@ -7,8 +7,8 @@ import 'package:wordperch_playground/reader/focus/speed.dart';
 import 'package:wordperch_playground/reader/page_timeline.dart';
 
 import 'library_test.dart' show click;
-import 'review_test.dart' show button;
 import 'reader_ui_test.dart' show fixture;
+import 'review_test.dart' show button;
 
 Future<FocusFrame> startFocus(WidgetTester t, {bool multi = false}) async {
   t.view.devicePixelRatio = 1;

@@ -1,40 +1,39 @@
-import '../features/ask/companion.dart';
-import '../features/ask/reading_reply.dart';
-import '../features/ask/preview_voice.dart';
-import '../features/ideas/discovery.dart';
-import '../features/ideas/discussion.dart';
-import '../features/notebook/note_tools.dart';
-import '../features/study/practice.dart';
-import '../features/study/recap.dart';
-import '../features/study/quiz.dart';
-import '../features/ask/agent_tools.dart';
-import '../features/ask/history.dart';
-import '../features/library/library_tools.dart';
-import '../features/accounts/account_routes.dart';
-import '../features/accounts/profile.dart';
-import '../features/reader/reading_tools.dart';
-import '../features/library/browse_tools.dart';
-import '../features/reader/player.dart';
-import '../features/study/explorer.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../kit.dart';
-import '../presets.dart';
+import '../features/accounts/account_routes.dart';
+import '../features/accounts/profile.dart';
+import '../features/ask/agent_tools.dart';
 import '../features/ask/ask.dart';
-import '../features/reader/reader.dart';
-import '../notebook.dart';
-import '../features/library/home.dart';
-import '../features/library/details.dart';
+import '../features/ask/companion.dart';
+import '../features/ask/history.dart';
+import '../features/ask/preview_voice.dart';
+import '../features/ask/reading_reply.dart';
+import '../features/ideas/discovery.dart';
+import '../features/ideas/discussion.dart';
 import '../features/library/author.dart';
-import '../features/library/series.dart';
+import '../features/library/browse_tools.dart';
+import '../features/library/details.dart';
+import '../features/library/home.dart';
 import '../features/library/library_page.dart';
+import '../features/library/library_tools.dart';
 import '../features/library/search_page.dart';
+import '../features/library/series.dart';
+import '../features/notebook/note_tools.dart';
+import '../features/reader/player.dart';
+import '../features/reader/reader.dart';
+import '../features/reader/reading_tools.dart';
+import '../features/study/explorer.dart';
+import '../features/study/practice.dart';
+import '../features/study/quiz.dart';
+import '../features/study/recap.dart';
+import '../kit.dart';
+import '../notebook.dart';
+import '../presets.dart';
+import 'chrome.dart';
 import 'destination.dart';
 import 'navigation.dart';
-import 'chrome.dart';
 
 final reviewLinks = {
   for (final d in [
@@ -282,7 +281,7 @@ class _VisitBody extends StatelessWidget {
         d,
         v.target == Destination.sceneListen
             ? VoiceStage.speaking
-            : v.key == "end"
+            : v.key == 'end'
             ? VoiceStage.review
             : VoiceStage.listening,
       ),

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/navigation.dart';
 import '../../app/destination.dart';
+import '../../app/navigation.dart';
 import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import 'covers.dart';
 import '../../ui/rail.dart';
+import 'covers.dart';
 import 'reading_list.dart';
 
 class SeriesPage extends StatefulWidget {

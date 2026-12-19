@@ -1,24 +1,23 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-import 'session_host.dart';
-import 'setup_page.dart';
-import '../data/setup.dart';
-import 'admin/intelligence.dart';
-import 'admin/plugins.dart';
-import 'admin/settings.dart';
-import 'admin/readers.dart';
-import 'admin/identity.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/access.dart';
+import '../data/setup.dart';
+import '../ui/wp_glyph.dart';
 import 'admin/common.dart';
-import 'admin/home.dart';
-import 'admin/jobs.dart';
 import 'admin/feedback.dart';
+import 'admin/home.dart';
+import 'admin/identity.dart';
+import 'admin/intelligence.dart';
+import 'admin/jobs.dart';
 import 'admin/keys.dart';
 import 'admin/libraries.dart';
 import 'admin/overview.dart';
+import 'admin/plugins.dart';
+import 'admin/readers.dart';
+import 'admin/settings.dart';
+import 'i18n/language.dart';
+import 'session_host.dart';
+import 'setup_page.dart';
 
 enum _Place {
   overview('Overview', Icons.grid_view_outlined),
@@ -48,8 +47,8 @@ class OwnerPage extends StatefulWidget {
 }
 
 class _OwnerPage extends State<OwnerPage> {
-  late var check = widget.access.owner();
-  late var place = switch (widget.initial) {
+  late Future<Json?> check = widget.access.owner();
+  late _Place place = switch (widget.initial) {
     'sign-in' => _Place.identity,
     'ai' => _Place.intelligence,
     final name =>
@@ -79,8 +78,9 @@ class _OwnerPage extends State<OwnerPage> {
       _Place.overview => '',
       _ => next.name,
     };
-    ReaderNavigation.of(context)
-        ?.current(ReaderLocation(['admin', if (id.isNotEmpty) id], next.title));
+    ReaderNavigation.of(
+      context,
+    )?.current(ReaderLocation(['admin', if (id.isNotEmpty) id], next.title));
   });
   Widget tab(_Place p) => ListTile(
     leading: WpGlyph(p.icon),

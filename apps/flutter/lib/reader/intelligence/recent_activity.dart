@@ -1,13 +1,12 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../data/model_usage.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../connections/activity.dart' show ago;
+import '../i18n/language.dart';
 import 'sign_in.dart';
 
 class RecentActivity extends StatefulWidget {
@@ -45,9 +44,9 @@ class _RecentActivityState extends State<RecentActivity> {
         notice = message;
       });
       if (rows.any((r) => r.state == 'started')) {
-        poll = Timer(const Duration(seconds: 5), () => reload());
+        poll = Timer(const Duration(seconds: 5), reload);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted && version == generation) {
         setState(() {
           receipts = null;
@@ -71,7 +70,7 @@ class _RecentActivityState extends State<RecentActivity> {
       if (result.uncertain) {
         message = '${r.providerLabel} still hasn’t confirmed this request.';
       }
-    } catch (_) {
+    } on Object catch (_) {
       message = 'Couldn’t check that receipt.';
     }
     if (mounted) await reload(message: message);

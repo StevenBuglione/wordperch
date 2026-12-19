@@ -1,13 +1,12 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/discovery.dart';
 import '../data/reader_account.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'shelves.dart';
 
@@ -22,7 +21,7 @@ Future<void> fromAccount(
     if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
       open(details.book);
     }
-  } catch (e) {
+  } on Object catch (e) {
     if (context.mounted) toast(context, humanError(e));
   }
 }
@@ -120,7 +119,7 @@ class _FeedbackPage extends State<FeedbackPage> {
         toast(context, context.words.clientSentToYourAdministrator);
         Navigator.pop(context);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => sending = false);
@@ -165,7 +164,7 @@ class _FeedbackPage extends State<FeedbackPage> {
               decoration: InputDecoration(
                 labelText: context.words.adminColumnMessage,
                 alignLabelWithHint: true,
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
             ),
             text(

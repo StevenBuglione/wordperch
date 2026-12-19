@@ -1,11 +1,10 @@
-import '../../ui/wp_glyph.dart';
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../kit.dart';
 import '../../books.dart';
+import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import 'writing_session.dart';
 
 class VoiceEditor extends StatefulWidget {
@@ -78,7 +77,7 @@ class _VoiceEditor extends State<VoiceEditor> {
           action(
             'Start voice editor',
             Icons.mic,
-            () => setState(() => s.start()),
+            () => setState(s.start),
             primary: true,
           ),
           action(

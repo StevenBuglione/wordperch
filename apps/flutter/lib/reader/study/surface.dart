@@ -1,5 +1,3 @@
-import '../i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -10,14 +8,15 @@ import '../../data/study.dart';
 import '../../domain/reader_citation.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_page.dart';
 import 'layout.dart';
-import 'quiz.dart';
+import 'note_answer.dart';
 import 'place.dart';
+import 'quiz.dart';
 import 'recap.dart';
 import 'story.dart';
-import 'note_answer.dart';
 
 class StudySurface extends StatefulWidget {
   const StudySurface(
@@ -165,7 +164,7 @@ class _StudySurfaceState extends State<StudySurface> {
           plan = restore ?? run.plan;
         });
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (!current()) return;
       if (run.unserved &&
           widget.onUnserved != null &&
@@ -204,9 +203,12 @@ class _StudySurfaceState extends State<StudySurface> {
             : switch (e is ApiFailure ? e.code : '') {
                 'intelligence_confirmation_required' =>
                   'This model needs approval before it can use your passages.',
-                'intelligence_conflict' => 'Your reading or model settings changed. Start again to use the latest version.',
-                'study_unchecked' => 'This answer didn’t pass WordPerch’s checks, so it isn’t shown.',
-                'provider_grant_required' => 'You no longer have access to this model. You can still review the original passages.',
+                'intelligence_conflict' =>
+                  'Your reading or model settings changed. Start again to use the latest version.',
+                'study_unchecked' =>
+                  'This answer didn’t pass WordPerch’s checks, so it isn’t shown.',
+                'provider_grant_required' =>
+                  'You no longer have access to this model. You can still review the original passages.',
                 _ => humanError(e),
               };
       });
@@ -259,7 +261,7 @@ class _StudySurfaceState extends State<StudySurface> {
         ReadingPage(widget.session, book, anchor, citation: citation),
         location: ReaderLocation(['reader', book.id], book.title),
       );
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (restore && mounted && active == null) {

@@ -1,0 +1,9 @@
+[
+  "lib/domain/focus_line.dart -> package:flutter/widgets.dart",
+  "lib/ui/controls.dart -> lib/app/destination.dart",
+  "lib/ui/controls.dart -> lib/app/navigation.dart",
+  "lib/ui/controls.dart -> lib/features/accounts/profile.dart",
+  "lib/ui/controls.dart -> lib/features/library/covers.dart",
+  "lib/ui/tool_page.dart -> lib/app/destination.dart",
+  "lib/ui/tool_page.dart -> lib/app/navigation.dart"
+]

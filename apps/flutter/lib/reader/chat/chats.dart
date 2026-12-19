@@ -1,15 +1,14 @@
-import '../i18n/language.dart';
-import '../../data/task_feed.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/conversations.dart';
+import '../../data/task_feed.dart';
 import '../../domain/chat_history.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import 'chat_row.dart';
 
 class Chats extends StatefulWidget {
@@ -96,7 +95,7 @@ class _ChatsState extends State<Chats> {
           jobs = widget.feed?.connected == true
               ? widget.feed!.state.tasks
               : await widget.remote.tasks();
-        } catch (_) {}
+        } on Object catch (_) {}
       }
       if (version != request) return;
       setState(() {
@@ -114,7 +113,7 @@ class _ChatsState extends State<Chats> {
           }
         });
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (version == request) setState(() => error = humanError(e));
     }
   }
@@ -140,7 +139,7 @@ class _ChatsState extends State<Chats> {
         case ThreadAction.delete:
           await widget.remote.remove(thread.id);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       writing = false;

@@ -1,11 +1,10 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/offline/notes.dart';
-import 'note_history.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'i18n/language.dart';
+import 'note_history.dart';
 
 class PendingNotes extends StatelessWidget {
   const PendingNotes(this.queue, this.name, {super.key});
@@ -23,7 +22,7 @@ class PendingNotes extends StatelessWidget {
     }
     try {
       await queue.recover();
-    } catch (e) {
+    } on Object catch (e) {
       if (context.mounted) toast(context, humanError(e));
     }
   }

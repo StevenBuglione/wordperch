@@ -1,12 +1,12 @@
-import 'package:wordperch_playground/catalog/tours.dart';
-import 'package:wordperch_playground/catalog/stops.dart';
-
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:wordperch_playground/catalog/stops.dart';
+import 'package:wordperch_playground/catalog/tours.dart';
 import 'package:wordperch_playground/presets.dart';
 
 void main() {
-  print(
+  stdout.writeln(
     jsonEncode({
       'displays': {
         for (final d in Display.values) d.name: [d.label, d.w, d.h],

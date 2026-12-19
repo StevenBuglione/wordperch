@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/app/destination.dart';
 import 'package:wordperch_playground/books.dart';
-import 'package:wordperch_playground/features/ideas/discovery.dart';
 import 'package:wordperch_playground/features/ideas/content.dart';
+import 'package:wordperch_playground/features/ideas/discovery.dart';
 import 'package:wordperch_playground/presets.dart';
 
 import 'library_test.dart' show click, visit;

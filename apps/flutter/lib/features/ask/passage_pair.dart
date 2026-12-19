@@ -75,7 +75,9 @@ class PassagePair extends StatelessWidget {
         Semantics(
           liveRegion: true,
           child: Text(
-            selected == 0 ? '“One hour for each line.”' : '“As the Moon pulls on the ocean, the level of the water changes.”',
+            selected == 0
+                ? '“One hour for each line.”'
+                : '“As the Moon pulls on the ocean, the level of the water changes.”',
             textAlign: TextAlign.center,
             style: type(
               tv ? 38 : 21,

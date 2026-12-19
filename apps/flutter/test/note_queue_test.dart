@@ -70,24 +70,27 @@ void main() {
       expect(store.data[key], isNull);
     },
   );
-  test('a create with a missing reply survives later changes, edits coalesce at the first base', () async {
-    await queue.add('b', input, attempted: true);
-    await queue.change('b', 'n', 'one', 1, 'old');
-    await queue.change('b', 'n', 'two', 2, 'one');
-    expect(queue.waiting.length, 2);
-    expect(queue.waiting.last['expectedRevision'], 1);
-    expect(queue.waiting.last['body'], 'two');
-    await queue.send();
-    expect(calls.map((v) => v['kind']), ['add', 'change']);
-    expect(queue.waiting, isEmpty);
-    expect(queue.overBook('b', [annotation]).single['body'], 'two');
-    expect(
-      queue.overBook('b', [
-        {...annotation, 'revision': 4},
-      ]).single['body'],
-      'old',
-    );
-  });
+  test(
+    'a create with a missing reply survives later changes, edits coalesce at the first base',
+    () async {
+      await queue.add('b', input, attempted: true);
+      await queue.change('b', 'n', 'one', 1, 'old');
+      await queue.change('b', 'n', 'two', 2, 'one');
+      expect(queue.waiting.length, 2);
+      expect(queue.waiting.last['expectedRevision'], 1);
+      expect(queue.waiting.last['body'], 'two');
+      await queue.send();
+      expect(calls.map((v) => v['kind']), ['add', 'change']);
+      expect(queue.waiting, isEmpty);
+      expect(queue.overBook('b', [annotation]).single['body'], 'two');
+      expect(
+        queue.overBook('b', [
+          {...annotation, 'revision': 4},
+        ]).single['body'],
+        'old',
+      );
+    },
+  );
   test(
     'concurrent edits survive and stale removal cannot erase a different edit',
     () async {

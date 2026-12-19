@@ -1,36 +1,33 @@
-import 'notes/existing.dart';
-import 'notes/workspace.dart';
-import '../data/note_changes.dart';
-import '../domain/proposal/local.dart';
-import 'notes/proposal/page.dart';
-import 'notes/empty.dart';
-
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../domain/note_facts.dart';
-import 'device_style.dart';
-import 'notes/detail.dart';
-import 'notes/practice.dart';
-import 'notes/toolbar.dart';
-import 'notes/create.dart';
-import '../data/catalog.dart';
-import 'shelves.dart';
-import 'i18n/language.dart';
-import '../domain/study_shortcuts.dart';
-import 'export_page.dart';
-import 'note_browser.dart';
-
-import 'package:flutter/material.dart';
-
 import '../data/api.dart';
+import '../data/catalog.dart';
+import '../data/note_changes.dart';
+import '../domain/note_facts.dart';
+import '../domain/proposal/local.dart';
+import '../domain/study_shortcuts.dart';
 import 'components.dart';
+import 'device_style.dart';
+import 'export_page.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
+import 'note_browser.dart';
 import 'note_handoff.dart';
 import 'note_review.dart';
 import 'note_suggestions.dart';
-import 'notes/passage_review.dart';
-import 'notes/suggestion_preview.dart';
 import 'notebook_index.dart';
+import 'notes/create.dart';
+import 'notes/detail.dart';
+import 'notes/empty.dart';
+import 'notes/existing.dart';
+import 'notes/passage_review.dart';
+import 'notes/practice.dart';
+import 'notes/proposal/page.dart';
+import 'notes/suggestion_preview.dart';
+import 'notes/toolbar.dart';
+import 'notes/workspace.dart';
+import 'shelves.dart';
 
 class NotebookPage extends StatefulWidget {
   const NotebookPage(
@@ -136,7 +133,7 @@ class NotebookPageState extends State<NotebookPage> {
   Future<int> _countSuggestions() async {
     try {
       return (await widget.session.notebook.suggestions()).length;
-    } catch (_) {
+    } on Object catch (_) {
       return 0;
     }
   }
@@ -270,7 +267,7 @@ class NotebookPageState extends State<NotebookPage> {
       } else {
         widget.details?.call(book);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => opening = false);
@@ -408,7 +405,7 @@ class NotebookPageState extends State<NotebookPage> {
         expected: expected,
         history: history,
       );
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => opening = false);

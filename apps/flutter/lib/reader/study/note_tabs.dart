@@ -1,14 +1,13 @@
-import '../notes/strip.dart';
-import '../i18n/language.dart';
-import '../../domain/study_shortcuts.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../domain/study_entry.dart';
+import '../../domain/study_shortcuts.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
+import '../notes/strip.dart';
 import 'layout.dart';
 import 'surface.dart';
 

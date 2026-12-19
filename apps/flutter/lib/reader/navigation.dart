@@ -19,10 +19,9 @@ class ReaderNavigation extends NavigatorObserver {
     browser?.listen(null);
   }
 
-  static ReaderNavigation? of(BuildContext context) =>
-      Navigator.of(context).widget.observers
-          .whereType<ReaderNavigation>()
-          .firstOrNull;
+  static ReaderNavigation? of(BuildContext context) => Navigator.of(
+    context,
+  ).widget.observers.whereType<ReaderNavigation>().firstOrNull;
 
   List<ReaderLocation> get _addresses => [
     if (_root.key != 'home' &&

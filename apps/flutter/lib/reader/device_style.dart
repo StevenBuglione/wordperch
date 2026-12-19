@@ -1,11 +1,10 @@
-import 'i18n/language.dart';
-import '../data/reader_account.dart';
-import '../domain/reading_pace.dart';
-
 import 'package:flutter/material.dart';
 
+import '../data/reader_account.dart';
 import '../data/reading_settings.dart';
+import '../domain/reading_pace.dart';
 import '../kit.dart';
+import 'i18n/language.dart';
 
 class DeviceStyle extends ChangeNotifier {
   DeviceStyle(this.settings);
@@ -31,7 +30,7 @@ class DeviceStyle extends ChangeNotifier {
       if (tag == deviceLanguage || languageLocale(tag) != null) {
         change((s) => s.setLanguage(tag));
       }
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   Future<void> chooseLanguage(ReaderAccount account, String tag) {
@@ -43,7 +42,7 @@ class DeviceStyle extends ChangeNotifier {
     return _saving = _saving.then((_) async {
       try {
         await account.change('ui.language', tag);
-      } catch (_) {}
+      } on Object catch (_) {}
     });
   }
 

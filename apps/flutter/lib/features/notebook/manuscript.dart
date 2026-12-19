@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+import 'package:flutter/material.dart';
 
 import 'editor_codec.dart';
 import 'paper.dart';

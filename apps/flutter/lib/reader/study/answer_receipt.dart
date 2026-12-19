@@ -1,10 +1,9 @@
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/model_usage.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 
 class AnswerReceipt extends StatefulWidget {
   const AnswerReceipt(this.store, this.operation, {super.key});
@@ -36,7 +35,7 @@ class _AnswerReceiptState extends State<AnswerReceipt> {
         notice =
             'Still unconfirmed. Check with ${after.providerLabel} before trying again.';
       }
-    } catch (_) {
+    } on Object catch (_) {
       notice = 'Couldn’t reach your server. Nothing was sent to a model.';
     } finally {
       if (mounted) {

@@ -1,11 +1,10 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/browse.dart';
+import '../ui/wp_glyph.dart';
 import 'collection_page.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'shelves.dart';
 
@@ -96,7 +95,7 @@ class _GroupIndex extends State<GroupIndex> {
                   padding: const EdgeInsets.all(16),
                   child: TextField(
                     decoration: InputDecoration(
-                      prefixIcon: WpGlyph(Icons.search),
+                      prefixIcon: const WpGlyph(Icons.search),
                       hintText: context.words.clientFindByName,
                     ),
                     onChanged: (v) =>

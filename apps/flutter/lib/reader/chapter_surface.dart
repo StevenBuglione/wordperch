@@ -1,11 +1,10 @@
-import 'i18n/language.dart';
-
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import 'chapter_style.dart';
+import 'i18n/language.dart';
 import 'page_layout.dart';
 import 'reading_session.dart';
 

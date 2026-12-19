@@ -47,7 +47,7 @@ class _VoiceSettingsState extends State<VoiceSettings> {
         voice,
         (_, _) {},
       );
-    } catch (_) {}
+    } on Object catch (_) {}
     if (mounted && sample == turn) {
       setState(() {
         speaking = false;

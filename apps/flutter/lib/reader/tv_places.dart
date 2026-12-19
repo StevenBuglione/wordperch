@@ -1,13 +1,12 @@
-import 'i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/reading_journal.dart';
-import 'reading_session.dart';
 import 'components.dart';
+import 'i18n/language.dart';
+import 'reading_session.dart';
 
 class TvPlaces {
   TvPlaces(this.reader, this.visible, this.offer) {

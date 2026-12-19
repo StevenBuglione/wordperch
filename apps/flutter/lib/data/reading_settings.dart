@@ -1,9 +1,8 @@
-import '../domain/personalization.dart';
-import '../domain/home_rows.dart';
-import '../domain/reading_pace.dart';
-
 import 'dart:async';
 
+import '../domain/home_rows.dart';
+import '../domain/personalization.dart';
+import '../domain/reading_pace.dart';
 import 'native_settings.dart'
     if (dart.library.js_interop) 'web_settings.dart'
     as host;
@@ -109,7 +108,7 @@ class ReadingSettings {
         series,
         wayKey,
       );
-    } catch (_) {
+    } on Object catch (_) {
       return ReadingSettings._(book, {}, write, false, series, wayKey);
     }
   }

@@ -1,14 +1,13 @@
-import '../../ui/wp_glyph.dart';
-import '../../approval/provider_mark.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
+import '../../approval/provider_mark.dart';
 import '../../data/personal.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
+import 'device_capabilities.dart';
 import 'device_controller.dart';
 import 'device_controls.dart';
-import 'device_capabilities.dart';
 
 class DeviceAccountRow extends StatefulWidget {
   const DeviceAccountRow(
@@ -58,7 +57,7 @@ class _DeviceAccountRowState extends State<DeviceAccountRow> {
               children: [
                 if (!c.chat)
                   ListTile(
-                    leading: Icon(Icons.key_outlined),
+                    leading: const Icon(Icons.key_outlined),
                     title: Text(context.words.clientPersonalCredits),
                   ),
                 DeviceControls(c),

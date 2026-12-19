@@ -1,6 +1,3 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -11,8 +8,10 @@ import '../data/offline/platform_store.dart';
 import '../data/offline/saved_books.dart';
 import '../data/offline/saved_copy.dart';
 import '../data/offline/storage.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'download_controls.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_page.dart';
 
@@ -30,7 +29,7 @@ Future<OfflineLibrary?> offlineLibrary(Api api) async {
       ownerKey(api.server, id, display: false),
     ).list();
     return books.isEmpty ? null : (reader: id, books: books);
-  } catch (_) {
+  } on Object catch (_) {
     return null;
   }
 }

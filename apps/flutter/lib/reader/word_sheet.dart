@@ -1,7 +1,3 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-import 'chat/reader_pane.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,8 +9,11 @@ import '../data/discovery.dart';
 import '../data/word_lookup.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'book_search.dart';
+import 'chat/reader_pane.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
 
@@ -120,7 +119,7 @@ class _WordState extends State<_Word> {
         id: const Uuid().v4(),
       );
       if (mounted) done('saved');
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) setState(() => error = humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);
@@ -329,7 +328,7 @@ class _WordState extends State<_Word> {
         controller: languageSearch,
         decoration: InputDecoration(
           labelText: context.words.readerWordFindLanguage,
-          prefixIcon: WpGlyph(Icons.search),
+          prefixIcon: const WpGlyph(Icons.search),
         ),
       ),
       gap(10),

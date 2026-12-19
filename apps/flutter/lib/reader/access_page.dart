@@ -1,19 +1,18 @@
-import 'settings/version.dart';
-import 'i18n/language.dart';
-import '../data/reader_link.dart';
-import 'session_host.dart';
-import 'setup_page.dart';
-import 'cover_wall.dart';
-import 'server_step.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
+import '../data/reader_link.dart';
 import '../kit.dart';
 import 'components.dart';
+import 'cover_wall.dart';
+import 'i18n/language.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
+import 'server_step.dart';
+import 'session_host.dart';
+import 'settings/version.dart';
+import 'setup_page.dart';
 
 class AccessPage extends StatefulWidget {
   const AccessPage(
@@ -36,8 +35,8 @@ class AccessPage extends StatefulWidget {
 }
 
 class _AccessPage extends State<AccessPage> {
-  late var entry = widget.entry;
-  late var form = entry.form;
+  late Entrance entry = widget.entry;
+  late AccessForm form = entry.form;
   final label = TextEditingController(),
       secret = TextEditingController(),
       invitation = TextEditingController();
@@ -101,7 +100,7 @@ class _AccessPage extends State<AccessPage> {
           problem = context.words.setupFinishWebNotYet;
         }
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         setState(() {
           problem = e is ApiFailure && (e.status == 401 || e.status == 400)

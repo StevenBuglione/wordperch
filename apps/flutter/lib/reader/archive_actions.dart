@@ -1,7 +1,3 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-import 'intelligence/departure.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -12,9 +8,12 @@ import '../data/offline/platform_store.dart';
 import '../data/offline/storage.dart';
 import '../data/reader_exports.dart';
 import '../domain/import_report.dart';
+import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
 import 'export_page.dart';
+import 'i18n/language.dart';
+import 'intelligence/departure.dart';
 import 'library_session.dart';
 import 'session_host.dart';
 
@@ -51,9 +50,10 @@ class _ArchiveActions extends State<ArchiveActions> {
       message = importReport(result);
       widget.session.refresh();
       await widget.onChange?.call();
-    } catch (e) {
+    } on Object catch (e) {
       message = switch (e) {
-        ApiFailure(code: 'invalid_archive') => 'That isn’t a WordPerch export. Choose wordperch.json or the ZIP you exported.',
+        ApiFailure(code: 'invalid_archive') =>
+          'That isn’t a WordPerch export. Choose wordperch.json or the ZIP you exported.',
         ApiFailure(status: 413) => 'Choose an export up to 32 MB.',
         _ => humanError(e),
       };
@@ -81,7 +81,7 @@ class _ArchiveActions extends State<ArchiveActions> {
       await widget.session.alerts.forget(revoked: true);
       if (platformStore() case final store?) await rememberOwner(store, null);
       if (mounted) SessionHost.finish(context);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);

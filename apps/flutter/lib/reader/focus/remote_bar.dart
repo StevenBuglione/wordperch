@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../../kit.dart';
 import '../../data/catalog.dart';
-import '../i18n/language.dart';
-import '../device_style.dart';
+import '../../kit.dart';
 import '../artwork.dart';
+import '../device_style.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
-import '../reading_session.dart';
-import '../page_icons.dart';
-import 'menu.dart';
-import 'listen_transport.dart';
 import '../listen_options.dart';
+import '../page_icons.dart';
+import '../reading_session.dart';
+import 'listen_transport.dart';
+import 'menu.dart';
 import 'progress.dart';
 import 'remote_key.dart';
 import 'remote_track.dart';
@@ -176,7 +176,7 @@ class RemoteBar extends StatelessWidget {
                         PlayerTarget.speed,
                         narration == null
                             ? w.tvReaderWpm(r.wpm)
-                            : "${narration.rate.toStringAsFixed(1)}×",
+                            : '${narration.rate.toStringAsFixed(1)}×',
                         listen?.speed ??
                             () => r.paceStep(
                               (r.look.speedIndex + 1) % r.look.speeds.length,

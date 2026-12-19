@@ -1,5 +1,3 @@
-import 'i18n/language.dart';
-
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -10,6 +8,7 @@ import '../domain/print_layout.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'places.dart';
 import 'reading_session.dart';
 
@@ -55,7 +54,7 @@ class _PrintImage extends State<PrintImage> {
           words = result;
         });
       }
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   void choose(Offset at, Size size, bool start) {

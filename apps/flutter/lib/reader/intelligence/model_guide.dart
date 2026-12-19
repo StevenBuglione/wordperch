@@ -1,11 +1,10 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../domain/model_review.dart';
 import '../../domain/reading_models.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 
 Future<String?> chooseModel(
   BuildContext context,

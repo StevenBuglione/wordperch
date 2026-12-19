@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/catalog.dart';
-import '../i18n/language.dart';
 import '../ask.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 
 Future<void> exploreQuestion(
@@ -26,7 +26,7 @@ Future<void> exploreQuestion(
         ),
       );
     }
-  } catch (e) {
+  } on Object catch (e) {
     if (context.mounted) toast(context, humanError(e));
   }
 }

@@ -1,16 +1,15 @@
-import 'domain/ai_account.dart';
-import 'data/reading_settings.dart';
-import 'reader/device_style.dart';
-import 'data/location.dart';
-import 'data/web_history.dart';
-import 'data/reader_link.dart';
-
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;
 
 import 'data/api.dart';
+import 'data/location.dart';
+import 'data/reader_link.dart';
+import 'data/reading_settings.dart';
+import 'data/web_history.dart';
+import 'domain/ai_account.dart';
 import 'reader/application.dart';
+import 'reader/device_style.dart';
 
 Future<void> main() => startReader();
 
@@ -74,11 +73,11 @@ Future<void> startReader({Widget Function(Widget)? wrap}) async {
     takePair: review ? link.take : null,
     takeHandoff: takeHandoff,
     startPath: review
-        ? const ["settings", "devices"]
+        ? const ['settings', 'devices']
         : pendingSignIn != null
-        ? const ["settings", "intelligence"]
+        ? const ['settings', 'intelligence']
         : terms
-        ? const ["settings", "openrouter"]
+        ? const ['settings', 'openrouter']
         : invitation == null
         ? ReaderLocation.parse(here.fragment).parts
         : const [],

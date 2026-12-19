@@ -1,14 +1,13 @@
-import 'package:appflowy_editor/appflowy_editor.dart' show AppFlowyEditor;
-
 import 'dart:convert';
 
+import 'package:appflowy_editor/appflowy_editor.dart' show AppFlowyEditor;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
-import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/data/notebook.dart';
+import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/data/offline/notes.dart';
 import 'package:wordperch_playground/domain/study_entry.dart';
 import 'package:wordperch_playground/presets.dart';
@@ -16,8 +15,8 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/notebook_index.dart';
 
 import 'library_test.dart' show click;
-import 'reader_ui_test.dart' show fixture;
 import 'queue_fixture.dart';
+import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
 const entry = <String, dynamic>{

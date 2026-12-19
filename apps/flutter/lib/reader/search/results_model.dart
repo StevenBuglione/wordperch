@@ -88,7 +88,7 @@ class ResultsModel extends ChangeNotifier {
       if (_closed || run != _version) return;
       _hits = hits;
       _project();
-    } catch (e) {
+    } on Object catch (e) {
       if (_closed || run != _version) return;
       error = e;
       notifyListeners();

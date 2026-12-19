@@ -1,10 +1,9 @@
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 
-import '../../kit.dart';
 import '../../books.dart';
+import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/wp_glyph.dart';
 import 'journal.dart';
 import 'journal_menu.dart';
 

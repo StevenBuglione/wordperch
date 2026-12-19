@@ -1,5 +1,3 @@
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -7,10 +5,11 @@ import '../../data/catalog.dart';
 import '../../data/discovery.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
+import '../account_controls.dart';
 import '../components.dart';
 import '../cover_grid.dart';
 import '../device_style.dart';
-import '../account_controls.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
 import 'arrange.dart';
@@ -83,7 +82,7 @@ class _ShelfPageView extends State<ShelfPageView> {
           page == null || page.books.isEmpty || more && page.cursor == cursor
           ? null
           : page.cursor;
-    } catch (e) {
+    } on Object catch (e) {
       if (version == revision) failure = e;
     } finally {
       if (mounted && version == revision) setState(() => busy = false);
@@ -105,7 +104,7 @@ class _ShelfPageView extends State<ShelfPageView> {
       await widget.session.shelves.remove(widget.id);
       widget.session.refresh();
       if (mounted) Navigator.pop(context);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         setState(() => busy = false);
         toast(context, humanError(e));

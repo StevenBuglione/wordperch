@@ -1,11 +1,10 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../domain/home_rows.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'i18n/language.dart';
 
 class HomeSettings extends StatelessWidget {
   const HomeSettings({super.key});

@@ -5,10 +5,11 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-import 'personal.dart';
-import 'voice_wire.dart';
-import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
 import 'api/operations.g.dart';
+import 'personal.dart';
+import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
+import 'voice_wire.dart';
+
 export 'api/operations.g.dart';
 
 part 'json_lines.dart';

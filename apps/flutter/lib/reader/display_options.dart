@@ -1,15 +1,14 @@
-import '../ui/wp_glyph.dart';
-import 'hyphenation.dart';
-import 'i18n/language.dart';
-import 'spacing_options.dart';
-import '../data/reading_settings.dart';
-import '../ui/reader_slider.dart';
-
 import 'package:flutter/material.dart';
 
+import '../data/reading_settings.dart';
 import '../kit.dart';
-import 'reading_session.dart';
+import '../ui/reader_slider.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'hyphenation.dart';
+import 'i18n/language.dart';
+import 'reading_session.dart';
+import 'spacing_options.dart';
 
 enum PageTone {
   night(base, white),
@@ -83,7 +82,7 @@ class DisplayOptions extends StatelessWidget {
                 try {
                   await r.showPrinted(true);
                   if (c.mounted) Navigator.pop(c);
-                } catch (e) {
+                } on Object catch (e) {
                   if (c.mounted) toast(c, humanError(e));
                 }
               },
@@ -219,7 +218,7 @@ class DisplayOptions extends StatelessWidget {
                   child: Text(context.words.clientMakeDefault),
                 ),
                 TextButton(
-                  onPressed: () => r.defaults(),
+                  onPressed: r.defaults,
                   child: Text(context.words.clientUseDeviceDefaults),
                 ),
               ],

@@ -1,6 +1,3 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,7 +9,9 @@ import '../data/notes.dart';
 import '../data/reader_lookup.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 
 sealed class XrayTarget {}
 
@@ -80,7 +79,7 @@ class _XrayPerson extends State<XrayPerson> {
       } else {
         notice = 'No verified description is available.';
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted && request == pending) notice = humanError(e);
     } finally {
       if (mounted && request == pending) setState(() => request = null);
@@ -117,7 +116,7 @@ class _XrayPerson extends State<XrayPerson> {
       );
       saved = true;
       confirmation = 'Saved ${widget.name} to Notebook';
-    } catch (e) {
+    } on Object catch (e) {
       confirmation = humanError(e);
     } finally {
       if (mounted) setState(() => saving = false);

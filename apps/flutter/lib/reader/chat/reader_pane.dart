@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
@@ -10,8 +7,10 @@ import '../../data/catalog.dart';
 import '../../data/offline/platform_store.dart';
 import '../../domain/reading_question.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../ask.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 
 Future<void> askFromReading(
@@ -96,7 +95,7 @@ class ReaderAskHostState extends State<ReaderAskHost> {
         name,
       ], (values) => floating = values[name] == 'floating');
       if (mounted && floating) setState(() => _floating = true);
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   void open(ReadingQuestion question) {

@@ -1,18 +1,17 @@
-import '../ui/wp_glyph.dart';
-import 'page_icons.dart';
-import 'i18n/language.dart';
-import 'panel_row.dart';
-import 'plugins/views.dart';
-import '../domain/print_layout.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../data/bookmarks.dart';
+import '../domain/print_layout.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'display_options.dart';
+import 'i18n/language.dart';
+import 'page_icons.dart';
+import 'panel_row.dart';
+import 'plugins/views.dart';
 import 'reading_session.dart';
 
 class Places extends ChangeNotifier {
@@ -66,7 +65,7 @@ class Places extends ChangeNotifier {
     notifyListeners();
     try {
       await fn();
-    } catch (e) {
+    } on Object catch (e) {
       error = e;
     } finally {
       busy = false;

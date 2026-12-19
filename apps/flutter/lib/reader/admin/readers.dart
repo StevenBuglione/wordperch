@@ -1,11 +1,11 @@
-import '../i18n/language.dart';
-import '../../data/reader_link.dart';
-export '../../data/reader_link.dart' show invitationUrl;
-
 import 'package:flutter/material.dart';
 
+import '../../data/reader_link.dart';
+import '../i18n/language.dart';
 import 'common.dart';
 import 'permissions.dart';
+
+export '../../data/reader_link.dart' show invitationUrl;
 
 Future<void> invite(BuildContext context, Api api) async {
   bool again = true;
@@ -58,7 +58,7 @@ Future<void> invite(BuildContext context, Api api) async {
             ),
           ) ??
           false;
-    } catch (e) {
+    } on Object catch (e) {
       if (context.mounted) toast(context, humanError(e));
       return;
     }

@@ -1,19 +1,16 @@
+import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
-import '../../kit.dart';
 import '../../books.dart';
-
+import '../../kit.dart';
+import 'editor_codec.dart';
 import 'manuscript.dart';
 import 'paper.dart';
-
-import 'package:appflowy_editor/appflowy_editor.dart' as af;
-
-import 'editor_codec.dart';
-import 'table_view.dart';
 import 'research_view.dart';
+import 'table_view.dart';
 
 class ReadingBlockBuilder extends af.BlockComponentBuilder {
   ReadingBlockBuilder(this.manuscript, this.open);

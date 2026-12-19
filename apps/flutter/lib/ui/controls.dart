@@ -1,14 +1,13 @@
-import '../features/library/covers.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../app/destination.dart';
 import '../app/navigation.dart';
+import '../features/accounts/profile.dart';
+import '../features/library/covers.dart';
 import '../kit.dart';
 import '../presets.dart';
 import 'tool_page.dart';
-import '../features/accounts/profile.dart';
 
 class Controls {
   Controls(this.context, this.d, {this.select})

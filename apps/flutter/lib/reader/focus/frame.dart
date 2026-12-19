@@ -1,10 +1,6 @@
-import 'progress.dart';
-import 'light.dart';
-
-import 'package:flutter/foundation.dart' show kIsWeb;
-
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
@@ -14,10 +10,11 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../page_heading.dart';
 import '../page_icons.dart';
-
 import '../page_timeline.dart';
 import '../reading_session.dart';
+import 'light.dart';
 import 'menu.dart';
+import 'progress.dart';
 import 'speed.dart';
 import 'stage.dart';
 import 'transport.dart';

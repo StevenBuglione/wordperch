@@ -1,14 +1,14 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:wordperch_playground/native_main.dart' show NativeReader;
 import 'package:wordperch_playground/native/installation.dart';
-import 'package:wordperch_playground/reader/server_step.dart';
+import 'package:wordperch_playground/native_main.dart' show NativeReader;
 import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/reader/server_step.dart';
 import 'package:wordperch_playground/ui/scan_code.dart';
 
 void main() {

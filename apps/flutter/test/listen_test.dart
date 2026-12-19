@@ -7,11 +7,11 @@ import 'package:wordperch_playground/domain/narration.dart';
 import 'package:wordperch_playground/domain/text_anchor.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/focus/remote.dart';
 import 'package:wordperch_playground/reader/listen_controller.dart';
+import 'package:wordperch_playground/reader/listen_passage.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/speech/speaker.dart';
-import 'package:wordperch_playground/reader/focus/remote.dart';
-import 'package:wordperch_playground/reader/listen_passage.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;

@@ -57,7 +57,7 @@ class _SpeechPrompt implements Dictation {
       speech.onend = ((web.Event e) => finish(heard)).toJS;
       speech.onerror = ((web.Event e) => finish(null)).toJS;
       speech.start();
-    } catch (_) {
+    } on Object catch (_) {
       finish(null);
     }
     return pending.future;
@@ -71,6 +71,6 @@ class _SpeechPrompt implements Dictation {
     _pending = null;
     try {
       active?.abort();
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 }

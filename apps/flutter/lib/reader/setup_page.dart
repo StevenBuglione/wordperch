@@ -1,14 +1,13 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/access.dart';
 import '../data/catalog.dart';
+import '../data/reader_link.dart';
 import '../data/setup.dart';
 import '../kit.dart';
 import '../ui/scan_code.dart';
-import '../data/reader_link.dart';
+import '../ui/wp_glyph.dart';
+import 'i18n/language.dart';
 
 class SetupPage extends StatefulWidget {
   const SetupPage(

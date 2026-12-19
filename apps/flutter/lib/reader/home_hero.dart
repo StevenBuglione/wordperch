@@ -1,12 +1,11 @@
-import 'book_labels.dart';
-import '../ui/cover_layout.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/cover_layout.dart';
 import 'artwork.dart';
+import 'book_labels.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
@@ -112,8 +111,9 @@ class _BookIntroduction extends StatelessWidget {
     final d = displayOf(context);
 
     final words = context.words;
-    final minutes = StyleScope.pace(context)
-        .minutes(book.wordsLeft, book.minutesLeft);
+    final minutes = StyleScope.pace(
+      context,
+    ).minutes(book.wordsLeft, book.minutesLeft);
     final time = switch (minutes) {
       null => null,
       < 60 => words.libraryLeftMinutes(minutes),

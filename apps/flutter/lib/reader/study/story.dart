@@ -1,24 +1,23 @@
-import 'explore.dart';
-import '../i18n/language.dart';
-import '../../domain/text_anchor.dart';
-import 'place.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
+import '../../data/model_usage.dart';
 import '../../data/reading_settings.dart';
 import '../../data/study.dart';
 import '../../domain/reading_models.dart';
+import '../../domain/text_anchor.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
-import 'comparison.dart';
 import 'answer_receipt.dart';
-import '../../data/model_usage.dart';
+import 'comparison.dart';
 import 'evidence.dart';
+import 'explore.dart';
 import 'layout.dart';
 import 'models.dart';
 import 'narration.dart';
+import 'place.dart';
 import 'save.dart';
 
 const _lenses = {

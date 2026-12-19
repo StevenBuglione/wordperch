@@ -1,15 +1,14 @@
-import 'models.dart';
-import 'source_picker.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/navigation.dart';
 import '../../app/destination.dart';
+import '../../app/navigation.dart';
 import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import 'conversations.dart';
+import 'models.dart';
+import 'source_picker.dart';
 
 class AskPanels {
   const AskPanels(this.context, this.d, this.draft, this.refresh);

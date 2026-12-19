@@ -1,17 +1,15 @@
-import 'i18n/language.dart';
-
 import 'dart:async';
-
-import '../data/offline/storage.dart';
 
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/api.dart';
 import '../data/notebook.dart';
+import '../data/offline/storage.dart';
 import '../domain/study_entry.dart';
 import '../kit.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 
 class CardRound extends StatefulWidget {
   const CardRound(this.notebook, this.cards, {super.key});
@@ -88,7 +86,7 @@ class _CardRound extends State<CardRound> {
           pending = null;
         });
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         if (e is ApiFailure && (e.status == 404 || e.status == 409)) {
           toast(context, context.words.clientThisCardChangedOnAnotherDevice);

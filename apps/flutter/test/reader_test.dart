@@ -1,12 +1,12 @@
-import 'package:wordperch_playground/features/notebook/document_view.dart';
-import 'package:wordperch_playground/app/navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/app/destination.dart';
+import 'package:wordperch_playground/app/navigation.dart';
 import 'package:wordperch_playground/books.dart';
-import 'package:wordperch_playground/features/reader/reading_tools.dart';
+import 'package:wordperch_playground/features/notebook/document_view.dart';
 import 'package:wordperch_playground/features/reader/reading_controller.dart';
+import 'package:wordperch_playground/features/reader/reading_tools.dart';
 import 'package:wordperch_playground/presets.dart';
 
 import 'library_test.dart' show click, visit;

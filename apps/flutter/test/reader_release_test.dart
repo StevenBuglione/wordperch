@@ -45,25 +45,28 @@ void main() {
     }
   });
 
-  test('public version lookup preserves the server prefix for readers and displays', () async {
-    for (final display in [false, true]) {
-      final requests = <String>[];
-      const prefix = 'https://example.test:8443/library';
-      final release = ReaderRelease(
-        Api(
-          Uri.parse('$prefix/'),
-          isDisplay: display,
-          client: MockClient((r) async {
-            requests.add('${r.method} ${r.url}');
-            return http.Response('{"version":"0.3.1","build":212}', 200);
-          }),
-        ),
-      );
-      expect(await release.serverBuild(), 212);
-      expect(requests, ['GET $prefix/api/v2/release']);
-      expect(release.notes.toString(), '$prefix/release-notes');
-    }
-  });
+  test(
+    'public version lookup preserves the server prefix for readers and displays',
+    () async {
+      for (final display in [false, true]) {
+        final requests = <String>[];
+        const prefix = 'https://example.test:8443/library';
+        final release = ReaderRelease(
+          Api(
+            Uri.parse('$prefix/'),
+            isDisplay: display,
+            client: MockClient((r) async {
+              requests.add('${r.method} ${r.url}');
+              return http.Response('{"version":"0.3.1","build":212}', 200);
+            }),
+          ),
+        );
+        expect(await release.serverBuild(), 212);
+        expect(requests, ['GET $prefix/api/v2/release']);
+        expect(release.notes.toString(), '$prefix/release-notes');
+      }
+    },
+  );
 
   test(
     'unavailable, invalid and development releases cannot claim an update',

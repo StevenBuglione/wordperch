@@ -1,10 +1,9 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 
 class AccountPanel<T> extends StatefulWidget {
   const AccountPanel(this.title, this.fetch, this.content, {super.key});
@@ -34,7 +33,7 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
           snapshot = value;
         });
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => saving = false);

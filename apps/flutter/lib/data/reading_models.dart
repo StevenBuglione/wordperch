@@ -1,7 +1,8 @@
+import '../domain/reading_models.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' show IntelligenceChange, IntelligencePreferences;
-import '../domain/reading_models.dart';
+
 export '../domain/reading_models.dart';
 
 class ReadingModels {

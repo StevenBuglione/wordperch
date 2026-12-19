@@ -1,12 +1,11 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../../data/conversations.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../panel_row.dart';
 import 'model_line.dart';
 
@@ -84,7 +83,7 @@ class _ModelMenuState extends State<ModelMenu> {
       data.favorites
         ..clear()
         ..addAll(next);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => writing = false);
@@ -178,7 +177,7 @@ class _ModelMenuState extends State<ModelMenu> {
                           autofocus: !tv && !d.mobile,
                           decoration: InputDecoration(
                             labelText: context.words.aiModelSearch,
-                            prefixIcon: WpGlyph(Icons.search),
+                            prefixIcon: const WpGlyph(Icons.search),
                           ),
                           textInputAction: TextInputAction.search,
                           onChanged: (s) {

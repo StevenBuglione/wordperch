@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../kit.dart';
 import '../../books.dart';
-import 'references.dart';
-import 'pinned_passages.dart';
-import 'paper.dart';
+import '../../kit.dart';
 import 'editing.dart';
 import 'journal_menu.dart';
+import 'paper.dart';
+import 'pinned_passages.dart';
+import 'references.dart';
 
 class Connections extends StatefulWidget {
   const Connections(

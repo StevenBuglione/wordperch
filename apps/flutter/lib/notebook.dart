@@ -1,21 +1,18 @@
-import 'features/notebook/voice_editor.dart';
-import 'features/notebook/desk_panel.dart';
-import 'features/notebook/pinned_passages.dart';
-import 'features/notebook/connections.dart';
-import 'features/notebook/study_review.dart';
-import 'features/notebook/study_deck.dart';
-import 'features/notebook/journal_index.dart';
-import 'features/notebook/document_view.dart';
-import 'features/notebook/editing.dart';
-import 'features/ask/conversations.dart';
-
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'app/destination.dart';
-
-import 'package:flutter/material.dart';
-
 import 'books.dart';
+import 'features/ask/conversations.dart';
+import 'features/notebook/connections.dart';
+import 'features/notebook/desk_panel.dart';
+import 'features/notebook/document_view.dart';
+import 'features/notebook/editing.dart';
+import 'features/notebook/journal_index.dart';
+import 'features/notebook/pinned_passages.dart';
+import 'features/notebook/study_deck.dart';
+import 'features/notebook/study_review.dart';
+import 'features/notebook/voice_editor.dart';
 import 'kit.dart';
 import 'presets.dart';
 

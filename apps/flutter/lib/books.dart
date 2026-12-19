@@ -1,21 +1,22 @@
-import 'features/notebook/study_deck.dart';
-import 'features/notebook/journal.dart';
-import 'features/notebook/paper.dart';
 import 'catalog/research_shelf.dart';
+import 'catalog/sample_books.dart';
+import 'catalog/samples.dart';
+import 'domain/book.dart';
 import 'features/ask/exchange.dart';
 import 'features/ideas/discovery.dart';
-import 'features/notebook/note.dart';
-export 'features/notebook/note.dart';
-import 'features/study/practice_session.dart';
-import 'catalog/samples.dart';
 import 'features/library/catalog_index.dart';
 import 'features/library/reading_list.dart';
 import 'features/library/recall.dart';
 import 'features/library/search_model.dart';
+import 'features/notebook/journal.dart';
+import 'features/notebook/note.dart';
+import 'features/notebook/paper.dart';
+import 'features/notebook/study_deck.dart';
+import 'features/study/practice_session.dart';
+
 export 'catalog/samples.dart' show chapters;
-import 'domain/book.dart';
-import 'catalog/sample_books.dart';
 export 'domain/book.dart';
+export 'features/notebook/note.dart';
 
 const passage =
     'Mara traced the tide lines on the map, counting the hours as her mother had taught her.';
@@ -151,7 +152,8 @@ class Session {
         ),
         Piece(
           BlockKind.paragraph,
-          content: 'I thought the key was the important part. Reading it again, I keep coming back to the hour Jory could have spent anywhere else.',
+          content:
+              'I thought the key was the important part. Reading it again, I keep coming back to the hour Jory could have spent anywhere else.',
         ),
       ]),
     );

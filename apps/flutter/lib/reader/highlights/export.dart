@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +5,9 @@ import 'package:flutter/services.dart';
 import '../../data/highlights.dart';
 import '../../data/reader_exports.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 
 class ExportHighlights extends StatefulWidget {
   const ExportHighlights(this.repo, this.filter, this.count, {super.key});
@@ -33,8 +32,9 @@ class _ExportHighlights extends State<ExportHighlights> {
         if (!mounted) return;
         try {
           shared =
-              await const MethodChannel('wordperch/installation')
-                  .invokeMethod<bool>('shareText', value) ??
+              await const MethodChannel(
+                'wordperch/installation',
+              ).invokeMethod<bool>('shareText', value) ??
               false;
         } on MissingPluginException {
           shared = false;
@@ -51,7 +51,7 @@ class _ExportHighlights extends State<ExportHighlights> {
         await openDownload(target);
       }
       if (mounted) Navigator.pop(context);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);
@@ -87,7 +87,9 @@ class _ExportHighlights extends State<ExportHighlights> {
       if (busy) const LinearProgressIndicator(),
       FilledButton.icon(
         onPressed: busy ? null : export,
-        icon: WpGlyph(kIsWeb ? Icons.download_outlined : Icons.share_outlined),
+        icon: const WpGlyph(
+          kIsWeb ? Icons.download_outlined : Icons.share_outlined,
+        ),
         label: Text(
           kIsWeb
               ? context.words.notesExportDownload

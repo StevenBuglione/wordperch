@@ -1,18 +1,16 @@
-import 'turn_widgets.dart';
-import 'figure_companion.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
+import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import '../../books.dart';
-
 import 'conversations.dart';
 import 'figure.dart';
+import 'figure_companion.dart';
 import 'story_replay.dart';
+import 'turn_widgets.dart';
 
 class AnswerWorkspace extends StatefulWidget {
   const AnswerWorkspace(
@@ -226,7 +224,7 @@ class _Workspace extends State<AnswerWorkspace> {
       ),
       child: content,
     );
-    Widget transcript = Align(
+    final Widget transcript = Align(
       alignment: tv || (d.split && !d.wide && !earlier)
           ? Alignment.center
           : Alignment.topCenter,

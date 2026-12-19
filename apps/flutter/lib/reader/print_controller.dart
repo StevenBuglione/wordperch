@@ -80,7 +80,7 @@ class PrintController extends ChangeNotifier {
   Future<bool> _save() async {
     try {
       return await reader.save();
-    } catch (_) {
+    } on Object catch (_) {
       return false;
     }
   }
@@ -95,7 +95,7 @@ class PrintController extends ChangeNotifier {
     if (!await _save() || _disposed || !end) return;
     try {
       await reader.journal.progress.complete(layout.pages.last.href, 'page');
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   Future<void> toggleMark() async {
@@ -120,7 +120,7 @@ class PrintController extends ChangeNotifier {
         for (final note in [...saved, ...highlights]) note.id: note,
       }.values.toList();
       notifyListeners();
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   Future<void> highlight(int index, ReadRange range) async {

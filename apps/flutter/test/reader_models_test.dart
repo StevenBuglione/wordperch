@@ -50,34 +50,37 @@ Json models() => {
 };
 http.Response ok(Object v) => http.Response(jsonEncode(v), 200);
 void main() {
-  test('Account and model must still match. Search uses all words and caps enabled-first results', () {
-    final m = ChatModels(AiModels.fromJson(models()));
-    expect(m.forThread(null)?.id, current);
-    for (final bad in [
-      (account: 'other', model: 'verse'),
-      (account: 'desk', model: 'renamed'),
-    ]) {
-      expect(m.forThread({'choice': choice(bad)}), isNull);
-    }
-    final lines = m.lines(current, '', {});
-    expect(lines.whereType<MoreLine>().single.count, 102);
-    expect(lines.whereType<PickLine>().last.model.id, current);
-    expect(
-      m.lines(current, 'desk LONG', {}).whereType<PickLine>().single.model.id,
-      current,
-    );
-    expect(
-      m.lines(current, 'verse', {}).whereType<PickLine>().first.model.id,
-      current,
-    );
-    expect(m.lines(current, 'Desk', {}).whereType<PickLine>().length, 60);
-    for (int i = 9; i < 27; i++) {
-      m.favorites.add((account: 'desk', model: 'old$i'));
-    }
-    final next = m.toggle(current);
-    expect(next.length, 24);
-    expect(next.last, current);
-  });
+  test(
+    'Account and model must still match. Search uses all words and caps enabled-first results',
+    () {
+      final m = ChatModels(AiModels.fromJson(models()));
+      expect(m.forThread(null)?.id, current);
+      for (final bad in [
+        (account: 'other', model: 'verse'),
+        (account: 'desk', model: 'renamed'),
+      ]) {
+        expect(m.forThread({'choice': choice(bad)}), isNull);
+      }
+      final lines = m.lines(current, '', {});
+      expect(lines.whereType<MoreLine>().single.count, 102);
+      expect(lines.whereType<PickLine>().last.model.id, current);
+      expect(
+        m.lines(current, 'desk LONG', {}).whereType<PickLine>().single.model.id,
+        current,
+      );
+      expect(
+        m.lines(current, 'verse', {}).whereType<PickLine>().first.model.id,
+        current,
+      );
+      expect(m.lines(current, 'Desk', {}).whereType<PickLine>().length, 60);
+      for (int i = 9; i < 27; i++) {
+        m.favorites.add((account: 'desk', model: 'old$i'));
+      }
+      final next = m.toggle(current);
+      expect(next.length, 24);
+      expect(next.last, current);
+    },
+  );
   test(
     'No send after cancellation, same operation when the reply is lost',
     () async {

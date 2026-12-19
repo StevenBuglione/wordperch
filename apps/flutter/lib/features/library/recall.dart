@@ -167,8 +167,9 @@ class Recall {
               )) {
             continue;
           }
-          final evidence = tokens(b.summary)
-              .firstWhereOrNull((w) => terms.any((term) => w.startsWith(term)));
+          final evidence = tokens(
+            b.summary,
+          ).firstWhereOrNull((w) => terms.any((term) => w.startsWith(term)));
           out.add(
             index
                 .book(i)

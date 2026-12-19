@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../../presets.dart';
+import 'accessible_page.dart';
+import 'editor_codec.dart';
 import 'manuscript.dart';
 import 'paper.dart';
-import 'accessible_page.dart';
 import 'reading_blocks.dart';
-import 'editor_codec.dart';
 
 class ManuscriptView extends StatelessWidget {
   const ManuscriptView(

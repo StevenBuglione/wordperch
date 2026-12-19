@@ -1,14 +1,13 @@
-import '../ui/browse_layout.dart';
-import 'i18n/language.dart';
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/browse_layout.dart';
 import 'artwork.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'shelves.dart';
 

@@ -1,9 +1,8 @@
-import 'writing_session.dart';
-
 import 'package:collection/collection.dart';
 
 import '../../domain/book.dart';
 import 'note.dart';
+import 'writing_session.dart';
 
 enum Shelf {
   all('All notes'),

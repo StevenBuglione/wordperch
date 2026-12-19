@@ -1,14 +1,12 @@
-import 'package:collection/collection.dart';
-
-import 'hyphenation.dart';
-import 'paragraph_run.dart';
-import 'chapter_style.dart';
-
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 
 import '../domain/text_anchor.dart';
+import 'chapter_style.dart';
+import 'hyphenation.dart';
+import 'paragraph_run.dart';
 
 class PageLayout {
   PageLayout(

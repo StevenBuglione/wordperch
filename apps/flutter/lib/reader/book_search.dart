@@ -1,6 +1,3 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -8,7 +5,9 @@ import 'package:flutter/material.dart';
 
 import '../data/reader_lookup.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'reading_session.dart';
 
 Future<void> findInBook(
@@ -39,7 +38,7 @@ Future<void> jumpTo(
   }
   try {
     await r.load(chapter, offset);
-  } catch (e) {
+  } on Object catch (e) {
     if (context.mounted) toast(context, humanError(e));
   }
 }
@@ -129,7 +128,7 @@ class _SearchState extends State<_Search> {
                   autofocus: widget.initial.isEmpty,
                   decoration: InputDecoration(
                     labelText: context.words.clientFindInBook,
-                    prefixIcon: WpGlyph(Icons.search),
+                    prefixIcon: const WpGlyph(Icons.search),
                   ),
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) => FocusScope.of(context).unfocus(),

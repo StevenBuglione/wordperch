@@ -1,10 +1,9 @@
-import '../../ui/wp_glyph.dart';
-import '../../domain/proposal/local.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../domain/note_facts.dart';
+import '../../domain/proposal/local.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';

@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../study/entry_controls.dart';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -8,12 +5,14 @@ import '../../data/api.dart';
 import '../../domain/note_facts.dart';
 import '../../domain/study_entry.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../note_list.dart';
 import '../notebook_index.dart';
+import '../study/entry_controls.dart';
 import '../study/note_tabs.dart';
 
 class NoteDetail extends StatelessWidget {
@@ -41,7 +40,7 @@ class NoteDetail extends StatelessWidget {
   Future<void> pin(BuildContext context) async {
     try {
       await index.togglePin(note.id);
-    } catch (e) {
+    } on Object catch (e) {
       if (context.mounted) toast(context, humanError(e));
     }
   }

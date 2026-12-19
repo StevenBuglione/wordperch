@@ -1,8 +1,7 @@
-import 'package:flutter/services.dart';
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
@@ -12,10 +11,10 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/chat/reader_pane.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 
+import 'library_test.dart' show click;
+import 'reader_chats_test.dart' show saved;
 import 'reader_models_test.dart' show models, ok;
 import 'reader_ui_test.dart' show fixture;
-import 'reader_chats_test.dart' show saved;
-import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
 void main() {

@@ -1,14 +1,13 @@
-import '../../ui/wp_glyph.dart';
-import 'source_picker.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/navigation.dart';
 import '../../app/destination.dart';
+import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/wp_glyph.dart';
 import 'history.dart';
+import 'source_picker.dart';
 
 class ConversationHeader extends StatelessWidget {
   const ConversationHeader(

@@ -1,5 +1,3 @@
-import 'package:wordperch_playground/kit.dart';
-
 import 'dart:async';
 import 'dart:convert';
 
@@ -10,13 +8,14 @@ import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/offline/storage.dart';
 import 'package:wordperch_playground/data/recent_searches.dart';
+import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/reading_page.dart';
 
 import 'library_test.dart' show click;
-import 'reader_ui_test.dart' show fixture;
 import 'queue_fixture.dart';
+import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
 const best = {
@@ -82,33 +81,36 @@ Future<void> scope(WidgetTester t, String label) async {
 }
 
 void main() {
-  test('search history uses the active owner, folds prefixes and never crosses accounts', () async {
-    final store = MemoryStore()
-      ..data['notes.lastReader'] = 'reader A'
-      ..data['search.recent'] = 'lan\nPast';
-    final recent = RecentSearches(store, 'reader A');
-    await recent.load();
-    expect(recent.items, ['lan', 'Past']);
-    await recent.add('LANTERN');
-    await recent.add('a');
-    await recent.add('ignore\nme');
-    expect(store.data['search.recent'], 'LANTERN\nPast');
-    for (var index = 0; index < 10; index++) {
-      await recent.add('test $index');
-    }
-    expect(recent.items, hasLength(8));
-    expect(recent.items.first, 'test 9');
-    await rememberOwner(store, 'reader B');
-    expect(store.data['search.recent'], isNull);
-    await recent.add('stale');
-    expect(store.data['search.recent'], isNull);
-    final fresh = RecentSearches(store, 'reader B');
-    await fresh.add('today');
-    await recent.clear();
-    expect(store.data['search.recent'], 'today');
-    await fresh.clear();
-    expect(store.data['search.recent'], isNull);
-  });
+  test(
+    'search history uses the active owner, folds prefixes and never crosses accounts',
+    () async {
+      final store = MemoryStore()
+        ..data['notes.lastReader'] = 'reader A'
+        ..data['search.recent'] = 'lan\nPast';
+      final recent = RecentSearches(store, 'reader A');
+      await recent.load();
+      expect(recent.items, ['lan', 'Past']);
+      await recent.add('LANTERN');
+      await recent.add('a');
+      await recent.add('ignore\nme');
+      expect(store.data['search.recent'], 'LANTERN\nPast');
+      for (var index = 0; index < 10; index++) {
+        await recent.add('test $index');
+      }
+      expect(recent.items, hasLength(8));
+      expect(recent.items.first, 'test 9');
+      await rememberOwner(store, 'reader B');
+      expect(store.data['search.recent'], isNull);
+      await recent.add('stale');
+      expect(store.data['search.recent'], isNull);
+      final fresh = RecentSearches(store, 'reader B');
+      await fresh.add('today');
+      await recent.clear();
+      expect(store.data['search.recent'], 'today');
+      await fresh.clear();
+      expect(store.data['search.recent'], isNull);
+    },
+  );
   for (final d in Display.values) {
     testWidgets('${d.name} ranked results, scopes, passage and return', (
       t,

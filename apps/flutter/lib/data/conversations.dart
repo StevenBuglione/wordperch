@@ -1,9 +1,9 @@
+import '../domain/chat_models.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart';
 import 'discovery.dart';
 
-import '../domain/chat_models.dart';
 export '../domain/chat_models.dart';
 
 AiModelChoice _choice(ModelId id) =>
@@ -67,8 +67,9 @@ class Conversations {
     final result = await api.get(
       Operation.readerAiModelFavorites,
       reader: reader,
-      body: AiModelFavorites(favorites: favorites.map(_choice).toList())
-          .toJson(),
+      body: AiModelFavorites(
+        favorites: favorites.map(_choice).toList(),
+      ).toJson(),
     );
     return items(result, 'favorites').map(modelId).toList();
   }

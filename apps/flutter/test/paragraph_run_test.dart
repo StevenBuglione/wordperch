@@ -1,18 +1,17 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
-import 'package:flutter/services.dart';
-import 'package:wordperch_playground/reader/application.dart';
-import 'package:wordperch_playground/reader/page_body.dart';
-
-import 'reader_ui_test.dart' show fixture;
-import 'library_test.dart' show click;
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/reader/chapter_style.dart';
-import 'package:wordperch_playground/reader/page_layout.dart';
+import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/domain/text_anchor.dart';
+import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/chapter_style.dart';
+import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/page_layout.dart';
+
+import 'library_test.dart' show click;
+import 'reader_ui_test.dart' show fixture;
 
 void main() {
   const sample = 'Title\n\nMotto\n\nFirst line.\n\nSecond 📚 line.\n\nThird.';

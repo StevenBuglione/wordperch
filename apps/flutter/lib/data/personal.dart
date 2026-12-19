@@ -32,10 +32,8 @@ enum PersonalAction {
 
 typedef PersonalChoice = ({String title, String choice, bool selected});
 typedef _Map = Map<String, dynamic>;
-typedef LocalExchange = Future<String?> Function(
-  String path,
-  Map<String, Object> request,
-);
+typedef LocalExchange =
+    Future<String?> Function(String path, Map<String, Object> request);
 final _choice = RegExp(r'^[A-Za-z0-9_-]{43}$');
 final _reserved = RegExp(r'[\p{Cc}\p{Cf}\p{Zl}\p{Zp}@<>:/\\]', unicode: true);
 bool _safeTitle(String title) =>

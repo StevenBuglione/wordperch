@@ -1,9 +1,10 @@
-import 'vault.dart';
+import '../domain/ai_account.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
 import 'decode.dart';
-import '../domain/ai_account.dart';
+import 'vault.dart';
+
 export '../domain/ai_account.dart';
 
 class AccountList {
@@ -34,14 +35,14 @@ class AiAccounts {
       try {
         final state = await ApiCalls(api).readerIntelligence(reader: reader);
         freeOnly = state.settings!.openRouterFreeOnly;
-      } catch (_) {}
+      } on Object catch (_) {}
     }
     List<VaultEntry> retired = const [];
     if (withVault) {
       try {
         final vault = await ReaderVault(api, reader).list();
         retired = vault.retired(data.connections);
-      } catch (_) {}
+      } on Object catch (_) {}
     }
     return AccountList(
       all,
@@ -121,8 +122,9 @@ class AiAccounts {
   )).decode(wire.AiSignInProgress.fromJson).state.wire;
   Future<void> cancel(AiAccount a, String flow) async {
     if (api.isDisplay) throw const ApiFailure(403, 'reader_required');
-    await ApiCalls(api)
-        .cancelAiSignIn(reader: reader, provider: a.id, flow: flow);
+    await ApiCalls(
+      api,
+    ).cancelAiSignIn(reader: reader, provider: a.id, flow: flow);
   }
 
   Future<String> complete(

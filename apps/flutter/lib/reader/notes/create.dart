@@ -1,17 +1,16 @@
-import '../../ui/wp_glyph.dart';
-import '../notebook_index.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../kit.dart';
 import '../../data/catalog.dart';
 import '../../data/new_note.dart';
+import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../annotation_editor.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../notebook_index.dart';
 import '../search/result_tiles.dart';
 
 class CreateNote extends StatefulWidget {
@@ -53,7 +52,7 @@ class _CreateNote extends State<CreateNote> {
               (await session.catalog.details(id))['book']
                   as Map<String, dynamic>,
             );
-          } catch (_) {}
+          } on Object catch (_) {}
         }
         if (scoped != null) books.add(scoped);
       }

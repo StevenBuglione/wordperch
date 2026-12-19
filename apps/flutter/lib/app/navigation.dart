@@ -1,9 +1,8 @@
-import '../features/ask/conversations.dart';
-import '../features/ideas/discovery.dart';
-
 import 'package:flutter/foundation.dart';
 
 import '../books.dart';
+import '../features/ask/conversations.dart';
+import '../features/ideas/discovery.dart';
 import '../presets.dart';
 import 'destination.dart';
 
@@ -297,7 +296,7 @@ class AppNavigation extends ChangeNotifier {
       _path(active).add(Visit(Destination.page, id));
       if (target == Destination.discoveries && data.discoveries.isEmpty) {
         data.discoveries.add((
-          title: "A promise kept",
+          title: 'A promise kept',
           state: Discovery(
             Destination.ideas,
             data.current,

@@ -34,34 +34,41 @@ void main() {
     expect(receiptMoney(999999999, 'JPY'), '1,000.00 jpy');
     expect(receiptMoney(0, 'USD'), r'$0.00');
   });
-  test('unknown cost, estimates, plan allowance, outcome and comparison remain independent', () {
-    final original = receipt(plan);
-    expect(original.planTime, '2001-09-09 01:46 UTC');
-    expect(original.uncertain, isTrue);
-    expect(original.review, isTrue);
-    expect(original.payment, 'Plan allowance, not confirmed');
-    final next = receipt({
-      ...plan,
-      'id': 'def',
-      'model': 'B',
-      'compares': original.id,
-      'charge': 'confirmed',
-      'state': 'completed',
-    });
-    expect(next.payment, 'Cost unknown');
-    expect(next.outcome, 'Completed');
-    expect(original.comparison([original, next]), contains('B'));
-    expect(next.comparison([original, next]), contains('Synthetic model'));
-    expect(
-      receipt({...plan, 'charge': 'estimate', 'currency': 'USD', 'cost': 10000})
-          .payment,
-      r'About $0.01 (estimate)',
-    );
-    expect(receipt({...plan, 'state': 'refused'}).payment, 'Not charged');
-    final marked = receipt({...plan, 'resolution': 'not_charged'});
-    expect(marked.review || marked.uncertain, isFalse);
-    expect(marked.outcome, 'Outcome unknown');
-  });
+  test(
+    'unknown cost, estimates, plan allowance, outcome and comparison remain independent',
+    () {
+      final original = receipt(plan);
+      expect(original.planTime, '2001-09-09 01:46 UTC');
+      expect(original.uncertain, isTrue);
+      expect(original.review, isTrue);
+      expect(original.payment, 'Plan allowance, not confirmed');
+      final next = receipt({
+        ...plan,
+        'id': 'def',
+        'model': 'B',
+        'compares': original.id,
+        'charge': 'confirmed',
+        'state': 'completed',
+      });
+      expect(next.payment, 'Cost unknown');
+      expect(next.outcome, 'Completed');
+      expect(original.comparison([original, next]), contains('B'));
+      expect(next.comparison([original, next]), contains('Synthetic model'));
+      expect(
+        receipt({
+          ...plan,
+          'charge': 'estimate',
+          'currency': 'USD',
+          'cost': 10000,
+        }).payment,
+        r'About $0.01 (estimate)',
+      );
+      expect(receipt({...plan, 'state': 'refused'}).payment, 'Not charged');
+      final marked = receipt({...plan, 'resolution': 'not_charged'});
+      expect(marked.review || marked.uncertain, isFalse);
+      expect(marked.outcome, 'Outcome unknown');
+    },
+  );
   test('reading windows, warnings and provider reservations', () {
     expect(
       usage({

@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -8,7 +5,9 @@ import '../../data/book_privacy.dart';
 import '../../data/reading_models.dart';
 import '../../data/study.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../intelligence/book_privacy.dart';
 import '../intelligence/model_controls.dart';
 import 'layout.dart';
@@ -159,7 +158,7 @@ class _StudyModelsState extends State<StudyModels> {
               state,
               state.choose(scope == 'default' ? null : task, id),
             );
-          } catch (e) {
+          } on Object catch (e) {
             if (context.mounted) toast(context, humanError(e));
             return;
           } finally {

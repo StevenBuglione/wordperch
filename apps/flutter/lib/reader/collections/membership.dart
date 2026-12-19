@@ -1,11 +1,10 @@
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/discovery.dart';
 import '../../kit.dart';
 import '../account_controls.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 
 class Membership extends StatefulWidget {
@@ -91,7 +90,7 @@ class _Membership extends State<Membership> {
                   ),
                 ),
                 gap(8),
-                action(context.words.settingsAdd, Icons.add, () => apply()),
+                action(context.words.settingsAdd, Icons.add, apply),
               ],
             ),
           ],

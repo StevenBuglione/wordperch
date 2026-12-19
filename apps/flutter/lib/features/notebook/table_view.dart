@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../kit.dart';
-
-import 'paper.dart';
 import 'evidence_grid.dart';
-
-import 'package:flutter/services.dart';
+import 'paper.dart';
 
 class EvidenceTable extends StatefulWidget {
   const EvidenceTable(this.block, this.update, this.undo, {super.key});
@@ -91,9 +89,9 @@ class _Table extends State<EvidenceTable> {
             ('Move column left', Icons.arrow_back, false, -1),
             ('Move column right', Icons.arrow_forward, false, 1),
           ])
-            if ((rows
+            if (rows
                 ? y > 0 && y + by > 0 && y + by < grid.rows.length
-                : x + by >= 0 && x + by < grid.width))
+                : x + by >= 0 && x + by < grid.width)
               option(context, name, icon, () {
                 set(grid.move(rows ? y : x, by, row: rows));
                 if (rows) {

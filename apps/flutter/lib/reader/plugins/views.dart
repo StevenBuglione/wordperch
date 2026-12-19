@@ -1,15 +1,15 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-import '../panel_row.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/plugin_views.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
 import '../components.dart';
+import '../i18n/language.dart';
+import '../panel_row.dart';
 import 'node.dart';
+
 export '../../data/plugin_views.dart';
 
 void showReaderPlugin(
@@ -138,7 +138,7 @@ class _PluginCardState extends State<_PluginCard> {
         value: value,
       );
       if (mounted) current = next;
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) {

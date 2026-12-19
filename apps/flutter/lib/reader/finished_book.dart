@@ -1,5 +1,3 @@
-import 'i18n/language.dart';
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -12,6 +10,7 @@ import '../kit.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 
 Future<void> finishBook(
@@ -60,7 +59,7 @@ class _FinishedBook extends State<FinishedBook> {
           : await remote.marks(widget.id);
       rating = values['rating'] as String?;
       if (finish || choice != null) widget.session.refresh();
-    } catch (e) {
+    } on Object catch (e) {
       message = finish
           ? 'Couldn’t mark this book finished. ${humanError(e)}'
           : humanError(e);

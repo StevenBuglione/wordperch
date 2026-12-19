@@ -1,16 +1,14 @@
-import 'package:http/http.dart' as http;
-
-import '../data/reader_link.dart';
-
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 
-import '../data/native_session.dart';
 import '../data/api.dart';
+import '../data/native_session.dart';
+import '../data/reader_link.dart';
 
 Uri enteredServer(
   String input, {
@@ -85,9 +83,9 @@ class Vault implements CookieVault {
   Vault();
   late final Future<String> _prefix =
       defaultTargetPlatform == TargetPlatform.iOS
-      ? const MethodChannel('wordperch/installation')
-            .invokeMethod<String>('namespace')
-            .then((v) => v!)
+      ? const MethodChannel(
+          'wordperch/installation',
+        ).invokeMethod<String>('namespace').then((v) => v!)
       : Future.value('');
   static const _storage = FlutterSecureStorage();
   Future<String> _key(String origin) async =>

@@ -1,14 +1,13 @@
-import '../../ui/person_badge.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../app/destination.dart';
+import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import '../../ui/tool_page.dart';
 import '../../ui/controls.dart';
+import '../../ui/person_badge.dart';
+import '../../ui/tool_page.dart';
 import '../library/covers.dart';
-import '../../catalog/samples.dart';
 import 'discovery.dart';
 
 class Evidence extends StatelessWidget {

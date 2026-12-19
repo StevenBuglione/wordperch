@@ -7,9 +7,9 @@ import '../annotation_editor.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
-import '../notebook_index.dart';
-import '../note_list.dart';
 import '../note_history.dart';
+import '../note_list.dart';
+import '../notebook_index.dart';
 import '../study/note_tabs.dart';
 
 Future<Json?> editExistingNote(

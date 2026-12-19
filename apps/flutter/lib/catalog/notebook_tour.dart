@@ -1,12 +1,12 @@
-import '../app/navigation.dart';
 import '../app/destination.dart';
-import '../presets.dart';
+import '../app/navigation.dart';
 import '../books.dart';
-import '../features/notebook/study_deck.dart';
+import '../features/notebook/evidence_grid.dart';
 import '../features/notebook/journal.dart';
 import '../features/notebook/paper.dart';
 import '../features/notebook/references.dart';
-import '../features/notebook/evidence_grid.dart';
+import '../features/notebook/study_deck.dart';
+import '../presets.dart';
 import 'ask_tour.dart';
 
 void seekNotebook(int i, AppNavigation nav, {required bool couch}) {

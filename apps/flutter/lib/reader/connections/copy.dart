@@ -1,10 +1,9 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 
 class CopyValue extends StatelessWidget {
   const CopyValue(this.name, this.value, {super.key});
@@ -13,7 +12,7 @@ class CopyValue extends StatelessWidget {
     try {
       await Clipboard.setData(ClipboardData(text: value));
       if (context.mounted) toast(context, '$name copied.');
-    } catch (_) {
+    } on Object catch (_) {
       if (context.mounted) {
         toast(context, context.words.clientSelectTheTextToCopyIt);
       }

@@ -3,10 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
+import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import '../../ui/controls.dart';
-import '../../books.dart';
 import 'review.dart';
 
 class Clippings extends StatelessWidget {

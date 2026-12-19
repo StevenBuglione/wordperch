@@ -1,12 +1,12 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
+import 'package:wordperch_playground/data/api.dart';
 
-import '../data/notes.dart';
 import '../data/notebook.dart';
+import '../data/notes.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 
 Future<bool> confirmNote(
   BuildContext context,
@@ -43,7 +43,7 @@ class NoteHistory extends StatefulWidget {
 }
 
 class _NoteHistory extends State<NoteHistory> {
-  late var versions = widget.notes.revisions(widget.original);
+  late Future<List<Json>> versions = widget.notes.revisions(widget.original);
   bool saving = false;
   Future<void> restore(int revision) async {
     if (saving ||
@@ -60,7 +60,7 @@ class _NoteHistory extends State<NoteHistory> {
     try {
       await Notebook(widget.notes).restore(widget.original, revision);
       if (mounted) Navigator.pop(context, true);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => saving = false);

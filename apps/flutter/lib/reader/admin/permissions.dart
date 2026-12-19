@@ -1,8 +1,7 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
 import 'common.dart';
 
 const accessRights = {
@@ -46,7 +45,7 @@ class ReaderPermissions extends StatefulWidget {
 }
 
 class _ReaderPermissionsState extends State<ReaderPermissions> {
-  late var pending = load();
+  late Future<Json> pending = load();
   Json? draft;
   bool saving = false, dirty = false;
   String? failure;
@@ -75,7 +74,7 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
         dirty = false;
       }
       pending = Future.value(result);
-    } catch (e) {
+    } on Object catch (e) {
       failure = humanError(e);
     } finally {
       if (mounted) setState(() => saving = false);

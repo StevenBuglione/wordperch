@@ -4,12 +4,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/access.dart';
-import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/answer_pins.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' show Home;
 import 'package:wordperch_playground/data/book_questions.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/discovery.dart';
-import 'package:wordperch_playground/data/api/models.g.dart' show Home;
 import 'package:wordperch_playground/domain/answer_part.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/book_ask/page.dart';
@@ -17,8 +17,8 @@ import 'package:wordperch_playground/reader/book_ask/round.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
 
-import 'reader_study_test.dart' show fixture, body, reply;
 import 'queue_fixture.dart';
+import 'reader_study_test.dart' show fixture, body, reply;
 
 const table = {
   'id': 'people',
@@ -40,29 +40,32 @@ const book = {
 };
 
 void main() {
-  test('the original reader pins are per account and per book and round-trip unmodified', () async {
-    final store = MemoryStore();
-    AnswerPins pins(String reader, String id) =>
-        AnswerPins(store, Uri.parse('https://example.test/'), reader, id);
-    final p = pins('r', 'book');
-    const key = 'ask.pins.https://example.test.reader.r.book';
-    store.data[key] = jsonEncode([table]);
-    await p.load();
-    expect(p.pinned(AnswerPart(table)), isTrue);
-    final other = pins('reader2', 'book');
-    await other.load();
-    expect(other.parts, isEmpty);
-    final sibling = pins('r', 'book-2');
-    await sibling.load();
-    expect(sibling.parts, isEmpty);
-    await p.toggle(AnswerPart(table));
-    expect(store.data[key], '[]');
-    await p.toggle(AnswerPart(table));
-    expect(jsonDecode(store.data[key]!), [table]);
-    store.data[key] = 'bad';
-    await expectLater(p.toggle(AnswerPart(table)), throwsFormatException);
-    expect(store.data[key], 'bad');
-  });
+  test(
+    'the original reader pins are per account and per book and round-trip unmodified',
+    () async {
+      final store = MemoryStore();
+      AnswerPins pins(String reader, String id) =>
+          AnswerPins(store, Uri.parse('https://example.test/'), reader, id);
+      final p = pins('r', 'book');
+      const key = 'ask.pins.https://example.test.reader.r.book';
+      store.data[key] = jsonEncode([table]);
+      await p.load();
+      expect(p.pinned(AnswerPart(table)), isTrue);
+      final other = pins('reader2', 'book');
+      await other.load();
+      expect(other.parts, isEmpty);
+      final sibling = pins('r', 'book-2');
+      await sibling.load();
+      expect(sibling.parts, isEmpty);
+      await p.toggle(AnswerPart(table));
+      expect(store.data[key], '[]');
+      await p.toggle(AnswerPart(table));
+      expect(jsonDecode(store.data[key]!), [table]);
+      store.data[key] = 'bad';
+      await expectLater(p.toggle(AnswerPart(table)), throwsFormatException);
+      expect(store.data[key], 'bad');
+    },
+  );
 
   test('sort the chapter number, not its formatted label', () {
     final p = AnswerPart(table);
@@ -85,59 +88,65 @@ void main() {
     expect(homeOf(const {}).askBook, isNull);
   });
 
-  test('one-off choice does not trigger a request, carry into study or reuse an operation', () async {
-    final sent = <Json>[];
-    final api = fixture((r) async {
-      final input = body(r);
-      sent.add(input);
-      return reply({'question': input['question'], 'title': 'Text'});
-    }).api;
-    final round = BookRound(BookQuestions(api, 'r', 'book'));
-    addTearDown(round.dispose);
-    round.select('source');
-    expect(sent, isEmpty);
-    await round.submit('What happened?');
-    round.select('source');
-    expect(sent.single['choice'], 'source');
-    await round.submit('Quiz me');
-    expect(round.study?['mode'], 'quiz');
-    expect(round.study, isNot(contains('choice')));
-    await round.submit('Who knows?');
-    expect(sent.length, 2);
-    expect(sent.last['choice'], isNull);
-    expect(sent.last['previous'], 'Quiz me');
-    expect(sent.last['operationId'], isNot(sent.first['operationId']));
-  });
-  test('stop discards a late answer and only an explicit retry reuses the operation', () async {
-    final sent = <Json>[];
-    final started = Completer<void>(), release = Completer<void>();
-    final api = fixture((r) async {
-      final input = body(r);
-      sent.add(input);
-      if (sent.length == 1) {
-        started.complete();
-        await release.future;
-      }
-      if (sent.length == 2) return reply({}, 503);
-      return reply({'question': input['question'], 'title': 'Text'});
-    }).api;
-    final round = BookRound(BookQuestions(api, 'r', 'book'));
-    addTearDown(round.dispose);
-    final first = round.submit('What happened?');
-    await started.future;
-    round.stop();
-    release.complete();
-    await first;
-    expect(round.answer, isNull);
-    expect(round.loading, false);
-    await round.submit('What happened?');
-    expect(sent.length, 2);
-    expect(round.error, isA<ApiFailure>());
-    await round.retry();
-    expect(sent.last, sent[1]);
-    expect(sent.last['operationId'], isNot(sent.first['operationId']));
-    expect(round.answer?.title, 'Text');
-  });
+  test(
+    'one-off choice does not trigger a request, carry into study or reuse an operation',
+    () async {
+      final sent = <Json>[];
+      final api = fixture((r) async {
+        final input = body(r);
+        sent.add(input);
+        return reply({'question': input['question'], 'title': 'Text'});
+      }).api;
+      final round = BookRound(BookQuestions(api, 'r', 'book'));
+      addTearDown(round.dispose);
+      round.select('source');
+      expect(sent, isEmpty);
+      await round.submit('What happened?');
+      round.select('source');
+      expect(sent.single['choice'], 'source');
+      await round.submit('Quiz me');
+      expect(round.study?['mode'], 'quiz');
+      expect(round.study, isNot(contains('choice')));
+      await round.submit('Who knows?');
+      expect(sent.length, 2);
+      expect(sent.last['choice'], isNull);
+      expect(sent.last['previous'], 'Quiz me');
+      expect(sent.last['operationId'], isNot(sent.first['operationId']));
+    },
+  );
+  test(
+    'stop discards a late answer and only an explicit retry reuses the operation',
+    () async {
+      final sent = <Json>[];
+      final started = Completer<void>(), release = Completer<void>();
+      final api = fixture((r) async {
+        final input = body(r);
+        sent.add(input);
+        if (sent.length == 1) {
+          started.complete();
+          await release.future;
+        }
+        if (sent.length == 2) return reply({}, 503);
+        return reply({'question': input['question'], 'title': 'Text'});
+      }).api;
+      final round = BookRound(BookQuestions(api, 'r', 'book'));
+      addTearDown(round.dispose);
+      final first = round.submit('What happened?');
+      await started.future;
+      round.stop();
+      release.complete();
+      await first;
+      expect(round.answer, isNull);
+      expect(round.loading, false);
+      await round.submit('What happened?');
+      expect(sent.length, 2);
+      expect(round.error, isA<ApiFailure>());
+      await round.retry();
+      expect(sent.last, sent[1]);
+      expect(sent.last['operationId'], isNot(sent.first['operationId']));
+      expect(round.answer?.title, 'Text');
+    },
+  );
 
   for (final d in Display.values) {
     testWidgets('${d.name} book Ask, local draft and closed built views', (

@@ -1,8 +1,8 @@
-import 'sign_in_result.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' show ClaimRequest;
 import 'catalog.dart';
+import 'sign_in_result.dart';
 
 class Access {
   Access(this.api, {required this.browser, this.navigate, String? result})

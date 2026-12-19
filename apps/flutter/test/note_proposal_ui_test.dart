@@ -5,9 +5,9 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/notes/proposal/card.dart';
 
 import 'library_test.dart' show click;
+import 'note_proposal_test.dart' show storm, lamp;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
-import 'note_proposal_test.dart' show storm, lamp;
 
 void main() {
   for (final d in Display.values) {

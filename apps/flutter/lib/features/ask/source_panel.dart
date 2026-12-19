@@ -1,10 +1,9 @@
-import 'turn_widgets.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../../presets.dart';
 import 'citation.dart';
+import 'turn_widgets.dart';
 
 class SourcePanel extends StatelessWidget {
   const SourcePanel(this.d, this.citation, this.close, this.read, {super.key});

@@ -88,8 +88,9 @@ class Discovery {
   final groups = <String, List<BookRow>>{};
 
   static Future<Discovery> load(Api api) async => Discovery(
-    await ApiCalls(api)
-        .readerHome(utcOffset: DateTime.now().timeZoneOffset.inMinutes),
+    await ApiCalls(
+      api,
+    ).readerHome(utcOffset: DateTime.now().timeZoneOffset.inMinutes),
   );
 }
 

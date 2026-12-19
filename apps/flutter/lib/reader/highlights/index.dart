@@ -97,7 +97,7 @@ class HighlightIndex extends ChangeNotifier {
       }
       total = page.total;
       next = token == page.cursor ? null : page.cursor;
-    } catch (e) {
+    } on Object catch (e) {
       if (!_closed && current == _version) error = e;
     } finally {
       if (!_closed && current == _version) {

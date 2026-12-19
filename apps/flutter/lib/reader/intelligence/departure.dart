@@ -1,17 +1,17 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../data/personal.dart';
 import '../../kit.dart';
-import '../library_session.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
 import 'departure_scan.dart';
 import 'device_controller.dart';
 import 'device_controls.dart';
+
 export 'departure_scan.dart' show Departure;
 
 Future<bool> reviewOnExit(
@@ -134,8 +134,9 @@ class _AccountReviewState extends State<AccountReview> {
           ModalBarrier(
             color: Colors.black54,
             onDismiss: cancel,
-            semanticsLabel: MaterialLocalizations.of(context)
-                .modalBarrierDismissLabel,
+            semanticsLabel: MaterialLocalizations.of(
+              context,
+            ).modalBarrierDismissLabel,
           ),
           SafeArea(
             child: Dialog(

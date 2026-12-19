@@ -1,13 +1,12 @@
-import 'artwork.dart';
-import 'focus/remote.dart';
-import 'focus/frame.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/catalog.dart';
+import 'artwork.dart';
 import 'components.dart';
 import 'display_options.dart';
+import 'focus/frame.dart';
+import 'focus/remote.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
 

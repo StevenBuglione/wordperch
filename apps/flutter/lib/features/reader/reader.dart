@@ -1,6 +1,3 @@
-import 'remote.dart';
-import '../accounts/profile.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -10,12 +7,14 @@ import '../../app/navigation.dart';
 import '../../bridge.dart' if (dart.library.js_interop) '../../bridge_web.dart';
 import '../../kit.dart';
 import '../../presets.dart';
+import '../accounts/profile.dart';
 import '../library/covers.dart';
 import 'narration.dart';
+import 'page_text.dart';
 import 'reader_bar.dart';
 import 'reading_controller.dart';
+import 'remote.dart';
 import 'word_stage.dart';
-import 'page_text.dart';
 
 class Reader extends StatefulWidget {
   const Reader(this.d, this.visit, {super.key});

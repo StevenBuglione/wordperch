@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../library/covers.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,9 +5,11 @@ import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import 'profile.dart';
+import '../../ui/wp_glyph.dart';
+import '../library/covers.dart';
 import 'operations.dart';
 import 'preferences.dart';
+import 'profile.dart';
 
 const sections = {
   Destination.readingPrefs: Icons.menu_book_outlined,

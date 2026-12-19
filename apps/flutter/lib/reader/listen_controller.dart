@@ -4,11 +4,11 @@ import 'package:flutter/foundation.dart';
 
 import '../domain/narration.dart';
 import '../domain/text_anchor.dart';
-import '../speech/speaker.dart';
 import '../speech/native_speaker.dart'
     if (dart.library.js_interop) '../speech/web_speaker.dart';
-import 'reading_session.dart';
+import '../speech/speaker.dart';
 import 'components.dart';
+import 'reading_session.dart';
 
 class ListenController extends ChangeNotifier {
   ListenController(this.r, {Speaker? engine})
@@ -196,7 +196,7 @@ class ListenController extends ChangeNotifier {
           _notify();
         });
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (current(turn)) {
         playing = false;
         error = humanError(e);
@@ -208,7 +208,7 @@ class ListenController extends ChangeNotifier {
   Future<void> _complete() async {
     try {
       await r.complete('listen', automatic: true);
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   Future<void> advance() async {
@@ -222,7 +222,7 @@ class ListenController extends ChangeNotifier {
       track = NarrationTrack(r.text);
       preview();
       if (current(turn)) await _play();
-    } catch (e) {
+    } on Object catch (e) {
       if (current(turn)) {
         error = humanError(e);
         _notify();

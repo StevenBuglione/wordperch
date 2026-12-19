@@ -1,5 +1,5 @@
-import 'dart:convert';
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
@@ -94,7 +94,7 @@ class NoteQueue extends Replay with NoteChanges {
         final left = old.where((v) => known.contains(v['id'])).toList();
         bucket[legacy.key] = left.isEmpty ? null : jsonEncode(left);
       });
-    } catch (_) {
+    } on Object catch (_) {
       throw const StorageFailure();
     }
     await legacy.refresh();
@@ -151,7 +151,7 @@ class NoteQueue extends Replay with NoteChanges {
   Future<void> send() async {
     try {
       if (!active || !await verify()) return;
-    } catch (_) {
+    } on Object catch (_) {
       return;
     }
     int refused = 0;
@@ -172,7 +172,7 @@ class NoteQueue extends Replay with NoteChanges {
         conflict = next['kind'] == 'change' && e.code == 'note_changed';
         final gone = next['kind'] == 'delete' && e.code == 'note_not_found';
         rejected = !gone && !conflict;
-      } catch (_) {
+      } on Object catch (_) {
         break;
       }
       if (!active) break;

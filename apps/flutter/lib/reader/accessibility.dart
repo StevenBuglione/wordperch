@@ -1,11 +1,10 @@
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'device_style.dart';
+import 'i18n/language.dart';
 import 'spacing_options.dart';
 import 'welcome.dart';
 

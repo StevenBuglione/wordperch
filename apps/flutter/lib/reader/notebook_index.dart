@@ -1,17 +1,16 @@
-import '../domain/study_forms.dart';
-import '../domain/note_facts.dart';
-import '../data/note_pins.dart';
-import '../data/offline/storage.dart';
-import '../data/offline/platform_store.dart';
-import '../data/offline/note_overlay.dart';
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
 import '../data/api.dart';
+import '../data/note_pins.dart';
 import '../data/notebook.dart';
+import '../data/offline/note_overlay.dart';
+import '../data/offline/platform_store.dart';
+import '../data/offline/storage.dart';
+import '../domain/note_facts.dart';
 import '../domain/study_entry.dart';
+import '../domain/study_forms.dart';
 
 enum NoteFilter {
   all('All notes'),
@@ -57,14 +56,14 @@ class NotebookIndex extends ChangeNotifier {
     ),
   );
   StudyForms forms = StudyForms.defaults;
-  var catalog = NoteCatalog([]);
+  NoteCatalog catalog = NoteCatalog([]);
   NoteOrder order = NoteOrder.recent;
   bool _closed = false;
   Future<void> restorePins() async {
     try {
       await pins.load();
       if (!_closed) notifyListeners();
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   Future<void> togglePin(String id) async {
@@ -108,7 +107,7 @@ class NotebookIndex extends ChangeNotifier {
       visible.where(isDue).toList()
         ..sort((a, b) => _dueAt(a).compareTo(_dueAt(b)));
   int _dueAt(Json n) {
-    final at = (n["review"] as Json)["dueAt"] as int? ?? 0;
+    final at = (n['review'] as Json)['dueAt'] as int? ?? 0;
     return at > 0 ? at : 9007199254740991;
   }
 
@@ -199,7 +198,7 @@ class NotebookIndex extends ChangeNotifier {
         more = page.more;
         if (more) _project();
       } while (more && (_exhaust || filtering) && generation == _generation);
-    } catch (e) {
+    } on Object catch (e) {
       if (generation == _generation) {
         if (e is! ApiFailure || !e.unavailable) _remote.clear();
         error = e;

@@ -2,18 +2,39 @@ include: package:flutter_lints/flutter.yaml
 
 analyzer:
   exclude:
-    - lib/data/api/*.g.dart
+    - "**/*.g.dart"
     - build/**
     - web/**
     - android/**
     - ios/**
+  errors:
+    todo: error
   language:
     strict-casts: true
     strict-inference: true
     strict-raw-types: true
 linter:
   rules:
-    avoid_print: false
+    avoid_print: true
     use_super_parameters: true
     unawaited_futures: true
+    discarded_futures: true
     avoid_redundant_argument_values: true
+    avoid_dynamic_calls: true
+    cancel_subscriptions: true
+    close_sinks: true
+    use_build_context_synchronously: true
+    only_throw_errors: true
+    avoid_catches_without_on_clauses: true
+    prefer_final_locals: true
+    always_declare_return_types: true
+    directives_ordering: true
+    prefer_const_constructors: true
+    avoid_type_to_string: true
+    no_adjacent_strings_in_list: true
+    unnecessary_await_in_return: true
+    unnecessary_lambdas: true
+    unnecessary_parenthesis: true
+    prefer_single_quotes: true
+    require_trailing_commas: false
+    type_annotate_public_apis: true

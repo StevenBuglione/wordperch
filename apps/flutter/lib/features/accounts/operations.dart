@@ -1,13 +1,12 @@
-import '../../ui/wp_glyph.dart';
-import '../library/covers.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../app/destination.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import '../../ui/tool_page.dart';
 import '../../ui/controls.dart';
+import '../../ui/tool_page.dart';
+import '../../ui/wp_glyph.dart';
+import '../library/covers.dart';
 import 'settings.dart' show SectionList;
 
 class Operations extends StatelessWidget {

@@ -1,27 +1,26 @@
-import '../domain/reader_citation.dart';
-import 'book_header.dart';
-import 'book_sections.dart';
-import 'book_material.dart';
-import 'i18n/language.dart';
-import 'plugins/views.dart';
-import 'original_file.dart';
-import 'finished_book.dart';
-import 'remote_screen.dart';
-import '../data/remote.dart';
-import 'download_controls.dart';
-import '../data/browse.dart';
-import 'book_actions.dart';
-import 'collection_page.dart';
-import 'search_groups.dart';
-
 import 'package:flutter/material.dart';
 
+import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
+import '../data/remote.dart';
+import '../domain/reader_citation.dart';
 import '../kit.dart';
 import 'artwork.dart';
+import 'book_actions.dart';
+import 'book_header.dart';
+import 'book_material.dart';
+import 'book_sections.dart';
+import 'collection_page.dart';
 import 'components.dart';
+import 'download_controls.dart';
+import 'finished_book.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
+import 'original_file.dart';
+import 'plugins/views.dart';
+import 'remote_screen.dart';
+import 'search_groups.dart';
 import 'shelves.dart';
 
 class BookDetails extends StatefulWidget {
@@ -45,7 +44,7 @@ class BookDetails extends StatefulWidget {
 class _BookDetails extends State<BookDetails> {
   int menuRevision = 0, tab = 0;
   final scroll = ScrollController();
-  late var view = load();
+  late Future<Details> view = load();
   Future<Details> load() async =>
       Details.fromJson(await widget.session.catalog.details(widget.book.id));
   @override
@@ -66,9 +65,9 @@ class _BookDetails extends State<BookDetails> {
 
   Future<void> author(String name) async {
     try {
-      final writers = (await widget.session.browse.search(name)).groups
-          .where((v) => v.type == GroupType.author)
-          .toList();
+      final writers = (await widget.session.browse.search(
+        name,
+      )).groups.where((v) => v.type == GroupType.author).toList();
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final exact = writers
           .where((v) => v.name.toLowerCase() == name.toLowerCase())
@@ -96,7 +95,7 @@ class _BookDetails extends State<BookDetails> {
           ),
         );
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     }
   }

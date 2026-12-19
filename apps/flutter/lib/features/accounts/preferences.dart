@@ -1,16 +1,15 @@
-import '../library/covers.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
+import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import '../../ui/tool_page.dart';
 import '../../ui/controls.dart';
-import 'settings.dart' show SectionList;
-import '../../books.dart';
+import '../../ui/tool_page.dart';
+import '../library/covers.dart';
 import '../reader/reading_controller.dart';
+import 'settings.dart' show SectionList;
 
 const editorNotice =
     'AppFlowy Editor is included under MPL 2.0. Source and license available at https://github.com/AppFlowy-IO/appflowy-editor/tree/81427fbf5bb9a744bf59d5559a1dd57c8902ecc6';

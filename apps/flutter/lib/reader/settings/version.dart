@@ -1,5 +1,3 @@
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../data/api.dart';
 import '../../data/release.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 
@@ -62,7 +61,7 @@ class _VersionDetailsState extends State<VersionDetails> {
       )) {
         return;
       }
-    } catch (_) {}
+    } on Object catch (_) {}
     if (mounted) toast(context, context.words.clientCouldnTOpenTheLink);
   }
 

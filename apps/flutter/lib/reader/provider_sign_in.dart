@@ -1,10 +1,9 @@
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/access.dart';
 import '../data/api.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 
 class ProviderSignIn extends StatefulWidget {
   const ProviderSignIn(this.access, {super.key});
@@ -48,7 +47,7 @@ class _ProviderSignIn extends State<ProviderSignIn> {
         linked = current['linked'] != null;
         if (name != null) notice = access.takeResult(name);
       });
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted && remove) setState(() => notice = humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);

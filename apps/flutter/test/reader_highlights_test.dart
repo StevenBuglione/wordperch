@@ -8,13 +8,13 @@ import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/highlights.dart';
 import 'package:wordperch_playground/domain/reader_citation.dart';
+import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/highlights/index.dart';
 import 'package:wordperch_playground/reader/highlights/passage.dart';
-import 'package:wordperch_playground/presets.dart';
 
-import 'reader_ui_test.dart' show fixture;
 import 'library_test.dart' show click;
+import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
 Json entry(String id) => {

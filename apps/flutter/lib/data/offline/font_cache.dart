@@ -22,7 +22,7 @@ class FontCache {
       return data == null
           ? null
           : FontCatalog(ReaderFonts.fromJson(jsonDecode(data) as Json));
-    } catch (_) {
+    } on Object catch (_) {
       return null;
     }
   }
@@ -50,7 +50,7 @@ class FontCache {
       for (final id in deleted) {
         await files.remove('$id.font');
       }
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   static bool valid(ReaderFont face, Uint8List data) =>
@@ -62,7 +62,7 @@ class FontCache {
         final bytes = base64Decode(encoded);
         if (valid(face, bytes)) return bytes;
       }
-    } catch (_) {}
+    } on Object catch (_) {}
     return null;
   }
 
@@ -70,6 +70,6 @@ class FontCache {
     try {
       await files.put('${face.id}.font', base64Encode(bytes));
       await _update((ids) => ids.add(face.id));
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 }

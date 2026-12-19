@@ -91,7 +91,7 @@ class WebSpeaker implements Speaker {
         if (current == _active && !engine.speaking) stop();
       });
       engine.speak(phrase);
-    } catch (_) {
+    } on Object catch (_) {
       _finish(false);
     }
     return current.future;
@@ -118,7 +118,7 @@ class WebSpeaker implements Speaker {
     _finish(false);
     try {
       engine.cancel();
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   @override

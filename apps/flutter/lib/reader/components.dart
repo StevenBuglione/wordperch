@@ -1,16 +1,15 @@
 import 'package:flutter/foundation.dart';
-
-import 'screen_kind.dart' if (dart.library.js_interop) 'screen_kind_web.dart';
-import 'i18n/language.dart';
-import '../data/offline/storage.dart';
-import 'navigation.dart';
-export 'navigation.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../data/offline/storage.dart';
 import '../kit.dart';
 import '../presets.dart';
+import 'i18n/language.dart';
+import 'navigation.dart';
+import 'screen_kind.dart' if (dart.library.js_interop) 'screen_kind_web.dart';
+
+export 'navigation.dart';
 
 class DisplayScope extends InheritedWidget {
   const DisplayScope(this.tv, {required super.child, super.key});

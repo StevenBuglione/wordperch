@@ -1,6 +1,3 @@
-import '../../ui/reader_slider.dart';
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,9 +5,11 @@ import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/reader_slider.dart';
+import '../../ui/wp_glyph.dart';
 import '../library/covers.dart';
-import 'reading_controller.dart';
 import 'narration.dart';
+import 'reading_controller.dart';
 
 class ReaderBar extends StatelessWidget {
   const ReaderBar(this.d, this.mode, {super.key});

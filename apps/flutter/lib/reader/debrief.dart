@@ -1,5 +1,3 @@
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -7,9 +5,10 @@ import '../data/api.dart';
 import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
-import 'components.dart';
-import 'library_session.dart';
 import 'ask.dart';
+import 'components.dart';
+import 'i18n/language.dart';
+import 'library_session.dart';
 
 class Debrief extends StatefulWidget {
   const Debrief(this.session, this.book, this.chapter, this.read, {super.key});
@@ -45,7 +44,7 @@ class _Debrief extends State<Debrief> {
       });
       saved.add(key);
       if (mounted) toast(context, context.words.studyDebriefSaved);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => pending.remove(key));

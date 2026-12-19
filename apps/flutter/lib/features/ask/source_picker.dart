@@ -1,14 +1,12 @@
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/navigation.dart';
+import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import '../../ui/tool_page.dart';
-import '../../books.dart';
-
+import '../../ui/wp_glyph.dart';
 import 'conversations.dart';
 import 'tv_book_picker.dart';
 

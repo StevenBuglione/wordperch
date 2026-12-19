@@ -1,23 +1,20 @@
-import 'hyphenation.dart';
-import '../data/word_lookup.dart';
-import 'i18n/language.dart';
-import 'passage_tools.dart';
-
-import 'package:flutter/foundation.dart' show kIsWeb;
-
-import 'chapter_surface.dart';
-import 'chapter_scroll.dart';
-
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/word_lookup.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
+import 'chapter_scroll.dart';
+import 'chapter_surface.dart';
 import 'components.dart';
 import 'display_options.dart';
+import 'hyphenation.dart';
+import 'i18n/language.dart';
 import 'page_layout.dart';
+import 'passage_tools.dart';
 import 'reading_session.dart';
 
 class PageBody extends StatefulWidget {

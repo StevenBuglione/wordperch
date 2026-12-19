@@ -1,8 +1,7 @@
-import 'answer_part.dart';
-
 import 'package:collection/collection.dart';
 
 import '../data/api.dart';
+import 'answer_part.dart';
 import 'study_entry.dart';
 
 enum AnswerBlock { summary, sources, trail, recall, compare, practice }
@@ -93,9 +92,9 @@ class BookAnswer {
       chapters = List<int>.from(data['chapters'] as List? ?? []),
       components = List<String>.from(data['components'] as List? ?? []),
       moments = List<Json>.from(data['moments'] as List? ?? []),
-      parts = List<Json>.from(data['parts'] as List? ?? [])
-          .map(AnswerPart.new)
-          .toList() {
+      parts = List<Json>.from(
+        data['parts'] as List? ?? [],
+      ).map(AnswerPart.new).toList() {
     if (question != requested) {
       throw const FormatException('Different question');
     }

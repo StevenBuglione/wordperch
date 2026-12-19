@@ -199,8 +199,9 @@ bool checkedStudy(StudyPage page) {
     if (text.length > 420 ||
         unsafe(text) ||
         explain && (refs.length != 1 || refs.first != quotes.length - 1) ||
-        _spans(text)
-            .any((s) => !refs.any((i) => _normal(quotes[i]).contains(s)))) {
+        _spans(
+          text,
+        ).any((s) => !refs.any((i) => _normal(quotes[i]).contains(s)))) {
       return false;
     }
     final words = _words(text);

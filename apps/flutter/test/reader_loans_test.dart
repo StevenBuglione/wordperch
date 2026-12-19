@@ -21,35 +21,38 @@ void main() {
     'lender': 'Gale',
   };
   final ticket = 'z' * 43;
-  test('original ticket never accepts a different authority, path, or second query', () async {
-    const base = 'api/v2/editions/e/content';
-    var target = '$base?ticket=$ticket';
-    final api = fixture(
-      intercept: (r) async => r.url.path.endsWith('/content-link')
-          ? http.Response(jsonEncode({'path': target}), 200)
-          : null,
-    );
-    final repo = ReaderExports(api);
-    final copy = CatalogBook.fromJson(book);
-    expect(
-      (await repo.original(copy)).toString(),
-      'https://example.test/$target',
-    );
-    for (final bad in [
-      'https://other.invalid/$base',
-      '/$base',
-      'api/v2/editions/b/content',
-      'api/v2/me/export',
-      'api/v2/../$base',
-    ]) {
-      target = '$bad?ticket=$ticket';
-      await expectLater(repo.original(copy), throwsA(isA<ApiFailure>()));
-    }
-    for (final bad in ['short', '$ticket&redirect=abc', '$ticket#other']) {
-      target = '$base?ticket=$bad';
-      await expectLater(repo.original(copy), throwsA(isA<ApiFailure>()));
-    }
-  });
+  test(
+    'original ticket never accepts a different authority, path, or second query',
+    () async {
+      const base = 'api/v2/editions/e/content';
+      var target = '$base?ticket=$ticket';
+      final api = fixture(
+        intercept: (r) async => r.url.path.endsWith('/content-link')
+            ? http.Response(jsonEncode({'path': target}), 200)
+            : null,
+      );
+      final repo = ReaderExports(api);
+      final copy = CatalogBook.fromJson(book);
+      expect(
+        (await repo.original(copy)).toString(),
+        'https://example.test/$target',
+      );
+      for (final bad in [
+        'https://other.invalid/$base',
+        '/$base',
+        'api/v2/editions/b/content',
+        'api/v2/me/export',
+        'api/v2/../$base',
+      ]) {
+        target = '$bad?ticket=$ticket';
+        await expectLater(repo.original(copy), throwsA(isA<ApiFailure>()));
+      }
+      for (final bad in ['short', '$ticket&redirect=abc', '$ticket#other']) {
+        target = '$base?ticket=$bad';
+        await expectLater(repo.original(copy), throwsA(isA<ApiFailure>()));
+      }
+    },
+  );
   test('no original ticket for a loan or a paired session', () async {
     for (final tv in [true, false]) {
       final calls = <String>[];
@@ -61,8 +64,9 @@ void main() {
         },
       );
       await expectLater(
-        ReaderExports(api)
-            .original(CatalogBook.fromJson({...book, if (!tv) 'loan': loan})),
+        ReaderExports(
+          api,
+        ).original(CatalogBook.fromJson({...book, if (!tv) 'loan': loan})),
         throwsA(isA<ApiFailure>()),
       );
       expect(calls, isEmpty);

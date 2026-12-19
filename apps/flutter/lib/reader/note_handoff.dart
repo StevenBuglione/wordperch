@@ -1,15 +1,15 @@
-import '../speech/dictation.dart';
-import 'tv_note.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
+import 'package:wordperch_playground/data/api.dart';
 
 import '../data/notebook.dart';
 import '../data/notes.dart';
 import '../kit.dart';
+import '../speech/dictation.dart';
 import 'annotation_editor.dart';
-import 'note_history.dart';
 import 'components.dart';
+import 'i18n/language.dart';
+import 'note_history.dart';
+import 'tv_note.dart';
 
 class Drafts extends StatefulWidget {
   const Drafts(this.notes, {super.key});
@@ -20,7 +20,7 @@ class Drafts extends StatefulWidget {
 
 class _Drafts extends State<Drafts> {
   late final notebook = Notebook(widget.notes);
-  late var entries = notebook.drafts();
+  late Future<List<Json>> entries = notebook.drafts();
   void reload() => setState(() {
     entries = notebook.drafts();
   });
@@ -37,7 +37,7 @@ class _Drafts extends State<Drafts> {
     try {
       await notebook.discard(id);
       if (mounted) reload();
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     }
   }

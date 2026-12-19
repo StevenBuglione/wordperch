@@ -1,19 +1,17 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-import 'device_accounts.dart';
-import '../connections/credentials.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/ai_accounts.dart';
 import '../../data/reading_models.dart';
-import 'account_detail.dart';
-import 'model_controls.dart';
 import '../../kit.dart';
-
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../connections/credentials.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import '../panel_row.dart';
+import 'account_detail.dart';
+import 'device_accounts.dart';
+import 'model_controls.dart';
 import 'sign_in.dart';
 
 class AccountPreview extends InheritedWidget {
@@ -68,7 +66,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         return;
       }
       await open(list, account, link: link);
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   void reload() {

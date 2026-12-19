@@ -1,13 +1,11 @@
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../kit.dart';
 import '../../presets.dart';
 import '../../ui/tool_page.dart';
+import '../../ui/wp_glyph.dart';
 import '../accounts/profile.dart';
-
 import 'conversations.dart';
 
 class AssistantPicker extends StatefulWidget {

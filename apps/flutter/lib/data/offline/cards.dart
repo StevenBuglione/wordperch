@@ -4,11 +4,8 @@ import '../api.dart';
 import 'replay.dart';
 import 'storage.dart';
 
-typedef SubmitGrade = Future<Json> Function(
-  Json review,
-  bool recalled, {
-  String? operation,
-});
+typedef SubmitGrade =
+    Future<Json> Function(Json review, bool recalled, {String? operation});
 
 class CardQueue extends Replay {
   CardQueue(QueueStore store, String owner, this.submit) {
@@ -92,7 +89,7 @@ class CardQueue extends Replay {
           break;
         }
         rejected = true;
-      } catch (_) {
+      } on Object catch (_) {
         break;
       }
       if (!active) break;

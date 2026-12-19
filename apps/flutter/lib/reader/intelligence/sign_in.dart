@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -10,7 +7,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../data/ai_accounts.dart';
 import '../../kit.dart';
 import '../../ui/scan_code.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import 'sign_in_controller.dart';
 
 Future<bool> connectAccount(
@@ -78,7 +77,7 @@ Future<void> openProvider(BuildContext c, Uri url) async {
     )) {
       return;
     }
-  } catch (_) {}
+  } on Object catch (_) {}
   if (c.mounted) toast(c, c.words.clientCouldnTOpenTheSignInPage);
 }
 
@@ -211,7 +210,7 @@ class _AccountSignInState extends State<AccountSignIn> {
                       if (context.mounted) {
                         toast(context, context.words.optionsAiCopied);
                       }
-                    } catch (_) {
+                    } on Object catch (_) {
                       if (context.mounted) {
                         toast(context, context.words.clientCouldnTCopyTheCode);
                       }

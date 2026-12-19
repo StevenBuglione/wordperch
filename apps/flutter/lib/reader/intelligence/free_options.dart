@@ -1,15 +1,14 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/free_models.dart';
 import '../../data/reading_models.dart';
 import '../../data/spending.dart';
-import '../components.dart';
+import '../../ui/wp_glyph.dart';
 import '../chat/terms.dart';
-import 'sign_in.dart';
+import '../components.dart';
+import '../i18n/language.dart';
 import 'consent.dart';
+import 'sign_in.dart';
 
 class FreeOptions extends StatelessWidget {
   const FreeOptions(

@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -10,11 +7,13 @@ import '../../data/study.dart';
 import '../../domain/reading_models.dart';
 import '../../domain/spending.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import 'evidence.dart';
 import 'layout.dart';
-import 'save.dart';
 import 'place.dart';
+import 'save.dart';
 
 class Comparison extends StatefulWidget {
   const Comparison(
@@ -79,13 +78,14 @@ class _ComparisonState extends State<Comparison> {
           other = result;
         });
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         setState(
           () => problem = switch (e is ApiFailure ? e.code : '') {
             'intelligence_confirmation_required' =>
               'Not compared. Your original is still here.',
-            'intelligence_limit_spend' => 'Comparing would pass your spending limit. Your original is still here.',
+            'intelligence_limit_spend' =>
+              'Comparing would pass your spending limit. Your original is still here.',
             _ =>
               'Couldn’t verify a second answer. Your original is still here.',
           },

@@ -1,6 +1,7 @@
+import '../domain/spending.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
-import '../domain/spending.dart';
+
 export '../domain/spending.dart';
 
 class Spending {
@@ -31,7 +32,8 @@ class Spending {
 
   Future<void> withdraw(ProviderTerms terms) async {
     if (!terms.given) return;
-    await ApiCalls(api)
-        .withdrawAiProvider(provider: _provider(terms.id), reader: reader);
+    await ApiCalls(
+      api,
+    ).withdrawAiProvider(provider: _provider(terms.id), reader: reader);
   }
 }

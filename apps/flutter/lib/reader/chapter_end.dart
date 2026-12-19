@@ -1,5 +1,3 @@
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -9,6 +7,7 @@ import 'components.dart';
 import 'debrief.dart';
 import 'display_options.dart';
 import 'finished_book.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
 
@@ -66,7 +65,7 @@ class _ChapterEnd extends State<ChapterEnd> {
           ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);
@@ -178,7 +177,7 @@ Future<void> lookBack(
   try {
     final index = r.edition.chapters.indexOf(target.$1);
     if (index >= 0) await r.load(index, target.$2);
-  } catch (e) {
+  } on Object catch (e) {
     if (context.mounted) toast(context, humanError(e));
   }
 }

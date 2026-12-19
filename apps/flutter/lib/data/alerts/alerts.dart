@@ -6,10 +6,10 @@ import '../../domain/alert_policy.dart';
 import '../native_settings.dart'
     if (dart.library.js_interop) '../web_settings.dart'
     as store;
-import 'host.dart' if (dart.library.js_interop) 'web.dart' as platform;
-import 'registration.dart';
 import '../reader_account.dart';
 import 'device.dart';
+import 'host.dart' if (dart.library.js_interop) 'web.dart' as platform;
+import 'registration.dart';
 
 class DeviceAlerts extends ChangeNotifier {
   DeviceAlerts(
@@ -144,8 +144,9 @@ class DeviceAlerts extends ChangeNotifier {
         await _setStatus(host.background ? 'background' : 'unavailable');
         return;
       }
-      if (!RegExp(r'^[A-Za-z0-9_-]{8,64}$')
-          .hasMatch(_local['push.device'] ?? '')) {
+      if (!RegExp(
+        r'^[A-Za-z0-9_-]{8,64}$',
+      ).hasMatch(_local['push.device'] ?? '')) {
         await _save({'push.device': newPushId()});
       }
       await registration.register(_id, host, sub, _minutes);

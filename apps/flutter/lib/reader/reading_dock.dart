@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
-import 'reading_session.dart';
 import 'page_modes.dart';
+import 'reading_session.dart';
 
 class ReadingDock extends StatefulWidget {
   const ReadingDock(

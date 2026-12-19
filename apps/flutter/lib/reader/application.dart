@@ -1,17 +1,5 @@
 import 'dart:async';
 
-import '../data/reader_account.dart';
-import 'i18n/language.dart';
-import '../domain/ai_account.dart';
-import 'offline_home.dart';
-import 'welcome.dart';
-import 'device_style.dart';
-import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
-import 'setup_page.dart';
-import 'session_host.dart';
-import 'television.dart';
-import 'pair_screen.dart';
-
 import 'package:appflowy_editor/appflowy_editor.dart'
     show AppFlowyEditorLocalizations;
 import 'package:flutter/foundation.dart';
@@ -21,9 +9,20 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import '../data/access.dart';
 import '../data/api.dart';
 import '../data/catalog.dart';
+import '../data/reader_account.dart';
+import '../domain/ai_account.dart';
 import '../kit.dart';
 import 'access_page.dart';
 import 'components.dart';
+import 'device_style.dart';
+import 'i18n/language.dart';
+import 'offline_home.dart';
+import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
+import 'pair_screen.dart';
+import 'session_host.dart';
+import 'setup_page.dart';
+import 'television.dart';
+import 'welcome.dart';
 import 'workspace.dart';
 
 String? invitationFrom(Uri here) {
@@ -76,9 +75,9 @@ class _ReaderApplication extends State<ReaderApplication> {
     result: widget.signInCode,
   );
   late Future<_Start> start;
-  var generation = 0;
+  int generation = 0;
   late ReaderNavigation routes = ReaderNavigation(widget.history);
-  late var link = ReaderLocation(widget.startPath);
+  late ReaderLocation link = ReaderLocation(widget.startPath);
   bool entered = false;
   @override
   void initState() {

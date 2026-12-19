@@ -1,9 +1,7 @@
-import 'package:flutter/services.dart';
-import 'package:wordperch_playground/reader/reading_session.dart';
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/access.dart';
@@ -15,6 +13,7 @@ import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/debrief.dart';
 import 'package:wordperch_playground/reader/finished_book.dart';
 import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/reading_session.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;

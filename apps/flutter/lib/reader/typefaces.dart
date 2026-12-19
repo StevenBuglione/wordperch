@@ -1,6 +1,3 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -10,9 +7,11 @@ import '../data/device_picker.dart'
 import '../data/reader_fonts.dart';
 import '../domain/reader_font.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
+import 'account_controls.dart';
 import 'components.dart';
 import 'device_style.dart';
-import 'account_controls.dart';
+import 'i18n/language.dart';
 
 String _problem(Object e) => switch (e) {
   ApiFailure(code: 'font_too_large' || 'request_too_large') =>
@@ -47,7 +46,7 @@ class _Typefaces extends State<Typefaces> {
       if (!mounted || bytes == null) return;
       await widget.fonts.upload(bytes);
       if (mounted) setState(() => result = widget.fonts.ensure());
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, _problem(e));
     } finally {
       if (mounted) setState(() => busy = false);
@@ -170,7 +169,7 @@ class _FamilyState extends State<_Family> {
         return;
       }
       sample = widget.fonts.load('font:$name');
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, _problem(e));
     } finally {
       if (mounted) setState(() => busy = false);

@@ -1,18 +1,17 @@
-import '../../ui/cover_layout.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../app/navigation.dart';
 import '../../app/destination.dart';
+import '../../app/navigation.dart';
 import '../../books.dart';
 import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/cover_layout.dart';
+import '../../ui/rail.dart';
 import 'covers.dart';
 import 'library_page.dart';
 import 'reading_list.dart';
-import '../../ui/rail.dart';
 
 class Home extends StatefulWidget {
   const Home(this.d, {super.key, this.mix = false});

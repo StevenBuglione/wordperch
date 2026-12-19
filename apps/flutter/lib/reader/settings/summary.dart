@@ -19,7 +19,7 @@ class SettingsSummary {
     Future<T?> attempt<T>(Future<T> Function() fetch) async {
       try {
         return await fetch();
-      } catch (_) {
+      } on Object catch (_) {
         return null;
       }
     }

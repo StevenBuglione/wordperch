@@ -1,11 +1,10 @@
-import '../i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../data/free_models.dart';
 import '../../ui/scan_code.dart';
+import '../i18n/language.dart';
 
 Future<bool> reviewTerms(
   BuildContext context,
@@ -88,7 +87,7 @@ class _NoticeState extends State<_Notice> {
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context, true);
       }
-    } catch (_) {
+    } on Object catch (_) {
       if (mounted) {
         setState(() {
           saving = false;

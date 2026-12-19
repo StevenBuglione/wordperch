@@ -90,7 +90,7 @@ class BookRound extends ChangeNotifier {
       if (pending != _pending) return;
       answer = a;
       revealed = !a.layout.contains(AnswerBlock.recall);
-    } catch (e) {
+    } on Object catch (e) {
       if (pending != _pending) return;
       error = e;
     }

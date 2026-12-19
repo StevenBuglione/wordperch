@@ -1,12 +1,11 @@
-import 'offline/saved_copy.dart';
-
-import 'dart:typed_data';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
 import 'api.dart';
 import 'api/calls.g.dart';
+import 'offline/saved_copy.dart';
 
 typedef Block = ({
   String id,
@@ -129,8 +128,9 @@ class Editions {
       }
       return checkedBlock(text, descriptor);
     }
-    final payload = await ApiCalls(api)
-        .readBlock(edition: edition, id: descriptor.id);
+    final payload = await ApiCalls(
+      api,
+    ).readBlock(edition: edition, id: descriptor.id);
     final served = payload.descriptor;
     if ((
           id: served.id,

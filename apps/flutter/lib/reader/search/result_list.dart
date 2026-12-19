@@ -9,8 +9,8 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
-import 'results_model.dart';
 import 'result_tiles.dart';
+import 'results_model.dart';
 
 class ResultList extends StatefulWidget {
   const ResultList(

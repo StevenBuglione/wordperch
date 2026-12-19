@@ -1,12 +1,11 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../domain/narration.dart';
 import '../kit.dart';
 import '../speech/speaker.dart';
+import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'listen_controller.dart';
 
 String sleepLabel(int v) => switch (v) {

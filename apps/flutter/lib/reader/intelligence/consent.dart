@@ -1,10 +1,9 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/spending.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import 'sign_in.dart';
 
 Future<void> promptForKey(
@@ -20,7 +19,7 @@ Future<void> promptForKey(
         !terms.given) {
       await showPanel<void>(context, ConsentPanel(spending, terms));
     }
-  } catch (_) {}
+  } on Object catch (_) {}
 }
 
 class ConsentRow extends StatefulWidget {
@@ -102,7 +101,7 @@ class _ConsentPanelState extends State<ConsentPanel> {
       if (mounted && ModalRoute.isCurrentOf(context) == true) {
         Navigator.pop(context);
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         setState(() {
           saving = false;
@@ -198,9 +197,7 @@ class _ConsentPanelState extends State<ConsentPanel> {
         if (notice != null) Semantics(liveRegion: true, child: Text(notice!)),
         if (!t.given || t.metered)
           FilledButton(
-            onPressed: saving || stale || !t.changed(selected)
-                ? null
-                : () => save(),
+            onPressed: saving || stale || !t.changed(selected) ? null : save,
             child: Text(
               t.given ? context.words.optionsConsentSave : 'Allow $company',
             ),

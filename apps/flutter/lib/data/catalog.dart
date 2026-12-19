@@ -1,10 +1,9 @@
-import 'lending.dart';
-
 import 'dart:typed_data';
 
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
+import 'lending.dart';
 
 class ReaderIdentity {
   ReaderIdentity.fromJson(Json data)

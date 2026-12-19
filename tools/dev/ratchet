@@ -3,7 +3,12 @@ import json
 import subprocess
 import sys
 
-FILES = ["tools/dev/lints-baseline.json", "crates/architecture/allowlist.json"]
+FILES = [
+    "tools/dev/lints-baseline.json",
+    "tools/dev/dart-lints-baseline.json",
+    "crates/architecture/allowlist.json",
+    "apps/flutter/tool/layers.allow.json",
+]
 
 
 def flatten(value, prefix=""):

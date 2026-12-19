@@ -1,13 +1,12 @@
-import '../domain/study_forms.dart';
-
 import 'package:uuid/uuid.dart';
 
-import 'offline/notes.dart';
-import 'offline/note_overlay.dart';
+import '../domain/study_forms.dart';
 import '../domain/text_anchor.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' show XrayEntry, XrayEntryKind;
+import 'offline/note_overlay.dart';
+import 'offline/notes.dart';
 
 class Annotation {
   Annotation.fromJson(Json note)

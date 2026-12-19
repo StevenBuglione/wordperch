@@ -1,23 +1,21 @@
-import '../ui/wp_glyph.dart';
-import 'library_controls.dart';
-import 'i18n/language.dart';
-import '../data/api.dart';
-import 'collections/shelf_index.dart';
-import 'download_controls.dart';
-import '../data/offline/saved_copy.dart';
-
 import 'dart:async';
-
-import '../data/browse.dart';
-import 'cover_grid.dart';
-import 'search_groups.dart';
 
 import 'package:flutter/material.dart';
 
+import '../data/api.dart';
+import '../data/browse.dart';
 import '../data/catalog.dart';
+import '../data/offline/saved_copy.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
+import 'collections/shelf_index.dart';
 import 'components.dart';
+import 'cover_grid.dart';
+import 'download_controls.dart';
+import 'i18n/language.dart';
+import 'library_controls.dart';
 import 'library_session.dart';
+import 'search_groups.dart';
 import 'shelves.dart';
 
 class LibraryGrid extends StatefulWidget {
@@ -183,7 +181,7 @@ class _LibraryGrid extends State<LibraryGrid> {
       final seen = books.map((b) => b.id).toSet();
       books.addAll(replacement.where((b) => seen.add(b.id)));
       cursor = next;
-    } catch (e) {
+    } on Object catch (e) {
       if (version == generation) problem = e;
     } finally {
       if (mounted && version == generation) setState(() => loading = false);

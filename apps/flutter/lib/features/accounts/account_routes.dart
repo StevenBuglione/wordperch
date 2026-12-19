@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../library/covers.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,14 +5,16 @@ import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import '../../ui/tool_page.dart';
-import 'profile.dart';
 import '../../ui/controls.dart';
-import 'onboarding.dart';
+import '../../ui/tool_page.dart';
+import '../../ui/wp_glyph.dart';
+import '../library/covers.dart';
 import 'connections.dart';
+import 'onboarding.dart';
+import 'profile.dart';
+import 'profile_menu.dart';
 import 'settings.dart';
 import 'sharing.dart';
-import 'profile_menu.dart';
 
 const accountAreas = {
   Area.manage,
@@ -146,7 +145,9 @@ class PrivateHandoff extends StatelessWidget {
                 ),
                 gap(20),
                 text(
-                  denied ? 'Ask the owner of your library for help.' : 'Your private details stay on your phone. You can keep reading here.',
+                  denied
+                      ? 'Ask the owner of your library for help.'
+                      : 'Your private details stay on your phone. You can keep reading here.',
                   d.meta,
                   height: 1.45,
                   color: muted,

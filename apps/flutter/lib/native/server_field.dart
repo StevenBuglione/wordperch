@@ -1,10 +1,9 @@
-import '../reader/page_icons.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../kit.dart';
 import '../reader/i18n/language.dart';
+import '../reader/page_icons.dart';
 
 class ServerField extends StatefulWidget {
   const ServerField(

@@ -1,27 +1,25 @@
-import '../../ui/person_badge.dart';
-import 'person_link.dart';
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
+import '../../books.dart' show books, excerpts;
 import '../../catalog/explorer.dart';
 import '../../catalog/samples.dart';
 import '../../kit.dart';
-import '../../books.dart' show books, excerpts;
 import '../../presets.dart';
+import '../../ui/person_badge.dart';
 import '../../ui/tool_page.dart';
+import '../../ui/wp_glyph.dart';
+import '../ideas/discovery.dart';
 import '../library/covers.dart';
 import '../library/reading_list.dart';
-import '../ideas/discovery.dart';
-
+import 'person_link.dart';
 import 'practice.dart' show StudyStage;
 
-part 'explorer_frame.dart';
-part 'cast_study.dart';
 part 'bond.dart';
+part 'cast_study.dart';
+part 'explorer_frame.dart';
 
 const explorerRoutes = {
   Destination.sceneExplore,

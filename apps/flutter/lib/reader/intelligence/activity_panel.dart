@@ -1,14 +1,13 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../domain/activity.dart';
 import '../../data/task_feed.dart';
+import '../../domain/activity.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 
 typedef JobDestination = ({ActivityJob? job, JobAction? action});
 
@@ -108,7 +107,7 @@ class _ActivityPanelState extends State<ActivityPanel> {
     });
     try {
       await widget.feed.cancelTask(job.id);
-    } catch (_) {
+    } on Object catch (_) {
       note = 'Couldn’t reach your server to stop it. It may still finish.';
     } finally {
       if (mounted) setState(() => busy = null);

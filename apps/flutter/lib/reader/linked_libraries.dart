@@ -1,12 +1,11 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/reader_account.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 
 class LibraryAccounts extends StatelessWidget {
@@ -114,7 +113,7 @@ class _LinkFormState extends State<_LinkForm> {
         secret.text,
       );
       if (mounted) Navigator.pop(context, accounts);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         setState(() {
           error = humanError(e);

@@ -1,5 +1,3 @@
-import 'i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,6 +6,7 @@ import '../data/offline/platform_store.dart';
 import '../data/offline/storage.dart';
 import 'account_controls.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'intelligence/departure.dart';
 import 'library_session.dart';
 
@@ -25,7 +24,7 @@ Future<void> signOutReader(
     await session.api.signOut();
     if (platformStore() case final store?) await rememberOwner(store, null);
     if (context.mounted) finish();
-  } catch (e) {
+  } on Object catch (e) {
     if (!context.mounted) return;
     unawaited(session.alerts.retryAfterFailedExit());
     toast(context, humanError(e));
@@ -53,7 +52,7 @@ Future<void> changeReaderServer(
   try {
     if (platformStore() case final store?) await rememberOwner(store, null);
     if (context.mounted) change();
-  } catch (e) {
+  } on Object catch (e) {
     if (context.mounted) toast(context, humanError(e));
   }
 }

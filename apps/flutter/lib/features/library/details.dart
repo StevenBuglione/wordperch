@@ -1,5 +1,3 @@
-import '../../ui/person_badge.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,12 +6,13 @@ import '../../app/navigation.dart';
 import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import 'chapter_rail.dart';
-import 'detail_header.dart';
-import 'home.dart';
-import 'covers.dart';
-import 'edition.dart';
+import '../../ui/person_badge.dart';
 import '../../ui/rail.dart';
+import 'chapter_rail.dart';
+import 'covers.dart';
+import 'detail_header.dart';
+import 'edition.dart';
+import 'home.dart';
 import 'reading_list.dart';
 
 class Details extends StatefulWidget {

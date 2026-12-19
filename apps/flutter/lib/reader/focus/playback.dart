@@ -4,9 +4,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/reading_settings.dart';
 import '../../domain/focus_line.dart';
-import '../../speech/speaker.dart';
 import '../../speech/native_speaker.dart'
     if (dart.library.js_interop) '../../speech/web_speaker.dart';
+import '../../speech/speaker.dart';
 
 class FocusPlayback {
   FocusPlayback(

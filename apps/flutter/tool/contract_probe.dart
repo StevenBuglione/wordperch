@@ -1,27 +1,28 @@
-import 'package:wordperch_playground/data/word_lookup.dart';
-import 'package:wordperch_playground/data/browse.dart';
-import 'package:wordperch_playground/data/discovery.dart';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:uuid/uuid.dart';
+import 'package:wordperch_playground/data/access.dart';
+import 'package:wordperch_playground/data/activity.dart';
+import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/calls.g.dart';
 import 'package:wordperch_playground/data/api/models.g.dart'
     show AiTaskEventType, ExportOptions, ExportOptionsFormat;
-import 'package:wordperch_playground/data/activity.dart';
-import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/data/bookmarks.dart';
-import 'package:wordperch_playground/data/study.dart';
-import 'package:uuid/uuid.dart';
-import 'package:wordperch_playground/data/notebook.dart';
-import 'package:wordperch_playground/data/pairing.dart';
-import 'package:wordperch_playground/data/access.dart';
-import 'package:http/http.dart' as http;
-
-import 'wire_record.dart';
-
-import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/data/discovery.dart';
 import 'package:wordperch_playground/data/edition.dart';
 import 'package:wordperch_playground/data/native_session.dart';
+import 'package:wordperch_playground/data/notebook.dart';
 import 'package:wordperch_playground/data/notes.dart';
+import 'package:wordperch_playground/data/pairing.dart';
 import 'package:wordperch_playground/data/progress.dart';
+import 'package:wordperch_playground/data/reader_account.dart';
+import 'package:wordperch_playground/data/study.dart';
+import 'package:wordperch_playground/data/word_lookup.dart';
+
+import 'wire_record.dart';
 
 class _Memory implements CookieVault {
   String? data;
@@ -277,11 +278,11 @@ Future<void> main(List<String> args) async {
     } on ApiFailure catch (e) {
       check(e.signedOut, 'logout');
     }
-    print(
+    stdout.writeln(
       'Flutter transport passed sign-in, restore, catalog, chapter, progress conflicts, reading evidence, notes and logout.',
     );
   } on ApiFailure catch (e) {
-    print('Fixture failure in $stage (${e.status}, ${e.code}).');
+    stdout.writeln('Fixture failure in $stage (${e.status}, ${e.code}).');
     rethrow;
   } finally {
     api.close();
@@ -453,7 +454,7 @@ Future<void> verifyPairing(Api reader, Uri server, String book) async {
     } on ApiFailure catch (e) {
       check(e.status == 401 || e.status == 403, 'revoke status');
     }
-    print(
+    stdout.writeln(
       'Display pairing, approval, restore, catalog, reading, stale save and revocation passed.',
     );
   } finally {

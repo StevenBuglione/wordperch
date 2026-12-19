@@ -116,7 +116,8 @@ class WritingSession {
     final buffer = page.manuscript;
     final index = buffer.nodes.indexWhere((n) => n.id == _anchor);
     if (index < 0) {
-      warning = 'The original block changed. Select it again and repeat the instruction.';
+      warning =
+          'The original block changed. Select it again and repeat the instruction.';
       return;
     }
     final before = buffer.content.parts.toList();

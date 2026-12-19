@@ -1,12 +1,11 @@
-import 'wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../app/destination.dart';
 import '../app/navigation.dart';
 import '../kit.dart';
 import '../presets.dart';
-import '../app/destination.dart';
+import 'wp_glyph.dart';
 
 extension _Journey on Display {
   double get space => couch

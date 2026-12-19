@@ -1,10 +1,9 @@
-import '../kit.dart';
-import '../ui/browse_layout.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
+import '../kit.dart';
+import '../ui/browse_layout.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 
 class NotebookViews extends StatelessWidget {
   const NotebookViews({

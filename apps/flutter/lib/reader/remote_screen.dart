@@ -1,16 +1,15 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
-import '../data/remote.dart';
 import '../data/catalog.dart';
+import '../data/remote.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'ask.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_page.dart';
 
@@ -66,7 +65,7 @@ class _RemoteScreen extends State<RemoteScreen> {
           error = null;
         });
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) setState(() => error = humanError(e));
     }
     if (mounted) timer = Timer(const Duration(seconds: 2), poll);
@@ -81,7 +80,7 @@ class _RemoteScreen extends State<RemoteScreen> {
       if (now != null && (action == 'pause' || action == 'play')) {
         now = RemoteNow({...now!.data, 'playing': action == 'play'});
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) {
         toast(
           context,
@@ -110,7 +109,7 @@ class _RemoteScreen extends State<RemoteScreen> {
             ? context.words.readerNoteSavedOnDevice
             : context.words.tvRemoteNoteSaved,
       );
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);

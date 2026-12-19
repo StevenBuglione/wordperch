@@ -1,6 +1,3 @@
-import '../ui/rail.dart';
-import '../ui/wp_glyph.dart';
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
+import '../ui/rail.dart';
+import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
 import 'components.dart';
 import 'device_style.dart';

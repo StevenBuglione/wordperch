@@ -53,7 +53,7 @@ class StoredQueue {
           bucket[key] = after.isEmpty ? null : jsonEncode(after);
         }
       });
-    } catch (_) {
+    } on Object catch (_) {
       throw const StorageFailure();
     }
     if (removed != null) {
@@ -78,5 +78,5 @@ Future<void> rememberOwner(QueueStore store, String? owner) async {
       }
       bucket['notes.lastReader'] = owner;
     });
-  } catch (_) {}
+  } on Object catch (_) {}
 }

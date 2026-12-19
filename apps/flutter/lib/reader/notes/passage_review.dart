@@ -1,11 +1,10 @@
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/notebook.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 
 class PassageReview extends StatefulWidget {
   const PassageReview(this.repository, {required this.book, super.key});
@@ -16,7 +15,7 @@ class PassageReview extends StatefulWidget {
 }
 
 class _PassageReview extends State<PassageReview> {
-  late var suggestions = load();
+  late Future<List<Json>> suggestions = load();
   bool busy = false;
   Future<List<Json>> load() => widget.repository.placements(widget.book);
   void refresh() => setState(() {
@@ -29,7 +28,7 @@ class _PassageReview extends State<PassageReview> {
     try {
       await widget.repository.place(id, accept ? entry['spot'] as Json : null);
       if (mounted) refresh();
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => busy = false);

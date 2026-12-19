@@ -1,51 +1,47 @@
-import 'artwork.dart';
-import '../ui/wp_glyph.dart';
-import 'search/library_search.dart';
-import '../data/browse.dart';
-import '../domain/personalization.dart';
-import 'destinations.dart';
-import 'device_style.dart';
-import 'primary_bar.dart';
-import 'navigation_ask.dart';
-import 'resume_strip.dart';
-import 'search_groups.dart';
-import 'book_ask/page.dart';
-import 'i18n/language.dart';
-
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-
-import '../domain/study_shortcuts.dart';
-import 'intelligence/activity_button.dart';
-import '../domain/ai_account.dart';
-import 'highlights/view.dart';
-import 'notebook_views.dart';
-import '../domain/reader_citation.dart';
-import '../data/api.dart';
-import 'tv_link.dart';
-import 'reader_exit.dart';
-import 'reader_settings.dart';
-import 'workspace_links.dart';
-import 'activity_page.dart';
-import 'inbox.dart';
-
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/access.dart';
+import '../data/api.dart';
+import '../data/browse.dart';
 import '../data/catalog.dart';
+import '../domain/ai_account.dart';
+import '../domain/personalization.dart';
+import '../domain/reader_citation.dart';
+import '../domain/study_shortcuts.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
+import 'activity_page.dart';
+import 'artwork.dart';
 import 'ask.dart';
+import 'book_ask/page.dart';
 import 'chat/ask_workspace.dart';
-
 import 'components.dart';
+import 'destinations.dart';
 import 'details.dart';
+import 'device_style.dart';
+import 'highlights/view.dart';
+import 'i18n/language.dart';
+import 'inbox.dart';
+import 'intelligence/activity_button.dart';
 import 'library_grid.dart';
 import 'library_session.dart';
+import 'navigation_ask.dart';
 import 'notebook.dart';
+import 'notebook_views.dart';
+import 'primary_bar.dart';
+import 'reader_exit.dart';
+import 'reader_settings.dart';
 import 'reading_page.dart';
+import 'resume_strip.dart';
+import 'search/library_search.dart';
+import 'search_groups.dart';
 import 'shelves.dart';
+import 'tv_link.dart';
+import 'workspace_links.dart';
 
 class Workspace extends StatefulWidget {
   const Workspace(
@@ -342,13 +338,13 @@ class _Workspace extends State<Workspace> {
         try {
           final current = await widget.access.restore();
           if (mounted && current?.id != widget.reader.id) widget.exit();
-        } catch (_) {}
+        } on Object catch (_) {}
       });
     }
   }
 
   final used = {Destination.home};
-  var selected = Destination.home;
+  Destination selected = Destination.home;
   @override
   void dispose() {
     resume.dispose();
@@ -559,7 +555,7 @@ class _Workspace extends State<Workspace> {
     if (book == null) {
       try {
         book = (await session.home).askBook;
-      } catch (_) {}
+      } on Object catch (_) {}
     }
     if (!mounted ||
         tabAtStart != selected ||
@@ -620,7 +616,7 @@ class _Workspace extends State<Workspace> {
                 session,
                 open,
                 read: read,
-                search: () => selectLink(ReaderLocation(['search'])),
+                search: () => selectLink(const ReaderLocation(['search'])),
               ),
             ),
           )
@@ -633,7 +629,7 @@ class _Workspace extends State<Workspace> {
             key: ValueKey(libraryEpoch),
             initial: query!,
             back: leaveSearch,
-            close: () => selectLink(ReaderLocation(['library'])),
+            close: () => selectLink(const ReaderLocation(['library'])),
             change: (term) {
               query = term;
               if (selected == Destination.library) {

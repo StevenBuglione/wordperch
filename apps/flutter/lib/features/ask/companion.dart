@@ -1,19 +1,18 @@
-import 'phone_remote.dart';
-import 'remote_session.dart';
-export 'remote_session.dart';
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
+import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
+import '../../ui/wp_glyph.dart';
 import '../library/covers.dart';
-import '../../books.dart';
-
 import 'conversations.dart';
+import 'phone_remote.dart';
+import 'remote_session.dart';
+
+export 'remote_session.dart';
 
 class Companion extends StatefulWidget {
   const Companion(this.d, this.start, {super.key});

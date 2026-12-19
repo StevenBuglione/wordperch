@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import '../../books.dart';
-import 'study_deck.dart';
-import 'review_details.dart';
 import 'paper.dart';
+import 'review_details.dart';
+import 'study_deck.dart';
 
 class ComposeCard extends StatefulWidget {
   const ComposeCard(this.data, this.onReview, this.close, {super.key});

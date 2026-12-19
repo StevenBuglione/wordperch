@@ -1,5 +1,3 @@
-import '../speech_prompt.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17,11 +15,12 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_page.dart';
+import '../speech_prompt.dart';
 import '../study/models.dart';
 import '../study/surface.dart';
 import 'part_views.dart';
-import 'round.dart';
 import 'reply.dart';
+import 'round.dart';
 import 'start.dart';
 
 class BookAskPage extends StatefulWidget {
@@ -63,7 +62,7 @@ class _BookAskPageState extends State<BookAskPage> {
     try {
       await owner.load();
       if (mounted) setState(() => pins = owner);
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   Future<void> pin(AnswerPart p) async {
@@ -72,7 +71,7 @@ class _BookAskPageState extends State<BookAskPage> {
     try {
       await pins!.toggle(p);
       if (mounted) setState(() {});
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       editing = false;

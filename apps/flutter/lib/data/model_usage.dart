@@ -1,7 +1,8 @@
+import '../domain/model_usage.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' show ReceiptResolution;
-import '../domain/model_usage.dart';
+
 export '../domain/model_usage.dart';
 
 class ModelUsage {

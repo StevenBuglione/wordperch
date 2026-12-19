@@ -1,12 +1,11 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/study.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import 'layout.dart';
 import 'place.dart';
 import 'round_end.dart';
@@ -74,7 +73,7 @@ class _StudyQuizState extends State<StudyQuiz> {
       widget.place.question = at;
       page = update;
       widget.reset();
-    } catch (e) {
+    } on Object catch (e) {
       if (e is ApiFailure && e.status == 409) {
         conflict = true;
       } else {

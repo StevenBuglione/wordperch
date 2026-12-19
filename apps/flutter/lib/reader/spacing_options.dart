@@ -1,10 +1,9 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
+import 'i18n/language.dart';
 
 Map<String, (String, String, Map<String, String>)> spacingChoices(
   ReadingSettings look,

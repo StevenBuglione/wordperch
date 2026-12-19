@@ -107,7 +107,7 @@ void main() {
       final first = smaller.page(0);
       expect(
         first.end,
-        anyOf(greaterThan(at), lessThanOrEqualTo(body.indexOf("The storm"))),
+        anyOf(greaterThan(at), lessThanOrEqualTo(body.indexOf('The storm'))),
       );
     },
   );
@@ -116,7 +116,7 @@ void main() {
       final layout = PageLayout(
         source,
         base,
-        TextScaler.linear(1.2),
+        const TextScaler.linear(1.2),
         Size(d.w.clamp(210, 670), d.h - 245),
         markup: markup,
       );

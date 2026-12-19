@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
-import 'conversation_frame.dart';
 import '../../presets.dart';
+import 'conversation_frame.dart';
 
 class FigureCompanion extends StatelessWidget {
   const FigureCompanion(

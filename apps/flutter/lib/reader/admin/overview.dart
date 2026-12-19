@@ -1,8 +1,7 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
 import 'common.dart';
 
 class OwnerOverview extends StatelessWidget {

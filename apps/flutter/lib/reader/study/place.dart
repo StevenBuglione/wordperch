@@ -1,5 +1,5 @@
-import '../../domain/study_plan.dart';
 import '../../domain/reading_models.dart';
+import '../../domain/study_plan.dart';
 import '../../domain/text_anchor.dart';
 
 class StudyPlace {

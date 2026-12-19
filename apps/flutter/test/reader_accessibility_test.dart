@@ -31,46 +31,49 @@ void main() {
     expect(presses, 2);
   });
 
-  test('Focus pace and font use stored device defaults, the ceiling also limits subsequent books', () async {
-    final kept = <String, String>{};
-    Future<ReadingSettings> open(String id) => ReadingSettings.open(
-      id,
-      read: (keys) async => {
-        for (final k in keys)
-          if (kept.containsKey(k)) k: kept[k]!,
-      },
-      write: (items) async {
-        for (final k in items.keys) {
-          if (items[k] != null) kept[k] = items[k]!;
-        }
-      },
-    );
-    final look = await open('b');
-    expect(look.speed, 350);
-    expect(look.speeds, [250, 300, 350, 400, 500, 600]);
-    expect(look.focusSerif, isFalse);
-    expect(look.enabled('follow'), isTrue);
-    look.set('focusTop', '250');
-    await look.flush();
-    expect(kept['reader.focusWpm'], '250');
-    look.set('letters', 'tight');
-    look.set('words', '0.35');
-    look.toggle('detail', true);
-    look.toggle('ring', true);
-    look.toggle('follow', false);
-    expect(look.letters, -.02);
-    expect(look.wordSpace, .35);
-    expect(() => look.toggle('cookies', true), throwsArgumentError);
-    await look.flush();
-    final next = await open('c');
-    expect(next.speed, 250);
-    expect(next.speeds, [250]);
-    expect(next.letters, 0);
-    expect(next.wordSpace, 0);
-    expect(next.enabled('detail'), isTrue);
-    expect(next.enabled('ring'), isTrue);
-    expect(next.enabled('follow'), isFalse);
-  });
+  test(
+    'Focus pace and font use stored device defaults, the ceiling also limits subsequent books',
+    () async {
+      final kept = <String, String>{};
+      Future<ReadingSettings> open(String id) => ReadingSettings.open(
+        id,
+        read: (keys) async => {
+          for (final k in keys)
+            if (kept.containsKey(k)) k: kept[k]!,
+        },
+        write: (items) async {
+          for (final k in items.keys) {
+            if (items[k] != null) kept[k] = items[k]!;
+          }
+        },
+      );
+      final look = await open('b');
+      expect(look.speed, 350);
+      expect(look.speeds, [250, 300, 350, 400, 500, 600]);
+      expect(look.focusSerif, isFalse);
+      expect(look.enabled('follow'), isTrue);
+      look.set('focusTop', '250');
+      await look.flush();
+      expect(kept['reader.focusWpm'], '250');
+      look.set('letters', 'tight');
+      look.set('words', '0.35');
+      look.toggle('detail', true);
+      look.toggle('ring', true);
+      look.toggle('follow', false);
+      expect(look.letters, -.02);
+      expect(look.wordSpace, .35);
+      expect(() => look.toggle('cookies', true), throwsArgumentError);
+      await look.flush();
+      final next = await open('c');
+      expect(next.speed, 250);
+      expect(next.speeds, [250]);
+      expect(next.letters, 0);
+      expect(next.wordSpace, 0);
+      expect(next.enabled('detail'), isTrue);
+      expect(next.enabled('ring'), isTrue);
+      expect(next.enabled('follow'), isFalse);
+    },
+  );
   test('the full spoken description stays inside the visible selection', () {
     final marks = ChapterStyle(
       'A silver bird.',

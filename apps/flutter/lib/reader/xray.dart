@@ -1,6 +1,3 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -8,9 +5,11 @@ import '../data/catalog.dart';
 import '../data/discovery.dart';
 import '../data/reader_lookup.dart';
 import '../kit.dart';
-import 'chat/reader_pane.dart';
+import '../ui/wp_glyph.dart';
 import 'book_search.dart';
+import 'chat/reader_pane.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'reading_session.dart';
 import 'xray_person.dart';
@@ -75,7 +74,7 @@ class _GuideState extends State<_Guide> {
     try {
       await lookup.catchUp();
       if (mounted) change(scope);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {
       if (mounted) setState(() => counting = false);

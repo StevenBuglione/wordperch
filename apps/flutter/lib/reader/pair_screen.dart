@@ -1,5 +1,3 @@
-import 'i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +9,7 @@ import '../kit.dart';
 import '../ui/scan_code.dart';
 import 'components.dart';
 import 'cover_wall.dart';
+import 'i18n/language.dart';
 
 class PairScreen extends StatefulWidget {
   const PairScreen(this.api, this.connected, this.changeServer, {super.key});
@@ -63,7 +62,7 @@ class _PairScreen extends State<PairScreen> {
       }
       setState(() => offer = value);
       schedule();
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) setState(() => error = humanError(e));
     } finally {
       requesting = false;
@@ -86,7 +85,7 @@ class _PairScreen extends State<PairScreen> {
         offer = null;
         widget.connected();
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (e is ApiFailure && e.status == 404) {
         renew = true;
       } else if (mounted) {
@@ -188,7 +187,8 @@ class _PairScreen extends State<PairScreen> {
                       child: Semantics(
                         liveRegion: true,
                         child: text(
-                          error ?? 'Waiting for your phone. The code refreshes every few minutes.',
+                          error ??
+                              'Waiting for your phone. The code refreshes every few minutes.',
                           24,
                           color: muted,
                         ),

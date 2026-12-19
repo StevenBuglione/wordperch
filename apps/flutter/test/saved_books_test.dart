@@ -110,8 +110,9 @@ void main() {
         },
       );
       await expectLater(save(api), throwsA(isA<ApiFailure>()));
-      await downloads(api)
-          .keepCurrent(book, await Editions(api).prepare(book.id), at(0));
+      await downloads(
+        api,
+      ).keepCurrent(book, await Editions(api).prepare(book.id), at(0));
       expect(files.data, isEmpty);
     },
   );
@@ -159,68 +160,74 @@ void main() {
     },
   );
 
-  test('offline reader resumes local place and keeps positions without read ranges', () async {
-    await save();
-    final api = fixture(
-      intercept: (r) async => throw http.ClientException('offline'),
-    );
-    final session = await ReadingSession.open(
-      api,
-      'u',
-      'test',
-      null,
-      downloads: downloads(api),
-      book: book,
-    );
-    expect(session.text, startsWith('A book lies'));
-    session.seek(7);
-    expect(await session.save(), isTrue);
-    session.dispose();
-    final copy = (await shelf.open('test'))!;
-    expect(copy.place?.offset, 7);
-    expect(copy.waiting, isTrue);
-    expect(await shelf.remove(), 1);
-    expect(await shelf.remove('test'), 1);
-    expect((await shelf.list()).single.waiting, isTrue);
-    final replay = await ReadingSession.open(
-      api,
-      'u',
-      'test',
-      null,
-      downloads: downloads(api),
-      offline: true,
-    );
-    expect(replay.offset, 7);
-    replay.dispose();
-  });
+  test(
+    'offline reader resumes local place and keeps positions without read ranges',
+    () async {
+      await save();
+      final api = fixture(
+        intercept: (r) async => throw http.ClientException('offline'),
+      );
+      final session = await ReadingSession.open(
+        api,
+        'u',
+        'test',
+        null,
+        downloads: downloads(api),
+        book: book,
+      );
+      expect(session.text, startsWith('A book lies'));
+      session.seek(7);
+      expect(await session.save(), isTrue);
+      session.dispose();
+      final copy = (await shelf.open('test'))!;
+      expect(copy.place?.offset, 7);
+      expect(copy.waiting, isTrue);
+      expect(await shelf.remove(), 1);
+      expect(await shelf.remove('test'), 1);
+      expect((await shelf.list()).single.waiting, isTrue);
+      final replay = await ReadingSession.open(
+        api,
+        'u',
+        'test',
+        null,
+        downloads: downloads(api),
+        offline: true,
+      );
+      expect(replay.offset, 7);
+      replay.dispose();
+    },
+  );
 
-  test('unlisted saved positions are recovered, never overwritten by another download', () async {
-    await save();
-    final raw = jsonDecode(files.data['book-test']!) as Json;
-    files.data['book-test'] = jsonEncode({
-      ...raw,
-      'place': encodePlace(at(5)),
-      'placeUnsent': true,
-    });
-    store.data.remove('saved.placesListed');
-    expect((await shelf.list()).single.waiting, isTrue);
-    expect(store.data['saved.placesListed'], '1');
-    await expectLater(save(), throwsA(isA<ApiFailure>()));
-    expect((await shelf.open('test'))!.place, at(5));
-    expect(await lastReader(store, Uri.parse('https://other.test')), isNull);
-    final other = SavedBooks(
-      store,
-      files,
-      'https://example.test.reader.another',
-    );
-    expect(await other.connect(), isFalse);
-    expect(store.data['notes.lastReader'], owner);
-    await rememberOwner(store, null);
-    expect(await other.connect(), isFalse);
-    expect(store.data['notes.lastReader'], isNull);
-    await expectLater(shelf.open('test'), throwsA(isA<StorageFailure>()));
-    expect(await downloads(fixture()).sendPlaces(), 0);
-  });
+  test(
+    'unlisted saved positions are recovered, never overwritten by another download',
+    () async {
+      await save();
+      final raw = jsonDecode(files.data['book-test']!) as Json;
+      files.data['book-test'] = jsonEncode({
+        ...raw,
+        'place': encodePlace(at(5)),
+        'placeUnsent': true,
+      });
+      store.data.remove('saved.placesListed');
+      expect((await shelf.list()).single.waiting, isTrue);
+      expect(store.data['saved.placesListed'], '1');
+      await expectLater(save(), throwsA(isA<ApiFailure>()));
+      expect((await shelf.open('test'))!.place, at(5));
+      expect(await lastReader(store, Uri.parse('https://other.test')), isNull);
+      final other = SavedBooks(
+        store,
+        files,
+        'https://example.test.reader.another',
+      );
+      expect(await other.connect(), isFalse);
+      expect(store.data['notes.lastReader'], owner);
+      await rememberOwner(store, null);
+      expect(await other.connect(), isFalse);
+      expect(store.data['notes.lastReader'], isNull);
+      await expectLater(shelf.open('test'), throwsA(isA<StorageFailure>()));
+      expect(await downloads(fixture()).sendPlaces(), 0);
+    },
+  );
 
   test(
     'corrupt index and damaged text do not produce a replacement or a reader',
@@ -264,28 +271,31 @@ void main() {
     );
   });
 
-  test('a comic publishes one index row after all pages and cleans up partial writes', () async {
-    files.fail = 'page-test-2';
-    await expectLater(
-      save(fixture(layout: 'comic')),
-      throwsA(isA<StorageFailure>()),
-    );
-    expect(files.data, isEmpty);
-    expect(await shelf.list(), isEmpty);
-    files.fail = null;
-    await save(fixture(layout: 'comic'));
-    final copy = (await shelf.open('test'))!;
-    expect(copy.data['pageWidth'], 720);
-    expect((await shelf.list()).single.pages, 4);
-    expect(await copy.image(3), isNotEmpty);
-    expect(await shelf.remove(), 0);
-    expect(files.data, isEmpty);
-    await expectLater(
-      save(fixture(layout: 'pdf-scan')),
-      throwsA(isA<ApiFailure>()),
-    );
-    expect(files.data, isEmpty);
-  });
+  test(
+    'a comic publishes one index row after all pages and cleans up partial writes',
+    () async {
+      files.fail = 'page-test-2';
+      await expectLater(
+        save(fixture(layout: 'comic')),
+        throwsA(isA<StorageFailure>()),
+      );
+      expect(files.data, isEmpty);
+      expect(await shelf.list(), isEmpty);
+      files.fail = null;
+      await save(fixture(layout: 'comic'));
+      final copy = (await shelf.open('test'))!;
+      expect(copy.data['pageWidth'], 720);
+      expect((await shelf.list()).single.pages, 4);
+      expect(await copy.image(3), isNotEmpty);
+      expect(await shelf.remove(), 0);
+      expect(files.data, isEmpty);
+      await expectLater(
+        save(fixture(layout: 'pdf-scan')),
+        throwsA(isA<ApiFailure>()),
+      );
+      expect(files.data, isEmpty);
+    },
+  );
 
   test(
     'position order follows block and page order, retaining deliberate seeks',
@@ -315,44 +325,53 @@ void main() {
     },
   );
 
-  test('a stale replay cannot clear newer local progress or another reader’s position', () async {
-    await save();
-    await shelf.place('test', 'e', at(11), waiting: true);
-    final other = fixture(
-      intercept: (r) async => r.url.path.endsWith('/me')
-          ? http.Response('{"id":"other","name":"Other","role":"reader"}', 200)
-          : null,
-    );
-    expect(await downloads(other).sendPlaces(), 0);
-    expect((await shelf.open('test'))!.waiting, isTrue);
-    final api = fixture(
-      intercept: (r) async {
-        if (r.method == 'PUT') {
-          await shelf.place('test', 'e', at(35), waiting: true);
-          return http.Response(
-            jsonEncode(encodePlace(at(11, revision: 2))),
-            200,
-          );
-        }
-        return null;
-      },
-    );
-    expect(await downloads(api).sendPlaces(), 1);
-    expect((await shelf.open('test'))!.place, at(35));
-    expect((await shelf.list()).single.waiting, isTrue);
-  });
+  test(
+    'a stale replay cannot clear newer local progress or another reader’s position',
+    () async {
+      await save();
+      await shelf.place('test', 'e', at(11), waiting: true);
+      final other = fixture(
+        intercept: (r) async => r.url.path.endsWith('/me')
+            ? http.Response(
+                '{"id":"other","name":"Other","role":"reader"}',
+                200,
+              )
+            : null,
+      );
+      expect(await downloads(other).sendPlaces(), 0);
+      expect((await shelf.open('test'))!.waiting, isTrue);
+      final api = fixture(
+        intercept: (r) async {
+          if (r.method == 'PUT') {
+            await shelf.place('test', 'e', at(35), waiting: true);
+            return http.Response(
+              jsonEncode(encodePlace(at(11, revision: 2))),
+              200,
+            );
+          }
+          return null;
+        },
+      );
+      expect(await downloads(api).sendPlaces(), 1);
+      expect((await shelf.open('test'))!.place, at(35));
+      expect((await shelf.list()).single.waiting, isTrue);
+    },
+  );
 
-  test('automatic chapters yield to a manual download and survive a failed promotion', () async {
-    final api = fixture();
-    final edition = await Editions(api).prepare('test');
-    await downloads(api).keepCurrent(book, edition, at(9));
-    expect((await shelf.list()).single.automatic, isTrue);
-    files.fail = 'book-test';
-    await expectLater(save(), throwsA(isA<StorageFailure>()));
-    expect((await shelf.open('test'))!.place, at(9));
-    files.fail = null;
-    await save();
-    await downloads(api).keepCurrent(book, edition, at(10));
-    expect((await shelf.list()).single.automatic, isFalse);
-  });
+  test(
+    'automatic chapters yield to a manual download and survive a failed promotion',
+    () async {
+      final api = fixture();
+      final edition = await Editions(api).prepare('test');
+      await downloads(api).keepCurrent(book, edition, at(9));
+      expect((await shelf.list()).single.automatic, isTrue);
+      files.fail = 'book-test';
+      await expectLater(save(), throwsA(isA<StorageFailure>()));
+      expect((await shelf.open('test'))!.place, at(9));
+      files.fail = null;
+      await save();
+      await downloads(api).keepCurrent(book, edition, at(10));
+      expect((await shelf.list()).single.automatic, isFalse);
+    },
+  );
 }

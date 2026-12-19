@@ -1,9 +1,8 @@
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../speech_prompt.dart';
 

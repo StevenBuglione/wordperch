@@ -1,10 +1,9 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/reading_models.dart';
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
 import '../panel_row.dart';
 
 class ModelOverview extends StatelessWidget {

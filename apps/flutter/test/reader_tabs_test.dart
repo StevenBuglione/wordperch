@@ -1,6 +1,3 @@
-import 'package:wordperch_playground/reader/components.dart'
-    show browserDisplay;
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -8,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/domain/personalization.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/components.dart'
+    show browserDisplay;
 import 'package:wordperch_playground/reader/primary_bar.dart';
-import 'package:wordperch_playground/reader/search_groups.dart';
 import 'package:wordperch_playground/reader/resume_strip.dart';
+import 'package:wordperch_playground/reader/search_groups.dart';
 
 import 'library_test.dart' show click;
 import 'reader_language_test.dart' show stored;
@@ -77,7 +76,8 @@ void main() {
       addTearDown(t.view.reset);
       final storage = {
         'welcomed': '1',
-        Personalization.key: '{"start":"library","libraryTabs":true,"compactNotes":true,"playerProgress":true}',
+        Personalization.key:
+            '{"start":"library","libraryTabs":true,"compactNotes":true,"playerProgress":true}',
       };
       final style = await stored(storage);
       await t.pumpWidget(ReaderApplication(fixture(), style: style));

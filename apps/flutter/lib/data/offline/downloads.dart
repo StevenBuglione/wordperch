@@ -185,7 +185,7 @@ class Downloads {
         automatic: true,
         previous: previous,
       );
-    } catch (_) {
+    } on Object catch (_) {
     } finally {
       _keeping = false;
     }
@@ -195,7 +195,7 @@ class Downloads {
     try {
       final copy = await books.open(id);
       if (edition == null || copy?.edition == edition) return copy;
-    } catch (_) {}
+    } on Object catch (_) {}
     return null;
   }
 
@@ -205,7 +205,7 @@ class Downloads {
       await books.store.sendInTurn('places', () async {
         sent = await _sendPlaces();
       });
-    } catch (_) {}
+    } on Object catch (_) {}
     return sent;
   }
 
@@ -249,7 +249,7 @@ class Downloads {
           await _optional(() => p.complete(mine.href, 'page'));
         }
       }
-    } catch (_) {}
+    } on Object catch (_) {}
     return sent;
   }
 }
@@ -273,7 +273,7 @@ Future<void> _batch<T>(
     while (cursor < items.length) {
       try {
         await task(items[cursor++]);
-      } catch (_) {
+      } on Object catch (_) {
         cursor = items.length;
         rethrow;
       }

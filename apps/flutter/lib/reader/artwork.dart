@@ -1,10 +1,9 @@
-import 'device_style.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/cover_light.dart';
+import 'device_style.dart';
 import 'library_session.dart';
 
 class BookCover extends StatelessWidget {

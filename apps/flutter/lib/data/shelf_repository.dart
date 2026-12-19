@@ -93,8 +93,9 @@ class ShelfRepository {
     ).where((s) => s['home'] == true).take(8)) {
       final id = row['id'] as String;
       try {
-        final page = await Catalog(api)
-            .page(shelf: id, sort: 'shelf', wpm: wpm);
+        final page = await Catalog(
+          api,
+        ).page(shelf: id, sort: 'shelf', wpm: wpm);
         if (page.books.isNotEmpty) {
           result[id] = (
             builtIn: null,
@@ -112,8 +113,9 @@ class ShelfRepository {
     final books = <CatalogBook>[];
     String? cursor;
     do {
-      final next = await Catalog(api)
-          .page(shelf: id, sort: 'shelf', cursor: cursor, wpm: wpm);
+      final next = await Catalog(
+        api,
+      ).page(shelf: id, sort: 'shelf', cursor: cursor, wpm: wpm);
       books.addAll(next.books);
       if (next.cursor == cursor || next.books.isEmpty) break;
       cursor = next.cursor;

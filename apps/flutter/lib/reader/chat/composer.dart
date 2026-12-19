@@ -1,13 +1,12 @@
-import '../speech_prompt.dart';
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../kit.dart';
-import '../components.dart';
+import '../../ui/wp_glyph.dart';
 import '../ask_controller.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../speech_prompt.dart';
 
 String chatPrompt(AskController m) {
   if (m.messages.isNotEmpty) return 'Ask a follow-up';
@@ -101,7 +100,7 @@ class _ChatComposerState extends State<ChatComposer> {
             hint: ExcludeSemantics(
               child: Text(
                 widget.modelInHeader && chat.messages.isEmpty
-                    ? "Ask anything"
+                    ? 'Ask anything'
                     : hint,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

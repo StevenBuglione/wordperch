@@ -1,20 +1,19 @@
-import 'i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/reader_slider.dart';
 import 'components.dart';
+import 'i18n/language.dart';
+import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listen_options.dart';
 import 'listen_passage.dart';
-import 'reading_session.dart';
-import '../data/catalog.dart';
-import 'library_session.dart';
 import 'listen_tv.dart';
+import 'reading_session.dart';
 
 class ListenView extends StatefulWidget {
   const ListenView(
@@ -181,7 +180,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
           child: ColoredBox(
             color: base,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: Column(
                 children: [
                   if (shown)
@@ -243,7 +242,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                   ),
                   if (shown && p.remaining == 0)
                     ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: 784),
+                      constraints: const BoxConstraints(maxWidth: 784),
                       child: Column(
                         children: [
                           Row(

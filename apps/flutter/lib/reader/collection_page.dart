@@ -1,14 +1,13 @@
-import '../ui/wp_glyph.dart';
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/browse.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'cover_grid.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'shelves.dart';
 
@@ -194,7 +193,7 @@ class _CollectionPage extends State<CollectionPage> {
               if (!series && seriesIds.isNotEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.only(bottom: 14),
                     child: SizedBox(
                       height: 56,
                       child: ListView.separated(
@@ -230,7 +229,7 @@ class _CollectionPage extends State<CollectionPage> {
                       controller: filter,
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
-                        prefixIcon: WpGlyph(Icons.search),
+                        prefixIcon: const WpGlyph(Icons.search),
                         hintText: context.words.clientFindATitle,
                       ),
                     ),

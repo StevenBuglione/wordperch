@@ -10,27 +10,30 @@ import 'package:wordperch_playground/reader/intelligence/departure_scan.dart';
 import 'package:wordperch_playground/reader/intelligence/device_capabilities.dart';
 
 void main() {
-  test('departure distinguishes reminders and unknown slots from signed out, without retained choices', () async {
-    final accounts = PersonalAccounts((path, command) async {
-      expect(command['action'], 'STATUS');
-      if (command['provider'] == 'OPENROUTER') {
-        return '{"state":"SIGNED_OUT","notice":"CHECK_KEYS"}';
-      }
-      return switch (command['slot']) {
-        1 => '{"state":"UNKNOWN"}',
-        2 => '{"state":"PLAN","preferredModel":"One"}',
-        _ => '{"state":"SIGNED_OUT"}',
-      };
-    });
-    final rows = await reviewAccounts(accounts, 'r');
-    expect(rows.map((r) => r.label), [
-      'Couldn’t check this device',
-      'Plan connected',
-      'Review keys',
-    ]);
-    expect(rows.map((r) => r.slot), [1, 2, 0]);
-    expect(rows.toString(), isNot(contains('One')));
-  });
+  test(
+    'departure distinguishes reminders and unknown slots from signed out, without retained choices',
+    () async {
+      final accounts = PersonalAccounts((path, command) async {
+        expect(command['action'], 'STATUS');
+        if (command['provider'] == 'OPENROUTER') {
+          return '{"state":"SIGNED_OUT","notice":"CHECK_KEYS"}';
+        }
+        return switch (command['slot']) {
+          1 => '{"state":"UNKNOWN"}',
+          2 => '{"state":"PLAN","preferredModel":"One"}',
+          _ => '{"state":"SIGNED_OUT"}',
+        };
+      });
+      final rows = await reviewAccounts(accounts, 'r');
+      expect(rows.map((r) => r.label), [
+        'Couldn’t check this device',
+        'Plan connected',
+        'Review keys',
+      ]);
+      expect(rows.map((r) => r.slot), [1, 2, 0]);
+      expect(rows.toString(), isNot(contains('One')));
+    },
+  );
 
   testWidgets(
     'three seconds covers the entire scan even if one status is stuck',

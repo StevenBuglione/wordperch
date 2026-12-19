@@ -13,8 +13,8 @@ import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/intelligence/consent.dart';
 import 'package:wordperch_playground/reader/intelligence/model_controls.dart';
 
-import 'reader_ui_test.dart' show fixture;
 import 'reader_models_test.dart' show ok;
+import 'reader_ui_test.dart' show fixture;
 
 Json terms({bool metered = true}) => {
   'provider': metered ? 'openrouter' : 'openai',

@@ -1,6 +1,3 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -8,12 +5,14 @@ import '../../data/browse.dart';
 import '../../data/discovery.dart';
 import '../../domain/shelf_draft.dart';
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import '../shelves.dart';
+import 'arrange.dart';
 import 'shelf_editor.dart';
 import 'shelf_page.dart';
-import 'arrange.dart';
 
 void openShelf(
   BuildContext context,

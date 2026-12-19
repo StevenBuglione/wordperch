@@ -1,11 +1,12 @@
 import 'dart:typed_data';
 
-export 'external_download.dart'
-    if (dart.library.js_interop) 'web_download.dart';
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart';
 import 'catalog.dart';
+
+export 'external_download.dart'
+    if (dart.library.js_interop) 'web_download.dart';
 
 class ReaderExports {
   const ReaderExports(this.api);

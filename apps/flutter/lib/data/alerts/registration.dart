@@ -8,8 +8,9 @@ import 'device.dart';
 
 String newPushId() {
   final random = Random.secure();
-  return base64UrlEncode(List.generate(16, (_) => random.nextInt(256)))
-      .replaceAll('=', '');
+  return base64UrlEncode(
+    List.generate(16, (_) => random.nextInt(256)),
+  ).replaceAll('=', '');
 }
 
 class AlertRegistration {

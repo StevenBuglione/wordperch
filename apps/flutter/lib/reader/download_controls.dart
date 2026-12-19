@@ -1,5 +1,3 @@
-import 'i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -7,6 +5,7 @@ import '../data/catalog.dart';
 import '../data/offline/downloads.dart';
 import '../data/offline/saved_copy.dart';
 import 'components.dart';
+import 'i18n/language.dart';
 import 'note_history.dart';
 
 String sizeLabel(int bytes) {
@@ -29,7 +28,7 @@ class KeepBook extends StatefulWidget {
 }
 
 class _KeepBook extends State<KeepBook> {
-  late var entries = widget.downloads.books.list();
+  late Future<List<SavedEntry>> entries = widget.downloads.books.list();
   double? progress;
   String? message;
 
@@ -54,11 +53,13 @@ class _KeepBook extends State<KeepBook> {
       }
     } on ApiFailure catch (e) {
       message = switch (e.code) {
-        'scan' => "A scanned PDF can't be saved for offline reading yet. Open it while connected to your server.",
+        'scan' =>
+          "A scanned PDF can't be saved for offline reading yet. Open it while connected to your server.",
         'saved_change' => unsentPlace,
-        _ => "It couldn't be saved. Check the connection to your server and try again.",
+        _ =>
+          "It couldn't be saved. Check the connection to your server and try again.",
       };
-    } catch (_) {
+    } on Object catch (_) {
       message =
           'This device has no room for it. Remove a saved book and try again.';
     } finally {
@@ -107,7 +108,7 @@ class SavedSettings extends StatefulWidget {
 }
 
 class _SavedSettings extends State<SavedSettings> {
-  late var saved = widget.downloads.books.list();
+  late Future<List<SavedEntry>> saved = widget.downloads.books.list();
   void refresh() {
     if (mounted) setState(() => saved = widget.downloads.books.list());
   }
@@ -129,7 +130,7 @@ class _SavedSettings extends State<SavedSettings> {
     try {
       final stayed = await widget.downloads.books.remove(entry?.id);
       if (stayed > 0 && mounted) toast(context, unsentPlace);
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     }
     refresh();
@@ -160,7 +161,7 @@ class _SavedSettings extends State<SavedSettings> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
-                    onPressed: () => remove(),
+                    onPressed: remove,
                     child: Text(context.words.settingsRemoveDownloads),
                   ),
                 ),

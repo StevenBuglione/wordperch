@@ -1,13 +1,12 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/api.dart';
 import '../../data/discovery.dart' show items;
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 
 typedef PluginAction = void Function(Json node, {bool? on, String? value});
 
@@ -107,7 +106,7 @@ class ViewPart extends StatelessWidget {
                 )) {
                   return;
                 }
-              } catch (_) {}
+              } on Object catch (_) {}
               if (context.mounted) {
                 toast(context, context.words.clientCouldnTOpenTheLink);
               }

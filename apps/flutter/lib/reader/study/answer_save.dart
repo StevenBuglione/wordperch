@@ -1,8 +1,7 @@
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../domain/book_answer.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -59,7 +58,7 @@ class _AnswerSaveState extends State<AnswerSave> {
                 if (await session.answerSaves.save(widget.book, entry)) {
                   session.refresh();
                 }
-              } catch (e) {
+              } on Object catch (e) {
                 if (context.mounted) toast(context, humanError(e));
               } finally {
                 if (mounted) setState(() => busy = false);

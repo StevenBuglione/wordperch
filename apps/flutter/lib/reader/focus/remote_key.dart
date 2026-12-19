@@ -1,8 +1,7 @@
-import '../../ui/wp_glyph.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../page_icons.dart';
 import 'transport.dart';
 

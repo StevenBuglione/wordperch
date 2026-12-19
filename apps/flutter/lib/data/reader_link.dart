@@ -25,7 +25,7 @@ class PairLink {
     _fallback = entry;
     try {
       write(entry);
-    } catch (_) {}
+    } on Object catch (_) {}
   }
 
   bool receive(String? raw) {
@@ -37,7 +37,7 @@ class PairLink {
     String? kept;
     try {
       kept = read();
-    } catch (_) {}
+    } on Object catch (_) {}
     _fallback = kept;
     if (_current() == null) {
       if (kept != null) _update(null);

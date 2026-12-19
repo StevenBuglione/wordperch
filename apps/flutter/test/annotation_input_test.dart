@@ -16,7 +16,7 @@ void main() {
   testWidgets(
     'AppFlowy keeps literal markers, IME and multiline paste on save and reopen',
     (t) async {
-      var stored = {...entry, 'body': ''};
+      final stored = {...entry, 'body': ''};
       var changes = 0;
       final api = fixture(
         entries: [stored],

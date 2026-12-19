@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import '../../catalog/samples.dart';
-
 import 'conversations.dart';
 
 class StoryReplay extends StatelessWidget {

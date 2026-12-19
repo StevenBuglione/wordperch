@@ -1,5 +1,3 @@
-import '../i18n/language.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
+
 export '../../data/api.dart';
 export '../../data/discovery.dart' show items;
 export '../../kit.dart';
@@ -14,10 +14,9 @@ export '../components.dart';
 
 String dateAt(int? s) => s == null
     ? '—'
-    : DateTime.fromMillisecondsSinceEpoch(s * 1000)
-          .toLocal()
-          .toString()
-          .substring(0, 16);
+    : DateTime.fromMillisecondsSinceEpoch(
+        s * 1000,
+      ).toLocal().toString().substring(0, 16);
 String listText(Object? value) => (value as List? ?? []).join(', ');
 List<String> splitWords(String input) => input
     .split(RegExp(r'[,\n]'))
@@ -136,7 +135,7 @@ class OwnerSectionState extends State<OwnerSection> {
           failure = null;
         });
       }
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted && turn == _request) {
         setState(() {
           failure = humanError(e);
@@ -163,7 +162,7 @@ class OwnerSectionState extends State<OwnerSection> {
     });
     try {
       await work();
-    } catch (e) {
+    } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
       return false;
     } finally {

@@ -1,5 +1,3 @@
-import 'turn_widgets.dart';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +8,7 @@ import '../../ui/wp_glyph.dart';
 import 'citation.dart';
 import 'remote_session.dart';
 import 'source_picker.dart';
+import 'turn_widgets.dart';
 
 class PhoneRemote extends StatelessWidget {
   const PhoneRemote(

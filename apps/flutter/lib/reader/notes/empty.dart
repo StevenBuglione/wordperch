@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../data/discovery.dart';
 import '../../kit.dart';
-import '../components.dart';
-import '../library_session.dart';
 import '../artwork.dart';
+import '../components.dart';
 import '../i18n/language.dart';
+import '../library_session.dart';
 
 class EmptyNotebook extends StatelessWidget {
   const EmptyNotebook(

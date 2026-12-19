@@ -1,23 +1,22 @@
-import '../ui/wp_glyph.dart';
-import 'home_hero.dart';
-import 'i18n/language.dart';
-import 'catch_up.dart';
-import 'plugins/views.dart';
-import '../domain/home_rows.dart';
-import 'collections/shelf_index.dart';
-import 'collections/arrange.dart';
-import 'device_style.dart';
-import 'on_tv.dart';
-
 import 'package:flutter/material.dart';
 
-import '../data/catalog.dart';
 import '../data/api.dart';
+import '../data/catalog.dart';
 import '../data/discovery.dart';
+import '../domain/home_rows.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'artwork.dart';
+import 'catch_up.dart';
+import 'collections/arrange.dart';
+import 'collections/shelf_index.dart';
 import 'components.dart';
+import 'device_style.dart';
+import 'home_hero.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
+import 'on_tv.dart';
+import 'plugins/views.dart';
 
 typedef BookAction = void Function(CatalogBook book);
 
@@ -68,7 +67,7 @@ class DiscoveryView extends StatelessWidget {
           children: [
             if (home.offline)
               ListTile(
-                leading: WpGlyph(Icons.cloud_off),
+                leading: const WpGlyph(Icons.cloud_off),
                 title: Text(context.words.clientLibraryOffline),
               ),
             if (book != null)

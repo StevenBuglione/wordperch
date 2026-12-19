@@ -1,13 +1,12 @@
-import '../domain/study_forms.dart';
-import 'offline/cards.dart';
-
 import 'package:uuid/uuid.dart';
 
+import '../domain/study_forms.dart';
 import 'api.dart';
 import 'api/models.g.dart'
     show AcceptSuggestions, CardGrade, NotePlace, NoteRestore, ReaderNoteInput;
-import 'notes.dart';
 import 'discovery.dart';
+import 'notes.dart';
+import 'offline/cards.dart';
 
 typedef PageOfNotes = ({List<Json> entries, bool more, StudyForms forms});
 

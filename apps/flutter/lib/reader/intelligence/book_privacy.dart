@@ -1,9 +1,8 @@
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/book_privacy.dart';
+import '../i18n/language.dart';
 
 class BookPrivacySwitch extends StatefulWidget {
   const BookPrivacySwitch(this.store, {super.key});
@@ -38,7 +37,7 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
         try {
           policy = await widget.store.toggle(previous);
           return;
-        } catch (e) {
+        } on Object catch (e) {
           if (changed(e)) rethrow;
           conflict = e is ApiFailure && e.status == 409;
         }
@@ -50,7 +49,7 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
             ? 'Privacy changed on another device. Showing the latest setting.'
             : 'Checked the current setting on your server.';
       }
-    } catch (e) {
+    } on Object catch (e) {
       policy = null;
       profileChanged = changed(e);
       message = profileChanged

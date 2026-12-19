@@ -1,18 +1,17 @@
-import '../../ui/wp_glyph.dart';
-import '../i18n/language.dart';
-
 import 'package:flutter/material.dart';
 
 import '../../data/ai_accounts.dart';
 import '../../data/free_models.dart';
-import '../../kit.dart';
-import '../chat/terms.dart';
-import '../components.dart';
 import '../../data/reading_models.dart';
 import '../../data/spending.dart';
+import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
+import '../chat/terms.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../panel_row.dart';
 import 'consent.dart';
 import 'model_controls.dart';
-import '../panel_row.dart';
 import 'sign_in.dart';
 
 class AccountDetail extends StatefulWidget {
@@ -103,7 +102,7 @@ class _AccountDetailState extends State<AccountDetail> {
         }
       }
       if (mounted) await refresh();
-    } catch (e) {
+    } on Object catch (e) {
       notice = humanError(e);
     } finally {
       if (mounted) setState(() => busy = false);

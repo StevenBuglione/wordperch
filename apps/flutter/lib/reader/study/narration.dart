@@ -2,9 +2,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/narration.dart';
 import '../../domain/text_anchor.dart';
-import '../../speech/speaker.dart';
 import '../../speech/native_speaker.dart'
     if (dart.library.js_interop) '../../speech/web_speaker.dart';
+import '../../speech/speaker.dart';
 
 class StudyNarration extends ChangeNotifier {
   StudyNarration(this.lines, this.cursor, {Speaker Function()? engine})
@@ -94,7 +94,7 @@ class StudyNarration extends ChangeNotifier {
         }
       }
       ended = true;
-    } catch (_) {
+    } on Object catch (_) {
       if (token == _turn) interrupted = true;
     } finally {
       if (token == _turn) {

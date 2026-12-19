@@ -79,8 +79,9 @@ class NoteWorkspace extends StatelessWidget {
                                       padding: const EdgeInsets.all(12),
                                       decoration: pane(
                                         radius: 20,
-                                        fill: Tones.of(context).ink
-                                            .withValues(alpha: .05),
+                                        fill: Tones.of(
+                                          context,
+                                        ).ink.withValues(alpha: .05),
                                       ),
                                       child: browse,
                                     ),
