@@ -33,10 +33,10 @@ wordperch-library-provider-api = { path = "../library-provider-api" }
 regex = { version = "1", optional = true }
 tracing = { version = "0.1", optional = true }
 wordperch-core = { path = "../core", optional = true }
-wordperch-intelligence = { path = "../intelligence", optional = true }
+wordperch-intelligence-api = { path = "../intelligence-api", optional = true }
 
 [features]
-provider-contract = ["dep:regex", "dep:tracing", "dep:wordperch-core", "dep:wordperch-intelligence", "tokio/macros", "tokio/time"]
+provider-contract = ["dep:regex", "dep:tracing", "dep:wordperch-core", "dep:wordperch-intelligence-api", "tokio/macros", "tokio/time"]
 
 [dev-dependencies]
 # The fake engine is checked with the client the agent runtime uses.

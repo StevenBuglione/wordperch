@@ -173,6 +173,7 @@ preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >
 preferences::trait PreferencesCalls< D : Db , I : Hosts < D > >::fn read (db : & D :: Conn , reader : & str) -> Result < Stored , D :: Failure >
 providers::# [derive (Debug , Clone , Copy , PartialEq , Eq , Hash)] pub enum Problem { SignedOut , Account , Cancelled , Unavailable , Failed , SignInFailed , SignInCodeFormat , SignInSetting , Unsupported , Credit , OutcomeUnknown , Quota , }
 providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum AccountStatus { SignedOut , Connected , OtherAccount , }
+providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Disconnection { Removed , Unconfirmed , }
 providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Identity { Claude , OpenRouter , ChatGpt , }
 providers::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Surface { Web , Phone , Tablet , Desktop , Tv , }
 providers::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Capability { pub task : & 'static str , pub prose : bool , }
@@ -208,6 +209,7 @@ providers::impl Identity::fn qualified (self) -> & 'static [& 'static str]
 providers::impl Problem::const fn refusal (self) -> bool
 providers::impl Problem::const fn wire (self) -> & 'static str
 providers::impl Surface::fn of (header : Option < & str >) -> Self
+providers::pub type BoxFuture < 'a , T > = Pin < Box < dyn Future < Output = T > + Send + 'a > > ;
 providers::readers::# [derive (Clone , PartialEq , Eq)] pub struct Pending { pub id : String , pub authorize_url : String , pub domain : String , pub expires_at : i64 , pub user_code : Option < String > , }
 providers::readers::# [derive (Clone , PartialEq , Eq)] pub struct QrReference { pub reference : String , pub expires_at : i64 , }
 providers::readers::impl Pending : std :: fmt :: Debug
@@ -255,6 +257,21 @@ providers::task::impl TaskRequest::fn new (reader : & str , task : & str , passa
 providers::task::pub type ProgressFn = Arc < dyn Fn (& Draft) + Send + Sync > ;
 providers::task::pub type ReasoningFn = Arc < dyn Fn (& str , bool) + Send + Sync > ;
 providers::task::pub type TextFn = Arc < dyn Fn (& str) + Send + Sync > ;
+providers::trait AccountProvider
+providers::trait AccountProvider::fn begin_sign_in < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < Box < dyn SignIn > , Failure > >
+providers::trait AccountProvider::fn declaration (& self) -> & Declaration
+providers::trait AccountProvider::fn disconnect < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < Disconnection , Failure > >
+providers::trait AccountProvider::fn run (& self , request : task :: TaskRequest) -> BoxFuture < '_ , Result < task :: TaskResult , Failure > >
+providers::trait AccountProvider::fn status < 'a > (& 'a self , reader : & 'a str) -> BoxFuture < 'a , Result < AccountStatus , Failure > >
+providers::trait AccountProvider::fn usage < 'a > (& 'a self , _reader : & 'a str , _reference : & 'a str ,) -> BoxFuture < 'a , Result < Option < crate :: gate :: Usage > , Failure > >
+providers::trait SignIn
+providers::trait SignIn::fn authorize_url (& self) -> & str
+providers::trait SignIn::fn cancel (& self)
+providers::trait SignIn::fn domain (& self) -> & str
+providers::trait SignIn::fn finished (& self) -> Option < bool >
+providers::trait SignIn::fn prepare (& self , pasted : & str) -> Result < String , Failure >
+providers::trait SignIn::fn submit (& self , code : String) -> BoxFuture < '_ , Result < AccountStatus , Failure > >
+providers::trait SignIn::fn user_code (& self) -> Option < & str >
 rules::ask::# [derive (Debug , Clone , Default , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase" , default)] pub struct Draft { pub title : String , pub subtitle : String , pub facts : Vec < String > , pub because : String , pub moments : Vec < DraftMoment > , pub follow_ups : Vec < String > , pub open_ui : Option < String > , }
 rules::ask::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Prose { pub text : String , pub reasoning : String , }
 rules::ask::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct DraftMoment { pub excerpt : i32 , pub label : String , }

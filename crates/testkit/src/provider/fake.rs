@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use wordperch_core::utf16;
-use wordperch_intelligence::providers::task::{Citation, StudyItem, check};
+use wordperch_intelligence_api::providers::task::{Citation, StudyItem, check};
 
 use super::{
     AccountModel, AccountStatus, Accounts, BoxFuture, Branding, Declaration, Destination, Disclosure, Disconnection,

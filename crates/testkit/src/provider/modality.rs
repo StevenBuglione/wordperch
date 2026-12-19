@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use wordperch_core::utf16;
-use wordperch_intelligence::providers::task::Citation;
+use wordperch_intelligence_api::providers::task::Citation;
 
 use super::declaration::{IMAGE_DESCRIPTION, SPEECH, TRANSCRIPTION, modality_io};
 use super::{Accounts, BoxFuture, Declaration, Failure, Modality, ModelInfo, Problem, SecretWatch, Usage};

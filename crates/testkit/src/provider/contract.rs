@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use regex::Regex;
 use wordperch_core::utf16;
-use wordperch_intelligence::providers::task::{StudySpec, check};
+use wordperch_intelligence_api::providers::task::{StudySpec, check};
 
 use super::declaration::{MODALITY_TASKS, TASKS};
 use super::{

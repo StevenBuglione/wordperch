@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use wordperch_core::utf16;
-use wordperch_intelligence::providers::task::Citation;
+use wordperch_intelligence_api::providers::task::Citation;
 
 use super::declaration::{CONVERSATION, IMAGE_DESCRIPTION, SPEECH, TRANSCRIPTION};
 use super::modality::{

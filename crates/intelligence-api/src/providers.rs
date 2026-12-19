@@ -4,6 +4,46 @@ pub mod readers;
 pub mod routes;
 pub mod task;
 
+use std::future::Future;
+use std::pin::Pin;
+
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Disconnection {
+    Removed,
+    Unconfirmed,
+}
+
+pub trait SignIn: Send + Sync {
+    fn authorize_url(&self) -> &str;
+    fn domain(&self) -> &str;
+    fn user_code(&self) -> Option<&str> {
+        None
+    }
+    fn prepare(&self, pasted: &str) -> Result<String, Failure>;
+    fn submit(&self, code: String) -> BoxFuture<'_, Result<AccountStatus, Failure>>;
+    fn finished(&self) -> Option<bool> {
+        None
+    }
+    fn cancel(&self);
+}
+
+pub trait AccountProvider: Send + Sync {
+    fn declaration(&self) -> &Declaration;
+    fn status<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>>;
+    fn begin_sign_in<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>>;
+    fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>>;
+    fn run(&self, request: task::TaskRequest) -> BoxFuture<'_, Result<task::TaskResult, Failure>>;
+    fn usage<'a>(
+        &'a self,
+        _reader: &'a str,
+        _reference: &'a str,
+    ) -> BoxFuture<'a, Result<Option<crate::gate::Usage>, Failure>> {
+        Box::pin(async { Ok(None) })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Failure {
     pub problem: Problem,

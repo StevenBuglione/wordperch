@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use wordperch_architecture::{BANNED, LAYERS, Workspace, kind_name, may_depend, may_dev_depend};
 
@@ -83,6 +83,42 @@ fn banned_crates_are_not_dependencies() {
         }
     }
     assert!(found.is_empty(), "{found:#?}");
+}
+
+#[test]
+fn no_crate_reaches_itself_even_through_dev_dependencies() {
+    let workspace = Workspace::load();
+    let names: BTreeSet<String> = workspace.members().map(|p| p.name.to_string()).collect();
+    let edges: BTreeMap<String, Vec<String>> = workspace
+        .members()
+        .map(|p| {
+            let to = p
+                .dependencies
+                .iter()
+                .map(|d| d.name.clone())
+                .filter(|n| names.contains(n) && n.as_str() != p.name.as_str())
+                .collect();
+            (p.name.to_string(), to)
+        })
+        .collect();
+    let mut cycles = Vec::new();
+    for start in &names {
+        let mut seen = BTreeSet::new();
+        let mut stack: Vec<&String> = edges.get(start).map_or_else(Vec::new, |v| v.iter().collect());
+        while let Some(next) = stack.pop() {
+            if next == start {
+                cycles.push(start.clone());
+                break;
+            }
+            if seen.insert(next) {
+                stack.extend(edges.get(next).into_iter().flatten());
+            }
+        }
+    }
+    assert!(
+        cycles.is_empty(),
+        "these crates depend on themselves through other members: {cycles:?}"
+    );
 }
 
 #[test]

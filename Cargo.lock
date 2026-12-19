@@ -4823,7 +4823,7 @@ dependencies = [
  "tracing",
  "wordperch-agents",
  "wordperch-core",
- "wordperch-intelligence",
+ "wordperch-intelligence-api",
  "wordperch-library-provider-api",
 ]
 

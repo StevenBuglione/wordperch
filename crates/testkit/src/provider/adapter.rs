@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use wordperch_intelligence::providers::{AccountProvider, Declaration as Shown};
+use wordperch_intelligence_api::providers::{AccountProvider, Declaration as Shown};
 
 use super::{
     AccountStatus, Accounts, BoxFuture, Declaration, Disconnection, Failure, ModelInfo, Outcome, Provider, SignIn,

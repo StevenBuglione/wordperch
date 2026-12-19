@@ -12,11 +12,10 @@ pub use declaration::{
     LaunchMode, Modality, ModelDiscovery, ModelInfo, ModelSource, SignInMethod, TaskCapability,
 };
 pub use watch::SecretWatch;
-pub use wordperch_intelligence::gate::Usage;
-pub use wordperch_intelligence::providers::task::Citation;
-pub use wordperch_intelligence::providers::{
-    AccountStatus, BoxFuture, Disconnection, Draft, Failure, Problem, SignIn, TaskRequest, TaskResult,
-};
+pub use wordperch_intelligence_api::gate::Usage;
+pub use wordperch_intelligence_api::providers::task::Citation;
+pub use wordperch_intelligence_api::providers::task::{Draft, TaskRequest, TaskResult};
+pub use wordperch_intelligence_api::providers::{AccountStatus, BoxFuture, Disconnection, Failure, Problem, SignIn};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
