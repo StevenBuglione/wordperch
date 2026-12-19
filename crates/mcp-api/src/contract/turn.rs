@@ -126,7 +126,7 @@ where
             BOOK,
             OTHER_TURN,
             TurnBudget::default(),
-            Box::new(|_| unreachable!("listener")),
+            Box::new(panicking_listener),
         ),
     )?;
     let failing = some("the failing grant", tokens.grant(&loud))?;
@@ -141,4 +141,12 @@ where
         }
     );
     Ok(())
+}
+
+#[expect(
+    clippy::panic,
+    reason = "the listener panics so the check can show that emit catches it and the turn stays live"
+)]
+fn panicking_listener<T>(_: T) {
+    panic!("listener");
 }

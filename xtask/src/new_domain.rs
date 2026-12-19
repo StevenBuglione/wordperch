@@ -193,6 +193,17 @@ pub(crate) fn run(name: &str) -> anyhow::Result<()> {
         }
         std::fs::write(&path, names.fill(template)).with_context(|| format!("writing {}", path.display()))?;
     }
+    let formatted = std::process::Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+        .current_dir(root)
+        .args(["fmt", "-p"])
+        .arg(format!("wordperch-{}", names.kebab))
+        .arg("-p")
+        .arg(format!("wordperch-{}-api", names.kebab))
+        .status()
+        .context("running cargo fmt")?;
+    if !formatted.success() {
+        bail!("cargo fmt failed on the new crates");
+    }
     writeln!(
         std::io::stdout(),
         "new-domain: created crates/{0}-api and crates/{0}. Next:",
