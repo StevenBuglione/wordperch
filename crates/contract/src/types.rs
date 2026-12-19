@@ -1,13 +1,3 @@
-#![allow(
-    clippy::doc_markdown,
-    reason = "doc comments are the contract's descriptions, word for word"
-)]
-#![allow(clippy::struct_excessive_bools, reason = "wire shapes follow the contract")]
-#![allow(
-    clippy::unreadable_literal,
-    reason = "limits are written as the contract writes them"
-)]
-
 mod admin;
 mod assistant;
 mod auth;
@@ -37,37 +27,131 @@ mod setup;
 mod showcase;
 mod voice;
 
-pub use admin::*;
-pub use assistant::*;
-pub use auth::*;
-pub use authors::*;
-pub use books::*;
-pub use capabilities::*;
-pub use common::*;
-pub use devices::*;
-pub use display::*;
-pub use editions::*;
-pub use highlights::*;
-pub use home::*;
-pub use loans::*;
-pub use me::*;
-pub use metadata::*;
-pub use note_drafts::*;
-pub use notebook::*;
-pub use notes::*;
-pub use pairings::*;
-pub use plugin_views::*;
-pub use providers::*;
-pub use reader::*;
-pub use release::*;
-pub use search::*;
-pub use series::*;
-pub use setup::*;
-pub use showcase::*;
-pub use voice::*;
+pub use admin::{
+    AdminAiTasks, AdminCredential, AdminCredentialKind, AdminCredentialState, AdminDevice, AdminHome, AdminHomeChange,
+    AdminHomeDate, AdminHomeDateInput, AdminHomeEdition, AdminHomeEditionSource, AdminHomeRow, AdminHomeTheme,
+    AdminLibraries, AdminLibrary, AdminLibraryState, AdminMetadataJob, AdminMetadataJobs, AdminOverview, AdminReader,
+    AdminReaders, AgentImage, AgentRun, AgentRunKind, AgentRunOutcome, AgentRuntimeStatus, AgentRuntimeStatusUpdates,
+    ApiKey, ApiKeyCreated, ApiKeyInput, ApiKeyInputScopesItem, ApiKeyLibrary, ApiKeyList, ApiKeyUse, Approval,
+    ContainerEngine, ContainerEngineKind, CuratorGrant, CuratorGrantUpdate, EgressRefusalView, EgressView,
+    EgressViewState, FeedbackChange, FeedbackChangeState, FeedbackList, FeedbackReply, GroupPermission, HarnessCheck,
+    HarnessCheckOutcome, HarnessReadiness, HarnessReadinessState, IdentitySetup, IdentitySetupChange,
+    InviteReaderRequest, LibraryChange, LibraryConfiguration, LibraryConfigured, LibraryKind, LibraryOrder,
+    LocalProviderGrant, LocalProviderGrantUpdate, MatchBook, ModelOption, NewLibrary, PasswordSignInChange, PluginInfo,
+    PluginList, PluginProblem, PluginRegistry, PluginRegistryEntry, PluginRegistryEntryAction, PluginRegistryInput,
+    PluginRegistryInstall, PluginRegistryKey, PluginRegistryList, PluginRegistryListing, PluginStatus, ProviderId,
+    ReaderInvitation, ReaderPermissions, ReaderPermissionsPage, ReaderPermissionsPageLibrariesItem, ReaderSignInEmail,
+    ReaderUsage, ServerHealth, ServerJob, ServerJobActionsItem, ServerJobState, ServerJobs, ServerSettings,
+    ServerSettingsReaderOpenCode, SettingInfo, SettingSpec, SettingType, SettingsChange, SetupChange, SetupFound,
+    SetupProgress, SetupStep, SourceReplacementInput, SourceReplacementPreview, SourceReplacementPreviewArchived,
+    SourceReplacementResult, UsageSpend, UsageSummary, UsageSummaryCostsItem, UsageSummaryLimits, WorkMatches,
+    WorkMatchesDecisionsItem, WorkMatchesDecisionsItemDecision, WorkMatchesLinksItem, WorkMatchesLinksItemLink,
+    WorkMatchesSuggestionsItem, WorkMatchesSuggestionsItemReason, WorkPair, WorkSplit,
+};
+pub use assistant::{
+    AssistantActionReceipt, AssistantCandidateOption, AssistantCitation, AssistantTurnRequest, AssistantTurnResponse,
+};
+pub use auth::{OidcMethod, SignInMethods, SignInRequest};
+pub use authors::{Author, AuthorDetail, Authors};
+pub use books::{
+    AskAnswer, AskMoment, AskNote, AskPart, AskPartBarsItem, AskPartQuizItem, AskRequest, AskTab, AskTabEntriesItem,
+    BookAbout, BookDetail, BookEnrichment, BookLoans, BookSeries, CatalogProgress, Challenge, ChapterDebrief,
+    DebriefMoment, LendInput, LentLoan, LoanCandidate, NextIssue, NoteReview, NoteReviews, NoteSpot, PreparedStudy,
+    ReaderBookmark, ReaderBookmarkInput, ReaderBookmarks, ReaderNote, ReaderNoteInput, ReaderNotes, ReadingCopy,
+    ReadingReach, RecapBoundary, RecapScopes, SavedParagraph, SectionInfo, Shelf, ShelfBook, ShelfBookStatus,
+    ShelfCounts, StudyBlock, StudyCost, StudyPage, StudyRecord, StudyRequest, StudyRun, StudySave, StudySaveFormat,
+    StudySource, Suggestion, SuggestionFields, Suggestions, TrialChoice, WordLocation, WordLookup, WordMoment,
+    WordRequest, XrayDescription, XrayEntry, XrayEntryKind, XrayIndex, XrayLink, XrayMoment, XrayOffer, XrayPerson,
+};
+pub use capabilities::Features;
+pub use common::{Error, PushMessage, PushMessageKind};
+pub use devices::{DisplayDevices, RemoteCommandInput, RemoteNow};
+pub use display::{
+    DisplayBookOpen, DisplayNowInput, DisplayNowReply, DisplayProgressSave, DisplayReading, DisplaySaveReply,
+    DisplaySectionContent, DisplaySectionInfo, NoteDraft, RemoteCommand, StudyOperation,
+};
+pub use editions::{
+    BlockDescriptor, ChapterCompleteInput, ChapterCompleteInputMode, ChapterMarkup, Checkpoint, CheckpointRecoveryCode,
+    CheckpointRecoveryInput, CheckpointRecoveryPreview, CheckpointRequest, CompletedChapter, CompletedChapterMode,
+    CompletedChapters, DisplayCommand, DisplayReadingInput, DisplayRevision, EnrichmentEditRequest, EnrichmentField,
+    EnrichmentProjection, ExportLink, PdfLayout, PdfPage, PdfWord, PdfWords, PublicationMetadata,
+    PublicationMetadataExport, ReadingAck, ReadingBatch, ReadingEvidence, ReadingEvidenceRangesItem, ReadingManifest,
+    ReadingMark, ReadingMarkKind, ReadingWriter, ReadingWriterInput, SharedCommand, SharedCommandAction, SharedReply,
+    SharedSnapshot, SharedSnapshotPending, SharedSnapshotWriter, SharedStart, SharedText, StaleCheckpoint,
+    StudyJobStatus, StudyNote, StudyNoteChange, StudyNoteInput, StudyNoteRevision, StudyPrompt, TextBlock,
+};
+pub use highlights::{
+    HighlightBookCount, HighlightEntry, HighlightExportRequest, HighlightExportRequestFormat, HighlightFilter,
+    HighlightPage,
+};
+pub use home::{
+    CatchUp, CatchUpKind, Home, HomeBook, HomeNote, HomeNoteKind, HomeShelf, HomeShelfAccent, HomeShelfId, Passage,
+};
+pub use loans::BorrowedLoan;
+pub use me::{
+    AgentActivity, AgentToken, AgentTokenChange, AgentTokenCreated, AgentTokenInput, AgentTokenList, AiAccount,
+    AiAccountState, AiAction, AiCode, AiConnection, AiConnectionMethod, AiConnectionState, AiConnections, AiContext,
+    AiDisconnected, AiHandoff, AiHandoffRedeem, AiMessage, AiMessageRole, AiModel, AiModelAccount, AiModelChoice,
+    AiModelFavorites, AiModels, AiPart, AiPartSource, AiPartState, AiPartType, AiQueue, AiReadEntry, AiReadLog,
+    AiRefusal, AiRefusalReason, AiScope, AiSend, AiSendResult, AiSent, AiSignInProgress, AiSignInProgressState,
+    AiSignInStarted, AiStep, AiStepKind, AiTask, AiTaskError, AiTaskEvent, AiTaskEventSource, AiTaskEventType,
+    AiTaskKind, AiTaskOrigin, AiTaskProvider, AiTaskStatus, AiTaskStoppedBy, AiTasks, AiThread, AiThreadChange,
+    AiThreadPage, AiThreads, Automation, AutomationChange, AutomationChangeEventsItem, AutomationCreated,
+    AutomationDeliveries, AutomationDelivery, AutomationDeliveryState, AutomationEventsItem, AutomationInput,
+    AutomationInputEventsItem, AutomationInputTarget, AutomationList, AutomationResult, AutomationResultState,
+    AutomationTarget, AutomationTarget2, AutomationTargetEventsItem, AutomationTestResult, AutomationTestResultState,
+    BookHistory, BookMarks, BookMarksChange, BookPrivacy, ConsentChange, ConsentTerms, CredentialInput, CredentialList,
+    CredentialSlot, CredentialSlotKind, CredentialSlotMethod, CredentialStatus, CredentialStatusKind,
+    CredentialStatusMethod, CredentialStatusState, ExportOptions, ExportOptionsFormat, FeedbackInput,
+    FeedbackInputKind, FeedbackItem, FeedbackItemKind, FeedbackItemState, FinishChange, FinishDates, FontRename,
+    GoalsChange, ImportReport, Inbox, InboxItem, InboxItemKind, IntelligenceChange, IntelligencePreferences,
+    IntelligenceState, LibraryAccount, LibraryAccountState, LibraryAccounts, ModelReceipt, ModelReceiptCharge,
+    ModelReview, NewAiThread, Owner, PushConfig, PushDeviceInput, PushDeviceInputForm, PushDeviceInputTransport,
+    PushTestResult, Reader, ReaderData, ReaderFont, ReaderFontFormat, ReaderFonts, ReaderPlugin, ReaderPluginChange,
+    ReaderPlugins, ReaderPreferences, ReaderPreferencesChange, ReaderShelf, ReaderShelfKind, ReaderShelfSort,
+    ReaderShelves, ReaderSignIn, ReaderSignInLinked, ReadingAppCreated, ReadingAppDownload, ReadingAppInput,
+    ReadingAppList, ReadingAppPassword, ReadingDay, ReadingGoals, ReadingListAdd, ReadingListDetail,
+    ReadingListSummary, ReadingLists, ReadingStats, ReadingStreak, ReceiptResolution, ShelfBooksChange, ShelfInput,
+    ShelfInputKind, ShelfInputSort, ShelfLibrary, ShelfOrder, ShelfPreview, ShelfRules, ShelfRulesFormatsItem,
+    ShelfRulesRatingsItem, ShelfRulesStatesItem, SpendBounds, SpendConsent, StatsPeriod, UpNextOrder,
+    VoiceAvailability,
+};
+pub use metadata::{
+    CreateMetadataBatchRequest, CreateMetadataScheduleRequest, DeletedScheduleView, MetadataBatchList,
+    MetadataBatchStatus, MetadataExportRequest, MetadataImportSummary, MetadataJobSummary, MetadataScheduleView,
+    MetadataSelectionItem, UpdateMetadataScheduleRequest,
+};
+pub use note_drafts::NoteDrafts;
+pub use notebook::{CardGrade, CardReview, DisplayCinemaNote, NotebookPage};
+pub use notes::{
+    AcceptSuggestions, NotePlace, NoteRestore, NoteRevision, NoteRevisions, NoteSearchHit, NoteSuggestion,
+    NoteSuggestions, ReaderNoteChange, SuggestionsAccepted,
+};
+pub use pairings::{DisplayApproval, DisplayCandidate, DisplayCode, DisplayDevice, DisplayExchange, DisplayRequest};
+pub use plugin_views::{PluginViewOut, PluginViewOutNode, PluginViews, ViewActionInput, ViewActionInputSlot};
+pub use providers::ProviderDescriptor;
+pub use reader::ReaderCapabilities;
+pub use release::ServerRelease;
+pub use search::{PersonResult, PersonResultKind, SearchResults};
+pub use series::{SeriesDetail, SeriesGroup, SeriesGroupStatus, SeriesGroups};
+pub use setup::{ClaimRequest, SetupStatus, SetupStatusState};
+pub use showcase::Showcase;
+pub use voice::{
+    VoiceAnswer, VoiceCancel, VoiceChooseReplies, VoiceClientMessage, VoiceConnected, VoiceDenied, VoiceDropped,
+    VoiceEnd, VoiceEnded, VoiceHeard, VoiceListen, VoiceOpen, VoiceReplies, VoiceServerMessage, VoiceText,
+};
 
-#[expect(clippy::too_many_lines, reason = "one line per type")]
 pub fn register_all(registry: &mut crate::wire::Registry) {
+    register_ac_to_ap(registry);
+    register_as_to_de(registry);
+    register_di_to_lo(registry);
+    register_ma_to_pu(registry);
+    register_re_to_sa(registry);
+    register_se_to_vo(registry);
+    register_wo_to_xr(registry);
+}
+
+fn register_ac_to_ap(registry: &mut crate::wire::Registry) {
     registry.include::<AcceptSuggestions>();
     registry.include::<AdminAiTasks>();
     registry.include::<AdminCredential>();
@@ -138,6 +222,9 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     registry.include::<ApiKeyList>();
     registry.include::<ApiKeyUse>();
     registry.include::<Approval>();
+}
+
+fn register_as_to_de(registry: &mut crate::wire::Registry) {
     registry.include::<AskAnswer>();
     registry.include::<AskMoment>();
     registry.include::<AskNote>();
@@ -202,6 +289,9 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     registry.include::<CuratorGrantUpdate>();
     registry.include::<DebriefMoment>();
     registry.include::<DeletedScheduleView>();
+}
+
+fn register_di_to_lo(registry: &mut crate::wire::Registry) {
     registry.include::<DisplayApproval>();
     registry.include::<DisplayBookOpen>();
     registry.include::<DisplayCandidate>();
@@ -272,6 +362,9 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     registry.include::<LoanCandidate>();
     registry.include::<LocalProviderGrant>();
     registry.include::<LocalProviderGrantUpdate>();
+}
+
+fn register_ma_to_pu(registry: &mut crate::wire::Registry) {
     registry.include::<MatchBook>();
     registry.include::<MetadataBatchList>();
     registry.include::<MetadataBatchStatus>();
@@ -330,6 +423,9 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     registry.include::<PushDeviceInput>();
     registry.include::<PushMessage>();
     registry.include::<PushTestResult>();
+}
+
+fn register_re_to_sa(registry: &mut crate::wire::Registry) {
     registry.include::<Reader>();
     registry.include::<ReaderBookmark>();
     registry.include::<ReaderBookmarkInput>();
@@ -384,6 +480,9 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     registry.include::<RemoteCommandInput>();
     registry.include::<RemoteNow>();
     registry.include::<SavedParagraph>();
+}
+
+fn register_se_to_vo(registry: &mut crate::wire::Registry) {
     registry.include::<SearchResults>();
     registry.include::<SectionInfo>();
     registry.include::<SeriesDetail>();
@@ -454,6 +553,9 @@ pub fn register_all(registry: &mut crate::wire::Registry) {
     registry.include::<UsageSummary>();
     registry.include::<ViewActionInput>();
     registry.include::<VoiceAvailability>();
+}
+
+fn register_wo_to_xr(registry: &mut crate::wire::Registry) {
     registry.include::<WordLocation>();
     registry.include::<WordLookup>();
     registry.include::<WordMoment>();
