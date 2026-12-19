@@ -1,5 +1,7 @@
 use workspace_hack as _;
 
+#[cfg(feature = "contract")]
+pub mod contract;
 pub mod host;
 pub mod library;
 pub mod manifest;

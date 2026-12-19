@@ -1,0 +1,67 @@
+use std::collections::HashSet;
+
+use super::{GREETER, MINIMAL, OTHER, READER};
+use crate::host::{HostError, InvalidPlugin};
+use crate::library::Caller;
+use crate::registry::Gate;
+use crate::running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, RENDER_TIMEOUT};
+
+fn set(items: &[&str]) -> HashSet<String> {
+    items.iter().map(|item| (*item).to_owned()).collect()
+}
+
+pub fn storage_prefixes_keep_each_reader_apart() {
+    assert_eq!(Caller::Owner.storage_prefix().as_deref(), Some("reader/owner/"));
+    assert_eq!(
+        Caller::Reader(READER.into()).storage_prefix().as_deref(),
+        Some("reader/reader/")
+    );
+    assert_eq!(Caller::Plugin.storage_prefix(), None);
+    let callers = [
+        Caller::Owner,
+        Caller::Reader(READER.into()),
+        Caller::Reader(OTHER.into()),
+        Caller::Reader(format!("{READER}2")),
+    ];
+    let prefixes: Vec<String> = callers.iter().filter_map(Caller::storage_prefix).collect();
+    assert_eq!(prefixes.len(), callers.len());
+    for (index, prefix) in prefixes.iter().enumerate() {
+        assert!(prefix.ends_with('/'), "{prefix}");
+        for (other, theirs) in prefixes.iter().enumerate() {
+            if index != other {
+                assert!(!theirs.starts_with(prefix.as_str()), "{prefix} covers {theirs}");
+            }
+        }
+    }
+}
+
+pub fn a_gate_serves_what_the_owner_and_the_reader_chose() {
+    let open = Gate::new(true, set(&[GREETER]), HashSet::new());
+    assert!(open.serves(GREETER));
+    assert!(open.serves(MINIMAL));
+    let closed = Gate::new(false, set(&[GREETER]), HashSet::new());
+    assert!(!closed.serves(GREETER), "a registry plugin waits for the reader");
+    assert!(closed.serves(MINIMAL), "a plugin from elsewhere serves everyone");
+    let chosen = Gate::new(false, set(&[GREETER]), set(&[GREETER]));
+    assert!(chosen.serves(GREETER));
+    assert!(chosen.serves(MINIMAL));
+    let empty = Gate::new(false, HashSet::new(), HashSet::new());
+    assert!(empty.serves(GREETER));
+}
+
+pub fn call_limits_and_errors_read_as_promised() {
+    assert!(RENDER_TIMEOUT < LOOKUP_TIMEOUT, "a view renders faster than a lookup");
+    assert!(LOOKUP_TIMEOUT < CALL_TIMEOUT, "a lookup is shorter than a call");
+    assert_eq!(CallError::Unavailable.to_string(), "the plugin is not running");
+    assert_eq!(CallError::Timeout.to_string(), "the plugin took too long");
+    assert_eq!(
+        CallError::Failed("no handler".into()).to_string(),
+        "the plugin failed: no handler"
+    );
+    let invalid = InvalidPlugin("The file is not a WebAssembly component.".into());
+    assert_eq!(invalid.to_string(), "The file is not a WebAssembly component.");
+    let package: HostError<String> = HostError::from(invalid);
+    assert_eq!(package.to_string(), "The file is not a WebAssembly component.");
+    assert_eq!(HostError::<String>::NotFound.to_string(), "no such plugin");
+    assert_eq!(HostError::<String>::Invalid("Refused.".into()).to_string(), "Refused.");
+}
