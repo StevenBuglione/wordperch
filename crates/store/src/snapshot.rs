@@ -14,7 +14,6 @@ use crate::store::{DATABASE_FILE, Store};
 
 pub const MANIFEST_FILE: &str = "manifest.json";
 pub const STAGING_PREFIX: &str = ".wordperch-snapshot-";
-const HEX: &[u8; 16] = b"0123456789abcdef";
 
 pub const MAX_ORIGINAL_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -61,7 +60,10 @@ impl From<StoreError> for SnapshotError {
     fn from(error: StoreError) -> Self {
         match error {
             StoreError::Schema(error) => Self::Schema(error),
-            error => Self::Sqlite(error.to_string()),
+            error @ (StoreError::Busy(_)
+            | StoreError::Open { .. }
+            | StoreError::Sqlite(_)
+            | StoreError::Backup { .. }) => Self::Sqlite(error.to_string()),
         }
     }
 }
@@ -125,7 +127,7 @@ pub fn write(
         store.backup(&file)?;
         fs::set_permissions(&file, fs::Permissions::from_mode(0o600))?;
         let count = match assets {
-            Some(_) => original_digests(&file)?.len() as u64,
+            Some(_) => u64::try_from(original_digests(&file)?.len()).unwrap_or(u64::MAX),
             None => 0,
         };
         if !step(1, 1 + count) {
@@ -405,7 +407,7 @@ fn copy_originals(
             bytes: check_original(&target, &sha)?,
             sha256: sha,
         });
-        if !copied(index as u64 + 1) {
+        if !copied(u64::try_from(index).unwrap_or(u64::MAX) + 1) {
             return Err(SnapshotError::Stopped);
         }
     }
@@ -422,12 +424,12 @@ fn copy_bounded(from: &Path, to: &Path) -> Result<(), SnapshotError> {
         if count == 0 {
             break;
         }
-        total += count as u64;
+        total += u64::try_from(count).unwrap_or(u64::MAX);
         check(
             total <= MAX_ORIGINAL_BYTES,
             "A referenced original EPUB grew during the snapshot.",
         )?;
-        output.write_all(&buffer[..count])?;
+        output.write_all(filled(&buffer, count)?)?;
     }
     output.flush()?;
     Ok(())
@@ -442,14 +444,18 @@ pub fn file_digest(path: &Path) -> io::Result<String> {
         if count == 0 {
             break;
         }
-        sha.update(&buffer[..count]);
+        sha.update(filled(&buffer, count)?);
     }
-    Ok(sha
-        .finalize()
-        .iter()
-        .flat_map(|b| [HEX[usize::from(b >> 4)], HEX[usize::from(b & 15)]])
-        .map(char::from)
-        .collect())
+    Ok(wordperch_crypto::tokens::to_hex(&sha.finalize()))
+}
+
+fn filled(buffer: &[u8], count: usize) -> io::Result<&[u8]> {
+    buffer.get(..count).ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "a read reported more bytes than its buffer holds",
+        )
+    })
 }
 
 fn publish<T>(destination: &Path, action: impl FnOnce(&Path) -> Result<T, SnapshotError>) -> Result<T, SnapshotError> {
@@ -470,7 +476,7 @@ fn publish<T>(destination: &Path, action: impl FnOnce(&Path) -> Result<T, Snapsh
     let result = action(&staging).and_then(|value| {
         DirBuilder::new().mode(0o700).create(&target)?;
         if let Err(error) = fs::rename(&staging, &target) {
-            let _ = fs::remove_dir(&target);
+            drop(fs::remove_dir(&target));
             return Err(error.into());
         }
         Ok(value)

@@ -120,14 +120,16 @@ impl Store {
             .and_then(|mut copy| {
                 self.read(|db| match Backup::new(db, &mut copy)?.step(-1)? {
                     StepResult::Done => Ok(()),
-                    _ => Err(StoreError::Busy(rusqlite::Error::SqliteFailure(
-                        rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY),
-                        Some("the backup could not read the whole database".to_owned()),
-                    ))),
+                    StepResult::More | StepResult::Busy | StepResult::Locked | _ => {
+                        Err(StoreError::Busy(rusqlite::Error::SqliteFailure(
+                            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY),
+                            Some("the backup could not read the whole database".to_owned()),
+                        )))
+                    }
                 })
             });
         if copied.is_err() {
-            let _ = std::fs::remove_file(destination);
+            drop(std::fs::remove_file(destination));
         }
         copied
     }
@@ -144,18 +146,22 @@ impl Store {
             if readers.open < self.options.readers {
                 readers.open += 1;
                 drop(readers);
-                return match connect(&self.path, &self.options, Role::Reader) {
-                    Ok(connection) => Ok(Lease {
-                        store: self,
-                        connection: Some(connection),
-                    }),
-                    Err(error) => {
-                        self.closed();
-                        Err(error)
-                    }
-                };
+                return self.open_reader();
             }
             readers = self.returned.wait(readers).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    fn open_reader(&self) -> Result<Lease<'_>, StoreError> {
+        match connect(&self.path, &self.options, Role::Reader) {
+            Ok(connection) => Ok(Lease {
+                store: self,
+                connection: Some(connection),
+            }),
+            Err(error) => {
+                self.closed();
+                Err(error)
+            }
         }
     }
 
@@ -282,6 +288,14 @@ mod tests {
         store.read(|db| Ok(db.query_row("SELECT count(*) FROM t", [], |row| row.get(0))?))
     }
 
+    fn hold_a_reader(db: &Connection, busy: &AtomicUsize, most: &AtomicUsize) -> Result<i64> {
+        let now = busy.fetch_add(1, Ordering::SeqCst) + 1;
+        most.fetch_max(now, Ordering::SeqCst);
+        std::thread::park_timeout(Duration::from_millis(20));
+        busy.fetch_sub(1, Ordering::SeqCst);
+        Ok(db.query_row("SELECT 1", [], |row| row.get::<_, i64>(0))?)
+    }
+
     #[test]
     fn a_missing_database_is_not_created() {
         let dir = tempfile::tempdir().unwrap();
@@ -316,10 +330,11 @@ mod tests {
     fn a_panicking_write_rolls_back_and_the_writer_still_works() -> Result {
         let (_dir, store) = store(2)?;
         let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let _: Result = store.write(|tx| {
+            let written: Result = store.write(|tx| {
                 tx.execute("INSERT INTO t VALUES (1)", [])?;
                 panic!("the write fails");
             });
+            drop(written);
         }));
         assert!(panicked.is_err());
         store.write(|tx| Ok::<_, StoreError>(tx.execute("INSERT INTO t VALUES (2)", [])?))?;
@@ -364,15 +379,7 @@ mod tests {
         let threads: Vec<_> = (0..8)
             .map(|_| {
                 let (store, busy, most) = (Arc::clone(&store), Arc::clone(&busy), Arc::clone(&most));
-                std::thread::spawn(move || {
-                    store.read(|db| {
-                        let now = busy.fetch_add(1, Ordering::SeqCst) + 1;
-                        most.fetch_max(now, Ordering::SeqCst);
-                        std::thread::sleep(Duration::from_millis(20));
-                        busy.fetch_sub(1, Ordering::SeqCst);
-                        Ok::<_, StoreError>(db.query_row("SELECT 1", [], |row| row.get::<_, i64>(0))?)
-                    })
-                })
+                std::thread::spawn(move || store.read(|db| hold_a_reader(db, &busy, &most)))
             })
             .collect();
         for thread in threads {

@@ -112,7 +112,14 @@ impl MigrateError {
     pub fn schema(&self) -> Option<&SchemaError> {
         match self {
             Self::Store(StoreError::Schema(error)) => Some(error),
-            _ => None,
+            Self::Folder(_)
+            | Self::Network(_)
+            | Self::Restore { .. }
+            | Self::Copy { .. }
+            | Self::Unrecorded
+            | Self::Migration { .. }
+            | Self::Store(_)
+            | Self::File { .. } => None,
         }
     }
 }
@@ -154,7 +161,7 @@ pub(crate) fn normalized(path: &Path) -> PathBuf {
                 out.pop();
             }
             Component::CurDir => {}
-            other => out.push(other),
+            other @ (Component::Prefix(_) | Component::RootDir | Component::Normal(_)) => out.push(other),
         }
     }
     out
@@ -323,10 +330,10 @@ fn apply(db: &mut Connection, migration: &Migration) -> Result<(), MigrateError>
         Ok(()) => Ok(record(db, migration, started, true)?),
         Err(error) => {
             if !db.is_autocommit() {
-                let _ = db.execute_batch("ROLLBACK");
+                drop(db.execute_batch("ROLLBACK"));
             }
-            let _ = db.pragma_update(None, "foreign_keys", true);
-            let _ = record(db, migration, started, false);
+            drop(db.pragma_update(None, "foreign_keys", true));
+            drop(record(db, migration, started, false));
             Err(failed(error))
         }
     }
@@ -357,7 +364,7 @@ fn record(db: &Connection, migration: &Migration, started: Instant, success: boo
 
 fn keep_copy(db: &Connection, state: &Path, partial: &Path, copy: &Path) -> Result<(), MigrateError> {
     if let Err(error) = db.backup(MAIN_DB, partial, None::<fn(Progress)>) {
-        let _ = fs::remove_file(partial);
+        drop(fs::remove_file(partial));
         return Err(MigrateError::Copy {
             code: result_code(&error),
             state: state.to_owned(),
@@ -368,14 +375,14 @@ fn keep_copy(db: &Connection, state: &Path, partial: &Path, copy: &Path) -> Resu
         path: partial.to_owned(),
         source,
     };
-    let _ = fs::set_permissions(partial, fs::Permissions::from_mode(0o600));
+    drop(fs::set_permissions(partial, fs::Permissions::from_mode(0o600)));
     OpenOptions::new()
         .write(true)
         .open(partial)
         .and_then(|f| f.sync_all())
         .map_err(|e| file("sync", e))?;
     fs::rename(partial, copy).map_err(|e| file("move", e))?;
-    let _ = File::open(state).and_then(|folder| folder.sync_all());
+    drop(File::open(state).and_then(|folder| folder.sync_all()));
     Ok(())
 }
 
@@ -422,19 +429,18 @@ fn file_system(path: &Path) -> Option<String> {
 }
 
 fn unescape(field: &str) -> String {
-    let bytes = field.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        let octal = bytes
-            .get(i + 1..i + 4)
-            .filter(|d| bytes[i] == b'\\' && d.iter().all(|b| (b'0'..=b'7').contains(b)));
-        if let Some(digits) = octal {
-            out.push(digits.iter().fold(0u8, |n, d| n.wrapping_mul(8).wrapping_add(d - b'0')));
-            i += 4;
-        } else {
-            out.push(bytes[i]);
-            i += 1;
+    let mut rest = field.as_bytes();
+    let mut out = Vec::with_capacity(rest.len());
+    while let Some((&first, tail)) = rest.split_first() {
+        match tail.split_at_checked(3) {
+            Some((digits, after)) if first == b'\\' && digits.iter().all(|b| (b'0'..=b'7').contains(b)) => {
+                out.push(digits.iter().fold(0u8, |n, d| n.wrapping_mul(8).wrapping_add(d - b'0')));
+                rest = after;
+            }
+            _ => {
+                out.push(first);
+                rest = tail;
+            }
         }
     }
     String::from_utf8_lossy(&out).into_owned()
@@ -449,21 +455,19 @@ fn random_uuid() -> Result<String, MigrateError> {
     })?;
     b[6] = (b[6] & 0x0f) | 0x40;
     b[8] = (b[8] & 0x3f) | 0x80;
-    let hex = b.iter().fold(String::with_capacity(32), |mut hex, byte| {
-        let _ = write!(hex, "{byte:02x}");
-        hex
-    });
-    Ok(format!(
-        "{}-{}-{}-{}-{}",
-        &hex[..8],
-        &hex[8..12],
-        &hex[12..16],
-        &hex[16..20],
-        &hex[20..]
-    ))
+    let mut text = String::with_capacity(36);
+    for (index, byte) in b.iter().enumerate() {
+        if matches!(index, 4 | 6 | 8 | 10) {
+            text.push('-');
+        }
+        let _ = write!(text, "{byte:02x}");
+    }
+    Ok(text)
 }
 
-struct SchemaLock(#[expect(dead_code, reason = "held for its lock")] File);
+struct SchemaLock {
+    _held: File,
+}
 
 impl SchemaLock {
     fn take(state: &Path) -> Result<Self, MigrateError> {
@@ -481,7 +485,7 @@ impl SchemaLock {
             .map_err(failed)?;
         loop {
             match rustix::fs::fcntl_lock(&file, rustix::fs::FlockOperation::LockExclusive) {
-                Ok(()) => return Ok(Self(file)),
+                Ok(()) => return Ok(Self { _held: file }),
                 Err(rustix::io::Errno::INTR) => {}
                 Err(error) => return Err(failed(error.into())),
             }

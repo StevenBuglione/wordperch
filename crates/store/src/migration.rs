@@ -39,8 +39,11 @@ impl SchemaVersion {
     }
 
     fn significant(&self) -> &[u64] {
-        let end = self.parts.iter().rposition(|part| *part != 0).map_or(0, |at| at + 1);
-        &self.parts[..end]
+        let mut significant = self.parts.as_slice();
+        while let [rest @ .., 0] = significant {
+            significant = rest;
+        }
+        significant
     }
 }
 

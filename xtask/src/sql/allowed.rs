@@ -179,32 +179,32 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the migration files, which the migration itself runs",
     ),
     allow(
-        "crates/store/src/writes.rs",
-        "columns_of",
-        "`PRAGMA table_info` of the server's or the snapshot's table for each kind",
-    ),
-    allow(
-        "crates/store/src/writes.rs",
+        "crates/store/src/writes/import.rs",
         "exists",
         "checks the parent table and key columns each kind names",
     ),
     allow(
-        "crates/store/src/writes.rs",
+        "crates/store/src/writes/import.rs",
         "replay",
         "each kind's table, key and order columns, and the columns the writes file holds for it",
     ),
     allow(
-        "crates/store/src/writes.rs",
+        "crates/store/src/writes/import.rs",
         "replay_removed",
         "deletes the row the writes file holds, column by column",
     ),
     allow(
-        "crates/store/src/writes.rs",
+        "crates/store/src/writes/query.rs",
+        "columns_of",
+        "`PRAGMA table_info` of the server's or the snapshot's table for each kind",
+    ),
+    allow(
+        "crates/store/src/writes/query.rs",
         "rows",
         "a helper given whole statements: export-since's, built from each kind's columns",
     ),
     allow(
-        "crates/store/src/writes.rs",
+        "crates/store/src/writes/query.rs",
         "single",
         "a helper given whole statements: its callers' literals are checked where they are written",
     ),
@@ -229,13 +229,13 @@ pub(crate) const UNPREPARED: &[Allowed] = &[
         "the first piece of a statement the catalogue query builder completes",
     ),
     piece(
-        "crates/store/src/writes.rs",
+        "crates/store/src/writes/export.rs",
         "read_writes",
         "PRAGMA snap.",
         "the snapshot's database, which export-since attaches as `snap`",
     ),
     piece(
-        "crates/store/src/writes.rs",
+        "crates/store/src/writes/export.rs",
         "read_writes",
         "SELECT id FROM snap.",
         "the snapshot's database, which export-since attaches as `snap`",

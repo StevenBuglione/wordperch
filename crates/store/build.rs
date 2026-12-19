@@ -1,11 +1,7 @@
-#![allow(
-    clippy::print_stdout,
-    reason = "Cargo reads build script directives from standard output"
-)]
-
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt::Write as _;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
@@ -23,7 +19,7 @@ struct File {
 fn main() -> Result<(), Box<dyn Error>> {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?);
     let directory = manifest.join(MIGRATIONS).canonicalize()?;
-    println!("cargo::rerun-if-changed={}", directory.display());
+    writeln!(std::io::stdout(), "cargo::rerun-if-changed={}", directory.display())?;
 
     let mut files = BTreeMap::new();
     let mut confs = BTreeMap::new();
@@ -106,8 +102,11 @@ fn parse(path: &Path, name: &str) -> Result<File, Box<dyn Error>> {
 }
 
 fn trimmed(version: &[u64]) -> Vec<u64> {
-    let end = version.iter().rposition(|part| *part != 0).map_or(0, |at| at + 1);
-    version[..end].to_vec()
+    let mut significant = version;
+    while let [rest @ .., 0] = significant {
+        significant = rest;
+    }
+    significant.to_vec()
 }
 
 fn transactional(path: &Path) -> Result<bool, Box<dyn Error>> {
