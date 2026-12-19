@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write as _;
 use std::process::{Command, Stdio};
 
 use anyhow::{Context as _, bail};
@@ -17,7 +18,11 @@ pub(crate) fn run(record: bool) -> anyhow::Result<()> {
     let path = root.join(BASELINE);
     if record {
         std::fs::write(&path, serde_json::to_string_pretty(&counts)? + "\n")?;
-        eprintln!("lints: recorded {} findings in {BASELINE}", total(&counts));
+        writeln!(
+            std::io::stderr(),
+            "lints: recorded {} findings in {BASELINE}",
+            total(&counts)
+        )?;
         return Ok(());
     }
     let baseline: Counts = serde_json::from_str(&std::fs::read_to_string(&path).context("reading the lint baseline")?)?;
@@ -39,13 +44,20 @@ pub(crate) fn run(record: bool) -> anyhow::Result<()> {
     }
     if !over.is_empty() {
         for line in &over {
-            eprintln!("lints: {line}");
+            writeln!(std::io::stderr(), "lints: {line}")?;
         }
         bail!("new lint findings: fix them, or silence one with #[expect(lint, reason = \"...\")]");
     }
-    eprintln!("lints: {} findings, none above the baseline", total(&counts));
+    writeln!(
+        std::io::stderr(),
+        "lints: {} findings, none above the baseline",
+        total(&counts)
+    )?;
     if under > 0 {
-        eprintln!("lints: {under} fewer than the baseline: `cargo xtask lints --record` keeps them fixed");
+        writeln!(
+            std::io::stderr(),
+            "lints: {under} fewer than the baseline: `cargo xtask lints --record` keeps them fixed"
+        )?;
     }
     Ok(())
 }
@@ -74,23 +86,32 @@ fn collect(root: &std::path::Path, manifest: &str, counts: &mut Counts) -> anyho
         let Ok(message) = serde_json::from_str::<Value>(line) else {
             continue;
         };
-        if message["reason"] != "compiler-message" {
+        if message.get("reason").and_then(Value::as_str) != Some("compiler-message") {
             continue;
         }
-        let diagnostic = &message["message"];
-        let Some(code) = diagnostic["code"]["code"].as_str() else {
+        let Some(diagnostic) = message.get("message") else {
             continue;
         };
-        if !matches!(diagnostic["level"].as_str(), Some("warning" | "error")) {
+        let Some(code) = diagnostic.pointer("/code/code").and_then(Value::as_str) else {
+            continue;
+        };
+        if !matches!(
+            diagnostic.get("level").and_then(Value::as_str),
+            Some("warning" | "error")
+        ) {
             continue;
         }
-        let Some(span) = diagnostic["spans"]
-            .as_array()
-            .and_then(|s| s.iter().find(|s| s["is_primary"] == true))
-        else {
+        let Some(span) = diagnostic.get("spans").and_then(Value::as_array).and_then(|s| {
+            s.iter()
+                .find(|s| s.get("is_primary").and_then(Value::as_bool) == Some(true))
+        }) else {
             continue;
         };
-        let file = span["file_name"].as_str().unwrap_or_default().to_owned();
+        let file = span
+            .get("file_name")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
         if file.starts_with('/') || file.contains("workspace-hack") {
             continue;
         }
@@ -98,8 +119,8 @@ fn collect(root: &std::path::Path, manifest: &str, counts: &mut Counts) -> anyho
         let key = (
             code.to_owned(),
             file,
-            span["line_start"].as_u64(),
-            span["column_start"].as_u64(),
+            span.get("line_start").and_then(Value::as_u64),
+            span.get("column_start").and_then(Value::as_u64),
         );
         if seen.insert(key) {
             *counts.entry(package).or_default().entry(code.to_owned()).or_default() += 1;

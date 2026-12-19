@@ -5,13 +5,16 @@ pub(crate) struct Allowed {
     pub file: &'static str,
     pub function: &'static str,
     pub statement: &'static str,
-    #[expect(dead_code, reason = "read by people: why the entry is here")]
     pub reason: &'static str,
 }
 
 impl Allowed {
     pub(crate) fn matches(&self, site: &Site) -> bool {
         site.file == self.file && site.function == self.function
+    }
+
+    pub(crate) fn explained(&self) -> bool {
+        !self.reason.trim().is_empty()
     }
 
     pub(crate) fn matches_statement(&self, statement: &Statement) -> bool {

@@ -39,9 +39,10 @@ pub(crate) fn pieces(mac: &Macro) -> Option<Vec<Piece>> {
     let mut positional = Vec::new();
     let mut named = Vec::new();
     for arg in args {
-        match arg {
-            Expr::Assign(assign) => named.push((ident(&assign.left)?, value(&assign.right)?)),
-            other => positional.push(value(other)?),
+        if let Expr::Assign(assign) = arg {
+            named.push((ident(&assign.left)?, value(&assign.right)?));
+        } else {
+            positional.push(value(arg)?);
         }
     }
     split(&template.value(), &positional, &named)
@@ -53,11 +54,13 @@ fn ident(expr: &Expr) -> Option<String> {
 }
 
 fn value(expr: &Expr) -> Option<Piece> {
-    match expr {
-        Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) => Some(Piece::Text(s.value())),
-        Expr::Reference(r) => value(&r.expr),
-        other => constant(other).or_else(|| ident(other).map(Piece::Local)),
+    if let Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) = expr {
+        return Some(Piece::Text(s.value()));
     }
+    if let Expr::Reference(r) = expr {
+        return value(&r.expr);
+    }
+    constant(expr).or_else(|| ident(expr).map(Piece::Local))
 }
 
 fn split(template: &str, positional: &[Piece], named: &[(String, Piece)]) -> Option<Vec<Piece>> {

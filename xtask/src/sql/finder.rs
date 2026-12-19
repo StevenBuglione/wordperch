@@ -1,3 +1,5 @@
+mod values;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use syn::punctuated::Punctuated;
@@ -7,6 +9,7 @@ use syn::{Attribute, Expr, ExprLit, ExprMacro, ExprMethodCall, Lit, Macro, Token
 
 use super::scan::{Dynamic, Part, Pending, Site, Statement, is_test};
 use super::template::{self, Piece};
+use values::{Local, bound, concat, looped, placeholders, text, unwrapped, variant};
 
 const CALLS: &[(&str, usize)] = &[
     ("prepare", 1),
@@ -90,35 +93,6 @@ pub(super) struct Finder {
     seen: BTreeMap<(String, usize, usize), usize>,
 }
 
-#[derive(Clone)]
-enum Local {
-    Literals {
-        texts: Vec<(String, proc_macro2::Span)>,
-        group: Option<String>,
-    },
-    Variants(Vec<Vec<Piece>>),
-}
-
-impl Local {
-    fn literals(texts: Vec<(String, proc_macro2::Span)>) -> Self {
-        Local::Literals { texts, group: None }
-    }
-
-    fn key(&self, name: &str) -> String {
-        match self {
-            Local::Literals { group: Some(group), .. } => group.clone(),
-            _ => name.to_owned(),
-        }
-    }
-
-    fn choices(&self) -> Vec<Vec<Piece>> {
-        match self {
-            Local::Literals { texts, .. } => texts.iter().map(|(t, _)| vec![Piece::Text(t.clone())]).collect(),
-            Local::Variants(variants) => variants.clone(),
-        }
-    }
-}
-
 const MOST_VARIANTS: usize = 64;
 
 impl Finder {
@@ -141,7 +115,9 @@ impl Finder {
         let start = span.start();
         let key = (self.file.clone(), start.line, start.column);
         if let Some(&i) = self.seen.get(&key) {
-            self.part.found.statements[i].batch &= batch;
+            if let Some(statement) = self.part.found.statements.get_mut(i) {
+                statement.batch &= batch;
+            }
             return;
         }
         self.seen.insert(key, self.part.found.statements.len());
@@ -153,38 +129,23 @@ impl Finder {
         let mut keys: Vec<(String, usize)> = Vec::new();
         let mut locals = BTreeMap::new();
         for piece in pieces {
-            if let Piece::Local(name) = piece {
-                let local = self.locals.get(name)?;
-                let (key, choices) = (local.key(name), local.choices());
-                if !keys.iter().any(|(k, _)| *k == key) {
-                    keys.push((key.clone(), choices.len()));
-                }
-                locals.insert(name.clone(), (key, choices));
+            let Piece::Local(name) = piece else { continue };
+            let local = self.locals.get(name)?;
+            let (key, choices) = (local.key(name), local.choices());
+            if !keys.iter().any(|(k, _)| *k == key) {
+                keys.push((key.clone(), choices.len()));
             }
+            locals.insert(name.clone(), (key, choices));
         }
         let total = keys.iter().try_fold(1usize, |n, (_, count)| n.checked_mul(*count))?;
         if total > MOST_VARIANTS {
             return None;
         }
-        let variant = |mut combination: usize| {
-            let mut chosen = BTreeMap::new();
-            for (key, count) in &keys {
-                chosen.insert(key.clone(), combination % count);
-                combination /= count;
-            }
-            let mut out = Vec::new();
-            for piece in pieces {
-                match piece {
-                    Piece::Local(name) => {
-                        let (key, choices) = &locals[name];
-                        out.extend(choices[chosen[key]].iter().cloned());
-                    }
-                    other => out.push(other.clone()),
-                }
-            }
-            out
-        };
-        Some((0..total).map(variant).collect())
+        Some(
+            (0..total)
+                .map(|combination| variant(pieces, &keys, &locals, combination))
+                .collect(),
+        )
     }
 
     fn local(&self, expr: &Expr) -> Option<Local> {
@@ -192,25 +153,27 @@ impl Finder {
         if let Some(literal) = text(expr) {
             return Some(Local::literals(vec![literal]));
         }
-        match expr {
-            Expr::Macro(ExprMacro { mac, .. }) => self.expand(&template::pieces(mac)?).map(Local::Variants),
-            Expr::MethodCall(_) => placeholders(expr),
-            Expr::If(choice) => {
-                let (_, otherwise) = choice.else_branch.as_ref()?;
-                let Expr::Block(otherwise) = &**otherwise else {
-                    return None;
-                };
-                let literals = [&choice.then_branch, &otherwise.block].map(|block| match block.stmts.as_slice() {
-                    [syn::Stmt::Expr(last, None)] => text(unwrapped(last)),
-                    _ => None,
-                });
-                let [Some(then), Some(otherwise)] = literals else {
-                    return None;
-                };
-                Some(Local::literals(vec![then, otherwise]))
-            }
-            _ => None,
+        if let Expr::Macro(ExprMacro { mac, .. }) = expr {
+            return self.expand(&template::pieces(mac)?).map(Local::Variants);
         }
+        if let Expr::MethodCall(_) = expr {
+            return placeholders(expr);
+        }
+        let Expr::If(choice) = expr else {
+            return None;
+        };
+        let (_, otherwise) = choice.else_branch.as_ref()?;
+        let Expr::Block(otherwise) = &**otherwise else {
+            return None;
+        };
+        let literals = [&choice.then_branch, &otherwise.block].map(|block| match block.stmts.as_slice() {
+            [syn::Stmt::Expr(last, None)] => text(unwrapped(last)),
+            _ => None,
+        });
+        let [Some(then), Some(otherwise)] = literals else {
+            return None;
+        };
+        Some(Local::literals(vec![then, otherwise]))
     }
 
     fn remember(&mut self, attrs: &[Attribute], name: &syn::Ident, expr: &Expr) {
@@ -254,13 +217,13 @@ impl Finder {
             self.statement(span, sql, batch);
             return;
         }
-        let local = match argument {
-            Expr::Path(path) => path
-                .path
+        let local = if let Expr::Path(path) = argument {
+            path.path
                 .get_ident()
                 .and_then(|name| self.locals.get(&name.to_string()))
-                .cloned(),
-            _ => None,
+                .cloned()
+        } else {
+            None
         };
         let variants = match (argument, local) {
             (_, Some(Local::Literals { texts, .. })) => {
@@ -331,90 +294,6 @@ impl Finder {
     }
 }
 
-fn bound(pat: &syn::Pat) -> Option<String> {
-    match pat {
-        syn::Pat::Ident(ident) => Some(ident.ident.to_string()),
-        syn::Pat::Type(typed) => bound(&typed.pat),
-        _ => None,
-    }
-}
-
-fn looped(pat: &syn::Pat, expr: &Expr) -> Vec<(String, Option<Local>)> {
-    let names: Vec<(String, Option<usize>)> = match pat {
-        syn::Pat::Tuple(tuple) => tuple
-            .elems
-            .iter()
-            .enumerate()
-            .filter_map(|(i, item)| bound(item).map(|name| (name, Some(i))))
-            .collect(),
-        other => bound(other).map(|name| (name, None)).into_iter().collect(),
-    };
-    let Expr::Array(array) = unwrapped(expr) else {
-        return names.into_iter().map(|(name, _)| (name, None)).collect();
-    };
-    let start = array.span().start();
-    let group = format!("for@{}:{}", start.line, start.column);
-    let texts = |index: Option<usize>| {
-        array
-            .elems
-            .iter()
-            .map(|item| match (item, index) {
-                (Expr::Tuple(tuple), Some(i)) => tuple.elems.iter().nth(i).and_then(|item| text(unwrapped(item))),
-                (other, None) => text(unwrapped(other)),
-                _ => None,
-            })
-            .collect::<Option<Vec<_>>>()
-            .map(|texts| Local::Literals {
-                texts,
-                group: Some(group.clone()),
-            })
-    };
-    names.into_iter().map(|(name, index)| (name, texts(index))).collect()
-}
-
-fn placeholders(expr: &Expr) -> Option<Local> {
-    let Expr::MethodCall(call) = expr else { return None };
-    let Expr::Macro(ExprMacro { mac, .. }) = unwrapped(&call.receiver) else {
-        return None;
-    };
-    let first = mac.tokens.clone().into_iter().next()?;
-    (call.method == "join" && mac.path.is_ident("vec") && first.to_string() == "\"?\"")
-        .then(|| Local::literals(vec![("?".into(), mac.span())]))
-}
-
-fn unwrapped(expr: &Expr) -> &Expr {
-    match expr {
-        Expr::Reference(r) => unwrapped(&r.expr),
-        Expr::Paren(p) => unwrapped(&p.expr),
-        Expr::Group(g) => unwrapped(&g.expr),
-        Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => unwrapped(&u.expr),
-        _ => expr,
-    }
-}
-
-fn text(expr: &Expr) -> Option<(String, proc_macro2::Span)> {
-    match expr {
-        Expr::Lit(ExprLit { lit: Lit::Str(s), .. }) => Some((s.value(), s.span())),
-        Expr::Macro(ExprMacro { mac, .. }) => concat(mac),
-        _ => None,
-    }
-}
-
-fn concat(mac: &Macro) -> Option<(String, proc_macro2::Span)> {
-    if !mac.path.is_ident("concat") {
-        return None;
-    }
-    let parts = mac
-        .parse_body_with(Punctuated::<Lit, Token![,]>::parse_terminated)
-        .ok()?;
-    let mut sql = String::new();
-    for part in &parts {
-        let Lit::Str(s) = part else { return None };
-        sql.push_str(&s.value());
-    }
-    Some((sql, mac.span()))
-}
-
 impl<'ast> Visit<'ast> for Finder {
     fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
         if !is_test(&node.attrs) {
@@ -426,9 +305,10 @@ impl<'ast> Visit<'ast> for Finder {
         if is_test(&node.attrs) {
             return;
         }
-        let owner = match &*node.self_ty {
-            syn::Type::Path(path) => path.path.segments.last().map(|s| s.ident.to_string()),
-            _ => None,
+        let owner = if let syn::Type::Path(path) = &*node.self_ty {
+            path.path.segments.last().map(|s| s.ident.to_string())
+        } else {
+            None
         };
         let outer = std::mem::replace(&mut self.owner, owner);
         visit::visit_item_impl(self, node);

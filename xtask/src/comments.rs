@@ -1,3 +1,4 @@
+use std::io::Write as _;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -33,7 +34,7 @@ pub(crate) fn run(strip: bool) -> anyhow::Result<()> {
         let source = std::fs::read_to_string(&full).with_context(|| format!("reading {}", path.display()))?;
         let spans = comments(language, &source).with_context(|| format!("lexing {}", path.display()))?;
         let attributes = if language == Language::Rust {
-            doc_attributes(&source)
+            doc_attributes(&source).with_context(|| format!("lexing {}", path.display()))?
         } else {
             0
         };
@@ -46,15 +47,22 @@ pub(crate) fn run(strip: bool) -> anyhow::Result<()> {
         offending.push((path, spans.len() + attributes));
     }
     if strip {
-        eprintln!("comments: removed comments from {} files", offending.len());
+        writeln!(
+            std::io::stderr(),
+            "comments: removed comments from {} files",
+            offending.len()
+        )?;
         return Ok(());
     }
     if offending.is_empty() {
-        eprintln!("comments: no comments in Rust, Dart, Kotlin or Swift sources");
+        writeln!(
+            std::io::stderr(),
+            "comments: no comments in Rust, Dart, Kotlin or Swift sources"
+        )?;
         return Ok(());
     }
     for (path, count) in &offending {
-        eprintln!("comments: {}: {count} comments", path.display());
+        writeln!(std::io::stderr(), "comments: {}: {count} comments", path.display())?;
     }
     bail!("comments are not allowed: name things clearly, and put rationale in docs/ or tests")
 }
@@ -110,41 +118,56 @@ fn walk(root: &Path, dir: &Path, found: &mut Vec<PathBuf>) -> anyhow::Result<()>
     Ok(())
 }
 
-fn doc_attributes(source: &str) -> usize {
+fn doc_attributes(source: &str) -> anyhow::Result<usize> {
     use ra_ap_rustc_lexer::{FrontmatterAllowed, TokenKind, tokenize};
     let start = ra_ap_rustc_lexer::strip_shebang(source).unwrap_or(0);
     let mut at = start;
     let mut significant = Vec::new();
     for token in tokenize(&source[start..], FrontmatterAllowed::No) {
-        let len = token.len as usize;
-        match token.kind {
-            TokenKind::Whitespace | TokenKind::LineComment { .. } | TokenKind::BlockComment { .. } => {}
-            kind => significant.push((kind, &source[at..at + len])),
+        let len = usize::try_from(token.len)?;
+        if !matches!(
+            token.kind,
+            TokenKind::Whitespace | TokenKind::LineComment { .. } | TokenKind::BlockComment { .. }
+        ) {
+            significant.push((token.kind, &source[at..at + len]));
         }
         at += len;
     }
-    significant
+    let outer = significant
         .windows(4)
         .filter(|w| {
-            matches!(w[0].0, TokenKind::Pound)
-                && (matches!(w[1].0, TokenKind::OpenBracket) && w[2].1 == "doc" && matches!(w[3].0, TokenKind::Eq))
+            matches!(
+                w,
+                [
+                    (TokenKind::Pound, _),
+                    (TokenKind::OpenBracket, _),
+                    (_, "doc"),
+                    (TokenKind::Eq, _)
+                ]
+            )
         })
-        .count()
-        + significant
-            .windows(5)
-            .filter(|w| {
-                matches!(w[0].0, TokenKind::Pound)
-                    && matches!(w[1].0, TokenKind::Bang)
-                    && matches!(w[2].0, TokenKind::OpenBracket)
-                    && w[3].1 == "doc"
-                    && matches!(w[4].0, TokenKind::Eq)
-            })
-            .count()
+        .count();
+    let inner = significant
+        .windows(5)
+        .filter(|w| {
+            matches!(
+                w,
+                [
+                    (TokenKind::Pound, _),
+                    (TokenKind::Bang, _),
+                    (TokenKind::OpenBracket, _),
+                    (_, "doc"),
+                    (TokenKind::Eq, _)
+                ]
+            )
+        })
+        .count();
+    Ok(outer + inner)
 }
 
 pub(crate) fn comments(language: Language, source: &str) -> anyhow::Result<Vec<Range<usize>>> {
     match language {
-        Language::Rust => Ok(rust(source)),
+        Language::Rust => rust(source),
         Language::Dart | Language::Kotlin | Language::Swift => {
             let mut lexer = Lexer {
                 text: source.as_bytes(),
@@ -158,12 +181,12 @@ pub(crate) fn comments(language: Language, source: &str) -> anyhow::Result<Vec<R
     }
 }
 
-fn rust(source: &str) -> Vec<Range<usize>> {
+fn rust(source: &str) -> anyhow::Result<Vec<Range<usize>>> {
     use ra_ap_rustc_lexer::{FrontmatterAllowed, TokenKind, tokenize};
     let mut found = Vec::new();
     let mut at = ra_ap_rustc_lexer::strip_shebang(source).unwrap_or(0);
     for token in tokenize(&source[at..], FrontmatterAllowed::No) {
-        let len = token.len as usize;
+        let len = usize::try_from(token.len)?;
         if matches!(
             token.kind,
             TokenKind::LineComment { .. } | TokenKind::BlockComment { .. }
@@ -172,7 +195,7 @@ fn rust(source: &str) -> Vec<Range<usize>> {
         }
         at += len;
     }
-    found
+    Ok(found)
 }
 
 struct Lexer<'a> {
@@ -194,29 +217,24 @@ impl Lexer<'_> {
     fn code(&mut self, close: Option<u8>) -> anyhow::Result<()> {
         let mut depth = 0usize;
         while self.at < self.text.len() {
-            let c = self.peek(0);
             if self.starts(b"//") {
-                let start = self.at;
-                while self.at < self.text.len() && self.peek(0) != b'\n' {
-                    self.at += 1;
-                }
-                self.found.push(start..self.at);
+                self.line_comment();
                 continue;
             }
             if self.starts(b"/*") {
                 self.block()?;
                 continue;
             }
-            match (close, c) {
-                (Some(b'}'), b'{') | (Some(b')'), b'(') => depth += 1,
-                (Some(end), _) if c == end => {
-                    if depth == 0 {
-                        self.at += 1;
-                        return Ok(());
-                    }
-                    depth -= 1;
-                }
-                _ => {}
+            let c = self.peek(0);
+            let closing = close == Some(c);
+            if closing && depth == 0 {
+                self.at += 1;
+                return Ok(());
+            }
+            if closing {
+                depth -= 1;
+            } else if matches!((close, c), (Some(b'}'), b'{') | (Some(b')'), b'(')) {
+                depth += 1;
             }
             if self.string_start()? {
                 continue;
@@ -229,6 +247,14 @@ impl Lexer<'_> {
         Ok(())
     }
 
+    fn line_comment(&mut self) {
+        let start = self.at;
+        while self.at < self.text.len() && self.peek(0) != b'\n' {
+            self.at += 1;
+        }
+        self.found.push(start..self.at);
+    }
+
     fn block(&mut self) -> anyhow::Result<()> {
         let start = self.at;
         let mut depth = 0usize;
@@ -236,15 +262,17 @@ impl Lexer<'_> {
             if self.starts(b"/*") {
                 depth += 1;
                 self.at += 2;
-            } else if self.starts(b"*/") {
-                depth -= 1;
-                self.at += 2;
-                if depth == 0 {
-                    self.found.push(start..self.at);
-                    return Ok(());
-                }
-            } else {
+                continue;
+            }
+            if !self.starts(b"*/") {
                 self.at += 1;
+                continue;
+            }
+            depth -= 1;
+            self.at += 2;
+            if depth == 0 {
+                self.found.push(start..self.at);
+                return Ok(());
             }
         }
         bail!("unterminated block comment at byte {start}")
@@ -297,7 +325,7 @@ impl Lexer<'_> {
         if c == b'\'' {
             self.at += 1;
             while self.at < self.text.len() && self.peek(0) != b'\'' {
-                self.at += if self.peek(0) == b'\\' { 2 } else { 1 };
+                self.at += 1 + usize::from(self.peek(0) == b'\\');
             }
             self.at += 1;
             return Ok(true);
@@ -313,9 +341,7 @@ impl Lexer<'_> {
             }
             if triple && self.starts(b"\"\"\"") {
                 self.at += 3;
-                while self.peek(0) == b'"' {
-                    self.at += 1;
-                }
+                self.skip_quotes();
                 return Ok(true);
             }
             let c = self.peek(0);
@@ -359,16 +385,26 @@ impl Lexer<'_> {
             }
             if self.starts(&escape) {
                 self.at += escape.len();
-                if self.peek(0) == b'(' {
-                    self.at += 1;
-                    self.code(Some(b')'))?;
-                } else {
-                    self.at += 1;
-                }
+                self.swift_escape()?;
             } else {
                 self.at += 1;
             }
         }
+    }
+
+    fn skip_quotes(&mut self) {
+        while self.peek(0) == b'"' {
+            self.at += 1;
+        }
+    }
+
+    fn swift_escape(&mut self) -> anyhow::Result<()> {
+        let interpolation = self.peek(0) == b'(';
+        self.at += 1;
+        if interpolation {
+            self.code(Some(b')'))?;
+        }
+        Ok(())
     }
 
     fn ident_before(&self) -> bool {
@@ -467,11 +503,11 @@ mod tests {
     #[test]
     fn rust_doc_attributes_are_found_outside_strings() {
         assert_eq!(
-            super::doc_attributes("#[doc = \"x\"] fn a() {} const S: &str = \"#[doc = y]\";"),
+            super::doc_attributes("#[doc = \"x\"] fn a() {} const S: &str = \"#[doc = y]\";").unwrap(),
             1
         );
-        assert_eq!(super::doc_attributes("#![doc = \"x\"]"), 1);
-        assert_eq!(super::doc_attributes("#[doc(hidden)] fn a() {}"), 0);
+        assert_eq!(super::doc_attributes("#![doc = \"x\"]").unwrap(), 1);
+        assert_eq!(super::doc_attributes("#[doc(hidden)] fn a() {}").unwrap(), 0);
     }
 
     #[test]

@@ -3,6 +3,7 @@ mod finder;
 mod scan;
 mod template;
 
+use std::io::Write as _;
 use std::time::Instant;
 
 use anyhow::{Context, bail};
@@ -24,8 +25,12 @@ pub(crate) fn check() -> anyhow::Result<()> {
     let mut used_unprepared = vec![false; allowed::UNPREPARED.len()];
     for statement in &found.statements {
         let Err(error) = prepare(&db, statement) else { continue };
-        if let Some(i) = allowed::UNPREPARED.iter().position(|a| a.matches_statement(statement)) {
-            used_unprepared[i] = true;
+        if let Some(slot) = allowed::UNPREPARED
+            .iter()
+            .position(|a| a.matches_statement(statement))
+            .and_then(|i| used_unprepared.get_mut(i))
+        {
+            *slot = true;
             continue;
         }
         let problem = format!("{}: {error}", at(&statement.site));
@@ -35,8 +40,12 @@ pub(crate) fn check() -> anyhow::Result<()> {
     }
     let mut used_built = vec![false; allowed::BUILT.len()];
     for call in &found.dynamic {
-        if let Some(i) = allowed::BUILT.iter().position(|a| a.matches(&call.site)) {
-            used_built[i] = true;
+        if let Some(slot) = allowed::BUILT
+            .iter()
+            .position(|a| a.matches(&call.site))
+            .and_then(|i| used_built.get_mut(i))
+        {
+            *slot = true;
             continue;
         }
         problems.push(format!(
@@ -51,20 +60,23 @@ pub(crate) fn check() -> anyhow::Result<()> {
     }
     stale(allowed::UNPREPARED, &used_unprepared, "UNPREPARED", &mut problems);
     stale(allowed::BUILT, &used_built, "BUILT", &mut problems);
+    unexplained(allowed::UNPREPARED, "UNPREPARED", &mut problems);
+    unexplained(allowed::BUILT, "BUILT", &mut problems);
     for problem in &problems {
-        eprintln!("sql-check: {problem}");
+        writeln!(std::io::stderr(), "sql-check: {problem}")?;
     }
     if !problems.is_empty() {
         bail!("{} SQL problems", problems.len());
     }
-    eprintln!(
+    writeln!(
+        std::io::stderr(),
         "sql-check: {} statements from {} source files prepare against a migrated database; {} calls build theirs \
          at run time (allowed) ({} ms)",
         found.statements.len(),
         found.files,
         found.dynamic.len(),
         started.elapsed().as_millis(),
-    );
+    )?;
     Ok(())
 }
 
@@ -76,6 +88,15 @@ fn stale(entries: &[allowed::Allowed], used: &[bool], list: &str, problems: &mut
     for (entry, _) in entries.iter().zip(used).filter(|(_, used)| !**used) {
         problems.push(format!(
             "{list} entry for `{}` in {} matches nothing any more: remove it",
+            entry.function, entry.file
+        ));
+    }
+}
+
+fn unexplained(entries: &[allowed::Allowed], list: &str, problems: &mut Vec<String>) {
+    for entry in entries.iter().filter(|entry| !entry.explained()) {
+        problems.push(format!(
+            "{list} entry for `{}` in {} gives no reason: say why the statement cannot be checked",
             entry.function, entry.file
         ));
     }

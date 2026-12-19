@@ -1,3 +1,4 @@
+use std::io::Write as _;
 use std::path::Path;
 
 use anyhow::{Context, bail};
@@ -195,10 +196,21 @@ pub(crate) fn run(name: &str) -> anyhow::Result<()> {
         }
         std::fs::write(&path, names.fill(template)).with_context(|| format!("writing {}", path.display()))?;
     }
-    println!("new-domain: created crates/{0}-api and crates/{0}. Next:", names.kebab);
-    println!("  tools/dev/cargo hakari generate");
-    println!("  UPDATE_PUBLIC_API=1 tools/dev/cargo nextest run -p wordperch-architecture");
-    println!("  tools/dev/cargo nextest run -p wordperch-{}", names.kebab);
+    writeln!(
+        std::io::stdout(),
+        "new-domain: created crates/{0}-api and crates/{0}. Next:",
+        names.kebab
+    )?;
+    writeln!(std::io::stdout(), "  tools/dev/cargo hakari generate")?;
+    writeln!(
+        std::io::stdout(),
+        "  UPDATE_PUBLIC_API=1 tools/dev/cargo nextest run -p wordperch-architecture"
+    )?;
+    writeln!(
+        std::io::stdout(),
+        "  tools/dev/cargo nextest run -p wordperch-{}",
+        names.kebab
+    )?;
     Ok(())
 }
 

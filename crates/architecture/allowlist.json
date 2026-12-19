@@ -40,8 +40,7 @@
     "crates/testkit/src/provider/contract.rs": 816,
     "crates/testkit/src/provider/declaration.rs": 682,
     "crates/testkit/src/provider/modality.rs": 860,
-    "crates/testkit/src/provider/voice.rs": 666,
-    "xtask/src/dart.rs": 1043
+    "crates/testkit/src/provider/voice.rs": 666
   },
   "glob_reexports": {}
 }

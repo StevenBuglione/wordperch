@@ -1,9 +1,3 @@
-#![allow(
-    clippy::print_stdout,
-    clippy::print_stderr,
-    reason = "a command-line tool reports on its own streams"
-)]
-
 mod comments;
 mod contract;
 mod dart;
