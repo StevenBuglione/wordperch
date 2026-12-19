@@ -11,6 +11,12 @@ pub mod session;
 
 pub use session::{Incoming, Outgoing, Socket, Talk, deny, talk};
 pub use wordperch_intelligence_api::voice::{Open, Opening};
+pub use wordperch_intelligence_api::voice::{opening, passage_words, place_valid};
+pub use wordperch_intelligence_api::voice::{parse};
+pub use wordperch_intelligence_api::voice::{string};
+use wordperch_intelligence_api::voice::{int_or_null};
+use wordperch_intelligence_api::voice::{MAX_HREF};
+use wordperch_intelligence_api::voice::{MAX_OFFSET};
 
 pub const OFF: &str = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray.";
 pub const UNAVAILABLE: &str = "Talking with ChatGPT isn't available on this server's version.";
@@ -19,8 +25,6 @@ pub const MODEL: &str = "ChatGPT voice";
 pub const ACCOUNT: &str = "ChatGPT";
 
 const PASSAGE_CHARS: usize = 4_000;
-const MAX_HREF: usize = 512;
-const MAX_OFFSET: i32 = 50_000_000;
 
 pub fn refusal(db: &Connection, reader: &str) -> Result<Option<(&'static str, &'static str)>> {
     if settings::codex_operator(db)?.as_deref() != Some(reader) {
@@ -30,62 +34,6 @@ pub fn refusal(db: &Connection, reader: &str) -> Result<Option<(&'static str, &'
         return Ok(Some(("codex_voice_off", OFF)));
     }
     Ok(None)
-}
-
-pub fn passage_words(code: &str) -> &'static str {
-    match code {
-        "book_private" => "You keep this book private from AI. Change that in the book's AI settings to talk about it.",
-        "passage_out_of_reach" => "Talk covers only what you've read so far. Go to the passage and try again.",
-        "book_not_prepared" => "This book isn't ready yet. Open it once, then try Talk again.",
-        _ => "This passage can't be talked about here.",
-    }
-}
-
-pub fn opening(frame: Option<&str>) -> Opening {
-    let first = "Open the session with the passage first.";
-    let Some(open) = frame.and_then(parse) else {
-        return Opening::Denied("invalid_question", first);
-    };
-    if string(&open, "type").as_deref() != Some("open") {
-        return Opening::Denied("invalid_question", first);
-    }
-    let Some(book) = string(&open, "bookId").filter(|b| (1..=128).contains(&utf16::utf16_len(b))) else {
-        return Opening::Denied("invalid_question", "No book");
-    };
-    let offset = match open.get("offset") {
-        None => -1,
-        Some(Value::Object(_) | Value::Array(_)) => return Opening::Dropped,
-        Some(value) => primitive(Some(value)).and_then(|v| int_or_null(&v)).unwrap_or(-1),
-    };
-    Opening::Open(Open {
-        book,
-        href: string(&open, "href").unwrap_or_default(),
-        offset,
-        spoken: string(&open, "replies").as_deref() != Some("text"),
-    })
-}
-
-pub fn parse(text: &str) -> Option<Map<String, Value>> {
-    match serde_json::from_str::<Value>(text) {
-        Ok(Value::Object(map)) => Some(map),
-        _ => None,
-    }
-}
-
-pub fn string(object: &Map<String, Value>, name: &str) -> Option<String> {
-    primitive(object.get(name))
-}
-
-fn int_or_null(content: &str) -> Option<i32> {
-    let digits = content.strip_prefix('-').unwrap_or(content);
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    content.parse::<i64>().ok().and_then(|n| i32::try_from(n).ok())
-}
-
-pub fn place_valid(href: &str, offset: i32) -> bool {
-    (1..=MAX_HREF).contains(&utf16::utf16_len(href)) && (0..=MAX_OFFSET).contains(&offset)
 }
 
 pub fn passage<C: crate::Config>(db: &Connection, reader: &str, book: &str, href: &str, offset: i32) -> Result<String> {

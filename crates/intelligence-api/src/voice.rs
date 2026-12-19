@@ -1,3 +1,6 @@
+use crate::providers::codex::realtime::primitive;
+use wordperch_core::utf16;
+use serde_json::{Map, Value};
 pub mod session;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,3 +17,67 @@ pub enum Opening {
     Denied(&'static str, &'static str),
     Dropped,
 }
+
+
+pub fn passage_words(code: &str) -> &'static str {
+    match code {
+        "book_private" => "You keep this book private from AI. Change that in the book's AI settings to talk about it.",
+        "passage_out_of_reach" => "Talk covers only what you've read so far. Go to the passage and try again.",
+        "book_not_prepared" => "This book isn't ready yet. Open it once, then try Talk again.",
+        _ => "This passage can't be talked about here.",
+    }
+}
+
+pub fn opening(frame: Option<&str>) -> Opening {
+    let first = "Open the session with the passage first.";
+    let Some(open) = frame.and_then(parse) else {
+        return Opening::Denied("invalid_question", first);
+    };
+    if string(&open, "type").as_deref() != Some("open") {
+        return Opening::Denied("invalid_question", first);
+    }
+    let Some(book) = string(&open, "bookId").filter(|b| (1..=128).contains(&utf16::utf16_len(b))) else {
+        return Opening::Denied("invalid_question", "No book");
+    };
+    let offset = match open.get("offset") {
+        None => -1,
+        Some(Value::Object(_) | Value::Array(_)) => return Opening::Dropped,
+        Some(value) => primitive(Some(value)).and_then(|v| int_or_null(&v)).unwrap_or(-1),
+    };
+    Opening::Open(Open {
+        book,
+        href: string(&open, "href").unwrap_or_default(),
+        offset,
+        spoken: string(&open, "replies").as_deref() != Some("text"),
+    })
+}
+
+pub fn place_valid(href: &str, offset: i32) -> bool {
+    (1..=MAX_HREF).contains(&utf16::utf16_len(href)) && (0..=MAX_OFFSET).contains(&offset)
+}
+
+
+pub fn parse(text: &str) -> Option<Map<String, Value>> {
+    match serde_json::from_str::<Value>(text) {
+        Ok(Value::Object(map)) => Some(map),
+        _ => None,
+    }
+}
+
+
+pub fn string(object: &Map<String, Value>, name: &str) -> Option<String> {
+    primitive(object.get(name))
+}
+
+
+pub fn int_or_null(content: &str) -> Option<i32> {
+    let digits = content.strip_prefix('-').unwrap_or(content);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    content.parse::<i64>().ok().and_then(|n| i32::try_from(n).ok())
+}
+
+pub const MAX_HREF: usize = 512;
+
+pub const MAX_OFFSET: i32 = 50_000_000;

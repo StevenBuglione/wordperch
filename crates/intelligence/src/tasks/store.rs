@@ -17,6 +17,7 @@ use super::problems::{BUSY, RETRYABLE, STOPPED, explained, outcome};
 use super::wire::{Mode, text};
 use crate::assistant::{decode, decode_some};
 pub use wordperch_intelligence_api::tasks::store::{Link, Start};
+pub use wordperch_intelligence_api::tasks::store::{now_ms};
 
 const MAX_STEPS: usize = 24;
 pub const MAX_TRAILS: usize = 64;
@@ -25,12 +26,6 @@ pub const MAX_CALLS: usize = 24;
 const RETENTION: i64 = 30 * 24 * 3600 * 1000;
 const RECENT: i64 = 7 * 24 * 3600 * 1000;
 const BUFFER: usize = 512;
-
-pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
-}
 
 pub fn sweep(db: &Connection, now: i64) -> Result<usize> {
     let table: Option<i64> = db

@@ -18,8 +18,8 @@ use crate::tasks::store::{Link, Tasks};
 use crate::tasks::wire::{Mode, text};
 pub use wordperch_intelligence_api::threads::Answer;
 pub use wordperch_intelligence_api::threads::{Filter, NewThread, Outgoing, Question, ThreadChange};
-
-pub const ANSWERED: [&str; 3] = ["ask", "explain", "words"];
+pub use wordperch_intelligence_api::threads::{ACCOUNT_PREFIX};
+pub use wordperch_intelligence_api::threads::{ANSWERED};
 pub const MODES: [&str; 8] = ["ask", "explain", "words", "xray", "recap", "study", "notes", "talk"];
 pub const UNTITLED: &str = "New conversation";
 const RETRYABLE: [&str; 9] = [
@@ -33,8 +33,6 @@ const RETRYABLE: [&str; 9] = [
     "provider_outcome_unknown",
     "ai_answer_empty",
 ];
-
-pub const ACCOUNT_PREFIX: &str = "account:";
 
 pub fn mode_label(mode: &str) -> String {
     if mode == "xray" {

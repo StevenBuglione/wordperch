@@ -1,3 +1,9 @@
+use wordperch_core::utf16;
+use wordperch_core::thrown::Start;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::pin::Pin;
+use std::future::Future;
+use std::collections::HashMap;
 use crate::tasks::model::Context;
 use crate::tasks::model::Message;
 use crate::tasks::model::ModelChoice;
@@ -67,3 +73,9 @@ pub struct Question {
     pub operation: String,
     pub link: Link,
 }
+
+
+pub const ACCOUNT_PREFIX: &str = "account:";
+
+
+pub const ANSWERED: [&str; 3] = ["ask", "explain", "words"];

@@ -4444,6 +4444,7 @@ dependencies = [
  "wordperch-content",
  "wordperch-core",
  "wordperch-library-api",
+ "wordperch-openui",
  "wordperch-reading-api",
  "workspace-hack",
  "zeroize",

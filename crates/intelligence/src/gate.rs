@@ -20,6 +20,7 @@ pub use ledger::{
 };
 pub use wordperch_intelligence_api::gate::Usage;
 pub use wordperch_intelligence_api::gate::{Call, Choice, DAY, MONTH, Route, Ticket};
+pub use wordperch_intelligence_api::gate::{run_refusal};
 const RETENTION: i64 = MONTH;
 pub const CURRENCY: &str = "USD";
 pub const FREE_TERMS_REQUIRED: &str = "openrouter_free_consent_required";
@@ -385,16 +386,6 @@ async fn dispatch<C: crate::Config, T>(
             .write(|tx| settle(tx, &call.reader, &gate.operation, "completed", now));
     }
     checked
-}
-
-pub fn run_refusal(account: Option<&str>) -> &'static str {
-    match account {
-        None => "local_provider_unavailable",
-        Some("openrouter") => "openrouter_unavailable",
-        Some("claude") => "claude_unavailable",
-        Some("codex") => "codex_unavailable",
-        Some(_) => "provider_unavailable",
-    }
 }
 
 fn uuid_shaped(id: &str) -> bool {

@@ -1,5 +1,8 @@
+use std::sync::{Arc, Mutex, PoisonError};
+use std::pin::Pin;
+use std::marker::PhantomData;
+use std::future::Future;
 use crate::tasks::model::TaskProvider;
-use std::sync::Arc;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Usage {
@@ -59,4 +62,15 @@ pub trait Dispatch: std::fmt::Debug + Send + Sync {
 #[must_use]
 pub fn dispatching<T: Dispatch + 'static>(ticket: Option<Arc<T>>) -> Option<Arc<dyn Dispatch>> {
     ticket.map(|t| -> Arc<dyn Dispatch> { t })
+}
+
+
+pub fn run_refusal(account: Option<&str>) -> &'static str {
+    match account {
+        None => "local_provider_unavailable",
+        Some("openrouter") => "openrouter_unavailable",
+        Some("claude") => "claude_unavailable",
+        Some("codex") => "codex_unavailable",
+        Some(_) => "provider_unavailable",
+    }
 }

@@ -14,6 +14,7 @@ layer = "api"
 workspace = true
 
 [dependencies]
+wordperch-openui = { path = "../openui" }
 zeroize = "1.9"
 base64 = "0.23"
 hmac = "0.13"

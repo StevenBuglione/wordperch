@@ -11,6 +11,7 @@ use wordperch_agents::process::ContainerProcess;
 
 use super::{CodexFailure, CodexProblem, classify};
 use crate::providers::lines::{self, Lines};
+pub use wordperch_intelligence_api::providers::codex::realtime::{primitive};
 
 pub const PREFIX: &str = "thread/realtime/";
 pub const RATE: i64 = 24_000;
@@ -393,15 +394,6 @@ fn decode(data: &str) -> Option<Vec<u8>> {
             .with_decode_allow_trailing_bits(true),
     );
     JAVA.decode(data).ok()
-}
-
-pub fn primitive(value: Option<&Value>) -> Option<String> {
-    match value? {
-        Value::String(s) => Some(s.clone()),
-        Value::Number(n) => Some(n.to_string()),
-        Value::Bool(b) => Some(b.to_string()),
-        Value::Null | Value::Array(_) | Value::Object(_) => None,
-    }
 }
 
 #[cfg(test)]

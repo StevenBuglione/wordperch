@@ -8,20 +8,10 @@ use crate::gate::{self, Account, Call, Gated, Library, Provider, Request};
 use crate::providers::formats::RouterFormat;
 use crate::providers::task::{self, Draft, StudyItem, StudySpec, TaskRequest};
 use crate::tasks::store::{Handle, Tasks};
+pub use wordperch_intelligence_api::study::model::{partial, task_request};
+use wordperch_intelligence_api::study::model::{lines};
 
 pub const UNAVAILABLE: &str = "local_provider_unavailable";
-
-pub fn task_request(reader: &str, request: &StudyRequest, sources: &[StudySource], weak: &[String]) -> TaskRequest {
-    let mut task = TaskRequest::new(reader, &request.mode, sources.iter().map(|s| s.quote.clone()).collect());
-    task.study = Some(StudySpec {
-        mode: request.mode.clone(),
-        count: request.count.clamp(1, 12),
-        lens: Some(request.lens.clone()),
-        depth: Some(request.depth.clone()),
-        focus: weak.to_vec(),
-    });
-    task
-}
 
 pub fn study_draft(task: &TaskRequest, text: &str) -> Result<StudyDraft> {
     let draft = RouterFormat::of(task)
@@ -30,28 +20,6 @@ pub fn study_draft(task: &TaskRequest, text: &str) -> Result<StudyDraft> {
     match task::check(task, draft) {
         Ok(Draft::StudySet(items)) => Ok(lines(items)),
         _ => Err(Error::Failure(UNAVAILABLE)),
-    }
-}
-
-pub fn partial(task: &TaskRequest, draft: &Draft) -> Option<StudyDraft> {
-    match task::check(task, draft.clone()) {
-        Ok(Draft::StudySet(items)) => Some(lines(items)),
-        _ => None,
-    }
-}
-
-fn lines(items: Vec<StudyItem>) -> StudyDraft {
-    StudyDraft {
-        items: items
-            .into_iter()
-            .map(|item| StudyLine {
-                source: usize::try_from(item.passage).unwrap_or(usize::MAX),
-                component: item.kind,
-                point: item.point,
-                prompt: item.prompt,
-                answer: item.quote,
-            })
-            .collect(),
     }
 }
 

@@ -23,6 +23,7 @@ pub use wordperch_intelligence_api::providers::Failure;
 pub use wordperch_intelligence_api::providers::Problem;
 pub use wordperch_intelligence_api::providers::{AccountStatus, Surface};
 pub use wordperch_intelligence_api::providers::{Declaration, Identity};
+pub use wordperch_intelligence_api::providers::{code};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -59,40 +60,6 @@ pub trait AccountProvider: Send + Sync {
     ) -> BoxFuture<'a, Result<Option<crate::gate::Usage>, Failure>> {
         Box::pin(async { Ok(None) })
     }
-}
-
-pub fn code(provider: &str, suffix: &str) -> &'static str {
-    macro_rules! table {
-        ($($suffix:literal),* $(,)?) => {
-            match (provider, suffix) {
-                $(("claude", $suffix) => concat!("claude_", $suffix),
-                  ("openrouter", $suffix) => concat!("openrouter_", $suffix),
-                  ("codex", $suffix) => concat!("codex_", $suffix),)*
-                _ => "provider_unavailable",
-            }
-        };
-    }
-    table!(
-        "signed_out",
-        "account",
-        "cancelled",
-        "unavailable",
-        "failed",
-        "sign_in_failed",
-        "sign_in_code_format",
-        "sign_in_setting",
-        "unsupported",
-        "credit",
-        "outcome_unknown",
-        "quota",
-        "busy",
-        "sign_in_busy",
-        "sign_in_on_tv",
-        "sign_in_invalid",
-        "handoff_invalid",
-        "handoff_other_reader",
-        "operator_only",
-    )
 }
 
 pub(crate) fn hex(bytes: &[u8]) -> String {

@@ -1,3 +1,5 @@
+use crate::threads::ANSWERED;
+use crate::threads::ACCOUNT_PREFIX;
 use crate::preferences::Preferences;
 use crate::tasks::model::ModelChoice;
 use crate::tasks::wire::Mode;
@@ -148,4 +150,236 @@ impl Wire for ModelAccount {
             .list("models", &self.models, mode)
             .done()
     }
+}
+
+
+pub fn of(inputs: &Inputs<'_>) -> Models {
+    let default_settings = Preferences::default();
+    let settings = inputs.settings.unwrap_or(&default_settings);
+    let accounts: Vec<ModelAccount> = inputs
+        .options
+        .iter()
+        .filter(|o| o.id.starts_with(ACCOUNT_PREFIX))
+        .map(|o| {
+            let listed = inputs.listed.and_then(|l| l.get(&o.id)).filter(|l| !l.is_empty());
+            if inputs.choosers.contains(&o.id) {
+                open_router_account(o, settings, inputs.open_router)
+            } else if let Some(listed) = listed {
+                let mut a = account(o);
+                let why = a.models.first().and_then(|m| m.hint.clone());
+                a.models = listed
+                    .iter()
+                    .map(|m| {
+                        if why.is_none() {
+                            m.clone()
+                        } else {
+                            Model {
+                                hint: why.clone(),
+                                ..m.clone()
+                            }
+                        }
+                    })
+                    .collect();
+                a
+            } else {
+                account(o)
+            }
+        })
+        .collect();
+    let usable = |choice: &ModelChoice| -> Option<ModelChoice> {
+        let account = accounts.iter().find(|a| a.id == choice.account)?;
+        let known = choice
+            .model
+            .as_ref()
+            .is_none_or(|m| account.models.iter().any(|x| &x.id == m && x.hint.is_none()));
+        Some(if known {
+            choice.clone()
+        } else {
+            ModelChoice::account(choice.account.clone())
+        })
+    };
+    let has = |id: &str| accounts.iter().any(|a| a.id == id);
+    let fallback = Some(settings.default_model.as_str())
+        .filter(|d| has(d))
+        .or(inputs.automatic.filter(|a| has(a)))
+        .or_else(|| {
+            accounts
+                .iter()
+                .find(|a| a.models.iter().any(|m| m.hint.is_none()))
+                .map(|a| a.id.as_str())
+        })
+        .map(ModelChoice::account);
+    let defaults = ANSWERED
+        .iter()
+        .filter_map(|mode| {
+            let picked = inputs
+                .chosen
+                .iter()
+                .find(|(m, _)| m == mode)
+                .and_then(|(_, c)| usable(c));
+            picked.or_else(|| fallback.clone()).map(|c| ((*mode).to_owned(), c))
+        })
+        .collect();
+    let favorites = settings
+        .chat_favorites
+        .iter()
+        .filter(|f| usable(f).as_ref() == Some(*f))
+        .cloned()
+        .collect();
+    let mut recent: Vec<ModelChoice> = Vec::new();
+    for r in inputs.recent {
+        if usable(r).as_ref() == Some(r) && r.model.is_some() && !recent.contains(r) && recent.len() < 5 {
+            recent.push(r.clone());
+        }
+    }
+    Models {
+        accounts,
+        defaults,
+        favorites,
+        recent,
+    }
+}
+
+
+pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed: &[Model]) -> ModelAccount {
+    let free_only = settings.open_router_free_only;
+    let own = settings
+        .open_router_free_model
+        .clone()
+        .filter(|m| m.ends_with(":free"))
+        .unwrap_or_else(|| option.label.clone());
+    let current = if free_only {
+        own.clone()
+    } else {
+        own.strip_suffix(":free").unwrap_or(&own).to_owned()
+    };
+    let unavailable = hint(&option.status);
+    let first = listed.iter().find(|m| m.id == current).cloned().unwrap_or_else(|| {
+        let free = current.ends_with(":free");
+        let after = current.split_once('/').map_or(current.as_str(), |(_, rest)| rest);
+        Model::named(
+            &current,
+            after.strip_suffix(":free").unwrap_or(after),
+            free,
+            Some(if free { "free" } else { "paid" }),
+        )
+    });
+    let models = std::iter::once(first)
+        .chain(listed.iter().filter(|m| m.id != current).cloned())
+        .map(|m| {
+            let why = unavailable
+                .clone()
+                .or_else(|| (free_only && !m.free).then(|| PAID_OFF.to_owned()));
+            Model { hint: why, ..m }
+        })
+        .collect();
+    ModelAccount {
+        id: option.id.clone(),
+        provider: "openrouter".into(),
+        label: option.service.clone(),
+        monogram: monogram(&option.service),
+        account: (!free_only).then(|| account_of(&option.billing).to_owned()),
+        cost_line: if free_only {
+            "Free models only: no cost"
+        } else {
+            "Paid models use your key's credits"
+        }
+        .into(),
+        privacy_line: if free_only {
+            "Free models may keep what's sent"
+        } else {
+            "Paid models keep nothing; free ones may keep what's sent"
+        }
+        .into(),
+        free: free_only,
+        models,
+    }
+}
+
+
+pub fn account(option: &ModelOption) -> ModelAccount {
+    let free = option.label.ends_with(":free");
+    let provider = option.destination.to_lowercase();
+    let service = &option.service;
+    let cost_line = if free || option.billing == "none" {
+        "No cost"
+    } else if option.billing == "allowance" {
+        "Uses your plan's limits"
+    } else {
+        "Uses your key's credits"
+    };
+    let privacy_line = if free {
+        "Free models may keep what's sent".to_owned()
+    } else {
+        format!("Sent to {} under your account's settings", destination(&provider))
+    };
+    let model = Model {
+        hint: hint(&option.status),
+        ..Model::named(
+            &option.label,
+            option.label.strip_suffix(":free").unwrap_or(&option.label),
+            free,
+            free.then_some("free"),
+        )
+    };
+    ModelAccount {
+        id: option.id.clone(),
+        provider,
+        label: if free {
+            format!("Free · {service}")
+        } else {
+            service.clone()
+        },
+        monogram: monogram(service),
+        account: (!free).then(|| account_of(&option.billing).to_owned()),
+        cost_line: cost_line.to_owned(),
+        privacy_line,
+        free,
+        models: vec![model],
+    }
+}
+
+
+pub const PAID_OFF: &str = "Turn off Free models only in Settings to use paid models";
+
+
+pub fn hint(status: &str) -> Option<String> {
+    match status {
+        "ready" => None,
+        "needs_sign_in" => Some("Sign in again in Settings".into()),
+        _ => Some("Not reachable now".into()),
+    }
+}
+
+
+pub fn monogram(service: &str) -> String {
+    utf16::take(service, 1).to_uppercase()
+}
+
+
+pub fn account_of(charge: &str) -> &'static str {
+    match charge {
+        "allowance" => "your plan",
+        "none" => "your account",
+        _ => "your key",
+    }
+}
+
+
+pub fn destination(recipient: &str) -> String {
+    match recipient.to_lowercase().as_str() {
+        "anthropic" => "Anthropic".into(),
+        "openai" => "OpenAI".into(),
+        "openrouter" => "OpenRouter".into(),
+        "local" => "your server".into(),
+        _ => capitalized(recipient),
+    }
+}
+
+
+pub fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
