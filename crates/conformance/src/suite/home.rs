@@ -135,10 +135,7 @@ fn controls(cx: &Context<'_>) -> anyhow::Result<()> {
     read_back(cx)
 }
 
-fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
-    let owner = owner(cx);
-    let view = cx.client.get(As::Cookie(&owner), ADMIN)?.expect(200)?;
-    let today = text(view.json()?.at("today"), "day")?;
+fn date_refusals(cx: &Context<'_>, owner: &str, today: &str) -> anyhow::Result<()> {
     coded(
         &cx.client.post(
             cx.reader(),
@@ -147,7 +144,7 @@ fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
         )?,
         403,
     )?;
-    body_refusals(cx, As::Cookie(&owner), &Method::POST, DATES, 2048, "invalid_home_date")?;
+    body_refusals(cx, As::Cookie(owner), &Method::POST, DATES, 2048, "invalid_home_date")?;
     for wrong in [
         json!({"title": "x", "starts": today, "ends": today, "words": ["mystery"]}),
         json!({"title": "Mystery week", "starts": "2026-13-01", "ends": today, "words": ["mystery"]}),
@@ -156,7 +153,7 @@ fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
         json!({"title": "Mystery week", "starts": today, "ends": today, "words": [" ", ""]}),
     ] {
         refused(
-            &cx.client.post(As::Cookie(&owner), DATES, &wrong)?,
+            &cx.client.post(As::Cookie(owner), DATES, &wrong)?,
             422,
             "invalid_home_date",
         )?;
@@ -164,14 +161,14 @@ fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
     let last = |title: &str, starts: &str| json!({"title": title, "starts": starts, "ends": "+999999999-12-25", "words": ["mystery"]});
     for wrong in [last("x", "+999999999-12-20"), last("Mystery week", "+999999999-12-26")] {
         refused(
-            &cx.client.post(As::Cookie(&owner), DATES, &wrong)?,
+            &cx.client.post(As::Cookie(owner), DATES, &wrong)?,
             422,
             "invalid_home_date",
         )?;
     }
     let past = cx.client.thrown(
         Method::POST,
-        As::Cookie(&owner),
+        As::Cookie(owner),
         DATES,
         Payload::Json(&last("Mystery week", "+999999999-12-20")),
     )?;
@@ -179,6 +176,14 @@ fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
         &past,
         "Invalid value for EpochDay (valid values -365243219162 - 365241780471): 365241780522",
     )?;
+    Ok(())
+}
+
+fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
+    let owner = owner(cx);
+    let view = cx.client.get(As::Cookie(&owner), ADMIN)?.expect(200)?;
+    let today = text(view.json()?.at("today"), "day")?;
+    date_refusals(cx, &owner, &today)?;
     let added = cx
         .client
         .post(

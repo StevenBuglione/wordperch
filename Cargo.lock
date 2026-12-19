@@ -4256,7 +4256,6 @@ dependencies = [
  "serde_json",
  "tokio",
  "tungstenite",
- "wordperch-core",
  "wordperch-testkit",
  "workspace-hack",
 ]

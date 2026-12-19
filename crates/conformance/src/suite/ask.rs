@@ -285,15 +285,40 @@ fn send(cx: &Context<'_>, who: As<'_>, id: &str, body: &Value) -> anyhow::Result
     Ok(())
 }
 
+fn made(cx: &Context<'_>, mode: &str) -> anyhow::Result<String> {
+    let thread = cx
+        .client
+        .post(cx.reader(), THREADS, &json!({"mode": mode, "book": cx.book}))?
+        .expect(200)?;
+    text(thread.json()?, "id")
+}
+
+fn words_thread(cx: &Context<'_>, choice: &Value) -> anyhow::Result<String> {
+    let words = made(cx, "words")?;
+    send(
+        cx,
+        cx.reader(),
+        &words,
+        &json!({"text": "Mara", "operationId": operation(14), "choice": choice}),
+    )?;
+    answered(cx, cx.reader(), &words, 2)?;
+    pair_tv(cx, cx.reader(), "ask-tv-chat", "ask-tv-chat-id")?;
+    let tv = cx.state.get("ask-tv-chat").context("no TV paired")?;
+    let display = format!("/api/v2/display/me/ai/threads/{words}/messages");
+    cx.client
+        .post(
+            As::Cookie(&tv),
+            &display,
+            &json!({"text": "Jory", "operationId": operation(15), "choice": choice}),
+        )?
+        .expect(200)?;
+    answered(cx, cx.reader(), &words, 4)?;
+    cx.client.get(cx.reader(), &format!("{THREADS}/{words}"))?.expect(200)?;
+    Ok(words)
+}
+
 fn messages(cx: &Context<'_>) -> anyhow::Result<()> {
-    let made = |mode: &str| -> anyhow::Result<String> {
-        let thread = cx
-            .client
-            .post(cx.reader(), THREADS, &json!({"mode": mode, "book": cx.book}))?
-            .expect(200)?;
-        text(thread.json()?, "id")
-    };
-    let ask = made("ask")?;
+    let ask = made(cx, "ask")?;
     let one = format!("{THREADS}/{ask}/messages");
     refused(
         &cx.client.post(
@@ -318,7 +343,7 @@ fn messages(cx: &Context<'_>) -> anyhow::Result<()> {
     answered(cx, cx.reader(), &ask, 4)?;
     cx.client.get(cx.reader(), &format!("{THREADS}/{ask}"))?.expect(200)?;
 
-    let explain = made("explain")?;
+    let explain = made(cx, "explain")?;
     let context = json!([{"kind": "passage", "label": "Chapter 1", "quote": "  Mara  "}]);
     send(
         cx,
@@ -331,26 +356,7 @@ fn messages(cx: &Context<'_>) -> anyhow::Result<()> {
         .get(cx.reader(), &format!("{THREADS}/{explain}"))?
         .expect(200)?;
 
-    let words = made("words")?;
-    send(
-        cx,
-        cx.reader(),
-        &words,
-        &json!({"text": "Mara", "operationId": operation(14), "choice": choice}),
-    )?;
-    answered(cx, cx.reader(), &words, 2)?;
-    pair_tv(cx, cx.reader(), "ask-tv-chat", "ask-tv-chat-id")?;
-    let tv = cx.state.get("ask-tv-chat").context("no TV paired")?;
-    let display = format!("/api/v2/display/me/ai/threads/{words}/messages");
-    cx.client
-        .post(
-            As::Cookie(&tv),
-            &display,
-            &json!({"text": "Jory", "operationId": operation(15), "choice": choice}),
-        )?
-        .expect(200)?;
-    answered(cx, cx.reader(), &words, 4)?;
-    cx.client.get(cx.reader(), &format!("{THREADS}/{words}"))?.expect(200)?;
+    let words = words_thread(cx, &choice)?;
 
     untrusted(cx, Method::POST, &one, Some(&table))?;
     signed_out(cx, &Method::POST, &one, Some(&table))?;

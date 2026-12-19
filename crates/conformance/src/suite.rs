@@ -198,8 +198,8 @@ pub struct Scenario {
     pub run: fn(&Context<'_>) -> anyhow::Result<()>,
 }
 
-pub fn scenarios() -> Vec<Scenario> {
-    let mut all = vec![
+fn basics() -> Vec<Scenario> {
+    vec![
         Scenario {
             name: "health and release",
             run: health,
@@ -240,7 +240,11 @@ pub fn scenarios() -> Vec<Scenario> {
             name: "a second sign-in, then signing out",
             run: sessions,
         },
-    ];
+    ]
+}
+
+pub fn scenarios() -> Vec<Scenario> {
+    let mut all = basics();
     all.extend(fallback::scenarios());
     all.extend(recovery::scenarios());
     all.extend(principals::scenarios());

@@ -131,6 +131,43 @@ fn raw(cx: &Context<'_>, token: &str, body: &[u8]) -> anyhow::Result<Reply> {
     )
 }
 
+fn malformed(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
+    for message in [
+        rpc(4, "resources/list", &json!({})),
+        rpc(5, "tools/call", &json!({})),
+        rpc(6, "tools/call", &json!({"name": "rm_rf"})),
+        rpc(7, "tools/call", &json!({"name": "create_note", "arguments": {}})),
+        r#"{"jsonrpc":"2.0","id":8,"method":5}"#.to_owned(),
+    ] {
+        cx.client.mcp(Some(reader), &message, &[])?.expect(200)?;
+    }
+    for message in [
+        "{nope",
+        "[]",
+        r#"[{"jsonrpc":"2.0","id":1,"method":"ping"}]"#,
+        r#"{"jsonrpc":"1.0","id":1}"#,
+        "42",
+        "",
+        "[1]2]",
+    ] {
+        cx.client.mcp(Some(reader), message, &[])?.expect(400)?;
+    }
+    cx.client
+        .mcp(Some(reader), r#"{"jsonrpc":"2.0","id":01,"method":"ping"}"#, &[])?;
+    cx.client.mcp(
+        Some(reader),
+        r#"{"jsonrpc":"2.0","id":1,"method":"ping","params":{"a":1,"a":2}}"#,
+        &[],
+    )?;
+    raw(cx, reader, b"\"\xff\"")?;
+    let over = format!(
+        r#"{{"jsonrpc":"2.0","id":1,"method":"ping","pad":"{}"}}"#,
+        "x".repeat(65_536)
+    );
+    raw(cx, reader, over.as_bytes())?.expect(413)?;
+    Ok(())
+}
+
 fn protocol(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.pace("agents", 40)?;
     let (reader, _) = token(cx, false)?;
@@ -181,39 +218,7 @@ fn protocol(cx: &Context<'_>) -> anyhow::Result<()> {
             list.body
         );
     }
-    for message in [
-        rpc(4, "resources/list", &json!({})),
-        rpc(5, "tools/call", &json!({})),
-        rpc(6, "tools/call", &json!({"name": "rm_rf"})),
-        rpc(7, "tools/call", &json!({"name": "create_note", "arguments": {}})),
-        r#"{"jsonrpc":"2.0","id":8,"method":5}"#.to_owned(),
-    ] {
-        cx.client.mcp(Some(&reader), &message, &[])?.expect(200)?;
-    }
-    for message in [
-        "{nope",
-        "[]",
-        r#"[{"jsonrpc":"2.0","id":1,"method":"ping"}]"#,
-        r#"{"jsonrpc":"1.0","id":1}"#,
-        "42",
-        "",
-        "[1]2]",
-    ] {
-        cx.client.mcp(Some(&reader), message, &[])?.expect(400)?;
-    }
-    cx.client
-        .mcp(Some(&reader), r#"{"jsonrpc":"2.0","id":01,"method":"ping"}"#, &[])?;
-    cx.client.mcp(
-        Some(&reader),
-        r#"{"jsonrpc":"2.0","id":1,"method":"ping","params":{"a":1,"a":2}}"#,
-        &[],
-    )?;
-    raw(cx, &reader, b"\"\xff\"")?;
-    let over = format!(
-        r#"{{"jsonrpc":"2.0","id":1,"method":"ping","pad":"{}"}}"#,
-        "x".repeat(65_536)
-    );
-    raw(cx, &reader, over.as_bytes())?.expect(413)?;
+    malformed(cx, &reader)?;
     cx.client
         .mcp(
             Some(&reader),

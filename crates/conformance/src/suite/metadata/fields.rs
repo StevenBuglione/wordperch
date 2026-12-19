@@ -7,6 +7,49 @@ use crate::client::{As, Payload};
 use crate::json::Lookup as _;
 use crate::suite::{Context, refused};
 
+fn edit_refusals(cx: &Context<'_>, base: &str, summary: &str) -> anyhow::Result<()> {
+    refused(
+        &patch(
+            cx,
+            summary,
+            &json!({"expectedRevision": 1, "operationId": op(1), "valueText": "x"}),
+        )?,
+        409,
+        "operation_reused",
+    )?;
+    refused(
+        &patch(
+            cx,
+            summary,
+            &json!({"expectedRevision": 1, "operationId": op(2), "valueText": "x"}),
+        )?,
+        409,
+        "enrichment_conflict",
+    )?;
+    let fresh = json!({"expectedRevision": 1, "operationId": op(3)});
+    refused(
+        &patch(cx, &format!("{base}/no%2Fsuch"), &fresh)?,
+        404,
+        "enrichment_not_found",
+    )?;
+    slashed_keys(cx, base, summary, &fresh)?;
+    for (path, body) in [
+        (format!("{base}/ab"), fresh.clone()),
+        (summary.to_owned(), json!({"expectedRevision": 2, "operationId": "x"})),
+        (
+            summary.to_owned(),
+            json!({"expectedRevision": 2, "operationId": op(4), "valueText": "a".repeat(2001)}),
+        ),
+        (
+            summary.to_owned(),
+            json!({"expectedRevision": 2, "operationId": op(4), "audience": "all"}),
+        ),
+    ] {
+        refused(&patch(cx, &path, &body)?, 422, "invalid_enrichment_edit")?;
+    }
+    Ok(())
+}
+
 pub(super) fn fields(cx: &Context<'_>) -> anyhow::Result<()> {
     let (edition, _) = cx.chapter()?;
     let base = format!("/api/v2/editions/{edition}/enrichments");
@@ -25,45 +68,7 @@ pub(super) fn fields(cx: &Context<'_>) -> anyhow::Result<()> {
         edited.json()?
     );
     patch(cx, &summary, &edit)?.expect(200)?;
-    refused(
-        &patch(
-            cx,
-            &summary,
-            &json!({"expectedRevision": 1, "operationId": op(1), "valueText": "x"}),
-        )?,
-        409,
-        "operation_reused",
-    )?;
-    refused(
-        &patch(
-            cx,
-            &summary,
-            &json!({"expectedRevision": 1, "operationId": op(2), "valueText": "x"}),
-        )?,
-        409,
-        "enrichment_conflict",
-    )?;
-    let fresh = json!({"expectedRevision": 1, "operationId": op(3)});
-    refused(
-        &patch(cx, &format!("{base}/no%2Fsuch"), &fresh)?,
-        404,
-        "enrichment_not_found",
-    )?;
-    slashed_keys(cx, &base, &summary, &fresh)?;
-    for (path, body) in [
-        (format!("{base}/ab"), fresh.clone()),
-        (summary.clone(), json!({"expectedRevision": 2, "operationId": "x"})),
-        (
-            summary.clone(),
-            json!({"expectedRevision": 2, "operationId": op(4), "valueText": "a".repeat(2001)}),
-        ),
-        (
-            summary.clone(),
-            json!({"expectedRevision": 2, "operationId": op(4), "audience": "all"}),
-        ),
-    ] {
-        refused(&patch(cx, &path, &body)?, 422, "invalid_enrichment_edit")?;
-    }
+    edit_refusals(cx, &base, &summary)?;
     let lantern = format!("{base}/characters%2Flantern");
     let accept =
         json!({"audience": "shared", "expectedRevision": 1, "operationId": op(5), "acceptCandidateRevision": 2});

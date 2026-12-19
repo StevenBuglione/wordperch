@@ -354,6 +354,34 @@ fn local_model(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn signed_out_apps(cx: &Context<'_>, path: &str, id: &str) -> anyhow::Result<()> {
+    let cross = cx.client.send(
+        Method::POST,
+        cx.reader(),
+        path,
+        Some(&json!({"label": "x"})),
+        &[NO_ORIGIN],
+    )?;
+    refused(&cross, 403, "untrusted_origin")?;
+    refused(&cx.client.get(As::Nobody, path)?, 401, "sign_in_required")?;
+    refused(
+        &cx.client.get(As::Cookie("wordperch-reader=forged"), path)?,
+        401,
+        "sign_in_required",
+    )?;
+    refused(
+        &cx.client.post(As::Nobody, path, &json!({"label": "x"}))?,
+        401,
+        "sign_in_required",
+    )?;
+    refused(
+        &cx.client.delete(As::Nobody, &format!("{path}/{id}"))?,
+        401,
+        "sign_in_required",
+    )?;
+    Ok(())
+}
+
 fn reading_apps(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = "/api/v2/me/reading-apps";
     let list = cx.client.get(cx.reader(), path)?.expect(200)?;
@@ -412,29 +440,5 @@ fn reading_apps(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "reading_app_not_found",
     )?;
-    let cross = cx.client.send(
-        Method::POST,
-        cx.reader(),
-        path,
-        Some(&json!({"label": "x"})),
-        &[NO_ORIGIN],
-    )?;
-    refused(&cross, 403, "untrusted_origin")?;
-    refused(&cx.client.get(As::Nobody, path)?, 401, "sign_in_required")?;
-    refused(
-        &cx.client.get(As::Cookie("wordperch-reader=forged"), path)?,
-        401,
-        "sign_in_required",
-    )?;
-    refused(
-        &cx.client.post(As::Nobody, path, &json!({"label": "x"}))?,
-        401,
-        "sign_in_required",
-    )?;
-    refused(
-        &cx.client.delete(As::Nobody, &format!("{path}/{id}"))?,
-        401,
-        "sign_in_required",
-    )?;
-    Ok(())
+    signed_out_apps(cx, path, &id)
 }

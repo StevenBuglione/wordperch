@@ -2,10 +2,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::ensure;
 use serde_json::json;
-use wordperch_core::numeric::Approx;
 
 use super::{Context, Scenario, refused};
-use crate::client::As;
+use crate::client::{As, Window};
 
 const MARGIN: f64 = 20.0;
 
@@ -20,6 +19,10 @@ fn limit(bucket: &str) -> u32 {
     }
 }
 
+fn reset_at(window: Window) -> f64 {
+    Duration::from_secs(window.reset).as_secs_f64()
+}
+
 fn now() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -29,7 +32,7 @@ fn now() -> f64 {
 impl Context<'_> {
     pub(super) fn pace(&self, bucket: &'static str, needed: u32) -> anyhow::Result<u32> {
         let window = self.client.window(bucket);
-        let left = window.map(|w| (Approx::<f64>::approx(w.reset) - now(), w.remaining));
+        let left = window.map(|w| (reset_at(w) - now(), w.remaining));
         let mine = left.is_some_and(|(left, remaining)| left.abs() < MARGIN || (left > 0.0 && remaining < needed));
         let live = left.is_some_and(|(left, _)| left > 0.0);
         let nth = self.paced.replace(self.paced.get() + 1);
@@ -37,14 +40,14 @@ impl Context<'_> {
             .shared
             .decide(format!("{}/{bucket}/{nth}", self.scenario), (mine, mine || !live));
         if wait || (new && live) {
-            let wait = window.map(|w| Approx::<f64>::approx(w.reset) + 0.25 - now());
+            let wait = window.map(|w| reset_at(w) + 0.25 - now());
             if let Some(wait) = wait.filter(|wait| *wait > 0.0) {
                 crate::clock::pause(Duration::from_secs_f64(wait));
             }
             self.client.forget_window(bucket);
         }
         let left = match self.client.window(bucket) {
-            Some(w) if Approx::<f64>::approx(w.reset) > now() => w.remaining,
+            Some(w) if reset_at(w) > now() => w.remaining,
             _ => limit(bucket),
         };
         ensure!(left >= needed, "{bucket} has {left} requests left, {needed} needed");

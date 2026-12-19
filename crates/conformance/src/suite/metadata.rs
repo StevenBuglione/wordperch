@@ -50,7 +50,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-fn jobs(cx: &Context<'_>) -> anyhow::Result<()> {
+fn batches(cx: &Context<'_>) -> anyhow::Result<()> {
     let list = cx.client.get(cx.reader(), "/api/v2/metadata/batches")?.expect(200)?;
     ensure!(
         list.json()?.at("batches").as_array().map(Vec::len) == Some(3),
@@ -73,6 +73,11 @@ fn jobs(cx: &Context<'_>) -> anyhow::Result<()> {
             "metadata_batch_not_found",
         )?;
     }
+    Ok(())
+}
+
+fn jobs(cx: &Context<'_>) -> anyhow::Result<()> {
+    batches(cx)?;
     let job = |n: u8| format!("/api/v2/metadata/jobs/{}", id(n));
     cx.client.get(cx.reader(), &job(10))?.expect(200)?;
     refused(
@@ -200,6 +205,10 @@ fn schedules(cx: &Context<'_>) -> anyhow::Result<()> {
     .expect(200)?;
     etag = text(region.json()?, "etag")?;
     patch(cx, &one, &json!({"etag": etag, "zoneId": "GMT+2"}))?.expect(200)?;
+    schedule_deletion(cx)
+}
+
+fn schedule_deletion(cx: &Context<'_>) -> anyhow::Result<()> {
     let single = format!("/api/v2/metadata/schedules/{}", id(43));
     cx.client.get(cx.reader(), &single)?.expect(200)?;
     let cross = cx

@@ -7,22 +7,8 @@ use crate::client::{As, NO_ORIGIN, Payload, Reply};
 use crate::json::Lookup as _;
 use crate::suite::{Context, nth, refused, text};
 
-pub(super) fn fonts(cx: &Context<'_>) -> anyhow::Result<()> {
-    let tv = tv(cx)?;
-    let file = crate::repository().join("tests/fixtures/fonts/inter-latin.ttf");
-    let bytes = std::fs::read(&file).with_context(|| format!("reading {}", file.display()))?;
-    let added = cx
-        .client
-        .send_payload(
-            Method::POST,
-            cx.reader(),
-            &format!("{ME}/fonts?name=inter-latin.ttf"),
-            Payload::Raw("font/ttf", &bytes),
-            &[],
-        )?
-        .expect(200)?;
-    let id = text(added.json()?, "id")?;
-    for (who, base) in [(cx.reader(), ME), (As::Cookie(&tv), TV)] {
+fn served(cx: &Context<'_>, tv: &str, id: &str) -> anyhow::Result<()> {
+    for (who, base) in [(cx.reader(), ME), (As::Cookie(tv), TV)] {
         let list = format!("{base}/fonts");
         signed_out(cx, &Method::GET, &list, None)?;
         let listed = cx.client.get(who, &list)?.expect(200)?;
@@ -47,6 +33,25 @@ pub(super) fn fonts(cx: &Context<'_>) -> anyhow::Result<()> {
             )?;
         }
     }
+    Ok(())
+}
+
+pub(super) fn fonts(cx: &Context<'_>) -> anyhow::Result<()> {
+    let tv = tv(cx)?;
+    let file = crate::repository().join("tests/fixtures/fonts/inter-latin.ttf");
+    let bytes = std::fs::read(&file).with_context(|| format!("reading {}", file.display()))?;
+    let added = cx
+        .client
+        .send_payload(
+            Method::POST,
+            cx.reader(),
+            &format!("{ME}/fonts?name=inter-latin.ttf"),
+            Payload::Raw("font/ttf", &bytes),
+            &[],
+        )?
+        .expect(200)?;
+    let id = text(added.json()?, "id")?;
+    served(cx, &tv, &id)?;
     let path = format!("{ME}/fonts/{id}");
     for short in [format!("{ME}/fonts/short"), format!("{ME}/fonts/{}", "f".repeat(65))] {
         refused(

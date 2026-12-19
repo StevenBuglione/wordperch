@@ -7,11 +7,8 @@ use crate::client::As;
 use crate::json::Lookup as _;
 use crate::suite::{Context, coded};
 
-pub(super) fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
-    let Some(p) = Provider::of(cx)? else { return Ok(()) };
-    let cookie = cx.owner_cookie();
-    let owner = || As::Cookie(&cookie);
-    let page = cx.client.get(owner(), "/api/v2/admin/sign-in")?.expect(200)?;
+fn shown(cx: &Context<'_>, p: &Provider<'_>, owner: As<'_>) -> anyhow::Result<()> {
+    let page = cx.client.get(owner, "/api/v2/admin/sign-in")?.expect(200)?;
     no_store(&page)?;
     let body = page.json()?;
     let callback = format!("{}{CALLBACK}", cx.client.origin);
@@ -40,6 +37,14 @@ pub(super) fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
         "methods: {}",
         methods.json()?
     );
+    Ok(())
+}
+
+pub(super) fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
+    let Some(p) = Provider::of(cx)? else { return Ok(()) };
+    let cookie = cx.owner_cookie();
+    let owner = || As::Cookie(&cookie);
+    shown(cx, &p, owner())?;
 
     let elsewhere = cx.client.send(
         Method::PUT,

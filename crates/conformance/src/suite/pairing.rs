@@ -124,9 +124,7 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
-    let tv = request(cx, "Living room TV")?;
-    ensure!(tv.code.len() == 8 && tv.proof.len() == 43, "unexpected pairing shape");
+fn reviewed(cx: &Context<'_>, tv: &Pending) -> anyhow::Result<()> {
     refused(
         &cx.client
             .post(As::Nobody, &format!("{PAIRINGS}/review"), &json!({"code": tv.code}))?,
@@ -141,7 +139,7 @@ fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
         "review found {}",
         candidate.json()?
     );
-    refused(&exchange(cx, &tv)?, 409, "display_pairing_pending")?;
+    refused(&exchange(cx, tv)?, 409, "display_pairing_pending")?;
     refused(
         &cx.client.post(
             As::Nobody,
@@ -160,6 +158,13 @@ fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
         422,
         "invalid_display_request",
     )?;
+    Ok(())
+}
+
+fn removed_by_the_reader(cx: &Context<'_>) -> anyhow::Result<()> {
+    let tv = request(cx, "Living room TV")?;
+    ensure!(tv.code.len() == 8 && tv.proof.len() == 43, "unexpected pairing shape");
+    reviewed(cx, &tv)?;
     approve(cx, &tv)?.expect(204)?;
     refused(&review(cx, &tv.code)?, 404, "display_pairing_invalid")?;
     let first = exchange(cx, &tv)?.expect(200)?;

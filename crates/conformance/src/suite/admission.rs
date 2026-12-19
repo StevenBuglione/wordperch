@@ -97,10 +97,8 @@ fn invite(cx: &Context<'_>, name: &str) -> anyhow::Result<String> {
     text(reply.json()?, "code")
 }
 
-fn invitations(cx: &Context<'_>) -> anyhow::Result<()> {
+fn invitation_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
-    let other = cx.descriptor.account("other")?;
-    let closed = cx.descriptor.reader_admission == "closed";
     refused(
         &cx.client.post_raw(As::Nobody, INVITE, "application/json", b"{")?,
         422,
@@ -149,7 +147,13 @@ fn invitations(cx: &Context<'_>) -> anyhow::Result<()> {
         413,
         "request_too_large",
     )?;
+    Ok(())
+}
 
+fn invitations(cx: &Context<'_>) -> anyhow::Result<()> {
+    let other = cx.descriptor.account("other")?;
+    let closed = cx.descriptor.reader_admission == "closed";
+    invitation_refusals(cx)?;
     let someone_else = invite(cx, "someone-else")?;
     cx.pace("reader-sign-in", if closed { 6 } else { 5 })?;
     let with = |invitation: Option<&str>| {

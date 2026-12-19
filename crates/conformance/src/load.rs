@@ -4,7 +4,6 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
 use serde::Serialize;
-use wordperch_core::numeric::{Approx, Saturate};
 
 use crate::Descriptor;
 use crate::client::{As, Client};
@@ -249,7 +248,7 @@ pub fn run(
         .collect();
     let errors = failed.values().sum::<usize>();
     let requests = samples.values().map(Vec::len).sum::<usize>() + errors;
-    let per_second = Approx::<f64>::approx(requests) / Approx::<f64>::approx(seconds);
+    let per_second = counted(requests) / Duration::from_secs(seconds).as_secs_f64();
     let routes = samples
         .into_iter()
         .map(|(label, mut ms)| (label.to_owned(), latency(&mut ms)))
@@ -270,10 +269,18 @@ pub fn run(
     })
 }
 
+fn counted(n: usize) -> f64 {
+    f64::from(u32::try_from(n).unwrap_or(u32::MAX))
+}
+
+fn rank_index(rank: f64) -> usize {
+    Duration::try_from_secs_f64(rank).map_or(0, |whole| usize::try_from(whole.as_secs()).unwrap_or(usize::MAX))
+}
+
 fn latency(ms: &mut [f64]) -> Latency {
     ms.sort_by(f64::total_cmp);
     let at = |q: f64| {
-        let i: usize = ((Approx::<f64>::approx(ms.len()) - 1.0) * q).round().saturate();
+        let i = rank_index(((counted(ms.len()) - 1.0) * q).round());
         ms.get(i).copied().unwrap_or_default()
     };
     Latency {
@@ -314,4 +321,25 @@ fn tree_rss_kib(root: u32) -> Option<u64> {
         stack.extend(parents.get(&pid).into_iter().flatten());
     }
     Some(total)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{counted, latency, rank_index};
+
+    #[test]
+    fn ranks_round_to_the_sample_they_name() {
+        assert_eq!(rank_index(-1.0), 0);
+        assert_eq!(rank_index(-0.0), 0);
+        assert_eq!(rank_index(0.0), 0);
+        assert_eq!(rank_index(9.0), 9);
+        assert!((counted(40) - 40.0).abs() < f64::EPSILON);
+        let mut ms: Vec<f64> = (1..=100).map(f64::from).collect();
+        let shown = latency(&mut ms);
+        assert_eq!(shown.count, 100);
+        assert!((shown.p50 - 51.0).abs() < f64::EPSILON);
+        assert!((shown.p95 - 95.0).abs() < f64::EPSILON);
+        assert!((shown.p99 - 99.0).abs() < f64::EPSILON);
+        assert!(latency(&mut []).p50.abs() < f64::EPSILON);
+    }
 }

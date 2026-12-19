@@ -1,11 +1,5 @@
 {
   "long_files": {
-    "crates/conformance/src/client.rs": 718,
-    "crates/conformance/src/compare.rs": 937,
-    "crates/conformance/src/suite/annotations.rs": 921,
-    "crates/conformance/src/suite/metadata.rs": 677,
-    "crates/conformance/src/suite/oidc.rs": 824,
-    "crates/conformance/src/suite/settings.rs": 1017,
     "crates/content/src/pdf.rs": 823,
     "crates/content/src/pdf/strip.rs": 887,
     "crates/content/src/xml.rs": 774,

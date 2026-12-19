@@ -329,6 +329,30 @@ fn view_refusals(cx: &Context<'_>, owner: &str, tv: &str) -> anyhow::Result<()> 
     )
 }
 
+fn switched(cx: &Context<'_>, owner: &str, hello: &str) -> anyhow::Result<()> {
+    let settings = format!("{ADMIN}/{GREETER}/settings");
+    cx.client
+        .put(As::Cookie(owner), &settings, &json!({"values": {}}))?
+        .expect(200)?;
+    let off = cx
+        .client
+        .post(As::Cookie(owner), &format!("{ADMIN}/{GREETER}/disable"), &json!({}))?;
+    ensure!(
+        off.expect(200)?.json()?.at("status") == "DISABLED",
+        "greeter didn't turn off"
+    );
+    refused(&cx.client.get(cx.reader(), hello)?, 404, "plugin_endpoint_not_found")?;
+    let on = cx
+        .client
+        .post(As::Cookie(owner), &format!("{ADMIN}/{GREETER}/enable"), &json!({}))?;
+    ensure!(
+        on.expect(200)?.json()?.at("status") == "ACTIVE",
+        "greeter didn't turn on"
+    );
+    cx.client.get(cx.reader(), hello)?.expect(200)?;
+    Ok(())
+}
+
 fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);
     let tv = tv(cx)?;
@@ -376,26 +400,7 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "plugin_endpoint_not_found",
     )?;
-    let settings = format!("{ADMIN}/{GREETER}/settings");
-    cx.client
-        .put(As::Cookie(&owner), &settings, &json!({"values": {}}))?
-        .expect(200)?;
-    let off = cx
-        .client
-        .post(As::Cookie(&owner), &format!("{ADMIN}/{GREETER}/disable"), &json!({}))?;
-    ensure!(
-        off.expect(200)?.json()?.at("status") == "DISABLED",
-        "greeter didn't turn off"
-    );
-    refused(&cx.client.get(cx.reader(), &hello)?, 404, "plugin_endpoint_not_found")?;
-    let on = cx
-        .client
-        .post(As::Cookie(&owner), &format!("{ADMIN}/{GREETER}/enable"), &json!({}))?;
-    ensure!(
-        on.expect(200)?.json()?.at("status") == "ACTIVE",
-        "greeter didn't turn on"
-    );
-    cx.client.get(cx.reader(), &hello)?.expect(200)?;
+    switched(cx, &owner, &hello)?;
     let upgraded = upload(cx, "greeter-v2")?.expect(201)?;
     ensure!(upgraded.json()?.at("status") == "ACTIVE", "{}", upgraded.json()?);
     let answer = cx.client.get(cx.reader(), &hello)?.expect(200)?;
@@ -417,23 +422,7 @@ fn act(cx: &Context<'_>, who: As<'_>, view: &str, body: &Value) -> anyhow::Resul
     cx.client.post(who, &format!("{VIEWS}/{VIEW_LAB}/{view}/actions"), body)
 }
 
-fn views(cx: &Context<'_>) -> anyhow::Result<()> {
-    let owner = owner(cx);
-    let tv = tv(cx)?;
-    ensure!(
-        install(cx, "view-lab", VIEW_LAB, &[])? == "ACTIVE",
-        "view lab didn't start"
-    );
-    let settings = format!("{VIEWS}?slot=settings");
-    for (who, count) in [(cx.reader(), 1), (As::Cookie(&tv), 1), (As::Cookie(&owner), 2)] {
-        let shown = cx.client.get(who, &settings)?.expect(200)?;
-        let views = shown.json()?.at("views").as_array().map_or(0, Vec::len);
-        ensure!(views == count, "{count} views expected: {}", shown.json()?);
-    }
-    let add = json!({"slot": "settings", "action": "add"});
-    for who in [cx.reader(), As::Cookie(&tv), As::Cookie(&owner)] {
-        act(cx, who, "counter", &add)?.expect(200)?;
-    }
+fn counter_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(
         &act(
             cx,
@@ -459,6 +448,27 @@ fn views(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "plugin_view_not_found",
     )?;
+    Ok(())
+}
+
+fn views(cx: &Context<'_>) -> anyhow::Result<()> {
+    let owner = owner(cx);
+    let tv = tv(cx)?;
+    ensure!(
+        install(cx, "view-lab", VIEW_LAB, &[])? == "ACTIVE",
+        "view lab didn't start"
+    );
+    let settings = format!("{VIEWS}?slot=settings");
+    for (who, count) in [(cx.reader(), 1), (As::Cookie(&tv), 1), (As::Cookie(&owner), 2)] {
+        let shown = cx.client.get(who, &settings)?.expect(200)?;
+        let views = shown.json()?.at("views").as_array().map_or(0, Vec::len);
+        ensure!(views == count, "{count} views expected: {}", shown.json()?);
+    }
+    let add = json!({"slot": "settings", "action": "add"});
+    for who in [cx.reader(), As::Cookie(&tv), As::Cookie(&owner)] {
+        act(cx, who, "counter", &add)?.expect(200)?;
+    }
+    counter_refusals(cx)?;
     let go = json!({"slot": "settings", "action": "go"});
     refused(&act(cx, cx.reader(), "owner", &go)?, 403, "owner_required")?;
     refused(&act(cx, As::Cookie(&tv), "owner", &go)?, 403, "owner_required")?;

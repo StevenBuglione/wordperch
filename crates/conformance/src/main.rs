@@ -1,9 +1,4 @@
-#![allow(
-    clippy::print_stdout,
-    clippy::print_stderr,
-    reason = "a command-line tool reports on its own output"
-)]
-
+use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -57,7 +52,7 @@ fn main() -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(error) => {
-            eprintln!("wordperch-conformance: {error:#}");
+            drop(writeln!(std::io::stderr(), "wordperch-conformance: {error:#}"));
             ExitCode::from(2)
         }
     }
@@ -74,7 +69,7 @@ fn run() -> anyhow::Result<bool> {
         Command::Run { server } => {
             let server = descriptor.server(server.as_deref())?;
             let client = Client::new(&server.origin, Arc::clone(&contract))?;
-            let mut passed = suite(&client, &descriptor, server, &scenarios(), &State::default());
+            let mut passed = suite(&client, &descriptor, server, &scenarios(), &State::default())?;
             let index = descriptor.servers.iter().position(|s| s.name == server.name);
             if let Some((fresh, server)) = descriptor
                 .fresh
@@ -84,7 +79,7 @@ fn run() -> anyhow::Result<bool> {
                 let client = Client::new(&server.origin, Arc::clone(&contract))?;
                 let state = State::default();
                 state.set("owner", fresh.owner_cookie.clone());
-                passed &= suite(&client, &descriptor, server, &fresh_scenarios(), &state);
+                passed &= suite(&client, &descriptor, server, &fresh_scenarios(), &state)?;
             }
             Ok(passed)
         }
@@ -112,12 +107,12 @@ fn run() -> anyhow::Result<bool> {
             workers,
         } => {
             let report = load::run(&descriptor, server.as_deref(), &contract, seconds, workers)?;
-            println!("{}", serde_json::to_string_pretty(&report)?);
+            writeln!(std::io::stdout(), "{}", serde_json::to_string_pretty(&report)?)?;
             Ok(report.errors == 0)
         }
         Command::Replay { server, passes } => {
             let requests = load::replay(&descriptor, server.as_deref(), &contract, passes)?;
-            println!("{}", serde_json::json!({ "requests": requests }));
+            writeln!(std::io::stdout(), "{}", serde_json::json!({ "requests": requests }))?;
             Ok(true)
         }
     }
@@ -146,7 +141,12 @@ fn compare(
             client.begin(scenario.name);
             let cx = Context::new(client, descriptor, server, state, &shared, scenario.name);
             if let Err(error) = (scenario.run)(&cx) {
-                println!("FAIL {} on {}: {error:#}", scenario.name, server.name);
+                writeln!(
+                    std::io::stdout(),
+                    "FAIL {} on {}: {error:#}",
+                    scenario.name,
+                    server.name
+                )?;
                 passed = false;
             }
         }
@@ -168,18 +168,19 @@ fn differences(
     };
     let (run_a, run_b) = (run(client_a, a)?, run(client_b, b)?);
     let differences = compare::recordings(&run_a, &run_b, 5);
-    let problems = report_problems(&run_a.exchanges, &a.name) + report_problems(&run_b.exchanges, &b.name);
+    let problems = report_problems(&run_a.exchanges, &a.name)? + report_problems(&run_b.exchanges, &b.name)?;
     for d in &differences {
-        println!("DIFF [{}] {}", d.scenario, d.what);
+        writeln!(std::io::stdout(), "DIFF [{}] {}", d.scenario, d.what)?;
     }
-    println!(
+    writeln!(
+        std::io::stdout(),
         "compare: {} and {}: {} exchanges, {} differences, {} contract problems",
         a.name,
         b.name,
         run_a.exchanges.len(),
         differences.len(),
         problems
-    );
+    )?;
     Ok((differences.len(), problems))
 }
 
@@ -189,7 +190,7 @@ fn suite(
     server: &wordperch_conformance::Server,
     all: &[Scenario],
     state: &State,
-) -> bool {
+) -> anyhow::Result<bool> {
     let name = &server.name;
     let mut failed = 0;
     let shared = Shared::default();
@@ -202,35 +203,39 @@ fn suite(
                     .iter()
                     .filter(|e| e.scenario == scenario.name)
                     .count();
-                println!("ok   {} ({count} exchanges)", scenario.name);
+                writeln!(std::io::stdout(), "ok   {} ({count} exchanges)", scenario.name)?;
             }
             Err(error) => {
                 failed += 1;
-                println!("FAIL {}: {error:#}", scenario.name);
+                writeln!(std::io::stdout(), "FAIL {}: {error:#}", scenario.name)?;
             }
         }
     }
     let exchanges = client.exchanges();
-    let problems = report_problems(&exchanges, name);
-    println!(
+    let problems = report_problems(&exchanges, name)?;
+    writeln!(
+        std::io::stdout(),
         "conformance: {name}: {} of {} scenarios passed, {} exchanges, {problems} contract problems",
         all.len() - failed,
         all.len(),
         exchanges.len()
-    );
-    failed == 0 && problems == 0
+    )?;
+    Ok(failed == 0 && problems == 0)
 }
 
-fn report_problems(exchanges: &[wordperch_conformance::client::Exchange], name: &str) -> usize {
+fn report_problems(exchanges: &[wordperch_conformance::client::Exchange], name: &str) -> anyhow::Result<usize> {
     let mut count = 0;
     for exchange in exchanges {
         for problem in &exchange.problems {
             count += 1;
-            println!(
+            writeln!(
+                std::io::stdout(),
                 "CONTRACT [{name}] [{}] {} {}: {problem}",
-                exchange.scenario, exchange.method, exchange.target
-            );
+                exchange.scenario,
+                exchange.method,
+                exchange.target
+            )?;
         }
     }
-    count
+    Ok(count)
 }

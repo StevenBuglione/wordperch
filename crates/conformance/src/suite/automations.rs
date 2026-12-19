@@ -1,10 +1,10 @@
 use std::fmt::Write as _;
 use std::path::Path;
+use std::time::Duration;
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
-use wordperch_core::numeric::Approx;
 
 use super::settings::{body_refusals, next_second, send};
 use super::{Context, Scenario, nth, refused, text};
@@ -80,8 +80,8 @@ fn observe_webhook(cx: &Context<'_>, request: &Received, secret: &str) -> anyhow
     let timestamp = request.header("x-wordperch-timestamp").unwrap_or_default();
     let signature = format!("sha256={}", hmac_hex(secret, timestamp, &request.body));
     let on_time = timestamp
-        .parse::<i64>()
-        .is_ok_and(|t| (Approx::<f64>::approx(t) - request.at).abs() < 5.0);
+        .parse::<u64>()
+        .is_ok_and(|t| (Duration::from_secs(t).as_secs_f64() - request.at).abs() < 5.0);
     cx.client.observe(
         &format!("webhook: {}", request.path),
         json!({
@@ -370,5 +370,5 @@ fn delivery(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn settle() {
-    crate::clock::pause(std::time::Duration::from_millis(1_000));
+    crate::clock::pause(Duration::from_millis(1_000));
 }
