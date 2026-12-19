@@ -2,6 +2,7 @@ use std::sync::LazyLock;
 
 use base64::Engine as _;
 use hmac::{KeyInit as _, Mac as _};
+pub use wordperch_intelligence_api::assistant::offer::{Bound, Offer};
 
 static KEY: LazyLock<[u8; 32]> = LazyLock::new(|| {
     let mut key = [0u8; 32];
@@ -27,26 +28,6 @@ pub fn seal(fields: &[&str]) -> String {
 pub fn session(reader: &str, display: bool, verifier: &[u8]) -> String {
     let verifier = base64::engine::general_purpose::STANDARD.encode(verifier);
     seal(&[reader, if display { "display" } else { "reader" }, &verifier])
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Offer {
-    pub model: String,
-    pub proof: String,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Bound<'a> {
-    pub session: &'a str,
-    pub book: &'a str,
-    pub name: &'a str,
-    pub edition: &'a str,
-    pub href: &'a str,
-    pub end: i32,
-    pub profile: &'a str,
-    pub preferences: i64,
-    pub privacy: i64,
 }
 
 pub fn offer(model: &str, bound: &Bound<'_>) -> Offer {

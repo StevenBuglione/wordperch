@@ -46,7 +46,7 @@ pub struct AskPart {
 }
 
 impl AskPart {
-    fn new(id: &str, kind: &str, title: impl Into<String>, caption: impl Into<String>) -> Self {
+    pub fn new(id: &str, kind: &str, title: impl Into<String>, caption: impl Into<String>) -> Self {
         Self {
             id: id.to_owned(),
             kind: kind.to_owned(),

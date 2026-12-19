@@ -16,13 +16,14 @@ impl<T: Wire> Wire for Vec<T> {
     }
 }
 
-pub(crate) struct Obj {
+#[derive(Debug)]
+pub struct Obj {
     map: Map<String, Value>,
     lean: bool,
 }
 
 impl Obj {
-    pub(crate) fn new(mode: Mode) -> Self {
+    pub fn new(mode: Mode) -> Self {
         Self {
             map: Map::new(),
             lean: mode == Mode::Lean,
@@ -33,12 +34,14 @@ impl Obj {
         Self::new(mode).put("type", kind)
     }
 
-    pub(crate) fn put(mut self, key: &str, value: impl Into<Value>) -> Self {
+    #[must_use]
+    pub fn put(mut self, key: &str, value: impl Into<Value>) -> Self {
         self.map.insert(key.to_owned(), value.into());
         self
     }
 
-    pub(crate) fn opt(self, key: &str, value: Option<impl Into<Value>>) -> Self {
+    #[must_use]
+    pub fn opt(self, key: &str, value: Option<impl Into<Value>>) -> Self {
         match value {
             Some(value) => self.put(key, value),
             None if self.lean => self,
@@ -46,7 +49,8 @@ impl Obj {
         }
     }
 
-    pub(crate) fn def(self, key: &str, value: impl Into<Value>, default: bool) -> Self {
+    #[must_use]
+    pub fn def(self, key: &str, value: impl Into<Value>, default: bool) -> Self {
         if self.lean && default {
             self
         } else {
@@ -54,20 +58,23 @@ impl Obj {
         }
     }
 
+    #[must_use]
     pub(crate) fn with(self, key: &str, value: &impl Wire, mode: Mode) -> Self {
         self.put(key, value.wire(mode))
     }
 
-    pub(crate) fn list<T: Wire>(self, key: &str, items: &[T], mode: Mode) -> Self {
+    #[must_use]
+    pub fn list<T: Wire>(self, key: &str, items: &[T], mode: Mode) -> Self {
         let empty = items.is_empty();
         self.def(key, Value::Array(items.iter().map(|i| i.wire(mode)).collect()), empty)
     }
 
-    pub(crate) fn nested<T: Wire>(self, key: &str, value: Option<&T>, mode: Mode) -> Self {
+    #[must_use]
+    pub fn nested<T: Wire>(self, key: &str, value: Option<&T>, mode: Mode) -> Self {
         self.opt(key, value.map(|v| v.wire(mode)))
     }
 
-    pub(crate) fn done(self) -> Value {
+    pub fn done(self) -> Value {
         Value::Object(self.map)
     }
 }
@@ -82,6 +89,6 @@ pub fn line(event: &impl Wire) -> String {
     line
 }
 
-pub(crate) fn strings(items: &[String]) -> Value {
+pub fn strings(items: &[String]) -> Value {
     Value::Array(items.iter().cloned().map(Value::String).collect())
 }

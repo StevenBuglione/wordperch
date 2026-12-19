@@ -1,4 +1,3 @@
-pub mod model;
-pub mod problems;
 pub mod store;
-pub mod wire;
+
+pub use wordperch_intelligence_api::tasks::{model, problems, wire};

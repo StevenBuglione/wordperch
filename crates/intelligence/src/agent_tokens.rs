@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 
 use rusqlite::{Connection, params};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use wordperch_core::utf16;
+pub use wordperch_intelligence_api::agent_tokens::{Change, Input};
 use wordperch_store::{Error, Result};
 
 pub const MAX_ACTIVE: i64 = 10;
@@ -40,20 +41,6 @@ pub struct List {
 pub struct Created {
     pub token: Token,
     pub secret: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Input {
-    pub label: String,
-    #[serde(default)]
-    pub allow_changes: bool,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Change {
-    pub allow_changes: bool,
 }
 
 pub fn list(db: &Connection, principal: &str) -> Result<List> {

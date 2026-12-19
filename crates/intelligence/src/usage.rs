@@ -1,10 +1,13 @@
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use wordperch_store::{Error, Result};
 
 use crate::consents;
 
 pub use crate::gate::{DAY, MONTH};
+pub use wordperch_intelligence_api::usage::Cost;
+pub use wordperch_intelligence_api::usage::Limits;
+pub use wordperch_intelligence_api::usage::{Privacy, Resolution, Summary};
 const RETENTION: i64 = MONTH;
 
 const RECEIPT: &str = "id,task,model,destination,state,started_at,provider,charge,input_units,output_units,cost,\
@@ -93,12 +96,6 @@ pub fn reconcilable(db: &Connection, reader: &str, id: &str) -> Result<Option<(S
         .optional()?)
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Resolution {
-    pub not_charged: bool,
-}
-
 pub fn resolve(db: &Connection, reader: &str, id: &str, not_charged: bool) -> Result<Receipt> {
     let updated = db.execute(
         "UPDATE ai_operation SET resolution=? WHERE principal_id=? AND id=? AND state='unknown' AND charge<>'none'",
@@ -108,30 +105,6 @@ pub fn resolve(db: &Connection, reader: &str, id: &str, not_charged: bool) -> Re
         return Err(Error::Failure("intelligence_conflict"));
     }
     find(db, reader, id)?.ok_or(Error::Failure("intelligence_conflict"))
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Limits {
-    pub daily: Option<i64>,
-    pub monthly: Option<i64>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Cost {
-    pub currency: String,
-    pub amount: i64,
-    pub estimated: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Summary {
-    pub day: i64,
-    pub month: i64,
-    pub limits: Limits,
-    pub uncertain: i64,
-    pub costs: Vec<Cost>,
-    pub unpriced: i64,
-    pub spend: Vec<consents::Spend>,
 }
 
 pub fn summary<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Result<Summary> {
@@ -213,13 +186,6 @@ pub fn readers<C: crate::Config>(db: &Connection, now: i64) -> Result<Vec<Reader
             })
         })
         .collect()
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Privacy {
-    pub revision: i64,
-    pub private: bool,
 }
 
 pub fn privacy(db: &Connection, reader: &str, book: &str) -> Result<Privacy> {

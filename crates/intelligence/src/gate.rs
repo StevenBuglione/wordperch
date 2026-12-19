@@ -7,7 +7,7 @@ use rusqlite::Connection;
 use wordperch_store::{Error, Result};
 
 use crate::providers::{TaskRequest, TaskResult};
-use crate::tasks::model::{Origin, Sent, StepKind, TaskProvider};
+use crate::tasks::model::{Origin, Sent, StepKind};
 use crate::tasks::problems::STOPPED;
 use crate::tasks::store::{Handle, Link, Start, Tasks};
 
@@ -18,9 +18,8 @@ pub use ledger::{
     Record, check, consent_required, expire_receipts, failed_state, kind, privacy, quote, record, reference, refuse,
     report, reserve, settle, spent, title, withdraw,
 };
-
-pub const DAY: i64 = 86_400;
-pub const MONTH: i64 = 30 * DAY;
+pub use wordperch_intelligence_api::gate::Usage;
+pub use wordperch_intelligence_api::gate::{Call, Choice, DAY, MONTH, Route, Ticket};
 const RETENTION: i64 = MONTH;
 pub const CURRENCY: &str = "USD";
 pub const FREE_TERMS_REQUIRED: &str = "openrouter_free_consent_required";
@@ -31,54 +30,6 @@ const KNOWN: [(&str, bool); 2] = [("openrouter", true), ("openai", false)];
 
 fn metered(provider: &str) -> Option<bool> {
     KNOWN.iter().find(|(p, _)| *p == provider).map(|(_, m)| *m)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Route {
-    pub id: String,
-    pub charge: String,
-    pub paid: bool,
-    pub free_terms: bool,
-    pub provider: TaskProvider,
-    pub recipient: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Choice {
-    pub route: Route,
-    pub model: String,
-    pub preferences: i64,
-    pub book: i64,
-    pub task: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Ticket {
-    pub needs_confirmation: bool,
-    pub confirmed: bool,
-}
-
-#[derive(Debug, Clone)]
-pub struct Call {
-    pub reader: String,
-    pub book: String,
-    pub task: String,
-    pub choice: Choice,
-    pub operation: Option<String>,
-    pub title: Option<String>,
-    pub compares: Option<(String, Ticket)>,
-    pub study: Option<Arc<crate::study::operations::Ticket>>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Usage {
-    pub input_units: Option<i64>,
-    pub output_units: Option<i64>,
-    pub cost: Option<i64>,
-    pub currency: Option<String>,
-    pub estimated: bool,
-    pub reference: Option<String>,
-    pub model: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

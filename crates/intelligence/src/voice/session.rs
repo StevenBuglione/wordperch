@@ -12,6 +12,7 @@ use crate::providers::codex::{CodexProblem, CodexProvider, VoiceSession};
 use crate::providers::{Failure, Problem};
 use crate::tasks::model::{Sent, Status, StepKind, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start, Tasks};
+pub use wordperch_intelligence_api::voice::session::{Incoming, Outgoing};
 
 const DROPPED: &str = "ChatGPT's voice stopped. Tap Reconnect to try again.";
 const NOT_STARTED: &str = "ChatGPT's voice can't start on this server right now. Try again later.";
@@ -19,19 +20,6 @@ const LIMIT: &str = "You've reached your AI limit for now.";
 pub const POLICY: u16 = 1008;
 pub const NORMAL: u16 = 1000;
 pub const INTERNAL: u16 = 1011;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Incoming {
-    Text(String),
-    Binary(Vec<u8>),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Outgoing {
-    Text(String),
-    Binary(Vec<u8>),
-    Close(u16, String),
-}
 
 #[derive(Debug)]
 pub struct Socket {

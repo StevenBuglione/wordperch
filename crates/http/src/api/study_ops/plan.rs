@@ -774,7 +774,7 @@ async fn written<S: Services>(
             };
             t.request.compare_to.clone().map(|id| (id, ticket))
         }),
-        study: check.ticket.clone(),
+        study: wordperch_intelligence_api::gate::dispatching(check.ticket.clone()),
     };
     let Some(emit) = emit else {
         return Ok(model::written::<Ports<S>>(&gated, choice.route.as_ref(), call, task).await?);

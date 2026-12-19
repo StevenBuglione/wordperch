@@ -606,7 +606,7 @@ async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
     let ticket = ops.lookup("ann", "s1", OP, None, None, 100).unwrap().unwrap();
     assert!(!ticket.dispatched());
     let held = Call {
-        study: Some(Arc::clone(&ticket)),
+        study: Some(Arc::<wordperch_intelligence::study::operations::Ticket>::clone(&ticket)),
         ..call()
     };
     model::written::<Domains>(&gated, &Writing, held, task.clone())
@@ -794,7 +794,7 @@ async fn a_comparison_is_priced_confirmed_and_named_on_its_receipt() {
                 confirmed,
             },
         )),
-        study: Some(Arc::clone(&ticket)),
+        study: Some(Arc::<wordperch_intelligence::study::operations::Ticket>::clone(&ticket)),
         ..paid(call())
     };
     let unconfirmed = model::written::<Domains>(&gated, &Writing, comparing(false), task.clone()).await;

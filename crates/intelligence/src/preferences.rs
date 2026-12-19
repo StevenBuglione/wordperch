@@ -1,96 +1,14 @@
 use rusqlite::{Connection, OptionalExtension as _};
-use serde::Deserialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 use wordperch_store::{Error, Result};
 
 use wordperch_core::thrown::Start;
 
 use crate::assistant::unreadable;
 use crate::tasks::model::ModelChoice;
-use crate::tasks::wire::{Mode, Wire};
+pub use wordperch_intelligence_api::preferences::Preferences;
 
 pub const FREE_TERMS_SINCE: i64 = 1_797_268_027;
-
-fn auto() -> String {
-    "auto".into()
-}
-
-const fn yes() -> bool {
-    true
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Preferences {
-    #[serde(default = "auto")]
-    pub default_model: String,
-    #[serde(default)]
-    pub tasks: Map<String, Value>,
-    #[serde(default)]
-    pub favorites: Vec<String>,
-    #[serde(default = "yes")]
-    pub local_only: bool,
-    #[serde(default)]
-    pub rank_favorites: bool,
-    #[serde(default = "yes")]
-    pub open_router_free_only: bool,
-    #[serde(default)]
-    pub open_router_free_model: Option<String>,
-    #[serde(default)]
-    pub open_router_free_accepted_at: Option<i64>,
-    #[serde(default)]
-    pub chat_favorites: Vec<ModelChoice>,
-}
-
-impl Default for Preferences {
-    fn default() -> Self {
-        Self {
-            default_model: auto(),
-            tasks: Map::new(),
-            favorites: Vec::new(),
-            local_only: true,
-            rank_favorites: false,
-            open_router_free_only: true,
-            open_router_free_model: None,
-            open_router_free_accepted_at: None,
-            chat_favorites: Vec::new(),
-        }
-    }
-}
-
-impl Preferences {
-    pub fn encode(&self) -> String {
-        let mut out = Map::new();
-        if self.default_model != "auto" {
-            out.insert("defaultModel".into(), Value::String(self.default_model.clone()));
-        }
-        if !self.tasks.is_empty() {
-            out.insert("tasks".into(), Value::Object(self.tasks.clone()));
-        }
-        if !self.favorites.is_empty() {
-            out.insert("favorites".into(), self.favorites.clone().into());
-        }
-        for (key, value, default) in [
-            ("localOnly", self.local_only, true),
-            ("rankFavorites", self.rank_favorites, false),
-            ("openRouterFreeOnly", self.open_router_free_only, true),
-        ] {
-            if value != default {
-                out.insert(key.into(), Value::Bool(value));
-            }
-        }
-        if let Some(model) = &self.open_router_free_model {
-            out.insert("openRouterFreeModel".into(), Value::String(model.clone()));
-        }
-        if let Some(at) = self.open_router_free_accepted_at {
-            out.insert("openRouterFreeAcceptedAt".into(), at.into());
-        }
-        if !self.chat_favorites.is_empty() {
-            out.insert("chatFavorites".into(), self.chat_favorites.wire(Mode::Lean));
-        }
-        Value::Object(out).to_string()
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stored {

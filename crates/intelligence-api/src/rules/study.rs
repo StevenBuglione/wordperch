@@ -92,7 +92,7 @@ pub struct StudyBlock {
 }
 
 impl StudyBlock {
-    fn new(kind: &str, sources: Vec<usize>, text: &str, ai: bool) -> Self {
+    pub fn new(kind: &str, sources: Vec<usize>, text: &str, ai: bool) -> Self {
         Self {
             kind: kind.to_owned(),
             sources,

@@ -1,8 +1,10 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use wordperch_store::{Error, Result};
 
 pub use crate::gate::CURRENCY;
+pub use wordperch_intelligence_api::consents::Change;
+pub use wordperch_intelligence_api::consents::Spend;
 
 struct Known {
     id: &'static str,
@@ -101,17 +103,6 @@ pub struct Terms {
     pub consent: Option<Consent>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Change {
-    #[serde(default)]
-    pub per_task: Option<i64>,
-    #[serde(default)]
-    pub daily: Option<i64>,
-    #[serde(default)]
-    pub revision: Option<i64>,
-}
-
 pub fn terms(db: &Connection, reader: &str, provider: &str) -> Result<Terms> {
     let entry = known(provider)?;
     Ok(Terms {
@@ -187,16 +178,6 @@ pub fn withdraw(db: &Connection, reader: &str, provider: &str) -> Result<()> {
         params![reader, provider],
     )?;
     Ok(())
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Spend {
-    pub provider: String,
-    pub currency: String,
-    pub spent: i64,
-    pub per_task: i64,
-    pub daily: i64,
 }
 
 pub fn windows(db: &Connection, reader: &str, since: i64) -> Result<Vec<Spend>> {

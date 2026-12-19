@@ -16,6 +16,7 @@ use super::model::{
 use super::problems::{BUSY, RETRYABLE, STOPPED, explained, outcome};
 use super::wire::{Mode, text};
 use crate::assistant::{decode, decode_some};
+pub use wordperch_intelligence_api::tasks::store::{Link, Start};
 
 const MAX_STEPS: usize = 24;
 pub const MAX_TRAILS: usize = 64;
@@ -140,47 +141,6 @@ impl Trails {
         let at = self.0.iter().position(|(k, _)| k == id)?;
         Some(self.0.remove(at).1)
     }
-}
-
-#[derive(Debug, Clone)]
-pub struct Start {
-    pub reader: Option<String>,
-    pub id: String,
-    pub kind: TaskKind,
-    pub title: String,
-    pub origin: Origin,
-    pub book: Option<String>,
-    pub book_title: Option<String>,
-    pub provider: Option<TaskProvider>,
-    pub thread: Option<String>,
-    pub status: Status,
-    pub cancellable: bool,
-    pub message: Option<String>,
-}
-
-impl Start {
-    pub fn new(reader: Option<String>, id: impl Into<String>, kind: TaskKind, title: impl Into<String>) -> Self {
-        Self {
-            reader,
-            id: id.into(),
-            kind,
-            title: title.into(),
-            origin: Origin::Reader,
-            book: None,
-            book_title: None,
-            provider: None,
-            thread: None,
-            status: Status::Running,
-            cancellable: true,
-            message: None,
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Link {
-    pub thread: String,
-    pub message: String,
 }
 
 #[derive(Debug)]

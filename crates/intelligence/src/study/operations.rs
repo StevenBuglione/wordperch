@@ -7,8 +7,7 @@ use tokio::sync::watch;
 use wordperch_store::{Error, Result};
 
 use crate::tasks::wire::{Mode, Obj, Wire};
-
-pub const STALE: &str = "intelligence_conflict";
+pub use wordperch_intelligence_api::study::operations::{Account, Plan, Run, STALE, Save, StudyCost};
 
 pub const LIFETIME: i64 = 120;
 
@@ -18,43 +17,6 @@ fn stale<T>() -> Result<T> {
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct StudyCost {
-    pub currency: Option<String>,
-    pub estimate: Option<i64>,
-    pub ceiling: Option<i64>,
-    pub free: bool,
-}
-
-impl Wire for StudyCost {
-    fn wire(&self, mode: Mode) -> Value {
-        Obj::new(mode)
-            .opt("currency", self.currency.as_deref())
-            .opt("estimate", self.estimate)
-            .opt("ceiling", self.ceiling)
-            .def("free", self.free, !self.free)
-            .done()
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Account {
-    pub choice: crate::gate::Choice,
-    pub payer: String,
-    pub label: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct Plan {
-    pub preview: StudyPage,
-    pub edition: String,
-    pub proof: String,
-    pub account: Option<Account>,
-    pub dispatch: bool,
-    pub comparison_allowed: bool,
-    pub cost: Option<StudyCost>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,23 +80,6 @@ impl Wire for Status {
             .put("status", self.status)
             .done()
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Save {
-    pub operation_id: String,
-    pub block: i32,
-    pub format: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Run {
-    pub operation_id: String,
-    pub preparation_id: String,
-    #[serde(default)]
-    pub confirmation: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -356,10 +301,6 @@ impl Ticket {
 
     pub fn dispatched(&self) -> bool {
         lock(&self.state).dispatched
-    }
-
-    pub fn dispatch_now(&self) {
-        lock(&self.state).dispatched = true;
     }
 
     pub fn final_grades(&self) -> Option<Vec<bool>> {
@@ -584,5 +525,12 @@ impl Ticket {
 
     pub fn finished(&self) -> bool {
         self.result.borrow().is_some()
+    }
+}
+
+impl wordperch_intelligence_api::gate::Dispatch for Ticket {
+    #[inline]
+    fn dispatch_now(&self) {
+        lock(&self.state).dispatched = true;
     }
 }

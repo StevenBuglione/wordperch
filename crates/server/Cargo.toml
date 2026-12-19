@@ -33,6 +33,7 @@ wordperch-core = { path = "../core" }
 wordperch-http = { path = "../http" }
 wordperch-jobs = { path = "../jobs" }
 wordperch-intelligence = { path = "../intelligence" }
+wordperch-intelligence-api = { path = "../intelligence-api" }
 wordperch-notify = { path = "../notify" }
 wordperch-plugins = { path = "../plugins" }
 wordperch-store = { path = "../store" }

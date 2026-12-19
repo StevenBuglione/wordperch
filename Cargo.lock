@@ -4434,7 +4434,14 @@ dependencies = [
 name = "wordperch-intelligence-api"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
+ "hmac",
+ "regex",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
  "wordperch-accounts-api",
+ "wordperch-content",
  "wordperch-core",
  "wordperch-library-api",
  "wordperch-reading-api",
@@ -4734,6 +4741,7 @@ dependencies = [
  "wordperch-crypto",
  "wordperch-http",
  "wordperch-intelligence",
+ "wordperch-intelligence-api",
  "wordperch-jobs",
  "wordperch-kavita",
  "wordperch-library",

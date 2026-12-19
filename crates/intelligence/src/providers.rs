@@ -14,100 +14,15 @@ pub mod plans;
 pub mod readers;
 pub mod router;
 pub mod routes;
-pub mod task;
+
+pub use wordperch_intelligence_api::providers::task;
 
 pub use task::{Draft, TaskRequest, TaskResult};
+pub use wordperch_intelligence_api::providers::Failure;
+pub use wordperch_intelligence_api::providers::Problem;
+pub use wordperch_intelligence_api::providers::{AccountStatus, Surface};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Problem {
-    SignedOut,
-    Account,
-    Cancelled,
-    Unavailable,
-    Failed,
-    SignInFailed,
-    SignInCodeFormat,
-    SignInSetting,
-    Unsupported,
-    Credit,
-    OutcomeUnknown,
-    Quota,
-}
-
-impl Problem {
-    pub const fn wire(self) -> &'static str {
-        match self {
-            Self::SignedOut => "signed_out",
-            Self::Account => "account",
-            Self::Cancelled => "cancelled",
-            Self::Unavailable => "unavailable",
-            Self::Failed => "failed",
-            Self::SignInFailed => "sign_in_failed",
-            Self::SignInCodeFormat => "sign_in_code_format",
-            Self::SignInSetting => "sign_in_setting",
-            Self::Unsupported => "unsupported",
-            Self::Credit => "credit",
-            Self::OutcomeUnknown => "outcome_unknown",
-            Self::Quota => "quota",
-        }
-    }
-
-    pub const fn refusal(self) -> bool {
-        matches!(
-            self,
-            Self::SignedOut | Self::Account | Self::Unsupported | Self::Credit | Self::Quota
-        )
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Failure {
-    pub problem: Problem,
-    pub detail: Option<String>,
-}
-
-impl Failure {
-    pub const fn new(problem: Problem) -> Self {
-        Self { problem, detail: None }
-    }
-
-    pub fn with(problem: Problem, detail: impl Into<String>) -> Self {
-        Self {
-            problem,
-            detail: Some(detail.into()),
-        }
-    }
-}
-
-impl std::fmt::Display for Failure {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match &self.detail {
-            Some(detail) => write!(f, "{}: {detail}", self.problem.wire()),
-            None => f.write_str(self.problem.wire()),
-        }
-    }
-}
-
-impl std::error::Error for Failure {}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AccountStatus {
-    SignedOut,
-    Connected,
-    OtherAccount,
-}
-
-impl AccountStatus {
-    pub const fn wire(self) -> &'static str {
-        match self {
-            Self::SignedOut => "signed_out",
-            Self::Connected => "connected",
-            Self::OtherAccount => "other_account",
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Disconnection {
@@ -217,26 +132,6 @@ pub fn code(provider: &str, suffix: &str) -> &'static str {
         "handoff_other_reader",
         "operator_only",
     )
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Surface {
-    Web,
-    Phone,
-    Tablet,
-    Desktop,
-    Tv,
-}
-
-impl Surface {
-    pub fn of(header: Option<&str>) -> Self {
-        match header.map(str::to_lowercase).as_deref() {
-            Some("phone") => Self::Phone,
-            Some("tablet") => Self::Tablet,
-            Some("desktop") => Self::Desktop,
-            _ => Self::Web,
-        }
-    }
 }
 
 pub(crate) fn hex(bytes: &[u8]) -> String {

@@ -30,7 +30,7 @@ pub(crate) fn alt(words: &[&str]) -> P {
     P::Alt(words.iter().map(|w| lit(w)).collect())
 }
 
-pub(crate) fn opt(p: P) -> P {
+pub(super) fn opt(p: P) -> P {
     P::Rep(Box::new(p), 0, 1)
 }
 

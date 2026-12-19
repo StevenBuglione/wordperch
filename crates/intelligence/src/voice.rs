@@ -10,6 +10,7 @@ use crate::{assistant, settings, usage};
 pub mod session;
 
 pub use session::{Incoming, Outgoing, Socket, Talk, deny, talk};
+pub use wordperch_intelligence_api::voice::{Open, Opening};
 
 pub const OFF: &str = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray.";
 pub const UNAVAILABLE: &str = "Talking with ChatGPT isn't available on this server's version.";
@@ -38,21 +39,6 @@ pub fn passage_words(code: &str) -> &'static str {
         "book_not_prepared" => "This book isn't ready yet. Open it once, then try Talk again.",
         _ => "This passage can't be talked about here.",
     }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Open {
-    pub book: String,
-    pub href: String,
-    pub offset: i32,
-    pub spoken: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Opening {
-    Open(Open),
-    Denied(&'static str, &'static str),
-    Dropped,
 }
 
 pub fn opening(frame: Option<&str>) -> Opening {

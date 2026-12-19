@@ -1,5 +1,4 @@
 use rusqlite::Connection;
-use serde::Deserialize;
 use serde_json::Value;
 use wordperch_store::{Error, Result};
 
@@ -7,15 +6,9 @@ use crate::catalog::ModelOption;
 use crate::preferences::{self, Preferences};
 use crate::tasks::wire::{Mode, Obj, Wire, strings};
 use crate::usage;
+pub use wordperch_intelligence_api::study::settings::Change;
 
 const READING_TASKS: [&str; 6] = ["explain", "ask", "recap", "quiz", "xray", "word"];
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Change {
-    pub revision: i64,
-    pub settings: Preferences,
-}
 
 fn settings(p: &Preferences, display: bool) -> Value {
     let favorites: &[String] = if display { &[] } else { &p.favorites };

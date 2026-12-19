@@ -158,7 +158,7 @@ fn anchored(scope: &Scope, passages: &[Passage], id: &str) -> Option<Vec<Passage
     Some(out)
 }
 
-fn named(person: &str) -> Regex {
+pub(crate) fn named(person: &str) -> Regex {
     Regex::new(
         P::Seq(vec![
             P::NotAfter(letter_or_number),

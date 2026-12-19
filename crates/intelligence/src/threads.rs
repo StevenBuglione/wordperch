@@ -4,7 +4,6 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rusqlite::{Connection, OptionalExtension as _, ToSql};
-use serde::Deserialize;
 use tokio::sync::watch;
 use wordperch_core::thrown::Start;
 use wordperch_core::utf16;
@@ -13,12 +12,12 @@ use wordperch_store::{Error, Result};
 use crate::assistant::{decode, decode_some};
 use crate::preferences;
 use crate::tasks::model::Event;
-use crate::tasks::model::{
-    Context, Message, ModelChoice, Part, Role, Scope, SendResult, Thread, ThreadPage, Threads as ThreadList,
-};
+use crate::tasks::model::{Message, ModelChoice, Part, Role, SendResult, Thread, ThreadPage, Threads as ThreadList};
 use crate::tasks::problems::{STOPPED, words};
 use crate::tasks::store::{Link, Tasks};
 use crate::tasks::wire::{Mode, text};
+pub use wordperch_intelligence_api::threads::Answer;
+pub use wordperch_intelligence_api::threads::{Filter, NewThread, Outgoing, Question, ThreadChange};
 
 pub const ANSWERED: [&str; 3] = ["ask", "explain", "words"];
 pub const MODES: [&str; 8] = ["ask", "explain", "words", "xray", "recap", "study", "notes", "talk"];
@@ -62,67 +61,6 @@ impl ReaderAccounts {
 
 pub type AccountsOf<'a> = &'a dyn Fn(&Connection) -> Result<ReaderAccounts>;
 pub type SharedAccounts = Arc<dyn Fn(&Connection) -> Result<ReaderAccounts> + Send + Sync>;
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct NewThread {
-    pub mode: String,
-    #[serde(default)]
-    pub book: Option<String>,
-    #[serde(default)]
-    pub title: Option<String>,
-    #[serde(default)]
-    pub choice: Option<ModelChoice>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ThreadChange {
-    #[serde(default)]
-    pub title: Option<String>,
-    #[serde(default)]
-    pub pinned: Option<bool>,
-    #[serde(default)]
-    pub archived: Option<bool>,
-    #[serde(default)]
-    pub choice: Option<ModelChoice>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Outgoing {
-    pub text: String,
-    pub operation_id: String,
-    #[serde(default)]
-    pub context: Vec<Context>,
-    #[serde(default)]
-    pub choice: Option<ModelChoice>,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct Filter {
-    pub book: Option<String>,
-    pub mode: Option<String>,
-    pub q: Option<String>,
-    pub archived: bool,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct Answer {
-    pub parts: Vec<Part>,
-    pub scope: Option<Scope>,
-    pub line: Option<String>,
-}
-
-#[derive(Debug, Clone)]
-pub struct Question {
-    pub thread: Thread,
-    pub message: Message,
-    pub earlier: Vec<Message>,
-    pub choice: ModelChoice,
-    pub operation: String,
-    pub link: Link,
-}
 
 pub type Answerer = Arc<dyn Fn(Question) -> Pin<Box<dyn Future<Output = Result<Answer>> + Send>> + Send + Sync>;
 
