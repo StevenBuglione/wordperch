@@ -4,9 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_core::reading::ConfirmedRange;
 use wordperch_core::reading::reach::{ConfirmedReach, EvidenceSection};
 use wordperch_core::utf16;
-use wordperch_library::catalog::title;
-use wordperch_library::inbox::SEEN;
-use wordperch_library::notes;
+use wordperch_library_api::inbox::SEEN;
 use wordperch_store::{Error, Result};
 
 use crate::account;
@@ -41,7 +39,12 @@ impl News<'_, '_> {
     }
 }
 
-pub fn inbox(db: &Connection, principal: &str, now: i64, visible: &mut Visible<'_, Error>) -> Result<Inbox> {
+pub fn inbox<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    now: i64,
+    visible: &mut Visible<'_, Error>,
+) -> Result<Inbox> {
     let prefs = account::preferences(db, principal)?;
     let on = |name: &str| prefs.values.get(name).and_then(|v| v.as_str()) != Some("off");
     let seen = db
@@ -65,14 +68,14 @@ pub fn inbox(db: &Connection, principal: &str, now: i64, visible: &mut Visible<'
         new_books(&mut news, now)?;
     }
     if on("notify.xray") {
-        xrays(&mut news)?;
+        xrays::<L>(&mut news)?;
     }
     let admin = on("notify.admin");
     if admin {
         answers(&mut news)?;
     }
-    kept(&mut news, admin)?;
-    drafts(&mut news)?;
+    kept::<L>(&mut news, admin)?;
+    drafts::<L>(&mut news)?;
     let mut items = news.items;
     items.sort_by_key(|i| std::cmp::Reverse(i.at));
     items.truncate(NEWEST);
@@ -154,7 +157,7 @@ fn started(db: &Connection, principal: &str) -> rusqlite::Result<Vec<String>> {
     Ok(books)
 }
 
-fn xrays(news: &mut News<'_, '_>) -> Result<()> {
+fn xrays<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(news: &mut News<'_, '_>) -> Result<()> {
     let books = started(news.db, news.principal)?;
     let started = (news.visible)(&books)?;
     if started.is_empty() {
@@ -174,7 +177,7 @@ fn xrays(news: &mut News<'_, '_>) -> Result<()> {
         if !started.contains(&book) {
             continue;
         }
-        let name = title(news.db, &book)?;
+        let name = L::book_title(news.db, &book)?;
         news.add(
             format!("xray-{book}"),
             "xray",
@@ -238,7 +241,10 @@ struct Kept {
     at: i64,
 }
 
-fn kept(news: &mut News<'_, '_>, admin: bool) -> Result<()> {
+fn kept<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    news: &mut News<'_, '_>,
+    admin: bool,
+) -> Result<()> {
     let kept = news
         .db
         .prepare(
@@ -269,7 +275,7 @@ fn kept(news: &mut News<'_, '_>, admin: bool) -> Result<()> {
             continue;
         }
         let item = match (k.boundary, &book) {
-            (Some(boundary), Some(b)) => held(news, b, boundary)?,
+            (Some(boundary), Some(b)) => held::<L>(news, b, boundary)?,
             (Some(_), None) => return Err(Error::Internal("a reply held to a chapter names no book")),
             (None, _) => None,
         };
@@ -301,7 +307,11 @@ fn kept(news: &mut News<'_, '_>, admin: bool) -> Result<()> {
     Ok(())
 }
 
-fn held(news: &News<'_, '_>, book: &str, boundary: i32) -> Result<Option<(String, String, i32)>> {
+fn held<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    news: &News<'_, '_>,
+    book: &str,
+    boundary: i32,
+) -> Result<Option<(String, String, i32)>> {
     let chapters = chapters(news.db, news.principal, book)?;
     if chapters.is_some_and(|(read, _)| read >= boundary) {
         return Ok(None);
@@ -311,14 +321,14 @@ fn held(news: &News<'_, '_>, book: &str, boundary: i32) -> Result<Option<(String
             "Your place is past Chapter {boundary}, but WordPerch hasn't seen you read that far here. In the book's X-Ray, Count up to my place opens it."
         )
     } else {
-        let name = title(news.db, book)?;
+        let name = L::book_title(news.db, book)?;
         format!("It talks about {name} up to Chapter {boundary}, so it opens when you get there.")
     };
     Ok(Some((format!("A reply waits for Chapter {boundary}"), why, boundary)))
 }
 
-fn drafts(news: &mut News<'_, '_>) -> Result<()> {
-    let drafts = notes::drafts(news.db, news.principal)?;
+fn drafts<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(news: &mut News<'_, '_>) -> Result<()> {
+    let drafts = L::note_drafts(news.db, news.principal)?;
     let books: Vec<String> = drafts.iter().map(|d| d.book_id.clone()).collect();
     let visible = (news.visible)(&books)?;
     for d in drafts {
@@ -326,7 +336,7 @@ fn drafts(news: &mut News<'_, '_>) -> Result<()> {
             continue;
         }
         let chapter = d.chapter.map_or_else(String::new, |c| format!("Chapter {c} of "));
-        let place = format!("{chapter}{}", title(news.db, &d.book_id)?);
+        let place = format!("{chapter}{}", L::book_title(news.db, &d.book_id)?);
         let body = if utf16::is_blank(&d.body) {
             format!("A note at {place}, still to write.")
         } else {

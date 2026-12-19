@@ -2,12 +2,13 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::utf16;
-use wordperch_library::catalog::title;
-use wordperch_library::inbox::{Post, post};
+use wordperch_library_api::inbox::Post;
 pub use wordperch_reading_api::feedback::{Change, Input, Item, List, Reply};
 use wordperch_store::{Error, Result};
 
-pub fn list(db: &Connection) -> rusqlite::Result<List> {
+pub fn list<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+) -> rusqlite::Result<List> {
     let rows: Vec<Item> = db
         .prepare(
             "SELECT id, reader_name, kind, book_id, body, diagnostics, state, created_at, reply, reply_up_to FROM reader_feedback
@@ -31,7 +32,7 @@ pub fn list(db: &Connection) -> rusqlite::Result<List> {
         .collect::<rusqlite::Result<_>>()?;
     let mut items = Vec::with_capacity(rows.len());
     for mut item in rows {
-        item.book_title = item.book_id.as_deref().map(|b| title(db, b)).transpose()?;
+        item.book_title = item.book_id.as_deref().map(|b| L::book_title(db, b)).transpose()?;
         items.push(item);
     }
     Ok(List { items })
@@ -51,7 +52,13 @@ pub fn mark(db: &Connection, id: &str, state: &str, now: i64) -> Result<()> {
     Ok(())
 }
 
-pub fn reply(db: &Connection, id: &str, reply: &str, up_to: Option<i32>, now: i64) -> Result<()> {
+pub fn reply<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    id: &str,
+    reply: &str,
+    up_to: Option<i32>,
+    now: i64,
+) -> Result<()> {
     let text = utf16::trim(reply);
     if text.is_empty()
         || utf16::utf16_len(text) > 4000
@@ -78,13 +85,13 @@ pub fn reply(db: &Connection, id: &str, reply: &str, up_to: Option<i32>, now: i6
         _ => format!(
             "report about {}",
             match &book {
-                Some(book) => title(db, book)?,
+                Some(book) => L::book_title(db, book)?,
                 None => "a book".to_owned(),
             }
         ),
     };
     let source = format!("feedback:{id}");
-    post(
+    L::post_to_inbox(
         db,
         &Post {
             principal: &principal,
@@ -99,7 +106,13 @@ pub fn reply(db: &Connection, id: &str, reply: &str, up_to: Option<i32>, now: i6
     )
 }
 
-pub fn send(db: &Connection, principal: &str, reader: &str, input: &Input, now: i64) -> Result<Item> {
+pub fn send<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    reader: &str,
+    input: &Input,
+    now: i64,
+) -> Result<Item> {
     let invalid = !["idea", "problem", "book"].contains(&input.kind.as_str())
         || utf16::is_blank(&input.body)
         || utf16::utf16_len(&input.body) > 4000
@@ -120,7 +133,7 @@ pub fn send(db: &Connection, principal: &str, reader: &str, input: &Input, now: 
         reader: reader.to_owned(),
         kind: input.kind.clone(),
         book_id: input.book_id.clone(),
-        book_title: input.book_id.as_deref().map(|b| title(db, b)).transpose()?,
+        book_title: input.book_id.as_deref().map(|b| L::book_title(db, b)).transpose()?,
         body: body.to_owned(),
         diagnostics: input.diagnostics.clone(),
         state: "new".to_owned(),

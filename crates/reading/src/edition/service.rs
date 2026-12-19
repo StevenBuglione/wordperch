@@ -1,7 +1,9 @@
 use super::{Connection, Manifest, Metadata, Result, Section, TextBlock};
 use wordperch_store::Sqlite;
 
-impl wordperch_reading_api::edition::Edition<Sqlite> for crate::Reading {
+impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::edition::Edition<Sqlite>
+    for crate::Reading<L>
+{
     #[inline]
     fn manifest(db: &Connection, edition: &str) -> Result<Manifest> {
         super::manifest(db, edition)

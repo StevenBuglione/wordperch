@@ -11,6 +11,7 @@ pub mod export;
 pub mod feedback;
 pub mod forget;
 pub mod inbox;
+pub mod library;
 pub mod marks;
 pub mod position;
 pub mod prepared;

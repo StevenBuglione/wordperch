@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::coverage::ReadRange;
 use wordperch_core::reading::edition_map::{self, Texts};
-use wordperch_library::notes;
 use wordperch_store::Result;
 
 use crate::evidence;
@@ -112,7 +111,13 @@ fn utf16_units(text: &str) -> i32 {
     i32::try_from(text.encode_utf16().count()).unwrap_or(i32::MAX)
 }
 
-pub fn carry_over(db: &Connection, principal: &str, book: &str, edition: &str, now: i64) -> Result<i32> {
+pub fn carry_over<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    edition: &str,
+    now: i64,
+) -> Result<i32> {
     let old: Vec<(String, String, i32, String)> = db
         .prepare(
             "SELECT id, href, start_offset, quote FROM reader_note
@@ -137,7 +142,7 @@ pub fn carry_over(db: &Connection, principal: &str, book: &str, edition: &str, n
     let mut moved = 0;
     for (id, href, start, quote) in old {
         if let Some((at_href, at)) = edition_map::locate(&texts, &href, start, &quote) {
-            let chapter = notes::chapter(db, edition, &at_href)?;
+            let chapter = L::note_chapter(db, edition, &at_href)?;
             db.execute(
                 "UPDATE reader_note SET edition_id=?, href=?, start_offset=?, end_offset=?, quote=COALESCE(?, quote), chapter=?, placement=NULL, updated_at=?
                  WHERE id=?",
@@ -182,14 +187,19 @@ fn last_place(db: &Connection, principal: &str, book: &str, edition: &str) -> Re
         .optional()?)
 }
 
-pub fn carry_places(db: &Connection, principal: &str, book: &str, edition: &str) -> Result<Carried> {
+pub fn carry_places<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    edition: &str,
+) -> Result<Carried> {
     let sections = texts(db, edition)?;
     if sections.is_empty() {
         return Ok(Carried::default());
     }
     let texts = Texts::new(sections);
     let mut others = Others::new(db);
-    let mut moved = carry_bookmarks(db, principal, book, edition, &texts, &mut others)?;
+    let mut moved = carry_bookmarks::<L>(db, principal, book, edition, &texts, &mut others)?;
     let own_saved_at: Option<Option<i64>> = db
         .query_row(
             "SELECT saved_at FROM reading_checkpoint WHERE principal_id=? AND edition_id=?",
@@ -239,7 +249,7 @@ pub fn carry_places(db: &Connection, principal: &str, book: &str, edition: &str)
     Ok(Carried { moved, lost_place })
 }
 
-fn carry_bookmarks(
+fn carry_bookmarks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     principal: &str,
     book: &str,
@@ -272,7 +282,7 @@ fn carry_bookmarks(
             db.execute("DELETE FROM reader_bookmark WHERE id=?", [&id])?;
             continue;
         }
-        let chapter = notes::chapter(db, edition, &at_href)?;
+        let chapter = L::note_chapter(db, edition, &at_href)?;
         db.execute(
             "UPDATE reader_bookmark SET edition_id=?, href=?, utf16_offset=?, chapter=? WHERE id=?",
             params![edition, at_href, at, chapter, id],

@@ -1,7 +1,9 @@
 use super::{Access, Command, Connection, Reply, Result, Snapshot, Start, Text};
 use wordperch_store::Sqlite;
 
-impl wordperch_reading_api::shared::Shared<Sqlite> for crate::Reading {
+impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::shared::Shared<Sqlite>
+    for crate::Reading<L>
+{
     #[inline]
     fn web_access(db: &Connection, edition: &str, web: &[u8], now_ms: i64) -> Result<Option<Access>> {
         super::web_access(db, edition, web, now_ms)

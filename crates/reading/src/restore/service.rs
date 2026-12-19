@@ -1,7 +1,9 @@
 use super::{Connection, Here, Incoming, Report, Result, Unpacked};
 use wordperch_store::Sqlite;
 
-impl wordperch_reading_api::restore::Restore<Sqlite> for crate::Reading {
+impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::restore::Restore<Sqlite>
+    for crate::Reading<L>
+{
     #[inline]
     fn unpack(upload: &[u8]) -> Unpacked {
         super::unpack(upload)
@@ -14,6 +16,6 @@ impl wordperch_reading_api::restore::Restore<Sqlite> for crate::Reading {
 
     #[inline]
     fn restore(db: &Connection, principal: &str, archive: &Incoming, here: &Here<'_>, now: i64) -> Result<Report> {
-        super::restore(db, principal, archive, here, now)
+        super::restore::<L>(db, principal, archive, here, now)
     }
 }

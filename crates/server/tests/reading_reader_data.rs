@@ -98,7 +98,7 @@ fn forgetting_a_book_keeps_the_rest() {
     store
         .write(|db| {
             seed(db)?;
-            forget::forget_book(db, "ann", "lantern")?;
+            forget::forget_book::<wordperch_library::Library>(db, "ann", "lantern")?;
             assert_eq!(count(db, "SELECT count(*) FROM ai_operation WHERE principal_id='ann'"), 1);
             assert_eq!(count(db, "SELECT count(*) FROM ai_operation WHERE principal_id='bob'"), 1);
             assert_eq!(count(db, "SELECT count(*) FROM ai_message WHERE principal_id='ann'"), 1);
@@ -172,7 +172,7 @@ fn an_archive_puts_back_what_fits_here() {
     };
     store
         .write(|db| {
-            let report = restore::restore(db, "ann", &archive, &here, 1_772_625_600)?;
+            let report = restore::restore::<wordperch_library::Library>(db, "ann", &archive, &here, 1_772_625_600)?;
             assert_eq!(
                 (
                     report.notes,
@@ -199,7 +199,7 @@ fn an_archive_puts_back_what_fits_here() {
             )?;
             assert_eq!(place, ("b.xhtml".to_owned(), 9));
             assert_eq!(count(db, "SELECT count(*) FROM automation_event"), 0);
-            let again = restore::restore(db, "ann", &archive, &here, 1_772_625_600)?;
+            let again = restore::restore::<wordperch_library::Library>(db, "ann", &archive, &here, 1_772_625_600)?;
             assert_eq!((again.notes, again.places, again.marks, again.goals), (0, 0, 0, 0));
             Ok::<_, Error>(())
         })

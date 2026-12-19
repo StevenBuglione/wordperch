@@ -4,7 +4,9 @@ use super::{
 };
 use wordperch_store::Sqlite;
 
-impl wordperch_reading_api::evidence::Evidence<Sqlite> for crate::Reading {
+impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::evidence::Evidence<Sqlite>
+    for crate::Reading<L>
+{
     #[inline]
     fn evidence_text(db: &Connection, edition: &str, href: &str) -> Result<String> {
         super::evidence_text(db, edition, href)
@@ -39,7 +41,7 @@ impl wordperch_reading_api::evidence::Evidence<Sqlite> for crate::Reading {
         mode: &str,
         now: i64,
     ) -> Result<Vec<CompletedChapter>> {
-        super::complete_chapter(db, user, edition, href, mode, now)
+        super::complete_chapter::<L>(db, user, edition, href, mode, now)
     }
 
     #[inline]

@@ -1,10 +1,12 @@
 use super::{Connection, Result};
 use wordperch_store::Sqlite;
 
-impl wordperch_reading_api::forget::Forget<Sqlite> for crate::Reading {
+impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::forget::Forget<Sqlite>
+    for crate::Reading<L>
+{
     #[inline]
     fn forget_book(db: &Connection, principal: &str, book: &str) -> Result<()> {
-        super::forget_book(db, principal, book)
+        super::forget_book::<L>(db, principal, book)
     }
 
     #[inline]

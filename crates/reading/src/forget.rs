@@ -1,7 +1,6 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
-use wordperch_library::suggestions;
 use wordperch_store::Result;
 
 fn table_has(db: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {
@@ -120,7 +119,11 @@ const BY_BOOK_AFTER: [&str; 10] = [
     "note_draft",
 ];
 
-pub fn forget_book(db: &Connection, principal: &str, book: &str) -> Result<()> {
+pub fn forget_book<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+) -> Result<()> {
     const EDITIONS: &str = "AND edition_id IN (SELECT id FROM reading_edition WHERE series_id=?)";
     const NOTES: &str = "(SELECT id FROM reader_note WHERE book_id=?)";
     forget_metadata(db, principal, book)?;
@@ -128,7 +131,7 @@ pub fn forget_book(db: &Connection, principal: &str, book: &str) -> Result<()> {
     for table in BY_EDITION {
         delete_where(db, table, "principal_id", EDITIONS, &[principal, book])?;
     }
-    suggestions::forget_book_results(db, principal, book)?;
+    L::forget_book_results(db, principal, book)?;
     for table in BY_EDITION_AFTER {
         delete_where(db, table, "principal_id", EDITIONS, &[principal, book])?;
     }

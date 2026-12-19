@@ -9,7 +9,7 @@ use wordperch_core::reading::coverage::ReadRange;
 use wordperch_core::reading::evidence::{self as rules, Acknowledgement, ReadingAck, ReadingBatch, WriterRow};
 use wordperch_core::reading::reach::{ConfirmedReach, EvidenceSection, ReadingReach};
 use wordperch_core::reading::{ConfirmedRange, Failure};
-use wordperch_library::events;
+use wordperch_library_api::events;
 use wordperch_store::{Error, Result};
 
 use crate::position;
@@ -124,7 +124,7 @@ pub fn completed_chapters(db: &Connection, user: &str, edition: &str) -> Result<
     ))
 }
 
-pub fn complete_chapter(
+pub fn complete_chapter<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     user: &str,
     edition: &str,
@@ -169,7 +169,7 @@ pub fn complete_chapter(
                 serde_json::Value::from(href),
                 serde_json::Value::from(edition)
             );
-            events::emit(
+            L::emit_event(
                 db,
                 user,
                 events::CHAPTER_COMPLETED,

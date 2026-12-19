@@ -1,7 +1,9 @@
 use super::{Change, Connection, Marks, Result};
 use wordperch_store::Sqlite;
 
-impl wordperch_reading_api::marks::MarksCalls<Sqlite> for crate::Reading {
+impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::marks::MarksCalls<Sqlite>
+    for crate::Reading<L>
+{
     #[inline]
     fn marks(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Marks> {
         super::marks(db, principal, book)
@@ -19,7 +21,7 @@ impl wordperch_reading_api::marks::MarksCalls<Sqlite> for crate::Reading {
 
     #[inline]
     fn mark(db: &Connection, principal: &str, book: &str, change: &Change, now: i64) -> Result<Marks> {
-        super::mark(db, principal, book, change, now)
+        super::mark::<L>(db, principal, book, change, now)
     }
 
     #[inline]

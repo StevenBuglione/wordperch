@@ -1,7 +1,9 @@
 use super::{Carried, Connection, Contents, Result};
 use wordperch_store::Sqlite;
 
-impl wordperch_reading_api::prepared::Prepared<Sqlite> for crate::Reading {
+impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::prepared::Prepared<Sqlite>
+    for crate::Reading<L>
+{
     #[inline]
     fn prepared_from(db: &Connection, book: &str, digest: &str) -> Result<Option<(String, String)>> {
         super::prepared_from(db, book, digest)
@@ -21,11 +23,11 @@ impl wordperch_reading_api::prepared::Prepared<Sqlite> for crate::Reading {
 
     #[inline]
     fn carry_over(db: &Connection, principal: &str, book: &str, edition: &str, now: i64) -> Result<i32> {
-        super::carry_over(db, principal, book, edition, now)
+        super::carry_over::<L>(db, principal, book, edition, now)
     }
 
     #[inline]
     fn carry_places(db: &Connection, principal: &str, book: &str, edition: &str) -> Result<Carried> {
-        super::carry_places(db, principal, book, edition)
+        super::carry_places::<L>(db, principal, book, edition)
     }
 }

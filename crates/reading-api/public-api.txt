@@ -90,6 +90,21 @@ inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Inbox 
 inbox::pub type Visible < 'a , E > = dyn FnMut (& [String]) -> Result < HashSet < String > , E > + 'a ;
 inbox::trait InboxCalls< D : Db >
 inbox::trait InboxCalls< D : Db >::fn inbox (db : & D :: Conn , principal : & str , now : i64 , visible : & mut Visible < '_ , D :: Failure > ,) -> Result < Inbox , D :: Failure >
+library::trait Library< D : Db >
+library::trait Library< D : Db >::fn book_title (db : & D :: Conn , book : & str) -> Result < String , D :: Error >
+library::trait Library< D : Db >::fn catalog_ready (db : & D :: Conn , principal : & str , connection : & str) -> Result < bool , D :: Error >
+library::trait Library< D : Db >::fn change_shelf_books (db : & D :: Conn , principal : & str , id : & str , change : & BooksChange , now : i64 ,) -> Result < Shelf , D :: Failure >
+library::trait Library< D : Db >::fn create_shelf (db : & D :: Conn , principal : & str , input : & shelves :: Input , now : i64) -> Result < Shelf , D :: Failure >
+library::trait Library< D : Db >::fn emit_event (db : & D :: Conn , principal : & str , kind : & str , subject : & str , book : & str , data : & str , now : i64 ,) -> Result < () , D :: Failure >
+library::trait Library< D : Db >::fn forget_book_results (db : & D :: Conn , principal : & str , book : & str) -> Result < () , D :: Failure >
+library::trait Library< D : Db >::fn insert_note_quietly (db : & D :: Conn , principal : & str , book : & str , edition : & str , input : & notes :: Input , now : i64 ,) -> Result < Note , D :: Failure >
+library::trait Library< D : Db >::fn note_chapter (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < i32 > , D :: Error >
+library::trait Library< D : Db >::fn note_drafts (db : & D :: Conn , principal : & str) -> Result < Vec < Draft > , D :: Error >
+library::trait Library< D : Db >::fn post_to_inbox (db : & D :: Conn , item : & Post < '_ > , now : i64) -> Result < () , D :: Failure >
+library::trait Library< D : Db >::fn shelf_books (db : & D :: Conn , id : & str) -> Result < Vec < String > , D :: Error >
+library::trait Library< D : Db >::fn shelf_input_valid (input : & shelves :: Input) -> bool
+library::trait Library< D : Db >::fn shelves (db : & D :: Conn , principal : & str , connection : & str , book : Option < & str >) -> Result < Listed , D :: Error >
+library::trait Library< D : Db >::fn validate_note (input : & notes :: Input) -> Result < () , D :: Failure >
 macro reading_contract
 marks::# [derive (Debug , Clone , Default , Deserialize)] # [serde (deny_unknown_fields)] pub struct Change { # [serde (default)] pub finished : Option < bool > , # [serde (default)] pub hidden : Option < bool > , # [serde (default)] pub next : Option < bool > , # [serde (default)] pub rating : Option < String > , }
 marks::# [derive (Debug , Clone , Default , Serialize)] pub struct Marks { pub finished : bool , pub hidden : bool , pub next : bool , pub rating : Option < String > , }

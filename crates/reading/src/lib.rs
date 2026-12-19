@@ -1,3 +1,5 @@
+use std::marker::PhantomData;
+
 use workspace_hack as _;
 
 pub mod account;
@@ -21,4 +23,4 @@ mod text;
 mod unzip;
 
 #[derive(Debug, Clone, Copy, Default)]
-pub struct Reading;
+pub struct Reading<L>(PhantomData<fn() -> L>);

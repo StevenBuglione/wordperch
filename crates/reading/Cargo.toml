@@ -24,7 +24,7 @@ unicode-general-category = "1.1"
 wordperch-content = { path = "../content" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
-wordperch-library = { path = "../library" }
+wordperch-library-api = { path = "../library-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-reading-api = { path = "../reading-api" }
 wordperch-study-api = { path = "../study-api" }

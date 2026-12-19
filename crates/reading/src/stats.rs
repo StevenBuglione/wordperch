@@ -63,7 +63,12 @@ fn days(db: &Connection, principal: &str, day_of: impl Fn(i64) -> i64) -> rusqli
     Ok(out)
 }
 
-pub fn stats(db: &Connection, principal: &str, zone: &java::Zone, now_millis: i64) -> Result<Stats> {
+pub fn stats<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    zone: &java::Zone,
+    now_millis: i64,
+) -> Result<Stats> {
     let day_of = |seconds: i64| zone.day_of(seconds);
     let today = day_of(now_millis.div_euclid(1000));
     let (year, _, day_of_month) = java::civil(today);
@@ -110,7 +115,7 @@ pub fn stats(db: &Connection, principal: &str, zone: &java::Zone, now_millis: i6
             finished: d.finished.get(&day).copied().unwrap_or(0),
         })
         .collect();
-    let books = books(db, principal, &d.finishes)?
+    let books = books::<L>(db, principal, &d.finishes)?
         .into_iter()
         .map(|mut b| {
             b.started_day = b.started.map(day_of);
@@ -168,7 +173,11 @@ impl Seen {
     }
 }
 
-fn books(db: &Connection, principal: &str, finishes: &[(String, i64)]) -> rusqlite::Result<Vec<BookHistory>> {
+fn books<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    finishes: &[(String, i64)],
+) -> rusqlite::Result<Vec<BookHistory>> {
     let mut seen = Seen::default();
     let times: Vec<(String, i64, i64, i64)> = db
         .prepare("SELECT book_id, MIN(hour), MAX(hour), SUM(millis) FROM reader_reading_time WHERE principal_id=? GROUP BY book_id")?
@@ -206,7 +215,7 @@ fn books(db: &Connection, principal: &str, finishes: &[(String, i64)]) -> rusqli
         let ends = ended.get(id.as_str()).cloned().unwrap_or_default();
         let last_read = [b.last, ends.iter().max().copied()].into_iter().flatten().max();
         out.push(BookHistory {
-            title: wordperch_library::catalog::title(db, &id)?,
+            title: L::book_title(db, &id)?,
             rating: ratings.get(&id).cloned(),
             started: b.started,
             finishes: ends,

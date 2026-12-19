@@ -3,7 +3,6 @@ mod service;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::checkpoint::{self, Checkpoint, CheckpointRequest, Receipt, Save};
 use wordperch_core::reading::kavita::{self, KavitaProgress, ProgressLocator};
-use wordperch_library::catalog::sync;
 pub use wordperch_reading_api::position::{RecoveryCode, RecoveryPreview, Saved};
 use wordperch_store::{Error, Result};
 
@@ -172,7 +171,7 @@ pub fn save_tv(
     Ok((true, saved))
 }
 
-pub fn opening(
+pub fn opening<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     user: &str,
     edition: &str,
@@ -184,14 +183,14 @@ pub fn opening(
     let theirs = match book_of(db, edition)? {
         None => None,
         Some(book) => {
-            let stored = kavita_progress(db, user, connection, &book).ok().flatten();
+            let stored = kavita_progress::<L>(db, user, connection, &book).ok().flatten();
             kavita::kavita_place_from(&hrefs, stored.as_ref(), live, |href| section_text(db, edition, href))?
         }
     };
     Ok(checkpoint::opening_checkpoint(ours, theirs))
 }
 
-pub fn opening_place(
+pub fn opening_place<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     user: &str,
     edition: &str,
@@ -203,15 +202,20 @@ pub fn opening_place(
     let theirs = match book_of(db, edition)? {
         None => None,
         Some(book) => {
-            let stored = kavita_progress(db, user, connection, &book).ok().flatten();
+            let stored = kavita_progress::<L>(db, user, connection, &book).ok().flatten();
             kavita::kavita_place_from(&hrefs, stored.as_ref(), live, |href| section_text(db, edition, href))?
         }
     };
     Ok(kavita::latest_place(ours, theirs))
 }
 
-pub fn kavita_progress(db: &Connection, user: &str, connection: &str, book: &str) -> Result<Option<KavitaProgress>> {
-    if !sync::ready(db, user, connection)? {
+pub fn kavita_progress<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    user: &str,
+    connection: &str,
+    book: &str,
+) -> Result<Option<KavitaProgress>> {
+    if !L::catalog_ready(db, user, connection)? {
         return Ok(None);
     }
     let mut found = None;

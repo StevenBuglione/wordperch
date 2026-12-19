@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use wordperch_core::java;
-use wordperch_library::shelves::{self, Rules};
+use wordperch_library_api::shelves::Rules;
 pub use wordperch_reading_api::archive::FORMAT;
 
 #[derive(Debug, Clone, Serialize)]
@@ -166,11 +166,14 @@ impl<'a> Names<'a> {
         }
     }
 
-    pub(crate) fn title(&mut self, book: &str) -> rusqlite::Result<String> {
+    pub(crate) fn title<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+        &mut self,
+        book: &str,
+    ) -> rusqlite::Result<String> {
         if let Some(title) = self.titles.get(book) {
             return Ok(title.clone());
         }
-        let title = wordperch_library::catalog::title(self.db, book)?;
+        let title = L::book_title(self.db, book)?;
         self.titles.insert(book.to_owned(), title.clone());
         Ok(title)
     }
@@ -191,9 +194,16 @@ impl<'a> Names<'a> {
         Ok(sha)
     }
 
-    fn anchor(&mut self, book: String, edition: &str, href: String, start: i32, end: i32) -> rusqlite::Result<Anchor> {
+    fn anchor<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+        &mut self,
+        book: String,
+        edition: &str,
+        href: String,
+        start: i32,
+        end: i32,
+    ) -> rusqlite::Result<Anchor> {
         Ok(Anchor {
-            title: self.title(&book)?,
+            title: self.title::<L>(&book)?,
             edition_sha256: self.sha(edition)?,
             book_id: book,
             href,
@@ -234,14 +244,18 @@ pub fn note_tags(body: &str) -> Vec<String> {
     found
 }
 
-pub fn archive(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<Archive> {
+pub fn archive<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    now: i64,
+) -> rusqlite::Result<Archive> {
     let mut names = Names::new(db);
-    let notes = notes(db, &mut names, principal)?;
-    let bookmarks = bookmarks(db, &mut names, principal)?;
-    let places = places(db, &mut names, principal)?;
-    let (marks, ratings) = marks(db, &mut names, principal)?;
-    let chapters = chapters(db, &mut names, principal)?;
-    let (reading_time, finishes) = time(db, &mut names, principal)?;
+    let notes = notes::<L>(db, &mut names, principal)?;
+    let bookmarks = bookmarks::<L>(db, &mut names, principal)?;
+    let places = places::<L>(db, &mut names, principal)?;
+    let (marks, ratings) = marks::<L>(db, &mut names, principal)?;
+    let chapters = chapters::<L>(db, &mut names, principal)?;
+    let (reading_time, finishes) = time::<L>(db, &mut names, principal)?;
     let stored = crate::stats::goals(db, principal)?;
     let goals = (stored.revision > 0 && (stored.books_per_year.is_some() || stored.minutes_per_day.is_some()))
         .then_some(Goals {
@@ -249,11 +263,11 @@ pub fn archive(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<A
             minutes_per_day: stored.minutes_per_day,
         });
     let mut kept = Vec::new();
-    for shelf in shelves::list(db, principal, "", None)?.mine {
+    for shelf in L::shelves(db, principal, "", None)?.mine {
         let books = if shelf.smart() {
             Vec::new()
         } else {
-            shelves::books(db, &shelf.id)?
+            L::shelf_books(db, &shelf.id)?
         };
         kept.push(Shelf {
             kind: shelf.kind,
@@ -283,7 +297,11 @@ pub fn archive(db: &Connection, principal: &str, now: i64) -> rusqlite::Result<A
     })
 }
 
-fn notes(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<Vec<Note>> {
+fn notes<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    names: &mut Names<'_>,
+    principal: &str,
+) -> rusqlite::Result<Vec<Note>> {
     let mut statement = db.prepare(
         "SELECT id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at
          FROM reader_note WHERE principal_id=? ORDER BY book_id, href, start_offset",
@@ -292,7 +310,7 @@ fn notes(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::R
     let mut out = Vec::new();
     while let Some(r) = rows.next()? {
         let edition: String = r.get(2)?;
-        let anchor = names.anchor(r.get(1)?, &edition, r.get(3)?, int(r.get(4)?), int(r.get(5)?))?;
+        let anchor = names.anchor::<L>(r.get(1)?, &edition, r.get(3)?, int(r.get(4)?), int(r.get(5)?))?;
         let body: String = r.get(7)?;
         out.push(Note {
             id: r.get(0)?,
@@ -308,7 +326,11 @@ fn notes(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::R
     Ok(out)
 }
 
-fn bookmarks(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<Vec<Bookmark>> {
+fn bookmarks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    names: &mut Names<'_>,
+    principal: &str,
+) -> rusqlite::Result<Vec<Bookmark>> {
     let mut statement = db.prepare(
         "SELECT book_id, edition_id, href, utf16_offset, excerpt, chapter, created_at FROM reader_bookmark
          WHERE principal_id=? ORDER BY book_id, href, utf16_offset",
@@ -319,7 +341,7 @@ fn bookmarks(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlit
         let edition: String = r.get(1)?;
         let offset = int(r.get(3)?);
         out.push(Bookmark {
-            anchor: names.anchor(r.get(0)?, &edition, r.get(2)?, offset, offset)?,
+            anchor: names.anchor::<L>(r.get(0)?, &edition, r.get(2)?, offset, offset)?,
             excerpt: r.get(4)?,
             chapter: r.get::<_, Option<i64>>(5)?.map(int),
             created_at: r.get(6)?,
@@ -328,7 +350,11 @@ fn bookmarks(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlit
     Ok(out)
 }
 
-fn places(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<Vec<Place>> {
+fn places<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    names: &mut Names<'_>,
+    principal: &str,
+) -> rusqlite::Result<Vec<Place>> {
     let mut statement = db.prepare(
         "SELECT e.series_id, c.edition_id, c.href, c.utf16_offset FROM reading_checkpoint c
          JOIN reading_edition e ON e.id=c.edition_id WHERE c.principal_id=?",
@@ -339,13 +365,17 @@ fn places(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::
         let edition: String = r.get(1)?;
         let offset = int(r.get(3)?);
         out.push(Place {
-            anchor: names.anchor(r.get(0)?, &edition, r.get(2)?, offset, offset)?,
+            anchor: names.anchor::<L>(r.get(0)?, &edition, r.get(2)?, offset, offset)?,
         });
     }
     Ok(out)
 }
 
-fn marks(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<(Vec<Mark>, Vec<Rating>)> {
+fn marks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    names: &mut Names<'_>,
+    principal: &str,
+) -> rusqlite::Result<(Vec<Mark>, Vec<Rating>)> {
     let mut statement =
         db.prepare("SELECT book_id, mark, at FROM reader_book_mark WHERE principal_id=? ORDER BY at")?;
     let mut rows = statement.query([principal])?;
@@ -353,7 +383,7 @@ fn marks(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::R
     while let Some(r) = rows.next()? {
         let book: String = r.get(0)?;
         marks.push(Mark {
-            title: names.title(&book)?,
+            title: names.title::<L>(&book)?,
             book_id: book,
             mark: r.get(1)?,
             at: r.get(2)?,
@@ -366,7 +396,7 @@ fn marks(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::R
     while let Some(r) = rows.next()? {
         let book: String = r.get(0)?;
         ratings.push(Rating {
-            title: names.title(&book)?,
+            title: names.title::<L>(&book)?,
             book_id: book,
             rating: r.get(1)?,
             at: r.get(2)?,
@@ -375,7 +405,11 @@ fn marks(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::R
     Ok((marks, ratings))
 }
 
-fn chapters(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<Vec<Chapter>> {
+fn chapters<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    names: &mut Names<'_>,
+    principal: &str,
+) -> rusqlite::Result<Vec<Chapter>> {
     let mut statement = db.prepare(
         "SELECT e.series_id, c.edition_id, c.href, c.completed_at, c.mode FROM reader_chapter_completion c
          JOIN reading_edition e ON e.id=c.edition_id WHERE c.principal_id=? ORDER BY e.series_id, c.completed_at, c.href",
@@ -386,7 +420,7 @@ fn chapters(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite
         let book: String = r.get(0)?;
         let edition: String = r.get(1)?;
         out.push(Chapter {
-            title: names.title(&book)?,
+            title: names.title::<L>(&book)?,
             edition_sha256: names.sha(&edition)?,
             book_id: book,
             href: r.get(2)?,
@@ -397,7 +431,11 @@ fn chapters(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite
     Ok(out)
 }
 
-fn time(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Result<(Vec<ReadingTime>, Vec<Finish>)> {
+fn time<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    names: &mut Names<'_>,
+    principal: &str,
+) -> rusqlite::Result<(Vec<ReadingTime>, Vec<Finish>)> {
     let mut statement = db.prepare(
         "SELECT book_id, hour, millis, words FROM reader_reading_time WHERE principal_id=? ORDER BY book_id, hour",
     )?;
@@ -406,7 +444,7 @@ fn time(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Re
     while let Some(r) = rows.next()? {
         let book: String = r.get(0)?;
         reading.push(ReadingTime {
-            title: names.title(&book)?,
+            title: names.title::<L>(&book)?,
             book_id: book,
             hour: r.get(1)?,
             millis: r.get(2)?,
@@ -420,7 +458,7 @@ fn time(db: &Connection, names: &mut Names<'_>, principal: &str) -> rusqlite::Re
     while let Some(r) = rows.next()? {
         let book: String = r.get(0)?;
         finishes.push(Finish {
-            title: names.title(&book)?,
+            title: names.title::<L>(&book)?,
             book_id: book,
             at: r.get(1)?,
             source: r.get(2)?,

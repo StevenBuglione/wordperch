@@ -4,7 +4,6 @@ use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::Value;
-use wordperch_library::catalog::title;
 pub use wordperch_reading_api::account::{AiLog, AiRead, Change, Data, Preferences, Values};
 use wordperch_store::{Error, Result};
 
@@ -147,14 +146,20 @@ pub fn kavita_time(value: &str) -> i64 {
     wordperch_core::reading::kavita::kavita_time(Some(value))
 }
 
-fn title_of(db: &Connection, book: Option<&str>) -> rusqlite::Result<String> {
+fn title_of<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    book: Option<&str>,
+) -> rusqlite::Result<String> {
     match book {
-        Some(book) => title(db, book),
+        Some(book) => L::book_title(db, book),
         None => Ok("A book no longer on the server".to_owned()),
     }
 }
 
-pub fn ai_log(db: &Connection, principal: &str) -> rusqlite::Result<AiLog> {
+pub fn ai_log<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+) -> rusqlite::Result<AiLog> {
     const LIMIT: i64 = 200;
     let asks: Vec<(Option<String>, String, Option<i64>, i64)> = db
         .prepare("SELECT book_id, question, up_to, created_at FROM ask_history WHERE principal_id=? ORDER BY created_at DESC LIMIT ?")?
@@ -165,7 +170,7 @@ pub fn ai_log(db: &Connection, principal: &str) -> rusqlite::Result<AiLog> {
         entries.push(AiRead {
             at,
             feature: "Ask",
-            title: title_of(db, book.as_deref())?,
+            title: title_of::<L>(db, book.as_deref())?,
             book_id: book,
             read: up_to.map_or_else(|| "The pages you had read".to_owned(), |n| format!("Chapters 1 to {n}")),
             why: format!("You asked: \u{201C}{question}\u{201D}"),
@@ -182,7 +187,7 @@ pub fn ai_log(db: &Connection, principal: &str) -> rusqlite::Result<AiLog> {
         entries.push(AiRead {
             at,
             feature: "X-Ray",
-            title: title_of(db, book.as_deref())?,
+            title: title_of::<L>(db, book.as_deref())?,
             book_id: book,
             read: "The whole book".to_owned(),
             why: format!("To build its X-Ray guide ({recipe}). Each fact stays hidden until you reach its chapter."),

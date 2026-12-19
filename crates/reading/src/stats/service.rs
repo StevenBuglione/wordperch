@@ -1,10 +1,12 @@
 use super::{Connection, FinishChange, Goals, GoalsChange, Result, Stats, java};
 use wordperch_store::Sqlite;
 
-impl wordperch_reading_api::stats::StatsCalls<Sqlite> for crate::Reading {
+impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::stats::StatsCalls<Sqlite>
+    for crate::Reading<L>
+{
     #[inline]
     fn stats(db: &Connection, principal: &str, zone: &java::Zone, now_millis: i64) -> Result<Stats> {
-        super::stats(db, principal, zone, now_millis)
+        super::stats::<L>(db, principal, zone, now_millis)
     }
 
     #[inline]

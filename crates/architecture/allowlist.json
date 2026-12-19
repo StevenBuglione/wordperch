@@ -7,8 +7,7 @@
     "wordperch-intelligence -> wordperch-agents (normal, domain -> domain)",
     "wordperch-intelligence -> wordperch-library (normal, domain -> domain)",
     "wordperch-intelligence -> wordperch-notify (normal, domain -> domain)",
-    "wordperch-intelligence -> wordperch-reading (normal, domain -> domain)",
-    "wordperch-reading -> wordperch-library (normal, domain -> domain)"
+    "wordperch-intelligence -> wordperch-reading (normal, domain -> domain)"
   ],
   "long_files": {
     "crates/agents/src/runtime.rs": 605,

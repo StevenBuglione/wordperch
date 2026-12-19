@@ -186,7 +186,6 @@
   },
   "reading": {
     "clippy::as_conversions": 14,
-    "clippy::cognitive_complexity": 1,
     "clippy::excessive_nesting": 1,
     "clippy::indexing_slicing": 60,
     "clippy::redundant_type_annotations": 1,

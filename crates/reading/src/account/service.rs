@@ -1,7 +1,9 @@
 use super::{AiLog, Connection, Data, Preferences, Result};
 use wordperch_store::Sqlite;
 
-impl wordperch_reading_api::account::Account<Sqlite> for crate::Reading {
+impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::account::Account<Sqlite>
+    for crate::Reading<L>
+{
     #[inline]
     fn preferences(db: &Connection, principal: &str) -> rusqlite::Result<Preferences> {
         super::preferences(db, principal)
@@ -24,6 +26,6 @@ impl wordperch_reading_api::account::Account<Sqlite> for crate::Reading {
 
     #[inline]
     fn ai_log(db: &Connection, principal: &str) -> rusqlite::Result<AiLog> {
-        super::ai_log(db, principal)
+        super::ai_log::<L>(db, principal)
     }
 }

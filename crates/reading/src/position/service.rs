@@ -4,7 +4,9 @@ use super::{
 };
 use wordperch_store::Sqlite;
 
-impl wordperch_reading_api::position::Position<Sqlite> for crate::Reading {
+impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::position::Position<Sqlite>
+    for crate::Reading<L>
+{
     #[inline]
     fn checkpoint(db: &Connection, user: &str, edition: &str) -> Result<Option<Checkpoint>> {
         super::checkpoint(db, user, edition)
@@ -53,7 +55,7 @@ impl wordperch_reading_api::position::Position<Sqlite> for crate::Reading {
         connection: &str,
         live: Option<&ProgressLocator>,
     ) -> Result<Option<Checkpoint>> {
-        super::opening(db, user, edition, connection, live)
+        super::opening::<L>(db, user, edition, connection, live)
     }
 
     #[inline]
@@ -64,12 +66,12 @@ impl wordperch_reading_api::position::Position<Sqlite> for crate::Reading {
         connection: &str,
         live: Option<&ProgressLocator>,
     ) -> Result<Option<kavita::ReadPlace>> {
-        super::opening_place(db, user, edition, connection, live)
+        super::opening_place::<L>(db, user, edition, connection, live)
     }
 
     #[inline]
     fn kavita_progress(db: &Connection, user: &str, connection: &str, book: &str) -> Result<Option<KavitaProgress>> {
-        super::kavita_progress(db, user, connection, book)
+        super::kavita_progress::<L>(db, user, connection, book)
     }
 
     #[inline]

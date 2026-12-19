@@ -1,9 +1,13 @@
 #![expect(clippy::unwrap_used, reason = "a database that cannot be made fails the test")]
 
 use rusqlite::Connection;
+use wordperch_library_api::inbox::Post;
+use wordperch_library_api::notes::{self, Draft, Note};
+use wordperch_library_api::shelves::{self, BooksChange, Listed, Shelf};
 use wordperch_reading::Reading;
+use wordperch_reading_api::library::Library;
 use wordperch_reading_api::reading_contract;
-use wordperch_store::{Sqlite, migrations};
+use wordperch_store::{Error, Result, Sqlite, migrations};
 
 const SEED: &str = "
 INSERT OR IGNORE INTO installation(singleton, id) VALUES(1, 'installation');
@@ -48,4 +52,72 @@ fn fresh() -> Connection {
     db
 }
 
-reading_contract!(Sqlite, Reading, fresh());
+#[derive(Debug, Clone, Copy, Default)]
+struct NoLibrary;
+
+impl Library<Sqlite> for NoLibrary {
+    fn book_title(db: &Connection, book: &str) -> rusqlite::Result<String> {
+        db.query_row(
+            "SELECT coalesce(max(title), '') FROM catalog_book WHERE book_id=?",
+            [book],
+            |row| row.get(0),
+        )
+    }
+
+    fn catalog_ready(_: &Connection, _: &str, _: &str) -> rusqlite::Result<bool> {
+        Ok(true)
+    }
+
+    fn emit_event(_: &Connection, _: &str, _: &str, _: &str, _: &str, _: &str, _: i64) -> Result<()> {
+        Ok(())
+    }
+
+    fn post_to_inbox(_: &Connection, _: &Post<'_>, _: i64) -> Result<()> {
+        Ok(())
+    }
+
+    fn note_chapter(_: &Connection, _: &str, _: &str) -> rusqlite::Result<Option<i32>> {
+        Ok(None)
+    }
+
+    fn note_drafts(_: &Connection, _: &str) -> rusqlite::Result<Vec<Draft>> {
+        Ok(Vec::new())
+    }
+
+    fn insert_note_quietly(_: &Connection, _: &str, _: &str, _: &str, _: &notes::Input, _: i64) -> Result<Note> {
+        Err(Error::Failure("no_library"))
+    }
+
+    fn validate_note(_: &notes::Input) -> Result<()> {
+        Ok(())
+    }
+
+    fn shelf_books(_: &Connection, _: &str) -> rusqlite::Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    fn change_shelf_books(_: &Connection, _: &str, _: &str, _: &BooksChange, _: i64) -> Result<Shelf> {
+        Err(Error::Failure("no_library"))
+    }
+
+    fn create_shelf(_: &Connection, _: &str, _: &shelves::Input, _: i64) -> Result<Shelf> {
+        Err(Error::Failure("no_library"))
+    }
+
+    fn shelf_input_valid(_: &shelves::Input) -> bool {
+        true
+    }
+
+    fn shelves(_: &Connection, _: &str, _: &str, _: Option<&str>) -> rusqlite::Result<Listed> {
+        Ok(Listed {
+            mine: Vec::new(),
+            shared: Vec::new(),
+        })
+    }
+
+    fn forget_book_results(_: &Connection, _: &str, _: &str) -> Result<()> {
+        Ok(())
+    }
+}
+
+reading_contract!(Sqlite, Reading<NoLibrary>, fresh());

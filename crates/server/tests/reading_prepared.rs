@@ -132,7 +132,7 @@ fn a_place_on_pdf_text_2_is_written_through_to_pdf_text_1() {
                 params![NOW, one],
             )?;
             let two = stored(db, "two", "wp-pdf-text-2", &shifted);
-            let carried = prepared::carry_places(db, "ann", "book", &two)?;
+            let carried = prepared::carry_places::<wordperch_library::Library>(db, "ann", "book", &two)?;
             assert!(!carried.lost_place);
             assert_eq!(
                 place(db, &two).map(|p| (p.0, p.1)),

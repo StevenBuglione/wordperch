@@ -14,6 +14,7 @@ pub mod members;
 pub mod notebook;
 pub mod notes;
 pub mod offline;
+mod reading;
 pub mod shelves;
 pub mod showcase;
 pub mod source;

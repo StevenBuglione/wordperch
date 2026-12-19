@@ -112,7 +112,7 @@ fn read(db: &Connection, hidden: &[&str]) -> Inbox {
             .cloned()
             .collect())
     };
-    inbox::inbox(db, "ann", NOW, &mut visible).unwrap()
+    inbox::inbox::<wordperch_library::Library>(db, "ann", NOW, &mut visible).unwrap()
 }
 
 fn seed(db: &Connection) {
@@ -194,6 +194,10 @@ fn seed(db: &Connection) {
 }
 
 #[test]
+#[expect(
+    clippy::cognitive_complexity,
+    reason = "one transaction walks every inbox kind in delivery order"
+)]
 fn every_kind_in_order() {
     let (_dir, store) = store();
     store

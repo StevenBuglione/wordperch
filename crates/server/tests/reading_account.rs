@@ -55,7 +55,7 @@ fn a_shorter_keep_limit_prunes_ask_history() {
             ));
             let changed = account::change(db, "ann", &[("ask.keepDays".into(), "7".into())], NOW)?;
             assert_eq!(changed.values["ask.keepDays"], "7");
-            let log = account::ai_log(db, "ann")?;
+            let log = account::ai_log::<wordperch_library::Library>(db, "ann")?;
             assert_eq!(log.entries.len(), 1);
             assert_eq!(log.entries[0].why, "You asked: \u{201C}Who?\u{201D}");
             assert_eq!(log.entries[0].read, "The pages you had read");
@@ -81,7 +81,7 @@ fn statistics_follow_the_readers_zone() {
                 "INSERT INTO reader_finish_event(principal_id, book_id, at, source) VALUES('ann', 'book-1', ?, 'mark')",
                 [NOW - 100],
             )?;
-            let utc = stats::stats(db, "ann", &java::zone(None), NOW * 1000)?;
+            let utc = stats::stats::<wordperch_library::Library>(db, "ann", &java::zone(None), NOW * 1000)?;
             assert_eq!((utc.today, utc.minutes_today, utc.days.len()), (TODAY, 10, 2));
             assert_eq!((utc.week.minutes, utc.week.words, utc.week.active_days), (12, 2_900, 2));
             assert_eq!(utc.words_per_minute, Some(241));
@@ -90,10 +90,10 @@ fn statistics_follow_the_readers_zone() {
             let books: Vec<&str> = utc.books.iter().map(|b| b.book_id.as_str()).collect();
             assert_eq!(books, ["book-1", "book-2"]);
             assert_eq!(utc.books[0].finish_days, [TODAY]);
-            let east = stats::stats(db, "ann", &java::zone(Some("+02:00")), NOW * 1000)?;
+            let east = stats::stats::<wordperch_library::Library>(db, "ann", &java::zone(Some("+02:00")), NOW * 1000)?;
             assert_eq!((east.zone.as_str(), east.minutes_today, east.days.len()), ("+02:00", 12, 1));
             assert_eq!(east.streak.days, 1);
-            let region = stats::stats(db, "ann", &java::zone(Some("Europe/Athens")), NOW * 1000)?;
+            let region = stats::stats::<wordperch_library::Library>(db, "ann", &java::zone(Some("Europe/Athens")), NOW * 1000)?;
             assert_eq!((region.zone.as_str(), region.minutes_today, region.days.len()), ("Europe/Athens", 12, 1));
             Ok::<_, Error>(())
         })

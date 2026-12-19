@@ -1,7 +1,9 @@
 use super::{Attachment, Command, Connection, Result, Revision, Share};
 use wordperch_store::Sqlite;
 
-impl wordperch_reading_api::display::Display<Sqlite> for crate::Reading {
+impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::display::Display<Sqlite>
+    for crate::Reading<L>
+{
     #[inline]
     fn share(
         db: &Connection,

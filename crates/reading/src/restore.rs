@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::checkpoint::CheckpointRequest;
 use wordperch_core::utf16;
-use wordperch_library::{notes, shelves};
+use wordperch_library_api::{notes, shelves};
 use wordperch_store::{Error, Result};
 
 use crate::archive::FORMAT;
@@ -139,16 +139,22 @@ impl Tally {
     }
 }
 
-pub fn restore(db: &Connection, principal: &str, archive: &Incoming, here: &Here<'_>, now: i64) -> Result<Report> {
+pub fn restore<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    archive: &Incoming,
+    here: &Here<'_>,
+    now: i64,
+) -> Result<Report> {
     let mut tally = Tally::default();
-    restore_notes(db, principal, archive, here, now, &mut tally)?;
+    restore_notes::<L>(db, principal, archive, here, now, &mut tally)?;
     restore_bookmarks(db, principal, archive, here, now, &mut tally)?;
     restore_places(db, principal, archive, here, &mut tally)?;
     restore_marks(db, principal, archive, here, now, &mut tally)?;
     restore_chapters(db, principal, archive, here, now, &mut tally)?;
     restore_time(db, principal, archive, here, now, &mut tally)?;
     restore_goals(db, principal, archive, now, &mut tally)?;
-    restore_shelves(db, principal, archive, now, &mut tally)?;
+    restore_shelves::<L>(db, principal, archive, now, &mut tally)?;
     let Tally { mut report, missing } = tally;
     report.missing_books = missing;
     report.unplaced.truncate(50);
@@ -163,7 +169,7 @@ fn copy<'a>(here: &'a Here<'_>, anchor: &Anchor, tally: &mut Tally) -> Option<&'
     found
 }
 
-fn restore_notes(
+fn restore_notes<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     principal: &str,
     archive: &Incoming,
@@ -195,12 +201,12 @@ fn restore_notes(
             chapter: n.chapter,
             id: exists.is_none().then(|| n.id.clone()),
         };
-        if notes::validate(&input).is_err() {
+        if L::validate_note(&input).is_err() {
             tally.unplaced(&n.quote);
             continue;
         }
         let created = n.created_at.min(now);
-        notes::insert_quietly(db, principal, &n.anchor.book_id, edition, &input, created)?;
+        L::insert_note_quietly(db, principal, &n.anchor.book_id, edition, &input, created)?;
         tally.report.notes += 1;
     }
     Ok(())
@@ -420,8 +426,14 @@ fn restore_goals(db: &Connection, principal: &str, archive: &Incoming, now: i64,
     Ok(())
 }
 
-fn restore_shelves(db: &Connection, principal: &str, archive: &Incoming, now: i64, tally: &mut Tally) -> Result<()> {
-    let mut have: HashSet<(String, String)> = shelves::list(db, principal, "", None)?
+fn restore_shelves<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    archive: &Incoming,
+    now: i64,
+    tally: &mut Tally,
+) -> Result<()> {
+    let mut have: HashSet<(String, String)> = L::shelves(db, principal, "", None)?
         .mine
         .into_iter()
         .map(|s| (s.kind, s.name.to_lowercase()))
@@ -436,14 +448,14 @@ fn restore_shelves(db: &Connection, principal: &str, archive: &Incoming, now: i6
             shared: a.shared,
             home: a.home,
         };
-        if !shelves::input_valid(&input) {
+        if !L::shelf_input_valid(&input) {
             continue;
         }
         if !have.insert((a.kind.clone(), utf16::trim(&a.name).to_lowercase())) {
             tally.report.already_here += 1;
             continue;
         }
-        let made = match shelves::create(db, principal, &input, now) {
+        let made = match L::create_shelf(db, principal, &input, now) {
             Ok(made) => made,
             Err(Error::Failure("shelf_limit")) => break,
             Err(e) => return Err(e),
@@ -468,7 +480,7 @@ fn restore_shelves(db: &Connection, principal: &str, archive: &Incoming, now: i6
                 add,
                 remove: Vec::new(),
             };
-            shelves::change_books(db, principal, &made.id, &change, now)?;
+            L::change_shelf_books(db, principal, &made.id, &change, now)?;
         }
         tally.report.shelves += 1;
     }

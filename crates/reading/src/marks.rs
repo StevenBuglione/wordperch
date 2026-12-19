@@ -47,7 +47,13 @@ pub fn reorder_up_next(db: &Connection, principal: &str, books: &[String], now: 
     Ok(())
 }
 
-pub fn mark(db: &Connection, principal: &str, book: &str, change: &Change, now: i64) -> Result<Marks> {
+pub fn mark<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    change: &Change,
+    now: i64,
+) -> Result<Marks> {
     match change.rating.as_deref() {
         None => {}
         Some("") => {
@@ -77,10 +83,10 @@ pub fn mark(db: &Connection, principal: &str, book: &str, change: &Change, now: 
             )?;
             if inserted == 1 {
                 let subject = format!("{book}@{now}");
-                wordperch_library::events::emit(
+                L::emit_event(
                     db,
                     principal,
-                    wordperch_library::events::BOOK_FINISHED,
+                    wordperch_library_api::events::BOOK_FINISHED,
                     &subject,
                     book,
                     "{}",

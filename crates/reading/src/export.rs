@@ -96,10 +96,16 @@ fn failed(_: serde_json::Error) -> Error {
     Error::Internal("the export could not be written")
 }
 
-pub fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &Options) -> Result<File> {
+pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    name: &str,
+    now: i64,
+    options: &Options,
+) -> Result<File> {
     let o = options_checked(options)?;
     let mut names = archive::Names::new(db);
-    let full = archive::archive(db, principal, now)?;
+    let full = archive::archive::<L>(db, principal, now)?;
     let archive = match &o.book {
         Some(book) => full.only(book),
         None => full,
@@ -108,7 +114,7 @@ pub fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &
     let stem = match &o.book {
         Some(book) => format!(
             "wordperch-{}",
-            file_name(&names.title(book)?).to_lowercase().replace(' ', "-")
+            file_name(&names.title::<L>(book)?).to_lowercase().replace(' ', "-")
         ),
         None => "wordperch-data".into(),
     };
@@ -121,14 +127,14 @@ pub fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &
     }
     if o.format == "markdown" {
         return Ok(File {
-            bytes: markdown(db, principal, &o, now, &mut names)?,
+            bytes: markdown::<L>(db, principal, &o, now, &mut names)?,
             name: format!("{stem}-markdown.zip"),
             zip: true,
         });
     }
     let mut files: Vec<(&str, &str, String)> = Vec::new();
     if o.notes {
-        let notes = notes_md(db, principal, name, &o, &mut names)?;
+        let notes = notes_md::<L>(db, principal, name, &o, &mut names)?;
         files.push((
             "notes.md",
             "Your highlights and notes, by book, with the passages they belong to.",
@@ -136,7 +142,7 @@ pub fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &
         ));
     }
     if o.reading {
-        let csv = reading_csv(db, principal, &o, &mut names)?;
+        let csv = reading_csv::<L>(db, principal, &o, &mut names)?;
         files.push((
             "reading.csv",
             "Where you are in each book, in WordPerch and in Kavita's own reader.",
@@ -157,7 +163,7 @@ pub fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &
         }
     }
     if o.ask {
-        let intelligence = intelligence(db, principal, &o, now, &mut names)?;
+        let intelligence = intelligence::<L>(db, principal, &o, now, &mut names)?;
         if !intelligence.is_empty() {
             let text = serde_json::to_string(&Value::Object(intelligence)).map_err(failed)?;
             files.push((
@@ -166,7 +172,7 @@ pub fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &
                 text,
             ));
         }
-        let asks = archive::pretty(&asks(db, principal, &o, &mut names)?).map_err(failed)?;
+        let asks = archive::pretty(&asks::<L>(db, principal, &o, &mut names)?).map_err(failed)?;
         files.push((
             "ask.json",
             "The questions you asked and how far each answer was allowed to read. Answers are not kept.",
@@ -178,7 +184,7 @@ pub fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &
         "Everything WordPerch can put back, with each note's exact place: import it on any WordPerch server from Settings, Your data.",
         archive_json,
     ));
-    let readme = readme(&o, now, &files, &mut names)?;
+    let readme = readme::<L>(&o, now, &files, &mut names)?;
     let mut entries = vec![("README.txt".to_owned(), readme.into_bytes())];
     entries.extend(
         files
@@ -192,9 +198,14 @@ pub fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &
     })
 }
 
-fn readme(o: &Options, now: i64, files: &[(&str, &str, String)], names: &mut archive::Names<'_>) -> Result<String> {
+fn readme<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    o: &Options,
+    now: i64,
+    files: &[(&str, &str, String)],
+    names: &mut archive::Names<'_>,
+) -> Result<String> {
     let book = match &o.book {
-        Some(book) => format!(" for {}", names.title(book)?),
+        Some(book) => format!(" for {}", names.title::<L>(book)?),
         None => String::new(),
     };
     let listed: Vec<String> = files
@@ -208,7 +219,7 @@ fn readme(o: &Options, now: i64, files: &[(&str, &str, String)], names: &mut arc
     ))
 }
 
-fn notes_md(
+fn notes_md<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     principal: &str,
     name: &str,
@@ -228,7 +239,7 @@ fn notes_md(
             continue;
         }
         if current.as_ref() != Some(&book) {
-            let _ = writeln!(notes, "\n## {}", names.title(&book)?);
+            let _ = writeln!(notes, "\n## {}", names.title::<L>(&book)?);
             current = Some(book);
         }
         let quote: String = r.get(2)?;
@@ -254,7 +265,12 @@ fn notes_md(
     Ok(notes)
 }
 
-fn reading_csv(db: &Connection, principal: &str, o: &Options, names: &mut archive::Names<'_>) -> Result<String> {
+fn reading_csv<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    o: &Options,
+    names: &mut archive::Names<'_>,
+) -> Result<String> {
     let wanted = |book: &str| o.book.as_deref().is_none_or(|b| b == book);
     let mut csv = String::from("book,where,progress,last_read\n");
     let mut statement = db.prepare(
@@ -270,7 +286,7 @@ fn reading_csv(db: &Connection, principal: &str, o: &Options, names: &mut archiv
         let saved: Option<i64> = r.get(2)?;
         let at = saved.filter(|t| *t > 0).map_or_else(String::new, java::instant);
         let place = format!("WordPerch, {}", r.get::<_, String>(1)?);
-        let _ = writeln!(csv, "{},{},,{at}", cell(&names.title(&book)?), cell(&place));
+        let _ = writeln!(csv, "{},{},,{at}", cell(&names.title::<L>(&book)?), cell(&place));
     }
     let mut statement = db.prepare(
         "SELECT b.book_id, p.pages_read, b.pages, p.last_read_at FROM catalog_progress p JOIN catalog_book b
@@ -292,7 +308,12 @@ fn reading_csv(db: &Connection, principal: &str, o: &Options, names: &mut archiv
         };
         let last = jdbc_string(r.get_ref(3)?);
         let place = format!("Kavita, page {read} of {pages}");
-        let _ = writeln!(csv, "{},{},{percent},{last}", cell(&names.title(&book)?), cell(&place));
+        let _ = writeln!(
+            csv,
+            "{},{},{percent},{last}",
+            cell(&names.title::<L>(&book)?),
+            cell(&place)
+        );
     }
     Ok(csv)
 }
@@ -329,7 +350,12 @@ fn chapters_csv(archive: &archive::Archive) -> String {
     csv
 }
 
-fn asks(db: &Connection, principal: &str, o: &Options, names: &mut archive::Names<'_>) -> Result<Vec<Value>> {
+fn asks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    o: &Options,
+    names: &mut archive::Names<'_>,
+) -> Result<Vec<Value>> {
     let mut statement = db.prepare(
         "SELECT book_id, question, up_to, created_at FROM ask_history WHERE principal_id=? ORDER BY created_at",
     )?;
@@ -341,7 +367,7 @@ fn asks(db: &Connection, principal: &str, o: &Options, names: &mut archive::Name
             continue;
         }
         let mut ask = Map::new();
-        ask.insert("book".into(), Value::String(names.title(&book)?));
+        ask.insert("book".into(), Value::String(names.title::<L>(&book)?));
         ask.insert("question".into(), Value::String(r.get(1)?));
         if let Some(up_to) = r.get::<_, Option<i64>>(2)? {
             ask.insert("upToChapter".into(), json!(int(up_to)));
@@ -352,7 +378,7 @@ fn asks(db: &Connection, principal: &str, o: &Options, names: &mut archive::Name
     Ok(out)
 }
 
-fn intelligence(
+fn intelligence<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     principal: &str,
     o: &Options,
@@ -371,7 +397,7 @@ fn intelligence(
     for book in statement.query_map([principal], |r| r.get::<_, String>(0))? {
         let book = book?;
         if wanted(&book) {
-            private.push(Value::String(names.title(&book)?));
+            private.push(Value::String(names.title::<L>(&book)?));
         }
     }
     if !private.is_empty() {
@@ -389,7 +415,7 @@ fn intelligence(
             continue;
         }
         requests.push(json!({
-            "book": names.title(&book)?, "task": r.get::<_, String>(1)?, "model": r.get::<_, Option<String>>(2)?,
+            "book": names.title::<L>(&book)?, "task": r.get::<_, String>(1)?, "model": r.get::<_, Option<String>>(2)?,
             "destination": r.get::<_, String>(3)?, "state": r.get::<_, String>(4)?, "startedAt": r.get::<_, i64>(5)?,
         }));
     }
@@ -492,7 +518,7 @@ fn preferences(db: &Connection, principal: &str) -> Result<Option<Value>> {
     Ok(Some(Value::Object(out)))
 }
 
-fn markdown(
+fn markdown<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     principal: &str,
     o: &Options,
@@ -512,7 +538,7 @@ fn markdown(
         if o.book.as_ref().is_some_and(|b| *b != book) {
             continue;
         }
-        let book_title = names.title(&book)?;
+        let book_title = names.title::<L>(&book)?;
         let title = file_name(&book_title);
         let chapter = r.get::<_, Option<i64>>(1)?.map(int);
         let (quote, body, id): (String, String, String) = (r.get(2)?, r.get(3)?, r.get(5)?);
