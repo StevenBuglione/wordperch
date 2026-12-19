@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
+
 use crate::Services;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

@@ -1,4 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+
+const HTTP_SQL_EXEMPT: &str = "crates/http/sql-exempt.json";
 
 use wordperch_architecture::{ALLOWLIST, MAX_LINES, Workspace, allowed_counts, tracked_rust_files};
 
@@ -55,4 +57,48 @@ fn modules_do_not_reexport_globs() {
         }
     }
     assert!(over.is_empty(), "name what a module re-exports: {over:#?}");
+}
+
+#[test]
+fn http_reaches_sql_only_in_its_exempt_files() {
+    let workspace = Workspace::load();
+    let listed: BTreeSet<String> = std::fs::read_to_string(workspace.root.join(HTTP_SQL_EXEMPT))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    let found: BTreeSet<String> = tracked_rust_files(&workspace.root)
+        .into_iter()
+        .filter(|path| path.starts_with("crates/http/src"))
+        .filter(|path| {
+            std::fs::read_to_string(workspace.root.join(path)).is_ok_and(|text| text.contains("disallowed_methods"))
+        })
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect();
+    let unlisted: Vec<&String> = found.difference(&listed).collect();
+    let fixed: Vec<&String> = listed.difference(&found).collect();
+    assert!(
+        unlisted.is_empty(),
+        "move this SQL into its domain crate and call it through the api trait: {unlisted:#?}"
+    );
+    assert!(
+        fixed.is_empty(),
+        "remove these fixed entries from {HTTP_SQL_EXEMPT}: {fixed:#?}"
+    );
+}
+
+#[test]
+fn http_clippy_extends_the_workspace_config() {
+    let workspace = Workspace::load();
+    let root = std::fs::read_to_string(workspace.root.join("clippy.toml")).unwrap_or_default();
+    let http = std::fs::read_to_string(workspace.root.join("crates/http/clippy.toml")).unwrap_or_default();
+    let shared: String = http
+        .lines()
+        .filter(|line| !line.contains("\"rusqlite::"))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    assert!(http.contains("\"rusqlite::Connection::query_row\""));
+    assert_eq!(
+        shared, root,
+        "crates/http/clippy.toml must be clippy.toml plus the rusqlite methods"
+    );
 }

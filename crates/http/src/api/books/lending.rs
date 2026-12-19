@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
+
 use super::super::Api;
 use super::super::account::{Call, Stop, early, id_in, ok};
 use super::super::annotations::Borrowed;

@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
+
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;

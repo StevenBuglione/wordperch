@@ -9,6 +9,7 @@ FILES = {
     "tools/dev/dart-lints-baseline.json": lambda key: key.rsplit("/", 1)[-1],
     "crates/architecture/allowlist.json": lambda key: key.split("/", 1)[0],
     "apps/flutter/tool/layers.allow.json": lambda key: "crossings",
+    "crates/http/sql-exempt.json": lambda key: "files",
 }
 
 MOVABLE = {"tools/dev/lints-baseline.json", "tools/dev/dart-lints-baseline.json"}

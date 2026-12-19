@@ -1,3 +1,4 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
 use crate::hosts::{Answerer, ReaderAccounts, SharedAccounts, Threads};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -11,6 +12,11 @@ use wordperch_intelligence_api::threads::{
     Filter, NewThread, Outgoing, Question, ReaderAccounts as _, ThreadChange, Threads as _, ThreadsCalls as _,
 };
 
+use super::Api;
+use super::account::{Call, Private, Stop, act, early, finish, id_in, token, trusted, untrusted};
+use super::reading::param;
+use super::support::private;
+use crate::Services;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -25,12 +31,6 @@ use wordperch_intelligence_api::providers::AccountStatus;
 use wordperch_intelligence_api::tasks::model::{Event, Message, Part, Role};
 use wordperch_intelligence_api::tasks::wire::{self, Mode, Wire};
 use wordperch_store::Error;
-
-use super::Api;
-use super::account::{Call, Private, Stop, act, early, finish, id_in, token, trusted, untrusted};
-use super::reading::param;
-use super::support::private;
-use crate::Services;
 
 const PING: Duration = Duration::from_secs(25);
 const BEHIND: usize = 256;

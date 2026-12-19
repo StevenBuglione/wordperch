@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
+
 use super::excerpt::{last_line, study_title};
 use crate::Services;
 use rusqlite::Connection;

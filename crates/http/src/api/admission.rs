@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
+
 use std::sync::Arc;
 use wordperch_accounts_api::household::Household as _;
 use wordperch_accounts_api::identity::Identity as _;

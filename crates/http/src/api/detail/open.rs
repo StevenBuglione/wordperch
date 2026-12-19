@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
+
 use std::sync::Arc;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;

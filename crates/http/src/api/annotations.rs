@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
+
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 use wordperch_accounts_api::reader::Reader as _;

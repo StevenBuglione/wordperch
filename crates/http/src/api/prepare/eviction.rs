@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
+
 use super::super::Api;
 use crate::Services;
 use rusqlite::{Connection, OptionalExtension as _};

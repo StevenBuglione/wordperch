@@ -1,21 +1,14 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
 mod excerpt;
 mod rows;
-
-use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
-use wordperch_accounts_api::reader::Reader as _;
-use wordperch_library_api::{
-    catalog::query::QueryCalls as _, catalog::sync::Sync as _, copies::Copies as _, home::books::Books as _,
-    home::cinema::Cinema as _, home::editions::Editions as _, loans::Loans as _, notebook::Notebook as _,
-    offline::Offline as _,
-};
-use wordperch_reading_api::marks::MarksCalls as _;
-use wordperch_reading_api::position::Position as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use rusqlite::{Connection, OptionalExtension as _};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use wordperch_accounts_api::reader::Reader as _;
 use wordperch_core::reading::kavita::{KavitaProgress, kavita_place, kavita_time};
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::View;
@@ -25,7 +18,14 @@ use wordperch_library_api::home::cinema::{Book, CatchUp, Home, Loan, Passage, Su
 use wordperch_library_api::home::date::Date;
 use wordperch_library_api::home::editions::Edition;
 use wordperch_library_api::offline;
+use wordperch_library_api::{
+    catalog::query::QueryCalls as _, catalog::sync::Sync as _, copies::Copies as _, home::books::Books as _,
+    home::cinema::Cinema as _, home::editions::Editions as _, loans::Loans as _, notebook::Notebook as _,
+    offline::Offline as _,
+};
 use wordperch_library_provider_api::AgeLimit;
+use wordperch_reading_api::marks::MarksCalls as _;
+use wordperch_reading_api::position::Position as _;
 use wordperch_store::{Error, now};
 
 use super::super::Api;

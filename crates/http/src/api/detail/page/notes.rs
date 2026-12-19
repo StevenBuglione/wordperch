@@ -1,3 +1,5 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
+
 use rusqlite::Connection;
 use wordperch_core::utf16;
 use wordperch_library_api::notes::Note;

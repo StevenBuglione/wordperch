@@ -1,7 +1,12 @@
+#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
 mod quote;
 
+use rusqlite::{Connection, params};
+use serde::Serialize;
+use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 use std::sync::Arc;
+use wordperch_core::utf16;
 use wordperch_library_api::bookmarks::Bookmarks as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
@@ -13,11 +18,6 @@ use wordperch_mcp_api::tokens::Tokens as _;
 use wordperch_mcp_api::tools::Tools as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
-
-use rusqlite::{Connection, params};
-use serde::Serialize;
-use serde_json::{Map, Value, json};
-use wordperch_core::utf16;
 
 use wordperch_library_api::shelves::JavaDouble;
 use wordperch_library_api::{bookmarks, notes};
