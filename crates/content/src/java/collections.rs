@@ -1,11 +1,6 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
-)]
-
 use std::cmp::Ordering;
+
+use wordperch_core::numeric::Wrap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("Comparison method violates its general contract!")]
@@ -14,14 +9,43 @@ pub struct ContractViolation;
 const MIN_MERGE: usize = 32;
 const MIN_GALLOP: usize = 7;
 
+fn at<T>(slice: &[T], i: usize) -> Result<&T, ContractViolation> {
+    slice.get(i).ok_or(ContractViolation)
+}
+
+fn index(i: isize) -> Result<usize, ContractViolation> {
+    usize::try_from(i).map_err(|_| ContractViolation)
+}
+
+fn at_signed<T>(slice: &[T], i: isize) -> Result<&T, ContractViolation> {
+    at(slice, index(i)?)
+}
+
+fn signed(i: usize) -> isize {
+    i.wrap()
+}
+
+fn put<T>(slice: &mut [T], i: usize, value: T) -> Result<(), ContractViolation> {
+    *slice.get_mut(i).ok_or(ContractViolation)? = value;
+    Ok(())
+}
+
+fn part<T>(slice: &[T], start: usize, len: usize) -> Result<&[T], ContractViolation> {
+    slice.get(start..start + len).ok_or(ContractViolation)
+}
+
+fn part_mut<T>(slice: &mut [T], start: usize, len: usize) -> Result<&mut [T], ContractViolation> {
+    slice.get_mut(start..start + len).ok_or(ContractViolation)
+}
+
 pub fn tim_sort<T: Copy>(a: &mut [T], mut compare: impl FnMut(&T, &T) -> Ordering) -> Result<(), ContractViolation> {
     let n = a.len();
     if n < 2 {
         return Ok(());
     }
     if n < MIN_MERGE {
-        let run = count_run_and_make_ascending(a, 0, n, &mut compare);
-        binary_sort(a, 0, n, run, &mut compare);
+        let run = count_run_and_make_ascending(a, 0, n, &mut compare)?;
+        binary_sort(a, 0, n, run, &mut compare)?;
         return Ok(());
     }
     let mut ts = TimSort {
@@ -34,10 +58,10 @@ pub fn tim_sort<T: Copy>(a: &mut [T], mut compare: impl FnMut(&T, &T) -> Orderin
     let min_run = min_run_length(n);
     let (mut lo, mut remaining) = (0, n);
     while remaining != 0 {
-        let mut run = count_run_and_make_ascending(ts.a, lo, n, &mut ts.compare);
+        let mut run = count_run_and_make_ascending(ts.a, lo, n, &mut ts.compare)?;
         if run < min_run {
             let force = remaining.min(min_run);
-            binary_sort(ts.a, lo, lo + force, lo + run, &mut ts.compare);
+            binary_sort(ts.a, lo, lo + force, lo + run, &mut ts.compare)?;
             run = force;
         }
         ts.runs.push((lo, run));
@@ -52,22 +76,29 @@ fn less<T>(compare: &mut impl FnMut(&T, &T) -> Ordering, x: &T, y: &T) -> bool {
     compare(x, y) == Ordering::Less
 }
 
-fn binary_sort<T: Copy>(a: &mut [T], lo: usize, hi: usize, start: usize, compare: &mut impl FnMut(&T, &T) -> Ordering) {
+fn binary_sort<T: Copy>(
+    a: &mut [T],
+    lo: usize,
+    hi: usize,
+    start: usize,
+    compare: &mut impl FnMut(&T, &T) -> Ordering,
+) -> Result<(), ContractViolation> {
     let start = if start == lo { start + 1 } else { start };
     for i in start..hi {
-        let pivot = a[i];
+        let pivot = *at(a, i)?;
         let (mut left, mut right) = (lo, i);
         while left < right {
             let mid = usize::midpoint(left, right);
-            if less(compare, &pivot, &a[mid]) {
+            if less(compare, &pivot, at(a, mid)?) {
                 right = mid;
             } else {
                 left = mid + 1;
             }
         }
         a.copy_within(left..i, left + 1);
-        a[left] = pivot;
+        put(a, left, pivot)?;
     }
+    Ok(())
 }
 
 fn count_run_and_make_ascending<T>(
@@ -75,23 +106,23 @@ fn count_run_and_make_ascending<T>(
     lo: usize,
     hi: usize,
     compare: &mut impl FnMut(&T, &T) -> Ordering,
-) -> usize {
+) -> Result<usize, ContractViolation> {
     let mut run_hi = lo + 1;
     if run_hi == hi {
-        return 1;
+        return Ok(1);
     }
     run_hi += 1;
-    if less(compare, &a[run_hi - 1], &a[lo]) {
-        while run_hi < hi && less(compare, &a[run_hi], &a[run_hi - 1]) {
+    if less(compare, at(a, run_hi - 1)?, at(a, lo)?) {
+        while run_hi < hi && less(compare, at(a, run_hi)?, at(a, run_hi - 1)?) {
             run_hi += 1;
         }
-        a[lo..run_hi].reverse();
+        a.get_mut(lo..run_hi).ok_or(ContractViolation)?.reverse();
     } else {
-        while run_hi < hi && !less(compare, &a[run_hi], &a[run_hi - 1]) {
+        while run_hi < hi && !less(compare, at(a, run_hi)?, at(a, run_hi - 1)?) {
             run_hi += 1;
         }
     }
-    run_hi - lo
+    Ok(run_hi - lo)
 }
 
 fn min_run_length(mut n: usize) -> usize {
@@ -103,13 +134,18 @@ fn min_run_length(mut n: usize) -> usize {
     n + r
 }
 
-fn gallop_left<T>(key: &T, run: &[T], hint: usize, compare: &mut impl FnMut(&T, &T) -> Ordering) -> usize {
+fn gallop_left<T>(
+    key: &T,
+    run: &[T],
+    hint: usize,
+    compare: &mut impl FnMut(&T, &T) -> Ordering,
+) -> Result<usize, ContractViolation> {
     let len = run.len();
     let (mut last, mut ofs): (isize, isize) = (0, 1);
-    let h = hint as isize;
-    if compare(key, &run[hint]) == Ordering::Greater {
-        let max = (len - hint) as isize;
-        while ofs < max && compare(key, &run[(h + ofs) as usize]) == Ordering::Greater {
+    let h = signed(hint);
+    if compare(key, at(run, hint)?) == Ordering::Greater {
+        let max = signed(len - hint);
+        while ofs < max && compare(key, at_signed(run, h + ofs)?) == Ordering::Greater {
             last = ofs;
             ofs = (ofs << 1) + 1;
         }
@@ -118,7 +154,7 @@ fn gallop_left<T>(key: &T, run: &[T], hint: usize, compare: &mut impl FnMut(&T, 
         ofs += h;
     } else {
         let max = h + 1;
-        while ofs < max && compare(key, &run[(h - ofs) as usize]) != Ordering::Greater {
+        while ofs < max && compare(key, at_signed(run, h - ofs)?) != Ordering::Greater {
             last = ofs;
             ofs = (ofs << 1) + 1;
         }
@@ -128,30 +164,35 @@ fn gallop_left<T>(key: &T, run: &[T], hint: usize, compare: &mut impl FnMut(&T, 
     last += 1;
     while last < ofs {
         let m = last + ((ofs - last) >> 1);
-        if compare(key, &run[m as usize]) == Ordering::Greater {
+        if compare(key, at_signed(run, m)?) == Ordering::Greater {
             last = m + 1;
         } else {
             ofs = m;
         }
     }
-    ofs as usize
+    Ok(ofs.wrap())
 }
 
-fn gallop_right<T>(key: &T, run: &[T], hint: usize, compare: &mut impl FnMut(&T, &T) -> Ordering) -> usize {
+fn gallop_right<T>(
+    key: &T,
+    run: &[T],
+    hint: usize,
+    compare: &mut impl FnMut(&T, &T) -> Ordering,
+) -> Result<usize, ContractViolation> {
     let len = run.len();
     let (mut last, mut ofs): (isize, isize) = (0, 1);
-    let h = hint as isize;
-    if less(compare, key, &run[hint]) {
+    let h = signed(hint);
+    if less(compare, key, at(run, hint)?) {
         let max = h + 1;
-        while ofs < max && less(compare, key, &run[(h - ofs) as usize]) {
+        while ofs < max && less(compare, key, at_signed(run, h - ofs)?) {
             last = ofs;
             ofs = (ofs << 1) + 1;
         }
         ofs = ofs.min(max);
         (last, ofs) = (h - ofs, h - last);
     } else {
-        let max = (len - hint) as isize;
-        while ofs < max && !less(compare, key, &run[(h + ofs) as usize]) {
+        let max = signed(len - hint);
+        while ofs < max && !less(compare, key, at_signed(run, h + ofs)?) {
             last = ofs;
             ofs = (ofs << 1) + 1;
         }
@@ -162,13 +203,13 @@ fn gallop_right<T>(key: &T, run: &[T], hint: usize, compare: &mut impl FnMut(&T,
     last += 1;
     while last < ofs {
         let m = last + ((ofs - last) >> 1);
-        if less(compare, key, &run[m as usize]) {
+        if less(compare, key, at_signed(run, m)?) {
             ofs = m;
         } else {
             last = m + 1;
         }
     }
-    ofs as usize
+    Ok(ofs.wrap())
 }
 
 struct TimSort<'a, T, C> {
@@ -179,21 +220,49 @@ struct TimSort<'a, T, C> {
     runs: Vec<(usize, usize)>,
 }
 
+struct Lo {
+    c1: usize,
+    c2: usize,
+    dest: usize,
+    len1: usize,
+    len2: usize,
+}
+
+struct Hi {
+    c1: isize,
+    c2: isize,
+    dest: isize,
+    len1: usize,
+    len2: usize,
+}
+
 impl<T: Copy, C: FnMut(&T, &T) -> Ordering> TimSort<'_, T, C> {
-    fn len(&self, i: usize) -> usize {
-        self.runs[i].1
+    fn len(&self, i: usize) -> Result<usize, ContractViolation> {
+        Ok(at(&self.runs, i)?.1)
+    }
+
+    fn move_within(&mut self, from: usize, to: usize) -> Result<(), ContractViolation> {
+        let value = *at(self.a, from)?;
+        put(self.a, to, value)
+    }
+
+    fn move_from_tmp(&mut self, from: usize, to: usize) -> Result<(), ContractViolation> {
+        put(self.a, to, *at(&self.tmp, from)?)
+    }
+
+    fn copy_from_tmp(&mut self, from: usize, to: usize, len: usize) -> Result<(), ContractViolation> {
+        part_mut(self.a, to, len)?.copy_from_slice(part(&self.tmp, from, len)?);
+        Ok(())
     }
 
     fn merge_collapse(&mut self) -> Result<(), ContractViolation> {
         while self.runs.len() > 1 {
             let mut n = self.runs.len() - 2;
-            if (n > 0 && self.len(n - 1) <= self.len(n) + self.len(n + 1))
-                || (n > 1 && self.len(n - 2) <= self.len(n) + self.len(n - 1))
-            {
-                if self.len(n - 1) < self.len(n + 1) {
-                    n -= 1;
-                }
-            } else if self.len(n) > self.len(n + 1) {
+            let collapse = (n > 0 && self.len(n - 1)? <= self.len(n)? + self.len(n + 1)?)
+                || (n > 1 && self.len(n - 2)? <= self.len(n)? + self.len(n - 1)?);
+            if collapse && self.len(n - 1)? < self.len(n + 1)? {
+                n -= 1;
+            } else if !collapse && self.len(n)? > self.len(n + 1)? {
                 break;
             }
             self.merge_at(n)?;
@@ -204,7 +273,7 @@ impl<T: Copy, C: FnMut(&T, &T) -> Ordering> TimSort<'_, T, C> {
     fn merge_force_collapse(&mut self) -> Result<(), ContractViolation> {
         while self.runs.len() > 1 {
             let mut n = self.runs.len() - 2;
-            if n > 0 && self.len(n - 1) < self.len(n + 1) {
+            if n > 0 && self.len(n - 1)? < self.len(n + 1)? {
                 n -= 1;
             }
             self.merge_at(n)?;
@@ -213,19 +282,19 @@ impl<T: Copy, C: FnMut(&T, &T) -> Ordering> TimSort<'_, T, C> {
     }
 
     fn merge_at(&mut self, i: usize) -> Result<(), ContractViolation> {
-        let (mut base1, mut len1) = self.runs[i];
-        let (base2, mut len2) = self.runs[i + 1];
-        self.runs[i].1 = len1 + len2;
+        let (mut base1, mut len1) = *at(&self.runs, i)?;
+        let (base2, mut len2) = *at(&self.runs, i + 1)?;
+        self.runs.get_mut(i).ok_or(ContractViolation)?.1 = len1 + len2;
         self.runs.remove(i + 1);
-        let key = self.a[base2];
-        let k = gallop_right(&key, &self.a[base1..base1 + len1], 0, &mut self.compare);
+        let key = *at(self.a, base2)?;
+        let k = gallop_right(&key, part(self.a, base1, len1)?, 0, &mut self.compare)?;
         base1 += k;
         len1 -= k;
         if len1 == 0 {
             return Ok(());
         }
-        let key = self.a[base1 + len1 - 1];
-        len2 = gallop_left(&key, &self.a[base2..base2 + len2], len2 - 1, &mut self.compare);
+        let key = *at(self.a, base1 + len1 - 1)?;
+        len2 = gallop_left(&key, part(self.a, base2, len2)?, len2 - 1, &mut self.compare)?;
         if len2 == 0 {
             return Ok(());
         }
@@ -236,202 +305,206 @@ impl<T: Copy, C: FnMut(&T, &T) -> Ordering> TimSort<'_, T, C> {
         }
     }
 
-    fn merge_lo(
-        &mut self,
-        base1: usize,
-        mut len1: usize,
-        base2: usize,
-        mut len2: usize,
-    ) -> Result<(), ContractViolation> {
+    fn merge_lo(&mut self, base1: usize, len1: usize, base2: usize, len2: usize) -> Result<(), ContractViolation> {
         self.tmp.clear();
-        self.tmp.extend_from_slice(&self.a[base1..base1 + len1]);
-        let (mut c1, mut c2, mut dest) = (0, base2, base1);
-        self.a[dest] = self.a[c2];
-        (dest, c2, len2) = (dest + 1, c2 + 1, len2 - 1);
-        if len2 == 0 {
-            self.a[dest..dest + len1].copy_from_slice(&self.tmp[c1..c1 + len1]);
-            return Ok(());
+        self.tmp.extend_from_slice(part(self.a, base1, len1)?);
+        let mut m = Lo {
+            c1: 0,
+            c2: base2,
+            dest: base1,
+            len1,
+            len2,
+        };
+        self.move_within(m.c2, m.dest)?;
+        (m.dest, m.c2, m.len2) = (m.dest + 1, m.c2 + 1, m.len2 - 1);
+        if m.len2 == 0 {
+            return self.copy_from_tmp(m.c1, m.dest, m.len1);
         }
-        if len1 == 1 {
-            self.a.copy_within(c2..c2 + len2, dest);
-            self.a[dest + len2] = self.tmp[c1];
-            return Ok(());
+        if m.len1 == 1 {
+            self.a.copy_within(m.c2..m.c2 + m.len2, m.dest);
+            return self.move_from_tmp(m.c1, m.dest + m.len2);
         }
         let mut min_gallop = self.min_gallop;
-        'outer: loop {
-            let (mut count1, mut count2) = (0usize, 0usize);
-            loop {
-                if less(&mut self.compare, &self.a[c2], &self.tmp[c1]) {
-                    self.a[dest] = self.a[c2];
-                    (dest, c2, count2, count1) = (dest + 1, c2 + 1, count2 + 1, 0);
-                    len2 -= 1;
-                    if len2 == 0 {
-                        break 'outer;
-                    }
-                } else {
-                    self.a[dest] = self.tmp[c1];
-                    (dest, c1, count1, count2) = (dest + 1, c1 + 1, count1 + 1, 0);
-                    len1 -= 1;
-                    if len1 == 1 {
-                        break 'outer;
-                    }
-                }
-                if (count1 | count2) >= min_gallop {
-                    break;
-                }
-            }
-            loop {
-                let key = self.a[c2];
-                count1 = gallop_right(&key, &self.tmp[c1..c1 + len1], 0, &mut self.compare);
-                if count1 != 0 {
-                    self.a[dest..dest + count1].copy_from_slice(&self.tmp[c1..c1 + count1]);
-                    (dest, c1, len1) = (dest + count1, c1 + count1, len1 - count1);
-                    if len1 <= 1 {
-                        break 'outer;
-                    }
-                }
-                self.a[dest] = self.a[c2];
-                (dest, c2, len2) = (dest + 1, c2 + 1, len2 - 1);
-                if len2 == 0 {
-                    break 'outer;
-                }
-                let key = self.tmp[c1];
-                count2 = gallop_left(&key, &self.a[c2..c2 + len2], 0, &mut self.compare);
-                if count2 != 0 {
-                    self.a.copy_within(c2..c2 + count2, dest);
-                    (dest, c2, len2) = (dest + count2, c2 + count2, len2 - count2);
-                    if len2 == 0 {
-                        break 'outer;
-                    }
-                }
-                self.a[dest] = self.tmp[c1];
-                (dest, c1, len1) = (dest + 1, c1 + 1, len1 - 1);
-                if len1 == 1 {
-                    break 'outer;
-                }
-                min_gallop = min_gallop.saturating_sub(1);
-                if count1 < MIN_GALLOP && count2 < MIN_GALLOP {
-                    break;
-                }
+        loop {
+            if self.lo_one_at_a_time(&mut m, min_gallop)? || self.lo_gallop(&mut m, &mut min_gallop)? {
+                break;
             }
             min_gallop += 2;
         }
         self.min_gallop = min_gallop.max(1);
-        match len1 {
+        match m.len1 {
             1 => {
-                self.a.copy_within(c2..c2 + len2, dest);
-                self.a[dest + len2] = self.tmp[c1];
+                self.a.copy_within(m.c2..m.c2 + m.len2, m.dest);
+                self.move_from_tmp(m.c1, m.dest + m.len2)
             }
-            0 => return Err(ContractViolation),
-            _ => self.a[dest..dest + len1].copy_from_slice(&self.tmp[c1..c1 + len1]),
+            0 => Err(ContractViolation),
+            _ => self.copy_from_tmp(m.c1, m.dest, m.len1),
         }
-        Ok(())
     }
 
-    fn merge_hi(
-        &mut self,
-        base1: usize,
-        mut len1: usize,
-        base2: usize,
-        mut len2: usize,
-    ) -> Result<(), ContractViolation> {
-        self.tmp.clear();
-        self.tmp.extend_from_slice(&self.a[base2..base2 + len2]);
-        let (mut c1, mut c2, mut dest) = (
-            (base1 + len1) as isize - 1,
-            len2 as isize - 1,
-            (base2 + len2) as isize - 1,
-        );
-        let at = |i: isize| i as usize;
-        self.a[at(dest)] = self.a[at(c1)];
-        (dest, c1, len1) = (dest - 1, c1 - 1, len1 - 1);
-        if len1 == 0 {
-            self.hi_rest_of_second(dest, len2);
-            return Ok(());
+    fn lo_one_at_a_time(&mut self, m: &mut Lo, min_gallop: usize) -> Result<bool, ContractViolation> {
+        let (mut count1, mut count2) = (0usize, 0usize);
+        loop {
+            let second_first = less(&mut self.compare, at(self.a, m.c2)?, at(&self.tmp, m.c1)?);
+            if second_first {
+                self.move_within(m.c2, m.dest)?;
+                (m.dest, m.c2, count2, count1) = (m.dest + 1, m.c2 + 1, count2 + 1, 0);
+                m.len2 -= 1;
+            } else {
+                self.move_from_tmp(m.c1, m.dest)?;
+                (m.dest, m.c1, count1, count2) = (m.dest + 1, m.c1 + 1, count1 + 1, 0);
+                m.len1 -= 1;
+            }
+            if (second_first && m.len2 == 0) || (!second_first && m.len1 == 1) {
+                return Ok(true);
+            }
+            if (count1 | count2) >= min_gallop {
+                return Ok(false);
+            }
         }
-        if len2 == 1 {
-            self.hi_last_of_second(dest, c1, len1, c2);
-            return Ok(());
+    }
+
+    fn lo_gallop(&mut self, m: &mut Lo, min_gallop: &mut usize) -> Result<bool, ContractViolation> {
+        loop {
+            let key = *at(self.a, m.c2)?;
+            let count1 = gallop_right(&key, part(&self.tmp, m.c1, m.len1)?, 0, &mut self.compare)?;
+            if count1 != 0 {
+                self.copy_from_tmp(m.c1, m.dest, count1)?;
+                (m.dest, m.c1, m.len1) = (m.dest + count1, m.c1 + count1, m.len1 - count1);
+            }
+            if count1 != 0 && m.len1 <= 1 {
+                return Ok(true);
+            }
+            self.move_within(m.c2, m.dest)?;
+            (m.dest, m.c2, m.len2) = (m.dest + 1, m.c2 + 1, m.len2 - 1);
+            if m.len2 == 0 {
+                return Ok(true);
+            }
+            let key = *at(&self.tmp, m.c1)?;
+            let count2 = gallop_left(&key, part(self.a, m.c2, m.len2)?, 0, &mut self.compare)?;
+            if count2 != 0 {
+                self.a.copy_within(m.c2..m.c2 + count2, m.dest);
+                (m.dest, m.c2, m.len2) = (m.dest + count2, m.c2 + count2, m.len2 - count2);
+            }
+            if count2 != 0 && m.len2 == 0 {
+                return Ok(true);
+            }
+            self.move_from_tmp(m.c1, m.dest)?;
+            (m.dest, m.c1, m.len1) = (m.dest + 1, m.c1 + 1, m.len1 - 1);
+            if m.len1 == 1 {
+                return Ok(true);
+            }
+            *min_gallop = min_gallop.saturating_sub(1);
+            if count1 < MIN_GALLOP && count2 < MIN_GALLOP {
+                return Ok(false);
+            }
+        }
+    }
+
+    fn merge_hi(&mut self, base1: usize, len1: usize, base2: usize, len2: usize) -> Result<(), ContractViolation> {
+        self.tmp.clear();
+        self.tmp.extend_from_slice(part(self.a, base2, len2)?);
+        let mut m = Hi {
+            c1: signed(base1 + len1) - 1,
+            c2: signed(len2) - 1,
+            dest: signed(base2 + len2) - 1,
+            len1,
+            len2,
+        };
+        self.move_within(index(m.c1)?, index(m.dest)?)?;
+        (m.dest, m.c1, m.len1) = (m.dest - 1, m.c1 - 1, m.len1 - 1);
+        if m.len1 == 0 {
+            return self.hi_rest_of_second(m.dest, m.len2);
+        }
+        if m.len2 == 1 {
+            return self.hi_last_of_second(&m);
         }
         let mut min_gallop = self.min_gallop;
-        'outer: loop {
-            let (mut count1, mut count2) = (0usize, 0usize);
-            loop {
-                if less(&mut self.compare, &self.tmp[at(c2)], &self.a[at(c1)]) {
-                    self.a[at(dest)] = self.a[at(c1)];
-                    (dest, c1, count1, count2) = (dest - 1, c1 - 1, count1 + 1, 0);
-                    len1 -= 1;
-                    if len1 == 0 {
-                        break 'outer;
-                    }
-                } else {
-                    self.a[at(dest)] = self.tmp[at(c2)];
-                    (dest, c2, count2, count1) = (dest - 1, c2 - 1, count2 + 1, 0);
-                    len2 -= 1;
-                    if len2 == 1 {
-                        break 'outer;
-                    }
-                }
-                if (count1 | count2) >= min_gallop {
-                    break;
-                }
-            }
-            loop {
-                let key = self.tmp[at(c2)];
-                count1 = len1 - gallop_right(&key, &self.a[base1..base1 + len1], len1 - 1, &mut self.compare);
-                if count1 != 0 {
-                    (dest, c1, len1) = (dest - count1 as isize, c1 - count1 as isize, len1 - count1);
-                    self.a.copy_within(at(c1 + 1)..at(c1 + 1) + count1, at(dest + 1));
-                    if len1 == 0 {
-                        break 'outer;
-                    }
-                }
-                self.a[at(dest)] = self.tmp[at(c2)];
-                (dest, c2, len2) = (dest - 1, c2 - 1, len2 - 1);
-                if len2 == 1 {
-                    break 'outer;
-                }
-                let key = self.a[at(c1)];
-                count2 = len2 - gallop_left(&key, &self.tmp[..len2], len2 - 1, &mut self.compare);
-                if count2 != 0 {
-                    (dest, c2, len2) = (dest - count2 as isize, c2 - count2 as isize, len2 - count2);
-                    let from = at(c2 + 1);
-                    self.a[at(dest + 1)..at(dest + 1) + count2].copy_from_slice(&self.tmp[from..from + count2]);
-                    if len2 <= 1 {
-                        break 'outer;
-                    }
-                }
-                self.a[at(dest)] = self.a[at(c1)];
-                (dest, c1, len1) = (dest - 1, c1 - 1, len1 - 1);
-                if len1 == 0 {
-                    break 'outer;
-                }
-                min_gallop = min_gallop.saturating_sub(1);
-                if count1 < MIN_GALLOP && count2 < MIN_GALLOP {
-                    break;
-                }
+        loop {
+            if self.hi_one_at_a_time(&mut m, min_gallop)? || self.hi_gallop(&mut m, base1, &mut min_gallop)? {
+                break;
             }
             min_gallop += 2;
         }
         self.min_gallop = min_gallop.max(1);
-        match len2 {
-            1 => self.hi_last_of_second(dest, c1, len1, c2),
-            0 => return Err(ContractViolation),
-            _ => self.hi_rest_of_second(dest, len2),
+        match m.len2 {
+            1 => self.hi_last_of_second(&m),
+            0 => Err(ContractViolation),
+            _ => self.hi_rest_of_second(m.dest, m.len2),
         }
-        Ok(())
     }
 
-    fn hi_last_of_second(&mut self, dest: isize, c1: isize, len1: usize, c2: isize) {
-        let (dest, c1) = (dest - len1 as isize, c1 - len1 as isize);
-        self.a
-            .copy_within((c1 + 1) as usize..(c1 + 1) as usize + len1, (dest + 1) as usize);
-        self.a[dest as usize] = self.tmp[c2 as usize];
+    fn hi_one_at_a_time(&mut self, m: &mut Hi, min_gallop: usize) -> Result<bool, ContractViolation> {
+        let (mut count1, mut count2) = (0usize, 0usize);
+        loop {
+            let first_last = less(&mut self.compare, at_signed(&self.tmp, m.c2)?, at_signed(self.a, m.c1)?);
+            if first_last {
+                self.move_within(index(m.c1)?, index(m.dest)?)?;
+                (m.dest, m.c1, count1, count2) = (m.dest - 1, m.c1 - 1, count1 + 1, 0);
+                m.len1 -= 1;
+            } else {
+                self.move_from_tmp(index(m.c2)?, index(m.dest)?)?;
+                (m.dest, m.c2, count2, count1) = (m.dest - 1, m.c2 - 1, count2 + 1, 0);
+                m.len2 -= 1;
+            }
+            if (first_last && m.len1 == 0) || (!first_last && m.len2 == 1) {
+                return Ok(true);
+            }
+            if (count1 | count2) >= min_gallop {
+                return Ok(false);
+            }
+        }
     }
 
-    fn hi_rest_of_second(&mut self, dest: isize, len2: usize) {
-        let to = (dest - (len2 as isize - 1)) as usize;
-        self.a[to..to + len2].copy_from_slice(&self.tmp[..len2]);
+    fn hi_gallop(&mut self, m: &mut Hi, base1: usize, min_gallop: &mut usize) -> Result<bool, ContractViolation> {
+        loop {
+            let key = *at_signed(&self.tmp, m.c2)?;
+            let count1 = m.len1 - gallop_right(&key, part(self.a, base1, m.len1)?, m.len1 - 1, &mut self.compare)?;
+            if count1 != 0 {
+                (m.dest, m.c1, m.len1) = (m.dest - signed(count1), m.c1 - signed(count1), m.len1 - count1);
+                let from = index(m.c1 + 1)?;
+                self.a.copy_within(from..from + count1, index(m.dest + 1)?);
+            }
+            if count1 != 0 && m.len1 == 0 {
+                return Ok(true);
+            }
+            self.move_from_tmp(index(m.c2)?, index(m.dest)?)?;
+            (m.dest, m.c2, m.len2) = (m.dest - 1, m.c2 - 1, m.len2 - 1);
+            if m.len2 == 1 {
+                return Ok(true);
+            }
+            let key = *at_signed(self.a, m.c1)?;
+            let first = self.tmp.get(..m.len2).ok_or(ContractViolation)?;
+            let count2 = m.len2 - gallop_left(&key, first, m.len2 - 1, &mut self.compare)?;
+            if count2 != 0 {
+                (m.dest, m.c2, m.len2) = (m.dest - signed(count2), m.c2 - signed(count2), m.len2 - count2);
+                self.copy_from_tmp(index(m.c2 + 1)?, index(m.dest + 1)?, count2)?;
+            }
+            if count2 != 0 && m.len2 <= 1 {
+                return Ok(true);
+            }
+            self.move_within(index(m.c1)?, index(m.dest)?)?;
+            (m.dest, m.c1, m.len1) = (m.dest - 1, m.c1 - 1, m.len1 - 1);
+            if m.len1 == 0 {
+                return Ok(true);
+            }
+            *min_gallop = min_gallop.saturating_sub(1);
+            if count1 < MIN_GALLOP && count2 < MIN_GALLOP {
+                return Ok(false);
+            }
+        }
+    }
+
+    fn hi_last_of_second(&mut self, m: &Hi) -> Result<(), ContractViolation> {
+        let (dest, c1) = (m.dest - signed(m.len1), m.c1 - signed(m.len1));
+        let from = index(c1 + 1)?;
+        self.a.copy_within(from..from + m.len1, index(dest + 1)?);
+        self.move_from_tmp(index(m.c2)?, index(dest)?)
+    }
+
+    fn hi_rest_of_second(&mut self, dest: isize, len2: usize) -> Result<(), ContractViolation> {
+        let to = index(dest - (signed(len2) - 1))?;
+        self.copy_from_tmp(0, to, len2)
     }
 }
 
@@ -448,12 +521,10 @@ pub fn hash_map_order(keys: &[&str]) -> Vec<usize> {
         if !seen.insert(*key) {
             continue;
         }
-        let h = string_hash(key) as u32;
+        let h = string_hash(key).cast_unsigned();
         let spread = h ^ (h >> 16);
-        let bin = first
-            .iter()
-            .filter(|(_, other)| (other ^ spread) as usize & (capacity - 1) == 0)
-            .count();
+        let mask = bucket_mask(capacity);
+        let bin = first.iter().filter(|(_, other)| (other ^ spread) & mask == 0).count();
         first.push((i, spread));
         if bin >= 8 && capacity < 64 {
             capacity *= 2;
@@ -462,10 +533,12 @@ pub fn hash_map_order(keys: &[&str]) -> Vec<usize> {
             capacity *= 2;
         }
     }
-    let mut order: Vec<(usize, usize)> = first
-        .iter()
-        .map(|&(i, spread)| (spread as usize & (capacity - 1), i))
-        .collect();
+    let mask = bucket_mask(capacity);
+    let mut order: Vec<(u32, usize)> = first.iter().map(|&(i, spread)| (spread & mask, i)).collect();
     order.sort_unstable();
     order.into_iter().map(|(_, i)| i).collect()
+}
+
+fn bucket_mask(capacity: usize) -> u32 {
+    u32::try_from(capacity - 1).unwrap_or(u32::MAX)
 }

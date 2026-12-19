@@ -1,11 +1,6 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
-)]
-
 use std::cmp::Ordering;
+
+use wordperch_core::numeric::Wrap;
 
 #[rustfmt::skip]
 const CASE_EXCEPTIONS: &[(u32, u32, u32)] = &[
@@ -102,7 +97,7 @@ const DIGIT_ZEROS: &[u32] = &[
 
 fn decimal(cp: u32) -> Option<u32> {
     let run = DIGIT_ZEROS.partition_point(|&zero| zero <= cp).checked_sub(1)?;
-    let value = cp - DIGIT_ZEROS[run];
+    let value = cp - *DIGIT_ZEROS.get(run)?;
     (value < 10).then_some(value)
 }
 
@@ -141,7 +136,8 @@ const NOT_MARK_IN_13: &[(u32, u32)] = &[
 fn in_runs(runs: &[(u32, u32)], cp: u32) -> bool {
     runs.partition_point(|&(first, _)| first <= cp)
         .checked_sub(1)
-        .is_some_and(|at| cp <= runs[at].1)
+        .and_then(|at| runs.get(at))
+        .is_some_and(|&(_, last)| cp <= last)
 }
 
 pub fn is_letter_or_digit(cp: u32) -> bool {
@@ -172,8 +168,11 @@ pub fn hex_digit(cp: u32) -> Option<u32> {
 }
 
 fn simple(cp: u32, upper: bool) -> u32 {
-    if let Ok(at) = CASE_EXCEPTIONS.binary_search_by_key(&cp, |&(c, _, _)| c) {
-        let (_, u, l) = CASE_EXCEPTIONS[at];
+    if let Some(&(_, u, l)) = CASE_EXCEPTIONS
+        .binary_search_by_key(&cp, |&(c, _, _)| c)
+        .ok()
+        .and_then(|at| CASE_EXCEPTIONS.get(at))
+    {
         return if upper { u } else { l };
     }
     let Some(c) = char::from_u32(cp) else { return cp };
@@ -185,7 +184,7 @@ fn simple(cp: u32, upper: bool) -> u32 {
     if mapped.len() != 1 {
         mapped = vec![c];
     }
-    u32::from(mapped[0])
+    mapped.first().map_or(cp, |&first| u32::from(first))
 }
 
 fn either(iter: impl Iterator<Item = char>) -> Vec<char> {
@@ -206,15 +205,19 @@ fn compare_code_point_ci(a: u32, b: u32) -> i32 {
         return 0;
     }
     let (la, lb) = (to_lower(ua), to_lower(ub));
-    if la == lb { 0 } else { la as i32 - lb as i32 }
+    if la == lb {
+        0
+    } else {
+        Wrap::<i32>::wrap(la) - Wrap::<i32>::wrap(lb)
+    }
 }
 
 fn compare_unit_ci(a: u16, b: u16) -> i32 {
-    let (ua, ub) = (to_upper(u32::from(a)) as u16, to_upper(u32::from(b)) as u16);
+    let (ua, ub): (u16, u16) = (to_upper(u32::from(a)).wrap(), to_upper(u32::from(b)).wrap());
     if ua == ub {
         return 0;
     }
-    let (la, lb) = (to_lower(u32::from(ua)) as u16, to_lower(u32::from(ub)) as u16);
+    let (la, lb): (u16, u16) = (to_lower(u32::from(ua)).wrap(), to_lower(u32::from(ub)).wrap());
     i32::from(la) - i32::from(lb)
 }
 
@@ -226,13 +229,18 @@ const fn is_low(unit: u16) -> bool {
     matches!(unit, 0xDC00..=0xDFFF)
 }
 
-fn code_point_including(units: &[u16], index: usize) -> i64 {
-    let unit = units[index];
-    if is_low(unit) && index > 0 && is_high(units[index - 1]) {
-        return i64::from(pair(units[index - 1], unit));
+fn code_point_including(units: &[u16], index: usize, unit: u16) -> i64 {
+    if is_low(unit)
+        && let Some(&high) = index.checked_sub(1).and_then(|before| units.get(before))
+        && is_high(high)
+    {
+        return i64::from(pair(high, unit));
     }
-    if is_high(unit) && index + 1 < units.len() && is_low(units[index + 1]) {
-        return -i64::from(pair(unit, units[index + 1]));
+    if is_high(unit)
+        && let Some(&low) = units.get(index + 1)
+        && is_low(low)
+    {
+        return -i64::from(pair(unit, low));
     }
     i64::from(unit)
 }
@@ -244,31 +252,32 @@ fn pair(high: u16, low: u16) -> u32 {
 pub fn compare_to_ignore_case(a: &[u16], b: &[u16]) -> i32 {
     let latin1 = |s: &[u16]| s.iter().all(|&u| u <= 0xFF);
     if latin1(a) || latin1(b) {
-        for (&x, &y) in a.iter().zip(b) {
-            if x != y {
-                let diff = compare_unit_ci(x, y);
-                if diff != 0 {
-                    return diff;
-                }
-            }
+        if let Some(diff) = a
+            .iter()
+            .zip(b)
+            .filter(|(x, y)| x != y)
+            .map(|(&x, &y)| compare_unit_ci(x, y))
+            .find(|&diff| diff != 0)
+        {
+            return diff;
         }
-        return a.len() as i32 - b.len() as i32;
+        return Wrap::<i32>::wrap(a.len()) - Wrap::<i32>::wrap(b.len());
     }
     let (mut k1, mut k2) = (0, 0);
-    while k1 < a.len() && k2 < b.len() {
-        let (c1, c2) = (u32::from(a[k1]), u32::from(b[k2]));
+    while let (Some(&u1), Some(&u2)) = (a.get(k1), b.get(k2)) {
+        let (c1, c2) = (u32::from(u1), u32::from(u2));
         if c1 != c2 && compare_code_point_ci(c1, c2) != 0 {
-            let mut cp1 = code_point_including(a, k1);
+            let mut cp1 = code_point_including(a, k1, u1);
             if cp1 < 0 {
                 k1 += 1;
                 cp1 = -cp1;
             }
-            let mut cp2 = code_point_including(b, k2);
+            let mut cp2 = code_point_including(b, k2, u2);
             if cp2 < 0 {
                 k2 += 1;
                 cp2 = -cp2;
             }
-            let diff = compare_code_point_ci(cp1 as u32, cp2 as u32);
+            let diff = compare_code_point_ci(cp1.wrap(), cp2.wrap());
             if diff != 0 {
                 return diff;
             }
@@ -276,7 +285,7 @@ pub fn compare_to_ignore_case(a: &[u16], b: &[u16]) -> i32 {
         k1 += 1;
         k2 += 1;
     }
-    a.len() as i32 - b.len() as i32
+    Wrap::<i32>::wrap(a.len()) - Wrap::<i32>::wrap(b.len())
 }
 
 pub fn compare_units(a: &[u16], b: &[u16]) -> Ordering {

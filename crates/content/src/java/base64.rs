@@ -2,11 +2,11 @@
 #[error("not MIME base64")]
 pub struct Malformed;
 
-const fn value(b: u8) -> Option<u32> {
+fn value(b: u8) -> Option<u32> {
     Some(match b {
-        b'A'..=b'Z' => (b - b'A') as u32,
-        b'a'..=b'z' => (b - b'a') as u32 + 26,
-        b'0'..=b'9' => (b - b'0') as u32 + 52,
+        b'A'..=b'Z' => u32::from(b - b'A'),
+        b'a'..=b'z' => u32::from(b - b'a') + 26,
+        b'0'..=b'9' => u32::from(b - b'0') + 52,
         b'+' => 62,
         b'/' => 63,
         _ => return None,
@@ -23,8 +23,7 @@ pub fn mime_decode_bytes(src: &[u8]) -> Result<Vec<u8>, Malformed> {
     let mut bits = 0u32;
     let mut shift = 18i32;
     let mut at = 0;
-    while at < src.len() {
-        let b = src[at];
+    while let Some(&b) = src.get(at) {
         at += 1;
         if b == b'=' {
             if shift == 18 || shift == 12 || (shift == 6 && src.get(at) != Some(&b'=')) {
@@ -52,7 +51,7 @@ pub fn mime_decode_bytes(src: &[u8]) -> Result<Vec<u8>, Malformed> {
         12 => return Err(Malformed),
         _ => {}
     }
-    if src[at.min(src.len())..].iter().any(|&b| value(b).is_some()) {
+    if src.get(at..).unwrap_or_default().iter().any(|&b| value(b).is_some()) {
         return Err(Malformed);
     }
     Ok(out)

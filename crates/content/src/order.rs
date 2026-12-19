@@ -1,10 +1,3 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
-)]
-
 use std::cmp::Ordering;
 
 use crate::java::chars::{compare_to_ignore_case, is_digit_unit};
@@ -12,25 +5,17 @@ use crate::java::collections::{ContractViolation, tim_sort};
 
 fn runs(units: &[u16]) -> Vec<&[u16]> {
     let ascii_digit = |u: u16| (u16::from(b'0')..=u16::from(b'9')).contains(&u);
-    let mut out = Vec::new();
-    let mut start = 0;
-    for i in 1..=units.len() {
-        if i == units.len() || ascii_digit(units[i]) != ascii_digit(units[start]) {
-            if start < units.len() {
-                out.push(&units[start..i]);
-            }
-            start = i;
-        }
-    }
-    out
+    units
+        .chunk_by(|&left, &right| ascii_digit(left) == ascii_digit(right))
+        .collect()
 }
 
 fn trim_zeros(run: &[u16]) -> &[u16] {
     let zeros = run.iter().take_while(|&&u| u == u16::from(b'0')).count();
     if zeros == run.len() {
-        &run[run.len() - 1..]
+        run.last_chunk::<1>().map_or(run, <[u16; 1]>::as_slice)
     } else {
-        &run[zeros..]
+        run.get(zeros..).unwrap_or(run)
     }
 }
 
@@ -38,31 +23,39 @@ fn sign(value: i64) -> Ordering {
     value.cmp(&0)
 }
 
-#[expect(clippy::many_single_char_names, reason = "the names of the order's definition")]
-pub fn natural_order(a: &str, b: &str) -> Ordering {
-    let a: Vec<u16> = a.encode_utf16().collect();
-    let b: Vec<u16> = b.encode_utf16().collect();
-    let (x, y) = (runs(&a), runs(&b));
-    for (p, q) in x.iter().zip(&y) {
-        let c = if is_digit_unit(p[0]) && is_digit_unit(q[0]) {
-            let (n, m) = (trim_zeros(p), trim_zeros(q));
-            if n.len() == m.len() {
-                n.cmp(m).then(p.len().cmp(&q.len()))
+pub fn natural_order(left: &str, right: &str) -> Ordering {
+    let left: Vec<u16> = left.encode_utf16().collect();
+    let right: Vec<u16> = right.encode_utf16().collect();
+    let (left_runs, right_runs) = (runs(&left), runs(&right));
+    for (left_run, right_run) in left_runs.iter().zip(&right_runs) {
+        let both_digits = matches!(
+            (left_run.first(), right_run.first()),
+            (Some(&l), Some(&r)) if is_digit_unit(l) && is_digit_unit(r)
+        );
+        let order = if both_digits {
+            let (left_number, right_number) = (trim_zeros(left_run), trim_zeros(right_run));
+            if left_number.len() == right_number.len() {
+                left_number.cmp(right_number).then(left_run.len().cmp(&right_run.len()))
             } else {
-                n.len().cmp(&m.len())
+                left_number.len().cmp(&right_number.len())
             }
         } else {
-            sign(i64::from(compare_to_ignore_case(p, q))).then_with(|| p.cmp(q))
+            sign(i64::from(compare_to_ignore_case(left_run, right_run))).then_with(|| left_run.cmp(right_run))
         };
-        if c != Ordering::Equal {
-            return c;
+        if order != Ordering::Equal {
+            return order;
         }
     }
-    x.len().cmp(&y.len())
+    left_runs.len().cmp(&right_runs.len())
 }
 
 pub fn sort_pages(names: &[&str]) -> Result<Vec<usize>, ContractViolation> {
     let mut order: Vec<usize> = (0..names.len()).collect();
-    tim_sort(&mut order, |&a, &b| natural_order(names[a], names[b]))?;
+    tim_sort(&mut order, |&a, &b| {
+        natural_order(
+            names.get(a).copied().unwrap_or_default(),
+            names.get(b).copied().unwrap_or_default(),
+        )
+    })?;
     Ok(order)
 }
