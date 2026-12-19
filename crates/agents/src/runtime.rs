@@ -1,102 +1,37 @@
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
-use std::path::Path;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use hmac::{KeyInit as _, Mac as _};
 use regex::Regex;
 use serde_json::{Value, json};
 
 use crate::discovery::{EngineFacts, EngineKind, EngineStatus};
-use crate::engine::{Engine, encode, quote};
+use crate::engine::{Engine, encode};
 use crate::process::ContainerProcess;
-use crate::sandbox::{self, LABEL, PREFIX, PROFILE, Role, Run};
-use crate::tar::{self, TarEntry};
-use crate::{Error, Refused};
+use crate::sandbox::{self, LABEL, PREFIX, Role, Run};
+use crate::{Error, Refused, matches, pattern};
 
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static PINNED: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^[a-z0-9][a-z0-9._/-]{0,200}@sha256:[0-9a-f]{64}$").expect("pattern"));
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static IMAGE_REFERENCE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(?:[a-z0-9][a-z0-9._/-]{0,200}(:[A-Za-z0-9._-]{1,128})?(@sha256:[0-9a-f]{64})?|sha256:[0-9a-f]{64})$")
-        .expect("pattern")
-});
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static CONTAINER: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new("^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$").expect("pattern"));
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static PROVIDER: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z][a-z0-9]{0,23}$").expect("pattern"));
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static LABEL_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z0-9.-]{1,80}$").expect("pattern"));
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static LABEL_VALUE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[A-Za-z0-9._-]{1,80}$").expect("pattern"));
+mod images;
+mod volumes;
 
-pub const VOLUME_KEY: &str = "agent-volume.key";
+pub use images::ImageBuild;
+pub use volumes::{VOLUME_KEY, volume_key, volume_name};
 
-pub fn volume_key(state: &Path) -> Result<Vec<u8>, Error> {
-    use std::os::unix::fs::OpenOptionsExt as _;
-    let file = state.join(VOLUME_KEY);
-    if std::fs::symlink_metadata(&file).is_err() {
-        let _ = std::fs::create_dir_all(state);
-        let mut key = [0u8; 32];
-        getrandom::fill(&mut key).map_err(|_| Error::refused("No random numbers"))?;
-        let created = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&file);
-        if let Ok(mut created) = created {
-            use std::io::Write as _;
-            let _ = created.write_all(&key);
-        }
-    }
-    let damaged = || Error::refused("The agent volume key in the state folder is damaged");
-    let meta = std::fs::symlink_metadata(&file).map_err(|_| damaged())?;
-    if meta.file_type().is_symlink() || meta.len() != 32 {
-        return Err(damaged());
-    }
-    std::fs::read(&file).map_err(|_| damaged())
-}
+static CONTAINER: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"));
+static PROVIDER: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[a-z][a-z0-9]{0,23}$"));
 
 fn check_provider(provider: &str) -> Result<(), Refused> {
-    if PROVIDER.is_match(provider) {
+    if matches(&PROVIDER, provider) {
         Ok(())
     } else {
         Err(Refused::new("sandbox: provider names are lowercase letters and digits"))
     }
 }
 
-fn check_reference(reference: &str) -> Result<(), Refused> {
-    if IMAGE_REFERENCE.is_match(reference) && !reference.contains("..") {
-        Ok(())
-    } else {
-        Err(Refused::new("sandbox: not an image reference"))
-    }
-}
-
-pub fn volume_name(key: &[u8], provider: &str, reader: &str) -> Result<String, Refused> {
-    check_provider(provider)?;
-    let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(key)
-        .map_err(|_| Refused::new("the volume key needs at least 16 bytes"))?;
-    mac.update(format!("{provider}\0{reader}").as_bytes());
-    let digest = mac.finalize().into_bytes();
-    Ok(format!("{PREFIX}{provider}-{}", crate::hex(&digest[..16])))
-}
-
 fn suffix() -> String {
     let mut bytes = [0u8; 6];
     let _ = getrandom::fill(&mut bytes);
     crate::hex(&bytes)
-}
-
-fn image_id(id: &str) -> String {
-    if id.starts_with("sha256:") {
-        id.to_owned()
-    } else {
-        format!("sha256:{id}")
-    }
 }
 
 fn labels_of(value: Option<&Value>) -> BTreeMap<String, String> {
@@ -146,258 +81,13 @@ impl AgentRuntime {
         Ok(self.ready()?.0.kind)
     }
 
-    pub async fn image(&self, reference: &str) -> Result<String, Error> {
-        check_reference(reference)?;
-        let reply = self
-            .api()?
-            .call("GET", &format!("/images/{reference}/json"), None, &[200, 404])
-            .await?;
-        if reply.status == 404 {
-            return Err(Error::refused(format!("The image {reference} is not on this server")));
-        }
-        let id = reply.json()?.get("Id").and_then(Value::as_str).unwrap_or("").to_owned();
-        Ok(image_id(&id))
-    }
-
-    pub async fn labels(&self, image: &str) -> Result<BTreeMap<String, String>, Error> {
-        check_reference(image)?;
-        let found = self.api()?.json("GET", &format!("/images/{image}/json"), None).await?;
-        Ok(labels_of(found.get("Config").and_then(|c| c.get("Labels"))))
-    }
-
-    pub fn volume_name(&self, provider: &str, reader: &str) -> Result<String, Refused> {
-        volume_name(&self.key, provider, reader)
-    }
-
-    pub async fn volume(&self, provider: &str, reader: &str, image: &str) -> Result<String, Error> {
-        let name = self.volume_name(provider, reader)?;
-        let api = self.api()?;
-        if api
-            .call("GET", &format!("/volumes/{name}"), None, &[200, 404])
-            .await?
-            .status
-            == 200
-        {
-            return Ok(name);
-        }
-        let body = json!({"Name": name, "Labels": {LABEL: "volume", format!("{LABEL}.provider"): provider}});
-        api.call("POST", "/volumes/create", Some(&body), &[200, 201]).await?;
-        let mut run = Run::new(Role::Prepare, image, &[], provider);
-        run.volume = Some(name.clone());
-        run.memory_mib = 64;
-        run.processes = 16;
-        let prepared = match self.run_to_end(&run, Duration::from_secs(60)).await {
-            Ok(0) => Ok(name),
-            Ok(code) => Err(Error::refused(format!(
-                "sandbox: the reader's volume could not be prepared ({code})"
-            ))),
-            Err(failure) => Err(failure),
-        };
-        if prepared.is_err() {
-            let _ = self.remove_volume(provider, reader).await;
-        }
-        prepared
-    }
-
-    pub async fn has_volume(&self, provider: &str, reader: &str) -> Result<bool, Error> {
-        let name = self.volume_name(provider, reader)?;
-        let reply = self
-            .api()?
-            .call("GET", &format!("/volumes/{name}"), None, &[200, 404])
-            .await?;
-        Ok(reply.status == 200)
-    }
-
-    pub async fn import_volume(
-        &self,
-        provider: &str,
-        reader: &str,
-        image: &str,
-        archive: &[u8],
-    ) -> Result<String, Error> {
-        if self.has_volume(provider, reader).await? {
-            return Err(Error::refused("sandbox: the reader already has a volume"));
-        }
-        let name = self.volume(provider, reader, image).await?;
-        let filled = self.fill(provider, image, &name, archive).await;
-        if filled.is_err() {
-            let _ = self.remove_volume(provider, reader).await;
-        }
-        filled.map(|()| name)
-    }
-
-    async fn fill(&self, provider: &str, image: &str, volume: &str, archive: &[u8]) -> Result<(), Error> {
-        use tokio::io::AsyncReadExt as _;
-        let mut run = Run::new(Role::Agent, image, &["-x", "-f", "-", "-C", PROFILE], provider);
-        run.entrypoint = Some(vec!["/bin/tar".into()]);
-        run.volume = Some(volume.to_owned());
-        run.memory_mib = 128;
-        run.processes = 16;
-        let process = self.start(&run).await?;
-        let mut stderr = process.stderr();
-        let _ = process.write(archive).await;
-        process.close_input().await;
-        let mut failure = Vec::new();
-        if let Some(stderr) = stderr.as_mut() {
-            let _ = stderr.take(4096).read_to_end(&mut failure).await;
-        }
-        if process.wait_for(Duration::from_secs(120)).await == Some(0) {
-            return Ok(());
-        }
-        process.destroy().await;
-        let text = crate::take(&String::from_utf8_lossy(&failure), 300);
-        Err(Error::refused(format!(
-            "sandbox: the volume could not be filled: {text}"
-        )))
-    }
-
-    pub async fn read_file(
-        &self,
-        provider: &str,
-        reader: &str,
-        image: &str,
-        path: &str,
-        limit: usize,
-    ) -> Result<Option<Vec<u8>>, Error> {
-        if path.is_empty() || path.starts_with('/') || path.split('/').any(|p| p == ".." || p.is_empty()) {
-            return Err(Error::refused("bad path"));
-        }
-        if !self.has_volume(provider, reader).await? {
-            return Ok(None);
-        }
-        let mut run = Run::new(Role::Agent, image, &[], provider);
-        run.volume = Some(self.volume_name(provider, reader)?);
-        run.memory_mib = 64;
-        run.processes = 16;
-        let id = self.create(&run).await?;
-        let read = self.read_archive(&id, path, limit).await;
-        self.discard(&id).await;
-        read
-    }
-
-    async fn read_archive(&self, id: &str, path: &str, limit: usize) -> Result<Option<Vec<u8>>, Error> {
-        let target = encode(&format!("{PROFILE}/{path}"));
-        let reply = self
-            .api()?
-            .call(
-                "GET",
-                &format!("/containers/{id}/archive?path={target}"),
-                None,
-                &[200, 404],
-            )
-            .await?;
-        if reply.status == 404 {
-            return Ok(None);
-        }
-        let name = path.rsplit('/').next().unwrap_or(path);
-        let mut files = tar::read(&reply.body, limit)?;
-        if files.len() != 1 {
-            return Err(Error::refused("sandbox: expected one file"));
-        }
-        let file = files.remove(0);
-        if file.path.trim_start_matches(['.', '/']) != name {
-            return Err(Error::refused("sandbox: the engine returned another file"));
-        }
-        Ok(Some(file.bytes))
-    }
-
-    pub async fn build_image(
-        &self,
-        tag: &str,
-        files: &[TarEntry],
-        user: &str,
-        entrypoint: &[String],
-        labels: &BTreeMap<String, String>,
-        from: &str,
-    ) -> Result<String, Error> {
-        let last = tag.rsplit('/').next().unwrap_or(tag);
-        if !IMAGE_REFERENCE.is_match(tag) || tag.contains("..") || !last.contains(':') {
-            return Err(Error::refused("sandbox: not an image tag"));
-        }
-        if from != "scratch" {
-            if !PINNED.is_match(from) {
-                return Err(Error::refused("sandbox: a base image must be pinned by digest"));
-            }
-            self.image(from).await?;
-        }
-        let mut containerfile = format!("FROM {from}\nCOPY rootfs/ /\nUSER {user}\n");
-        let mut all = labels.clone();
-        all.insert(LABEL.to_owned(), "image".to_owned());
-        for (k, v) in &all {
-            let _ = writeln!(containerfile, "LABEL {}={}", quote(k), quote(v));
-        }
-        let entry: Vec<String> = entrypoint.iter().map(|e| quote(e)).collect();
-        let _ = writeln!(containerfile, "ENTRYPOINT [{}]", entry.join(","));
-        let mut entries = vec![
-            TarEntry::new("Containerfile", Some(containerfile.into_bytes()), 0x1a4)?,
-            TarEntry::new("rootfs", None, 0x1ed)?,
-        ];
-        for file in files {
-            entries.push(TarEntry::new(
-                &format!("rootfs/{}", file.path),
-                file.bytes.clone(),
-                file.mode,
-            )?);
-        }
-        let query = format!("t={}&dockerfile=Containerfile&rm=1&forcerm=1&pull=0", encode(tag));
-        let reply = self
-            .api()?
-            .tar(
-                "POST",
-                &format!("/build?{query}"),
-                tar::write(&entries),
-                crate::engine::OK,
-            )
-            .await?;
-        for line in reply.text().lines().map(str::trim).filter(|l| l.starts_with('{')) {
-            let Ok(event) = serde_json::from_str::<Value>(line) else {
-                continue;
-            };
-            if let Some(error) = event.get("error") {
-                let text = crate::take(&error.to_string(), 300);
-                return Err(Error::engine(format!("The image build failed: {text}")));
-            }
-        }
-        self.image(tag).await
-    }
-
-    pub async fn images(&self, label: &str, value: &str) -> Result<Vec<String>, Error> {
-        if !LABEL_NAME.is_match(label) || !LABEL_VALUE.is_match(value) {
-            return Err(Error::refused("sandbox: not a label"));
-        }
-        let filter = encode(&format!("{{\"label\":[\"{label}={value}\"]}}"));
-        let found = self
-            .api()?
-            .json("GET", &format!("/images/json?filters={filter}"), None)
-            .await?;
-        Ok(found
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|image| labels_of(image.get("Labels")).get(label).map(String::as_str) == Some(value))
-            .filter_map(|image| image.get("Id").and_then(Value::as_str).map(image_id))
-            .collect())
-    }
-
-    pub async fn remove_image(&self, image: &str) -> Result<bool, Error> {
-        check_reference(image)?;
-        if self.labels(image).await?.get(LABEL).map(String::as_str) != Some("image") {
-            return Err(Error::refused(format!("sandbox: WordPerch did not build {image}")));
-        }
-        let reply = self
-            .api()?
-            .call("DELETE", &format!("/images/{image}"), None, &[200, 404, 409])
-            .await?;
-        Ok(reply.status != 409)
-    }
-
     pub async fn stage(&self, container: &str, archive: Vec<u8>) -> Result<(), Error> {
         if self.kind()? != EngineKind::Podman {
             return Err(Error::refused(
                 "Staged files need Podman: Docker refuses copies into a read-only container",
             ));
         }
-        if !CONTAINER.is_match(container) {
+        if !matches(&CONTAINER, container) {
             return Err(Error::refused("sandbox: not a container id"));
         }
         let path = format!("/containers/{container}/archive?path=%2Fwork");
@@ -427,14 +117,6 @@ impl AgentRuntime {
                 (name.clone(), address.to_owned())
             })
             .collect())
-    }
-
-    pub async fn remove_volume(&self, provider: &str, reader: &str) -> Result<(), Error> {
-        let name = self.volume_name(provider, reader)?;
-        self.api()?
-            .call("DELETE", &format!("/volumes/{name}"), None, &[204, 404])
-            .await
-            .map(|_| ())
     }
 
     pub async fn internal_network(&self, provider: &str) -> Result<String, Error> {
@@ -553,7 +235,7 @@ impl AgentRuntime {
     async fn discard(&self, id: &str) {
         if let Ok(api) = self.api() {
             let path = format!("/containers/{id}?force=1&v=1");
-            let _ = api.call("DELETE", &path, None, &[200, 204, 404, 409]).await;
+            drop(api.call("DELETE", &path, None, &[200, 204, 404, 409]).await);
         }
     }
 

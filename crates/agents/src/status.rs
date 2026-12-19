@@ -12,9 +12,9 @@ use crate::images::{ImageReport, PROGRAM_LABEL, ProgramImages, VERSION_LABEL};
 use crate::runs::AgentRuns;
 use crate::supervisor::{EgressState, EgressStatus};
 use crate::updates::{Outcome, UpdateRecord};
+use crate::{matches, pattern};
 
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static PROGRAM: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z][a-z0-9-]{0,39}$").expect("pattern"));
+static PROGRAM: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[a-z][a-z0-9-]{0,39}$"));
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Harness {
@@ -111,7 +111,7 @@ async fn installed(
     let programs: BTreeSet<&str> = harnesses
         .iter()
         .map(|h| h.program.as_str())
-        .filter(|p| PROGRAM.is_match(p))
+        .filter(|p| matches(&PROGRAM, p))
         .collect();
     if programs.is_empty() {
         return Ok(BTreeMap::new());

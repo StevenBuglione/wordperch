@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use crate::Error;
-use crate::runtime::AgentRuntime;
+use crate::runtime::{AgentRuntime, ImageBuild};
 use crate::sandbox::{PREPARE_ENTRYPOINT, PROFILE};
 use crate::tar::TarEntry;
 
@@ -44,7 +44,14 @@ pub async fn build_prepare_image(runtime: &AgentRuntime, bytes: &[u8]) -> Result
     let labels = BTreeMap::from([(PREPARE_LABEL.to_owned(), digest)]);
     let entrypoint = [PREPARE_ENTRYPOINT[0].to_owned()];
     runtime
-        .build_image(&tag, &files, "0:0", &entrypoint, &labels, "scratch")
+        .build_image(ImageBuild {
+            tag: &tag,
+            files: &files,
+            user: "0:0",
+            entrypoint: &entrypoint,
+            labels: &labels,
+            from: "scratch",
+        })
         .await
 }
 

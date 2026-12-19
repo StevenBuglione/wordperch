@@ -6,23 +6,19 @@ use serde_json::Value;
 use tokio::io::AsyncBufReadExt as _;
 
 use crate::process::ContainerProcess;
-use crate::runtime::AgentRuntime;
+use crate::runtime::{AgentRuntime, ImageBuild};
 use crate::sandbox::{Network, Role, Run};
 use crate::tar::TarEntry;
-use crate::{Error, Refused};
+use crate::{Error, Refused, matches, pattern};
 
 pub const PORT: u16 = 3128;
 pub const KEEP: usize = 1000;
 pub const USER: &str = "65534:65534";
 pub const LABEL: &str = "dev.wordperch.egress.sha256";
 
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static HOST: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$")
-        .expect("pattern")
-});
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static IPV4: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$").expect("pattern"));
+static HOST: LazyLock<Option<Regex>> =
+    LazyLock::new(|| pattern("^(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"));
+static IPV4: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$"));
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EgressEvent {
@@ -48,7 +44,7 @@ impl EgressEvent {
             Value::String(s) => Some(s.clone()),
             Value::Number(n) => Some(n.to_string()),
             Value::Bool(b) => Some(b.to_string()),
-            _ => None,
+            Value::Null | Value::Array(_) | Value::Object(_) => None,
         };
         let number = |key: &str| text(key).and_then(|t| t.parse::<i64>().ok());
         Some(Self {
@@ -84,7 +80,7 @@ impl EgressPolicy {
                 .next()
                 .is_some_and(|t| t.chars().all(|c| c.is_ascii_digit()))
         };
-        if !hosts.iter().all(|h| HOST.is_match(h) && !numeric(h)) {
+        if !hosts.iter().all(|h| matches(&HOST, h) && !numeric(h)) {
             return Err(Refused::new("egress hosts must be lowercase host names"));
         }
         Ok(Self { hosts, open_web })
@@ -117,28 +113,37 @@ impl std::fmt::Debug for EgressProxy {
     }
 }
 
+fn remember(log: &Mutex<VecDeque<EgressEvent>>, event: &EgressEvent) {
+    let mut kept = log.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    kept.push_back(event.clone());
+    while kept.len() > KEEP {
+        kept.pop_front();
+    }
+}
+
+async fn follow(
+    stdout: tokio::io::DuplexStream,
+    log: Arc<Mutex<VecDeque<EgressEvent>>>,
+    provider: String,
+    listener: Listener,
+) {
+    let mut lines = tokio::io::BufReader::new(stdout).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let Some(event) = EgressEvent::parse(&line, Some(&provider)) else {
+            continue;
+        };
+        remember(&log, &event);
+        listener(&event);
+    }
+}
+
 impl EgressProxy {
     fn new(provider: &str, url: String, process: ContainerProcess, listener: Listener) -> Self {
         let process = Arc::new(process);
         let log = Arc::new(Mutex::new(VecDeque::new()));
         if let Some(stdout) = process.stdout() {
             let (log, provider) = (Arc::clone(&log), provider.to_owned());
-            tokio::spawn(async move {
-                let mut lines = tokio::io::BufReader::new(stdout).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    let Some(event) = EgressEvent::parse(&line, Some(&provider)) else {
-                        continue;
-                    };
-                    {
-                        let mut kept = log.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-                        kept.push_back(event.clone());
-                        while kept.len() > KEEP {
-                            kept.pop_front();
-                        }
-                    }
-                    listener(&event);
-                }
-            });
+            tokio::spawn(follow(stdout, log, provider, listener));
         }
         Self {
             provider: provider.to_owned(),
@@ -176,7 +181,14 @@ pub async fn build_image(runtime: &AgentRuntime, bytes: &[u8]) -> Result<String,
     let files = [TarEntry::new("egress", Some(bytes.to_vec()), 0x1ed)?];
     let labels = BTreeMap::from([(LABEL.to_owned(), digest)]);
     runtime
-        .build_image(&tag, &files, USER, &["/egress".to_owned()], &labels, "scratch")
+        .build_image(ImageBuild {
+            tag: &tag,
+            files: &files,
+            user: USER,
+            entrypoint: &["/egress".to_owned()],
+            labels: &labels,
+            from: "scratch",
+        })
         .await
 }
 
@@ -219,7 +231,7 @@ pub async fn start(
             )));
         }
         let address = addresses.get(&internal).cloned().unwrap_or_default();
-        if !IPV4.is_match(&address) {
+        if !matches(&IPV4, &address) {
             return Err(Error::refused("engine: the proxy has no internal address"));
         }
         Ok(format!("http://{address}:{PORT}"))

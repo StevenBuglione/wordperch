@@ -3,8 +3,8 @@ use std::sync::{Arc, LazyLock};
 use regex::Regex;
 use serde::Serialize;
 
-use crate::Refused;
 use crate::egress::EgressPolicy;
+use crate::{Refused, matches, pattern};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum LaunchMode {
@@ -201,12 +201,8 @@ pub fn harnesses() -> Vec<crate::status::Harness> {
         .collect()
 }
 
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static HOOK_HOST: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        "^(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\\.[a-z][a-z0-9-]*$",
-    )
-    .expect("pattern")
+static HOOK_HOST: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    pattern("^(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\\.[a-z][a-z0-9-]*$")
 });
 
 pub type DeclarationsFn = Arc<dyn Fn() -> Vec<Declaration> + Send + Sync>;
@@ -258,7 +254,7 @@ impl EgressPlans {
         let hooks = (self.hook_hosts)(provider)
             .into_iter()
             .map(|h| h.trim().to_lowercase())
-            .filter(|h| HOOK_HOST.is_match(h));
+            .filter(|h| matches(&HOOK_HOST, h));
         let mut hosts: Vec<String> = Vec::new();
         for host in recipe.egress.into_iter().chain(hooks) {
             if !hosts.contains(&host) {

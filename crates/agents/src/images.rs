@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::recipes::ImageRecipe;
-use crate::runtime::AgentRuntime;
+use crate::runtime::{AgentRuntime, ImageBuild};
 use crate::sandbox::AGENT_USER;
 use crate::supervisor::BoxFuture;
 use crate::tar::TarEntry;
@@ -317,7 +317,14 @@ impl RecipeImages {
         let from = recipe.base_image.clone().unwrap_or_else(|| "scratch".into());
         let built = self
             .runtime
-            .build_image(&recipe.tag(), &plan.files, &plan.user, &plan.entrypoint, &labels, &from)
+            .build_image(ImageBuild {
+                tag: &recipe.tag(),
+                files: &plan.files,
+                user: &plan.user,
+                entrypoint: &plan.entrypoint,
+                labels: &labels,
+                from: &from,
+            })
             .await;
         let candidate = match built {
             Ok(image) => image,
@@ -444,7 +451,7 @@ impl RecipeImages {
     async fn prune(&self, program: &str, keep: &[&str]) {
         for image in self.runtime.images(PROGRAM_LABEL, program).await.unwrap_or_default() {
             if !keep.contains(&image.as_str()) {
-                let _ = self.runtime.remove_image(&image).await;
+                drop(self.runtime.remove_image(&image).await);
             }
         }
     }

@@ -419,14 +419,14 @@ pub async fn build_relay_image(
     let tag = format!("localhost/wordperch-relay:{}", &digest[..16]);
     let labels = BTreeMap::from([(relay::LABEL.to_owned(), digest)]);
     runtime
-        .build_image(
-            &tag,
-            &files,
-            AGENT_USER,
-            &[relay::BINARY.to_owned()],
-            &labels,
-            "scratch",
-        )
+        .build_image(wordperch_agents::runtime::ImageBuild {
+            tag: &tag,
+            files: &files,
+            user: AGENT_USER,
+            entrypoint: &[relay::BINARY.to_owned()],
+            labels: &labels,
+            from: "scratch",
+        })
         .await
 }
 

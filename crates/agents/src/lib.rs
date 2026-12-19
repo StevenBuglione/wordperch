@@ -14,6 +14,9 @@ pub mod supervisor;
 pub mod tar;
 pub mod updates;
 
+use std::sync::LazyLock;
+
+use regex::Regex;
 use workspace_hack as _;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,6 +70,14 @@ impl From<Refused> for Error {
     fn from(refused: Refused) -> Self {
         Self::Refused(refused.0)
     }
+}
+
+pub(crate) fn pattern(source: &str) -> Option<Regex> {
+    Regex::new(source).ok()
+}
+
+pub(crate) fn matches(pattern: &LazyLock<Option<Regex>>, text: &str) -> bool {
+    pattern.as_ref().is_some_and(|p| p.is_match(text))
 }
 
 pub(crate) fn hex(bytes: &[u8]) -> String {

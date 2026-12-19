@@ -4,8 +4,8 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 
-use crate::Refused;
 use crate::discovery::EngineKind;
+use crate::{Refused, matches, pattern};
 
 pub const LABEL: &str = "dev.wordperch.agent";
 pub const PREFIX: &str = "wp-agent-";
@@ -34,17 +34,19 @@ const UNSAFE_SECURITY: [&str; 5] = [
 ];
 const NO_NEW_PRIVILEGES: [&str; 3] = ["no-new-privileges", "no-new-privileges:true", "no-new-privileges=true"];
 
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static IMAGE_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new("^sha256:[0-9a-f]{64}$").expect("pattern"));
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static FORBIDDEN_ENV: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new("^(DOCKER_|CONTAINER_HOST|PODMAN_|SSH_AUTH_SOCK|XDG_RUNTIME_DIR|WAYLAND_|DISPLAY|DBUS_)")
-        .expect("pattern")
-});
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static USER: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$").expect("pattern"));
-#[expect(clippy::expect_used, reason = "fixed patterns")]
-static IPV4: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$").expect("pattern"));
+static IMAGE_ID: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^sha256:[0-9a-f]{64}$"));
+const FORBIDDEN_ENV: [&str; 8] = [
+    "DOCKER_",
+    "CONTAINER_HOST",
+    "PODMAN_",
+    "SSH_AUTH_SOCK",
+    "XDG_RUNTIME_DIR",
+    "WAYLAND_",
+    "DISPLAY",
+    "DBUS_",
+];
+static USER: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[1-9][0-9]{0,9}:[1-9][0-9]{0,9}$"));
+static IPV4: LazyLock<Option<Regex>> = LazyLock::new(|| pattern("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$"));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
@@ -91,7 +93,7 @@ pub enum Network {
 
 impl Network {
     pub fn internal(name: &str, proxy: &str, direct: Vec<String>) -> Result<Self, Refused> {
-        if !direct.iter().all(|d| IPV4.is_match(d)) {
+        if !direct.iter().all(|d| matches(&IPV4, d)) {
             return Err(Refused::new(
                 "a direct address is an IPv4 address on the internal network",
             ));
@@ -260,7 +262,7 @@ fn content(value: &Value) -> Option<String> {
         Value::String(s) => Some(s.clone()),
         Value::Number(n) => Some(n.to_string()),
         Value::Bool(b) => Some(b.to_string()),
-        _ => None,
+        Value::Null | Value::Array(_) | Value::Object(_) => None,
     }
 }
 
@@ -269,7 +271,7 @@ fn boolean(value: Option<&Value>) -> Option<bool> {
         Value::Bool(b) => Some(*b),
         Value::String(s) if s.eq_ignore_ascii_case("true") => Some(true),
         Value::String(s) if s.eq_ignore_ascii_case("false") => Some(false),
-        _ => None,
+        Value::Null | Value::Number(_) | Value::String(_) | Value::Array(_) | Value::Object(_) => None,
     }
 }
 
@@ -277,7 +279,7 @@ fn long(value: Option<&Value>) -> Option<i64> {
     match value? {
         Value::Number(n) => n.as_i64(),
         Value::String(s) => s.parse().ok(),
-        _ => None,
+        Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => None,
     }
 }
 
@@ -303,7 +305,7 @@ pub fn check(spec: &Value, role: Role) -> Result<(), Refused> {
         .get("HostConfig")
         .filter(|h| h.is_object())
         .ok_or_else(|| Refused::new("sandbox: no host configuration"))?;
-    need(IMAGE_ID.is_match(text(spec, "Image").unwrap_or("")), || {
+    need(matches(&IMAGE_ID, text(spec, "Image").unwrap_or("")), || {
         "the image must be a local image id".into()
     })?;
     need(boolean(host.get("ReadonlyRootfs")) == Some(true), || {
@@ -361,7 +363,7 @@ fn check_user(spec: &Value, role: Role) -> Result<(), Refused> {
             || "prepare runs only the fixed ownership step".into(),
         )
     } else {
-        need(USER.is_match(&user), || {
+        need(matches(&USER, &user), || {
             format!("the {} runs as a non-root user", role.upper())
         })
     }
@@ -432,7 +434,7 @@ fn check_mounts(spec: &Value, host: &Value, role: Role) -> Result<(), Refused> {
     )?;
     for entry in list(spec, "Env") {
         let name = entry.split('=').next().unwrap_or("").to_owned();
-        need(!FORBIDDEN_ENV.is_match(&entry), || {
+        need(!FORBIDDEN_ENV.iter().any(|prefix| entry.starts_with(prefix)), || {
             format!("environment variable {name} is refused")
         })?;
     }
@@ -512,7 +514,7 @@ fn verify_attachments(inspect: &Value, wanted: &Value) -> Result<(), Refused> {
             "a network was attached".into()
         })?;
     } else {
-        engine(attached.len() == 1 && Some(&attached[0]) == mode.as_ref(), || {
+        engine(attached.len() == 1 && attached.first() == mode.as_ref(), || {
             format!("networks [{}] were attached", attached.join(", "))
         })?;
     }
