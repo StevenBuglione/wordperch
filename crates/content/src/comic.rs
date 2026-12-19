@@ -262,15 +262,15 @@ impl ComicBook {
 
 fn sorted(names: &[&str]) -> Result<Vec<usize>, ComicError> {
     let order = hash_map_order(names);
-    let keys: Vec<&str> = order
-        .iter()
-        .map(|&i| names.get(i).copied().ok_or_else(ComicError::invalid))
-        .collect::<Result<_, _>>()?;
-    let sorted = sort_pages(&keys).map_err(|_| ComicError::invalid())?;
-    sorted
-        .into_iter()
-        .map(|i| order.get(i).copied().ok_or_else(ComicError::invalid))
-        .collect()
+    let mut keys: Vec<&str> = Vec::with_capacity(order.len());
+    for &i in &order {
+        keys.push(names.get(i).copied().ok_or_else(ComicError::invalid)?);
+    }
+    let mut sorted = sort_pages(&keys).map_err(|_| ComicError::invalid())?;
+    for slot in &mut sorted {
+        *slot = order.get(*slot).copied().ok_or_else(ComicError::invalid)?;
+    }
+    Ok(sorted)
 }
 
 #[derive(Default)]
@@ -334,18 +334,17 @@ pub fn read_archive(archive: &mut dyn Archive, extract: Option<&Path>) -> Result
         return Err(ComicError::invalid());
     }
     let names: Vec<&str> = pages.names.iter().map(String::as_str).collect();
-    let pages_in_order = sorted(&names)?
-        .into_iter()
-        .map(|i| {
-            let name = names.get(i).ok_or_else(ComicError::invalid)?;
-            let &(width, height) = pages.sizes.get(*name).ok_or_else(ComicError::invalid)?;
-            Ok(ComicPage {
-                name: (*name).to_owned(),
-                width,
-                height,
-            })
-        })
-        .collect::<Result<_, ComicError>>()?;
+    let order = sorted(&names)?;
+    let mut pages_in_order = Vec::with_capacity(order.len());
+    for i in order {
+        let name = names.get(i).ok_or_else(ComicError::invalid)?;
+        let &(width, height) = pages.sizes.get(*name).ok_or_else(ComicError::invalid)?;
+        pages_in_order.push(ComicPage {
+            name: (*name).to_owned(),
+            width,
+            height,
+        });
+    }
     Ok(ComicBook {
         kind,
         pages: pages_in_order,

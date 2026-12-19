@@ -52,7 +52,8 @@ impl Stripped {
                 start = Some(i);
             }
             if let (true, Some(from)) = (space, start) {
-                let boxes: Vec<&Position> = (from..i).filter_map(glyph).collect();
+                let mut boxes: Vec<&Position> = Vec::with_capacity(i - from);
+                boxes.extend((from..i).filter_map(glyph));
                 let text = units.get(from..i).unwrap_or_default();
                 out.push(word_box(&wordperch_core::utf16::from_units(text), &boxes));
                 start = None;
