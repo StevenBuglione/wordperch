@@ -5,8 +5,12 @@ import 'package:http/http.dart' as http;
 
 import '../catalog/sample_books.dart';
 import '../data/api.dart';
+import 'conversations.dart';
 import 'covers.dart';
 import 'fixture.dart';
+import 'notebook.dart';
+import 'owner.dart';
+import 'study.dart';
 
 http.Response jsonReply(Object data, [int status = 200]) => http.Response.bytes(
   utf8.encode(jsonEncode(data)),
@@ -18,6 +22,11 @@ class StudioLibrary {
   StudioLibrary(this.state);
   final String state;
   final covers = Covers();
+  late final notes = SampleNotebook(state == 'empty');
+  final chats = SampleChats();
+  final study = SampleStudy();
+  bool _signedOut = false;
+
   final _places = <String, Json>{};
   var _failed = false;
   static const series = {'id': 12, 'name': 'The Harbour novels', 'books': 2};
@@ -66,6 +75,68 @@ class StudioLibrary {
         .substring('/api/v2/'.length)
         .replaceFirst(RegExp('^display/'), '');
     final query = r.url.queryParameters;
+    final tv = r.url.path.contains('/display/');
+    if (path == 'auth/logout') {
+      _signedOut = true;
+      return http.Response('', 204);
+    }
+    if (path == 'auth/kavita' || path == 'me' && _signedOut) {
+      return http.Response('{}', 401);
+    }
+    if (path == 'setup/status') return jsonReply({'state': 'owner_ready'});
+    if (path == 'capabilities') {
+      return jsonReply({
+        'apiMajor': 2,
+        'displayMajor': 2,
+        'libraryConfigured': true,
+      });
+    }
+    if (path == 'auth/methods') return jsonReply({'kavita': true});
+    if (path.startsWith('admin/') || path.startsWith('metadata/')) {
+      if (state != 'owner' || tv || _signedOut) return http.Response('{}', 403);
+      if (r.method != 'GET') return http.Response('{}', 405);
+      return jsonReply(ownerData(path));
+    }
+    if (path == 'me/ai') {
+      if (state == 'restricted') return http.Response('{}', 403);
+      return jsonReply({
+        'signInHere': false,
+        'connections': [
+          for (final (id, label) in [
+            ('codex', 'ChatGPT'),
+            ('claude', 'Claude'),
+          ])
+            {
+              'provider': id,
+              'label': label,
+              'method': 'paste_code',
+              'state': 'signed_out',
+              'domain': 'example.test',
+            },
+        ],
+      });
+    }
+    if (path == 'me/voice') {
+      return jsonReply({
+        'account': 'Studio · simulated audio',
+        'available': !tv && state != 'restricted',
+      });
+    }
+    final body = r.body.isNotEmpty && r.body.startsWith('{')
+        ? jsonDecode(r.body) as Json
+        : <String, dynamic>{};
+    if (path.startsWith('me/ai/')) {
+      if (state == 'restricted') return http.Response('{}', 403);
+      final answer = chats.reply(r.method, path, body, books);
+      if (answer != null) return jsonReply(answer);
+    }
+    if (path.contains('note')) {
+      final result = notes.reply(r.method, path, body, books);
+      if (result != null) {
+        return jsonReply(result, r.method == 'POST' ? 201 : 200);
+      }
+    }
+
     if (['me', 'display'].contains(path) && state == 'loading') {
       await Future<void>.delayed(const Duration(seconds: 8));
     }
@@ -148,12 +219,37 @@ class StudioLibrary {
       final i = index(parts[1]);
       if (i < 0 || i >= books.length) return http.Response('', 404);
       final book = books[i], b = fixtureBooks[i];
+      if (path.contains('/intelligence/') ||
+          path.endsWith('/study') ||
+          path.endsWith('/recap-scopes')) {
+        if (state == 'restricted') return http.Response('{}', 403);
+        final value = study.reply(path, body, i);
+        if (value != null) return jsonReply(value);
+      }
       if (path.endsWith('/cover') || parts.first == 'covers') {
         return state == 'missing'
             ? http.Response('', 404)
             : http.Response.bytes(await covers.get(i), 200);
       }
       if (parts.first == 'books' && parts.length == 2) return jsonReply(book);
+      if (path.endsWith('/debrief')) {
+        const start = 'The crossing\n\n';
+        final names = i == 0 ? ['Mara', 'Jory'] : <String>[];
+        return jsonReply({
+          'met': names,
+          'moments': [
+            {
+              'title': 'The crossing',
+              'kind': 'passage',
+              'quote': b.line,
+              'href': 'a',
+              'start': start.length,
+              'end': start.length + b.line.length,
+              'names': names,
+            },
+          ],
+        });
+      }
       if (path.endsWith('/detail')) {
         return jsonReply({
           'book': book,

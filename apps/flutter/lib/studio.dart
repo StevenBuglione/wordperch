@@ -7,16 +7,26 @@ import 'data/device_storage.dart';
 import 'data/reading_settings.dart';
 import 'reader/application.dart';
 import 'reader/device_style.dart';
+import 'reader/voice/talk.dart';
+import 'speech/dictation.dart';
+import 'speech/speaker.dart';
 import 'studio/catalog.dart';
 import 'studio/components.dart';
 import 'studio/driver.dart';
 import 'studio/library.dart';
+import 'studio/speech.dart';
+import 'studio/voice.dart';
 import 'ui/adaptive.dart';
 
 @JS('wpStudio')
 external set _drive(JSFunction callback);
 
-Future<void> main() async {
+Future<void> main() => runZoned(
+  _start,
+  zoneValues: {Speaker: SampleNarrator.new, Dictation: SampleDictation.new},
+);
+
+Future<void> _start() async {
   final query = Uri.base.queryParameters;
   final scene = query['scene'] ?? 'home';
   final storage = DeviceStorage({
@@ -48,7 +58,7 @@ Future<void> main() async {
     runApp(
       ValueListenableBuilder(
         valueListenable: active,
-        child: child,
+        child: VoiceScope(sampleConversation, child: child),
         builder: (context, display, app) {
           final insets = EdgeInsets.fromLTRB(
             display.side,

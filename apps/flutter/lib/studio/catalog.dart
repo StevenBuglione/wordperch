@@ -17,9 +17,17 @@ const scenes = <String, Entry>{
   'listen': ('Read', 'Listen', ['reader', 'test']),
   'ask': ('Understand', 'Ask', ['ask']),
   'chats': ('Understand', 'Conversations', ['chats']),
+  'conversation': ('Understand', 'Cited answer', ['chats', 'crossing']),
+  'bookAsk': ('Understand', 'Ask about a book', ['ask', 'test']),
+  'recap': ('Understand', 'Chapter debrief', ['debrief', 'test', '1']),
   'notes': ('Write', 'Notebook', ['notebook']),
   'highlights': ('Write', 'Highlights', ['highlights']),
+  'draft': ('Write', 'Finish a draft', ['finish-note', 'desk']),
+  'versions': ('Write', 'Revision history', ['note-history', 'n']),
   'settings': ('Manage', 'Settings', ['settings']),
+  'accessibility': ('Manage', 'Accessibility', ['settings', 'accessibility']),
+  'intelligence': ('Manage', 'Intelligence', ['settings', 'intelligence']),
+  'admin': ('Manage', 'Administration', ['admin']),
   'components': ('Design system', 'Components', []),
 };
 const states = {
@@ -30,6 +38,7 @@ const states = {
   'offline': 'Library offline',
   'long': 'Long title',
   'missing': 'No cover art',
+  'owner': 'Sample owner',
   'restricted': 'Ask restricted',
 };
 const journeys = <String, List<(String, String, String)>>{
@@ -54,6 +63,25 @@ const journeys = <String, List<(String, String, String)>>{
     ('Increase speed', '@speed', '@focus'),
     ('Play', 'Play', '@playing'),
     ('Pause', '@center', '@paused'),
+  ],
+  'Ask about a book': [
+    ('Open Ask', 'Ask', 'Chats'),
+    ('View conversations', 'Chats', 'The missing bridge, Ask, The River Gate'),
+    (
+      'Read a cited answer',
+      'The missing bridge, Ask, The River Gate',
+      'text:The River Gate · Chapter 1',
+    ),
+    (
+      'Return to conversations',
+      '@back',
+      'The missing bridge, Ask, The River Gate',
+    ),
+  ],
+  'Revisit a note': [
+    ('Open Notebook', 'Notebook', '@notebook'),
+    ('Review a saved note', 'The missing bridge The River Gate', '@detail'),
+    ('Return to the shelf', '@library', 'The River Gate'),
   ],
 };
 Display preset(String? id) =>

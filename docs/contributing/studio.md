@@ -57,3 +57,13 @@ Run `tools/dev/flutter-review build` once to assemble the interactive workspace,
 [Widgetbook](https://www.widgetbook.io/) is suitable for isolated widget variants. The central requirement here is controlling a full production Flutter application, its own Navigator, the TV focus chain, and one application session across resizes. Studio keeps the controls outside that tree and uses Flutter's own hot reload. This avoids a second application shell, theme, router and code generation pipeline. Reconsider a standalone component workbench if the catalog needs independent distribution.
 
 Studio starts ReaderApplication with a mock HTTP client and disposable device settings. No account bootstrap, remote socket, provider, real reading origin or host credentials are needed. The only permitted review origins serve synthetic assets. Do not enter personal data. New scenarios belong in lib/studio/catalog.dart and fixtures belong in lib/studio, never in a shipping widget. Use explicit empty, slow startup, retry, offline flag, missing art, long title and restricted capability fixtures for the states they affect. An offline flag simulates the library response only.
+
+## Inspect a workflow
+
+In **Ask about a book**, open the saved conversation, inspect its chapter citation, then return to Chats. Try sending a follow-up or choosing a different sample model. Explanations, quiz grading and recaps use checked study responses. The samples are illustrative and never contact an inference service. The conversations reset with the reader.
+
+In **Revisit a note**, select the saved bridge note. TV goes to its passage, while personal screens show the note or its companion pane. Try **Finish a draft** with sample text, then use Save. Open **Revision history** to inspect the earlier version and use the restore confirmation. These actions run the real editor and history controllers against per-session data.
+
+Open **Page**, reveal controls, then choose Talk on an eligible personal display. Speak plays a fixed exchange with a silent input and output. The text field also accepts a follow-up. Dictation supplies a sample question. Listen advances the reading cursor on a silent clock. No speech is recorded or sent. TV keeps the paired-display restrictions.
+
+**Administration** requires the **Sample owner** library fixture. Starting on the admin route as a reader does not grant access. The fixture serves read-only examples, rejects administrative writes and never issues real credentials. Try the regular reader and restricted Ask state too. Real provider connection, authentication, device pairing and synchronization remain outside Studio.

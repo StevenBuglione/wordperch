@@ -5,7 +5,8 @@ import 'package:web/web.dart' as web;
 
 import 'speaker.dart';
 
-Speaker makeSpeaker() => WebSpeaker();
+Speaker makeSpeaker() =>
+    (Zone.current[Speaker] as Speaker Function()?)?.call() ?? WebSpeaker();
 
 @JS()
 extension type _Boundary(JSObject _) implements JSObject {

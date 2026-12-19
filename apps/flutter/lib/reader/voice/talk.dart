@@ -10,6 +10,13 @@ import 'conversation.dart';
 import 'native_audio.dart' if (dart.library.js_interop) 'browser_audio.dart';
 import 'panel.dart';
 
+class VoiceScope extends InheritedWidget {
+  const VoiceScope(this.create, {super.key, required super.child});
+  final Conversation Function(String) create;
+  @override
+  bool updateShouldNotify(VoiceScope old) => old.create != create;
+}
+
 Future<String?> voiceAccount(LibrarySession session) async {
   if (session.offline || session.api.isDisplay || !session.reader.canAsk) {
     return null;
@@ -48,11 +55,10 @@ Future<void> talkHere(
   if (reader.text.substring(offset).trim().isEmpty) return;
   reader.pause();
   final heading = '$title · Chapter ${reader.section + 1}';
-  final talk = Conversation(
-    session.api.openReaderVoice,
-    DeviceAudio(),
-    account,
-  );
+  final factory = context.getInheritedWidgetOfExactType<VoiceScope>();
+  final talk =
+      factory?.create(account) ??
+      Conversation(session.api.openReaderVoice, DeviceAudio(), account);
   try {
     unawaited(talk.start((bookId: id, href: reader.href, offset: offset)));
     await showPanel<void>(context, TalkPanel(talk, heading));

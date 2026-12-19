@@ -148,6 +148,11 @@ async function load(resize=false) {
   if(!keep) cursor=0;
   progress();
   updateLink();
+  if(display==='tv'&&['admin','versions','draft'].includes($('scene').value)){
+    notice('This action is private. The display stays in the reader.');
+  }else if($('scene').value==='admin' && $('state').value!=='owner'){
+    notice('Reader access only. Choose Sample owner in Environment to review administration.');
+  }
   $('status').hidden=!!keep;
   $('status').textContent='Opening the reader…';
   if (!keep) player=iframe(display,$('scene').value,$('frame'));
