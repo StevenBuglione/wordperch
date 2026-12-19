@@ -1,0 +1,324 @@
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::catalog::states::States as _;
+use wordperch_library_api::shelves::Shelves as _;
+
+use std::collections::{HashMap, HashSet};
+
+use rusqlite::Connection;
+use serde::Serialize;
+use serde_json::Value;
+use wordperch_core::utf16;
+use wordperch_library_api::catalog::query::{Book, Query, View};
+use wordperch_library_api::catalog::states::BookState;
+use wordperch_library_api::shelves;
+use wordperch_store::{Error, now};
+
+use super::super::catalog::Reader;
+use super::cursor::Cursor;
+use super::{Ask, ShelfBook, shelf_book};
+use crate::Services;
+
+pub(super) const DEFAULT_WPM: i64 = 250;
+
+#[derive(Debug, Serialize)]
+pub(super) struct Counts {
+    pub(super) all: i64,
+    pub(super) reading: i64,
+    pub(super) unread: i64,
+    pub(super) finished: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Shelf {
+    pub(super) libraries: Vec<String>,
+    pub(super) books: Vec<ShelfBook>,
+    pub(super) next_cursor: Option<String>,
+    pub(super) total: Option<i64>,
+    pub(super) counts: Option<Counts>,
+    pub(super) syncing: Option<Value>,
+}
+
+pub(super) fn split(states: &HashMap<String, BookState>) -> (Vec<String>, Vec<String>) {
+    let of = |status: &str| {
+        states
+            .iter()
+            .filter(|(_, s)| s.status == status)
+            .map(|(id, _)| id.clone())
+            .collect::<Vec<_>>()
+    };
+    (of("reading"), of("finished"))
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Shelving<'a> {
+    pub(super) view: &'a View,
+    pub(super) libraries: &'a [(String, String)],
+    pub(super) ask: &'a Ask,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Owner<'a> {
+    pub(super) principal: &'a str,
+    pub(super) connection: &'a str,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Lists<'a> {
+    pub(super) reading: &'a [String],
+    pub(super) finished: &'a [String],
+}
+
+#[derive(Clone, Copy)]
+struct Paging<'a> {
+    wanted: &'a str,
+    at: Option<&'a Cursor>,
+    total: i64,
+    size: i64,
+}
+
+pub(super) fn shelf_page<S: Services>(
+    db: &Connection,
+    reader: &Reader,
+    shelving: Shelving<'_>,
+    at: Option<&Cursor>,
+    size: i64,
+) -> wordperch_store::Result<(Shelf, Option<Cursor>)> {
+    let Shelving { view, libraries, ask } = shelving;
+    if !super::super::prepare::still::<S>(db, reader)? {
+        return Err(Error::Failure("sign_in_required"));
+    }
+    let (grant, connection) = (&reader.grant, reader.connection.as_str());
+    let states = S::LibraryCatalogStates::reading_states(db, &grant.id, connection)?;
+    let (reading, finished) = split(&states);
+    let lists = Lists {
+        reading: &reading,
+        finished: &finished,
+    };
+    let owner = Owner {
+        principal: &grant.id,
+        connection,
+    };
+    let asked = Query {
+        text: Some(ask.query.clone()),
+        author: ask.author.clone(),
+        series: ask.series.clone(),
+        sort: ask.sort.clone(),
+        ..Query::default()
+    };
+    let base = match &ask.shelf {
+        Some(id) => shelf_query::<S>(db, owner, id, asked, lists, ask.wpm)?,
+        None => asked,
+    };
+    let wanted = if ask.shelf.is_some() {
+        "all"
+    } else {
+        ask.status.as_str()
+    };
+    let counts = if at.is_some() {
+        None
+    } else {
+        let n = S::LibraryCatalogQuery::view_counts(view, db, &base, &[&reading, &finished])?;
+        let &[all, reading, finished, ..] = n.as_slice() else {
+            return Err(Error::Internal(
+                "the catalog counted fewer groups than it was asked for",
+            ));
+        };
+        Some(Counts {
+            all,
+            reading,
+            unread: (all - reading - finished).max(0),
+            finished,
+        })
+    };
+    let total = at.map_or_else(
+        || {
+            counts.as_ref().map_or(0, |c| match wanted {
+                "reading" => c.reading,
+                "finished" => c.finished,
+                "unread" => c.unread,
+                _ => c.all,
+            })
+        },
+        |a| a.total,
+    );
+    let paging = Paging {
+        wanted,
+        at,
+        total,
+        size,
+    };
+    let (rows, next) = rows::<S>(db, view, &states, base, paging, lists)?;
+    let mut names: Vec<String> = libraries.iter().map(|(_, n)| n.clone()).collect();
+    names.sort_by(|a, b| utf16::compare(a, b));
+    let books = rows
+        .iter()
+        .map(|b| shelf_book(b, libraries, states.get(&b.id)))
+        .collect();
+    let shelf = Shelf {
+        libraries: names,
+        books,
+        next_cursor: None,
+        total: Some(total),
+        counts,
+        syncing: None,
+    };
+    Ok((shelf, next))
+}
+
+fn rows<S: Services>(
+    db: &Connection,
+    view: &View,
+    states: &HashMap<String, BookState>,
+    base: Query,
+    paging: Paging<'_>,
+    lists: Lists<'_>,
+) -> rusqlite::Result<(Vec<Book>, Option<Cursor>)> {
+    let Paging {
+        wanted,
+        at,
+        total,
+        size,
+    } = paging;
+    let Lists { reading, finished } = lists;
+    let take = usize::try_from(size).unwrap_or(30);
+    if wanted == "reading" {
+        let page = at.map_or(1, |a| a.page);
+        let mut all = S::LibraryCatalogQuery::view_books(
+            view,
+            db,
+            &Query {
+                only: Some(reading.to_vec()),
+                limit: 1000,
+                ..base
+            },
+        )?
+        .rows;
+        all.sort_by_key(|b| std::cmp::Reverse(states.get(&b.id).map_or(0, |s| s.recency)));
+        let more = page * size < i64::try_from(all.len()).unwrap_or(i64::MAX) && page < 1000;
+        let skip = usize::try_from((page - 1) * size).unwrap_or(usize::MAX);
+        let rows = all.into_iter().skip(skip).take(take).collect();
+        let next = more.then_some(Cursor {
+            page: page + 1,
+            total,
+            after: None,
+        });
+        return Ok((rows, next));
+    }
+    let query = match wanted {
+        "finished" => Query {
+            only: Some(finished.to_vec()),
+            ..base
+        },
+        "unread" => Query {
+            except: Some([reading, finished].concat()),
+            ..base
+        },
+        _ => base,
+    };
+    let found = S::LibraryCatalogQuery::view_books(
+        view,
+        db,
+        &Query {
+            after: at.and_then(|a| a.after.clone()),
+            limit: size + 1,
+            ..query
+        },
+    )?;
+    let more = found.rows.len() > take;
+    let next = more.then(|| Cursor {
+        page: at.map_or(1, |a| a.page) + 1,
+        total,
+        after: found.keys.get(take - 1).cloned(),
+    });
+    Ok((found.rows.into_iter().take(take).collect(), next))
+}
+
+fn shelf_query<S: Services>(
+    db: &Connection,
+    owner: Owner<'_>,
+    id: &str,
+    query: Query,
+    lists: Lists<'_>,
+    wpm: Option<i64>,
+) -> wordperch_store::Result<Query> {
+    let shelf = S::LibraryShelves::get(db, owner.principal, owner.connection, id)?;
+    let sort = if query.sort == "shelf" {
+        if shelf.sort == "manual" {
+            "shelf".to_owned()
+        } else {
+            shelf.sort.clone()
+        }
+    } else {
+        query.sort.clone()
+    };
+    if !shelf.smart() {
+        return Ok(Query {
+            only: Some(S::LibraryShelves::books(db, id)?),
+            collection: Some(id.to_owned()),
+            sort,
+            ..query
+        });
+    }
+    let rules = shelf.rules.clone().unwrap_or_default();
+    Ok(rules_query::<S>(&rules, owner, Query { sort, ..query }, lists, wpm))
+}
+
+pub(super) fn rules_query<S: Services>(
+    rules: &shelves::Rules,
+    owner: Owner<'_>,
+    query: Query,
+    lists: Lists<'_>,
+    wpm: Option<i64>,
+) -> Query {
+    let Owner { principal, connection } = owner;
+    let Lists { reading, finished } = lists;
+    let states: HashSet<&str> = rules.states.iter().map(String::as_str).collect();
+    let (mut only, mut except) = (None, None);
+    if !states.is_empty() && states.len() < 3 {
+        let pick = |state: &str, books: &[String]| {
+            if states.contains(state) {
+                books.to_vec()
+            } else {
+                Vec::new()
+            }
+        };
+        if states.contains("unread") {
+            let skip_reading = if states.contains("reading") {
+                Vec::new()
+            } else {
+                reading.to_vec()
+            };
+            let skip_finished = if states.contains("finished") {
+                Vec::new()
+            } else {
+                finished.to_vec()
+            };
+            except = Some(union(skip_reading, skip_finished));
+        } else {
+            only = Some(union(pick("reading", reading), pick("finished", finished)));
+        }
+    }
+    let speed = wpm.filter(|w| (60..=2400).contains(w)).unwrap_or(DEFAULT_WPM);
+    Query {
+        only,
+        except,
+        rules: Some(S::LibraryCatalogQuery::rule_condition(
+            rules,
+            connection,
+            principal,
+            speed,
+            now().div_euclid(86_400),
+        )),
+        ..query
+    }
+}
+
+pub(super) fn union(mut a: Vec<String>, b: Vec<String>) -> Vec<String> {
+    for id in b {
+        if !a.contains(&id) {
+            a.push(id);
+        }
+    }
+    a
+}
