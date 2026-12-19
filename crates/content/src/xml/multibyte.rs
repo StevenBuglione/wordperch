@@ -3,7 +3,10 @@ use std::sync::OnceLock;
 
 use encoding_rs::{BIG5, EUC_JP, EUC_KR, Encoding, GB18030, GBK, SHIFT_JIS};
 
+mod iso2022;
 mod tables;
+
+use iso2022::Iso2022;
 
 const REPLACEMENT: u16 = 0xFFFD;
 
@@ -57,15 +60,21 @@ pub(crate) fn decode(charset: Charset, bytes: &[u8]) -> String {
     let mut out: Vec<u16> = Vec::with_capacity(bytes.len());
     let mut iso = Iso2022::default();
     let mut at = 0;
-    while at < bytes.len() {
-        let rest = &bytes[at..];
+    while let Some(rest @ [_, ..]) = bytes.get(at..) {
         let step = match charset {
             Charset::EucJp => euc_jp(rest),
             Charset::Gb18030 => gb18030(rest),
             Charset::Iso2022Jp => iso.jp(rest),
             Charset::Iso2022Kr => iso.kr(rest),
             Charset::Iso2022Cn => iso.cn(rest),
-            _ => double_byte(&DoubleByte::of(charset), rest),
+            Charset::ShiftJis
+            | Charset::Windows31j
+            | Charset::EucKr
+            | Charset::Gb2312
+            | Charset::Gbk
+            | Charset::Big5
+            | Charset::Jis0208
+            | Charset::Jis0212 => double_byte(&DoubleByte::of(charset), rest),
         };
         match step {
             Step::Char(c, n) => {
@@ -122,7 +131,12 @@ impl DoubleByte {
             Charset::Gb2312 => (Table::Gb2312, |b| matches!(b, 0xA1..=0xA9 | 0xB0..=0xF7), false, false),
             Charset::Gbk => (Table::Gbk, |b| matches!(b, 0x81..=0xFE), false, false),
             Charset::Jis0212 => (Table::Jis0212, |_| true, false, true),
-            _ => (Table::Jis0208, |_| true, false, true),
+            Charset::Jis0208
+            | Charset::EucJp
+            | Charset::Gb18030
+            | Charset::Iso2022Jp
+            | Charset::Iso2022Kr
+            | Charset::Iso2022Cn => (Table::Jis0208, |_| true, false, true),
         };
         Self {
             pairs: pairs.get(),
@@ -146,8 +160,14 @@ fn key(b1: u8, b2: u8) -> usize {
     usize::from(b1) << 8 | usize::from(b2)
 }
 
+fn lookup(pairs: &[u16], b1: u8, b2: u8) -> u16 {
+    pairs.get(key(b1, b2)).copied().unwrap_or(REPLACEMENT)
+}
+
 fn double_byte(db: &DoubleByte, rest: &[u8]) -> Step {
-    let b1 = rest[0];
+    let &[b1, ..] = rest else {
+        return Step::Short;
+    };
     let single = db.single(b1);
     if single != REPLACEMENT {
         return Step::Char(single, 1);
@@ -155,7 +175,7 @@ fn double_byte(db: &DoubleByte, rest: &[u8]) -> Step {
     let Some(&b2) = rest.get(1) else {
         return Step::Short;
     };
-    let c = db.pairs[key(b1, b2)];
+    let c = lookup(db.pairs, b1, b2);
     if c != REPLACEMENT {
         return Step::Char(c, 2);
     }
@@ -168,13 +188,15 @@ fn double_byte(db: &DoubleByte, rest: &[u8]) -> Step {
 
 fn jis(table: Table, b1: i32, b2: i32) -> u16 {
     match (u8::try_from(b1), u8::try_from(b2)) {
-        (Ok(b1), Ok(b2)) => table.get()[key(b1, b2)],
+        (Ok(b1), Ok(b2)) => table.pair(b1, b2),
         _ => REPLACEMENT,
     }
 }
 
 fn euc_jp(rest: &[u8]) -> Step {
-    let b1 = rest[0];
+    let &[b1, ..] = rest else {
+        return Step::Short;
+    };
     if b1 < 0x80 {
         return Step::Char(u16::from(b1), 1);
     }
@@ -202,7 +224,9 @@ fn euc_jp(rest: &[u8]) -> Step {
 }
 
 fn gb18030(rest: &[u8]) -> Step {
-    let b1 = rest[0];
+    let &[b1, ..] = rest else {
+        return Step::Short;
+    };
     match b1 {
         0..=0x7F => return Step::Char(u16::from(b1), 1),
         0x80 | 0xFF => return Step::Bad(1),
@@ -236,17 +260,20 @@ fn gb18030(rest: &[u8]) -> Step {
             }
         }
         0x3A..=0x3F | 0x7F | 0xFF => Step::Bad(2),
-        _ => Step::Char(Table::Gb18030.get()[key(b1, b2)], 2),
+        _ => Step::Char(Table::Gb18030.pair(b1, b2), 2),
     }
 }
 
 fn gb18030_bmp(offset: u32, bytes: [u8; 4]) -> u16 {
     let runs = tables::GB18030_QUADS;
-    if let Some(at) = runs.partition_point(|&(start, _, _)| start <= offset).checked_sub(1) {
-        let (start, len, first) = runs[at];
-        if offset < start + u32::from(len) {
-            return counted(first, offset - start);
-        }
+    let found = runs
+        .partition_point(|&(start, _, _)| start <= offset)
+        .checked_sub(1)
+        .and_then(|at| runs.get(at));
+    if let Some(&(start, len, first)) = found
+        && offset < start + u32::from(len)
+    {
+        return counted(first, offset - start);
     }
     base(GB18030, &bytes)
 }
@@ -286,7 +313,33 @@ enum Table {
 impl Table {
     fn get(self) -> &'static [u16] {
         static TABLES: [OnceLock<Box<[u16]>>; 9] = [const { OnceLock::new() }; 9];
-        TABLES[self as usize].get_or_init(|| self.build())
+        let [
+            shift_jis,
+            windows31j,
+            big5,
+            euc_kr,
+            gb2312,
+            gbk,
+            gb18030,
+            jis0208,
+            jis0212,
+        ] = &TABLES;
+        let slot = match self {
+            Self::ShiftJis => shift_jis,
+            Self::Windows31j => windows31j,
+            Self::Big5 => big5,
+            Self::EucKr => euc_kr,
+            Self::Gb2312 => gb2312,
+            Self::Gbk => gbk,
+            Self::Gb18030 => gb18030,
+            Self::Jis0208 => jis0208,
+            Self::Jis0212 => jis0212,
+        };
+        slot.get_or_init(|| self.build())
+    }
+
+    fn pair(self, b1: u8, b2: u8) -> u16 {
+        lookup(self.get(), b1, b2)
     }
 
     fn build(self) -> Box<[u16]> {
@@ -309,18 +362,28 @@ impl Table {
                     Self::Jis0208 if seven => base(encoding, &[b1 | 0x80, b2 | 0x80]),
                     Self::Jis0212 if seven => base(encoding, &[0x8F, b1 | 0x80, b2 | 0x80]),
                     Self::Jis0208 | Self::Jis0212 => REPLACEMENT,
-                    _ => base(encoding, &[b1, b2]),
+                    Self::ShiftJis
+                    | Self::Windows31j
+                    | Self::Big5
+                    | Self::EucKr
+                    | Self::Gb2312
+                    | Self::Gbk
+                    | Self::Gb18030 => base(encoding, &[b1, b2]),
                 }
             })
             .collect();
         for &(start, len, first) in runs {
-            for i in 0..u32::from(len) {
-                if let Some(slot) = usize::try_from(start + i).ok().and_then(|at| pairs.get_mut(at)) {
-                    *slot = counted(first, i);
-                }
-            }
+            count_run(&mut pairs, start, len, first);
         }
         pairs.into_boxed_slice()
+    }
+}
+
+fn count_run(pairs: &mut [u16], start: u32, len: u16, first: u16) {
+    for i in 0..u32::from(len) {
+        if let Some(slot) = usize::try_from(start + i).ok().and_then(|at| pairs.get_mut(at)) {
+            *slot = counted(first, i);
+        }
     }
 }
 
@@ -328,7 +391,10 @@ fn cns(plane: usize, b1: u8, b2: u8) -> u16 {
     static PLANES: OnceLock<Box<[u16]>> = OnceLock::new();
     let planes = PLANES.get_or_init(cns_planes);
     if (0xA1..=0xFE).contains(&b1) && (0xA1..=0xFE).contains(&b2) {
-        planes[plane * 94 * 94 + usize::from(b1 - 0xA1) * 94 + usize::from(b2 - 0xA1)]
+        planes
+            .get(plane * 94 * 94 + usize::from(b1 - 0xA1) * 94 + usize::from(b2 - 0xA1))
+            .copied()
+            .unwrap_or(REPLACEMENT)
     } else {
         REPLACEMENT
     }
@@ -365,177 +431,14 @@ fn cns_planes() -> Box<[u16]> {
             let delta = i64::from(delta);
             c += (delta >> 1) ^ -(delta & 1);
             let [_, _, b1, b2] = key.to_be_bytes();
-            if (0xA1..=0xFE).contains(&b1) && (0xA1..=0xFE).contains(&b2) {
-                planes[plane * 94 * 94 + usize::from(b1 - 0xA1) * 94 + usize::from(b2 - 0xA1)] =
-                    u16::try_from(c).unwrap_or(REPLACEMENT);
+            if (0xA1..=0xFE).contains(&b1)
+                && (0xA1..=0xFE).contains(&b2)
+                && let Some(slot) =
+                    planes.get_mut(plane * 94 * 94 + usize::from(b1 - 0xA1) * 94 + usize::from(b2 - 0xA1))
+            {
+                *slot = u16::try_from(c).unwrap_or(REPLACEMENT);
             }
         }
     }
     planes.into_boxed_slice()
-}
-
-const ESC: u8 = 0x1B;
-const SO: u8 = 0x0E;
-const SI: u8 = 0x0F;
-
-#[derive(Debug, Default)]
-struct Iso2022 {
-    jp: Jp,
-    jp_before_shift: Jp,
-    shifted: bool,
-    cns: bool,
-}
-
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-enum Jp {
-    #[default]
-    Ascii,
-    Roman,
-    Kana,
-    Kanji,
-    ShiftOut,
-}
-
-impl Iso2022 {
-    fn jp(&mut self, rest: &[u8]) -> Step {
-        let b1 = rest[0];
-        if b1 >= 0x80 {
-            return Step::Bad(1);
-        }
-        match b1 {
-            ESC => {
-                let [_, b2, b3, ..] = *rest else {
-                    return Step::Short;
-                };
-                self.jp = match (b2, b3) {
-                    (b'(', b'B') => Jp::Ascii,
-                    (b'(', b'J') => Jp::Roman,
-                    (b'(', b'I') => Jp::Kana,
-                    (b'$', b'@' | b'B') => Jp::Kanji,
-                    (b'(' | b'$', _) => return Step::Bad(3),
-                    _ => return Step::Bad(2),
-                };
-                return Step::Shift(3);
-            }
-            SO => {
-                self.jp_before_shift = self.jp;
-                self.jp = Jp::ShiftOut;
-                return Step::Shift(1);
-            }
-            SI => {
-                self.jp = self.jp_before_shift;
-                return Step::Shift(1);
-            }
-            _ => {}
-        }
-        match self.jp {
-            Jp::Ascii => Step::Char(u16::from(b1), 1),
-            Jp::Roman => Step::Char(
-                match b1 {
-                    0x5C => 0xA5,
-                    0x7E => 0x203E,
-                    _ => u16::from(b1),
-                },
-                1,
-            ),
-            Jp::Kanji => {
-                let Some(&b2) = rest.get(1) else {
-                    return Step::Short;
-                };
-                match Table::Jis0208.get()[key(b1, b2)] {
-                    REPLACEMENT => Step::Bad(2),
-                    c => Step::Char(c, 2),
-                }
-            }
-            Jp::Kana | Jp::ShiftOut if b1 > 0x5F => Step::Bad(1),
-            Jp::Kana | Jp::ShiftOut => Step::Char(u16::from(b1) + 0xFF40, 1),
-        }
-    }
-
-    fn kr(&mut self, rest: &[u8]) -> Step {
-        match rest[0] {
-            SO | SI => {
-                self.shifted = rest[0] == SO;
-                Step::Shift(1)
-            }
-            ESC => match rest {
-                [_, b'$', b')', b'C', ..] => Step::Shift(4),
-                [_, 0x4E | 0x4F, _, _, ..] => Step::Char(REPLACEMENT, 4),
-                [_, _, _, _, ..] => Step::Bad(2),
-                _ => Step::Short,
-            },
-            b1 if !self.shifted => Step::Char(u16::from(b1), 1),
-            b1 => match rest.get(1) {
-                Some(&b2) => Step::Char(Table::EucKr.get()[key(b1 | 0x80, b2 | 0x80)], 2),
-                None => Step::Short,
-            },
-        }
-    }
-
-    fn cn(&mut self, rest: &[u8]) -> Step {
-        match rest[0] {
-            SO | SI => {
-                self.shifted = rest[0] == SO;
-                Step::Shift(1)
-            }
-            ESC => self.cn_escape(rest),
-            b1 if !self.shifted => Step::Char(u16::from(b1), 1),
-            b1 => {
-                let Some(&b2) = rest.get(1) else {
-                    return Step::Short;
-                };
-                let c = if self.cns {
-                    cns(0, b1 | 0x80, b2 | 0x80)
-                } else {
-                    Table::Gb2312.get()[key(b1 | 0x80, b2 | 0x80)]
-                };
-                if c == REPLACEMENT {
-                    Step::Bad(2)
-                } else {
-                    Step::Char(c, 2)
-                }
-            }
-        }
-    }
-
-    fn cn_escape(&mut self, rest: &[u8]) -> Step {
-        self.cns = false;
-        let Some(&b2) = rest.get(1) else {
-            return Step::Short;
-        };
-        match b2 {
-            b'$' => {
-                let Some(&b3) = rest.get(2) else {
-                    return Step::Short;
-                };
-                match b3 {
-                    b'A' => Step::Shift(3),
-                    b')' | b'*' | b'+' => {
-                        let Some(&b4) = rest.get(3) else {
-                            return Step::Short;
-                        };
-                        match (b3, b4) {
-                            (b')', b'A') | (b'*', b'H') | (b'+', b'I') => Step::Shift(4),
-                            (b')', b'G') => {
-                                self.cns = true;
-                                Step::Shift(4)
-                            }
-                            _ => Step::Bad(4),
-                        }
-                    }
-                    _ => Step::Bad(3),
-                }
-            }
-            0x4E | 0x4F => {
-                let [_, _, b3, b4, ..] = *rest else {
-                    return Step::Short;
-                };
-                match cns(usize::from(b2 - 0x4D), b3 | 0x80, b4 | 0x80) {
-                    REPLACEMENT => Step::Bad(4),
-                    c => Step::Char(c, 4),
-                }
-            }
-            _ => Step::Bad(2),
-        }
-    }
 }

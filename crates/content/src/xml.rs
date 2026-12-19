@@ -313,7 +313,7 @@ fn park_control_references(text: &str) -> String {
 
 fn decode(bytes: &[u8]) -> Result<(String, Option<String>), XmlError> {
     let (first, skip, detected) = detect(bytes)?;
-    let body = &bytes[skip..];
+    let body = bytes.get(skip..).unwrap_or_default();
     let Some((declaration, used)) = read_declaration(body, first)? else {
         return Ok((read(first, body)?, None));
     };
@@ -323,14 +323,21 @@ fn decode(bytes: &[u8]) -> Result<(String, Option<String>), XmlError> {
         None => first,
     };
     let mut text = String::from(" ");
-    text.push_str(&read(reader, &body[used..])?);
+    text.push_str(&read(reader, body.get(used..).unwrap_or_default())?);
     Ok((text, Some(fields.version)))
 }
 
 pub fn java_decode(name: &str, bytes: &[u8]) -> Option<String> {
     Some(match java_reader(name)? {
         Reader::Multi(charset) => multibyte::decode(charset, bytes),
-        reader => read(reader, bytes).ok()?,
+        reader @ (Reader::Utf8
+        | Reader::Utf16 { .. }
+        | Reader::JavaUtf16 { .. }
+        | Reader::JavaUtf8
+        | Reader::JavaAscii
+        | Reader::Ucs4 { .. }
+        | Reader::Ascii
+        | Reader::Single(_)) => read(reader, bytes).ok()?,
     })
 }
 

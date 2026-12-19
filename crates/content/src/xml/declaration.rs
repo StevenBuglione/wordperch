@@ -5,17 +5,31 @@ pub(super) fn read_declaration(body: &[u8], reader: Reader) -> Result<Option<(St
     let width = match reader {
         Reader::Utf16 { .. } => 2,
         Reader::Ucs4 { .. } => 4,
-        _ => 1,
+        Reader::Utf8
+        | Reader::JavaUtf16 { .. }
+        | Reader::JavaUtf8
+        | Reader::JavaAscii
+        | Reader::Multi(_)
+        | Reader::Ascii
+        | Reader::Single(_) => 1,
     };
     let unit = |at: usize| -> Option<u32> {
         let b = body.get(at * width..at * width + width)?;
+        let &[first, ..] = b else {
+            return None;
+        };
         Some(match reader {
             Reader::Utf16 { big_endian: true } | Reader::Ucs4 { big_endian: true } => {
                 b.iter().fold(0, |v, &x| v << 8 | u32::from(x))
             }
             Reader::Utf16 { .. } | Reader::Ucs4 { .. } => b.iter().rev().fold(0, |v, &x| v << 8 | u32::from(x)),
-            Reader::Single(table) => u32::from(table.char(b[0])),
-            _ => u32::from(b[0]),
+            Reader::Single(table) => u32::from(table.char(first)),
+            Reader::Utf8
+            | Reader::JavaUtf16 { .. }
+            | Reader::JavaUtf8
+            | Reader::JavaAscii
+            | Reader::Multi(_)
+            | Reader::Ascii => u32::from(first),
         })
     };
     let starts = "<?xml".chars().enumerate().all(|(i, c)| unit(i) == Some(u32::from(c)));
@@ -26,7 +40,8 @@ pub(super) fn read_declaration(body: &[u8], reader: Reader) -> Result<Option<(St
     while let Some(u) = unit(at) {
         if u == u32::from(b'?') && unit(at + 1) == Some(u32::from(b'>')) {
             let end = (at + 2) * width;
-            return Ok(Some((read(reader, &body[..end])?, end)));
+            let declaration = body.get(..end).ok_or(XmlError::Declaration("unterminated"))?;
+            return Ok(Some((read(reader, declaration)?, end)));
         }
         at += 1;
     }
@@ -55,7 +70,9 @@ impl Declaration {
         if !order_ok {
             return Err(XmlError::Declaration("pseudo-attributes"));
         }
-        let version = fields[0].1;
+        let Some(&(_, version)) = fields.first() else {
+            return Err(XmlError::Declaration("pseudo-attributes"));
+        };
         if version != "1.0" && version != "1.1" {
             return Err(XmlError::Declaration("version"));
         }

@@ -142,7 +142,7 @@ pub(super) fn read(reader: Reader, bytes: &[u8]) -> Result<String, XmlError> {
             if !bytes.len().is_multiple_of(2) {
                 return Err(XmlError::Malformed("UTF-16"));
             }
-            let units = bytes.as_chunks::<2>().0.iter().map(|b| unit16(b, big_endian));
+            let units = bytes.as_chunks::<2>().0.iter().map(|&b| unit16(b, big_endian));
             char::decode_utf16(units)
                 .collect::<Result<String, _>>()
                 .map_err(|_| XmlError::Malformed("UTF-16"))
@@ -172,12 +172,16 @@ pub(super) fn read(reader: Reader, bytes: &[u8]) -> Result<String, XmlError> {
     }
 }
 
-fn unit16(b: &[u8], big_endian: bool) -> u16 {
+fn unit16(b: [u8; 2], big_endian: bool) -> u16 {
     if big_endian {
-        u16::from_be_bytes([b[0], b[1]])
+        u16::from_be_bytes(b)
     } else {
-        u16::from_le_bytes([b[0], b[1]])
+        u16::from_le_bytes(b)
     }
+}
+
+fn unit16_at(bytes: &[u8], at: usize, big_endian: bool) -> Option<u16> {
+    bytes.get(at..)?.first_chunk::<2>().map(|&b| unit16(b, big_endian))
 }
 
 fn java_utf16(bytes: &[u8], default_big_endian: bool, bom: bool) -> String {
@@ -189,15 +193,13 @@ fn java_utf16(bytes: &[u8], default_big_endian: bool, bom: bool) -> String {
         _ => {}
     }
     let mut units: Vec<u16> = Vec::with_capacity(bytes.len() / 2);
-    while i + 1 < bytes.len() {
-        let c = unit16(&bytes[i..i + 2], big_endian);
+    while let Some(c) = unit16_at(bytes, i, big_endian) {
         if (0xD800..0xDC00).contains(&c) {
-            if i + 4 > bytes.len() {
+            let Some(c2) = unit16_at(bytes, i + 2, big_endian) else {
                 units.push(0xFFFD);
                 i = bytes.len();
                 break;
-            }
-            let c2 = unit16(&bytes[i + 2..i + 4], big_endian);
+            };
             if (0xDC00..0xE000).contains(&c2) {
                 units.extend([c, c2]);
             } else {
@@ -224,8 +226,7 @@ fn xerces_utf8(bytes: &[u8]) -> Result<String, XmlError> {
     let continuation = |b: u8| b & 0xC0 == 0x80;
     let mut out = String::with_capacity(bytes.len());
     let mut i = 0;
-    while i < bytes.len() {
-        let b0 = bytes[i];
+    while let Some(&b0) = bytes.get(i) {
         let (c, used) = if b0 < 0x80 {
             (u32::from(b0), 1)
         } else if b0 & 0xE0 == 0xC0 && b0 & 0x1E != 0 {

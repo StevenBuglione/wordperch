@@ -26,7 +26,7 @@ impl Table {
 
     fn char_in(chars: &[char], byte: u8) -> char {
         match usize::from(byte).checked_sub(256 - chars.len()) {
-            Some(at) => chars[at],
+            Some(at) => chars.get(at).copied().unwrap_or(char::from(byte)),
             None => char::from(byte),
         }
     }
