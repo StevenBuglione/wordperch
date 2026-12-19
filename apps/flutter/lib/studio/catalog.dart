@@ -5,7 +5,8 @@ const scenes = <String, Entry>{
   'home': ('Browse', 'Home', []),
   'library': ('Browse', 'Library', ['library']),
   'details': ('Browse', 'Book details', ['book', 'test']),
-  'search': ('Browse', 'Search', ['search', 'Mae']),
+  'search': ('Browse', 'Search', ['search']),
+  'results': ('Browse', 'Search results', ['search', 'Mae']),
   'author': ('Browse', 'Author', ['shelf', 'author', '003', 'Mae Linden']),
   'series': (
     'Browse',

@@ -198,7 +198,7 @@ void main() {
         expect(find.text('X-Ray stays spoiler-safe'), findsOneWidget);
       } else if (d.short) {
         expect(cover.center.dx, closeTo(d.w / 2, 1));
-        expect(primary.top, greaterThan(cover.bottom));
+        expect(primary.right, lessThan(cover.left));
       } else {
         expect(cover.center.dx, closeTo(d.w / 2, 1));
         if (d.wide) {

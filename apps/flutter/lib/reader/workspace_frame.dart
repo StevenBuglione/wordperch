@@ -254,7 +254,7 @@ class _Frame extends State<WorkspaceFrame> {
                     snapshot.data?.featured,
                     const SizedBox.expand(),
                     dim: selected == Destination.home
-                        ? .12
+                        ? .025
                         : selected == Destination.ask
                         ? .55
                         : .78,

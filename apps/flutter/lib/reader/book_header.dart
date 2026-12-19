@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import '../data/discovery.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
-import '../ui/cover_layout.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'book_overview.dart';
 import 'components.dart';
+import 'cover_stage.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'loan_actions.dart';
@@ -38,10 +38,10 @@ class BookHeading extends StatelessWidget {
     final book = detail.book;
     final w = context.words;
     final actions = _BookControls(session, detail, read, listen, more);
-    final centered = !d.wide && !d.short;
+    final centered = !d.sideTitle;
     final tv = d.couch;
     final author = book.author ?? detail.writers.firstOrNull;
-    final facts = detail.facts(context);
+
     Widget cover(double h) => Hero(
       tag: ('featured', book.id),
       child: BookCover(session, book, h, lifted: true),
@@ -64,21 +64,8 @@ class BookHeading extends StatelessWidget {
         ),
       );
     }
-    final size = tv
-        ? 89.0
-        : d.short
-        ? 33.0
-        : d.wide
-        ? d.w * .046
-        : d.split
-        ? 61.0
-        : 40.0;
     final seriesLine = detail.seriesLine(w, short: true);
-    final width = d.wide || d.short ? d.w * .47 : d.w - 40;
-    final height = d.detailHeight.clamp(128.0, 480.0);
-    final titleWidth = centered
-        ? width
-        : (d.w - height * .704) / 2 - d.inset - 16;
+    final height = d.jacketHeight * .93;
     Widget link(String label, Widget content, VoidCallback? open) =>
         open == null
         ? content
@@ -101,169 +88,77 @@ class BookHeading extends StatelessWidget {
           ? CrossAxisAlignment.center
           : CrossAxisAlignment.start,
       children: [
-        if (seriesLine != null)
-          link(
-            seriesLine,
-            text(
-              seriesLine.toUpperCase(),
-              tv
-                  ? 23
-                  : d.split
-                  ? 15
-                  : 12,
-              tracking: 1.5,
-              bold: true,
-              lines: 1,
-            ),
-            series,
-          ),
         Semantics(
           header: true,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: text(
-              book.title,
-              size,
-              book: true,
-              tracking: -size * .025,
-              height: 1.07,
-              weight: FontWeight.w500,
-            ),
-          ),
-        ),
-        if (facts.isNotEmpty) ...[
-          gap(tv ? 11 : 6),
-          text(
-            facts,
-            tv
-                ? 27
-                : d.mobile
-                ? 14
-                : 16,
-            color: muted,
+          child: text(
+            book.title,
+            d.displayTitle,
+            tracking: -.85,
             lines: 2,
+            weight: FontWeight.w700,
+            height: 1.08,
             align: centered ? TextAlign.center : TextAlign.start,
           ),
-        ],
-      ],
-    );
-    final by = Column(
-      crossAxisAlignment: centered
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.end,
-      mainAxisSize: MainAxisSize.min,
-      children: [
+        ),
         if (author != null)
           link(
             w.libraryBookBy(author),
             text(
-              [w.libraryBookBy(author), if (writer != null) '›'].join('  '),
+              author,
               tv
                   ? 29
                   : d.mobile
-                  ? 15
-                  : 18,
-              lines: 2,
-              color: muted,
-              align: centered ? TextAlign.center : TextAlign.end,
+                  ? 17
+                  : 20,
+              lines: 1,
+              tracking: -.4,
             ),
             writer == null ? null : () => writer!(author),
           ),
-        if (book.percent > 0) BookProgress(detail),
+        if (book.percent > 0)
+          BookProgress(detail)
+        else if (detail.facts(context).isNotEmpty)
+          text(
+            detail.facts(context),
+            tv ? 25 : 15,
+            lines: 2,
+            color: muted,
+            align: centered ? TextAlign.center : TextAlign.start,
+          ),
         if (book.loan case final loan?) LoanLine(loan),
       ],
     );
-    final summary = (tv || tab != 2) && detail.about['summary'] is String
-        ? Padding(
-            padding: EdgeInsets.only(
-              top: d.short ? 10 : 17,
-              bottom: d.short ? 10 : 18,
+    return Column(
+      children: [
+        CoverStage(
+          detail: true,
+          art: cover(height),
+          introduction: title,
+          actions: actions,
+          aside: tv && detail.about['summary'] is String
+              ? text(
+                  detail.about['summary'] as String,
+                  26,
+                  height: 1.36,
+                  lines: 5,
+                  color: muted,
+                )
+              : null,
+        ),
+        if (seriesLine != null && series != null && tab == 0)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: d.discoveryEdge),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: link(
+                seriesLine,
+                text('$seriesLine  ›', tv ? 24 : 16, lines: 1, color: muted),
+                series,
+              ),
             ),
-            child: text(
-              detail.about['summary'] as String,
-              tv
-                  ? 28
-                  : d.split
-                  ? 19
-                  : 17,
-              height: 1.38,
-              lines: centered ? 4 : 3,
-            ),
-          )
-        : gap(14);
-    final edge = d.mobile ? 20.0 : d.inset;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: edge),
-      child: Column(
-        children: [
-          if (centered) ...[
-            gap(d.mobile ? 36 : d.detailTop),
-            cover(height),
-            gap(20),
-            title,
-            by,
-            gap(18),
-            actions,
-            summary,
-          ] else
-            Stack(
-              alignment: Alignment.topCenter,
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(top: d.detailTop),
-                  child: cover(height),
-                ),
-                Padding(
-                  padding: EdgeInsets.only(
-                    top:
-                        d.h *
-                        (tv
-                            ? .415
-                            : d.short
-                            ? .33
-                            : d.h <= 650
-                            ? .32
-                            : .41),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      SizedBox(
-                        width: width,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: titleWidth.clamp(96.0, width),
-                              child: title,
-                            ),
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: d.short || d.h < 700
-                                    ? titleWidth.clamp(96.0, width)
-                                    : width,
-                              ),
-                              child: summary,
-                            ),
-                            actions,
-                          ],
-                        ),
-                      ),
-                      gap(16),
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(top: height * .2),
-                          child: by,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          if (detail.starting) ...[gap(16), BeforeReading(detail)],
-        ],
-      ),
+          ),
+        if (detail.starting) ...[gap(16), BeforeReading(detail)],
+      ],
     );
   }
 }
@@ -329,7 +224,7 @@ class _BookControls extends StatelessWidget {
               w.libraryListen,
               Icons.headphones_outlined,
               listen,
-              only: !tv,
+              only: true,
               tv: tv,
               size: size,
             ),
@@ -337,22 +232,21 @@ class _BookControls extends StatelessWidget {
             w.clientBookActions,
             Icons.more_horiz,
             more,
-            only: !tv,
+            only: true,
             tv: tv,
             size: size,
           ),
         ];
-        if (d.mobile) {
-          return Row(
+        if (d.mobile && !d.short) {
+          return Wrap(
+            alignment: WrapAlignment.center,
+            runSpacing: 10,
             spacing: 10,
-            children: [
-              Expanded(child: start),
-              ...other,
-            ],
+            children: [start, ...other],
           );
         }
         return Wrap(
-          alignment: d.wide ? WrapAlignment.start : WrapAlignment.center,
+          alignment: d.sideTitle ? WrapAlignment.start : WrapAlignment.center,
           spacing: tv ? 20 : 10,
           runSpacing: 10,
           children: [start, ...other],

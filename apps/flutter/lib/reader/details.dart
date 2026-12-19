@@ -132,6 +132,7 @@ class _BookDetails extends State<BookDetails> {
         child: BookLight(
           widget.session,
           widget.book,
+          dim: .08,
           Stack(
             fit: StackFit.expand,
             children: [
@@ -199,13 +200,7 @@ class _BookDetails extends State<BookDetails> {
             writer: session.offline ? null : author,
             series: session.offline ? null : showSeries,
           ),
-          gap(
-            d.mobile
-                ? 14
-                : d.couch
-                ? 22
-                : 26,
-          ),
+          gap(6),
           if (selected != 0) ...[BookTabs(v, selected, select, inset), gap(16)],
           if (selected == 0)
             BookChapters(

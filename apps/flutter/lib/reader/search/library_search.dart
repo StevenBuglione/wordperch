@@ -190,6 +190,20 @@ class _LibrarySearch extends State<LibrarySearch> {
                 : null,
           );
         }
+        Widget suggestions() => FutureBuilder(
+          future: session.home,
+          builder: (context, state) {
+            final groups = state.data?.groups;
+            return Column(
+              children: [
+                for (final section in ['recent', 'also'])
+                  if (groups?[section] case final rows?)
+                    for (final row in rows)
+                      BookShelf(session, row, widget.open, flush: true),
+              ],
+            );
+          },
+        );
         if (d.couch) {
           return SliverToBoxAdapter(
             child: Column(
@@ -198,6 +212,8 @@ class _LibrarySearch extends State<LibrarySearch> {
                 text(w.tvSearchTitle, 34, bold: true),
                 gap(16),
                 text(w.tvSearchBody, 26, color: muted),
+                gap(28),
+                suggestions(),
               ],
             ),
           );
@@ -205,6 +221,7 @@ class _LibrarySearch extends State<LibrarySearch> {
         final past = model.recent?.items ?? [];
         return SliverList.list(
           children: [
+            if (past.isEmpty) suggestions(),
             if (past.isNotEmpty) ...[
               Row(
                 children: [
@@ -351,9 +368,7 @@ class _LibrarySearch extends State<LibrarySearch> {
                         onChanged: changed,
                         onSubmitted: (v) => changed(v, now: true),
                         decoration: InputDecoration(
-                          hintText: d.mobile
-                              ? w.appTabSearch
-                              : w.librarySearchPlaceholder,
+                          hintText: w.librarySearchPlaceholder,
                           filled: true,
                           isDense: true,
                           fillColor: Tones.of(

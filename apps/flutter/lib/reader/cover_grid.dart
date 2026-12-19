@@ -7,19 +7,14 @@ import '../kit.dart';
 import '../ui/browse_layout.dart';
 import 'artwork.dart';
 import 'components.dart';
+import 'cover_stage.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'shelves.dart';
 
 double libraryInset(BuildContext context) {
   final d = displayOf(context);
-  return d.couch
-      ? 96
-      : d.mobile
-      ? 20
-      : d.w >= 1100
-      ? 64
-      : 40;
+  return d.discoveryEdge;
 }
 
 class CoverGrid extends StatelessWidget {
@@ -33,6 +28,7 @@ class CoverGrid extends StatelessWidget {
     final spacing = d.spacing;
     final rowGap = spacing * 1.3;
     final track = d.couch ? 5.0 : 3.0;
+    final label = MediaQuery.textScalerOf(context).scale(d.couch ? 23 : 15);
     double? lastWidth;
     SliverGrid? grid;
     return SliverPadding(
@@ -55,7 +51,7 @@ class CoverGrid extends StatelessWidget {
               crossAxisCount: columns,
               mainAxisSpacing: rowGap,
               crossAxisSpacing: spacing,
-              mainAxisExtent: h + track + (d.couch ? 12 : 4),
+              mainAxisExtent: h + track + label * 2.9 + 12,
             ),
             itemCount: books.length,
             itemBuilder: (context, i) => _LibraryTile(
@@ -100,7 +96,7 @@ class _LibraryTile extends StatelessWidget {
             radius: displayOf(context).couch ? 10 : 7,
           ),
         ),
-        const Spacer(),
+        gap(3),
         if (book.percent > 0 && book.percent < 100)
           Semantics(
             container: true,
@@ -112,6 +108,23 @@ class _LibraryTile extends StatelessWidget {
               backgroundColor: Tones.of(context).control,
               borderRadius: BorderRadius.circular(5),
             ),
+          )
+        else
+          gap(track),
+        gap(6),
+        text(
+          book.title,
+          displayOf(context).couch ? 23 : 15,
+          bold: true,
+          tracking: -.3,
+          lines: 1,
+        ),
+        if (book.author != null)
+          text(
+            book.author!,
+            displayOf(context).couch ? 21 : 14,
+            lines: 1,
+            color: muted,
           ),
       ],
     );

@@ -1,0 +1,129 @@
+import 'package:flutter/material.dart';
+import '../presets.dart';
+import '../ui/adaptive.dart';
+
+extension DiscoveryLayout on Display {
+  bool get sideTitle => wide || short && w >= 670;
+  double get discoveryEdge => couch
+      ? 78
+      : short
+      ? side.clamp(20, 58)
+      : (w * (wide ? .031 : .041)).clamp(18, 50);
+  double get jacketHeight => couch
+      ? (h * .437).clamp(240, 500)
+      : short
+      ? (h * .418).clamp(116, 206)
+      : wide
+      ? (h * .45).clamp(208, 430)
+      : split
+      ? (h * .33).clamp(260, 445)
+      : (h * .308).clamp(145, w * .74);
+  double get displayTitle => couch
+      ? 64
+      : short
+      ? 27
+      : wide
+      ? (w * .033).clamp(31, 50)
+      : split
+      ? 34
+      : 26;
+  double get shelfHeight =>
+      (couch
+          ? 250.0
+          : short
+          ? 123.0
+          : mobile
+          ? (w * .38).clamp(114, 170)
+          : wide
+          ? (w * .14).clamp(150, 192)
+          : (w * .2).clamp(134, 170)) /
+      .675;
+}
+
+class CoverStage extends StatelessWidget {
+  const CoverStage({
+    super.key,
+    required this.art,
+    required this.introduction,
+    required this.actions,
+    this.aside,
+    this.detail = false,
+  });
+  final Widget art, introduction, actions;
+  final Widget? aside;
+  final bool detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    final spacing = d.short
+        ? 8.0
+        : d.couch
+        ? 28.0
+        : d.mobile
+        ? 12.0
+        : 19.0;
+    final info = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: d.sideTitle
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
+      children: [
+        introduction,
+        SizedBox(height: spacing),
+        actions,
+      ],
+    );
+    final edge = d.discoveryEdge;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        edge,
+        detail
+            ? (d.short
+                  ? 10
+                  : d.couch
+                  ? 88
+                  : 66)
+            : d.short
+            ? 5
+            : 16,
+        edge,
+        d.short
+            ? 16
+            : d.couch
+            ? 54
+            : 28,
+      ),
+      child: d.sideTitle
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      end: spacing,
+                      bottom: spacing * .5,
+                    ),
+                    child: info,
+                  ),
+                ),
+                art,
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(start: spacing),
+                    child: aside,
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              children: [
+                art,
+                SizedBox(height: spacing),
+                info,
+                if (aside != null) ...[SizedBox(height: spacing), aside!],
+              ],
+            ),
+    );
+  }
+}

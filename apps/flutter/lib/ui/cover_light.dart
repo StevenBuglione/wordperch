@@ -134,7 +134,7 @@ class _CoverLight extends State<CoverLight> {
         ),
         Paint()
           ..filterQuality = FilterQuality.low
-          ..colorFilter = widget.immersive
+          ..colorFilter = widget.immersive || widget.dim < .2
               ? const ColorFilter.matrix([
                   1.51,
                   -.38,
@@ -181,10 +181,10 @@ class _CoverLight extends State<CoverLight> {
                     colors: [
                       Color(0x440a0a0b),
                       Color(0x160a0a0b),
-                      Color(0xc90a0a0b),
+                      Color(0xfa060607),
                       Color(0xff0a0a0b),
                     ],
-                    stops: [0, .42, .77, 1],
+                    stops: [0, .34, .7, 1],
                   ),
                   LinearGradient(
                     colors: [

@@ -28,6 +28,7 @@ class LibraryGrid extends StatefulWidget {
 }
 
 class _LibraryGrid extends State<LibraryGrid> {
+  bool allBooks = false;
   int facetsVersion = 0;
   int? shelfCount, listCount, savedCount;
   Map<String, int> counts = {};
@@ -193,6 +194,33 @@ class _LibraryGrid extends State<LibraryGrid> {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final inset = libraryInset(context);
+    final directory =
+        d.mobile && !d.short && status == 'all' && sort == 'added' && !allBooks;
+    final w = context.words;
+    Widget section(String title, IconData icon, VoidCallback action) => Press(
+      title,
+      action,
+      Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: Tones.of(context).ink.withValues(alpha: .12),
+              width: .6,
+            ),
+          ),
+        ),
+        child: Row(
+          spacing: 14,
+          children: [
+            WpGlyph(icon, size: 22),
+            Expanded(child: text(title, 19, tracking: -.4)),
+            const WpGlyph(Icons.chevron_right, color: muted, size: 18),
+          ],
+        ),
+      ),
+      radius: 10,
+    );
     return CustomScrollView(
       controller: scroll,
       slivers: [
@@ -247,6 +275,44 @@ class _LibraryGrid extends State<LibraryGrid> {
                   },
                   group: group,
                 ),
+                if (directory) ...[
+                  gap(17),
+                  section(
+                    w.libraryBooks,
+                    Icons.local_library_outlined,
+                    () => setState(() => allBooks = true),
+                  ),
+                  if (!widget.session.offline) ...[
+                    section(
+                      w.libraryAuthors,
+                      Icons.person_outline,
+                      () => group(GroupType.author),
+                    ),
+                    section(
+                      w.librarySeries,
+                      Icons.format_list_bulleted,
+                      () => group(GroupType.series),
+                    ),
+                  ],
+                  if (widget.read != null && (savedCount ?? 0) > 0)
+                    section(w.libraryFilterSaved, Icons.bookmark_outline, () {
+                      status = 'saved';
+                      reset();
+                    }),
+                  if (books.isNotEmpty) ...[
+                    gap(28),
+                    text(w.libraryRecentlyAdded, 22, bold: true, tracking: -.6),
+                  ],
+                ] else if (allBooks &&
+                    d.mobile &&
+                    !d.short &&
+                    status == 'all' &&
+                    sort == 'added')
+                  section(
+                    w.libraryLibrary,
+                    Icons.arrow_back_ios_new,
+                    () => setState(() => allBooks = false),
+                  ),
                 if (syncing case final Json progress)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),

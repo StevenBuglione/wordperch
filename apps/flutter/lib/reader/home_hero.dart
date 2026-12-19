@@ -7,6 +7,7 @@ import '../ui/cover_layout.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'components.dart';
+import 'cover_stage.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -36,25 +37,15 @@ class HomeHero extends StatelessWidget {
     final space = d.homeGap;
     final cover = Hero(
       tag: ('featured', book.id),
-      child: BookCover(session, book, d.homeWidth / .704, lifted: true),
+      child: BookCover(session, book, d.jacketHeight, lifted: true),
     );
     final art = d.couch ? cover : Press(book.title, details, cover, radius: 10);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        d.mobile && !d.short ? 16 : space,
-        16,
-        space + 6,
-      ),
-      child: Column(
-        children: [
-          _MovingCover(art),
-          gap(space),
-          _BookIntroduction(book, d.mobile ? 26 : d.homeTitle),
-          gap(space),
-          _HomeButtons(session, book, read, details, resume),
-          if (passage != null && !d.mobile)
-            ConstrainedBox(
+    return CoverStage(
+      art: _MovingCover(art),
+      introduction: _BookIntroduction(book, d.displayTitle),
+      actions: _HomeButtons(session, book, read, details, resume),
+      aside: passage != null && !d.mobile
+          ? ConstrainedBox(
               constraints: BoxConstraints(maxWidth: d.couch ? 950 : 640),
               child: Padding(
                 padding: EdgeInsets.only(top: space),
@@ -72,9 +63,8 @@ class HomeHero extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
-        ],
-      ),
+            )
+          : null,
     );
   }
 }
@@ -127,9 +117,19 @@ class _BookIntroduction extends StatelessWidget {
         : book.percent > 0
         ? words.libraryPercentRead(book.percent)
         : null;
-    final caption = [if (!d.mobile) ?book.author, ?position].join('  ·  ');
+    final caption = [
+      if (book.chapter != null && book.percent > 0) ...[
+        words.libraryChapter(book.chapter),
+        words.libraryPercentRead(book.percent),
+      ] else
+        ?position,
+    ].join('  ·  ');
+    final alignment = d.sideTitle ? TextAlign.start : TextAlign.center;
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: d.sideTitle
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       children: [
         Semantics(
           header: true,
@@ -140,14 +140,25 @@ class _BookIntroduction extends StatelessWidget {
             tracking: -.85,
             lines: d.short ? 1 : 2,
             height: 1.09,
-            align: TextAlign.center,
+            align: alignment,
           ),
         ),
-        if (d.mobile && !d.short && book.author != null) ...[
+        if (book.author != null) ...[
           gap(4),
-          text(book.author!, 18, lines: 1, tracking: -.4),
+          text(
+            book.author!,
+            d.couch
+                ? 29
+                : d.short
+                ? 15
+                : d.wide
+                ? 21
+                : 18,
+            lines: 1,
+            tracking: -.4,
+          ),
         ],
-        if (caption.isNotEmpty && !d.short) ...[
+        if (caption.isNotEmpty) ...[
           gap(d.homeGap * .42),
           text(
             caption,
@@ -158,7 +169,7 @@ class _BookIntroduction extends StatelessWidget {
                 : 18,
             lines: 1,
             color: muted,
-            align: TextAlign.center,
+            align: alignment,
           ),
         ],
       ],
@@ -184,8 +195,17 @@ class _HomeButtons extends StatelessWidget {
     final d = displayOf(context);
     final words = context.words;
     final phone = d.mobile && !d.short;
-    final about = phone && read != null
-        ? circle(words.libraryDetails, Icons.info_outline, details, size: 50)
+    final about = read != null
+        ? circle(
+            d.mobile ? words.libraryDetails : words.libraryHomeAboutBook,
+            Icons.info_outline,
+            details,
+            size: d.couch
+                ? 76
+                : phone
+                ? 50
+                : 46,
+          )
         : action(
             d.mobile ? words.libraryDetails : words.libraryHomeAboutBook,
             Icons.info_outline,
@@ -231,7 +251,7 @@ class _HomeButtons extends StatelessWidget {
     );
     return Wrap(
       spacing: d.couch ? 20 : 12,
-      alignment: WrapAlignment.center,
+      alignment: d.sideTitle ? WrapAlignment.start : WrapAlignment.center,
       runSpacing: 12,
       children: [primary, about],
     );

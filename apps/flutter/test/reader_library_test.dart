@@ -153,7 +153,7 @@ void main() {
           of: find.byType(CoverGrid),
           matching: find.text('Arden Vale'),
         ),
-        findsNothing,
+        findsOneWidget,
       );
       await t.tap(find.byTooltip('More filters'));
       await t.pumpAndSettle();

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/browse.dart';
 import '../kit.dart';
-import '../ui/browse_layout.dart';
+
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
@@ -158,8 +158,13 @@ class LibraryControls extends StatelessWidget {
                 header: true,
                 child: text(
                   selected == 'all' ? w.libraryLibrary : names[selected]!,
-                  d.titleSize,
-                  book: true,
+                  tv
+                      ? 44
+                      : d.mobile
+                      ? 34
+                      : 32,
+                  tracking: -1,
+                  bold: true,
                 ),
               ),
             ),

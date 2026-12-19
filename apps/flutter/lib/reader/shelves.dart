@@ -11,6 +11,7 @@ import 'catch_up.dart';
 import 'collections/arrange.dart';
 import 'collections/shelf_index.dart';
 import 'components.dart';
+import 'cover_stage.dart';
 import 'device_style.dart';
 import 'home_hero.dart';
 import 'i18n/language.dart';
@@ -168,10 +169,11 @@ class BookShelf extends StatefulWidget {
     this.open, {
     super.key,
     this.upNext = false,
+    this.flush = false,
     this.seeAll,
     this.seriesBook,
   });
-  final bool upNext;
+  final bool upNext, flush;
   final VoidCallback? seeAll;
   final String? seriesBook;
   final LibrarySession session;
@@ -205,20 +207,22 @@ class _BookShelf extends State<BookShelf> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), row = widget.row;
-    final height = d.couch
-        ? 290.0
-        : d.mobile
-        ? 186.0
-        : 232.0;
+    final height = d.shelfHeight;
+    final edge = widget.flush ? 0.0 : d.discoveryEdge;
+    final scale = MediaQuery.textScalerOf(context);
+    final labelSize = d.couch ? 23.0 : 15.0;
+    final caption = widget.seriesBook != null
+        ? 0.0
+        : scale.scale(labelSize) * 2.85 + 12;
     final arrows =
         d.wide &&
         !d.couch &&
-        (height * .675 + 18) * row.books.length > d.w - d.inset * 2;
+        (height * .675 + 18) * row.books.length > d.w - edge * 2;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: d.inset),
+          padding: EdgeInsets.symmetric(horizontal: edge),
           child: Row(
             children: [
               Expanded(
@@ -282,9 +286,9 @@ class _BookShelf extends State<BookShelf> {
           ),
         ),
         SizedBox(
-          height: height + 46,
+          height: height + 46 + caption,
           child: ListView.separated(
-            padding: EdgeInsets.fromLTRB(d.inset, 15, d.inset, 31),
+            padding: EdgeInsets.fromLTRB(edge, 15, edge, 31),
             controller: scroll,
             scrollDirection: Axis.horizontal,
             itemCount: row.books.length,
@@ -329,7 +333,45 @@ class _BookShelf extends State<BookShelf> {
               return Press(
                 book.title,
                 () => widget.open(book),
-                BookCover(widget.session, book, height),
+                SizedBox(
+                  width: height * .675,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Stack(
+                        children: [
+                          BookCover(widget.session, book, height),
+                          if (book.percent > 0 && row.builtIn == 'also')
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              child: LinearProgressIndicator(
+                                value: (book.percent / 100).clamp(0.0, 1.0),
+                                backgroundColor: Colors.black54,
+                                color: Colors.white,
+                              ),
+                            ),
+                        ],
+                      ),
+                      gap(8),
+                      text(
+                        book.title,
+                        labelSize,
+                        bold: true,
+                        lines: 1,
+                        tracking: -.25,
+                      ),
+                      if (book.author != null)
+                        text(
+                          book.author!,
+                          labelSize - 1,
+                          color: muted,
+                          lines: 1,
+                        ),
+                    ],
+                  ),
+                ),
                 radius: 10,
               );
             },
