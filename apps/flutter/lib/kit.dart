@@ -1,5 +1,7 @@
 export 'ui/access_scope.dart';
 export 'ui/actions.dart';
+export 'ui/glass_surface.dart';
+export 'ui/glass_tabs.dart';
 export 'ui/motion.dart';
 export 'ui/press.dart';
 export 'ui/surfaces.dart';

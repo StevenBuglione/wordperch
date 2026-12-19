@@ -42,7 +42,7 @@ class HomeHero extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
-        d.mobile && !d.short ? 56 : space,
+        d.mobile && !d.short ? 16 : space,
         16,
         space + 6,
       ),
@@ -50,7 +50,7 @@ class HomeHero extends StatelessWidget {
         children: [
           _MovingCover(art),
           gap(space),
-          _BookIntroduction(book, d.homeTitle),
+          _BookIntroduction(book, d.mobile ? 26 : d.homeTitle),
           gap(space),
           _HomeButtons(session, book, read, details, resume),
           if (passage != null && !d.mobile)
@@ -127,10 +127,7 @@ class _BookIntroduction extends StatelessWidget {
         : book.percent > 0
         ? words.libraryPercentRead(book.percent)
         : null;
-    final caption = [
-      if (!d.mobile || position == null) ?book.author,
-      ?position,
-    ].join('  ·  ');
+    final caption = [if (!d.mobile) ?book.author, ?position].join('  ·  ');
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -139,13 +136,17 @@ class _BookIntroduction extends StatelessWidget {
           child: text(
             book.title,
             size,
-            book: true,
-            tracking: -.6,
+            weight: FontWeight.w700,
+            tracking: -.85,
             lines: d.short ? 1 : 2,
             height: 1.09,
             align: TextAlign.center,
           ),
         ),
+        if (d.mobile && !d.short && book.author != null) ...[
+          gap(4),
+          text(book.author!, 18, lines: 1, tracking: -.4),
+        ],
         if (caption.isNotEmpty && !d.short) ...[
           gap(d.homeGap * .42),
           text(
@@ -183,8 +184,7 @@ class _HomeButtons extends StatelessWidget {
     final d = displayOf(context);
     final words = context.words;
     final phone = d.mobile && !d.short;
-    final narrow = d.w < 370 * MediaQuery.textScalerOf(context).scale(1);
-    final about = narrow && phone && read != null
+    final about = phone && read != null
         ? circle(words.libraryDetails, Icons.info_outline, details, size: 50)
         : action(
             d.mobile ? words.libraryDetails : words.libraryHomeAboutBook,

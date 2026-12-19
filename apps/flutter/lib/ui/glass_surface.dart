@@ -1,0 +1,101 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import 'access_scope.dart';
+import 'tones.dart';
+
+class GlassSurface extends StatelessWidget {
+  const GlassSurface({super.key, required this.child, this.radius = 100});
+  final Widget child;
+  final double radius;
+
+  static Color selection(BuildContext context) => switch (Tones.of(context)) {
+    Tones.paper => const Color(0xff0057a8),
+    Tones.contrast => Colors.white,
+    _ => const Color(0xff68c8ff),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    final clear =
+        !AccessScope.opaque(context) &&
+        tone != Tones.contrast &&
+        !MediaQuery.highContrastOf(context);
+    final light = tone == Tones.paper;
+    final corners = BorderRadius.circular(radius);
+    final panel = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: clear
+              ? light
+                    ? const [Color(0xeafffefb), Color(0xdde7e5df)]
+                    : const [Color(0x9a2c2e32), Color(0xa0121317)]
+              : [tone.raised, tone.raised],
+        ),
+      ),
+      child: child,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: corners,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x30000000),
+            blurRadius: 18,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: corners,
+        child: CustomPaint(
+          foregroundPainter: _EdgeLight(radius, light, clear),
+          child: clear
+              ? BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  child: panel,
+                )
+              : panel,
+        ),
+      ),
+    );
+  }
+}
+
+class _EdgeLight extends CustomPainter {
+  const _EdgeLight(this.radius, this.light, this.clear);
+  final double radius;
+  final bool light, clear;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    final color = light ? Colors.black : Colors.white;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    if (clear) {
+      paint.shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          for (final a in [light ? .18 : .45, .06, .22, .05, .28])
+            color.withValues(alpha: a),
+        ],
+      ).createShader(bounds);
+    } else {
+      paint.color = color.withValues(alpha: .65);
+    }
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(bounds.deflate(.5), Radius.circular(radius)),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_EdgeLight old) =>
+      old.light != light || old.clear != clear || old.radius != radius;
+}

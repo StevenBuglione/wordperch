@@ -9,9 +9,11 @@ import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
 import '../reader/focus/stage.dart';
 import '../reader/listen_view.dart';
+import '../reader/mini_player.dart';
 import '../reader/note_list.dart';
 import '../reader/notes/detail.dart';
 import '../reader/page_body.dart';
+import '../reader/player_pull.dart';
 import '../reader/tv_page.dart';
 import 'catalog.dart';
 
@@ -52,7 +54,12 @@ class Driver {
       if (w is NoteDetail) found['@detail'] = e;
       if (w is PageBody) found['@page'] = e;
       if (w is TvPage) found['@remote'] = e;
-      if (w is ListenView) found['@listen'] = e;
+      if (w is ListenView) {
+        found['@listen'] = e;
+        found[w.reader.narrating?.call() == true ? '@speaking' : '@silent'] = e;
+      }
+      if (w is MiniPlayer) found['@mini'] = e;
+      if (w is EditableText) found['@input'] = e;
       if (w is RemoteKey && w.target == PlayerTarget.speed) found['@speed'] = e;
       if (w is FocusSpeed) found['@speed'] = e;
       if (w is FocusStage) {
@@ -95,10 +102,79 @@ class Driver {
     binding.handlePointerEvent(PointerUpEvent(pointer: 42, position: point));
   }
 
+  Future<void> drag(Offset from, double delta) async {
+    final binding = WidgetsBinding.instance;
+    var point = from;
+    binding.handlePointerEvent(PointerDownEvent(pointer: 43, position: from));
+    for (var i = 1; i <= 14; i++) {
+      final diff = Offset(0, delta / 14);
+      point += diff;
+      binding.handlePointerEvent(
+        PointerMoveEvent(
+          pointer: 43,
+          position: point,
+          delta: diff,
+          timeStamp: Duration(milliseconds: i * 22),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 22));
+    }
+    binding.handlePointerEvent(
+      PointerUpEvent(
+        pointer: 43,
+        position: point,
+        timeStamp: const Duration(milliseconds: 440),
+      ),
+    );
+  }
+
   Future<void> step(String name, int index) async {
     final (_, action, expect) = journeys[name]![index];
     final tv = display() == 'tv';
     switch (action) {
+      case '@query' when tv:
+        for (final letter in 'river'.split('')) {
+          await _tap(await _wait('text:$letter'));
+        }
+      case '@query':
+        final input = await _wait('@input');
+        await _tap(input);
+        if (!input.mounted) throw StateError('Search field moved');
+        final field = (input as StatefulElement).state as EditableTextState;
+        field.updateEditingValue(
+          const TextEditingValue(
+            text: 'river',
+            selection: TextSelection.collapsed(offset: 5),
+          ),
+        );
+        field.performAction(TextInputAction.search);
+        FocusManager.instance.primaryFocus?.unfocus();
+      case '@scroll':
+      case '@cancelPull' when !tv:
+        final render = canvas.currentContext!.findRenderObject()! as RenderBox;
+        final h = render.size.height;
+        final browse = action == '@scroll';
+        await drag(
+          render.localToGlobal(
+            Offset(render.size.width * .5, h * (browse ? .57 : .26)),
+          ),
+          h * (browse ? -.37 : .115),
+        );
+      case '@cancelPull':
+        final node = FocusManager.instance.primaryFocus;
+        if (node == null) throw StateError('Remote focus is missing');
+        const event = KeyDownEvent(
+          physicalKey: PhysicalKeyboardKey.arrowUp,
+          logicalKey: LogicalKeyboardKey.arrowUp,
+          timeStamp: Duration.zero,
+        );
+        for (final target in [node, ...node.ancestors]) {
+          if (target.onKeyEvent?.call(target, event) ==
+              KeyEventResult.handled) {
+            break;
+          }
+        }
+        await WidgetsBinding.instance.endOfFrame;
       case '@library' when tv:
         await Navigator.maybePop(await _wait('@page'));
         await _wait('@notebook');
@@ -140,6 +216,14 @@ class Driver {
         await _tap(await _wait(action));
     }
     await Future<void>.delayed(const Duration(milliseconds: 520));
+    if (expect == '@mini' || action == '@back') {
+      for (var i = 0; i < 45 && controls.containsKey('@listen'); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      if (controls.containsKey('@listen')) {
+        throw StateError('The previous player did not leave the screen');
+      }
+    }
     await _wait(switch (expect) {
       'Reading mode' when tv => 'Focus',
       '@detail' when tv => '@page',
@@ -147,9 +231,52 @@ class Driver {
     });
   }
 
+  ReaderRoute<Object?>? inspection;
+  void releasePull() {
+    final route = inspection;
+    inspection = null;
+    if (route != null && route.isCurrent) route.release(false, () {});
+  }
+
+  Future<void> inspect(String phase) async {
+    if (phase == '0') {
+      releasePull();
+      return;
+    }
+    final element = controls['@listen'];
+    if (display() == 'tv' || element == null) {
+      throw StateError('Open Listen on a touch or pointer display first.');
+    }
+    final route = ModalRoute.of(element);
+    if (route is! ReaderRoute<Object?> || !route.isCurrent || route.reduced) {
+      throw StateError('Wait for the player to settle with motion enabled.');
+    }
+    if (!route.dragging) route.beginPull();
+    if (!route.dragging) throw StateError('Wait for the player to settle.');
+    inspection = route;
+    if (phase == 'slow') {
+      for (var i = 0; i <= 36 && inspection == route && route.isCurrent; i++) {
+        route.pull(i / 48);
+        await Future<void>.delayed(const Duration(milliseconds: 45));
+      }
+      releasePull();
+    } else {
+      const phases = {'25': .25, '50': .5, '75': .75};
+      route.pull(phases[phase] ?? 0);
+    }
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
   Future<String> handle(String command) async {
     final parts = command.split('/');
+    if (inspection != null &&
+        {'step', 'resize', 'release'}.contains(parts.first)) {
+      releasePull();
+      await Future<void>.delayed(const Duration(milliseconds: 215));
+    }
     switch (parts.first) {
+      case 'pull':
+        await inspect(parts.last);
       case 'resize':
         final target = preset(parts.last);
         if (target.couch == preset(display()).couch) resize(target.name);
@@ -175,10 +302,16 @@ class Driver {
     final c = controls;
     final page = c['@page']?.widget as PageBody?;
     final stage = c['@focus']?.widget as FocusStage?;
+    final dock = c['@mini']?.widget as MiniPlayer?;
+    final listening =
+        (c['@listen']?.widget as ListenView?)?.reader ?? dock?.item.player.r;
     return jsonEncode({
       'display': display(),
       'controls': c.keys.where((k) => !k.startsWith('text:')).toList(),
-      'offset': page?.reader.offset ?? stage?.r.offset,
+      'offset': page?.reader.offset ?? stage?.r.offset ?? listening?.offset,
+      'narrating': dock?.item.player.playing ?? listening?.narrating?.call(),
+      'compact': dock?.compact,
+      'pull': inspection?.animation?.value,
       'speed': stage?.r.look.speedIndex,
       'focus': FocusManager.instance.primaryFocus?.debugLabel,
     });

@@ -15,7 +15,6 @@ class LibraryControls extends StatelessWidget {
     required this.sort,
     required this.select,
     required this.order,
-    required this.search,
     required this.group,
     super.key,
   });
@@ -23,7 +22,6 @@ class LibraryControls extends StatelessWidget {
   final String selected, sort;
   final ValueChanged<String> select, order;
   final ValueChanged<GroupType> group;
-  final VoidCallback search;
   @override
   Widget build(BuildContext context) {
     final w = context.words;
@@ -77,18 +75,6 @@ class LibraryControls extends StatelessWidget {
           ),
         ),
       ),
-    );
-    final searchButton = action(
-      w.appTabSearch,
-      Icons.search,
-      search,
-      only: d.mobile || d.narrow || narrow,
-      tv: tv,
-      size: tv
-          ? 74
-          : d.mobile
-          ? 50
-          : 46,
     );
     final names = {
       'all': w.libraryFilterAll,
@@ -179,7 +165,6 @@ class LibraryControls extends StatelessWidget {
             ),
           ),
         ),
-        searchButton,
         if (showSort) sortButton,
         SizedBox.square(dimension: tv ? 74 : 46, child: filter),
       ],

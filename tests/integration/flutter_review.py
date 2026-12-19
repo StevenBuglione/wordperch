@@ -99,6 +99,20 @@ async def walkthrough(page, display, name, steps, args):
     previous = None
     for index in range(len(steps)):
         state = await command(page, f"step/{name}/{index}")
+        if name == "Read and listen":
+            if index in (3, 4, 17):
+                await command(page, "settle")
+            if index in (8, 15):
+                assert state["narrating"] is False, state
+            if 9 <= index <= 14:
+                assert state["narrating"] is True, state
+                assert state["offset"] >= previous["offset"], state
+            if index in (10, 11, 12):
+                assert "@mini" in state["controls"] and "@listen" not in state["controls"], state
+            if index == 12 and display in ("phone", "small"):
+                assert state["compact"] is True, state
+            if index in (16, 17):
+                assert "@mini" not in state["controls"] and "@listen" not in state["controls"], state
         if name == "Read a chapter" and index == 2:
             assert state["offset"] == 0, state
             await turn_page(page, display, state)
@@ -167,6 +181,7 @@ async def workspace(browser, args):
         await page.goto(args.url + "#display=web&scene=home")
         await expect(page.locator("#device option")).to_have_count(12)
         await ready()
+        await expect(page.locator("#flow")).to_have_value("Read and listen")
         sizes = await page.evaluate("Object.values(model.displays)")
         for label, width, height in sizes:
             await page.set_viewport_size(dict(width=int(width), height=int(height)))
@@ -203,6 +218,7 @@ async def workspace(browser, args):
         await cards.first.click()
         await ready()
         await page.set_viewport_size(dict(width=390, height=844))
+        await page.select_option("#flow", "Read a chapter")
         await page.click("#next")
         await expect(page.locator("#track .seen")).to_have_count(1, timeout=20000)
         await page.click("#next")
@@ -229,14 +245,27 @@ async def workspace(browser, args):
         await ready()
         await page.select_option("#scale", "1.5")
         await ready()
-        assert "motion=reduced" in page.url and "scale=1.5" in page.url
+        await page.select_option("#material", "solid")
+        await ready()
+        assert all(field in page.url for field in ("motion=reduced", "scale=1.5", "material=solid"))
         await page.click("#environment")
         await page.click("#full")
         await expect(page.locator("#leave")).to_be_visible()
         await page.keyboard.press("Escape")
         await expect(page.locator("#leave")).to_be_hidden()
+        await page.goto(args.url + "#display=phone&scene=listen")
+        await expect(page.locator("#material")).to_have_value("glass")
+        await ready()
+        frame = page.frames[1]
+        await frame.wait_for_function("async () => JSON.parse(await wpStudio('probe')).controls.includes('@listen')")
+        await page.wait_for_timeout(750)
+        await page.click("#environment")
+        for phase, value in (("25", .75), ("50", .5), ("75", .25), ("0", None)):
+            await page.select_option("#pull", phase)
+            await frame.wait_for_function(
+                "async v => JSON.parse(await wpStudio('probe')).pull === v", arg=value, timeout=5000)
         assert not errors, errors
-        print("Studio comparison, gallery, replay, takeover and restore passed")
+        print("Studio comparison, gallery, replay, takeover, restore and player inspection passed")
     finally:
         await page.close()
 
@@ -260,7 +289,7 @@ async def run(args):
         try:
             context = await browser.new_context(service_workers="block")
             model = await (await context.request.get(args.url + "manifest.json", max_redirects=0)).json()
-            assert len(model["displays"]) == 12 and len(model["journeys"]) == 5
+            assert len(model["displays"]) == 12 and len(model["journeys"]) == 6
             if args.workspace or not any((args.devices, args.scenes is not None, args.journeys is not None)):
                 await workspace(browser, args)
                 if args.workspace:

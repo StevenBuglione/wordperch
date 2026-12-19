@@ -65,6 +65,20 @@ class DiscoveryView extends StatelessWidget {
           key: const PageStorageKey('discovery'),
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
+            if (d.mobile && !d.short)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 120, 4),
+                child: Semantics(
+                  header: true,
+                  child: text(
+                    context.words.appTabHome,
+                    34,
+                    weight: FontWeight.w700,
+                    tracking: -1.3,
+                    lines: 1,
+                  ),
+                ),
+              ),
             if (home.offline)
               ListTile(
                 leading: const WpGlyph(Icons.cloud_off),
@@ -139,7 +153,7 @@ class DiscoveryView extends StatelessWidget {
                   ),
             if (d.couch && !session.offline)
               PluginSurface(PluginViews(session.api, PluginSlot.home)),
-            gap(34),
+            gap(d.mobile ? 148 : 108),
           ],
         ),
       );

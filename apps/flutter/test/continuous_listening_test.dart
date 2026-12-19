@@ -1,0 +1,139 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/kit.dart';
+import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/listen_view.dart';
+import 'package:wordperch_playground/reader/mini_player.dart';
+import 'package:wordperch_playground/reader/player_pull.dart';
+import 'package:wordperch_playground/studio/fixture.dart';
+
+import 'library_test.dart' show click;
+import 'review_test.dart' show button;
+
+void main() {
+  for (final tv in [false, true]) {
+    testWidgets('One speaker from reader through dock and back, TV $tv', (
+      t,
+    ) async {
+      const speech = MethodChannel('wordperch/speech');
+      final events = <String>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(speech, (call) async {
+        events.add(call.method);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(speech, null));
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = tv ? const Size(1920, 1080) : const Size(402, 874);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ReaderApplication(fixture(tv: tv)));
+      await t.pumpAndSettle();
+      expect(find.byType(MiniPlayer), findsNothing);
+      await click(t, 'Continue reading');
+      if (tv) {
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await t.pumpAndSettle();
+      } else {
+        await click(t, 'Reading mode');
+      }
+      await t.ensureVisible(find.text('Listen'));
+      await t.tap(find.text('Listen'));
+      await t.pumpAndSettle();
+      final source = t.widget<ListenView>(find.byType(ListenView)).reader;
+      expect(events, isEmpty);
+      await click(t, 'Play');
+      if (tv) {
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await t.pumpAndSettle();
+        expect(
+          FocusManager.instance.primaryFocus?.debugLabel,
+          'Minimize player',
+        );
+        await t.sendKeyEvent(LogicalKeyboardKey.select);
+        await t.pumpAndSettle();
+      } else {
+        await t.drag(find.byType(PlayerPull), const Offset(0, 64));
+        await t.pumpAndSettle();
+        expect(find.byType(ListenView), findsOneWidget);
+        await t.drag(find.byType(PlayerPull), const Offset(0, 285));
+        await t.pumpAndSettle();
+      }
+      expect(find.byType(MiniPlayer), findsOneWidget);
+      final player = t.widget<MiniPlayer>(find.byType(MiniPlayer)).item.player;
+      expect(player.r, same(source));
+      expect(player.playing, isTrue);
+      if (!tv) {
+        t.view.physicalSize = const Size(360, 570);
+        await t.pumpAndSettle();
+        await t.timedDragFrom(
+          const Offset(190, 302),
+          const Offset(0, -166),
+          const Duration(milliseconds: 420),
+        );
+        await t.pumpAndSettle();
+        MiniPlayer dock() => t.widget<MiniPlayer>(find.byType(MiniPlayer));
+        expect(dock().compact, isTrue);
+        await click(t, 'Continue listening');
+        await t.drag(find.byType(PlayerPull), const Offset(0, 285));
+        await t.pumpAndSettle();
+        expect(dock().compact, isTrue);
+        expect(dock().item.player, same(player));
+        await click(t, 'Navigation');
+        expect(dock().compact, isFalse);
+      }
+      await click(t, 'Library');
+      expect(button('Search'), findsOneWidget);
+      if (!tv) {
+        t.view.physicalSize = const Size(1194, 834);
+        await t.pumpAndSettle();
+        await click(t, 'Navigation');
+        expect(button('Library'), findsOneWidget);
+        await click(t, 'Navigation');
+      }
+      await click(t, 'Continue listening');
+      final view = t.widget<ListenView>(find.byType(ListenView));
+      expect(view.resume, same(player));
+      expect(view.reader, same(source));
+      expect(events, ['speak']);
+      await click(t, 'Pause');
+      expect(events, ['speak', 'stop']);
+      await click(t, 'Minimize');
+      expect(player.playing, isFalse);
+      await click(t, 'Play');
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpAndSettle();
+      expect(events, ['speak', 'stop', 'speak', 'stop']);
+    });
+  }
+  testWidgets('Opaque glass keeps the hit area and removes sampling', (
+    t,
+  ) async {
+    for (final solid in [false, true]) {
+      await t.pumpWidget(
+        MaterialApp(
+          home: AccessScope(
+            solid: solid,
+            boldRing: false,
+            platformMotion: false,
+            child: Center(
+              child: GlassSurface(
+                child: Press(
+                  'Test',
+                  () {},
+                  const SizedBox(width: 124, height: 50),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.byType(BackdropFilter),
+        solid ? findsNothing : findsOneWidget,
+      );
+      expect(t.getSize(button('Test')), const Size(124, 50));
+    }
+  });
+}

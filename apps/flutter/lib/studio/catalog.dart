@@ -42,6 +42,26 @@ const states = {
   'restricted': 'Ask restricted',
 };
 const journeys = <String, List<(String, String, String)>>{
+  'Read and listen': [
+    ('Home', '@start', 'Library'),
+    ('Browse your library', 'Library', 'The River Gate'),
+    ('Open Search', 'Search', '@input'),
+    ('Find The River Gate', '@query', 'The River Gate'),
+    ('Open book details', 'The River Gate', 'Chapters'),
+    ('Read chapter one', 'Chapter 1', '@page'),
+    ('Reveal controls', '@center', 'Reading mode'),
+    ('Choose a mode', 'Reading mode', 'Listen|text:Listen'),
+    ('Switch to Listen', 'Listen|text:Listen', '@silent'),
+    ('Start listening', 'Play', '@speaking'),
+    ('Minimize the player', 'Minimize', '@mini'),
+    ('Browse Home', 'Home', '@mini'),
+    ('Scroll the shelf', '@scroll', '@mini'),
+    ('Expand the player', 'Continue listening', '@speaking'),
+    ('Cancel a short pull', '@cancelPull', '@speaking'),
+    ('Pause', 'Pause', '@silent'),
+    ('Return to your shelf', '@back', 'Home'),
+    ('Revisit your search', 'Search', 'The River Gate'),
+  ],
   'Read a chapter': [
     ('Home', '@start', 'Continue reading'),
     ('Inspect the book', 'Details|About the book', 'Chapters'),

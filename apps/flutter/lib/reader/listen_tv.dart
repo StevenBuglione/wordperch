@@ -6,20 +6,29 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import 'focus/listen_transport.dart';
 import 'focus/remote.dart';
+import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 
 class TvListen extends StatefulWidget {
-  const TvListen(this.session, this.book, this.player, {super.key});
+  const TvListen(
+    this.session,
+    this.book,
+    this.player, {
+    this.minimize,
+    super.key,
+  });
   final LibrarySession session;
   final CatalogBook book;
   final ListenController player;
+  final VoidCallback? minimize;
 
   @override
   State<TvListen> createState() => _TvListenState();
 }
 
 class _TvListenState extends State<TvListen> {
+  final collapse = FocusNode(debugLabel: 'Minimize player');
   Timer? idle;
   bool hidden = false;
   bool transport = true;
@@ -66,17 +75,36 @@ class _TvListenState extends State<TvListen> {
   @override
   void dispose() {
     idle?.cancel();
+    collapse.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: base,
-    child: RemotePlayer(
-      widget.session,
-      widget.book,
-      player.r,
-      listen: ListenTransport(player, hidden, active),
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        RemotePlayer(
+          widget.session,
+          widget.book,
+          player.r,
+          listen: ListenTransport(player, hidden, active),
+          minimize: widget.minimize != null ? collapse : null,
+        ),
+        if (!hidden && widget.minimize != null)
+          Positioned(
+            top: 12,
+            left: 24,
+            child: action(
+              context.words.studyMinimize,
+              Icons.keyboard_arrow_down_rounded,
+              widget.minimize!,
+              focusNode: collapse,
+              tv: true,
+            ),
+          ),
+      ],
     ),
   );
 }

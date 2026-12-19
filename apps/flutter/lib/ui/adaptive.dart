@@ -5,8 +5,7 @@ import '../presets.dart';
 import 'screen_kind.dart' if (dart.library.js_interop) 'screen_kind_web.dart';
 
 bool televisionOf(BuildContext context) =>
-    context.dependOnInheritedWidgetOfExactType<DisplayScope>()?.tv ??
-    MediaQuery.sizeOf(context).width >= 1800;
+    context.dependOnInheritedWidgetOfExactType<DisplayScope>()?.tv ?? false;
 
 class DisplayScope extends InheritedWidget {
   const DisplayScope(

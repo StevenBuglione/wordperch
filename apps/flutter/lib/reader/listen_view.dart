@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/reader_slider.dart';
+import 'artwork.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
@@ -13,6 +14,8 @@ import 'listen_controller.dart';
 import 'listen_options.dart';
 import 'listen_passage.dart';
 import 'listen_tv.dart';
+import 'listening_stage.dart';
+import 'player_pull.dart';
 import 'reading_session.dart';
 
 class ListenView extends StatefulWidget {
@@ -22,6 +25,9 @@ class ListenView extends StatefulWidget {
     this.book,
     this.close,
     this.dock, {
+    this.resume,
+    this.minimize,
+    this.transferred,
     super.key,
   });
   final ReadingSession reader;
@@ -30,12 +36,20 @@ class ListenView extends StatefulWidget {
   String get title => book.title;
   final VoidCallback close;
   final Widget dock;
+  final ListenController? resume;
+  final ValueChanged<ListenController>? minimize;
+  final bool Function()? transferred;
   @override
   State<ListenView> createState() => _ListenView();
 }
 
 class _ListenView extends State<ListenView> with WidgetsBindingObserver {
-  late final player = ListenController(widget.reader);
+  late final player = widget.resume ?? ListenController(widget.reader);
+  void minimize() {
+    hide?.cancel();
+    widget.minimize?.call(player);
+  }
+
   Timer? hide;
   bool hidden = false;
   @override
@@ -62,7 +76,9 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
     hide?.cancel();
     widget.reader.narrating = null;
     widget.reader.setNarration = null;
-    player.dispose();
+    if (widget.transferred?.call() != true) {
+      player.dispose();
+    }
     super.dispose();
   }
 
@@ -90,14 +106,25 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) {
+    final body = surface();
+    if (widget.minimize == null || displayOf(context).couch) return body;
+    return PlayerPull(minimize: minimize, child: body);
+  }
+
+  Widget surface() => ListenableBuilder(
     listenable: player,
     builder: (c, _) {
       final d = displayOf(c), p = player;
       if (d.couch) {
         return p.remaining > 0
             ? _UpNext(p)
-            : TvListen(widget.session, widget.book, p);
+            : TvListen(
+                widget.session,
+                widget.book,
+                p,
+                minimize: widget.minimize == null ? null : minimize,
+              );
       }
       final shown = !hidden || !p.playing;
       final at = p.track.word(p.r.offset);
@@ -163,6 +190,9 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
           const SingleActivator(LogicalKeyboardKey.mediaTrackNext): () =>
               step(1),
           const SingleActivator(LogicalKeyboardKey.escape): widget.close,
+          if (widget.minimize != null)
+            const SingleActivator(LogicalKeyboardKey.keyM, control: true):
+                minimize,
           ...{
             const SingleActivator(LogicalKeyboardKey.arrowLeft): () => step(-1),
             const SingleActivator(LogicalKeyboardKey.arrowRight): () => step(1),
@@ -177,37 +207,42 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
         },
         child: Focus(
           autofocus: true,
-          child: ColoredBox(
-            color: base,
-            child: Padding(
+          child: BookLight(
+            widget.session,
+            shown ? widget.book : null,
+            Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: Column(
                 children: [
                   if (shown)
                     Row(
                       children: [
-                        circle(
-                          context.words.clientCloseBook,
-                          Icons.close,
-                          widget.close,
-                          flat: true,
-                        ),
+                        if (widget.minimize != null)
+                          circle(
+                            context.words.studyMinimize,
+                            Icons.keyboard_arrow_down_rounded,
+                            minimize,
+                            flat: true,
+                          ),
                         Expanded(
                           child: Column(
                             children: [
                               text(widget.title, 16, bold: true, lines: 1),
                               text(
-                                'Chapter ${p.r.section + 1}',
+                                context.words.libraryChapter(p.r.section + 1),
                                 14,
                                 color: muted,
                               ),
                             ],
                           ),
                         ),
-                        if (d.short)
-                          Expanded(flex: 2, child: widget.dock)
-                        else
-                          const SizedBox(width: 44),
+                        if (d.short) Expanded(flex: 2, child: widget.dock),
+                        circle(
+                          context.words.clientCloseBook,
+                          Icons.close,
+                          widget.close,
+                          flat: true,
+                        ),
                       ],
                     ),
                   Expanded(
@@ -237,7 +272,9 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                                 book: true,
                               ),
                             )
-                          : ListenPassage(player, false),
+                          : !shown || d.short
+                          ? ListenPassage(player, false)
+                          : ListeningStage(widget.session, widget.book, player),
                     ),
                   ),
                   if (shown && p.remaining == 0)

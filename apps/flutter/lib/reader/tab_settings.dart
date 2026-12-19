@@ -25,10 +25,7 @@ class TabSettings extends StatelessWidget {
     Widget toggle(String field, String label) => SwitchListTile(
       value: prefs.enabled(
         field,
-        fallback:
-            field != 'resume' &&
-            field != 'libraryTabs' &&
-            (field != 'labels' || !phone),
+        fallback: field != 'resume' && field != 'libraryTabs',
       ),
       title: Text(label),
       onChanged: (v) => save(field, v),

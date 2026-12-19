@@ -6,8 +6,9 @@ import 'components.dart';
 import 'destinations.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'phone_bar.dart';
 
-class WorkspaceFrame extends StatelessWidget {
+class WorkspaceFrame extends StatefulWidget {
   const WorkspaceFrame({
     super.key,
     required this.session,
@@ -20,67 +21,247 @@ class WorkspaceFrame extends StatelessWidget {
     required this.activity,
     required this.search,
     required this.back,
+    required this.searching,
+    required this.leaveSearch,
+    required this.sidebar,
+    required this.toggleSidebar,
+    this.shortcut,
+    this.player,
   });
   final LibrarySession session;
   final Destination selected;
-  final bool scrolled, expandedNote;
+  final bool scrolled, expandedNote, searching, sidebar;
   final Widget nav, body, account, activity;
-  final VoidCallback search, back;
+  final Widget? shortcut;
+  final Widget Function(bool)? player;
+  final VoidCallback search, back, leaveSearch, toggleSidebar;
+  @override
+  State<WorkspaceFrame> createState() => _Frame();
+}
+
+class _Frame extends State<WorkspaceFrame> {
+  bool compact = false, hideAccount = false;
+  double travel = 0;
+  @override
+  void didUpdateWidget(WorkspaceFrame old) {
+    super.didUpdateWidget(old);
+    if (widget.player == null) travel = 0;
+    if (old.selected != widget.selected || old.searching != widget.searching) {
+      if (old.selected != widget.selected) hideAccount = false;
+      compact = false;
+      travel = 0;
+    }
+  }
+
+  bool onScroll(ScrollUpdateNotification event) {
+    if (event.depth == 0 &&
+        event.metrics.axis == Axis.vertical &&
+        widget.selected == Destination.home) {
+      final hide = event.metrics.extentBefore > 26;
+      if (hide != hideAccount) setState(() => hideAccount = hide);
+    }
+    if (event.depth != 0 ||
+        event.metrics.axis != Axis.vertical ||
+        event.dragDetails == null ||
+        event.metrics.outOfRange ||
+        !displayOf(context).mobile ||
+        MediaQuery.accessibleNavigationOf(context) ||
+        MediaQuery.viewInsetsOf(context).bottom > 0) {
+      return false;
+    }
+    if (widget.player == null) {
+      compact = false;
+      return false;
+    }
+    final delta = event.scrollDelta ?? 0;
+    travel = (travel.sign == delta.sign ? travel : 0) + delta;
+    if (!compact && travel >= 32 && event.metrics.extentBefore > 48) {
+      setState(() => compact = true);
+    } else if (compact && (travel <= -16 || event.metrics.extentBefore <= 4)) {
+      setState(() => compact = false);
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final controls = Row(
+    final selected = widget.selected;
+    final tv = d.couch;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final visible = !widget.expandedNote && !(keyboard && d.mobile);
+    final playing = widget.player;
+    final inset = d.short ? 6.0 : 10.0;
+    final browse =
+        selected == Destination.home || selected == Destination.library;
+    final bottom = keyboard || !visible
+        ? 0.0
+        : d.mobile
+        ? (d.short
+              ? 70.0
+              : playing != null || widget.shortcut != null
+              ? 138.0
+              : 84.0)
+        : playing != null
+        ? tv
+              ? 110.0
+              : 84.0
+        : 0.0;
+    final actions = Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: d.couch ? 16 : 8,
-      children: [
-        activity,
-        if (d.mobile) circle(context.words.appTabSearch, Icons.search, search),
-        account,
-      ],
+      spacing: tv ? 16 : 8,
+      children: [widget.activity, widget.account],
     );
-    final phone = Stack(
-      fit: StackFit.expand,
+    final toggle = circle(
+      context.words.settingsNavigation,
+      Icons.view_sidebar_outlined,
+      widget.toggleSidebar,
+      flat: true,
+    );
+    final column = Column(
       children: [
-        body,
-        if (selected == Destination.home && !scrolled) ...[
-          if (!d.short)
-            Positioned(top: 8, right: 16, child: controls)
-          else
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Column(
-                spacing: 8,
+        if (!d.mobile && visible && !widget.sidebar)
+          SizedBox(
+            height: tv ? 104 : 78,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: tv
+                    ? 50
+                    : d.narrow
+                    ? 10
+                    : 24,
+              ),
+              child: Row(
                 children: [
-                  account,
-                  activity,
-                  circle(context.words.appTabSearch, Icons.search, search),
+                  if (!d.narrow)
+                    SizedBox(
+                      width: tv ? 172 : 102,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: tv ? null : GlassSurface(child: toggle),
+                      ),
+                    ),
+                  Expanded(child: Align(child: widget.nav)),
+                  SizedBox(
+                    width: tv ? 172 : 102,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: FittedBox(fit: BoxFit.scaleDown, child: actions),
+                    ),
+                  ),
                 ],
               ),
             ),
-        ],
+          ),
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(bottom: browse ? 0 : bottom),
+                child: NotificationListener<ScrollUpdateNotification>(
+                  onNotification: onScroll,
+                  child: widget.body,
+                ),
+              ),
+              if (d.mobile &&
+                  selected == Destination.home &&
+                  !widget.scrolled &&
+                  !hideAccount)
+                Positioned(top: 8, right: 18, child: actions),
+              if (d.mobile && visible && browse)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: compact && playing != null && !d.short ? 60 : bottom,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Tones.of(context).canvas.withValues(alpha: 0),
+                            Tones.of(context).canvas.withValues(alpha: .72),
+                          ],
+                          stops: const [.52, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (visible && !keyboard && (d.mobile || playing != null))
+                Positioned(
+                  bottom: inset,
+                  left: d.short ? 10 : 20,
+                  right: d.short ? 10 : 20,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: d.short
+                            ? 708
+                            : d.mobile
+                            ? 440
+                            : tv
+                            ? 640
+                            : 480,
+                      ),
+                      child: d.mobile
+                          ? PhoneBar(
+                              nav: widget.nav,
+                              dest: selected,
+                              compact: compact && browse,
+                              restore: () => setState(() {
+                                travel = 0;
+                                compact = false;
+                              }),
+                              searching: widget.searching,
+                              search: widget.search,
+                              back: widget.leaveSearch,
+                              player: playing,
+                              shortcut: widget.shortcut,
+                            )
+                          : playing!(false),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     );
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (selected == Destination.home ||
-            selected == Destination.ask ||
-            selected == Destination.notebook ||
-            selected == Destination.library)
-          Positioned.fill(
+    return PopScope(
+      canPop: selected == Destination.home && !widget.sidebar,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) {
+          if (widget.sidebar) {
+            widget.toggleSidebar();
+          } else {
+            widget.back();
+          }
+        }
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            left: -110,
+            right: -110,
+            top: -68,
+            bottom: -50,
             child: IgnorePointer(
               child: ListenableBuilder(
-                listenable: session,
+                listenable: widget.session,
                 builder: (_, _) => FutureBuilder(
-                  future: session.home,
+                  future: widget.session.home,
                   builder: (_, snapshot) => BookLight(
-                    session,
+                    widget.session,
                     snapshot.data?.featured,
                     const SizedBox.expand(),
                     dim: selected == Destination.home
-                        ? .32
+                        ? .12
                         : selected == Destination.ask
                         ? .55
                         : .78,
@@ -89,72 +270,39 @@ class WorkspaceFrame extends StatelessWidget {
               ),
             ),
           ),
-        PopScope(
-          canPop: selected == Destination.home,
-          onPopInvokedWithResult: (popped, _) {
-            if (!popped) back();
-          },
-          child: d.short
-              ? Row(
-                  children: [
-                    if (!expandedNote) ...[gap(6), nav],
-                    Expanded(child: phone),
-                  ],
-                )
-              : Column(
-                  children: [
-                    if (!d.mobile && !expandedNote)
-                      SizedBox(
-                        height: d.couch ? 102 : 78,
-                        child: LayoutBuilder(
-                          builder: (context, box) {
-                            final wide = d.w >= 960;
-                            final room = d.couch
-                                ? 320.0
-                                : wide
-                                ? 108.0
-                                : (d.w < 720 ? 64.0 : 108.0);
-                            return Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: d.couch
-                                    ? 64
-                                    : wide
-                                    ? 36
-                                    : 16,
-                              ),
-                              child: Row(
-                                children: [
-                                  if (wide) gap(room),
-                                  Expanded(
-                                    child: Align(
-                                      alignment: wide
-                                          ? Alignment.center
-                                          : Alignment.centerLeft,
-                                      child: nav,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: room,
-                                    child: Align(
-                                      alignment: Alignment.centerRight,
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: controls,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
+          Row(
+            children: [
+              if (widget.sidebar && visible)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
+                  child: SizedBox(
+                    width: 212,
+                    child: GlassSurface(
+                      radius: 28,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          children: [
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: toggle,
+                            ),
+                            gap(18),
+                            Expanded(
+                              child: SingleChildScrollView(child: widget.nav),
+                            ),
+                            actions,
+                          ],
                         ),
                       ),
-                    Expanded(child: d.mobile ? phone : body),
-                    if (d.mobile && !expandedNote) nav,
-                  ],
+                    ),
+                  ),
                 ),
-        ),
-      ],
+              Expanded(child: column),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

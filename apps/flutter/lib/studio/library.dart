@@ -195,6 +195,13 @@ class StudioLibrary {
     if (['search', 'authors', 'series'].contains(path)) {
       return jsonReply({
         'query': q,
+        if (path == 'search')
+          'books': [
+            for (final book in books)
+              if (matches(book['title'] as String) ||
+                  matches(book['author'] as String))
+                book,
+          ],
         'authors': [if (books.isNotEmpty && matches('Mae Linden')) writer],
         'series': [
           if (books.isNotEmpty && matches('The Harbour novels')) series,

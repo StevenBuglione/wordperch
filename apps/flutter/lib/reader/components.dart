@@ -51,15 +51,18 @@ class Pending<T> extends StatelessWidget {
     super.key,
     this.retry,
     this.alternative,
+    this.initial,
   });
+  final T? initial;
   final Future<T> future;
   final Widget Function(T) content;
   final VoidCallback? retry, alternative;
   @override
   Widget build(BuildContext context) => FutureBuilder<T>(
     future: future,
+    initialData: initial,
     builder: (c, s) {
-      if (s.connectionState != ConnectionState.done) {
+      if (!s.hasData && s.connectionState != ConnectionState.done) {
         return const Center(child: CircularProgressIndicator.adaptive());
       }
       if (s.hasError) {

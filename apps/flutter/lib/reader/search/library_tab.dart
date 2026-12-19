@@ -14,7 +14,6 @@ class LibraryTab extends StatelessWidget {
     super.key,
     required this.open,
     required this.read,
-    required this.search,
     required this.back,
     required this.close,
     required this.change,
@@ -25,7 +24,7 @@ class LibraryTab extends StatelessWidget {
   final LibrarySession session;
   final SearchRoute route;
   final BookAction open, read;
-  final VoidCallback search, back, close;
+  final VoidCallback back, close;
   final ValueChanged<String> change;
   final CatalogBook? last;
   final void Function(CatalogBook? book, String? question) ask;
@@ -45,7 +44,7 @@ class LibraryTab extends StatelessWidget {
           excluding: route.searching,
           child: TickerMode(
             enabled: !route.searching,
-            child: LibraryGrid(session, open, read: read, search: search),
+            child: LibraryGrid(session, open, read: read),
           ),
         )
       else

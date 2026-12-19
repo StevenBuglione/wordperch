@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import '../kit.dart';
+import '../ui/navigation_mark.dart';
+import 'components.dart';
+import 'destinations.dart';
+import 'i18n/language.dart';
+
+class PhoneBar extends StatelessWidget {
+  const PhoneBar({
+    super.key,
+    required this.nav,
+    required this.dest,
+    required this.compact,
+    required this.restore,
+    required this.searching,
+    required this.search,
+    required this.back,
+    this.player,
+    this.shortcut,
+  });
+  final Widget nav;
+  final Widget? shortcut;
+  final Widget Function(bool)? player;
+  final Destination dest;
+  final bool compact, searching;
+  final VoidCallback restore, search, back;
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    final w = context.words;
+    final mini = player;
+    Widget endpoint(String name, IconData icon, VoidCallback run) =>
+        GlassSurface(
+          child: Press(
+            name,
+            run,
+            SizedBox.square(
+              dimension: 50,
+              child: Center(
+                child: NavigationMark(
+                  icon,
+                  GlassSurface.selection(context),
+                  23,
+                ),
+              ),
+            ),
+          ),
+        );
+    if (d.short) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 12,
+        children: [
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 356),
+              child: nav,
+            ),
+          ),
+          if (mini != null)
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 296),
+                child: mini(true),
+              ),
+            ),
+        ],
+      );
+    }
+    if (mini == null) {
+      return Column(mainAxisSize: MainAxisSize.min, children: [?shortcut, nav]);
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: compact ? 1 : 0),
+      duration: motion(context, 330),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) {
+        final inset = 58 * t;
+        return SizedBox(
+          height: 120,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (t < 1)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    ignoring: compact,
+                    child: Transform.scale(
+                      scale: 1 - .48 * t,
+                      alignment: Alignment.centerLeft,
+                      child: Opacity(opacity: 1 - t, child: nav),
+                    ),
+                  ),
+                ),
+              if (t > 0)
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    ignoring: !compact,
+                    child: Opacity(
+                      opacity: t,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          searching
+                              ? endpoint(
+                                  w.commonBack,
+                                  Icons.arrow_back_ios_new,
+                                  back,
+                                )
+                              : endpoint(
+                                  w.settingsNavigation,
+                                  dest.icon,
+                                  restore,
+                                ),
+                          endpoint(w.appTabSearch, Icons.search, () {
+                            restore();
+                            search();
+                          }),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              Positioned(
+                bottom: 70 * (1 - t),
+                left: inset,
+                right: inset,
+                child: mini(t > .36),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

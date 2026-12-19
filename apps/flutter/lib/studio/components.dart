@@ -14,6 +14,7 @@ class Components extends StatefulWidget {
 
 class _Components extends State<Components> {
   bool playing = false;
+  int selection = 0;
   @override
   Widget build(BuildContext context) {
     final tones = widget.style.tones;
@@ -34,6 +35,30 @@ class _Components extends State<Components> {
                     return ListView(
                       padding: EdgeInsets.all(tv ? 82 : 22),
                       children: [
+                        Align(
+                          child: GlassTabs(
+                            index: selection,
+                            phone: displayOf(context).mobile,
+                            tv: tv,
+                            labels: true,
+                            tabs: [
+                              for (final (i, mark) in [
+                                ('Home', Icons.home_outlined),
+                                ('Library', Icons.auto_stories_outlined),
+                                ('Ask', Icons.chat_bubble_outline_rounded),
+                                ('Notebook', Icons.edit_note_rounded),
+                                ('Search', Icons.search),
+                              ].indexed)
+                                (
+                                  title: mark.$1,
+                                  icon: mark.$2,
+                                  open: () => setState(() => selection = i),
+                                  focus: null,
+                                ),
+                            ],
+                          ),
+                        ),
+                        gap(28),
                         text('Reader controls', tv ? 48 : 26, bold: true),
                         gap(22),
                         Wrap(

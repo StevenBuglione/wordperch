@@ -17,11 +17,13 @@ import 'device_style.dart';
 import 'focus/next.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'listen_controller.dart';
 import 'listen_view.dart';
 import 'note_handoff.dart';
 import 'page_body.dart';
 import 'page_controls.dart';
 import 'places.dart';
+import 'player_pull.dart';
 import 'printed_reader.dart';
 import 'reading_dock.dart';
 import 'reading_frame.dart';
@@ -38,6 +40,8 @@ class ReadingPage extends StatefulWidget {
     this.session,
     this.book,
     this.href, {
+    this.resume,
+    this.minimize,
     this.person,
     this.citation,
     this.about,
@@ -45,6 +49,8 @@ class ReadingPage extends StatefulWidget {
     this.startListening = false,
     super.key,
   });
+  final ListenController? resume;
+  final ValueChanged<ListenController>? minimize;
   final VoidCallback? about, notebook;
   final String? person;
   final ReaderCitation? citation;
@@ -61,6 +67,22 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   final askHost = GlobalKey<ReaderAskHostState>();
   ReadingSession? reader;
   late Future<ReadingSession> opened;
+  bool transferred = false;
+  ListenController? returning;
+  void minimize(ListenController player) {
+    if (transferred || busy || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final route = ModalRoute.of(context);
+    if (route is ReaderRoute<Object?>) route.listening = true;
+    transferred = true;
+    player.r.onFocusBoundary = null;
+    player.r.openAnother = null;
+    widget.session.tv?.detach(player.r);
+    widget.minimize!(player);
+    Navigator.pop(context);
+  }
+
   late final talkAccount = voiceAccount(widget.session);
   TvPlaces? tvPlaces;
   bool busy = false, controls = false, showModes = false;
@@ -85,20 +107,23 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     if (!widget.session.offline && !widget.session.api.isDisplay) {
       unawaited(widget.session.alerts.opened(widget.book.title));
     }
+    returning = widget.resume;
     opened = open();
   }
 
   Future<ReadingSession> open() async {
-    final r = await ReadingSession.open(
-      widget.session.api,
-      widget.session.reader.id,
-      widget.book.id,
-      widget.href,
-      annotations: widget.session.notes,
-      book: widget.book,
-      downloads: widget.session.downloads,
-      offline: widget.session.offline,
-    );
+    final r =
+        returning?.r ??
+        await ReadingSession.open(
+          widget.session.api,
+          widget.session.reader.id,
+          widget.book.id,
+          widget.href,
+          annotations: widget.session.notes,
+          book: widget.book,
+          downloads: widget.session.downloads,
+          offline: widget.session.offline,
+        );
     if (widget.startListening && !r.original) {
       r.focus = false;
       r.listening = true;
@@ -189,6 +214,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
       _activity++;
+      if (transferred) return;
       reader?.pause();
       if (!busy) unawaited(reader?.save().catchError((Object _) => false));
     }
@@ -201,12 +227,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     tvPlaces?.dispose();
     widget.session.tv?.detach(reader);
     places.dispose();
-    reader?.dispose();
+    if (!transferred) reader?.dispose();
     super.dispose();
   }
 
   Future<void> close({CatalogBook? next, VoidCallback? destination}) async {
-    if (busy) return;
+    if (busy || transferred) return;
     final r = reader;
     if (r == null) {
       Navigator.pop(context);
@@ -375,7 +401,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
           cancel();
           return;
         }
-        if (controls) {
+        if (controls && reader?.listening != true) {
           hide();
           return;
         }
@@ -440,9 +466,13 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                         widget.book,
                         close,
                         dock(),
+                        resume: returning,
+                        minimize: widget.minimize == null ? null : minimize,
+                        transferred: () => transferred,
                       ),
                     );
                   }
+                  returning = null;
                   if (r.original) {
                     return SafeArea(
                       child: PrintedReader(
@@ -590,6 +620,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   );
                 },
               ),
+              initial: widget.resume?.r,
               retry: () => setState(() {
                 opened = open();
               }),

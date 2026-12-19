@@ -317,7 +317,7 @@ void main() {
             down = LogicalKeyboardKey.arrowDown;
         await press(right);
         await press(select);
-        await press(down);
+        expect(button('Library'), findsOneWidget);
         for (var i = 0; i < 8; i++) {
           final node = FocusManager.instance.primaryFocus?.context
               ?.findAncestorWidgetOfExactType<Press>();

@@ -19,17 +19,10 @@ import 'search_groups.dart';
 import 'shelves.dart';
 
 class LibraryGrid extends StatefulWidget {
-  const LibraryGrid(
-    this.session,
-    this.open, {
-    super.key,
-    this.read,
-    required this.search,
-  });
+  const LibraryGrid(this.session, this.open, {super.key, this.read});
   final LibrarySession session;
   final BookAction open;
   final BookAction? read;
-  final VoidCallback search;
   @override
   State<LibraryGrid> createState() => _LibraryGrid();
 }
@@ -252,7 +245,6 @@ class _LibraryGrid extends State<LibraryGrid> {
                     sort = value;
                     reset();
                   },
-                  search: widget.search,
                   group: group,
                 ),
                 if (syncing case final Json progress)
@@ -299,7 +291,7 @@ class _LibraryGrid extends State<LibraryGrid> {
         SliverToBoxAdapter(
           child: Center(
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.fromLTRB(24, 24, 24, d.mobile ? 152 : 118),
               child: loading
                   ? const CircularProgressIndicator.adaptive()
                   : problem != null

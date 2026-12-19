@@ -381,6 +381,7 @@ class _LibrarySearch extends State<LibrarySearch> {
             ),
           ),
           results,
+          const SliverToBoxAdapter(child: SizedBox(height: 148)),
         ],
       ),
     );

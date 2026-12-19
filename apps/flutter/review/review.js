@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-const fields = ['scene', 'device', 'state', 'theme', 'scale', 'flow'];
+const fields = ['scene', 'device', 'state', 'theme', 'material', 'scale', 'flow'];
 const refs = new Map();
 let model, player, running = false, busy = false, cursor = 0;
 let generation = 0, view = 'live', messageTimer, display, ready = false;
@@ -102,7 +102,8 @@ function progress(label) {
     line.classList.toggle('seen',i<cursor);
     return line;
   }));
-  $('step').textContent=label ?? (cursor===0?'Press play or explore freely':cursor===steps.length?'Complete · explore or replay':steps[cursor-1]);
+  const step=label ?? (cursor===0?'Press play or explore freely':cursor===steps.length?'Complete · explore or replay':steps[cursor-1]);
+  $('step').textContent=display==='tv'&&step==='Cancel a short pull'?'Focus Minimize with the remote':step;
   $('play').setAttribute('aria-label',running?'Pause journey':'Play journey');
   $('play').firstElementChild.firstElementChild.setAttribute('d',running?'M6 4h4v16H6Zm8 0h4v16h-4Z':'M6 4 20 12 6 20Z');
 }
@@ -160,6 +161,7 @@ async function load(resize=false,restore=0) {
   const sameRole=(target==='tv')===(display==='tv');
   const keep=resize && sameRole && ready && player;
   display=target;
+  $('pull').value='0';
   enable(false);
   $('gallery').replaceChildren();
   if(view==='grid'||!refs.has(display))workspace('live');
@@ -198,6 +200,7 @@ async function gallery(){
   const ticket=++generation;
   busy=false;
   workspace('grid');
+  $('pull').value='0';
   enable(false);
   $('status').hidden=true;
   $('frame').replaceChildren();
@@ -254,6 +257,7 @@ async function advance(automatic) {
     await load();
     if(!ready||name!==$('flow').value)return;
   }
+  $('pull').value='0';
   const ticket=generation;
   busy=true;
   running=automatic;
@@ -314,11 +318,26 @@ async function init(){
   for(const [id,label] of Object.entries(model.states))$('state').add(new Option(label,id));
   for(const label of Object.keys(model.journeys))$('flow').add(new Option(label,label));
   $('device').onchange=()=>load(true);
-  for(const id of ['state','scene','theme','motion','scale']) $(id).onchange=()=>load();
+  for(const id of ['state','scene','theme','material','motion','scale']) $(id).onchange=()=>load();
   $('flow').onchange=()=>{pause();cursor=0;updateLink();progress();if(busy)load();};
+  $('pull').onchange=async()=>{
+    if(busy || !ready || view==='grid'){
+      $('pull').value='0';
+      notice('Pause on the open player to inspect its movement.');
+      return;
+    }
+    const phase=$('pull').value;
+    try{
+      await drive(player,'pull/'+phase);
+      if(phase==='slow')$('pull').value='0';
+    }catch(e){
+      $('pull').value='0';
+      notice(e.message);
+    }
+  };
   $('reset').onclick=()=>load();
   $('defaults').onclick=()=>{
-    for(const id of ['state','theme','scale'])$(id).selectedIndex=0;
+    for(const id of ['state','theme','material','scale'])$(id).selectedIndex=0;
     $('motion').checked=false;
     load();
   };
@@ -350,6 +369,10 @@ async function init(){
     if(e.origin!==location.origin||e.source!==player?.contentWindow||!e.data?.interacting)return;
     closeMenu();
     if(e.data.escape)present(false);
+    if($('pull').value!=='0'){
+      $('pull').value='0';
+      drive(player,'release').catch(e=>notice(e.message));
+    }
     if(ready&&(cursor||running||busy)){generation++;busy=false;$('next').disabled=false;pause(true);}
   });
   window.addEventListener('keydown',e=>{if(e.key==='Escape'){present(false);closeMenu();}});

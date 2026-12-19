@@ -19,7 +19,7 @@ import 'i18n/language.dart';
     ),
     ReadingWay.page => (
       resumeBook ? words.libraryContinueReading : words.libraryStartReading,
-      Icons.play_arrow_outlined,
+      Icons.menu_book_rounded,
     ),
   };
 }

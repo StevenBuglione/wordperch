@@ -32,6 +32,7 @@ Future<void> _start() async {
   final storage = DeviceStorage({
     'welcomed': '1',
     'ui.language': 'en',
+    if (query['material'] == 'solid') 'a11y.solid': 'on',
     if (scene == 'focus' || scene == 'listen') 'reader.way': scene,
     if (query['theme'] == 'paper') 'mode': 'PAPER',
     if (query['theme'] == 'contrast') 'mode': 'CONTRAST',

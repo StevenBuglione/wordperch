@@ -1,5 +1,7 @@
 # WordPerch Studio
 
+[Flutter design and review plan](flutter-design.md) covers shared navigation, materials, the listening journey and the work still awaiting sign-off.
+
 [Objective #282](https://github.com/StevenBuglione/wordperch/issues/282) tracks delivery. The design under review must be the screen a reader receives. Review data is disposable. A screenshot, mock response or TV-sized viewport alone cannot qualify a feature.
 
 ## Delivery record
@@ -60,6 +62,24 @@ Studio starts ReaderApplication with a mock HTTP client and disposable device se
 
 ## Inspect a workflow
 
+### Read and listen
+
+Open Studio and press **Play** on the default **Read and listen** journey. Pick a display to change the viewport. **Next step** advances once. Pause to inspect, or interact with the frame to take control. **Reset** starts a fresh sample. **Gallery** compares the same step on all displays. With an 18-step sequence, replaying every interaction for each thumbnail can take time.
+
+| Steps | What to inspect |
+| --- | --- |
+| 1–5 | Open Home, Library and Search. Find the sample river book and open its details. There should be a single selected destination. |
+| 6–10 | Read chapter one, reveal the controls, change mode and check that Listen starts paused. Play explicitly. The sample clock is silent. |
+| 11–13 | Minimize, browse Home and scroll. On portrait phones the player settles between the current tab and Search. Tap the leading icon or scroll back up to reveal the other destinations. Wide layouts keep navigation above the book. |
+| 14–16 | Expand, cancel a short pull and pause. On TV step 15 moves focus to Minimize. Try a longer pull manually or use the remote to minimize. Check that the book, position and playback state survive. |
+| 17–18 | Return to the shelf and revisit Search. The query should remain. No transport should survive closing the player. |
+
+Open **Environment** to compare **Controls → Frosted** and **Solid**. For a motion review open **Listen** directly or pause after step 14 with motion enabled. Choose **Player pull** at 25%, 50% or 75%, then **Rest** or **Slow replay**. These positions inspect the real transition on touch and pointer displays. TV uses directional focus. The link restores the completed step. Select the pull position again after reopening.
+
+Useful fragments for a local Studio address are `#display=phone&scene=home&flow=Read+and+listen`, `#display=phone&scene=home&flow=Read+and+listen&step=13` and `#display=tablet&scene=listen`. A copied link with a step replays the sample from Home. A live resize within the same device role keeps the running reader. Crossing the TV boundary creates a new session.
+
+### Other workflows
+
 In **Ask about a book**, open the saved conversation, inspect its chapter citation, then return to Chats. Try sending a follow-up or choosing a different sample model. Explanations, quiz grading and recaps use checked study responses. The samples are illustrative and never contact an inference service. The conversations reset with the reader.
 
 In **Revisit a note**, select the saved bridge note. TV goes to its passage, while personal screens show the note or its companion pane. Try **Finish a draft** with sample text, then use Save. Open **Revision history** to inspect the earlier version and use the restore confirmation. These actions run the real editor and history controllers against per-session data.
@@ -69,6 +89,14 @@ Open **Page**, reveal controls, then choose Talk on an eligible personal display
 **Administration** requires the **Sample owner** library fixture. Starting on the admin route as a reader does not grant access. The fixture serves read-only examples, rejects administrative writes and never issues real credentials. Try the regular reader and restricted Ask state too. Real provider connection, authentication, device pairing and synchronization remain outside Studio.
 
 ## Verification record
+
+### Navigation and listening review · #289
+
+The shared reader and Studio use the same Flutter widgets. The Flutter 3.47.4 batch passed analysis, layer checks and 1,800 tests. All six journeys ran across the 12 Chromium presets. The new walkthrough checks 18 steps on 12 Chromium viewports, including playback state and monotonic position, presence of a single transport, and collapse on portrait phones. WebKit coverage includes the phone and landscape iPad presets. The workspace check covers comparison, gallery, restored links, manual takeover, solid controls and player inspection. A phone browser run used Play through completion and reopened step 13. The separate Wasm and JavaScript reader build passed `tools/verify household` with the isolated Rust server and disposable Kavita fixture on Linux x86-64. These checks do not qualify the release client on hardware.
+
+The focused checks include a short and committed drag, compact bar restoration after a second minimize, tablet resizing and sidebar access, remote focus and select, teardown and opaque controls. Manual review cases include missing artwork and long titles, large type, contrast, reduced motion, paper, restricted Ask and intermediate player positions. See [the design plan](flutter-design.md) for acceptance criteria. Physical performance, screen reader traversal and visual sign-off remain open.
+
+### Initial Studio baseline · #287
 
 The first Studio review uses the beta client on the Flutter 3.47.4 toolchain. [Build and check commands](../../apps/flutter/README.md) reproduce these checks. Captures stay outside the checkout. There is no approved visual baseline yet.
 

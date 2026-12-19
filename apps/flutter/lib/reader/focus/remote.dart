@@ -23,6 +23,7 @@ class RemotePlayer extends StatefulWidget {
     this.r, {
     this.page,
     this.listen,
+    this.minimize,
     super.key,
   });
   final LibrarySession session;
@@ -30,6 +31,7 @@ class RemotePlayer extends StatefulWidget {
   final ReadingSession r;
   final PageActions? page;
   final ListenTransport? listen;
+  final FocusNode? minimize;
   @override
   State<RemotePlayer> createState() => _RemotePlayerState();
 }
@@ -205,6 +207,8 @@ class _RemotePlayerState extends State<RemotePlayer> {
       final i = row.indexOf(current);
       if (left || right) {
         go(row[(i + (left ? -1 : 1)).clamp(0, row.length - 1)]);
+      } else if (!lower && up && widget.minimize != null) {
+        widget.minimize!.requestFocus();
       } else if (lower && up || !lower && down) {
         go(PlayerTarget.track);
       } else if (!up && !down) {

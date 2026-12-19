@@ -12,7 +12,6 @@ import '../domain/ai_account.dart';
 import '../domain/personalization.dart';
 import '../domain/reader_citation.dart';
 import '../domain/study_shortcuts.dart';
-import '../kit.dart';
 import 'activity_page.dart';
 import 'ask.dart';
 import 'book_ask/page.dart';
@@ -26,8 +25,11 @@ import 'i18n/language.dart';
 import 'inbox.dart';
 import 'intelligence/activity_button.dart';
 import 'library_session.dart';
+import 'listening_dock.dart';
+import 'mini_player.dart';
 import 'notebook.dart';
 import 'notebook_views.dart';
+import 'player_pull.dart';
 import 'primary_bar.dart';
 import 'reader_exit.dart';
 import 'reader_settings.dart';
@@ -90,6 +92,17 @@ class _Workspace extends State<Workspace> {
     settings,
   );
   final search = SearchRoute();
+  final listening = ListeningDock();
+  Destination? searchOrigin;
+  bool sidebar = false;
+  void findBooks() {
+    if (search.searching) {
+      if (selected != Destination.library) tab(Destination.library);
+      return;
+    }
+    selectLink(const ReaderLocation(['search']));
+  }
+
   bool highlights = false;
   final resume = FocusNode(debugLabel: 'Home primary');
   late final homeTab = FocusNode(
@@ -182,6 +195,13 @@ class _Workspace extends State<Workspace> {
   }
 
   void leaveSearch() {
+    final from = searchOrigin;
+    if (from != null && from != Destination.library) {
+      search.leave();
+      searchOrigin = null;
+      tab(from, reopen: true);
+      return;
+    }
     if (!search.returnHome) {
       selectLink(const ReaderLocation(['library'], 'Library'));
       return;
@@ -198,8 +218,10 @@ class _Workspace extends State<Workspace> {
       case 'library':
       case 'search':
         if (link.key == 'search') {
+          if (!search.searching) searchOrigin = selected;
           search.enter(link.id ?? '', fromHome: selected == Destination.home);
         } else {
+          searchOrigin = null;
           search.leave();
         }
         tab(Destination.library, reopen: true);
@@ -354,6 +376,7 @@ class _Workspace extends State<Workspace> {
     watcher?.cancel();
     if (_android) _inbox.setMethodCallHandler(null);
     routes?.visit = null;
+    listening.dispose();
     session.dispose();
     super.dispose();
   }
@@ -376,31 +399,73 @@ class _Workspace extends State<Workspace> {
     bool listen = false,
     String? person,
   ]) async {
+    if (listening.saving) return;
+    final parked = listening.item;
+    final same =
+        parked != null &&
+        parked.book.id == book.id &&
+        href == null &&
+        citation == null &&
+        person == null;
+    if (parked != null && !same) {
+      try {
+        final saved = await listening.finish();
+        if (!mounted) return;
+        if (!saved) {
+          toast(context, context.words.clientYourPlaceChanged);
+          return;
+        }
+        setState(() {});
+      } on Object catch (e) {
+        if (mounted) toast(context, humanError(e));
+        return;
+      }
+    }
+    var resume = same ? listening.take().player : null;
+    if (resume != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
     CatalogBook? current = book;
     while (mounted && current != null) {
       lastBook = current;
       final reading = current;
       final fromDetails = routes?.showingBook(reading.id) ?? false;
       var about = false, notebook = false;
-      current = await showPage<CatalogBook>(
-        context,
-        ReadingPage(
-          session,
-          current,
-          href,
-          citation: citation,
-          startListening: listen,
-          person: person,
-          about: () => about = true,
-          notebook: () => notebook = true,
+      current = await Navigator.of(context).push(
+        ReaderRoute<CatalogBook>(
+          settings: RouteSettings(
+            arguments: ReaderLocation(['reader', reading.id], reading.title),
+          ),
+          listening: resume != null || listen,
+          reduced: MediaQuery.disableAnimationsOf(context),
+          builder: (_) => ReadingPage(
+            session,
+            reading,
+            href,
+            citation: citation,
+            resume: resume,
+            minimize: (player) {
+              setState(() => listening.park((book: reading, player: player)));
+            },
+            startListening: listen,
+            person: person,
+            about: () => about = true,
+            notebook: () => notebook = true,
+          ),
         ),
-        location: ReaderLocation(['reader', current.id], current.title),
       );
+      resume = null;
       href = null;
       citation = null;
       listen = false;
       person = null;
       if (!mounted) return;
+      if (listening.item != null) {
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        return;
+      }
       session.refresh();
       if (notebook) {
         Navigator.of(context).popUntil((r) => r.isFirst);
@@ -533,7 +598,6 @@ class _Workspace extends State<Workspace> {
       search,
       open: open,
       read: read,
-      search: () => selectLink(const ReaderLocation(['search'])),
       back: leaveSearch,
       close: () => selectLink(const ReaderLocation(['library'])),
       change: (term) {
@@ -613,7 +677,10 @@ class _Workspace extends State<Workspace> {
     final chats = widget.reader.canAsk;
     final expandedNote =
         selected == Destination.notebook && inspectingNote && !highlights;
+    final playing = listening.item;
+    final pinned = sidebar && d.w >= 800 && !d.mobile && !d.couch;
     final showResume =
+        playing == null &&
         d.mobile &&
         !d.short &&
         !resumeHidden &&
@@ -624,9 +691,7 @@ class _Workspace extends State<Workspace> {
       prefs: prefs,
       selected: selected,
       select: (next) {
-        if (next == Destination.library &&
-            selected == next &&
-            search.searching) {
+        if (next == Destination.library && search.searching) {
           selectLink(const ReaderLocation(['library'], 'Library'));
         } else {
           tab(next);
@@ -635,25 +700,19 @@ class _Workspace extends State<Workspace> {
       homeTab: homeTab,
       notebookTab: notebookTab,
       chats: chats,
-      ask: !d.mobile && selected == Destination.home
-          ? circle(
-              context.words.appTabSearch,
-              Icons.search,
-              () => selectLink(const ReaderLocation(['search'])),
-              size: d.couch ? 62 : 44,
-              flat: true,
-            )
-          : null,
-      resume: showResume
-          ? ResumeStrip(
-              session,
-              read,
-              askFromBar,
-              ask: chats && prefs.enabled('ask'),
-              dismiss: () => setState(() => resumeHidden = true),
-            )
-          : null,
+      sidebar: pinned,
+      searching: selected == Destination.library && search.searching,
+      search: findBooks,
     );
+    final shortcut = showResume
+        ? ResumeStrip(
+            session,
+            read,
+            askFromBar,
+            ask: chats && prefs.enabled('ask'),
+            dismiss: () => setState(() => resumeHidden = true),
+          )
+        : null;
     final account = AccountBadge(widget.reader.name, profile);
     final activity = ActivityButton(session, openChat);
     final body = IndexedStack(
@@ -676,7 +735,20 @@ class _Workspace extends State<Workspace> {
       body: body,
       account: account,
       activity: activity,
-      search: () => selectLink(const ReaderLocation(['search'])),
+      search: findBooks,
+      searching: selected == Destination.library && search.searching,
+      leaveSearch: leaveSearch,
+      sidebar: pinned,
+      toggleSidebar: () => setState(() => sidebar = !sidebar),
+      shortcut: shortcut,
+      player: playing == null
+          ? null
+          : (compact) => MiniPlayer(
+              session,
+              playing,
+              () => read(playing.book),
+              compact: compact,
+            ),
       back: back,
     );
   }
