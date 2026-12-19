@@ -1,6 +1,5 @@
 {
   "long_files": {
-    "crates/agents/src/runtime.rs": 605,
     "crates/conformance/src/client.rs": 718,
     "crates/conformance/src/compare.rs": 937,
     "crates/conformance/src/suite/annotations.rs": 921,
@@ -13,16 +12,6 @@
     "crates/content/src/xml/charsets.rs": 895,
     "crates/content/src/xml/java_names.rs": 775,
     "crates/content/tests/vectors.rs": 650,
-    "crates/contract/src/operations/admin.rs": 2395,
-    "crates/contract/src/operations/books.rs": 1222,
-    "crates/contract/src/operations/display.rs": 3551,
-    "crates/contract/src/operations/editions.rs": 1747,
-    "crates/contract/src/operations/me.rs": 3491,
-    "crates/contract/src/types/admin.rs": 1677,
-    "crates/contract/src/types/books.rs": 1189,
-    "crates/contract/src/types/editions.rs": 608,
-    "crates/contract/src/types/me.rs": 2728,
-    "crates/core/tests/reading_rules.rs": 823,
     "crates/http/src/api.rs": 623,
     "crates/http/src/api/account.rs": 700,
     "crates/http/src/api/ai.rs": 671,
@@ -53,8 +42,6 @@
     "crates/server/tests/intelligence_providers_opencode.rs": 652,
     "crates/server/tests/intelligence_study.rs": 822,
     "crates/server/tests/intelligence_tasks.rs": 725,
-    "crates/store/src/writes.rs": 800,
-    "crates/store/tests/common/readers.rs": 1086,
     "crates/testkit/src/engine.rs": 865,
     "crates/testkit/src/provider/contract.rs": 816,
     "crates/testkit/src/provider/declaration.rs": 682,
@@ -62,7 +49,5 @@
     "crates/testkit/src/provider/voice.rs": 666,
     "xtask/src/dart.rs": 1043
   },
-  "glob_reexports": {
-    "crates/contract/src/types.rs": 28
-  }
+  "glob_reexports": {}
 }
