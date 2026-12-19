@@ -14,15 +14,21 @@ use wordperch_store::Error;
 
 use super::Ask;
 
+#[derive(Clone, Copy)]
+pub(super) struct Quoted<'a> {
+    pub(super) book: &'a str,
+    pub(super) title: &'a str,
+}
+
 pub(super) fn quote<S: Services>(
     db: &Connection,
     principal: &str,
     access: &AgentAccess,
-    book: &str,
-    title: &str,
+    quoted: Quoted<'_>,
     ask: Ask,
     now: i64,
 ) -> wordperch_store::Result<String> {
+    let Quoted { book, title } = quoted;
     if S::LibraryEvents::private_book(db, principal, book)? {
         return Err(Error::Failure("book_private_from_ai"));
     }
@@ -49,10 +55,13 @@ pub(super) fn quote<S: Services>(
         return Err(Error::Internal("the passage starts past its section"));
     }
     let mut end = (ask.offset + allowed).min(length);
-    if end < length && end > ask.offset && is_high_surrogate(text[unit(end - 1)]) {
+    if end < length && end > ask.offset && text.get(unit(end - 1)).is_some_and(|u| is_high_surrogate(*u)) {
         end -= 1;
     }
-    let quoted = utf16::from_units(&text[unit(ask.offset)..unit(end)]);
+    let quoted = utf16::from_units(
+        text.get(unit(ask.offset)..unit(end))
+            .ok_or(Error::Internal("the passage ends before it starts"))?,
+    );
     let size = end - ask.offset;
     let summary = format!("Quoted {size} characters from {title}");
     let activity = Activity {
@@ -99,7 +108,7 @@ pub(super) fn find_read<S: Services>(
         let text: Vec<u16> = S::ReadingEvidence::evidence_text(db, edition, &href)?
             .encode_utf16()
             .collect();
-        let read = &text[..unit(readable).min(text.len())];
+        let read = text.get(..unit(readable).min(text.len())).unwrap_or_default();
         if let Some(at) = read.windows(wanted.len()).position(|w| w == wanted.as_slice()) {
             let at = i32::try_from(at).unwrap_or(i32::MAX);
             let end = at + i32::try_from(wanted.len()).unwrap_or(0);

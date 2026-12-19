@@ -1,41 +1,38 @@
 use wordperch_library_api::notebook::Notebook as _;
+mod marks;
+mod notebook;
 mod quote;
 
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
-use std::collections::HashSet;
 use std::sync::Arc;
 use wordperch_core::utf16;
-use wordperch_library_api::bookmarks::Bookmarks as _;
-use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
-use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::events::Events as _;
-use wordperch_library_api::notes::Notes as _;
 use wordperch_mcp_api::rpc::Rpc as _;
-use wordperch_mcp_api::tokens::Tokens as _;
 use wordperch_mcp_api::tools::Tools as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
 
 use wordperch_library_api::shelves::JavaDouble;
-use wordperch_library_api::{bookmarks, notes};
 use wordperch_mcp_api::json::Json;
 use wordperch_mcp_api::rpc::{Arguments, Bad, Call};
-use wordperch_mcp_api::tokens::{Activity, AgentAccess};
+use wordperch_mcp_api::tokens::AgentAccess;
 use wordperch_mcp_api::tools::{AGENT_PASSAGE_CHARS, CARDS, MAX_CARD};
 use wordperch_mcp_api::turn::{ToolEvent, TurnGrant};
 use wordperch_store::{Error, now};
 
 use super::super::Api;
 use super::super::account::Stop;
-use super::super::book::{in_edition, with_book, with_book_titled};
+use super::super::book::{in_edition, with_book_titled};
 use super::super::browse;
-use super::super::catalog::{Reader, scheduled, with_upstream};
+use super::super::catalog::scheduled;
 use super::super::detail::book_detail;
 use crate::Services;
-use quote::{find_read, is_high_surrogate, quote, unit};
+use marks::{bookmark, create_note};
+use notebook::{distinct, note, notes_of, titles, visible};
+use quote::{Quoted, find_read, is_high_surrogate, quote, unit};
 
 enum Fail {
     Stop(Stop),
@@ -261,168 +258,6 @@ async fn search<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arg
     Ok(format!(r#"{{"books":[{}]}}"#, listed.join(",")))
 }
 
-fn agent_note(note: &notes::Note, title: Option<String>) -> Value {
-    let mut out = Map::new();
-    out.insert("id".into(), note.id.clone().into());
-    out.insert("bookId".into(), note.book_id.clone().into());
-    if let Some(title) = title {
-        out.insert("bookTitle".into(), title.into());
-    }
-    if let Some(chapter) = note.chapter {
-        out.insert("chapter".into(), chapter.into());
-    }
-    out.insert("quote".into(), note.quote.clone().into());
-    out.insert("note".into(), note.body.clone().into());
-    out.insert("createdAt".into(), note.created_at.into());
-    out.insert("updatedAt".into(), note.updated_at.into());
-    Value::Object(out)
-}
-
-async fn visible<S: Services>(api: &Arc<Api<S>>, reader: &Reader, ids: Vec<String>) -> Result<HashSet<String>, Stop> {
-    if ids.is_empty() {
-        return Ok(HashSet::new());
-    }
-    let upstream = with_upstream(api, reader).await?;
-    let view = upstream.view::<S>(&reader.connection);
-    let (p, c, asked) = (reader.grant.id.clone(), reader.connection.clone(), ids.clone());
-    let decided: Vec<Option<bool>> = api
-        .db(move |store| {
-            store.read(|db| {
-                if !S::LibraryCatalogSync::ready(db, &p, &c)? {
-                    return Ok(vec![None; asked.len()]);
-                }
-                let mut listed = Vec::new();
-                for id in &asked {
-                    if S::LibraryCatalogQuery::book(db, &c, id)?.is_some() {
-                        listed.push(id.clone());
-                    }
-                }
-                let seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, db, &listed)?
-                    .into_iter()
-                    .collect();
-                Ok(asked
-                    .iter()
-                    .map(|id| listed.contains(id).then(|| seen.contains(id)))
-                    .collect())
-            })
-        })
-        .await?;
-    let mut out = HashSet::new();
-    for (id, known) in ids.into_iter().zip(decided) {
-        let sees = match known {
-            Some(sees) => sees,
-            None => match with_book(api, reader, &id).await {
-                Ok(()) => true,
-                Err(Stop::Fail(Error::Failure(_))) => false,
-                Err(other) => return Err(other),
-            },
-        };
-        if sees {
-            out.insert(id);
-        }
-    }
-    Ok(out)
-}
-
-async fn titles<S: Services>(
-    api: &Arc<Api<S>>,
-    reader: &Reader,
-    books: Vec<String>,
-) -> Result<Vec<Option<String>>, Stop> {
-    let c = reader.connection.clone();
-    Ok(api
-        .db(move |store| {
-            store.read(|db| {
-                books
-                    .iter()
-                    .map(|b| Ok(S::LibraryCatalogQuery::book(db, &c, b)?.map(|l| l.title)))
-                    .collect()
-            })
-        })
-        .await?)
-}
-
-fn recent<S: Services>(db: &Connection, principal: &str, limit: i32) -> wordperch_store::Result<Vec<notes::Note>> {
-    S::LibraryNotebook::recent_notes(db, principal, limit)
-}
-
-async fn notes_of<S: Services>(
-    api: &Arc<Api<S>>,
-    access: &AgentAccess,
-    args: &Arguments<'_>,
-    words: bool,
-) -> Result<String, Fail> {
-    let book = args.string("book_id", 200)?.filter(|b| !utf16::is_blank(b));
-    let limit = args.int("limit", 1, 100)?.unwrap_or(30);
-    let reader = scheduled(api, &access.principal).await?;
-    if let Some(book) = &book {
-        with_book(api, &reader, book).await?;
-    }
-    let p = access.principal.clone();
-    let rows = api
-        .db(move |store| {
-            store.read(|db| {
-                let rows = match &book {
-                    Some(book) => S::LibraryNotes::for_book(db, &p, book)?,
-                    None => recent::<S>(db, &p, (limit * 4).min(400))?,
-                };
-                let mut kept = Vec::new();
-                for note in rows {
-                    if (!words || !utf16::is_blank(&note.body))
-                        && !S::LibraryEvents::private_book(db, &p, &note.book_id)?
-                    {
-                        kept.push(note);
-                    }
-                }
-                Ok(kept)
-            })
-        })
-        .await?;
-    let seen = visible(api, &reader, distinct(rows.iter().map(|n| &n.book_id))).await?;
-    let shown: Vec<notes::Note> = rows
-        .into_iter()
-        .filter(|n| seen.contains(&n.book_id))
-        .take(usize::try_from(limit).unwrap_or(0))
-        .collect();
-    let named = titles(api, &reader, shown.iter().map(|n| n.book_id.clone()).collect()).await?;
-    let listed: Vec<Value> = shown.iter().zip(named).map(|(n, t)| agent_note(n, t)).collect();
-    let key = if words { "notes" } else { "highlights" };
-    Ok(json!({ key: listed }).to_string())
-}
-
-fn distinct<'a>(ids: impl Iterator<Item = &'a String>) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for id in ids {
-        if !out.contains(id) {
-            out.push(id.clone());
-        }
-    }
-    out
-}
-
-async fn note<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
-    let id = args.required("note_id", 64)?;
-    let reader = scheduled(api, &access.principal).await?;
-    let p = access.principal.clone();
-    let found = api
-        .db(move |store| {
-            store.read(|db| match S::LibraryNotes::one(db, &p, &id)? {
-                Some((note, _)) if !S::LibraryEvents::private_book(db, &p, &note.book_id)? => Ok(Some(note)),
-                _ => Ok(None),
-            })
-        })
-        .await?;
-    let note = found.ok_or_else(|| failure("note_not_found"))?;
-    if !visible(api, &reader, vec![note.book_id.clone()])
-        .await?
-        .contains(&note.book_id)
-    {
-        return Err(failure("note_not_found"));
-    }
-    let title = titles(api, &reader, vec![note.book_id.clone()]).await?.pop().flatten();
-    Ok(agent_note(&note, title).to_string())
-}
-
 async fn cards<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let due = args.flag("due_only")?.unwrap_or(false);
     let limit = args.int("limit", 1, 100)?.unwrap_or(30);
@@ -498,7 +333,11 @@ async fn passage<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Ar
         length,
     };
     Ok(in_edition(api, &reader, move |db, principal, now| {
-        quote::<S>(db, principal, &access, &book, &title, ask, now)
+        let quoted = Quoted {
+            book: &book,
+            title: &title,
+        };
+        quote::<S>(db, principal, &access, quoted, ask, now)
     })
     .await?)
 }
@@ -508,151 +347,6 @@ struct Ask {
     section: i32,
     offset: i32,
     length: i32,
-}
-
-async fn create_note<S: Services>(
-    api: &Arc<Api<S>>,
-    access: &AgentAccess,
-    args: &Arguments<'_>,
-) -> Result<String, Fail> {
-    let book = args.required("book_id", 200)?;
-    let quote = args.required("quote", 1000)?;
-    let body = args.required("note", 4000)?;
-    if !access.allow_changes {
-        return Err(failure("agent_changes_off"));
-    }
-    let text = utf16::trim(&quote).to_owned();
-    if !(4..=1000).contains(&utf16::utf16_len(&text)) || utf16::utf16_len(&body) > 4000 || utf16::is_blank(&body) {
-        return Err(failure("invalid_note"));
-    }
-    let reader = scheduled(api, &access.principal).await?;
-    let title = with_book_titled(api, &reader, &book).await?;
-    let access = access.clone();
-    let made = in_edition(api, &reader, move |db, principal, now| {
-        if S::LibraryEvents::private_book(db, principal, &book)? {
-            return Err(Error::Failure("book_private_from_ai"));
-        }
-        let edition = S::LibraryNotes::edition_for(db, principal, &book)?.ok_or(Error::Failure("passage_not_read"))?;
-        let (href, start, end) =
-            find_read::<S>(db, principal, &edition, &text)?.ok_or(Error::Failure("passage_not_read"))?;
-        let mut input = notes::Input {
-            href,
-            start,
-            end,
-            quote: text,
-            body: utf16::trim(&body).to_owned(),
-            chapter: None,
-            id: None,
-        };
-        S::LibraryNotes::validate(&input)?;
-        input.chapter = S::LibraryNotes::chapter(db, &edition, &input.href)?;
-        let note = S::LibraryNotes::insert(db, principal, &book, &edition, &input, now)?;
-        let summary = format!("Added a note in {title}");
-        let activity = Activity {
-            tool: "create_note",
-            book: Some(&book),
-            summary: &summary,
-            chars: 0,
-        };
-        S::McpTokens::log(db, &access, activity, now)?;
-        Ok(note)
-    })
-    .await?;
-    let mut out = Map::new();
-    out.insert("id".into(), made.id.into());
-    out.insert("bookId".into(), made.book_id.into());
-    if let Some(chapter) = made.chapter {
-        out.insert("chapter".into(), chapter.into());
-    }
-    out.insert("quote".into(), made.quote.into());
-    out.insert("note".into(), made.body.into());
-    Ok(Value::Object(out).to_string())
-}
-
-async fn bookmark<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
-    let book = args.required("book_id", 200)?;
-    let quote = args.string("quote", 1000)?.filter(|q| !utf16::is_blank(q));
-    if !access.allow_changes {
-        return Err(failure("agent_changes_off"));
-    }
-    let reader = scheduled(api, &access.principal).await?;
-    let title = with_book_titled(api, &reader, &book).await?;
-    let access = access.clone();
-    let mark = in_edition(api, &reader, move |db, principal, now| {
-        let edition =
-            S::LibraryNotes::edition_for(db, principal, &book)?.ok_or(Error::Failure("reading_place_required"))?;
-        let (href, offset) = match quote {
-            None => {
-                let place = S::ReadingPosition::checkpoint(db, principal, &edition)?
-                    .ok_or(Error::Failure("reading_place_required"))?;
-                (place.href, place.offset)
-            }
-            Some(quote) => {
-                let text = utf16::trim(&quote);
-                if !(4..=1000).contains(&utf16::utf16_len(text)) {
-                    return Err(Error::Failure("invalid_bookmark"));
-                }
-                if S::LibraryEvents::private_book(db, principal, &book)? {
-                    return Err(Error::Failure("book_private_from_ai"));
-                }
-                let (href, start, _) =
-                    find_read::<S>(db, principal, &edition, text)?.ok_or(Error::Failure("passage_not_read"))?;
-                (href, start)
-            }
-        };
-        let source = S::ReadingEvidence::evidence_text(db, &edition, &href)?;
-        let input = bookmarks::Input {
-            excerpt: excerpt(&source, offset, &title),
-            href,
-            offset,
-        };
-        S::LibraryBookmarks::validate(&input)?;
-        let chapter = S::LibraryNotes::chapter(db, &edition, &input.href)?;
-        let at = wordperch_library_api::ReaderEdition {
-            principal,
-            book: &book,
-            edition: &edition,
-        };
-        let mark = S::LibraryBookmarks::insert(db, at, &input, chapter, now)?;
-        let summary = format!("Added a bookmark in {title}");
-        let activity = Activity {
-            tool: "add_bookmark",
-            book: Some(&book),
-            summary: &summary,
-            chars: 0,
-        };
-        S::McpTokens::log(db, &access, activity, now)?;
-        Ok(mark)
-    })
-    .await?;
-    let mut out = Map::new();
-    out.insert("id".into(), mark.id.into());
-    out.insert("bookId".into(), mark.book_id.into());
-    if let Some(chapter) = mark.chapter {
-        out.insert("chapter".into(), chapter.into());
-    }
-    out.insert("excerpt".into(), mark.excerpt.into());
-    Ok(Value::Object(out).to_string())
-}
-
-fn excerpt(source: &str, offset: i32, title: &str) -> String {
-    let units: Vec<u16> = source.encode_utf16().collect();
-    let space = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(utf16::is_whitespace);
-    let from = unit(offset).min(units.len());
-    let rest = &units[from..];
-    let rest = &rest[rest.iter().take_while(|u| space(u)).count()..];
-    let mut cut = &rest[..rest.len().min(120)];
-    while cut.last().is_some_and(space) {
-        cut = &cut[..cut.len() - 1];
-    }
-    if cut.last().is_some_and(|u| is_high_surrogate(*u)) {
-        cut = &cut[..cut.len() - 1];
-    }
-    if cut.is_empty() {
-        title.to_owned()
-    } else {
-        utf16::from_units(cut)
-    }
 }
 
 pub(super) fn turn<S: Services>(grant: &TurnGrant, call: &Call) -> String {
