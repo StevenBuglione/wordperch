@@ -65,6 +65,59 @@ Measured with `tools/dev/cargo` (forge) on the workstation, in a worktree whose 
 | `wordperch-jobs` (`lib.rs`) | 1.8 s | 6.3 s |
 | `wordperch-reading` (`lib.rs`) | 2.7 s | 5.1 s |
 
+## After the modular refactor
+
+Recorded on 2026-12-19 for [#281](https://github.com/StevenBuglione/wordperch/issues/281), at the end of [#274](https://github.com/StevenBuglione/wordperch/issues/274). It measures `main` at `d86907086`, the shipping package from `nix build .#wordperch-server`. It is the same store path the main gate built, so the build is reproducible.
+
+### Instructions per request
+
+The main gate counts these on every commit (`tools/dev/perf-compare`). From `1c6e91fbc` to `d86907086`, the last gates of the refactor measured between 1,782,142 and 1,785,493 instructions per request against the baseline of 1,785,407: −0.18% to +0.00%. Every commit stayed well inside the 1% limit.
+
+### Load
+
+The A0 package (`c88e11b5`) was still in the store. The two packages ran alternately on the workstation, three times each (`python3 tests/integration/conformance.py --load 30 --workers 8`), so both saw the same machine load. The figures are medians.
+
+| Measure | A0 | After |
+| --- | ---: | ---: |
+| Start-up | 38 ms | 37 ms |
+| Idle memory (RSS) | 46.6 MiB | 49.4 MiB |
+| Memory under load (RSS, after) | 98.3 MiB | 103.5 MiB |
+| Throughput | 1,581 requests/s | 1,579 requests/s |
+| Errors | 0 | 0 |
+| Server binary | 55,653,272 bytes | 55,810,488 bytes |
+
+| Route | p50 (A0 / after) | p95 (A0 / after) | p99 (A0 / after) |
+| --- | ---: | ---: | ---: |
+| `GET /api/v2/editions/{id}/blocks/{id}` | 5.31 / 4.96 ms | 13.47 / 13.70 ms | 18.61 / 19.16 ms |
+| `GET /api/v2/books/{id}` | 4.33 / 4.25 ms | 10.32 / 10.39 ms | 14.96 / 14.89 ms |
+| `POST /api/v2/books/{id}/bookmarks` | 9.59 / 9.54 ms | 18.00 / 18.15 ms | 21.78 / 23.35 ms |
+| `DELETE /api/v2/bookmarks/{id}` | 3.77 / 3.78 ms | 9.00 / 8.98 ms | 12.08 / 11.94 ms |
+| `GET /api/v2/books/{id}/bookmarks` | 6.77 / 6.81 ms | 14.92 / 15.22 ms | 19.82 / 20.28 ms |
+| `GET /api/v2/highlights` | 0.32 / 0.32 ms | 0.45 / 0.45 ms | 0.54 / 0.54 ms |
+| `GET /api/v2/home` | 7.18 / 7.14 ms | 15.86 / 16.31 ms | 20.85 / 21.04 ms |
+| `GET /api/v2/books` | 2.50 / 2.44 ms | 6.62 / 6.65 ms | 9.29 / 9.46 ms |
+| `GET /api/v2/editions/{id}/manifest` | 9.23 / 9.28 ms | 18.21 / 18.49 ms | 23.18 / 23.75 ms |
+| `GET /api/v2/me` | 0.21 / 0.21 ms | 0.25 / 0.25 ms | 0.28 / 0.28 ms |
+| `GET /api/v2/editions/{id}/progress` | 6.25 / 6.27 ms | 13.86 / 13.84 ms | 18.25 / 18.06 ms |
+| `GET /api/v2/release` | 0.10 / 0.10 ms | 0.13 / 0.13 ms | 0.15 / 0.15 ms |
+| `GET /api/v2/search` | 4.02 / 4.02 ms | 8.60 / 8.77 ms | 11.93 / 12.21 ms |
+
+The 1-minute load average was 2.5 to 7.3 across the runs. The second "after" run saw the highest load, 7.3. It had that build's lowest throughput (1,543 requests/s) and highest memory under load, so it sets neither median.
+
+Start-up, throughput and latency are unchanged within the spread between runs.
+
+Idle memory is 2.8 MiB higher. Started alone three times each, with `tests/integration/serve.py`, the server's heap (`RssAnon`) was the same: 24.0 to 28.0 MiB at A0, 25.1 to 27.3 MiB after. The difference is in mapped files (`RssFile`): 18.6 to 19.0 MiB at A0, 21.1 to 21.9 MiB after. Start-up touches more pages of the executable. These pages are clean and shared, and the kernel can drop them under memory pressure. The binary itself is 157 KB (0.28%) larger.
+
+### Compile time
+
+Measured as at A0: forge, a warm worktree, one added line in the file named, then `-p wordperch-server`.
+
+| Change | `check` (A0 / after) | `build` (A0 / after) |
+| --- | ---: | ---: |
+| `wordperch-http` (`api/search.rs`) | 1.7 / 0.7 s | 6.3 / 7.0 s |
+| `wordperch-jobs` (`lib.rs`) | 1.8 / 0.6 s | 6.3 / 6.3 s |
+| `wordperch-reading` (`lib.rs`) | 2.7 / 0.5 s | 5.1 / 2.9 s |
+
 ## How it is measured
 
 ```bash
