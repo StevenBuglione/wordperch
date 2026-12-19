@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -91,7 +93,7 @@ class EvidenceState extends State<Evidence> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final size = MediaQuery.sizeOf(context);
-    if (viewport != size && group != 'source') reveal();
+    if (viewport != size && group != 'source') unawaited(reveal());
     viewport = size;
   }
 
@@ -117,7 +119,7 @@ class EvidenceState extends State<Evidence> {
 
   void select(VoidCallback change) {
     setState(change);
-    reveal();
+    unawaited(reveal());
   }
 
   String get group => index.groups.containsKey(widget.place.category)

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -42,7 +43,7 @@ class _FinishedBook extends State<FinishedBook> {
   @override
   void initState() {
     super.initState();
-    marks(finish: widget.mark);
+    unawaited(marks(finish: widget.mark));
   }
 
   Future<void> marks({bool finish = false, String? choice}) async {
@@ -72,7 +73,7 @@ class _FinishedBook extends State<FinishedBook> {
     final go = ReaderNavigation.of(context)?.visit;
     if (go == null) return;
     if (root) Navigator.of(context).popUntil((r) => r.isFirst);
-    go(location);
+    unawaited(go(location));
   }
 
   @override
@@ -191,7 +192,7 @@ class _FinishedBook extends State<FinishedBook> {
                                         ? null
                                         : (_) {
                                             setState(() => busy = true);
-                                            marks(choice: entry.key);
+                                            unawaited(marks(choice: entry.key));
                                           },
                                   ),
                               ],

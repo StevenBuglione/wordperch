@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -29,52 +31,55 @@ class ReaderBar extends StatelessWidget {
     Destination.listen: ('Listen', Icons.headphones, 'Hear the narration'),
   };
   void picker(BuildContext context, AppNavigation nav) {
-    sheet(
-      context,
-      'Reading mode',
-      Column(
-        children: [
-          for (final e in modes.entries)
-            Press(
-              e.value.$1,
-              () {
-                Navigator.pop(context);
-                if (e.key != mode) nav.readerMode(e.key);
-              },
-              Container(
-                decoration: pane(
-                  radius: 16,
-                  fill: e.key == mode ? glass : Colors.transparent,
-                ),
-                padding: EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: d.couch ? 20 : 12,
-                ),
-                child: Row(
-                  children: [
-                    WpGlyph(
-                      e.value.$2,
-                      color: e.key == mode ? gold : white,
-                      size: d.couch ? 36 : 22,
-                    ),
-                    gap(14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          text(e.value.$1, d.meta, bold: true),
-                          text(e.value.$3, d.meta * .85, color: muted),
-                        ],
+    unawaited(
+      sheet(
+        context,
+        'Reading mode',
+        Column(
+          children: [
+            for (final e in modes.entries)
+              Press(
+                e.value.$1,
+                () {
+                  Navigator.pop(context);
+                  if (e.key != mode) nav.readerMode(e.key);
+                },
+                Container(
+                  decoration: pane(
+                    radius: 16,
+                    fill: e.key == mode ? glass : Colors.transparent,
+                  ),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: d.couch ? 20 : 12,
+                  ),
+                  child: Row(
+                    children: [
+                      WpGlyph(
+                        e.value.$2,
+                        color: e.key == mode ? gold : white,
+                        size: d.couch ? 36 : 22,
                       ),
-                    ),
-                    if (e.key == mode) const WpGlyph(Icons.check, color: gold),
-                  ],
+                      gap(14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            text(e.value.$1, d.meta, bold: true),
+                            text(e.value.$3, d.meta * .85, color: muted),
+                          ],
+                        ),
+                      ),
+                      if (e.key == mode)
+                        const WpGlyph(Icons.check, color: gold),
+                    ],
+                  ),
                 ),
+                radius: 16,
+                first: d.couch && e.key == mode,
               ),
-              radius: 16,
-              first: d.couch && e.key == mode,
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -177,41 +182,43 @@ class PaceControl extends StatelessWidget {
   const PaceControl(this.d, {super.key});
   final Display d;
   void rates(BuildContext context, ReadingController r) {
-    sheet(
-      context,
-      'Words per minute',
-      ListenableBuilder(
-        listenable: r,
-        builder: (_, _) => Column(
-          children: [
-            text('${r.wpm} WPM', d.sectionSize, bold: true),
-            ReaderSlider(
-              min: 150,
-              max: 900,
-              divisions: 30,
-              value: r.wpm.toDouble(),
-              onChanged: (value) => r.pace(value.round()),
-              label: '${r.wpm}',
-            ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                for (final speed in [200, 250, 300, 350, 400, 500, 600])
-                  action(
-                    '$speed WPM',
-                    null,
-                    () {
-                      r.pace(speed);
-                      Navigator.pop(context);
-                    },
-                    tv: d.couch,
-                    primary: r.wpm == speed,
-                  ),
-              ],
-            ),
-          ],
+    unawaited(
+      sheet(
+        context,
+        'Words per minute',
+        ListenableBuilder(
+          listenable: r,
+          builder: (_, _) => Column(
+            children: [
+              text('${r.wpm} WPM', d.sectionSize, bold: true),
+              ReaderSlider(
+                min: 150,
+                max: 900,
+                divisions: 30,
+                value: r.wpm.toDouble(),
+                onChanged: (value) => r.pace(value.round()),
+                label: '${r.wpm}',
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final speed in [200, 250, 300, 350, 400, 500, 600])
+                    action(
+                      '$speed WPM',
+                      null,
+                      () {
+                        r.pace(speed);
+                        Navigator.pop(context);
+                      },
+                      tv: d.couch,
+                      primary: r.wpm == speed,
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

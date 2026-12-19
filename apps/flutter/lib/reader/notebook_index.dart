@@ -218,8 +218,8 @@ class NotebookIndex extends ChangeNotifier {
     _closed = true;
     _generation++;
     _debounce?.cancel();
-    _notesEvents?.cancel();
-    _gradeEvents?.cancel();
+    unawaited(_notesEvents?.cancel());
+    unawaited(_gradeEvents?.cancel());
     super.dispose();
   }
 }

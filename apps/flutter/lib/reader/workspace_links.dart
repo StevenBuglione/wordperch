@@ -81,10 +81,12 @@ class WorkspaceLinks {
     final id = route.id;
     void page(Widget content, String title) {
       if (active()) {
-        showPage<void>(
-          context,
-          content,
-          location: ReaderLocation(route.parts, title),
+        unawaited(
+          showPage<void>(
+            context,
+            content,
+            location: ReaderLocation(route.parts, title),
+          ),
         );
       }
     }
@@ -250,8 +252,10 @@ class WorkspaceLinks {
   }
 
   void _edit(Widget page, ReaderLocation location) {
-    showPage<bool>(context, page, location: location).then((edited) {
-      if (context.mounted && edited == true) session.refresh();
-    });
+    unawaited(
+      showPage<bool>(context, page, location: location).then((edited) {
+        if (context.mounted && edited == true) session.refresh();
+      }),
+    );
   }
 }

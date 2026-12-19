@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/personal.dart';
@@ -25,7 +27,7 @@ class _DeviceControlsState extends State<DeviceControls> {
   void initState() {
     super.initState();
     c.addListener(checkWelcome);
-    c.run(PersonalAction.status);
+    unawaited(c.run(PersonalAction.status));
   }
 
   @override
@@ -51,26 +53,28 @@ class _DeviceControlsState extends State<DeviceControls> {
           c.value != reply) {
         return;
       }
-      showPanel<void>(
-        context,
-        Builder(
-          builder: (parent) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              text(context.words.settingsChatgptConnected, 20, bold: true),
-              gap(16),
-              text(
-                context.words.settingsChatgptConnectedNote,
-                15,
-                color: muted,
-                height: 1.45,
-              ),
-              gap(20),
-              FilledButton(
-                onPressed: () => Navigator.of(parent).pop(),
-                child: Text(context.words.settingsGotIt),
-              ),
-            ],
+      unawaited(
+        showPanel<void>(
+          context,
+          Builder(
+            builder: (parent) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                text(context.words.settingsChatgptConnected, 20, bold: true),
+                gap(16),
+                text(
+                  context.words.settingsChatgptConnectedNote,
+                  15,
+                  color: muted,
+                  height: 1.45,
+                ),
+                gap(20),
+                FilledButton(
+                  onPressed: () => Navigator.of(parent).pop(),
+                  child: Text(context.words.settingsGotIt),
+                ),
+              ],
+            ),
           ),
         ),
       );

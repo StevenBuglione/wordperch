@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../catalog/jacket.dart';
 import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';

@@ -1,8 +1,8 @@
 import 'package:collection/collection.dart';
 
-import '../data/api.dart';
 import 'reading_models.dart';
 import 'study_page.dart';
+import 'wire_values.dart';
 
 class StudyPlan {
   StudyPlan(Json data)

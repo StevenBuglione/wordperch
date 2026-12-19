@@ -175,7 +175,7 @@ class AskController extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
-    _events?.cancel();
+    unawaited(_events?.cancel());
     _poll?.cancel();
     draft.dispose();
     super.dispose();

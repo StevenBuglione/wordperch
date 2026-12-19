@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../books.dart';
+import '../../catalog/jacket.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import 'study_deck.dart';

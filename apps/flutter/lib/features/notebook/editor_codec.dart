@@ -74,7 +74,8 @@ Piece fromNode(af.Node node) {
   }
   final runs = <Fields>[];
   var text = '';
-  for (final op in node.delta?.toJson() ?? []) {
+  for (final raw in node.delta?.toJson() ?? []) {
+    final op = raw as Map;
     final s = op['insert'];
     if (s is! String) continue;
     text += s;

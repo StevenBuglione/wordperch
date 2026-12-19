@@ -3,9 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../app/destination.dart';
 import '../app/navigation.dart';
+import '../catalog/jacket.dart';
 import '../kit.dart';
 import '../presets.dart';
-import 'wp_glyph.dart';
+import '../ui/wp_glyph.dart';
 
 extension _Journey on Display {
   double get space => couch

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/navigation.dart';
 import '../../books.dart';
+import '../../catalog/jacket.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import 'paper.dart';
@@ -22,32 +24,36 @@ class ResearchView extends StatefulWidget {
 class _ResearchView extends State<ResearchView> {
   int focus = 0;
   void edit(ResearchMap model) {
-    sheet(context, 'Edit connections', _Connections(model, widget.update));
+    unawaited(
+      sheet(context, 'Edit connections', _Connections(model, widget.update)),
+    );
   }
 
   void annotate(ResearchMap model, {bool title = false}) {
     final item = model.sources[focus];
     var value = title ? model.title : item['annotation'] as String? ?? '';
-    sheet(
-      context,
-      title ? 'Title' : 'Add a thought',
-      Column(
-        children: [
-          TextFormField(
-            initialValue: value,
-            autofocus: true,
-            maxLines: title ? 1 : 4,
-            onChanged: (v) => value = v,
-          ),
-          option(context, 'Save', Icons.check, () {
-            if (title) {
-              if (value.trim().isNotEmpty) model.title = value.trim();
-            } else {
-              item['annotation'] = value;
-            }
-            widget.update(model.block);
-          }),
-        ],
+    unawaited(
+      sheet(
+        context,
+        title ? 'Title' : 'Add a thought',
+        Column(
+          children: [
+            TextFormField(
+              initialValue: value,
+              autofocus: true,
+              maxLines: title ? 1 : 4,
+              onChanged: (v) => value = v,
+            ),
+            option(context, 'Save', Icons.check, () {
+              if (title) {
+                if (value.trim().isNotEmpty) model.title = value.trim();
+              } else {
+                item['annotation'] = value;
+              }
+              widget.update(model.block);
+            }),
+          ],
+        ),
       ),
     );
   }

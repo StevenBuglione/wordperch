@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/controls.dart';
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
+import '../../app/tool_page.dart';
 import '../../approval/provider_mark.dart';
 import '../../books.dart' show passage;
 import '../../kit.dart';
 import '../../presets.dart';
-import '../../ui/controls.dart';
-import '../../ui/tool_page.dart';
 import 'profile.dart';
 
 const accountPages = {

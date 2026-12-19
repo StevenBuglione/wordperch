@@ -29,7 +29,7 @@ class _PairScreen extends State<PairScreen> {
   @override
   void initState() {
     super.initState();
-    start();
+    unawaited(start());
   }
 
   Future<void> discard(Json value) async {

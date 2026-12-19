@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../domain/narration.dart';
@@ -52,7 +54,7 @@ class StudyNarration extends ChangeNotifier {
     pause();
     rate = listenRates[(listenRates.indexOf(rate) + 1) % listenRates.length];
     if (resume) {
-      toggle();
+      unawaited(toggle());
     } else {
       notifyListeners();
     }

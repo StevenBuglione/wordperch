@@ -60,12 +60,14 @@ class PrintPages {
   final _words = <int, Future<List<PrintedWord>>>{};
   Future<List<PrintedWord>> words(int index, String href) {
     if (_words.containsKey(index)) return _words[index]!;
-    if (_words.length >= 12) _words.remove(_words.keys.first);
+    if (_words.length >= 12) {
+      final _ = _words.remove(_words.keys.first);
+    }
     return _words[index] = _readWords(index, href).onError((
       Object e,
       StackTrace trace,
     ) {
-      _words.remove(index);
+      final _ = _words.remove(index);
       Error.throwWithStackTrace(e, trace);
     });
   }

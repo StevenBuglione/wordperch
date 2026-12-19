@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../bridge.dart' if (dart.library.js_interop) '../../bridge_web.dart';
+import '../../catalog/jacket.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import '../accounts/profile.dart';

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'note.dart';
 import 'paper.dart';
 import 'references.dart';
@@ -129,7 +131,7 @@ class WritingSession {
         return;
       }
       _receipt = null;
-      buffer.move(index, 1);
+      unawaited(buffer.move(index, 1));
     } else {
       _receipt = receipt;
       _originals.clear();
@@ -159,7 +161,7 @@ class WritingSession {
         (change.action == Instruction.heading ? changesBefore : changesAfter)
             .add(piece);
       }
-      buffer.surround(index, changesBefore, changesAfter);
+      unawaited(buffer.surround(index, changesBefore, changesAfter));
     }
     page.checkpoint();
     warning = null;
@@ -187,7 +189,7 @@ class WritingSession {
       return;
     }
     page.checkpoint();
-    page.manuscript.removeSet(indexes);
+    unawaited(page.manuscript.removeSet(indexes));
     page.checkpoint();
     _receipt = null;
     warning = null;

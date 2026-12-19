@@ -1,33 +1,22 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../catalog/typeset_jacket.dart';
-
-String coverAsset(int id, bool audio) {
-  final name = audio
-      ? 'audio-review'
-      : id == 0
-      ? 'river-gate'
-      : id <= 6
-      ? 'library-review'
-      : 'more-jackets';
-  return 'assets/$name.jpg';
-}
-
 class CoverLight extends StatefulWidget {
-  const CoverLight(this.id, this.audio, this.size, this.dim, {super.key})
-    : image = null;
   const CoverLight.fromImage(
-    ImageProvider this.image,
+    this.image,
     this.size,
     this.dim, {
     super.key,
-  }) : id = 0,
-       audio = false;
+    this.tile,
+  }) : art = null;
+  const CoverLight.fromArt(this.art, this.size, this.dim, {super.key})
+    : tile = null,
+      image = null;
   final ImageProvider? image;
-  final int id;
-  final bool audio;
+  final CustomPainter? art;
+  final int? tile;
   final Size size;
   final double dim;
 
@@ -50,9 +39,9 @@ class _CoverLight extends State<CoverLight> {
   void didUpdateWidget(CoverLight old) {
     super.didUpdateWidget(old);
     if (old.image != widget.image ||
-        old.id != widget.id ||
+        old.tile != widget.tile ||
         old.dim != widget.dim ||
-        old.audio != widget.audio ||
+        old.art != widget.art ||
         old.size != widget.size) {
       _load();
     }
@@ -65,18 +54,16 @@ class _CoverLight extends State<CoverLight> {
     if (widget.size.isEmpty || !widget.size.isFinite) {
       return;
     }
-    if (widget.id >= 13 && !widget.audio) {
-      _draw(null);
+    if (widget.art != null) {
+      unawaited(_draw(null));
     } else {
-      _source =
-          (widget.image ?? AssetImage(coverAsset(widget.id, widget.audio)))
-              .resolve(ImageConfiguration.empty);
+      _source = widget.image!.resolve(ImageConfiguration.empty);
       _source!.addListener(_listener);
     }
   }
 
   void _received(ImageInfo info, bool sync) {
-    _draw(info.image);
+    unawaited(_draw(info.image));
     info.dispose();
   }
 
@@ -96,9 +83,9 @@ class _CoverLight extends State<CoverLight> {
         ),
     );
     if (source == null) {
-      JacketArt(widget.id).paint(canvas, size);
+      widget.art!.paint(canvas, size);
     } else {
-      final slot = widget.audio ? widget.id : (widget.id - 1) % 6;
+      final slot = widget.tile ?? 0;
       final original = Rect.fromLTWH(
         0,
         0,
@@ -106,7 +93,7 @@ class _CoverLight extends State<CoverLight> {
         source.height.toDouble(),
       );
       final w = original.width / 3, h = original.height / 2;
-      final crop = widget.id == 0 && !widget.audio
+      final crop = widget.tile == null
           ? original
           : Rect.fromCenter(
               center: Offset((slot % 3 + .5) * w, (slot ~/ 3 + .5) * h),

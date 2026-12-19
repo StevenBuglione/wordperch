@@ -408,7 +408,9 @@ class _PageBody extends State<PageBody> {
                                       type: ContextMenuButtonType.copy,
                                       onPressed: () {
                                         state.hideToolbar();
-                                        copy(from, to, selectionBase);
+                                        unawaited(
+                                          copy(from, to, selectionBase),
+                                        );
                                       },
                                     )
                                   else
@@ -486,14 +488,16 @@ class _PageBody extends State<PageBody> {
                               if (ModalRoute.of(context)?.isCurrent != true) {
                                 return;
                               }
-                              showDialog<void>(
-                                context: context,
-                                builder: (c) => Dialog(
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 940,
+                              unawaited(
+                                showDialog<void>(
+                                  context: context,
+                                  builder: (c) => Dialog(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 940,
+                                      ),
+                                      child: widget.end,
                                     ),
-                                    child: widget.end,
                                   ),
                                 ),
                               );

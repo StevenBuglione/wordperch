@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -22,15 +24,17 @@ void openShelf(
   String title, {
   bool list = false,
 }) {
-  showPage<void>(
-    context,
-    ShelfPageView(session, open, id, title, list: list),
-    location: ReaderLocation([
-      'shelf',
-      list ? 'list' : 'shelf',
-      id,
-      title,
-    ], title),
+  unawaited(
+    showPage<void>(
+      context,
+      ShelfPageView(session, open, id, title, list: list),
+      location: ReaderLocation([
+        'shelf',
+        list ? 'list' : 'shelf',
+        id,
+        title,
+      ], title),
+    ),
   );
 }
 

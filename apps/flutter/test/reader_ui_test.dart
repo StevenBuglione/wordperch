@@ -86,7 +86,7 @@ Api fixture({
       }
       if (path.endsWith('progress')) return http.Response('', 204);
       if (path == 'me/preferences' && r.method == 'PUT') {
-        final values = (jsonDecode(r.body)['values'] as Json)
+        final values = ((jsonDecode(r.body) as Map)['values'] as Json)
             .cast<String, String>();
         expect(values.length, 1);
         preferences.addAll(values);
@@ -272,7 +272,7 @@ Api fixture({
         'editions/e/blocks/b1' => {'text': text, 'descriptor': extra.first},
         'editions/e/read-ranges/writer' => {
           'epoch': 'sample',
-          'offset': jsonDecode(r.body)['offset'],
+          'offset': (jsonDecode(r.body) as Map)['offset'],
           'expiresAt': 1,
         },
         'editions/e/read-ranges/writer/sample' => <Json>[],

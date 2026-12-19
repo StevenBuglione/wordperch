@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../books.dart';
+import '../../catalog/jacket.dart';
 import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';

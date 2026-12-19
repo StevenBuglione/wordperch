@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -60,7 +61,8 @@ class Note {
     for (final block in _manuscript?.content.parts ?? const <Piece>[]) {
       if (block.kind == BlockKind.link) yield block.meta['id'] as String;
       if (block.kind == BlockKind.research) {
-        for (final item in block.meta['sources'] as List) {
+        for (final item
+            in (block.meta['sources'] as List).cast<Map<String, dynamic>>()) {
           yield item['id'] as String;
         }
       }
@@ -132,7 +134,7 @@ class Note {
     if (old == null) return;
     checkpoint();
     title.text = old.title;
-    manuscript.replace(Paper.decode(old.document));
+    unawaited(manuscript.replace(Paper.decode(old.document)));
     checkpoint();
   }
 

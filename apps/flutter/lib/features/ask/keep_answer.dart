@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -113,9 +115,11 @@ class _KeepAnswer extends State<KeepAnswer> {
                   data.notes.firstWhere((n) => n.book == 3),
                 ];
 
-                note.manuscript.insert([
-                  ResearchMap.of(pages, title: 'Reading the tide').block,
-                ]);
+                unawaited(
+                  note.manuscript.insert([
+                    ResearchMap.of(pages, title: 'Reading the tide').block,
+                  ]),
+                );
               }
               store.link(note);
               Navigator.pop(context);

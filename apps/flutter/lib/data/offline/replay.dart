@@ -73,6 +73,6 @@ abstract class Replay {
     active = false;
     _cancel?.call();
     _retry?.cancel();
-    _events.close();
+    unawaited(_events.close());
   }
 }

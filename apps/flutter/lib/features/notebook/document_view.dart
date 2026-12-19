@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/navigation.dart';
 import '../../books.dart';
+import '../../catalog/jacket.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import '../../ui/wp_glyph.dart';

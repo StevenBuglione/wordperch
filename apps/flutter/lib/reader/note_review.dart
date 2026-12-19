@@ -47,7 +47,7 @@ class _CardRound extends State<CardRound> {
   void changed() => setState(_skip);
   @override
   void dispose() {
-    updates?.cancel();
+    unawaited(updates?.cancel());
     super.dispose();
   }
 

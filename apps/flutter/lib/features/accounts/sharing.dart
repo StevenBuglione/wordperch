@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../app/controls.dart';
 import '../../app/destination.dart';
-import '../../kit.dart';
+import '../../app/tool_page.dart';
+import '../../catalog/jacket.dart';
 import '../../presets.dart';
-import '../../ui/controls.dart';
-import '../../ui/tool_page.dart';
 
 const sharingPages = {
   Destination.sources,

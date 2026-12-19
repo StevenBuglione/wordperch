@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../app/controls.dart';
 import '../../app/destination.dart';
+import '../../app/tool_page.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import '../../ui/controls.dart';
-import '../../ui/tool_page.dart';
 import 'discovery.dart';
 import 'evidence.dart';
 import 'workshop.dart';

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -51,7 +53,9 @@ class _SettingsFrameState extends State<SettingsFrame> {
     void select(SettingsSection item, {bool preview = false}) {
       if (item.external || compact) {
         if (!preview) {
-          showPage<void>(context, item.page, location: item.location);
+          unawaited(
+            showPage<void>(context, item.page, location: item.location),
+          );
         }
         return;
       }

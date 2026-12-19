@@ -18,9 +18,11 @@ Widget launch(ModelUsage usage) => MaterialApp(
     builder: (context) => Scaffold(
       body: TextButton(
         onPressed: () {
-          showDialog<void>(
-            context: context,
-            builder: (_) => AnswerReceipt(usage, 'abc-123'),
+          unawaited(
+            showDialog<void>(
+              context: context,
+              builder: (_) => AnswerReceipt(usage, 'abc-123'),
+            ),
           );
         },
         child: const Text('Details'),
@@ -91,7 +93,7 @@ void main() {
                 'requestedModel': 'A',
                 'inputTokens': 2183,
                 if (r.method == 'PUT' &&
-                    jsonDecode(r.body)['notCharged'] == true)
+                    (jsonDecode(r.body) as Map)['notCharged'] == true)
                   'resolution': 'not_charged',
               });
             },

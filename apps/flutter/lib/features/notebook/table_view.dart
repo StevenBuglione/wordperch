@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -66,81 +68,85 @@ class _Table extends State<EvidenceTable> {
 
   void operations() {
     final y = row, x = col;
-    sheet(
-      context,
-      'Table · Row ${y + 1}, column ${x + 1}',
-      Column(
-        children: [
-          option(
-            context,
-            'Insert row below',
-            Icons.table_rows,
-            () => set(grid.addRow(y + 1)),
-          ),
-          option(
-            context,
-            'Add column',
-            Icons.view_column_outlined,
-            () => set(grid.addColumn(x)),
-          ),
-          for (final (name, icon, rows, by) in [
-            ('Move row up', Icons.arrow_upward, true, -1),
-            ('Move row down', Icons.arrow_downward, true, 1),
-            ('Move column left', Icons.arrow_back, false, -1),
-            ('Move column right', Icons.arrow_forward, false, 1),
-          ])
-            if (rows
-                ? y > 0 && y + by > 0 && y + by < grid.rows.length
-                : x + by >= 0 && x + by < grid.width)
-              option(context, name, icon, () {
-                set(grid.move(rows ? y : x, by, row: rows));
-                if (rows) {
-                  row += by;
-                } else {
-                  col += by;
-                }
-              }),
-          if (y != 0 && grid.rows.length > 2)
+    unawaited(
+      sheet(
+        context,
+        'Table · Row ${y + 1}, column ${x + 1}',
+        Column(
+          children: [
             option(
               context,
-              'Delete row',
-              Icons.remove,
-              () => set(grid.remove(y, row: true)),
+              'Insert row below',
+              Icons.table_rows,
+              () => set(grid.addRow(y + 1)),
             ),
-          if (grid.width > 1)
             option(
               context,
-              'Delete column',
-              Icons.remove,
-              () => set(grid.remove(x, row: false)),
+              'Add column',
+              Icons.view_column_outlined,
+              () => set(grid.addColumn(x)),
             ),
-          option(context, 'Paste rows', Icons.content_paste, () {
-            var value = '';
-            sheet(
-              context,
-              'Paste rows',
-              Column(
-                children: [
-                  TextField(
-                    maxLines: 5,
-                    autofocus: true,
-                    decoration: const InputDecoration(
-                      hintText: 'Separate columns with tabs',
-                    ),
-                    onChanged: (v) => value = v,
-                  ),
-                  option(
-                    context,
-                    'Append',
-                    Icons.add,
-                    () => set(grid.paste(value)),
-                  ),
-                ],
+            for (final (name, icon, rows, by) in [
+              ('Move row up', Icons.arrow_upward, true, -1),
+              ('Move row down', Icons.arrow_downward, true, 1),
+              ('Move column left', Icons.arrow_back, false, -1),
+              ('Move column right', Icons.arrow_forward, false, 1),
+            ])
+              if (rows
+                  ? y > 0 && y + by > 0 && y + by < grid.rows.length
+                  : x + by >= 0 && x + by < grid.width)
+                option(context, name, icon, () {
+                  set(grid.move(rows ? y : x, by, row: rows));
+                  if (rows) {
+                    row += by;
+                  } else {
+                    col += by;
+                  }
+                }),
+            if (y != 0 && grid.rows.length > 2)
+              option(
+                context,
+                'Delete row',
+                Icons.remove,
+                () => set(grid.remove(y, row: true)),
               ),
-            );
-          }),
-          option(context, 'Undo', Icons.undo, widget.undo),
-        ],
+            if (grid.width > 1)
+              option(
+                context,
+                'Delete column',
+                Icons.remove,
+                () => set(grid.remove(x, row: false)),
+              ),
+            option(context, 'Paste rows', Icons.content_paste, () {
+              var value = '';
+              unawaited(
+                sheet(
+                  context,
+                  'Paste rows',
+                  Column(
+                    children: [
+                      TextField(
+                        maxLines: 5,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          hintText: 'Separate columns with tabs',
+                        ),
+                        onChanged: (v) => value = v,
+                      ),
+                      option(
+                        context,
+                        'Append',
+                        Icons.add,
+                        () => set(grid.paste(value)),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+            option(context, 'Undo', Icons.undo, widget.undo),
+          ],
+        ),
       ),
     );
   }

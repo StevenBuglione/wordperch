@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../books.dart';
+import '../../catalog/jacket.dart';
 import '../../kit.dart';
 import 'editing.dart';
 import 'journal_menu.dart';
@@ -31,12 +34,14 @@ class _Connections extends State<Connections> {
   late final journal = widget.data.journal;
   late Note? other = widget.other;
   void compare() {
-    sheet(
-      context,
-      'Compare with',
-      ChooseNote(
-        journal.notes.where((n) => n != note).toList(),
-        (n) => setState(() => other = n),
+    unawaited(
+      sheet(
+        context,
+        'Compare with',
+        ChooseNote(
+          journal.notes.where((n) => n != note).toList(),
+          (n) => setState(() => other = n),
+        ),
       ),
     );
   }
@@ -104,7 +109,7 @@ class _Connections extends State<Connections> {
               'Link pages',
               Icons.link,
               () => setState(() {
-                note.manuscript.insert([backlink(target)]);
+                unawaited(note.manuscript.insert([backlink(target)]));
               }),
               primary: true,
             )
@@ -147,9 +152,11 @@ class _Connections extends State<Connections> {
               words: note.source,
             )),
             action('Insert at cursor', Icons.add, () {
-              note.manuscript.insert([
-                excerpt(note.book, note.chapter, note.source),
-              ]);
+              unawaited(
+                note.manuscript.insert([
+                  excerpt(note.book, note.chapter, note.source),
+                ]),
+              );
               widget.close();
             }, flat: true),
           ],
@@ -187,9 +194,11 @@ class _Connections extends State<Connections> {
         action('Compare with', Icons.add, compare, flat: true),
         if (related.isNotEmpty)
           action('Insert comparison', Icons.hub_outlined, () {
-            note.manuscript.insert([
-              ResearchMap.of([note, ...related]).block,
-            ]);
+            unawaited(
+              note.manuscript.insert([
+                ResearchMap.of([note, ...related]).block,
+              ]),
+            );
             widget.close();
           }, flat: true),
       ],

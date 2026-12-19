@@ -153,15 +153,22 @@ void main() {
     expect(advice[Priority.fast]?.model.id, 'local:b');
     expect(advice[Priority.balanced]?.model.id, 'local:b');
     expect(advice[Priority.quality]?.model.id, 'local:a');
-    (sampleData['reviews'] as List).last['warmP95Ms'] = 50;
+    (sampleData['reviews'] as List)
+            .cast<Map<String, dynamic>>()
+            .last['warmP95Ms'] =
+        50;
     expect(
       suggestions(ModelSettings(sampleData)),
       isNot(contains(Priority.fast)),
     );
-    (sampleData['reviews'] as List).last['cohort'] = 'b' * 64;
+    (sampleData['reviews'] as List)
+            .cast<Map<String, dynamic>>()
+            .last['cohort'] =
+        'b' * 64;
     expect(suggestions(ModelSettings(sampleData)), isEmpty);
     final stale = sample();
-    (stale['models'] as List).first['status'] = 'offline';
+    (stale['models'] as List).cast<Map<String, dynamic>>().first['status'] =
+        'offline';
     expect(suggestions(ModelSettings(stale)), isEmpty);
   });
   test(

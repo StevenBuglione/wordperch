@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -37,18 +39,20 @@ class Editing {
 
   void insert(List<Piece> pieces, {bool write = false}) {
     final at = buffer.active + 1;
-    buffer.insert(pieces, focus: write);
+    unawaited(buffer.insert(pieces, focus: write));
     go(at);
   }
 
   void link() {
     final entries = nav.data.notes.where((n) => n != note && !n.dismissed);
-    sheet(
-      context,
-      'Link to note',
-      ChooseNote(entries.toList(), (n) {
-        insert([backlink(n)]);
-      }),
+    unawaited(
+      sheet(
+        context,
+        'Link to note',
+        ChooseNote(entries.toList(), (n) {
+          insert([backlink(n)]);
+        }),
+      ),
     );
   }
 
@@ -107,19 +111,21 @@ class Editing {
       for (final n in nav.data.notes.take(5))
         if (n != note) n,
     }.take(3).toList();
-    sheet(
-      context,
-      'Research view',
-      Column(
-        children: [
-          for (final mode in VisualMode.values)
-            option(context, mode.label, Icons.hub_outlined, () {
-              insert([
-                ResearchMap.of(linked, mode: mode).block,
-                Piece(BlockKind.paragraph),
-              ]);
-            }),
-        ],
+    unawaited(
+      sheet(
+        context,
+        'Research view',
+        Column(
+          children: [
+            for (final mode in VisualMode.values)
+              option(context, mode.label, Icons.hub_outlined, () {
+                insert([
+                  ResearchMap.of(linked, mode: mode).block,
+                  Piece(BlockKind.paragraph),
+                ]);
+              }),
+          ],
+        ),
       ),
     );
   }
@@ -242,7 +248,7 @@ class Editing {
             ])
               circle(label, icon, () {
                 Navigator.pop(context);
-                buffer.mark(mark);
+                unawaited(buffer.mark(mark));
               }),
           ],
         ),

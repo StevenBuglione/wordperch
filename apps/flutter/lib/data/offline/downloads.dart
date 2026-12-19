@@ -49,13 +49,14 @@ class Downloads {
     Checkpoint? place,
   ) async {
     final details = await Catalog(api).details(book.id);
-    if (details['book'] is! Json || details['book']['loan'] != null) {
+    final entry = details['book'];
+    if (entry is! Json || entry['loan'] != null) {
       throw const ApiFailure(403, 'download_disabled');
     }
     return {
       'bookId': book.id,
       'title': book.title,
-      'author': ?book.author ?? details['book']['author'],
+      'author': ?book.author ?? entry['author'],
       'editionId': edition.id,
       'manifest': edition.manifest!,
       'savedAt': DateTime.now().millisecondsSinceEpoch ~/ 1000,
@@ -245,7 +246,8 @@ class Downloads {
         if (expected != null &&
             book.data['layout'] == 'comic' &&
             mine.href ==
-                (book.layout?['pages'] as List?)?.lastOrNull?['href']) {
+                ((book.layout?['pages'] as List?)?.lastOrNull
+                    as Json?)?['href']) {
           await _optional(() => p.complete(mine.href, 'page'));
         }
       }

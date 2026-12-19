@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -16,30 +18,32 @@ class JournalMenu {
 
   void name(String actionName, String hint, ValueChanged<String> done) {
     var value = '';
-    sheet(
-      context,
-      actionName,
-      Column(
-        children: [
-          TextField(
-            autofocus: true,
-            decoration: InputDecoration(hintText: hint),
-            onChanged: (v) => value = v,
-            onSubmitted: (s) {
-              if (s.trim().isEmpty) return;
+    unawaited(
+      sheet(
+        context,
+        actionName,
+        Column(
+          children: [
+            TextField(
+              autofocus: true,
+              decoration: InputDecoration(hintText: hint),
+              onChanged: (v) => value = v,
+              onSubmitted: (s) {
+                if (s.trim().isEmpty) return;
+                Navigator.pop(context);
+                done(s.trim());
+                refresh();
+              },
+            ),
+            gap(15),
+            action('Save', Icons.check, () {
+              if (value.trim().isEmpty) return;
               Navigator.pop(context);
-              done(s.trim());
+              done(value.trim());
               refresh();
-            },
-          ),
-          gap(15),
-          action('Save', Icons.check, () {
-            if (value.trim().isEmpty) return;
-            Navigator.pop(context);
-            done(value.trim());
-            refresh();
-          }, primary: true),
-        ],
+            }, primary: true),
+          ],
+        ),
       ),
     );
   }
@@ -136,18 +140,20 @@ class JournalMenu {
       add();
       return;
     }
-    sheet(
-      context,
-      'Add to collection',
-      Column(
-        children: [
-          option(context, 'New collection', Icons.add, add),
-          for (final label in library.groups.keys)
-            option(context, label, Icons.folder_outlined, () {
-              save(label);
-              refresh();
-            }),
-        ],
+    unawaited(
+      sheet(
+        context,
+        'Add to collection',
+        Column(
+          children: [
+            option(context, 'New collection', Icons.add, add),
+            for (final label in library.groups.keys)
+              option(context, label, Icons.folder_outlined, () {
+                save(label);
+                refresh();
+              }),
+          ],
+        ),
       ),
     );
   }

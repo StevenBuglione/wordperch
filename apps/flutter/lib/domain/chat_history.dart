@@ -1,4 +1,4 @@
-import '../data/api.dart';
+import 'wire_values.dart';
 
 String modeName(String value) => switch (value) {
   'xray' => 'X-Ray',

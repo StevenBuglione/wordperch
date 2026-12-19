@@ -50,7 +50,7 @@ class Manuscript extends ChangeNotifier {
     if (update == null) {
       _project();
     } else {
-      replace(update);
+      unawaited(replace(update));
     }
   }
 
@@ -189,7 +189,7 @@ class Manuscript extends ChangeNotifier {
   void dispose() {
     projection.removeListener(_outsideEdit);
     state.selectionNotifier.removeListener(_remember);
-    _updates.cancel();
+    unawaited(_updates.cancel());
     state.dispose();
     super.dispose();
   }

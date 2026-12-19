@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -5,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
 import '../../books.dart';
+import '../../catalog/jacket.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import 'answer.dart';
@@ -62,13 +65,15 @@ class _AskState extends State<Ask> {
           final turn =
               store.latest ??
               Turn.sample(Example.why, ReadingScope.from(0), data.model, []);
-          sheet(
-            reader,
-            'Notebook',
-            KeepAnswer(turn, () {
-              Navigator.of(reader).pop();
-              widget.open(Scene.notes);
-            }),
+          unawaited(
+            sheet(
+              reader,
+              'Notebook',
+              KeepAnswer(turn, () {
+                Navigator.of(reader).pop();
+                widget.open(Scene.notes);
+              }),
+            ),
           );
         }),
       ),
@@ -79,7 +84,9 @@ class _AskState extends State<Ask> {
     final d = widget.d;
     final citation = Citation.forTurn(store.latest, data.scope);
     if (!d.wide && !d.couch) {
-      SourcePanel.present(context, d, citation, () => _read(citation));
+      unawaited(
+        SourcePanel.present(context, d, citation, () => _read(citation)),
+      );
       return;
     }
     if (_sourceEntry == null) {
@@ -110,26 +117,28 @@ class _AskState extends State<Ask> {
       final menus = panels;
       switch (widget.panel) {
         case Destination.sceneModels:
-          menus.models();
+          unawaited(menus.models());
         case Destination.sceneCatalog:
-          menus.models(true);
+          unawaited(menus.models(true));
         case Destination.sceneSource:
           _source();
         case Destination.sceneAdd:
           menus.add();
         case Destination.sceneNote:
-          sheet(
-            context,
-            'Notebook',
-            KeepAnswer(
-              store.latest ??
-                  Turn.sample(
-                    Example.why,
-                    ReadingScope.from(0),
-                    data.model,
-                    [],
-                  ),
-              () => widget.open(Scene.notes),
+          unawaited(
+            sheet(
+              context,
+              'Notebook',
+              KeepAnswer(
+                store.latest ??
+                    Turn.sample(
+                      Example.why,
+                      ReadingScope.from(0),
+                      data.model,
+                      [],
+                    ),
+                () => widget.open(Scene.notes),
+              ),
             ),
           );
         default:
@@ -207,13 +216,15 @@ class _AskState extends State<Ask> {
         context.read<AppNavigation>().go(Destination.sceneNote);
         return;
       }
-      sheet(
-        context,
-        'Save to Notebook',
-        KeepAnswer(t, () {
-          setState(() => saved = true);
-          widget.open(Scene.notes);
-        }),
+      unawaited(
+        sheet(
+          context,
+          'Save to Notebook',
+          KeepAnswer(t, () {
+            setState(() => saved = true);
+            widget.open(Scene.notes);
+          }),
+        ),
       );
       return;
     }

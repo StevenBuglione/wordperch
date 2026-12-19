@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
@@ -28,7 +30,7 @@ class _DevicesPage extends State<DevicesPage> {
     if (widget.initialCode case final code?) {
       field.text = code;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) approve();
+        if (mounted) unawaited(approve());
       });
     }
   }

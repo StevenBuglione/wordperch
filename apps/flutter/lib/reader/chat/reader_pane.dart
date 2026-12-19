@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
@@ -83,7 +84,7 @@ class ReaderAskHostState extends State<ReaderAskHost> {
     if (!widget.session.api.isDisplay &&
         !widget.session.offline &&
         widget.session.reader.canAsk) {
-      _preference();
+      unawaited(_preference());
     }
   }
 

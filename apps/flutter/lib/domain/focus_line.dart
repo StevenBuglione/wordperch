@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show StringCharacters;
+import 'package:characters/characters.dart' show StringCharacters;
 
 typedef FocusPiece = ({int start, int end, String text});
 

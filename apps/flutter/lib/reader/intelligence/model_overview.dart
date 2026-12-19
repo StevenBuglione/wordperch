@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -42,13 +44,15 @@ class ModelOverview extends StatelessWidget {
   }
 
   void favorite(String id, bool on) {
-    save({
-      'favorites': [
-        for (final item in state.favorites)
-          if (item != id) item,
-        if (on) id,
-      ],
-    }, reset: false);
+    unawaited(
+      save({
+        'favorites': [
+          for (final item in state.favorites)
+            if (item != id) item,
+          if (on) id,
+        ],
+      }, reset: false),
+    );
   }
 
   @override

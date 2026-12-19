@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'app/destination.dart';
 import 'books.dart';
+import 'catalog/jacket.dart';
 import 'features/ask/conversations.dart';
 import 'features/notebook/connections.dart';
 import 'features/notebook/desk_panel.dart';

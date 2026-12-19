@@ -51,7 +51,14 @@ void main() {
           '${request.uri} ${request.headers.value("Origin")} ${request.headers.value("Cookie")}',
         );
         final ws = await WebSocketTransformer.upgrade(request);
-        ws.listen(ws.add, onDone: ended.complete);
+        try {
+          await for (final data in ws) {
+            ws.add(data);
+          }
+        } finally {
+          await ws.close();
+          ended.complete();
+        }
       });
       final socket = await api.openReaderVoice();
       const path = '/private/api/v2/me/voice/live';

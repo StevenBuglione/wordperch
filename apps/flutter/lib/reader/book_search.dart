@@ -73,7 +73,7 @@ class _SearchState extends State<_Search> {
     if (previous == term) return;
     previous = term;
     timer?.cancel();
-    request?.cancel();
+    unawaited(request?.cancel());
     setState(() {
       hits.clear();
       error = null;
@@ -106,7 +106,7 @@ class _SearchState extends State<_Search> {
   @override
   void dispose() {
     timer?.cancel();
-    request?.cancel();
+    unawaited(request?.cancel());
     query.dispose();
     super.dispose();
   }

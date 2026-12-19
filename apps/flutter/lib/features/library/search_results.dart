@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../catalog/jacket.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import '../../ui/wp_glyph.dart';

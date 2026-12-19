@@ -102,7 +102,7 @@ class TaskFeed extends ChangeNotifier {
     final cancel = _abort;
     if (cancel != null && !cancel.isCompleted) cancel.complete();
     state.clear();
-    _events.close();
+    unawaited(_events.close());
     super.dispose();
   }
 }

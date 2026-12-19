@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/browse.dart';
@@ -137,7 +139,7 @@ class _RulePickerState extends State<_RulePicker> {
   @override
   void initState() {
     super.initState();
-    if (!free) load();
+    if (!free) unawaited(load());
   }
 
   Future<void> load() async {

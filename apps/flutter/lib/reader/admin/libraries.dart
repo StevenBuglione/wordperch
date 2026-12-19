@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../ui/wp_glyph.dart';
@@ -32,7 +34,7 @@ class OwnerLibraries extends StatelessWidget {
         body: fields,
       );
       if (!c.mounted) return;
-      final archive = review['archived'];
+      final archive = review['archived'] as Json;
       final yes = await confirm(
         c,
         c.words.adminReplaceReview,
@@ -125,7 +127,7 @@ class OwnerLibraries extends StatelessWidget {
         if (from == to || page.busy) return;
         final ids = others.map((l) => l['id']).toList();
         ids.insert(to, ids.removeAt(from));
-        page.send(Operation.adminLibraryOrder, body: {'ids': ids});
+        unawaited(page.send(Operation.adminLibraryOrder, body: {'ids': ids}));
       }
 
       return Column(

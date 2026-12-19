@@ -1,5 +1,5 @@
-import '../data/api.dart';
 import '../data/api/models.g.dart' as wire;
+import 'wire_values.dart';
 
 String spendText(int amount, [String currency = 'USD']) {
   final whole = amount ~/ 1000000;

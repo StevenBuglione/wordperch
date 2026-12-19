@@ -109,7 +109,10 @@ class PrintController extends ChangeNotifier {
         markOn(layout, index, layout.comic ? 0 : position, words),
       );
     }
-    if (places.error != null) throw places.error!;
+    final failure = places.error;
+    if (failure is Error) throw failure;
+    if (failure is Exception) throw failure;
+    if (failure != null) throw StateError(failure.toString());
   }
 
   Future<void> _loadNotes() async {

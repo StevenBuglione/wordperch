@@ -111,7 +111,7 @@ void main() {
             intercept: (q) async {
               if (q.method == 'PUT' && q.url.path.endsWith('/progress')) {
                 saves++;
-                final offset = jsonDecode(q.body)['offset'] as int;
+                final offset = (jsonDecode(q.body) as Map)['offset'] as int;
                 expect(offset, greaterThan(0));
                 return http.Response(
                   jsonEncode({

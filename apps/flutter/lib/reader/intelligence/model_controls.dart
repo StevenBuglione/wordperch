@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/ai_accounts.dart';
@@ -36,7 +38,7 @@ class _ModelControlsState extends State<ModelControls> {
   @override
   void initState() {
     super.initState();
-    reload();
+    unawaited(reload());
   }
 
   Future<void> reload() async {

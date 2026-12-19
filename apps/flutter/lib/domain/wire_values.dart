@@ -1,0 +1,14 @@
+typedef Json = Map<String, dynamic>;
+
+class ApiFailure implements Exception {
+  const ApiFailure(this.status, this.code);
+  final int status;
+  final String code;
+  bool get signedOut => status == 401;
+  bool get unavailable => status == 0 || status >= 500;
+  @override
+  String toString() => 'WordPerch request failed ($status)';
+}
+
+List<Json> items(Json data, String field) =>
+    (data[field] as List? ?? const []).cast<Json>();

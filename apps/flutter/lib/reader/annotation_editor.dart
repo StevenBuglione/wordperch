@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
@@ -86,7 +88,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         defaultTargetPlatform == TargetPlatform.android) {
       FocusManager.instance.addEarlyKeyEventHandler(_selectAll);
     }
-    loadPeople();
+    unawaited(loadPeople());
   }
 
   KeyEventResult _selectAll(KeyEvent event) {
@@ -352,7 +354,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     final editor = PopScope<bool>(
       canPop: false,
       onPopInvokedWithResult: (did, _) {
-        if (!did) leave();
+        if (!did) unawaited(leave());
       },
       child: Scaffold(
         appBar: AppBar(

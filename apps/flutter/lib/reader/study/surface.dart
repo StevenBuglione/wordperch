@@ -72,9 +72,9 @@ class _StudySurfaceState extends State<StudySurface> {
           'compareTo',
           'operationId',
         ].any((k) => request[k] != null)) {
-      loadChoices();
+      unawaited(loadChoices());
     } else {
-      change(request);
+      unawaited(change(request));
     }
   }
 
@@ -218,9 +218,11 @@ class _StudySurfaceState extends State<StudySurface> {
   void finish() {
     final prior = parent;
     if (prior != null) {
-      change(prior.input, restore: prior.plan, position: prior.place);
+      unawaited(
+        change(prior.input, restore: prior.plan, position: prior.place),
+      );
     } else if (widget.initial['mode'] != 'quiz') {
-      change({...widget.initial, 'choice': 'source'});
+      unawaited(change({...widget.initial, 'choice': 'source'}));
     } else {
       widget.onClose();
     }

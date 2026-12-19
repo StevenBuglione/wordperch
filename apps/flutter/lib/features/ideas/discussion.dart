@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
+import '../../catalog/jacket.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import '../accounts/profile.dart';
@@ -56,15 +59,17 @@ class _Discussion extends State<Discussion> {
       nav.go(Destination.discoveries);
       return;
     }
-    sheet(
-      context,
-      'Save discovery',
-      _Save(f, (value) {
-        nav.data.discoveries.insert(0, (title: value, state: f.copy()));
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Saved to Discoveries')));
-      }),
+    unawaited(
+      sheet(
+        context,
+        'Save discovery',
+        _Save(f, (value) {
+          nav.data.discoveries.insert(0, (title: value, state: f.copy()));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(const SnackBar(content: Text('Saved to Discoveries')));
+        }),
+      ),
     );
   }
 

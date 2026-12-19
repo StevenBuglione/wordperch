@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'access.dart';
@@ -118,7 +120,7 @@ class SetupSession extends ChangeNotifier {
       show('library');
       return;
     }
-    connect(address!, _key!);
+    unawaited(connect(address!, _key!));
   }
 
   Future<void> move(String action, [String? id]) => _run(() async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -84,7 +86,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
       NotificationListener<SizeChangedLayoutNotification>(
         onNotification: (_) {
           if (widget.place.category != 'source') {
-            evidence.currentState?.reveal();
+            unawaited(evidence.currentState?.reveal());
           }
           return false;
         },
@@ -115,7 +117,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
     }
     if (place.rate != null) audio.rate = place.rate!;
     audio.addListener(update);
-    loadPreferences();
+    unawaited(loadPreferences());
   }
 
   Future<void> loadPreferences() async {
@@ -280,11 +282,13 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       Icons.info_outline,
                       () {
                         audio.pause();
-                        showDialog<void>(
-                          context: context,
-                          builder: (_) => AnswerReceipt(
-                            ModelUsage(widget.study.api, widget.study.reader),
-                            plan.operation,
+                        unawaited(
+                          showDialog<void>(
+                            context: context,
+                            builder: (_) => AnswerReceipt(
+                              ModelUsage(widget.study.api, widget.study.reader),
+                              plan.operation,
+                            ),
                           ),
                         );
                       },

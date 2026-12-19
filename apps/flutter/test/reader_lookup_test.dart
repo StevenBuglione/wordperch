@@ -177,7 +177,10 @@ void main() {
               if (!r.url.path.contains('/xray')) return null;
               if (r.method == 'POST') {
                 count++;
-                expect(jsonDecode(r.body)['offer']['proof'], 'test');
+                expect(
+                  ((jsonDecode(r.body) as Map)['offer'] as Map)['proof'],
+                  'test',
+                );
                 return delayed.future;
               }
               if (r.url.path.endsWith('/person')) {

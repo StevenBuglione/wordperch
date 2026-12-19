@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -54,7 +56,7 @@ class _NativeReader extends State<NativeReader> {
   @override
   void initState() {
     super.initState();
-    restore();
+    unawaited(restore());
   }
 
   @override

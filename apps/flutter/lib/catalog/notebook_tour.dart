@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../app/destination.dart';
 import '../app/navigation.dart';
 import '../books.dart';
@@ -139,11 +141,13 @@ void _voice(Session data, int i) {
       data.notes,
     );
     final block = m.content.parts.first;
-    m.update(
-      0,
-      Piece(
-        BlockKind.paragraph,
-        content: '${block.content} I want to remember that distinction.',
+    unawaited(
+      m.update(
+        0,
+        Piece(
+          BlockKind.paragraph,
+          content: '${block.content} I want to remember that distinction.',
+        ),
       ),
     );
   }

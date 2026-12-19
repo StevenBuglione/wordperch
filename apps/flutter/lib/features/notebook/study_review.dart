@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../books.dart';
+import '../../catalog/jacket.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import 'paper.dart';
@@ -42,14 +45,16 @@ class _ComposeCard extends State<ComposeCard> {
     }
     final deck = widget.data.deck;
     final card = deck.save(page, q.text, a.text);
-    page.manuscript.insert([
-      Piece(
-        BlockKind.prompt,
-        content: card.question,
-        meta: {'answer': card.answer},
-      ),
-      Piece(BlockKind.paragraph),
-    ]);
+    unawaited(
+      page.manuscript.insert([
+        Piece(
+          BlockKind.prompt,
+          content: card.question,
+          meta: {'answer': card.answer},
+        ),
+        Piece(BlockKind.paragraph),
+      ]),
+    );
     if (review) {
       deck.begin(card);
       widget.onReview();

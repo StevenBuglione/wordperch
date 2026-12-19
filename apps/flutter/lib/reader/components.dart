@@ -1,46 +1,15 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/offline/storage.dart';
 import '../kit.dart';
-import '../presets.dart';
+import '../ui/adaptive.dart';
 import 'i18n/language.dart';
 import 'navigation.dart';
-import 'screen_kind.dart' if (dart.library.js_interop) 'screen_kind_web.dart';
+
+export '../ui/adaptive.dart';
 
 export 'navigation.dart';
-
-class DisplayScope extends InheritedWidget {
-  const DisplayScope(this.tv, {required super.child, super.key});
-  final bool tv;
-  @override
-  bool updateShouldNotify(DisplayScope old) => old.tv != tv;
-}
-
-Display displayOf(BuildContext context) {
-  final size = MediaQuery.sizeOf(context);
-  final tv =
-      context.dependOnInheritedWidgetOfExactType<DisplayScope>()?.tv ?? false;
-  if (kIsWeb && !tv) return browserDisplay(size, phoneScreen: browserPhone);
-  return Display.fromSize(size.width, size.height, tv: tv);
-}
-
-Display browserDisplay(Size size, {required bool phoneScreen}) {
-  final width = size.width;
-  final phone = width < 600 || (phoneScreen && width < 1100);
-  final short = phone && size.height < 540 && width >= 520;
-  final name = short
-      ? 'landscape'
-      : phone
-      ? 'phone'
-      : width < 800
-      ? 'compact'
-      : width < 1100
-      ? 'pad'
-      : 'web';
-  return Display(name, 'Window', width, size.height);
-}
 
 String humanError(Object e) {
   if (e is StorageFailure) {
@@ -156,7 +125,7 @@ Future<T?> showPanel<T>(BuildContext context, Widget child) =>
       isScrollControlled: true,
       backgroundColor: Tones.of(context).raised,
       constraints: BoxConstraints(
-        maxWidth: displayOf(context).couch ? 880 : 604,
+        maxWidth: displayOf(context).couch ? UiSize.tvSheet : UiSize.sheet,
       ),
       builder: (c) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),

@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+
+import 'access_scope.dart';
+import 'adaptive.dart';
+import 'motion.dart';
+import 'tokens.dart';
+import 'tones.dart';
+
+class Press extends StatefulWidget {
+  const Press(
+    this.name,
+    this.run,
+    this.child, {
+    super.key,
+    this.first = false,
+    this.radius = 100,
+    this.focusNode,
+    this.solidFocus = false,
+    this.grow = true,
+  });
+  final String name;
+  final Widget child;
+  final VoidCallback run;
+  final FocusNode? focusNode;
+  final bool solidFocus;
+  final bool grow;
+  final double radius;
+  final bool first;
+  @override
+  State<Press> createState() => _PressState();
+}
+
+class _PressState extends State<Press> {
+  bool focus = false, over = false, down = false;
+  bool _focused = false;
+  Object? _activate(Intent _) {
+    widget.run();
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tv = televisionOf(context);
+    return Semantics(
+      button: true,
+      label: widget.name,
+      excludeSemantics: true,
+      onTap: widget.run,
+      child: FocusableActionDetector(
+        focusNode: widget.focusNode,
+        autofocus: widget.first,
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (v) {
+          if (!tv) setState(() => focus = v);
+        },
+        onFocusChange: (v) {
+          if (tv && mounted) setState(() => focus = v);
+          _focused = v;
+          if (v) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted || !_focused) return;
+              final target = context.findRenderObject();
+              if (target is! RenderBox || !target.attached || !target.hasSize) {
+                return;
+              }
+              Scrollable.ensureVisible(
+                context,
+                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+                duration: motion(context, UiMotion.focusScroll),
+              );
+            });
+            WidgetsBinding.instance.ensureVisualUpdate();
+          }
+        },
+        onShowHoverHighlight: (v) => setState(() => over = v),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: _activate),
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+            onInvoke: _activate,
+          ),
+        },
+        child: GestureDetector(
+          onTap: widget.run,
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => down = true),
+          onTapCancel: () => setState(() => down = false),
+          onTapUp: (_) => setState(() => down = false),
+          child: AnimatedScale(
+            scale: down
+                ? UiScale.pressed
+                : focus && tv && widget.grow
+                ? UiScale.focused
+                : over && widget.grow
+                ? UiScale.hovered
+                : 1,
+            curve: curve,
+            duration: motion(context, UiMotion.press),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                color: over ? const Color(0x11ffffff) : null,
+                borderRadius: BorderRadius.circular(widget.radius),
+                border:
+                    focus &&
+                        (!widget.solidFocus ||
+                            AccessScope.of(context)?.boldRing == true)
+                    ? Border.all(
+                        color: Tones.of(context).accent,
+                        width: AccessScope.of(context)?.boldRing == true
+                            ? (tv ? 5 : 4)
+                            : tv && widget.grow
+                            ? 4
+                            : 2,
+                      )
+                    : null,
+              ),
+              child: widget.child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

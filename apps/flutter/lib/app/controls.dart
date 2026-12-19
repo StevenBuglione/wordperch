@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../app/destination.dart';
 import '../app/navigation.dart';
+import '../catalog/jacket.dart';
 import '../features/accounts/profile.dart';
 import '../features/library/covers.dart';
 import '../kit.dart';

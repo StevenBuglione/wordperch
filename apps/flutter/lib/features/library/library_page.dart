@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -125,45 +127,47 @@ class _LibraryPageState extends State<LibraryPage> {
 
   void _menu() {
     final nav = context.read<AppNavigation>();
-    sheet(
-      context,
-      'Library',
-      Column(
-        children: [
-          for (final s in _Shelf.values)
+    unawaited(
+      sheet(
+        context,
+        'Library',
+        Column(
+          children: [
+            for (final s in _Shelf.values)
+              option(
+                context,
+                s.label,
+                s.icon,
+                () => setState(() => shelf = s),
+                selected: shelf == s,
+              ),
+            const Divider(),
             option(
               context,
-              s.label,
-              s.icon,
-              () => setState(() => shelf = s),
-              selected: shelf == s,
+              'Book explorer',
+              Icons.explore_outlined,
+              () => nav.go(Destination.sceneExplore, id: 0),
             ),
-          const Divider(),
-          option(
-            context,
-            'Book explorer',
-            Icons.explore_outlined,
-            () => nav.go(Destination.sceneExplore, id: 0),
-          ),
-          option(
-            context,
-            'Series',
-            Icons.library_books_outlined,
-            () => nav.go(Destination.find, key: 'series'),
-          ),
-          option(
-            context,
-            'Genres & tags',
-            Icons.list,
-            () => nav.go(Destination.genre),
-          ),
-          option(
-            context,
-            'Scan a passage',
-            Icons.document_scanner_outlined,
-            () => nav.go(Destination.scan),
-          ),
-        ],
+            option(
+              context,
+              'Series',
+              Icons.library_books_outlined,
+              () => nav.go(Destination.find, key: 'series'),
+            ),
+            option(
+              context,
+              'Genres & tags',
+              Icons.list,
+              () => nav.go(Destination.genre),
+            ),
+            option(
+              context,
+              'Scan a passage',
+              Icons.document_scanner_outlined,
+              () => nav.go(Destination.scan),
+            ),
+          ],
+        ),
       ),
     );
   }

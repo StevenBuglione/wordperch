@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -45,7 +47,7 @@ class _ReadingBlock extends af.BlockComponentStatelessWidget {
       final fields = piece.meta;
       void change(Piece updated) {
         final at = buffer.nodes.indexOf(node);
-        if (at >= 0) buffer.update(at, updated);
+        if (at >= 0) unawaited(buffer.update(at, updated));
       }
 
       return Padding(

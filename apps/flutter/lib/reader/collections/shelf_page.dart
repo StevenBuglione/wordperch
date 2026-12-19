@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -47,7 +49,7 @@ class _ShelfPageView extends State<ShelfPageView> {
     final pace = StyleScope.pace(context).wpm;
     if (wpm != pace) {
       wpm = pace;
-      load();
+      unawaited(load());
     }
   }
 

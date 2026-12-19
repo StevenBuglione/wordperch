@@ -1,5 +1,5 @@
-import '../data/api.dart';
 import 'study_entry.dart';
+import 'wire_values.dart';
 
 enum CatchUpAsk {
   recap("Give me a two-minute recap of what I've read so far."),

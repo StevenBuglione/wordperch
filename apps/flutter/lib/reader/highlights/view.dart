@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -55,7 +57,7 @@ class HighlightViewState extends State<HighlightView> {
         !scroll.hasClients) {
       return;
     }
-    if (scroll.position.extentAfter < 650) index.more();
+    if (scroll.position.extentAfter < 650) unawaited(index.more());
   }
 
   bool clear() {

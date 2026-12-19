@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../books.dart';
@@ -70,13 +72,15 @@ class _TrayState extends State<_Tray> {
                                     'Insert passage',
                                     Icons.add,
                                     () {
-                                      widget.note.manuscript.insert([
-                                        excerpt(
-                                          pin.book,
-                                          pin.chapter,
-                                          pin.words,
-                                        ),
-                                      ]);
+                                      unawaited(
+                                        widget.note.manuscript.insert([
+                                          excerpt(
+                                            pin.book,
+                                            pin.chapter,
+                                            pin.words,
+                                          ),
+                                        ]),
+                                      );
                                     },
                                     flat: true,
                                   ),

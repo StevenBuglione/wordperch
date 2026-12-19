@@ -1,14 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
+import '../../app/tool_page.dart';
+import '../../catalog/jacket.dart';
 import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import '../../ui/reader_slider.dart';
-import '../../ui/tool_page.dart';
 import '../library/covers.dart';
 import '../library/edition.dart';
 import 'narration.dart';
@@ -54,20 +57,22 @@ class _ListenPageState extends State<ListenPage> with WidgetsBindingObserver {
 
   void choose() {
     audio.pause();
-    sheet(
-      context,
-      widget.id >= 3 ? 'Episodes' : 'Chapters',
-      Column(
-        children: [
-          for (final (i, title) in contents.indexed)
-            option(
-              context,
-              title,
-              Icons.headphones,
-              () => load(i),
-              selected: i == part,
-            ),
-        ],
+    unawaited(
+      sheet(
+        context,
+        widget.id >= 3 ? 'Episodes' : 'Chapters',
+        Column(
+          children: [
+            for (final (i, title) in contents.indexed)
+              option(
+                context,
+                title,
+                Icons.headphones,
+                () => load(i),
+                selected: i == part,
+              ),
+          ],
+        ),
       ),
     );
   }

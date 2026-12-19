@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/access.dart';
@@ -18,7 +20,7 @@ class _ProviderSignIn extends State<ProviderSignIn> {
   @override
   void initState() {
     super.initState();
-    refresh();
+    unawaited(refresh());
   }
 
   Future<void> refresh({bool remove = false}) async {
@@ -75,7 +77,7 @@ class _ProviderSignIn extends State<ProviderSignIn> {
             ? null
             : () {
                 if (linked) {
-                  refresh(remove: true);
+                  unawaited(refresh(remove: true));
                 } else {
                   widget.access.navigate!(
                     widget.access.api.address(

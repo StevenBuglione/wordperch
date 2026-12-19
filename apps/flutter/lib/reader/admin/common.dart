@@ -114,7 +114,7 @@ class OwnerSectionState extends State<OwnerSection> {
   @override
   void initState() {
     super.initState();
-    reload();
+    unawaited(reload());
   }
 
   @override

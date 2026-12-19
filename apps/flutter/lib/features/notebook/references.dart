@@ -47,7 +47,7 @@ class ResearchMap {
           Map<String, dynamic>.from(s as Map),
       ],
       [
-        for (final e in b['edges'] as List)
+        for (final e in (b['edges'] as List).cast<List<Object?>>())
           (e[0] as int, e[1] as int, e[2] as String),
       ],
     );

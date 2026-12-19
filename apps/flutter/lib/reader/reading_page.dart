@@ -405,7 +405,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   void ask() {
                     r.stopVoice?.call();
                     r.pause();
-                    askFromReading(c, widget.session, widget.book);
+                    unawaited(askFromReading(c, widget.session, widget.book));
                   }
 
                   void showContents() => chapters(
@@ -491,7 +491,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   final pageMode = !r.focus;
                   void find() {
                     hide();
-                    findInBook(context, r, widget.book.id);
+                    unawaited(findInBook(context, r, widget.book.id));
                   }
 
                   Widget page() => Stack(
@@ -520,7 +520,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                               : () => close(destination: widget.about),
                           note: (speak) {
                             final range = r.visiblePage;
-                            if (range != null) note(range, speak: speak);
+                            if (range != null) {
+                              unawaited(note(range, speak: speak));
+                            }
                           },
                           child: body,
                         )
@@ -581,7 +583,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                         hide();
                         return;
                       }
-                      if (!(askHost.currentState?.dismiss() ?? false)) close();
+                      if (!(askHost.currentState?.dismiss() ?? false)) {
+                        unawaited(close());
+                      }
                     },
                   );
                 },

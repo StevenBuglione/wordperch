@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/destination.dart';
 import '../../app/navigation.dart';
+import '../../catalog/jacket.dart';
 import '../../catalog/samples.dart';
 import '../../kit.dart';
 import '../../presets.dart';
@@ -127,51 +130,53 @@ class _TitleActions extends StatelessWidget {
   }
 
   void more(BuildContext context, AppNavigation nav) {
-    sheet(
-      context,
-      e.name,
-      Column(
-        children: [
-          option(
-            context,
-            'Book options',
-            Icons.tune,
-            () => nav.go(Destination.bookMenu, id: e.id),
-          ),
-          option(context, 'Add a note', Icons.edit_note, () {
-            nav.data.contextBook = e.id;
-            nav.data.create(e.name, e.book.line);
-            nav.open(Scene.blank);
-          }),
-          if (e.book.series != null)
+    unawaited(
+      sheet(
+        context,
+        e.name,
+        Column(
+          children: [
             option(
               context,
-              'View series',
-              Icons.library_books_outlined,
-              () => nav.go(Destination.series, id: e.id),
+              'Book options',
+              Icons.tune,
+              () => nav.go(Destination.bookMenu, id: e.id),
             ),
-          if (!e.reading.finished(e.id))
-            option(context, 'Mark as read', Icons.check, () {
-              final receipt = e.reading.finish(e.id);
-              if (receipt != null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Finished ${e.name}'),
-                    action: SnackBarAction(
-                      label: 'Undo',
-                      onPressed: () => e.reading.undo(receipt),
-                    ),
-                  ),
-                );
-              }
+            option(context, 'Add a note', Icons.edit_note, () {
+              nav.data.contextBook = e.id;
+              nav.data.create(e.name, e.book.line);
+              nav.open(Scene.blank);
             }),
-          option(
-            context,
-            'Search library',
-            Icons.search,
-            () => nav.go(Destination.find),
-          ),
-        ],
+            if (e.book.series != null)
+              option(
+                context,
+                'View series',
+                Icons.library_books_outlined,
+                () => nav.go(Destination.series, id: e.id),
+              ),
+            if (!e.reading.finished(e.id))
+              option(context, 'Mark as read', Icons.check, () {
+                final receipt = e.reading.finish(e.id);
+                if (receipt != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Finished ${e.name}'),
+                      action: SnackBarAction(
+                        label: 'Undo',
+                        onPressed: () => e.reading.undo(receipt),
+                      ),
+                    ),
+                  );
+                }
+              }),
+            option(
+              context,
+              'Search library',
+              Icons.search,
+              () => nav.go(Destination.find),
+            ),
+          ],
+        ),
       ),
     );
   }

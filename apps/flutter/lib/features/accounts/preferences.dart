@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/controls.dart';
 import '../../app/destination.dart';
+import '../../app/tool_page.dart';
 import '../../books.dart';
+import '../../catalog/jacket.dart';
 import '../../kit.dart';
 import '../../presets.dart';
-import '../../ui/controls.dart';
-import '../../ui/tool_page.dart';
 import '../library/covers.dart';
 import '../reader/reading_controller.dart';
 import 'settings.dart' show SectionList;

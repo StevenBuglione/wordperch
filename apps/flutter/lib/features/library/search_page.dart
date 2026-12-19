@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -104,42 +106,44 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void options() {
-    sheet(
-      context,
-      'Search options',
-      Column(
-        children: [
-          for (final (i, label) in ['Relevance', 'Title', 'Author'].indexed)
+    unawaited(
+      sheet(
+        context,
+        'Search options',
+        Column(
+          children: [
+            for (final (i, label) in ['Relevance', 'Title', 'Author'].indexed)
+              option(
+                context,
+                'Sort by $label',
+                Icons.sort,
+                () => model.sort(Ordering.values[i]),
+                selected: model.order.index == i,
+              ),
             option(
               context,
-              'Sort by $label',
-              Icons.sort,
-              () => model.sort(Ordering.values[i]),
-              selected: model.order.index == i,
+              'Table view',
+              Icons.view_list,
+              () => setState(() => table = !table),
+              selected: table,
             ),
-          option(
-            context,
-            'Table view',
-            Icons.view_list,
-            () => setState(() => table = !table),
-            selected: table,
-          ),
-          if (model.canSearchNotes)
-            option(
-              context,
-              'Include my notes',
-              Icons.edit_note,
-              model.toggleNotes,
-              selected: model.includeNotes,
-            ),
-          if (!widget.seriesOnly)
-            option(
-              context,
-              'Find a book by its words',
-              Icons.document_scanner_outlined,
-              () => nav.go(Destination.scan),
-            ),
-        ],
+            if (model.canSearchNotes)
+              option(
+                context,
+                'Include my notes',
+                Icons.edit_note,
+                model.toggleNotes,
+                selected: model.includeNotes,
+              ),
+            if (!widget.seriesOnly)
+              option(
+                context,
+                'Find a book by its words',
+                Icons.document_scanner_outlined,
+                () => nav.go(Destination.scan),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -236,32 +240,41 @@ class _QueryBar extends StatelessWidget {
 
   void voice(BuildContext context) {
     const sample = 'The book about a lighthouse I read last winter';
-    sheet(
-      context,
-      'Voice search',
-      Column(
-        children: [
-          text('Voice sample  ·  Mic off', 16, color: muted),
-          gap(16),
-          text(sample, 26, book: true),
-          option(context, 'Use sample', Icons.graphic_eq, () => submit(sample)),
-        ],
+    unawaited(
+      sheet(
+        context,
+        'Voice search',
+        Column(
+          children: [
+            text('Voice sample  ·  Mic off', 16, color: muted),
+            gap(16),
+            text(sample, 26, book: true),
+            option(
+              context,
+              'Use sample',
+              Icons.graphic_eq,
+              () => submit(sample),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   void phone(BuildContext context) {
-    sheet(
-      context,
-      'Search from your phone',
-      TextField(
-        autofocus: true,
-        textInputAction: TextInputAction.search,
-        decoration: const InputDecoration(hintText: 'Simulate phone input'),
-        onSubmitted: (s) {
-          Navigator.pop(context);
-          submit(s);
-        },
+    unawaited(
+      sheet(
+        context,
+        'Search from your phone',
+        TextField(
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          decoration: const InputDecoration(hintText: 'Simulate phone input'),
+          onSubmitted: (s) {
+            Navigator.pop(context);
+            submit(s);
+          },
+        ),
       ),
     );
   }

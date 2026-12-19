@@ -50,7 +50,7 @@ class _ComparisonState extends State<Comparison> {
   @override
   void initState() {
     super.initState();
-    load();
+    unawaited(load());
   }
 
   Future<void> load() async {

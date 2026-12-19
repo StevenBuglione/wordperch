@@ -5,16 +5,17 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../domain/wire_values.dart' show ApiFailure, Json;
 import 'api/operations.g.dart';
 import 'personal.dart';
 import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
 import 'voice_wire.dart';
 
+export '../domain/wire_values.dart' show ApiFailure, Json;
 export 'api/operations.g.dart';
 
 part 'json_lines.dart';
 
-typedef Json = Map<String, dynamic>;
 String operationId() {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
   final rng = Random.secure();
@@ -28,16 +29,6 @@ abstract interface class SessionCookies {
   Future<String?> load(Uri address);
   Future<void> accept(Uri address, List<String> cookies);
   Future<void> clear();
-}
-
-class ApiFailure implements Exception {
-  const ApiFailure(this.status, this.code);
-  final int status;
-  final String code;
-  bool get signedOut => status == 401;
-  bool get unavailable => status == 0 || status >= 500;
-  @override
-  String toString() => 'WordPerch request failed ($status)';
 }
 
 class Reply {

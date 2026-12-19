@@ -1,8 +1,8 @@
 import 'package:collection/collection.dart';
 
-import '../data/api.dart';
 import 'answer_part.dart';
 import 'study_entry.dart';
+import 'wire_values.dart';
 
 enum AnswerBlock { summary, sources, trail, recall, compare, practice }
 
