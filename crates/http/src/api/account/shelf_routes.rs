@@ -6,13 +6,43 @@ use std::sync::Arc;
 use wordperch_library_api::shelves;
 use wordperch_library_api::shelves::Shelves as _;
 
-use super::{Call, Stop, act, early, id_in, no_content, ok, token, trusted, untrusted};
+use wordperch_accounts_api::reader::Reader as _;
+use wordperch_store::Error;
+
+use super::{Call, Private, Stop, act, early, id_in, no_content, ok, token, trusted, untrusted};
+
+#[derive(Debug, Clone)]
+pub(in crate::api) enum Route {
+    Get { display: bool, id: String },
+    Create,
+    Order,
+    Update(String),
+    Remove(String),
+    ChangeBooks(String),
+    OrderBooks(String),
+}
+
+pub(super) async fn serve<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    route: Route,
+) -> (Private, Result<Response, Stop>) {
+    match route {
+        Route::Get { display, id } => (Private::Before, shelf(api, &call.parts, display, id).await),
+        Route::Create => (Private::Before, create_shelf(api, call).await),
+        Route::Order => (Private::After, order_shelves(api, call).await),
+        Route::Update(id) => (Private::Before, update_shelf(api, call, id).await),
+        Route::Remove(id) => (Private::After, remove_shelf(api, &call.parts, id).await),
+        Route::ChangeBooks(id) => (Private::Before, change_shelf_books(api, call, id).await),
+        Route::OrderBooks(id) => (Private::After, order_shelf_books(api, call, id).await),
+    }
+}
 
 pub(super) fn shelf_id(id: &str) -> Result<(), Stop> {
     early(id_in(id, 8..=64, "shelf_not_found"))
 }
 
-pub(super) async fn create_shelf<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
+async fn create_shelf<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -25,7 +55,7 @@ pub(super) async fn create_shelf<S: Services>(api: &Arc<Api<S>>, call: &mut Call
     Ok(ok(&shelf))
 }
 
-pub(super) async fn order_shelves<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
+async fn order_shelves<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -38,11 +68,7 @@ pub(super) async fn order_shelves<S: Services>(api: &Arc<Api<S>>, call: &mut Cal
     Ok(no_content())
 }
 
-pub(super) async fn update_shelf<S: Services>(
-    api: &Arc<Api<S>>,
-    call: &mut Call,
-    id: String,
-) -> Result<Response, Stop> {
+async fn update_shelf<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -56,7 +82,7 @@ pub(super) async fn update_shelf<S: Services>(
     Ok(ok(&shelf))
 }
 
-pub(super) async fn remove_shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn remove_shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -69,11 +95,7 @@ pub(super) async fn remove_shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, 
     Ok(no_content())
 }
 
-pub(super) async fn change_shelf_books<S: Services>(
-    api: &Arc<Api<S>>,
-    call: &mut Call,
-    id: String,
-) -> Result<Response, Stop> {
+async fn change_shelf_books<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -87,11 +109,7 @@ pub(super) async fn change_shelf_books<S: Services>(
     Ok(ok(&shelf))
 }
 
-pub(super) async fn order_shelf_books<S: Services>(
-    api: &Arc<Api<S>>,
-    call: &mut Call,
-    id: String,
-) -> Result<Response, Stop> {
+async fn order_shelf_books<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -103,4 +121,15 @@ pub(super) async fn order_shelf_books<S: Services>(
     })
     .await?;
     Ok(no_content())
+}
+
+async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
+    shelf_id(&id)?;
+    let token = token(api, parts, display).await?;
+    let shelf = act(api, token, display, false, move |db, g, _| {
+        let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+        S::LibraryShelves::get(db, &g.id, &connection, &id)
+    })
+    .await?;
+    Ok(ok(&shelf))
 }

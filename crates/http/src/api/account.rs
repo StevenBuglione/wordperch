@@ -1,14 +1,13 @@
+mod feedback_routes;
+mod font_routes;
+mod library_routes;
 mod shelf_routes;
 
 use std::sync::Arc;
 use wordperch_accounts_api::Common as _;
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_library_api::fonts::FontsCalls as _;
 use wordperch_library_api::inbox::Inbox as _;
-use wordperch_library_api::members::Members as _;
-use wordperch_library_api::shelves::Shelves as _;
 use wordperch_reading_api::account::Account as _;
-use wordperch_reading_api::feedback::Feedback as _;
 use wordperch_reading_api::marks::MarksCalls as _;
 use wordperch_reading_api::remote::Remote as _;
 use wordperch_reading_api::stats::StatsCalls as _;
@@ -16,7 +15,7 @@ use wordperch_reading_api::stats::StatsCalls as _;
 use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::Request;
 use axum::http::request::Parts;
-use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::http::{Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use rusqlite::Connection;
 use serde::Serialize;
@@ -24,16 +23,13 @@ use serde::de::DeserializeOwned;
 use wordperch_accounts_api::reader::Grant;
 
 use wordperch_core::utf16;
-use wordperch_library_api::fonts;
-use wordperch_reading_api::{account, feedback, marks, stats};
+use wordperch_reading_api::{account, marks, stats};
 use wordperch_store::Error;
 
 use super::Api;
-use super::support::{cookie, error, failure, failure_after_private, is_json, library_failure, private, private_json};
+use super::support::{cookie, error, failure, failure_after_private, is_json, library_failure, private_json};
 use crate::Services;
-use shelf_routes::{
-    change_shelf_books, create_shelf, order_shelf_books, order_shelves, remove_shelf, shelf_id, update_shelf,
-};
+pub(super) use font_routes::{DRAIN, drain, upload};
 
 const DISPLAY_COOKIE: &str = "wordperch-display";
 const READER_COOKIE: &str = "wordperch-reader";
@@ -41,36 +37,27 @@ const READER_COOKIE: &str = "wordperch-reader";
 #[derive(Debug, Clone)]
 pub(super) enum Route {
     Personal(super::reader_data::Route),
+    Mine(Mine),
+    Fonts(font_routes::Route),
+    Shelves(shelf_routes::Route),
+    Feedback(feedback_routes::Route),
+    ExportLink,
+    Export,
+    Libraries(library_routes::Route),
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum Mine {
     Preferences { display: bool },
     ChangePreferences { display: bool },
     Data { display: bool },
     Stats { display: bool },
     SetGoals,
-    Fonts { display: bool },
-    FontFile { display: bool, id: String },
-    AddFont,
-    RenameFont(String),
-    RemoveFont(String),
-    Shelf { display: bool, id: String },
-    CreateShelf,
-    OrderShelves,
-    UpdateShelf(String),
-    RemoveShelf(String),
-    ChangeShelfBooks(String),
-    OrderShelfBooks(String),
     Marks { display: bool, id: String },
     UpNext { display: bool },
     InboxSeen { display: bool },
     AiLog { display: bool },
-    Feedback,
-    MarkFeedback(String),
-    ReplyFeedback(String),
-    ExportLink,
-    Export,
     DeviceNow(String),
-    Libraries,
-    LinkLibrary,
-    UnlinkLibrary(String),
 }
 
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
@@ -81,17 +68,17 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         .strip_prefix("devices/")
         .and_then(|rest| rest.strip_suffix("/now"))
     {
-        return (method == Method::GET).then(|| super::segment(id).map(Route::DeviceNow))?;
+        return (method == Method::GET).then(|| super::segment(id).map(|id| Route::Mine(Mine::DeviceNow(id))))?;
     }
     if let Some(id) = local.strip_prefix("admin/feedback/") {
         return match (method, id.strip_suffix("/reply")) {
-            (&Method::PATCH, None) => Some(Route::MarkFeedback(super::segment(id)?)),
-            (&Method::POST, Some(id)) => Some(Route::ReplyFeedback(super::segment(id)?)),
+            (&Method::PATCH, None) => Some(Route::Feedback(feedback_routes::Route::Mark(super::segment(id)?))),
+            (&Method::POST, Some(id)) => Some(Route::Feedback(feedback_routes::Route::Reply(super::segment(id)?))),
             _ => None,
         };
     }
     if method == Method::GET && local == "admin/feedback" {
-        return Some(Route::Feedback);
+        return Some(Route::Feedback(feedback_routes::Route::List));
     }
     let (display, rest) = match local.strip_prefix("display/me/") {
         Some(rest) => (true, rest),
@@ -99,21 +86,21 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     };
     let reader = !display;
     Some(match (method, rest) {
-        (&Method::GET, "preferences") => Route::Preferences { display },
-        (&Method::PUT, "preferences") => Route::ChangePreferences { display },
-        (&Method::GET, "data") => Route::Data { display },
-        (&Method::GET, "stats") => Route::Stats { display },
-        (&Method::PUT, "stats/goals") if reader => Route::SetGoals,
-        (&Method::GET, "fonts") => Route::Fonts { display },
-        (&Method::POST, "fonts") if reader => Route::AddFont,
-        (&Method::POST, "shelves") if reader => Route::CreateShelf,
-        (&Method::PUT, "shelves/order") if reader => Route::OrderShelves,
-        (&Method::PUT, "up-next") => Route::UpNext { display },
-        (&Method::POST, "inbox/seen") => Route::InboxSeen { display },
-        (&Method::GET, "ai-log") => Route::AiLog { display },
+        (&Method::GET, "preferences") => Route::Mine(Mine::Preferences { display }),
+        (&Method::PUT, "preferences") => Route::Mine(Mine::ChangePreferences { display }),
+        (&Method::GET, "data") => Route::Mine(Mine::Data { display }),
+        (&Method::GET, "stats") => Route::Mine(Mine::Stats { display }),
+        (&Method::PUT, "stats/goals") if reader => Route::Mine(Mine::SetGoals),
+        (&Method::GET, "fonts") => Route::Fonts(font_routes::Route::List { display }),
+        (&Method::POST, "fonts") if reader => Route::Fonts(font_routes::Route::Add),
+        (&Method::POST, "shelves") if reader => Route::Shelves(shelf_routes::Route::Create),
+        (&Method::PUT, "shelves/order") if reader => Route::Shelves(shelf_routes::Route::Order),
+        (&Method::PUT, "up-next") => Route::Mine(Mine::UpNext { display }),
+        (&Method::POST, "inbox/seen") => Route::Mine(Mine::InboxSeen { display }),
+        (&Method::GET, "ai-log") => Route::Mine(Mine::AiLog { display }),
         (&Method::POST, "export-link") if reader => Route::ExportLink,
         (&Method::GET, "export") if reader => Route::Export,
-        (&Method::GET, "libraries") if reader => Route::Libraries,
+        (&Method::GET, "libraries") if reader => Route::Libraries(library_routes::Route::List),
         (method, rest) => return with_id(method, rest, display),
     })
 }
@@ -123,36 +110,39 @@ fn with_id(method: &Method, rest: &str, display: bool) -> Option<Route> {
     if let Some(id) = rest.strip_prefix("libraries/") {
         let id = super::segment(id)?;
         return match *method {
-            Method::PUT if reader => Some(Route::LinkLibrary),
-            Method::DELETE if reader => Some(Route::UnlinkLibrary(id)),
+            Method::PUT if reader => Some(Route::Libraries(library_routes::Route::Link)),
+            Method::DELETE if reader => Some(Route::Libraries(library_routes::Route::Unlink(id))),
             _ => None,
         };
     }
     if let Some(id) = rest.strip_prefix("fonts/") {
         let id = super::segment(id)?;
         return match *method {
-            Method::GET => Some(Route::FontFile { display, id }),
-            Method::PUT if reader => Some(Route::RenameFont(id)),
-            Method::DELETE if reader => Some(Route::RemoveFont(id)),
+            Method::GET => Some(Route::Fonts(font_routes::Route::File { display, id })),
+            Method::PUT if reader => Some(Route::Fonts(font_routes::Route::Rename(id))),
+            Method::DELETE if reader => Some(Route::Fonts(font_routes::Route::Remove(id))),
             _ => None,
         };
     }
     if let Some(path) = rest.strip_prefix("books/") {
         let id = path.strip_suffix("/marks")?;
-        return (method == Method::GET).then(|| super::segment(id).map(|id| Route::Marks { display, id }))?;
+        return (method == Method::GET)
+            .then(|| super::segment(id).map(|id| Route::Mine(Mine::Marks { display, id })))?;
     }
     let path = rest.strip_prefix("shelves/")?;
     if let Some(id) = path.strip_suffix("/books/order") {
-        return (*method == Method::PUT && reader).then(|| super::segment(id).map(Route::OrderShelfBooks))?;
+        return (*method == Method::PUT && reader)
+            .then(|| super::segment(id).map(|id| Route::Shelves(shelf_routes::Route::OrderBooks(id))))?;
     }
     if let Some(id) = path.strip_suffix("/books") {
-        return (*method == Method::POST && reader).then(|| super::segment(id).map(Route::ChangeShelfBooks))?;
+        return (*method == Method::POST && reader)
+            .then(|| super::segment(id).map(|id| Route::Shelves(shelf_routes::Route::ChangeBooks(id))))?;
     }
     let id = super::segment(path)?;
     match *method {
-        Method::GET => Some(Route::Shelf { display, id }),
-        Method::PUT if reader => Some(Route::UpdateShelf(id)),
-        Method::DELETE if reader => Some(Route::RemoveShelf(id)),
+        Method::GET => Some(Route::Shelves(shelf_routes::Route::Get { display, id })),
+        Method::PUT if reader => Some(Route::Shelves(shelf_routes::Route::Update(id))),
+        Method::DELETE if reader => Some(Route::Shelves(shelf_routes::Route::Remove(id))),
         _ => None,
     }
 }
@@ -293,59 +283,48 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
     let mut call = Call { parts, body };
     let (private, result) = match route {
         Route::Personal(route) => return super::reader_data::serve(api, call.back(), route).await,
-        Route::Preferences { display } => (
+        Route::Fonts(route) => font_routes::serve(api, &mut call, route).await,
+        Route::Shelves(route) => shelf_routes::serve(api, &mut call, route).await,
+        Route::Feedback(route) => feedback_routes::serve(api, &mut call, route).await,
+        Route::Libraries(route) => library_routes::serve(api, &mut call, route).await,
+        Route::ExportLink => super::export::link(api, &mut call).await,
+        Route::Export => super::export::download(api, &mut call).await,
+        Route::Mine(route) => mine(api, &mut call, route).await,
+    };
+    Ok(finish(private, result))
+}
+
+async fn mine<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Mine) -> (Private, Result<Response, Stop>) {
+    match route {
+        Mine::Preferences { display } => (
             Private::Before,
             read(api, &call.parts, display, |db, g| {
                 Ok(S::ReadingAccount::preferences(db, &g.id)?)
             })
             .await,
         ),
-        Route::ChangePreferences { display } => (Private::Before, change_preferences(api, &mut call, display).await),
-        Route::Data { display } => (
+        Mine::ChangePreferences { display } => (Private::Before, change_preferences(api, call, display).await),
+        Mine::Data { display } => (
             Private::Before,
             read(api, &call.parts, display, |db, g| {
                 Ok(S::ReadingAccount::data(db, &g.id)?)
             })
             .await,
         ),
-        Route::Stats { display } => (Private::Before, reading_stats(api, &call.parts, display).await),
-        Route::SetGoals => (Private::Before, set_goals(api, &mut call).await),
-        Route::Fonts { display } => (
-            Private::Before,
-            read(api, &call.parts, display, |db, g| Ok(S::LibraryFonts::list(db, &g.id)?)).await,
-        ),
-        Route::FontFile { display, id } => (Private::After, font_file(api, &call.parts, display, id).await),
-        Route::AddFont => (Private::Before, add_font(api, &mut call).await),
-        Route::RenameFont(id) => (Private::Before, rename_font(api, &mut call, id).await),
-        Route::RemoveFont(id) => (Private::After, remove_font(api, &call.parts, id).await),
-        Route::Shelf { display, id } => (Private::Before, shelf(api, &call.parts, display, id).await),
-        Route::Marks { display, id } => (Private::Before, book_marks(api, &call.parts, display, id).await),
-        Route::UpNext { display } => (Private::After, up_next(api, &mut call, display).await),
-        Route::InboxSeen { display } => (Private::After, inbox_seen(api, &call.parts, display).await),
-        Route::AiLog { display } => (
+        Mine::Stats { display } => (Private::Before, reading_stats(api, &call.parts, display).await),
+        Mine::SetGoals => (Private::Before, set_goals(api, call).await),
+        Mine::Marks { display, id } => (Private::Before, book_marks(api, &call.parts, display, id).await),
+        Mine::UpNext { display } => (Private::After, up_next(api, call, display).await),
+        Mine::InboxSeen { display } => (Private::After, inbox_seen(api, &call.parts, display).await),
+        Mine::AiLog { display } => (
             Private::Before,
             read(api, &call.parts, display, |db, g| {
                 Ok(S::ReadingAccount::ai_log(db, &g.id)?)
             })
             .await,
         ),
-        Route::Feedback => (Private::Before, feedback_list(api, &call.parts).await),
-        Route::MarkFeedback(id) => (Private::After, mark_feedback(api, &mut call, id).await),
-        Route::ReplyFeedback(id) => (Private::After, reply_feedback(api, &mut call, id).await),
-        Route::CreateShelf => (Private::Before, create_shelf(api, &mut call).await),
-        Route::OrderShelves => (Private::After, order_shelves(api, &mut call).await),
-        Route::UpdateShelf(id) => (Private::Before, update_shelf(api, &mut call, id).await),
-        Route::RemoveShelf(id) => (Private::After, remove_shelf(api, &call.parts, id).await),
-        Route::ChangeShelfBooks(id) => (Private::Before, change_shelf_books(api, &mut call, id).await),
-        Route::OrderShelfBooks(id) => (Private::After, order_shelf_books(api, &mut call, id).await),
-        Route::ExportLink => super::export::link(api, &mut call).await,
-        Route::Export => super::export::download(api, &mut call).await,
-        Route::DeviceNow(id) => (Private::After, device_now(api, &call.parts, id).await),
-        Route::Libraries => (Private::After, library_accounts(api, &call.parts).await),
-        Route::LinkLibrary => (Private::After, link_library(api, &mut call).await),
-        Route::UnlinkLibrary(key) => (Private::After, unlink_library(api, &call.parts, key).await),
-    };
-    Ok(finish(private, result))
+        Mine::DeviceNow(id) => (Private::After, device_now(api, &call.parts, id).await),
+    }
 }
 
 async fn read<S: Services, T: Serialize + Send + 'static>(
@@ -398,146 +377,6 @@ async fn set_goals<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Re
     })
     .await?;
     Ok(ok(&goals))
-}
-
-async fn font_file<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
-    id_in(&id, 8..=64, "font_not_found")?;
-    let token = token(api, parts, display).await?;
-    let (bytes, sha) = act(api, token, display, false, move |db, g, _| {
-        S::LibraryFonts::data(db, &g.id, &id)
-    })
-    .await?;
-    let kind = if bytes.len() >= 4 && bytes[0] == b'O' {
-        "font/otf"
-    } else {
-        "font/ttf"
-    };
-    let mut reply = Body::from(bytes).into_response();
-    let headers = reply.headers_mut();
-    private(headers);
-    if let Ok(etag) = HeaderValue::from_str(&format!("\"{sha}\"")) {
-        headers.insert(header::ETAG, etag);
-    }
-    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
-    Ok(reply)
-}
-
-async fn add_font<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    let result = add_checked_font(api, call).await;
-    drain(std::mem::take(&mut call.body), DRAIN).await;
-    result
-}
-
-async fn add_checked_font<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    let too_large = || Stop::Reply(failure(&Error::Failure("font_too_large")));
-    let limit = wordperch_content::fonts::MAX_UPLOAD;
-    let length = call
-        .parts
-        .headers
-        .get(header::CONTENT_LENGTH)
-        .and_then(|v| v.to_str().ok());
-    if length
-        .and_then(|v| v.parse::<u64>().ok())
-        .is_some_and(|n| n > limit as u64)
-    {
-        return Err(too_large());
-    }
-    let bytes = upload(std::mem::take(&mut call.body), limit)
-        .await
-        .ok_or_else(too_large)?;
-    call.body = Body::from(bytes.clone());
-    let name = font_name(&call.parts);
-    let token = token(api, &call.parts, false).await?;
-    let now = wordperch_store::now();
-    let signed_in = token.clone();
-    api.db(move |store| S::AccountsReader::signed_in(store, signed_in.as_deref(), false, now))
-        .await?;
-    let checked = tokio::task::spawn_blocking(move || wordperch_content::fonts::check(&bytes))
-        .await
-        .map_err(|_| Stop::Fail(Error::Internal("the font check failed")))?
-        .map_err(|refused| Stop::Fail(Error::Failure(refused.code())))?;
-    let font = act(api, token, false, true, move |db, g, now| {
-        S::LibraryFonts::add(db, &g.id, &name, &checked, now)
-    })
-    .await?;
-    Ok(ok(&font))
-}
-
-pub(super) const DRAIN: usize = 64 * 1024 * 1024;
-
-pub(super) async fn upload(mut body: Body, limit: usize) -> Option<Bytes> {
-    use http_body_util::BodyExt as _;
-    let mut bytes = Vec::new();
-    while let Some(frame) = body.frame().await {
-        let Ok(data) = frame.ok()?.into_data() else {
-            continue;
-        };
-        if bytes.len() + data.len() > limit {
-            drain(body, DRAIN.saturating_sub(bytes.len() + data.len())).await;
-            return None;
-        }
-        bytes.extend_from_slice(&data);
-    }
-    Some(Bytes::from(bytes))
-}
-
-pub(super) async fn drain(mut body: Body, mut left: usize) {
-    use http_body_util::BodyExt as _;
-    while let Some(Ok(frame)) = body.frame().await {
-        let read = frame.data_ref().map_or(0, Bytes::len);
-        if read >= left {
-            return;
-        }
-        left -= read;
-    }
-}
-
-fn font_name(parts: &Parts) -> String {
-    super::support::query(&parts.uri, "name").unwrap_or_default()
-}
-
-async fn rename_font<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    early(id_in(&id, 8..=64, "font_not_found"))?;
-    let change: fonts::Rename = call.json(1_000, "invalid_font_name").await?;
-    let token = token(api, &call.parts, false).await?;
-    if !change.valid() {
-        return Err(Stop::Fail(Error::Failure("invalid_font_name")));
-    }
-    let listed = act(api, token, false, true, move |db, g, _| {
-        S::LibraryFonts::rename(db, &g.id, &id, &change.family)
-    })
-    .await?;
-    Ok(ok(&listed))
-}
-
-async fn remove_font<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    id_in(&id, 8..=64, "font_not_found")?;
-    let token = token(api, parts, false).await?;
-    act(api, token, false, true, move |db, g, _| {
-        S::LibraryFonts::remove(db, &g.id, &id)
-    })
-    .await?;
-    Ok(no_content())
-}
-
-async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
-    shelf_id(&id)?;
-    let token = token(api, parts, display).await?;
-    let shelf = act(api, token, display, false, move |db, g, _| {
-        let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-        S::LibraryShelves::get(db, &g.id, &connection, &id)
-    })
-    .await?;
-    Ok(ok(&shelf))
 }
 
 async fn book_marks<S: Services>(
@@ -595,53 +434,6 @@ async fn device_now<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -
     Ok(ok(&now))
 }
 
-async fn library_accounts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    let token = token(api, parts, false).await?;
-    api.db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
-        .await?;
-    Ok(ok(&serde_json::json!({ "libraries": [] })))
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Credential {
-    secret: String,
-    #[serde(default)]
-    #[expect(
-        dead_code,
-        reason = "parsed for the body's refusals; no library takes a link in production"
-    )]
-    label: Option<String>,
-}
-
-async fn link_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    let input: Credential = call.json(8_192 + 512, "invalid_credential").await?;
-    if utf16::utf16_len(utf16::trim(&input.secret)) < 8 {
-        return Err(Stop::Fail(Error::Failure("invalid_credential")));
-    }
-    let token = token(api, &call.parts, false).await?;
-    api.db(move |store| S::AccountsReader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
-        .await?;
-    Err(Stop::Fail(Error::Failure("library_not_found")))
-}
-
-async fn unlink_library<S: Services>(api: &Arc<Api<S>>, parts: &Parts, key: String) -> Result<Response, Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    let token = token(api, parts, false).await?;
-    api.db(move |store| {
-        let now = wordperch_store::now();
-        let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, now)?;
-        store.write(|tx| S::LibraryMembers::unlink_account(tx, &grant.id, &key, now))
-    })
-    .await?;
-    Ok(ok(&serde_json::json!({ "libraries": [] })))
-}
-
 pub(super) async fn owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
     if super::script_keys::owner_key(parts) {
         return Ok(());
@@ -660,41 +452,4 @@ pub(super) async fn library<S: Services>(api: &Api<S>) -> Result<(), Stop> {
     } else {
         Err(Stop::Fail(Error::Failure("reader_unavailable")))
     }
-}
-
-async fn feedback_list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
-    owner(api, parts).await?;
-    library(api).await?;
-    let list = api
-        .db(|store| store.read(|db| Ok(S::ReadingFeedback::list(db)?)))
-        .await?;
-    Ok(ok(&list))
-}
-
-async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: &str) -> Result<(), Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    owner(api, parts).await?;
-    id_in(id, 36..=36, "feedback_not_found")
-}
-
-async fn mark_feedback<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
-    source_owner(api, &call.parts, &id).await?;
-    let change: feedback::Change = call.json(2_048, "invalid_feedback").await?;
-    library(api).await?;
-    api.db(move |store| store.write(|tx| S::ReadingFeedback::mark(tx, &id, &change.state, wordperch_store::now())))
-        .await?;
-    Ok(no_content())
-}
-
-async fn reply_feedback<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
-    source_owner(api, &call.parts, &id).await?;
-    let reply: feedback::Reply = call.json(2_048, "invalid_feedback").await?;
-    library(api).await?;
-    api.db(move |store| {
-        store.write(|tx| S::ReadingFeedback::reply(tx, &id, &reply.body, reply.up_to_chapter, wordperch_store::now()))
-    })
-    .await?;
-    Ok(no_content())
 }

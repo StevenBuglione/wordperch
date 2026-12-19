@@ -1,4 +1,6 @@
-use crate::hosts::{Answerer, ReaderAccounts, SharedAccounts, Threads};
+mod threads;
+
+use crate::hosts::{ReaderAccounts, Threads};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,13 +10,10 @@ use wordperch_intelligence_api::preferences::PreferencesCalls as _;
 use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
 use wordperch_intelligence_api::providers::routes::AccountRoute as _;
 use wordperch_intelligence_api::tasks::store::{StoreCalls as _, Subscription as _, Tasks as _};
-use wordperch_intelligence_api::threads::{
-    Filter, NewThread, Outgoing, Question, ReaderAccounts as _, ThreadChange, Threads as _, ThreadsCalls as _,
-};
+use wordperch_intelligence_api::threads::{ReaderAccounts as _, Threads as _, ThreadsCalls as _};
 
 use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, id_in, token, trusted, untrusted};
-use super::reading::param;
 use super::support::private;
 use crate::Services;
 use axum::body::Body;
@@ -22,12 +21,11 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use threads::{change_route, create_route, delete_route, send_route, stop_route, thread_route, threads_route};
 use tokio::io::AsyncWriteExt as _;
-use wordperch_core::utf16;
-use wordperch_intelligence_api::assistant::answers;
 use wordperch_intelligence_api::catalog;
 use wordperch_intelligence_api::providers::AccountStatus;
-use wordperch_intelligence_api::tasks::model::{Event, Message, Part, Role};
+use wordperch_intelligence_api::tasks::model::Event;
 use wordperch_intelligence_api::tasks::wire::{self, Mode, Wire};
 use wordperch_store::Error;
 
@@ -187,7 +185,7 @@ pub(super) fn again(stop: Stop) -> Stop {
             private(reply.headers_mut());
             Stop::Reply(reply)
         }
-        stop => stop,
+        stop @ (Stop::Fail(_) | Stop::Library(_)) => stop,
     }
 }
 
@@ -291,10 +289,8 @@ async fn events_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
     tokio::spawn(async move {
         let mut lines = std::collections::VecDeque::from([feed.snapshot().clone()]);
         loop {
-            while let Some(event) = lines.pop_front() {
-                if writer.write_all(wire::line(&event).as_bytes()).await.is_err() || writer.flush().await.is_err() {
-                    return;
-                }
+            if !written(&mut writer, &mut lines).await {
+                return;
             }
             match tokio::time::timeout(PING, feed.next()).await {
                 Ok(Some(event)) => lines.push_back(event),
@@ -318,48 +314,13 @@ async fn events_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bo
     Ok(response)
 }
 
-async fn threads_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
-    let (reader, _) = early_reader(api, parts, display).await?;
-    let filter = Filter {
-        book: param(parts, "book"),
-        mode: param(parts, "mode"),
-        q: param(parts, "q"),
-        archived: param(parts, "archived").as_deref() == Some("true"),
-    };
-    let ids = account_ids(api, &reader).await?;
-    let list = on_threads(api, move |t| {
-        t.tasks()
-            .store()
-            .read(|db| t.list(db, &reader, &filter, &accounts::<S>(reader.clone(), ids.clone())))
-    })
-    .await?;
-    Ok(reply(&list))
-}
-
-async fn create_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -> Result<Response, Stop> {
-    trust(api, &call.parts)?;
-    let (reader, token) = reader_id(api, &call.parts, display).await?;
-    let input: NewThread = call.json(4096, "invalid_ai_thread").await.map_err(again)?;
-    let title = match &input.book {
-        Some(book) => {
-            let opened = super::catalog::reader(api, token, display).await?;
-            Some(super::book::series_name(api, &opened, book).await?)
+async fn written(writer: &mut tokio::io::DuplexStream, lines: &mut std::collections::VecDeque<Event>) -> bool {
+    while let Some(event) = lines.pop_front() {
+        if writer.write_all(wire::line(&event).as_bytes()).await.is_err() || writer.flush().await.is_err() {
+            return false;
         }
-        None => None,
-    };
-    let id = wordperch_store::uuid()?;
-    let ids = account_ids(api, &reader).await?;
-    let thread = on_threads(api, move |t| {
-        t.create(
-            &reader,
-            &input,
-            title.as_deref(),
-            &id,
-            &accounts::<S>(reader.clone(), ids.clone()),
-        )
-    })
-    .await?;
-    Ok(reply(&thread))
+    }
+    true
 }
 
 async fn models_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
@@ -439,175 +400,6 @@ async fn favorites_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, displa
     let favorites = input.favorites.clone();
     on_threads(api, move |t| t.favor(&reader, &favorites)).await?;
     Ok(reply(&input))
-}
-
-async fn thread_route<S: Services>(
-    api: &Arc<Api<S>>,
-    parts: &Parts,
-    id: String,
-    display: bool,
-) -> Result<Response, Stop> {
-    let (reader, _) = early_reader(api, parts, display).await?;
-    id_in(&id, 1..=64, "ai_thread_not_found")?;
-    let ids = account_ids(api, &reader).await?;
-    let page = on_threads(api, move |t| {
-        t.tasks()
-            .store()
-            .read(|db| t.page(db, &reader, &id, &accounts::<S>(reader.clone(), ids.clone())))
-    })
-    .await?;
-    Ok(reply(&page))
-}
-
-async fn change_route<S: Services>(
-    api: &Arc<Api<S>>,
-    call: &mut Call,
-    id: String,
-    display: bool,
-) -> Result<Response, Stop> {
-    trust(api, &call.parts)?;
-    let (reader, _) = reader_id(api, &call.parts, display).await?;
-    let input: ThreadChange = call.json(4096, "invalid_ai_thread").await.map_err(again)?;
-    id_in(&id, 1..=64, "ai_thread_not_found")?;
-    let ids = account_ids(api, &reader).await?;
-    let thread = on_threads(api, move |t| {
-        t.change(&reader, &id, &input, &accounts::<S>(reader.clone(), ids.clone()))
-    })
-    .await?;
-    Ok(reply(&thread))
-}
-
-async fn delete_route<S: Services>(
-    api: &Arc<Api<S>>,
-    parts: &Parts,
-    id: String,
-    display: bool,
-) -> Result<Response, Stop> {
-    trust(api, parts)?;
-    let (reader, _) = reader_id(api, parts, display).await?;
-    id_in(&id, 1..=64, "ai_thread_not_found")?;
-    let ids = account_ids(api, &reader).await?;
-    on_threads(api, move |t| {
-        t.delete(&reader, &id, &accounts::<S>(reader.clone(), ids.clone()))
-    })
-    .await?;
-    let mut response = StatusCode::NO_CONTENT.into_response();
-    private(response.headers_mut());
-    Ok(response)
-}
-
-async fn stop_route<S: Services>(
-    api: &Arc<Api<S>>,
-    parts: &Parts,
-    id: String,
-    display: bool,
-) -> Result<Response, Stop> {
-    trust(api, parts)?;
-    let (reader, _) = reader_id(api, parts, display).await?;
-    id_in(&id, 1..=64, "ai_thread_not_found")?;
-    let ids = account_ids(api, &reader).await?;
-    let thread = on_threads(api, move |t| {
-        t.stop(&reader, &id, &accounts::<S>(reader.clone(), ids.clone()))
-    })
-    .await?;
-    Ok(reply(&thread))
-}
-
-async fn send_route<S: Services>(
-    api: &Arc<Api<S>>,
-    call: &mut Call,
-    id: String,
-    display: bool,
-) -> Result<Response, Stop> {
-    trust(api, &call.parts)?;
-    let (reader, token) = reader_id(api, &call.parts, display).await?;
-    let input: Outgoing = call.json(16_384, "invalid_question").await.map_err(again)?;
-    id_in(&id, 1..=64, "ai_thread_not_found")?;
-    let answerer = answers(Arc::clone(api), token, display);
-    let ids = account_ids(api, &reader).await?;
-    let shared: SharedAccounts<S> = Arc::new(accounts::<S>(reader.clone(), ids));
-    let sent = on_threads(api, move |t| t.send(&reader, &id, &input, &shared, answerer)).await?;
-    Ok(reply(&sent))
-}
-
-fn answers<S: Services>(api: Arc<Api<S>>, token: Option<String>, display: bool) -> Answerer {
-    Arc::new(move |question: Question| {
-        let (api, token) = (Arc::clone(&api), token.clone());
-        Box::pin(async move { thread_answer(&api, token, display, question).await.map_err(failed) })
-    })
-}
-
-fn failed(stop: Stop) -> Error {
-    match stop {
-        Stop::Fail(error) => error,
-        Stop::Library(code) => Error::Failure(code),
-        Stop::Reply(_) => Error::Failure("server_error"),
-    }
-}
-
-async fn thread_answer<S: Services>(
-    api: &Arc<Api<S>>,
-    token: Option<String>,
-    display: bool,
-    question: Question,
-) -> Result<wordperch_intelligence_api::threads::Answer, Stop> {
-    let book = question.thread.book.clone().ok_or(Error::Failure("book_not_found"))?;
-    let text_of = |m: &Message| {
-        m.parts
-            .iter()
-            .find_map(|p| match p {
-                Part::Text { text } => Some(text.clone()),
-                _ => None,
-            })
-            .unwrap_or_default()
-    };
-    let text = text_of(&question.message);
-    let choice = Some(question.choice.account.clone());
-    match question.thread.mode.as_str() {
-        "ask" | "explain" => {
-            let previous = question
-                .earlier
-                .iter()
-                .rev()
-                .find(|m| m.role == Role::Reader)
-                .map(text_of);
-            let quote = question
-                .message
-                .context
-                .iter()
-                .find_map(|c| c.quote.as_deref().filter(|q| !utf16::is_blank(q)));
-            let input = super::ask::AskInput {
-                question: answers::explained(&text, quote),
-                previous: previous.map(|p| utf16::take(&p, 300).into_owned()),
-                note_id: None,
-                choice,
-                operation_id: Some(question.operation.clone()),
-                model: question.choice.model.clone(),
-            };
-            let reader = super::catalog::reader(api, token, display).await?;
-            let link = Some(&question.link);
-            let answer = Box::pin(super::ask::ask(api, &reader, &book, input, link)).await?;
-            Ok(answers::ask_parts(&answer))
-        }
-        "words" if !display => {
-            let input = super::ask::WordRequest {
-                word: text,
-                sentence: None,
-                translate_to: None,
-                define: true,
-                choice,
-                location: None,
-                operation_id: Some(question.operation.clone()),
-                model: question.choice.model.clone(),
-            };
-            let dictionary = super::ask::dictionary()?;
-            let reader = super::catalog::reader(api, token, display).await?;
-            let link = Some(&question.link);
-            let word = Box::pin(super::ask::word(api, &reader, &book, input, dictionary, link)).await?;
-            Ok(answers::word_parts(&word))
-        }
-        _ => Err(Stop::Fail(Error::Failure("ai_thread_mode_unsupported"))),
-    }
 }
 
 async fn admin_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {

@@ -1,0 +1,243 @@
+use std::sync::Arc;
+use wordperch_intelligence_api::tasks::store::Tasks as _;
+use wordperch_intelligence_api::threads::{Filter, NewThread, Outgoing, Question, ThreadChange, Threads as _};
+
+use axum::http::StatusCode;
+use axum::http::request::Parts;
+use axum::response::{IntoResponse as _, Response};
+use wordperch_core::utf16;
+use wordperch_intelligence_api::assistant::answers;
+use wordperch_intelligence_api::tasks::model::{Message, Part, Role};
+use wordperch_store::Error;
+
+use super::super::Api;
+use super::super::account::{Call, Stop, id_in};
+use super::super::reading::param;
+use super::super::support::private;
+use super::{account_ids, accounts, again, early_reader, on_threads, reader_id, reply, trust};
+use crate::Services;
+use crate::hosts::{Answerer, SharedAccounts};
+
+pub(super) async fn threads_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+) -> Result<Response, Stop> {
+    let (reader, _) = early_reader(api, parts, display).await?;
+    let filter = Filter {
+        book: param(parts, "book"),
+        mode: param(parts, "mode"),
+        q: param(parts, "q"),
+        archived: param(parts, "archived").as_deref() == Some("true"),
+    };
+    let ids = account_ids(api, &reader).await?;
+    let list = on_threads(api, move |t| {
+        t.tasks()
+            .store()
+            .read(|db| t.list(db, &reader, &filter, &accounts::<S>(reader.clone(), ids.clone())))
+    })
+    .await?;
+    Ok(reply(&list))
+}
+
+pub(super) async fn create_route<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    display: bool,
+) -> Result<Response, Stop> {
+    trust(api, &call.parts)?;
+    let (reader, token) = reader_id(api, &call.parts, display).await?;
+    let input: NewThread = call.json(4096, "invalid_ai_thread").await.map_err(again)?;
+    let title = match &input.book {
+        Some(book) => {
+            let opened = super::super::catalog::reader(api, token, display).await?;
+            Some(super::super::book::series_name(api, &opened, book).await?)
+        }
+        None => None,
+    };
+    let id = wordperch_store::uuid()?;
+    let ids = account_ids(api, &reader).await?;
+    let thread = on_threads(api, move |t| {
+        t.create(
+            &reader,
+            &input,
+            title.as_deref(),
+            &id,
+            &accounts::<S>(reader.clone(), ids.clone()),
+        )
+    })
+    .await?;
+    Ok(reply(&thread))
+}
+
+pub(super) async fn thread_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
+    let (reader, _) = early_reader(api, parts, display).await?;
+    id_in(&id, 1..=64, "ai_thread_not_found")?;
+    let ids = account_ids(api, &reader).await?;
+    let page = on_threads(api, move |t| {
+        t.tasks()
+            .store()
+            .read(|db| t.page(db, &reader, &id, &accounts::<S>(reader.clone(), ids.clone())))
+    })
+    .await?;
+    Ok(reply(&page))
+}
+
+pub(super) async fn change_route<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
+    trust(api, &call.parts)?;
+    let (reader, _) = reader_id(api, &call.parts, display).await?;
+    let input: ThreadChange = call.json(4096, "invalid_ai_thread").await.map_err(again)?;
+    id_in(&id, 1..=64, "ai_thread_not_found")?;
+    let ids = account_ids(api, &reader).await?;
+    let thread = on_threads(api, move |t| {
+        t.change(&reader, &id, &input, &accounts::<S>(reader.clone(), ids.clone()))
+    })
+    .await?;
+    Ok(reply(&thread))
+}
+
+pub(super) async fn delete_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
+    trust(api, parts)?;
+    let (reader, _) = reader_id(api, parts, display).await?;
+    id_in(&id, 1..=64, "ai_thread_not_found")?;
+    let ids = account_ids(api, &reader).await?;
+    on_threads(api, move |t| {
+        t.delete(&reader, &id, &accounts::<S>(reader.clone(), ids.clone()))
+    })
+    .await?;
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    private(response.headers_mut());
+    Ok(response)
+}
+
+pub(super) async fn stop_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
+    trust(api, parts)?;
+    let (reader, _) = reader_id(api, parts, display).await?;
+    id_in(&id, 1..=64, "ai_thread_not_found")?;
+    let ids = account_ids(api, &reader).await?;
+    let thread = on_threads(api, move |t| {
+        t.stop(&reader, &id, &accounts::<S>(reader.clone(), ids.clone()))
+    })
+    .await?;
+    Ok(reply(&thread))
+}
+
+pub(super) async fn send_route<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
+    trust(api, &call.parts)?;
+    let (reader, token) = reader_id(api, &call.parts, display).await?;
+    let input: Outgoing = call.json(16_384, "invalid_question").await.map_err(again)?;
+    id_in(&id, 1..=64, "ai_thread_not_found")?;
+    let answerer = answers(Arc::clone(api), token, display);
+    let ids = account_ids(api, &reader).await?;
+    let shared: SharedAccounts<S> = Arc::new(accounts::<S>(reader.clone(), ids));
+    let sent = on_threads(api, move |t| t.send(&reader, &id, &input, &shared, answerer)).await?;
+    Ok(reply(&sent))
+}
+
+fn answers<S: Services>(api: Arc<Api<S>>, token: Option<String>, display: bool) -> Answerer {
+    Arc::new(move |question: Question| {
+        let (api, token) = (Arc::clone(&api), token.clone());
+        Box::pin(async move { thread_answer(&api, token, display, question).await.map_err(failed) })
+    })
+}
+
+fn failed(stop: Stop) -> Error {
+    match stop {
+        Stop::Fail(error) => error,
+        Stop::Library(code) => Error::Failure(code),
+        Stop::Reply(_) => Error::Failure("server_error"),
+    }
+}
+
+async fn thread_answer<S: Services>(
+    api: &Arc<Api<S>>,
+    token: Option<String>,
+    display: bool,
+    question: Question,
+) -> Result<wordperch_intelligence_api::threads::Answer, Stop> {
+    let book = question.thread.book.clone().ok_or(Error::Failure("book_not_found"))?;
+    let text_of = |m: &Message| {
+        m.parts
+            .iter()
+            .find_map(|p| {
+                if let Part::Text { text } = p {
+                    Some(text.clone())
+                } else {
+                    None
+                }
+            })
+            .unwrap_or_default()
+    };
+    let text = text_of(&question.message);
+    let choice = Some(question.choice.account.clone());
+    match question.thread.mode.as_str() {
+        "ask" | "explain" => {
+            let previous = question
+                .earlier
+                .iter()
+                .rev()
+                .find(|m| m.role == Role::Reader)
+                .map(text_of);
+            let quote = question
+                .message
+                .context
+                .iter()
+                .find_map(|c| c.quote.as_deref().filter(|q| !utf16::is_blank(q)));
+            let input = super::super::ask::AskInput {
+                question: answers::explained(&text, quote),
+                previous: previous.map(|p| utf16::take(&p, 300).into_owned()),
+                note_id: None,
+                choice,
+                operation_id: Some(question.operation.clone()),
+                model: question.choice.model.clone(),
+            };
+            let reader = super::super::catalog::reader(api, token, display).await?;
+            let link = Some(&question.link);
+            let answer = Box::pin(super::super::ask::ask(api, &reader, &book, input, link)).await?;
+            Ok(answers::ask_parts(&answer))
+        }
+        "words" if !display => {
+            let input = super::super::ask::WordRequest {
+                word: text,
+                sentence: None,
+                translate_to: None,
+                define: true,
+                choice,
+                location: None,
+                operation_id: Some(question.operation.clone()),
+                model: question.choice.model.clone(),
+            };
+            let dictionary = super::super::ask::dictionary()?;
+            let reader = super::super::catalog::reader(api, token, display).await?;
+            let link = Some(&question.link);
+            let word = Box::pin(super::super::ask::word(api, &reader, &book, input, dictionary, link)).await?;
+            Ok(answers::word_parts(&word))
+        }
+        _ => Err(Stop::Fail(Error::Failure("ai_thread_mode_unsupported"))),
+    }
+}

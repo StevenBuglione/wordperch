@@ -1,0 +1,347 @@
+use axum::http::Method;
+
+use super::table::{intelligence, pages, segment};
+use super::{
+    Api, account, agents, ai, ai_accounts, ai_settings, annotations, ask, assistant, automations, books, catalog,
+    covers, detail, home, jobs, library_setup, limit, mcp, metadata, opds, owner, plugins, push, readers, reading,
+    reading_apps, study, study_ops, voice,
+};
+use crate::Services;
+
+#[derive(Debug, Clone)]
+pub(super) enum Route {
+    Setup(Setup),
+    Devices(Devices),
+    Keys(Keys),
+    SignIn(SignIn),
+    Library(Library),
+    Linked(Linked),
+    Assisted(Assisted),
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum Setup {
+    Status,
+    Claim,
+    Me,
+    Logout,
+    Capabilities,
+    KavitaSignIn,
+    Invite,
+    Progress,
+    Change,
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum Devices {
+    PairingCreate,
+    PairingReview,
+    PairingApprove(String),
+    PairingCancel(String),
+    PairingExchange(String),
+    DisplayCurrent,
+    DisplayDisconnect,
+    List,
+    Revoke(String),
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum Keys {
+    Admin,
+    AdminCreate,
+    AdminRevoke(String),
+    ReaderCreate,
+    ReaderRevoke(String),
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum SignIn {
+    OidcStart,
+    OidcCallback,
+    OidcLogout,
+    Mine,
+    MyOidcUnlink,
+    Admin,
+    AdminSave,
+    AdminRemove,
+    AdminPassword,
+    AdminGroups,
+    Methods,
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum Library {
+    Readers(readers::Route),
+    Account(account::Route),
+    Catalog(catalog::Route),
+    Annotation(annotations::Route),
+    Book(books::Route),
+    Cover(covers::Route),
+    BookPage(detail::Route),
+    Reading(reading::Route),
+    Owner(owner::Route),
+    Setup(library_setup::Route),
+    Jobs(jobs::Route),
+    Study(study::Route),
+    Metadata(metadata::Route),
+    ReadingApps(reading_apps::Route),
+    Opds(opds::Route),
+    Home(home::Route),
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum Linked {
+    Mcp(mcp::Route),
+    Push(push::Route),
+    Automations(automations::Route),
+    Plugins(plugins::Route),
+    Agents(agents::Route),
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum Assisted {
+    Assistant(assistant::Route),
+    Ai(ai::Route),
+    Ask(ask::Route),
+    AiAccounts(ai_accounts::Route),
+    Voice(voice::Route),
+    AiSettings(ai_settings::Route),
+    StudyOps(study_ops::Route),
+}
+
+impl Route {
+    const fn paired(&self) -> bool {
+        match self {
+            Self::Assisted(Assisted::StudyOps(route)) => route.paired(),
+            Self::Devices(route) => route.paired(),
+            Self::Setup(_)
+            | Self::Keys(_)
+            | Self::SignIn(_)
+            | Self::Library(_)
+            | Self::Linked(_)
+            | Self::Assisted(
+                Assisted::Assistant(_)
+                | Assisted::Ai(_)
+                | Assisted::Ask(_)
+                | Assisted::AiAccounts(_)
+                | Assisted::Voice(_)
+                | Assisted::AiSettings(_),
+            ) => false,
+        }
+    }
+
+    const fn oidc(&self) -> bool {
+        matches!(
+            self,
+            Self::SignIn(SignIn::OidcStart | SignIn::OidcCallback | SignIn::OidcLogout)
+        )
+    }
+
+    pub(super) const fn mcp(&self) -> bool {
+        matches!(self, Self::Linked(Linked::Mcp(_)))
+    }
+
+    pub(super) const fn kavita_sign_in(&self) -> bool {
+        matches!(self, Self::Setup(Setup::KavitaSignIn))
+    }
+
+    const fn opds(&self) -> bool {
+        matches!(self, Self::Library(Library::Opds(_)))
+    }
+}
+
+impl Devices {
+    const fn paired(&self) -> bool {
+        match self {
+            Self::PairingCreate
+            | Self::PairingReview
+            | Self::PairingApprove(_)
+            | Self::PairingCancel(_)
+            | Self::PairingExchange(_) => true,
+            Self::DisplayCurrent | Self::DisplayDisconnect | Self::List | Self::Revoke(_) => false,
+        }
+    }
+}
+
+impl<S: Services> Api<S> {
+    pub(super) fn bucket(&self, route: &Route, signing_in: bool) -> Option<&limit::Bucket> {
+        if route.paired() {
+            Some(&self.pairing)
+        } else if route.oidc() {
+            Some(&self.oidc_limit)
+        } else if signing_in {
+            Some(&self.sign_in)
+        } else if route.opds() {
+            Some(&self.reading_apps)
+        } else if route.mcp() {
+            Some(&self.agents)
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn route(&self, method: &Method, path: &str) -> Option<Route> {
+        let local = path.strip_prefix(self.base.as_str())?;
+        if local.starts_with("/opds") {
+            return opds::route(method, local).map(|route| Route::Library(Library::Opds(route)));
+        }
+        if let Some(route) = mcp::route(method, local) {
+            return Some(Route::Linked(Linked::Mcp(route)));
+        }
+        let local = local.strip_prefix("/api/v2/")?;
+        if let Some(route) = plugins::route(method, local) {
+            return Some(Route::Linked(Linked::Plugins(route)));
+        }
+        if let Some(route) = fixed(method, local) {
+            return Some(route);
+        }
+        match identified(method, local).or_else(|| administered(method, local)) {
+            Found::Route(route) => Some(route),
+            Found::Refused => None,
+            Found::Elsewhere => served(method, local),
+        }
+    }
+}
+
+enum Found {
+    Route(Route),
+    Refused,
+    Elsewhere,
+}
+
+impl Found {
+    fn of(route: Option<Route>) -> Self {
+        route.map_or(Self::Refused, Self::Route)
+    }
+
+    fn or_else(self, next: impl FnOnce() -> Self) -> Self {
+        match self {
+            Self::Elsewhere => next(),
+            found @ (Self::Route(_) | Self::Refused) => found,
+        }
+    }
+}
+
+fn fixed(method: &Method, local: &str) -> Option<Route> {
+    Some(match (method, local) {
+        (&Method::GET, "setup/status") => Route::Setup(Setup::Status),
+        (&Method::POST, "setup/claim") => Route::Setup(Setup::Claim),
+        (&Method::GET, "me") => Route::Setup(Setup::Me),
+        (&Method::POST, "auth/logout") => Route::Setup(Setup::Logout),
+        (&Method::GET, "capabilities") => Route::Setup(Setup::Capabilities),
+        (&Method::POST, "pairings") => Route::Devices(Devices::PairingCreate),
+        (&Method::POST, "pairings/review") => Route::Devices(Devices::PairingReview),
+        (&Method::GET, "display") => Route::Devices(Devices::DisplayCurrent),
+        (&Method::DELETE, "display") => Route::Devices(Devices::DisplayDisconnect),
+        (&Method::GET, "devices") => Route::Devices(Devices::List),
+        (&Method::GET, "admin/keys") => Route::Keys(Keys::Admin),
+        (&Method::POST, "auth/kavita") => Route::Setup(Setup::KavitaSignIn),
+        (&Method::POST, "admin/reader-invitations") => Route::Setup(Setup::Invite),
+        (&Method::GET, "admin/setup") => Route::Setup(Setup::Progress),
+        (&Method::POST, "admin/setup") => Route::Setup(Setup::Change),
+        (&Method::POST, "admin/keys") => Route::Keys(Keys::AdminCreate),
+        (&Method::POST, "me/keys") => Route::Keys(Keys::ReaderCreate),
+        (&Method::GET, "auth/oidc/start") => Route::SignIn(SignIn::OidcStart),
+        (&Method::GET, "auth/oidc/callback") => Route::SignIn(SignIn::OidcCallback),
+        (&Method::POST, "auth/oidc/backchannel-logout") => Route::SignIn(SignIn::OidcLogout),
+        (&Method::GET, "me/sign-in") => Route::SignIn(SignIn::Mine),
+        (&Method::DELETE, "me/sign-in/oidc") => Route::SignIn(SignIn::MyOidcUnlink),
+        (&Method::GET, "admin/sign-in") => Route::SignIn(SignIn::Admin),
+        (&Method::PUT, "admin/sign-in") => Route::SignIn(SignIn::AdminSave),
+        (&Method::DELETE, "admin/sign-in") => Route::SignIn(SignIn::AdminRemove),
+        (&Method::PUT, "admin/sign-in/password") => Route::SignIn(SignIn::AdminPassword),
+        (&Method::PUT, "admin/sign-in/groups") => Route::SignIn(SignIn::AdminGroups),
+        (&Method::GET, "auth/methods") => Route::SignIn(SignIn::Methods),
+        _ => return None,
+    })
+}
+
+fn identified(method: &Method, local: &str) -> Found {
+    if *method == Method::DELETE {
+        if let Some(id) = local.strip_prefix("admin/keys/") {
+            return Found::of(segment(id).map(|id| Route::Keys(Keys::AdminRevoke(id))));
+        }
+        if let Some(id) = local.strip_prefix("me/keys/") {
+            return Found::of(segment(id).map(|id| Route::Keys(Keys::ReaderRevoke(id))));
+        }
+    }
+    if *method == Method::POST
+        && let Some(pairing) = local.strip_prefix("pairings/")
+    {
+        return Found::of(paired(pairing));
+    }
+    if *method == Method::DELETE
+        && let Some(id) = local.strip_prefix("devices/")
+    {
+        return Found::of(segment(id).map(|id| Route::Devices(Devices::Revoke(id))));
+    }
+    Found::Elsewhere
+}
+
+fn paired(pairing: &str) -> Option<Route> {
+    let (id, action) = pairing.split_once('/')?;
+    let id = segment(id)?;
+    Some(Route::Devices(match action {
+        "approve" => Devices::PairingApprove(id),
+        "cancel" => Devices::PairingCancel(id),
+        "exchange" => Devices::PairingExchange(id),
+        _ => return None,
+    }))
+}
+
+fn administered(method: &Method, local: &str) -> Found {
+    if *method == Method::POST && local.starts_with("admin/library") && !local.starts_with("admin/libraries") {
+        return Found::of(library_setup::route(local).map(|route| Route::Library(Library::Setup(route))));
+    }
+    if local.starts_with("admin/works/") || local.starts_with("admin/libraries") {
+        return Found::of(owner::route(method, local).map(|route| Route::Library(Library::Owner(route))));
+    }
+    if local.starts_with("me/push/") {
+        return Found::of(push::route(method, local).map(|route| Route::Linked(Linked::Push(route))));
+    }
+    if local.starts_with("me/automations") {
+        return Found::of(automations::route(method, local).map(|route| Route::Linked(Linked::Automations(route))));
+    }
+    if let Some(route) = readers::route(method, local) {
+        return Found::Route(Route::Library(Library::Readers(route)));
+    }
+    if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" {
+        return Found::of(jobs::route(method, local).map(|route| Route::Library(Library::Jobs(route))));
+    }
+    if local.starts_with("admin/agent-runtime") {
+        return Found::of(agents::route(method, local).map(|route| Route::Linked(Linked::Agents(route))));
+    }
+    Found::Elsewhere
+}
+
+fn served(method: &Method, local: &str) -> Option<Route> {
+    if let Some(route) = study::route(method, local) {
+        return Some(Route::Library(Library::Study(route)));
+    }
+    if let Some(route) = intelligence(method, local) {
+        return Some(route);
+    }
+    if let Some(route) = assistant::route(method, local) {
+        return Some(Route::Assisted(Assisted::Assistant(route)));
+    }
+    if let Some(route) = ai_settings::route(method, local) {
+        return Some(Route::Assisted(Assisted::AiSettings(route)));
+    }
+    if let Some(route) = metadata::route(method, local) {
+        return Some(Route::Library(Library::Metadata(route)));
+    }
+    if let Some(route) = pages(method, local) {
+        return Some(route);
+    }
+    if local.starts_with("me/reading-apps") {
+        return reading_apps::route(method, local).map(|route| Route::Library(Library::ReadingApps(route)));
+    }
+    reading::route(method, local)
+        .map(Library::Reading)
+        .or_else(|| catalog::route(method, local).map(Library::Catalog))
+        .or_else(|| annotations::route(method, local).map(Library::Annotation))
+        .or_else(|| books::route(method, local).map(Library::Book))
+        .or_else(|| covers::route(method, local).map(Library::Cover))
+        .or_else(|| account::route(method, local).map(Library::Account))
+        .map(Route::Library)
+}

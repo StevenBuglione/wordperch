@@ -1,4 +1,7 @@
-#![allow(clippy::result_large_err)]
+#![expect(
+    clippy::result_large_err,
+    reason = "a handler hands an unclaimed request back to the fallback router by value; boxing it would allocate on every pass"
+)]
 
 mod account;
 mod admission;
@@ -43,9 +46,11 @@ mod reader_data;
 mod readers;
 mod reading;
 mod reading_apps;
+mod routes;
 mod running;
 mod script_keys;
 mod search;
+mod serve;
 mod served;
 mod sessions;
 mod setup;
@@ -61,12 +66,11 @@ mod writer;
 
 use crate::Services;
 use axum::extract::Request;
-use axum::http::Method;
 use axum::response::Response;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
-use table::{admits, intelligence, pages, segment};
+use table::{admits, segment};
 use wordperch_intelligence_api::tasks::store::Tasks as _;
 use wordperch_intelligence_api::threads::Threads as _;
 use wordperch_store::Store;
@@ -152,92 +156,6 @@ pub struct Api<S: Services> {
     services: std::marker::PhantomData<fn() -> S>,
 }
 
-#[derive(Debug, Clone)]
-enum Route {
-    SetupStatus,
-    SetupClaim,
-    Me,
-    Logout,
-    Capabilities,
-    PairingCreate,
-    PairingReview,
-    PairingApprove(String),
-    PairingCancel(String),
-    PairingExchange(String),
-    DisplayCurrent,
-    DisplayDisconnect,
-    DevicesList,
-    DeviceRevoke(String),
-    AdminKeys,
-    KavitaSignIn,
-    Invite,
-    SetupProgress,
-    SetupChange,
-    AdminKeyCreate,
-    AdminKeyRevoke(String),
-    ReaderKeyCreate,
-    ReaderKeyRevoke(String),
-    OidcStart,
-    OidcCallback,
-    OidcLogout,
-    MySignIn,
-    MyOidcUnlink,
-    AdminSignIn,
-    AdminSignInSave,
-    AdminSignInRemove,
-    AdminPasswordSignIn,
-    AdminGroups,
-    SignInMethods,
-    Readers(readers::Route),
-    Account(account::Route),
-    Catalog(catalog::Route),
-    Annotation(annotations::Route),
-    Book(books::Route),
-    Cover(covers::Route),
-    BookPage(detail::Route),
-    Reading(reading::Route),
-    Owner(owner::Route),
-    LibrarySetup(library_setup::Route),
-    Jobs(jobs::Route),
-    Study(study::Route),
-    Metadata(metadata::Route),
-    ReadingApps(reading_apps::Route),
-    Opds(opds::Route),
-    Mcp(mcp::Route),
-    Push(push::Route),
-    Automations(automations::Route),
-    Plugins(plugins::Route),
-    Assistant(assistant::Route),
-    Ai(ai::Route),
-    Ask(ask::Route),
-    AiAccounts(ai_accounts::Route),
-    Voice(voice::Route),
-    AiSettings(ai_settings::Route),
-    Agents(agents::Route),
-    StudyOps(study_ops::Route),
-    Home(home::Route),
-}
-
-impl Route {
-    const fn paired(&self) -> bool {
-        match self {
-            Self::StudyOps(route) => route.paired(),
-            _ => matches!(
-                self,
-                Self::PairingCreate
-                    | Self::PairingReview
-                    | Self::PairingApprove(_)
-                    | Self::PairingCancel(_)
-                    | Self::PairingExchange(_)
-            ),
-        }
-    }
-
-    const fn oidc(&self) -> bool {
-        matches!(self, Self::OidcStart | Self::OidcCallback | Self::OidcLogout)
-    }
-}
-
 impl<S: Services> Api<S> {
     pub(crate) fn new(config: ApiConfig, base: String, startup: Startup) -> Self {
         let config_assets = config.assets.clone();
@@ -314,7 +232,7 @@ impl<S: Services> Api<S> {
     pub(crate) fn owns(&self, request: &Request) -> bool {
         !support::malformed_escape(request.uri().path())
             && self.route(request.method(), request.uri().path()).is_some_and(|route| {
-                matches!(route, Route::Mcp(_)) || script_keys::keyed::<S>(request.headers()) || admits(&route, request)
+                route.mcp() || script_keys::keyed::<S>(request.headers()) || admits(&route, request)
             })
     }
 
@@ -327,248 +245,6 @@ impl<S: Services> Api<S> {
 
     pub(crate) fn keyed(request: &Request) -> bool {
         script_keys::keyed::<S>(request.headers())
-    }
-
-    fn bucket(&self, route: &Route, signing_in: bool) -> Option<&limit::Bucket> {
-        if route.paired() {
-            Some(&self.pairing)
-        } else if route.oidc() {
-            Some(&self.oidc_limit)
-        } else if signing_in {
-            Some(&self.sign_in)
-        } else if matches!(route, Route::Opds(_)) {
-            Some(&self.reading_apps)
-        } else if matches!(route, Route::Mcp(_)) {
-            Some(&self.agents)
-        } else {
-            None
-        }
-    }
-
-    async fn checked(self: &Arc<Self>, request: Request) -> Result<(Request, Option<script_keys::KeyUse>), Response> {
-        let (request, key) = script_keys::check(self, request).await?;
-        if crate::query::Query::of(request.uri()).is_err() {
-            return Err(script_keys::logged(self, key, crate::query::refused()));
-        }
-        Ok((request, key))
-    }
-
-    #[expect(clippy::too_many_lines, reason = "the route table: one arm per route")]
-    pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
-        let Some(route) = self.route(request.method(), request.uri().path()) else {
-            return Err(request);
-        };
-        let (mut request, key) = match self.checked(request).await {
-            Ok(checked) => checked,
-            Err(refusal) => return Ok(refusal),
-        };
-        if request.extensions().get::<Respelled>().is_some() {
-            let (parts, body) = request.into_parts();
-            if let Err(refusal) = self.permitted(&parts).await {
-                return Ok(script_keys::logged(self, key, refusal));
-            }
-            request = Request::from_parts(parts, body);
-        }
-        if !admits(&route, &request) {
-            return Err(request);
-        }
-        let ready = if matches!(route, Route::KavitaSignIn) {
-            Some(admission::prepare(self).await)
-        } else {
-            None
-        };
-        let bucket = match self.bucket(&route, ready.is_some()).map(limit::Bucket::spend) {
-            Some(limit::Spend::Allowed(headers)) => Some(headers),
-            Some(limit::Spend::Refused(reply)) => return Ok(script_keys::logged(self, key, reply)),
-            None => None,
-        };
-        let reply = match route {
-            Route::SetupStatus => setup::status(self).await,
-            Route::SetupClaim => Ok(setup::claim(self, request).await),
-            Route::Me => Ok(sessions::me(self, request).await),
-            Route::Logout => Ok(sessions::logout(self, request).await),
-            Route::Capabilities => Ok(sessions::capabilities(self, request).await),
-            Route::PairingCreate => Ok(display::create(self, request).await),
-            Route::PairingReview => Ok(display::review(self, request).await),
-            Route::PairingApprove(id) => Ok(display::approve(self, request, id).await),
-            Route::PairingCancel(id) => Ok(display::cancel(self, request, id).await),
-            Route::PairingExchange(id) => Ok(display::exchange(self, request, id).await),
-            Route::DisplayCurrent => Ok(display::current(self, request).await),
-            Route::DisplayDisconnect => Ok(display::disconnect(self, request).await),
-            Route::DevicesList => Ok(display::list(self, request).await),
-            Route::DeviceRevoke(id) => Ok(display::revoke(self, request, id).await),
-            Route::AdminKeys => Ok(keys::admin_list(self, request).await),
-            Route::KavitaSignIn => {
-                let ready = match ready {
-                    Some(ready) => ready,
-                    None => admission::prepare(self).await,
-                };
-                Ok(admission::sign_in(self, request, ready).await)
-            }
-            Route::Invite => admission::invite(self, request).await,
-            Route::SetupProgress => Ok(admission::setup_progress(self, request).await),
-            Route::SetupChange => Ok(admission::setup_change(self, request).await),
-            Route::AdminKeyCreate => Ok(keys::admin_create(self, request).await),
-            Route::AdminKeyRevoke(id) => Ok(keys::admin_revoke(self, request, id).await),
-            Route::ReaderKeyCreate => Ok(keys::reader_create(self, request).await),
-            Route::ReaderKeyRevoke(id) => Ok(keys::reader_revoke(self, request, id).await),
-            Route::OidcStart => Ok(oidc::start(self, request).await),
-            Route::OidcCallback => Ok(oidc::callback(self, request).await),
-            Route::OidcLogout => Ok(oidc::back_channel(self, request).await),
-            Route::MySignIn => Ok(sign_in::mine(self, request).await),
-            Route::MyOidcUnlink => Ok(sign_in::unlink(self, request).await),
-            Route::AdminSignIn => Ok(sign_in::admin(self, request).await),
-            Route::AdminSignInSave => Ok(sign_in::save(self, request).await),
-            Route::AdminSignInRemove => Ok(sign_in::remove(self, request).await),
-            Route::AdminPasswordSignIn => Ok(sign_in::password(self, request).await),
-            Route::AdminGroups => Ok(sign_in::groups(self, request).await),
-            Route::SignInMethods => Ok(sign_in::methods(self).await),
-            Route::Readers(route) => readers::serve(self, request, route).await,
-            Route::Account(route) => account::serve(self, request, route).await,
-            Route::Catalog(route) => catalog::serve(self, request, route).await,
-            Route::Annotation(route) => annotations::serve(self, request, route).await,
-            Route::Book(route) => books::serve(self, request, route).await,
-            Route::Cover(route) => covers::serve(self, request, route).await,
-            Route::BookPage(route) => detail::serve(self, request, route).await,
-            Route::Reading(route) => reading::serve(self, request, route).await,
-            Route::Owner(route) => owner::serve(self, request, route).await,
-            Route::LibrarySetup(route) => library_setup::serve(self, request, route).await,
-            Route::Jobs(route) => jobs::serve(self, request, route).await,
-            Route::Study(route) => study::serve(self, request, route).await,
-            Route::Metadata(route) => metadata::serve(self, request, route).await,
-            Route::ReadingApps(route) => reading_apps::serve(self, request, route).await,
-            Route::Opds(route) => opds::serve(self, request, route).await,
-            Route::Mcp(route) => mcp::serve(self, request, route).await,
-            Route::Push(route) => push::serve(self, request, route).await,
-            Route::Automations(route) => automations::serve(self, request, route).await,
-            Route::Plugins(route) => plugins::serve(self, request, route).await,
-            Route::Assistant(route) => assistant::serve(self, request, route).await,
-            Route::Ai(route) => ai::serve(self, request, route).await,
-            Route::Ask(route) => ask::serve(self, request, route).await,
-            Route::AiAccounts(route) => ai_accounts::serve(self, request, route).await,
-            Route::Voice(route) => voice::serve(self, request, route).await,
-            Route::AiSettings(route) => ai_settings::serve(self, request, route).await,
-            Route::Agents(route) => agents::serve(self, request, route).await,
-            Route::StudyOps(route) => study_ops::serve(self, request, route).await,
-            Route::Home(route) => home::serve(self, request, route).await,
-        }?;
-        let reply = script_keys::logged(self, key, reply);
-        Ok(match bucket {
-            Some(headers) => limit::with_headers(reply, &headers),
-            None => reply,
-        })
-    }
-
-    fn plugin_route(method: &Method, local: &str) -> Option<Route> {
-        plugins::route(method, local).map(Route::Plugins)
-    }
-
-    #[expect(clippy::too_many_lines, reason = "the route table: one arm per route")]
-    fn route(&self, method: &Method, path: &str) -> Option<Route> {
-        let local = path.strip_prefix(self.base.as_str())?;
-        if local.starts_with("/opds") {
-            return opds::route(method, local).map(Route::Opds);
-        }
-        if let Some(route) = mcp::route(method, local) {
-            return Some(Route::Mcp(route));
-        }
-        let local = local.strip_prefix("/api/v2/")?;
-        Some(match (method, local) {
-            (method, local) if Self::plugin_route(method, local).is_some() => Self::plugin_route(method, local)?,
-            (&Method::GET, "setup/status") => Route::SetupStatus,
-            (&Method::POST, "setup/claim") => Route::SetupClaim,
-            (&Method::GET, "me") => Route::Me,
-            (&Method::POST, "auth/logout") => Route::Logout,
-            (&Method::GET, "capabilities") => Route::Capabilities,
-            (&Method::POST, "pairings") => Route::PairingCreate,
-            (&Method::POST, "pairings/review") => Route::PairingReview,
-            (&Method::GET, "display") => Route::DisplayCurrent,
-            (&Method::DELETE, "display") => Route::DisplayDisconnect,
-            (&Method::GET, "devices") => Route::DevicesList,
-            (&Method::GET, "admin/keys") => Route::AdminKeys,
-            (&Method::POST, "auth/kavita") => Route::KavitaSignIn,
-            (&Method::POST, "admin/reader-invitations") => Route::Invite,
-            (&Method::GET, "admin/setup") => Route::SetupProgress,
-            (&Method::POST, "admin/setup") => Route::SetupChange,
-            (&Method::POST, "admin/keys") => Route::AdminKeyCreate,
-            (&Method::POST, "me/keys") => Route::ReaderKeyCreate,
-            (&Method::GET, "auth/oidc/start") => Route::OidcStart,
-            (&Method::GET, "auth/oidc/callback") => Route::OidcCallback,
-            (&Method::POST, "auth/oidc/backchannel-logout") => Route::OidcLogout,
-            (&Method::GET, "me/sign-in") => Route::MySignIn,
-            (&Method::DELETE, "me/sign-in/oidc") => Route::MyOidcUnlink,
-            (&Method::GET, "admin/sign-in") => Route::AdminSignIn,
-            (&Method::PUT, "admin/sign-in") => Route::AdminSignInSave,
-            (&Method::DELETE, "admin/sign-in") => Route::AdminSignInRemove,
-            (&Method::PUT, "admin/sign-in/password") => Route::AdminPasswordSignIn,
-            (&Method::PUT, "admin/sign-in/groups") => Route::AdminGroups,
-            (&Method::GET, "auth/methods") => Route::SignInMethods,
-            (&Method::DELETE, key) if key.starts_with("admin/keys/") => {
-                Route::AdminKeyRevoke(segment(key.strip_prefix("admin/keys/")?)?)
-            }
-            (&Method::DELETE, key) if key.starts_with("me/keys/") => {
-                Route::ReaderKeyRevoke(segment(key.strip_prefix("me/keys/")?)?)
-            }
-            (&Method::POST, pairing) if pairing.starts_with("pairings/") => {
-                let (id, action) = pairing.strip_prefix("pairings/")?.split_once('/')?;
-                let id = segment(id)?;
-                match action {
-                    "approve" => Route::PairingApprove(id),
-                    "cancel" => Route::PairingCancel(id),
-                    "exchange" => Route::PairingExchange(id),
-                    _ => return None,
-                }
-            }
-            (&Method::DELETE, device) if device.starts_with("devices/") => {
-                Route::DeviceRevoke(segment(device.strip_prefix("devices/")?)?)
-            }
-            (&Method::POST, local) if local.starts_with("admin/library") && !local.starts_with("admin/libraries") => {
-                Route::LibrarySetup(library_setup::route(local)?)
-            }
-            (method, local) if local.starts_with("admin/works/") || local.starts_with("admin/libraries") => {
-                Route::Owner(owner::route(method, local)?)
-            }
-            (method, local) if local.starts_with("me/push/") => Route::Push(push::route(method, local)?),
-            (method, local) if local.starts_with("me/automations") => {
-                Route::Automations(automations::route(method, local)?)
-            }
-            (method, local) if readers::route(method, local).is_some() => {
-                Route::Readers(readers::route(method, local)?)
-            }
-            (method, local) if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" => {
-                Route::Jobs(jobs::route(method, local)?)
-            }
-            (method, local) if local.starts_with("admin/agent-runtime") => Route::Agents(agents::route(method, local)?),
-            (method, local) if study::route(method, local).is_some() => Route::Study(study::route(method, local)?),
-            (method, local) if intelligence(method, local).is_some() => intelligence(method, local)?,
-            (method, local) if assistant::route(method, local).is_some() => {
-                Route::Assistant(assistant::route(method, local)?)
-            }
-            (method, local) if ai_settings::route(method, local).is_some() => {
-                Route::AiSettings(ai_settings::route(method, local)?)
-            }
-            (method, local) if metadata::route(method, local).is_some() => {
-                Route::Metadata(metadata::route(method, local)?)
-            }
-            (method, local) if pages(method, local).is_some() => pages(method, local)?,
-            (method, local) if local.starts_with("me/reading-apps") => {
-                Route::ReadingApps(reading_apps::route(method, local)?)
-            }
-            (method, local) => match (
-                reading::route(method, local),
-                catalog::route(method, local),
-                annotations::route(method, local),
-            ) {
-                (Some(route), _, _) => Route::Reading(route),
-                (None, Some(route), _) => Route::Catalog(route),
-                (None, None, Some(route)) => Route::Annotation(route),
-                (None, None, None) => match (books::route(method, local), covers::route(method, local)) {
-                    (Some(route), _) => Route::Book(route),
-                    (None, Some(route)) => Route::Cover(route),
-                    (None, None) => Route::Account(account::route(method, local)?),
-                },
-            },
-        })
     }
 
     fn invalidate_study(&self, reader: &str, token: &str) {

@@ -1,25 +1,28 @@
 use axum::extract::Request;
 use axum::http::Method;
 
-use super::{Route, ai, ai_accounts, ask, detail, fallback, home, study_ops, voice};
+use super::routes::{Assisted, Library, Route};
+use super::{ai, ai_accounts, ask, detail, fallback, home, study_ops, voice};
 
 pub(super) fn admits(route: &Route, request: &Request) -> bool {
-    !matches!(route, Route::Voice(voice::Route::Live)) || fallback::upgrading(request.headers())
+    !matches!(route, Route::Assisted(Assisted::Voice(voice::Route::Live))) || fallback::upgrading(request.headers())
 }
 
 pub(super) fn pages(method: &Method, local: &str) -> Option<Route> {
     home::route(method, local)
-        .map(Route::Home)
-        .or_else(|| detail::route(method, local).map(Route::BookPage))
+        .map(Library::Home)
+        .or_else(|| detail::route(method, local).map(Library::BookPage))
+        .map(Route::Library)
 }
 
 pub(super) fn intelligence(method: &Method, local: &str) -> Option<Route> {
     ai::route(method, local)
-        .map(Route::Ai)
-        .or_else(|| ai_accounts::route(method, local).map(Route::AiAccounts))
-        .or_else(|| voice::route(method, local).map(Route::Voice))
-        .or_else(|| ask::route(method, local).map(Route::Ask))
-        .or_else(|| study_ops::route(method, local).map(Route::StudyOps))
+        .map(Assisted::Ai)
+        .or_else(|| ai_accounts::route(method, local).map(Assisted::AiAccounts))
+        .or_else(|| voice::route(method, local).map(Assisted::Voice))
+        .or_else(|| ask::route(method, local).map(Assisted::Ask))
+        .or_else(|| study_ops::route(method, local).map(Assisted::StudyOps))
+        .map(Route::Assisted)
 }
 
 pub(super) fn segment(raw: &str) -> Option<String> {
