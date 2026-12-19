@@ -45,18 +45,7 @@ impl Apple {
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let state = Arc::clone(&shared);
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-        let thread = std::thread::spawn(move || {
-            runtime.block_on(async move {
-                let Ok(listener) = tokio::net::TcpListener::from_std(listener) else {
-                    return;
-                };
-                let app = axum::Router::new().fallback(move |request| answer(Arc::clone(&state), request));
-                tokio::select! {
-                    _ = axum::serve(listener, app).into_future() => {}
-                    _ = stopped => {}
-                }
-            });
-        });
+        let thread = std::thread::spawn(move || runtime.block_on(serve(listener, state, stopped)));
         Ok(Self {
             address,
             shared,
@@ -82,13 +71,28 @@ impl Apple {
     }
 }
 
+async fn serve(
+    listener: std::net::TcpListener,
+    state: Arc<Mutex<Shared>>,
+    stopped: tokio::sync::oneshot::Receiver<()>,
+) {
+    let Ok(listener) = tokio::net::TcpListener::from_std(listener) else {
+        return;
+    };
+    let app = axum::Router::new().fallback(move |request| answer(Arc::clone(&state), request));
+    tokio::select! {
+        _ = axum::serve(listener, app).into_future() => {}
+        _ = stopped => {}
+    }
+}
+
 impl Drop for Apple {
     fn drop(&mut self) {
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
         }
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            drop(thread.join());
         }
     }
 }
@@ -137,7 +141,9 @@ pub fn key() -> anyhow::Result<Key> {
         .map_err(|_| anyhow::anyhow!("no key"))?;
     let bytes = document.as_ref();
     anyhow::ensure!(bytes.len() == 138, "unexpected key document");
-    let (scalar, public) = (&bytes[36..68], &bytes[73..138]);
+    let (Some(scalar), Some(public)) = (bytes.get(36..68), bytes.get(73..138)) else {
+        anyhow::bail!("unexpected key document");
+    };
     let mut der = vec![0x30, 0x81, 0x93, 0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07];
     der.extend_from_slice(&[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01]);
     der.extend_from_slice(&P256);

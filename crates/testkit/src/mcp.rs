@@ -18,7 +18,8 @@ impl std::fmt::Debug for Agent {
 impl Agent {
     pub async fn connect(url: &str, token: &str) -> anyhow::Result<Self> {
         #[expect(deprecated, reason = "ring is the provider the workspace allows")]
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let provider = rustls::crypto::ring::default_provider();
+        drop(provider.install_default());
         let config = StreamableHttpClientTransportConfig::with_uri(url.to_owned()).auth_header(token.to_owned());
         let transport = StreamableHttpClientTransport::from_config(config);
         let service = ().serve(transport).await?;
@@ -48,6 +49,6 @@ impl Agent {
     }
 
     pub async fn close(self) {
-        let _ = self.service.cancel().await;
+        drop(self.service.cancel().await);
     }
 }

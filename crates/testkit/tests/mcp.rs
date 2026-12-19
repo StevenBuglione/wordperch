@@ -11,8 +11,9 @@ fn answer(request: &Value) -> Value {
     let id = request["id"].clone();
     let result = match request["method"].as_str() {
         Some("initialize") => {
-            let asked = request["params"]["protocolVersion"]
-                .as_str()
+            let asked = request
+                .pointer("/params/protocolVersion")
+                .and_then(Value::as_str)
                 .filter(|v| VERSIONS.contains(v));
             json!({"protocolVersion": asked.unwrap_or(VERSIONS[0]), "capabilities": {"tools": {}},
                 "serverInfo": {"name": "WordPerch", "version": "0"}, "instructions": "Synthetic."})
@@ -20,7 +21,10 @@ fn answer(request: &Value) -> Value {
         Some("tools/list") => json!({"tools": [{"name": "search_library", "description": "Finds books.",
             "inputSchema": {"type": "object", "properties": {"query": {"type": "string"}}}}]}),
         Some("tools/call") => {
-            let query = request["params"]["arguments"]["query"].as_str().unwrap_or("");
+            let query = request
+                .pointer("/params/arguments/query")
+                .and_then(Value::as_str)
+                .unwrap_or("");
             json!({"content": [{"type": "text", "text": format!("found: {query}")}], "isError": false})
         }
         _ => return json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "Method not found"}}),
@@ -58,7 +62,7 @@ fn serve(stream: TcpStream, seen: &Mutex<Vec<String>>) -> std::io::Result<()> {
             .push(format!(
                 "{} {} {}",
                 line.split(' ').next().unwrap_or(""),
-                request["method"],
+                request.get("method").unwrap_or(&Value::Null),
                 token
             ));
         let (status, reply) = if !line.starts_with("POST ") {

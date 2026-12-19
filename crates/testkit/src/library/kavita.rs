@@ -36,28 +36,18 @@ pub struct FakeKavita {
 }
 
 impl FakeKavita {
-    #[must_use]
-    pub fn start() -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap_or_else(|e| panic!("a loopback port: {e}"));
-        let address = listener.local_addr().unwrap_or_else(|e| panic!("its address: {e}"));
+    pub fn start() -> std::io::Result<Self> {
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        let address = listener.local_addr()?;
         let stopped = Arc::new(AtomicBool::new(false));
         let lists = Arc::new(Mutex::new(Lists {
             owned: data::reading_lists().into_iter().map(|l| (l.id, l)).collect(),
             items: HashMap::new(),
             next: 2000,
         }));
-        let flag = stopped.clone();
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                if flag.load(Ordering::SeqCst) {
-                    break;
-                }
-                let Ok(stream) = stream else { continue };
-                let lists = lists.clone();
-                std::thread::spawn(move || serve(stream, &lists));
-            }
-        });
-        Self { address, stopped }
+        let flag = Arc::clone(&stopped);
+        std::thread::spawn(move || accept(&listener, &flag, &lists));
+        Ok(Self { address, stopped })
     }
 
     #[must_use]
@@ -69,7 +59,18 @@ impl FakeKavita {
 impl Drop for FakeKavita {
     fn drop(&mut self) {
         self.stopped.store(true, Ordering::SeqCst);
-        let _ = TcpStream::connect(self.address);
+        drop(TcpStream::connect(self.address));
+    }
+}
+
+fn accept(listener: &TcpListener, stopped: &AtomicBool, lists: &Arc<Mutex<Lists>>) {
+    for stream in listener.incoming() {
+        if stopped.load(Ordering::SeqCst) {
+            break;
+        }
+        let Ok(stream) = stream else { continue };
+        let lists = Arc::clone(lists);
+        std::thread::spawn(move || serve(stream, &lists));
     }
 }
 
@@ -92,14 +93,18 @@ impl Request {
     fn number(&self, name: &str) -> Option<i32> {
         self.text(name)?.parse().ok()
     }
+
+    fn field(&self, name: &str) -> &Value {
+        self.body.get(name).unwrap_or(&Value::Null)
+    }
 }
 
 fn serve(stream: TcpStream, lists: &Mutex<Lists>) {
     let Ok(clone) = stream.try_clone() else { return };
     let mut reader = BufReader::new(clone);
     let Some(request) = read(&mut reader) else { return };
-    let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handle(&request, lists)))
-        .unwrap_or_else(|_| (500, "text/plain", b"stand-in failure".to_vec(), None));
+    let answer =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| handle(&request, lists))).unwrap_or_else(|_| failed());
     respond(stream, answer);
 }
 
@@ -140,19 +145,20 @@ fn read(reader: &mut BufReader<TcpStream>) -> Option<Request> {
 
 fn decode(text: &str) -> String {
     let mut out = Vec::new();
-    let bytes = text.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'+' => out.push(b' '),
-            b'%' if i + 2 < bytes.len() => {
-                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
-                out.push(hex.and_then(|h| u8::from_str_radix(h, 16).ok()).unwrap_or(b'%'));
-                i += 2;
+    let mut rest = text.as_bytes();
+    while let Some((&byte, tail)) = rest.split_first() {
+        rest = tail;
+        match (byte, tail) {
+            (b'+', _) => out.push(b' '),
+            (b'%', [high, low, after @ ..]) => {
+                let hex = std::str::from_utf8(&[*high, *low])
+                    .ok()
+                    .and_then(|h| u8::from_str_radix(h, 16).ok());
+                out.push(hex.unwrap_or(b'%'));
+                rest = after;
             }
-            b => out.push(b),
+            (byte, _) => out.push(byte),
         }
-        i += 1;
     }
     String::from_utf8_lossy(&out).into_owned()
 }
@@ -165,9 +171,19 @@ const fn status(code: u16) -> Answer {
     (code, "", Vec::new(), None)
 }
 
+fn failed() -> Answer {
+    (500, "text/plain", b"stand-in failure".to_vec(), None)
+}
+
+fn set(value: &mut Value, key: &str, item: Value) {
+    if let Some(map) = value.as_object_mut() {
+        map.insert(key.to_owned(), item);
+    }
+}
+
 fn handle(request: &Request, lists: &Mutex<Lists>) -> Answer {
     if request.route == "Account/login" {
-        let wanted = (request.body["username"].as_str(), request.body["password"].as_str());
+        let wanted = (request.field("username").as_str(), request.field("password").as_str());
         return data::ACCOUNTS
             .into_iter()
             .find(|a| a.password.is_some_and(|(u, p)| (Some(u), Some(p)) == wanted))
@@ -284,7 +300,7 @@ fn series_routes(request: &Request, account: &Account, visible: &[Series]) -> Op
                             "chapters": [{"id": b.id, "titleName": b.title, "title": b.id.to_string()}],
                         });
                         if let Some(n) = b.number {
-                            v["minNumber"] = json!(n);
+                            set(&mut v, "minNumber", json!(n));
                         }
                         v
                     })
@@ -293,7 +309,7 @@ fn series_routes(request: &Request, account: &Account, visible: &[Series]) -> Op
         }),
         "Series/metadata" => series().map_or(status(404), |s| {
             json(&json!({
-                "summary": s.summary, "releaseYear": s.books[0].released[..4].parse::<i32>().unwrap_or(0),
+                "summary": s.summary, "releaseYear": release_year(s),
                 "genres": s.genres.iter().map(|g| json!({"title": g})).collect::<Vec<_>>(),
                 "writers": [{"name": s.author.name}],
             }))
@@ -303,24 +319,43 @@ fn series_routes(request: &Request, account: &Account, visible: &[Series]) -> Op
     })
 }
 
+fn release_year(series: &Series) -> i32 {
+    series
+        .books
+        .first()
+        .and_then(|b| b.released.get(..4))
+        .and_then(|year| year.parse().ok())
+        .unwrap_or(0)
+}
+
+fn admits(series: &Series, statements: &[Value]) -> Option<bool> {
+    for statement in statements {
+        let value = statement["value"].as_str().unwrap_or_default();
+        let kept = match statement["field"].as_i64() {
+            Some(17) => series.author.id.to_string() == value,
+            Some(7) => data::COLLECTIONS
+                .iter()
+                .any(|c| c.id.to_string() == value && c.series.contains(&series.id)),
+            _ => return None,
+        };
+        if !kept {
+            return Some(false);
+        }
+    }
+    Some(true)
+}
+
 fn page(request: &Request, account: &Account, visible: &[Series]) -> Answer {
-    let statements = request.body["statements"].as_array().cloned().unwrap_or_default();
-    let newest = request.body["sortOptions"]["sortField"].as_i64() == Some(2);
-    let mut rows: Vec<&Series> = visible
-        .iter()
-        .filter(|s| {
-            statements.iter().all(|st| {
-                let value = st["value"].as_str().unwrap_or_default();
-                match st["field"].as_i64() {
-                    Some(17) => s.author.id.to_string() == value,
-                    Some(7) => data::COLLECTIONS
-                        .iter()
-                        .any(|c| c.id.to_string() == value && c.series.contains(&s.id)),
-                    _ => panic!("filter field {}", st["field"]),
-                }
-            })
-        })
-        .collect();
+    let statements = request.field("statements").as_array().cloned().unwrap_or_default();
+    let newest = request.body.pointer("/sortOptions/sortField").and_then(Value::as_i64) == Some(2);
+    let mut rows: Vec<&Series> = Vec::new();
+    for series in visible {
+        match admits(series, &statements) {
+            Some(true) => rows.push(series),
+            Some(false) => {}
+            None => return failed(),
+        }
+    }
     if newest {
         rows.sort_by(|a, b| b.created.cmp(a.created));
     } else {
@@ -377,9 +412,9 @@ fn book_routes(request: &Request, account: &Account, visible: &[Series]) -> Opti
             });
             if let Some(p) = saved {
                 if let Some(anchor) = p.anchor {
-                    answer["bookScrollId"] = json!(anchor);
+                    set(&mut answer, "bookScrollId", json!(anchor));
                 }
-                answer["lastModifiedUtc"] = json!(p.updated);
+                set(&mut answer, "lastModifiedUtc", json!(p.updated));
             }
             json(&answer)
         }
@@ -418,7 +453,7 @@ fn list_routes(request: &Request, account: &Account, visible: &[Series], lists: 
         }
         "ReadingList/create" => {
             state.next += 1;
-            let title = request.body["title"].as_str().unwrap_or_default().to_owned();
+            let title = request.field("title").as_str().unwrap_or_default().to_owned();
             let created = ReadingList {
                 id: state.next,
                 owner: account.id,
@@ -429,15 +464,15 @@ fn list_routes(request: &Request, account: &Account, visible: &[Series], lists: 
             json(&list(&created))
         }
         "ReadingList/update-by-chapter" | "ReadingList/update-by-series" => {
-            let Some(mut l) = owned(&state, request.body["readingListId"].as_i64()) else {
+            let Some(mut l) = owned(&state, request.field("readingListId").as_i64()) else {
                 return Some(status(404));
             };
-            let wanted = &request.body["seriesId"];
+            let wanted = request.field("seriesId");
             let wanted = wanted.as_str().map_or_else(|| wanted.to_string(), str::to_owned);
             let Some(s) = visible.iter().find(|s| s.id.to_string() == wanted) else {
                 return Some(status(404));
             };
-            let added: Vec<(i32, i32)> = match request.body["chapterId"].as_i64() {
+            let added: Vec<(i32, i32)> = match request.field("chapterId").as_i64() {
                 Some(chapter) => vec![(s.id, i32::try_from(chapter).unwrap_or(-1))],
                 None => s.books.iter().map(|b| (s.id, b.id)).collect(),
             };
@@ -450,10 +485,10 @@ fn list_routes(request: &Request, account: &Account, visible: &[Series], lists: 
             (200, "text/plain", b"Updated".to_vec(), None)
         }
         "ReadingList/delete-item" => {
-            let Some(mut l) = owned(&state, request.body["readingListId"].as_i64()) else {
+            let Some(mut l) = owned(&state, request.field("readingListId").as_i64()) else {
                 return Some(status(404));
             };
-            let item = request.body["readingListItemId"].as_i64();
+            let item = request.field("readingListItemId").as_i64();
             let id = l.id;
             l.items.retain(|(_, b)| Some(i64::from(state.item(id, *b))) != item);
             state.owned.insert(l.id, l);
@@ -504,10 +539,10 @@ fn chapter(account: &Account, s: &Series, b: &Book) -> Value {
         "files": [{"extension": ".epub"}], "createdUtc": s.created,
     });
     if let Some(n) = b.number {
-        c["minNumber"] = json!(n);
+        set(&mut c, "minNumber", json!(n));
     }
     if let Some(isbn) = &b.isbn {
-        c["isbn"] = json!(isbn);
+        set(&mut c, "isbn", json!(isbn));
     }
     c
 }
@@ -531,8 +566,8 @@ fn respond(mut stream: TcpStream, (status, kind, body, pagination): Answer) {
         let _ = write!(head, "Pagination: {pagination}\r\n");
     }
     head.push_str("\r\n");
-    let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
-    let _ = stream.flush();
-    let _ = stream.shutdown(std::net::Shutdown::Write);
-    let _ = stream.read(&mut [0; 1]);
+    drop(stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body)));
+    drop(stream.flush());
+    drop(stream.shutdown(std::net::Shutdown::Write));
+    drop(stream.read(&mut [0; 1]));
 }

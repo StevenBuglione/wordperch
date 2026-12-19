@@ -4,7 +4,7 @@ use wordperch_kavita::{Kavita, KavitaLibraryProvider};
 use wordperch_testkit::library::{ContractIds, FakeKavita, Subject};
 
 wordperch_testkit::library_contract!(ContractIds::Numbers, async {
-    let kavita = FakeKavita::start();
+    let kavita = FakeKavita::start().expect("a fake Kavita");
     let client = Kavita::new(&kavita.base(), None).expect("a client");
     Subject::new(KavitaLibraryProvider::new(client)).keeping(kavita)
 });

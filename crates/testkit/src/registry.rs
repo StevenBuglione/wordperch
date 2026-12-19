@@ -91,17 +91,8 @@ impl Registry {
                 ..State::default()
             })),
         };
-        let (key, state) = (registry.key.clone(), registry.state.clone());
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                if lock(&state).stopped {
-                    break;
-                }
-                let Ok(stream) = stream else { continue };
-                let (key, state) = (key.clone(), state.clone());
-                std::thread::spawn(move || serve(stream, address, &key, &state));
-            }
-        });
+        let (key, state) = (Arc::clone(&registry.key), Arc::clone(&registry.state));
+        std::thread::spawn(move || accept(&listener, address, &key, &state));
         Ok(registry)
     }
 
@@ -150,7 +141,18 @@ impl Registry {
 impl Drop for Registry {
     fn drop(&mut self) {
         lock(&self.state).stopped = true;
-        let _ = TcpStream::connect(self.address);
+        drop(TcpStream::connect(self.address));
+    }
+}
+
+fn accept(listener: &TcpListener, address: SocketAddr, key: &Arc<Ed25519KeyPair>, state: &Arc<Mutex<State>>) {
+    for stream in listener.incoming() {
+        if lock(state).stopped {
+            break;
+        }
+        let Ok(stream) = stream else { continue };
+        let (key, state) = (Arc::clone(key), Arc::clone(state));
+        std::thread::spawn(move || serve(stream, address, &key, &state));
     }
 }
 
@@ -169,7 +171,9 @@ fn index(address: SocketAddr, key: &Ed25519KeyPair, entries: &[Entry]) -> Value 
                 Signing::Registry => Some((key_id(key.public_key().as_ref()), key.sign(message.as_bytes()).as_ref().to_vec())),
                 Signing::Flipped => {
                     let mut bytes = key.sign(message.as_bytes()).as_ref().to_vec();
-                    bytes[10] ^= 1;
+                    if let Some(byte) = bytes.get_mut(10) {
+                        *byte ^= 1;
+                    }
                     Some((key_id(key.public_key().as_ref()), bytes))
                 }
                 Signing::Foreign => foreign(&message),
@@ -181,10 +185,10 @@ fn index(address: SocketAddr, key: &Ed25519KeyPair, entries: &[Entry]) -> Value 
                 "pluginApi": match &entry.api.1 { Some(max) => json!({"min": entry.api.0, "max": max}), None => json!({"min": entry.api.0}) },
                 "permissions": entry.permissions,
                 "package": {"url": format!("http://{address}/packages/{n}"), "sha256": sha256,
-                    "size": entry.size.unwrap_or(entry.bytes.len() as u64)},
+                    "size": entry.size.or_else(|| u64::try_from(entry.bytes.len()).ok())},
             });
-            if let Some((key, bytes)) = signature {
-                plugin["signature"] = json!({"key": key, "ed25519": base64(&bytes)});
+            if let (Some((key, bytes)), Some(fields)) = (signature, plugin.as_object_mut()) {
+                fields.insert("signature".to_owned(), json!({"key": key, "ed25519": base64(&bytes)}));
             }
             plugin
         })
@@ -286,10 +290,10 @@ fn respond(mut stream: TcpStream, (status, body, headers): Answer) {
         head.push_str("\r\n");
     }
     head.push_str("\r\n");
-    let _ = stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body));
-    let _ = stream.flush();
-    let _ = stream.shutdown(std::net::Shutdown::Write);
-    let _ = stream.read(&mut [0; 1]);
+    drop(stream.write_all(head.as_bytes()).and_then(|()| stream.write_all(&body)));
+    drop(stream.flush());
+    drop(stream.shutdown(std::net::Shutdown::Write));
+    drop(stream.read(&mut [0; 1]));
 }
 
 pub fn key_id(raw: &[u8]) -> String {
@@ -297,11 +301,15 @@ pub fn key_id(raw: &[u8]) -> String {
 }
 
 fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
     bytes
         .iter()
-        .flat_map(|b| [DIGITS[usize::from(b >> 4)], DIGITS[usize::from(b & 15)]])
-        .map(char::from)
+        .flat_map(|b| {
+            [
+                char::from_digit(u32::from(b >> 4), 16),
+                char::from_digit(u32::from(b & 15), 16),
+            ]
+        })
+        .flatten()
         .collect()
 }
 
@@ -314,10 +322,12 @@ pub(crate) fn base64(bytes: &[u8]) -> String {
             .enumerate()
             .fold(0u32, |n, (i, b)| n | u32::from(*b) << (16 - 8 * i));
         for i in 0..4 {
-            if i <= chunk.len() {
-                out.push(char::from(TABLE[(n >> (18 - 6 * i) & 63) as usize]));
-            } else {
+            if i > chunk.len() {
                 out.push('=');
+                continue;
+            }
+            if let Some(&symbol) = usize::try_from(n >> (18 - 6 * i) & 63).ok().and_then(|s| TABLE.get(s)) {
+                out.push(char::from(symbol));
             }
         }
     }

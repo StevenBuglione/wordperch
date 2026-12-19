@@ -36,7 +36,6 @@
     "crates/server/tests/intelligence_providers_opencode.rs": 652,
     "crates/server/tests/intelligence_study.rs": 822,
     "crates/server/tests/intelligence_tasks.rs": 725,
-    "crates/testkit/src/engine.rs": 865,
     "crates/testkit/src/provider/contract.rs": 816,
     "crates/testkit/src/provider/declaration.rs": 682,
     "crates/testkit/src/provider/modality.rs": 860,

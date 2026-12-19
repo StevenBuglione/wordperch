@@ -72,11 +72,15 @@ impl Book {
 
 #[must_use]
 pub fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
     bytes
         .iter()
-        .flat_map(|b| [DIGITS[usize::from(b >> 4)], DIGITS[usize::from(b & 15)]])
-        .map(char::from)
+        .flat_map(|b| {
+            [
+                char::from_digit(u32::from(b >> 4), 16),
+                char::from_digit(u32::from(b & 15), 16),
+            ]
+        })
+        .flatten()
         .collect()
 }
 

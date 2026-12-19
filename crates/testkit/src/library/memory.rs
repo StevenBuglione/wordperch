@@ -238,6 +238,16 @@ impl InMemoryLibraryProvider {
     }
 }
 
+fn authors_of(account: &Account) -> Vec<data::Person> {
+    let mut people: Vec<data::Person> = Vec::new();
+    for s in data::visible(account) {
+        if !people.contains(&s.author) {
+            people.push(s.author);
+        }
+    }
+    people
+}
+
 fn who(link: &str) -> Result<Account> {
     data::account(link).ok_or(LibraryFailure::KEY_REJECTED)
 }
@@ -349,12 +359,18 @@ impl LibraryProvider for InMemoryLibraryProvider {
     }
 
     fn series_metadata<'a>(&'a self, link: &'a str, series: &'a str) -> Call<'a, SeriesMetadata> {
-        ready(self.series_of(link, series).map(|s| SeriesMetadata {
-            summary: Some(s.summary.into()),
-            genres: s.genres.iter().map(|g| (*g).to_owned()).collect(),
-            release_year: s.books[0].released[..4].parse().ok(),
-            writers: vec![s.author.name.into()],
-            total_count: None,
+        ready(self.series_of(link, series).map(|s| {
+            SeriesMetadata {
+                summary: Some(s.summary.into()),
+                genres: s.genres.iter().map(|g| (*g).to_owned()).collect(),
+                release_year: s
+                    .books
+                    .first()
+                    .and_then(|b| b.released.get(..4))
+                    .and_then(|year| year.parse().ok()),
+                writers: vec![s.author.name.into()],
+                total_count: None,
+            }
         }))
     }
 
@@ -374,13 +390,7 @@ impl LibraryProvider for InMemoryLibraryProvider {
 
     fn authors<'a>(&'a self, link: &'a str) -> Call<'a, Vec<Person>> {
         ready(who(link).map(|a| {
-            let mut people: Vec<data::Person> = Vec::new();
-            for s in data::visible(&a) {
-                if !people.contains(&s.author) {
-                    people.push(s.author);
-                }
-            }
-            people
+            authors_of(&a)
                 .iter()
                 .map(|p| Person {
                     id: self.ids.of(p.id),
@@ -430,7 +440,7 @@ impl LibraryProvider for InMemoryLibraryProvider {
                 digest.update(part);
                 sink.write(part).await?;
             }
-            let length = b.content.len() as u64;
+            let length = u64::try_from(b.content.len()).map_err(|_| LibraryFailure::TOO_LARGE)?;
             Ok(ContentReceipt {
                 bytes: length,
                 sha256: data::hex(&digest.finalize()),
