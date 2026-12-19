@@ -1,0 +1,329 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:http/http.dart' as http;
+
+import '../catalog/sample_books.dart';
+import '../data/api.dart';
+import 'covers.dart';
+import 'fixture.dart';
+
+http.Response jsonReply(Object data, [int status = 200]) => http.Response.bytes(
+  utf8.encode(jsonEncode(data)),
+  status,
+  headers: {'content-type': 'application/json'},
+);
+
+class StudioLibrary {
+  StudioLibrary(this.state);
+  final String state;
+  final covers = Covers();
+  final _places = <String, Json>{};
+  var _failed = false;
+  static const series = {'id': 12, 'name': 'The Harbour novels', 'books': 2};
+  static const writer = {'id': '003', 'name': 'Mae Linden', 'books': 2};
+  static const chapters = ['The crossing', 'The map room', 'The last ferry'];
+  static String id(int i) => i == 0 ? 'test' : 'v$i';
+  static int index(String id) =>
+      id == 'test' ? 0 : int.tryParse(id.replaceFirst('v', '')) ?? -1;
+  late final books = <Json>[
+    if (state != 'empty')
+      for (var i = 0; i < 13; i++) _book(i),
+  ];
+  Json _book(int i) {
+    final b = fixtureBooks[i];
+    return {
+      'id': id(i),
+      'title': i == 0 && state == 'long'
+          ? 'The River Gate and the Unexpected Return of the Mapmaker’s Daughter to the Islands Beyond the Last Harbour'
+          : b.title,
+      'author': b.author,
+      'year': b.year,
+      'series': ?b.series,
+      'number': ?b.volume,
+      if (b.series != null) 'seriesId': 12,
+      'library': 'Stories',
+      'coverPath': 'books/${id(i)}/cover',
+      'sectionHref': 'a',
+      'chapter': 1,
+      'chapters': 3,
+      'minutes': 126 + i * 14,
+      'minutesLeft': 96 + i * 14,
+      'progressPercent': i < 4 ? 24 + i * 13 : 0,
+      'status': i < 4 ? 'reading' : 'unread',
+    };
+  }
+
+  Api open({required bool tv}) => fixture(
+    tv: tv,
+    strict: false,
+    intercept: handle,
+    ask: state != 'restricted',
+  );
+
+  Future<http.Response?> handle(http.Request r) async {
+    final path = r.url.path
+        .substring('/api/v2/'.length)
+        .replaceFirst(RegExp('^display/'), '');
+    final query = r.url.queryParameters;
+    if (['me', 'display'].contains(path) && state == 'loading') {
+      await Future<void>.delayed(const Duration(seconds: 8));
+    }
+    if ((path == 'home' || path == 'books') && state == 'error' && !_failed) {
+      _failed = true;
+      return jsonReply({'error': 'unavailable'}, 503);
+    }
+    final set = books.take(2).toList().reversed.toList();
+    if (path == 'home') {
+      return jsonReply({
+        'readerName': 'Lee',
+        'canRead': true,
+        'notes': <Json>[],
+        'books': books,
+        'reading': books.take(4).toList(),
+        'featured': ?books.firstOrNull,
+        if (state == 'offline') 'libraryOffline': true,
+      });
+    }
+    final q = (query['query'] ?? '').toLowerCase();
+    bool matches(String s) => s.toLowerCase().contains(q);
+    if (path == 'books') {
+      final list = books
+          .where(
+            (b) =>
+                (matches(b['title'] as String) ||
+                    matches(b['author'] as String)) &&
+                (query['status'] == null || query['status'] == b['status']) &&
+                (query['series'] == null || b['series'] != null) &&
+                (query['author'] == null || b['author'] == writer['name']),
+          )
+          .toList();
+      if (query['sort'] == 'title') {
+        list.sort(
+          (a, b) => (a['title'] as String).compareTo(b['title'] as String),
+        );
+      }
+      return jsonReply({
+        'books': list,
+        'libraries': ['Stories'],
+        'total': list.length,
+      });
+    }
+    if (path == 'authors/003') return jsonReply({...writer, 'books': set});
+    if (path == 'series/12') {
+      return jsonReply({
+        ...series,
+        'author': 'Mae Linden',
+        'authorId': '003',
+        'books': set,
+        'missing': <int>[],
+        'next': 'test',
+        'read': 0,
+      });
+    }
+    if (['search', 'authors', 'series'].contains(path)) {
+      return jsonReply({
+        'query': q,
+        'authors': [if (books.isNotEmpty && matches('Mae Linden')) writer],
+        'series': [
+          if (books.isNotEmpty && matches('The Harbour novels')) series,
+        ],
+        'people': [
+          if (books.isNotEmpty && matches('Mara'))
+            {
+              'bookId': 'test',
+              'name': 'Mara',
+              'kind': 'person',
+              'mentions': 4,
+              'total': 8,
+              'firstChapter': 1,
+              'bookTitle': 'The River Gate',
+            },
+        ],
+      });
+    }
+    final parts = path.split('/');
+    if (parts.length >= 2 &&
+        {'books', 'editions', 'covers'}.contains(parts.first)) {
+      final i = index(parts[1]);
+      if (i < 0 || i >= books.length) return http.Response('', 404);
+      final book = books[i], b = fixtureBooks[i];
+      if (path.endsWith('/cover') || parts.first == 'covers') {
+        return state == 'missing'
+            ? http.Response('', 404)
+            : http.Response.bytes(await covers.get(i), 200);
+      }
+      if (parts.first == 'books' && parts.length == 2) return jsonReply(book);
+      if (path.endsWith('/detail')) {
+        return jsonReply({
+          'book': book,
+          'about': {
+            'summary': b.summary,
+            'writers': [b.author],
+            'genres': [b.genre],
+            'year': b.year,
+            'language': 'English',
+          },
+          'canRead': true,
+          'notes': <Json>[],
+          'enrichments': <Json>[],
+          if (b.series != null)
+            'series': {...series, 'number': b.volume, 'books': set},
+          'sections': [
+            for (final (j, title) in chapters.indexed)
+              {
+                'href': 'abc'[j],
+                'chapter': j + 1,
+                'index': j,
+                'title': title,
+                'minutes': 42,
+              },
+          ],
+        });
+      }
+      if (path.endsWith('/xray/person')) {
+        final name = query['name'] ?? 'Mara';
+        return jsonReply({
+          'name': name,
+          'kind': 'person',
+          'total': 8,
+          'firstChapter': 1,
+          'chapters': [4, 3, 1],
+          'connections': [
+            {'name': name == 'Mara' ? 'Jory' : 'Mara'},
+          ],
+        });
+      }
+      if (path.endsWith('/xray')) {
+        return jsonReply({
+          'scope': query['scope'] ?? 'book',
+          'entries': [
+            {
+              'name': 'Mara',
+              'kind': 'person',
+              'mentions': 4,
+              'total': 8,
+              'firstChapter': 1,
+              'summary': 'A mapmaker’s daughter.',
+            },
+          ],
+        });
+      }
+      if (path.endsWith('/progress')) {
+        final key = id(i);
+        if (r.method == 'PUT') {
+          final place = jsonDecode(r.body) as Json;
+          final next = _places[key] = {
+            'href': place['href'],
+            'offset': place['offset'],
+            'revision': ((_places[key]?['revision'] as int?) ?? 0) + 1,
+          };
+          return jsonReply(
+            r.url.path.contains('/display/')
+                ? {'saved': true, 'checkpoint': next}
+                : next,
+          );
+        }
+        return _places[key] == null
+            ? http.Response('', 204)
+            : jsonReply(_places[key]!);
+      }
+      if (parts.first == 'editions' ||
+          path.endsWith('/open') ||
+          path.endsWith('/prepare')) {
+        return _edition(i, path, r);
+      }
+    }
+    return null;
+  }
+
+  http.Response? _edition(int i, String path, http.Request request) {
+    final b = fixtureBooks[i];
+    final copy = {
+      'title': books[i]['title'],
+      'editionId': id(i),
+      'sourceSha256': 'sample-$i',
+      'textVersion': '1',
+    };
+    if (path.endsWith('/prepare')) return jsonReply(copy);
+    if (path.endsWith('/markup')) {
+      return jsonReply({
+        'href': request.url.queryParameters['href'],
+        'marks': <Json>[],
+      });
+    }
+    if (path.endsWith('/chapters')) return jsonReply({'chapters': <Json>[]});
+    if (path.endsWith('/writer')) {
+      return jsonReply({
+        'epoch': 'sample',
+        'offset': (jsonDecode(request.body) as Json)['offset'],
+        'expiresAt': 4102444800,
+      });
+    }
+    if (path.endsWith('/sample')) return jsonReply(<Json>[]);
+    if (path.endsWith('/read-ranges')) {
+      return jsonReply({
+        ...jsonDecode(request.body) as Json,
+        'expiresAt': 4102444800,
+      });
+    }
+    final texts = [
+      for (final chapter in chapters)
+        '''$chapter
+
+${b.line} The old iron key was still cold. Mara held it close as she walked down the path to the water. A single lamp moved between the windows of the house on the far bank.
+
+${'''She had drawn the coastline from memory so many times that the curves felt like handwriting. Only the river had changed. It was wider now, and the little bridge had gone.
+
+“Who has the other map?” she asked. Jory looked up from the ferry steps. For a moment the only sound was the water moving under the boards.
+
+''' * 9}''',
+    ];
+    final blocks = [
+      for (final (j, t) in texts.indexed)
+        {
+          'href': 'abc'[j],
+          'spineIndex': j,
+          'id': 'block$j',
+          'start': 0,
+          'end': t.length,
+          'sha256': sha256.convert(utf8.encode(t)).toString(),
+        },
+    ];
+    if (path.endsWith('/manifest')) {
+      return jsonReply({...copy, 'blocks': blocks});
+    }
+    final block = blocks
+        .where((v) => v['id'] == path.split('/').last)
+        .firstOrNull;
+    if (block != null) {
+      return jsonReply({
+        'descriptor': block,
+        'text': texts[block['spineIndex']! as int],
+      });
+    }
+    if (path.endsWith('/open') || path.endsWith('/section')) {
+      final href =
+          request.url.queryParameters['href'] ??
+          _places[id(i)]?['href'] as String? ??
+          'a';
+      final at = 'abc'.indexOf(href).clamp(0, 2);
+      return jsonReply({
+        ...copy,
+        'href': 'abc'[at],
+        'sections': [
+          for (final (j, t) in texts.indexed)
+            {
+              'href': 'abc'[j],
+              'title': chapters[j],
+              'chapter': j + 1,
+              'length': t.length,
+            },
+        ],
+        'text': texts[at],
+        'sha256': blocks[at]['sha256'],
+      });
+    }
+    return null;
+  }
+}

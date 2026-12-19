@@ -1,36 +1,61 @@
 <!doctype html>
 <html lang="en">
 <head>
+<link rel="icon" href="data:,">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101011">
-<title>WordPerch · Playground review</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>WordPerch Studio</title>
 <link rel="stylesheet" href="review.css">
-<script defer src="review.js"></script>
+<script src="review.js" defer></script>
 </head>
 <body>
 <header>
- <div class="brand"><strong>Playground</strong><span>Design review</span></div>
- <div class="controls">
- <select id="device" aria-label="Display"></select>
- <button id="reset" aria-label="Restart this sample" title="Restart this sample"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M4 10a8.5 8.5 0 1 1 1 7"/></svg></button>
- </div>
+  <div class="brand"><svg width="25" height="26" viewBox="0 0 25 26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 19V5c4 0 7 1 10 4v14C10 20 7 19 3 19Zm10 4c2-3 5-4 9-4V5c-4 0-7 1-9 4M9 15l4 2 4-2"/></svg><strong>WordPerch</strong> Studio</div>
+  <nav aria-label="Workspace">
+    <button id="live" aria-pressed="true">Live</button><button id="grid" aria-pressed="false">Gallery</button><button id="compare" aria-pressed="false">Compare</button>
+  </nav>
+  <div class="tools">
+    <button id="reset" title="Reset the sample" aria-label="Reset"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg></button>
+    <button id="copy"><svg viewBox="0 0 24 24"><path d="m10 14 4-4m-6 1-2 2a4 4 0 0 0 5 6l3-3m-4-8 3-3a4.25 4.25 0 0 1 6 6l-2 2"/></svg>Copy link</button>
+  </div>
 </header>
 <main>
- <section id="flutter">
- <h2>Flutter <small id="kind">Interactive</small></h2>
- <div class="slot"><div id="screen"><span id="status" role="status">Opening Flutter…</span><iframe title="Interactive Flutter Playground" allow="microphone 'none';camera 'none'"></iframe></div></div>
- </section>
+  <aside>
+    <div class="intro"><h1>Reader</h1><span class="badge">Sample data</span></div>
+    <div id="scenes" role="group" aria-label="Reader screens"></div>
+    <section class="options">
+      <div class="row"><h2>Environment</h2><button id="defaults">Restore</button></div>
+      <label>Library<select id="state"></select></label>
+      <label>Appearance<select id="theme"><option value="dark">Dark</option><option value="paper">Paper</option><option value="contrast">High contrast</option></select></label>
+      <label>Type size<select id="scale"><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option></select></label>
+      <label for="motion">Reduce motion<input type="checkbox" id="motion"></label>
+    </section>
+  </aside>
+  <article>
+    <div id="bar">
+      <select id="scene" aria-label="Screen"></select>
+      <select id="device" aria-label="Display"></select><span id="size"></span>
+      <button id="environment" aria-label="Environment" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 7h8m4 0h6M3 17h3m5 0h10"/><circle cx="13" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+      <div class="spacer"></div>
+      <button id="pin" title="Keep a local reference for this display"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>Capture</button>
+      <select id="mode" aria-label="Comparison mode" hidden><option value="split">Side by side</option><option value="wipe">Wipe</option><option value="diff">Difference</option></select>
+      <button id="full" aria-label="Present full screen" title="Present full screen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+    </div>
+    <div id="stage">
+      <div id="board"><div id="reference" hidden><img alt="Local reference"></div><div id="frame"></div></div>
+      <div id="gallery" hidden></div>
+      <div id="status" role="status">Opening the reader…</div>
+      <button id="leave" hidden>Exit presentation</button>
+    </div>
+    <div id="comparison" hidden><span>Local capture</span><input type="range" aria-label="Wipe position" id="wipe" value="50" hidden><button id="forget">Discard</button><span>Live reader</span></div>
+    <footer>
+      <button id="play" aria-label="Play journey" disabled><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4 20 12 6 20Z"/></svg></button>
+      <div id="walk"><select aria-label="Journey" id="flow"></select><output id="step">Press play or explore freely</output></div>
+      <div id="track" aria-label="Journey progress"></div>
+      <button id="next" aria-label="Next step" title="Next step" disabled><svg viewBox="0 0 24 24"><path d="m8 5 8 7-8 7"/></svg></button>
+    </footer>
+  </article>
 </main>
-<footer>
- <div id="toolbar">
- <button id="previous" aria-label="Previous scene"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
- <button id="play"><svg viewBox="0 0 24 24"><path class="play" d="M6 4v16l14-8Z"/><path class="pause" d="M8 5v14M16 5v14"/></svg><span>Play</span></button>
- <button id="next" aria-label="Next scene"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
- <div class="scenes"><span id="count"></span><select id="scene" aria-label="Scene"></select></div>
- </div>
- <div id="hint" aria-live="polite"></div>
- <div id="info"><span id="dimensions"></span><label><input id="still" type="checkbox"> Reduce motion</label></div>
-</footer>
-</body>
-</html>
+<div id="message" role="status" hidden></div>
+</body></html>

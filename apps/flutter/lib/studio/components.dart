@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+
+import '../kit.dart';
+import '../reader/device_style.dart';
+import '../ui/adaptive.dart';
+
+class Components extends StatefulWidget {
+  const Components(this.style, {super.key});
+  final DeviceStyle style;
+
+  @override
+  State<Components> createState() => _Components();
+}
+
+class _Components extends State<Components> {
+  bool playing = false;
+  @override
+  Widget build(BuildContext context) {
+    final tones = widget.style.tones;
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: readerTheme(tones),
+      home: StyleScope(
+        widget.style,
+        child: AccessibleInterface(
+          ToneScope(
+            tones,
+            child: Scaffold(
+              body: SafeArea(
+                child: Builder(
+                  builder: (context) {
+                    final tv = televisionOf(context);
+                    void toggle() => setState(() => playing = !playing);
+                    return ListView(
+                      padding: EdgeInsets.all(tv ? 82 : 22),
+                      children: [
+                        text('Reader controls', tv ? 48 : 26, bold: true),
+                        gap(22),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 12,
+                          children: [
+                            action(
+                              playing ? 'Pause' : 'Play',
+                              playing
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              toggle,
+                              primary: true,
+                              tv: tv,
+                              first: true,
+                            ),
+                            action(
+                              'Continue reading',
+                              Icons.menu_book_rounded,
+                              toggle,
+                              tv: tv,
+                            ),
+                            action(
+                              'Reading mode',
+                              Icons.text_fields,
+                              toggle,
+                              arrow: true,
+                              tv: tv,
+                            ),
+                          ],
+                        ),
+                        gap(36),
+                        text('The River Gate', tv ? 64 : 36, book: true),
+                        gap(12),
+                        text(
+                          'Mara traced the tide lines on the map, counting the hours as her mother had taught her.',
+                          tv ? 36 : 22,
+                          book: true,
+                          height: 1.55,
+                        ),
+                        gap(20),
+                        text(
+                          'Chapter 1  ·  The crossing',
+                          tv ? 24 : 15,
+                          color: muted,
+                        ),
+                        gap(30),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 10,
+                          children: [
+                            for (final item in {
+                              'Canvas': tones.canvas,
+                              'Surface': tones.raised,
+                              'Text': tones.ink,
+                              'Accent': tones.accent,
+                            }.entries)
+                              Column(
+                                children: [
+                                  Container(
+                                    width: 64,
+                                    height: 44,
+                                    decoration: pane(
+                                      radius: 10,
+                                      fill: item.value,
+                                      line: tones.control,
+                                    ),
+                                  ),
+                                  gap(7),
+                                  text(item.key, 13),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

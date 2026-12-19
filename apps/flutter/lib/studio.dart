@@ -1,0 +1,92 @@
+import 'dart:async';
+import 'dart:js_interop';
+
+import 'package:flutter/material.dart';
+
+import 'data/device_storage.dart';
+import 'data/reading_settings.dart';
+import 'reader/application.dart';
+import 'reader/device_style.dart';
+import 'studio/catalog.dart';
+import 'studio/components.dart';
+import 'studio/driver.dart';
+import 'studio/library.dart';
+import 'ui/adaptive.dart';
+
+@JS('wpStudio')
+external set _drive(JSFunction callback);
+
+Future<void> main() async {
+  final query = Uri.base.queryParameters;
+  final scene = query['scene'] ?? 'home';
+  final storage = DeviceStorage({
+    'welcomed': '1',
+    'ui.language': 'en',
+    if (scene == 'focus' || scene == 'listen') 'reader.way': scene,
+    if (query['theme'] == 'paper') 'mode': 'PAPER',
+    if (query['theme'] == 'contrast') 'mode': 'CONTRAST',
+  });
+  await storage.isolate(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    final style = DeviceStyle(await ReadingSettings.open(null));
+    final active = ValueNotifier(preset(query['display']));
+    final canvas = GlobalKey();
+    final library = StudioLibrary(query['state'] ?? 'standard');
+    final driver = Driver(
+      canvas,
+      () => active.value.name,
+      (id) => active.value = preset(id),
+    );
+    final child = scene == 'components'
+        ? Components(style)
+        : ReaderApplication(
+            library.open(tv: active.value.couch),
+            style: style,
+            startPath: (scenes[scene] ?? scenes['home']!).$3,
+            navigate: (_) {},
+          );
+    runApp(
+      ValueListenableBuilder(
+        valueListenable: active,
+        child: child,
+        builder: (context, display, app) {
+          final insets = EdgeInsets.fromLTRB(
+            display.side,
+            display.top,
+            display.side,
+            display.bottom,
+          );
+          return RepaintBoundary(
+            key: canvas,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                disableAnimations: query['motion'] == 'reduced',
+                padding: insets,
+                viewPadding: insets,
+                textScaler: TextScaler.linear(
+                  double.tryParse(query['scale'] ?? '')?.clamp(1, 2) ?? 1,
+                ),
+              ),
+              child: DisplayScope(
+                display.couch,
+                phoneScreen: display.mobile,
+                child: app!,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    await WidgetsBinding.instance.endOfFrame;
+    Future<JSString> drive(JSString command) async {
+      try {
+        return (await driver.handle(command.toDart)).toJS;
+      } on Object catch (error) {
+        return 'Failed: $error'.toJS;
+      }
+    }
+
+    final commandHandler = Zone.current.bindUnaryCallback(drive);
+    _drive = ((JSString command) => commandHandler(command).toJS).toJS;
+  });
+}

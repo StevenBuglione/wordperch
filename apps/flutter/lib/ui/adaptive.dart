@@ -9,17 +9,29 @@ bool televisionOf(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= 1800;
 
 class DisplayScope extends InheritedWidget {
-  const DisplayScope(this.tv, {required super.child, super.key});
+  const DisplayScope(
+    this.tv, {
+    this.phoneScreen,
+    required super.child,
+    super.key,
+  });
   final bool tv;
+  final bool? phoneScreen;
   @override
-  bool updateShouldNotify(DisplayScope old) => old.tv != tv;
+  bool updateShouldNotify(DisplayScope old) =>
+      old.tv != tv || old.phoneScreen != phoneScreen;
 }
 
 Display displayOf(BuildContext context) {
   final size = MediaQuery.sizeOf(context);
-  final tv =
-      context.dependOnInheritedWidgetOfExactType<DisplayScope>()?.tv ?? false;
-  if (kIsWeb && !tv) return browserDisplay(size, phoneScreen: browserPhone);
+  final scope = context.dependOnInheritedWidgetOfExactType<DisplayScope>();
+  final tv = scope?.tv ?? false;
+  if (kIsWeb && !tv) {
+    return browserDisplay(
+      size,
+      phoneScreen: scope?.phoneScreen ?? browserPhone,
+    );
+  }
   return Display.fromSize(size.width, size.height, tv: tv);
 }
 

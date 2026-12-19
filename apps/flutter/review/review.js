@@ -1,133 +1,321 @@
-const $ = selector => document.querySelector(selector);
-let frame = $('iframe');
-const params = new URLSearchParams(location.hash.slice(1));
-const phone = matchMedia('(max-width: 800px)').matches;
-let ready = false, running = false, timer, timeout, model;
-
-function fit() {
-  const { displays, frames } = model;
-  const id = frames[$('#device').value][$('#scene').value];
-  const [, w, h] = displays[id];
-  const slot = $('#flutter .slot');
-  const body = document.body;
-  const main = $('main');
-  const spacing = $('#flutter h2').offsetHeight;
-  const space = main.clientHeight - parseFloat(getComputedStyle(main).paddingBottom) - spacing;
-  const limit = space * w / h;
-  body.style.setProperty('--bound', Math.min(limit + (w < 600 ? 56 : 32), w + 56) + 'px');
-  const ratio = Math.min(slot.clientWidth / w, space / h, 1);
-  body.style.setProperty('--height', Math.ceil(h * ratio) + 'px');
-  body.style.setProperty('--radius', (w < 600 ? 30 : id === 'tv' ? 5 : 13) * ratio + 'px');
-  $('#screen').style.width = w * ratio + 'px';
-  $('#screen').style.height = h * ratio + 'px';
-  frame.width = w;
-  frame.height = h;
-  frame.style.transform = 'scale(' + ratio + ')';
-  $('#dimensions').textContent = w + ' × ' + h;
+'use strict';
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const fields = ['scene', 'device', 'state', 'theme', 'scale', 'flow'];
+const refs = new Map();
+let model, player, running = false, busy = false, cursor = 0;
+let generation = 0, view = 'live', messageTimer, display, ready = false;
+const paths = {
+  home:'M3 11 12 3l9 8v10h-6v-7H9v7H3Z',
+  library:'M4 4v16M9 4v16m5-15 5 15',
+  search:'M17 17l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+  details:'M5 20V5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1 0-4h12',
+  author:'M3 21a9 8 0 0 1 18 0M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  series:'m2 8 10-5 10 5-10 5Zm0 5 10 5 10-5M2 17l10 5 10-5',
+  reader:'M2 4q5-2 10 2 5-4 10-2v15q-5-2-10 2-5-4-10-2Zm10 2v15',
+  focus:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6m5-3h8',
+  listen:'M3 9v6m5-9v12m5-15v18m5-14v10m4-7v4',
+  ask:'M21 11a9 8 0 0 1-12 8l-6 2 1-7a9 8 0 1 1 17-3',
+  chats:'M3 6h18M3 12h14M3 18h9',
+  notes:'M4 4h12v17H4ZM8 4v17m13-16v11l-1 3',
+  highlights:'m4 15 9-10 5 5-9 10-5-5ZM3 21h15',
+  settings:'M3 6h18M3 12h18M3 18h18M8 4v4m8 2v4m-6 2v4',
+  components:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z'
+};
+function notice(text) {
+  $('message').textContent = text;
+  $('message').hidden = false;
+  clearTimeout(messageTimer);
+  messageTimer = setTimeout(() => $('message').hidden = true, 4200);
 }
-function queue() {
-  clearTimeout(timer);
-  if (running && ready) timer = setTimeout(() => {
-    if ($('#scene').selectedIndex === $('#scene').length - 1) return play(false);
-    step(1);
-  }, 5100);
+function configuration() {
+  const q = new URLSearchParams();
+  for (const id of fields) q.set(id === 'device' ? 'display' : id, $(id).value);
+  if ($('motion').checked) q.set('motion','reduced');
+  return q;
 }
-function play(on) {
-  running = on;
-  $('#play').dataset.active = on;
-  $('#play span').textContent = on ? 'Pause' : 'Play';
-  queue();
-}
-function step(n) {
-  const s = $('#scene');
-  s.selectedIndex = (s.selectedIndex + s.length + n) % s.length;
-  show(true);
-}
-function show(navigate = false, restart = false) {
-  const display = $('#device').value;
-  const scene = $('#scene').value;
-  const still = $('#still').checked;
-  const [, hint] = model.scenes[scene];
-  const preview = model.frames[display][scene];
-  const handoff = preview !== display && preview === 'phone';
-  history.replaceState(null, '', '#' + new URLSearchParams({display, scene, still: +still}));
-  $('#kind').textContent = handoff ? 'Private phone preview' : preview !== display ? model.displays[preview][0] + ' preview' : 'Interactive';
-  $('#hint').textContent = handoff ? 'This step continues privately on the phone. The handoff is simulated.' :
-    scene === 'answer' && display === 'tv' ? 'Inspect the passage or follow up by voice.' :
-    scene === 'notes' && display === 'tv' ? 'Select Open privately for the phone editor.' : hint;
-  $('#count').textContent = ($('#scene').selectedIndex + 1) + ' / ' + $('#scene').length;
-  fit();
-  if (restart || (navigate && !ready)) {
-    ready = false;
-    $('#status').hidden = false;
-    $('#status').textContent = 'Opening Flutter…';
-    // Navigating the same iframe keeps its WindowProxy. A queued report
-    // from the previous display could then mark the new app ready and
-    // redirect its scene before Flutter even loads. Retire that window.
-    const next = frame.cloneNode(false);
-    next.src = 'flutter/index.html?' + new URLSearchParams({display, scene, still: +still});
-    frame.replaceWith(next);
-    frame = next;
-    clearTimeout(timeout);
-    timeout = setTimeout(() => {
-      if (!ready) { $('#status').textContent = 'Load paused. Retry by choosing the display again.'; play(false); }
-    }, 18000);
-  } else if (navigate) {
-    frame.contentWindow.postMessage({scene, still}, location.origin);
+function setValues() {
+  const values = new URLSearchParams(location.hash.slice(1));
+  for (const id of fields) {
+    const key = values.get(id === 'device' ? 'display' : id);
+    $(id).value = key || '';
+    if ($(id).selectedIndex < 0) $(id).selectedIndex = 0;
   }
-  queue();
+  $('motion').checked = values.get('motion') === 'reduced';
 }
-async function start() {
-  model = await (await fetch('manifest.json')).json();
-  for (const [id, list, key, initial] of [['device',model.displays,'display',phone?'phone':'web'],['scene',model.scenes,'scene','home']]) {
-    const select = $('#' + id);
-    // Keep the original eight stops first. Group the expanded catalogue by task.
-    const groups = new Map();
-    for (const [name, [label]] of Object.entries(list)) {
-      if (id === 'device') {
-        select.add(new Option(label, name));
-        continue;
+function updateLink() {
+  history.replaceState(null,'','#' + configuration());
+  for (const btn of $('scenes').children) {
+    if (btn.type) btn.setAttribute('aria-current', String(btn.value === $('scene').value));
+  }
+  $('size').textContent = model.displays[$('device').value].slice(1).join(' × ');
+}
+function layout() {
+  if (!model) return;
+  const [,w,h] = model.displays[$('device').value];
+  const rect = $('stage').getBoundingClientRect();
+  const gap = document.body.classList.contains('present') ? 0 : rect.width < 760 ? 14 : 46;
+  const split = view === 'compare' && $('mode').value === 'split';
+  const zoom = Math.max(.01,Math.min((rect.width - gap - (split ? 18 : 0))/(w*(split ? 2 : 1)),(rect.height-gap)/h,1.4));
+  for (const id of ['reference','frame']) {
+    $(id).style.width = w*zoom+'px';
+    $(id).style.height = h*zoom+'px';
+    $(id).classList.toggle('phone',w<500);
+    $(id).style.setProperty('--zoom',zoom);
+  }
+  if (player) {
+    player.width = w;
+    player.height = h;
+    player.style.transform = 'scale('+zoom+')';
+  }
+  $('board').classList.toggle('overlay',view === 'compare' && !split);
+  $('board').classList.toggle('diff',$('mode').value === 'diff');
+  $('wipe').hidden = $('mode').value !== 'wipe';
+}
+function workspace(next) {
+  if (next === 'compare' && !refs.has(display)) {
+    notice('Capture this display first, then change a screen or appearance.');
+    return;
+  }
+  view=next;
+  for (const name of ['live','grid','compare']) $(name).setAttribute('aria-pressed',String(view===name));
+  $('reference').hidden = $('mode').hidden = $('comparison').hidden = view!=='compare';
+  if (view==='compare') $('reference').firstElementChild.src = refs.get(display);
+  $('board').hidden = view==='grid';
+  $('gallery').hidden = view!=='grid';
+  $('pin').disabled = !ready || view==='grid';
+  layout();
+}
+function enable(on) {
+  ready=on;
+  $('play').disabled = $('next').disabled = !on;
+  $('pin').disabled = !on || view==='grid';
+}
+function progress(label) {
+  const steps=model.journeys[$('flow').value];
+  $('track').replaceChildren(...steps.map((_,i)=>{
+    const line=document.createElement('i');
+    line.classList.toggle('seen',i<cursor);
+    return line;
+  }));
+  $('step').textContent=label ?? (cursor===0?'Press play or explore freely':cursor===steps.length?'Complete · explore or replay':steps[cursor-1]);
+  $('play').setAttribute('aria-label',running?'Pause journey':'Play journey');
+  $('play').firstElementChild.firstElementChild.setAttribute('d',running?'M6 4h4v16H6Zm8 0h4v16h-4Z':'M6 4 20 12 6 20Z');
+}
+function pause(manual=false) {
+  if (running || manual) {
+    running=false;
+    if (manual) cursor=0;
+    progress(manual?'Exploring freely · play to restart':undefined);
+  }
+}
+function iframe(device,scene,holder) {
+  const f=document.createElement('iframe');
+  f.title='WordPerch reader · '+model.displays[device][0];
+  f.allow='microphone \'none\'; camera \'none\'';
+  const q=configuration();
+  q.set('display',device); q.set('scene',scene);
+  f.src='flutter/index.html?'+q;
+  f.width=model.displays[device][1];
+  f.height=model.displays[device][2];
+  holder.replaceChildren(f);
+  return f;
+}
+async function waitFor(f,ticket) {
+  for(let i=0; i<350 && ticket===generation;i++){
+    if(f.contentWindow?.wpStudio) return true;
+    await wait(100);
+  }
+  if(ticket===generation) throw Error('Reader unavailable. Reset to try again.');
+  return false;
+}
+async function drive(f,command) {
+  const result=await f.contentWindow.wpStudio(command);
+  if (result.startsWith('Failed:')) throw Error(result);
+  return result;
+}
+async function load(resize=false) {
+  const ticket=++generation;
+  running=false;
+  busy=false;
+  const target=$('device').value;
+  const sameRole=(target==='tv')===(display==='tv');
+  const keep=resize && sameRole && ready && player;
+  display=target;
+  enable(false);
+  $('gallery').replaceChildren();
+  if(view==='grid'||!refs.has(display))workspace('live');
+  if(!keep) cursor=0;
+  progress();
+  updateLink();
+  $('status').hidden=!!keep;
+  $('status').textContent='Opening the reader…';
+  if (!keep) player=iframe(display,$('scene').value,$('frame'));
+  layout();
+  try{
+    if(!await waitFor(player,ticket)||ticket!==generation)return;
+    if(keep) await drive(player,'resize/'+display);
+    if(ticket!==generation)return;
+    $('status').hidden=true;
+    enable(true);
+  }catch(error){if(ticket===generation)$('status').textContent=error.message;}
+}
+async function gallery(){
+  if(view==='grid')return;
+  pause();
+  const ticket=++generation;
+  workspace('grid');
+  enable(false);
+  $('status').hidden=true;
+  $('frame').replaceChildren();
+  player=null;
+  const cards=[];
+  for(const [id,[label,w,h]] of Object.entries(model.displays)){
+    const card=document.createElement('button');
+    const caption=document.createElement('div');
+    const measure=document.createElement('span');
+    measure.textContent=w+' × '+h;
+    caption.append(label,measure);
+    const image=new Image();
+    image.alt='';
+    card.append(image,caption);
+    card.dataset.ready='false';
+    card.onclick=()=>{$('device').value=id; load();};
+    $('gallery').append(card);
+    cards.push({id,w,h,card,image});
+  }
+  const host=document.createElement('div');
+  host.style.cssText='position:fixed;left:-5000px;top:0;pointer-events:none';
+  document.body.append(host);
+  try{
+    let f;
+    for(const {id,w,h,card,image} of cards){
+      if(ticket!==generation)return;
+      if(!f||id==='tv'){
+        f=iframe(id,$('scene').value,host);
+        if(!await waitFor(f,ticket))return;
+        await wait($('state').value==='loading'?400:1450);
+      }else{
+        f.width=w; f.height=h;
+        await drive(f,'resize/'+id);
+        await wait(550);
       }
-      const section = model.groups[name] || 'Overview';
-      if (!groups.has(section)) {
-        const group = document.createElement('optgroup');
-        group.label = section;
-        groups.set(section, group);
-        select.append(group);
-      }
-      groups.get(section).append(new Option(label, name));
+      if(ticket!==generation)return;
+      image.src=await drive(f,'snapshot/small');
+      card.dataset.ready='true';
     }
-    select.value = Object.hasOwn(list,params.get(key)) ? params.get(key) : initial;
-    select.onchange = () => { play(false); show(true,id === 'device'); };
+  }catch(e){if(ticket===generation)notice(e.message);}
+  finally{host.remove();}
+}
+async function advance(automatic) {
+  if(busy||!ready)return;
+  const name=$('flow').value,steps=model.journeys[name];
+  if(cursor===steps.length)cursor=0;
+  if(cursor===0){
+    $('scene').value='home';
+    $('state').value='standard';
+    await load();
+    if(!ready)return;
   }
-  $('#play').onclick = () => {
-    if (!running && $('#scene').selectedIndex === $('#scene').length - 1) step(1);
-    play(!running);
+  const ticket=generation;
+  busy=true;
+  running=automatic;
+  $('next').disabled=true;
+  try{
+    do{
+      progress(steps[cursor]);
+      await drive(player,'step/'+name+'/'+cursor);
+      if(ticket!==generation)return;
+      cursor++;
+      progress();
+      if(automatic&&cursor<steps.length)await wait(1400);
+    }while(running&&cursor<steps.length&&ticket===generation);
+  }catch(e){
+    if(ticket===generation){
+      notice('Stopped at “'+steps[cursor]+'”. '+e.message);
+      cursor=0;
+    }
+  }finally{
+    if(ticket===generation){
+      busy=false;running=false;$('next').disabled=false;progress();
+    }
+  }
+}
+function closeMenu(){
+  document.querySelector('aside').classList.remove('open');
+  $('environment').setAttribute('aria-expanded','false');
+}
+function present(on) {
+  document.body.classList.toggle('present',on);
+  $('leave').hidden=!on;
+  if(on)player?.focus();
+}
+async function init(){
+  model=await (await fetch('manifest.json')).json();
+  for (const [id,[group,label]] of Object.entries(model.scenes)){
+    const last=$('scene').lastElementChild;
+    let parent=last;
+    if(!last || last.label!==group){
+      parent=document.createElement('optgroup');
+      parent.label=group;
+      $('scene').append(parent);
+      const title=document.createElement('h2');
+      title.textContent=group;
+      $('scenes').append(title);
+    }
+    parent.append(new Option(label,id));
+    const btn=document.createElement('button');
+    btn.value=id;
+    btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(paths[id]||paths.details)+'"/></svg>';
+    btn.append(label);
+    btn.onclick=()=>{$('scene').value=id;load();};
+    $('scenes').append(btn);
+  }
+  for(const [id,[label]] of Object.entries(model.displays))$('device').add(new Option(label,id));
+  for(const [id,label] of Object.entries(model.states))$('state').add(new Option(label,id));
+  for(const label of Object.keys(model.journeys))$('flow').add(new Option(label,label));
+  setValues();
+  $('device').onchange=()=>load(true);
+  for(const id of ['state','scene','theme','motion','scale']) $(id).onchange=()=>load();
+  $('flow').onchange=()=>{pause();cursor=0;updateLink();progress();if(busy)load();};
+  $('reset').onclick=()=>load();
+  $('defaults').onclick=()=>{
+    for(const id of ['state','theme','scale'])$(id).selectedIndex=0;
+    $('motion').checked=false;
+    load();
   };
-  $('#next').onclick = () => { play(false); step(1); };
-  $('#previous').onclick = () => { play(false); step(-1); };
-  $('#reset').onclick = () => { play(false); show(true,true); };
-  $('#still').checked = params.has('still') ? params.get('still') === '1' : matchMedia('(prefers-reduced-motion: reduce)').matches;
-  $('#still').onchange = () => { play(false); show(true); };
-  window.addEventListener('message', event => {
-    if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
-    if (event.data?.interacting) return play(false);
-    if (!Object.hasOwn(model.scenes, event.data?.scene)) return;
-    if (!ready) {
-      ready = true;
-      $('#status').hidden = true;
-      clearTimeout(timeout);
-      queue();
-    }
-    if ($('#scene').value !== event.data.scene) {
-      play(false);
-      $('#scene').value = event.data.scene;
-      show();
-    }
+  $('environment').onclick=()=>$('environment').setAttribute('aria-expanded',document.querySelector('aside').classList.toggle('open'));
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest('aside,#environment'))closeMenu();});
+  $('play').onclick=()=>running?pause():advance(true);
+  $('next').onclick=()=>advance(false);
+  $('mode').onchange=layout;
+  $('wipe').oninput=()=>$('board').style.setProperty('--cut',(100-$('wipe').value)+'%');
+  $('full').onclick=()=>present(true);
+  $('leave').onclick=()=>present(false);
+  $('compare').onclick=()=>workspace('compare');
+  $('live').onclick=()=>view==='grid'?load():workspace('live');
+  $('grid').onclick=gallery;
+  $('pin').onclick=async()=>{
+    const target=display;
+    try{
+      refs.set(target,await drive(player,'snapshot'));
+      notice('Captured '+model.displays[target][0]+' in this tab. Change a setting, then compare.');
+      if(view==='compare')workspace('compare');
+    }catch(e){notice(e.message);}
+  };
+  $('forget').onclick=()=>{refs.delete(display);$('reference').firstElementChild.removeAttribute('src');workspace('live');};
+  $('copy').onclick=async()=>{
+    try{await navigator.clipboard.writeText(location.href);notice('Copied the sample setup. Drafts and captures stay here.');}
+    catch{window.prompt('Copy the sample setup link',location.href);}
+  };
+  window.addEventListener('message',e=>{
+    if(e.origin!==location.origin||e.source!==player?.contentWindow||!e.data?.interacting)return;
+    closeMenu();
+    if(ready&&(cursor||running||busy)){generation++;busy=false;$('next').disabled=false;pause(true);}
   });
-  new ResizeObserver(fit).observe($('main'));
-  document.addEventListener('visibilitychange', () => { if(document.hidden) play(false); });
-  play(false);
-  show(true,true);
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'){present(false);closeMenu();}});
+  window.addEventListener('hashchange',()=>{setValues();load();});
+  new ResizeObserver(layout).observe($('stage'));
+  await load();
 }
-start().catch(() => { $('#status').textContent = 'Could not load this build. Reload to try again.'; });
+init().catch(e=>{$('status').textContent='Studio could not open. '+e.message;});

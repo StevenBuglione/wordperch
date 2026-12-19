@@ -39,3 +39,21 @@ A concept that lacks a shipping action belongs to an explicitly marked experimen
 ## Device matrix
 
 Use the twelve [display definitions](../../apps/flutter/lib/presets.dart) as the source for layout sizes. Cover phone portrait, small Android, phone landscape, iPad portrait and landscape, Android tablet portrait and landscape, small and large landscape, desktop, narrow web and TV. Check the directional remote independently of pointer, keyboard and touch. Preserve the user's place across resize. Simulated insets and browser keyboard events cannot establish physical-device latency, microphone behavior or accessibility hardware support.
+
+## Review a change
+
+Run `tools/dev/flutter-review dev 'display=web&scene=home'` to edit the reader directly in Chrome on loopback. Press **r** to hot reload a presentation change, or **R** to restart initializers. Resize the browser to inspect adaptive behavior. The display parameter sets the input class and insets. The full Studio frame also applies exact logical dimensions.
+
+Run `tools/dev/flutter-review build` once to assemble the interactive workspace, then `python3 -m http.server 19782 --bind 127.0.0.1 --directory apps/flutter/build/review`. Open [Studio](http://127.0.0.1:19782/#display=web&scene=home). When only the review shell changes, `tools/dev/flutter-review assemble` reuses the compiled reader. The private review host is a separate explicit deployment. Never point Studio at a reader installation.
+
+- Choose a screen, then change display. Resizing among touch and desktop presets preserves the mounted reader. Entering or leaving TV starts a separate display session. TV uses the display API allowlist, its own keyboard handling and its own player controls.
+- In **Live**, use the reader directly, or choose a journey and press Play. Steps activate application controls and check resulting widgets. Pause between steps, take over with a pointer or key, or reset. Play starts with the standard library. Step forward to inspect one interaction at a time.
+- Open **Gallery** to compare starting states. Studio paints one reader at a time and retains small images, so twelve Flutter engines never compete for memory. Select a thumbnail to interact. Browser performance and safe areas are simulations.
+- Select **Capture**, change appearance, type size or screen, then **Compare**. Choose side by side, wipe or difference. References stay in this tab per display. Discard or reload to clear. **Copy link** shares the starting screen, display, library, accessibility choices and selected journey. It never includes draft text, a screenshot, a session or a real account.
+- The kit catalog uses the same actions, typography, focus, motion and surfaces as the reader. Try the Paper and High contrast settings. The component catalog sits alongside reader journeys because a component alone cannot demonstrate tab state, reading position or Back.
+
+### Why a small review host
+
+[Widgetbook](https://www.widgetbook.io/) is suitable for isolated widget variants. The central requirement here is controlling a full production Flutter application, its own Navigator, the TV focus chain, and one application session across resizes. Studio keeps the controls outside that tree and uses Flutter's own hot reload. This avoids a second application shell, theme, router and code generation pipeline. Reconsider a standalone component workbench if the catalog needs independent distribution.
+
+Studio starts ReaderApplication with a mock HTTP client and disposable device settings. No account bootstrap, remote socket, provider, real reading origin or host credentials are needed. The only permitted review origins serve synthetic assets. Do not enter personal data. New scenarios belong in lib/studio/catalog.dart and fixtures belong in lib/studio, never in a shipping widget. Use explicit empty, slow startup, retry, offline flag, missing art, long title and restricted capability fixtures for the states they affect. An offline flag simulates the library response only.

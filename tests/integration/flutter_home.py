@@ -28,12 +28,16 @@ def inspect_controls(page, folder, preset, width, height, phone):
     pointer = page.touchscreen.tap if phone else page.mouse.click
     pointer(width / 2, height * .4)
     expect(button(page, "More")).to_be_in_viewport()
+    expect(button(page, "X-Ray")).to_be_in_viewport()
+    expect(page.get_by_role("button", name="Focus", exact=True)).to_have_count(0)
+    button(page, "Reading mode").click()
+    page.wait_for_timeout(350)
     positions = []
     for name in ("Focus", "Listen", "Page"):
         control = page.get_by_role("button", name=name, exact=True)
         expect(control).to_be_in_viewport()
         box = control.bounding_box()
-        assert box["y"] + box["height"] < 90, (preset, box)
+        assert box["y"] + box["height"] / 2 > height * .48, (preset, box)
         positions.append(box["x"] + box["width"] / 2)
     assert positions[0] < positions[1] < positions[2], positions
     assert abs(positions[1] - width / 2) < 4, positions
@@ -43,6 +47,8 @@ def inspect_controls(page, folder, preset, width, height, phone):
         assert action.bounding_box()["y"] > height / 2, label
     page.wait_for_timeout(350)
     page.screenshot(path=folder / f"{preset}-controls.png")
+    button(page, "Page").click()
+    page.wait_for_timeout(350)
     pointer(width / 2, height * .4)
     expect(button(page, "More")).to_have_count(0)
     expect(button(page, "Display")).to_be_in_viewport()
@@ -59,6 +65,7 @@ def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
         expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
         page.wait_for_timeout(650)
         pointer(width / 2, height * .4)
+        button(page, "Reading mode").click()
         mode = page.get_by_role("button", name="Focus", exact=True)
         expect(mode).to_be_in_viewport()
         page.wait_for_timeout(350)
