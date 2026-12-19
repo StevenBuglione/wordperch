@@ -158,18 +158,18 @@ class PageControls extends StatelessWidget {
         : (d.w * .052).clamp(24.0, 100.0);
     final upper = ((short ? 52 : 72) / d.h).clamp(.04, .2);
     final background = Tones.of(context).canvas;
-    final phone =
-        d.mobile &&
+    final docked =
+        !d.couch &&
         (!short || d.w >= 650) &&
         MediaQuery.textScalerOf(context).scale(1) <= 1.25 &&
         d.w >= 360;
-    final dockInset = phone && d.w < 380 ? 12.0 : margin;
+    final dockInset = docked && d.w < 380 ? 12.0 : margin;
     final actions = FutureBuilder<String?>(
       future: ask == null ? null : account,
       builder: (_, s) => ReadingDock(
         r,
         contents: () => open(contents),
-        display: phone
+        display: docked
             ? () => open(() => ReadingTools(session, book, r).display(context))
             : null,
         xray: !session.reader.canAsk
@@ -184,7 +184,7 @@ class PageControls extends StatelessWidget {
       ),
     );
     final top = (MediaQuery.textScalerOf(context).scale(16) * 2.4 + 16).clamp(
-      58.0,
+      compact || short ? 58.0 : 88.0,
       108.0,
     );
     final side = d.mobile ? 24.0 : 32.0;
@@ -252,10 +252,10 @@ class PageControls extends StatelessWidget {
                         ],
                         stops: [
                           0,
-                          phone ? upper * .55 : upper,
-                          phone ? upper : upper * 1.6,
-                          phone ? .67 : .44,
-                          phone
+                          docked ? upper * .55 : upper,
+                          docked ? upper : upper * 1.6,
+                          docked ? .67 : .44,
+                          docked
                               ? .88
                               : compact && !slim
                               ? 0.68
@@ -275,7 +275,7 @@ class PageControls extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        if (phone) ...[
+                        if (docked) ...[
                           GlassSurface(
                             child: pageButton(
                               words.clientCloseBook,
@@ -344,7 +344,7 @@ class PageControls extends StatelessWidget {
                           (toggle, hideInfo) => Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (!phone)
+                              if (!docked)
                                 Row(
                                   children: [
                                     Expanded(

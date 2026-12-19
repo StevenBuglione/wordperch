@@ -331,7 +331,7 @@ class ReadingSettings {
     'narrow' => 760,
     final value when double.tryParse(value ?? '')?.isFinite == true =>
       (800 - 4 * inset(40)).clamp(480.0, 760.0),
-    _ => phone ? 680 : 600,
+    _ => phone ? 680 : 650,
   };
   double pageMargin(bool phone) => switch (get('margins')) {
     'wide' => phone ? 40 : 72,

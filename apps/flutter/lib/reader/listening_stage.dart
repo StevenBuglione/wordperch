@@ -58,7 +58,7 @@ class _ListeningStage extends State<ListeningStage> {
         (
           w.settingsXray,
           Icons.center_focus_strong,
-          display.mobile ? explore : xray,
+          !display.couch ? explore : xray,
         ),
       if (d.ask case final ask?)
         (w.readerAsk, Icons.chat_bubble_outline_rounded, ask),

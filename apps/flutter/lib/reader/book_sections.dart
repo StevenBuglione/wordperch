@@ -160,9 +160,9 @@ class BookChapters extends StatelessWidget {
         children: [
           if (heading != null)
             Align(
-              alignment: d.short
-                  ? AlignmentDirectional.centerStart
-                  : Alignment.center,
+              alignment: d.mobile && !d.short || d.couch
+                  ? Alignment.center
+                  : AlignmentDirectional.centerStart,
               child: heading,
             ),
           if (chapters.length <= rows)

@@ -66,6 +66,8 @@ class _FocusStageState extends State<FocusStage> {
               }
             : d.mobile
             ? (wide ? 52.0 : 48.0)
+            : p.count == 1 && d.split
+            ? 90.0
             : 64.0;
         final metrics = WordMetrics(
           size,

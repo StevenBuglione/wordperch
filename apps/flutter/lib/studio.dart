@@ -34,6 +34,10 @@ Future<void> _start() async {
     'ui.language': 'en',
     if (query['material'] == 'solid') 'a11y.solid': 'on',
     if (scene == 'focus') 'reader.way': scene,
+    if (scene == 'controls' &&
+        preset(query['display']).wide &&
+        !preset(query['display']).couch)
+      'reader.layout': 'pages',
     if (scene.startsWith('listen')) 'reader.way': 'listen',
     if (scene == 'pdf') 'reader.pdfView.test': 'original',
     if (query['theme'] == 'paper') 'mode': 'PAPER',

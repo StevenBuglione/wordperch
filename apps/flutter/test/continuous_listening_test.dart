@@ -54,47 +54,56 @@ void main() {
       expect(calls, ['Notebook']);
     },
   );
-  testWidgets(
-    'Minimizing keeps chapters and the same player through phone rotation',
-    (t) async {
-      t.view.devicePixelRatio = 1;
-      t.view.physicalSize = const Size(402, 874);
-      addTearDown(t.view.reset);
-      await t.pumpWidget(ReaderApplication(fixture()));
-      await t.pumpAndSettle();
-      await click(t, 'Details');
-      await click(t, 'Listen');
-      await click(t, 'Minimize');
-      expect(button('Chapters'), findsOneWidget);
-      final held = t.widget<MiniPlayer>(find.byType(MiniPlayer)).item;
-      t.view.physicalSize = const Size(874, 402);
-      await t.pumpAndSettle();
-      final tabs = t.getRect(find.byType(GlassTabs).last);
-      final dock = t.getRect(find.byType(MiniPlayer));
-      expect(tabs.right, lessThan(dock.left));
-      expect(tabs.center.dy, closeTo(dock.center.dy, 1));
-      expect(button('Chapters'), findsOneWidget);
-      await click(t, 'Continue listening');
-      expect(
-        t.widget<ListenView>(find.byType(ListenView)).resume,
-        same(held.player),
-      );
-      await click(t, 'More');
-      await click(t, 'X-Ray');
-      expect(button('Previous sentence').hitTestable(), findsOneWidget);
-      expect(button('Play').hitTestable(), findsOneWidget);
-      await click(t, 'Close X-Ray');
-      await click(t, 'Minimize');
-      await click(t, 'Home');
-      expect(
-        t.widget<MiniPlayer>(find.byType(MiniPlayer)).item.player,
-        same(held.player),
-      );
-      expect(button('Chapters'), findsNothing);
-      await t.pumpWidget(const SizedBox.shrink());
-      await t.pumpAndSettle();
-    },
-  );
+  for (final portrait in const [Size(402, 874), Size(834, 1194)]) {
+    final phone = portrait.width < 600;
+    testWidgets(
+      'Minimizing keeps chapters and the same player through rotation from $portrait',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = portrait;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(ReaderApplication(fixture()));
+        await t.pumpAndSettle();
+        await click(t, phone ? 'Details' : 'About the book');
+        await click(t, 'Listen');
+        await click(t, 'Minimize');
+        expect(button('Chapters'), findsOneWidget);
+        final held = t.widget<MiniPlayer>(find.byType(MiniPlayer)).item;
+        t.view.physicalSize = portrait.flipped;
+        await t.pumpAndSettle();
+        final tabs = t.getRect(find.byType(GlassTabs).last);
+        final dock = t.getRect(find.byType(MiniPlayer));
+        if (phone) {
+          expect(tabs.right, lessThan(dock.left));
+          expect(tabs.center.dy, closeTo(dock.center.dy, 1));
+        } else {
+          expect(tabs.bottom, lessThan(100));
+          expect(tabs.center.dx, closeTo(portrait.height / 2, 1));
+          expect(dock.top, greaterThan(portrait.width * .7));
+        }
+        expect(button('Chapters'), findsOneWidget);
+        await click(t, 'Continue listening');
+        expect(
+          t.widget<ListenView>(find.byType(ListenView)).resume,
+          same(held.player),
+        );
+        await click(t, 'More');
+        await click(t, 'X-Ray');
+        expect(button('Previous sentence').hitTestable(), findsOneWidget);
+        expect(button('Play').hitTestable(), findsOneWidget);
+        await click(t, 'Close X-Ray');
+        await click(t, 'Minimize');
+        await click(t, 'Home');
+        expect(
+          t.widget<MiniPlayer>(find.byType(MiniPlayer)).item.player,
+          same(held.player),
+        );
+        expect(button('Chapters'), findsNothing);
+        await t.pumpWidget(const SizedBox.shrink());
+        await t.pumpAndSettle();
+      },
+    );
+  }
   for (final tv in [false, true]) {
     testWidgets('One speaker from reader through dock and back, TV $tv', (
       t,

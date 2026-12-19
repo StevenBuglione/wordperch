@@ -236,7 +236,7 @@ class _BookControls extends StatelessWidget {
               tv: tv,
               size: size,
             ),
-          if (!d.mobile)
+          if (tv)
             action(
               w.clientBookActions,
               Icons.more_horiz,

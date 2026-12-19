@@ -409,7 +409,19 @@ class _Workspace extends State<Workspace> {
               navigation: (c) {
                 void returnToShelf() =>
                     Navigator.of(c).popUntil((r) => r.isFirst);
+                final size = displayOf(c);
                 return PrimaryBar(
+                  leading: !size.mobile && !size.narrow && !size.couch
+                      ? circle(
+                          c.words.settingsNavigation,
+                          Icons.view_sidebar_outlined,
+                          () {
+                            returnToShelf();
+                            setState(() => sidebar = true);
+                          },
+                          flat: true,
+                        )
+                      : null,
                   prefs:
                       StyleScope.of(c)?.settings.chrome ??
                       Personalization.defaults,
@@ -518,7 +530,7 @@ class _Workspace extends State<Workspace> {
       if (!mounted) return;
       if (listening.item != null) {
         final d = displayOf(context);
-        if (!fromDetails || !d.mobile) {
+        if (!fromDetails || d.couch) {
           Navigator.of(context).popUntil((r) => r.isFirst);
         }
         return;

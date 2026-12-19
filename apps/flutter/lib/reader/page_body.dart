@@ -147,9 +147,9 @@ class _PageBody extends State<PageBody> {
               ? 40.0
               : d.mobile
               ? 19.0
-              : d.w >= 1100
-              ? 21.0
-              : 22.0) *
+              : d.narrow
+              ? 22.0
+              : 25.0) *
           look.scale,
       book: look.serif,
       bold: MediaQuery.boldTextOf(context),
@@ -159,7 +159,7 @@ class _PageBody extends State<PageBody> {
               ? 1.5
               : d.mobile
               ? 31 / 19
-              : 1.6) *
+              : 1.55) *
           look.spacing,
     );
     final style = normal.copyWith(

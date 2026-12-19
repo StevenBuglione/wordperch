@@ -1,10 +1,12 @@
 import '../presets.dart';
 
 extension BrowseLayout on Display {
-  int get columns => couch || w >= 1300
+  int get columns => couch
       ? 7
-      : short || wide
+      : short || w >= 1350
       ? 6
+      : wide
+      ? 5
       : w >= 520
       ? 4
       : 3;

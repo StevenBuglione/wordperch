@@ -133,6 +133,7 @@ class _BookDetails extends State<BookDetails> {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final phone = d.mobile;
+    final topNavigation = !phone && !d.couch && widget.navigation != null;
     return Scaffold(
       body: BookLight(
         widget.session,
@@ -148,21 +149,44 @@ class _BookDetails extends State<BookDetails> {
                       ? d.short
                             ? 64
                             : (widget.dock == null ? 72 : 132)
+                      : topNavigation && widget.dock != null
+                      ? 84
                       : 0,
                 ),
                 child: Pending(view, content, retry: refresh),
               ),
+              if (topNavigation)
+                Positioned(
+                  top: 4,
+                  left: 72,
+                  right: 72,
+                  child: Center(child: Builder(builder: widget.navigation!)),
+                ),
+              if (topNavigation &&
+                  widget.dock != null &&
+                  MediaQuery.viewInsetsOf(context).bottom == 0)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 10,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 690),
+                      child: widget.dock,
+                    ),
+                  ),
+                ),
               if (!d.couch)
                 Positioned(
                   left: 16,
-                  top: d.mobile ? 6 : 16,
+                  top: 6,
                   child: circle(
                     context.words.commonBack,
                     Icons.arrow_back_ios_new,
                     () => Navigator.pop(context),
                   ),
                 ),
-              if (phone)
+              if (!d.couch)
                 Positioned(
                   top: 6,
                   right: 16,

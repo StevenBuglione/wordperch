@@ -39,12 +39,20 @@ class ListeningGuide extends StatelessWidget {
             final height = box.maxHeight;
             final safe = MediaQuery.paddingOf(context);
             final compact = height < 540 && box.maxWidth >= 550;
-            final room = height >= 610 && !large;
+            final roomy = height >= 540 && box.maxWidth >= 720 && !large;
+            final room = (height >= 610 || roomy) && !large;
             final smallArt = compact && height >= 336 && !large;
-            return Column(
+            final transport = Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 if (room || smallArt) ...[
-                  gap(smallArt ? 12 : 22),
+                  gap(
+                    smallArt
+                        ? 12
+                        : roomy
+                        ? height * .075
+                        : 22,
+                  ),
                   BookCover(
                     session,
                     book,
@@ -104,6 +112,20 @@ class ListeningGuide extends StatelessWidget {
                     },
                   ),
                 gap(room ? 26 : 8),
+              ],
+            );
+            return Column(
+              children: [
+                if (roomy)
+                  SizedBox(
+                    height: height * .68,
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: transport,
+                    ),
+                  )
+                else
+                  transport,
                 Expanded(
                   child: DecoratedBox(
                     decoration: BoxDecoration(

@@ -39,6 +39,16 @@ def main():
             images[name] = name
     if not any(k.startswith("Review/") for k in images):
         parser.error("No Studio captures in Review")
+    for device in model["displays"]:
+        for action in ("expand", "collapse", "pull"):
+            phases = [f"Kit/{device}-{action}{progress}.png" for progress in (25, 50, 75)]
+            available = [name for name in phases if name in images]
+            hashes = {sha256((root / name).read_bytes()).digest() for name in available}
+            if len(hashes) != len(available):
+                for name in available:
+                    del images[name]
+                if any(k.startswith(f"Review/{device}-") for k in images):
+                    print(f"Skipped repeated {action} guides for {device}. Recapture distinct phases.")
     times = {}
     for data in (root / "Review").glob("*.json"):
         if not data.is_symlink() and f"Review/{data.stem}.png" in images:
