@@ -1,4 +1,4 @@
-use super::{AgentAccess, Connection, Result};
+use super::{Activity, AgentAccess, Connection, Result};
 use wordperch_store::Sqlite;
 
 impl wordperch_mcp_api::tokens::Tokens<Sqlite> for crate::Mcp {
@@ -24,16 +24,8 @@ impl wordperch_mcp_api::tokens::Tokens<Sqlite> for crate::Mcp {
     }
 
     #[inline]
-    fn log(
-        db: &Connection,
-        access: &AgentAccess,
-        tool: &str,
-        book: Option<&str>,
-        summary: &str,
-        chars: i32,
-        now: i64,
-    ) -> Result<()> {
-        super::log(db, access, tool, book, summary, chars, now)
+    fn log(db: &Connection, access: &AgentAccess, activity: Activity<'_>, now: i64) -> Result<()> {
+        super::log(db, access, activity, now)
     }
 
     #[inline]

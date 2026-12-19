@@ -278,16 +278,16 @@ pub fn schedules(db: &Connection, principal: &str) -> Result<Zoned<Vec<Schedule>
 pub fn next_run(rule: &str, local_time: &str, day_of_week: Option<i32>, zone: &str, after: i64) -> Result<i64> {
     let invalid = || Error::Failure("invalid_metadata_schedule");
     let zone = java::zone_of(zone).map_err(|_| invalid())?;
-    let bytes = local_time.as_bytes();
-    let valid = bytes.len() == 5
-        && bytes[2] == b':'
-        && matches!((bytes[0], bytes[1]), (b'0' | b'1', b'0'..=b'9') | (b'2', b'0'..=b'3'))
-        && matches!((bytes[3], bytes[4]), (b'0'..=b'5', b'0'..=b'9'));
+    let &[hour_tens, hour_ones, b':', minute_tens, minute_ones] = local_time.as_bytes() else {
+        return Err(invalid());
+    };
+    let valid = matches!((hour_tens, hour_ones), (b'0' | b'1', b'0'..=b'9') | (b'2', b'0'..=b'3'))
+        && matches!((minute_tens, minute_ones), (b'0'..=b'5', b'0'..=b'9'));
     if !valid {
         return Err(invalid());
     }
-    let digits = |at: usize| i64::from(bytes[at] - b'0') * 10 + i64::from(bytes[at + 1] - b'0');
-    let time = digits(0) * 3600 + digits(3) * 60;
+    let digits = |tens: u8, ones: u8| i64::from(tens - b'0') * 10 + i64::from(ones - b'0');
+    let time = digits(hour_tens, hour_ones) * 3600 + digits(minute_tens, minute_ones) * 60;
     let mut date = zone.day_of(after);
     let step = match rule {
         "daily" => 1,
@@ -456,7 +456,7 @@ mod tests {
         assert!(serde_json::from_str::<NewSchedule>(r#"{"items":[],"rule":"daily","localTime":"09:30"}"#).is_err());
         let code = |e: Error| match e {
             Error::Failure(code) => code,
-            _ => "",
+            Error::Store(_) | Error::Random(_) | Error::Internal(_) | Error::Unhandled(_) => "",
         };
         assert_eq!(code(no_provider(None)), "local_provider_unavailable");
         assert_eq!(code(no_provider(Some("ollama"))), "provider_not_found");

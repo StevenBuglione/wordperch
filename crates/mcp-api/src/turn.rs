@@ -83,7 +83,9 @@ impl TurnGrant {
     }
 
     pub fn emit(&self, event: ToolEvent) {
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (self.listener)(event)));
+        drop(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            (self.listener)(event);
+        })));
     }
 
     pub fn revoke(&self) {
@@ -146,7 +148,7 @@ impl TurnTokens {
         }
         let digest = turn_token_digest(secret);
         let mut grants = self.grants();
-        let grant = grants.get(&digest)?.clone();
+        let grant = Arc::clone(grants.get(&digest)?);
         if !grant.live() {
             grants.remove(&digest);
             return None;

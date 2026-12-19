@@ -10,6 +10,14 @@ pub struct AgentAccess {
     pub permitted: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Activity<'a> {
+    pub tool: &'a str,
+    pub book: Option<&'a str>,
+    pub summary: &'a str,
+    pub chars: i32,
+}
+
 pub fn shaped(secret: &str, prefix: &str) -> bool {
     secret.strip_prefix(prefix).is_some_and(|rest| {
         rest.len() == 43
@@ -33,15 +41,6 @@ pub trait Tokens<D: Db> {
         now: i64,
         permitted: impl FnOnce(&str) -> Result<bool, D::Failure>,
     ) -> Result<Option<AgentAccess>, D::Failure>;
-    #[expect(clippy::too_many_arguments, reason = "every value the operation stores")]
-    fn log(
-        db: &D::Conn,
-        access: &AgentAccess,
-        tool: &str,
-        book: Option<&str>,
-        summary: &str,
-        chars: i32,
-        now: i64,
-    ) -> Result<(), D::Failure>;
+    fn log(db: &D::Conn, access: &AgentAccess, activity: Activity<'_>, now: i64) -> Result<(), D::Failure>;
     fn quoted(db: &D::Conn, token: &str, book: &str, since: i64) -> Result<i32, D::Failure>;
 }

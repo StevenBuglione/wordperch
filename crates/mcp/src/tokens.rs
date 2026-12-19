@@ -1,9 +1,10 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
+use wordperch_core::numeric::Wrap as _;
 use wordperch_core::utf16;
 use wordperch_crypto::tokens::{AGENT_TOKEN_PREFIX, TURN_TOKEN_PREFIX, verifier, verifier_matches};
-use wordperch_mcp_api::tokens::shaped;
+use wordperch_mcp_api::tokens::{Activity, shaped};
 pub use wordperch_mcp_api::tokens::{AgentAccess, turn_shaped};
 use wordperch_store::Result;
 
@@ -67,24 +68,16 @@ pub fn authenticate(
     }))
 }
 
-pub fn log(
-    db: &Connection,
-    access: &AgentAccess,
-    tool: &str,
-    book: Option<&str>,
-    summary: &str,
-    chars: i32,
-    now: i64,
-) -> Result<()> {
+pub fn log(db: &Connection, access: &AgentAccess, activity: Activity<'_>, now: i64) -> Result<()> {
     db.execute(
         "INSERT INTO agent_activity(principal_id,token_id,tool,book_id,summary,chars,at) VALUES(?,?,?,?,?,?,?)",
         params![
             access.principal,
             access.token,
-            tool,
-            book,
-            utf16::take(summary, 300),
-            chars,
+            activity.tool,
+            activity.book,
+            utf16::take(activity.summary, 300),
+            activity.chars,
             now
         ],
     )?;
@@ -97,8 +90,7 @@ pub fn quoted(db: &Connection, token: &str, book: &str, since: i64) -> Result<i3
         params![token, book, since],
         |r| r.get(0),
     )?;
-    #[expect(clippy::cast_possible_truncation)]
-    Ok(total as i32)
+    Ok(total.wrap())
 }
 
 #[cfg(test)]

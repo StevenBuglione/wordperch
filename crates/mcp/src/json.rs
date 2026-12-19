@@ -41,7 +41,7 @@ mod tests {
     fn value(text: &str) -> Json {
         match parse(text.as_bytes()) {
             Parsed::Value(v) => v,
-            other => panic!("{text}: {other:?}"),
+            other @ (Parsed::NotJson | Parsed::Unsure) => panic!("{text}: {other:?}"),
         }
     }
 

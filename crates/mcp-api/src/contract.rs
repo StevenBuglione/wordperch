@@ -27,19 +27,17 @@ const NOW: i64 = 1_772_366_400;
 const STALE: i64 = NOW - 600;
 const RECENT: i64 = NOW - 10;
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> T {
     match result {
         Ok(value) => value,
-        Err(error) => panic!("{step}: {error:?}"),
+        Err(error) => unreachable!("{step}: {error:?}"),
     }
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn some<T>(step: &str, value: Option<T>) -> T {
     match value {
         Some(value) => value,
-        None => panic!("{step}: nothing came back"),
+        None => unreachable!("{step}: nothing came back"),
     }
 }
 

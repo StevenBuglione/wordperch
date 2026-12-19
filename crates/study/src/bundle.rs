@@ -9,6 +9,7 @@ use wordperch_study_api::reading::Reading;
 
 use crate::enrichments::{BUNDLE_FORMAT, Manifest, Portable};
 use crate::grants::is_curator;
+use wordperch_study_api::bundle::Import;
 pub use wordperch_study_api::bundle::Summary;
 
 fn stored(summary: &Summary) -> Result<String> {
@@ -35,25 +36,20 @@ fn manifest(zip: &[u8]) -> Result<Manifest> {
     wordperch_core::json::from_str(text).map_err(|_| invalid())
 }
 
-fn u16_at(b: &[u8], at: usize) -> usize {
-    usize::from(u16::from_le_bytes([b[at], b[at + 1]]))
+fn bytes_at<const N: usize>(b: &[u8], at: usize) -> Option<[u8; N]> {
+    b.get(at..at + N)?.try_into().ok()
 }
 
-fn u32_at(b: &[u8], at: usize) -> u64 {
-    u64::from(u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]))
+fn u16_at(b: &[u8], at: usize) -> Option<usize> {
+    bytes_at(b, at).map(|bytes| usize::from(u16::from_le_bytes(bytes)))
 }
 
-fn u64_at(b: &[u8], at: usize) -> u64 {
-    u64::from_le_bytes([
-        b[at],
-        b[at + 1],
-        b[at + 2],
-        b[at + 3],
-        b[at + 4],
-        b[at + 5],
-        b[at + 6],
-        b[at + 7],
-    ])
+fn u32_at(b: &[u8], at: usize) -> Option<u64> {
+    bytes_at(b, at).map(|bytes| u64::from(u32::from_le_bytes(bytes)))
+}
+
+fn u64_at(b: &[u8], at: usize) -> Option<u64> {
+    bytes_at(b, at).map(u64::from_le_bytes)
 }
 
 const ZIP64_MAGIC: u64 = 0xFFFF_FFFF;
@@ -73,26 +69,33 @@ fn header(zip: &[u8], at: usize) -> std::result::Result<Option<Header<'_>>, ()> 
     let Some(head) = zip.get(at..at + 30).filter(|h| h.starts_with(LOCAL)) else {
         return Ok(None);
     };
-    let (flags, method) = (u16_at(head, 6), u16_at(head, 8));
-    let name_end = at + 30 + u16_at(head, 26);
+    let field16 = |at| u16_at(head, at).ok_or(());
+    let field32 = |at| u32_at(head, at).ok_or(());
+    let (flags, method) = (field16(6)?, field16(8)?);
+    let name_end = at + 30 + field16(26)?;
     let name = std::str::from_utf8(zip.get(at + 30..name_end).ok_or(())?).map_err(|_| ())?;
     let descriptor = flags & 8 != 0;
     if flags & 1 != 0 || (descriptor && method != 8) {
         return Err(());
     }
-    let (crc, mut packed, mut size) = (u32_at(head, 14), u32_at(head, 18), u32_at(head, 22));
-    let data = name_end + u16_at(head, 28);
+    let (crc, mut packed, mut size) = (field32(14)?, field32(18)?, field32(22)?);
+    let data = name_end + field16(28)?;
     let extra = zip.get(name_end..data).ok_or(())?;
     if !descriptor && (packed == ZIP64_MAGIC || size == ZIP64_MAGIC) {
         let mut off = 0;
         while off + 4 < extra.len() {
-            let (tag, length) = (u16_at(extra, off), u16_at(extra, off + 2));
+            let (Some(tag), Some(length)) = (u16_at(extra, off), u16_at(extra, off + 2)) else {
+                break;
+            };
             off += 4;
             if off + length > extra.len() {
                 break;
             }
-            if tag == 1 && length >= 16 {
-                (size, packed) = (u64_at(extra, off), u64_at(extra, off + 8));
+            if tag == 1
+                && length >= 16
+                && let (Some(wide_size), Some(wide_packed)) = (u64_at(extra, off), u64_at(extra, off + 8))
+            {
+                (size, packed) = (wide_size, wide_packed);
             }
             off += length;
         }
@@ -115,9 +118,9 @@ fn inflate(input: &[u8], limit: usize) -> Option<(Vec<u8>, usize)> {
     let (mut out, mut used) = (Vec::new(), 0);
     let mut chunk = vec![0; 64 * 1024];
     loop {
-        let step = inflate(&mut state, &input[used..], &mut chunk, MZFlush::None);
+        let step = inflate(&mut state, input.get(used..)?, &mut chunk, MZFlush::None);
         used += step.bytes_consumed;
-        out.extend_from_slice(&chunk[..step.bytes_written]);
+        out.extend_from_slice(chunk.get(..step.bytes_written)?);
         if out.len() > limit {
             return None;
         }
@@ -142,14 +145,16 @@ fn content(zip: &[u8], entry: &Header<'_>, limit: usize) -> Option<(Vec<u8>, usi
             let mut end = entry.data + used;
             let (crc, packed, size) = if entry.descriptor {
                 let d = zip.get(end..end + 16)?;
-                let signed = u32_at(d, 0) == DESCRIPTOR;
+                let signed = u32_at(d, 0)? == DESCRIPTOR;
                 let o = if signed { 4 } else { 0 };
                 end += if signed { 16 } else { 12 };
-                (u32_at(d, o), u32_at(d, o + 4), u32_at(d, o + 8))
+                (u32_at(d, o)?, u32_at(d, o + 4)?, u32_at(d, o + 8)?)
             } else {
                 (entry.crc, entry.packed, entry.size)
             };
-            let right = size == out.len() as u64 && packed == used as u64 && crc == u64::from(crc32fast::hash(&out));
+            let right = u64::try_from(out.len()).is_ok_and(|length| length == size)
+                && u64::try_from(used).is_ok_and(|length| length == packed)
+                && crc == u64::from(crc32fast::hash(&out));
             right.then_some((out, end))
         }
         _ => None,
@@ -181,11 +186,14 @@ pub fn import<R: Reading<Sqlite>>(
     db: &Connection,
     principal: &str,
     zip: &[u8],
-    audience: &str,
-    dry_run: bool,
-    operation: Option<&str>,
+    import: Import<'_>,
     now: i64,
 ) -> Result<Summary> {
+    let Import {
+        audience,
+        dry_run,
+        operation,
+    } = import;
     if !matches!(audience, "private" | "shared") {
         return Err(invalid());
     }
@@ -288,7 +296,9 @@ fn quote_holds<R: Reading<Sqlite>>(db: &Connection, edition: &str, incoming: &Po
     ) else {
         return Ok(false);
     };
-    Ok(text[start..end].iter().copied().eq(incoming.quote.encode_utf16()))
+    Ok(text
+        .get(start..end)
+        .is_some_and(|quoted| quoted.iter().copied().eq(incoming.quote.encode_utf16())))
 }
 
 fn merge<R: Reading<Sqlite>>(

@@ -21,7 +21,7 @@ impl Json {
     pub fn get(&self, key: &str) -> Option<&Self> {
         match self {
             Self::Object(members) => members.iter().find(|(k, _)| k == key).map(|(_, v)| v),
-            _ => None,
+            Self::Null | Self::Literal(_) | Self::String(_) | Self::Array(_) => None,
         }
     }
 
@@ -44,9 +44,7 @@ impl Json {
             Self::Array(items) => {
                 out.push('[');
                 for (i, item) in items.iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
+                    separate(out, i);
                     item.write(out)?;
                 }
                 out.push(']');
@@ -54,9 +52,7 @@ impl Json {
             Self::Object(members) => {
                 out.push('{');
                 for (i, (key, value)) in members.iter().enumerate() {
-                    if i > 0 {
-                        out.push(',');
-                    }
+                    separate(out, i);
                     out.push_str(&quote(key));
                     out.push(':');
                     value.write(out)?;
@@ -71,6 +67,12 @@ impl Json {
         let mut out = String::new();
         self.write(&mut out)?;
         Ok(out)
+    }
+}
+
+fn separate(out: &mut String, index: usize) {
+    if index > 0 {
+        out.push(',');
     }
 }
 

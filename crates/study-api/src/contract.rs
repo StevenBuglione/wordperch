@@ -31,27 +31,24 @@ const FIRST_OPERATION: &str = "00000000-0000-4000-8000-000000000001";
 const SECOND_OPERATION: &str = "00000000-0000-4000-8000-000000000002";
 const THIRD_OPERATION: &str = "00000000-0000-4000-8000-000000000003";
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> T {
     match result {
         Ok(value) => value,
-        Err(error) => panic!("{step}: {error:?}"),
+        Err(error) => unreachable!("{step}: {error:?}"),
     }
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn refused<T: Debug, E: Debug>(step: &str, result: Result<T, E>, code: &str) {
     match result {
-        Ok(value) => panic!("{step} was accepted: {value:?}"),
+        Ok(value) => unreachable!("{step} was accepted: {value:?}"),
         Err(error) => assert!(format!("{error:?}").contains(code), "{step}: {error:?}"),
     }
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn done<T>(step: &str, zoned: Zoned<T>) -> T {
     match zoned {
         Zoned::Done(value) => value,
-        Zoned::Unreadable(message) => panic!("{step}: {message}"),
+        Zoned::Unreadable(message) => unreachable!("{step}: {message}"),
     }
 }
 

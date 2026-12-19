@@ -105,7 +105,7 @@ impl<'a> Arguments<'a> {
         let whole = || Bad::Arguments(format!("{name} must be a whole number."));
         let number = match value {
             Json::Literal(raw) => wordperch_core::json::int_or_null(raw).ok_or_else(whole)?,
-            _ => return Err(whole()),
+            Json::Null | Json::String(_) | Json::Array(_) | Json::Object(_) => return Err(whole()),
         };
         if !(min..=max).contains(&number) {
             return Err(Bad::Arguments(format!("{name} must be from {min} to {max}.")));

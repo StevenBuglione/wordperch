@@ -1,4 +1,8 @@
-#![allow(clippy::expect_used)]
+#![expect(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "a vector that cannot be read, or a request served as a tool call, fails the test"
+)]
 
 use std::path::PathBuf;
 

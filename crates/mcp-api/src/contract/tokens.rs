@@ -7,9 +7,18 @@ use super::{
     CONNECTION, ELSEWHERE, HARBOUR, INACTIVE_TOKEN, LANTERN, NOW, OTHER, OTHER_KEY, OTHER_TOKEN, READER, READER_KEY,
     READER_TOKEN, RECENT, REVOKED_TOKEN, SCRIPT_TOKEN, STALE, UNKNOWN_TOKEN, UNUSED_KEY, UNUSED_TOKEN, held, some,
 };
-use crate::tokens::{AgentAccess, Tokens, shaped, turn_shaped};
+use crate::tokens::{Activity, AgentAccess, Tokens, shaped, turn_shaped};
 
 const TURN_TOKEN: &str = "wpt_ContractTurnToken00000000000000000000000000";
+
+fn activity<'a>(tool: &'a str, book: Option<&'a str>, summary: &'a str, chars: i32) -> Activity<'a> {
+    Activity {
+        tool,
+        book,
+        summary,
+        chars,
+    }
+}
 
 fn access(principal: &str, token: &str) -> AgentAccess {
     AgentAccess {
@@ -141,16 +150,21 @@ where
     let reader = access(READER, READER_KEY);
     held(
         "log a passage",
-        M::log(db, &reader, "get_passage", Some(LANTERN), "Quoted a passage", 700, NOW),
+        M::log(
+            db,
+            &reader,
+            activity("get_passage", Some(LANTERN), "Quoted a passage", 700),
+            NOW,
+        ),
     );
     let long = "x".repeat(1_000);
     held(
         "log a long summary",
-        M::log(db, &reader, "get_passage", Some(LANTERN), &long, 25, NOW + 1),
+        M::log(db, &reader, activity("get_passage", Some(LANTERN), &long, 25), NOW + 1),
     );
     held(
         "log a change without a book",
-        M::log(db, &reader, "create_note", None, "Saved a note", 900, NOW + 2),
+        M::log(db, &reader, activity("create_note", None, "Saved a note", 900), NOW + 2),
     );
     assert_eq!(held("quoted after", M::quoted(db, READER_KEY, LANTERN, 0)), 1_525);
     assert_eq!(held("quoted today", M::quoted(db, READER_KEY, LANTERN, NOW)), 725);
@@ -163,7 +177,7 @@ where
     let other = access(OTHER, OTHER_KEY);
     held(
         "log for the other reader",
-        M::log(db, &other, "get_passage", Some(HARBOUR), "Quoted", 11, NOW),
+        M::log(db, &other, activity("get_passage", Some(HARBOUR), "Quoted", 11), NOW),
     );
     assert_eq!(
         held("the other reader's book", M::quoted(db, OTHER_KEY, HARBOUR, 0)),

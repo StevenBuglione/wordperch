@@ -22,8 +22,9 @@ pub struct Tool {
 
 impl Tool {
     pub fn properties(&self) -> Vec<&str> {
-        self.schema["properties"]
-            .as_object()
+        self.schema
+            .get("properties")
+            .and_then(Value::as_object)
             .map_or_else(Vec::new, |p| p.keys().map(String::as_str).collect())
     }
 

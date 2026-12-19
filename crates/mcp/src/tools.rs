@@ -109,6 +109,35 @@ fn reading_tools() -> Vec<Tool> {
     ]
 }
 
+fn passage_tool() -> Tool {
+    use Prop::{Text, Whole};
+    tool(
+        "get_passage",
+        "Get a passage",
+        "A short passage of a book, only from what the reader has read. Use get_book for the section numbers and how much of each is readable.",
+        false,
+        schema(
+            &["book_id", "section"],
+            vec![
+                Text("book_id", BOOK, Some(200), &[]),
+                Whole("section", "The section's number, from get_book.", 0, 100_000),
+                Whole(
+                    "offset",
+                    "Where to start, in characters from the start of the section. Defaults to 0.",
+                    0,
+                    10_000_000,
+                ),
+                Whole(
+                    "length",
+                    "How many characters to return. Defaults to 1000.",
+                    1,
+                    AGENT_PASSAGE_CHARS,
+                ),
+            ],
+        ),
+    )
+}
+
 fn notes_tools() -> Vec<Tool> {
     use Prop::{Flag, Text, Whole};
     vec![
@@ -140,31 +169,7 @@ fn notes_tools() -> Vec<Tool> {
                 )],
             ),
         ),
-        tool(
-            "get_passage",
-            "Get a passage",
-            "A short passage of a book, only from what the reader has read. Use get_book for the section numbers and how much of each is readable.",
-            false,
-            schema(
-                &["book_id", "section"],
-                vec![
-                    Text("book_id", BOOK, Some(200), &[]),
-                    Whole("section", "The section's number, from get_book.", 0, 100_000),
-                    Whole(
-                        "offset",
-                        "Where to start, in characters from the start of the section. Defaults to 0.",
-                        0,
-                        10_000_000,
-                    ),
-                    Whole(
-                        "length",
-                        "How many characters to return. Defaults to 1000.",
-                        1,
-                        AGENT_PASSAGE_CHARS,
-                    ),
-                ],
-            ),
-        ),
+        passage_tool(),
         tool(
             "list_highlights",
             "List highlights",
@@ -245,8 +250,53 @@ fn change_tools() -> Vec<Tool> {
     ]
 }
 
+fn chapter_tool() -> Tool {
+    use Prop::{Text, Whole};
+    tool(
+        "get_chapter",
+        "Get a chapter",
+        &format!(
+            "A chapter's text, as far as the reader has read it, {CHAPTER_CHARS} characters at a time; page on with offset. When the turn's budget can't hold it, its outline instead."
+        ),
+        false,
+        schema(
+            &["chapter"],
+            vec![
+                Text("book_id", TURN_BOOK, Some(200), &[]),
+                Whole("chapter", "The chapter's number, from list_chapters.", 1, 100_000),
+                Whole(
+                    "offset",
+                    "Where to start, in characters into the chapter. Defaults to 0.",
+                    0,
+                    10_000_000,
+                ),
+            ],
+        ),
+    )
+}
+
+fn card_tool() -> Tool {
+    use Prop::{Object, Text};
+    Tool {
+        idempotent: false,
+        ..tool(
+            "render_card",
+            "Show a card",
+            "Shows a card with the answer: a quiz, compare, timeline, character or recap card. Its data must come from what the tools returned.",
+            false,
+            schema(
+                &["kind", "data"],
+                vec![
+                    Text("kind", "The card's kind.", Some(20), &CARDS),
+                    Object("data", format!("The card's fields, up to {} KB.", MAX_CARD / 1024)),
+                ],
+            ),
+        )
+    }
+}
+
 pub fn turn_tools() -> Vec<Tool> {
-    use Prop::{Object, Text, Whole};
+    use Prop::{Text, Whole};
     vec![
         tool(
             "list_chapters",
@@ -255,27 +305,7 @@ pub fn turn_tools() -> Vec<Tool> {
             false,
             schema(&[], vec![Text("book_id", TURN_BOOK, Some(200), &[])]),
         ),
-        tool(
-            "get_chapter",
-            "Get a chapter",
-            &format!(
-                "A chapter's text, as far as the reader has read it, {CHAPTER_CHARS} characters at a time; page on with offset. When the turn's budget can't hold it, its outline instead."
-            ),
-            false,
-            schema(
-                &["chapter"],
-                vec![
-                    Text("book_id", TURN_BOOK, Some(200), &[]),
-                    Whole("chapter", "The chapter's number, from list_chapters.", 1, 100_000),
-                    Whole(
-                        "offset",
-                        "Where to start, in characters into the chapter. Defaults to 0.",
-                        0,
-                        10_000_000,
-                    ),
-                ],
-            ),
-        ),
+        chapter_tool(),
         tool(
             "search_book",
             "Search the book",
@@ -316,22 +346,7 @@ pub fn turn_tools() -> Vec<Tool> {
                 ],
             ),
         ),
-        Tool {
-            idempotent: false,
-            ..tool(
-                "render_card",
-                "Show a card",
-                "Shows a card with the answer: a quiz, compare, timeline, character or recap card. Its data must come from what the tools returned.",
-                false,
-                schema(
-                    &["kind", "data"],
-                    vec![
-                        Text("kind", "The card's kind.", Some(20), &CARDS),
-                        Object("data", format!("The card's fields, up to {} KB.", MAX_CARD / 1024)),
-                    ],
-                ),
-            )
-        },
+        card_tool(),
         tool(
             "list_notes",
             "List notes",

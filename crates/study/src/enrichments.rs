@@ -97,7 +97,7 @@ impl Reach<'_> {
         }
         if self.read.get().is_none() {
             let reach = R::confirmed_reach(self.db, self.principal, self.edition)?;
-            let _ = self.read.set(reach);
+            drop(self.read.set(reach));
         }
         Ok(self.read.get().is_some_and(|r| r.prefix(href) >= end))
     }
@@ -134,7 +134,9 @@ pub fn read<R: Reading<Sqlite>>(
     };
     let mut visible = Vec::new();
     for key in &order {
-        let revisions = &groups[key];
+        let Some(revisions) = groups.get(key) else {
+            continue;
+        };
         let Some(active) = revisions.iter().find(|f| f.review_state == "published") else {
             continue;
         };

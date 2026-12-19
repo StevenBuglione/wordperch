@@ -3,17 +3,17 @@ pub fn host(origin: &str) -> Option<String> {
     let n = s.len();
     let colon = scan_until(&s, 0, n, "/?#", ':');
     let mut p = 0;
-    if colon < n && s[colon] == ':' {
+    if at(&s, colon, ':') {
         let valid_scheme = colon > 0
-            && s[0].is_ascii_alphabetic()
-            && s[1..colon]
+            && s.first().is_some_and(char::is_ascii_alphabetic)
+            && part(&s, 1, colon)
                 .iter()
                 .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(*c));
         if !valid_scheme || colon + 1 == n {
             return None;
         }
         p = colon + 1;
-        if s[p] != '/' {
+        if !at(&s, p, '/') {
             return None;
         }
     }
@@ -22,25 +22,25 @@ pub fn host(origin: &str) -> Option<String> {
         p += 2;
         let q = scan_to(&s, p, n, "/?#");
         if q > p {
-            host = authority(&s[p..q]).ok()?;
+            host = authority(part(&s, p, q)).ok()?;
             p = q;
         } else if q == n {
             return None;
         }
     }
     let q = scan_to(&s, p, n, "?#");
-    if !checked(&s[p..q], PATH) {
+    if !checked(part(&s, p, q), PATH) {
         return None;
     }
     p = q;
     if at(&s, p, '?') {
         let q = scan_to(&s, p + 1, n, "#");
-        if !checked(&s[p + 1..q], URIC) {
+        if !checked(part(&s, p + 1, q), URIC) {
             return None;
         }
         p = q;
     }
-    if at(&s, p, '#') && !checked(&s[p + 1..], URIC) {
+    if at(&s, p, '#') && !checked(tail(&s, p + 1), URIC) {
         return None;
     }
     host
@@ -67,8 +67,8 @@ fn server(a: &[char]) -> Option<String> {
     let n = a.len();
     let mut p = 0;
     let q = scan_until(a, 0, n, "/?#", '@');
-    if q < n && a[q] == '@' {
-        if !checked(&a[..q], USERINFO) {
+    if at(a, q, '@') {
+        if !checked(part(a, 0, q), USERINFO) {
             return None;
         }
         p = q + 1;
@@ -76,21 +76,21 @@ fn server(a: &[char]) -> Option<String> {
     let host;
     if at(a, p, '[') {
         let q = scan_until(a, p + 1, n, "/?#", ']');
-        if q <= p + 1 || q >= n || a[q] != ']' || !ipv6(&a[p + 1..q]) {
+        if q <= p + 1 || !at(a, q, ']') || !ipv6(part(a, p + 1, q)) {
             return None;
         }
-        host = a[p..=q].iter().collect::<String>();
+        host = part(a, p, q + 1).iter().collect::<String>();
         p = q + 1;
     } else {
         let q = ipv4(a, p).or_else(|| hostname(a, p))?;
-        host = a[p..q].iter().collect();
+        host = part(a, p, q).iter().collect();
         p = q;
     }
     if at(a, p, ':') {
         p += 1;
-        let q = p + a[p..].iter().take_while(|c| c.is_ascii_digit()).count();
+        let q = p + tail(a, p).iter().take_while(|c| c.is_ascii_digit()).count();
         if q > p {
-            a[p..q].iter().collect::<String>().parse::<i32>().ok()?;
+            part(a, p, q).iter().collect::<String>().parse::<i32>().ok()?;
             p = q;
         }
     }
@@ -98,8 +98,12 @@ fn server(a: &[char]) -> Option<String> {
 }
 
 fn ipv6(inside: &[char]) -> bool {
-    let (address, scope) = match inside.iter().position(|&c| c == '%') {
-        Some(at) => (&inside[..at], Some(&inside[at + 1..])),
+    let (address, scope) = match inside
+        .iter()
+        .position(|&c| c == '%')
+        .and_then(|at| inside.split_at_checked(at))
+    {
+        Some((address, rest)) => (address, rest.get(1..)),
         None => (inside, None),
     };
     !address.is_empty()
@@ -110,7 +114,7 @@ fn ipv6(inside: &[char]) -> bool {
 
 fn ipv4(a: &[char], start: usize) -> Option<usize> {
     let m = start
-        + a[start..]
+        + tail(a, start)
             .iter()
             .take_while(|c| c.is_ascii_digit() || **c == '.')
             .count();
@@ -122,14 +126,14 @@ fn ipv4(a: &[char], start: usize) -> Option<usize> {
             }
             p += 1;
         }
-        let q = p + a[p..m].iter().take_while(|c| c.is_ascii_digit()).count();
-        let value: String = a[p..q].iter().collect();
+        let q = p + part(a, p, m).iter().take_while(|c| c.is_ascii_digit()).count();
+        let value: String = part(a, p, q).iter().collect();
         if q == p || value.parse::<u64>().map_or(true, |v| v > 255) {
             return None;
         }
         p = q;
     }
-    (p == m && (p == a.len() || a[p] == ':')).then_some(p)
+    (p == m && (p == a.len() || at(a, p, ':'))).then_some(p)
 }
 
 fn hostname(a: &[char], start: usize) -> Option<usize> {
@@ -137,16 +141,16 @@ fn hostname(a: &[char], start: usize) -> Option<usize> {
     let mut p = start;
     let mut last = None;
     loop {
-        let q = p + a[p..].iter().take_while(|c| c.is_ascii_alphanumeric()).count();
+        let q = p + tail(a, p).iter().take_while(|c| c.is_ascii_alphanumeric()).count();
         if q == p {
             break;
         }
         last = Some(p);
-        p = q + a[q..]
+        p = q + tail(a, q)
             .iter()
             .take_while(|c| c.is_ascii_alphanumeric() || **c == '-')
             .count();
-        if a[p - 1] == '-' {
+        if p.checked_sub(1).is_some_and(|before| at(a, before, '-')) {
             return None;
         }
         if !at(a, p, '.') {
@@ -158,16 +162,15 @@ fn hostname(a: &[char], start: usize) -> Option<usize> {
         }
     }
     let last = last?;
-    if p < n && a[p] != ':' {
+    if p < n && !at(a, p, ':') {
         return None;
     }
-    (last == start || a[last].is_ascii_alphabetic()).then_some(p)
+    (last == start || a.get(last).is_some_and(char::is_ascii_alphabetic)).then_some(p)
 }
 
 fn checked(part: &[char], allowed: &str) -> bool {
     let mut i = 0;
-    while i < part.len() {
-        let c = part[i];
+    while let Some(&c) = part.get(i) {
         if c == '%' {
             if !(part.get(i + 1).is_some_and(char::is_ascii_hexdigit)
                 && part.get(i + 2).is_some_and(char::is_ascii_hexdigit))
@@ -189,11 +192,11 @@ fn checked(part: &[char], allowed: &str) -> bool {
 }
 
 fn scan_to(s: &[char], p: usize, end: usize, stops: &str) -> usize {
-    p + s[p..end].iter().take_while(|c| !stops.contains(**c)).count()
+    p + part(s, p, end).iter().take_while(|c| !stops.contains(**c)).count()
 }
 
 fn scan_until(s: &[char], p: usize, end: usize, stops: &str, target: char) -> usize {
-    p + s[p..end]
+    p + part(s, p, end)
         .iter()
         .take_while(|c| **c != target && !stops.contains(**c))
         .count()
@@ -201,6 +204,14 @@ fn scan_until(s: &[char], p: usize, end: usize, stops: &str, target: char) -> us
 
 fn at(s: &[char], p: usize, c: char) -> bool {
     s.get(p) == Some(&c)
+}
+
+fn part(s: &[char], from: usize, to: usize) -> &[char] {
+    s.get(from..to).unwrap_or_default()
+}
+
+fn tail(s: &[char], from: usize) -> &[char] {
+    s.get(from..).unwrap_or_default()
 }
 
 #[cfg(test)]

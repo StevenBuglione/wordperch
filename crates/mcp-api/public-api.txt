@@ -56,13 +56,14 @@ rpc::trait Rpc< D : Db >::fn refused (reason : & str) -> String
 rpc::trait Rpc< D : Db >::fn result (structured : & str) -> String
 rpc::trait Rpc< D : Db >::fn same_site (origin : & str , host : Option < & str >) -> bool
 rpc::trait Rpc< D : Db >::fn tool_error (text : & str , reason : Option < & str >) -> String
+tokens::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Activity < 'a > { pub tool : & 'a str , pub book : Option < & 'a str > , pub summary : & 'a str , pub chars : i32 , }
 tokens::# [derive (Debug , Clone , PartialEq , Eq)] pub struct AgentAccess { pub principal : String , pub token : String , pub allow_changes : bool , pub label : String , pub permitted : bool , }
 tokens::fn shaped (secret : & str , prefix : & str) -> bool
 tokens::fn turn_shaped (secret : & str) -> bool
 tokens::trait Tokens< D : Db >
 tokens::trait Tokens< D : Db >::fn agent_bearer (header : & str) -> Option < & str >
 tokens::trait Tokens< D : Db >::fn authenticate (db : & D :: Conn , token : & str , connection : & str , now : i64 , permitted : impl FnOnce (& str) -> Result < bool , D :: Failure > ,) -> Result < Option < AgentAccess > , D :: Failure >
-tokens::trait Tokens< D : Db >::fn log (db : & D :: Conn , access : & AgentAccess , tool : & str , book : Option < & str > , summary : & str , chars : i32 , now : i64 ,) -> Result < () , D :: Failure >
+tokens::trait Tokens< D : Db >::fn log (db : & D :: Conn , access : & AgentAccess , activity : Activity < '_ > , now : i64) -> Result < () , D :: Failure >
 tokens::trait Tokens< D : Db >::fn quoted (db : & D :: Conn , token : & str , book : & str , since : i64) -> Result < i32 , D :: Failure >
 tokens::trait Tokens< D : Db >::fn turn_bearer (header : & str) -> Option < & str >
 tools::# [derive (Debug)] pub struct Tool { pub name : & 'static str , pub title : & 'static str , pub description : String , pub write : bool , pub schema : Value , pub idempotent : bool , }

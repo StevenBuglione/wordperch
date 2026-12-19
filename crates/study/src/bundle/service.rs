@@ -11,14 +11,6 @@ impl wordperch_study_api::bundle::Bundle<Sqlite> for crate::Study {
         import: Import<'_>,
         now: i64,
     ) -> Result<Summary> {
-        super::import::<R>(
-            db,
-            principal,
-            zip,
-            import.audience,
-            import.dry_run,
-            import.operation,
-            now,
-        )
+        super::import::<R>(db, principal, zip, import, now)
     }
 }

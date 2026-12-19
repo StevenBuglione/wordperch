@@ -8,7 +8,7 @@ use wordperch_mcp_api::tokens::Tokens as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
 
-use wordperch_mcp_api::tokens::AgentAccess;
+use wordperch_mcp_api::tokens::{Activity, AgentAccess};
 use wordperch_mcp_api::tools::AGENT_BOOK_CHARS;
 use wordperch_store::Error;
 
@@ -55,7 +55,13 @@ pub(super) fn quote<S: Services>(
     let quoted = utf16::from_units(&text[unit(ask.offset)..unit(end)]);
     let size = end - ask.offset;
     let summary = format!("Quoted {size} characters from {title}");
-    S::McpTokens::log(db, access, "get_passage", Some(book), &summary, size, now)?;
+    let activity = Activity {
+        tool: "get_passage",
+        book: Some(book),
+        summary: &summary,
+        chars: size,
+    };
+    S::McpTokens::log(db, access, activity, now)?;
     Ok(json!({
         "bookId": book,
         "title": title,
