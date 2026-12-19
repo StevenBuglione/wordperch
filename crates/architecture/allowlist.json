@@ -93,7 +93,5 @@
   "glob_reexports": {
     "crates/contract/src/types.rs": 28
   },
-  "contracts_pending": [
-    "wordperch-accounts-api"
-  ]
+  "contracts_pending": []
 }
