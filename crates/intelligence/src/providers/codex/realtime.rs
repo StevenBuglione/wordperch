@@ -11,7 +11,7 @@ use wordperch_agents::process::ContainerProcess;
 
 use super::{CodexFailure, CodexProblem, classify};
 use crate::providers::lines::{self, Lines};
-pub use wordperch_intelligence_api::providers::codex::realtime::{primitive};
+pub use wordperch_intelligence_api::providers::codex::realtime::primitive;
 
 pub const PREFIX: &str = "thread/realtime/";
 pub const RATE: i64 = 24_000;

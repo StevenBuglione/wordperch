@@ -1,8 +1,7 @@
+pub mod model;
 pub mod operations;
 pub mod settings;
 pub mod wire;
-pub mod model;
-
 
 pub fn compose(blocks: &[&str], questions: &[&str]) -> Option<(Vec<usize>, Vec<usize>)> {
     wordperch_openui::compose(blocks, questions)

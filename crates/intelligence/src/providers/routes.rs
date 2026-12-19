@@ -128,7 +128,12 @@ impl AccountRoute {
         }
     }
 
-    pub async fn run(&self, reader: &str, request: TaskRequest, receipt: &dyn Receipt) -> Result<TaskResult> {
+    pub async fn run(
+        &self,
+        reader: &str,
+        request: TaskRequest,
+        receipt: &dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
+    ) -> Result<TaskResult> {
         let connections = self.connections();
         let explaining = self.explains_only && request.task == "explain";
         let Some(study) = request.study.as_ref().filter(|_| explaining) else {
@@ -167,12 +172,12 @@ impl AccountRoute {
     }
 }
 
-impl gate::Account for AccountRoute {
+impl gate::Account<wordperch_store::Sqlite, crate::Intelligence> for AccountRoute {
     fn run<'a>(
         &'a self,
         reader: &'a str,
         request: TaskRequest,
-        receipt: &'a dyn Receipt,
+        receipt: &'a dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
     ) -> BoxFuture<'a, Result<TaskResult>> {
         Box::pin(Self::run(self, reader, request, receipt))
     }

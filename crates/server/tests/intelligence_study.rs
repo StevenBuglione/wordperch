@@ -417,7 +417,7 @@ fn settings_offer_the_passages_the_servers_choice_and_qualified_accounts() {
 
 struct Open;
 
-impl Library for Open {
+impl Library<wordperch_store::Sqlite> for Open {
     fn book_title<'a>(
         &'a self,
         _reader: &'a str,
@@ -499,12 +499,12 @@ async fn a_model_writes_a_grounded_study_set_through_the_gate() {
 
 struct Writing;
 
-impl gate::Account for Writing {
+impl gate::Account<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Writing {
     fn run<'a>(
         &'a self,
         _reader: &'a str,
         request: TaskRequest,
-        receipt: &'a dyn gate::Receipt,
+        receipt: &'a dyn gate::Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
         Box::pin(async move {
             receipt.sending().await?;
@@ -564,12 +564,12 @@ async fn an_account_writes_a_study_set_as_one_task_with_its_receipt() {
 
 struct Failing;
 
-impl gate::Account for Failing {
+impl gate::Account<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Failing {
     fn run<'a>(
         &'a self,
         _reader: &'a str,
         _request: TaskRequest,
-        receipt: &'a dyn gate::Receipt,
+        receipt: &'a dyn gate::Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
         Box::pin(async move {
             receipt.sending().await?;
@@ -643,12 +643,12 @@ async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
 
 struct Streaming;
 
-impl gate::Account for Streaming {
+impl gate::Account<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Streaming {
     fn run<'a>(
         &'a self,
         _reader: &'a str,
         request: TaskRequest,
-        receipt: &'a dyn gate::Receipt,
+        receipt: &'a dyn gate::Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence>,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
         Box::pin(async move {
             receipt.sending().await?;

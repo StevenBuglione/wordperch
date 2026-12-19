@@ -473,7 +473,7 @@ async fn a_message_is_answered_once_at_a_time() {
 
 struct Open;
 
-impl Library for Open {
+impl Library<wordperch_store::Sqlite> for Open {
     fn book_title<'a>(
         &'a self,
         _reader: &'a str,

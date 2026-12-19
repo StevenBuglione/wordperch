@@ -1,10 +1,10 @@
-use crate::threads::ANSWERED;
-use crate::threads::ACCOUNT_PREFIX;
 use crate::preferences::Preferences;
 use crate::tasks::model::ModelChoice;
 use crate::tasks::wire::Mode;
 use crate::tasks::wire::Obj;
 use crate::tasks::wire::Wire;
+use crate::threads::ACCOUNT_PREFIX;
+use crate::threads::ANSWERED;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::future::Future;
@@ -152,7 +152,6 @@ impl Wire for ModelAccount {
     }
 }
 
-
 pub fn of(inputs: &Inputs<'_>) -> Models {
     let default_settings = Preferences::default();
     let settings = inputs.settings.unwrap_or(&default_settings);
@@ -240,7 +239,6 @@ pub fn of(inputs: &Inputs<'_>) -> Models {
     }
 }
 
-
 pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed: &[Model]) -> ModelAccount {
     let free_only = settings.open_router_free_only;
     let own = settings
@@ -296,7 +294,6 @@ pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed:
     }
 }
 
-
 pub fn account(option: &ModelOption) -> ModelAccount {
     let free = option.label.ends_with(":free");
     let provider = option.destination.to_lowercase();
@@ -339,9 +336,7 @@ pub fn account(option: &ModelOption) -> ModelAccount {
     }
 }
 
-
 pub const PAID_OFF: &str = "Turn off Free models only in Settings to use paid models";
-
 
 pub fn hint(status: &str) -> Option<String> {
     match status {
@@ -351,11 +346,9 @@ pub fn hint(status: &str) -> Option<String> {
     }
 }
 
-
 pub fn monogram(service: &str) -> String {
     utf16::take(service, 1).to_uppercase()
 }
-
 
 pub fn account_of(charge: &str) -> &'static str {
     match charge {
@@ -364,7 +357,6 @@ pub fn account_of(charge: &str) -> &'static str {
         _ => "your key",
     }
 }
-
 
 pub fn destination(recipient: &str) -> String {
     match recipient.to_lowercase().as_str() {
@@ -375,7 +367,6 @@ pub fn destination(recipient: &str) -> String {
         _ => capitalized(recipient),
     }
 }
-
 
 pub fn capitalized(text: &str) -> String {
     let mut chars = text.chars();

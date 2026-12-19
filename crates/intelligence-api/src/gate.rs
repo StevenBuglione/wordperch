@@ -1,8 +1,12 @@
-use std::sync::{Arc, Mutex, PoisonError};
-use std::pin::Pin;
-use std::marker::PhantomData;
-use std::future::Future;
+use crate::Hosts;
+use crate::providers::task::{TaskRequest, TaskResult};
 use crate::tasks::model::TaskProvider;
+use crate::tasks::store::Link;
+use std::future::Future;
+use std::marker::PhantomData;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, PoisonError};
+use wordperch_core::db::Db;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Usage {
@@ -64,7 +68,6 @@ pub fn dispatching<T: Dispatch + 'static>(ticket: Option<Arc<T>>) -> Option<Arc<
     ticket.map(|t| -> Arc<dyn Dispatch> { t })
 }
 
-
 pub fn run_refusal(account: Option<&str>) -> &'static str {
     match account {
         None => "local_provider_unavailable",
@@ -72,5 +75,66 @@ pub fn run_refusal(account: Option<&str>) -> &'static str {
         Some("claude") => "claude_unavailable",
         Some("codex") => "codex_unavailable",
         Some(_) => "provider_unavailable",
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    Finished(Usage),
+    Rejected(Usage),
+    Reconciled(Usage),
+    Refused,
+    Unsent,
+    Unknown,
+}
+
+pub trait Receipt<D: Db, I: Hosts<D>>: Send + Sync {
+    fn sending(&self) -> Pin<Box<dyn Future<Output = Result<(), D::Failure>> + Send + '_>>;
+    fn ceiling(&self) -> Option<i64>;
+    fn reference(&self, id: &str);
+    fn settle(&self, outcome: Outcome);
+    fn task(&self) -> &Arc<I::Handle>;
+}
+
+pub trait Library<D: Db>: Send + Sync {
+    fn book_title<'a>(
+        &'a self,
+        reader: &'a str,
+        book: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<String, D::Failure>> + Send + 'a>>;
+    fn evidence(&self, db: &D::Conn) -> Result<(), D::Failure>;
+}
+
+pub trait Account<D: Db, I: Hosts<D>>: Send + Sync {
+    fn run<'a>(
+        &'a self,
+        reader: &'a str,
+        request: TaskRequest,
+        receipt: &'a dyn Receipt<D, I>,
+    ) -> Pin<Box<dyn Future<Output = Result<TaskResult, D::Failure>> + Send + 'a>>;
+}
+
+pub struct Gated<'a, D: Db, I: Hosts<D>> {
+    pub tasks: &'a Arc<I::Tasks>,
+    pub current: Option<&'a Arc<I::Handle>>,
+    pub link: Option<&'a Link>,
+    pub library: &'a dyn Library<D>,
+    pub runs: bool,
+}
+
+impl<D: Db, I: Hosts<D>> Clone for Gated<'_, D, I> {
+    #[inline]
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<D: Db, I: Hosts<D>> Copy for Gated<'_, D, I> {}
+
+impl<D: Db, I: Hosts<D>> std::fmt::Debug for Gated<'_, D, I> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Gated")
+            .field("runs", &self.runs)
+            .finish_non_exhaustive()
     }
 }

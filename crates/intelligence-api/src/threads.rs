@@ -1,9 +1,3 @@
-use wordperch_core::utf16;
-use wordperch_core::thrown::Start;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::pin::Pin;
-use std::future::Future;
-use std::collections::HashMap;
 use crate::tasks::model::Context;
 use crate::tasks::model::Message;
 use crate::tasks::model::ModelChoice;
@@ -12,6 +6,13 @@ use crate::tasks::model::Scope;
 use crate::tasks::model::Thread;
 use crate::tasks::store::Link;
 use serde::Deserialize;
+use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use wordperch_core::db::Db;
+use wordperch_core::thrown::Start;
+use wordperch_core::utf16;
 
 #[derive(Debug, Clone, Default)]
 pub struct Answer {
@@ -74,8 +75,11 @@ pub struct Question {
     pub link: Link,
 }
 
-
 pub const ACCOUNT_PREFIX: &str = "account:";
 
-
 pub const ANSWERED: [&str; 3] = ["ask", "explain", "words"];
+
+pub type AccountsOf<'a, D, R> = &'a dyn Fn(&<D as Db>::Conn) -> Result<R, <D as Db>::Failure>;
+pub type SharedAccounts<D, R> = Arc<dyn Fn(&<D as Db>::Conn) -> Result<R, <D as Db>::Failure> + Send + Sync>;
+pub type Answerer<D> =
+    Arc<dyn Fn(Question) -> Pin<Box<dyn Future<Output = Result<Answer, <D as Db>::Failure>> + Send>> + Send + Sync>;

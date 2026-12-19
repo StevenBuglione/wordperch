@@ -185,7 +185,7 @@ impl Recorded {
     }
 }
 
-impl Receipt for Recorded {
+impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Recorded {
     fn sending(&self) -> std::pin::Pin<Box<dyn Future<Output = wordperch_store::Result<()>> + Send + '_>> {
         Box::pin(async {
             if self.refuse {

@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use rusqlite::Connection;
-use wordperch_store::{Error, Result};
+use wordperch_store::{Error, Result, Sqlite};
 
 use crate::providers::{TaskRequest, TaskResult};
 use crate::tasks::model::{Origin, Sent, StepKind};
@@ -18,9 +18,9 @@ pub use ledger::{
     Record, check, consent_required, expire_receipts, failed_state, kind, privacy, quote, record, reference, refuse,
     report, reserve, settle, spent, title, withdraw,
 };
-pub use wordperch_intelligence_api::gate::Usage;
+pub use wordperch_intelligence_api::gate::run_refusal;
+pub use wordperch_intelligence_api::gate::{Account, Library, Outcome, Receipt, Usage};
 pub use wordperch_intelligence_api::gate::{Call, Choice, DAY, MONTH, Route, Ticket};
-pub use wordperch_intelligence_api::gate::{run_refusal};
 const RETENTION: i64 = MONTH;
 pub const CURRENCY: &str = "USD";
 pub const FREE_TERMS_REQUIRED: &str = "openrouter_free_consent_required";
@@ -34,27 +34,9 @@ fn metered(provider: &str) -> Option<bool> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Outcome {
-    Finished(Usage),
-    Rejected(Usage),
-    Reconciled(Usage),
-    Refused,
-    Unsent,
-    Unknown,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     pub passages: i32,
     pub model: String,
-}
-
-pub trait Receipt: Send + Sync {
-    fn sending(&self) -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>>;
-    fn ceiling(&self) -> Option<i64>;
-    fn reference(&self, id: &str);
-    fn settle(&self, outcome: Outcome);
-    fn task(&self) -> &Arc<Handle>;
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -67,22 +49,13 @@ pub trait Provider: Send + Sync {
         &'a self,
         reader: &'a str,
         request: &'a Request,
-        receipt: &'a dyn Receipt,
+        receipt: &'a dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
     ) -> Pin<Box<dyn Future<Output = Result<Reply>> + Send + 'a>>;
-}
-
-pub trait Library: Send + Sync {
-    fn book_title<'a>(
-        &'a self,
-        reader: &'a str,
-        book: &'a str,
-    ) -> Pin<Box<dyn Future<Output = Result<String>> + Send + 'a>>;
-    fn evidence(&self, db: &Connection) -> Result<()>;
 }
 
 struct Gate<'a, C> {
     tasks: &'a Arc<Tasks>,
-    library: &'a dyn Library,
+    library: &'a dyn Library<wordperch_store::Sqlite>,
     call: &'a Call,
     operation: String,
     handle: Arc<Handle>,
@@ -149,7 +122,7 @@ impl<C: crate::Config> Gate<'_, C> {
     }
 }
 
-impl<C: crate::Config> Receipt for Gate<'_, C> {
+impl<C: crate::Config> Receipt<Sqlite, crate::Intelligence> for Gate<'_, C> {
     fn sending(&self) -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>> {
         Box::pin(self.authorize())
     }
@@ -185,7 +158,7 @@ impl<C: crate::Config> Receipt for Gate<'_, C> {
 pub async fn run_local<C: crate::Config>(
     tasks: &Arc<Tasks>,
     current: Option<&Arc<Handle>>,
-    library: &dyn Library,
+    library: &dyn Library<wordperch_store::Sqlite>,
     provider: &dyn Provider,
     call: Call,
     request: Request,
@@ -210,35 +183,11 @@ pub async fn run_local<C: crate::Config>(
     run_with::<C, _>(&gated, &call, request, &plain).await
 }
 
-#[derive(Clone, Copy)]
-pub struct Gated<'a> {
-    pub tasks: &'a Arc<Tasks>,
-    pub current: Option<&'a Arc<Handle>>,
-    pub link: Option<&'a Link>,
-    pub library: &'a dyn Library,
-    pub runs: bool,
-}
-
-impl std::fmt::Debug for Gated<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Gated")
-            .field("runs", &self.runs)
-            .finish_non_exhaustive()
-    }
-}
-
-pub trait Account: Send + Sync {
-    fn run<'a>(
-        &'a self,
-        reader: &'a str,
-        request: TaskRequest,
-        receipt: &'a dyn Receipt,
-    ) -> Pin<Box<dyn Future<Output = Result<TaskResult>> + Send + 'a>>;
-}
+pub type Gated<'a> = wordperch_intelligence_api::gate::Gated<'a, Sqlite, crate::Intelligence>;
 
 pub async fn run_task<C: crate::Config>(
     gated: &Gated<'_>,
-    account: &dyn Account,
+    account: &dyn Account<wordperch_store::Sqlite, crate::Intelligence>,
     call: Call,
     request: TaskRequest,
     stream: bool,
@@ -257,7 +206,10 @@ pub async fn run_task<C: crate::Config>(
 }
 
 trait Sender<T>: Sync {
-    fn send<'a>(&'a self, receipt: &'a dyn Receipt) -> Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
+    fn send<'a>(
+        &'a self,
+        receipt: &'a dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
+    ) -> Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 }
 
 struct Plain<'a> {
@@ -267,20 +219,26 @@ struct Plain<'a> {
 }
 
 impl Sender<Reply> for Plain<'_> {
-    fn send<'a>(&'a self, receipt: &'a dyn Receipt) -> Pin<Box<dyn Future<Output = Result<Reply>> + Send + 'a>> {
+    fn send<'a>(
+        &'a self,
+        receipt: &'a dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
+    ) -> Pin<Box<dyn Future<Output = Result<Reply>> + Send + 'a>> {
         self.provider.run(self.reader, &self.request, receipt)
     }
 }
 
 struct Tasked<'a> {
-    account: &'a dyn Account,
+    account: &'a dyn Account<wordperch_store::Sqlite, crate::Intelligence>,
     reader: &'a str,
     request: TaskRequest,
     stream: bool,
 }
 
 impl Sender<TaskResult> for Tasked<'_> {
-    fn send<'a>(&'a self, receipt: &'a dyn Receipt) -> Pin<Box<dyn Future<Output = Result<TaskResult>> + Send + 'a>> {
+    fn send<'a>(
+        &'a self,
+        receipt: &'a dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
+    ) -> Pin<Box<dyn Future<Output = Result<TaskResult>> + Send + 'a>> {
         let mut request = self.request.clone();
         if self.stream {
             let (text, reasoning) = (Arc::clone(receipt.task()), Arc::clone(receipt.task()));

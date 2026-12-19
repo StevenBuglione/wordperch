@@ -74,7 +74,7 @@ impl<S: Services> Calls<S> {
     }
 }
 
-impl<S: Services> gate::Library for Calls<S> {
+impl<S: Services> gate::Library<wordperch_store::Sqlite> for Calls<S> {
     fn book_title<'a>(
         &'a self,
         _reader: &'a str,

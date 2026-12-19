@@ -50,7 +50,11 @@ impl Scripted {
         }
     }
 
-    async fn play(&self, request: &Request, receipt: &dyn Receipt) -> Result<Reply> {
+    async fn play(
+        &self,
+        request: &Request,
+        receipt: &dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
+    ) -> Result<Reply> {
         self.asked
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -90,7 +94,7 @@ impl Provider for Scripted {
         &'a self,
         _reader: &'a str,
         request: &'a Request,
-        receipt: &'a dyn Receipt,
+        receipt: &'a dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
     ) -> Pin<Box<dyn Future<Output = Result<Reply>> + Send + 'a>> {
         Box::pin(self.play(request, receipt))
     }

@@ -16,8 +16,8 @@ use super::model::{
 use super::problems::{BUSY, RETRYABLE, STOPPED, explained, outcome};
 use super::wire::{Mode, text};
 use crate::assistant::{decode, decode_some};
+pub use wordperch_intelligence_api::tasks::store::now_ms;
 pub use wordperch_intelligence_api::tasks::store::{Link, Start};
-pub use wordperch_intelligence_api::tasks::store::{now_ms};
 
 const MAX_STEPS: usize = 24;
 pub const MAX_TRAILS: usize = 64;

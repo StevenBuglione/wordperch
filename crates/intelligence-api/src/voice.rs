@@ -1,6 +1,6 @@
 use crate::providers::codex::realtime::primitive;
-use wordperch_core::utf16;
 use serde_json::{Map, Value};
+use wordperch_core::utf16;
 pub mod session;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,7 +17,6 @@ pub enum Opening {
     Denied(&'static str, &'static str),
     Dropped,
 }
-
 
 pub fn passage_words(code: &str) -> &'static str {
     match code {
@@ -56,7 +55,6 @@ pub fn place_valid(href: &str, offset: i32) -> bool {
     (1..=MAX_HREF).contains(&utf16::utf16_len(href)) && (0..=MAX_OFFSET).contains(&offset)
 }
 
-
 pub fn parse(text: &str) -> Option<Map<String, Value>> {
     match serde_json::from_str::<Value>(text) {
         Ok(Value::Object(map)) => Some(map),
@@ -64,11 +62,9 @@ pub fn parse(text: &str) -> Option<Map<String, Value>> {
     }
 }
 
-
 pub fn string(object: &Map<String, Value>, name: &str) -> Option<String> {
     primitive(object.get(name))
 }
-
 
 pub fn int_or_null(content: &str) -> Option<i32> {
     let digits = content.strip_prefix('-').unwrap_or(content);

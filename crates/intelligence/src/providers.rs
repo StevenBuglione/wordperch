@@ -21,9 +21,9 @@ pub use task::{Draft, TaskRequest, TaskResult};
 pub use wordperch_intelligence_api::providers::Capability;
 pub use wordperch_intelligence_api::providers::Failure;
 pub use wordperch_intelligence_api::providers::Problem;
+pub use wordperch_intelligence_api::providers::code;
 pub use wordperch_intelligence_api::providers::{AccountStatus, Surface};
 pub use wordperch_intelligence_api::providers::{Declaration, Identity};
-pub use wordperch_intelligence_api::providers::{code};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 

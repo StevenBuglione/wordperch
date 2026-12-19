@@ -5,6 +5,7 @@ pub mod assistant;
 pub mod catalog;
 pub mod consents;
 pub mod gate;
+mod ports;
 pub use wordperch_intelligence_api::generation;
 pub use wordperch_intelligence_api::openrouter;
 pub mod preferences;
@@ -20,3 +21,6 @@ pub mod voice;
 pub trait Config: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite> {}
 
 impl<T: wordperch_intelligence_api::config::Config<wordperch_store::Sqlite>> Config for T {}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Intelligence;

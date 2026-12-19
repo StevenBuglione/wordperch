@@ -120,7 +120,7 @@ struct Studying<S: Services> {
     check: Check,
 }
 
-impl<S: Services> gate::Library for Studying<S> {
+impl<S: Services> gate::Library<wordperch_store::Sqlite> for Studying<S> {
     fn book_title<'a>(
         &'a self,
         _reader: &'a str,

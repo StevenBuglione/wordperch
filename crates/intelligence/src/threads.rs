@@ -16,10 +16,10 @@ use crate::tasks::model::{Message, ModelChoice, Part, Role, SendResult, Thread, 
 use crate::tasks::problems::{STOPPED, words};
 use crate::tasks::store::{Link, Tasks};
 use crate::tasks::wire::{Mode, text};
+pub use wordperch_intelligence_api::threads::ACCOUNT_PREFIX;
+pub use wordperch_intelligence_api::threads::ANSWERED;
 pub use wordperch_intelligence_api::threads::Answer;
 pub use wordperch_intelligence_api::threads::{Filter, NewThread, Outgoing, Question, ThreadChange};
-pub use wordperch_intelligence_api::threads::{ACCOUNT_PREFIX};
-pub use wordperch_intelligence_api::threads::{ANSWERED};
 pub const MODES: [&str; 8] = ["ask", "explain", "words", "xray", "recap", "study", "notes", "talk"];
 pub const UNTITLED: &str = "New conversation";
 const RETRYABLE: [&str; 9] = [
@@ -57,10 +57,9 @@ impl ReaderAccounts {
     }
 }
 
-pub type AccountsOf<'a> = &'a dyn Fn(&Connection) -> Result<ReaderAccounts>;
-pub type SharedAccounts = Arc<dyn Fn(&Connection) -> Result<ReaderAccounts> + Send + Sync>;
-
-pub type Answerer = Arc<dyn Fn(Question) -> Pin<Box<dyn Future<Output = Result<Answer>> + Send>> + Send + Sync>;
+pub type AccountsOf<'a> = wordperch_intelligence_api::threads::AccountsOf<'a, wordperch_store::Sqlite, ReaderAccounts>;
+pub type SharedAccounts = wordperch_intelligence_api::threads::SharedAccounts<wordperch_store::Sqlite, ReaderAccounts>;
+pub type Answerer = wordperch_intelligence_api::threads::Answerer<wordperch_store::Sqlite>;
 
 #[derive(Debug)]
 struct Writing {

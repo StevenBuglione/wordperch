@@ -10,17 +10,17 @@ use crate::tasks::model::ModelChoice;
 use crate::tasks::wire::{Mode, Obj, Wire};
 use crate::threads::{ACCOUNT_PREFIX, ANSWERED};
 pub use wordperch_intelligence_api::catalog::ModelAccount;
+pub use wordperch_intelligence_api::catalog::PAID_OFF;
+pub use wordperch_intelligence_api::catalog::account;
+pub use wordperch_intelligence_api::catalog::account_of;
+use wordperch_intelligence_api::catalog::capitalized;
+pub use wordperch_intelligence_api::catalog::destination;
+use wordperch_intelligence_api::catalog::hint;
+use wordperch_intelligence_api::catalog::monogram;
+pub use wordperch_intelligence_api::catalog::of;
+pub use wordperch_intelligence_api::catalog::open_router_account;
 pub use wordperch_intelligence_api::catalog::{Favorites, Model, ModelOption};
 pub use wordperch_intelligence_api::catalog::{Inputs, Models};
-pub use wordperch_intelligence_api::catalog::{of};
-pub use wordperch_intelligence_api::catalog::{open_router_account};
-pub use wordperch_intelligence_api::catalog::{account};
-pub use wordperch_intelligence_api::catalog::{PAID_OFF};
-use wordperch_intelligence_api::catalog::{hint};
-use wordperch_intelligence_api::catalog::{monogram};
-pub use wordperch_intelligence_api::catalog::{account_of};
-pub use wordperch_intelligence_api::catalog::{destination};
-use wordperch_intelligence_api::catalog::{capitalized};
 
 pub type Fetch = Box<dyn Fn() -> Pin<Box<dyn Future<Output = Option<String>> + Send>> + Send + Sync>;
 

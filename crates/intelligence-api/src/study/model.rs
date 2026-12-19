@@ -1,14 +1,13 @@
-use crate::rules::study::StudyLine;
-use crate::providers::task::StudyItem;
 use crate::providers::task;
-use crate::rules::study::StudyDraft;
 use crate::providers::task::Draft;
+use crate::providers::task::StudyItem;
 use crate::providers::task::StudySpec;
 use crate::providers::task::TaskRequest;
 use crate::rules::ask::StudySource;
+use crate::rules::study::StudyDraft;
+use crate::rules::study::StudyLine;
 use crate::rules::study::StudyRequest;
 use std::sync::Arc;
-
 
 pub fn task_request(reader: &str, request: &StudyRequest, sources: &[StudySource], weak: &[String]) -> TaskRequest {
     let mut task = TaskRequest::new(reader, &request.mode, sources.iter().map(|s| s.quote.clone()).collect());
@@ -28,7 +27,6 @@ pub fn partial(task: &TaskRequest, draft: &Draft) -> Option<StudyDraft> {
         _ => None,
     }
 }
-
 
 pub fn lines(items: Vec<StudyItem>) -> StudyDraft {
     StudyDraft {

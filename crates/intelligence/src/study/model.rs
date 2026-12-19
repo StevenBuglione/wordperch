@@ -8,8 +8,8 @@ use crate::gate::{self, Account, Call, Gated, Library, Provider, Request};
 use crate::providers::formats::RouterFormat;
 use crate::providers::task::{self, Draft, StudyItem, StudySpec, TaskRequest};
 use crate::tasks::store::{Handle, Tasks};
+use wordperch_intelligence_api::study::model::lines;
 pub use wordperch_intelligence_api::study::model::{partial, task_request};
-use wordperch_intelligence_api::study::model::{lines};
 
 pub const UNAVAILABLE: &str = "local_provider_unavailable";
 
@@ -25,7 +25,7 @@ pub fn study_draft(task: &TaskRequest, text: &str) -> Result<StudyDraft> {
 
 pub async fn written<C: crate::Config>(
     gated: &Gated<'_>,
-    account: &dyn Account,
+    account: &dyn Account<wordperch_store::Sqlite, crate::Intelligence>,
     call: Call,
     task: TaskRequest,
 ) -> Result<StudyDraft> {
@@ -38,7 +38,7 @@ pub async fn written<C: crate::Config>(
 pub async fn draft<C: crate::Config>(
     tasks: &Arc<Tasks>,
     current: Option<&Arc<Handle>>,
-    library: &dyn Library,
+    library: &dyn Library<wordperch_store::Sqlite>,
     provider: &dyn Provider,
     call: Call,
     task: &TaskRequest,

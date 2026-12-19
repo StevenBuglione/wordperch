@@ -1,10 +1,9 @@
-use serde_json::{Map, Value, json};
 use base64::Engine as _;
-use std::time::Duration;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use serde_json::{Map, Value, json};
 use std::collections::HashMap;
-
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 pub fn primitive(value: Option<&Value>) -> Option<String> {
     match value? {

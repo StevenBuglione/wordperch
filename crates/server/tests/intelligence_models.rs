@@ -497,7 +497,7 @@ fn a_conversations_answer_is_the_models_words_or_fails() {
 
 struct Plain(Arc<wordperch_intelligence::tasks::store::Handle>);
 
-impl Receipt for Plain {
+impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Plain {
     fn sending(&self) -> std::pin::Pin<Box<dyn Future<Output = wordperch_store::Result<()>> + Send + '_>> {
         Box::pin(async { Ok(()) })
     }

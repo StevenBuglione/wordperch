@@ -362,7 +362,12 @@ impl ReaderProviders {
             .flatten()
     }
 
-    pub async fn run(&self, reader: &str, request: TaskRequest, receipt: &dyn Receipt) -> Result<TaskResult> {
+    pub async fn run(
+        &self,
+        reader: &str,
+        request: TaskRequest,
+        receipt: &dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
+    ) -> Result<TaskResult> {
         if request.reader != reader {
             return Err(Error::Internal("Failed requirement."));
         }
@@ -503,7 +508,7 @@ fn key(reference: &str) -> String {
 }
 
 struct Settling<'a> {
-    receipt: &'a dyn Receipt,
+    receipt: &'a dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>,
     reference: Arc<Mutex<Option<String>>>,
     recorded: bool,
     called: bool,
@@ -511,7 +516,7 @@ struct Settling<'a> {
 }
 
 impl<'a> Settling<'a> {
-    fn new(receipt: &'a dyn Receipt) -> Self {
+    fn new(receipt: &'a dyn Receipt<wordperch_store::Sqlite, crate::Intelligence>) -> Self {
         Self {
             receipt,
             reference: Arc::default(),

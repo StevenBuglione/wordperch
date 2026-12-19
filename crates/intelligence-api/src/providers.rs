@@ -154,7 +154,6 @@ pub struct Capability {
     pub prose: bool,
 }
 
-
 pub fn code(provider: &str, suffix: &str) -> &'static str {
     macro_rules! table {
         ($($suffix:literal),* $(,)?) => {

@@ -10,13 +10,13 @@ use crate::{assistant, settings, usage};
 pub mod session;
 
 pub use session::{Incoming, Outgoing, Socket, Talk, deny, talk};
+use wordperch_intelligence_api::voice::MAX_HREF;
+use wordperch_intelligence_api::voice::MAX_OFFSET;
+use wordperch_intelligence_api::voice::int_or_null;
+pub use wordperch_intelligence_api::voice::parse;
+pub use wordperch_intelligence_api::voice::string;
 pub use wordperch_intelligence_api::voice::{Open, Opening};
 pub use wordperch_intelligence_api::voice::{opening, passage_words, place_valid};
-pub use wordperch_intelligence_api::voice::{parse};
-pub use wordperch_intelligence_api::voice::{string};
-use wordperch_intelligence_api::voice::{int_or_null};
-use wordperch_intelligence_api::voice::{MAX_HREF};
-use wordperch_intelligence_api::voice::{MAX_OFFSET};
 
 pub const OFF: &str = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray.";
 pub const UNAVAILABLE: &str = "Talking with ChatGPT isn't available on this server's version.";
