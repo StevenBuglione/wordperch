@@ -3,6 +3,7 @@ use workspace_hack as _;
 pub mod db;
 pub mod java;
 pub mod json;
+pub mod numeric;
 pub mod reading;
 pub mod thrown;
 pub mod utf16;

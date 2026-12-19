@@ -114,7 +114,7 @@ fn collect(root: &std::path::Path, manifest: &str, counts: &mut Counts) -> anyho
 fn package_of(file: &str) -> String {
     let parts: Vec<&str> = file.split('/').collect();
     match parts.as_slice() {
-        ["crates", name, ..] | ["plugins", name, ..] => (*name).to_owned(),
+        ["crates" | "plugins", name, ..] => (*name).to_owned(),
         [first, ..] => (*first).to_owned(),
         [] => String::new(),
     }
