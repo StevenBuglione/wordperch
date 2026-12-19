@@ -60,7 +60,7 @@ fn number(n: usize) -> P {
         n,
         Box::new(P::Alt(
             std::iter::once(digits(1, 4))
-                .chain(NUMBERS[..20].iter().map(|(w, _)| lit(w)))
+                .chain(NUMBERS.iter().take(20).map(|(w, _)| lit(w)))
                 .collect(),
         )),
     )
@@ -265,21 +265,18 @@ pub fn ask_position(question: &str, up_to: i32) -> Option<Position> {
     let p = patterns();
     if let Some(m) = p.chapter_number.find(&q, 0)
         && let Some(a) = number_of(m.group(&q, 1))
+        && let second = m.group(&q, 2)
+        && let Some(b) = if second.is_empty() { Some(a) } else { number_of(second) }
+        && a.min(b) >= 1
     {
-        let second = m.group(&q, 2);
-        let b = if second.is_empty() { Some(a) } else { number_of(second) };
-        if let Some(b) = b {
-            let (from, to) = (a.min(b), a.max(b));
-            if from >= 1 {
-                if from > up_to {
-                    return Some(Position {
-                        chapters: Vec::new(),
-                        ahead: Some(from),
-                    });
-                }
-                return Some(span(from, to));
-            }
+        let (from, to) = (a.min(b), a.max(b));
+        if from > up_to {
+            return Some(Position {
+                chapters: Vec::new(),
+                ahead: Some(from),
+            });
         }
+        return Some(span(from, to));
     }
     if let Some(m) = p.last_few.find(&q, 0)
         && let Some(n) = number_of(remove_suffix(m.group(&q, 1), " of")).filter(|&n| n >= 1)

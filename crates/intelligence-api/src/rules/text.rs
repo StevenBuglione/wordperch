@@ -1,10 +1,13 @@
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 
+use wordperch_core::numeric::Saturate;
 use wordperch_core::reading::unit_is_whitespace;
 use wordperch_core::utf16;
 
 pub(crate) fn cp_at(text: &[u16], i: usize) -> (u32, usize) {
-    let unit = text[i];
+    let Some(&unit) = text.get(i) else {
+        return (0, 1);
+    };
     if (0xD800..=0xDBFF).contains(&unit)
         && let Some(&low) = text.get(i + 1)
         && (0xDC00..=0xDFFF).contains(&low)
@@ -18,8 +21,14 @@ pub(crate) fn cp_at(text: &[u16], i: usize) -> (u32, usize) {
 }
 
 fn cp_before(text: &[u16], i: usize) -> u32 {
-    let unit = text[i - 1];
-    if (0xDC00..=0xDFFF).contains(&unit) && i >= 2 && (0xD800..=0xDBFF).contains(&text[i - 2]) {
+    let Some(&unit) = i.checked_sub(1).and_then(|before| text.get(before)) else {
+        return 0;
+    };
+    if (0xDC00..=0xDFFF).contains(&unit)
+        && i.checked_sub(2)
+            .and_then(|lead| text.get(lead))
+            .is_some_and(|lead| (0xD800..=0xDBFF).contains(lead))
+    {
         return cp_at(text, i - 2).0;
     }
     u32::from(unit)
@@ -83,20 +92,11 @@ pub(crate) fn boundary(text: &[u16], i: usize) -> bool {
 }
 
 pub(crate) fn dollar(text: &[u16], i: usize) -> bool {
-    let len = text.len();
-    if i == len {
-        return true;
-    }
-    if i + 2 == len {
-        return text[i] == 0x0D && text[i + 1] == 0x0A;
-    }
-    if i + 1 != len {
-        return false;
-    }
-    match text[i] {
-        0x0A => i == 0 || text[i - 1] != 0x0D,
-        0x0D | 0x85 | 0x2028 | 0x2029 => true,
-        _ => false,
+    match text.get(i..) {
+        Some([] | [0x0D | 0x85 | 0x2028 | 0x2029]) => true,
+        Some([first, second]) => *first == 0x0D && *second == 0x0A,
+        Some([0x0A]) => i.checked_sub(1).and_then(|before| text.get(before)) != Some(&0x0D),
+        None | Some(_) => false,
     }
 }
 
@@ -105,7 +105,7 @@ pub(crate) fn is_space(unit: u16) -> bool {
 }
 
 pub(crate) fn skip_spaces(text: &[u16], mut i: usize) -> usize {
-    while i < text.len() && is_space(text[i]) {
+    while text.get(i).is_some_and(|&unit| is_space(unit)) {
         i += 1;
     }
     i
@@ -131,12 +131,12 @@ pub(crate) fn trimmed(text: &[u16]) -> (usize, usize) {
 
 pub(crate) fn trim(text: &[u16]) -> &[u16] {
     let (start, end) = trimmed(text);
-    &text[start..end]
+    text.get(start..end).unwrap_or_default()
 }
 
 pub(crate) fn trim_end(text: &[u16]) -> &[u16] {
     let end = text.iter().rposition(|&u| !unit_is_whitespace(u)).map_or(0, |i| i + 1);
-    &text[..end]
+    text.get(..end).unwrap_or(text)
 }
 
 pub(crate) fn index_of(text: &[u16], other: &[u16]) -> Option<usize> {
@@ -147,7 +147,7 @@ pub(crate) fn index_of(text: &[u16], other: &[u16]) -> Option<usize> {
 }
 
 pub(crate) fn take(text: &[u16], n: usize) -> &[u16] {
-    &text[..n.min(text.len())]
+    text.get(..n).unwrap_or(text)
 }
 
 pub(crate) fn is(text: &[u16], word: &str) -> bool {
@@ -186,12 +186,12 @@ pub(crate) fn lower(text: &[u16]) -> Vec<u16> {
 pub(crate) fn trim_by(text: &[u16], drop: impl Fn(u16) -> bool) -> &[u16] {
     let start = text.iter().position(|&c| !drop(c)).unwrap_or(text.len());
     let end = text.iter().rposition(|&c| !drop(c)).map_or(start, |i| i + 1);
-    &text[start..end.max(start)]
+    text.get(start..end.max(start)).unwrap_or_default()
 }
 
 pub(crate) fn trim_end_by(text: &[u16], drop: impl Fn(u16) -> bool) -> &[u16] {
     let end = text.iter().rposition(|&c| !drop(c)).map_or(0, |i| i + 1);
-    &text[..end]
+    text.get(..end).unwrap_or(text)
 }
 
 pub(crate) fn any_of(chars: &str) -> impl Fn(u16) -> bool + '_ {
@@ -200,20 +200,21 @@ pub(crate) fn any_of(chars: &str) -> impl Fn(u16) -> bool + '_ {
 
 pub(crate) fn index_of_any(text: &[u16], chars: &str, from: usize) -> Option<usize> {
     let hit = any_of(chars);
-    (from..text.len()).find(|&i| hit(text[i]))
+    let after = text.get(from..)?;
+    after.iter().position(|&c| hit(c)).map(|at| at + from)
 }
 
 pub(crate) fn last_index_of_any(text: &[u16], chars: &str, from: usize) -> Option<usize> {
     let hit = any_of(chars);
     let from = from.min(text.len().checked_sub(1)?);
-    (0..=from).rev().find(|&i| hit(text[i]))
+    text.get(..=from)?.iter().rposition(|&c| hit(c))
 }
 
 pub(crate) fn index_from(text: &[u16], other: &[u16], from: usize) -> Option<usize> {
     if other.is_empty() {
         return Some(from.min(text.len()));
     }
-    (from..text.len().saturating_sub(other.len() - 1)).find(|&i| text[i..i + other.len()] == *other)
+    (from..text.len().saturating_sub(other.len() - 1)).find(|&i| text.get(i..i + other.len()) == Some(other))
 }
 
 pub(crate) fn contains(text: &[u16], other: &[u16]) -> bool {
@@ -228,12 +229,12 @@ pub(crate) fn remove_suffix<'a>(text: &'a [u16], suffix: &str) -> &'a [u16] {
 pub(crate) fn squeeze(text: &[u16]) -> Vec<u16> {
     let mut out = Vec::with_capacity(text.len());
     let mut i = 0;
-    while i < text.len() {
-        if is_space(text[i]) {
+    while let Some(&unit) = text.get(i) {
+        if is_space(unit) {
             out.push(u16::from(b' '));
             i = skip_spaces(text, i);
         } else {
-            out.push(text[i]);
+            out.push(unit);
             i += 1;
         }
     }
@@ -261,13 +262,7 @@ pub(crate) fn join(parts: &[&[u16]], sep: &str) -> Vec<u16> {
 }
 
 pub(crate) fn round(value: f64) -> usize {
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a small non-negative index"
-    )]
-    let n = value.round() as usize;
-    n
+    value.round().saturate()
 }
 
 #[cfg(test)]

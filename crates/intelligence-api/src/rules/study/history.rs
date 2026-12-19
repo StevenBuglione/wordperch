@@ -43,14 +43,14 @@ impl StudyHistory {
                 page: page.clone(),
             });
         }
-        let q = &page.questions[index];
+        let q = page.questions.get(index).ok_or(INVALID)?;
         let recall = q.options.len() == 1;
         let limit = if recall { 2 } else { q.options.len() };
         let distinct = input
             .picks
             .iter()
             .enumerate()
-            .all(|(i, p)| !input.picks[..i].contains(p));
+            .all(|(i, p)| !input.picks.iter().take(i).any(|before| before == p));
         if input.picks.len() != q.correct.len()
             || !distinct
             || input
@@ -64,22 +64,7 @@ impl StudyHistory {
         let mut results = page.results.clone();
         results.push(correct);
         let done = results.len() == page.questions.len();
-        let mut weak = self.record.weak.clone();
-        if correct {
-            if let Some(at) = weak.iter().position(|k| *k == q.kind) {
-                weak.remove(at);
-            }
-        } else {
-            weak.insert(0, q.kind.clone());
-            let mut distinct: Vec<String> = Vec::new();
-            for k in weak {
-                if !distinct.contains(&k) {
-                    distinct.push(k);
-                }
-            }
-            distinct.truncate(6);
-            weak = distinct;
-        }
+        let weak = weakened(self.record.weak.clone(), &q.kind, correct);
         let mut recent = self.record.recent.clone();
         if done {
             recent.insert(
@@ -115,4 +100,22 @@ impl StudyHistory {
             page: updated,
         })
     }
+}
+
+fn weakened(mut weak: Vec<String>, kind: &str, correct: bool) -> Vec<String> {
+    if correct {
+        if let Some(at) = weak.iter().position(|k| *k == kind) {
+            weak.remove(at);
+        }
+        return weak;
+    }
+    weak.insert(0, kind.to_owned());
+    let mut distinct: Vec<String> = Vec::new();
+    for k in weak {
+        if !distinct.contains(&k) {
+            distinct.push(k);
+        }
+    }
+    distinct.truncate(6);
+    distinct
 }

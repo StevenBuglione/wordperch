@@ -168,7 +168,7 @@ pub fn explained(mut task: Task) -> Task {
                 limit: None,
             });
         }
-        _ => {}
+        Status::Queued | Status::Running | Status::Done | Status::Stopped => {}
     }
     task
 }

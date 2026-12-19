@@ -108,14 +108,16 @@ impl Pending {
     fn draft_moments(&self, draft: &Draft) -> Vec<AskMoment> {
         let mut out: Vec<AskMoment> = Vec::new();
         for m in &draft.moments {
-            let Some(i) = usize::try_from(m.excerpt).ok().filter(|&i| i < self.passages.len()) else {
+            let Some((p, excerpt)) = usize::try_from(m.excerpt)
+                .ok()
+                .and_then(|i| Some((self.passages.get(i)?, self.excerpts.get(i)?)))
+            else {
                 continue;
             };
-            let p = &self.passages[i];
             let Some(label) = clean(&u(&m.label), 200).map(|l| short_label(&l, 48)) else {
                 continue;
             };
-            if !loosely_grounded(&label, &self.excerpts[i]) {
+            if !loosely_grounded(&label, excerpt) {
                 continue;
             }
             if out.iter().any(|o| o.chapter == p.chapter) {
@@ -190,13 +192,13 @@ impl Pending {
         }
         let moments: Vec<AskMoment> = order
             .iter()
-            .map(|&i| {
-                let p = &self.passages[i - 1];
-                moment(
+            .filter_map(|&i| {
+                let p = self.passages.get(i.checked_sub(1)?)?;
+                Some(moment(
                     p,
                     &u(&format!("Chapter {}", p.chapter)),
                     &sentence_with(&p.text, &self.focus),
-                )
+                ))
             })
             .collect();
         let mut chapters: Vec<i32> = Vec::new();

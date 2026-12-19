@@ -1,9 +1,3 @@
-#![allow(
-    clippy::cast_sign_loss,
-    clippy::cast_possible_wrap,
-    reason = "an unsigned right shift of a 32-bit value is a shift of its bits as unsigned"
-)]
-
 #[derive(Debug, Clone)]
 pub(crate) struct Random {
     x: i32,
@@ -23,7 +17,7 @@ impl Random {
             z: 0,
             w: 0,
             v: !seed1,
-            addend: (seed1 << 10) ^ ((seed2 as u32 >> 4) as i32),
+            addend: (seed1 << 10) ^ (seed2.cast_unsigned() >> 4).cast_signed(),
         };
         for _ in 0..64 {
             r.next_int();
@@ -33,7 +27,7 @@ impl Random {
 
     pub(crate) fn next_int(&mut self) -> i32 {
         let mut t = self.x;
-        t ^= (t as u32 >> 2) as i32;
+        t ^= (t.cast_unsigned() >> 2).cast_signed();
         self.x = self.y;
         self.y = self.z;
         self.z = self.w;
@@ -47,7 +41,11 @@ impl Random {
 
     fn next_bits(&mut self, bits: u32) -> i32 {
         let n = self.next_int();
-        if bits == 0 { 0 } else { (n as u32 >> (32 - bits)) as i32 }
+        if bits == 0 {
+            0
+        } else {
+            (n.cast_unsigned() >> (32 - bits)).cast_signed()
+        }
     }
 
     pub(crate) fn below(&mut self, until: usize) -> usize {
@@ -55,15 +53,19 @@ impl Random {
         let value = if n.isolate_lowest_one() == n {
             self.next_bits(31 - n.leading_zeros())
         } else {
-            loop {
-                let bits = (self.next_int() as u32 >> 1) as i32;
-                let v = bits % n;
-                if bits.wrapping_sub(v).wrapping_add(n - 1) >= 0 {
-                    break v;
-                }
-            }
+            self.rejecting(n)
         };
         usize::try_from(value).unwrap_or(0)
+    }
+
+    fn rejecting(&mut self, n: i32) -> i32 {
+        loop {
+            let bits = (self.next_int().cast_unsigned() >> 1).cast_signed();
+            let v = bits % n;
+            if bits.wrapping_sub(v).wrapping_add(n - 1) >= 0 {
+                return v;
+            }
+        }
     }
 
     pub(crate) fn next_boolean(&mut self) -> bool {
@@ -83,9 +85,9 @@ impl Random {
         out
     }
 
-    pub(crate) fn pick<T: Clone>(&mut self, items: &[T]) -> T {
+    pub(crate) fn pick<T: Clone>(&mut self, items: &[T]) -> Option<T> {
         let i = self.below(items.len());
-        items[i].clone()
+        items.get(i).cloned()
     }
 }
 

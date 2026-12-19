@@ -69,10 +69,9 @@ pub fn ask_card(answer: &AskAnswer) -> Value {
             if let Some(notes) = part.get_mut("notes") {
                 *notes = lean_list(notes, &[("chapter", Value::Null)]);
             }
-            for tab in part.get_mut("tabs").and_then(Value::as_array_mut).into_iter().flatten() {
-                if let Some(entries) = tab.get_mut("entries") {
-                    *entries = lean_list(entries, &[("chapter", Value::Null)]);
-                }
+            let tabs = part.get_mut("tabs").and_then(Value::as_array_mut).into_iter().flatten();
+            for entries in tabs.filter_map(|tab| tab.get_mut("entries")) {
+                *entries = lean_list(entries, &[("chapter", Value::Null)]);
             }
         }
         *parts = list;
@@ -108,30 +107,44 @@ fn unmarked(line: &str) -> String {
     let mut i = 0;
     while i < chars.len() {
         let mut j = i;
-        while j < chars.len() && matches!(chars[j], ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r') {
+        while chars
+            .get(j)
+            .is_some_and(|c| matches!(c, ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r'))
+        {
             j += 1;
         }
         if chars.get(j) == Some(&'[') {
-            let digits = chars[j + 1..].iter().take_while(|c| c.is_ascii_digit()).count();
+            let digits = chars.iter().skip(j + 1).take_while(|c| c.is_ascii_digit()).count();
             if (1..=3).contains(&digits) && chars.get(j + 1 + digits) == Some(&']') {
                 i = j + digits + 2;
                 continue;
             }
         }
-        out.push(chars[i]);
+        if let Some(&c) = chars.get(i) {
+            out.push(c);
+        }
         i += 1;
     }
     out
 }
 
-fn citation(label: String, chapter: i32, quote: &str, href: &str, start: i32, end: i32, n: Option<i32>) -> Part {
+#[derive(Clone, Copy)]
+struct Cited<'a> {
+    chapter: i32,
+    quote: &'a str,
+    href: &'a str,
+    start: i32,
+    end: i32,
+}
+
+fn citation(label: String, at: Cited<'_>, n: Option<i32>) -> Part {
     Part::Citation {
         label,
-        chapter: Some(chapter),
-        quote: Some(quote.to_owned()),
-        href: Some(href.to_owned()),
-        start: Some(start),
-        end: Some(end),
+        chapter: Some(at.chapter),
+        quote: Some(at.quote.to_owned()),
+        href: Some(at.href.to_owned()),
+        start: Some(at.start),
+        end: Some(at.end),
         n,
     }
 }
@@ -146,11 +159,13 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
             let n = i32::try_from(i + 1).ok();
             parts.push(citation(
                 m.label.clone(),
-                m.chapter,
-                &m.quote,
-                &m.href,
-                m.start,
-                m.end,
+                Cited {
+                    chapter: m.chapter,
+                    quote: &m.quote,
+                    href: &m.href,
+                    start: m.start,
+                    end: m.end,
+                },
                 n,
             ));
         }
@@ -166,26 +181,6 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
     }
     let bare = |s: &str| utf16::trim(utf16::trim(s).strip_suffix('?').unwrap_or(utf16::trim(s))).to_owned();
     let asked = bare(&answer.question);
-    let same = |a: &str, b: &str| {
-        let up = |c: char| {
-            let mut u = c.to_uppercase();
-            match (u.next(), u.next()) {
-                (Some(x), None) => x,
-                _ => c,
-            }
-        };
-        let low = |c: char| {
-            let mut l = c.to_lowercase();
-            match (l.next(), l.next()) {
-                (Some(x), None) => x,
-                _ => c,
-            }
-        };
-        a.chars().count() == b.chars().count()
-            && a.chars()
-                .zip(b.chars())
-                .all(|(x, y)| x == y || up(x) == up(y) || low(up(x)) == low(up(y)))
-    };
     let heading = Some(answer.title.clone()).filter(|t| !same(&bare(t), &asked));
     let words = answer
         .empty
@@ -201,11 +196,13 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
     for m in &answer.moments {
         parts.push(citation(
             m.label.clone(),
-            m.chapter,
-            &m.quote,
-            &m.href,
-            m.start,
-            m.end,
+            Cited {
+                chapter: m.chapter,
+                quote: &m.quote,
+                href: &m.href,
+                start: m.start,
+                end: m.end,
+            },
             None,
         ));
     }
@@ -225,6 +222,27 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
         .or_else(|| answer.facts.first().cloned())
         .or_else(|| answer.because.clone());
     Answer { parts, scope, line }
+}
+
+fn same(a: &str, b: &str) -> bool {
+    let up = |c: char| {
+        let mut u = c.to_uppercase();
+        match (u.next(), u.next()) {
+            (Some(x), None) => x,
+            _ => c,
+        }
+    };
+    let low = |c: char| {
+        let mut l = c.to_lowercase();
+        match (l.next(), l.next()) {
+            (Some(x), None) => x,
+            _ => c,
+        }
+    };
+    a.chars().count() == b.chars().count()
+        && a.chars()
+            .zip(b.chars())
+            .all(|(x, y)| x == y || up(x) == up(y) || low(up(x)) == low(up(y)))
 }
 
 fn words_of(answer: &AskAnswer, heading: Option<&str>) -> String {
@@ -274,11 +292,13 @@ pub fn word_parts(word: &WordLookup) -> Answer {
     for m in word.moments.iter().take(10) {
         parts.push(citation(
             format!("Chapter {}", m.chapter),
-            m.chapter,
-            &m.quote,
-            &m.href,
-            m.start,
-            m.end,
+            Cited {
+                chapter: m.chapter,
+                quote: &m.quote,
+                href: &m.href,
+                start: m.start,
+                end: m.end,
+            },
             None,
         ));
     }

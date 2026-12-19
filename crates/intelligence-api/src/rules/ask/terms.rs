@@ -240,11 +240,11 @@ pub fn ask_subjects(question: &str) -> Vec<String> {
         }
     };
     for (i, (a, b)) in runs(&text, subject_char, 1).into_iter().enumerate() {
-        let w = trim_by(&text[a..b], |c| {
+        let w = trim_by(text.get(a..b).unwrap_or_default(), |c| {
             c == u16::from(b'\'') || c == 0x2019 || c == u16::from(b'-')
         });
         let stop = is_stopword(&lower(w));
-        let capital = w.len() > 1 && unit_is_upper(w[0]) && !stop && w != u("I").as_slice();
+        let capital = w.len() > 1 && w.first().is_some_and(|&c| unit_is_upper(c)) && !stop && w != u("I").as_slice();
         if capital && !(i == 0 && stop) {
             run.push(remove_suffix(remove_suffix(w, "'s"), "’s").to_vec());
         } else {
@@ -262,7 +262,7 @@ pub fn ask_terms(question: &str) -> Vec<String> {
 pub(crate) fn terms_of(low: &[u16]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for (a, b) in runs(low, letter_or_number, 3) {
-        let w = &low[a..b];
+        let w = low.get(a..b).unwrap_or_default();
         let word = string(w);
         if !is_stopword(w) && !out.contains(&word) {
             out.push(word);
@@ -287,14 +287,15 @@ pub(crate) fn whole_word(term: &str, ignore_case: bool) -> Regex {
     }
     let low = lower(&units);
     let ends = |s: &str| low.ends_with(&u(s));
+    let cut = |n: usize| low.get(..low.len() - n).unwrap_or_default().to_vec();
     let mut stem = if ends("ing") && low.len() > 5 {
-        low[..low.len() - 3].to_vec()
+        cut(3)
     } else if ends("ied") && low.len() > 4 {
-        let mut s = low[..low.len() - 3].to_vec();
+        let mut s = cut(3);
         s.push(u16::from(b'y'));
         s
     } else if ends("ed") && low.len() > 4 {
-        low[..low.len() - 2].to_vec()
+        cut(2)
     } else {
         low.clone()
     };

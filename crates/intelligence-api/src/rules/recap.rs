@@ -33,11 +33,11 @@ pub fn latest_sitting(completions: &[(i32, i64)], up_to: i32) -> Option<i32> {
         .filter(|&(chapter, at)| at > 0 && (1..=up_to).contains(&chapter))
         .collect();
     timed.sort_by_key(|&(_, at)| at);
-    let mut first = timed.len().checked_sub(1)?;
-    while first > 0 && timed[first].1 - timed[first - 1].1 <= SITTING_GAP_SECONDS {
-        first -= 1;
-    }
-    timed[first..].iter().map(|&(chapter, _)| chapter).min()
+    let first = timed
+        .windows(2)
+        .rposition(|pair| matches!(pair, [before, after] if after.1 - before.1 > SITTING_GAP_SECONDS))
+        .map_or(0, |gap| gap + 1);
+    timed.iter().skip(first).map(|&(chapter, _)| chapter).min()
 }
 
 fn separator(unit: u16) -> bool {
@@ -80,7 +80,7 @@ fn numbering(text: &[u16]) -> usize {
     let Some(mut end) = named().or_else(numbered) else {
         return 0;
     };
-    while end < text.len() && separator(text[end]) {
+    while text.get(end).is_some_and(|&unit| separator(unit)) {
         end += 1;
     }
     end
@@ -92,7 +92,7 @@ pub fn chapter_title(scope: &Scope, chapter: i32) -> Option<String> {
     if opening.len() > 80 || full_stop {
         return None;
     }
-    let name = trim(&opening[numbering(opening)..]);
+    let name = trim(opening.get(numbering(opening)..).unwrap_or_default());
     (!name.is_empty() && name.len() <= 60).then(|| string(name))
 }
 

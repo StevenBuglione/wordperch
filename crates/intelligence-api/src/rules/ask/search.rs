@@ -7,6 +7,7 @@ use super::super::text::{
     trim_end, trim_end_by, u, unit_is_control, words,
 };
 use super::terms::{ask_subjects, ask_terms, bounded, is_stopword, is_weak, runs, whole_word};
+use wordperch_core::numeric::Approx;
 use wordperch_core::utf16;
 
 pub(crate) fn reading_order(a: &Passage, b: &Passage) -> std::cmp::Ordering {
@@ -30,8 +31,12 @@ pub fn ask_passages(scope: &Scope, question: &str, limit: usize, within: Option<
         .map(|t| whole_word(t, true))
         .collect();
     let inside = |p: &Passage| within.is_none_or(|w| w.contains(&p.chapter));
-    let pool: Vec<usize> = (0..scope.passages.len())
-        .filter(|&i| inside(&scope.passages[i]))
+    let pool: Vec<usize> = scope
+        .passages
+        .iter()
+        .enumerate()
+        .filter(|&(_, p)| inside(p))
+        .map(|(i, _)| i)
         .collect();
     let primary = subjects.first();
     if strong.is_empty() && primary.is_none() {
@@ -64,13 +69,18 @@ pub fn ask_passages(scope: &Scope, question: &str, limit: usize, within: Option<
     };
     let scored: Vec<(usize, usize)> = pool
         .iter()
-        .map(|&i| (i, rank(&scope.passages[i])))
+        .map(|&i| (i, scope.passages.get(i).map_or(0, rank)))
         .filter(|&(_, s)| s > 0)
         .collect();
     let needed: Vec<(usize, usize)> = if primary.is_some() {
         scored
             .into_iter()
-            .filter(|&(i, _)| primary_words.iter().any(|r| r.contains(&scope.passages[i].text)))
+            .filter(|&(i, _)| {
+                scope
+                    .passages
+                    .get(i)
+                    .is_some_and(|p| primary_words.iter().any(|r| r.contains(&p.text)))
+            })
             .collect()
     } else {
         scored
@@ -82,14 +92,30 @@ pub fn ask_passages(scope: &Scope, question: &str, limit: usize, within: Option<
             Vec::new()
         };
     }
+    picked(scope, &needed, within, limit)
+}
+
+pub(crate) fn chapter_of(scope: &Scope, i: usize) -> Option<i32> {
+    scope.passages.get(i).map(|p| p.chapter)
+}
+
+pub(crate) fn in_reading_order(scope: &Scope, a: usize, b: usize) -> std::cmp::Ordering {
+    if let (Some(first), Some(second)) = (scope.passages.get(a), scope.passages.get(b)) {
+        reading_order(first, second)
+    } else {
+        a.cmp(&b)
+    }
+}
+
+fn picked(scope: &Scope, needed: &[(usize, usize)], within: Option<&[i32]>, limit: usize) -> Vec<usize> {
+    let (Some(&(first, _)), Some(&(last, _))) = (needed.first(), needed.last()) else {
+        return Vec::new();
+    };
     let distinct = within.map(|w| w.iter().collect::<HashSet<_>>().len());
     let cap = distinct.map_or(2, |n| 2.max(limit / n.max(1)));
-    let mut ordered = needed.clone();
-    ordered.sort_by(|a, b| {
-        b.1.cmp(&a.1)
-            .then(scope.passages[a.0].chapter.cmp(&scope.passages[b.0].chapter))
-    });
-    let firsts = [needed[0].0, needed[needed.len() - 1].0];
+    let mut ordered = needed.to_vec();
+    ordered.sort_by(|a, b| b.1.cmp(&a.1).then(chapter_of(scope, a.0).cmp(&chapter_of(scope, b.0))));
+    let firsts = [first, last];
     let mut picked: Vec<usize> = Vec::new();
     let mut per_chapter: HashMap<i32, usize> = HashMap::new();
     for i in firsts.into_iter().chain(ordered.iter().map(|&(i, _)| i)) {
@@ -99,22 +125,27 @@ pub fn ask_passages(scope: &Scope, question: &str, limit: usize, within: Option<
         if picked.contains(&i) {
             continue;
         }
-        let n = per_chapter.entry(scope.passages[i].chapter).or_default();
+        let Some(chapter) = chapter_of(scope, i) else {
+            continue;
+        };
+        let n = per_chapter.entry(chapter).or_default();
         if *n >= cap {
             continue;
         }
         *n += 1;
         picked.push(i);
     }
-    picked.sort_by(|&a, &b| reading_order(&scope.passages[a], &scope.passages[b]));
+    picked.sort_by(|&a, &b| in_reading_order(scope, a, b));
     picked
 }
 
 fn spread(len: usize, n: usize) -> Vec<usize> {
     let mut out: Vec<usize> = Vec::new();
     for i in 0..n {
-        #[expect(clippy::cast_precision_loss, reason = "small counts")]
-        let at = round(i as f64 * (len - 1) as f64 / (n.saturating_sub(1).max(1)) as f64);
+        let at = round(
+            Approx::<f64>::approx(i) * Approx::<f64>::approx(len - 1)
+                / Approx::<f64>::approx(n.saturating_sub(1).max(1)),
+        );
         if !out.contains(&at) {
             out.push(at);
         }
@@ -125,7 +156,9 @@ fn spread(len: usize, n: usize) -> Vec<usize> {
 fn overview(scope: &Scope, pool: &[usize], limit: usize) -> Vec<usize> {
     let mut by_chapter: BTreeMap<i32, Vec<usize>> = BTreeMap::new();
     for &i in pool {
-        by_chapter.entry(scope.passages[i].chapter).or_default().push(i);
+        if let Some(chapter) = chapter_of(scope, i) {
+            by_chapter.entry(chapter).or_default().push(i);
+        }
     }
     if by_chapter.is_empty() || limit < 1 {
         return Vec::new();
@@ -134,25 +167,30 @@ fn overview(scope: &Scope, pool: &[usize], limit: usize) -> Vec<usize> {
     let chosen: Vec<i32> = if all.len() <= limit {
         all.clone()
     } else {
-        spread(all.len(), limit).into_iter().map(|i| all[i]).collect()
+        spread(all.len(), limit)
+            .into_iter()
+            .filter_map(|i| all.get(i).copied())
+            .collect()
     };
     let per = (limit / chosen.len()).max(1);
     let mut out: Vec<usize> = Vec::new();
     for chapter in chosen {
-        let list = &by_chapter[&chapter];
+        let Some(list) = by_chapter.get(&chapter) else {
+            continue;
+        };
         let long: Vec<usize> = list
             .iter()
             .copied()
-            .filter(|&i| scope.passages[i].text.len() >= 60)
+            .filter(|&i| scope.passages.get(i).is_some_and(|p| p.text.len() >= 60))
             .collect();
         let body = if long.is_empty() { list.clone() } else { long };
         if body.len() <= per {
             out.extend(body);
         } else {
-            out.extend(spread(body.len(), per).into_iter().map(|i| body[i]));
+            out.extend(spread(body.len(), per).into_iter().filter_map(|i| body.get(i).copied()));
         }
     }
-    out.sort_by(|&a, &b| reading_order(&scope.passages[a], &scope.passages[b]));
+    out.sort_by(|&a, &b| in_reading_order(scope, a, b));
     out
 }
 
@@ -178,11 +216,14 @@ pub(crate) fn excerpt_of(text: &[u16], focus: &[Vec<u16>]) -> (Vec<u16>, usize) 
     if hit - sentence < MAX / 2 {
         from = sentence;
     }
-    while from < text.len() && is_unit_whitespace(text[from]) {
+    while text.get(from).is_some_and(|&c| is_unit_whitespace(c)) {
         from += 1;
     }
     let end = (from + MAX).min(text.len());
-    (trim_end(&text[from.min(end)..end]).to_vec(), from)
+    (
+        trim_end(text.get(from.min(end)..end).unwrap_or_default()).to_vec(),
+        from,
+    )
 }
 
 pub(crate) fn sentence_with(text: &[u16], focus: &[Vec<u16>]) -> Vec<u16> {
@@ -192,7 +233,10 @@ pub(crate) fn sentence_with(text: &[u16], focus: &[Vec<u16>]) -> Vec<u16> {
         _ => 0,
     };
     let end = index_of_any(text, ".!?\n", hit).map_or(text.len(), |i| i + 1);
-    let s = trim_by(trim(&text[start..end.max(start)]), any_of("\"“”"));
+    let s = trim_by(
+        trim(text.get(start..end.max(start)).unwrap_or_default()),
+        any_of("\"“”"),
+    );
     ellipsis(s, 110)
 }
 
@@ -221,7 +265,7 @@ fn content_words(s: &[u16]) -> Vec<Vec<u16>> {
     let low = lower(s);
     runs(&low, super::super::text::is_letter, 4)
         .into_iter()
-        .map(|(a, b)| low[a..b].to_vec())
+        .map(|(a, b)| low.get(a..b).unwrap_or_default().to_vec())
         .filter(|w| !is_stopword(w) && !NOT_CONTENT.iter().any(|n| n.encode_utf16().eq(w.iter().copied())))
         .collect()
 }
@@ -270,7 +314,7 @@ pub(crate) fn ends_in_fragment(line: &[u16], source: &[u16]) -> bool {
     let after = end
         .iter()
         .rposition(|&c| c == u16::from(b' '))
-        .map_or(end, |i| &end[i + 1..]);
+        .map_or(end, |i| end.get(i + 1..).unwrap_or_default());
     let last = lower(after);
     if last.len() > 3 || last.is_empty() || last.iter().any(|&c| !utf16::unit_is_letter(c)) {
         return false;
@@ -321,7 +365,7 @@ pub(crate) fn whole_sentences(text: &[u16]) -> Vec<u16> {
         return t.to_vec();
     }
     match last_index_of_any(t, ".!?", t.len()) {
-        Some(end) if end > 20 => t[..=end].to_vec(),
+        Some(end) if end > 20 => t.get(..=end).unwrap_or(t).to_vec(),
         _ => t.to_vec(),
     }
 }
@@ -370,8 +414,10 @@ pub(crate) fn short_label(label: &[u16], max: usize) -> Vec<u16> {
     let cut = take(text, max + 1);
     let mut list = words(cut);
     list.pop();
-    while list.len() > 1 {
-        let tail = lower(trim_by(list[list.len() - 1], any_of(",;")));
+    while list.len() > 1
+        && let Some(&last) = list.last()
+    {
+        let tail = lower(trim_by(last, any_of(",;")));
         if !TRAILING_SMALL.iter().any(|w| w.encode_utf16().eq(tail.iter().copied())) {
             break;
         }

@@ -144,7 +144,11 @@ impl Part {
             Self::Citation { quote, label, .. } => quote.clone().unwrap_or_else(|| label.clone()),
             Self::Problem { message, .. } => message.clone(),
             Self::FollowUps { items } => items.join("\n"),
-            _ => String::new(),
+            Self::OpenUi { .. }
+            | Self::Action { .. }
+            | Self::Card { .. }
+            | Self::Reasoning { .. }
+            | Self::ToolCall(_) => String::new(),
         }
     }
 }

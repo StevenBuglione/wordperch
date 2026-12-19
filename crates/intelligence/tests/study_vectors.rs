@@ -8,7 +8,7 @@ use wordperch_core::reading::units;
 use wordperch_intelligence::rules::ask::study_sources;
 use wordperch_intelligence::rules::scope::{Note, Passage, Scope};
 use wordperch_intelligence::rules::study::{
-    StudyDraft, StudyHistory, StudyLine, StudyRecord, StudyRequest, build_study_page,
+    Progress, StudyDraft, StudyHistory, StudyLine, StudyRecord, StudyRequest, build_study_page,
 };
 use wordperch_intelligence::tasks::wire::{Mode, Wire};
 
@@ -113,7 +113,15 @@ fn study_pages_match_the_vectors() {
             let sources = study_sources(&scope, &request.sources());
             check(&sources.wire(Mode::Full), &case["sources"], &format!("{what} sources"));
             let page = |d: Option<&StudyDraft>| {
-                build_study_page(&request, scope.up_to, &sources, d, &record, record.complete, compose).wire(Mode::Full)
+                build_study_page(
+                    &request,
+                    scope.up_to,
+                    &sources,
+                    d,
+                    Progress::new(&record, record.complete),
+                    compose,
+                )
+                .wire(Mode::Full)
             };
             check(&page(None), &case["page"], &what);
             for (d, written) in case["drafts"].as_array().unwrap().iter().enumerate() {

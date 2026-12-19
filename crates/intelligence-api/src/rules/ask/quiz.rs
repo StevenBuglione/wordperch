@@ -12,7 +12,7 @@ use super::terms::{letter_or_number, terms_of};
 mod challenge;
 
 pub use challenge::challenges;
-pub(crate) use challenge::challenges_with;
+pub(crate) use challenge::{Standing, challenges_with};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -76,28 +76,9 @@ fn excerpt_windows(p: &Passage) -> Vec<Passage> {
     let mut start = 0;
     while start < text.len() {
         let stop = text.len().min(start + 325);
-        let window = &text[start..stop];
-        let end = if window.len() < 155 {
-            stop
-        } else {
-            let cut = windows_pattern()
-                .find_all(window)
-                .into_iter()
-                .find(|f| f.start >= 56)
-                .map(|f| f.start);
-            start
-                + cut.unwrap_or_else(|| {
-                    if stop == text.len() {
-                        window.len()
-                    } else {
-                        match window.iter().rposition(|&c| c == u16::from(b' ')) {
-                            Some(i) if i > 0 => i,
-                            _ => window.len() - usize::from((0xD800..=0xDBFF).contains(&window[window.len() - 1])),
-                        }
-                    }
-                })
-        };
-        let piece = trim_end(&text[start..end]);
+        let window = text.get(start..stop).unwrap_or_default();
+        let end = start + window_cut(window, stop == text.len());
+        let piece = trim_end(text.get(start..end).unwrap_or_default());
         if !piece.is_empty() {
             let from = p.start + int(start);
             out.push(Passage {
@@ -109,11 +90,34 @@ fn excerpt_windows(p: &Passage) -> Vec<Passage> {
             });
         }
         start = end;
-        while start < text.len() && wordperch_core::reading::unit_is_whitespace(text[start]) {
+        while text
+            .get(start)
+            .is_some_and(|&unit| wordperch_core::reading::unit_is_whitespace(unit))
+        {
             start += 1;
         }
     }
     out
+}
+
+fn window_cut(window: &[u16], last: bool) -> usize {
+    if window.len() < 155 {
+        return window.len();
+    }
+    let cut = windows_pattern()
+        .find_all(window)
+        .into_iter()
+        .find(|f| f.start >= 56)
+        .map(|f| f.start);
+    cut.unwrap_or_else(|| {
+        if last {
+            return window.len();
+        }
+        match window.iter().rposition(|&c| c == u16::from(b' ')) {
+            Some(i) if i > 0 => i,
+            _ => window.len() - usize::from(window.last().is_some_and(|c| (0xD800..=0xDBFF).contains(c))),
+        }
+    })
 }
 
 fn marked(notes: &HashMap<&str, Vec<(i32, i32)>>, p: &Passage) -> bool {
@@ -134,8 +138,13 @@ fn anchored(scope: &Scope, passages: &[Passage], id: &str) -> Option<Vec<Passage
         .filter(|t| t.len() >= 4)
         .take(10)
         .collect();
-    let prior: Vec<&Passage> = passages[..location].iter().filter(|p| p.text.len() >= 32).collect();
-    let prior = &prior[prior.len().saturating_sub(3000)..];
+    let prior: Vec<&Passage> = passages
+        .get(..location)
+        .unwrap_or_default()
+        .iter()
+        .filter(|p| p.text.len() >= 32)
+        .collect();
+    let prior = prior.get(prior.len().saturating_sub(3000)..).unwrap_or_default();
     let count = |p: &Passage| {
         let low = lower(&p.text);
         terms.iter().filter(|t| index_of(&low, t).is_some()).count()
@@ -152,7 +161,7 @@ fn anchored(scope: &Scope, passages: &[Passage], id: &str) -> Option<Vec<Passage
     chosen.sort_by_key(|p| at(p));
     let mut out: Vec<Passage> = chosen.into_iter().cloned().collect();
     out.push(Passage {
-        chapter: passages[location].chapter,
+        chapter: passages.get(location)?.chapter,
         href: note.href.clone(),
         start: note.start,
         end: note.end,
@@ -232,11 +241,12 @@ pub fn study_sources(scope: &Scope, request: &SourceRequest) -> Vec<StudySource>
         if let Some(m) = last_marked
             && m > 0
             && !indices.contains(&m)
+            && let Some(slot) = indices.get_mut(1)
         {
-            indices[1] = m;
+            *slot = m;
         }
         indices.sort_unstable();
-        indices.into_iter().map(|i| pool[i].clone()).collect()
+        indices.into_iter().filter_map(|i| pool.get(i).cloned()).collect()
     });
     sources_of(&chosen, anchor.is_some(), &notes)
 }
@@ -253,7 +263,7 @@ fn sources_of(chosen: &[Passage], anchored: bool, notes: &HashMap<&str, Vec<(i32
             let mut q = cut
                 .iter()
                 .rposition(|&c| c == u16::from(b' '))
-                .map_or(cut, |at| &cut[..at])
+                .map_or(cut, |at| cut.get(..at).unwrap_or(cut))
                 .to_vec();
             while q.last().is_some_and(|c| (0xD800..=0xDBFF).contains(c)) {
                 q.pop();

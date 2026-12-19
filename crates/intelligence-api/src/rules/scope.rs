@@ -39,16 +39,19 @@ pub struct Throws(pub String);
 pub fn paragraphs(text: &[u16]) -> Vec<(i32, i32)> {
     let mut out = Vec::new();
     let (mut start, mut i) = (0, 0);
-    while i < text.len() {
-        if text[i] != 0x0A {
+    while let Some(&unit) = text.get(i) {
+        if unit != 0x0A {
             i += 1;
             continue;
         }
         let mut run = i + 1;
-        while run < text.len() && is_space(text[run]) {
+        while text.get(run).is_some_and(|&next| is_space(next)) {
             run += 1;
         }
-        let end = (i + 1..run).rev().find(|&k| text[k] == 0x0A).map_or(i + 1, |k| k + 1);
+        let end = text
+            .get(i + 1..run)
+            .and_then(|gap| gap.iter().rposition(|&next| next == 0x0A))
+            .map_or(i + 1, |k| i + k + 2);
         if i > start {
             out.push((int(start), int(i)));
         }
@@ -97,7 +100,9 @@ pub fn ask_scope<S: std::hash::BuildHasher>(
                     text.len(),
                 )));
             }
-            let raw = &text[at(start)..at(stop)];
+            let Some(raw) = text.get(at(start)..at(stop)) else {
+                continue;
+            };
             let (lead, tail) = trimmed(raw);
             if tail - lead >= 2 {
                 passages.push(Passage {
@@ -105,7 +110,7 @@ pub fn ask_scope<S: std::hash::BuildHasher>(
                     href: href.clone(),
                     start: start + int(lead),
                     end: stop,
-                    text: raw[lead..tail].to_vec(),
+                    text: raw.get(lead..tail).unwrap_or_default().to_vec(),
                 });
             }
         }
@@ -135,7 +140,7 @@ fn read_notes(sections: &[(String, String)], texts: &[Vec<u16>], passages: &[Pas
             if n.start < 0 || n.end <= n.start || read.get(n.href.as_str()).copied().unwrap_or(-1) < n.end {
                 return None;
             }
-            let selected = &resources.get(n.href.as_str())?[at(n.start)..at(n.end)];
+            let selected = resources.get(n.href.as_str())?.get(at(n.start)..at(n.end))?;
             let quote = units(&n.quote);
             if trim(selected) != quote.as_slice() || is_blank(&quote) {
                 return None;

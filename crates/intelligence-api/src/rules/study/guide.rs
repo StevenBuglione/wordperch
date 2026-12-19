@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::super::ask::quiz::challenges_with;
+use super::super::ask::quiz::{Standing, challenges_with};
 use super::super::ask::search::{echoes_instructions, ends_in_fragment, grounded, loosely_grounded};
 use super::super::ask::{ask_subjects, ask_terms};
 use super::super::pattern::{Regex, contains_ignoring_case, index_ignoring_case, same_ignoring_case};
@@ -22,17 +22,17 @@ fn split(r: &Regex, text: &[u16], limit: usize) -> Vec<Vec<u16>> {
     let mut out = Vec::with_capacity(found.len() + 1);
     let mut last = 0;
     for f in found {
-        out.push(text[last..f.start].to_vec());
+        out.push(text.get(last..f.start).unwrap_or_default().to_vec());
         last = f.end;
     }
-    out.push(text[last..].to_vec());
+    out.push(text.get(last..).unwrap_or_default().to_vec());
     out
 }
 
 fn values(r: &Regex, text: &[u16]) -> Vec<Vec<u16>> {
     r.find_all(text)
         .into_iter()
-        .map(|f| text[f.start..f.end].to_vec())
+        .map(|f| text.get(f.start..f.end).unwrap_or_default().to_vec())
         .collect()
 }
 
@@ -79,7 +79,7 @@ fn preserves_details(line: &[u16], quote: &[u16]) -> bool {
         return false;
     }
     if line.last() == Some(&u16::from(b'?')) {
-        let why = line.len() >= 4 && equal_ignoring_case(&line[..4], &u("why "));
+        let why = line.get(..4).is_some_and(|head| equal_ignoring_case(head, &u("why ")));
         return !why || explicit_cause().contains(quote);
     }
     if negative().contains(line) != negative().contains(quote) {
@@ -158,8 +158,8 @@ fn quoted_detail(suggestion: &str, quote: &str) -> Option<String> {
     }
     let trimmed = u(utf16::trim(suggestion));
     let words = split(super::patterns::spaces_run(), take(&trimmed, 148), 0);
-    if words.len() == 1 {
-        let term = trim_by(&words[0], quote_marks);
+    if let [only] = words.as_slice() {
+        let term = trim_by(only, quote_marks);
         if term.len() < 4 || ask_terms(&string(term)).is_empty() {
             return None;
         }
@@ -192,7 +192,7 @@ fn quoted_detail(suggestion: &str, quote: &str) -> Option<String> {
             let last = needle
                 .iter()
                 .rposition(|&c| c == u16::from(b' '))
-                .map_or(needle, |i| &needle[i + 1..]);
+                .map_or(needle, |i| needle.get(i + 1..).unwrap_or_default());
             if TRAILING.iter().any(|w| u(w) == lower(last)) {
                 continue;
             }
@@ -206,10 +206,23 @@ fn quoted_detail(suggestion: &str, quote: &str) -> Option<String> {
             if edge(i.checked_sub(1)) || edge(Some(i + needle.len())) {
                 continue;
             }
-            return Some(string(&q[i..i + needle.len()]));
+            return q.get(i..i + needle.len()).map(string);
         }
     }
     None
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Progress<'a> {
+    pub record: &'a StudyRecord,
+    pub rotation: i32,
+}
+
+impl<'a> Progress<'a> {
+    #[inline]
+    pub const fn new(record: &'a StudyRecord, rotation: i32) -> Self {
+        Self { record, rotation }
+    }
 }
 
 pub fn build_study_page(
@@ -217,11 +230,10 @@ pub fn build_study_page(
     up_to: Option<i32>,
     sources: &[StudySource],
     draft: Option<&StudyDraft>,
-    record: &StudyRecord,
-    rotation: i32,
+    progress: Progress<'_>,
     compose: Compose,
 ) -> StudyPage {
-    let build = |d: Option<&StudyDraft>| compose_study_page(request, up_to, sources, d, record, rotation, compose);
+    let build = |d: Option<&StudyDraft>| compose_study_page(request, up_to, sources, d, progress, compose);
     let kept = draft.map(|d| StudyDraft {
         items: d
             .items
@@ -241,7 +253,7 @@ pub fn build_study_page(
     let Some(draft) = draft.filter(|_| request.mode == "recap") else {
         return shown;
     };
-    let offered = &draft.items[..draft.items.len().min(12)];
+    let offered = draft.items.get(..12).unwrap_or(&draft.items);
     let withheld = if accepted {
         offered
             .iter()
@@ -266,7 +278,10 @@ fn approved_lines(request: &StudyRequest, sources: &[StudySource], items: &[Stud
     for line in items.iter().take(12) {
         let mut line = line.clone();
         if explain {
-            let first = split(sentence_break(false), &u(&line.point), 2).swap_remove(0);
+            let first = split(sentence_break(false), &u(&line.point), 2)
+                .into_iter()
+                .next()
+                .unwrap_or_default();
             line.point = string(trim(&first));
         }
         let Some(r) = sources.get(line.source) else { continue };
@@ -318,7 +333,9 @@ fn approved_lines(request: &StudyRequest, sources: &[StudySource], items: &[Stud
 fn written_questions(sources: &[StudySource], lines: &[StudyLine]) -> Vec<Challenge> {
     let mut out = Vec::new();
     for line in lines {
-        let source = &sources[line.source];
+        let Some(source) = sources.get(line.source) else {
+            continue;
+        };
         let question = u(utf16::trim(&line.prompt));
         if !(8..=190).contains(&question.len())
             || question.last() != Some(&u16::from(b'?'))
@@ -335,7 +352,9 @@ fn written_questions(sources: &[StudySource], lines: &[StudyLine]) -> Vec<Challe
         let Some(at) = index_ignoring_case(&quote, support, 0) else {
             continue;
         };
-        let why = question.len() >= 4 && equal_ignoring_case(&question[..4], &u("why "));
+        let why = question
+            .get(..4)
+            .is_some_and(|head| equal_ignoring_case(head, &u("why ")));
         if contains_ignoring_case(&question, support) {
             continue;
         }
@@ -349,7 +368,7 @@ fn written_questions(sources: &[StudySource], lines: &[StudyLine]) -> Vec<Challe
         out.push(Challenge {
             kind: kind.into(),
             prompt: string(&question),
-            options: vec![string(take(&quote[at..], support.len()))],
+            options: vec![string(take(quote.get(at..).unwrap_or_default(), support.len()))],
             correct: vec![0],
             source: line.source,
             why: source.quote.clone(),
@@ -394,10 +413,12 @@ fn cards(
         cards.push(StudyBlock::new(kind, vec![item.source], utf16::trim(&item.point), true));
     }
     if explain && cards.is_empty() {
-        let detail = items
-            .iter()
-            .filter(|l| l.source == last)
-            .find_map(|l| quoted_detail(&l.answer, &sources[last].quote));
+        let detail = sources.get(last).and_then(|focus| {
+            items
+                .iter()
+                .filter(|l| l.source == last)
+                .find_map(|l| quoted_detail(&l.answer, &focus.quote))
+        });
         if let Some(detail) = detail {
             cards.push(StudyBlock::new("Detail", vec![last], &detail, true));
         }
@@ -406,10 +427,10 @@ fn cards(
         let focus = if explain {
             vec![last]
         } else {
-            all[all.len().saturating_sub(max)..].to_vec()
+            all.get(all.len().saturating_sub(max)..).unwrap_or_default().to_vec()
         };
-        for i in focus {
-            cards.push(StudyBlock::new("Evidence", vec![i], &sources[i].quote, false));
+        for (i, source) in focus.into_iter().filter_map(|i| sources.get(i).map(|s| (i, s))) {
+            cards.push(StudyBlock::new("Evidence", vec![i], &source.quote, false));
         }
     }
     supporting(&mut cards, request, sources, &points, asked);
@@ -428,25 +449,28 @@ fn supporting(
     let last = sources.len() - 1;
     if sources.len() > 1 {
         cards.push(if explain {
-            StudyBlock::new("Contrast", all[..last].to_vec(), "", false)
+            StudyBlock::new("Contrast", all.get(..last).unwrap_or_default().to_vec(), "", false)
         } else {
             StudyBlock::new("Timeline", all.clone(), "", false)
         });
     }
-    let named: Vec<usize> = all.iter().copied().filter(|&i| !sources[i].names.is_empty()).collect();
+    let named: Vec<usize> = indices_where(sources, |s| !s.names.is_empty());
     if !named.is_empty() {
         cards.push(StudyBlock::new("Characters", named, "", false));
     }
-    let linked: Vec<usize> = all.iter().copied().filter(|&i| sources[i].names.len() >= 2).collect();
+    let linked: Vec<usize> = indices_where(sources, |s| s.names.len() >= 2);
     if !linked.is_empty() {
         cards.push(StudyBlock::new("Connections", linked, "", false));
     }
-    let marked: Vec<usize> = all.iter().copied().filter(|&i| sources[i].highlighted).collect();
+    let marked: Vec<usize> = indices_where(sources, |s| s.highlighted);
     if !marked.is_empty() && !explain {
         cards.push(StudyBlock::new("Highlights", marked, "", false));
     }
     let prompt = points.iter().find(|item| {
-        let quote = &sources[item.source].quote;
+        let Some(source) = sources.get(item.source) else {
+            return false;
+        };
+        let quote = &source.quote;
         item.prompt.ends_with('?')
             && supported_study_text(&item.prompt, quote)
             && (!explain
@@ -469,15 +493,24 @@ fn supporting(
     }
 }
 
+fn indices_where(sources: &[StudySource], test: impl Fn(&StudySource) -> bool) -> Vec<usize> {
+    sources
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| test(s))
+        .map(|(i, _)| i)
+        .collect()
+}
+
 fn compose_study_page(
     request: &StudyRequest,
     up_to: Option<i32>,
     sources: &[StudySource],
     draft: Option<&StudyDraft>,
-    record: &StudyRecord,
-    rotation: i32,
+    progress: Progress<'_>,
     compose: Compose,
 ) -> StudyPage {
+    let Progress { record, rotation } = progress;
     let mut page = StudyPage {
         up_to,
         chapter: request.chapter,
@@ -506,15 +539,12 @@ fn compose_study_page(
     let (blocks, questions) = if request.mode == "quiz" {
         let written = written_questions(sources, &approved);
         let count = usize::try_from(request.count).unwrap_or(0);
-        let made = challenges_with(
-            sources,
-            written,
-            count,
-            &record.weak,
-            record.attempts,
-            record.correct,
-            rotation,
-        );
+        let standing = Standing {
+            weak: &record.weak,
+            attempts: record.attempts,
+            correct: record.correct,
+        };
+        let made = challenges_with(sources, written, count, standing, rotation);
         (Vec::new(), made)
     } else {
         (cards(request, sources, items, &approved, asked), Vec::new())

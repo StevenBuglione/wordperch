@@ -3,7 +3,7 @@ use serde::Serialize;
 use super::super::pattern::{Case, P, Regex, alt, lit, spaces};
 use super::super::scope::Scope;
 use super::quiz::{SourceRequest, StudySource, challenges, study_sources};
-use super::search::{ask_passages, reading_order};
+use super::search::{ask_passages, chapter_of, in_reading_order};
 use super::terms::{Position, ask_position, ask_subjects, ask_terms, chapters_label, is_weak, whole_word};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -216,14 +216,18 @@ fn why_passages(scope: &Scope, plan: &Plan, question: &str, limit: usize, within
         .filter(|t| !is_weak(t) && !words.iter().any(|w| same(w, t)))
         .map(|t| whole_word(t, true))
         .collect();
-    let pool: Vec<usize> = (0..scope.passages.len())
-        .filter(|&i| within.is_none_or(|w| w.contains(&scope.passages[i].chapter)))
+    let pool: Vec<usize> = scope
+        .passages
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| within.is_none_or(|w| w.contains(&p.chapter)))
+        .map(|(i, _)| i)
         .collect();
-    let text = |i: usize| scope.passages[i].text.as_slice();
+    let text = |i: usize| scope.passages.get(i).map_or(&[][..], |p| p.text.as_slice());
     let chapters: Vec<i32> = pool
         .iter()
         .filter(|&&i| names.is_empty() || names.iter().any(|r| r.contains(text(i))))
-        .map(|&i| scope.passages[i].chapter)
+        .filter_map(|&i| chapter_of(scope, i))
         .collect();
     if chapters.is_empty() {
         return Vec::new();
@@ -231,7 +235,7 @@ fn why_passages(scope: &Scope, plan: &Plan, question: &str, limit: usize, within
     let reason = &cues().reason;
     let scored: Vec<(usize, usize)> = pool
         .iter()
-        .filter(|&&i| chapters.contains(&scope.passages[i].chapter))
+        .filter(|&&i| chapter_of(scope, i).is_some_and(|c| chapters.contains(&c)))
         .filter_map(|&i| {
             let about = topic.iter().filter(|r| r.contains(text(i))).count();
             let because = reason.contains(text(i));
@@ -242,12 +246,9 @@ fn why_passages(scope: &Scope, plan: &Plan, question: &str, limit: usize, within
         .collect();
     let strong: Vec<(usize, usize)> = scored.iter().copied().filter(|&(_, s)| s >= 2).collect();
     let mut telling = if strong.is_empty() { scored } else { strong };
-    telling.sort_by(|a, b| {
-        b.1.cmp(&a.1)
-            .then(scope.passages[a.0].chapter.cmp(&scope.passages[b.0].chapter))
-    });
+    telling.sort_by(|a, b| b.1.cmp(&a.1).then(chapter_of(scope, a.0).cmp(&chapter_of(scope, b.0))));
     let mut out: Vec<usize> = telling.into_iter().take(limit).map(|(i, _)| i).collect();
-    out.sort_by(|&a, &b| reading_order(&scope.passages[a], &scope.passages[b]));
+    out.sort_by(|&a, &b| in_reading_order(scope, a, b));
     out
 }
 
@@ -298,14 +299,17 @@ pub fn plan_quiz(scope: &Scope, plan: &Plan) -> Option<PlannedQuiz> {
     }
     let questions = made
         .iter()
-        .map(|c| QuizItem {
-            question: c.prompt.clone(),
-            choices: c.options.clone(),
-            answer: c.correct[0],
-            explain: format!("From Chapter {}: {}", sources[c.source].chapter, c.why),
+        .filter_map(|c| {
+            let source = sources.get(c.source)?;
+            Some(QuizItem {
+                question: c.prompt.clone(),
+                choices: c.options.clone(),
+                answer: c.correct.first().copied().unwrap_or_default(),
+                explain: format!("From Chapter {}: {}", source.chapter, c.why),
+            })
         })
         .collect();
-    let used: Vec<StudySource> = made.iter().map(|c| sources[c.source].clone()).collect();
+    let used: Vec<StudySource> = made.iter().filter_map(|c| sources.get(c.source).cloned()).collect();
     let mut chapters: Vec<i32> = Vec::new();
     for s in &used {
         if !chapters.contains(&s.chapter) {

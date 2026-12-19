@@ -25,7 +25,7 @@ fn quiz_words(sources: &[StudySource]) -> Vec<Vec<Vec<u16>>> {
             let mut seen: HashSet<Vec<u16>> = HashSet::new();
             runs(&quote, word_char, 4)
                 .into_iter()
-                .map(|(a, b)| quote[a..b].to_vec())
+                .map(|(a, b)| quote.get(a..b).unwrap_or_default().to_vec())
                 .filter(|w| {
                     let low = lower(w);
                     let key = string(&low);
@@ -40,6 +40,21 @@ fn contains_ci(text: &[u16], other: &[u16]) -> bool {
     crate::rules::pattern::contains_ignoring_case(text, other)
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Standing<'a> {
+    pub(crate) weak: &'a [String],
+    pub(crate) attempts: i32,
+    pub(crate) correct: i32,
+}
+
+#[derive(Clone, Copy)]
+struct Ask<'q> {
+    kind: &'q str,
+    prompt: &'q [u16],
+    source: usize,
+    why: &'q str,
+}
+
 struct Maker<'a> {
     sources: &'a [StudySource],
     rng: Random,
@@ -47,7 +62,7 @@ struct Maker<'a> {
 }
 
 impl Maker<'_> {
-    fn add(&mut self, kind: &str, prompt: &[u16], choices: Vec<Vec<u16>>, right: &[u16], i: usize, why: &str) {
+    fn add(&mut self, ask: Ask<'_>, choices: Vec<Vec<u16>>, right: &[u16]) {
         let mut distinct: Vec<Vec<u16>> = Vec::new();
         for c in choices {
             if !distinct.contains(&c) {
@@ -58,14 +73,23 @@ impl Maker<'_> {
         if let Some(at) = options.iter().position(|o| o == right)
             && options.len() >= 2
         {
-            self.pool.push(challenge(kind, prompt, &options, vec![int(at)], i, why));
+            self.pool.push(challenge(
+                ask.kind,
+                ask.prompt,
+                &options,
+                vec![int(at)],
+                ask.source,
+                ask.why,
+            ));
         }
     }
 
     fn gap(&mut self, i: usize, words: &[Vec<Vec<u16>>], frequency: &HashMap<Vec<u16>, usize>) {
-        let s = &self.sources[i];
+        let (Some(s), Some(candidates)) = (self.sources.get(i), words.get(i)) else {
+            return;
+        };
         let quote = u(&s.quote);
-        let shuffled = self.rng.shuffled(&words[i]);
+        let shuffled = self.rng.shuffled(candidates);
         let score = |w: &Vec<u16>| {
             usize::from(s.names.contains(&string(w))) * 6 + frequency.get(&lower(w)).copied().unwrap_or(0).min(4)
         };
@@ -95,14 +119,14 @@ impl Maker<'_> {
         let quoted = |lead: &str| [u(lead), u("\n“"), gap.clone(), u("”")].concat();
         if distractors.len() >= 2 {
             distractors.push(key.clone());
-            self.add(
-                "Choice",
-                &quoted("Which word belongs here?"),
-                distractors,
-                &key,
-                i,
-                &s.quote,
-            );
+            let prompt = quoted("Which word belongs here?");
+            let ask = Ask {
+                kind: "Choice",
+                prompt: &prompt,
+                source: i,
+                why: &s.quote,
+            };
+            self.add(ask, distractors, &key);
         } else {
             self.pool.push(challenge(
                 "Cloze",
@@ -116,12 +140,14 @@ impl Maker<'_> {
     }
 
     fn true_false(&mut self, i: usize, chapters: &[i32]) {
-        let s = &self.sources[i];
+        let Some(s) = self.sources.get(i) else {
+            return;
+        };
         let test = if self.rng.next_boolean() {
             s.chapter
         } else {
             let others: Vec<i32> = chapters.iter().copied().filter(|&c| c != s.chapter).collect();
-            self.rng.pick(&others)
+            self.rng.pick(&others).unwrap_or(s.chapter)
         };
         let prompt = u(&format!("Is this excerpt from Chapter {test}?\n“{}”", s.quote));
         let why = format!("This passage comes from Chapter {}.", s.chapter);
@@ -137,7 +163,9 @@ impl Maker<'_> {
     }
 
     fn attribution(&mut self, i: usize, names: &[String]) {
-        let s = &self.sources[i];
+        let Some(s) = self.sources.get(i) else {
+            return;
+        };
         let quote = u(&s.quote);
         let Some(speaker) = s.names.iter().find(|n| says(n).contains(&quote)).cloned() else {
             return;
@@ -146,29 +174,43 @@ impl Maker<'_> {
             quote
                 .iter()
                 .position(|&c| c == d)
-                .map_or(missing.to_vec(), |at| quote[at + 1..].to_vec())
+                .map_or(missing.to_vec(), |at| quote.get(at + 1..).unwrap_or_default().to_vec())
         };
-        let before = |t: Vec<u16>, d: u16| t.iter().position(|&c| c == d).map_or(t.clone(), |at| t[..at].to_vec());
+        let before = |t: Vec<u16>, d: u16| {
+            t.iter()
+                .position(|&c| c == d)
+                .map_or(t.clone(), |at| t.get(..at).unwrap_or_default().to_vec())
+        };
         let plain = after(u16::from(b'"'), &quote);
         let line = before(before(after(0x201C, &plain), 0x201D), u16::from(b'"'));
         let prompt = [u("Who says this?\n“"), line, u("”")].concat();
         let others: Vec<String> = names.iter().filter(|n| **n != speaker).cloned().collect();
         let mut choices: Vec<Vec<u16>> = self.rng.shuffled(&others).into_iter().take(3).map(|n| u(&n)).collect();
         choices.push(u(&speaker));
-        self.add("Attribution", &prompt, choices, &u(&speaker), i, &s.quote);
+        let ask = Ask {
+            kind: "Attribution",
+            prompt: &prompt,
+            source: i,
+            why: &s.quote,
+        };
+        self.add(ask, choices, &u(&speaker));
     }
 
     fn order(&mut self, kind: &str, refs: &[usize]) {
-        if refs.len() < 2 {
+        let [first, _, ..] = *refs else {
             return;
-        }
+        };
         let mut shuffled = self.rng.shuffled(refs);
         if shuffled == refs {
             shuffled.reverse();
         }
         let src = self.sources;
         let task = if kind == "Match" {
-            let list: Vec<String> = refs.iter().map(|&r| format!("Ch. {}", src[r].chapter)).collect();
+            let list: Vec<String> = refs
+                .iter()
+                .filter_map(|&r| src.get(r))
+                .map(|s| format!("Ch. {}", s.chapter))
+                .collect();
             format!(
                 "Match each line to its chapter, in this order\n{}",
                 list.join("   ·   ")
@@ -178,7 +220,8 @@ impl Maker<'_> {
         };
         let options: Vec<Vec<u16>> = shuffled
             .iter()
-            .map(|&r| take(&u(&src[r].quote), 100).to_vec())
+            .filter_map(|&r| src.get(r))
+            .map(|s| take(&u(&s.quote), 100).to_vec())
             .collect();
         let correct = refs
             .iter()
@@ -186,16 +229,11 @@ impl Maker<'_> {
             .collect();
         let why: Vec<String> = refs
             .iter()
-            .map(|&r| format!("Ch. {}  {}", src[r].chapter, string(take(&u(&src[r].quote), 38))))
+            .filter_map(|&r| src.get(r))
+            .map(|s| format!("Ch. {}  {}", s.chapter, string(take(&u(&s.quote), 38))))
             .collect();
-        self.pool.push(challenge(
-            kind,
-            &u(&task),
-            &options,
-            correct,
-            refs[0],
-            &why.join("  →  "),
-        ));
+        self.pool
+            .push(challenge(kind, &u(&task), &options, correct, first, &why.join("  →  ")));
     }
 }
 
@@ -244,7 +282,12 @@ fn says(name: &str) -> Regex {
     )
 }
 
-fn rank(c: &Challenge, out: &[Challenge], weak: &[String], attempts: i32, correct: i32) -> i32 {
+fn rank(c: &Challenge, out: &[Challenge], standing: Standing<'_>) -> i32 {
+    let Standing {
+        weak,
+        attempts,
+        correct,
+    } = standing;
     let first = out.iter().all(|o| o.kind != c.kind);
     let mut score = if c.ai { 12 } else { 0 };
     if first && weak.contains(&c.kind) {
@@ -273,16 +316,19 @@ pub fn challenges(
     correct: i32,
     rotation: i32,
 ) -> Vec<Challenge> {
-    challenges_with(sources, Vec::new(), count, weak, attempts, correct, rotation)
+    let standing = Standing {
+        weak,
+        attempts,
+        correct,
+    };
+    challenges_with(sources, Vec::new(), count, standing, rotation)
 }
 
 pub(crate) fn challenges_with(
     sources: &[StudySource],
     written: Vec<Challenge>,
     count: usize,
-    weak: &[String],
-    attempts: i32,
-    correct: i32,
+    standing: Standing<'_>,
     rotation: i32,
 ) -> Vec<Challenge> {
     let Some(first) = sources.first() else {
@@ -312,7 +358,7 @@ pub(crate) fn challenges_with(
     }
     let indices: Vec<usize> = (0..sources.len()).collect();
     for i in m.rng.shuffled(&indices) {
-        if utf16::utf16_len(&sources[i].quote) < 15 {
+        if sources.get(i).is_none_or(|s| utf16::utf16_len(&s.quote) < 15) {
             continue;
         }
         m.gap(i, &words, &frequency);
@@ -322,8 +368,11 @@ pub(crate) fn challenges_with(
         m.attribution(i, &names);
     }
     let mut seen: HashSet<Vec<u16>> = HashSet::new();
-    let unique: Vec<usize> = (0..sources.len())
-        .filter(|&i| seen.insert(take(&u(&sources[i].quote), 100).to_vec()))
+    let unique: Vec<usize> = sources
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| seen.insert(take(&u(&s.quote), 100).to_vec()))
+        .map(|(i, _)| i)
         .collect();
     let mut sequence: Vec<usize> = m.rng.shuffled(&unique).into_iter().take(3).collect();
     sequence.sort_unstable();
@@ -332,23 +381,26 @@ pub(crate) fn challenges_with(
     let matched: Vec<usize> = unique
         .iter()
         .copied()
-        .filter(|&i| by_chapter.insert(sources[i].chapter))
+        .filter(|&i| sources.get(i).is_some_and(|s| by_chapter.insert(s.chapter)))
         .take(3)
         .collect();
     m.order("Match", &matched);
-    pick(m.pool, count, weak, attempts, correct)
+    pick(m.pool, count, standing)
 }
 
-fn pick(pool: Vec<Challenge>, count: usize, weak: &[String], attempts: i32, correct: i32) -> Vec<Challenge> {
+fn pick(pool: Vec<Challenge>, count: usize, standing: Standing<'_>) -> Vec<Challenge> {
     let mut prompts: HashSet<String> = HashSet::new();
     let mut ranked: Vec<Challenge> = pool.into_iter().filter(|c| prompts.insert(c.prompt.clone())).collect();
     let mut out: Vec<Challenge> = Vec::new();
     let gapped = |k: &str| k == "Choice" || k == "Cloze";
     while out.len() < count && !ranked.is_empty() {
         let mut best = 0;
+        let mut top = None;
         for (i, c) in ranked.iter().enumerate() {
-            if rank(c, &out, weak, attempts, correct) > rank(&ranked[best], &out, weak, attempts, correct) {
+            let score = rank(c, &out, standing);
+            if top.is_none_or(|t| score > t) {
                 best = i;
+                top = Some(score);
             }
         }
         let chosen = ranked.remove(best);

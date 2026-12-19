@@ -4,7 +4,7 @@ mod patterns;
 mod quality;
 
 pub use super::ask::{Challenge, StudySource};
-pub use guide::{Compose, build_study_page, source_only_question, supported_study_text};
+pub use guide::{Compose, Progress, build_study_page, source_only_question, supported_study_text};
 pub use history::{Answered, StudyHistory};
 pub use quality::passed;
 
@@ -251,7 +251,10 @@ impl StudyPage {
         if self.blocks.iter().any(|b| {
             b.kind == "Detail"
                 && (utf16::is_blank(&b.text)
-                    || !contains_ignoring_case(&u(&self.sources[b.sources[0]].quote), &u(&b.text)))
+                    || b.sources
+                        .first()
+                        .and_then(|&n| self.sources.get(n))
+                        .is_none_or(|source| !contains_ignoring_case(&u(&source.quote), &u(&b.text))))
         }) {
             return false;
         }
@@ -274,7 +277,11 @@ impl StudyPage {
 
 fn valid_question(q: &Challenge, sources: usize) -> bool {
     let options = q.options.len();
-    let distinct = q.correct.iter().enumerate().all(|(i, c)| !q.correct[..i].contains(c));
+    let distinct = q
+        .correct
+        .iter()
+        .enumerate()
+        .all(|(i, c)| !q.correct.iter().take(i).any(|before| before == c));
     let size = if q.kind == "Sequence" || q.kind == "Match" {
         q.correct.len() == options
     } else {
@@ -318,7 +325,7 @@ pub fn clipped(text: &str, max: usize) -> String {
         cut.pop();
     }
     let word = match cut.iter().rposition(|&c| c == u16::from(b' ')) {
-        Some(at) if at >= max / 2 => cut[..at].to_vec(),
+        Some(at) if at >= max / 2 => cut.get(..at).unwrap_or_default().to_vec(),
         _ => cut.clone(),
     };
     let end = super::text::trim_end_by(&word, super::text::any_of(" ,;:—–-"));

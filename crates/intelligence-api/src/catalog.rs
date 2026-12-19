@@ -165,22 +165,7 @@ pub fn of(inputs: &Inputs<'_>) -> Models {
             if inputs.choosers.contains(&o.id) {
                 open_router_account(o, settings, inputs.open_router)
             } else if let Some(listed) = listed {
-                let mut a = account(o);
-                let why = a.models.first().and_then(|m| m.hint.clone());
-                a.models = listed
-                    .iter()
-                    .map(|m| {
-                        if why.is_none() {
-                            m.clone()
-                        } else {
-                            Model {
-                                hint: why.clone(),
-                                ..m.clone()
-                            }
-                        }
-                    })
-                    .collect();
-                a
+                listed_account(o, listed)
             } else {
                 account(o)
             }
@@ -238,6 +223,25 @@ pub fn of(inputs: &Inputs<'_>) -> Models {
         favorites,
         recent,
     }
+}
+
+fn listed_account(option: &ModelOption, listed: &[Model]) -> ModelAccount {
+    let mut a = account(option);
+    let why = a.models.first().and_then(|m| m.hint.clone());
+    a.models = listed
+        .iter()
+        .map(|m| {
+            if why.is_none() {
+                m.clone()
+            } else {
+                Model {
+                    hint: why.clone(),
+                    ..m.clone()
+                }
+            }
+        })
+        .collect();
+    a
 }
 
 pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed: &[Model]) -> ModelAccount {

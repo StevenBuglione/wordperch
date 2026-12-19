@@ -12,6 +12,7 @@ pub use search::ask_passages;
 pub use terms::{Position, ask_position, ask_subjects, ask_terms};
 
 use serde::{Deserialize, Serialize};
+use wordperch_core::numeric::Approx;
 
 use super::pattern::{Regex, same_ignoring_case};
 use super::scope::{Note, Passage, Scope};
@@ -155,8 +156,8 @@ pub(crate) fn cites(p: &Passage, path: &str, from: i32, to: i32, quote: &[u16]) 
         && to > from
         && to - from == len
         && !wordperch_core::reading::is_blank(quote)
-        && !(0xDC00..=0xDFFF).contains(&quote[0])
-        && !(0xD800..=0xDBFF).contains(&quote[quote.len() - 1])
+        && !quote.first().is_some_and(|unit| (0xDC00..=0xDFFF).contains(unit))
+        && !quote.last().is_some_and(|unit| (0xD800..=0xDBFF).contains(unit))
         && usize::try_from(from - p.start).is_ok_and(|at| p.text.get(at..at + quote.len()) == Some(quote))
 }
 
@@ -232,7 +233,10 @@ pub fn ask(scope: &Scope, question: &str, previous: Option<&str>) -> Asked {
         Some(plan) if source == q => plan_passages(scope, plan, &q, 8),
         _ => ask_passages(scope, &source, 8, within.as_deref()),
     };
-    let passages: Vec<Passage> = found.into_iter().map(|i| scope.passages[i].clone()).collect();
+    let passages: Vec<Passage> = found
+        .into_iter()
+        .filter_map(|i| scope.passages.get(i).cloned())
+        .collect();
     let terms: Vec<String> = ask_terms(&source).into_iter().filter(|t| !is_weak(t)).collect();
     let focus = focus_of(&subjects, &terms);
     let note = note_for(scope, within.as_deref(), &focus, &terms);
@@ -252,17 +256,14 @@ pub fn ask(scope: &Scope, question: &str, previous: Option<&str>) -> Asked {
         )));
     }
     let brief_question = asked_of(&q, position.as_ref());
-    Asked::Pending(Box::new(pending(
+    let framing = Framing {
         scope,
-        &q,
-        brief_question,
+        q: &q,
         previous,
-        subjects,
-        passages,
-        focus,
         note,
-        position.as_ref(),
-    )))
+        position: position.as_ref(),
+    };
+    Asked::Pending(Box::new(pending(framing, brief_question, subjects, passages, focus)))
 }
 
 fn note_for<'a>(scope: &'a Scope, within: Option<&[i32]>, focus: &[Vec<u16>], terms: &[String]) -> Option<&'a Note> {
@@ -285,18 +286,29 @@ fn note_for<'a>(scope: &'a Scope, within: Option<&[i32]>, focus: &[Vec<u16>], te
     })
 }
 
-#[expect(clippy::too_many_arguments, reason = "composeAnswer's own parameters")]
+#[derive(Clone, Copy)]
+struct Framing<'a> {
+    scope: &'a Scope,
+    q: &'a str,
+    previous: Option<&'a str>,
+    note: Option<&'a Note>,
+    position: Option<&'a Position>,
+}
+
 fn pending(
-    scope: &Scope,
-    q: &str,
+    framing: Framing<'_>,
     brief_question: String,
-    previous: Option<&str>,
     subjects: Vec<String>,
     passages: Vec<Passage>,
     focus: Vec<Vec<u16>>,
-    note: Option<&Note>,
-    position: Option<&Position>,
 ) -> Pending {
+    let Framing {
+        scope,
+        q,
+        previous,
+        note,
+        position,
+    } = framing;
     let excerpts: Vec<Vec<u16>> = passages.iter().map(|p| excerpt_of(&p.text, &focus).0).collect();
     let mut fallback: Vec<AskMoment> = Vec::new();
     for p in &passages {
@@ -322,8 +334,10 @@ fn pending(
     } else {
         let mut picked: Vec<AskMoment> = Vec::new();
         for i in 0..5 {
-            #[expect(clippy::cast_precision_loss, reason = "a small count")]
-            let m = &fallback[super::text::round(f64::from(i) * (fallback.len() - 1) as f64 / 4.0)];
+            let at = super::text::round(f64::from(i) * Approx::<f64>::approx(fallback.len() - 1) / 4.0);
+            let Some(m) = fallback.get(at) else {
+                continue;
+            };
             if !picked.contains(m) {
                 picked.push(m.clone());
             }
@@ -450,7 +464,9 @@ pub fn explain_note(scope: &Scope, note_id: &str, question: &str) -> Asked {
     else {
         return unavailable();
     };
-    let source = &scope.passages[at];
+    let Some(source) = scope.passages.get(at) else {
+        return unavailable();
+    };
     let selected = Passage {
         chapter: source.chapter,
         href: source.href.clone(),
@@ -466,7 +482,7 @@ pub fn explain_note(scope: &Scope, note_id: &str, question: &str) -> Asked {
         .collect();
     let here = sentence_with(&quote, &focus);
     let distinct = |p: &Passage| p.text.len() >= 30 && !same(&sentence_with(&p.text, &focus), &here);
-    let before = &scope.passages[..at];
+    let before = scope.passages.get(..at).unwrap_or_default();
     let earlier = before
         .iter()
         .rev()
@@ -491,17 +507,14 @@ pub fn explain_note(scope: &Scope, note_id: &str, question: &str) -> Asked {
         })
         .collect();
     moments.reverse();
-    let mut pending = pending(
+    let framing = Framing {
         scope,
-        question,
-        question.to_owned(),
-        None,
-        Vec::new(),
-        evidence,
-        focus,
-        None,
-        None,
-    );
+        q: question,
+        previous: None,
+        note: None,
+        position: None,
+    };
+    let mut pending = pending(framing, question.to_owned(), Vec::new(), evidence, focus);
     pending.explained = Some(moments);
     Asked::Pending(Box::new(pending))
 }

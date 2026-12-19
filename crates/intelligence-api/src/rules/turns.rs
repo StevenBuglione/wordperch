@@ -17,7 +17,7 @@ fn number_at(text: &[u16], at: usize, least: usize, most: usize) -> Option<usize
 }
 
 fn value(text: &[u16], from: usize, to: usize) -> Option<i32> {
-    String::from_utf16(&text[from..to]).ok()?.parse().ok()
+    String::from_utf16(text.get(from..to)?).ok()?.parse().ok()
 }
 
 fn pace_at(text: &[u16], i: usize) -> Option<(usize, usize)> {

@@ -259,42 +259,45 @@ fn opens_here(text: &[u16], i: usize) -> bool {
 pub(crate) fn name_runs(text: &[u16]) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut i = 0;
-    'next: while i < text.len() {
-        if opens_here(text, i) {
-            for end in word_ends(text, i) {
-                if let Some(found) = rest(text, end, 0) {
-                    out.push((i, found));
-                    i = found;
-                    continue 'next;
-                }
-            }
+    while i < text.len() {
+        if opens_here(text, i)
+            && let Some(found) = word_ends(text, i).into_iter().find_map(|end| rest(text, end, 0))
+        {
+            out.push((i, found));
+            i = found;
+            continue;
         }
         i += 1;
     }
     out
 }
 
+fn lower_word_end(text: &[u16], from: usize) -> Option<usize> {
+    let mut ends = Vec::new();
+    let mut j = from;
+    while j < text.len() {
+        let (cp, width) = cp_at(text, j);
+        if !tail(cp) {
+            break;
+        }
+        j += width;
+        ends.push(j);
+    }
+    ends.iter().rev().copied().find(|&e| boundary(text, e))
+}
+
 fn lower_words(text: &[u16]) -> Vec<String> {
     let mut out = Vec::new();
     let mut i = 0;
-    'next: while i < text.len() {
+    while i < text.len() {
         let (cp, width) = cp_at(text, i);
-        if is_lower(cp) && boundary(text, i) {
-            let mut ends = Vec::new();
-            let mut j = i + width;
-            while j < text.len() {
-                let (cp, width) = cp_at(text, j);
-                if !tail(cp) {
-                    break;
-                }
-                j += width;
-                ends.push(j);
-            }
-            if let Some(&end) = ends.iter().rev().find(|&&e| boundary(text, e)) {
-                out.push(string(&text[i..end]));
-                i = end;
-                continue 'next;
-            }
+        if is_lower(cp)
+            && boundary(text, i)
+            && let Some(end) = lower_word_end(text, i + width)
+        {
+            out.push(string(text.get(i..end).unwrap_or_default()));
+            i = end;
+            continue;
         }
         i += 1;
     }
@@ -309,8 +312,8 @@ fn word_before(lead: &[u16]) -> Option<String> {
     let mut start = end;
     while start > 0 {
         let back = if start >= 2
-            && (0xDC00..=0xDFFF).contains(&lead[start - 1])
-            && (0xD800..=0xDBFF).contains(&lead[start - 2])
+            && lead.get(start - 1).is_some_and(|unit| (0xDC00..=0xDFFF).contains(unit))
+            && lead.get(start - 2).is_some_and(|unit| (0xD800..=0xDBFF).contains(unit))
         {
             2
         } else {
@@ -321,7 +324,9 @@ fn word_before(lead: &[u16]) -> Option<String> {
         }
         start -= back;
     }
-    (start < end).then(|| string(&lead[start..end]).to_lowercase())
+    lead.get(start..end)
+        .filter(|word| !word.is_empty())
+        .map(|word| string(word).to_lowercase())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -340,6 +345,29 @@ struct Run {
     before: Option<String>,
 }
 
+impl Run {
+    fn at(text: &[u16], passage: usize, (start, end): (usize, usize)) -> Self {
+        let mut name = string(text.get(start..end).unwrap_or_default());
+        while let Some((rest, last)) = name.rsplit_once(' ')
+            && SMALL.contains(&last)
+        {
+            name = rest.to_owned();
+        }
+        let lead = trim_end(text.get(..start).unwrap_or_default());
+        let opens = lead
+            .last()
+            .is_none_or(|&u| char::from_u32(u32::from(u)).is_some_and(|c| OPENERS.contains(&c)));
+        let before = if opens { None } else { word_before(lead) };
+        Self {
+            passage,
+            at: start,
+            words: name.split(' ').map(str::to_owned).collect(),
+            opens,
+            before,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct NameIndex {
     pub hits: Vec<Hit>,
@@ -349,35 +377,16 @@ pub struct NameIndex {
 impl NameIndex {
     pub fn new(passages: &[Passage]) -> Self {
         let mut lower_seen = HashSet::new();
-        let mut mid_sentence = HashSet::new();
         let mut runs = Vec::new();
         for (pi, p) in passages.iter().enumerate() {
             lower_seen.extend(lower_words(&p.text));
-            for (start, end) in name_runs(&p.text) {
-                let mut name = string(&p.text[start..end]);
-                while let Some((rest, last)) = name.rsplit_once(' ')
-                    && SMALL.contains(&last)
-                {
-                    name = rest.to_owned();
-                }
-                let lead = trim_end(&p.text[..start]);
-                let opens = lead
-                    .last()
-                    .is_none_or(|&u| char::from_u32(u32::from(u)).is_some_and(|c| OPENERS.contains(&c)));
-                let before = if opens { None } else { word_before(lead) };
-                let words: Vec<String> = name.split(' ').map(str::to_owned).collect();
-                if !opens {
-                    mid_sentence.extend(words.iter().cloned());
-                }
-                runs.push(Run {
-                    passage: pi,
-                    at: start,
-                    words,
-                    opens,
-                    before,
-                });
-            }
+            runs.extend(name_runs(&p.text).into_iter().map(|span| Run::at(&p.text, pi, span)));
         }
+        let mid_sentence: HashSet<String> = runs
+            .iter()
+            .filter(|run| !run.opens)
+            .flat_map(|run| run.words.iter().cloned())
+            .collect();
         let raw = Self::raw(runs, &mid_sentence);
         let counted: Vec<Hit> = raw
             .into_iter()
@@ -393,9 +402,12 @@ impl NameIndex {
         for run in runs {
             let mut words = run.words.as_slice();
             let mut at = run.at;
-            if run.opens && (not_name(&words[0]) || !mid_sentence.contains(&words[0])) {
-                at += utf16::utf16_len(&words[0]) + 1;
-                words = &words[1..];
+            if run.opens
+                && let Some((first, rest)) = words.split_first()
+                && (not_name(first) || !mid_sentence.contains(first))
+            {
+                at += utf16::utf16_len(first) + 1;
+                words = rest;
             }
             let name = words.join(" ");
             if utf16::utf16_len(&name) < 2 || not_name(&name) {

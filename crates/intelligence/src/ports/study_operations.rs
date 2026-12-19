@@ -3,6 +3,7 @@ use crate::rules::study::StudyRequest;
 use crate::study::operations::Operations;
 use crate::study::operations::Ticket;
 use std::sync::Arc;
+use wordperch_intelligence_api::study::operations::Owner;
 use wordperch_intelligence_api::study::operations::Plan;
 use wordperch_intelligence_api::study::operations::Prepared;
 use wordperch_intelligence_api::study::operations::Save;
@@ -21,28 +22,19 @@ impl wordperch_intelligence_api::study::operations::Operations<wordperch_store::
         Operations::session(self, reader, display, digest)
     }
     #[inline]
-    fn prepare(
-        &self,
-        reader: &str,
-        session: &str,
-        book: &str,
-        request: &StudyRequest,
-        plan: &Plan,
-        now: i64,
-    ) -> Result<Prepared> {
-        Operations::prepare(self, reader, session, book, request, plan, now)
+    fn prepare(&self, owner: Owner<'_>, book: &str, request: &StudyRequest, plan: &Plan, now: i64) -> Result<Prepared> {
+        Operations::prepare(self, owner, book, request, plan, now)
     }
     #[inline]
     fn lookup(
         &self,
-        reader: &str,
-        session: &str,
+        owner: Owner<'_>,
         id: &str,
         book: Option<&str>,
         preparation: Option<&str>,
         now: i64,
     ) -> Result<Option<Arc<Ticket>>> {
-        Operations::lookup(self, reader, session, id, book, preparation, now)
+        Operations::lookup(self, owner, id, book, preparation, now)
     }
     #[inline]
     fn finish_quiz(&self, reader: &str, book: &str, edition: &str, page: &StudyPage, now: i64) {

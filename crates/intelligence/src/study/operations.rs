@@ -5,7 +5,7 @@ use crate::rules::study::{StudyPage, StudyRequest};
 use tokio::sync::watch;
 use wordperch_store::{Error, Result};
 
-pub use wordperch_intelligence_api::study::operations::{Account, Plan, Run, STALE, Save, StudyCost};
+pub use wordperch_intelligence_api::study::operations::{Account, Owner, Plan, Run, STALE, Save, StudyCost};
 pub use wordperch_intelligence_api::study::operations::{Prepared, Status};
 
 pub const LIFETIME: i64 = 120;
@@ -42,15 +42,15 @@ impl Operations {
         });
     }
 
-    pub fn prepare(
+    pub fn prepare<'o>(
         &self,
-        reader: &str,
-        session: &str,
+        owner: impl Into<Owner<'o>>,
         book: &str,
         request: &StudyRequest,
         plan: &Plan,
         now: i64,
     ) -> Result<Prepared> {
+        let Owner { reader, session } = owner.into();
         let mut entries = lock(&self.entries);
         Self::prune(&mut entries, now);
         let id = request.operation_id.clone().ok_or(Error::Failure("invalid_question"))?;
@@ -90,15 +90,15 @@ impl Operations {
         Ok(prepared)
     }
 
-    pub fn lookup(
+    pub fn lookup<'o>(
         &self,
-        reader: &str,
-        session: &str,
+        owner: impl Into<Owner<'o>>,
         id: &str,
         book: Option<&str>,
         preparation: Option<&str>,
         now: i64,
     ) -> Result<Option<Arc<Ticket>>> {
+        let Owner { reader, session } = owner.into();
         let mut entries = lock(&self.entries);
         Self::prune(&mut entries, now);
         let Some(ticket) = entries.get(&(reader.to_owned(), id.to_owned())).cloned() else {

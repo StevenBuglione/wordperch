@@ -146,11 +146,9 @@ pub struct TaskResult {
     pub usage: Usage,
 }
 
-#[expect(clippy::expect_used, reason = "fixed pattern")]
-pub static MARKER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([0-9]{1,3})]").expect("pattern"));
-#[expect(clippy::expect_used, reason = "fixed pattern")]
-static SPACED_MARKER: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"([ \t\n\x0B\x0C\r]*)\[([0-9]{1,3})]").expect("pattern"));
+pub static MARKER: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\[([0-9]{1,3})]").ok());
+static SPACED_MARKER: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"([ \t\n\x0B\x0C\r]*)\[([0-9]{1,3})]").ok());
 
 fn ungrounded() -> Failure {
     Failure::with(Problem::Failed, "ungrounded")
@@ -222,18 +220,23 @@ pub fn check(request: &TaskRequest, draft: Draft) -> Result<Draft, Failure> {
 fn prose(count: usize, text: &str, reasoning: &str) -> Result<Draft, Failure> {
     let named = |m: &str| m.parse::<usize>().is_ok_and(|n| (1..=count).contains(&n));
     let markers: Vec<&str> = MARKER
-        .captures_iter(text)
+        .iter()
+        .flat_map(|marker| marker.captures_iter(text))
         .filter_map(|c| c.get(1).map(|m| m.as_str()))
         .collect();
     if !markers.is_empty() && !markers.iter().any(|m| named(m)) {
         return Err(ungrounded());
     }
-    let kept = SPACED_MARKER.replace_all(
-        text,
-        |c: &regex::Captures<'_>| {
-            if named(&c[2]) { c[0].to_owned() } else { String::new() }
-        },
-    );
+    let kept = SPACED_MARKER
+        .as_ref()
+        .map_or(std::borrow::Cow::Borrowed(text), |marker| {
+            marker.replace_all(
+                text,
+                |c: &regex::Captures<'_>| {
+                    if named(&c[2]) { c[0].to_owned() } else { String::new() }
+                },
+            )
+        });
     let kept = utf16::trim(&kept);
     if utf16::is_blank(kept) {
         return Err(ungrounded());

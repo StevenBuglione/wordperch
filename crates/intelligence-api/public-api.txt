@@ -336,7 +336,7 @@ rules::study::impl StudyRequest : Default
 rules::study::impl StudyRequest::fn default () -> Self
 rules::study::impl StudyRequest::fn excerpt_count (& self , page : & StudyPage) -> usize
 rules::study::impl StudyRequest::fn sources (& self) -> super :: ask :: SourceRequest
-rules::study::pub use guide :: { Compose , build_study_page , source_only_question , supported_study_text } ;
+rules::study::pub use guide :: { Compose , Progress , build_study_page , source_only_question , supported_study_text } ;
 rules::study::pub use history :: { Answered , StudyHistory } ;
 rules::study::pub use quality :: passed ;
 rules::study::pub use super :: ask :: { Challenge , StudySource } ;
@@ -404,6 +404,7 @@ study::model::fn partial (task : & TaskRequest , draft : & Draft) -> Option < St
 study::model::fn task_request (reader : & str , request : & StudyRequest , sources : & [StudySource] , weak : & [String]) -> TaskRequest
 study::model::trait ModelCalls< D : Db , I : Hosts < D > >
 study::model::trait ModelCalls< D : Db , I : Hosts < D > >::fn written < C : Config < D > > (gated : & Gated < '_ , D , I > , account : & dyn Account < D , I > , call : Call , task : TaskRequest ,) -> impl Future < Output = Result < StudyDraft , D :: Failure > > + Send
+study::operations::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Owner < 'a > { pub reader : & 'a str , pub session : & 'a str , }
 study::operations::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct StudyCost { pub currency : Option < String > , pub estimate : Option < i64 > , pub ceiling : Option < i64 > , pub free : bool , }
 study::operations::# [derive (Debug , Clone , PartialEq , Eq , Hash , serde :: Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Save { pub operation_id : String , pub block : i32 , pub format : String , }
 study::operations::# [derive (Debug , Clone , PartialEq , Eq , serde :: Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Run { pub operation_id : String , pub preparation_id : String , # [serde (default)] pub confirmation : Option < String > , }
@@ -412,6 +413,7 @@ study::operations::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Prepar
 study::operations::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Status { pub operation : String , pub status : & 'static str , }
 study::operations::# [derive (Debug , Clone)] pub struct Plan { pub preview : StudyPage , pub edition : String , pub proof : String , pub account : Option < Account > , pub dispatch : bool , pub comparison_allowed : bool , pub cost : Option < StudyCost > , }
 study::operations::const STALE: & str
+study::operations::impl < 'a >Owner < 'a >::const fn new (reader : & 'a str , session : & 'a str) -> Self
 study::operations::impl Prepared : Wire
 study::operations::impl Prepared::fn wire (& self , mode : Mode) -> Value
 study::operations::impl Status : Wire
@@ -421,8 +423,8 @@ study::operations::impl StudyCost::fn wire (& self , mode : Mode) -> Value
 study::operations::trait Operations< D : Db , I : Hosts < D > >
 study::operations::trait Operations< D : Db , I : Hosts < D > >::fn finish_quiz (& self , reader : & str , book : & str , edition : & str , page : & StudyPage , now : i64)
 study::operations::trait Operations< D : Db , I : Hosts < D > >::fn invalidate (& self , reader : & str , book : Option < & str > , session : Option < & str >) -> Vec < String >
-study::operations::trait Operations< D : Db , I : Hosts < D > >::fn lookup (& self , reader : & str , session : & str , id : & str , book : Option < & str > , preparation : Option < & str > , now : i64 ,) -> Result < Option < Arc < I :: Ticket > > , D :: Failure >
-study::operations::trait Operations< D : Db , I : Hosts < D > >::fn prepare (& self , reader : & str , session : & str , book : & str , request : & StudyRequest , plan : & Plan , now : i64 ,) -> Result < Prepared , D :: Failure >
+study::operations::trait Operations< D : Db , I : Hosts < D > >::fn lookup (& self , owner : Owner < '_ > , id : & str , book : Option < & str > , preparation : Option < & str > , now : i64 ,) -> Result < Option < Arc < I :: Ticket > > , D :: Failure >
+study::operations::trait Operations< D : Db , I : Hosts < D > >::fn prepare (& self , owner : Owner < '_ > , book : & str , request : & StudyRequest , plan : & Plan , now : i64 ,) -> Result < Prepared , D :: Failure >
 study::operations::trait Operations< D : Db , I : Hosts < D > >::fn seal (& self , fields : & [& str]) -> String
 study::operations::trait Operations< D : Db , I : Hosts < D > >::fn session (& self , reader : & str , display : bool , digest : & [u8]) -> String
 study::operations::trait Ticket< D : Db , I : Hosts < D > >

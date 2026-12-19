@@ -128,24 +128,40 @@ impl Wire for Status {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Owner<'a> {
+    pub reader: &'a str,
+    pub session: &'a str,
+}
+
+impl<'a> Owner<'a> {
+    #[inline]
+    pub const fn new(reader: &'a str, session: &'a str) -> Self {
+        Self { reader, session }
+    }
+}
+
+impl<'a> From<(&'a str, &'a str)> for Owner<'a> {
+    #[inline]
+    fn from((reader, session): (&'a str, &'a str)) -> Self {
+        Self { reader, session }
+    }
+}
+
 pub trait Operations<D: Db, I: Hosts<D>>: Default + Send + Sync + Sized + std::fmt::Debug + 'static {
     fn seal(&self, fields: &[&str]) -> String;
     fn session(&self, reader: &str, display: bool, digest: &[u8]) -> String;
-    #[expect(clippy::too_many_arguments, reason = "each argument keys the sealed plan")]
     fn prepare(
         &self,
-        reader: &str,
-        session: &str,
+        owner: Owner<'_>,
         book: &str,
         request: &StudyRequest,
         plan: &Plan,
         now: i64,
     ) -> Result<Prepared, D::Failure>;
-    #[expect(clippy::too_many_arguments, reason = "each argument scopes the ticket lookup")]
     fn lookup(
         &self,
-        reader: &str,
-        session: &str,
+        owner: Owner<'_>,
         id: &str,
         book: Option<&str>,
         preparation: Option<&str>,

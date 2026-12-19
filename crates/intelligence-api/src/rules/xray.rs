@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use super::names::NameIndex;
 use super::scope::{Passage, Scope};
+use wordperch_core::numeric::{Approx, Saturate};
 use wordperch_core::reading::Failure;
 use wordperch_core::utf16;
 
@@ -31,12 +32,12 @@ pub(crate) fn tally<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(&'a str, i
     let mut order: Vec<(&str, i32)> = Vec::new();
     let mut at: HashMap<&str, usize> = HashMap::new();
     for name in names {
-        if let Some(&i) = at.get(name) {
-            order[i].1 += 1;
-        } else {
+        let Some(entry) = at.get(name).and_then(|&i| order.get_mut(i)) else {
             at.insert(name, order.len());
             order.push((name, 1));
-        }
+            continue;
+        };
+        entry.1 += 1;
     }
     order
 }
@@ -92,9 +93,9 @@ pub fn xray_index(
     let total: HashMap<&str, i32> = totals.iter().copied().collect();
     let mut firsts: HashMap<&str, i32> = HashMap::new();
     for h in &book.hits {
-        firsts
-            .entry(h.name.as_str())
-            .or_insert(scope.passages[h.passage].chapter);
+        if let Some(p) = scope.passages.get(h.passage) {
+            firsts.entry(h.name.as_str()).or_insert(p.chapter);
+        }
     }
     let (keep, chapter) = scoped(scope, kind, href, from, to);
     let here = if kind == "book" {
@@ -103,7 +104,7 @@ pub fn xray_index(
         tally(
             book.hits
                 .iter()
-                .filter(|h| keep(&scope.passages[h.passage]))
+                .filter(|h| scope.passages.get(h.passage).is_some_and(&keep))
                 .map(|h| h.name.as_str()),
         )
     };
@@ -210,11 +211,29 @@ pub fn xray_person(scope: &Scope, name: &str) -> XrayPerson {
     let Some(first) = mine.first() else { return person };
     let mut chapters = vec![0; usize::try_from(up_to).unwrap_or(0)];
     for h in &mine {
-        let c = scope.passages[h.passage].chapter;
-        if (1..=up_to).contains(&c) {
-            chapters[usize::try_from(c - 1).unwrap_or(0)] += 1;
+        let Some(c) = chapter_of(scope, h) else {
+            continue;
+        };
+        if (1..=up_to).contains(&c)
+            && let Some(slot) = usize::try_from(c - 1).ok().and_then(|i| chapters.get_mut(i))
+        {
+            *slot += 1;
         }
     }
+    person.kind = book.kind(name);
+    person.total = crate::rules::text::int(mine.len());
+    person.first_chapter = chapter_of(scope, first);
+    person.chapters = chapters;
+    person.connections = connections(&book, name, &mine);
+    person.moments = moments(scope, &mine);
+    person
+}
+
+fn chapter_of(scope: &Scope, h: &super::names::Hit) -> Option<i32> {
+    scope.passages.get(h.passage).map(|p| p.chapter)
+}
+
+fn connections(book: &NameIndex, name: &str, mine: &[&super::names::Hit]) -> Vec<XrayLink> {
     let with_me: Vec<usize> = mine.iter().map(|h| h.passage).collect();
     let mut together: Vec<(&str, Vec<usize>)> = Vec::new();
     for h in book
@@ -242,12 +261,13 @@ pub fn xray_person(scope: &Scope, name: &str) -> XrayPerson {
         .collect();
     links.sort_by_key(|l| std::cmp::Reverse(l.together));
     links.truncate(8);
+    links
+}
+
+fn moments(scope: &Scope, mine: &[&super::names::Hit]) -> Vec<XrayMoment> {
     let mut by_chapter: Vec<&super::names::Hit> = Vec::new();
-    for h in &mine {
-        if !by_chapter
-            .iter()
-            .any(|b| scope.passages[b.passage].chapter == scope.passages[h.passage].chapter)
-        {
+    for &h in mine {
+        if !by_chapter.iter().any(|b| chapter_of(scope, b) == chapter_of(scope, h)) {
             by_chapter.push(h);
         }
     }
@@ -256,39 +276,30 @@ pub fn xray_person(scope: &Scope, name: &str) -> XrayPerson {
     } else {
         let mut out: Vec<&super::names::Hit> = Vec::new();
         for i in 0..5 {
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                clippy::cast_precision_loss,
-                reason = "a small index"
-            )]
-            let at = (f64::from(i) * (by_chapter.len() - 1) as f64 / 4.0) as usize;
-            if !out.iter().any(|o| std::ptr::eq(*o, by_chapter[at])) {
-                out.push(by_chapter[at]);
+            let at: usize = (f64::from(i) * Approx::<f64>::approx(by_chapter.len() - 1) / 4.0).saturate();
+            let Some(&hit) = by_chapter.get(at) else {
+                continue;
+            };
+            if !out.iter().any(|o| std::ptr::eq(*o, hit)) {
+                out.push(hit);
             }
         }
         out
     };
-    person.moments = picked
+    picked
         .into_iter()
-        .map(|h| {
-            let p = &scope.passages[h.passage];
+        .filter_map(|h| {
+            let p = scope.passages.get(h.passage)?;
             let (line, start, end) = super::debrief::quoted(p, h.at, 160);
-            XrayMoment {
+            Some(XrayMoment {
                 chapter: p.chapter,
                 quote: crate::rules::text::string(&line),
                 href: p.href.clone(),
                 start,
                 end,
-            }
+            })
         })
-        .collect();
-    person.kind = book.kind(name);
-    person.total = crate::rules::text::int(mine.len());
-    person.first_chapter = Some(scope.passages[first.passage].chapter);
-    person.chapters = chapters;
-    person.connections = links;
-    person
+        .collect()
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ use super::patterns::{
     word,
 };
 use super::{Challenge, EXPLANATORY, StudyPage};
+use wordperch_core::numeric::Approx;
 use wordperch_core::utf16;
 
 const GAP: &str = "_____";
@@ -41,7 +42,7 @@ fn words(text: &[u16]) -> Vec<Vec<u16>> {
     word()
         .find_all(text)
         .into_iter()
-        .map(|f| text[f.start..f.end].to_vec())
+        .map(|f| text.get(f.start..f.end).unwrap_or_default().to_vec())
         .collect()
 }
 
@@ -62,10 +63,10 @@ fn run(a: &[Vec<u16>], b: &[Vec<u16>]) -> usize {
     let mut row = vec![0usize; b.len() + 1];
     for x in a {
         let mut diagonal = 0;
-        for (j, y) in b.iter().enumerate() {
-            let above = row[j + 1];
-            row[j + 1] = if x == y { diagonal + 1 } else { 0 };
-            best = best.max(row[j + 1]);
+        for (y, cell) in b.iter().zip(row.iter_mut().skip(1)) {
+            let above = *cell;
+            *cell = if x == y { diagonal + 1 } else { 0 };
+            best = best.max(*cell);
             diagonal = above;
         }
     }
@@ -85,14 +86,25 @@ fn texts(page: &StudyPage) -> Vec<Vec<u16>> {
 fn line_markup(text: &[u16]) -> bool {
     let space = |c: u16| matches!(c, 0x20 | 0x09..=0x0D);
     let terminator = |c: u16| matches!(c, 0x0A | 0x0D | 0x85 | 0x2028 | 0x2029);
-    let starts =
-        (0..text.len()).filter(|&i| i == 0 || (terminator(text[i - 1]) && !(text[i - 1] == 0x0D && text[i] == 0x0A)));
+    let later = text
+        .windows(2)
+        .enumerate()
+        .filter(
+            |(_, pair)| matches!(pair, [before, here] if terminator(*before) && !(*before == 0x0D && *here == 0x0A)),
+        )
+        .map(|(i, _)| i + 1);
+    let starts = (!text.is_empty()).then_some(0).into_iter().chain(later);
     starts.into_iter().any(|i| {
         let mut at = i;
-        while at < text.len() && space(text[at]) {
+        while text.get(at).is_some_and(|&c| space(c)) {
             at += 1;
         }
-        let hashes = text[at..].iter().take_while(|&&c| c == u16::from(b'#')).count();
+        let hashes = text
+            .get(at..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|&&c| c == u16::from(b'#'))
+            .count();
         let after = |n: usize| text.get(at + n).is_some_and(|&c| space(c));
         ((1..=6).contains(&hashes) && after(hashes))
             || (text
@@ -143,7 +155,12 @@ fn citations(page: &StudyPage) -> bool {
     }
     let focus = page.sources.len() - 1;
     !page.blocks.iter().any(|b| {
-        (b.kind == "Evidence" && !utf16::is_blank(&b.text) && b.text != page.sources[b.sources[0]].quote)
+        (b.kind == "Evidence"
+            && !utf16::is_blank(&b.text)
+            && b.sources
+                .first()
+                .and_then(|&i| page.sources.get(i))
+                .is_none_or(|source| b.text != source.quote))
             || (page.mode == "explain" && b.ai && b.sources != [focus])
             || (b.ai && EXPLANATORY.contains(&b.kind.as_str()) && b.sources.len() != 1)
     })
@@ -159,12 +176,12 @@ fn quoted_from(text: &[u16], cited: &[Vec<u16>]) -> bool {
 fn replace(text: &[u16], old: &[u16], new: &[u16]) -> Vec<u16> {
     let mut out = Vec::with_capacity(text.len());
     let mut i = 0;
-    while i < text.len() {
-        if !old.is_empty() && text[i..].starts_with(old) {
+    while let Some(&unit) = text.get(i) {
+        if !old.is_empty() && text.get(i..).is_some_and(|rest| rest.starts_with(old)) {
             out.extend_from_slice(new);
             i += old.len();
         } else {
-            out.push(text[i]);
+            out.push(unit);
             i += 1;
         }
     }
@@ -174,7 +191,14 @@ fn replace(text: &[u16], old: &[u16], new: &[u16]) -> Vec<u16> {
 fn quotes(page: &StudyPage) -> bool {
     let normals: Vec<Vec<u16>> = page.sources.iter().map(|s| normal(&u(&s.quote))).collect();
     for b in page.blocks.iter().filter(|b| b.ai) {
-        let cited: Vec<Vec<u16>> = b.sources.iter().map(|&i| normals[i].clone()).collect();
+        let Some(cited) = b
+            .sources
+            .iter()
+            .map(|&i| normals.get(i).cloned())
+            .collect::<Option<Vec<_>>>()
+        else {
+            return false;
+        };
         if !quoted_from(&u(&b.text), &cited) {
             return false;
         }
@@ -189,7 +213,9 @@ fn quotes(page: &StudyPage) -> bool {
             _ => u(&q.prompt),
         };
         let ordered = q.kind == "Sequence" || q.kind == "Match";
-        quoted_from(&prompt, std::slice::from_ref(&normals[q.source]))
+        normals
+            .get(q.source)
+            .is_some_and(|cited| quoted_from(&prompt, std::slice::from_ref(cited)))
             && !(ordered
                 && q.options
                     .iter()
@@ -239,10 +265,10 @@ fn split(r: &Regex, text: &[u16]) -> Vec<Vec<u16>> {
     let mut out = Vec::new();
     let mut last = 0;
     for f in r.find_all(text) {
-        out.push(text[last..f.start].to_vec());
+        out.push(text.get(last..f.start).unwrap_or_default().to_vec());
         last = f.end;
     }
-    out.push(text[last..].to_vec());
+    out.push(text.get(last..).unwrap_or_default().to_vec());
     out
 }
 
@@ -260,8 +286,12 @@ fn substance(page: &StudyPage) -> bool {
         if said.len() < EXPLANATION_MIN_WORDS {
             return false;
         }
-        #[expect(clippy::cast_precision_loss, reason = "a count of words")]
-        let copied = |i: &usize| run(&said, &lowered(&u(&page.sources[*i].quote))) as f64 >= 0.8 * said.len() as f64;
+        let copied = |i: &usize| {
+            page.sources.get(*i).is_some_and(|source| {
+                Approx::<f64>::approx(run(&said, &lowered(&u(&source.quote))))
+                    >= 0.8 * Approx::<f64>::approx(said.len())
+            })
+        };
         if b.sources.iter().any(copied) || seen.contains(&said) {
             return false;
         }
@@ -277,7 +307,9 @@ fn actions(page: &StudyPage) -> bool {
         .filter_map(|s| {
             let quote = u(&s.quote);
             let found = quality_direction().find(&quote, 0)?;
-            let first = split(sentence_break(true), &quote[found.start..]).swap_remove(0);
+            let first = split(sentence_break(true), quote.get(found.start..)?)
+                .into_iter()
+                .next()?;
             Some(lowered(&first))
         })
         .collect();
@@ -293,14 +325,18 @@ fn actions(page: &StudyPage) -> bool {
 }
 
 fn indices(q: &Challenge, test: impl Fn(&[u16]) -> bool) -> Vec<i32> {
-    (0..q.options.len())
-        .filter(|&i| test(&u(&q.options[i])))
-        .map(|i| i32::try_from(i).unwrap_or(i32::MAX))
+    q.options
+        .iter()
+        .enumerate()
+        .filter(|(_, option)| test(&u(option)))
+        .map(|(i, _)| i32::try_from(i).unwrap_or(i32::MAX))
         .collect()
 }
 
 fn answerable(page: &StudyPage, q: &Challenge) -> bool {
-    let source = &page.sources[q.source];
+    let Some(source) = page.sources.get(q.source) else {
+        return false;
+    };
     let quote = normal(&u(&source.quote));
     let right: Vec<&String> = q
         .correct
@@ -332,7 +368,11 @@ fn answerable(page: &StudyPage, q: &Challenge) -> bool {
         "Attribution" => {
             let line = quoted().find(&prompt, 0).map(|f| normal(f.group(&prompt, 1)));
             let tag = match line.as_ref().and_then(|l| index_of(&quote, l).map(|at| at + l.len())) {
-                Some(end) => take(before(before(trim_start(&quote[end..]), 0x201C), 0x22), 40).to_vec(),
+                Some(end) => take(
+                    before(before(trim_start(quote.get(end..).unwrap_or_default()), 0x201C), 0x22),
+                    40,
+                )
+                .to_vec(),
                 None => Vec::new(),
             };
             indices(q, |o| standalone(&lower(o), true).contains(&tag)) == q.correct
@@ -343,7 +383,7 @@ fn answerable(page: &StudyPage, q: &Challenge) -> bool {
                 .and_then(|f| string(f.group(&prompt, 1)).parse::<i32>().ok());
             asked.is_none_or(|asked| {
                 let expected = if asked == source.chapter { "Yes" } else { "No" };
-                q.options == ["Yes", "No"] && right.len() == 1 && right[0] == expected
+                q.options == ["Yes", "No"] && right.len() == 1 && right.first().is_some_and(|r| *r == expected)
             })
         }
         _ => true,
@@ -355,9 +395,11 @@ fn trim_start(text: &[u16]) -> &[u16] {
         .iter()
         .take_while(|&&c| matches!(c, 0x201D | 0x22 | 0x2C | 0x20))
         .count();
-    &text[skipped..]
+    text.get(skipped..).unwrap_or_default()
 }
 
 fn before(text: &[u16], delimiter: u16) -> &[u16] {
-    text.iter().position(|&c| c == delimiter).map_or(text, |at| &text[..at])
+    text.iter()
+        .position(|&c| c == delimiter)
+        .map_or(text, |at| text.get(..at).unwrap_or(text))
 }

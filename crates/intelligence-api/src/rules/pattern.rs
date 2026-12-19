@@ -1,8 +1,3 @@
-#![allow(
-    clippy::many_single_char_names,
-    reason = "a matcher's pattern, text, position, groups and continuation"
-)]
-
 use super::text::{boundary, cp_at};
 
 pub(crate) type Class = fn(u32) -> bool;
@@ -67,7 +62,8 @@ impl Found {
             .get(n)
             .copied()
             .flatten()
-            .map_or(&[][..], |(a, b)| &text[a..b])
+            .and_then(|(a, b)| text.get(a..b))
+            .unwrap_or_default()
     }
 }
 
@@ -131,10 +127,8 @@ pub(crate) fn index_ignoring_case(text: &[u16], other: &[u16], from: usize) -> O
         return None;
     }
     (from..=text.len() - other.len()).find(|&i| {
-        text[i..i + other.len()]
-            .iter()
-            .zip(other)
-            .all(|(&a, &b)| same_ignoring_case(a, b))
+        text.get(i..i + other.len())
+            .is_some_and(|here| here.iter().zip(other).all(|(&a, &b)| same_ignoring_case(a, b)))
     })
 }
 
@@ -147,8 +141,8 @@ impl Regex {
         Self { p, case, groups }
     }
 
-    fn lit(&self, u: &[u16], t: &[u16], i: usize) -> bool {
-        t.get(i..i + u.len()).is_some_and(|here| {
+    fn lit(&self, u: &[u16], text: &[u16], i: usize) -> bool {
+        text.get(i..i + u.len()).is_some_and(|here| {
             here.iter().zip(u).all(|(&c, &p)| match self.case {
                 Case::Exact => p == c,
                 Case::Ascii => {
@@ -163,83 +157,100 @@ impl Regex {
         })
     }
 
-    fn m(&self, p: &P, t: &[u16], i: usize, g: &mut Groups, k: Next<'_>) -> bool {
+    fn m(&self, p: &P, text: &[u16], i: usize, groups: &mut Groups, k: Next<'_>) -> bool {
         match p {
-            P::Lit(u) => self.lit(u, t, i) && k(i + u.len(), g),
+            P::Lit(u) => self.lit(u, text, i) && k(i + u.len(), groups),
             P::One(class) => {
-                if i >= t.len() {
+                if i >= text.len() {
                     return false;
                 }
-                let (cp, width) = cp_at(t, i);
-                class(cp) && k(i + width, g)
+                let (cp, width) = cp_at(text, i);
+                class(cp) && k(i + width, groups)
             }
-            P::Seq(list) => self.seq(list, t, i, g, k),
-            P::Alt(list) => list.iter().any(|a| self.m(a, t, i, g, k)),
+            P::Seq(list) => self.seq(list, text, i, groups, k),
+            P::Alt(list) => list.iter().any(|a| self.m(a, text, i, groups, k)),
             P::Rep(inner, min, max) => match inner.as_ref() {
-                P::One(class) => Self::run(*class, *min, *max, t, i, g, k),
-                _ => self.rep(inner, *min, *max, 0, t, i, g, k),
+                P::One(class) => Self::run(*class, (*min, *max), text, i, groups, k),
+                P::Lit(_)
+                | P::Seq(_)
+                | P::Alt(_)
+                | P::Rep(..)
+                | P::Cap(..)
+                | P::Bound
+                | P::Begin
+                | P::NotAfter(_)
+                | P::After(_)
+                | P::NotBefore(_) => self.rep(
+                    Repeat {
+                        p: inner,
+                        min: *min,
+                        max: *max,
+                        n: 0,
+                    },
+                    text,
+                    i,
+                    groups,
+                    k,
+                ),
             },
             P::Cap(n, inner) => {
                 let n = *n;
-                self.m(inner, t, i, g, &mut |end, g: &mut Groups| {
-                    let before = g[n];
-                    g[n] = Some((i, end));
-                    if k(end, g) {
-                        true
-                    } else {
-                        g[n] = before;
-                        false
-                    }
+                self.m(inner, text, i, groups, &mut |end, groups: &mut Groups| {
+                    captured(groups, n, (i, end), k)
                 })
             }
-            P::Bound => boundary(t, i) && k(i, g),
-            P::Begin => i == 0 && k(i, g),
-            P::NotAfter(class) => !after(t, i, *class) && k(i, g),
-            P::After(class) => after(t, i, *class) && k(i, g),
-            P::NotBefore(class) => !(i < t.len() && class(cp_at(t, i).0)) && k(i, g),
+            P::Bound => boundary(text, i) && k(i, groups),
+            P::Begin => i == 0 && k(i, groups),
+            P::NotAfter(class) => !after(text, i, *class) && k(i, groups),
+            P::After(class) => after(text, i, *class) && k(i, groups),
+            P::NotBefore(class) => !(i < text.len() && class(cp_at(text, i).0)) && k(i, groups),
         }
     }
 
-    fn seq(&self, list: &[P], t: &[u16], i: usize, g: &mut Groups, k: Next<'_>) -> bool {
+    fn seq(&self, list: &[P], text: &[u16], i: usize, groups: &mut Groups, k: Next<'_>) -> bool {
         match list.split_first() {
-            None => k(i, g),
-            Some((first, rest)) => self.m(first, t, i, g, &mut |j, g: &mut Groups| self.seq(rest, t, j, g, k)),
+            None => k(i, groups),
+            Some((first, rest)) => self.m(first, text, i, groups, &mut |j, groups: &mut Groups| {
+                self.seq(rest, text, j, groups, k)
+            }),
         }
     }
 
-    #[expect(clippy::too_many_arguments, reason = "the repetition's state")]
-    fn rep(&self, p: &P, min: usize, max: usize, n: usize, t: &[u16], i: usize, g: &mut Groups, k: Next<'_>) -> bool {
-        if n < max
-            && self.m(p, t, i, g, &mut |j, g: &mut Groups| {
-                (j != i || n < min) && self.rep(p, min, max, n + 1, t, j, g, k)
+    fn rep(&self, r: Repeat<'_>, text: &[u16], i: usize, groups: &mut Groups, k: Next<'_>) -> bool {
+        if r.n < r.max
+            && self.m(r.p, text, i, groups, &mut |j, groups: &mut Groups| {
+                (j != i || r.n < r.min) && self.rep(Repeat { n: r.n + 1, ..r }, text, j, groups, k)
             })
         {
             return true;
         }
-        n >= min && k(i, g)
+        r.n >= r.min && k(i, groups)
     }
 
-    fn run(class: Class, min: usize, max: usize, t: &[u16], i: usize, g: &mut Groups, k: Next<'_>) -> bool {
+    fn run(class: Class, (min, max): (usize, usize), text: &[u16], i: usize, groups: &mut Groups, k: Next<'_>) -> bool {
         let mut ends = vec![i];
         let mut at = i;
-        while ends.len() <= max && at < t.len() {
-            let (cp, width) = cp_at(t, at);
+        while ends.len() <= max && at < text.len() {
+            let (cp, width) = cp_at(text, at);
             if !class(cp) {
                 break;
             }
             at += width;
             ends.push(at);
         }
-        ends.iter().enumerate().rev().any(|(n, &end)| n >= min && k(end, g))
+        ends.iter()
+            .enumerate()
+            .rev()
+            .any(|(n, &end)| n >= min && k(end, groups))
     }
 
-    pub(crate) fn at(&self, t: &[u16], i: usize) -> Option<Found> {
-        let mut g: Groups = vec![None; self.groups + 1];
+    pub(crate) fn at(&self, text: &[u16], i: usize) -> Option<Found> {
+        let mut groups: Groups = vec![None; self.groups + 1];
         let mut end = None;
         let mut found: Groups = Vec::new();
-        if self.m(&self.p, t, i, &mut g, &mut |e, g: &mut Groups| {
+        if self.m(&self.p, text, i, &mut groups, &mut |e, groups: &mut Groups| {
             end = Some(e);
-            found.clone_from(g);
+            found.clone_from(groups);
             true
         }) {
             end.map(|end| Found {
@@ -252,19 +263,19 @@ impl Regex {
         }
     }
 
-    pub(crate) fn find(&self, t: &[u16], from: usize) -> Option<Found> {
-        (from..=t.len()).find_map(|i| self.at(t, i))
+    pub(crate) fn find(&self, text: &[u16], from: usize) -> Option<Found> {
+        (from..=text.len()).find_map(|i| self.at(text, i))
     }
 
-    pub(crate) fn contains(&self, t: &[u16]) -> bool {
-        self.find(t, 0).is_some()
+    pub(crate) fn contains(&self, text: &[u16]) -> bool {
+        self.find(text, 0).is_some()
     }
 
-    pub(crate) fn find_all(&self, t: &[u16]) -> Vec<Found> {
+    pub(crate) fn find_all(&self, text: &[u16]) -> Vec<Found> {
         let mut out = Vec::new();
         let mut from = 0;
-        while from <= t.len() {
-            let Some(found) = self.find(t, from) else { break };
+        while from <= text.len() {
+            let Some(found) = self.find(text, from) else { break };
             from = if found.end == found.start {
                 found.end + 1
             } else {
@@ -275,24 +286,43 @@ impl Regex {
         out
     }
 
-    pub(crate) fn replace(&self, t: &[u16], mut with: impl FnMut(&Found) -> Vec<u16>) -> Vec<u16> {
-        let mut out = Vec::with_capacity(t.len());
+    pub(crate) fn replace(&self, text: &[u16], mut with: impl FnMut(&Found) -> Vec<u16>) -> Vec<u16> {
+        let mut out = Vec::with_capacity(text.len());
         let mut last = 0;
-        for found in self.find_all(t) {
-            out.extend_from_slice(&t[last..found.start]);
+        for found in self.find_all(text) {
+            out.extend_from_slice(text.get(last..found.start).unwrap_or_default());
             out.extend(with(&found));
             last = found.end;
         }
-        out.extend_from_slice(&t[last..]);
+        out.extend_from_slice(text.get(last..).unwrap_or_default());
         out
     }
 }
 
-fn after(t: &[u16], i: usize, class: Class) -> bool {
+#[derive(Clone, Copy)]
+struct Repeat<'p> {
+    p: &'p P,
+    min: usize,
+    max: usize,
+    n: usize,
+}
+
+fn captured(groups: &mut Groups, n: usize, span: (usize, usize), k: Next<'_>) -> bool {
+    let before = groups.get_mut(n).map(|slot| slot.replace(span));
+    if k(span.1, groups) {
+        return true;
+    }
+    if let (Some(before), Some(slot)) = (before, groups.get_mut(n)) {
+        *slot = before;
+    }
+    false
+}
+
+fn after(text: &[u16], i: usize, class: Class) -> bool {
     if i == 0 {
         return false;
     }
-    let (cp, width) = cp_at(t, i - 1);
+    let (cp, width) = cp_at(text, i - 1);
     width == 1 && class(cp)
 }
 

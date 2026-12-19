@@ -13,7 +13,7 @@ use wordperch_intelligence_api::gate::ledger::LedgerCalls as _;
 use wordperch_intelligence_api::providers::routes::AccountRoute as _;
 use wordperch_intelligence_api::study::cache::Cache as _;
 use wordperch_intelligence_api::study::model::ModelCalls as _;
-use wordperch_intelligence_api::study::operations::{Operations as _, STALE, Ticket as _};
+use wordperch_intelligence_api::study::operations::{Operations as _, Owner, STALE, Ticket as _};
 use wordperch_intelligence_api::study::store::StoreCalls as _;
 use wordperch_library_api::notes::Notes as _;
 
@@ -21,7 +21,7 @@ use rusqlite::Connection;
 use wordperch_intelligence_api::providers::task as gate_task;
 use wordperch_intelligence_api::rules::ask::study_sources;
 use wordperch_intelligence_api::rules::study::{
-    StudyDraft, StudyHistory, StudyPage, StudyRequest, StudySource, build_study_page,
+    Progress, StudyDraft, StudyHistory, StudyPage, StudyRequest, StudySource, build_study_page,
 };
 use wordperch_intelligence_api::study::compose;
 use wordperch_intelligence_api::tasks::wire::{Mode, Wire};
@@ -286,7 +286,7 @@ fn original<S: Services>(
     }
     let session = operations.session(&reader.grant.id, reader.grant.display, &reader.grant.session()?);
     let first = operations
-        .lookup(&reader.grant.id, &session, anchor, Some(book), None, now())?
+        .lookup(Owner::new(&reader.grant.id, &session), anchor, Some(book), None, now())?
         .ok_or_else(stale)?;
     if comparable::<S>(&first, input, anchor) {
         Ok(first)
@@ -459,8 +459,7 @@ async fn plan_page<S: Services>(
         reading.up_to,
         &sources,
         None,
-        &history.summary(),
-        history.record.complete,
+        Progress::new(&history.summary(), history.record.complete),
         compose,
     );
     if let Some(original) = original {
@@ -660,8 +659,7 @@ pub(super) async fn start<S: Services>(
                 work.up_to,
                 &work.sources,
                 Some(draft),
-                &summary,
-                work.history.record.complete,
+                Progress::new(&summary, work.history.record.complete),
                 compose,
             )
         },
@@ -806,8 +804,7 @@ async fn show<S: Services>(
         work.up_to,
         &work.sources,
         Some(partial),
-        &summary,
-        complete,
+        Progress::new(&summary, complete),
         compose,
     );
     let count = frame.blocks.iter().filter(|b| b.ai).count();

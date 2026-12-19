@@ -1,8 +1,3 @@
-#![allow(
-    clippy::many_single_char_names,
-    reason = "the word's and the sentence's ends, as `wordAt` names them"
-)]
-
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
@@ -14,6 +9,7 @@ use super::text::{
     cp_at, index_of, index_of_any, int, is_letter, last_index_of_any, lower, squeeze, string, take, trim, trim_by,
     trim_end, u,
 };
+use wordperch_core::numeric::{Approx, Saturate};
 use wordperch_core::utf16;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -134,11 +130,14 @@ impl Dictionary {
                 continue;
             }
             let parts: Vec<&str> = line.splitn(3, '\t').collect();
-            if parts.len() == 3 && !utf16::is_blank(parts[0]) && !utf16::is_blank(parts[2]) {
-                let definition = utf16::take(utf16::trim(parts[2]), 400).into_owned();
+            if let &[key, part, definition] = parts.as_slice()
+                && !utf16::is_blank(key)
+                && !utf16::is_blank(definition)
+            {
+                let definition = utf16::take(utf16::trim(definition), 400).into_owned();
                 entries
-                    .entry(utf16::trim(parts[0]).to_lowercase())
-                    .or_insert((utf16::trim(parts[1]).to_owned(), definition));
+                    .entry(utf16::trim(key).to_lowercase())
+                    .or_insert((utf16::trim(part).to_owned(), definition));
             }
         }
         Self { entries }
@@ -154,7 +153,7 @@ fn forms(w: &str) -> Vec<String> {
     let units = u(w);
     let n = units.len();
     let ends = |s: &str| units.ends_with(&u(s));
-    let cut = |k: usize, add: &str| format!("{}{add}", string(&units[..n - k]));
+    let cut = |k: usize, add: &str| format!("{}{add}", string(units.get(..n - k).unwrap_or_default()));
     let mut out = vec![w.to_owned()];
     if ends("'s") {
         out.push(cut(2, ""));
@@ -206,25 +205,29 @@ pub fn word_in_book(scope: &Scope, word: &str) -> (i32, Option<i32>, Vec<WordMom
     let mut hits: Vec<WordMoment> = Vec::new();
     for p in &scope.passages {
         let found = pattern.find_all(&p.text);
-        if found.is_empty() {
+        let Some(first) = found.first() else {
             continue;
-        }
+        };
         count += found.len();
         if hits.iter().any(|h| h.chapter == p.chapter) {
             continue;
         }
         let text = &p.text;
-        let at = found[0].start;
+        let at = first.start;
         let start = match last_index_of_any(text, ".!?\n", at.saturating_sub(1)) {
             Some(i) if i < at => i + 1,
             _ => 0,
         };
         let stop = index_of_any(text, ".!?\n", at).map_or(text.len(), |i| i + 1);
         let mut from = start;
-        while from < stop && wordperch_core::reading::unit_is_whitespace(text[from]) {
+        while from < stop
+            && text
+                .get(from)
+                .is_some_and(|&unit| wordperch_core::reading::unit_is_whitespace(unit))
+        {
             from += 1;
         }
-        let line = trim(&text[from..stop]);
+        let line = trim(text.get(from..stop).unwrap_or_default());
         let shown = if line.len() <= 160 {
             line.to_vec()
         } else {
@@ -245,16 +248,12 @@ pub fn word_in_book(scope: &Scope, word: &str) -> (i32, Option<i32>, Vec<WordMom
     let moments = if hits.len() <= 5 {
         hits
     } else {
-        #[expect(clippy::cast_precision_loss, reason = "a small count")]
-        let step = (hits.len() - 1) as f64 / 4.0;
+        let step = Approx::<f64>::approx(hits.len() - 1) / 4.0;
         let mut picked: Vec<WordMoment> = Vec::new();
         for i in 0..5 {
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "a small non-negative index, truncated toward zero"
-            )]
-            let m = &hits[(f64::from(i) * step) as usize];
+            let Some(m) = hits.get(Saturate::<usize>::saturate(f64::from(i) * step)) else {
+                continue;
+            };
             if !picked.contains(m) {
                 picked.push(m.clone());
             }
@@ -265,34 +264,35 @@ pub fn word_in_book(scope: &Scope, word: &str) -> (i32, Option<i32>, Vec<WordMom
 }
 
 fn word_at(text: &[u16], at: usize) -> Option<((usize, usize), (usize, usize))> {
-    if text.is_empty() {
+    let last = text.len().checked_sub(1)?;
+    let here = at.min(last);
+    let in_word = |k: usize| {
+        text.get(k)
+            .is_some_and(|&c| utf16::unit_is_letter_or_digit(c) || c == 0x27 || c == 0x2019 || c == 0x2D)
+    };
+    let letter = |k: usize| text.get(k).is_some_and(|&c| utf16::unit_is_letter(c));
+    if !letter(here) {
         return None;
     }
-    let i = at.min(text.len() - 1);
-    let in_word = |c: u16| utf16::unit_is_letter_or_digit(c) || c == 0x27 || c == 0x2019 || c == 0x2D;
-    let letter = |c: u16| utf16::unit_is_letter(c);
-    if !letter(text[i]) {
-        return None;
+    let (mut start, mut end) = (here, here);
+    while start > 0 && in_word(start - 1) {
+        start -= 1;
     }
-    let (mut a, mut b) = (i, i);
-    while a > 0 && in_word(text[a - 1]) {
-        a -= 1;
+    while end < last && in_word(end + 1) {
+        end += 1;
     }
-    while b < text.len() - 1 && in_word(text[b + 1]) {
-        b += 1;
+    while start < end && !letter(start) {
+        start += 1;
     }
-    while a < b && !letter(text[a]) {
-        a += 1;
+    while end > start && !letter(end) {
+        end -= 1;
     }
-    while b > a && !letter(text[b]) {
-        b -= 1;
-    }
-    let s = match last_index_of_any(text, ".!?\n", a.saturating_sub(1)) {
-        Some(x) if x < a => x + 1,
+    let line_start = match last_index_of_any(text, ".!?\n", start.saturating_sub(1)) {
+        Some(stop) if stop < start => stop + 1,
         _ => 0,
     };
-    let e = index_of_any(text, ".!?\n", b).unwrap_or(text.len() - 1);
-    Some(((a, b), (s, e)))
+    let line_end = index_of_any(text, ".!?\n", end).unwrap_or(last);
+    Some(((start, end), (line_start, line_end)))
 }
 
 fn confirmed_sentence(scope: &Scope, edition: Option<&str>, input: &WordInput, word: &str) -> Option<String> {
@@ -308,11 +308,11 @@ fn confirmed_sentence(scope: &Scope, edition: Option<&str>, input: &WordInput, w
         let index = bounded_word(word, Case::Exact).find(&hint, 0)?.start;
         for p in &scope.passages {
             let Some(pos) = index_of(&p.text, &hint) else { continue };
-            let Some(((a, b), (s, e))) = word_at(&p.text, pos + index) else {
+            let Some(((start, end), (line_start, line_end))) = word_at(&p.text, pos + index) else {
                 continue;
             };
-            let resolved = trim(&p.text[s..=e]);
-            if p.text[a..=b] == *w && resolved == hint.as_slice() {
+            let resolved = trim(p.text.get(line_start..=line_end).unwrap_or_default());
+            if p.text.get(start..=end) == Some(w.as_slice()) && resolved == hint.as_slice() {
                 return Some(string(resolved));
             }
         }
@@ -334,11 +334,11 @@ fn confirmed_sentence(scope: &Scope, edition: Option<&str>, input: &WordInput, w
         return None;
     }
     let (from, to) = (usize::try_from(from).ok()?, usize::try_from(to).ok()?);
-    let ((a, b), (s, e)) = word_at(&p.text, from)?;
-    if a != from || b + 1 != to || p.text[a..=b] != *w {
+    let ((start, end), (line_start, line_end)) = word_at(&p.text, from)?;
+    if start != from || end + 1 != to || p.text.get(start..=end) != Some(w.as_slice()) {
         return None;
     }
-    let text = squeeze(trim(&p.text[s..=e]));
+    let text = squeeze(trim(p.text.get(line_start..=line_end)?));
     Some(if text.len() <= 400 {
         string(&text)
     } else {

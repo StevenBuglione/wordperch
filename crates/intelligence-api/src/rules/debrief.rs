@@ -29,16 +29,14 @@ pub struct ChapterDebrief {
     pub notes: i32,
 }
 
-const STOPS: [u16; 4] = [b'.' as u16, b'!' as u16, b'?' as u16, b'\n' as u16];
+const STOPS: [u16; 4] = [0x2E, 0x21, 0x3F, 0x0A];
 const ELLIPSIS: u16 = 0x2026;
 
 pub fn sentence_around(text: &[u16], at: usize) -> Vec<u16> {
     let from = at.saturating_sub(1).min(text.len().saturating_sub(1));
-    let before = if text.is_empty() {
-        None
-    } else {
-        (0..=from).rev().find(|&i| STOPS.contains(&text[i]))
-    };
+    let before = text
+        .get(..=from)
+        .and_then(|head| head.iter().rposition(|u| STOPS.contains(u)));
     let start = match before {
         Some(i) if i < at => i + 1,
         _ => 0,
@@ -47,7 +45,7 @@ pub fn sentence_around(text: &[u16], at: usize) -> Vec<u16> {
         .get(at..)
         .and_then(|rest| rest.iter().position(|u| STOPS.contains(u)))
         .map_or(text.len(), |i| at + i + 1);
-    let mut line = trim(&text[start..end.max(start)]);
+    let mut line = trim(text.get(start..end.max(start)).unwrap_or_default());
     let quotes = [u16::from(b'"'), 0x201C, 0x201D];
     while let Some((first, rest)) = line.split_first()
         && quotes.contains(first)
@@ -78,10 +76,10 @@ pub(crate) fn quoted(p: &Passage, at: usize, limit: usize) -> (Vec<u16>, i32, i3
     (line, start, end)
 }
 
-fn moment(scope: &Scope, kind: &'static str, title: String, h: &Hit, names: Vec<String>) -> DebriefMoment {
-    let p = &scope.passages[h.passage];
+fn moment(scope: &Scope, kind: &'static str, title: String, h: &Hit, names: Vec<String>) -> Option<DebriefMoment> {
+    let p = scope.passages.get(h.passage)?;
     let (line, start, end) = quoted(p, h.at, 200);
-    DebriefMoment {
+    Some(DebriefMoment {
         kind,
         title,
         quote: string(&line),
@@ -89,7 +87,7 @@ fn moment(scope: &Scope, kind: &'static str, title: String, h: &Hit, names: Vec<
         start,
         end,
         names,
-    }
+    })
 }
 
 fn empty(chapter: i32) -> ChapterDebrief {
@@ -112,17 +110,19 @@ pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
     let counts: HashMap<&str, i32> = tally(book.hits.iter().map(|h| h.name.as_str())).into_iter().collect();
     let count = |name: &str| counts.get(name).copied().unwrap_or(0);
     let hits: Vec<&Hit> = book.hits.iter().filter(|h| count(&h.name) >= 2).collect();
-    let here = |h: &Hit| scope.passages[h.passage].chapter == chapter;
+    let here = |h: &Hit| scope.passages.get(h.passage).is_some_and(|p| p.chapter == chapter);
     let mut firsts: Vec<&Hit> = Vec::new();
     let mut first_of: HashMap<&str, usize> = HashMap::new();
     for &h in &hits {
-        match first_of.get(h.name.as_str()) {
-            Some(&i) if (h.passage, h.at) < (firsts[i].passage, firsts[i].at) => firsts[i] = h,
-            Some(_) => {}
-            None => {
-                first_of.insert(&h.name, firsts.len());
-                firsts.push(h);
-            }
+        let Some(&i) = first_of.get(h.name.as_str()) else {
+            first_of.insert(&h.name, firsts.len());
+            firsts.push(h);
+            continue;
+        };
+        if let Some(first) = firsts.get_mut(i)
+            && (h.passage, h.at) < (first.passage, first.at)
+        {
+            *first = h;
         }
     }
     let mut met: Vec<&Hit> = firsts.into_iter().filter(|h| here(h)).collect();
@@ -130,7 +130,7 @@ pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
     let mut moments: Vec<DebriefMoment> = met
         .iter()
         .take(2)
-        .map(|h| {
+        .filter_map(|h| {
             moment(
                 scope,
                 "first",
@@ -187,11 +187,12 @@ fn together(scope: &Scope, hits: &[&Hit], here: &dyn Fn(&Hit) -> bool) -> Option
         }
     }
     let (passage, names) = best?;
-    let h = hits.iter().find(|h| h.passage == *passage && h.name == names[0])?;
+    let first = names.first()?;
+    let h = hits.iter().find(|h| h.passage == *passage && h.name == *first)?;
     let mut title = names.iter().take(3).copied().collect::<Vec<_>>().join(" and ");
     if names.len() > 3 {
         title.push_str(", together");
     }
     let names = names.iter().map(|n| (*n).to_owned()).collect();
-    Some(moment(scope, "together", title, h, names))
+    moment(scope, "together", title, h, names)
 }
