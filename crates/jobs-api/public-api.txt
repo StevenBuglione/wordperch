@@ -10,11 +10,11 @@ backup::const KIND: & str
 backup::const SUBJECT: & str
 backup::const TITLE: & str
 const MAX_ATTEMPTS: i64
-contract::fn a_cancelled_job_leaves_the_queue < D : Db , Q : Queue < D > > (db : & D :: Conn) where D :: Error : Debug ,
-contract::fn a_claimed_job_runs_once_and_finishes < D : Db , Q : Queue < D > > (db : & D :: Conn) where D :: Error : Debug ,
-contract::fn a_recent_finish_is_not_wanted_again < D : Db , Q : Queue < D > > (db : & D :: Conn) where D :: Error : Debug ,
-contract::fn a_released_job_waits_again < D : Db , Q : Queue < D > > (db : & D :: Conn) where D :: Error : Debug ,
-contract::fn a_second_submission_joins_the_open_job < D : Db , Q : Queue < D > > (db : & D :: Conn) where D :: Error : Debug ,
+contract::fn a_cancelled_job_leaves_the_queue < D : Db , Q : Queue < D > > (db : & D :: Conn) -> Result < () , String > where D :: Error : Debug ,
+contract::fn a_claimed_job_runs_once_and_finishes < D : Db , Q : Queue < D > > (db : & D :: Conn) -> Result < () , String > where D :: Error : Debug ,
+contract::fn a_recent_finish_is_not_wanted_again < D : Db , Q : Queue < D > > (db : & D :: Conn) -> Result < () , String > where D :: Error : Debug ,
+contract::fn a_released_job_waits_again < D : Db , Q : Queue < D > > (db : & D :: Conn) -> Result < () , String > where D :: Error : Debug ,
+contract::fn a_second_submission_joins_the_open_job < D : Db , Q : Queue < D > > (db : & D :: Conn) -> Result < () , String > where D :: Error : Debug ,
 impl Action::fn parse (name : & str) -> Option < Self >
 kinds::# [derive (Debug , Clone , Copy)] pub struct Registered { pub library : bool , pub catalog_syncs : bool , }
 kinds::# [derive (Debug)] pub struct Kind { pub id : & 'static str , pub lanes : usize , pub pausable : bool , reasons : & 'static [(& 'static str , & 'static str)] , }

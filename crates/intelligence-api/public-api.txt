@@ -106,12 +106,12 @@ consents::trait ConsentsCalls< D : Db , I : Hosts < D > >
 consents::trait ConsentsCalls< D : Db , I : Hosts < D > >::fn accept (db : & D :: Conn , reader : & str , provider : & str , change : & Change , now : i64) -> Result < Consent , D :: Failure >
 consents::trait ConsentsCalls< D : Db , I : Hosts < D > >::fn terms (db : & D :: Conn , reader : & str , provider : & str) -> Result < Terms , D :: Failure >
 consents::trait ConsentsCalls< D : Db , I : Hosts < D > >::fn withdraw (db : & D :: Conn , reader : & str , provider : & str) -> Result < () , D :: Failure >
-contract::fn a_metered_consent_is_accepted_revised_and_withdrawn < D , I > (db : & D :: Conn) where D : Db , I : Hosts < D > + ConsentsCalls < D , I > , D :: Failure : Debug ,
-contract::fn a_reader_without_preferences_reads_the_defaults < D , I > (db : & D :: Conn) where D : Db , I : Hosts < D > + PreferencesCalls < D , I > , D :: Failure : Debug ,
-contract::fn a_stale_consent_revision_is_refused < D , I > (db : & D :: Conn) where D : Db , I : Hosts < D > + ConsentsCalls < D , I > , D :: Failure : Debug ,
-contract::fn a_sweep_with_nothing_running_marks_nothing < D , I > (db : & D :: Conn) where D : Db , I : Hosts < D > + StoreCalls < D , I > , D :: Failure : Debug ,
-contract::fn an_unknown_provider_is_refused < D , I > (db : & D :: Conn) where D : Db , I : Hosts < D > + ConsentsCalls < D , I > , D :: Failure : Debug ,
-contract::fn spend_limits_follow_whether_the_provider_is_metered < D , I > (db : & D :: Conn) where D : Db , I : Hosts < D > + ConsentsCalls < D , I > , D :: Failure : Debug ,
+contract::fn a_metered_consent_is_accepted_revised_and_withdrawn < D , I > (db : & D :: Conn) -> Result < () , String > where D : Db , I : Hosts < D > + ConsentsCalls < D , I > , D :: Failure : Debug ,
+contract::fn a_reader_without_preferences_reads_the_defaults < D , I > (db : & D :: Conn) -> Result < () , String > where D : Db , I : Hosts < D > + PreferencesCalls < D , I > , D :: Failure : Debug ,
+contract::fn a_stale_consent_revision_is_refused < D , I > (db : & D :: Conn) -> Result < () , String > where D : Db , I : Hosts < D > + ConsentsCalls < D , I > , D :: Failure : Debug ,
+contract::fn a_sweep_with_nothing_running_marks_nothing < D , I > (db : & D :: Conn) -> Result < () , String > where D : Db , I : Hosts < D > + StoreCalls < D , I > , D :: Failure : Debug ,
+contract::fn an_unknown_provider_is_refused < D , I > (db : & D :: Conn) -> Result < () , String > where D : Db , I : Hosts < D > + ConsentsCalls < D , I > , D :: Failure : Debug ,
+contract::fn spend_limits_follow_whether_the_provider_is_metered < D , I > (db : & D :: Conn) -> Result < () , String > where D : Db , I : Hosts < D > + ConsentsCalls < D , I > , D :: Failure : Debug ,
 gate::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Ticket { pub needs_confirmation : bool , pub confirmed : bool , }
 gate::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Usage { pub input_units : Option < i64 > , pub output_units : Option < i64 > , pub cost : Option < i64 > , pub currency : Option < String > , pub estimated : bool , pub reference : Option < String > , pub model : Option < String > , }
 gate::# [derive (Debug , Clone , PartialEq , Eq)] pub enum Outcome { Finished (Usage) , Rejected (Usage) , Reconciled (Usage) , Refused , Unsent , Unknown , }

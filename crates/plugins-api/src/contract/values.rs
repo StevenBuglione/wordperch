@@ -10,7 +10,7 @@ fn set(items: &[&str]) -> HashSet<String> {
     items.iter().map(|item| (*item).to_owned()).collect()
 }
 
-pub fn storage_prefixes_keep_each_reader_apart() {
+pub fn storage_prefixes_keep_each_reader_apart() -> Result<(), String> {
     assert_eq!(Caller::Owner.storage_prefix().as_deref(), Some("reader/owner/"));
     assert_eq!(
         Caller::Reader(READER.into()).storage_prefix().as_deref(),
@@ -33,9 +33,10 @@ pub fn storage_prefixes_keep_each_reader_apart() {
             }
         }
     }
+    Ok(())
 }
 
-pub fn a_gate_serves_what_the_owner_and_the_reader_chose() {
+pub fn a_gate_serves_what_the_owner_and_the_reader_chose() -> Result<(), String> {
     let open = Gate::new(true, set(&[GREETER]), HashSet::new());
     assert!(open.serves(GREETER));
     assert!(open.serves(MINIMAL));
@@ -47,9 +48,10 @@ pub fn a_gate_serves_what_the_owner_and_the_reader_chose() {
     assert!(chosen.serves(MINIMAL));
     let empty = Gate::new(false, HashSet::new(), HashSet::new());
     assert!(empty.serves(GREETER));
+    Ok(())
 }
 
-pub fn call_limits_and_errors_read_as_promised() {
+pub fn call_limits_and_errors_read_as_promised() -> Result<(), String> {
     assert!(RENDER_TIMEOUT < LOOKUP_TIMEOUT, "a view renders faster than a lookup");
     assert!(LOOKUP_TIMEOUT < CALL_TIMEOUT, "a lookup is shorter than a call");
     assert_eq!(CallError::Unavailable.to_string(), "the plugin is not running");
@@ -64,4 +66,5 @@ pub fn call_limits_and_errors_read_as_promised() {
     assert_eq!(package.to_string(), "The file is not a WebAssembly component.");
     assert_eq!(HostError::<String>::NotFound.to_string(), "no such plugin");
     assert_eq!(HostError::<String>::Invalid("Refused.".into()).to_string(), "Refused.");
+    Ok(())
 }

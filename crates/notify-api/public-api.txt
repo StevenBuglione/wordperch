@@ -42,19 +42,19 @@ automations::trait Automations< D : Db >::fn retry (db : & D :: Conn , principal
 automations::trait Automations< D : Db >::fn seal (db : & D :: Conn , aead : & wordperch_crypto :: tink :: Aead , record : & Record , secret : & str) -> Result < () , D :: Failure >
 automations::trait Automations< D : Db >::fn secret (db : & D :: Conn , aead : & wordperch_crypto :: tink :: Aead , record : & Record) -> Result < Option < String > , D :: Failure >
 automations::trait Automations< D : Db >::fn view (db : & D :: Conn , principal : & str , id : & str) -> Result < View , D :: Failure >
-contract::automations::fn an_automation_is_created_changed_listed_and_deleted < D , N > (db : & D :: Conn) where D : Db , D :: Failure : Debug , N : Automations < D > ,
-contract::automations::fn an_automation_is_refused_until_it_is_valid < D , N > (db : & D :: Conn) where D : Db , D :: Failure : Debug , N : Automations < D > ,
-contract::automations::fn secrets_are_sealed_for_their_automation_and_the_push_key_is_kept < D , N > (db : & D :: Conn) where D : Db , D :: Failure : Debug , N : Automations < D > + Vapid < D > ,
-contract::deliveries::fn a_delivery_backs_off_in_order_then_gives_up < D , N > (db : & D :: Conn) where D : Db , D :: Failure : Debug , N : Automations < D > ,
-contract::deliveries::fn a_failed_delivery_is_retried_skipped_and_dropped_with_its_automation < D , N > (db : & D :: Conn) where D : Db , D :: Failure : Debug , N : Automations < D > ,
-contract::push::fn a_device_is_refused_until_it_is_valid < D , N > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , N : Push < D > ,
-contract::push::fn a_device_is_saved_listed_and_removed_by_its_reader < D , N > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , N : Push < D > ,
-contract::push::fn devices_keep_their_marks_until_they_fail_or_lose_their_sign_in < D , N > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , N : Push < D > ,
-contract::push::fn news_is_due_when_the_reader_is_away_and_routed_to_the_device < D , N > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , N : Push < D > ,
-contract::targets::fn built_in_targets_follow_the_servers_options < D , N > (_db : & D :: Conn) where D : Db , N : Automations < D > ,
-contract::targets::fn markdown_exports_take_the_notes_their_automation_chose < D , N > (_db : & D :: Conn) where D : Db , D :: Failure : Debug , N : Targets < D > ,
-contract::targets::fn plugin_hooks_are_offered_to_readers_who_chose_them < D , N > (db : & D :: Conn) where D : Db , D :: Failure : Debug , N : Automations < D > + HooksCalls < D > + Targets < D > ,
-contract::targets::fn the_push_sender_needs_an_https_relay_and_its_secret < D , N > (_db : & D :: Conn) where D : Db , N : Sender < D > ,
+contract::automations::fn an_automation_is_created_changed_listed_and_deleted < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , N : Automations < D > ,
+contract::automations::fn an_automation_is_refused_until_it_is_valid < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , N : Automations < D > ,
+contract::automations::fn secrets_are_sealed_for_their_automation_and_the_push_key_is_kept < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , N : Automations < D > + Vapid < D > ,
+contract::deliveries::fn a_delivery_backs_off_in_order_then_gives_up < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , N : Automations < D > ,
+contract::deliveries::fn a_failed_delivery_is_retried_skipped_and_dropped_with_its_automation < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , N : Automations < D > ,
+contract::push::fn a_device_is_refused_until_it_is_valid < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , N : Push < D > ,
+contract::push::fn a_device_is_saved_listed_and_removed_by_its_reader < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , N : Push < D > ,
+contract::push::fn devices_keep_their_marks_until_they_fail_or_lose_their_sign_in < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , N : Push < D > ,
+contract::push::fn news_is_due_when_the_reader_is_away_and_routed_to_the_device < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , N : Push < D > ,
+contract::targets::fn built_in_targets_follow_the_servers_options < D , N > (_db : & D :: Conn) -> Result < () , String > where D : Db , N : Automations < D > ,
+contract::targets::fn markdown_exports_take_the_notes_their_automation_chose < D , N > (_db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , N : Targets < D > ,
+contract::targets::fn plugin_hooks_are_offered_to_readers_who_chose_them < D , N > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Failure : Debug , N : Automations < D > + HooksCalls < D > + Targets < D > ,
+contract::targets::fn the_push_sender_needs_an_https_relay_and_its_secret < D , N > (_db : & D :: Conn) -> Result < () , String > where D : Db , N : Sender < D > ,
 contract::targets::impl Stand : Hooks
 contract::targets::impl Stand::fn deliver (& self , _plugin : & str , _hook : & str , _event : & Event) -> impl Future < Output = Called > + Send
 contract::targets::impl Stand::fn hooks (& self) -> Vec < Hook >

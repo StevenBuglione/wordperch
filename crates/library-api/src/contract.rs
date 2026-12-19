@@ -18,33 +18,31 @@ const ATTIC_LIBRARY: &str = "member-attic";
 const NOW: i64 = 1_772_366_400;
 const DAY: i64 = 86_400;
 
-fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> T {
+fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> Result<T, String> {
+    result.map_err(|error| format!("{step}: {error:?}"))
+}
+
+fn refused<T: Debug, E: Debug>(step: &str, result: Result<T, E>, code: &str) -> Result<(), String> {
     match result {
-        Ok(value) => value,
-        Err(error) => unreachable!("{step}: {error:?}"),
+        Ok(value) => Err(format!("{step} was accepted: {value:?}")),
+        Err(error) => {
+            assert!(format!("{error:?}").contains(code), "{step}: {error:?}");
+            Ok(())
+        }
     }
 }
 
-fn refused<T: Debug, E: Debug>(step: &str, result: Result<T, E>, code: &str) {
-    match result {
-        Ok(value) => unreachable!("{step} was accepted: {value:?}"),
-        Err(error) => assert!(format!("{error:?}").contains(code), "{step}: {error:?}"),
-    }
-}
-
-fn some<T>(step: &str, value: Option<T>) -> T {
-    match value {
-        Some(value) => value,
-        None => unreachable!("{step}: nothing came back"),
-    }
+fn some<T>(step: &str, value: Option<T>) -> Result<T, String> {
+    value.ok_or_else(|| format!("{step}: nothing came back"))
 }
 
 fn empty<T: Debug>(step: &str, items: &[T]) {
     assert!(items.is_empty(), "{step}: {items:?}");
 }
 
-fn nothing<T: Debug, E: Debug>(step: &str, result: Result<Vec<T>, E>) {
-    empty(step, &held(step, result));
+fn nothing<T: Debug, E: Debug>(step: &str, result: Result<Vec<T>, E>) -> Result<(), String> {
+    empty(step, &held(step, result)?);
+    Ok(())
 }
 
 fn strings(values: &[&str]) -> Vec<String> {
@@ -57,7 +55,7 @@ macro_rules! library_contract {
         #[test]
         fn $name() {
             let db = $fresh;
-            $crate::contract::$module::$name::<$db, $library>(&db);
+            $crate::contract::$module::$name::<$db, $library>(&db).unwrap();
         }
     };
     ($db:ty, $library:ty, $covers:ty, $fresh:expr, $folder:expr) => {
@@ -91,7 +89,7 @@ macro_rules! library_contract {
         #[test]
         fn a_cover_wall_keeps_one_slot_per_book() {
             let folder = $folder;
-            $crate::contract::household::a_cover_wall_keeps_one_slot_per_book::<$covers>(folder.as_ref());
+            $crate::contract::household::a_cover_wall_keeps_one_slot_per_book::<$covers>(folder.as_ref()).unwrap();
         }
     };
 }

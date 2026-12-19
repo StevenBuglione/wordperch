@@ -13,21 +13,21 @@ use upstream::Upstream;
 const KEY: &str = "synthetic-key-0001";
 const CREATED: &str = "2026-01-02T03:04:05Z";
 
-fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> T {
+fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> Result<T, String> {
+    result.map_err(|error| format!("{step}: {error:?}"))
+}
+
+fn failed<T: Debug>(step: &str, result: Result<T, Failure>, code: &str) -> Result<(), String> {
     match result {
-        Ok(value) => value,
-        Err(error) => unreachable!("{step}: {error:?}"),
+        Ok(value) => Err(format!("{step} was accepted: {value:?}")),
+        Err(failure) => {
+            assert_eq!(failure.0, code, "{step}");
+            Ok(())
+        }
     }
 }
 
-fn failed<T: Debug>(step: &str, result: Result<T, Failure>, code: &str) {
-    match result {
-        Ok(value) => unreachable!("{step} was accepted: {value:?}"),
-        Err(failure) => assert_eq!(failure.0, code, "{step}"),
-    }
-}
-
-fn client<K: Client>(upstream: &Upstream) -> K {
+fn client<K: Client>(upstream: &Upstream) -> Result<K, String> {
     held("a client", K::new(&upstream.base(), None))
 }
 
@@ -44,21 +44,21 @@ macro_rules! kavita_contract {
     (@plain $client:ty, $module:ident :: $name:ident) => {
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn $name() {
-            $crate::contract::$module::$name::<$client>().await;
+            $crate::contract::$module::$name::<$client>().await.unwrap();
         }
     };
     (@folder $client:ty, $folder:expr, $module:ident :: $name:ident) => {
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn $name() {
             let folder = $folder;
-            $crate::contract::$module::$name::<$client>(::std::convert::AsRef::as_ref(&folder)).await;
+            $crate::contract::$module::$name::<$client>(::std::convert::AsRef::as_ref(&folder)).await.unwrap();
         }
     };
     (@trust $client:ty, $folder:expr, $module:ident :: $name:ident) => {
         #[test]
         fn $name() {
             let folder = $folder;
-            $crate::contract::$module::$name::<$client>(::std::convert::AsRef::as_ref(&folder));
+            $crate::contract::$module::$name::<$client>(::std::convert::AsRef::as_ref(&folder)).unwrap();
         }
     };
     ($client:ty, $folder:expr) => {

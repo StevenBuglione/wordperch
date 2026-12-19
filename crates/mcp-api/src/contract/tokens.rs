@@ -30,7 +30,7 @@ fn access(principal: &str, token: &str) -> AgentAccess {
     }
 }
 
-pub fn bearers_are_read_only_in_their_shape<D, M>(_db: &D::Conn)
+pub fn bearers_are_read_only_in_their_shape<D, M>(_db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     M: Tokens<D>,
@@ -58,9 +58,13 @@ where
     assert_eq!(M::turn_bearer(&format!("Bearer {TURN_TOKEN}")), Some(TURN_TOKEN));
     assert_eq!(M::turn_bearer(&format!("Bearer {READER_TOKEN}")), None);
     assert_eq!(M::turn_bearer(&format!("Token {TURN_TOKEN}")), None);
+    Ok(())
 }
 
-pub fn an_agent_token_authenticates_its_active_reader<D, M>(db: &D::Conn, used: impl Fn(&D::Conn, &str) -> Option<i64>)
+pub fn an_agent_token_authenticates_its_active_reader<D, M>(
+    db: &D::Conn,
+    used: impl Fn(&D::Conn, &str) -> Option<i64>,
+) -> Result<(), String>
 where
     D: Db,
     M: Tokens<D>,
@@ -74,8 +78,8 @@ where
             asked.set(Some(principal.to_owned()));
             Ok(true)
         }),
-    );
-    let reader = some("the reader's access", reader);
+    )?;
+    let reader = some("the reader's access", reader)?;
     assert_eq!(asked.take().as_deref(), Some(READER));
     assert_eq!(
         reader,
@@ -91,8 +95,8 @@ where
     let other = held(
         "authenticate a reader without AI",
         M::authenticate(db, OTHER_TOKEN, CONNECTION, NOW, |_| Ok(false)),
-    );
-    let other = some("the other reader's access", other);
+    )?;
+    let other = some("the other reader's access", other)?;
     assert_eq!((other.principal.as_str(), other.token.as_str()), (OTHER, OTHER_KEY));
     assert!(!other.allow_changes);
     assert!(!other.permitted);
@@ -100,8 +104,8 @@ where
     let unused = held(
         "authenticate a token never used",
         M::authenticate(db, UNUSED_TOKEN, CONNECTION, NOW, |_| Ok(true)),
-    );
-    assert_eq!(some("the unused token's access", unused).token, UNUSED_KEY);
+    )?;
+    assert_eq!(some("the unused token's access", unused)?.token, UNUSED_KEY);
     assert_eq!(used(db, UNUSED_KEY), Some(NOW));
     for (step, token, connection) in [
         ("an unknown token", UNKNOWN_TOKEN, CONNECTION),
@@ -116,7 +120,7 @@ where
                 asked.set(Some(principal.to_owned()));
                 Ok(true)
             }),
-        );
+        )?;
         assert_eq!(refused, None, "{step}");
         assert_eq!(asked.take(), None, "{step}");
     }
@@ -124,29 +128,33 @@ where
     let again = held(
         "authenticate within the minute",
         M::authenticate(db, READER_TOKEN, CONNECTION, later, |_| Ok(true)),
-    );
+    )?;
     assert!(again.is_some());
     assert_eq!(used(db, READER_KEY), Some(NOW));
     let after = NOW + 60;
     held(
         "authenticate a minute later",
         M::authenticate(db, READER_TOKEN, CONNECTION, after, |_| Ok(true)),
-    );
+    )?;
     assert_eq!(used(db, READER_KEY), Some(after));
+    Ok(())
 }
 
-pub fn activity_is_logged_and_counted_per_book<D, M>(db: &D::Conn)
+pub fn activity_is_logged_and_counted_per_book<D, M>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     M: Tokens<D>,
     D::Failure: Debug,
 {
-    assert_eq!(held("quoted so far", M::quoted(db, READER_KEY, LANTERN, 0)), 800);
-    assert_eq!(held("quoted since", M::quoted(db, READER_KEY, LANTERN, 150)), 500);
-    assert_eq!(held("quoted lately", M::quoted(db, READER_KEY, LANTERN, NOW)), 0);
-    assert_eq!(held("another book", M::quoted(db, READER_KEY, HARBOUR, 0)), 50);
-    assert_eq!(held("another token", M::quoted(db, OTHER_KEY, LANTERN, 0)), 70);
-    assert_eq!(held("an unknown book", M::quoted(db, READER_KEY, "book-missing", 0)), 0);
+    assert_eq!(held("quoted so far", M::quoted(db, READER_KEY, LANTERN, 0))?, 800);
+    assert_eq!(held("quoted since", M::quoted(db, READER_KEY, LANTERN, 150))?, 500);
+    assert_eq!(held("quoted lately", M::quoted(db, READER_KEY, LANTERN, NOW))?, 0);
+    assert_eq!(held("another book", M::quoted(db, READER_KEY, HARBOUR, 0))?, 50);
+    assert_eq!(held("another token", M::quoted(db, OTHER_KEY, LANTERN, 0))?, 70);
+    assert_eq!(
+        held("an unknown book", M::quoted(db, READER_KEY, "book-missing", 0))?,
+        0
+    );
     let reader = access(READER, READER_KEY);
     held(
         "log a passage",
@@ -156,32 +164,33 @@ where
             activity("get_passage", Some(LANTERN), "Quoted a passage", 700),
             NOW,
         ),
-    );
+    )?;
     let long = "x".repeat(1_000);
     held(
         "log a long summary",
         M::log(db, &reader, activity("get_passage", Some(LANTERN), &long, 25), NOW + 1),
-    );
+    )?;
     held(
         "log a change without a book",
         M::log(db, &reader, activity("create_note", None, "Saved a note", 900), NOW + 2),
-    );
-    assert_eq!(held("quoted after", M::quoted(db, READER_KEY, LANTERN, 0)), 1_525);
-    assert_eq!(held("quoted today", M::quoted(db, READER_KEY, LANTERN, NOW)), 725);
+    )?;
+    assert_eq!(held("quoted after", M::quoted(db, READER_KEY, LANTERN, 0))?, 1_525);
+    assert_eq!(held("quoted today", M::quoted(db, READER_KEY, LANTERN, NOW))?, 725);
     assert_eq!(
-        held("quoted at the end", M::quoted(db, READER_KEY, LANTERN, NOW + 1)),
+        held("quoted at the end", M::quoted(db, READER_KEY, LANTERN, NOW + 1))?,
         25
     );
-    assert_eq!(held("the other book after", M::quoted(db, READER_KEY, HARBOUR, 0)), 50);
-    assert_eq!(held("the other token after", M::quoted(db, OTHER_KEY, LANTERN, 0)), 70);
+    assert_eq!(held("the other book after", M::quoted(db, READER_KEY, HARBOUR, 0))?, 50);
+    assert_eq!(held("the other token after", M::quoted(db, OTHER_KEY, LANTERN, 0))?, 70);
     let other = access(OTHER, OTHER_KEY);
     held(
         "log for the other reader",
         M::log(db, &other, activity("get_passage", Some(HARBOUR), "Quoted", 11), NOW),
-    );
+    )?;
     assert_eq!(
-        held("the other reader's book", M::quoted(db, OTHER_KEY, HARBOUR, 0)),
+        held("the other reader's book", M::quoted(db, OTHER_KEY, HARBOUR, 0))?,
         11
     );
-    assert_eq!(held("the reader's book", M::quoted(db, READER_KEY, HARBOUR, 0)), 50);
+    assert_eq!(held("the reader's book", M::quoted(db, READER_KEY, HARBOUR, 0))?, 50);
+    Ok(())
 }

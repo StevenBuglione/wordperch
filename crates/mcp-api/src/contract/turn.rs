@@ -33,17 +33,17 @@ fn event(call_id: &str, chars: i32) -> ToolEvent {
     }
 }
 
-pub fn a_turn_token_opens_its_grant_until_revoked_or_expired<D, M>(_db: &D::Conn)
+pub fn a_turn_token_opens_its_grant_until_revoked_or_expired<D, M>(_db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     M: Tokens<D>,
 {
     let tokens = TurnTokens::default();
-    let secret = held("mint", tokens.mint(READER, BOOK, TURN, TurnBudget::default(), quiet()));
+    let secret = held("mint", tokens.mint(READER, BOOK, TURN, TurnBudget::default(), quiet()))?;
     assert!(turn_shaped(&secret));
     assert_eq!(M::turn_bearer(&format!("Bearer {secret}")), Some(secret.as_str()));
     assert_eq!(M::agent_bearer(&format!("Bearer {secret}")), None);
-    let grant = some("a live grant", tokens.grant(&secret));
+    let grant = some("a live grant", tokens.grant(&secret))?;
     assert_eq!(
         (grant.reader.as_str(), grant.book.as_str(), grant.turn.as_str()),
         (READER, BOOK, TURN)
@@ -56,7 +56,7 @@ where
     let second = held(
         "mint another",
         tokens.mint(READER, BOOK, OTHER_TURN, TurnBudget::default(), quiet()),
-    );
+    )?;
     assert_ne!(second, secret);
     tokens.revoke(TURN);
     assert!(tokens.grant(&secret).is_none());
@@ -82,12 +82,13 @@ where
     held(
         "mint a third",
         tokens.mint(READER, BOOK, "turn-3", TurnBudget::default(), quiet()),
-    );
+    )?;
     assert!(!tokens.grants().contains_key(&turn_token_digest(expired)));
     assert_eq!(tokens.grants().len(), 2);
+    Ok(())
 }
 
-pub fn a_turn_spends_its_budget_and_reports_its_events<D, M>(_db: &D::Conn)
+pub fn a_turn_spends_its_budget_and_reports_its_events<D, M>(_db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     M: Tokens<D>,
@@ -103,8 +104,8 @@ where
     let listener: Listener = Box::new(move |event: ToolEvent| {
         ear.lock().unwrap_or_else(PoisonError::into_inner).push(event);
     });
-    let secret = held("mint", tokens.mint(READER, BOOK, TURN, budget, listener));
-    let grant = some("the grant", tokens.grant(&secret));
+    let secret = held("mint", tokens.mint(READER, BOOK, TURN, budget, listener))?;
+    let grant = some("the grant", tokens.grant(&secret))?;
     assert_eq!(grant.budget, budget);
     assert_eq!(grant.begin().as_deref(), Some("call-1"));
     assert_eq!(grant.begin().as_deref(), Some("call-2"));
@@ -127,8 +128,8 @@ where
             TurnBudget::default(),
             Box::new(|_| unreachable!("listener")),
         ),
-    );
-    let failing = some("the failing grant", tokens.grant(&loud));
+    )?;
+    let failing = some("the failing grant", tokens.grant(&loud))?;
     failing.emit(event("call-1", 0));
     assert!(failing.live());
     assert_eq!(
@@ -139,4 +140,5 @@ where
             seconds: 90
         }
     );
+    Ok(())
 }

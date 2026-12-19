@@ -42,27 +42,18 @@ pub struct Bench<S> {
     pub registry: Published,
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
-fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> T {
-    match result {
-        Ok(value) => value,
-        Err(error) => panic!("{step}: {error:?}"),
-    }
+fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> Result<T, String> {
+    result.map_err(|error| format!("{step}: {error:?}"))
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
-fn some<T>(step: &str, value: Option<T>) -> T {
-    match value {
-        Some(value) => value,
-        None => panic!("{step}: nothing came back"),
-    }
+fn some<T>(step: &str, value: Option<T>) -> Result<T, String> {
+    value.ok_or_else(|| format!("{step}: nothing came back"))
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
-fn invalid<T: Debug, F: Debug>(step: &str, result: Result<T, HostError<F>>) -> String {
+fn invalid<T: Debug, F: Debug>(step: &str, result: Result<T, HostError<F>>) -> Result<String, String> {
     match result {
-        Err(HostError::Invalid(reason)) => reason,
-        other => panic!("{step}: {other:?}"),
+        Err(HostError::Invalid(reason)) => Ok(reason),
+        other => Err(format!("{step}: {other:?}")),
     }
 }
 
@@ -78,19 +69,24 @@ fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| (*item).to_owned()).collect()
 }
 
-fn opened<D: Db, H: Host<D>>(bench: &Bench<D::Store>) -> H
+fn opened<D: Db, H: Host<D>>(bench: &Bench<D::Store>) -> Result<H, String>
 where
     D::Failure: Debug,
 {
-    let services = held("services", H::services(Arc::clone(&bench.store), None));
+    let services = held("services", H::services(Arc::clone(&bench.store), None))?;
     held("open", H::open(bench.folder.clone(), services))
 }
 
-async fn approved<D: Db, H: Host<D>>(host: &H, bytes: &Arc<[u8]>, id: &str, permissions: &[&str]) -> PluginInfo
+async fn approved<D: Db, H: Host<D>>(
+    host: &H,
+    bytes: &Arc<[u8]>,
+    id: &str,
+    permissions: &[&str],
+) -> Result<PluginInfo, String>
 where
     D::Failure: Debug,
 {
-    let installed = held("install", host.install(Arc::clone(bytes)).await);
+    let installed = held("install", host.install(Arc::clone(bytes)).await)?;
     assert_eq!(installed.id, id, "install");
     held("approve", host.approve(id, &strings(permissions)).await)
 }
@@ -100,21 +96,21 @@ macro_rules! plugins_contract {
     (@value $module:ident :: $name:ident) => {
         #[test]
         fn $name() {
-            $crate::contract::$module::$name();
+            $crate::contract::$module::$name().unwrap();
         }
     };
     (@host $db:ty, $host:ty, $fresh:expr, $module:ident :: $name:ident) => {
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn $name() {
             let (_keep, bench) = $fresh;
-            $crate::contract::$module::$name::<$db, $host>(&bench).await;
+            $crate::contract::$module::$name::<$db, $host>(&bench).await.unwrap();
         }
     };
     (@registry $db:ty, $host:ty, $registries:ty, $fresh:expr, $reaching:expr, $module:ident :: $name:ident) => {
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn $name() {
             let (_keep, bench) = $fresh;
-            $crate::contract::$module::$name::<$db, $host, $registries>(&bench, $reaching).await;
+            $crate::contract::$module::$name::<$db, $host, $registries>(&bench, $reaching).await.unwrap();
         }
     };
     ($db:ty, $host:ty, $registries:ty, $fresh:expr, $reaching:expr) => {

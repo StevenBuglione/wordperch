@@ -27,21 +27,15 @@ const NOW: i64 = 1_772_366_400;
 const STALE: i64 = NOW - 600;
 const RECENT: i64 = NOW - 10;
 
-fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> T {
-    match result {
-        Ok(value) => value,
-        Err(error) => unreachable!("{step}: {error:?}"),
-    }
+fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> Result<T, String> {
+    result.map_err(|error| format!("{step}: {error:?}"))
 }
 
-fn some<T>(step: &str, value: Option<T>) -> T {
-    match value {
-        Some(value) => value,
-        None => unreachable!("{step}: nothing came back"),
-    }
+fn some<T>(step: &str, value: Option<T>) -> Result<T, String> {
+    value.ok_or_else(|| format!("{step}: nothing came back"))
 }
 
-fn parsed(step: &str, text: &str) -> Value {
+fn parsed(step: &str, text: &str) -> Result<Value, String> {
     held(step, serde_json::from_str(text))
 }
 
@@ -66,14 +60,14 @@ macro_rules! mcp_contract {
         #[test]
         fn $name() {
             let db = $fresh;
-            $crate::contract::$module::$name::<$db, $mcp>(&db);
+            $crate::contract::$module::$name::<$db, $mcp>(&db).unwrap();
         }
     };
     (@probe $db:ty, $mcp:ty, $fresh:expr, $used:expr, $module:ident :: $name:ident) => {
         #[test]
         fn $name() {
             let db = $fresh;
-            $crate::contract::$module::$name::<$db, $mcp>(&db, $used);
+            $crate::contract::$module::$name::<$db, $mcp>(&db, $used).unwrap();
         }
     };
     ($db:ty, $mcp:ty, $fresh:expr, $used:expr) => {

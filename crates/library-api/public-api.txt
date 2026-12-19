@@ -77,20 +77,20 @@ catalog::text::trait Text< D : Db >::fn genre_name (raw : & str) -> Option < Str
 catalog::text::trait Text< D : Db >::fn plain_text (html : & str) -> String
 catalog::trait Catalog< D : Db >
 catalog::trait Catalog< D : Db >::fn title (db : & D :: Conn , book : & str) -> Result < String , D :: Error >
-contract::catalog::fn a_catalog_book_is_found_by_id_and_listed_in_its_view < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Catalog < D > + QueryCalls < D > ,
-contract::catalog::fn a_catalog_sync_starts_stops_and_finishes < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Sync < D > ,
-contract::catalog::fn a_synced_catalog_is_searched_by_writer_and_spelling < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Sync < D > + Search < D > + QueryCalls < D > ,
-contract::household::fn a_cover_wall_keeps_one_slot_per_book < C : Covers > (assets : & Path)
-contract::household::fn a_loan_is_renewed_once_and_ends_its_offline_grant < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Loans < D > + Offline < D > ,
-contract::household::fn an_inbox_item_is_posted_once_per_source_and_seen < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Inbox < D > ,
-contract::household::fn member_libraries_are_ordered_disabled_and_removed < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Members < D > ,
-contract::reading::fn a_bookmark_is_kept_once_per_spot_until_its_reader_deletes_it < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Bookmarks < D > ,
-contract::reading::fn a_note_edit_keeps_its_history_and_refuses_a_stale_revision < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Notes < D > ,
-contract::reading::fn a_note_is_saved_from_its_draft_and_listed_for_its_reader < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Notes < D > ,
-contract::reading::fn highlights_are_filtered_by_tag_and_exported < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Notes < D > + Highlights < D > ,
-contract::shelves::fn a_collection_keeps_its_books_in_order_and_is_shared < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Shelves < D > ,
-contract::shelves::fn a_smart_shelf_keeps_its_rules_and_refuses_books < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Shelves < D > ,
-contract::shelves::fn an_offline_grant_lasts_until_revoked_or_stale < D , L > (db : & D :: Conn) where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Offline < D > ,
+contract::catalog::fn a_catalog_book_is_found_by_id_and_listed_in_its_view < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Catalog < D > + QueryCalls < D > ,
+contract::catalog::fn a_catalog_sync_starts_stops_and_finishes < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Sync < D > ,
+contract::catalog::fn a_synced_catalog_is_searched_by_writer_and_spelling < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Sync < D > + Search < D > + QueryCalls < D > ,
+contract::household::fn a_cover_wall_keeps_one_slot_per_book < C : Covers > (assets : & Path) -> Result < () , String >
+contract::household::fn a_loan_is_renewed_once_and_ends_its_offline_grant < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Loans < D > + Offline < D > ,
+contract::household::fn an_inbox_item_is_posted_once_per_source_and_seen < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Inbox < D > ,
+contract::household::fn member_libraries_are_ordered_disabled_and_removed < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Members < D > ,
+contract::reading::fn a_bookmark_is_kept_once_per_spot_until_its_reader_deletes_it < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Bookmarks < D > ,
+contract::reading::fn a_note_edit_keeps_its_history_and_refuses_a_stale_revision < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Notes < D > ,
+contract::reading::fn a_note_is_saved_from_its_draft_and_listed_for_its_reader < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Notes < D > ,
+contract::reading::fn highlights_are_filtered_by_tag_and_exported < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Notes < D > + Highlights < D > ,
+contract::shelves::fn a_collection_keeps_its_books_in_order_and_is_shared < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Shelves < D > ,
+contract::shelves::fn a_smart_shelf_keeps_its_rules_and_refuses_books < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Shelves < D > ,
+contract::shelves::fn an_offline_grant_lasts_until_revoked_or_stale < D , L > (db : & D :: Conn) -> Result < () , String > where D : Db , D :: Error : Debug , D :: Failure : Debug , L : Offline < D > ,
 copies::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Copy { pub id : String , pub work : String , pub series : String , pub chapter : String , pub connection : String , }
 copies::trait Copies< D : Db >
 copies::trait Copies< D : Db >::fn all (db : & D :: Conn , connection : & str) -> Result < Vec < Copy > , D :: Error >

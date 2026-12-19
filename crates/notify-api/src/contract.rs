@@ -24,36 +24,33 @@ const LAST_READ: i64 = 1_772_366_300;
 const NOW: i64 = 1_772_366_400;
 const DAY: i64 = 86_400;
 
-fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> T {
+fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> Result<T, String> {
+    result.map_err(|error| format!("{step}: {error:?}"))
+}
+
+fn refused<T: Debug, E: Debug>(step: &str, result: Result<T, E>, code: &str) -> Result<(), String> {
     match result {
-        Ok(value) => value,
-        Err(error) => unreachable!("{step}: {error:?}"),
+        Ok(value) => Err(format!("{step} was accepted: {value:?}")),
+        Err(error) => {
+            assert!(format!("{error:?}").contains(code), "{step}: {error:?}");
+            Ok(())
+        }
     }
 }
 
-fn refused<T: Debug, E: Debug>(step: &str, result: Result<T, E>, code: &str) {
-    match result {
-        Ok(value) => unreachable!("{step} was accepted: {value:?}"),
-        Err(error) => assert!(format!("{error:?}").contains(code), "{step}: {error:?}"),
-    }
-}
-
-fn some<T>(step: &str, value: Option<T>) -> T {
-    match value {
-        Some(value) => value,
-        None => unreachable!("{step}: nothing came back"),
-    }
+fn some<T>(step: &str, value: Option<T>) -> Result<T, String> {
+    value.ok_or_else(|| format!("{step}: nothing came back"))
 }
 
 fn empty<T: Debug>(step: &str, items: &[T]) {
     assert!(items.is_empty(), "{step}: {items:?}");
 }
 
-fn ready<F: Future>(step: &str, future: F) -> F::Output {
+fn ready<F: Future>(step: &str, future: F) -> Result<F::Output, String> {
     let mut future = pin!(future);
     match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(value) => value,
-        Poll::Pending => unreachable!("{step}: did not finish without waiting"),
+        Poll::Ready(value) => Ok(value),
+        Poll::Pending => Err(format!("{step}: did not finish without waiting")),
     }
 }
 
@@ -104,7 +101,7 @@ macro_rules! notify_contract {
         #[test]
         fn $name() {
             let db = $fresh;
-            $crate::contract::$module::$name::<$db, $notify>(&db);
+            $crate::contract::$module::$name::<$db, $notify>(&db).unwrap();
         }
     };
     ($db:ty, $notify:ty, $fresh:expr) => {

@@ -86,19 +86,16 @@ use wordperch_core::db::Db;
 
 use crate::{camel};
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
-fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> T {
-    match result {
-        Ok(value) => value,
-        Err(error) => panic!("{step}: {error:?}"),
-    }
+fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> Result<T, String> {
+    result.map_err(|error| format!("{step}: {error:?}"))
 }
 
-pub fn a_fresh_database_is_ready<D: Db, T: {camel}<D>>(db: &D::Conn)
+pub fn a_fresh_database_is_ready<D: Db, T: {camel}<D>>(db: &D::Conn) -> Result<(), String>
 where
     D::Error: Debug,
 {
-    assert!(held("ready", T::ready(db)));
+    assert!(held("ready", T::ready(db))?);
+    Ok(())
 }
 
 #[macro_export]
@@ -107,7 +104,7 @@ macro_rules! {snake}_contract {
         #[test]
         fn a_fresh_database_is_ready() {
             let db = $fresh;
-            $crate::contract::a_fresh_database_is_ready::<$db, ${snake}>(&db);
+            $crate::contract::a_fresh_database_is_ready::<$db, ${snake}>(&db).unwrap();
         }
     };
 }

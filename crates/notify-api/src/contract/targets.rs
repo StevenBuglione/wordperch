@@ -57,7 +57,7 @@ fn names(targets: &[Target]) -> Vec<&str> {
     targets.iter().map(|t| t.target.as_str()).collect()
 }
 
-pub fn built_in_targets_follow_the_servers_options<D, N>(_db: &D::Conn)
+pub fn built_in_targets_follow_the_servers_options<D, N>(_db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     N: Automations<D>,
@@ -82,9 +82,9 @@ where
     assert_eq!(names(&closed), [MARKDOWN, WEBHOOK, READWISE]);
     assert!(closed.iter().all(|t| !t.available && t.reason.is_some()));
     assert!(closed.iter().all(|t| t.plugin.is_none() && t.hook.is_none()));
-    let readwise = some("Readwise", closed.iter().find(|t| t.target == READWISE));
+    let readwise = some("Readwise", closed.iter().find(|t| t.target == READWISE))?;
     assert_eq!(readwise.events, ["highlight.created", "note.created"]);
-    let webhook = some("webhook", closed.iter().find(|t| t.target == WEBHOOK));
+    let webhook = some("webhook", closed.iter().find(|t| t.target == WEBHOOK))?;
     assert_eq!(webhook.events.len(), 6);
     let vault_only = N::built_in_targets(&unset, true);
     let open: Vec<&str> = vault_only
@@ -95,14 +95,15 @@ where
     assert_eq!(open, [WEBHOOK, READWISE]);
     let all = N::built_in_targets(&set, true);
     assert!(all.iter().all(|t| t.available && t.reason.is_none()));
+    Ok(())
 }
 
-pub fn the_push_sender_needs_an_https_relay_and_its_secret<D, N>(_db: &D::Conn)
+pub fn the_push_sender_needs_an_https_relay_and_its_secret<D, N>(_db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     N: Sender<D>,
 {
-    let plain = held("no relay", push(&[], "https://reader.example.test"));
+    let plain = held("no relay", push(&[], "https://reader.example.test"))?;
     assert_eq!(
         (
             plain.relay.as_deref(),
@@ -112,7 +113,7 @@ where
         (None, None, false)
     );
     assert_eq!(plain.subject, "https://reader.example.test");
-    let local = held("http origin", push(&[], "http://reader.example.test"));
+    let local = held("http origin", push(&[], "http://reader.example.test"))?;
     assert_eq!(local.subject, "mailto:wordperch@localhost");
     let contact = held(
         "contact",
@@ -120,7 +121,7 @@ where
             &[("WORDPERCH_PUSH_CONTACT", "mailto:owner@example.test")],
             "https://reader.example.test",
         ),
-    );
+    )?;
     assert_eq!(contact.subject, "mailto:owner@example.test");
     assert_eq!(
         push(
@@ -148,7 +149,7 @@ where
         "a relay without its secret",
         push(&[("WORDPERCH_PUSH_RELAY", "https://relay.example.test")], ""),
         "WORDPERCH_PUSH_RELAY_SECRET",
-    );
+    )?;
     let relay = held(
         "an https relay",
         push(
@@ -159,7 +160,7 @@ where
             ],
             "",
         ),
-    );
+    )?;
     assert_eq!(relay.relay.as_deref(), Some("https://relay.example.test/"));
     assert_eq!(
         (relay.relay_secret.as_deref(), relay.allow_private),
@@ -174,12 +175,13 @@ where
             ],
             "",
         ),
-    );
+    )?;
     assert_eq!(loopback.relay.as_deref(), Some("http://127.0.0.1:8090/"));
-    a_relay_message_without_a_relay_is_gone::<D, N>(&plain);
+    a_relay_message_without_a_relay_is_gone::<D, N>(&plain)?;
+    Ok(())
 }
 
-fn a_relay_message_without_a_relay_is_gone<D, N>(plain: &sender::Options)
+fn a_relay_message_without_a_relay_is_gone<D, N>(plain: &sender::Options) -> Result<(), String>
 where
     D: Db,
     N: Sender<D>,
@@ -205,15 +207,16 @@ where
         book: None,
         at: NOW,
     };
-    let (vapid, _) = held("push key", VapidKey::generate());
-    let (outcome, detail) = ready("send without a relay", N::send(plain, &device, &message, &vapid, NOW));
+    let (vapid, _) = held("push key", VapidKey::generate())?;
+    let (outcome, detail) = ready("send without a relay", N::send(plain, &device, &message, &vapid, NOW))?;
     assert_eq!(
         (outcome, detail.as_deref()),
         (sender::Outcome::Gone, Some("relay is off"))
     );
+    Ok(())
 }
 
-pub fn plugin_hooks_are_offered_to_readers_who_chose_them<D, N>(db: &D::Conn)
+pub fn plugin_hooks_are_offered_to_readers_who_chose_them<D, N>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Failure: Debug,
@@ -223,16 +226,16 @@ where
         answer: Called::Delivered,
     };
     let running = delivered.hooks();
-    let offered = held("offered", N::targets(db, READER, &running));
+    let offered = held("offered", N::targets(db, READER, &running))?;
     assert_eq!(names(&offered), [HOOK, HOOK]);
     let recorder = some(
         "recorder",
         offered.iter().find(|t| t.plugin.as_deref() == Some(REGISTRY_PLUGIN)),
-    );
+    )?;
     assert_eq!(recorder.events, ["book.finished", "highlight.created"]);
     assert_eq!((recorder.hook.as_deref(), recorder.available), (Some("recorder"), true));
     assert_eq!(recorder.label.chars().count(), 60);
-    let others = held("offered to another reader", N::targets(db, OTHER, &running));
+    let others = held("offered to another reader", N::targets(db, OTHER, &running))?;
     let plugins: Vec<Option<&str>> = others.iter().map(|t| t.plugin.as_deref()).collect();
     assert_eq!(plugins, [Some(LOCAL_PLUGIN)]);
     let chosen = Input {
@@ -245,35 +248,36 @@ where
         "a hook the reader did not choose",
         N::create(db, OTHER, &chosen, &on, &others, NOW),
         "invalid_automation",
-    );
-    let hook = held("create", N::create(db, READER, &chosen, &on, &offered, NOW));
+    )?;
+    let hook = held("create", N::create(db, READER, &chosen, &on, &offered, NOW))?;
     assert_eq!(hook.config("plugin").as_deref(), Some(REGISTRY_PLUGIN));
     assert_eq!(hook.config("hook").as_deref(), Some("recorder"));
     assert_eq!(hook.events, ["highlight.created"]);
-    assert!(held("chosen", N::record_chosen(db, &hook)));
+    assert!(held("chosen", N::record_chosen(db, &hook))?);
     let theirs = automations::Record {
         principal: OTHER.to_owned(),
         ..hook.clone()
     };
-    assert!(!held("not chosen", N::record_chosen(db, &theirs)));
-    a_chosen_hook_answers_as_its_plugin_does::<D, N>(&delivered, &hook);
+    assert!(!held("not chosen", N::record_chosen(db, &theirs))?);
+    a_chosen_hook_answers_as_its_plugin_does::<D, N>(&delivered, &hook)?;
+    Ok(())
 }
 
-fn a_chosen_hook_answers_as_its_plugin_does<D, N>(delivered: &Stand, hook: &automations::Record)
+fn a_chosen_hook_answers_as_its_plugin_does<D, N>(delivered: &Stand, hook: &automations::Record) -> Result<(), String>
 where
     D: Db,
     D::Failure: Debug,
     N: HooksCalls<D> + Targets<D>,
 {
-    let highlight = held("sample", N::sample("highlight.created", NOW));
-    let added = held("sample book", N::sample("book.added", NOW));
+    let highlight = held("sample", N::sample("highlight.created", NOW))?;
+    let added = held("sample book", N::sample("book.added", NOW))?;
     let deliver = |stand: &Stand, chosen: bool, event: &Event| ready("deliver", N::deliver(stand, chosen, hook, event));
     assert_eq!(
-        deliver(delivered, true, &highlight),
+        deliver(delivered, true, &highlight)?,
         Outcome::Delivered(Some("Sent to the plugin.".to_owned()))
     );
-    assert!(matches!(deliver(delivered, false, &highlight), Outcome::Failed(_)));
-    assert!(matches!(deliver(delivered, true, &added), Outcome::Skipped(_)));
+    assert!(matches!(deliver(delivered, false, &highlight)?, Outcome::Failed(_)));
+    assert!(matches!(deliver(delivered, true, &added)?, Outcome::Skipped(_)));
     let busy = Stand {
         answer: Called::Refused {
             message: "busy".to_owned(),
@@ -282,30 +286,31 @@ where
         },
     };
     assert_eq!(
-        deliver(&busy, true, &highlight),
+        deliver(&busy, true, &highlight)?,
         Outcome::Retry("The plugin said: busy".to_owned(), Some(60))
     );
     let stopped: Option<Stand> = None;
     assert!(matches!(
-        ready("deliver to nothing", N::deliver(&stopped, true, hook, &highlight)),
+        ready("deliver to nothing", N::deliver(&stopped, true, hook, &highlight))?,
         Outcome::Retry(_, None)
     ));
-    let tested = held("test", ready("test", N::test(delivered, true, hook, NOW)));
+    let tested = held("test", ready("test", N::test(delivered, true, hook, NOW))?)?;
     assert_eq!(tested.state(), "delivered");
     let missing = held(
         "test nothing",
-        ready("test nothing", N::test(&stopped, true, hook, NOW)),
-    );
+        ready("test nothing", N::test(&stopped, true, hook, NOW))?,
+    )?;
     assert_eq!(missing.state(), "failed");
+    Ok(())
 }
 
-pub fn markdown_exports_take_the_notes_their_automation_chose<D, N>(_db: &D::Conn)
+pub fn markdown_exports_take_the_notes_their_automation_chose<D, N>(_db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Failure: Debug,
     N: Targets<D>,
 {
-    let event = held("sample", N::sample("book.finished", NOW));
+    let event = held("sample", N::sample("book.finished", NOW))?;
     assert_eq!(
         (event.kind.as_str(), event.at, event.text_withheld),
         ("book.finished", NOW, false)
@@ -317,7 +322,7 @@ where
     assert_eq!(capped, "word word…");
     let root = Path::new("/srv/wordperch/exports");
     let notes = record(READER, MARKDOWN, &["note.created"], &[("folder", "Reading notes")]);
-    let folder = some("folder", N::markdown_folder(Some(root), &notes));
+    let folder = some("folder", N::markdown_folder(Some(root), &notes))?;
     assert_eq!(folder, root.join(automation_folder(READER)).join("Reading notes"));
     assert!(N::markdown_folder(None, &notes).is_none());
     let unnamed = record(READER, MARKDOWN, &["note.created"], &[]);
@@ -359,4 +364,5 @@ where
         N::markdown_test(None),
         Outcome::Failed("The owner hasn't set a folder for exports on this server.".to_owned())
     );
+    Ok(())
 }

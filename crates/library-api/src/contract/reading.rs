@@ -38,7 +38,7 @@ fn passage(start: i32, quote: &str, body: &str, id: Option<&str>) -> notes::Inpu
     }
 }
 
-pub fn a_bookmark_is_kept_once_per_spot_until_its_reader_deletes_it<D, L>(db: &D::Conn)
+pub fn a_bookmark_is_kept_once_per_spot_until_its_reader_deletes_it<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Error: Debug,
@@ -49,20 +49,20 @@ where
         "a blank excerpt",
         <L as Bookmarks<D>>::validate(&spot(0, "   ")),
         "invalid_bookmark",
-    );
+    )?;
     refused(
         "a negative offset",
         <L as Bookmarks<D>>::validate(&spot(-1, "The lantern")),
         "invalid_bookmark",
-    );
-    held("validate", <L as Bookmarks<D>>::validate(&spot(4, "The lantern")));
+    )?;
+    held("validate", <L as Bookmarks<D>>::validate(&spot(4, "The lantern")))?;
     assert!(<L as Bookmarks<D>>::scan_page("pdf-page-0001"));
     assert!(!<L as Bookmarks<D>>::scan_page(HREF));
     let later = spot(12, "  burned\n\tlow  ");
     let first = held(
         "insert",
         <L as Bookmarks<D>>::insert(db, at(READER), &later, Some(1), NOW),
-    );
+    )?;
     assert_eq!(first.excerpt, "burned low");
     assert_eq!(
         (first.book_id.as_str(), first.offset, first.chapter),
@@ -71,36 +71,37 @@ where
     let again = held(
         "insert at the same spot",
         <L as Bookmarks<D>>::insert(db, at(READER), &later, Some(1), NOW + 1),
-    );
+    )?;
     assert_eq!(again, first);
     let earlier = held(
         "insert earlier",
         <L as Bookmarks<D>>::insert(db, at(READER), &spot(4, "The lantern"), None, NOW + 2),
-    );
-    let listed = held("for book", <L as Bookmarks<D>>::for_book(db, READER, BOOK));
+    )?;
+    let listed = held("for book", <L as Bookmarks<D>>::for_book(db, READER, BOOK))?;
     assert_eq!(listed, [earlier.clone(), first.clone()]);
-    nothing("for another reader", <L as Bookmarks<D>>::for_book(db, OTHER, BOOK));
+    nothing("for another reader", <L as Bookmarks<D>>::for_book(db, OTHER, BOOK))?;
     refused(
         "delete as another reader",
         <L as Bookmarks<D>>::delete(db, OTHER, &first.id),
         "bookmark_not_found",
-    );
-    held("delete", <L as Bookmarks<D>>::delete(db, READER, &first.id));
+    )?;
+    held("delete", <L as Bookmarks<D>>::delete(db, READER, &first.id))?;
     refused(
         "delete again",
         <L as Bookmarks<D>>::delete(db, READER, &first.id),
         "bookmark_not_found",
-    );
+    )?;
     assert_eq!(
         held(
             "for book after the delete",
             <L as Bookmarks<D>>::for_book(db, READER, BOOK)
-        ),
+        )?,
         [earlier]
     );
+    Ok(())
 }
 
-fn a_note_is_checked_and_placed_in_its_edition<D, L>(db: &D::Conn)
+fn a_note_is_checked_and_placed_in_its_edition<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Error: Debug,
@@ -114,45 +115,46 @@ where
             ..passage(0, "The lantern", "", None)
         }),
         "invalid_note",
-    );
+    )?;
     refused(
         "a malformed id",
         <L as Notes<D>>::validate(&passage(0, "The lantern", "", Some("not-a-note"))),
         "invalid_note",
-    );
+    )?;
     held(
         "validate",
         <L as Notes<D>>::validate(&passage(0, "The lantern", "", Some(DRAFT))),
-    );
+    )?;
     assert_eq!(
-        held("edition for", <L as Notes<D>>::edition_for(db, READER, BOOK)).as_deref(),
+        held("edition for", <L as Notes<D>>::edition_for(db, READER, BOOK))?.as_deref(),
         Some(EDITION)
     );
-    assert_eq!(held("chapter", <L as Notes<D>>::chapter(db, EDITION, HREF)), Some(1));
+    assert_eq!(held("chapter", <L as Notes<D>>::chapter(db, EDITION, HREF))?, Some(1));
     assert_eq!(
-        held("missing chapter", <L as Notes<D>>::chapter(db, EDITION, "c9.xhtml")),
+        held("missing chapter", <L as Notes<D>>::chapter(db, EDITION, "c9.xhtml"))?,
         None
     );
+    Ok(())
 }
 
-pub fn a_note_is_saved_from_its_draft_and_listed_for_its_reader<D, L>(db: &D::Conn)
+pub fn a_note_is_saved_from_its_draft_and_listed_for_its_reader<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Error: Debug,
     D::Failure: Debug,
     L: Notes<D>,
 {
-    a_note_is_checked_and_placed_in_its_edition::<D, L>(db);
+    a_note_is_checked_and_placed_in_its_edition::<D, L>(db)?;
     let input = passage(4, "lantern", "  Why does it stay lit?  ", Some(DRAFT));
     refused(
         "a draft without an id",
         <L as Notes<D>>::save_draft(db, at(READER), &passage(4, "lantern", "", None), None, NOW),
         "invalid_note",
-    );
+    )?;
     let draft = held(
         "draft",
         <L as Notes<D>>::save_draft(db, at(READER), &input, Some("phone"), NOW),
-    );
+    )?;
     assert_eq!(
         (draft.id.as_str(), draft.from_device.as_deref()),
         (DRAFT, Some("phone"))
@@ -162,50 +164,51 @@ where
         "take the draft's id as another reader",
         <L as Notes<D>>::save_draft(db, at(OTHER), &input, None, NOW),
         "invalid_note",
-    );
-    let drafts = held("drafts", <L as Notes<D>>::drafts(db, READER));
+    )?;
+    let drafts = held("drafts", <L as Notes<D>>::drafts(db, READER))?;
     assert_eq!(drafts.iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), [DRAFT]);
     let note = held(
         "insert",
         <L as Notes<D>>::insert(db, READER, BOOK, EDITION, &input, NOW + 1),
-    );
+    )?;
     assert_eq!((note.id.as_str(), note.revision), (DRAFT, 1));
     assert_eq!(note.body, "Why does it stay lit?");
-    nothing("drafts after the insert", <L as Notes<D>>::drafts(db, READER));
+    nothing("drafts after the insert", <L as Notes<D>>::drafts(db, READER))?;
     let replayed = held(
         "insert the same id",
         <L as Notes<D>>::insert(db, READER, BOOK, EDITION, &input, NOW + 2),
-    );
+    )?;
     assert_eq!(replayed, note);
     refused(
         "insert the same id as another reader",
         <L as Notes<D>>::insert(db, OTHER, BOOK, EDITION, &input, NOW + 2),
         "invalid_note",
-    );
+    )?;
     let quiet = held(
         "insert quietly",
         <L as Notes<D>>::insert_quietly(db, READER, BOOK, EDITION, &passage(0, "The", "", None), NOW + 3),
-    );
-    let listed = held("for book", <L as Notes<D>>::for_book(db, READER, BOOK));
+    )?;
+    let listed = held("for book", <L as Notes<D>>::for_book(db, READER, BOOK))?;
     assert_eq!(listed, [quiet.clone(), note.clone()]);
-    let (one, edition) = some("one", held("one", <L as Notes<D>>::one(db, READER, &note.id)));
+    let (one, edition) = some("one", held("one", <L as Notes<D>>::one(db, READER, &note.id))?)?;
     assert_eq!((one, edition.as_str()), (note.clone(), EDITION));
-    assert!(held("one as another reader", <L as Notes<D>>::one(db, OTHER, &note.id)).is_none());
-    assert_eq!(held("book of", <L as Notes<D>>::book_of(db, &note.id)), BOOK);
-    held("delete", <L as Notes<D>>::delete(db, READER, &quiet.id));
+    assert!(held("one as another reader", <L as Notes<D>>::one(db, OTHER, &note.id))?.is_none());
+    assert_eq!(held("book of", <L as Notes<D>>::book_of(db, &note.id))?, BOOK);
+    held("delete", <L as Notes<D>>::delete(db, READER, &quiet.id))?;
     refused(
         "delete again",
         <L as Notes<D>>::delete(db, READER, &quiet.id),
         "note_not_found",
-    );
+    )?;
     refused(
         "book of a deleted note",
         <L as Notes<D>>::book_of(db, &quiet.id),
         "note_not_found",
-    );
+    )?;
+    Ok(())
 }
 
-pub fn a_note_edit_keeps_its_history_and_refuses_a_stale_revision<D, L>(db: &D::Conn)
+pub fn a_note_edit_keeps_its_history_and_refuses_a_stale_revision<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Error: Debug,
@@ -222,8 +225,8 @@ where
             &passage(4, "lantern", "First thought.", None),
             NOW,
         ),
-    );
-    let first = held("first revisions", <L as Notes<D>>::revisions(db, READER, &note.id)).revisions;
+    )?;
+    let first = held("first revisions", <L as Notes<D>>::revisions(db, READER, &note.id))?.revisions;
     assert_eq!(
         first.iter().map(|r| (r.revision, r.current)).collect::<Vec<_>>(),
         [(1, true)]
@@ -231,24 +234,24 @@ where
     let edited = held(
         "edit",
         <L as Notes<D>>::change(db, READER, &note.id, "  Second thought.  ", NOW + 1, Some(1)),
-    );
+    )?;
     assert_eq!((edited.revision, edited.body.as_str()), (2, "Second thought."));
     let unchanged = held(
         "edit to the same body",
         <L as Notes<D>>::change(db, READER, &note.id, "Second thought.", NOW + 2, Some(1)),
-    );
+    )?;
     assert_eq!(unchanged.revision, 2);
     refused(
         "edit at a stale revision",
         <L as Notes<D>>::change(db, READER, &note.id, "Too late.", NOW + 2, Some(1)),
         "note_changed",
-    );
+    )?;
     refused(
         "edit as another reader",
         <L as Notes<D>>::change(db, OTHER, &note.id, "Not mine.", NOW + 2, None),
         "note_not_found",
-    );
-    let history = held("history", <L as Notes<D>>::revisions(db, READER, &note.id)).revisions;
+    )?;
+    let history = held("history", <L as Notes<D>>::revisions(db, READER, &note.id))?.revisions;
     assert_eq!(
         history
             .iter()
@@ -260,18 +263,18 @@ where
         "restore at a stale revision",
         <L as Notes<D>>::restore(db, READER, &note.id, 1, 1, NOW + 3),
         "note_changed",
-    );
+    )?;
     refused(
         "restore a revision that never was",
         <L as Notes<D>>::restore(db, READER, &note.id, 9, 2, NOW + 3),
         "note_revision_not_found",
-    );
-    let restored = held("restore", <L as Notes<D>>::restore(db, READER, &note.id, 1, 2, NOW + 3));
+    )?;
+    let restored = held("restore", <L as Notes<D>>::restore(db, READER, &note.id, 1, 2, NOW + 3))?;
     assert_eq!((restored.revision, restored.body.as_str()), (3, "First thought."));
     let after = held(
         "history after the restore",
         <L as Notes<D>>::revisions(db, READER, &note.id),
-    )
+    )?
     .revisions;
     assert_eq!(
         after.first().map(|r| (r.revision, r.reason.as_str(), r.current)),
@@ -281,10 +284,11 @@ where
         "history as another reader",
         <L as Notes<D>>::revisions(db, OTHER, &note.id),
         "note_not_found",
-    );
+    )?;
+    Ok(())
 }
 
-fn three_highlights<D, L>(db: &D::Conn)
+fn three_highlights<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Failure: Debug,
@@ -305,18 +309,19 @@ where
                 &passage(start, "lantern", body, None),
                 NOW + later,
             ),
-        );
+        )?;
     }
+    Ok(())
 }
 
-pub fn highlights_are_filtered_by_tag_and_exported<D, L>(db: &D::Conn)
+pub fn highlights_are_filtered_by_tag_and_exported<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Error: Debug,
     D::Failure: Debug,
     L: Notes<D> + Highlights<D>,
 {
-    three_highlights::<D, L>(db);
+    three_highlights::<D, L>(db)?;
     refused(
         "a range that ends before it starts",
         <L as Highlights<D>>::filter_checked(&Filter {
@@ -325,7 +330,7 @@ where
             ..Filter::default()
         }),
         "invalid_highlight_query",
-    );
+    )?;
     let tagged = held(
         "filter",
         <L as Highlights<D>>::filter_checked(&Filter {
@@ -333,9 +338,9 @@ where
             tag: Some("#Sea".to_owned()),
             ..Filter::default()
         }),
-    );
+    )?;
     assert_eq!((tagged.q.as_str(), tagged.tag.as_deref()), ("lantern", Some("sea")));
-    let all = held("page", <L as Highlights<D>>::page(db, READER, &Filter::default(), None));
+    let all = held("page", <L as Highlights<D>>::page(db, READER, &Filter::default(), None))?;
     assert_eq!(all.total, 3);
     assert!(all.next.is_none());
     assert_eq!(all.tags, ["harbour", "sea"]);
@@ -351,7 +356,7 @@ where
             .iter()
             .all(|h| h.book_title == TITLE && h.href.as_deref().is_some_and(|href| href.starts_with(HREF)))
     );
-    let sea = held("page by tag", <L as Highlights<D>>::page(db, READER, &tagged, None));
+    let sea = held("page by tag", <L as Highlights<D>>::page(db, READER, &tagged, None))?;
     assert_eq!(
         sea.highlights.iter().map(|h| h.note.as_str()).collect::<Vec<_>>(),
         ["A sign of the #Sea"]
@@ -365,14 +370,14 @@ where
         ..Filter::default()
     };
     assert_eq!(
-        held("page from", <L as Highlights<D>>::page(db, READER, &recent, None)).total,
+        held("page from", <L as Highlights<D>>::page(db, READER, &recent, None))?.total,
         2
     );
     assert_eq!(
         held(
             "page of another reader",
             <L as Highlights<D>>::page(db, OTHER, &Filter::default(), None)
-        )
+        )?
         .total,
         0
     );
@@ -380,11 +385,12 @@ where
         "a malformed cursor",
         <L as Highlights<D>>::page(db, READER, &Filter::default(), Some("later")),
         "invalid_highlight_query",
-    );
-    highlights_are_exported_for_an_active_reader::<D, L>(db);
+    )?;
+    highlights_are_exported_for_an_active_reader::<D, L>(db)?;
+    Ok(())
 }
 
-fn highlights_are_exported_for_an_active_reader<D, L>(db: &D::Conn)
+fn highlights_are_exported_for_an_active_reader<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Failure: Debug,
@@ -398,9 +404,9 @@ where
         "an unknown format",
         <L as Highlights<D>>::export_request_checked(&request("pdf")),
         "invalid_export",
-    );
-    let csv = held("csv", <L as Highlights<D>>::export_request_checked(&request("csv")));
-    let (bytes, name) = held("csv file", <L as Highlights<D>>::file(db, READER, &csv, NOW));
+    )?;
+    let csv = held("csv", <L as Highlights<D>>::export_request_checked(&request("csv")))?;
+    let (bytes, name) = held("csv file", <L as Highlights<D>>::file(db, READER, &csv, NOW))?;
     assert_eq!(name, "WordPerch highlights 2026-03-01.csv");
     let text = String::from_utf8_lossy(&bytes);
     assert!(
@@ -411,7 +417,7 @@ where
     let (bytes, name) = held(
         "markdown file",
         <L as Highlights<D>>::file(db, READER, &request("markdown"), NOW),
-    );
+    )?;
     assert_eq!(name, "WordPerch highlights 2026-03-01.md");
     let text = String::from_utf8_lossy(&bytes);
     assert!(text.starts_with("# Highlights\n\n3 highlights."), "{text}");
@@ -420,5 +426,6 @@ where
         "export as an inactive reader",
         <L as Highlights<D>>::file(db, INACTIVE, &csv, NOW),
         "sign_in_required",
-    );
+    )?;
+    Ok(())
 }

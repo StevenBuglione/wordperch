@@ -61,15 +61,15 @@ pub(crate) struct Upstream {
 }
 
 impl Upstream {
-    pub(crate) fn start(routes: &[(&'static str, Reply)]) -> Self {
-        let listener = held("a loopback port", TcpListener::bind("127.0.0.1:0"));
-        let address = held("its address", listener.local_addr());
+    pub(crate) fn start(routes: &[(&'static str, Reply)]) -> Result<Self, String> {
+        let listener = held("a loopback port", TcpListener::bind("127.0.0.1:0"))?;
+        let address = held("its address", listener.local_addr())?;
         let routes: Routes = Arc::new(routes.to_vec());
         let seen = Arc::new(Mutex::new(Vec::new()));
         let stopped = Arc::new(AtomicBool::new(false));
         let (flag, log) = (Arc::clone(&stopped), Arc::clone(&seen));
         std::thread::spawn(move || accept(&listener, &routes, &log, &flag));
-        Self { address, seen, stopped }
+        Ok(Self { address, seen, stopped })
     }
 
     pub(crate) fn base(&self) -> String {
@@ -99,11 +99,11 @@ fn accept(listener: &TcpListener, routes: &Routes, log: &Arc<Mutex<Vec<Seen>>>, 
     }
 }
 
-pub(crate) fn closed() -> String {
-    let listener = held("a loopback port", TcpListener::bind("127.0.0.1:0"));
-    let address = held("its address", listener.local_addr());
+pub(crate) fn closed() -> Result<String, String> {
+    let listener = held("a loopback port", TcpListener::bind("127.0.0.1:0"))?;
+    let address = held("its address", listener.local_addr())?;
     drop(listener);
-    format!("http://{address}/")
+    Ok(format!("http://{address}/"))
 }
 
 fn serve(stream: TcpStream, routes: &Routes, log: &Mutex<Vec<Seen>>) {

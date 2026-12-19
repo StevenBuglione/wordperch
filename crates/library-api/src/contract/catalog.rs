@@ -82,7 +82,7 @@ fn listed() -> [SeriesListing; 2] {
     [series("1", "Harbour Lights"), series("2", "Quiet Water")]
 }
 
-fn sync_books<D, L>(db: &D::Conn, listed: &[SeriesListing; 2], now: i64)
+fn sync_books<D, L>(db: &D::Conn, listed: &[SeriesListing; 2], now: i64) -> Result<(), String>
 where
     D: Db,
     D::Failure: Debug,
@@ -96,31 +96,32 @@ where
     held(
         "store harbour",
         <L as Sync<D>>::store_books(db, READER, SOURCE, harbour, &harbour_books, now),
-    );
+    )?;
     let quiet_books = [written("20", None, &[("9", "chen wei")])];
     held(
         "store quiet",
         <L as Sync<D>>::store_books(db, READER, SOURCE, quiet, &quiet_books, now),
-    );
+    )?;
+    Ok(())
 }
 
-pub fn a_catalog_book_is_found_by_id_and_listed_in_its_view<D, L>(db: &D::Conn)
+pub fn a_catalog_book_is_found_by_id_and_listed_in_its_view<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Error: Debug,
     D::Failure: Debug,
     L: Catalog<D> + QueryCalls<D>,
 {
-    assert_eq!(held("title", <L as Catalog<D>>::title(db, BOOK)), TITLE);
+    assert_eq!(held("title", <L as Catalog<D>>::title(db, BOOK))?, TITLE);
     assert_eq!(
-        held("title of a missing book", <L as Catalog<D>>::title(db, "missing")),
+        held("title of a missing book", <L as Catalog<D>>::title(db, "missing"))?,
         "A book no longer on the server"
     );
     assert_eq!(<L as QueryCalls<D>>::qualify("7"), "7");
     assert_eq!(<L as QueryCalls<D>>::qualify("@7"), "@/@7");
     assert_eq!(<L as QueryCalls<D>>::parse("@/7"), Some("7"));
     assert_eq!(<L as QueryCalls<D>>::parse("@/"), None);
-    let book = some("book", held("book", <L as QueryCalls<D>>::book(db, SOURCE, BOOK)));
+    let book = some("book", held("book", <L as QueryCalls<D>>::book(db, SOURCE, BOOK))?)?;
     assert_eq!(
         (book.id.as_str(), book.title.as_str(), book.year),
         (BOOK, TITLE, Some(1999))
@@ -128,13 +129,13 @@ where
     assert_eq!(book.author(), Some("Mara Quill"));
     assert_eq!(book.genres, ["Fantasy"]);
     assert_eq!(book.library_id, SEEDED);
-    assert!(held("missing book", <L as QueryCalls<D>>::book(db, SOURCE, "missing")).is_none());
-    assert!(held("book by copy", <L as QueryCalls<D>>::book_by_copy(db, BOOK, BOOK)).is_some());
+    assert!(held("missing book", <L as QueryCalls<D>>::book(db, SOURCE, "missing"))?.is_none());
+    assert!(held("book by copy", <L as QueryCalls<D>>::book_by_copy(db, BOOK, BOOK))?.is_some());
     assert!(
         held(
             "book by another copy",
             <L as QueryCalls<D>>::book_by_copy(db, BOOK, "elsewhere")
-        )
+        )?
         .is_none()
     );
     assert!(<L as QueryCalls<D>>::view_allows(&view(SEEDED, None), &book));
@@ -150,19 +151,20 @@ where
     };
     assert!(!<L as QueryCalls<D>>::view_allows(&rated(false), &book));
     assert!(<L as QueryCalls<D>>::view_allows(&rated(true), &book));
-    the_view_lists_and_finds_the_book::<D, L>(db, &view(SEEDED, None));
+    the_view_lists_and_finds_the_book::<D, L>(db, &view(SEEDED, None))?;
     assert_eq!(
         held(
             "series of",
             <L as QueryCalls<D>>::series_of(db, SOURCE, &strings(&[BOOK]))
-        ),
+        )?,
         [(BOOK.to_owned(), "900".to_owned())]
     );
-    let writers = held("writers of", <L as QueryCalls<D>>::writers_of(db, &strings(&[BOOK])));
+    let writers = held("writers of", <L as QueryCalls<D>>::writers_of(db, &strings(&[BOOK])))?;
     assert_eq!(writers.get(BOOK).map(Vec::as_slice), Some(strings(&["7"]).as_slice()));
+    Ok(())
 }
 
-fn the_view_lists_and_finds_the_book<D, L>(db: &D::Conn, shelf: &View)
+fn the_view_lists_and_finds_the_book<D, L>(db: &D::Conn, shelf: &View) -> Result<(), String>
 where
     D: Db,
     D::Error: Debug,
@@ -172,57 +174,60 @@ where
         counted: true,
         ..Query::default()
     };
-    let page = held("view books", <L as QueryCalls<D>>::view_books(shelf, db, &counted));
+    let page = held("view books", <L as QueryCalls<D>>::view_books(shelf, db, &counted))?;
     assert_eq!(page.total, Some(1));
     assert_eq!(page.rows.iter().map(|b| b.id.as_str()).collect::<Vec<_>>(), [BOOK]);
     let elsewhere = held(
         "view books elsewhere",
         <L as QueryCalls<D>>::view_books(&view(SYNCED, None), db, &counted),
-    );
+    )?;
     assert_eq!((elsewhere.total, elsewhere.rows.len()), (Some(0), 0));
-    let found = |text: &str| {
+    let found = |text: &str| -> Result<usize, String> {
         let query = Query {
             text: Some(text.to_owned()),
             ..Query::default()
         };
-        held("search books", <L as QueryCalls<D>>::view_books(shelf, db, &query))
-            .rows
-            .len()
+        Ok(
+            held("search books", <L as QueryCalls<D>>::view_books(shelf, db, &query))?
+                .rows
+                .len(),
+        )
     };
-    assert_eq!((found("lantern"), found("quill"), found("harbour")), (1, 1, 0));
+    assert_eq!((found("lantern")?, found("quill")?, found("harbour")?), (1, 1, 0));
     let nothing = Query {
         only: Some(Vec::new()),
         ..Query::default()
     };
     empty(
         "only nothing",
-        &held("only nothing", <L as QueryCalls<D>>::view_books(shelf, db, &nothing)).rows,
+        &held("only nothing", <L as QueryCalls<D>>::view_books(shelf, db, &nothing))?.rows,
     );
     assert_eq!(
         held(
             "visible books",
             <L as QueryCalls<D>>::view_visible_books(shelf, db, &strings(&[BOOK, "missing", BOOK]))
-        ),
+        )?,
         [BOOK]
     );
-    let authors = held("authors", <L as QueryCalls<D>>::view_authors(shelf, db));
+    let authors = held("authors", <L as QueryCalls<D>>::view_authors(shelf, db))?;
     assert_eq!(
         authors.iter().map(|a| (a.name.as_str(), a.books)).collect::<Vec<_>>(),
         [("Mara Quill", 1)]
     );
+    Ok(())
 }
 
-pub fn a_catalog_sync_starts_stops_and_finishes<D, L>(db: &D::Conn)
+pub fn a_catalog_sync_starts_stops_and_finishes<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Error: Debug,
     D::Failure: Debug,
     L: Sync<D>,
 {
-    assert!(held("no state", <L as Sync<D>>::state(db, READER, SOURCE)).is_none());
-    assert!(!held("not ready", <L as Sync<D>>::ready(db, READER, SOURCE)));
-    held("begin", <L as Sync<D>>::begin(db, READER, SOURCE, NOW));
-    let started = some("started", held("state", <L as Sync<D>>::state(db, READER, SOURCE)));
+    assert!(held("no state", <L as Sync<D>>::state(db, READER, SOURCE))?.is_none());
+    assert!(!held("not ready", <L as Sync<D>>::ready(db, READER, SOURCE))?);
+    held("begin", <L as Sync<D>>::begin(db, READER, SOURCE, NOW))?;
+    let started = some("started", held("state", <L as Sync<D>>::state(db, READER, SOURCE))?)?;
     assert_eq!(
         (started.started_at, started.finished_at, started.failure.as_deref()),
         (NOW, None, None)
@@ -233,30 +238,30 @@ where
         "a listing without an id",
         <L as Sync<D>>::store_listed(db, READER, SOURCE, &unnamed, GENERATION),
         "upstream_contract",
-    );
+    )?;
     let listed = listed();
     let stale = held(
         "store listed",
         <L as Sync<D>>::store_listed(db, READER, SOURCE, &listed, GENERATION),
-    );
+    )?;
     assert_eq!(stale, ["1", "2"]);
-    held("totals", <L as Sync<D>>::totals(db, READER, SOURCE, 2, 0));
+    held("totals", <L as Sync<D>>::totals(db, READER, SOURCE, 2, 0))?;
     held(
         "stopped",
         <L as Sync<D>>::stopped(db, READER, SOURCE, "upstream_unavailable"),
-    );
+    )?;
     let failed = some(
         "failed",
-        held("failed state", <L as Sync<D>>::state(db, READER, SOURCE)),
-    );
+        held("failed state", <L as Sync<D>>::state(db, READER, SOURCE))?,
+    )?;
     assert_eq!(failed.failure.as_deref(), Some("upstream_unavailable"));
     assert!(!failed.running());
     assert!(!held(
         "not ready after a failure",
         <L as Sync<D>>::ready(db, READER, SOURCE)
-    ));
-    held("begin again", <L as Sync<D>>::begin(db, READER, SOURCE, NOW + 10));
-    let again = some("again", held("state again", <L as Sync<D>>::state(db, READER, SOURCE)));
+    )?);
+    held("begin again", <L as Sync<D>>::begin(db, READER, SOURCE, NOW + 10))?;
+    let again = some("again", held("state again", <L as Sync<D>>::state(db, READER, SOURCE))?)?;
     assert_eq!(
         (
             again.started_at,
@@ -266,41 +271,42 @@ where
         ),
         (NOW + 10, 2, 0, None)
     );
-    sync_books::<D, L>(db, &listed, NOW + 11);
-    held("done", <L as Sync<D>>::done(db, READER, SOURCE, 1));
+    sync_books::<D, L>(db, &listed, NOW + 11)?;
+    held("done", <L as Sync<D>>::done(db, READER, SOURCE, 1))?;
     assert_eq!(
-        some("halfway", held("halfway", <L as Sync<D>>::state(db, READER, SOURCE))).series_done,
+        some("halfway", held("halfway", <L as Sync<D>>::state(db, READER, SOURCE))?)?.series_done,
         1
     );
     held(
         "finish",
         <L as Sync<D>>::finish(db, finish(&strings(&[SYNCED])), NOW + 20),
-    );
+    )?;
     let finished = some(
         "finished",
-        held("finished state", <L as Sync<D>>::state(db, READER, SOURCE)),
-    );
+        held("finished state", <L as Sync<D>>::state(db, READER, SOURCE))?,
+    )?;
     assert_eq!((finished.finished_at, finished.series_done), (Some(NOW + 20), 2));
     assert!(!finished.running());
-    assert!(held("ready", <L as Sync<D>>::ready(db, READER, SOURCE)));
+    assert!(held("ready", <L as Sync<D>>::ready(db, READER, SOURCE))?);
     held(
         "stopped after the end",
         <L as Sync<D>>::stopped(db, READER, SOURCE, "upstream_unavailable"),
-    );
+    )?;
     assert!(
-        some("kept", held("kept state", <L as Sync<D>>::state(db, READER, SOURCE)))
+        some("kept", held("kept state", <L as Sync<D>>::state(db, READER, SOURCE))?)?
             .failure
             .is_none()
     );
-    assert!(!held("outdated", <L as Sync<D>>::outdated(db, SOURCE)));
+    assert!(!held("outdated", <L as Sync<D>>::outdated(db, SOURCE))?);
     let unchanged = held(
         "store the same listing",
         <L as Sync<D>>::store_listed(db, READER, SOURCE, &listed, GENERATION + 1),
-    );
+    )?;
     empty("store the same listing", &unchanged);
+    Ok(())
 }
 
-pub fn a_synced_catalog_is_searched_by_writer_and_spelling<D, L>(db: &D::Conn)
+pub fn a_synced_catalog_is_searched_by_writer_and_spelling<D, L>(db: &D::Conn) -> Result<(), String>
 where
     D: Db,
     D::Error: Debug,
@@ -308,30 +314,30 @@ where
     L: Sync<D> + Search<D> + QueryCalls<D>,
 {
     let listed = listed();
-    held("begin", <L as Sync<D>>::begin(db, READER, SOURCE, NOW));
+    held("begin", <L as Sync<D>>::begin(db, READER, SOURCE, NOW))?;
     held(
         "store listed",
         <L as Sync<D>>::store_listed(db, READER, SOURCE, &listed, GENERATION),
-    );
-    sync_books::<D, L>(db, &listed, NOW + 1);
-    held("finish", <L as Sync<D>>::finish(db, finish(&[]), NOW + 2));
+    )?;
+    sync_books::<D, L>(db, &listed, NOW + 1)?;
+    held("finish", <L as Sync<D>>::finish(db, finish(&[]), NOW + 2))?;
     let synced = view(SYNCED, None);
-    let names = |text: &str| {
-        held(
+    let names = |text: &str| -> Result<Vec<_>, String> {
+        Ok(held(
             "authors matching",
             <L as Search<D>>::view_authors_matching(&synced, db, text),
-        )
+        )?
         .into_iter()
         .map(|a| (a.name, a.books))
-        .collect::<Vec<_>>()
+        .collect())
     };
     let elodie = [("Élodie Marchand".to_owned(), 2)];
-    assert_eq!(names("elodie"), elodie);
-    assert_eq!(names("march ÉLO"), elodie);
-    assert_eq!(names("wei chen"), [("chen wei".to_owned(), 1)]);
-    empty("ana marchand", &names("ana marchand"));
-    empty("&&", &names("&&"));
-    let all = held("names", <L as Search<D>>::view_names(&synced, db));
+    assert_eq!(names("elodie")?, elodie);
+    assert_eq!(names("march ÉLO")?, elodie);
+    assert_eq!(names("wei chen")?, [("chen wei".to_owned(), 1)]);
+    empty("ana marchand", &names("ana marchand")?);
+    empty("&&", &names("&&")?);
+    let all = held("names", <L as Search<D>>::view_names(&synced, db))?;
     assert_eq!(
         all,
         [
@@ -359,14 +365,15 @@ where
         sort: "title".to_owned(),
         ..Query::default()
     };
-    let page = held("search books", <L as QueryCalls<D>>::view_books(&synced, db, &harbour));
+    let page = held("search books", <L as QueryCalls<D>>::view_books(&synced, db, &harbour))?;
     assert_eq!(
         page.rows.iter().map(|b| b.title.as_str()).collect::<Vec<_>>(),
         ["Harbour Lights 1", "Harbour Lights 2"]
     );
-    let series = held("series", <L as QueryCalls<D>>::view_series(&synced, db, None));
+    let series = held("series", <L as QueryCalls<D>>::view_series(&synced, db, None))?;
     assert_eq!(
         series.iter().map(|s| (s.name.as_str(), s.books)).collect::<Vec<_>>(),
         [("Harbour Lights", 2)]
     );
+    Ok(())
 }
