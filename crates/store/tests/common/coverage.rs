@@ -1,0 +1,137 @@
+use std::collections::BTreeSet;
+
+use crate::readers::FACTS;
+
+pub(crate) fn checked() -> BTreeSet<String> {
+    FACTS
+        .iter()
+        .flat_map(|fact| tables_read_by(fact.sql(u64::MAX)))
+        .collect()
+}
+
+fn tables_read_by(sql: &str) -> Vec<String> {
+    let words: Vec<&str> = sql.split_whitespace().collect();
+    words
+        .windows(2)
+        .filter_map(|pair| match pair {
+            [keyword, name] if keyword.eq_ignore_ascii_case("FROM") || keyword.eq_ignore_ascii_case("JOIN") => Some(
+                name.chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_')
+                    .collect::<String>(),
+            ),
+            _ => None,
+        })
+        .filter(|table| !table.is_empty())
+        .collect()
+}
+
+pub(crate) const NOT_READER_DATA: &[(&str, &[&str])] = &[
+    (
+        "a session or a sign-in in progress; a restore ends them and people sign in again",
+        &[
+            "admin_session",
+            "bootstrap_challenge",
+            "reader_session",
+            "oidc_pending",
+            "oidc_sign_in",
+            "oidc_sign_in_display",
+            "oidc_logout_token",
+        ],
+    ),
+    ("the schema history the walk itself reads", &["flyway_schema_history"]),
+    (
+        "text taken from the original EPUB, made again from the book",
+        &["reading_resource", "reading_block"],
+    ),
+    (
+        "the notes search index, built from the notes",
+        &[
+            "note_search_fts",
+            "note_search_fts_config",
+            "note_search_fts_content",
+            "note_search_fts_data",
+            "note_search_fts_docsize",
+            "note_search_fts_idx",
+        ],
+    ),
+    (
+        "a receipt that answers a retried request, not the data it wrote",
+        &[
+            "reading_checkpoint_receipt",
+            "note_operation",
+            "metadata_import_receipt",
+            "display_command_receipt",
+            "shared_reading_receipt",
+        ],
+    ),
+    (
+        "an offer that expires within minutes",
+        &["checkpoint_recovery", "library_replacement_review"],
+    ),
+    (
+        "the server's queue of work, which a restore empties; what it made is kept where each job wrote it",
+        &["server_job"],
+    ),
+    (
+        "a live reading or voice session; a restore ends it",
+        &[
+            "reading_evidence_writer",
+            "shared_reading",
+            "voice_bookmark_turn",
+            "local_provider_grant",
+        ],
+    ),
+    (
+        "a paired TV and what it shows now; a restore unpairs TVs",
+        &[
+            "display_device",
+            "display_pairing",
+            "display_reader_session",
+            "display_now",
+            "display_remote_command",
+            "display_presentation",
+            "audio_ticket",
+        ],
+    ),
+    (
+        "work in flight and its record; a restore stops unfinished work, and what a reader keeps becomes a note",
+        &[
+            "study_prompt_job",
+            "dictation_intake",
+            "ai_operation",
+            "ai_task",
+            "assistant_turn",
+        ],
+    ),
+    (
+        "a grade a device queued; a restore drops it so it cannot replay",
+        &["ai_card_action"],
+    ),
+    (
+        "an automation's queue and its recent results; a restore drops them so old sends cannot replay",
+        &["automation_event", "automation_delivery"],
+    ),
+    (
+        "a copy of the library's catalog, fetched again from the library",
+        &[
+            "catalog_series",
+            "catalog_book",
+            "catalog_writer",
+            "catalog_sync",
+            "catalog_search",
+            "catalog_search_config",
+            "catalog_search_content",
+            "catalog_search_data",
+            "catalog_search_docsize",
+            "catalog_search_idx",
+        ],
+    ),
+    (
+        "which prepared originals are on disk and when each was last read, reconciled with the files",
+        &["offline_original"],
+    ),
+    (
+        "a day's Home edition, what it featured and the model's tags, made again from the catalog and the calendar",
+        &["home_edition", "home_featured", "home_book_tags"],
+    ),
+];

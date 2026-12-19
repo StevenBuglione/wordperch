@@ -1,8 +1,7 @@
-#![allow(
-    clippy::unwrap_used,
-    reason = "the shared helpers in common/ fail the test the way a test would"
-)]
+#![cfg(test)]
 
+#[path = "common/coverage.rs"]
+mod coverage;
 #[path = "common/readers.rs"]
 mod readers;
 #[path = "common/schema.rs"]
@@ -96,8 +95,8 @@ fn every_table_is_checked_or_says_why_not() {
     .into_iter()
     .map(|row| row[0].clone().unwrap())
     .collect();
-    let checked = readers::checked();
-    let unchecked: BTreeSet<String> = readers::NOT_READER_DATA
+    let checked = coverage::checked();
+    let unchecked: BTreeSet<String> = coverage::NOT_READER_DATA
         .iter()
         .flat_map(|(_, tables)| tables.iter().map(|t| (*t).to_owned()))
         .collect();
@@ -107,7 +106,7 @@ fn every_table_is_checked_or_says_why_not() {
         .collect();
     assert!(
         missing.is_empty(),
-        "Seed each new table in readers::HISTORY and add a fact, or give the reason in readers::NOT_READER_DATA: {missing:?}"
+        "Seed each new table in readers::HISTORY and add a fact, or give the reason in coverage::NOT_READER_DATA: {missing:?}"
     );
     assert_eq!(
         unchecked.difference(&tables).count(),

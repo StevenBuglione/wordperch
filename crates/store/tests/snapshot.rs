@@ -1,7 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    reason = "the shared helpers in common/ fail the test the way a test would"
-)]
+#![cfg(test)]
 
 mod common;
 

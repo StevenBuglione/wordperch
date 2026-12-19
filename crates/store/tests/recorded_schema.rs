@@ -1,7 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    reason = "the shared helpers in common/ fail the test the way a test would"
-)]
+#![cfg(test)]
 
 mod common;
 
@@ -49,7 +46,11 @@ fn pragmas(db: &Connection, names: &BTreeMap<String, String>) -> BTreeMap<String
             let text = match value {
                 rusqlite::types::Value::Integer(n) => n.to_string(),
                 rusqlite::types::Value::Text(t) => t,
-                other => format!("{other:?}"),
+                other @ (rusqlite::types::Value::Null
+                | rusqlite::types::Value::Real(_)
+                | rusqlite::types::Value::Blob(_)) => {
+                    format!("{other:?}")
+                }
             };
             (name.clone(), text)
         })
@@ -149,7 +150,11 @@ fn the_embedded_migrations_make_flyways_schema_at_every_step() {
         let actual = match actual {
             rusqlite::types::Value::Integer(n) => n.to_string(),
             rusqlite::types::Value::Text(t) => t,
-            other => format!("{other:?}"),
+            other @ (rusqlite::types::Value::Null
+            | rusqlite::types::Value::Real(_)
+            | rusqlite::types::Value::Blob(_)) => {
+                format!("{other:?}")
+            }
         };
         assert_eq!(Some(actual.as_str()), value.as_str(), "PRAGMA {name}");
     }

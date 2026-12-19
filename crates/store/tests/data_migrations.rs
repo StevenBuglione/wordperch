@@ -1,7 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    reason = "the shared helpers in common/ fail the test the way a test would"
-)]
+#![cfg(test)]
 
 mod common;
 
@@ -126,9 +123,14 @@ fn every_book_becomes_its_own_works_only_copy() {
         rows(&db, "SELECT book_id, mark FROM reader_book_mark"),
         [[t("tide-2"), t("next")]]
     );
+    the_catalog_keeps_its_upstream_ids_as_text(&db);
+    sound(&db);
+}
+
+fn the_catalog_keeps_its_upstream_ids_as_text(db: &Connection) {
     assert_eq!(
         rows(
-            &db,
+            db,
             "SELECT copy_id, book_id, upstream_series, upstream_chapter FROM catalog_book ORDER BY copy_id"
         ),
         [
@@ -139,30 +141,29 @@ fn every_book_becomes_its_own_works_only_copy() {
     );
     assert_eq!(
         rows(
-            &db,
+            db,
             "SELECT DISTINCT typeof(upstream_id), typeof(library_id) FROM catalog_series"
         ),
         [[t("text"), t("text")]]
     );
     assert_eq!(
         rows(
-            &db,
+            db,
             "SELECT upstream_series, upstream_chapter, person_id, name FROM catalog_writer"
         ),
         [[t("2"), t("11"), t("40"), t("Ada Vale")]]
     );
     assert_eq!(
         rows(
-            &db,
+            db,
             "SELECT upstream_series, upstream_chapter, pages_read FROM catalog_progress"
         ),
         [[t("2"), t("12"), i(14)]]
     );
     assert_eq!(
-        rows(&db, "SELECT id, upstream_id FROM library_reader"),
+        rows(db, "SELECT id, upstream_id FROM library_reader"),
         [[t("reader"), t("7")]]
     );
-    sound(&db);
 }
 
 const AT_V61: &str = "

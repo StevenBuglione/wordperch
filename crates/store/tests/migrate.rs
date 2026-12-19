@@ -1,7 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    reason = "the shared helpers in common/ fail the test the way a test would"
-)]
+#![cfg(test)]
 
 mod common;
 #[path = "common/schema.rs"]
@@ -61,7 +58,11 @@ fn scalar(db: &Connection, sql: &str) -> String {
         .map(|value| match value {
             rusqlite::types::Value::Integer(n) => n.to_string(),
             rusqlite::types::Value::Text(t) => t,
-            other => format!("{other:?}"),
+            other @ (rusqlite::types::Value::Null
+            | rusqlite::types::Value::Real(_)
+            | rusqlite::types::Value::Blob(_)) => {
+                format!("{other:?}")
+            }
         })
         .unwrap()
 }
@@ -146,6 +147,20 @@ fn a_new_database_is_what_flyway_makes() {
     );
 }
 
+fn finishes_from(count: usize, expected: &Value, rows: &Value) {
+    let install = Install::flyway(count);
+    let quick = |db: &Connection| db.pragma_update(None, "synchronous", "OFF");
+    let migrated = Migrator::new(&install.state, &install.assets)
+        .on_connection(&quick)
+        .run()
+        .unwrap();
+    assert_eq!(migrated.applied, migrations().len() - count, "from {count}");
+    let db = install.db();
+    assert_eq!(Value::Array(schema::schema(&db)), expected["schema"], "from {count}");
+    assert_eq!(Value::Array(schema::history(&db)), *rows, "from {count}");
+    assert!(!install.state.join(UPGRADE_COPY).exists());
+}
+
 #[test]
 fn every_database_flyway_left_at_an_older_version_is_finished() {
     let expected = schema::fixture("schema.json");
@@ -155,21 +170,7 @@ fn every_database_flyway_left_at_an_older_version_is_finished() {
     std::thread::scope(|scope| {
         for share in counts.chunks(counts.len().div_ceil(workers)) {
             let (expected, rows) = (&expected, &rows);
-            scope.spawn(move || {
-                for &count in share {
-                    let install = Install::flyway(count);
-                    let quick = |db: &Connection| db.pragma_update(None, "synchronous", "OFF");
-                    let migrated = Migrator::new(&install.state, &install.assets)
-                        .on_connection(&quick)
-                        .run()
-                        .unwrap();
-                    assert_eq!(migrated.applied, migrations().len() - count, "from {count}");
-                    let db = install.db();
-                    assert_eq!(Value::Array(schema::schema(&db)), expected["schema"], "from {count}");
-                    assert_eq!(Value::Array(schema::history(&db)), *rows, "from {count}");
-                    assert!(!install.state.join(UPGRADE_COPY).exists());
-                }
-            });
+            scope.spawn(move || share.iter().for_each(|&count| finishes_from(count, expected, rows)));
         }
     });
 }
@@ -406,7 +407,21 @@ fn spawn(mode: &str, state: &Path, wrap: Option<&str>) -> Command {
     command
 }
 
+fn pause(duration: Duration) {
+    let until = Instant::now() + duration;
+    while let Some(left) = until
+        .checked_duration_since(Instant::now())
+        .filter(|left| !left.is_zero())
+    {
+        std::thread::park_timeout(left);
+    }
+}
+
 #[test]
+#[expect(
+    clippy::exit,
+    reason = "the child process reports how the migration ended through the exit code its parent test reads"
+)]
 fn child() {
     let Ok(mode) = std::env::var(CHILD) else { return };
     let state = PathBuf::from(std::env::var("WORDPERCH_STORE_TEST_STATE").unwrap());
@@ -418,7 +433,7 @@ fn child() {
             .open(state.join(SCHEMA_LOCK));
         rustix::fs::fcntl_lock(file.as_ref().unwrap(), rustix::fs::FlockOperation::LockExclusive).unwrap();
         std::fs::write(state.join("locked"), b"").unwrap();
-        std::thread::sleep(Duration::from_secs(2));
+        pause(Duration::from_secs(2));
         std::process::exit(0);
     }
     match migrate(&state, &state.join("assets")) {
@@ -437,7 +452,7 @@ fn the_schema_lock_waits_for_another_process() {
     let deadline = Instant::now() + Duration::from_secs(20);
     while !install.state.join("locked").exists() {
         assert!(Instant::now() < deadline, "the other process never took the lock");
-        std::thread::sleep(Duration::from_millis(10));
+        pause(Duration::from_millis(10));
     }
     let started = Instant::now();
     install.migrate().unwrap();

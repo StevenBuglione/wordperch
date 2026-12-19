@@ -1,14 +1,11 @@
-#![allow(
-    clippy::unwrap_used,
-    reason = "the shared helpers in common/ fail the test the way a test would"
-)]
+#![cfg(test)]
 
 mod common;
 
 use rusqlite::Connection;
 use wordperch_store::{SchemaError, Store, StoreError, migrations};
 
-fn schema_error(result: Result<wordperch_store::SchemaReport, StoreError>) -> SchemaError {
+fn schema_error(result: Result<wordperch_store::SchemaReport<'_>, StoreError>) -> SchemaError {
     match result {
         Err(StoreError::Schema(error)) => error,
         other => panic!("expected a schema error, got {other:?}"),

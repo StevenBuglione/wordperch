@@ -1,10 +1,6 @@
-#![allow(
-    clippy::unwrap_used,
-    reason = "the shared helpers in common/ fail the test the way a test would"
-)]
+#![cfg(test)]
 
 #[path = "common/readers.rs"]
-#[expect(dead_code, reason = "this test reads the facts, not the table lists")]
 mod readers;
 
 use std::collections::BTreeMap;
@@ -89,6 +85,10 @@ fn child_process(state: &Path, mode: &str, index: usize, point: &str) -> (i32, S
 }
 
 #[test]
+#[expect(
+    clippy::exit,
+    reason = "the child process stops mid-migration as a killed server would, and its parent test reads the exit code"
+)]
 fn child() {
     let Ok(mode) = std::env::var(CHILD) else { return };
     let var = |name| std::env::var(name).unwrap();

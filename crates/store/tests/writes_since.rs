@@ -1,10 +1,6 @@
-#![allow(
-    clippy::unwrap_used,
-    reason = "the shared helpers in common/ fail the test the way a test would"
-)]
+#![cfg(test)]
 
 #[path = "common/readers.rs"]
-#[expect(dead_code, reason = "this test reads the facts, not the table lists")]
 mod readers;
 
 use std::fs;
