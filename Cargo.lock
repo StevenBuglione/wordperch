@@ -4446,6 +4446,7 @@ dependencies = [
  "wordperch-library-api",
  "wordperch-reading-api",
  "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]

@@ -3,8 +3,11 @@ use serde::Serialize;
 use wordperch_store::{Error, Result};
 
 pub use crate::gate::CURRENCY;
+pub use wordperch_intelligence_api::consents::Bounds;
 pub use wordperch_intelligence_api::consents::Change;
+use wordperch_intelligence_api::consents::MAXIMUM;
 pub use wordperch_intelligence_api::consents::Spend;
+pub use wordperch_intelligence_api::consents::{Consent, Terms};
 
 struct Known {
     id: &'static str,
@@ -50,58 +53,10 @@ fn known(provider: &str) -> Result<&'static Known> {
         .ok_or(Error::Failure("ai_provider_not_found"))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Bounds {
-    pub per_task: i64,
-    pub daily: i64,
-}
-
 const DEFAULT: Bounds = Bounds {
     per_task: 20_000,
     daily: 200_000,
 };
-const MAXIMUM: Bounds = Bounds {
-    per_task: 1_000_000,
-    daily: 10_000_000,
-};
-
-impl Bounds {
-    fn valid(self) -> bool {
-        self.per_task > 0
-            && self.daily > 0
-            && self.per_task <= self.daily
-            && self.daily <= MAXIMUM.daily
-            && self.per_task <= MAXIMUM.per_task
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Consent {
-    pub provider: String,
-    pub per_task: Option<i64>,
-    pub daily: Option<i64>,
-    pub currency: String,
-    pub accepted_at: i64,
-    pub revision: i64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Terms {
-    pub provider: String,
-    pub label: &'static str,
-    pub recipients: &'static [&'static str],
-    pub data_handling: &'static str,
-    pub cost: &'static str,
-    pub keys_page: &'static str,
-    pub metered: bool,
-    pub limits_page: Option<&'static str>,
-    pub currency: &'static str,
-    pub defaults: Bounds,
-    pub consent: Option<Consent>,
-}
 
 pub fn terms(db: &Connection, reader: &str, provider: &str) -> Result<Terms> {
     let entry = known(provider)?;

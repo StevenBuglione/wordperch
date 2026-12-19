@@ -3,45 +3,13 @@ use std::collections::HashMap;
 use rusqlite::{Connection, params};
 use serde::Serialize;
 use wordperch_core::utf16;
+pub use wordperch_intelligence_api::agent_tokens::Activity;
 pub use wordperch_intelligence_api::agent_tokens::{Change, Input};
+pub use wordperch_intelligence_api::agent_tokens::{Created, List, Token};
 use wordperch_store::{Error, Result};
 
 pub const MAX_ACTIVE: i64 = 10;
 const RECENT: i64 = 10;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Activity {
-    pub tool: String,
-    pub book_id: Option<String>,
-    pub summary: String,
-    pub at: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Token {
-    pub id: String,
-    pub label: String,
-    pub hint: String,
-    pub allow_changes: bool,
-    pub created_at: i64,
-    pub last_used_at: Option<i64>,
-    pub revoked_at: Option<i64>,
-    pub changes: i64,
-    pub recent: Vec<Activity>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct List {
-    pub tokens: Vec<Token>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Created {
-    pub token: Token,
-    pub secret: String,
-}
 
 pub fn list(db: &Connection, principal: &str) -> Result<List> {
     let mut recent: HashMap<String, Vec<Activity>> = HashMap::new();

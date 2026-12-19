@@ -18,9 +18,11 @@ pub mod routes;
 pub use wordperch_intelligence_api::providers::task;
 
 pub use task::{Draft, TaskRequest, TaskResult};
+pub use wordperch_intelligence_api::providers::Capability;
 pub use wordperch_intelligence_api::providers::Failure;
 pub use wordperch_intelligence_api::providers::Problem;
 pub use wordperch_intelligence_api::providers::{AccountStatus, Surface};
+pub use wordperch_intelligence_api::providers::{Declaration, Identity};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -42,47 +44,6 @@ pub trait SignIn: Send + Sync {
         None
     }
     fn cancel(&self);
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Identity {
-    Claude,
-    OpenRouter,
-    ChatGpt,
-}
-
-impl Identity {
-    pub fn qualified(self) -> &'static [&'static str] {
-        match self {
-            Self::Claude | Self::ChatGpt => &["explain"],
-            Self::OpenRouter => &["explain", "ask", "quiz", "recap", "xray", "word"],
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Capability {
-    pub task: &'static str,
-    pub prose: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Declaration {
-    pub id: &'static str,
-    pub label: &'static str,
-    pub recipient: &'static str,
-    pub payer: &'static str,
-    pub tasks: Vec<Capability>,
-    pub cost: &'static str,
-    pub data_handling: &'static str,
-    pub monogram: Option<&'static str>,
-    pub via: Option<&'static str>,
-}
-
-impl Declaration {
-    pub fn task_names(&self) -> Vec<String> {
-        self.tasks.iter().map(|c| c.task.to_owned()).collect()
-    }
 }
 
 pub trait AccountProvider: Send + Sync {

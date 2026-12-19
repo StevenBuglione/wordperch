@@ -37,3 +37,30 @@ pub struct Cost {
     pub amount: i64,
     pub estimated: bool,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Receipt {
+    pub id: String,
+    pub task: String,
+    pub model: String,
+    pub destination: String,
+    pub state: String,
+    pub time: i64,
+    pub provider: Option<String>,
+    pub charge: String,
+    pub input_tokens: Option<i64>,
+    pub output_tokens: Option<i64>,
+    pub cost: Option<i64>,
+    pub currency: Option<String>,
+    pub requested_model: Option<String>,
+    pub resolution: Option<String>,
+    pub compares: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ReaderUsage {
+    pub reader: String,
+    pub name: String,
+    pub usage: Summary,
+}

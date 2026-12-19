@@ -3,6 +3,7 @@ use crate::tasks::wire::Mode;
 use crate::tasks::wire::Wire;
 use serde::Deserialize;
 use serde_json::{Map, Value};
+use wordperch_core::thrown::Start;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -83,4 +84,10 @@ pub const fn yes() -> bool {
 
 pub fn auto() -> String {
     "auto".into()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Stored {
+    pub revision: i64,
+    pub settings: Preferences,
 }

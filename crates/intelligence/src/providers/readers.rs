@@ -10,6 +10,7 @@ use super::task::{self, TaskRequest, TaskResult};
 use super::{AccountProvider, AccountStatus, Declaration, Disconnection, Failure, Identity, Problem, SignIn, Surface};
 use crate::gate::{Outcome, Receipt, Usage};
 pub use wordperch_intelligence_api::providers::readers::Pending;
+pub use wordperch_intelligence_api::providers::readers::QrReference;
 
 pub const SIGN_IN_SECONDS: i64 = 600;
 pub const HANDOFF_SECONDS: i64 = 300;
@@ -19,18 +20,6 @@ pub type OperatorFn = Arc<dyn Fn(&str) -> bool + Send + Sync>;
 pub type PrecheckFn = Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>;
 pub type ExplainFn = Arc<dyn Fn(&str, &'static str) -> &'static str + Send + Sync>;
 pub type ClockFn = Arc<dyn Fn() -> i64 + Send + Sync>;
-
-#[derive(Clone, PartialEq, Eq)]
-pub struct QrReference {
-    pub reference: String,
-    pub expires_at: i64,
-}
-
-impl std::fmt::Debug for QrReference {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("QrReference(redacted)")
-    }
-}
 
 struct Flow {
     owner: String,

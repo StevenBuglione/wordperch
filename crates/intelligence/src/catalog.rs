@@ -9,59 +9,11 @@ use crate::preferences::Preferences;
 use crate::tasks::model::ModelChoice;
 use crate::tasks::wire::{Mode, Obj, Wire};
 use crate::threads::{ACCOUNT_PREFIX, ANSWERED};
+pub use wordperch_intelligence_api::catalog::ModelAccount;
 pub use wordperch_intelligence_api::catalog::{Favorites, Model, ModelOption};
+pub use wordperch_intelligence_api::catalog::{Inputs, Models};
 
 pub const PAID_OFF: &str = "Turn off Free models only in Settings to use paid models";
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ModelAccount {
-    pub id: String,
-    pub provider: String,
-    pub label: String,
-    pub monogram: String,
-    pub account: Option<String>,
-    pub cost_line: String,
-    pub privacy_line: String,
-    pub free: bool,
-    pub models: Vec<Model>,
-}
-
-impl Wire for ModelAccount {
-    fn wire(&self, mode: Mode) -> Value {
-        Obj::new(mode)
-            .put("id", self.id.as_str())
-            .put("provider", self.provider.as_str())
-            .put("label", self.label.as_str())
-            .put("monogram", self.monogram.as_str())
-            .opt("account", self.account.as_deref())
-            .put("costLine", self.cost_line.as_str())
-            .put("privacyLine", self.privacy_line.as_str())
-            .def("free", self.free, !self.free)
-            .list("models", &self.models, mode)
-            .done()
-    }
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Models {
-    pub accounts: Vec<ModelAccount>,
-    pub defaults: Vec<(String, ModelChoice)>,
-    pub favorites: Vec<ModelChoice>,
-    pub recent: Vec<ModelChoice>,
-}
-
-impl Wire for Models {
-    fn wire(&self, mode: Mode) -> Value {
-        let defaults: serde_json::Map<String, Value> =
-            self.defaults.iter().map(|(m, c)| (m.clone(), c.wire(mode))).collect();
-        Obj::new(mode)
-            .list("accounts", &self.accounts, mode)
-            .def("defaults", Value::Object(defaults), self.defaults.is_empty())
-            .list("favorites", &self.favorites, mode)
-            .list("recent", &self.recent, mode)
-            .done()
-    }
-}
 
 pub fn destination(recipient: &str) -> String {
     match recipient.to_lowercase().as_str() {
@@ -195,18 +147,6 @@ pub fn open_router_account(option: &ModelOption, settings: &Preferences, listed:
         free: free_only,
         models,
     }
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct Inputs<'a> {
-    pub options: &'a [ModelOption],
-    pub settings: Option<&'a Preferences>,
-    pub automatic: Option<&'a str>,
-    pub chosen: &'a [(String, ModelChoice)],
-    pub recent: &'a [ModelChoice],
-    pub choosers: &'a [String],
-    pub listed: Option<&'a HashMap<String, Vec<Model>>>,
-    pub open_router: &'a [Model],
 }
 
 pub fn of(inputs: &Inputs<'_>) -> Models {

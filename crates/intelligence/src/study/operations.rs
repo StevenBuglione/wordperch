@@ -8,6 +8,7 @@ use wordperch_store::{Error, Result};
 
 use crate::tasks::wire::{Mode, Obj, Wire};
 pub use wordperch_intelligence_api::study::operations::{Account, Plan, Run, STALE, Save, StudyCost};
+pub use wordperch_intelligence_api::study::operations::{Prepared, Status};
 
 pub const LIFETIME: i64 = 120;
 
@@ -17,69 +18,6 @@ fn stale<T>() -> Result<T> {
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Prepared {
-    pub operation_id: String,
-    pub preparation_id: String,
-    pub expires_at: i64,
-    pub task: String,
-    pub recipient: String,
-    pub model: Option<String>,
-    pub destination: String,
-    pub billing: String,
-    pub through_chapter: Option<i32>,
-    pub excerpts: usize,
-    pub preview: Option<StudyPage>,
-    pub model_id: Option<String>,
-    pub supports_saving: bool,
-    pub comparison_allowed: bool,
-    pub compare_to: Option<String>,
-    pub cost: Option<StudyCost>,
-    pub confirmation: Option<String>,
-}
-
-impl Wire for Prepared {
-    fn wire(&self, mode: Mode) -> Value {
-        Obj::new(mode)
-            .put("operationId", self.operation_id.as_str())
-            .put("preparationId", self.preparation_id.as_str())
-            .put("expiresAt", self.expires_at)
-            .put("task", self.task.as_str())
-            .put("recipient", self.recipient.as_str())
-            .opt("model", self.model.as_deref())
-            .put("destination", self.destination.as_str())
-            .put("billing", self.billing.as_str())
-            .opt("throughChapter", self.through_chapter)
-            .def("excerpts", self.excerpts, self.excerpts == 0)
-            .def("includesNoteBody", false, true)
-            .def("needs", Value::Array(Vec::new()), true)
-            .nested("preview", self.preview.as_ref(), mode)
-            .opt("modelId", self.model_id.as_deref())
-            .def("supportsSaving", self.supports_saving, !self.supports_saving)
-            .opt("cachedModel", None::<Value>)
-            .def("comparisonAllowed", self.comparison_allowed, !self.comparison_allowed)
-            .opt("compareTo", self.compare_to.as_deref())
-            .nested("cost", self.cost.as_ref(), mode)
-            .opt("confirmation", self.confirmation.as_deref())
-            .done()
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Status {
-    pub operation: String,
-    pub status: &'static str,
-}
-
-impl Wire for Status {
-    fn wire(&self, mode: Mode) -> Value {
-        Obj::new(mode)
-            .put("operation", self.operation.as_str())
-            .put("status", self.status)
-            .done()
-    }
 }
 
 #[derive(Debug, Default)]

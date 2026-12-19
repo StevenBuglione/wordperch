@@ -32,6 +32,7 @@ pub use stream::{
 };
 pub use vault::{AeadFn, Vault};
 pub use voice::VoiceSession;
+pub use wordperch_intelligence_api::providers::codex::Times;
 
 pub const PROVIDER: &str = "codex";
 pub const VERSION: &str = "0.177.4";
@@ -122,25 +123,6 @@ fn sign_in_failure(problem: &CodexFailure) -> Failure {
         _ => Problem::SignInFailed,
     };
     Failure::with(category, problem.detail.clone())
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Times {
-    pub prompt: Duration,
-    pub sign_in: Duration,
-    pub run: Duration,
-    pub disconnect: Duration,
-}
-
-impl Default for Times {
-    fn default() -> Self {
-        Self {
-            prompt: Duration::from_secs(30),
-            sign_in: Duration::from_mins(15),
-            run: Duration::from_secs(120),
-            disconnect: Duration::from_secs(30),
-        }
-    }
 }
 
 pub fn declaration() -> Declaration {

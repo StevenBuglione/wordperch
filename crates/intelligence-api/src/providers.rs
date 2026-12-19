@@ -1,3 +1,6 @@
+use std::future::Future;
+use std::pin::Pin;
+pub mod codex;
 pub mod readers;
 pub mod task;
 
@@ -108,4 +111,45 @@ impl Surface {
             _ => Self::Web,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Identity {
+    Claude,
+    OpenRouter,
+    ChatGpt,
+}
+
+impl Identity {
+    pub fn qualified(self) -> &'static [&'static str] {
+        match self {
+            Self::Claude | Self::ChatGpt => &["explain"],
+            Self::OpenRouter => &["explain", "ask", "quiz", "recap", "xray", "word"],
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Declaration {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub recipient: &'static str,
+    pub payer: &'static str,
+    pub tasks: Vec<Capability>,
+    pub cost: &'static str,
+    pub data_handling: &'static str,
+    pub monogram: Option<&'static str>,
+    pub via: Option<&'static str>,
+}
+
+impl Declaration {
+    pub fn task_names(&self) -> Vec<String> {
+        self.tasks.iter().map(|c| c.task.to_owned()).collect()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Capability {
+    pub task: &'static str,
+    pub prose: bool,
 }

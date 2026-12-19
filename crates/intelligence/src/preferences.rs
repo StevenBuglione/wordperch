@@ -7,14 +7,9 @@ use wordperch_core::thrown::Start;
 use crate::assistant::unreadable;
 use crate::tasks::model::ModelChoice;
 pub use wordperch_intelligence_api::preferences::Preferences;
+pub use wordperch_intelligence_api::preferences::Stored;
 
 pub const FREE_TERMS_SINCE: i64 = 1_797_268_027;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Stored {
-    pub revision: i64,
-    pub settings: Preferences,
-}
 
 pub fn read(db: &Connection, reader: &str) -> Result<Stored> {
     let row: Option<(i64, String)> = db

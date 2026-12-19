@@ -8,30 +8,11 @@ pub use crate::gate::{DAY, MONTH};
 pub use wordperch_intelligence_api::usage::Cost;
 pub use wordperch_intelligence_api::usage::Limits;
 pub use wordperch_intelligence_api::usage::{Privacy, Resolution, Summary};
+pub use wordperch_intelligence_api::usage::{ReaderUsage, Receipt};
 const RETENTION: i64 = MONTH;
 
 const RECEIPT: &str = "id,task,model,destination,state,started_at,provider,charge,input_units,output_units,cost,\
 currency,reported_model,resolution,compares";
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Receipt {
-    pub id: String,
-    pub task: String,
-    pub model: String,
-    pub destination: String,
-    pub state: String,
-    pub time: i64,
-    pub provider: Option<String>,
-    pub charge: String,
-    pub input_tokens: Option<i64>,
-    pub output_tokens: Option<i64>,
-    pub cost: Option<i64>,
-    pub currency: Option<String>,
-    pub requested_model: Option<String>,
-    pub resolution: Option<String>,
-    pub compares: Option<String>,
-}
 
 fn receipt(row: &Row<'_>) -> rusqlite::Result<Receipt> {
     let model: String = row.get("model")?;
@@ -150,13 +131,6 @@ pub fn summary<C: crate::Config>(db: &Connection, reader: &str, now: i64) -> Res
         unpriced,
         spend: consents::windows(db, reader, now - DAY)?,
     })
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct ReaderUsage {
-    pub reader: String,
-    pub name: String,
-    pub usage: Summary,
 }
 
 pub fn readers<C: crate::Config>(db: &Connection, now: i64) -> Result<Vec<ReaderUsage>> {
