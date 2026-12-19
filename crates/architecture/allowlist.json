@@ -1,19 +1,4 @@
 {
-  "long_files": {
-    "crates/http/src/api.rs": 623,
-    "crates/http/src/api/account.rs": 700,
-    "crates/http/src/api/ai.rs": 671,
-    "crates/http/src/api/ask.rs": 631,
-    "crates/http/src/api/browse.rs": 1267,
-    "crates/http/src/api/home/page.rs": 637,
-    "crates/http/src/api/mcp/tools.rs": 775,
-    "crates/http/src/api/study_ops/plan.rs": 1032,
-    "crates/server/tests/intelligence_models.rs": 657,
-    "crates/server/tests/intelligence_providers_claude.rs": 826,
-    "crates/server/tests/intelligence_providers_codex.rs": 763,
-    "crates/server/tests/intelligence_providers_opencode.rs": 652,
-    "crates/server/tests/intelligence_study.rs": 822,
-    "crates/server/tests/intelligence_tasks.rs": 725
-  },
+  "long_files": {},
   "glob_reexports": {}
 }
