@@ -143,7 +143,7 @@ pub(crate) fn contains_ignoring_case(text: &[u16], other: &[u16]) -> bool {
 }
 
 impl Regex {
-    pub(crate) fn new(p: P, groups: usize, case: Case) -> Self {
+    pub fn new(p: P, groups: usize, case: Case) -> Self {
         Self { p, case, groups }
     }
 

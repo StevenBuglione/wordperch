@@ -15,7 +15,7 @@ pub(crate) struct Random {
 }
 
 impl Random {
-    pub(super) fn new(seed: i32) -> Self {
+    pub fn new(seed: i32) -> Self {
         let (seed1, seed2) = (seed, seed >> 31);
         let mut r = Self {
             x: seed1,

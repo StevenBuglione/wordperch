@@ -8,6 +8,7 @@ use wordperch_store::{Error, Result};
 use super::operations::{STALE, Save};
 use crate::assistant::unreadable;
 use crate::tasks::wire::{Mode, Wire};
+pub use wordperch_intelligence_api::study::store::Kept;
 
 pub const QUIZ_COMPLETED: &str = "quiz.completed";
 
@@ -92,13 +93,6 @@ fn recap_scope(page: &StudyPage) -> Option<String> {
         Some(person) => format!("{span}, following {person}"),
         None => span,
     })
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Kept<'a> {
-    pub reader: &'a str,
-    pub book: &'a str,
-    pub edition: &'a str,
 }
 
 pub fn save_paragraph<C: crate::Config>(
