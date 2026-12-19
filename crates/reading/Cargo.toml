@@ -29,6 +29,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-reading-api = { path = "../reading-api" }
 
 [dev-dependencies]
+wordperch-reading-api = { path = "../reading-api", features = ["contract"] }
 sha2 = "0.11"
 tempfile = "3"
 wordperch-store = { path = "../store" }

@@ -90,7 +90,6 @@
   },
   "contracts_pending": [
     "wordperch-kavita-api",
-    "wordperch-notify-api",
-    "wordperch-reading-api"
+    "wordperch-notify-api"
   ]
 }

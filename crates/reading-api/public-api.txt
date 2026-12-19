@@ -14,6 +14,18 @@ account::trait Account< D : Db >::fn data (db : & D :: Conn , principal : & str)
 account::trait Account< D : Db >::fn preferences (db : & D :: Conn , principal : & str) -> Result < Preferences , D :: Error >
 account::trait Account< D : Db >::fn prune (db : & D :: Conn , principal : & str , now : i64) -> Result < () , D :: Error >
 archive::const FORMAT: & str
+contract::account::fn goals_change_only_from_the_revision_seen < D : Db , R : StatsCalls < D > > (db : & D :: Conn) where D :: Failure : Debug ,
+contract::account::fn marks_queue_rate_and_finish_a_book < D : Db , R : MarksCalls < D > + Position < D > > (db : & D :: Conn) where D :: Failure : Debug , D :: Error : Debug ,
+contract::account::fn preferences_change_only_to_allowed_values < D : Db , R : Account < D > + Position < D > > (db : & D :: Conn) where D :: Failure : Debug , D :: Error : Debug ,
+contract::account::fn the_inbox_shows_only_what_the_reader_may_see < D : Db , R : InboxCalls < D > > (db : & D :: Conn) where D :: Failure : Debug ,
+contract::archive::fn an_export_restores_into_another_reader_once < D , R > (db : & D :: Conn) where D : Db , D :: Failure : Debug , D :: Error : Debug , R : Export < D > + Restore < D > + Position < D > + MarksCalls < D > ,
+contract::archive::fn forgetting_a_book_keeps_the_rest_of_the_account < D , R > (db : & D :: Conn) where D : Db , D :: Failure : Debug , D :: Error : Debug , R : Forget < D > + Position < D > + MarksCalls < D > + Account < D > ,
+contract::evidence::fn a_chapter_completes_only_once_it_is_read < D : Db , R : Position < D > + Evidence < D > > (db : & D :: Conn) where D :: Failure : Debug ,
+contract::evidence::fn a_writer_acknowledges_its_batches_in_order < D : Db , R : Position < D > + Evidence < D > > (db : & D :: Conn) where D :: Failure : Debug ,
+contract::evidence::fn counting_to_the_place_confirms_the_reach < D : Db , R : Position < D > + Evidence < D > > (db : & D :: Conn) where D :: Failure : Debug ,
+contract::position::fn a_recovery_code_carries_a_place_to_a_new_server < D : Db , R : Position < D > > (db : & D :: Conn) where D :: Failure : Debug ,
+contract::position::fn a_saved_place_reads_back_and_replays_for_its_operation < D : Db , R : Position < D > > (db : & D :: Conn) where D :: Failure : Debug ,
+contract::position::fn a_tv_place_yields_to_a_newer_save_and_clamps_its_own < D : Db , R : Position < D > > (db : & D :: Conn) where D :: Failure : Debug ,
 display::# [derive (Debug , Clone)] pub struct Attachment { pub edition : String , pub href : String , pub offset : i32 , pub title : String , pub reader_session : Vec < u8 > , pub revision : i32 , }
 display::# [derive (Debug , Serialize)] pub struct Reading { pub title : String , pub word : String , pub revision : i32 , }
 display::# [derive (Debug , Serialize)] pub struct Revision { pub epoch : String , pub revision : i32 , }
@@ -78,6 +90,7 @@ inbox::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Inbox 
 inbox::pub type Visible < 'a , E > = dyn FnMut (& [String]) -> Result < HashSet < String > , E > + 'a ;
 inbox::trait InboxCalls< D : Db >
 inbox::trait InboxCalls< D : Db >::fn inbox (db : & D :: Conn , principal : & str , now : i64 , visible : & mut Visible < '_ , D :: Failure > ,) -> Result < Inbox , D :: Failure >
+macro reading_contract
 marks::# [derive (Debug , Clone , Default , Deserialize)] # [serde (deny_unknown_fields)] pub struct Change { # [serde (default)] pub finished : Option < bool > , # [serde (default)] pub hidden : Option < bool > , # [serde (default)] pub next : Option < bool > , # [serde (default)] pub rating : Option < String > , }
 marks::# [derive (Debug , Clone , Default , Serialize)] pub struct Marks { pub finished : bool , pub hidden : bool , pub next : bool , pub rating : Option < String > , }
 marks::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct UpNextOrder { pub books : Vec < String > , }
