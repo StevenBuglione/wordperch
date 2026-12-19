@@ -20,3 +20,10 @@ pub mod showcase;
 pub mod source;
 pub mod suggestions;
 pub mod works;
+
+#[derive(Debug, Clone, Copy)]
+pub struct ReaderEdition<'a> {
+    pub principal: &'a str,
+    pub book: &'a str,
+    pub edition: &'a str,
+}

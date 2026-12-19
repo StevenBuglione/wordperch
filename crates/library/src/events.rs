@@ -1,7 +1,7 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-pub use wordperch_library_api::events::{BOOK_FINISHED, CHAPTER_COMPLETED};
+pub use wordperch_library_api::events::{BOOK_FINISHED, CHAPTER_COMPLETED, Event};
 use wordperch_store::{Error, Result};
 
 pub const BOOK_ADDED: &str = "book.added";
@@ -15,20 +15,29 @@ pub fn emit_to_all(db: &Connection, kind: &str, subject: &str, book: &str, now: 
         .query_map([format!("%\"{kind}\"%")], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     for reader in readers {
-        emit(db, &reader, kind, subject, book, "{}", now)?;
+        emit(
+            db,
+            Event {
+                principal: &reader,
+                kind,
+                subject,
+                book,
+                data: "{}",
+            },
+            now,
+        )?;
     }
     Ok(())
 }
 
-pub fn emit(
-    db: &Connection,
-    principal: &str,
-    kind: &str,
-    subject: &str,
-    book: &str,
-    data: &str,
-    now: i64,
-) -> Result<()> {
+pub fn emit(db: &Connection, event: Event<'_>, now: i64) -> Result<()> {
+    let Event {
+        principal,
+        kind,
+        subject,
+        book,
+        data,
+    } = event;
     let mut takers = Vec::new();
     let mut rows = db.prepare("SELECT id, events FROM automation WHERE principal_id=?")?;
     for row in rows.query_map([principal], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
@@ -86,7 +95,7 @@ fn primitive(value: &serde_json::Value) -> Option<String> {
         serde_json::Value::Number(n) => Some(n.to_string()),
         serde_json::Value::Bool(b) => Some(b.to_string()),
         serde_json::Value::Null => Some("null".into()),
-        _ => None,
+        serde_json::Value::Array(_) | serde_json::Value::Object(_) => None,
     }
 }
 

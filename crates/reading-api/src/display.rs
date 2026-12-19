@@ -14,6 +14,14 @@ pub struct Reading {
     pub revision: i32,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct Owner<'a> {
+    pub reader: &'a str,
+    pub edition: &'a str,
+    pub title: &'a str,
+    pub session: &'a [u8],
+}
+
 #[derive(Debug)]
 pub struct Share<'a> {
     pub device: &'a str,
@@ -42,17 +50,7 @@ pub struct Attachment {
 }
 
 pub trait Display<D: Db> {
-    #[expect(clippy::too_many_arguments, reason = "the share's own arguments, with the new epoch")]
-    fn share(
-        db: &D::Conn,
-        reader: &str,
-        edition: &str,
-        title: &str,
-        session: &[u8],
-        place: &Share<'_>,
-        epoch: &str,
-        now: i64,
-    ) -> Result<Revision, D::Failure>;
+    fn share(db: &D::Conn, owner: Owner<'_>, place: &Share<'_>, epoch: &str, now: i64) -> Result<Revision, D::Failure>;
     fn command(
         db: &D::Conn,
         reader: &str,

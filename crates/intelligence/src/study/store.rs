@@ -52,11 +52,13 @@ pub fn quiz_completed<C: crate::Config>(
     let data = serde_json::json!({ "correct": correct, "total": page.questions.len() }).to_string();
     <C::Events as wordperch_library_api::events::Events<wordperch_store::Sqlite>>::emit(
         db,
-        reader,
-        QUIZ_COMPLETED,
-        session,
-        book,
-        &data,
+        wordperch_library_api::events::Event {
+            principal: reader,
+            kind: QUIZ_COMPLETED,
+            subject: session,
+            book,
+            data: &data,
+        },
         now,
     )
 }

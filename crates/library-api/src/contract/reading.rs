@@ -3,11 +3,20 @@ use std::fmt::Debug;
 use wordperch_core::db::Db;
 
 use super::{BOOK, EDITION, HREF, INACTIVE, NOW, OTHER, READER, TITLE, held, nothing, refused, some};
+use crate::ReaderEdition;
 use crate::bookmarks::{self, Bookmarks};
 use crate::highlights::{ExportRequest, Filter, Highlights};
 use crate::notes::{self, Notes};
 
 const DRAFT: &str = "00000000-0000-4000-8000-000000000001";
+
+const fn at(principal: &str) -> ReaderEdition<'_> {
+    ReaderEdition {
+        principal,
+        book: BOOK,
+        edition: EDITION,
+    }
+}
 
 fn spot(offset: i32, excerpt: &str) -> bookmarks::Input {
     bookmarks::Input {
@@ -52,7 +61,7 @@ where
     let later = spot(12, "  burned\n\tlow  ");
     let first = held(
         "insert",
-        <L as Bookmarks<D>>::insert(db, READER, BOOK, EDITION, &later, Some(1), NOW),
+        <L as Bookmarks<D>>::insert(db, at(READER), &later, Some(1), NOW),
     );
     assert_eq!(first.excerpt, "burned low");
     assert_eq!(
@@ -61,12 +70,12 @@ where
     );
     let again = held(
         "insert at the same spot",
-        <L as Bookmarks<D>>::insert(db, READER, BOOK, EDITION, &later, Some(1), NOW + 1),
+        <L as Bookmarks<D>>::insert(db, at(READER), &later, Some(1), NOW + 1),
     );
     assert_eq!(again, first);
     let earlier = held(
         "insert earlier",
-        <L as Bookmarks<D>>::insert(db, READER, BOOK, EDITION, &spot(4, "The lantern"), None, NOW + 2),
+        <L as Bookmarks<D>>::insert(db, at(READER), &spot(4, "The lantern"), None, NOW + 2),
     );
     let listed = held("for book", <L as Bookmarks<D>>::for_book(db, READER, BOOK));
     assert_eq!(listed, [earlier.clone(), first.clone()]);
@@ -137,12 +146,12 @@ where
     let input = passage(4, "lantern", "  Why does it stay lit?  ", Some(DRAFT));
     refused(
         "a draft without an id",
-        <L as Notes<D>>::save_draft(db, READER, BOOK, EDITION, &passage(4, "lantern", "", None), None, NOW),
+        <L as Notes<D>>::save_draft(db, at(READER), &passage(4, "lantern", "", None), None, NOW),
         "invalid_note",
     );
     let draft = held(
         "draft",
-        <L as Notes<D>>::save_draft(db, READER, BOOK, EDITION, &input, Some("phone"), NOW),
+        <L as Notes<D>>::save_draft(db, at(READER), &input, Some("phone"), NOW),
     );
     assert_eq!(
         (draft.id.as_str(), draft.from_device.as_deref()),
@@ -151,7 +160,7 @@ where
     assert_eq!(draft.body, "Why does it stay lit?");
     refused(
         "take the draft's id as another reader",
-        <L as Notes<D>>::save_draft(db, OTHER, BOOK, EDITION, &input, None, NOW),
+        <L as Notes<D>>::save_draft(db, at(OTHER), &input, None, NOW),
         "invalid_note",
     );
     let drafts = held("drafts", <L as Notes<D>>::drafts(db, READER));

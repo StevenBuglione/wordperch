@@ -3,7 +3,7 @@ mod service;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::checkpoint::{self, Checkpoint, CheckpointRequest, Receipt, Save};
 use wordperch_core::reading::kavita::{self, KavitaProgress, ProgressLocator};
-pub use wordperch_reading_api::position::{RecoveryCode, RecoveryPreview, Saved};
+pub use wordperch_reading_api::position::{RecoveryCode, RecoveryPreview, Saved, TvSave};
 use wordperch_store::{Error, Result};
 
 pub const RECOVERY_SECONDS: i64 = 30 * 24 * 3600;
@@ -125,15 +125,13 @@ pub fn save(
     })
 }
 
-pub fn save_tv(
-    db: &Connection,
-    user: &str,
-    edition: &str,
-    href: &str,
-    offset: i32,
-    expected_revision: Option<i32>,
-    saved_by: Option<&str>,
-) -> Result<(bool, Checkpoint)> {
+pub fn save_tv(db: &Connection, user: &str, edition: &str, tv: TvSave<'_>) -> Result<(bool, Checkpoint)> {
+    let TvSave {
+        href,
+        offset,
+        expected_revision,
+        saved_by,
+    } = tv;
     let length: i32 = db
         .query_row(
             "SELECT LENGTH(text) FROM reading_resource WHERE edition_id=? AND href=?",

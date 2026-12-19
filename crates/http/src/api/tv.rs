@@ -11,7 +11,7 @@ use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use wordperch_core::utf16;
 use wordperch_crypto::tokens::verifier;
-use wordperch_reading_api::display::{Attachment, Command, Reading, Share};
+use wordperch_reading_api::display::{Attachment, Command, Owner, Reading, Share};
 use wordperch_reading_api::remote;
 use wordperch_reading_api::remote::Report;
 use wordperch_store::{Error, now};
@@ -109,7 +109,13 @@ async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: String)
             href: &body.href,
             offset: body.offset,
         };
-        S::ReadingDisplay::share(db, user, &edition, &opened.title, &session, &place, &epoch, now)
+        let owner = Owner {
+            reader: user,
+            edition: &edition,
+            title: &opened.title,
+            session: &session,
+        };
+        S::ReadingDisplay::share(db, owner, &place, &epoch, now)
     })
     .await?;
     Ok(ok(&revision))

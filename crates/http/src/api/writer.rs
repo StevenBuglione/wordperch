@@ -127,7 +127,12 @@ async fn start<S: Services>(
             offset: body.offset,
             base_revision,
         };
-        S::ReadingEvidence::start_writer(db, user, &session, &edition, start, now_millis(), &boot, &epoch)
+        let writer = evidence::Writer {
+            user,
+            session: &session,
+            edition: &edition,
+        };
+        S::ReadingEvidence::start_writer(db, writer, start, now_millis(), &boot, &epoch)
     })
     .await?;
     Ok(ok(&Writer {
@@ -178,7 +183,12 @@ async fn batch<S: Services>(
     };
     let ack = in_edition(api, &reader, move |db, user, _| {
         let session = tv.map_or_else(|| grant.session(), Ok)?;
-        S::ReadingEvidence::acknowledge(db, user, &session, &edition, &batch, now_millis(), &boot)
+        let writer = evidence::Writer {
+            user,
+            session: &session,
+            edition: &edition,
+        };
+        S::ReadingEvidence::acknowledge(db, writer, &batch, now_millis(), &boot)
     })
     .await?;
     Ok(ok(&Ack {

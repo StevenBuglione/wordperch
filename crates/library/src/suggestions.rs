@@ -1,17 +1,21 @@
+mod accept;
+mod found;
 mod service;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use rusqlite::{Connection, params};
 use wordperch_core::{java, utf16};
 use wordperch_store::{Error, Result};
 
-use crate::notes::{self, Absorbed, Note};
+use crate::notes::{self, Note};
+pub use accept::accept;
+use found::{files, merges, tagging};
 pub use wordperch_library_api::suggestions::{Accept, Accepted, Suggestion};
 
 const MAX: usize = 40;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
     Merge,
     File,
@@ -44,33 +48,42 @@ fn studied(body: &str) -> bool {
         .any(|tag| body.ends_with(&format!("\n\n#{tag}")))
 }
 
+fn tag_unit(u: u16) -> bool {
+    utf16::unit_is_letter_or_digit(u) || u == u16::from(b'_') || u == u16::from(b'-')
+}
+
+fn without_trailing_joiners(mut tag: &[u16]) -> &[u16] {
+    while let Some((&last, rest)) = tag.split_last()
+        && (last == u16::from(b'-') || last == u16::from(b'_'))
+    {
+        tag = rest;
+    }
+    tag
+}
+
 pub fn tags(body: &str) -> Vec<String> {
     let units: Vec<u16> = body.encode_utf16().collect();
-    let word = |u: u16| utf16::unit_is_letter_or_digit(u) || u == u16::from(b'_') || u == u16::from(b'-');
     let mut found: Vec<String> = Vec::new();
     let mut i = 0;
-    while i < units.len() {
-        let after_word = i > 0 && (word(units[i - 1]) || units[i - 1] == u16::from(b'&'));
-        if units[i] == u16::from(b'#') && !after_word {
-            let mut j = i + 1;
-            while j < units.len() && word(units[j]) {
-                j += 1;
-            }
-            let mut end = j;
-            while end > i + 1 && (units[end - 1] == u16::from(b'-') || units[end - 1] == u16::from(b'_')) {
-                end -= 1;
-            }
-            let tag = &units[i + 1..end];
-            if tag.iter().any(|&u| utf16::unit_is_letter(u)) {
-                let tag = utf16::from_units(tag).to_lowercase();
-                if !found.contains(&tag) {
-                    found.push(tag);
-                }
-            }
-            i = j;
-        } else {
+    while let Some(&unit) = units.get(i) {
+        let after_word = i
+            .checked_sub(1)
+            .and_then(|before| units.get(before))
+            .is_some_and(|&b| tag_unit(b) || b == u16::from(b'&'));
+        if unit != u16::from(b'#') || after_word {
             i += 1;
+            continue;
         }
+        let rest = units.get(i + 1..).unwrap_or_default();
+        let length = rest.iter().take_while(|&&u| tag_unit(u)).count();
+        let tag = without_trailing_joiners(rest.get(..length).unwrap_or_default());
+        if tag.iter().any(|&u| utf16::unit_is_letter(u)) {
+            let tag = utf16::from_units(tag).to_lowercase();
+            if !found.contains(&tag) {
+                found.push(tag);
+            }
+        }
+        i += 1 + length;
     }
     found
 }
@@ -98,12 +111,13 @@ fn has_word(text: &str, words: &[char]) -> bool {
     let chars: Vec<char> = text.chars().collect();
     let fold = |c: char| c.to_ascii_lowercase();
     (0..chars.len()).any(|at| {
-        at + words.len() <= chars.len()
-            && (at == 0 || !letter_or_number(chars[at - 1]))
-            && chars[at..at + words.len()]
-                .iter()
-                .zip(words)
-                .all(|(a, b)| fold(*a) == fold(*b))
+        chars
+            .get(at..at + words.len())
+            .is_some_and(|window| window.iter().zip(words).all(|(a, b)| fold(*a) == fold(*b)))
+            && at
+                .checked_sub(1)
+                .and_then(|before| chars.get(before))
+                .is_none_or(|c| !letter_or_number(*c))
             && chars.get(at + words.len()).is_none_or(|c| !letter_or_number(*c))
     })
 }
@@ -151,164 +165,6 @@ fn candidates<S: std::hash::BuildHasher>(
     tagging(principal, &all, &used, &mut out);
     out.truncate(MAX);
     Ok(out)
-}
-
-type Passage<'a> = (&'a str, &'a str, &'a str);
-
-fn merges(
-    db: &Connection,
-    principal: &str,
-    all: &[(Note, String)],
-    used: &mut HashSet<String>,
-    out: &mut Vec<Candidate>,
-) -> rusqlite::Result<()> {
-    let mut groups: Vec<(Passage<'_>, Vec<&(Note, String)>)> = Vec::new();
-    for pair in all {
-        let key = (pair.0.book_id.as_str(), pair.1.as_str(), pair.0.href.as_str());
-        match groups.iter_mut().find(|(k, _)| *k == key) {
-            Some((_, group)) => group.push(pair),
-            None => groups.push((key, vec![pair])),
-        }
-    }
-    for ((_, edition, href), mut group) in groups {
-        group.sort_by_key(|(n, _)| n.start);
-        let mut section: Option<Vec<u16>> = None;
-        for k in 0..group.len().saturating_sub(1) {
-            let (a, a_edition) = group[k];
-            let b = &group[k + 1].0;
-            if used.contains(&a.id) || used.contains(&b.id) || a.end.max(b.end) - a.start > 4000 {
-                continue;
-            }
-            if b.start > a.end {
-                if section.is_none() {
-                    section = Some(
-                        notes::section(db, edition, href)?
-                            .unwrap_or_default()
-                            .encode_utf16()
-                            .collect(),
-                    );
-                }
-                let text = section.as_deref().unwrap_or_default();
-                let between = usize::try_from(a.end).ok().zip(usize::try_from(b.start).ok());
-                let touching = between.is_some_and(|(from, to)| {
-                    to <= text.len() && !text[from..to].iter().any(|&u| utf16::unit_is_letter_or_digit(u))
-                });
-                if !touching {
-                    continue;
-                }
-            }
-            if !utf16::is_blank(&a.body)
-                && !utf16::is_blank(&b.body)
-                && utf16::utf16_len(&a.body) + utf16::utf16_len(&b.body) > 7800
-            {
-                continue;
-            }
-            let revisions = (a.revision.to_string(), b.revision.to_string());
-            let place = a.chapter.map_or_else(String::new, |c| format!(" in Chapter {c}"));
-            let reason = if b.start < a.end {
-                format!("Both notes are on the same passage{place}.")
-            } else {
-                format!("These notes are on passages that follow each other{place}.")
-            };
-            out.push(Candidate {
-                id: id_of(principal, &["merge", &a.id, &revisions.0, &b.id, &revisions.1]),
-                kind: Kind::Merge,
-                note: a.clone(),
-                edition: a_edition.clone(),
-                other: Some(b.clone()),
-                value: None,
-                reason,
-            });
-            used.insert(a.id.clone());
-            used.insert(b.id.clone());
-        }
-    }
-    Ok(())
-}
-
-fn files(
-    db: &Connection,
-    principal: &str,
-    all: &[(Note, String)],
-    used: &mut HashSet<String>,
-    out: &mut Vec<Candidate>,
-) -> rusqlite::Result<()> {
-    let mut chapters: HashMap<(String, String), Option<i32>> = HashMap::new();
-    for (n, edition) in all {
-        if used.contains(&n.id) {
-            continue;
-        }
-        let key = (edition.clone(), n.href.clone());
-        let chapter = if let Some(chapter) = chapters.get(&key) {
-            *chapter
-        } else {
-            let chapter = notes::chapter(db, edition, &n.href)?;
-            chapters.insert(key, chapter);
-            chapter
-        };
-        let Some(chapter) = chapter else { continue };
-        if Some(chapter) == n.chapter {
-            continue;
-        }
-        let value = chapter.to_string();
-        let reason = match n.chapter {
-            None => format!("This note isn't filed under a chapter yet; its passage is in Chapter {chapter}."),
-            Some(filed) => format!("Its passage is in Chapter {chapter}, not Chapter {filed}."),
-        };
-        out.push(Candidate {
-            id: id_of(principal, &["file", &n.id, &n.revision.to_string(), &value]),
-            kind: Kind::File,
-            note: n.clone(),
-            edition: edition.clone(),
-            other: None,
-            value: Some(value),
-            reason,
-        });
-        used.insert(n.id.clone());
-    }
-    Ok(())
-}
-
-fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<String>, out: &mut Vec<Candidate>) {
-    let mut counts: Vec<(String, usize)> = Vec::new();
-    for (n, _) in all {
-        for tag in tags(&n.body) {
-            match counts.iter_mut().find(|(t, _)| *t == tag) {
-                Some((_, count)) => *count += 1,
-                None => counts.push((tag, 1)),
-            }
-        }
-    }
-    counts.retain(|(_, count)| *count >= 2);
-    if counts.is_empty() {
-        return;
-    }
-    for (n, edition) in all {
-        if used.contains(&n.id) {
-            continue;
-        }
-        let has = tags(&n.body);
-        let mut best: Option<&(String, usize)> = None;
-        for entry in counts.iter().filter(|(t, _)| !has.contains(t) && mentions(n, t)) {
-            if best.is_none_or(|b| entry.1 > b.1) {
-                best = Some(entry);
-            }
-        }
-        let Some((tag, count)) = best else { continue };
-        let reason = format!(
-            "It mentions \u{201c}{}\u{201d}, and {count} of your notes are tagged #{tag}.",
-            tag.replace('-', " ")
-        );
-        out.push(Candidate {
-            id: id_of(principal, &["tag", &n.id, &n.revision.to_string(), tag]),
-            kind: Kind::Tag,
-            note: n.clone(),
-            edition: edition.clone(),
-            other: None,
-            value: Some(tag.clone()),
-            reason,
-        });
-    }
 }
 
 fn merged(db: &Connection, a: &Note, b: &Note, edition: &str) -> rusqlite::Result<Note> {
@@ -455,178 +311,6 @@ pub fn forget_book_results(db: &Connection, principal: &str, book: &str) -> Resu
         update.execute(params![result, principal, operation])?;
     }
     Ok(())
-}
-
-pub fn accept(db: &Connection, principal: &str, request: &Accept, now: i64) -> Result<Accepted> {
-    if !is_operation(&request.operation) {
-        return Err(Error::Failure("invalid_note"));
-    }
-    let stored: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
-        "SELECT result FROM note_operation WHERE principal_id=? AND operation_id=?",
-        [principal, &request.operation],
-        |r| r.get(0),
-    ))?;
-    if let Some(stored) = stored {
-        return serde_json::from_str(&stored).map_err(|_| Error::Internal("a stored accept didn't read"));
-    }
-    let mut wanted: Vec<&str> = Vec::new();
-    for id in &request.ids {
-        if !wanted.contains(&id.as_str()) {
-            wanted.push(id);
-        }
-    }
-    if wanted.len() > 200 {
-        return Err(Error::Failure("invalid_note"));
-    }
-    let known: HashMap<String, String> = db
-        .prepare("SELECT id, status FROM note_suggestion WHERE principal_id=?")?
-        .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<rusqlite::Result<_>>()?;
-    if wanted.iter().any(|id| !known.contains_key(*id)) {
-        return Err(Error::Failure("suggestion_not_found"));
-    }
-    let already = |id: &str| known.get(id).is_some_and(|s| s == "accepted");
-    let current = candidates::<std::hash::RandomState>(db, principal, None)?;
-    let find = |id: &str| current.iter().rev().find(|c| c.id == id);
-    let mut take: Vec<&Candidate> = wanted
-        .iter()
-        .filter(|id| !already(id))
-        .filter_map(|id| find(id))
-        .collect();
-    let stale: Vec<String> = wanted
-        .iter()
-        .filter(|id| !already(id) && find(id).is_none())
-        .map(|id| (*id).to_owned())
-        .collect();
-    take.sort_by_key(|c| c.kind as u8);
-    let applied = apply(db, &take)?;
-    let (changed, removed) = write(db, principal, &applied, now)?;
-    for id in &applied.accepted {
-        db.execute(
-            "UPDATE note_suggestion SET status='accepted', decided_at=? WHERE id=?",
-            params![now, id],
-        )?;
-    }
-    for id in &stale {
-        db.execute(
-            "UPDATE note_suggestion SET status='stale', decided_at=? WHERE id=? AND status='open'",
-            params![now, id],
-        )?;
-    }
-    let mut accepted = applied.accepted;
-    accepted.extend(wanted.iter().filter(|id| already(id)).map(|id| (*id).to_owned()));
-    let result = Accepted {
-        accepted,
-        changed,
-        removed,
-        stale,
-    };
-    db.execute(
-        "INSERT INTO note_operation(principal_id, operation_id, result, created_at) VALUES(?,?,?,?)",
-        params![principal, request.operation, result.stored(), now],
-    )?;
-    Ok(result)
-}
-
-fn write(db: &Connection, principal: &str, applied: &Applied, now: i64) -> Result<(Vec<Note>, Vec<String>)> {
-    let mut changed = Vec::new();
-    for (id, (after, edition)) in &applied.state {
-        if applied.removed.contains(id) {
-            continue;
-        }
-        let before = &applied.originals[id];
-        let reasons = applied.reasons[id].join("+");
-        let keep = applied
-            .absorbed
-            .iter()
-            .find(|(into, _)| into == id)
-            .map(|(_, (n, e))| Absorbed::stored(n, e));
-        changed.push(notes::commit(
-            db,
-            principal,
-            before,
-            edition,
-            after,
-            &reasons,
-            now,
-            keep.as_deref(),
-        )?);
-    }
-    let removed = java::hash_set_order(applied.removed.iter().cloned());
-    for gone in &removed {
-        let into = applied
-            .absorbed
-            .iter()
-            .find(|(_, (n, _))| n.id == *gone)
-            .map_or_else(String::new, |(into, _)| into.clone());
-        db.execute(
-            "DELETE FROM reader_note WHERE id=? AND principal_id=?",
-            [gone, principal],
-        )?;
-        db.execute(
-            "INSERT OR REPLACE INTO reader_note_absorbed(id, principal_id, into_id) VALUES(?,?,?)",
-            [gone, principal, &into],
-        )?;
-    }
-    Ok((changed, removed))
-}
-
-#[derive(Default)]
-struct Applied {
-    state: Vec<(String, (Note, String))>,
-    originals: HashMap<String, Note>,
-    reasons: HashMap<String, Vec<&'static str>>,
-    absorbed: Vec<(String, (Note, String))>,
-    removed: Vec<String>,
-    accepted: Vec<String>,
-}
-
-fn apply(db: &Connection, take: &[&Candidate]) -> rusqlite::Result<Applied> {
-    let mut out = Applied::default();
-    for c in take {
-        let other = c.other.as_ref();
-        if out.removed.contains(&c.note.id) || other.is_some_and(|o| out.removed.contains(&o.id)) {
-            continue;
-        }
-        let at = out.state.iter().position(|(id, _)| *id == c.note.id);
-        let base = at.map_or_else(|| c.note.clone(), |i| out.state[i].1.0.clone());
-        out.originals.entry(c.note.id.clone()).or_insert_with(|| c.note.clone());
-        let value = c.value.as_deref().unwrap_or_default();
-        let (next, reason) = match (c.kind, other) {
-            (Kind::Merge, Some(other)) => {
-                let next = merged(db, &base, other, &c.edition)?;
-                match out.absorbed.iter_mut().find(|(id, _)| *id == c.note.id) {
-                    Some(entry) => entry.1 = (other.clone(), c.edition.clone()),
-                    None => out
-                        .absorbed
-                        .push((c.note.id.clone(), (other.clone(), c.edition.clone()))),
-                }
-                if !out.removed.contains(&other.id) {
-                    out.removed.push(other.id.clone());
-                }
-                (next, "merge")
-            }
-            (Kind::File, _) => (
-                Note {
-                    chapter: value.parse().ok(),
-                    ..base
-                },
-                "file",
-            ),
-            _ if tags(&base.body).iter().any(|t| t == value) => (base, "tag"),
-            _ => (tagged(&base, value), "tag"),
-        };
-        match at {
-            Some(i) => out.state[i].1 = (next, c.edition.clone()),
-            None => out.state.push((c.note.id.clone(), (next, c.edition.clone()))),
-        }
-        let reasons = out.reasons.entry(c.note.id.clone()).or_default();
-        if !reasons.contains(&reason) {
-            reasons.push(reason);
-        }
-        out.accepted.push(c.id.clone());
-    }
-    Ok(out)
 }
 
 #[cfg(test)]

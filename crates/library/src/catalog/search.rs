@@ -50,23 +50,32 @@ pub fn view_names(this: &View, db: &Connection) -> rusqlite::Result<Vec<String>>
 }
 
 fn distance(a: &[u16], b: &[u16]) -> usize {
-    let mut d = vec![vec![0_usize; b.len() + 1]; a.len() + 1];
-    for (i, row) in d.iter_mut().enumerate() {
-        row[0] = i;
-    }
-    for (j, cell) in d[0].iter_mut().enumerate() {
-        *cell = j;
-    }
-    for i in 1..=a.len() {
-        for j in 1..=b.len() {
-            let cost = usize::from(a[i - 1] != b[j - 1]);
-            d[i][j] = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + cost);
-            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
-                d[i][j] = d[i][j].min(d[i - 2][j - 2] + 1);
+    let mut two_up: Vec<usize> = vec![0; b.len() + 1];
+    let mut up: Vec<usize> = (0..=b.len()).collect();
+    let mut row: Vec<usize> = Vec::with_capacity(b.len() + 1);
+    let mut earlier_a = None;
+    for (i, &ca) in a.iter().enumerate() {
+        row.clear();
+        row.push(i + 1);
+        let mut earlier_b = None;
+        for (j, (pair, &cb)) in up.windows(2).zip(b).enumerate() {
+            let &[diag, above] = pair else { break };
+            let left = row.last().copied().unwrap_or_default();
+            let mut cell = (above + 1).min(left + 1).min(diag + usize::from(ca != cb));
+            if earlier_a == Some(cb)
+                && earlier_b == Some(ca)
+                && let Some(&far) = j.checked_sub(1).and_then(|k| two_up.get(k))
+            {
+                cell = cell.min(far + 1);
             }
+            row.push(cell);
+            earlier_b = Some(cb);
         }
+        std::mem::swap(&mut two_up, &mut up);
+        std::mem::swap(&mut up, &mut row);
+        earlier_a = Some(ca);
     }
-    d[a.len()][b.len()]
+    up.last().copied().unwrap_or_default()
 }
 
 static WORDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}'’]{3,}").unwrap_or_else(|_| unreachable!()));
@@ -159,5 +168,18 @@ mod tests {
         assert_eq!(folded("Élodie"), "elodie");
         assert_eq!(folded("ÖLBERG"), "olberg");
         assert_eq!(folded("Ærø"), "ærø");
+    }
+
+    #[test]
+    fn edit_distance_counts_one_swap_of_neighbours_as_one_edit() {
+        let units = |s: &str| s.encode_utf16().collect::<Vec<u16>>();
+        let d = |a: &str, b: &str| distance(&units(a), &units(b));
+        assert_eq!(d("kitten", "sitting"), 3);
+        assert_eq!(d("ca", "ac"), 1);
+        assert_eq!(d("abcd", "acbd"), 1);
+        assert_eq!(d("ca", "abc"), 3);
+        assert_eq!(d("", "abc"), 3);
+        assert_eq!(d("abc", ""), 3);
+        assert_eq!(d("tolkein", "tolkien"), 1);
     }
 }

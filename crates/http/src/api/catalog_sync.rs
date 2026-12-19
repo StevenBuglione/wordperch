@@ -365,7 +365,14 @@ async fn sync_now<S: Services>(
     );
     catalog_write(api, move |tx| {
         let now = now();
-        S::LibraryCatalogSync::finish(tx, &p, &c, generation, restricted, &l, now)?;
+        let sync = wordperch_library_api::catalog::sync::Finish {
+            principal: &p,
+            connection: &c,
+            generation,
+            restricted,
+            libraries: &l,
+        };
+        S::LibraryCatalogSync::finish(tx, sync, now)?;
         S::Jobs::finish(tx, &r, "done", None, now)?;
         Ok(())
     })

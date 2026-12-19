@@ -16,23 +16,24 @@ const DESCRIPTOR: i64 = 0x0807_4b50;
 const ZIP64_MAGIC: i64 = 0xFFFF_FFFF;
 const MAX_ENTRY: usize = 32 << 20;
 
+fn word_at<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
+    bytes
+        .get(at..)
+        .and_then(|rest| rest.first_chunk::<N>())
+        .copied()
+        .unwrap_or([0; N])
+}
+
 fn u16_at(bytes: &[u8], at: usize) -> usize {
-    usize::from(u16::from_le_bytes([bytes[at], bytes[at + 1]]))
+    usize::from(u16::from_le_bytes(word_at(bytes, at)))
 }
 
 fn u32_at(bytes: &[u8], at: usize) -> i64 {
-    i64::from(u32::from_le_bytes([
-        bytes[at],
-        bytes[at + 1],
-        bytes[at + 2],
-        bytes[at + 3],
-    ]))
+    i64::from(u32::from_le_bytes(word_at(bytes, at)))
 }
 
 fn i64_at(bytes: &[u8], at: usize) -> i64 {
-    let mut word = [0; 8];
-    word.copy_from_slice(&bytes[at..at + 8]);
-    i64::from_le_bytes(word)
+    i64::from_le_bytes(word_at(bytes, at))
 }
 
 struct Entry {
@@ -135,13 +136,13 @@ fn stored(zip: &[u8], entry: &Entry, keep: Option<usize>) -> Result<(Vec<u8>, us
 
 fn deflated(zip: &[u8], entry: &Entry, keep: Option<usize>) -> Result<(Vec<u8>, usize), Thrown> {
     let mut out = Output::new(keep);
-    let used = match inflate(&zip[entry.data.min(zip.len())..], &mut out) {
+    let used = match inflate(zip.get(entry.data..).unwrap_or_default(), &mut out) {
         Ok(End::Stream(used)) => used,
         Ok(End::Full) => return Ok((out.finish().0, zip.len())),
         Err(Halt::Eof) => return Err(Thrown::says("Unexpected end of ZLIB input stream")),
         Err(Halt::Corrupt(message)) => return Err(Thrown::says(message)),
     };
-    let (written, read) = (out.total(), used as u64);
+    let (written, read) = (out.total(), u64::try_from(used).unwrap_or(u64::MAX));
     let mut next = entry.data + used;
     let (crc, packed, size) = if entry.descriptor {
         descriptor(zip, &mut next, written > 0xFFFF_FFFF || read > 0xFFFF_FFFF)?

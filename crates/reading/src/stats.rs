@@ -4,14 +4,14 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::java;
+use wordperch_core::numeric::Wrap;
 pub use wordperch_reading_api::stats::{BookHistory, Day, FinishChange, Goals, GoalsChange, Period, Stats, Streak};
 use wordperch_store::{Error, Result};
 
 pub const SPEED_MINUTES: i64 = 10;
 
-#[expect(clippy::cast_possible_truncation, reason = "keeps the low 32 bits")]
 fn to_int(value: i64) -> i64 {
-    i64::from(value as i32)
+    i64::from(Wrap::<i32>::wrap(value))
 }
 
 fn minutes(millis: i64) -> i64 {
@@ -161,7 +161,7 @@ struct Seen {
 }
 
 impl Seen {
-    fn entry(&mut self, id: &str) -> &mut Book {
+    fn entry(&mut self, id: &str) -> Option<&mut Book> {
         let index = if let Some(index) = self.at.get(id) {
             *index
         } else {
@@ -169,7 +169,7 @@ impl Seen {
             self.at.insert(id.to_owned(), self.books.len() - 1);
             self.books.len() - 1
         };
-        &mut self.books[index].1
+        self.books.get_mut(index).map(|(_, book)| book)
     }
 }
 
@@ -184,10 +184,11 @@ fn books<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
         .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<rusqlite::Result<_>>()?;
     for (id, first, last, millis) in times {
-        let book = seen.entry(&id);
-        book.saw(first * 3600);
-        book.saw(last * 3600 + 3599);
-        book.millis += millis;
+        if let Some(book) = seen.entry(&id) {
+            book.saw(first * 3600);
+            book.saw(last * 3600 + 3599);
+            book.millis += millis;
+        }
     }
     let chapters: Vec<(String, i64, i64)> = db
         .prepare(
@@ -197,9 +198,10 @@ fn books<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
         .query_map([principal], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<rusqlite::Result<_>>()?;
     for (id, first, last) in chapters {
-        let book = seen.entry(&id);
-        book.saw(first);
-        book.saw(last);
+        if let Some(book) = seen.entry(&id) {
+            book.saw(first);
+            book.saw(last);
+        }
     }
     let mut ended: HashMap<&str, Vec<i64>> = HashMap::new();
     for (id, when) in finishes {

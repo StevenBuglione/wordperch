@@ -266,7 +266,12 @@ async fn add_draft<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String
             None => None,
         };
         let input = placed::<S>(db, &edition, &input)?;
-        S::LibraryNotes::save_draft(db, &g.id, &book, &edition, &input, name.as_deref(), now)
+        let at = wordperch_library_api::ReaderEdition {
+            principal: &g.id,
+            book: &book,
+            edition: &edition,
+        };
+        S::LibraryNotes::save_draft(db, at, &input, name.as_deref(), now)
     })
     .await?;
     Ok(created(&draft))
@@ -294,7 +299,12 @@ async fn add_bookmark<S: Services>(
             return Err(Error::Failure("invalid_bookmark"));
         }
         let chapter = S::LibraryNotes::chapter(db, &edition, &input.href)?;
-        S::LibraryBookmarks::insert(db, &g.id, &book, &edition, &input, chapter, now)
+        let at = wordperch_library_api::ReaderEdition {
+            principal: &g.id,
+            book: &book,
+            edition: &edition,
+        };
+        S::LibraryBookmarks::insert(db, at, &input, chapter, now)
     })
     .await?;
     Ok(created(&mark))

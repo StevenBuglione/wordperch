@@ -30,7 +30,9 @@ impl<'de> Deserialize<'de> for Values {
             .into_iter()
             .map(|(k, v)| match v {
                 Value::String(v) => Ok((k, v)),
-                _ => Err(serde::de::Error::custom("a setting's value is text")),
+                Value::Null | Value::Bool(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) => {
+                    Err(serde::de::Error::custom("a setting's value is text"))
+                }
             })
             .collect::<Result<_, _>>()
             .map(Values)

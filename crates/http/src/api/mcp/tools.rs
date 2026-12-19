@@ -608,7 +608,12 @@ async fn bookmark<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &A
         };
         S::LibraryBookmarks::validate(&input)?;
         let chapter = S::LibraryNotes::chapter(db, &edition, &input.href)?;
-        let mark = S::LibraryBookmarks::insert(db, principal, &book, &edition, &input, chapter, now)?;
+        let at = wordperch_library_api::ReaderEdition {
+            principal,
+            book: &book,
+            edition: &edition,
+        };
+        let mark = S::LibraryBookmarks::insert(db, at, &input, chapter, now)?;
         let summary = format!("Added a bookmark in {title}");
         let activity = Activity {
             tool: "add_bookmark",

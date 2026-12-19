@@ -7,7 +7,7 @@ use rusqlite::{Connection, params};
 use wordperch_core::reading::checkpoint::CheckpointRequest;
 use wordperch_library::offline;
 use wordperch_reading::evidence;
-use wordperch_reading::position::{self, Saved};
+use wordperch_reading::position::{self, Saved, TvSave};
 use wordperch_store::Error;
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 
@@ -85,14 +85,44 @@ fn a_tv_keeps_a_newer_place_and_clamps_its_own() {
     let (_dir, store) = store();
     store
         .write(|db| {
-            let (saved, place) = position::save_tv(db, "ann", "ed", "one.xhtml", 500, None, Some("TV"))?;
+            let (saved, place) = position::save_tv(
+                db,
+                "ann",
+                "ed",
+                TvSave {
+                    href: "one.xhtml",
+                    offset: 500,
+                    expected_revision: None,
+                    saved_by: Some("TV"),
+                },
+            )?;
             assert!(saved);
             assert_eq!((place.offset, place.revision), (16, 1));
-            let (saved, place) = position::save_tv(db, "ann", "ed", "one.xhtml", 3, Some(7), Some("TV"))?;
+            let (saved, place) = position::save_tv(
+                db,
+                "ann",
+                "ed",
+                TvSave {
+                    href: "one.xhtml",
+                    offset: 3,
+                    expected_revision: Some(7),
+                    saved_by: Some("TV"),
+                },
+            )?;
             assert!(!saved, "another device saved since");
             assert_eq!(place.offset, 16);
             assert!(matches!(
-                position::save_tv(db, "ann", "ed", "two.xhtml", 3, None, None),
+                position::save_tv(
+                    db,
+                    "ann",
+                    "ed",
+                    TvSave {
+                        href: "two.xhtml",
+                        offset: 3,
+                        expected_revision: None,
+                        saved_by: None
+                    }
+                ),
                 Err(Error::Failure("book_not_found"))
             ));
             Ok::<_, Error>(())

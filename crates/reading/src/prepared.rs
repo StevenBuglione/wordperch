@@ -93,10 +93,10 @@ impl<'a> Others<'a> {
             let read = texts(self.db, from)?;
             self.read.insert(from.to_owned(), read);
         }
-        Ok(self.read[from]
-            .iter()
-            .rev()
-            .find(|(h, _)| h == href)
+        Ok(self
+            .read
+            .get(from)
+            .and_then(|read| read.iter().rev().find(|(h, _)| h == href))
             .map(|(_, t)| t.clone()))
     }
 

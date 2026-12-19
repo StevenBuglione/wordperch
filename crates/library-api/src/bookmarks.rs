@@ -2,6 +2,8 @@ use serde::Deserialize;
 use serde::Serialize;
 use wordperch_core::db::Db;
 
+use crate::ReaderEdition;
+
 pub const SCAN_PAGE_DEPTH: usize = 10_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -28,12 +30,9 @@ pub trait Bookmarks<D: Db> {
     fn validate(input: &Input) -> Result<(), D::Failure>;
     fn scan_page(href: &str) -> bool;
     fn for_book(db: &D::Conn, principal: &str, book: &str) -> Result<Vec<Bookmark>, D::Error>;
-    #[expect(clippy::too_many_arguments, reason = "every value the operation stores")]
     fn insert(
         db: &D::Conn,
-        principal: &str,
-        book: &str,
-        edition: &str,
+        at: ReaderEdition<'_>,
         input: &Input,
         chapter: Option<i32>,
         now: i64,

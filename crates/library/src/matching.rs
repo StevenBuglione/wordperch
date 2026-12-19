@@ -51,28 +51,33 @@ pub fn isbn13(raw: Option<&str>) -> Option<String> {
         .map(|c| if c == 'x' { 'X' } else { c })
         .collect();
     match s.len() {
-        10 => {
-            if !s[..9].iter().all(|&c| is_digit(c)) {
-                return None;
-            }
-            let mut sum = 0;
-            for (weight, &c) in (1..=10).rev().zip(&s) {
-                sum += weight * if c == 'X' { 10 } else { digit_value(c)? };
-            }
-            if sum % 11 != 0 {
-                return None;
-            }
-            let body: Vec<char> = "978".chars().chain(s[..9].iter().copied()).collect();
-            let check = check13(&body)?;
-            Some(body.iter().collect::<String>() + &check.to_string())
-        }
+        10 => from_isbn10(&s),
         13 => {
-            let prefixed = s[..3] == ['9', '7', '8'] || s[..3] == ['9', '7', '9'];
-            let valid = s.iter().all(|&c| is_digit(c)) && prefixed && digit_value(s[12]) == check13(&s[..12]);
+            let (head, _) = s.split_at_checked(3)?;
+            let (last, body) = s.split_last()?;
+            let prefixed = head == ['9', '7', '8'] || head == ['9', '7', '9'];
+            let valid = s.iter().all(|&c| is_digit(c)) && prefixed && digit_value(*last) == check13(body);
             valid.then(|| s.iter().collect())
         }
         _ => None,
     }
+}
+
+fn from_isbn10(s: &[char]) -> Option<String> {
+    let nine = s.get(..9)?;
+    if !nine.iter().all(|&c| is_digit(c)) {
+        return None;
+    }
+    let mut sum = 0;
+    for (weight, &c) in (1..=10).rev().zip(s) {
+        sum += weight * if c == 'X' { 10 } else { digit_value(c)? };
+    }
+    if sum % 11 != 0 {
+        return None;
+    }
+    let body: Vec<char> = "978".chars().chain(nine.iter().copied()).collect();
+    let check = check13(&body)?;
+    Some(body.iter().collect::<String>() + &check.to_string())
 }
 
 fn is_digit(c: char) -> bool {
@@ -134,14 +139,14 @@ fn without_and(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
-    while i < chars.len() {
-        let before = i == 0 || !word(chars[i - 1]);
+    while let Some(&c) = chars.get(i) {
+        let before = i.checked_sub(1).and_then(|at| chars.get(at)).is_none_or(|&b| !word(b));
         let after = chars.get(i + 3).is_none_or(|&c| !word(c));
-        if before && after && chars[i..].starts_with(&['a', 'n', 'd']) {
+        if before && after && chars.get(i..).is_some_and(|rest| rest.starts_with(&['a', 'n', 'd'])) {
             out.push(' ');
             i += 3;
         } else {
-            out.push(chars[i]);
+            out.push(c);
             i += 1;
         }
     }
@@ -245,28 +250,18 @@ pub fn pairs<S: std::hash::BuildHasher>(
             .iter()
             .filter_map(|e| isbn13(e.isbn.as_deref()).map(|isbn| (isbn, e))),
     ) {
-        for i in 0..same.len() {
-            for j in i + 1..same.len() {
-                offer(same[i], same[j], Confidence::Isbn);
-            }
-        }
+        each_pair(&same, |x, y| offer(x, y, Confidence::Isbn));
     }
     let titled = entries
         .iter()
         .map(|e| (title_key(&e.title), e))
         .filter(|(k, _)| !k.is_empty());
     for same in groups(titled) {
-        for i in 0..same.len() {
-            for j in i + 1..same.len() {
-                let x = family_names(&same[i].writers);
-                let y = family_names(&same[j].writers);
-                if !x.is_empty() && !y.is_empty() && !x.is_disjoint(&y) {
-                    offer(same[i], same[j], Confidence::TitleAndAuthor);
-                } else if x.is_empty() || y.is_empty() {
-                    offer(same[i], same[j], Confidence::Title);
-                }
+        each_pair(&same, |x, y| {
+            if let Some(confidence) = by_title(x, y) {
+                offer(x, y, confidence);
             }
-        }
+        });
     }
     let mut out: Vec<Pair> = found
         .into_iter()
@@ -281,6 +276,26 @@ pub fn pairs<S: std::hash::BuildHasher>(
     out
 }
 
+fn each_pair<'a>(same: &[&'a Entry], mut visit: impl FnMut(&'a Entry, &'a Entry)) {
+    for (i, &x) in same.iter().enumerate() {
+        for &y in same.iter().skip(i + 1) {
+            visit(x, y);
+        }
+    }
+}
+
+fn by_title(x: &Entry, y: &Entry) -> Option<Confidence> {
+    let x = family_names(&x.writers);
+    let y = family_names(&y.writers);
+    if !x.is_empty() && !y.is_empty() && !x.is_disjoint(&y) {
+        Some(Confidence::TitleAndAuthor)
+    } else if x.is_empty() || y.is_empty() {
+        Some(Confidence::Title)
+    } else {
+        None
+    }
+}
+
 fn groups<'a>(keyed: impl Iterator<Item = (String, &'a Entry)>) -> Vec<Vec<&'a Entry>> {
     let mut index: HashMap<String, usize> = HashMap::new();
     let mut out: Vec<Vec<&Entry>> = Vec::new();
@@ -289,7 +304,9 @@ fn groups<'a>(keyed: impl Iterator<Item = (String, &'a Entry)>) -> Vec<Vec<&'a E
             out.push(Vec::new());
             out.len() - 1
         });
-        out[at].push(entry);
+        if let Some(group) = out.get_mut(at) {
+            group.push(entry);
+        }
     }
     out
 }

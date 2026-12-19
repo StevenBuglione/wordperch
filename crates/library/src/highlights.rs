@@ -49,14 +49,22 @@ pub fn tags_of(body: &str) -> Vec<String> {
     let chars: Vec<char> = body.chars().collect();
     let mut out: Vec<String> = Vec::new();
     let mut at = 0;
-    while at < chars.len() {
-        let free = at == 0 || !(tag_char(chars[at - 1]) || chars[at - 1] == '_' || chars[at - 1] == '&');
-        if chars[at] == '#' && free && chars.get(at + 1).is_some_and(|c| tag_char(*c)) {
+    while let Some(&c) = chars.get(at) {
+        let free = at
+            .checked_sub(1)
+            .and_then(|before| chars.get(before))
+            .is_none_or(|&b| !(tag_char(b) || b == '_' || b == '&'));
+        if c == '#' && free && chars.get(at + 1).is_some_and(|c| tag_char(*c)) {
             let mut end = at + 2;
-            while end < chars.len() && end < at + 41 && (tag_char(chars[end]) || matches!(chars[end], '_' | '-')) {
+            while end < at + 41 && chars.get(end).is_some_and(|&e| tag_char(e) || matches!(e, '_' | '-')) {
                 end += 1;
             }
-            let tag: String = chars[at + 1..end].iter().collect::<String>().to_lowercase();
+            let tag = chars
+                .get(at + 1..end)
+                .unwrap_or_default()
+                .iter()
+                .collect::<String>()
+                .to_lowercase();
             if !out.contains(&tag) {
                 out.push(tag);
             }
@@ -155,7 +163,7 @@ pub fn page(db: &Connection, principal: &str, filter: &Filter, after: Option<&st
             .position(|h| h.created_at < *at || (h.created_at == *at && utf16::compare(&h.id, id).is_gt()))
             .unwrap_or(all.len())
     });
-    let shown: Vec<Highlight> = all[start..all.len().min(start + PAGE)].to_vec();
+    let shown: Vec<Highlight> = all.get(start..all.len().min(start + PAGE)).unwrap_or_default().to_vec();
     let next = (start + shown.len() < all.len())
         .then(|| shown.last().map(|h| format!("{}.{}", h.created_at, h.id)))
         .flatten();
@@ -259,7 +267,11 @@ pub fn markdown(highlights: &[Highlight], filter: &Filter, now: i64) -> String {
         }
     }
     for (_, mut hs) in books {
-        let _ = write!(out, "\n## {}\n", one_line(&hs[0].book_title));
+        let _ = write!(
+            out,
+            "\n## {}\n",
+            one_line(hs.first().map_or("", |h| h.book_title.as_str()))
+        );
         hs.sort_by_key(|h| (h.chapter.unwrap_or(i32::MAX), h.created_at));
         for h in hs {
             out.push('\n');

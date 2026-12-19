@@ -192,7 +192,8 @@ async fn command<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: Optio
     }
     let boot = api.config.boot.clone();
     let reply = with_shared(api, side, move |db, user, access, now| {
-        S::ReadingShared::command(db, user, access, actor, &command, now, &boot)
+        let sender = sessions::Sender { user, access, actor };
+        S::ReadingShared::command(db, sender, &command, now, &boot)
     })
     .await?;
     Ok(ok(&reply.ok_or_else(missing)?))
@@ -227,7 +228,13 @@ async fn start<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: String)
             offset: body.offset,
             wpm: body.wpm,
         };
-        S::ReadingShared::start(db, &edition, user, &web, &opened.title, &request, now_millis(), &boot)
+        let owner = sessions::Owner {
+            edition: &edition,
+            user,
+            web: &web,
+            title: &opened.title,
+        };
+        S::ReadingShared::start(db, owner, &request, now_millis(), &boot)
     })
     .await?;
     Ok(ok(&snapshot))

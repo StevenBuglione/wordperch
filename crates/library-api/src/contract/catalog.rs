@@ -7,9 +7,19 @@ use super::{BOOK, NOW, READER, SOURCE, TITLE, empty, held, refused, some, string
 use crate::catalog::Catalog;
 use crate::catalog::query::{Query, QueryCalls, View};
 use crate::catalog::search::Search;
-use crate::catalog::sync::Sync;
+use crate::catalog::sync::{Finish, Sync};
 
 const GENERATION: i64 = 1_000;
+
+const fn finish(libraries: &[String]) -> Finish<'_> {
+    Finish {
+        principal: READER,
+        connection: SOURCE,
+        generation: GENERATION,
+        restricted: false,
+        libraries,
+    }
+}
 const SEEDED: &str = "90";
 const SYNCED: &str = "1";
 
@@ -264,7 +274,7 @@ where
     );
     held(
         "finish",
-        <L as Sync<D>>::finish(db, READER, SOURCE, GENERATION, false, &strings(&[SYNCED]), NOW + 20),
+        <L as Sync<D>>::finish(db, finish(&strings(&[SYNCED])), NOW + 20),
     );
     let finished = some(
         "finished",
@@ -304,10 +314,7 @@ where
         <L as Sync<D>>::store_listed(db, READER, SOURCE, &listed, GENERATION),
     );
     sync_books::<D, L>(db, &listed, NOW + 1);
-    held(
-        "finish",
-        <L as Sync<D>>::finish(db, READER, SOURCE, GENERATION, false, &[], NOW + 2),
-    );
+    held("finish", <L as Sync<D>>::finish(db, finish(&[]), NOW + 2));
     let synced = view(SYNCED, None);
     let names = |text: &str| {
         held(

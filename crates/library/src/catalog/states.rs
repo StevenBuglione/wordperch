@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::java;
+use wordperch_core::numeric::Wrap;
 pub use wordperch_library_api::catalog::states::{BookState, CHAPTER_MIN_CHARS, Position, SectionWords, Summary};
 
 pub fn minutes_for(chars: i64) -> i32 {
@@ -27,9 +28,8 @@ pub fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<Sec
     .collect()
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "the low 32 bits")]
-const fn int(value: i64) -> i32 {
-    value as i32
+fn int(value: i64) -> i32 {
+    value.wrap()
 }
 
 fn count(n: usize) -> i32 {
@@ -94,7 +94,7 @@ fn first_creator(fields: Option<&str>) -> Option<String> {
         serde_json::Value::String(s) => Some(s.clone()),
         serde_json::Value::Number(n) => Some(n.to_string()),
         serde_json::Value::Bool(b) => Some(b.to_string()),
-        _ => None,
+        serde_json::Value::Null | serde_json::Value::Array(_) | serde_json::Value::Object(_) => None,
     }
 }
 

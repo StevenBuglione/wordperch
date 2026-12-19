@@ -1,6 +1,7 @@
 mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
+use wordperch_core::numeric::Wrap;
 use wordperch_core::utf16;
 pub use wordperch_reading_api::remote::{Now, Report, Request};
 use wordperch_store::{Error, Result};
@@ -91,8 +92,7 @@ pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<N
             updated_at: None,
         });
     };
-    #[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
-    let offset = offset.map(|o| o as i32);
+    let offset = offset.map(Wrap::<i32>::wrap);
     let passage = match (&edition, &href, offset) {
         (Some(edition), Some(href), Some(offset)) => passage(db, edition, href, offset)?,
         _ => None,
@@ -281,7 +281,15 @@ fn low(unit: u16) -> bool {
 }
 
 fn valid_offsets(text: &[u16], start: usize, end: usize) -> bool {
-    let boundary = |at: usize| at == 0 || at == text.len() || !(high(text[at - 1]) && low(text[at]));
+    let boundary = |at: usize| {
+        at == 0
+            || at == text.len()
+            || !(at
+                .checked_sub(1)
+                .and_then(|before| text.get(before))
+                .is_some_and(|&u| high(u))
+                && text.get(at).is_some_and(|&u| low(u)))
+    };
     start <= text.len() && (start..=text.len()).contains(&end) && boundary(start) && boundary(end)
 }
 
@@ -291,16 +299,10 @@ fn utf16_text(units: &[u16]) -> String {
         .collect()
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "32-bit offsets into a text shorter than 2^31 units"
-)]
 fn passage_in(text: &[u16], offset: i32) -> Option<(String, i32, i32)> {
     let length = text.len();
-    let mut start = offset.clamp(0, length as i32) as usize;
-    while start < length && whitespace(text[start]) {
+    let mut start = usize::try_from(offset.clamp(0, length.wrap())).unwrap_or(0);
+    while text.get(start).is_some_and(|&u| whitespace(u)) {
         start += 1;
     }
     if start >= length {
@@ -308,12 +310,16 @@ fn passage_in(text: &[u16], offset: i32) -> Option<(String, i32, i32)> {
     }
     let mut end = length.min(start + 400);
     if end < length
-        && let Some(space) = text[..=end].iter().rposition(|&u| u == u16::from(b' '))
+        && let Some(space) = text
+            .get(..=end)
+            .and_then(|head| head.iter().rposition(|&u| u == u16::from(b' ')))
         && space > start + 80
     {
         end = space;
     }
-    let paragraph = text[start..]
+    let paragraph = text
+        .get(start..)
+        .unwrap_or_default()
         .windows(2)
         .position(|w| w == [u16::from(b'\n'), u16::from(b'\n')])
         .map(|at| at + start);
@@ -325,14 +331,14 @@ fn passage_in(text: &[u16], offset: i32) -> Option<(String, i32, i32)> {
     if !valid_offsets(text, start, end) {
         end -= 1;
     }
-    let slice = &text[start..end];
+    let slice = text.get(start..end)?;
     let first = slice.iter().position(|&u| !whitespace(u));
     let last = slice.iter().rposition(|&u| !whitespace(u));
     let (Some(first), Some(last)) = (first, last) else {
         return None;
     };
-    let shown = utf16_text(&slice[first..=last]);
-    Some((shown, start as i32, (start + last + 1) as i32))
+    let shown = utf16_text(slice.get(first..=last)?);
+    Some((shown, start.wrap(), (start + last + 1).wrap()))
 }
 
 #[cfg(test)]

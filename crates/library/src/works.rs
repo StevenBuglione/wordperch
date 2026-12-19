@@ -69,21 +69,18 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
         libraries.entry(&row.work).or_default().insert(&row.connection);
     }
     let book = |work: &str| -> MatchBook {
-        seen.get(work).map_or_else(
+        seen.get(work).and_then(|&at| first.get(at)).map_or_else(
             || MatchBook {
                 work: work.to_owned(),
                 title: String::new(),
                 library: String::new(),
                 writers: Vec::new(),
             },
-            |&at| {
-                let row = first[at];
-                MatchBook {
-                    work: work.to_owned(),
-                    title: row.title.clone(),
-                    library: name_of(&row.connection),
-                    writers: row.writers.clone(),
-                }
+            |row| MatchBook {
+                work: work.to_owned(),
+                title: row.title.clone(),
+                library: name_of(&row.connection),
+                writers: row.writers.clone(),
             },
         )
     };
@@ -95,13 +92,7 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
     };
     let decisions = decided(db, &book)?;
     let settled: HashSet<(String, String)> = decisions.iter().map(|d| (d.a.work.clone(), d.b.work.clone())).collect();
-    let mut query = db.prepare(
-        "SELECT DISTINCT a.series_id, b.series_id FROM reading_edition a JOIN reading_edition b
-         ON b.source_sha256=a.source_sha256 AND b.text_version=a.text_version AND b.series_id>a.series_id",
-    )?;
-    let same_file: Vec<(String, String)> = query
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<rusqlite::Result<_>>()?;
+    let same_file = same_files(db)?;
     let entries: Vec<Entry> = first
         .iter()
         .map(|r| Entry {
@@ -130,6 +121,16 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
         links,
         decisions,
     })
+}
+
+fn same_files(db: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
+    let mut query = db.prepare(
+        "SELECT DISTINCT a.series_id, b.series_id FROM reading_edition a JOIN reading_edition b
+         ON b.source_sha256=a.source_sha256 AND b.text_version=a.text_version AND b.series_id>a.series_id",
+    )?;
+    query
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()
 }
 
 fn decided(db: &Connection, book: &dyn Fn(&str) -> MatchBook) -> rusqlite::Result<Vec<Decision>> {

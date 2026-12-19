@@ -25,10 +25,9 @@ fn queue() -> Change {
     }
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn text(unpacked: Unpacked) -> String {
     let Unpacked::Text(text) = unpacked else {
-        panic!("the export holds no archive: {unpacked:?}");
+        unreachable!("the export holds no archive: {unpacked:?}");
     };
     text
 }

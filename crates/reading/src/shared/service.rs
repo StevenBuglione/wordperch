@@ -1,4 +1,4 @@
-use super::{Access, Command, Connection, Reply, Result, Snapshot, Start, Text};
+use super::{Access, Command, Connection, Owner, Reply, Result, Sender, Snapshot, Start, Text};
 use wordperch_store::Sqlite;
 
 impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::shared::Shared<Sqlite>
@@ -20,17 +20,8 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
-    fn start(
-        db: &Connection,
-        edition: &str,
-        user: &str,
-        web: &[u8],
-        title: &str,
-        request: &Start<'_>,
-        now_ms: i64,
-        boot: &str,
-    ) -> Result<Snapshot> {
-        super::start(db, edition, user, web, title, request, now_ms, boot)
+    fn start(db: &Connection, owner: Owner<'_>, request: &Start<'_>, now_ms: i64, boot: &str) -> Result<Snapshot> {
+        super::start(db, owner, request, now_ms, boot)
     }
 
     #[inline]
@@ -44,15 +35,7 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
-    fn command(
-        db: &Connection,
-        user: &str,
-        access: &Access,
-        actor: &str,
-        command: &Command,
-        now_ms: i64,
-        boot: &str,
-    ) -> Result<Reply> {
-        super::command(db, user, access, actor, command, now_ms, boot)
+    fn command(db: &Connection, sender: Sender<'_>, command: &Command, now_ms: i64, boot: &str) -> Result<Reply> {
+        super::command(db, sender, command, now_ms, boot)
     }
 }

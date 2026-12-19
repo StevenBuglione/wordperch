@@ -243,7 +243,8 @@ const MONTHS: [&str; 12] = [
 
 pub fn day(at: i64, offset: i32) -> String {
     let (_, month, day) = wordperch_core::java::civil(wordperch_core::java::day_of(at, offset));
-    format!("{} {day}", MONTHS[(month as usize).saturating_sub(1) % 12])
+    let index = usize::try_from(month).unwrap_or_default().saturating_sub(1) % 12;
+    format!("{} {day}", MONTHS.get(index).copied().unwrap_or_default())
 }
 
 #[cfg(test)]

@@ -24,13 +24,18 @@ struct News<'a, 'v> {
     items: Vec<Item>,
 }
 
+struct Story {
+    title: String,
+    body: String,
+}
+
 impl News<'_, '_> {
-    fn add(&mut self, id: String, kind: &str, title: String, body: String, book: Option<String>, at: i64) {
+    fn add(&mut self, id: String, kind: &str, story: Story, book: Option<String>, at: i64) {
         self.items.push(Item {
             id,
             kind: kind.to_owned(),
-            title,
-            body,
+            title: story.title,
+            body: story.body,
             book_id: book,
             at,
             unread: at > self.seen,
@@ -118,21 +123,32 @@ fn new_books(news: &mut News<'_, '_>, now: i64) -> Result<()> {
     }
     for (day, books) in days {
         if books.len() > MANY {
-            let first = books
-                .iter()
-                .fold(&books[0], |best, b| if b.2 > best.2 { b } else { best });
+            let Some(first) = books.iter().reduce(|best, b| if b.2 > best.2 { b } else { best }) else {
+                continue;
+            };
             news.add(
                 format!("books-{day}"),
                 "books",
-                format!("{} new books on your server", books.len()),
-                format!("Including {}. Added by your server's admin.", first.1),
+                Story {
+                    title: format!("{} new books on your server", books.len()),
+                    body: format!("Including {}. Added by your server's admin.", first.1),
+                },
                 Some(first.0.clone()),
                 first.2,
             );
         } else {
             for (id, name, at) in books {
                 let item = (format!("book-{id}"), format!("{name} is in your library"));
-                news.add(item.0, "book", item.1, "Added to your server.".to_owned(), Some(id), at);
+                news.add(
+                    item.0,
+                    "book",
+                    Story {
+                        title: item.1,
+                        body: "Added to your server.".to_owned(),
+                    },
+                    Some(id),
+                    at,
+                );
             }
         }
     }
@@ -181,8 +197,10 @@ fn xrays<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(ne
         news.add(
             format!("xray-{book}"),
             "xray",
-            format!("{name}'s X-Ray is ready"),
-            "People, places and recaps, up to where you are.".to_owned(),
+            Story {
+                title: format!("{name}'s X-Ray is ready"),
+                body: "People, places and recaps, up to where you are.".to_owned(),
+            },
             Some(book),
             at,
         );
@@ -222,8 +240,10 @@ fn answers(news: &mut News<'_, '_>) -> Result<()> {
         news.add(
             format!("admin-{id}"),
             "admin",
-            title,
-            format!("\u{201c}{}\u{201d}", utf16::take(&body, 120)),
+            Story {
+                title,
+                body: format!("\u{201c}{}\u{201d}", utf16::take(&body, 120)),
+            },
             None,
             at,
         );
@@ -346,8 +366,10 @@ fn drafts<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(n
         news.add(
             format!("draft-{}", d.id),
             "draft",
-            format!("Finish your note from {from}"),
-            body,
+            Story {
+                title: format!("Finish your note from {from}"),
+                body,
+            },
             Some(d.book_id),
             d.created_at,
         );

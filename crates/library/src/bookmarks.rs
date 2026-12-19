@@ -2,6 +2,7 @@ mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use wordperch_core::utf16;
+use wordperch_library_api::ReaderEdition;
 pub use wordperch_library_api::bookmarks::{Bookmark, Input, SCAN_PAGE_DEPTH};
 use wordperch_store::{Error, Result};
 
@@ -68,13 +69,16 @@ fn one_line(text: &str) -> String {
 
 pub fn insert(
     db: &Connection,
-    principal: &str,
-    book: &str,
-    edition: &str,
+    at: ReaderEdition<'_>,
     input: &Input,
     chapter: Option<i32>,
     now: i64,
 ) -> Result<Bookmark> {
+    let ReaderEdition {
+        principal,
+        book,
+        edition,
+    } = at;
     let existing = db
         .query_row(
             &format!(

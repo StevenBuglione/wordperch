@@ -2,6 +2,8 @@ use serde::Deserialize;
 use serde::Serialize;
 use wordperch_core::db::Db;
 
+use crate::ReaderEdition;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
@@ -176,12 +178,9 @@ pub trait Notes<D: Db> {
         input: &Input,
         now: i64,
     ) -> Result<Note, D::Failure>;
-    #[expect(clippy::too_many_arguments, reason = "every value the operation stores")]
     fn save_draft(
         db: &D::Conn,
-        principal: &str,
-        book: &str,
-        edition: &str,
+        at: ReaderEdition<'_>,
         input: &Input,
         device: Option<&str>,
         now: i64,

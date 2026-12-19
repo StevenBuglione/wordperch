@@ -17,6 +17,15 @@ impl SyncState {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct Finish<'a> {
+    pub principal: &'a str,
+    pub connection: &'a str,
+    pub generation: i64,
+    pub restricted: bool,
+    pub libraries: &'a [String],
+}
+
 pub trait Sync<D: Db> {
     fn state(db: &D::Conn, principal: &str, connection: &str) -> Result<Option<SyncState>, D::Error>;
     fn ready(db: &D::Conn, principal: &str, connection: &str) -> Result<bool, D::Error>;
@@ -33,16 +42,7 @@ pub trait Sync<D: Db> {
     ) -> Result<Vec<String>, D::Failure>;
     fn totals(db: &D::Conn, principal: &str, connection: &str, total: usize, done: usize) -> Result<(), D::Error>;
     fn done(db: &D::Conn, principal: &str, connection: &str, done: usize) -> Result<(), D::Error>;
-    #[expect(clippy::too_many_arguments, reason = "every value the operation stores")]
-    fn finish(
-        db: &D::Conn,
-        principal: &str,
-        connection: &str,
-        generation: i64,
-        restricted: bool,
-        libraries: &[String],
-        now: i64,
-    ) -> Result<(), D::Error>;
+    fn finish(db: &D::Conn, sync: Finish<'_>, now: i64) -> Result<(), D::Error>;
     fn store_books(
         db: &D::Conn,
         principal: &str,

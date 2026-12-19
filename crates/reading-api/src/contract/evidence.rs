@@ -9,7 +9,7 @@ use wordperch_core::reading::reach::ReadingReach;
 use super::{
     EDITION, FIRST, FIRST_LENGTH, MISSING, NOW, OTHER, READER, SECOND, SECOND_LENGTH, SESSION, held, place, refused,
 };
-use crate::evidence::{Evidence, Lease, Start};
+use crate::evidence::{Evidence, Lease, Start, Writer};
 use crate::position::Position;
 
 const BOOT: &str = "0123456789abcdef0123456789abcdef";
@@ -27,6 +27,14 @@ fn range(href: &str, start: i32, end: i32) -> ConfirmedRange {
 
 fn listed(chapters: Vec<CompletedChapter>) -> Vec<(String, i64, String)> {
     chapters.into_iter().map(|c| (c.href, c.at, c.mode)).collect()
+}
+
+const fn writer(session: &[u8]) -> Writer<'_> {
+    Writer {
+        user: READER,
+        session,
+        edition: EDITION,
+    }
 }
 
 fn batch(sequence: i32, end: i32, operation: &str) -> ReadingBatch {
@@ -107,12 +115,12 @@ where
     };
     refused(
         "start from a revision not saved",
-        R::start_writer(db, READER, SESSION, EDITION, start(1), now, BOOT, EPOCH),
+        R::start_writer(db, writer(SESSION), start(1), now, BOOT, EPOCH),
         "reading_revision_changed",
     );
     let lease = held(
         "start",
-        R::start_writer(db, READER, SESSION, EDITION, start(0), now, BOOT, EPOCH),
+        R::start_writer(db, writer(SESSION), start(0), now, BOOT, EPOCH),
     );
     assert_eq!(
         lease,
@@ -124,11 +132,11 @@ where
     );
     refused(
         "start a second writer",
-        R::start_writer(db, READER, OTHER_SESSION, EDITION, start(0), now, BOOT, EPOCH),
+        R::start_writer(db, writer(OTHER_SESSION), start(0), now, BOOT, EPOCH),
         "reading_writer_busy",
     );
     let acknowledge = |session: &[u8], batch: &ReadingBatch, at: i64, boot: &str| {
-        R::acknowledge(db, READER, session, EDITION, batch, at, boot)
+        R::acknowledge(db, writer(session), batch, at, boot)
     };
     let first = batch(1, 16, "batch-0000001");
     refused(
@@ -177,7 +185,7 @@ where
     );
     held(
         "start again once stopped",
-        R::start_writer(db, READER, OTHER_SESSION, EDITION, start(0), now + 10_000, BOOT, EPOCH),
+        R::start_writer(db, writer(OTHER_SESSION), start(0), now + 10_000, BOOT, EPOCH),
     );
 }
 

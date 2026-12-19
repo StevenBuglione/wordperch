@@ -1,18 +1,18 @@
+mod intelligence;
+mod markdown;
 mod service;
 
-use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use rusqlite::Connection;
-use serde::Deserialize;
-use serde_json::{Map, Value, json};
 use wordperch_core::{java, utf16};
 use wordperch_store::{Error, Result};
 
 use crate::archive::{self, cell, int};
 use crate::text;
+
+use wordperch_reading_api::export::word_perch;
 pub use wordperch_reading_api::export::{File, Options};
-use wordperch_reading_api::export::{word_perch, yes};
 
 pub fn options_checked(this: &Options) -> Result<Options> {
     let book_ok = this
@@ -66,26 +66,30 @@ pub fn tags(body: &str) -> Vec<String> {
     let chars: Vec<char> = body.chars().collect();
     let mut found: Vec<String> = Vec::new();
     let mut i = 0;
-    while i < chars.len() {
-        if chars[i] == '#' && (i == 0 || !word(chars[i - 1]) && chars[i - 1] != '&') {
-            let mut j = i + 1;
-            while j < chars.len() && word(chars[j]) {
-                j += 1;
-            }
-            let tag: String = chars[i + 1..j].iter().collect();
-            let tag = tag.trim_end_matches(['-', '_']);
-            if !tag.is_empty() && tag.chars().any(text::char_letter) {
-                let tag = tag.to_lowercase();
-                if !found.contains(&tag) {
-                    found.push(tag);
-                }
-            }
-            i = j;
-        } else {
+    while let Some(&here) = chars.get(i) {
+        let before = i.checked_sub(1).and_then(|p| chars.get(p)).copied();
+        if here != '#' || before.is_some_and(|c| word(c) || c == '&') {
             i += 1;
+            continue;
         }
+        let rest = chars.get(i + 1..).unwrap_or_default();
+        let length = rest.iter().take_while(|&&c| word(c)).count();
+        add_tag(&mut found, rest.get(..length).unwrap_or_default());
+        i += 1 + length;
     }
     found
+}
+
+fn add_tag(found: &mut Vec<String>, chars: &[char]) {
+    let tag: String = chars.iter().collect();
+    let tag = tag.trim_end_matches(['-', '_']);
+    if tag.is_empty() || !tag.chars().any(text::char_letter) {
+        return;
+    }
+    let tag = tag.to_lowercase();
+    if !found.contains(&tag) {
+        found.push(tag);
+    }
 }
 
 fn utc_date(seconds: i64) -> String {
@@ -95,7 +99,6 @@ fn utc_date(seconds: i64) -> String {
 fn failed(_: serde_json::Error) -> Error {
     Error::Internal("the export could not be written")
 }
-
 pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     db: &Connection,
     principal: &str,
@@ -127,12 +130,12 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     }
     if o.format == "markdown" {
         return Ok(File {
-            bytes: markdown::<L>(db, principal, &o, now, &mut names)?,
+            bytes: markdown::markdown::<L>(db, principal, &o, now, &mut names)?,
             name: format!("{stem}-markdown.zip"),
             zip: true,
         });
     }
-    let mut files: Vec<(&str, &str, String)> = Vec::new();
+    let mut files: Vec<Listed> = Vec::new();
     if o.notes {
         let notes = notes_md::<L>(db, principal, name, &o, &mut names)?;
         files.push((
@@ -142,42 +145,10 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
         ));
     }
     if o.reading {
-        let csv = reading_csv::<L>(db, principal, &o, &mut names)?;
-        files.push((
-            "reading.csv",
-            "Where you are in each book, in WordPerch and in Kavita's own reader.",
-            csv,
-        ));
-        files.push((
-            "chapters.csv",
-            "The chapters you completed, when, and how.",
-            chapters_csv(&archive),
-        ));
-        if o.book.is_none() {
-            let list = archive::goodreads(db, principal)?;
-            files.push((
-                "goodreads.csv",
-                "Your finished, current and up-next books, for Goodreads' import.",
-                list,
-            ));
-        }
+        reading_files::<L>(db, principal, &o, &archive, &mut names, &mut files)?;
     }
     if o.ask {
-        let intelligence = intelligence::<L>(db, principal, &o, now, &mut names)?;
-        if !intelligence.is_empty() {
-            let text = serde_json::to_string(&Value::Object(intelligence)).map_err(failed)?;
-            files.push((
-                "intelligence.json",
-                "Model settings, private books and request history.",
-                text,
-            ));
-        }
-        let asks = archive::pretty(&asks::<L>(db, principal, &o, &mut names)?).map_err(failed)?;
-        files.push((
-            "ask.json",
-            "The questions you asked and how far each answer was allowed to read. Answers are not kept.",
-            asks,
-        ));
+        intelligence::files::<L>(db, principal, &o, now, &mut names, &mut files)?;
     }
     files.push((
         "wordperch.json",
@@ -198,10 +169,42 @@ pub fn export<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite
     })
 }
 
+type Listed = (&'static str, &'static str, String);
+
+fn reading_files<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    o: &Options,
+    archive: &archive::Archive,
+    names: &mut archive::Names<'_>,
+    files: &mut Vec<Listed>,
+) -> Result<()> {
+    let csv = reading_csv::<L>(db, principal, o, names)?;
+    files.push((
+        "reading.csv",
+        "Where you are in each book, in WordPerch and in Kavita's own reader.",
+        csv,
+    ));
+    files.push((
+        "chapters.csv",
+        "The chapters you completed, when, and how.",
+        chapters_csv(archive),
+    ));
+    if o.book.is_none() {
+        let list = archive::goodreads(db, principal)?;
+        files.push((
+            "goodreads.csv",
+            "Your finished, current and up-next books, for Goodreads' import.",
+            list,
+        ));
+    }
+    Ok(())
+}
+
 fn readme<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
     o: &Options,
     now: i64,
-    files: &[(&str, &str, String)],
+    files: &[Listed],
     names: &mut archive::Names<'_>,
 ) -> Result<String> {
     let book = match &o.book {
@@ -348,314 +351,4 @@ fn chapters_csv(archive: &archive::Archive) -> String {
         );
     }
     csv
-}
-
-fn asks<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
-    db: &Connection,
-    principal: &str,
-    o: &Options,
-    names: &mut archive::Names<'_>,
-) -> Result<Vec<Value>> {
-    let mut statement = db.prepare(
-        "SELECT book_id, question, up_to, created_at FROM ask_history WHERE principal_id=? ORDER BY created_at",
-    )?;
-    let mut rows = statement.query([principal])?;
-    let mut out = Vec::new();
-    while let Some(r) = rows.next()? {
-        let book: String = r.get(0)?;
-        if o.book.as_ref().is_some_and(|b| *b != book) {
-            continue;
-        }
-        let mut ask = Map::new();
-        ask.insert("book".into(), Value::String(names.title::<L>(&book)?));
-        ask.insert("question".into(), Value::String(r.get(1)?));
-        if let Some(up_to) = r.get::<_, Option<i64>>(2)? {
-            ask.insert("upToChapter".into(), json!(int(up_to)));
-        }
-        ask.insert("askedAt".into(), Value::String(java::instant(r.get(3)?)));
-        out.push(Value::Object(ask));
-    }
-    Ok(out)
-}
-
-fn intelligence<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
-    db: &Connection,
-    principal: &str,
-    o: &Options,
-    now: i64,
-    names: &mut archive::Names<'_>,
-) -> Result<Map<String, Value>> {
-    let wanted = |book: &str| o.book.as_deref().is_none_or(|b| b == book);
-    let mut out = Map::new();
-    if o.book.is_none()
-        && let Some(settings) = preferences(db, principal)?
-    {
-        out.insert("preferences".into(), settings);
-    }
-    let mut statement = db.prepare("SELECT book_id FROM ai_book_policy WHERE principal_id=? AND private=1")?;
-    let mut private = Vec::new();
-    for book in statement.query_map([principal], |r| r.get::<_, String>(0))? {
-        let book = book?;
-        if wanted(&book) {
-            private.push(Value::String(names.title::<L>(&book)?));
-        }
-    }
-    if !private.is_empty() {
-        out.insert("privateBooks".into(), Value::Array(private));
-    }
-    let mut statement = db.prepare(
-        "SELECT book_id,task,model,destination,state,started_at FROM ai_operation
-         WHERE principal_id=? AND started_at>=? ORDER BY started_at",
-    )?;
-    let mut rows = statement.query(rusqlite::params![principal, now - 30 * 86_400])?;
-    let mut requests = Vec::new();
-    while let Some(r) = rows.next()? {
-        let book: String = r.get(0)?;
-        if !wanted(&book) {
-            continue;
-        }
-        requests.push(json!({
-            "book": names.title::<L>(&book)?, "task": r.get::<_, String>(1)?, "model": r.get::<_, Option<String>>(2)?,
-            "destination": r.get::<_, String>(3)?, "state": r.get::<_, String>(4)?, "startedAt": r.get::<_, i64>(5)?,
-        }));
-    }
-    if !requests.is_empty() {
-        out.insert("requests".into(), Value::Array(requests));
-    }
-    Ok(out)
-}
-
-const FREE_TERMS_SINCE: i64 = 1_797_268_027;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ModelChoice {
-    account: String,
-    #[serde(default)]
-    model: Option<String>,
-}
-
-fn auto() -> String {
-    "auto".into()
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct Preferences {
-    #[serde(default = "auto")]
-    default_model: String,
-    #[serde(default)]
-    tasks: Map<String, Value>,
-    #[serde(default)]
-    favorites: Vec<String>,
-    #[serde(default = "yes")]
-    local_only: bool,
-    #[serde(default)]
-    rank_favorites: bool,
-    #[serde(default = "yes")]
-    open_router_free_only: bool,
-    #[serde(default)]
-    open_router_free_model: Option<String>,
-    #[serde(default)]
-    open_router_free_accepted_at: Option<i64>,
-    #[serde(default)]
-    chat_favorites: Vec<ModelChoice>,
-}
-
-fn preferences(db: &Connection, principal: &str) -> Result<Option<Value>> {
-    use rusqlite::OptionalExtension as _;
-    let row: Option<(i64, String)> = db
-        .query_row(
-            "SELECT revision,settings FROM ai_preference WHERE principal_id=?",
-            [principal],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .optional()?;
-    let Some((_, settings)) = row.filter(|(revision, _)| *revision > 0) else {
-        return Ok(None);
-    };
-    let unread = || Error::Internal("the model settings don't read");
-    let p: Preferences = serde_json::from_str(&settings).map_err(|_| unread())?;
-    if !p.tasks.values().all(Value::is_string) {
-        return Err(unread());
-    }
-    let mut out = Map::new();
-    if p.default_model != "auto" {
-        out.insert("defaultModel".into(), Value::String(p.default_model));
-    }
-    if !p.tasks.is_empty() {
-        out.insert("tasks".into(), Value::Object(p.tasks));
-    }
-    if !p.favorites.is_empty() {
-        out.insert("favorites".into(), json!(p.favorites));
-    }
-    for (key, value, default) in [
-        ("localOnly", p.local_only, true),
-        ("rankFavorites", p.rank_favorites, false),
-        ("openRouterFreeOnly", p.open_router_free_only, true),
-    ] {
-        if value != default {
-            out.insert(key.into(), Value::Bool(value));
-        }
-    }
-    if let Some(model) = p.open_router_free_model {
-        out.insert("openRouterFreeModel".into(), Value::String(model));
-    }
-    if let Some(at) = p.open_router_free_accepted_at.filter(|a| *a >= FREE_TERMS_SINCE) {
-        out.insert("openRouterFreeAcceptedAt".into(), json!(at));
-    }
-    if !p.chat_favorites.is_empty() {
-        let choices: Vec<Value> = p
-            .chat_favorites
-            .into_iter()
-            .map(|c| match c.model {
-                Some(model) => json!({"account": c.account, "model": model}),
-                None => json!({"account": c.account}),
-            })
-            .collect();
-        out.insert("chatFavorites".into(), Value::Array(choices));
-    }
-    Ok(Some(Value::Object(out)))
-}
-
-fn markdown<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>(
-    db: &Connection,
-    principal: &str,
-    o: &Options,
-    now: i64,
-    names: &mut archive::Names<'_>,
-) -> Result<Vec<u8>> {
-    let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
-    let mut by_book: Vec<(String, Vec<String>)> = Vec::new();
-    let mut used: HashSet<String> = HashSet::new();
-    let mut statement = db.prepare(
-        "SELECT book_id, chapter, quote, body, created_at, id, revision, updated_at FROM reader_note
-         WHERE principal_id=? ORDER BY book_id, href, start_offset",
-    )?;
-    let mut rows = statement.query([principal])?;
-    while let Some(r) = rows.next()? {
-        let book: String = r.get(0)?;
-        if o.book.as_ref().is_some_and(|b| *b != book) {
-            continue;
-        }
-        let book_title = names.title::<L>(&book)?;
-        let title = file_name(&book_title);
-        let chapter = r.get::<_, Option<i64>>(1)?.map(int);
-        let (quote, body, id): (String, String, String) = (r.get(2)?, r.get(3)?, r.get(5)?);
-        let file = note_file(&title, chapter, &quote, &body, &id, &mut used);
-        let note = note_md(
-            &book_title,
-            chapter,
-            &quote,
-            &body,
-            &id,
-            int(r.get(6)?),
-            r.get(4)?,
-            r.get(7)?,
-        );
-        entries.push((format!("{}/{title}/{file}.md", o.folder), note.into_bytes()));
-        match by_book.iter_mut().find(|(t, _)| *t == title) {
-            Some((_, files)) => files.push(file),
-            None => by_book.push((title, vec![file])),
-        }
-    }
-    for (title, files) in &by_book {
-        let listed: Vec<String> = files.iter().map(|f| format!("- [[{title}/{f}|{f}]]")).collect();
-        let text = format!(
-            "# {title}\n\nExported from your WordPerch server on {}.\n\n{}\n",
-            utc_date(now),
-            listed.join("\n")
-        );
-        entries.push((format!("{}/{title}.md", o.folder), text.into_bytes()));
-    }
-    if by_book.is_empty() {
-        entries.push((format!("{}/README.md", o.folder), b"No notes to export yet.\n".to_vec()));
-    }
-    wordperch_core::zip::write(&entries, now).map_err(|_| Error::Internal("the export is too large"))
-}
-
-fn note_file(
-    title: &str,
-    chapter: Option<i32>,
-    quote: &str,
-    body: &str,
-    id: &str,
-    used: &mut HashSet<String>,
-) -> String {
-    let source = if utf16::is_blank(body) { quote } else { body };
-    let stripped = strip_tags(source);
-    let words = if utf16::utf16_len(&stripped) <= 50 {
-        stripped
-    } else {
-        let cut = utf16::take(&stripped, 50).into_owned();
-        match cut.rfind(' ') {
-            Some(at) => cut[..at].to_owned(),
-            None => cut,
-        }
-    };
-    let words = file_name(&words);
-    let mut file = match chapter {
-        Some(chapter) => format!("Chapter {chapter} - {words}"),
-        None => words,
-    };
-    if !used.insert(format!("{title}/{file}")) {
-        file = format!("{file} {}", utf16::take(id, 8));
-        used.insert(format!("{title}/{file}"));
-    }
-    file
-}
-
-fn strip_tags(text: &str) -> String {
-    let tagged = |c: char| text::letter(c) || text::number(c) || c == '_' || c == '-';
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = String::with_capacity(text.len());
-    let mut i = 0;
-    while i < chars.len() {
-        if chars[i] == '#' && chars.get(i + 1).is_some_and(|&c| tagged(c)) {
-            i += 1;
-            while i < chars.len() && tagged(chars[i]) {
-                i += 1;
-            }
-        } else {
-            out.push(chars[i]);
-            i += 1;
-        }
-    }
-    out
-}
-
-#[expect(clippy::too_many_arguments, reason = "one note's columns")]
-fn note_md(
-    book: &str,
-    chapter: Option<i32>,
-    quote: &str,
-    body: &str,
-    id: &str,
-    revision: i32,
-    created: i64,
-    updated: i64,
-) -> String {
-    let yaml = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
-    let mut text = format!(
-        "---\nwordperch_id: {id}\nwordperch_revision: {revision}\nbook: {}\n",
-        yaml(book)
-    );
-    if let Some(chapter) = chapter {
-        let _ = writeln!(text, "chapter: {chapter}");
-    }
-    let tags = tags(body);
-    if !tags.is_empty() {
-        let _ = writeln!(text, "tags: [{}]", tags.join(", "));
-    }
-    let _ = writeln!(
-        text,
-        "created: {}\nupdated: {}\n---\n\n> {}",
-        utc_date(created),
-        utc_date(updated),
-        quote.replace('\n', "\n> ")
-    );
-    if !utf16::is_blank(body) {
-        let _ = writeln!(text, "\n{body}");
-    }
-    text
 }

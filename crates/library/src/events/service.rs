@@ -1,18 +1,10 @@
-use super::{Connection, Result};
+use super::{Connection, Event, Result};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::events::Events<Sqlite> for crate::Library {
     #[inline]
-    fn emit(
-        db: &Connection,
-        principal: &str,
-        kind: &str,
-        subject: &str,
-        book: &str,
-        data: &str,
-        now: i64,
-    ) -> Result<()> {
-        super::emit(db, principal, kind, subject, book, data, now)
+    fn emit(db: &Connection, event: Event<'_>, now: i64) -> Result<()> {
+        super::emit(db, event, now)
     }
 
     #[inline]

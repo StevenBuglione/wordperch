@@ -1,6 +1,6 @@
 use super::{
     Checkpoint, CheckpointRequest, Connection, KavitaProgress, ProgressLocator, RecoveryCode, RecoveryPreview, Result,
-    Saved, kavita,
+    Saved, TvSave, kavita,
 };
 use wordperch_store::Sqlite;
 
@@ -35,16 +35,8 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     }
 
     #[inline]
-    fn save_tv(
-        db: &Connection,
-        user: &str,
-        edition: &str,
-        href: &str,
-        offset: i32,
-        expected_revision: Option<i32>,
-        saved_by: Option<&str>,
-    ) -> Result<(bool, Checkpoint)> {
-        super::save_tv(db, user, edition, href, offset, expected_revision, saved_by)
+    fn save_tv(db: &Connection, user: &str, edition: &str, tv: TvSave<'_>) -> Result<(bool, Checkpoint)> {
+        super::save_tv(db, user, edition, tv)
     }
 
     #[inline]

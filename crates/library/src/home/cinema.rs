@@ -3,6 +3,7 @@ mod service;
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
+use wordperch_core::numeric::Wrap;
 use wordperch_core::utf16;
 
 pub use wordperch_library_api::home::cinema::{Book, CatchUp, Home, Loan, Passage, Position, Shelf, Summary};
@@ -15,9 +16,8 @@ fn minutes_for(chars: i64) -> i32 {
     to_int((chars + READING_CHARS_PER_MINUTE - 1) / READING_CHARS_PER_MINUTE)
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "toInt keeps the low 32 bits")]
 fn to_int(value: i64) -> i32 {
-    value as i32
+    value.wrap()
 }
 
 fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, i64, i64)>> {
@@ -93,7 +93,7 @@ fn first_creator(fields: Option<&str>) -> Option<String> {
         serde_json::Value::Null => Some("null".into()),
         serde_json::Value::Number(n) => Some(n.to_string()),
         serde_json::Value::Bool(b) => Some(b.to_string()),
-        _ => None,
+        serde_json::Value::Array(_) | serde_json::Value::Object(_) => None,
     }
 }
 
@@ -176,11 +176,15 @@ fn trim_units(units: &[u16]) -> &[u16] {
     let white = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(utf16::is_whitespace);
     let start = units.iter().position(|u| !white(u)).unwrap_or(units.len());
     let end = units.iter().rposition(|u| !white(u)).map_or(start, |e| e + 1);
-    &units[start..end.max(start)]
+    units.get(start..end.max(start)).unwrap_or_default()
 }
 
 fn before_last_space(units: &[u16]) -> &[u16] {
-    units.iter().rposition(|u| *u == 0x20).map_or(units, |at| &units[..at])
+    units
+        .iter()
+        .rposition(|u| *u == 0x20)
+        .and_then(|at| units.get(..at))
+        .unwrap_or(units)
 }
 
 pub fn passage_at(db: &Connection, edition: &str, href: &str, offset: i32) -> rusqlite::Result<Option<String>> {
@@ -203,7 +207,8 @@ fn passage(t: &[u16], offset: i32) -> Option<String> {
     let n = t.len();
     let white = |u: u16| char::from_u32(u32::from(u)).is_some_and(utf16::is_whitespace);
     let is_end = |i: usize| {
-        matches!(t[i], 0x2e | 0x21 | 0x3f | 0x0a) && (i + 1 >= n || white(t[i + 1]) || CLOSERS.contains(&t[i + 1]))
+        t.get(i).is_some_and(|u| matches!(u, 0x2e | 0x21 | 0x3f | 0x0a))
+            && t.get(i + 1).is_none_or(|&next| white(next) || CLOSERS.contains(&next))
     };
     let at = usize::try_from(offset.max(0)).unwrap_or(0).min(n);
     let mut start = at;
@@ -217,13 +222,13 @@ fn passage(t: &[u16], offset: i32) -> Option<String> {
     if end < n {
         end += 1;
     }
-    while end < n && CLOSERS.contains(&t[end]) {
+    while t.get(end).is_some_and(|u| CLOSERS.contains(u)) {
         end += 1;
     }
-    let collapsed = collapse(&t[start..end]);
+    let collapsed = collapse(t.get(start..end).unwrap_or_default());
     let mut passage = trim_units(&collapsed).to_vec();
     if passage.len() > 240 {
-        let mut cut = before_last_space(&passage[..240]).to_vec();
+        let mut cut = before_last_space(passage.get(..240).unwrap_or_default()).to_vec();
         cut.push(0x2026);
         passage = cut;
     }
@@ -237,7 +242,7 @@ pub fn clip(text: &str, max: usize) -> String {
     if t.len() <= max {
         return utf16::from_units(t);
     }
-    let head = &t[..max - 1];
+    let head = t.get(..max - 1).unwrap_or_default();
     let mut cut = before_last_space(head);
     while let Some((last, rest)) = cut.split_last() {
         if matches!(*last, 0x2c | 0x3b | 0x3a | 0x20) {

@@ -5,13 +5,8 @@ use wordperch_core::reading::checkpoint::CheckpointRequest;
 use wordperch_core::reading::shared::{self as rules, Command, Outcome, Receipt, Session, SharedBook, Update};
 use wordperch_store::{Error, Result};
 
-use crate::{display, evidence, position};
-pub use wordperch_reading_api::shared::{Access, Reply, Snapshot, Start, Text};
-
-#[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
-const fn int(value: i64) -> i32 {
-    value as i32
-}
+use crate::{archive::int, display, evidence, position};
+pub use wordperch_reading_api::shared::{Access, Owner, Reply, Sender, Snapshot, Start, Text};
 
 pub fn web_access(db: &Connection, edition: &str, web: &[u8], now_ms: i64) -> Result<Option<Access>> {
     Ok(db
@@ -146,17 +141,13 @@ fn resource(db: &Connection, edition: &str, href: &str) -> Result<(String, Strin
     .ok_or(Error::Failure("invalid_anchor"))
 }
 
-#[expect(clippy::too_many_arguments, reason = "the session's own arguments, with the boot")]
-pub fn start(
-    db: &Connection,
-    edition: &str,
-    user: &str,
-    web: &[u8],
-    title: &str,
-    request: &Start<'_>,
-    now_ms: i64,
-    boot: &str,
-) -> Result<Snapshot> {
+pub fn start(db: &Connection, owner: Owner<'_>, request: &Start<'_>, now_ms: i64, boot: &str) -> Result<Snapshot> {
+    let Owner {
+        edition,
+        user,
+        web,
+        title,
+    } = owner;
     let mine = db
         .query_row(
             "SELECT 1 FROM display_device WHERE principal_id=? AND expires_at>? AND id=?",
@@ -291,15 +282,8 @@ impl SharedBook for Rows<'_> {
     }
 }
 
-pub fn command(
-    db: &Connection,
-    user: &str,
-    access: &Access,
-    actor: &str,
-    command: &Command,
-    now_ms: i64,
-    boot: &str,
-) -> Result<Reply> {
+pub fn command(db: &Connection, sender: Sender<'_>, command: &Command, now_ms: i64, boot: &str) -> Result<Reply> {
+    let Sender { user, access, actor } = sender;
     let state = current(db, access, now_ms, boot)?;
     let receipt = db
         .query_row(
@@ -333,7 +317,12 @@ pub fn command(
     };
     if let Some(read) = read {
         evidence::save_range(db, user, &access.edition, &read.href, &read.text, read.range)?;
-        evidence::record_time(db, user, &access.edition, &read.text, read.range, read.elapsed, now_ms)?;
+        let timed = evidence::Timed {
+            text: &read.text,
+            range: read.range,
+            elapsed: read.elapsed,
+        };
+        evidence::record_time(db, user, &access.edition, timed, now_ms)?;
     }
     let epoch = if update.new_epoch {
         wordperch_store::uuid()?

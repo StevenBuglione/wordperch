@@ -69,7 +69,7 @@ fn needle(words: &str) -> Vec<u16> {
     let space = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(utf16::is_whitespace);
     let start = units.iter().position(|u| !space(u)).unwrap_or(units.len());
     let end = units.iter().rposition(|u| !space(u)).map_or(start, |at| at + 1);
-    units[start..end.max(start)].to_vec()
+    units.get(start..end.max(start)).unwrap_or_default().to_vec()
 }
 
 fn len_i32(units: &[u16]) -> i32 {

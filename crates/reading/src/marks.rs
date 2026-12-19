@@ -83,15 +83,14 @@ pub fn mark<L: wordperch_reading_api::library::Library<wordperch_store::Sqlite>>
             )?;
             if inserted == 1 {
                 let subject = format!("{book}@{now}");
-                L::emit_event(
-                    db,
+                let event = wordperch_library_api::events::Event {
                     principal,
-                    wordperch_library_api::events::BOOK_FINISHED,
-                    &subject,
+                    kind: wordperch_library_api::events::BOOK_FINISHED,
+                    subject: &subject,
                     book,
-                    "{}",
-                    now,
-                )?;
+                    data: "{}",
+                };
+                L::emit_event(db, event, now)?;
             }
         }
         set(db, principal, book, name, on, now)?;

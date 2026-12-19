@@ -1,7 +1,7 @@
 use rusqlite::Connection;
 use wordperch_library_api::catalog::Catalog;
 use wordperch_library_api::catalog::sync::Sync;
-use wordperch_library_api::events::Events;
+use wordperch_library_api::events::{Event, Events};
 use wordperch_library_api::inbox::{Inbox, Post};
 use wordperch_library_api::notes::{self, Draft, Note, Notes};
 use wordperch_library_api::shelves::{self, BooksChange, Listed, Shelf, Shelves};
@@ -20,16 +20,8 @@ impl wordperch_reading_api::library::Library<Sqlite> for crate::Library {
     }
 
     #[inline]
-    fn emit_event(
-        db: &Connection,
-        principal: &str,
-        kind: &str,
-        subject: &str,
-        book: &str,
-        data: &str,
-        now: i64,
-    ) -> Result<()> {
-        <Self as Events<Sqlite>>::emit(db, principal, kind, subject, book, data, now)
+    fn emit_event(db: &Connection, event: Event<'_>, now: i64) -> Result<()> {
+        <Self as Events<Sqlite>>::emit(db, event, now)
     }
 
     #[inline]

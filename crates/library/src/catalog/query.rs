@@ -1,15 +1,21 @@
+mod lookup;
+mod rules;
 mod service;
+mod terms;
+mod totals;
 
 use std::collections::HashMap;
-use std::sync::LazyLock;
 
-use regex::Regex;
 use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, Row};
 use wordperch_core::utf16;
 
 use super::sync::sql_list;
 use super::text;
+pub use lookup::{book, book_by_copy, series_of, writers_of};
+pub use rules::rule_condition;
+pub use terms::{fts_query, search_terms, surname_key};
+pub use totals::{keep_series_total, series_total};
 pub use wordperch_library_api::catalog::query::{Author, Book, Condition, Key, Page, Query, Series, SeriesTotal, View};
 
 pub fn qualify(id: &str) -> String {
@@ -101,8 +107,11 @@ fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
     let writers = writers.map_or_else(Vec::new, |w| {
         w.split('\u{1e}')
             .filter_map(|pair| {
-                let parts: Vec<&str> = pair.split('\u{1f}').collect();
-                (parts.len() == 2).then(|| (qualify(parts[0]), parts[1].to_owned()))
+                let mut parts = pair.split('\u{1f}');
+                match (parts.next(), parts.next(), parts.next()) {
+                    (Some(person), Some(name), None) => Some((qualify(person), name.to_owned())),
+                    _ => None,
+                }
             })
             .collect()
     });
@@ -259,40 +268,6 @@ fn order_of(sort: &str, rank: Option<Part>, collection: Option<&str>) -> Vec<Par
         ],
     };
     rank.into_iter().chain(parts).collect()
-}
-
-static TERMS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}\p{N}]+").unwrap_or_else(|_| unreachable!()));
-
-pub fn search_terms(text: &str) -> Vec<&str> {
-    TERMS.find_iter(text).map(|m| m.as_str()).take(8).collect()
-}
-
-pub fn fts_query(text: &str, columns: Option<&str>) -> Option<String> {
-    let terms = search_terms(text);
-    if terms.is_empty() {
-        return None;
-    }
-    let all = terms
-        .iter()
-        .map(|t| format!("\"{t}\"*"))
-        .collect::<Vec<_>>()
-        .join(" AND ");
-    Some(columns.map_or_else(|| all.clone(), |c| format!("{{{c}}} : ({all})")))
-}
-
-pub fn surname_key(name: &str) -> String {
-    let n = utf16::trim(name).to_lowercase();
-    if n.contains(',') {
-        return n;
-    }
-    let parts: Vec<&str> = n
-        .split([' ', '\t', '\n', '\u{0B}', '\u{0C}', '\r'])
-        .filter(|p| !p.is_empty())
-        .collect();
-    match parts.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{last} {}", rest.join(" ")),
-        _ => n,
-    }
 }
 
 fn marks(n: usize) -> String {
@@ -567,263 +542,9 @@ pub fn view_allows(this: &View, book: &Book) -> bool {
     }
 }
 
-pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlite::Result<Vec<(String, String)>> {
-    if books.is_empty() {
-        return Ok(Vec::new());
-    }
-    let sql = format!(
-        "SELECT book_id, upstream_series, connection_id FROM catalog_book WHERE book_id IN ({}) ORDER BY connection_id=?",
-        marks(books.len())
-    );
-    let args: Vec<&str> = books.iter().map(String::as_str).chain([connection]).collect();
-    let mut out: Vec<(String, String)> = Vec::new();
-    let mut at: HashMap<String, usize> = HashMap::new();
-    let mut statement = db.prepare(&sql)?;
-    let mut rows = statement.query(rusqlite::params_from_iter(args))?;
-    while let Some(r) = rows.next()? {
-        let (book, series): (String, String) = (r.get(0)?, qualify(&r.get::<_, String>(1)?));
-        if let Some(&i) = at.get(&book) {
-            out[i].1 = series;
-        } else {
-            at.insert(book.clone(), out.len());
-            out.push((book, series));
-        }
-    }
-    Ok(out)
-}
-
-pub fn writers_of(db: &Connection, books: &[String]) -> rusqlite::Result<HashMap<String, Vec<String>>> {
-    if books.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let sql = format!(
-        "SELECT b.book_id, w.person_id, b.connection_id FROM catalog_book b
-            JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
-            WHERE b.book_id IN ({})",
-        marks(books.len())
-    );
-    let mut out: HashMap<String, Vec<String>> = HashMap::new();
-    let mut statement = db.prepare(&sql)?;
-    let mut rows = statement.query(rusqlite::params_from_iter(books))?;
-    while let Some(r) = rows.next()? {
-        out.entry(r.get(0)?).or_default().push(qualify(&r.get::<_, String>(1)?));
-    }
-    Ok(out)
-}
-
-pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Option<Book>> {
-    use rusqlite::OptionalExtension as _;
-    db.query_row(
-        &format!(
-            "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? ORDER BY b.connection_id=? DESC LIMIT 1"
-        ),
-        [id, connection],
-        |r| read_book(r, 21),
-    )
-    .optional()
-}
-
-pub fn book_by_copy(db: &Connection, id: &str, copy: &str) -> rusqlite::Result<Option<Book>> {
-    use rusqlite::OptionalExtension as _;
-    db.query_row(
-        &format!("SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND b.copy_id=?"),
-        [id, copy],
-        |r| read_book(r, 21),
-    )
-    .optional()
-}
-
-fn any_of(ids: &[&str], connection: &str, args: &mut Vec<Key>, each: &str) -> String {
-    if ids.is_empty() {
-        return "0".into();
-    }
-    let all: Vec<&str> = ids
-        .iter()
-        .map(|id| {
-            args.push(Key::Text(connection.to_owned()));
-            args.push(Key::Text((*id).to_owned()));
-            each
-        })
-        .collect();
-    format!("({})", all.join(" OR "))
-}
-
-pub fn rule_condition(
-    rules: &crate::shelves::Rules,
-    connection: &str,
-    reader: &str,
-    wpm: i64,
-    today: i64,
-) -> Condition {
-    let mut parts: Vec<String> = Vec::new();
-    let mut args: Vec<Key> = Vec::new();
-    let text = |s: &str| Key::Text(s.to_owned());
-    if !rules.authors.is_empty() {
-        let people: Vec<&str> = rules.authors.iter().filter_map(|a| parse(a)).collect();
-        parts.push(any_of(&people, connection, &mut args, "(b.connection_id=? AND EXISTS (SELECT 1 FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter AND w.person_id=?))"));
-    }
-    if !rules.series.is_empty() {
-        let series: Vec<&str> = rules.series.iter().filter_map(|a| parse(a)).collect();
-        parts.push(any_of(
-            &series,
-            connection,
-            &mut args,
-            "(b.connection_id=? AND b.upstream_series=?)",
-        ));
-    }
-    if !rules.genres.is_empty() {
-        let mut names: Vec<String> = Vec::new();
-        for genre in &rules.genres {
-            let name = utf16::trim(utf16::trim(genre).trim_start_matches('#')).to_lowercase();
-            if !name.is_empty() && !names.contains(&name) {
-                names.push(name);
-            }
-        }
-        let list = if names.is_empty() {
-            "NULL".to_owned()
-        } else {
-            marks(names.len())
-        };
-        parts.push(format!(
-            "EXISTS (SELECT 1 FROM json_each(b.genres) g WHERE lower(g.value) IN ({list}))"
-        ));
-        args.extend(names.into_iter().map(Key::Text));
-    }
-    if !rules.formats.is_empty() {
-        parts.push(format!("b.format IN ({})", marks(rules.formats.len())));
-        args.extend(rules.formats.iter().map(|f| text(f)));
-    }
-    if !rules.ratings.is_empty() {
-        let given: Vec<&String> = rules.ratings.iter().filter(|r| *r != "unrated").collect();
-        let mut any: Vec<String> = Vec::new();
-        if !given.is_empty() {
-            any.push(format!("EXISTS (SELECT 1 FROM reader_book_rating r WHERE r.principal_id=? AND r.book_id=b.book_id AND r.rating IN ({}))", marks(given.len())));
-            args.push(text(reader));
-            args.extend(given.iter().map(|g| text(g)));
-        }
-        if rules.ratings.iter().any(|r| r == "unrated") {
-            any.push(
-                "NOT EXISTS (SELECT 1 FROM reader_book_rating r WHERE r.principal_id=? AND r.book_id=b.book_id)".into(),
-            );
-            args.push(text(reader));
-        }
-        parts.push(format!("({})", any.join(" OR ")));
-    }
-    if let Some(days) = rules.added_within_days {
-        parts.push("substr(b.added_at, 1, 10) >= ?".into());
-        args.push(Key::Text(wordperch_core::java::local_date(today - i64::from(days))));
-    }
-    let per_hour = 60 * wpm;
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_precision_loss,
-        reason = "a saturating Double.toLong"
-    )]
-    let words = |hours: f64| Key::Int(((hours * per_hour as f64) as i64).min(i64::from(i32::MAX)));
-    if let Some(min) = rules.min_hours {
-        parts.push("b.word_count > 0 AND b.word_count >= ?".into());
-        args.push(words(min.0));
-    }
-    if let Some(max) = rules.max_hours {
-        parts.push("b.word_count > 0 AND b.word_count <= ?".into());
-        args.push(words(max.0));
-    }
-    if !rules.libraries.is_empty() {
-        let sections: Vec<String> = rules
-            .libraries
-            .iter()
-            .filter_map(|l| parse(l).map(str::to_owned))
-            .collect();
-        parts.push(if sections.is_empty() {
-            "0".into()
-        } else {
-            format!(
-                "((b.connection_id={} AND s.library_id IN ({})))",
-                sql_list(&[connection.to_owned()]),
-                sql_list(&sections)
-            )
-        });
-    }
-    if parts.is_empty() {
-        parts.push("1".into());
-    }
-    Condition {
-        sql: parts.join(" AND "),
-        args,
-    }
-}
-
-const SERIES_TOTAL_SECONDS: i64 = 7 * 24 * 60 * 60;
-
-fn long_id(id: &str) -> Option<i64> {
-    let digits = id.strip_prefix(['+', '-']).unwrap_or(id);
-    (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
-        .then(|| id.parse().ok())
-        .flatten()
-}
-
-pub fn series_total(db: &Connection, connection: &str, id: &str, now: i64) -> rusqlite::Result<Option<SeriesTotal>> {
-    use rusqlite::OptionalExtension as _;
-    let Some(series) = parse(id) else { return Ok(None) };
-    let Some(upstream) = long_id(series) else {
-        return Ok(None);
-    };
-    db.query_row(
-        "SELECT total_count, total_for IS changed_at AND total_checked_at >= ? FROM catalog_series WHERE connection_id=? AND upstream_id=?",
-        rusqlite::params![now - SERIES_TOTAL_SECONDS, connection, upstream],
-        |r| {
-            Ok(SeriesTotal {
-                connection: connection.to_owned(),
-                upstream: series.to_owned(),
-                total: r.get(0)?,
-                fresh: r.get::<_, Option<i64>>(1)? == Some(1),
-            })
-        },
-    )
-    .optional()
-}
-
-pub fn keep_series_total(
-    db: &Connection,
-    connection: &str,
-    upstream: &str,
-    total: Option<i32>,
-    now: i64,
-) -> rusqlite::Result<()> {
-    let Some(id) = long_id(upstream) else { return Ok(()) };
-    db.execute(
-        "UPDATE catalog_series SET total_count=?, total_for=changed_at, total_checked_at=? WHERE connection_id=? AND upstream_id=?",
-        rusqlite::params![total.filter(|t| (1..=100_000).contains(t)), now, connection, id],
-    )?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn searches_every_word_as_a_prefix() {
-        assert_eq!(fts_query("  ", None), None);
-        assert_eq!(
-            fts_query("Fennel & Fog", None).as_deref(),
-            Some(r#""Fennel"* AND "Fog"*"#)
-        );
-        assert_eq!(
-            fts_query("árbol", Some("title")).as_deref(),
-            Some(r#"{title} : ("árbol"*)"#)
-        );
-        assert_eq!(search_terms("a b c d e f g h i j").len(), 8);
-        assert_eq!(search_terms("Wren's Atlas, vol.2"), ["Wren", "s", "Atlas", "vol", "2"]);
-    }
-
-    #[test]
-    fn sorts_writers_by_surname() {
-        assert_eq!(surname_key(" Frank Herbert "), "herbert frank");
-        assert_eq!(surname_key("Le Guin, Ursula K."), "le guin, ursula k.");
-        assert_eq!(surname_key("Plato"), "plato");
-        assert_eq!(surname_key("Ana\u{A0}Ruiz"), "ana\u{A0}ruiz");
-    }
 
     #[test]
     fn qualifies_the_home_library_ids() {
@@ -832,7 +553,5 @@ mod tests {
         assert_eq!(parse("@/@x"), Some("@x"));
         assert_eq!(parse("12"), Some("12"));
         assert_eq!(parse("@/"), None);
-        assert_eq!(long_id("+12"), Some(12));
-        assert_eq!(long_id("1x"), None);
     }
 }

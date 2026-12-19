@@ -1,6 +1,6 @@
 use super::{
     CompletedChapter, ConfirmedRange, ConfirmedReach, Connection, Lease, ReadingAck, ReadingBatch, ReadingReach,
-    Result, Start,
+    Result, Start, Writer,
 };
 use wordperch_store::Sqlite;
 
@@ -47,28 +47,24 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     #[inline]
     fn start_writer(
         db: &Connection,
-        user: &str,
-        session: &[u8],
-        edition: &str,
+        writer: Writer<'_>,
         start: Start<'_>,
         now_ms: i64,
         boot: &str,
         epoch: &str,
     ) -> Result<Lease> {
-        super::start_writer(db, user, session, edition, start, now_ms, boot, epoch)
+        super::start_writer(db, writer, start, now_ms, boot, epoch)
     }
 
     #[inline]
     fn acknowledge(
         db: &Connection,
-        user: &str,
-        session: &[u8],
-        edition: &str,
+        writer: Writer<'_>,
         batch: &ReadingBatch,
         now_ms: i64,
         boot: &str,
     ) -> Result<ReadingAck> {
-        super::acknowledge(db, user, session, edition, batch, now_ms, boot)
+        super::acknowledge(db, writer, batch, now_ms, boot)
     }
 
     #[inline]

@@ -9,10 +9,7 @@ pub use wordperch_reading_api::edition::{
 };
 use wordperch_store::{Error, Result};
 
-#[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
-const fn int(value: i64) -> i32 {
-    value as i32
-}
+use crate::archive::int;
 
 fn descriptor(row: &rusqlite::Row<'_>) -> rusqlite::Result<BlockDescriptor> {
     Ok(BlockDescriptor {
@@ -64,15 +61,15 @@ pub fn block(db: &Connection, edition: &str, id: &str) -> Result<TextBlock> {
         .optional()?;
     let (descriptor, text) = found.ok_or(Error::Failure("book_not_found"))?;
     let units: Vec<u16> = text.encode_utf16().collect();
-    let range = usize::try_from(descriptor.start)
+    let block = usize::try_from(descriptor.start)
         .ok()
         .zip(usize::try_from(descriptor.end).ok())
-        .filter(|&(start, end)| start <= end && end <= units.len());
-    let Some((start, end)) = range else {
+        .and_then(|(start, end)| units.get(start..end));
+    let Some(block) = block else {
         let (start, end) = (descriptor.start.into(), descriptor.end.into());
         return Err(Error::Unhandled(thrown::substring(start, end, units.len())));
     };
-    let text = utf16::from_units(&units[start..end]);
+    let text = utf16::from_units(block);
     if wordperch_crypto::tokens::to_hex(&wordperch_crypto::tokens::verifier(&text)) != descriptor.sha256 {
         return Err(Error::Internal("Stored block digest mismatch."));
     }
@@ -112,7 +109,7 @@ fn read_publication(fields: &str) -> Option<Publication> {
     let text = |key: &str| match map.get(key)? {
         Value::Null => Some(None),
         Value::String(s) => Some(Some(s.clone())),
-        _ => None,
+        Value::Bool(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) => None,
     };
     let list = |key: &str| -> Option<Vec<String>> {
         map.get(key)?

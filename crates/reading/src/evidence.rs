@@ -13,7 +13,7 @@ use wordperch_library_api::events;
 use wordperch_store::{Error, Result};
 
 use crate::position;
-pub use wordperch_reading_api::evidence::{Lease, Start};
+pub use wordperch_reading_api::evidence::{Lease, Start, Writer};
 
 const COMIC_TEXT_VERSION: &str = "wp-comic-1";
 
@@ -174,15 +174,14 @@ pub fn complete_chapter<L: wordperch_reading_api::library::Library<wordperch_sto
                 serde_json::Value::from(href),
                 serde_json::Value::from(edition)
             );
-            L::emit_event(
-                db,
-                user,
-                events::CHAPTER_COMPLETED,
-                &format!("{book}/{href}"),
-                &book,
-                &data,
-                now,
-            )?;
+            let event = events::Event {
+                principal: user,
+                kind: events::CHAPTER_COMPLETED,
+                subject: &format!("{book}/{href}"),
+                book: &book,
+                data: &data,
+            };
+            L::emit_event(db, event, now)?;
         }
     }
     completed_chapters(db, user, edition)
@@ -250,20 +249,15 @@ pub fn shared_writer_active(db: &Connection, user: &str, boot: &str, now_ms: i64
         .is_some())
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the writer's own arguments, with the boot and the new epoch"
-)]
 pub fn start_writer(
     db: &Connection,
-    user: &str,
-    session: &[u8],
-    edition: &str,
+    writer: Writer<'_>,
     start: Start<'_>,
     now_ms: i64,
     boot: &str,
     epoch: &str,
 ) -> Result<Lease> {
+    let Writer { user, session, edition } = writer;
     let text = position::section_text(db, edition, start.href)?;
     let revision = position::checkpoint(db, user, edition)?.map_or(0, |c| c.revision);
     let busy = shared_writer_active(db, user, boot, now_ms)? || solo_writer_active(db, user, boot, now_ms)?;
@@ -294,14 +288,13 @@ pub fn start_writer(
 
 pub fn acknowledge(
     db: &Connection,
-    user: &str,
-    session: &[u8],
-    edition: &str,
+    writer: Writer<'_>,
     batch: &ReadingBatch,
     now_ms: i64,
     boot: &str,
 ) -> Result<ReadingAck> {
-    let row = writer(db, user)?;
+    let Writer { user, session, edition } = writer;
+    let row = self::writer(db, user)?;
     let revision = position::checkpoint(db, user, edition)?.map_or(0, |c| c.revision);
     let text = match &row {
         Some(row) => position::section_text(db, edition, &row.href)?,
@@ -315,7 +308,17 @@ pub fn acknowledge(
     };
     let (href, text) = (row.map_or_else(String::new, |r| r.href), text.unwrap_or_default());
     save_range(db, user, edition, &href, &text, range)?;
-    record_time(db, user, edition, &text, range, elapsed, now_ms)?;
+    record_time(
+        db,
+        user,
+        edition,
+        Timed {
+            text: &text,
+            range,
+            elapsed,
+        },
+        now_ms,
+    )?;
     db.execute(
         "UPDATE reading_evidence_writer SET next_offset=?,sequence=?,last_end=?,last_batch=?,last_recorded_ms=?,expires_ms=?
          WHERE principal_id=?",
@@ -397,15 +400,15 @@ pub fn save_range(
     Ok(())
 }
 
-pub fn record_time(
-    db: &Connection,
-    user: &str,
-    edition: &str,
-    text: &str,
-    range: ReadRange,
-    elapsed: i64,
-    now_ms: i64,
-) -> Result<()> {
+#[derive(Debug, Clone, Copy)]
+pub struct Timed<'a> {
+    pub text: &'a str,
+    pub range: ReadRange,
+    pub elapsed: i64,
+}
+
+pub fn record_time(db: &Connection, user: &str, edition: &str, read: Timed<'_>, now_ms: i64) -> Result<()> {
+    let Timed { text, range, elapsed } = read;
     let Some(time) = rules::reading_time(text, range.start, range.end, elapsed, now_ms) else {
         return Ok(());
     };

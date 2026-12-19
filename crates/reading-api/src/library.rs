@@ -1,4 +1,5 @@
 use wordperch_core::db::Db;
+use wordperch_library_api::events::Event;
 use wordperch_library_api::inbox::Post;
 use wordperch_library_api::notes::{self, Draft, Note};
 use wordperch_library_api::shelves::{self, BooksChange, Listed, Shelf};
@@ -6,16 +7,7 @@ use wordperch_library_api::shelves::{self, BooksChange, Listed, Shelf};
 pub trait Library<D: Db> {
     fn book_title(db: &D::Conn, book: &str) -> Result<String, D::Error>;
     fn catalog_ready(db: &D::Conn, principal: &str, connection: &str) -> Result<bool, D::Error>;
-    #[expect(clippy::too_many_arguments, reason = "forwards library-api Events::emit unchanged")]
-    fn emit_event(
-        db: &D::Conn,
-        principal: &str,
-        kind: &str,
-        subject: &str,
-        book: &str,
-        data: &str,
-        now: i64,
-    ) -> Result<(), D::Failure>;
+    fn emit_event(db: &D::Conn, event: Event<'_>, now: i64) -> Result<(), D::Failure>;
     fn post_to_inbox(db: &D::Conn, item: &Post<'_>, now: i64) -> Result<(), D::Failure>;
     fn note_chapter(db: &D::Conn, edition: &str, href: &str) -> Result<Option<i32>, D::Error>;
     fn note_drafts(db: &D::Conn, principal: &str) -> Result<Vec<Draft>, D::Error>;

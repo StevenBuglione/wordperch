@@ -1,10 +1,11 @@
+# [derive (Debug , Clone , Copy)] pub struct ReaderEdition < 'a > { pub principal : & 'a str , pub book : & 'a str , pub edition : & 'a str , }
 bookmarks::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct Input { pub href : String , pub offset : i32 , pub excerpt : String , }
 bookmarks::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (rename_all = "camelCase")] pub struct Bookmark { pub id : String , pub book_id : String , pub href : String , pub offset : i32 , pub excerpt : String , pub chapter : Option < i32 > , pub created_at : i64 , }
 bookmarks::const SCAN_PAGE_DEPTH: usize
 bookmarks::trait Bookmarks< D : Db >
 bookmarks::trait Bookmarks< D : Db >::fn delete (db : & D :: Conn , principal : & str , id : & str) -> Result < () , D :: Failure >
 bookmarks::trait Bookmarks< D : Db >::fn for_book (db : & D :: Conn , principal : & str , book : & str) -> Result < Vec < Bookmark > , D :: Error >
-bookmarks::trait Bookmarks< D : Db >::fn insert (db : & D :: Conn , principal : & str , book : & str , edition : & str , input : & Input , chapter : Option < i32 > , now : i64 ,) -> Result < Bookmark , D :: Failure >
+bookmarks::trait Bookmarks< D : Db >::fn insert (db : & D :: Conn , at : ReaderEdition < '_ > , input : & Input , chapter : Option < i32 > , now : i64 ,) -> Result < Bookmark , D :: Failure >
 bookmarks::trait Bookmarks< D : Db >::fn scan_page (href : & str) -> bool
 bookmarks::trait Bookmarks< D : Db >::fn validate (input : & Input) -> Result < () , D :: Failure >
 catalog::query::# [derive (Debug , Clone , Default)] pub struct Condition { pub sql : String , pub args : Vec < Key > , }
@@ -55,13 +56,14 @@ catalog::states::trait States< D : Db >::fn section_words (db : & D :: Conn , ed
 catalog::states::trait States< D : Db >::fn series_changed_at (db : & D :: Conn , connection : & str , series : & str) -> Result < Option < String > , D :: Error >
 catalog::states::trait States< D : Db >::fn started < S : std :: hash :: BuildHasher > (states : & HashMap < String , BookState , S > , order : & [String]) -> Vec < String >
 catalog::states::trait States< D : Db >::fn summaries (db : & D :: Conn , principal : & str , books : & [String]) -> Result < HashMap < String , Summary > , D :: Error >
+catalog::sync::# [derive (Debug , Clone , Copy)] pub struct Finish < 'a > { pub principal : & 'a str , pub connection : & 'a str , pub generation : i64 , pub restricted : bool , pub libraries : & 'a [String] , }
 catalog::sync::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SyncState { pub started_at : i64 , pub finished_at : Option < i64 > , pub series_total : i64 , pub series_done : i64 , pub failure : Option < String > , }
 catalog::sync::impl SyncState::fn running (& self) -> bool
 catalog::sync::trait Sync< D : Db >
 catalog::sync::trait Sync< D : Db >::fn begin (db : & D :: Conn , principal : & str , connection : & str , now : i64) -> Result < () , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn done (db : & D :: Conn , principal : & str , connection : & str , done : usize) -> Result < () , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn fill_isbn13 (db : & D :: Conn , connection : & str) -> Result < usize , D :: Error >
-catalog::sync::trait Sync< D : Db >::fn finish (db : & D :: Conn , principal : & str , connection : & str , generation : i64 , restricted : bool , libraries : & [String] , now : i64 ,) -> Result < () , D :: Error >
+catalog::sync::trait Sync< D : Db >::fn finish (db : & D :: Conn , sync : Finish < '_ > , now : i64) -> Result < () , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn outdated (db : & D :: Conn , connection : & str) -> Result < bool , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn ready (db : & D :: Conn , principal : & str , connection : & str) -> Result < bool , D :: Error >
 catalog::sync::trait Sync< D : Db >::fn state (db : & D :: Conn , principal : & str , connection : & str) -> Result < Option < SyncState > , D :: Error >
@@ -95,10 +97,11 @@ copies::trait Copies< D : Db >::fn all (db : & D :: Conn , connection : & str) -
 copies::trait Copies< D : Db >::fn find_or_create (db : & D :: Conn , connection : & str , series : & str , chapter : & str , now : i64 , identified : impl FnOnce () -> Result < Option < String > , D :: Error > ,) -> Result < Copy , D :: Failure >
 copies::trait Copies< D : Db >::fn first_of (db : & D :: Conn , connection : & str , series : & str) -> Result < Option < Copy > , D :: Error >
 copies::trait Copies< D : Db >::fn of (db : & D :: Conn , connection : & str , work : & str) -> Result < Option < Copy > , D :: Error >
+events::# [derive (Debug , Clone , Copy)] pub struct Event < 'a > { pub principal : & 'a str , pub kind : & 'a str , pub subject : & 'a str , pub book : & 'a str , pub data : & 'a str , }
 events::const BOOK_FINISHED: & str
 events::const CHAPTER_COMPLETED: & str
 events::trait Events< D : Db >
-events::trait Events< D : Db >::fn emit (db : & D :: Conn , principal : & str , kind : & str , subject : & str , book : & str , data : & str , now : i64 ,) -> Result < () , D :: Failure >
+events::trait Events< D : Db >::fn emit (db : & D :: Conn , event : Event < '_ > , now : i64) -> Result < () , D :: Failure >
 events::trait Events< D : Db >::fn private_book (db : & D :: Conn , principal : & str , book : & str) -> Result < bool , D :: Error >
 fonts::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Font { pub id : String , pub family : String , pub style : String , pub weight : i32 , pub italic : bool , pub variable : bool , pub format : String , pub file_name : String , pub scripts : Vec < String > , pub size : i64 , pub sha256 : String , pub created_at : i64 , }
 fonts::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Fonts { pub fonts : Vec < Font > , pub max_file_bytes : i64 , pub max_fonts : i32 , pub max_total_bytes : i64 , }
@@ -271,7 +274,7 @@ notes::trait Notes< D : Db >::fn place (db : & D :: Conn , principal : & str , n
 notes::trait Notes< D : Db >::fn restore (db : & D :: Conn , principal : & str , id : & str , revision : i32 , expected : i32 , now : i64 ,) -> Result < Note , D :: Failure >
 notes::trait Notes< D : Db >::fn reviews (db : & D :: Conn , principal : & str , book : & str , edition : & str) -> Result < Vec < Review > , D :: Error >
 notes::trait Notes< D : Db >::fn revisions (db : & D :: Conn , principal : & str , id : & str) -> Result < Revisions , D :: Failure >
-notes::trait Notes< D : Db >::fn save_draft (db : & D :: Conn , principal : & str , book : & str , edition : & str , input : & Input , device : Option < & str > , now : i64 ,) -> Result < Draft , D :: Failure >
+notes::trait Notes< D : Db >::fn save_draft (db : & D :: Conn , at : ReaderEdition < '_ > , input : & Input , device : Option < & str > , now : i64 ,) -> Result < Draft , D :: Failure >
 notes::trait Notes< D : Db >::fn section_length (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < usize > , D :: Error >
 notes::trait Notes< D : Db >::fn validate (input : & Input) -> Result < () , D :: Failure >
 offline::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Candidate { pub sha256 : String , pub bytes : i64 , pub last_read_at : i64 , }

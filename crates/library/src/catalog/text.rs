@@ -3,6 +3,7 @@ mod service;
 use std::sync::LazyLock;
 
 use regex::Regex;
+use wordperch_core::numeric::Saturate;
 use wordperch_core::{java, utf16};
 pub use wordperch_library_api::catalog::text::WHOLE_SERIES;
 
@@ -49,14 +50,11 @@ pub fn reader_title(name: &str) -> String {
 }
 
 fn without_year(name: &str) -> &str {
-    let bytes = name.as_bytes();
-    if bytes.len() >= 7
-        && bytes[0] == b'('
-        && bytes[1..5].iter().all(u8::is_ascii_digit)
-        && bytes[5] == b')'
-        && java_space(char::from(bytes[6]))
+    if let [b'(', year @ .., b')', space] = name.as_bytes().get(..7).unwrap_or_default()
+        && year.iter().all(u8::is_ascii_digit)
+        && java_space(char::from(*space))
     {
-        name[6..].trim_start_matches(java_space)
+        name.get(6..).unwrap_or_default().trim_start_matches(java_space)
     } else {
         name
     }
@@ -66,31 +64,36 @@ fn joined_dashes(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
-    while i < chars.len() {
-        if i > 0 && java_word(chars[i - 1]) {
-            let mut j = i;
-            while j < chars.len() && java_space(chars[j]) {
-                j += 1;
-            }
-            let dashes = j;
-            while j < chars.len() && chars[j] == '-' {
-                j += 1;
-            }
-            if j - dashes >= 2 {
-                while j < chars.len() && java_space(chars[j]) {
-                    j += 1;
-                }
-                if j < chars.len() && java_word(chars[j]) {
-                    out.push_str(": ");
-                    i = j;
-                    continue;
-                }
-            }
+    while let Some(&c) = chars.get(i) {
+        if i.checked_sub(1)
+            .and_then(|before| chars.get(before))
+            .is_some_and(|&b| java_word(b))
+            && let Some(next) = dash_join(&chars, i)
+        {
+            out.push_str(": ");
+            i = next;
+            continue;
         }
-        out.push(chars[i]);
+        out.push(c);
         i += 1;
     }
     out
+}
+
+fn dash_join(chars: &[char], from: usize) -> Option<usize> {
+    let skip = |mut at: usize, take: fn(char) -> bool| {
+        while chars.get(at).is_some_and(|&c| take(c)) {
+            at += 1;
+        }
+        at
+    };
+    let dashes = skip(from, java_space);
+    let after = skip(dashes, |c| c == '-');
+    if after - dashes < 2 {
+        return None;
+    }
+    let word = skip(after, java_space);
+    chars.get(word).is_some_and(|&c| java_word(c)).then_some(word)
 }
 
 pub fn sort_key(title: &str) -> String {
@@ -110,8 +113,7 @@ pub fn sort_key(title: &str) -> String {
 
 pub fn format_number(n: f64) -> String {
     if n % 1.0 == 0.0 {
-        #[expect(clippy::cast_possible_truncation, reason = "Double.toLong() saturates the same way")]
-        let whole = n as i64;
+        let whole: i64 = n.saturate();
         whole.to_string()
     } else {
         java::double_to_string(n)
@@ -239,7 +241,9 @@ fn names_novel(text: &str) -> bool {
     let chars: Vec<char> = text.chars().collect();
     chars.windows(5).enumerate().any(|(i, w)| {
         w.iter().zip("novel".chars()).all(|(a, b)| a.to_ascii_lowercase() == b)
-            && (i == 0 || !boundary_word(chars[i - 1]))
+            && i.checked_sub(1)
+                .and_then(|before| chars.get(before))
+                .is_none_or(|c| !boundary_word(*c))
             && chars.get(i + 5).is_none_or(|c| !boundary_word(*c))
     })
 }

@@ -67,12 +67,13 @@ impl Date {
 
     pub fn month_day(self) -> String {
         let (_, month, day) = java::civil(self.0);
-        format!("{} {day}", MONTHS[month as usize - 1])
+        format!("{} {day}", month_name(month))
     }
 
     pub fn short_month_day(self) -> String {
         let (_, month, day) = java::civil(self.0);
-        format!("{} {day}", &MONTHS[month as usize - 1][..3])
+        let name = month_name(month);
+        format!("{} {day}", name.get(..3).unwrap_or(name))
     }
 
     pub fn parse(text: &str) -> Option<Self> {
@@ -82,7 +83,8 @@ impl Date {
             b'+' => (false, true, 1),
             _ => (false, false, 0),
         };
-        let digits = bytes[start..]
+        let digits = bytes
+            .get(start..)?
             .iter()
             .take(10)
             .take_while(|b| b.is_ascii_digit())
@@ -90,12 +92,12 @@ impl Date {
         if digits < 4 || (positive && digits <= 4) || (!negative && !positive && digits > 4) {
             return None;
         }
-        let year: i64 = text[start..start + digits].parse().ok()?;
+        let year: i64 = text.get(start..start + digits)?.parse().ok()?;
         if (negative && year == 0) || year > 999_999_999 {
             return None;
         }
         let year = if negative { -year } else { year };
-        let rest = &bytes[start + digits..];
+        let rest = bytes.get(start + digits..)?;
         let [b'-', m1, m2, b'-', d1, d2] = *rest else {
             return None;
         };
@@ -113,6 +115,15 @@ impl std::fmt::Display for Date {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&java::local_date(self.0))
     }
+}
+
+fn month_name(month: u32) -> &'static str {
+    month
+        .checked_sub(1)
+        .and_then(|index| usize::try_from(index).ok())
+        .and_then(|index| MONTHS.get(index))
+        .copied()
+        .unwrap_or_default()
 }
 
 pub fn days_in_month(year: i64, month: u32) -> u32 {

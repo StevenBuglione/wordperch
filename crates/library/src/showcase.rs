@@ -32,7 +32,7 @@ impl Showcase {
         let hash = hash(book);
         let _held = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut index = self.load();
-        if index.iter().any(|(h, _)| *h == hash) || index.len() >= SLOTS as usize {
+        if index.iter().any(|(h, _)| *h == hash) || index.len() >= usize::try_from(SLOTS).unwrap_or_default() {
             return Ok(());
         }
         let Some(slot) = (0..SLOTS).find(|s| index.iter().all(|(_, taken)| taken != s)) else {
@@ -96,7 +96,7 @@ impl Showcase {
             .mode(0o600)
             .open(&part)?;
         if let Err(e) = file.write_all(bytes) {
-            let _ = std::fs::remove_file(&part);
+            drop(std::fs::remove_file(&part));
             return Err(e);
         }
         drop(file);
@@ -110,9 +110,12 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
         let text = e.to_string();
         text.split(" (os error").next().unwrap_or_default().to_owned()
     };
-    let mut file = std::fs::File::open(path).map_err(|e| match e.kind() {
-        ErrorKind::PermissionDenied | ErrorKind::NotFound => path.display().to_string(),
-        _ => format!("{}: {}", path.display(), reason(&e)),
+    let mut file = std::fs::File::open(path).map_err(|e| {
+        if matches!(e.kind(), ErrorKind::PermissionDenied | ErrorKind::NotFound) {
+            path.display().to_string()
+        } else {
+            format!("{}: {}", path.display(), reason(&e))
+        }
     })?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes).map_err(|e| reason(&e))?;

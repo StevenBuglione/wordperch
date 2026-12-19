@@ -34,25 +34,29 @@ impl Output {
     }
 
     pub(crate) fn total(&self) -> u64 {
-        self.dropped + self.bytes.len() as u64
+        self.dropped + u64::try_from(self.bytes.len()).unwrap_or(u64::MAX)
     }
 
     fn push(&mut self, byte: u8) {
         self.bytes.push(byte);
         if self.keep.is_none() && self.bytes.len() >= 32 * WINDOW {
             let cut = self.bytes.len() - WINDOW;
-            self.crc.update(&self.bytes[..cut]);
+            if let Some(head) = self.bytes.get(..cut) {
+                self.crc.update(head);
+            }
             self.bytes.drain(..cut);
-            self.dropped += cut as u64;
+            self.dropped += u64::try_from(cut).unwrap_or(u64::MAX);
         }
     }
 
     fn copy(&mut self, distance: usize, length: usize) -> Result<(), Halt> {
-        if distance as u64 > self.total() {
-            return Err(Halt::Corrupt("invalid distance too far back"));
+        let too_far = Halt::Corrupt("invalid distance too far back");
+        if u64::try_from(distance).unwrap_or(u64::MAX) > self.total() {
+            return Err(too_far);
         }
         for _ in 0..length {
-            let byte = self.bytes[self.bytes.len() - distance];
+            let at = self.bytes.len().checked_sub(distance).ok_or(too_far)?;
+            let byte = *self.bytes.get(at).ok_or(too_far)?;
             self.push(byte);
             if self.full() {
                 break;
@@ -115,11 +119,11 @@ impl Code {
     fn build(lengths: &[usize], kind: Kind) -> Option<Self> {
         let mut count = [0; 16];
         for &length in lengths {
-            count[length] += 1;
+            *count.get_mut(length)? += 1;
         }
-        let longest = (1..16).rev().find(|&l| count[l] > 0).unwrap_or(0);
+        let longest = count.iter().rposition(|&n| n > 0).unwrap_or(0);
         let mut left: isize = 1;
-        for &n in &count[1..] {
+        for &n in count.iter().skip(1) {
             left = (left << 1) - isize::try_from(n).ok()?;
             if left < 0 {
                 return None;
@@ -128,8 +132,13 @@ impl Code {
         if longest > 0 && left > 0 && (kind == Kind::Codes || longest != 1) {
             return None;
         }
-        let mut symbols: Vec<usize> = (0..lengths.len()).filter(|&s| lengths[s] > 0).collect();
-        symbols.sort_by_key(|&s| lengths[s]);
+        let mut symbols: Vec<usize> = lengths
+            .iter()
+            .enumerate()
+            .filter(|&(_, &length)| length > 0)
+            .map(|(symbol, _)| symbol)
+            .collect();
+        symbols.sort_by_key(|&s| lengths.get(s).copied().unwrap_or(0));
         Some(Self {
             count,
             symbols,
@@ -143,11 +152,10 @@ impl Code {
             return Ok(None);
         }
         let (mut code, mut first, mut index) = (0, 0, 0);
-        for length in 1..=self.longest {
+        for &count in self.count.iter().take(self.longest + 1).skip(1) {
             code |= bits.read(1)?;
-            let count = self.count[length];
             if code < first + count {
-                return Ok(Some(self.symbols[index + code - first]));
+                return Ok(self.symbols.get(index + code - first).copied());
             }
             index += count;
             first = (first + count) << 1;
@@ -217,8 +225,13 @@ fn stored(bits: &mut Bits<'_>, out: &mut Output) -> Result<bool, Halt> {
 
 fn fixed(bits: &mut Bits<'_>, out: &mut Output) -> Result<bool, Halt> {
     let mut lengths = [8; 288];
-    lengths[144..256].fill(9);
-    lengths[256..280].fill(7);
+    for (symbol, length) in lengths.iter_mut().enumerate() {
+        *length = match symbol {
+            144..256 => 9,
+            256..280 => 7,
+            _ => 8,
+        };
+    }
     let lengths = Code::build(&lengths, Kind::Lens).ok_or(Halt::Corrupt("invalid literal/lengths set"))?;
     let distances = Code::build(&[5; 32], Kind::Dists).ok_or(Halt::Corrupt("invalid distances set"))?;
     codes(bits, out, &lengths, &distances)
@@ -231,8 +244,11 @@ fn dynamic(bits: &mut Bits<'_>) -> Result<(Code, Code), Halt> {
         return Err(Halt::Corrupt("too many length or distance symbols"));
     }
     let mut code_lengths = [0; 19];
-    for &symbol in &ORDER[..lengths] {
-        code_lengths[symbol] = bits.read(3)?;
+    for &symbol in ORDER.iter().take(lengths) {
+        let length = bits.read(3)?;
+        if let Some(slot) = code_lengths.get_mut(symbol) {
+            *slot = length;
+        }
     }
     let code = Code::build(&code_lengths, Kind::Codes).ok_or(Halt::Corrupt("invalid code lengths set"))?;
     let repeat = Halt::Corrupt("invalid bit length repeat");
@@ -241,36 +257,35 @@ fn dynamic(bits: &mut Bits<'_>) -> Result<(Code, Code), Halt> {
     while have < lens.len() {
         let symbol = code.decode(bits)?.unwrap_or(0);
         if symbol < 16 {
-            lens[have] = symbol;
+            *lens.get_mut(have).ok_or(repeat)? = symbol;
             have += 1;
             continue;
         }
         let (length, copy) = match symbol {
             16 => {
                 bits.need(2)?;
-                let previous = *lens[..have].last().ok_or(repeat)?;
+                let previous = *have.checked_sub(1).and_then(|at| lens.get(at)).ok_or(repeat)?;
                 (previous, 3 + bits.take(2))
             }
             17 => (0, 3 + bits.read(3)?),
             _ => (0, 11 + bits.read(7)?),
         };
-        if have + copy > lens.len() {
-            return Err(repeat);
-        }
-        lens[have..have + copy].fill(length);
+        lens.get_mut(have..have + copy).ok_or(repeat)?.fill(length);
         have += copy;
     }
-    if lens[256] == 0 {
+    if lens.get(256).is_none_or(|&length| length == 0) {
         return Err(Halt::Corrupt("invalid code -- missing end-of-block"));
     }
-    let lengths = Code::build(&lens[..literals], Kind::Lens).ok_or(Halt::Corrupt("invalid literal/lengths set"))?;
-    let distances = Code::build(&lens[literals..], Kind::Dists).ok_or(Halt::Corrupt("invalid distances set"))?;
+    let invalid_lengths = Halt::Corrupt("invalid literal/lengths set");
+    let (literal_lens, distance_lens) = lens.split_at_checked(literals).ok_or(invalid_lengths)?;
+    let lengths = Code::build(literal_lens, Kind::Lens).ok_or(invalid_lengths)?;
+    let distances = Code::build(distance_lens, Kind::Dists).ok_or(Halt::Corrupt("invalid distances set"))?;
     Ok((lengths, distances))
 }
 
 fn codes(bits: &mut Bits<'_>, out: &mut Output, lengths: &Code, distances: &Code) -> Result<bool, Halt> {
     loop {
-        let symbol = match lengths.decode(bits)? {
+        let (base, extra) = match lengths.decode(bits)? {
             Some(symbol) if symbol < 256 => {
                 out.push(u8::try_from(symbol).unwrap_or_default());
                 if out.full() {
@@ -279,15 +294,21 @@ fn codes(bits: &mut Bits<'_>, out: &mut Output, lengths: &Code, distances: &Code
                 continue;
             }
             Some(256) => return Ok(false),
-            Some(symbol) if symbol < 286 => symbol - 257,
+            Some(symbol) if symbol < 286 => match (LENGTH_BASE.get(symbol - 257), LENGTH_EXTRA.get(symbol - 257)) {
+                (Some(&base), Some(&extra)) => (base, extra),
+                _ => return Err(Halt::Corrupt("invalid literal/length code")),
+            },
             _ => return Err(Halt::Corrupt("invalid literal/length code")),
         };
-        let length = LENGTH_BASE[symbol] + bits.read(LENGTH_EXTRA[symbol])?;
-        let code = match distances.decode(bits)? {
-            Some(code) if code < 30 => code,
-            _ => return Err(Halt::Corrupt("invalid distance code")),
+        let length = base + bits.read(extra)?;
+        let (base, extra) = match distances.decode(bits)? {
+            Some(code) => match (DISTANCE_BASE.get(code), DISTANCE_EXTRA.get(code)) {
+                (Some(&base), Some(&extra)) => (base, extra),
+                _ => return Err(Halt::Corrupt("invalid distance code")),
+            },
+            None => return Err(Halt::Corrupt("invalid distance code")),
         };
-        let distance = DISTANCE_BASE[code] + bits.read(DISTANCE_EXTRA[code])?;
+        let distance = base + bits.read(extra)?;
         out.copy(distance, length)?;
         if out.full() {
             return Ok(true);

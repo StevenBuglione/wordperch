@@ -1,6 +1,7 @@
 #![expect(clippy::unwrap_used, reason = "a database that cannot be made fails the test")]
 
 use rusqlite::Connection;
+use wordperch_library_api::events::Event;
 use wordperch_library_api::inbox::Post;
 use wordperch_library_api::notes::{self, Draft, Note};
 use wordperch_library_api::shelves::{self, BooksChange, Listed, Shelf};
@@ -68,7 +69,7 @@ impl Library<Sqlite> for NoLibrary {
         Ok(true)
     }
 
-    fn emit_event(_: &Connection, _: &str, _: &str, _: &str, _: &str, _: &str, _: i64) -> Result<()> {
+    fn emit_event(_: &Connection, _: Event<'_>, _: i64) -> Result<()> {
         Ok(())
     }
 

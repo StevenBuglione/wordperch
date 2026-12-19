@@ -1,0 +1,71 @@
+use std::collections::HashMap;
+
+use rusqlite::Connection;
+
+use super::{BOOK_COLUMNS, Book, JOINED, marks, qualify, read_book};
+
+pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlite::Result<Vec<(String, String)>> {
+    if books.is_empty() {
+        return Ok(Vec::new());
+    }
+    let sql = format!(
+        "SELECT book_id, upstream_series, connection_id FROM catalog_book WHERE book_id IN ({}) ORDER BY connection_id=?",
+        marks(books.len())
+    );
+    let args: Vec<&str> = books.iter().map(String::as_str).chain([connection]).collect();
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut at: HashMap<String, usize> = HashMap::new();
+    let mut statement = db.prepare(&sql)?;
+    let mut rows = statement.query(rusqlite::params_from_iter(args))?;
+    while let Some(r) = rows.next()? {
+        let (book, series): (String, String) = (r.get(0)?, qualify(&r.get::<_, String>(1)?));
+        if let Some(entry) = at.get(&book).and_then(|&i| out.get_mut(i)) {
+            entry.1 = series;
+        } else {
+            at.insert(book.clone(), out.len());
+            out.push((book, series));
+        }
+    }
+    Ok(out)
+}
+
+pub fn writers_of(db: &Connection, books: &[String]) -> rusqlite::Result<HashMap<String, Vec<String>>> {
+    if books.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let sql = format!(
+        "SELECT b.book_id, w.person_id, b.connection_id FROM catalog_book b
+            JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
+            WHERE b.book_id IN ({})",
+        marks(books.len())
+    );
+    let mut out: HashMap<String, Vec<String>> = HashMap::new();
+    let mut statement = db.prepare(&sql)?;
+    let mut rows = statement.query(rusqlite::params_from_iter(books))?;
+    while let Some(r) = rows.next()? {
+        out.entry(r.get(0)?).or_default().push(qualify(&r.get::<_, String>(1)?));
+    }
+    Ok(out)
+}
+
+pub fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Option<Book>> {
+    use rusqlite::OptionalExtension as _;
+    db.query_row(
+        &format!(
+            "SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? ORDER BY b.connection_id=? DESC LIMIT 1"
+        ),
+        [id, connection],
+        |r| read_book(r, 21),
+    )
+    .optional()
+}
+
+pub fn book_by_copy(db: &Connection, id: &str, copy: &str) -> rusqlite::Result<Option<Book>> {
+    use rusqlite::OptionalExtension as _;
+    db.query_row(
+        &format!("SELECT {BOOK_COLUMNS}, b.age_rating {JOINED} WHERE b.book_id=? AND b.copy_id=?"),
+        [id, copy],
+        |r| read_book(r, 21),
+    )
+    .optional()
+}

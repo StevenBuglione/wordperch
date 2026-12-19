@@ -7,7 +7,7 @@ use super::{
     BOOK, DAY, EDITION, FIRST, FIRST_LENGTH, MISSING, NOW, OTHER, PREVIOUS, PRIOR_EDITION, READER, SECOND, held, place,
     refused, some,
 };
-use crate::position::{Position, RecoveryCode, RecoveryPreview, Saved};
+use crate::position::{Position, RecoveryCode, RecoveryPreview, Saved, TvSave};
 
 const CODE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const WRONG_CODE: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -76,25 +76,68 @@ pub fn a_tv_place_yields_to_a_newer_save_and_clamps_its_own<D: Db, R: Position<D
 where
     D::Failure: Debug,
 {
-    let (saved, first) = held("tv save", R::save_tv(db, READER, EDITION, FIRST, 500, None, Some("TV")));
+    let (saved, first) = held(
+        "tv save",
+        R::save_tv(
+            db,
+            READER,
+            EDITION,
+            TvSave {
+                href: FIRST,
+                offset: 500,
+                expected_revision: None,
+                saved_by: Some("TV"),
+            },
+        ),
+    );
     assert!(saved);
     assert_eq!((first.offset, first.revision), (FIRST_LENGTH, 1));
     assert_eq!(first.saved_by.as_deref(), Some("TV"));
     let (saved, kept) = held(
         "tv save at an old revision",
-        R::save_tv(db, READER, EDITION, FIRST, 3, Some(7), Some("TV")),
+        R::save_tv(
+            db,
+            READER,
+            EDITION,
+            TvSave {
+                href: FIRST,
+                offset: 3,
+                expected_revision: Some(7),
+                saved_by: Some("TV"),
+            },
+        ),
     );
     assert!(!saved, "another device saved since");
     assert_eq!((kept.offset, kept.revision), (FIRST_LENGTH, 1));
     let (saved, next) = held(
         "tv save at the current revision",
-        R::save_tv(db, READER, EDITION, SECOND, -5, Some(1), None),
+        R::save_tv(
+            db,
+            READER,
+            EDITION,
+            TvSave {
+                href: SECOND,
+                offset: -5,
+                expected_revision: Some(1),
+                saved_by: None,
+            },
+        ),
     );
     assert!(saved);
     assert_eq!((next.href.as_str(), next.offset, next.revision), (SECOND, 0, 2));
     refused(
         "tv save in a missing section",
-        R::save_tv(db, READER, EDITION, MISSING, 3, None, None),
+        R::save_tv(
+            db,
+            READER,
+            EDITION,
+            TvSave {
+                href: MISSING,
+                offset: 3,
+                expected_revision: None,
+                saved_by: None,
+            },
+        ),
         "book_not_found",
     );
     let request = place(SECOND, 4, None);

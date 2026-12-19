@@ -1,4 +1,4 @@
-#![allow(
+#![expect(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
 )]
@@ -7,6 +7,16 @@ use rusqlite::Connection;
 use wordperch_library::catalog::sync;
 use wordperch_library_provider_api::{BookListing, Person, SeriesListing};
 use wordperch_store::{DATABASE_FILE, Store, migrations};
+
+const fn finished(libraries: &[String]) -> sync::Finish<'_> {
+    sync::Finish {
+        principal: "ann",
+        connection: "c1",
+        generation: 1_000,
+        restricted: false,
+        libraries,
+    }
+}
 
 fn store() -> (tempfile::TempDir, Store) {
     let dir = tempfile::tempdir().unwrap();
@@ -107,7 +117,7 @@ fn a_sync_stores_series_books_and_its_end() {
             )?;
             sync::store_books(tx, "ann", "c1", &listed[1], &[book("20", Some(1.0), "Tolkien")], 101)?;
             sync::done(tx, "ann", "c1", 2)?;
-            sync::finish(tx, "ann", "c1", 1_000, false, &["1".to_owned()], 102)?;
+            sync::finish(tx, finished(&["1".to_owned()]), 102)?;
             Ok(())
         })
         .unwrap();
@@ -190,7 +200,7 @@ fn a_search_finds_writers_by_their_own_names_and_offers_a_spelling() {
                 101,
             )?;
             sync::done(tx, "ann", "c1", 2)?;
-            sync::finish(tx, "ann", "c1", 1_000, false, &[], 102)?;
+            sync::finish(tx, finished(&[]), 102)?;
             Ok(())
         })
         .unwrap();

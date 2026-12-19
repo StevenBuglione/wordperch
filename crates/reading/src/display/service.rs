@@ -1,21 +1,12 @@
-use super::{Attachment, Command, Connection, Result, Revision, Share};
+use super::{Attachment, Command, Connection, Owner, Result, Revision, Share};
 use wordperch_store::Sqlite;
 
 impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::display::Display<Sqlite>
     for crate::Reading<L>
 {
     #[inline]
-    fn share(
-        db: &Connection,
-        reader: &str,
-        edition: &str,
-        title: &str,
-        session: &[u8],
-        place: &Share<'_>,
-        epoch: &str,
-        now: i64,
-    ) -> Result<Revision> {
-        super::share(db, reader, edition, title, session, place, epoch, now)
+    fn share(db: &Connection, owner: Owner<'_>, place: &Share<'_>, epoch: &str, now: i64) -> Result<Revision> {
+        super::share(db, owner, place, epoch, now)
     }
 
     #[inline]

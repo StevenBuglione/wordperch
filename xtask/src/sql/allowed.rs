@@ -117,12 +117,12 @@ pub(crate) const BUILT: &[Allowed] = &[
         "the catalogue query builder: filters chosen per request",
     ),
     allow(
-        "crates/library/src/catalog/query.rs",
+        "crates/library/src/catalog/query/lookup.rs",
         "series_of",
         "one placeholder per book, from a helper",
     ),
     allow(
-        "crates/library/src/catalog/query.rs",
+        "crates/library/src/catalog/query/lookup.rs",
         "writers_of",
         "one placeholder per book, from a helper",
     ),
@@ -162,7 +162,7 @@ pub(crate) const BUILT: &[Allowed] = &[
         "a fixed query around the condition each caller passes",
     ),
     allow(
-        "crates/library/src/notes.rs",
+        "crates/library/src/notes/drafts.rs",
         "save_draft",
         "a closure given each note table's name",
     ),

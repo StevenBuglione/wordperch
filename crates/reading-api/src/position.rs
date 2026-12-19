@@ -25,6 +25,14 @@ pub struct RecoveryPreview {
     pub offset: i32,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct TvSave<'a> {
+    pub href: &'a str,
+    pub offset: i32,
+    pub expected_revision: Option<i32>,
+    pub saved_by: Option<&'a str>,
+}
+
 pub trait Position<D: Db> {
     fn checkpoint(db: &D::Conn, user: &str, edition: &str) -> Result<Option<Checkpoint>, D::Failure>;
     fn section_hrefs(db: &D::Conn, edition: &str) -> Result<Vec<String>, D::Failure>;
@@ -37,16 +45,7 @@ pub trait Position<D: Db> {
         expected: i32,
         request: &CheckpointRequest,
     ) -> Result<Saved, D::Failure>;
-    #[expect(clippy::too_many_arguments, reason = "every value the operation stores")]
-    fn save_tv(
-        db: &D::Conn,
-        user: &str,
-        edition: &str,
-        href: &str,
-        offset: i32,
-        expected_revision: Option<i32>,
-        saved_by: Option<&str>,
-    ) -> Result<(bool, Checkpoint), D::Failure>;
+    fn save_tv(db: &D::Conn, user: &str, edition: &str, save: TvSave<'_>) -> Result<(bool, Checkpoint), D::Failure>;
     fn opening(
         db: &D::Conn,
         user: &str,

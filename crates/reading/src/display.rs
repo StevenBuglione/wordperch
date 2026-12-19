@@ -3,31 +3,24 @@ mod service;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::reading::anchor::valid_offsets;
 use wordperch_core::utf16;
-pub use wordperch_reading_api::display::{Attachment, Command, Reading, Revision, Share};
+pub use wordperch_reading_api::display::{Attachment, Command, Owner, Reading, Revision, Share};
 use wordperch_store::{Error, Result};
+
+use crate::archive::int;
 
 const SESSION_SECONDS: i64 = 15 * 60;
 const LEASE_SECONDS: i64 = 30;
 const MAX_REVISION: i32 = 1_000;
 const WORD_WINDOW: usize = 512;
 
-#[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
-const fn int(value: i64) -> i32 {
-    value as i32
-}
-
-#[expect(clippy::too_many_arguments, reason = "the share's own arguments, with the new epoch")]
-pub fn share(
-    db: &Connection,
-    reader: &str,
-    edition: &str,
-    title: &str,
-    session: &[u8],
-    place: &Share<'_>,
-    epoch: &str,
-    now: i64,
-) -> Result<Revision> {
-    let owned = db
+pub fn share(db: &Connection, owner: Owner<'_>, place: &Share<'_>, epoch: &str, now: i64) -> Result<Revision> {
+    let Owner {
+        reader,
+        edition,
+        title,
+        session,
+    } = owner;
+    let registered = db
         .query_row(
             "SELECT 1 FROM display_device WHERE id=? AND principal_id=? AND expires_at>?",
             params![place.device, reader, now],
@@ -35,7 +28,7 @@ pub fn share(
         )
         .optional()?
         .is_some();
-    if !owned {
+    if !registered {
         return Err(Error::Failure("display_not_found"));
     }
     let shared = db
@@ -201,11 +194,11 @@ fn word_in(text: &[u16], offset: i32) -> Option<String> {
     let end = text.len().min(start + WORD_WINDOW);
     let whole = i32::try_from(end).is_ok_and(|e| valid_offsets(text, offset, e));
     let limit = if whole { end } else { end - 1 };
-    let run = &text[start..limit];
+    let run = text.get(start..limit)?;
     let first = run.iter().position(|&u| !whitespace(u)).unwrap_or(run.len());
-    let rest = &run[first..];
+    let rest = run.get(first..)?;
     let length = rest.iter().position(|&u| whitespace(u)).unwrap_or(rest.len());
-    Some(utf16::from_units(&rest[..length]))
+    Some(utf16::from_units(rest.get(..length)?))
 }
 
 #[cfg(test)]

@@ -3,6 +3,7 @@ mod service;
 use std::collections::{HashMap, HashSet};
 
 use sha2::{Digest as _, Sha256};
+use wordperch_core::numeric::Saturate;
 
 pub use wordperch_library_api::home::shelves::{Ask, Book, DEFAULT_WPM, History, Row, Theme};
 
@@ -13,12 +14,9 @@ const SHORT_MINUTES: i64 = 120;
 const STALE_SECONDS: i64 = 183 * 24 * 3600;
 pub fn key(text: &str) -> i64 {
     let digest = Sha256::digest(text.as_bytes());
-    let mut first = [0_u8; 8];
-    first.copy_from_slice(&digest[..8]);
-    i64::from_be_bytes(first)
+    i64::from_be_bytes(digest.first_chunk::<8>().copied().unwrap_or_default())
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "a saturating Double.toInt")]
 fn missing(owned: &[Option<f64>]) -> Vec<i32> {
     let numbers: Vec<f64> = owned
         .iter()
@@ -29,9 +27,9 @@ fn missing(owned: &[Option<f64>]) -> Vec<i32> {
     let wholes: HashSet<i32> = numbers
         .iter()
         .filter(|n| *n % 1.0 == 0.0 && **n >= 1.0)
-        .map(|n| *n as i32)
+        .map(|n| n.saturate())
         .collect();
-    let highest = numbers.iter().copied().reduce(f64::max).map_or(0, |n| n as i32);
+    let highest = numbers.iter().copied().reduce(f64::max).map_or(0, Saturate::saturate);
     if highest > 1000 || highest == 0 {
         return Vec::new();
     }
@@ -57,13 +55,28 @@ fn skipped_text(from: Option<f64>, to: Option<f64>, missing: &[i32]) -> Option<S
     } else if run {
         format!("Books {first} to {last}")
     } else {
-        let head: Vec<String> = numbers[..numbers.len() - 1].iter().map(i32::to_string).collect();
+        let (_, before) = numbers.split_last()?;
+        let head: Vec<String> = before.iter().map(i32::to_string).collect();
         format!("Books {} and {last}", head.join(", "))
     };
     Some(format!(
         "{which} {} in your library",
         if numbers.len() == 1 { "isn't" } else { "aren't" }
     ))
+}
+
+fn gaps_in(series: &[&Book]) -> Vec<i32> {
+    missing(&series.iter().map(|b| b.number).collect::<Vec<_>>())
+}
+
+fn count_genres(taste: &mut HashMap<String, i64>, genres: &[String]) {
+    let mut seen: Vec<String> = Vec::new();
+    for g in genres.iter().map(|g| g.to_lowercase()) {
+        if !seen.contains(&g) {
+            *taste.entry(g.clone()).or_default() += 1;
+            seen.push(g);
+        }
+    }
 }
 
 struct Rules<'a> {
@@ -97,13 +110,7 @@ impl<'a> Rules<'a> {
         let finished: HashSet<&str> = ask.history.finished.iter().map(String::as_str).collect();
         let mut taste: HashMap<String, i64> = HashMap::new();
         for b in ask.books.iter().filter(|b| finished.contains(b.id.as_str())) {
-            let mut seen: Vec<String> = Vec::new();
-            for g in b.genres.iter().map(|g| g.to_lowercase()) {
-                if !seen.contains(&g) {
-                    *taste.entry(g.clone()).or_default() += 1;
-                    seen.push(g);
-                }
-            }
+            count_genres(&mut taste, &b.genres);
         }
         Self {
             ask,
@@ -220,18 +227,18 @@ impl<'a> Rules<'a> {
             let Some(last) = s.iter().rposition(|b| self.finished.contains(b.id.as_str())) else {
                 continue;
             };
-            let Some(book) = s[last + 1..].iter().find(|b| !self.finished.contains(b.id.as_str())) else {
+            let after = s.get(last + 1..).unwrap_or_default();
+            let Some(book) = after.iter().find(|b| !self.finished.contains(b.id.as_str())) else {
                 continue;
             };
             if !self.untouched(book) {
                 continue;
             }
-            if self.ask.missing_notes {
-                let gaps = missing(&s.iter().map(|b| b.number).collect::<Vec<_>>());
-                if let Some(text) = skipped_text(s[last].number, book.number, &gaps) {
-                    notes.retain(|(id, _)| *id != book.id);
-                    notes.push((book.id.clone(), text));
-                }
+            if self.ask.missing_notes
+                && let Some(text) = skipped_text(s.get(last).and_then(|b| b.number), book.number, &gaps_in(s))
+            {
+                notes.retain(|(id, _)| *id != book.id);
+                notes.push((book.id.clone(), text));
             }
             next.push(book.id.clone());
         }

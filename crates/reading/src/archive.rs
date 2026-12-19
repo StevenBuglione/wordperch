@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use wordperch_core::java;
+use wordperch_core::numeric::Wrap as _;
 use wordperch_library_api::shelves::Rules;
 pub use wordperch_reading_api::archive::FORMAT;
 
@@ -146,9 +147,8 @@ impl Archive {
     }
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "JDBC's getInt narrows the same way")]
-pub(crate) const fn int(value: i64) -> i32 {
-    value as i32
+pub(crate) fn int(value: i64) -> i32 {
+    value.wrap()
 }
 
 pub(crate) struct Names<'a> {
@@ -217,9 +217,9 @@ pub fn note_tags(body: &str) -> Vec<String> {
     let chars: Vec<char> = body.chars().collect();
     let mut found: Vec<String> = Vec::new();
     let mut i = 0;
-    while i < chars.len() {
-        let before = i.checked_sub(1).map(|p| chars[p]);
-        let starts = chars[i] == '#'
+    while let Some(&here) = chars.get(i) {
+        let before = i.checked_sub(1).and_then(|p| chars.get(p)).copied();
+        let starts = here == '#'
             && before.is_none_or(|c| !(crate::text::letter(c) || crate::text::number(c) || c == '_' || c == '&'))
             && chars
                 .get(i + 1)
@@ -228,14 +228,19 @@ pub fn note_tags(body: &str) -> Vec<String> {
             i += 1;
             continue;
         }
-        let mut j = i + 2;
-        while j < chars.len()
-            && j < i + 41
-            && (crate::text::letter(chars[j]) || crate::text::number(chars[j]) || chars[j] == '_' || chars[j] == '-')
-        {
-            j += 1;
-        }
-        let tag: String = chars[i + 1..j].iter().collect::<String>().to_lowercase();
+        let end = chars.len().min(i + 41);
+        let length = chars.get(i + 2..end).map_or(0, |rest| {
+            rest.iter()
+                .take_while(|&&c| crate::text::letter(c) || crate::text::number(c) || c == '_' || c == '-')
+                .count()
+        });
+        let j = i + 2 + length;
+        let tag = chars
+            .get(i + 1..j)
+            .unwrap_or_default()
+            .iter()
+            .collect::<String>()
+            .to_lowercase();
         if !found.contains(&tag) {
             found.push(tag);
         }
@@ -485,7 +490,7 @@ struct Listed {
 }
 
 impl Listed {
-    fn get_or_put(&mut self, book: String, kind: &'static str) -> &mut Shelved {
+    fn get_or_put(&mut self, book: String, kind: &'static str) -> Option<&mut Shelved> {
         let count = self.rows.len();
         let index = *self.index.entry(book.clone()).or_insert(count);
         if index == count {
@@ -499,7 +504,7 @@ impl Listed {
                 },
             ));
         }
-        &mut self.rows[index].1
+        self.rows.get_mut(index).map(|(_, row)| row)
     }
 }
 
@@ -517,7 +522,9 @@ pub fn goodreads(db: &Connection, principal: &str) -> rusqlite::Result<String> {
     )?;
     let mut marked = statement.query([principal])?;
     while let Some(r) = marked.next()? {
-        let row = rows.get_or_put(r.get(0)?, "to-read");
+        let Some(row) = rows.get_or_put(r.get(0)?, "to-read") else {
+            continue;
+        };
         let time: i64 = r.get(2)?;
         if r.get::<_, String>(1)? == "finished" {
             row.shelf = "read";
@@ -530,8 +537,8 @@ pub fn goodreads(db: &Connection, principal: &str) -> rusqlite::Result<String> {
     let mut rated = statement.query([principal])?;
     while let Some(r) = rated.next()? {
         let book: String = r.get(0)?;
-        if let Some(&at) = rows.index.get(&book) {
-            rows.rows[at].1.rating = match r.get::<_, String>(1)?.as_str() {
+        if let Some((_, row)) = rows.index.get(&book).and_then(|&at| rows.rows.get_mut(at)) {
+            row.rating = match r.get::<_, String>(1)?.as_str() {
                 "loved" => 5,
                 "liked" => 4,
                 _ => 2,

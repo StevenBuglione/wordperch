@@ -14,6 +14,13 @@ pub struct Lease {
 }
 
 #[derive(Debug, Clone, Copy)]
+pub struct Writer<'a> {
+    pub user: &'a str,
+    pub session: &'a [u8],
+    pub edition: &'a str,
+}
+
+#[derive(Debug, Clone, Copy)]
 pub struct Start<'a> {
     pub href: &'a str,
     pub offset: i32,
@@ -34,26 +41,17 @@ pub trait Evidence<D: Db> {
         mode: &str,
         now: i64,
     ) -> Result<Vec<CompletedChapter>, D::Failure>;
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the writer's own arguments, with the boot and the new epoch"
-    )]
     fn start_writer(
         db: &D::Conn,
-        user: &str,
-        session: &[u8],
-        edition: &str,
+        writer: Writer<'_>,
         start: Start<'_>,
         now_ms: i64,
         boot: &str,
         epoch: &str,
     ) -> Result<Lease, D::Failure>;
-    #[expect(clippy::too_many_arguments, reason = "every value the operation stores")]
     fn acknowledge(
         db: &D::Conn,
-        user: &str,
-        session: &[u8],
-        edition: &str,
+        writer: Writer<'_>,
         batch: &ReadingBatch,
         now_ms: i64,
         boot: &str,

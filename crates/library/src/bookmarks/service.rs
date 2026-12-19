@@ -1,4 +1,4 @@
-use super::{Bookmark, Connection, Input, Result};
+use super::{Bookmark, Connection, Input, ReaderEdition, Result};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::bookmarks::Bookmarks<Sqlite> for crate::Library {
@@ -20,14 +20,12 @@ impl wordperch_library_api::bookmarks::Bookmarks<Sqlite> for crate::Library {
     #[inline]
     fn insert(
         db: &Connection,
-        principal: &str,
-        book: &str,
-        edition: &str,
+        at: ReaderEdition<'_>,
         input: &Input,
         chapter: Option<i32>,
         now: i64,
     ) -> Result<Bookmark> {
-        super::insert(db, principal, book, edition, input, chapter, now)
+        super::insert(db, at, input, chapter, now)
     }
 
     #[inline]

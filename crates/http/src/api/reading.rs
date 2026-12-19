@@ -316,15 +316,13 @@ async fn save_tv_progress<S: Services>(api: &Arc<Api<S>>, call: &mut Call, editi
             None => None,
         };
         let label = rules::device_label(name.as_deref());
-        S::ReadingPosition::save_tv(
-            db,
-            user,
-            &edition,
-            &save.href,
-            save.offset,
-            save.expected_revision,
-            label.as_deref(),
-        )
+        let place = position::TvSave {
+            href: &save.href,
+            offset: save.offset,
+            expected_revision: save.expected_revision,
+            saved_by: label.as_deref(),
+        };
+        S::ReadingPosition::save_tv(db, user, &edition, place)
     })
     .await?;
     Ok(ok(&TvSaved {

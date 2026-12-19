@@ -1,4 +1,4 @@
-use super::{Connection, Draft, Input, Note, Place, Result, Review, Revisions};
+use super::{Connection, Draft, Input, Note, Place, ReaderEdition, Result, Review, Revisions};
 use wordperch_store::Sqlite;
 
 impl wordperch_library_api::notes::Notes<Sqlite> for crate::Library {
@@ -102,14 +102,12 @@ impl wordperch_library_api::notes::Notes<Sqlite> for crate::Library {
     #[inline]
     fn save_draft(
         db: &Connection,
-        principal: &str,
-        book: &str,
-        edition: &str,
+        at: ReaderEdition<'_>,
         input: &Input,
         device: Option<&str>,
         now: i64,
     ) -> Result<Draft> {
-        super::save_draft(db, principal, book, edition, input, device, now)
+        super::save_draft(db, at, input, device, now)
     }
 
     #[inline]
