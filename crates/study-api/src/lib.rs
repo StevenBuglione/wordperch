@@ -3,6 +3,8 @@ use workspace_hack as _;
 pub use wordperch_core::reading::shared::is_uuid;
 
 pub mod bundle;
+#[cfg(feature = "contract")]
+pub mod contract;
 pub mod enrichments;
 pub mod grants;
 pub mod jobs;
