@@ -9,7 +9,7 @@ use crate::{assistant, settings, usage};
 
 pub mod session;
 
-pub use session::{Incoming, Outgoing, Socket, Talk, deny, talk};
+pub use session::{Incoming, Outgoing, Talk, Wire, deny, talk};
 use wordperch_intelligence_api::voice::MAX_HREF;
 use wordperch_intelligence_api::voice::MAX_OFFSET;
 use wordperch_intelligence_api::voice::int_or_null;

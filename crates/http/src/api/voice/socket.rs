@@ -6,7 +6,25 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until};
 use tokio_tungstenite::tungstenite::error::CapacityError;
-use wordperch_intelligence::voice::{Incoming, Outgoing, Socket};
+use wordperch_intelligence_api::voice::session::{Incoming, Outgoing, Wire};
+
+#[derive(Debug)]
+pub(super) struct Socket {
+    pub(super) incoming: mpsc::Receiver<Incoming>,
+    pub(super) outgoing: mpsc::Sender<Outgoing>,
+}
+
+impl Wire for Socket {
+    #[inline]
+    fn recv(&mut self) -> impl Future<Output = Option<Incoming>> + Send {
+        self.incoming.recv()
+    }
+
+    #[inline]
+    async fn send(&self, frame: Outgoing) {
+        drop(self.outgoing.send(frame).await);
+    }
+}
 
 pub(super) const MAX_FRAME: usize = 64 * 1024;
 const LINGER: Duration = Duration::from_secs(10);

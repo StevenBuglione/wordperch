@@ -12,7 +12,7 @@ use crate::providers::codex::{CodexProblem, CodexProvider, VoiceSession};
 use crate::providers::{Failure, Problem};
 use crate::tasks::model::{Sent, Status, StepKind, TaskKind, TaskProvider};
 use crate::tasks::store::{Handle, Start, Tasks};
-pub use wordperch_intelligence_api::voice::session::{Incoming, Outgoing};
+pub use wordperch_intelligence_api::voice::session::{Incoming, Limits, Outgoing, Wire};
 
 const DROPPED: &str = "ChatGPT's voice stopped. Tap Reconnect to try again.";
 const NOT_STARTED: &str = "ChatGPT's voice can't start on this server right now. Try again later.";
@@ -21,57 +21,14 @@ pub const POLICY: u16 = 1008;
 pub const NORMAL: u16 = 1000;
 pub const INTERNAL: u16 = 1011;
 
-#[derive(Debug)]
-pub struct Socket {
-    pub incoming: mpsc::Receiver<Incoming>,
-    pub outgoing: mpsc::Sender<Outgoing>,
-}
-
-impl Socket {
-    async fn send(&self, frame: Outgoing) {
-        let _ = self.outgoing.send(frame).await;
-    }
-
-    async fn text(&self, value: &serde_json::Value) {
-        self.send(Outgoing::Text(value.to_string())).await;
-    }
-}
-
-pub async fn deny(socket: &Socket, code: &str, words: &str) {
+pub async fn deny(socket: &impl Wire, code: &str, words: &str) {
     socket
         .text(&json!({"type": "denied", "code": code, "reason": words}))
         .await;
     socket.send(Outgoing::Close(POLICY, code.to_owned())).await;
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Limits {
-    pub max: i64,
-    pub idle: i64,
-    pub listen: i64,
-}
-
-impl Default for Limits {
-    fn default() -> Self {
-        Self {
-            max: 15 * 60,
-            idle: 3 * 60,
-            listen: 30,
-        }
-    }
-}
-
-#[derive(Debug)]
-pub struct Talk {
-    pub tasks: Arc<Tasks>,
-    pub provider: CodexProvider,
-    pub reader: String,
-    pub book: String,
-    pub title: String,
-    pub passage: String,
-    pub spoken: bool,
-    pub limits: Limits,
-}
+pub type Talk = wordperch_intelligence_api::voice::session::Talk<wordperch_store::Sqlite, crate::Intelligence>;
 
 static ORIGIN: LazyLock<Instant> = LazyLock::new(Instant::now);
 
@@ -79,7 +36,7 @@ fn now() -> i64 {
     i64::try_from(ORIGIN.elapsed().as_secs()).unwrap_or(i64::MAX)
 }
 
-pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut Socket) {
+pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut impl Wire) {
     let Some(receipt) = receipt::<C>(&talk, socket).await else {
         return;
     };
@@ -125,7 +82,7 @@ pub async fn talk<C: crate::Config>(talk: Talk, socket: &mut Socket) {
     socket.send(Outgoing::Close(NORMAL, "ended".into())).await;
 }
 
-async fn receipt<C: crate::Config>(talk: &Talk, socket: &Socket) -> Option<String> {
+async fn receipt<C: crate::Config>(talk: &Talk, socket: &impl Wire) -> Option<String> {
     let Ok(id) = wordperch_store::uuid() else {
         socket.send(Outgoing::Close(INTERNAL, String::new())).await;
         return None;
@@ -159,7 +116,7 @@ async fn receipt<C: crate::Config>(talk: &Talk, socket: &Socket) -> Option<Strin
     }
 }
 
-async fn refused(talk: &Talk, socket: &Socket, receipt: &str, failure: &Failure) {
+async fn refused(talk: &Talk, socket: &impl Wire, receipt: &str, failure: &Failure) {
     let signed_out = matches!(failure.problem, Problem::SignedOut | Problem::Account);
     let (reader, now) = (talk.reader.as_str(), wordperch_store::now());
     let _ = talk.tasks.store().write(|tx| {
@@ -231,7 +188,7 @@ impl Live {
     async fn run(
         &mut self,
         session: &VoiceSession,
-        socket: &mut Socket,
+        socket: &mut impl Wire,
         events: &mut mpsc::Receiver<Event>,
     ) -> &'static str {
         let mut stop = self.task.stop_signal();
@@ -246,7 +203,7 @@ impl Live {
             let wait = idle_until.min(end_at).min(listening) - now();
             let next = tokio::select! {
                 biased;
-                frame = socket.incoming.recv() => Next::Frame(frame),
+                frame = socket.recv() => Next::Frame(frame),
                 Some(event) = events.recv() => Next::Event(event),
                 () = stopped(&mut stop) => Next::Stopped,
                 () = tokio::time::sleep(Duration::from_secs(wait.max(1).unsigned_abs())) => Next::Waited,
@@ -315,7 +272,7 @@ impl Live {
         None
     }
 
-    async fn forward(&mut self, socket: &Socket, event: Event) -> Option<&'static str> {
+    async fn forward(&mut self, socket: &impl Wire, event: Event) -> Option<&'static str> {
         match event {
             Event::Heard { text, last } => {
                 self.task.step(StepKind::Listening, "Listening", None);

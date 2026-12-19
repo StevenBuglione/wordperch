@@ -16,7 +16,23 @@ use wordperch_intelligence::providers::codex::{self, CodexProvider, Times, Vault
 use wordperch_intelligence::providers::hosting::Hosting;
 use wordperch_intelligence::tasks::store::Tasks;
 use wordperch_intelligence::voice::session::Limits;
-use wordperch_intelligence::voice::{self, Incoming, Outgoing, Socket, Talk};
+use wordperch_intelligence::voice::{self, Incoming, Outgoing, Talk, Wire};
+
+#[derive(Debug)]
+struct Socket {
+    incoming: tokio::sync::mpsc::Receiver<Incoming>,
+    outgoing: tokio::sync::mpsc::Sender<Outgoing>,
+}
+
+impl Wire for Socket {
+    fn recv(&mut self) -> impl std::future::Future<Output = Option<Incoming>> + Send {
+        self.incoming.recv()
+    }
+
+    async fn send(&self, frame: Outgoing) {
+        drop(self.outgoing.send(frame).await);
+    }
+}
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 use wordperch_testkit::engine::{FakeEngine, Kind, Transcript};
 
