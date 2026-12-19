@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::Entry;
-use super::stream::{Read, Stream};
+use super::stream::{Read, Stream, size};
 use crate::java::text::decode_latin1;
 
 type Key = (u32, u32, u32, u32);
@@ -28,7 +28,7 @@ pub(crate) fn read<'a>(s: &mut Stream<'a>, table: Entry) -> Read<Names<'a>> {
     s.u16()?;
     let count = s.u16()?;
     s.u16()?;
-    let mut records = Vec::with_capacity(count as usize);
+    let mut records = Vec::with_capacity(size(count)?);
     for _ in 0..count {
         let r = [s.u16()?, s.u16()?, s.u16()?, s.u16()?, s.u16()?, s.u16()?];
         records.push(r);
@@ -65,7 +65,10 @@ fn utf16(bytes: &[u8], bom: bool) -> String {
     let mut decided = !bom;
     let mut i = 0;
     let unit = |big: bool, i: usize| {
-        let (a, b) = (u16::from(bytes[i]), u16::from(bytes[i + 1]));
+        let (a, b) = bytes
+            .get(i..)
+            .and_then(<[u8]>::first_chunk::<2>)
+            .map_or((0, 0), |&[a, b]| (u16::from(a), u16::from(b)));
         if big { (a << 8) | b } else { (b << 8) | a }
     };
     while bytes.len() - i > 1 {

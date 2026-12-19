@@ -1,8 +1,3 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    reason = "every length here was checked against MAX_SFNT first"
-)]
-
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use brotli_decompressor::{BrotliDecompressStream, BrotliResult, BrotliState, StandardAlloc};
@@ -29,7 +24,7 @@ struct Entry {
 pub(crate) fn decode(woff2: &[u8]) -> Result<Vec<u8>, Refusal> {
     let mut r = Reader::new(woff2);
     r.skip(4)?;
-    let flavor = r.u32()? as u32;
+    let flavor = u32::try_from(r.u32()?).map_err(|_| Refusal::Unreadable)?;
     if flavor == 0x7474_6366 {
         return Err(Refusal::Collection);
     }
@@ -47,17 +42,23 @@ pub(crate) fn decode(woff2: &[u8]) -> Result<Vec<u8>, Refusal> {
     if total > MAX_SFNT {
         return Err(Refusal::TooLarge);
     }
-    if compressed > r.left() as u64 {
+    if compressed > u64::try_from(r.left()).map_err(|_| Refusal::Unreadable)? {
         return Err(Refusal::Unreadable);
     }
-    let data = unbrotli(r.bytes(compressed as usize)?, total as usize)?;
+    let data = unbrotli(r.bytes(size(compressed)?)?, size(total)?)?;
     let mut raw = HashMap::new();
     let mut at = 0;
     for e in &entries {
-        raw.insert(e.tag, data[at..at + e.length as usize].to_vec());
-        at += e.length as usize;
+        let length = size(e.length)?;
+        let table = data.get(at..at + length).ok_or(Refusal::Unreadable)?;
+        raw.insert(e.tag, table.to_vec());
+        at += length;
     }
     tables(&entries, raw).map(|tables| sfnt::write(flavor, tables))
+}
+
+fn size(n: u64) -> Result<usize, Refusal> {
+    usize::try_from(n).map_err(|_| Refusal::Unreadable)
 }
 
 fn entries(r: &mut Reader<'_>, n: usize) -> Result<Vec<Entry>, Refusal> {
@@ -65,11 +66,8 @@ fn entries(r: &mut Reader<'_>, n: usize) -> Result<Vec<Entry>, Refusal> {
     for _ in 0..n {
         let flags = r.u8()?;
         let tag = match usize::try_from(flags & 0x3F).map_err(|_| Refusal::Unreadable)? {
-            63 => {
-                let b = r.bytes(4)?;
-                [b[0], b[1], b[2], b[3]]
-            }
-            known => *KNOWN[known],
+            63 => *r.array::<4>()?,
+            known => **KNOWN.get(known).ok_or(Refusal::Unreadable)?,
         };
         let version = flags >> 6;
         let orig = r.base128()?;
@@ -110,10 +108,9 @@ fn tables(entries: &[Entry], mut raw: HashMap<[u8; 4], Vec<u8>>) -> Result<BTree
         let g = glyf::rebuild(raw.get(b"glyf").map_or(&[][..], Vec::as_slice))?;
         if g.forced_long
             && let Some(head) = raw.get_mut(b"head")
-            && head.len() >= 52
+            && let Some(format) = head.get_mut(50..52)
         {
-            head[50] = 0;
-            head[51] = 1;
+            format.copy_from_slice(&[0, 1]);
         }
         tables.insert(*b"glyf", g.glyf);
         tables.insert(*b"loca", g.loca);
@@ -137,8 +134,8 @@ fn hmtx(data: &[u8], hhea: Option<&Vec<u8>>, maxp: Option<&Vec<u8>>, x_mins: &[i
     let (Some(hhea), Some(maxp)) = (hhea.filter(|h| h.len() >= 36), maxp.filter(|m| m.len() >= 6)) else {
         return Err(Refusal::Unreadable);
     };
-    let metrics = usize::from(u16::from_be_bytes([hhea[34], hhea[35]]));
-    let glyphs = usize::from(u16::from_be_bytes([maxp[4], maxp[5]]));
+    let metrics = usize::from(sfnt::u16_at(hhea, 34)?);
+    let glyphs = usize::from(sfnt::u16_at(maxp, 4)?);
     if metrics < 1 || metrics > glyphs || glyphs > x_mins.len() {
         return Err(Refusal::Unreadable);
     }
@@ -152,8 +149,8 @@ fn hmtx(data: &[u8], hhea: Option<&Vec<u8>>, maxp: Option<&Vec<u8>>, x_mins: &[i
     }
     let mut out = Vec::with_capacity(metrics * 4 + (glyphs - metrics) * 2);
     for (i, lsb) in lsbs.into_iter().enumerate() {
-        if i < metrics {
-            out.extend(&advances[i].to_be_bytes()[2..]);
+        if let Some(advance) = advances.get(i) {
+            out.extend(&advance.to_be_bytes()[2..]);
         }
         out.extend(&lsb.to_be_bytes()[2..]);
     }
@@ -217,9 +214,9 @@ mod tests {
         put(0, 1);
         put(0, 1);
         put(0, 2);
-        put(mlen as u64, 16);
+        put(u64::try_from(mlen).unwrap(), 16);
         put(1, 1);
-        let mut out = bits.to_le_bytes()[..(n as usize).div_ceil(8)].to_vec();
+        let mut out = bits.to_le_bytes()[..usize::try_from(n).unwrap().div_ceil(8)].to_vec();
         out.extend(bytes);
         out.push(0b11);
         out

@@ -21,9 +21,13 @@ impl<'a> Reader<'a> {
         if n > self.left() {
             return Err(Refusal::Unreadable);
         }
-        let bytes = &self.data[self.at..self.at + n];
+        let bytes = self.data.get(self.at..self.at + n).ok_or(Refusal::Unreadable)?;
         self.at += n;
         Ok(bytes)
+    }
+
+    pub(crate) fn array<const N: usize>(&mut self) -> Read<&'a [u8; N]> {
+        self.bytes(N)?.first_chunk::<N>().ok_or(Refusal::Unreadable)
     }
 
     pub(crate) fn sub(&mut self, n: usize) -> Read<Self> {
@@ -35,22 +39,20 @@ impl<'a> Reader<'a> {
     }
 
     pub(crate) fn u8(&mut self) -> Read<i32> {
-        Ok(i32::from(self.bytes(1)?[0]))
+        let &[b] = self.array::<1>()?;
+        Ok(i32::from(b))
     }
 
     pub(crate) fn u16(&mut self) -> Read<i32> {
-        let b = self.bytes(2)?;
-        Ok(i32::from(u16::from_be_bytes([b[0], b[1]])))
+        Ok(i32::from(u16::from_be_bytes(*self.array()?)))
     }
 
     pub(crate) fn s16(&mut self) -> Read<i32> {
-        let b = self.bytes(2)?;
-        Ok(i32::from(i16::from_be_bytes([b[0], b[1]])))
+        Ok(i32::from(i16::from_be_bytes(*self.array()?)))
     }
 
     pub(crate) fn u32(&mut self) -> Read<u64> {
-        let b = self.bytes(4)?;
-        Ok(u64::from(u32::from_be_bytes([b[0], b[1], b[2], b[3]])))
+        Ok(u64::from(u32::from_be_bytes(*self.array()?)))
     }
 
     pub(crate) fn base128(&mut self) -> Read<u64> {

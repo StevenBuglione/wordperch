@@ -1,7 +1,13 @@
+use wordperch_core::numeric::Wrap;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Fail;
 
 pub(crate) type Read<T> = Result<T, Fail>;
+
+pub(crate) fn size(n: u32) -> Read<usize> {
+    usize::try_from(n).map_err(|_| Fail)
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct Stream<'a> {
@@ -24,6 +30,14 @@ impl<'a> Stream<'a> {
 
     pub(crate) const fn position(&self) -> usize {
         self.at
+    }
+
+    pub(crate) fn offset(&self) -> i64 {
+        Wrap::<i64>::wrap(self.at)
+    }
+
+    pub(crate) fn end(&self) -> i64 {
+        Wrap::<i64>::wrap(self.data.len())
     }
 
     pub(crate) fn seek(&mut self, to: i64) -> Read<()> {
@@ -91,7 +105,7 @@ impl<'a> Stream<'a> {
     pub(crate) fn bytes(&mut self, n: i64) -> Read<&'a [u8]> {
         let n = usize::try_from(n).map_err(|_| Fail)?;
         let end = self.at.checked_add(n).filter(|&e| e <= self.data.len()).ok_or(Fail)?;
-        let bytes = &self.data[self.at..end];
+        let bytes = self.data.get(self.at..end).ok_or(Fail)?;
         self.at = end;
         Ok(bytes)
     }

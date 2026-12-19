@@ -1,11 +1,6 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
-)]
-
 use std::collections::HashMap;
+
+use wordperch_core::numeric::{Saturate, Wrap};
 
 use super::stream::{Fail, Read};
 
@@ -59,7 +54,7 @@ impl<'a> Input<'a> {
         if self.data.len() - self.at < n {
             return Err(Fail);
         }
-        let bytes = &self.data[self.at..self.at + n];
+        let bytes = self.data.get(self.at..self.at + n).ok_or(Fail)?;
         self.at += n;
         Ok(bytes)
     }
@@ -80,7 +75,7 @@ impl Number {
     fn int(self) -> i32 {
         match self {
             Self::Int(i) => i,
-            Self::Real(r) => r as i32,
+            Self::Real(r) => r.saturate(),
         }
     }
 }
@@ -98,7 +93,7 @@ impl Dict {
     }
 
     fn first(&self, name: &str) -> Option<Number> {
-        self.operands(name).map(|o| o[0])
+        self.operands(name).and_then(|o| o.first().copied())
     }
 }
 
@@ -123,7 +118,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Read<()> {
 fn header(mut input: Input<'_>) -> Read<Input<'_>> {
     match input.bytes(4)? {
         b"OTTO" => {
-            let tables = input.u16()? as i16;
+            let tables = Wrap::<i16>::wrap(input.u16()?);
             for _ in 0..3 {
                 input.u16()?;
             }
@@ -155,20 +150,20 @@ fn index<'a>(input: &mut Input<'a>) -> Read<Vec<&'a [u8]>> {
         return Ok(Vec::new());
     }
     let size = input.off_size()?;
-    let mut offsets = Vec::with_capacity(count as usize + 1);
+    let mut offsets = Vec::with_capacity(usize::try_from(count).map_err(|_| Fail)? + 1);
     for _ in 0..=count {
         let mut offset = 0i32;
         for _ in 0..size {
             offset = (offset << 8) | input.u8()?;
         }
-        if offset > input.data.len() as i32 {
+        if offset > Wrap::<i32>::wrap(input.data.len()) {
             return Err(Fail);
         }
         offsets.push(offset);
     }
     offsets
-        .windows(2)
-        .map(|w| input.bytes(w[1].wrapping_sub(w[0])))
+        .array_windows::<2>()
+        .map(|&[start, end]| input.bytes(end.wrapping_sub(start)))
         .collect()
 }
 
@@ -186,7 +181,7 @@ fn dict_at(input: &mut Input<'_>, offset: i32, size: i32) -> Read<Dict> {
     if size > 0 {
         input.set_position(offset)?;
         let end = offset.wrapping_add(size);
-        while (input.at as i32) < end {
+        while Wrap::<i32>::wrap(input.at) < end {
             entry(input, &mut dict)?;
         }
     }
@@ -205,7 +200,7 @@ fn entry(input: &mut Input<'_>, dict: &mut Dict) -> Read<()> {
                 }
                 return Ok(());
             }
-            28 => i32::from(input.u16()? as i16),
+            28 => i32::from(Wrap::<i16>::wrap(input.u16()?)),
             29 => input.int()?,
             30 => {
                 operands.push(Number::Real(real(input)?));
@@ -251,12 +246,12 @@ fn real(input: &mut Input<'_>) -> Read<f64> {
         for nibble in [b / 16, b % 16] {
             match nibble {
                 0..=9 => {
-                    text.push(char::from(b'0' + nibble as u8));
+                    text.push(char::from(b'0' + Wrap::<u8>::wrap(nibble)));
                     exponent_missing = false;
                 }
                 10 => text.push('.'),
                 11 | 12 if !has_exponent => {
-                    text.push_str(if nibble == 11 { "E" } else { "E-" });
+                    text.push_str(exponent(nibble));
                     exponent_missing = true;
                     has_exponent = true;
                 }
@@ -273,6 +268,10 @@ fn real(input: &mut Input<'_>) -> Read<f64> {
         return Ok(0.0);
     }
     java_double(&text).ok_or(Fail)
+}
+
+const fn exponent(nibble: i32) -> &'static str {
+    if nibble == 11 { "E" } else { "E-" }
 }
 
 fn java_double(text: &str) -> Option<f64> {
@@ -316,11 +315,11 @@ fn font(input: &mut Input<'_>, top: &[u8]) -> Read<()> {
     }
     let cid = top.has("ROS");
     if let Some(ros) = top.0.get("ROS") {
-        if ros.len() < 3 {
+        let &[registry, ordering, _, ..] = ros.as_slice() else {
             return Err(Fail);
-        }
-        string(ros[0])?;
-        string(ros[1])?;
+        };
+        string(registry)?;
+        string(ordering)?;
     }
     for name in ["version", "Notice", "Copyright", "FullName", "FamilyName", "Weight"] {
         if let Some(sid) = top.first(name) {
@@ -328,7 +327,7 @@ fn font(input: &mut Input<'_>, top: &[u8]) -> Read<()> {
         }
     }
     input.set_position(top.first("CharStrings").ok_or(Fail)?.int())?;
-    let glyphs = index(input)?.len() as i32;
+    let glyphs = Wrap::<i32>::wrap(index(input)?.len());
     if let Some(id) = top.first("charset").map(Number::int)
         && (cid || !(0..=2).contains(&id))
         && glyphs > 0
@@ -411,10 +410,10 @@ fn cid_dicts(input: &mut Input<'_>, top: &Dict, glyphs: i32) -> Read<Option<usiz
 }
 
 fn private(input: &mut Input<'_>, font: &Dict) -> Read<bool> {
-    let Some(entry) = font.0.get("Private").filter(|e| e.len() >= 2) else {
+    let Some(&[size, offset, ..]) = font.0.get("Private").map(Vec::as_slice) else {
         return Ok(false);
     };
-    let (size, offset) = (entry[0].int(), entry[1].int());
+    let (size, offset) = (size.int(), offset.int());
     let private = dict_at(input, offset, size)?;
     if let Some(Number::Int(subrs)) = private.first("Subrs")
         && subrs > 0

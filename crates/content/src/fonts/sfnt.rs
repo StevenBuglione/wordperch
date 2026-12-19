@@ -1,9 +1,6 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    reason = "the format's integer arithmetic: its narrowing casts truncate exactly as `as` does"
-)]
-
 use std::collections::{BTreeMap, HashMap};
+
+use wordperch_core::numeric::Wrap;
 
 use super::Refusal;
 
@@ -13,16 +10,16 @@ pub(crate) fn tables(sfnt: &[u8]) -> Result<HashMap<[u8; 4], Span>, Refusal> {
     if sfnt.len() < 12 {
         return Err(Refusal::Unreadable);
     }
-    let n = usize::from(u16::from_be_bytes([sfnt[4], sfnt[5]]));
+    let n = usize::from(u16_at(sfnt, 4)?);
     if n == 0 || n > 200 || 12 + 16 * n > sfnt.len() {
         return Err(Refusal::Unreadable);
     }
     let mut tables = HashMap::new();
     for i in 0..n {
         let at = 12 + 16 * i;
-        let tag = [sfnt[at], sfnt[at + 1], sfnt[at + 2], sfnt[at + 3]];
-        let offset = u32_at(sfnt, at + 8) as usize;
-        let length = u32_at(sfnt, at + 12) as usize;
+        let tag = tag_at(sfnt, at)?;
+        let offset = size(u32_at(sfnt, at + 8)?)?;
+        let length = size(u32_at(sfnt, at + 12)?)?;
         if offset + length > sfnt.len() {
             return Err(Refusal::Unreadable);
         }
@@ -31,8 +28,28 @@ pub(crate) fn tables(sfnt: &[u8]) -> Result<HashMap<[u8; 4], Span>, Refusal> {
     Ok(tables)
 }
 
-pub(crate) fn u32_at(bytes: &[u8], at: usize) -> u32 {
-    u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+pub(crate) fn tag_at(bytes: &[u8], at: usize) -> Result<[u8; 4], Refusal> {
+    bytes
+        .get(at..)
+        .and_then(<[u8]>::first_chunk::<4>)
+        .copied()
+        .ok_or(Refusal::Unreadable)
+}
+
+pub(crate) fn u32_at(bytes: &[u8], at: usize) -> Result<u32, Refusal> {
+    tag_at(bytes, at).map(u32::from_be_bytes)
+}
+
+pub(crate) fn u16_at(bytes: &[u8], at: usize) -> Result<u16, Refusal> {
+    bytes
+        .get(at..)
+        .and_then(<[u8]>::first_chunk::<2>)
+        .map(|b| u16::from_be_bytes(*b))
+        .ok_or(Refusal::Unreadable)
+}
+
+pub(crate) fn size(n: u32) -> Result<usize, Refusal> {
+    usize::try_from(n).map_err(|_| Refusal::Unreadable)
 }
 
 pub(crate) fn write(flavor: u32, mut tables: BTreeMap<[u8; 4], Vec<u8>>) -> Vec<u8> {
@@ -51,20 +68,20 @@ pub(crate) fn write(flavor: u32, mut tables: BTreeMap<[u8; 4], Vec<u8>>) -> Vec<
     let mut out = Vec::with_capacity(offset);
     out.extend(flavor.to_be_bytes());
     for value in [n, pow * 16, usize::from(log), (n * 16).wrapping_sub(pow * 16)] {
-        out.extend((value as u16).to_be_bytes());
+        out.extend(Wrap::<u16>::wrap(value).to_be_bytes());
     }
     let mut head = None;
     for ((tag, data), &at) in tables.iter_mut().zip(&offsets) {
         if tag == b"head" {
             head = Some((at, data.len()));
-            if data.len() >= 12 {
-                data[8..12].fill(0);
+            if let Some(adjustment) = data.get_mut(8..12) {
+                adjustment.fill(0);
             }
         }
         out.extend(tag);
         out.extend(checksum(data).to_be_bytes());
-        out.extend((at as u32).to_be_bytes());
-        out.extend((data.len() as u32).to_be_bytes());
+        out.extend(Wrap::<u32>::wrap(at).to_be_bytes());
+        out.extend(Wrap::<u32>::wrap(data.len()).to_be_bytes());
     }
     for data in tables.values() {
         out.extend(data);
@@ -74,17 +91,24 @@ pub(crate) fn write(flavor: u32, mut tables: BTreeMap<[u8; 4], Vec<u8>>) -> Vec<
         && len >= 12
     {
         let adjustment = 0xB1B0_AFBA_u32.wrapping_sub(checksum(&out));
-        out[at + 8..at + 12].copy_from_slice(&adjustment.to_be_bytes());
+        if let Some(field) = out.get_mut(at + 8..at + 12) {
+            field.copy_from_slice(&adjustment.to_be_bytes());
+        }
     }
     out
 }
 
 fn checksum(data: &[u8]) -> u32 {
-    data.chunks(4).fold(0u32, |sum, word| {
-        let mut padded = [0u8; 4];
-        padded[..word.len()].copy_from_slice(word);
-        sum.wrapping_add(u32::from_be_bytes(padded))
-    })
+    let (words, rest) = data.as_chunks::<4>();
+    let sum = words
+        .iter()
+        .fold(0u32, |sum, word| sum.wrapping_add(u32::from_be_bytes(*word)));
+    if rest.is_empty() {
+        return sum;
+    }
+    let mut padded = [0u8; 4];
+    padded.iter_mut().zip(rest).for_each(|(to, from)| *to = *from);
+    sum.wrapping_add(u32::from_be_bytes(padded))
 }
 
 #[cfg(test)]

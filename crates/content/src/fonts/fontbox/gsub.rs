@@ -1,16 +1,9 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
-)]
-
 use std::collections::HashSet;
 
-use super::stream::{Fail, Read, Stream};
+use super::stream::{Fail, Read, Stream, size};
 
 pub(crate) fn read(s: &mut Stream<'_>) -> Read<()> {
-    let start = s.position() as i64;
+    let start = s.offset();
     s.u16()?;
     let minor = s.u16()?;
     let scripts = s.u16()?;
@@ -28,18 +21,17 @@ pub(crate) fn read(s: &mut Stream<'_>) -> Read<()> {
 }
 
 fn tag(s: &mut Stream<'_>) -> Read<[u8; 4]> {
-    let b = s.bytes(4)?;
-    Ok([b[0], b[1], b[2], b[3]])
+    Ok(*s.bytes(4)?.first_chunk::<4>().ok_or(Fail)?)
 }
 
 fn script_list(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     s.seek(offset)?;
     let count = s.u16()?;
-    let mut records = Vec::with_capacity(count as usize);
+    let mut records = Vec::with_capacity(size(count)?);
     for _ in 0..count {
         let tag = tag(s)?;
         let at = s.u16()?;
-        if i64::from(at) < s.position() as i64 - offset {
+        if i64::from(at) < s.offset() - offset {
             return Ok(());
         }
         records.push((tag, at));
@@ -57,12 +49,12 @@ fn script(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     s.seek(offset)?;
     let default = s.u16()?;
     let count = s.u16()?;
-    let mut records = Vec::with_capacity(count as usize);
+    let mut records = Vec::with_capacity(size(count)?);
     let mut previous: Option<[u8; 4]> = None;
     for _ in 0..count {
         let tag = tag(s)?;
         let at = s.u16()?;
-        if i64::from(at) < s.position() as i64 - offset || previous.is_some_and(|p| tag < p) {
+        if i64::from(at) < s.offset() - offset || previous.is_some_and(|p| tag < p) {
             return Ok(());
         }
         previous = Some(tag);
@@ -82,7 +74,7 @@ fn lang_sys(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     s.u16()?;
     s.u16()?;
     let count = s.u16()?;
-    s.u16s(count as usize)?;
+    s.u16s(size(count)?)?;
     Ok(())
 }
 
@@ -93,7 +85,7 @@ fn word(tag: [u8; 4]) -> bool {
 fn feature_list(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     s.seek(offset)?;
     let count = s.u16()?;
-    let mut records = Vec::with_capacity(count as usize);
+    let mut records = Vec::with_capacity(size(count)?);
     let mut previous: Option<[u8; 4]> = None;
     for _ in 0..count {
         let tag = tag(s)?;
@@ -110,7 +102,7 @@ fn feature_list(s: &mut Stream<'_>, offset: i64) -> Read<()> {
         s.seek(offset + i64::from(at))?;
         s.u16()?;
         let lookups = s.u16()?;
-        s.u16s(lookups as usize)?;
+        s.u16s(size(lookups)?)?;
     }
     Ok(())
 }
@@ -118,7 +110,7 @@ fn feature_list(s: &mut Stream<'_>, offset: i64) -> Read<()> {
 fn lookup_list(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     s.seek(offset)?;
     let count = s.u16()?;
-    let offsets = s.u16s(count as usize)?;
+    let offsets = s.u16s(size(count)?)?;
     let mut read = HashSet::new();
     for at in offsets {
         if read.insert(at) {
@@ -133,10 +125,10 @@ fn lookup(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     let mut kind = s.u16()?;
     let flag = s.u16()?;
     let count = s.u16()?;
-    let mut subtables = Vec::with_capacity(count as usize);
+    let mut subtables = Vec::with_capacity(size(count)?);
     for _ in 0..count {
         let at = s.u16()?;
-        if at == 0 || offset + i64::from(at) > s.len() as i64 {
+        if at == 0 || offset + i64::from(at) > s.end() {
             return Ok(());
         }
         subtables.push(offset + i64::from(at));
@@ -190,7 +182,7 @@ fn single(s: &mut Stream<'_>, offset: i64) -> Read<()> {
         2 => {
             let coverage = s.u16()?;
             let count = s.u16()?;
-            s.u16s(count as usize)?;
+            s.u16s(size(count)?)?;
             coverage_table(s, offset + i64::from(coverage)).map(drop)
         }
         _ => Ok(()),
@@ -204,14 +196,14 @@ fn sequences(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     }
     let coverage = s.u16()?;
     let count = s.u16()?;
-    let sets = s.u16s(count as usize)?;
+    let sets = s.u16s(size(count)?)?;
     if coverage_table(s, offset + i64::from(coverage))? != u64::from(count) {
         return Err(Fail);
     }
     for at in sets {
         s.seek(offset + i64::from(at))?;
         let glyphs = s.u16()?;
-        s.u16s(glyphs as usize)?;
+        s.u16s(size(glyphs)?)?;
     }
     Ok(())
 }
@@ -223,7 +215,7 @@ fn ligatures(s: &mut Stream<'_>, offset: i64) -> Read<()> {
     }
     let coverage = s.u16()?;
     let count = s.u16()?;
-    let sets = s.u16s(count as usize)?;
+    let sets = s.u16s(size(count)?)?;
     if coverage_table(s, offset + i64::from(coverage))? != u64::from(count) {
         return Err(Fail);
     }
@@ -231,14 +223,14 @@ fn ligatures(s: &mut Stream<'_>, offset: i64) -> Read<()> {
         let set = offset + i64::from(at);
         s.seek(set)?;
         let ligatures = s.u16()?;
-        for ligature in s.u16s(ligatures as usize)? {
+        for ligature in s.u16s(size(ligatures)?)? {
             s.seek(set + i64::from(ligature))?;
             s.u16()?;
             let components = s.u16()?;
             if components > 100 {
                 return Err(Fail);
             }
-            s.u16s(components.saturating_sub(1) as usize)?;
+            s.u16s(size(components.saturating_sub(1))?)?;
         }
     }
     Ok(())
@@ -249,7 +241,8 @@ fn coverage_table(s: &mut Stream<'_>, offset: i64) -> Read<u64> {
     match s.u16()? {
         1 => {
             let count = s.u16()?;
-            Ok(s.u16s(count as usize)?.len() as u64)
+            s.u16s(size(count)?)?;
+            Ok(u64::from(count))
         }
         2 => {
             let mut glyphs = 0;

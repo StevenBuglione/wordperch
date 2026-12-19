@@ -50,7 +50,7 @@ pub fn check(upload: &[u8]) -> Result<Checked, Refusal> {
     if upload.len() < 12 {
         return Err(Refusal::Unreadable);
     }
-    let (format, sfnt) = match &upload[..4] {
+    let (format, sfnt) = match upload.first_chunk::<4>().ok_or(Refusal::Unreadable)? {
         b"wOFF" => ("woff", woff::decode(upload)?),
         b"wOF2" => ("woff2", woff2::decode(upload)?),
         b"ttcf" => return Err(Refusal::Collection),
@@ -82,7 +82,7 @@ fn parse(sfnt: Vec<u8>, format: &'static str) -> Result<Checked, Refusal> {
     {
         return Err(Refusal::Unreadable);
     }
-    let cff = &sfnt[..4] == b"OTTO";
+    let cff = sfnt.first_chunk::<4>() == Some(b"OTTO");
     let font = fontbox::open(&sfnt, cff).map_err(|_| Refusal::Unreadable)?;
     if font.glyphs < 1 {
         return Err(Refusal::Unreadable);
@@ -103,7 +103,7 @@ fn parse(sfnt: Vec<u8>, format: &'static str) -> Result<Checked, Refusal> {
     }
     let scripts = PROBES
         .iter()
-        .filter(|(_, probe)| probe.chars().all(|c| cmap.glyph(c as i32) > 0))
+        .filter(|(_, probe)| probe.chars().all(|c| cmap.glyph(u32::from(c).cast_signed()) > 0))
         .map(|&(script, _)| script)
         .collect();
     let (weight, italic) = weight_and_slant(&sfnt, &tables);
@@ -121,7 +121,7 @@ fn parse(sfnt: Vec<u8>, format: &'static str) -> Result<Checked, Refusal> {
 }
 
 fn weight_and_slant(sfnt: &[u8], tables: &std::collections::HashMap<[u8; 4], sfnt::Span>) -> (u32, bool) {
-    let u16_at = |at: usize| u32::from(u16::from_be_bytes([sfnt[at], sfnt[at + 1]]));
+    let u16_at = |at: usize| sfnt::u16_at(sfnt, at).map_or(0, u32::from);
     let os2 = tables.get(b"OS/2").filter(|t| t.len() >= 64).map(|t| t.start);
     let mac_style = tables
         .get(b"head")

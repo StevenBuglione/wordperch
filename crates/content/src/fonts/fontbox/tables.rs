@@ -1,4 +1,4 @@
-use super::stream::{Fail, Read, Stream};
+use super::stream::{Fail, Read, Stream, size};
 
 pub(crate) fn head(s: &mut Stream<'_>) -> Read<i16> {
     s.fixed()?;
@@ -69,7 +69,7 @@ pub(crate) fn metrics(s: &mut Stream<'_>, long: Option<u32>, glyphs: u32, length
 
 pub(crate) fn loca(s: &mut Stream<'_>, format: Option<i16>, glyphs: u32) -> Read<Vec<u64>> {
     let format = format.ok_or(Fail)?;
-    let mut offsets = Vec::with_capacity(glyphs as usize + 1);
+    let mut offsets = Vec::with_capacity(size(glyphs)? + 1);
     for _ in 0..=glyphs {
         offsets.push(match format {
             0 => u64::from(s.u16()?) * 2,
@@ -77,7 +77,7 @@ pub(crate) fn loca(s: &mut Stream<'_>, format: Option<i16>, glyphs: u32) -> Read
             _ => return Err(Fail),
         });
     }
-    if glyphs == 1 && offsets[0] == 0 && offsets[1] == 0 {
+    if glyphs == 1 && offsets == [0, 0] {
         return Err(Fail);
     }
     Ok(offsets)
@@ -104,16 +104,21 @@ pub(crate) fn post(s: &mut Stream<'_>, glyphs: u32) -> Read<()> {
             }
         }
         if max >= 258 {
-            for _ in 0..=max - 258 {
-                let length = s.u8()?;
-                if s.bytes(i64::from(length)).is_err() {
-                    break;
-                }
-            }
+            skip_names(s, max - 258)?;
         }
     } else if format.to_bits() == 2.5f32.to_bits() {
         for _ in 0..glyphs {
             s.s8();
+        }
+    }
+    Ok(())
+}
+
+fn skip_names(s: &mut Stream<'_>, last: i32) -> Read<()> {
+    for _ in 0..=last {
+        let length = s.u8()?;
+        if s.bytes(i64::from(length)).is_err() {
+            break;
         }
     }
     Ok(())

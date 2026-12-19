@@ -1,9 +1,4 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
-)]
+use wordperch_core::numeric::Wrap;
 
 use super::reader::Reader;
 use super::{MAX_SFNT, Refusal};
@@ -31,34 +26,44 @@ struct Streams<'a> {
 }
 
 fn bit(map: &[u8], i: usize) -> bool {
-    (map[i >> 3] >> (7 - (i & 7))) & 1 == 1
+    map.get(i >> 3).is_some_and(|byte| (byte >> (7 - (i & 7))) & 1 == 1)
 }
 
 fn put16(out: &mut Vec<u8>, value: i32) {
-    out.extend((value as u16).to_be_bytes());
+    out.extend(Wrap::<u16>::wrap(value).to_be_bytes());
+}
+
+fn size(n: u64) -> Read<usize> {
+    usize::try_from(n).map_err(|_| Refusal::Unreadable)
+}
+
+fn length(n: i32) -> Read<usize> {
+    usize::try_from(n).map_err(|_| Refusal::Unreadable)
 }
 
 pub(crate) fn rebuild(data: &[u8]) -> Read<Rebuilt> {
     let mut h = Reader::new(data);
     h.skip(2)?;
     let options = h.u16()?;
-    let count = h.u16()? as usize;
+    let count = length(h.u16()?)?;
     let index_format = h.u16()?;
     let mut sizes = [0u64; 7];
     for size in &mut sizes {
         *size = h.u32()?;
     }
-    if sizes.iter().any(|&s| s > data.len() as u64) {
+    let limit = u64::try_from(data.len()).map_err(|_| Refusal::Unreadable)?;
+    if sizes.iter().any(|&s| s > limit) {
         return Err(Refusal::Unreadable);
     }
-    let contours = h.sub(sizes[0] as usize)?;
-    let points = h.sub(sizes[1] as usize)?;
-    let flags = h.sub(sizes[2] as usize)?;
-    let glyphs = h.sub(sizes[3] as usize)?;
-    let composite = h.sub(sizes[4] as usize)?;
-    let mut boxes = h.sub(sizes[5] as usize)?;
+    let [contours, points, flags, glyphs, composite, boxes, instructions] = sizes;
+    let contours = h.sub(size(contours)?)?;
+    let points = h.sub(size(points)?)?;
+    let flags = h.sub(size(flags)?)?;
+    let glyphs = h.sub(size(glyphs)?)?;
+    let composite = h.sub(size(composite)?)?;
+    let mut boxes = h.sub(size(boxes)?)?;
     let box_bitmap = boxes.bytes(4 * count.div_ceil(32))?;
-    let instructions = h.sub(sizes[6] as usize)?;
+    let instructions = h.sub(size(instructions)?)?;
     let overlap = if options & 1 != 0 {
         Some(h.bytes(count.div_ceil(8))?)
     } else {
@@ -82,7 +87,7 @@ pub(crate) fn rebuild(data: &[u8]) -> Read<Rebuilt> {
         offsets.push(out.len());
         glyph(&mut s, i, x_min, &mut out)?;
         out.resize((out.len() + 3) & !3, 0);
-        if out.len() as u64 > MAX_SFNT {
+        if u64::try_from(out.len()).map_err(|_| Refusal::TooLarge)? > MAX_SFNT {
             return Err(Refusal::TooLarge);
         }
     }
@@ -91,9 +96,9 @@ pub(crate) fn rebuild(data: &[u8]) -> Read<Rebuilt> {
     let mut loca = Vec::with_capacity(offsets.len() * if long { 4 } else { 2 });
     for o in offsets {
         if long {
-            loca.extend((o as u32).to_be_bytes());
+            loca.extend(Wrap::<u32>::wrap(o).to_be_bytes());
         } else {
-            loca.extend(((o / 2) as u16).to_be_bytes());
+            loca.extend(Wrap::<u16>::wrap(o / 2).to_be_bytes());
         }
     }
     Ok(Rebuilt {
@@ -114,7 +119,8 @@ fn glyph(s: &mut Streams<'_>, i: usize, x_min: &mut i32, out: &mut Vec<u8>) -> R
         -1 if !has_box => Err(Refusal::Unreadable),
         -1 => {
             let bbox = [s.boxes.s16()?, s.boxes.s16()?, s.boxes.s16()?, s.boxes.s16()?];
-            *x_min = bbox[0];
+            let [first, ..] = bbox;
+            *x_min = first;
             put16(out, -1);
             for &v in &bbox {
                 put16(out, v);
@@ -142,9 +148,9 @@ fn glyph(s: &mut Streams<'_>, i: usize, x_min: &mut i32, out: &mut Vec<u8>) -> R
                 }
             }
             if has_instructions {
-                let length = s.glyphs.u255()?;
-                put16(out, length);
-                out.extend(s.instructions.bytes(length as usize)?);
+                let instruction_length = s.glyphs.u255()?;
+                put16(out, instruction_length);
+                out.extend(s.instructions.bytes(length(instruction_length)?)?);
             }
             Ok(())
         }
@@ -152,21 +158,24 @@ fn glyph(s: &mut Streams<'_>, i: usize, x_min: &mut i32, out: &mut Vec<u8>) -> R
     }
 }
 
-#[expect(
-    clippy::many_single_char_names,
-    reason = "the names of the WOFF2 specification's glyph reconstruction"
-)]
-fn simple(s: &mut Streams<'_>, i: usize, n: i32, has_box: bool, x_min: &mut i32, out: &mut Vec<u8>) -> Read<()> {
-    let mut ends = Vec::with_capacity(n as usize);
+fn simple(
+    s: &mut Streams<'_>,
+    index: usize,
+    contours: i32,
+    has_box: bool,
+    x_min: &mut i32,
+    out: &mut Vec<u8>,
+) -> Read<()> {
+    let mut ends = Vec::with_capacity(length(contours)?);
     let mut total = 0i32;
-    for _ in 0..n {
+    for _ in 0..contours {
         total += s.points.u255()?;
         ends.push(total - 1);
     }
     if total > 65535 {
         return Err(Refusal::Unreadable);
     }
-    let total = total as usize;
+    let total = length(total)?;
     let (mut on, mut xs, mut ys) = (
         Vec::with_capacity(total),
         Vec::with_capacity(total),
@@ -183,7 +192,7 @@ fn simple(s: &mut Streams<'_>, i: usize, n: i32, has_box: bool, x_min: &mut i32,
         ys.push(y);
     }
     let instruction_length = s.glyphs.u255()?;
-    let code = s.instructions.bytes(instruction_length as usize)?;
+    let code = s.instructions.bytes(length(instruction_length)?)?;
     let bbox = if has_box {
         [s.boxes.s16()?, s.boxes.s16()?, s.boxes.s16()?, s.boxes.s16()?]
     } else if total == 0 {
@@ -192,14 +201,15 @@ fn simple(s: &mut Streams<'_>, i: usize, n: i32, has_box: bool, x_min: &mut i32,
         let (min, max) = (|v: &[i32]| v.iter().copied().min(), |v: &[i32]| v.iter().copied().max());
         [min(&xs), min(&ys), max(&xs), max(&ys)].map(|v| v.unwrap_or(0))
     };
-    *x_min = bbox[0];
-    put16(out, n);
+    let [first, ..] = bbox;
+    *x_min = first;
+    put16(out, contours);
     for &v in bbox.iter().chain(&ends) {
         put16(out, v);
     }
     put16(out, instruction_length);
     out.extend(code);
-    let overlap_first = s.overlap.is_some_and(|map| bit(map, i));
+    let overlap_first = s.overlap.is_some_and(|map| bit(map, index));
     write_points(out, &on, &xs, &ys, overlap_first);
     Ok(())
 }
@@ -241,10 +251,11 @@ fn delta(d: i32, same: i32, short: i32, bytes: &mut Vec<u8>) -> i32 {
     if d == 0 {
         same
     } else if (-255..=255).contains(&d) {
-        bytes.push(d.unsigned_abs() as u8);
+        bytes.push(Wrap::<u8>::wrap(d.unsigned_abs()));
         short | if d > 0 { same } else { 0 }
     } else {
-        bytes.extend([(d >> 8) as u8, d as u8]);
+        let [_, _, high, low] = d.to_be_bytes();
+        bytes.extend([high, low]);
         0
     }
 }
@@ -252,29 +263,26 @@ fn delta(d: i32, same: i32, short: i32, bytes: &mut Vec<u8>) -> i32 {
 fn write_points(out: &mut Vec<u8>, on: &[bool], xs: &[i32], ys: &[i32], overlap_first: bool) {
     let (mut flags, mut xb, mut yb) = (Vec::with_capacity(on.len()), Vec::new(), Vec::new());
     let (mut px, mut py) = (0i32, 0i32);
-    for p in 0..on.len() {
-        let mut f = i32::from(on[p]);
+    for (p, ((&on_curve, &x), &y)) in on.iter().zip(xs).zip(ys).enumerate() {
+        let mut f = i32::from(on_curve);
         if p == 0 && overlap_first {
             f |= 0x40;
         }
-        let (dx, dy) = (xs[p].wrapping_sub(px), ys[p].wrapping_sub(py));
-        (px, py) = (xs[p], ys[p]);
+        let (dx, dy) = (x.wrapping_sub(px), y.wrapping_sub(py));
+        (px, py) = (x, y);
         f |= delta(dx, 0x10, 0x02, &mut xb);
         f |= delta(dy, 0x20, 0x04, &mut yb);
         flags.push(f);
     }
-    let mut p = 0;
-    while p < flags.len() {
-        let mut repeat = 0;
-        while p + repeat + 1 < flags.len() && flags[p + repeat + 1] == flags[p] && repeat < 255 {
-            repeat += 1;
-        }
+    let mut rest = flags.as_slice();
+    while let Some((&flag, tail)) = rest.split_first() {
+        let repeat = tail.iter().take(255).take_while(|&&next| next == flag).count();
         if repeat > 0 {
-            out.extend([(flags[p] | 0x08) as u8, repeat as u8]);
+            out.extend([Wrap::<u8>::wrap(flag | 0x08), Wrap::<u8>::wrap(repeat)]);
         } else {
-            out.push(flags[p] as u8);
+            out.push(Wrap::<u8>::wrap(flag));
         }
-        p += repeat + 1;
+        rest = tail.get(repeat..).unwrap_or_default();
     }
     out.extend(xb);
     out.extend(yb);

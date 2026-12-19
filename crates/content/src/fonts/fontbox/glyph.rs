@@ -1,11 +1,13 @@
-use super::stream::{Fail, Read, Stream};
+use super::stream::{Fail, Read, Stream, size};
 
 pub(crate) fn zero(glyf: &[u8], loca: &[u64], glyphs: u32) -> Read<()> {
     if glyphs == 0 {
         return Ok(());
     }
-    let (start, end) = (loca[0], loca[1]);
-    if start == end || start == glyf.len() as u64 {
+    let &[start, end, ..] = loca else {
+        return Err(Fail);
+    };
+    if start == end || start == u64::try_from(glyf.len()).map_err(|_| Fail)? {
         return Ok(());
     }
     let mut s = Stream::new(glyf);
@@ -15,7 +17,7 @@ pub(crate) fn zero(glyf: &[u8], loca: &[u64], glyphs: u32) -> Read<()> {
         s.s16()?;
     }
     if contours >= 0 {
-        simple(&mut s, contours.unsigned_abs() as usize)
+        simple(&mut s, usize::from(contours.unsigned_abs()))
     } else {
         composite(&mut s)
     }
@@ -29,24 +31,16 @@ fn simple(s: &mut Stream<'_>, contours: usize) -> Read<()> {
     if contours == 1 && last == 65535 {
         return Ok(());
     }
-    let points = last as usize + 1;
+    let points = size(last)? + 1;
     let instructions = s.u16()?;
-    s.skip_unchecked(instructions as usize);
+    s.skip_unchecked(size(instructions)?);
     let mut flags = vec![0u32; points];
     let mut index = 0;
     while index < points {
-        flags[index] = s.u8()?;
-        if flags[index] & 8 != 0 {
-            let repeats = s.u8()? as usize;
-            for i in 1..=repeats {
-                if index + i >= points {
-                    return Err(Fail);
-                }
-                flags[index + i] = flags[index];
-            }
-            index += repeats;
-        }
-        index += 1;
+        let flag = s.u8()?;
+        let repeats = if flag & 8 != 0 { size(s.u8()?)? } else { 0 };
+        flags.get_mut(index..=index + repeats).ok_or(Fail)?.fill(flag);
+        index += repeats + 1;
     }
     for (same, short) in [(0x10, 2), (0x20, 4)] {
         for &flag in &flags {
@@ -90,7 +84,7 @@ fn composite(s: &mut Stream<'_>) -> Read<()> {
         if flags & 0x20 == 0 {
             if flags & 0x100 != 0 {
                 let length = s.u16()?;
-                s.skip_unchecked(length as usize);
+                s.skip_unchecked(size(length)?);
             }
             return Ok(());
         }

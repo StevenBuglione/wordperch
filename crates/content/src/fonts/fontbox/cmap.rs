@@ -1,13 +1,8 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
-)]
-
 use std::collections::HashMap;
 
-use super::stream::{Fail, Read, Stream};
+use wordperch_core::numeric::Wrap;
+
+use super::stream::{Fail, Read, Stream, size};
 
 #[derive(Debug)]
 pub(crate) struct Subtable<'a> {
@@ -30,34 +25,37 @@ impl Subtable<'_> {
             Map::Table(map) => map.get(&code).copied().unwrap_or(0),
             Map::HighByte(font, headers, glyphs) => high_byte(font, headers, *glyphs, code),
             Map::Segments(font, segments) => segment(font, segments, code),
-            Map::Ranges(ranges) => {
-                let code = i64::from(code);
-                ranges
-                    .iter()
-                    .rev()
-                    .find(|r| (r.0..=r.1).contains(&code))
-                    .map_or(0, |&(first, _, glyph, constant)| {
-                        (if constant { glyph } else { glyph + code - first }) as i32
-                    })
-            }
+            Map::Ranges(ranges) => range_glyph(ranges, i64::from(code)),
         }
     }
 }
 
+fn range_glyph(ranges: &[(i64, i64, i64, bool)], code: i64) -> i32 {
+    ranges
+        .iter()
+        .rev()
+        .find(|r| (r.0..=r.1).contains(&code))
+        .map_or(0, |&(first, _, glyph, constant)| {
+            Wrap::<i32>::wrap(if constant { glyph } else { glyph + code - first })
+        })
+}
+
 fn u16_at(font: &[u8], at: usize) -> i32 {
-    (i32::from(font[at]) << 8) | i32::from(font[at + 1])
+    font.get(at..)
+        .and_then(<[u8]>::first_chunk::<2>)
+        .map_or(0, |&[high, low]| (i32::from(high) << 8) | i32::from(low))
 }
 
 pub(crate) fn read<'a>(s: &mut Stream<'a>, table_offset: u64, glyphs: u32) -> Read<Vec<Subtable<'a>>> {
     s.u16()?;
     let count = s.u16()?;
-    let mut headers = Vec::with_capacity(count as usize);
+    let mut headers = Vec::with_capacity(size(count)?);
     for _ in 0..count {
         headers.push((s.u16()?, s.u16()?, s.u32()?));
     }
     let mut subtables = Vec::with_capacity(headers.len());
     for (platform, encoding, offset) in headers {
-        s.seek((table_offset + u64::from(offset)) as i64)?;
+        s.seek((table_offset + u64::from(offset)).cast_signed())?;
         let map = subtable_body(s, glyphs)?;
         subtables.push(Subtable {
             platform,
@@ -80,24 +78,19 @@ fn subtable_body<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     }
     match format {
         0 => Ok(Map::Table(
-            s.bytes(256)?
-                .iter()
-                .enumerate()
-                .map(|(code, &glyph)| (code as i32, i32::from(glyph)))
+            (0i32..)
+                .zip(s.bytes(256)?)
+                .map(|(code, &glyph)| (code, i32::from(glyph)))
                 .collect(),
         )),
         2 => format2(s, glyphs),
         4 => format4(s),
         6 => {
-            let first = s.u16()? as i32;
+            let first = s.u16()?.cast_signed();
             let count = s.u16()?;
-            let glyphs = s.u16s(count as usize)?;
+            let glyphs = s.u16s(size(count)?)?;
             Ok(Map::Table(
-                glyphs
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, g)| (first + i as i32, g as i32))
-                    .collect(),
+                (first..).zip(glyphs).map(|(code, g)| (code, g.cast_signed())).collect(),
             ))
         }
         8 => format8(s, glyphs),
@@ -114,15 +107,15 @@ fn format2<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     for _ in 0..256 {
         max = max.max(s.u16()? / 8);
     }
-    let mut headers = Vec::with_capacity(max as usize + 1);
+    let mut headers = Vec::with_capacity(size(max)? + 1);
     for i in 0..=max {
-        let first = s.u16()? as i32;
+        let first = s.u16()?.cast_signed();
         let count = s.u16()?;
         let delta = i32::from(s.s16()?);
-        let range = s.u16()? as i32 - (max as i32 + 1 - i as i32 - 1) * 8 - 2;
+        let range = s.u16()?.cast_signed() - (max.cast_signed() + 1 - i.cast_signed() - 1) * 8 - 2;
         headers.push((first, count, delta, range));
     }
-    let start = s.position() as i64;
+    let start = i64::try_from(s.position()).map_err(|_| Fail)?;
     let font = s.data();
     if glyphs == 0 {
         return Ok(Map::Table(HashMap::new()));
@@ -130,7 +123,7 @@ fn format2<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
     let mut placed = Vec::with_capacity(headers.len());
     for (first, count, delta, range) in headers {
         s.seek(start + i64::from(range))?;
-        if count > 0 && s.position() + 2 * count as usize > s.len() {
+        if count > 0 && s.position() + 2 * size(count)? > s.len() {
             return Err(Fail);
         }
         placed.push((first, count, delta, s.position()));
@@ -140,18 +133,21 @@ fn format2<'a>(s: &mut Stream<'a>, glyphs: u32) -> Read<Map<'a>> {
 
 fn high_byte(font: &[u8], headers: &[(i32, u32, i32, usize)], glyphs: u32, code: i32) -> i32 {
     for (i, &(first, count, delta, at)) in headers.iter().enumerate().rev() {
-        let j = code - ((i as i32) << 8) - first;
-        if j < 0 || j >= count as i32 {
+        let j = code - (Wrap::<i32>::wrap(i) << 8) - first;
+        let Ok(offset) = usize::try_from(j) else {
+            continue;
+        };
+        if j >= count.cast_signed() {
             continue;
         }
-        let mut p = u16_at(font, at + 2 * j as usize);
+        let mut p = u16_at(font, at + 2 * offset);
         if p > 0 {
             p = (p + delta) % 65536;
             if p < 0 {
                 p += 65536;
             }
         }
-        if p < glyphs as i32 {
+        if p < glyphs.cast_signed() {
             return p;
         }
     }
@@ -159,7 +155,7 @@ fn high_byte(font: &[u8], headers: &[(i32, u32, i32, usize)], glyphs: u32, code:
 }
 
 fn format4<'a>(s: &mut Stream<'a>) -> Read<Map<'a>> {
-    let count = (s.u16()? / 2) as usize;
+    let count = size(s.u16()? / 2)?;
     s.u16s(3)?;
     let ends = s.u16s(count)?;
     s.u16()?;
@@ -168,16 +164,17 @@ fn format4<'a>(s: &mut Stream<'a>) -> Read<Map<'a>> {
     let range_at = s.position();
     let ranges = s.u16s(count)?;
     let mut segments = Vec::with_capacity(count);
-    for i in 0..count {
-        let (start, end) = (starts[i] as i32, ends[i] as i32);
+    let columns = starts.iter().zip(&ends).zip(&deltas).zip(&ranges);
+    for (i, (((&start, &end), &delta), &range)) in columns.enumerate() {
+        let (start, end) = (start.cast_signed(), end.cast_signed());
         if start == 65535 || end == 65535 {
             continue;
         }
-        let at = range_at + i * 2 + ranges[i] as usize;
-        if ranges[i] != 0 && start <= end && at + (end - start) as usize * 2 + 2 > s.len() {
+        let at = range_at + i * 2 + size(range)?;
+        if range != 0 && start <= end && usize::try_from(end - start).is_ok_and(|span| at + span * 2 + 2 > s.len()) {
             return Err(Fail);
         }
-        segments.push((start, end, deltas[i] as i32, ranges[i], at));
+        segments.push((start, end, delta.cast_signed(), range, at));
     }
     Ok(Map::Segments(s.data(), segments))
 }
@@ -190,7 +187,7 @@ fn segment(font: &[u8], segments: &[(i32, i32, i32, u32, usize)], code: i32) -> 
         if range == 0 {
             return (code + delta) & 0xFFFF;
         }
-        let glyph = u16_at(font, at + (code - start) as usize * 2);
+        let glyph = usize::try_from(code - start).map_or(0, |offset| u16_at(font, at + offset * 2));
         if glyph != 0 {
             return (glyph + delta) & 0xFFFF;
         }

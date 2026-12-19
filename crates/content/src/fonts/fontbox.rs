@@ -19,7 +19,8 @@ pub(crate) struct Entry {
 impl Entry {
     fn of(self, sfnt: &[u8]) -> &[u8] {
         let at = |n: u64| usize::try_from(n).unwrap_or(usize::MAX).min(sfnt.len());
-        &sfnt[at(self.offset)..at(self.offset + self.length)]
+        sfnt.get(at(self.offset)..at(self.offset + self.length))
+            .unwrap_or_default()
     }
 }
 
@@ -112,14 +113,15 @@ fn directory(sfnt: &[u8]) -> Read<HashMap<[u8; 4], Entry>> {
     s.u16s(3)?;
     let mut tables = HashMap::new();
     for _ in 0..count {
-        let tag = s.bytes(4)?;
-        let tag = [tag[0], tag[1], tag[2], tag[3]];
+        let tag = *s.bytes(4)?.first_chunk::<4>().ok_or(Fail)?;
         s.u32()?;
         let entry = Entry {
             offset: u64::from(s.u32()?),
             length: u64::from(s.u32()?),
         };
-        if (entry.length == 0 && &tag != b"glyf") || entry.offset + entry.length > sfnt.len() as u64 {
+        if (entry.length == 0 && &tag != b"glyf")
+            || entry.offset + entry.length > u64::try_from(sfnt.len()).unwrap_or(u64::MAX)
+        {
             continue;
         }
         tables.insert(tag, entry);
