@@ -1,0 +1,274 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use tokio::sync::Notify;
+use tokio::time::Instant;
+use wordperch_agents::images::PROGRAM_LABEL;
+use wordperch_agents::process::ContainerProcess;
+use wordperch_agents::runtime::AgentRuntime;
+use wordperch_agents::sandbox::{Network, Role, Run};
+
+use super::acp::Acp;
+use super::settings::{environment, ipv4, session_model};
+use super::{
+    BINARY, LOG_END, OpenCodeFailure, OpenCodeOutcome, OpenCodeProblem, PROGRAM, PROVIDER, RelayLine, relay, sandbox,
+};
+use crate::providers::lines::Lines;
+use crate::providers::router::Secret;
+
+#[derive(Clone)]
+pub struct OpenCodeContainers {
+    runtime: AgentRuntime,
+    image: String,
+    relay_image: String,
+    proxy: String,
+    provider: String,
+}
+
+impl std::fmt::Debug for OpenCodeContainers {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OpenCodeContainers")
+    }
+}
+
+fn image_id(id: &str) -> bool {
+    id.strip_prefix("sha256:")
+        .is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+}
+
+#[derive(Default)]
+struct Cleanup(Mutex<Vec<Arc<ContainerProcess>>>);
+
+impl Cleanup {
+    fn keep(&self, process: ContainerProcess) -> Arc<ContainerProcess> {
+        let process = Arc::new(process);
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(Arc::clone(&process));
+        process
+    }
+
+    async fn now(&self) {
+        let all: Vec<_> = std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner));
+        for process in all.iter().rev() {
+            process.destroy().await;
+        }
+    }
+}
+
+impl Drop for Cleanup {
+    fn drop(&mut self) {
+        let all: Vec<_> = std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner));
+        if all.is_empty() {
+            return;
+        }
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn(async move {
+                for process in all.iter().rev() {
+                    process.destroy().await;
+                }
+            });
+        }
+    }
+}
+
+#[derive(Default)]
+struct Log {
+    lines: Mutex<Vec<RelayLine>>,
+    ended: AtomicBool,
+    wake: Notify,
+}
+
+impl Log {
+    fn lines(&self) -> Vec<RelayLine> {
+        self.lines.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn ended(&self) -> bool {
+        self.ended.load(Ordering::SeqCst)
+    }
+
+    fn any(&self, test: impl Fn(&RelayLine) -> bool) -> bool {
+        self.lines
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .any(test)
+    }
+
+    fn busy(&self) -> bool {
+        self.any(|l| l.completion() && l.status() == Some(429))
+    }
+
+    async fn wait(&self, limit: Duration, test: impl Fn(&Self) -> bool) {
+        let until = Instant::now() + limit;
+        while !test(self) && !self.ended.load(Ordering::SeqCst) && Instant::now() < until {
+            let _ = tokio::time::timeout(Duration::from_millis(50), self.wake.notified()).await;
+        }
+    }
+}
+
+fn read_log(process: &ContainerProcess, log: Arc<Log>) {
+    drop(process.stderr());
+    let Some(out) = process.stdout() else {
+        log.ended.store(true, Ordering::SeqCst);
+        return;
+    };
+    tokio::spawn(async move {
+        let mut lines = Lines::new(out);
+        while let Ok(Some(line)) = lines.next().await {
+            if let Some(parsed) = RelayLine::parse(&line) {
+                log.lines.lock().unwrap_or_else(PoisonError::into_inner).push(parsed);
+                log.wake.notify_waiters();
+            }
+        }
+        log.ended.store(true, Ordering::SeqCst);
+        log.wake.notify_waiters();
+    });
+}
+
+impl OpenCodeContainers {
+    pub fn new(runtime: AgentRuntime, image: &str, relay_image: &str, proxy: &str) -> Result<Self, OpenCodeFailure> {
+        if !image_id(image) || !image_id(relay_image) {
+            return Err(OpenCodeFailure::new(OpenCodeProblem::Sandbox, "Failed requirement."));
+        }
+        Ok(Self {
+            runtime,
+            image: image.to_owned(),
+            relay_image: relay_image.to_owned(),
+            proxy: proxy.to_owned(),
+            provider: PROVIDER.to_owned(),
+        })
+    }
+
+    async fn internal(&self) -> Result<String, OpenCodeFailure> {
+        self.runtime
+            .internal_network(&self.provider)
+            .await
+            .map_err(|e| sandbox(&e))
+    }
+
+    pub async fn relay_run(&self, model: &str, body: &Value) -> Result<Run, OpenCodeFailure> {
+        let port = format!(":{}", relay::PORT);
+        let body = body.to_string();
+        let args = ["-listen", &port, "-key", "-", "-model", model, "-body", &body];
+        let mut run = Run::new(Role::Agent, &self.relay_image, &args, &self.provider);
+        run.entrypoint = Some(vec![relay::BINARY.to_owned()]);
+        run.network = Network::internal(&self.internal().await?, &self.proxy, Vec::new())
+            .map_err(|r| OpenCodeFailure::new(OpenCodeProblem::Sandbox, r.0))?;
+        run.memory_mib = 64;
+        run.processes = 64;
+        Ok(run)
+    }
+
+    pub async fn agent_run(&self, model: &str, relay: &str) -> Result<Run, OpenCodeFailure> {
+        let mut run = Run::new(Role::Agent, &self.image, &["acp"], &self.provider);
+        run.entrypoint = Some(vec![BINARY.to_owned()]);
+        run.environment = environment(model, &format!("{relay}/api/v1"))
+            .map_err(|why| OpenCodeFailure::new(OpenCodeProblem::Sandbox, why))?;
+        run.network = Network::internal(&self.internal().await?, relay, Vec::new())
+            .map_err(|r| OpenCodeFailure::new(OpenCodeProblem::Sandbox, r.0))?;
+        Ok(run)
+    }
+
+    async fn start_relay(
+        &self,
+        key: &Secret,
+        model: &str,
+        body: &Value,
+        cleanup: &Cleanup,
+        log: &Arc<Log>,
+    ) -> Result<(Arc<ContainerProcess>, String), OpenCodeFailure> {
+        let run = self.relay_run(model, body).await?;
+        let started = cleanup.keep(self.runtime.start(&run).await.map_err(|e| sandbox(&e))?);
+        read_log(&started, Arc::clone(log));
+        let bearer = zeroize::Zeroizing::new(json!({"bearer": key.reveal()}).to_string());
+        let _ = started.write(bearer.as_bytes()).await;
+        started.close_input().await;
+        log.wait(Duration::from_secs(30), |l| {
+            l.any(|x| x.event().as_deref() == Some("start"))
+        })
+        .await;
+        if !log.any(|x| x.event().as_deref() == Some("start")) {
+            return Err(OpenCodeFailure::new(
+                OpenCodeProblem::Relay,
+                "The key relay did not start",
+            ));
+        }
+        let network = self.internal().await?;
+        let addresses = self
+            .runtime
+            .addresses(&started.container)
+            .await
+            .map_err(|e| sandbox(&e))?;
+        let address = addresses
+            .get(&network)
+            .filter(|a| ipv4(a))
+            .cloned()
+            .ok_or_else(|| OpenCodeFailure::new(OpenCodeProblem::Relay, "The key relay has no internal address"))?;
+        Ok((started, address))
+    }
+
+    pub async fn run(
+        &self,
+        key: &Secret,
+        model: &str,
+        body: &Value,
+        prompt: &str,
+        seconds: u64,
+    ) -> Result<OpenCodeOutcome, OpenCodeFailure> {
+        let labels = self.runtime.labels(&self.image).await.map_err(|e| sandbox(&e))?;
+        if labels.get(PROGRAM_LABEL).map(String::as_str) != Some(PROGRAM) {
+            return Err(OpenCodeFailure::new(
+                OpenCodeProblem::Sandbox,
+                "The image is not an OpenCode recipe image",
+            ));
+        }
+        let cleanup = Cleanup::default();
+        let log = Arc::new(Log::default());
+        let (key_relay, address) = self.start_relay(key, model, body, &cleanup, &log).await?;
+        let run = self
+            .agent_run(model, &format!("http://{address}:{}", relay::PORT))
+            .await?;
+        let agent = cleanup.keep(self.runtime.start(&run).await.map_err(|e| sandbox(&e))?);
+        let busy = {
+            let log = Arc::clone(&log);
+            move || log.busy()
+        };
+        let asked = Acp::open(Arc::clone(&agent))
+            .ask(&session_model(model), prompt, seconds, &busy)
+            .await;
+        let drained = drain(&agent, &key_relay, &log).await;
+        cleanup.now().await;
+        let (problem, detail) = match asked {
+            Ok(text) if drained => {
+                return Ok(OpenCodeOutcome {
+                    text,
+                    relay: log.lines(),
+                });
+            }
+            Ok(_) => (OpenCodeProblem::Failed, relay::UNDRAINED.to_owned()),
+            Err(_) if log.busy() && !drained => (OpenCodeProblem::Failed, relay::UNDRAINED.to_owned()),
+            Err(_) if log.busy() => (
+                OpenCodeProblem::Busy,
+                "OpenRouter is rate limiting the model".to_owned(),
+            ),
+            Err(failure) => (failure.problem, failure.detail),
+        };
+        Err(OpenCodeFailure {
+            problem,
+            detail,
+            relay: log.lines(),
+        })
+    }
+}
+
+async fn drain(agent: &ContainerProcess, key_relay: &ContainerProcess, log: &Log) -> bool {
+    agent.destroy().await;
+    key_relay.stop(relay::GRACE).await;
+    log.wait(LOG_END, |_| false).await;
+    log.ended() && log.any(|l| l.event().as_deref() == Some(relay::DRAINED))
+}

@@ -1,0 +1,248 @@
+use super::search::{
+    about_the_book, clean, echoes_instructions, ends_in_fragment, grounded, loosely_grounded, sentence_with,
+    short_label, whole_sentences,
+};
+use super::{AskAnswer, AskMoment, Blocks, Draft, Pending, Prose, STOPPED, UNANSWERED, moment, same};
+use crate::rules::pattern::{Case, P, Regex};
+use crate::rules::text::{remove_suffix, string, trim, u};
+
+impl Pending {
+    pub fn without_model(self) -> AskAnswer {
+        let base = self.base.clone();
+        self.explain(base)
+    }
+
+    pub fn finish(
+        self,
+        draft: Result<Option<Draft>, String>,
+        strict: bool,
+        blocks: Blocks,
+    ) -> Result<AskAnswer, String> {
+        let draft = match draft {
+            Err(reason) if reason == STOPPED => return Err(reason),
+            Err(reason) if strict => {
+                return Err(if reason == "openrouter_failed" {
+                    UNANSWERED.to_owned()
+                } else {
+                    reason
+                });
+            }
+            Err(_) | Ok(None) if !strict => return Ok(self.without_model()),
+            Err(_) | Ok(None) => return Err(UNANSWERED.to_owned()),
+            Ok(Some(draft)) => draft,
+        };
+        let written = self.written(&draft, strict, blocks)?;
+        Ok(self.explain(written))
+    }
+
+    fn written(&self, draft: &Draft, strict: bool, blocks: Blocks) -> Result<AskAnswer, String> {
+        let parts: Vec<&[u16]> = self.excerpts.iter().map(Vec::as_slice).collect();
+        let source = crate::rules::text::join(&parts, "\n");
+        let base = &self.base;
+        let title = match self.subjects.first() {
+            Some(s) => s.clone(),
+            None => clean(&u(&draft.title), 60)
+                .filter(|t| crate::rules::pattern::contains_ignoring_case(&source, t))
+                .map_or_else(|| base.title.clone(), |t| string(&t)),
+        };
+        let mut facts: Vec<Vec<u16>> = Vec::new();
+        for f in draft.facts.iter().filter_map(|f| clean(&u(f), 90)) {
+            let keep = grounded(&f, &source)
+                && !about_the_book(&f)
+                && !echoes_instructions(&f)
+                && !ends_in_fragment(&f, &source);
+            if keep && !facts.contains(&f) {
+                facts.push(f);
+            }
+        }
+        facts.truncate(4);
+        let because = clean(&whole_sentences(&u(&draft.because)), 320)
+            .filter(|b| grounded(b, &source) && !about_the_book(b) && !echoes_instructions(b));
+        let (title16, base16) = (u(&title), u(&base.title));
+        let subtitle = clean(&u(&draft.subtitle), 70).filter(|s| {
+            grounded(s, &source)
+                && !echoes_instructions(s)
+                && !ends_in_fragment(s, &source)
+                && !same(s, &title16)
+                && !same(s, &base16)
+        });
+        let moments = self.draft_moments(draft);
+        let follow_ups: Vec<String> = draft
+            .follow_ups
+            .iter()
+            .filter_map(|f| clean(&u(f), 60))
+            .filter(|f| f.last() == Some(&u16::from(b'?')))
+            .take(3)
+            .map(|f| string(&f))
+            .collect();
+        if facts.is_empty() && because.is_none() {
+            return if strict {
+                Err(UNANSWERED.to_owned())
+            } else {
+                Ok(base.clone())
+            };
+        }
+        let components = blocks(draft.open_ui.as_deref());
+        Ok(AskAnswer {
+            title,
+            subtitle: subtitle.map(|s| string(&s)),
+            facts: facts.iter().map(|f| string(f)).collect(),
+            because: because.map(|b| string(&b)),
+            open_ui: draft.open_ui.clone().filter(|_| !components.is_empty()),
+            components,
+            moments: if moments.is_empty() {
+                base.moments.clone()
+            } else {
+                moments
+            },
+            follow_ups: if follow_ups.is_empty() {
+                base.follow_ups.clone()
+            } else {
+                follow_ups
+            },
+            written: true,
+            ..base.clone()
+        })
+    }
+
+    fn draft_moments(&self, draft: &Draft) -> Vec<AskMoment> {
+        let mut out: Vec<AskMoment> = Vec::new();
+        for m in &draft.moments {
+            let Some(i) = usize::try_from(m.excerpt).ok().filter(|&i| i < self.passages.len()) else {
+                continue;
+            };
+            let p = &self.passages[i];
+            let Some(label) = clean(&u(&m.label), 200).map(|l| short_label(&l, 48)) else {
+                continue;
+            };
+            if !loosely_grounded(&label, &self.excerpts[i]) {
+                continue;
+            }
+            if out.iter().any(|o| o.chapter == p.chapter) {
+                continue;
+            }
+            out.push(moment(p, &label, &sentence_with(&p.text, &self.focus)));
+        }
+        out.sort_by_key(|m| m.chapter);
+        out.truncate(5);
+        out
+    }
+
+    fn explain(&self, result: AskAnswer) -> AskAnswer {
+        let Some(moments) = &self.explained else { return result };
+        let evidence = if moments.len() > 1 && result.components.iter().any(|c| c == "Compare") {
+            "Compare"
+        } else if moments.len() > 1 {
+            "Trail"
+        } else {
+            "Sources"
+        };
+        let lang = format!("root = Stack([Summary(), {evidence}()])");
+        let mut chapters: Vec<i32> = Vec::new();
+        for m in moments {
+            if !chapters.contains(&m.chapter) {
+                chapters.push(m.chapter);
+            }
+        }
+        AskAnswer {
+            title: "Your passage".to_owned(),
+            open_ui: Some(lang),
+            components: vec!["Summary".to_owned(), evidence.to_owned()],
+            moments: moments.clone(),
+            chapters,
+            ..result
+        }
+    }
+
+    pub fn prose(self, reply: Result<Prose, String>) -> Result<AskAnswer, String> {
+        let reply = reply?;
+        let (spaced, list) = markers();
+        let raw = u(&reply.text);
+        let joined = list.replace(&raw, |m| {
+            let inside = string(m.group(&raw, 1));
+            let mut out = String::new();
+            for n in inside.split(',') {
+                out.push('[');
+                out.push_str(wordperch_core::utf16::trim(n));
+                out.push(']');
+            }
+            u(&out)
+        });
+        let mut order: Vec<usize> = Vec::new();
+        let renumbered = spaced.replace(&joined, |m| {
+            let i: usize = string(m.group(&joined, 2)).parse().unwrap_or(0);
+            if i < 1 || i > self.passages.len() {
+                return Vec::new();
+            }
+            let n = order.iter().position(|&o| o == i).unwrap_or_else(|| {
+                order.push(i);
+                order.len() - 1
+            }) + 1;
+            [m.group(&joined, 1).to_vec(), u(&format!("[{n}]"))].concat()
+        });
+        let text = trim(&renumbered).to_vec();
+        let bare = spaced.replace(&text, |_| Vec::new());
+        let bare = trim(remove_suffix(trim(&bare), "?")).to_vec();
+        let asked = u(&self.question);
+        let asked = trim(remove_suffix(trim(&asked), "?"));
+        if bare.is_empty() || same(&bare, asked) {
+            return Err(UNANSWERED.to_owned());
+        }
+        let moments: Vec<AskMoment> = order
+            .iter()
+            .map(|&i| {
+                let p = &self.passages[i - 1];
+                moment(
+                    p,
+                    &u(&format!("Chapter {}", p.chapter)),
+                    &sentence_with(&p.text, &self.focus),
+                )
+            })
+            .collect();
+        let mut chapters: Vec<i32> = Vec::new();
+        for m in &moments {
+            if !chapters.contains(&m.chapter) {
+                chapters.push(m.chapter);
+            }
+        }
+        let title = self
+            .subjects
+            .first()
+            .cloned()
+            .unwrap_or_else(|| string(remove_suffix(&u(&self.question), "?")));
+        Ok(AskAnswer {
+            moments,
+            chapters,
+            written: true,
+            prose: Some(string(&text)),
+            reasoning: Some(reply.reasoning).filter(|r| !wordperch_core::utf16::is_blank(r)),
+            ..AskAnswer::new(&self.question, self.base.up_to, title)
+        })
+    }
+}
+
+fn markers() -> &'static (Regex, Regex) {
+    static MARKERS: std::sync::OnceLock<(Regex, Regex)> = std::sync::OnceLock::new();
+    MARKERS.get_or_init(|| {
+        use crate::rules::pattern::{digit, lit, plus, spaces};
+        let number = || P::Rep(Box::new(P::One(digit)), 1, 3);
+        let spaced = P::Seq(vec![
+            P::Cap(1, Box::new(spaces(0))),
+            lit("["),
+            P::Cap(2, Box::new(number())),
+            lit("]"),
+        ]);
+        let list = P::Seq(vec![
+            lit("["),
+            P::Cap(
+                1,
+                Box::new(P::Seq(vec![
+                    number(),
+                    plus(P::Seq(vec![spaces(0), lit(","), spaces(0), number()])),
+                ])),
+            ),
+            lit("]"),
+        ]);
+        (Regex::new(spaced, 2, Case::Exact), Regex::new(list, 1, Case::Exact))
+    })
+}

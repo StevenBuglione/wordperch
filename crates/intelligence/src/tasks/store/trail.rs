@@ -1,0 +1,92 @@
+use wordperch_core::utf16;
+
+use super::{MAX_CALLS, MAX_REASONING, MAX_TRAILS};
+use crate::tasks::model::{Part, ReasoningSource, ReasoningState, ToolCall, ToolState};
+
+#[derive(Debug, Default)]
+pub(super) struct Trail {
+    reasoning: String,
+    reasoning_units: usize,
+    source: Option<ReasoningSource>,
+    started_at: Option<i64>,
+    ended_at: Option<i64>,
+    calls: Vec<ToolCall>,
+}
+
+impl Trail {
+    pub(super) fn thought(&mut self, delta: &str, from: ReasoningSource, at: i64) {
+        self.started_at.get_or_insert(at);
+        if from == ReasoningSource::Summary {
+            self.source = Some(from);
+        }
+        if self.reasoning_units < MAX_REASONING {
+            let kept = utf16::take(delta, MAX_REASONING - self.reasoning_units);
+            self.reasoning_units += utf16::utf16_len(&kept);
+            self.reasoning.push_str(&kept);
+        }
+    }
+
+    pub(super) fn answered(&mut self, at: i64) {
+        if self.started_at.is_some() && self.ended_at.is_none() {
+            self.ended_at = Some(at);
+        }
+    }
+
+    pub(super) fn call(&mut self, call: ToolCall) {
+        if let Some(known) = self.calls.iter_mut().find(|c| c.call_id == call.call_id) {
+            *known = call;
+        } else if self.calls.len() < MAX_CALLS {
+            self.calls.push(call);
+        }
+    }
+
+    pub(super) fn parts(&self, at: i64) -> Vec<Part> {
+        let mut parts = Vec::new();
+        if let Some(started) = self.started_at
+            && !utf16::is_blank(&self.reasoning)
+        {
+            let seconds = ((self.ended_at.unwrap_or(at) - started + 500) / 1000).max(1);
+            parts.push(Part::Reasoning {
+                text: utf16::trim(&self.reasoning).to_owned(),
+                seconds: Some(i32::try_from(seconds).unwrap_or(i32::MAX)),
+                state: ReasoningState::Done,
+                source: self.source.unwrap_or_default(),
+                started_at: Some(started),
+            });
+        }
+        parts.extend(self.calls.iter().map(|call| {
+            let mut call = call.clone();
+            if call.state == ToolState::Running {
+                call.state = ToolState::Failed;
+            }
+            Part::ToolCall(call)
+        }));
+        parts
+    }
+}
+
+#[derive(Debug, Default)]
+pub(super) struct Trails(Vec<(String, Trail)>);
+
+impl Trails {
+    pub(super) fn get_or_insert(&mut self, id: &str) -> &mut Trail {
+        if let Some(at) = self.0.iter().position(|(k, _)| k == id) {
+            return &mut self.0[at].1;
+        }
+        self.0.push((id.to_owned(), Trail::default()));
+        if self.0.len() > MAX_TRAILS {
+            self.0.remove(0);
+        }
+        let last = self.0.len() - 1;
+        &mut self.0[last].1
+    }
+
+    pub(super) fn get(&mut self, id: &str) -> Option<&mut Trail> {
+        self.0.iter_mut().find(|(k, _)| k == id).map(|(_, t)| t)
+    }
+
+    pub(super) fn remove(&mut self, id: &str) -> Option<Trail> {
+        let at = self.0.iter().position(|(k, _)| k == id)?;
+        Some(self.0.remove(at).1)
+    }
+}

@@ -281,15 +281,15 @@ rules::ask::# [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct A
 rules::ask::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Brief { pub question : String , pub previous : Option < String > , pub excerpts : Vec < String > , }
 rules::ask::# [derive (Debug , Clone)] pub enum Asked { Done (Box < AskAnswer >) , Pending (Box < Pending >) , }
 rules::ask::# [derive (Debug , Clone)] pub struct Pending { pub brief : Brief , pub base : AskAnswer , question : String , subjects : Vec < String > , passages : Vec < Passage > , excerpts : Vec < Vec < u16 > > , focus : Vec < Vec < u16 > > , explained : Option < Vec < AskMoment > > , }
+rules::ask::compose::impl Pending::fn finish (self , draft : Result < Option < Draft > , String > , strict : bool , blocks : Blocks ,) -> Result < AskAnswer , String >
+rules::ask::compose::impl Pending::fn prose (self , reply : Result < Prose , String >) -> Result < AskAnswer , String >
+rules::ask::compose::impl Pending::fn without_model (self) -> AskAnswer
 rules::ask::const ANSWER_LAYOUTS: [& str ; 6]
 rules::ask::const STOPPED: & str
 rules::ask::const UNANSWERED: & str
 rules::ask::fn ask (scope : & Scope , question : & str , previous : Option < & str >) -> Asked
 rules::ask::fn explain_note (scope : & Scope , note_id : & str , question : & str) -> Asked
 rules::ask::impl AskAnswer::fn new (question : & str , up_to : Option < i32 > , title : impl Into < String >) -> Self
-rules::ask::impl Pending::fn finish (self , draft : Result < Option < Draft > , String > , strict : bool , blocks : Blocks ,) -> Result < AskAnswer , String >
-rules::ask::impl Pending::fn prose (self , reply : Result < Prose , String >) -> Result < AskAnswer , String >
-rules::ask::impl Pending::fn without_model (self) -> AskAnswer
 rules::ask::pub type Blocks = fn (Option < & str >) -> Vec < String > ;
 rules::ask::pub use parts :: { AskBar , AskEntry , AskPart , AskTab , NameStat , built_parts , name_stats } ;
 rules::ask::pub use plan :: { Intent , Plan , PlannedQuiz , QuizItem , plan_passages , plan_quiz , plan_reading } ;
@@ -472,43 +472,21 @@ study::wire::impl StudyRequest : Wire
 study::wire::impl StudyRequest::fn wire (& self , mode : Mode) -> Value
 study::wire::impl StudySource : Wire
 study::wire::impl StudySource::fn wire (& self , mode : Mode) -> Value
-tasks::model::# [derive (Debug , Clone , Default , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Scope { # [serde (default)] pub up_to_chapter : Option < i32 > , }
 tasks::model::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct AdminTasks { pub running : Vec < Task > , pub recent : Vec < Task > , pub readers_running : i32 , }
 tasks::model::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Tasks { pub running : Vec < Task > , pub recent : Vec < Task > , }
-tasks::model::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Threads { pub threads : Vec < Thread > , }
-tasks::model::# [derive (Debug , Clone , PartialEq , Deserialize)] # [serde (tag = "type" , rename_all_fields = "camelCase")] pub enum Part { # [serde (rename = "text")] Text { text : String } , # [serde (rename = "citation")] Citation { label : String , # [serde (default)] chapter : Option < i32 > , # [serde (default)] quote : Option < String > , # [serde (default)] href : Option < String > , # [serde (default)] start : Option < i32 > , # [serde (default)] end : Option < i32 > , # [serde (default)] n : Option < i32 > , } , # [serde (rename = "openui")] OpenUi { program : String , # [serde (default)] components : Vec < String > , } , # [serde (rename = "action")] Action { action : Action } , # [serde (rename = "followups")] FollowUps { items : Vec < String > } , # [serde (rename = "card")] Card { kind : String , data : Value } , # [serde (rename = "problem")] Problem { code : String , message : String , # [serde (default)] retryable : bool , } , # [serde (rename = "reasoning")] Reasoning { text : String , # [serde (default)] seconds : Option < i32 > , # [serde (default)] state : ReasoningState , # [serde (default)] source : ReasoningSource , # [serde (default)] started_at : Option < i64 > , } , # [serde (rename = "tool_call")] ToolCall (ToolCall) , }
-tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Context { pub kind : String , pub label : String , # [serde (default)] pub book : Option < String > , # [serde (default)] pub up_to_chapter : Option < i32 > , # [serde (default)] pub quote : Option < String > , # [serde (default)] pub locator : Option < String > , }
-tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Action { pub id : String , pub contract : String , pub title : String , pub preview : String , pub confirm_label : String , # [serde (default = "proposed")] pub state : String , # [serde (default)] pub undo_until : Option < i64 > , # [serde (default)] pub result : Option < String > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Queue { pub position : i32 , pub reason : String , # [serde (default)] pub after_task : Option < String > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Sent { # [serde (default)] pub passages : i32 , # [serde (default)] pub notes : i32 , pub destination : String , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Step { pub kind : StepKind , pub label : String , pub at : i64 , # [serde (default)] pub ended_at : Option < i64 > , # [serde (default)] pub done_label : Option < String > , # [serde (default)] pub count : Option < i32 > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct TaskProvider { pub id : String , pub label : String , pub monogram : String , # [serde (default)] pub account : Option < String > , # [serde (default)] pub model : Option < String > , # [serde (default)] pub via : Option < String > , # [serde (default)] pub free : bool , }
-tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct ToolCall { pub call_id : String , pub tool : String , pub label : String , # [serde (default)] pub input : String , # [serde (default)] pub state : ToolState , # [serde (default)] pub result : Option < String > , # [serde (default)] pub count : Option < i32 > , # [serde (default)] pub chars : Option < i32 > , # [serde (default)] pub seconds : Option < i32 > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq , Hash , Deserialize)] # [serde (deny_unknown_fields)] pub struct ModelChoice { pub account : String , # [serde (default)] pub model : Option < String > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Refusal { pub reason : String , pub code : String , pub message : String , pub book : Option < String > , pub used : Option < i32 > , pub limit : Option < i32 > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Task { pub id : String , pub kind : TaskKind , pub status : Status , pub origin : Origin , pub title : String , pub book : Option < String > , pub book_title : Option < String > , pub thread : Option < String > , pub message : Option < String > , pub provider : Option < TaskProvider > , pub steps : Vec < Step > , pub started_at : i64 , pub finished_at : Option < i64 > , pub problem : Option < String > , pub error : Option < TaskError > , pub refusal : Option < Refusal > , pub stopped_by : Option < String > , pub cancellable : bool , pub mode : Option < String > , pub queue : Option < Queue > , pub sent : Option < Sent > , pub retryable : bool , pub summary : Option < String > , }
 tasks::model::# [derive (Debug , Clone , PartialEq , Eq)] pub struct TaskError { pub code : String , pub message : String , }
-tasks::model::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Thread { pub id : String , pub title : String , pub mode : String , pub book : Option < String > , pub book_title : Option < String > , pub pinned : bool , pub archived : bool , pub choice : Option < ModelChoice > , pub created_at : i64 , pub updated_at : i64 , pub preview : Option < String > , pub live_task : Option < String > , pub messages : i32 , }
-tasks::model::# [derive (Debug , Clone , PartialEq)] pub enum Event { Snapshot (Vec < Task >) , Changed (Box < Task >) , Step { id : String , step : Step , } , Text { id : String , delta : String , } , Reasoning { id : String , delta : String , source : ReasoningSource , } , Tool { id : String , call : ToolCall , } , Ping , Thread (Box < Thread >) , Message (Box < Message >) , }
-tasks::model::# [derive (Debug , Clone , PartialEq)] pub struct Message { pub id : String , pub thread : String , pub role : Role , pub parts : Vec < Part > , pub context : Vec < Context > , pub task : Option < String > , pub provider : Option < TaskProvider > , pub sent : Option < Sent > , pub elapsed_ms : Option < i64 > , pub scope : Option < Scope > , pub created_at : i64 , }
-tasks::model::# [derive (Debug , Clone , PartialEq)] pub struct SendResult { pub message : Message , pub thread : Thread , pub task : String , }
-tasks::model::# [derive (Debug , Clone , PartialEq)] pub struct ThreadPage { pub thread : Thread , pub messages : Vec < Message > , }
-tasks::model::impl Action : Wire
-tasks::model::impl Action::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl AdminTasks : Wire
 tasks::model::impl AdminTasks::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl Context : Wire
-tasks::model::impl Context::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl Event : Wire
-tasks::model::impl Event::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl Message : Wire
-tasks::model::impl Message::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl ModelChoice : Wire
 tasks::model::impl ModelChoice::fn account (account : impl Into < String >) -> Self
 tasks::model::impl ModelChoice::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl Part : Wire
-tasks::model::impl Part::fn searchable (& self) -> String
-tasks::model::impl Part::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Queue : Wire
 tasks::model::impl Queue::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl ReasoningSource : Default
@@ -517,10 +495,6 @@ tasks::model::impl ReasoningState : Default
 tasks::model::impl ReasoningState::fn default () -> Self
 tasks::model::impl Refusal : Wire
 tasks::model::impl Refusal::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl Scope : Wire
-tasks::model::impl Scope::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl SendResult : Wire
-tasks::model::impl SendResult::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Sent : Wire
 tasks::model::impl Sent::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Status::const fn ended (self) -> bool
@@ -535,16 +509,44 @@ tasks::model::impl TaskProvider : Wire
 tasks::model::impl TaskProvider::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl Tasks : Wire
 tasks::model::impl Tasks::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl Thread : Wire
-tasks::model::impl Thread::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl ThreadPage : Wire
-tasks::model::impl ThreadPage::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl Threads : Wire
-tasks::model::impl Threads::fn wire (& self , mode : Mode) -> Value
-tasks::model::impl ToolCall : Wire
-tasks::model::impl ToolCall::fn wire (& self , mode : Mode) -> Value
 tasks::model::impl ToolState : Default
 tasks::model::impl ToolState::fn default () -> Self
+tasks::model::message::# [derive (Debug , Clone , PartialEq , Deserialize)] # [serde (tag = "type" , rename_all_fields = "camelCase")] pub enum Part { # [serde (rename = "text")] Text { text : String } , # [serde (rename = "citation")] Citation { label : String , # [serde (default)] chapter : Option < i32 > , # [serde (default)] quote : Option < String > , # [serde (default)] href : Option < String > , # [serde (default)] start : Option < i32 > , # [serde (default)] end : Option < i32 > , # [serde (default)] n : Option < i32 > , } , # [serde (rename = "openui")] OpenUi { program : String , # [serde (default)] components : Vec < String > , } , # [serde (rename = "action")] Action { action : Action } , # [serde (rename = "followups")] FollowUps { items : Vec < String > } , # [serde (rename = "card")] Card { kind : String , data : Value } , # [serde (rename = "problem")] Problem { code : String , message : String , # [serde (default)] retryable : bool , } , # [serde (rename = "reasoning")] Reasoning { text : String , # [serde (default)] seconds : Option < i32 > , # [serde (default)] state : ReasoningState , # [serde (default)] source : ReasoningSource , # [serde (default)] started_at : Option < i64 > , } , # [serde (rename = "tool_call")] ToolCall (ToolCall) , }
+tasks::model::message::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Action { pub id : String , pub contract : String , pub title : String , pub preview : String , pub confirm_label : String , # [serde (default = "proposed")] pub state : String , # [serde (default)] pub undo_until : Option < i64 > , # [serde (default)] pub result : Option < String > , }
+tasks::model::message::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct ToolCall { pub call_id : String , pub tool : String , pub label : String , # [serde (default)] pub input : String , # [serde (default)] pub state : ToolState , # [serde (default)] pub result : Option < String > , # [serde (default)] pub count : Option < i32 > , # [serde (default)] pub chars : Option < i32 > , # [serde (default)] pub seconds : Option < i32 > , }
+tasks::model::message::# [derive (Debug , Clone , PartialEq)] pub struct Message { pub id : String , pub thread : String , pub role : Role , pub parts : Vec < Part > , pub context : Vec < Context > , pub task : Option < String > , pub provider : Option < TaskProvider > , pub sent : Option < Sent > , pub elapsed_ms : Option < i64 > , pub scope : Option < Scope > , pub created_at : i64 , }
+tasks::model::message::impl Action : Wire
+tasks::model::message::impl Action::fn wire (& self , mode : Mode) -> Value
+tasks::model::message::impl Message : Wire
+tasks::model::message::impl Message::fn wire (& self , mode : Mode) -> Value
+tasks::model::message::impl Part : Wire
+tasks::model::message::impl Part::fn searchable (& self) -> String
+tasks::model::message::impl Part::fn wire (& self , mode : Mode) -> Value
+tasks::model::message::impl ToolCall : Wire
+tasks::model::message::impl ToolCall::fn wire (& self , mode : Mode) -> Value
+tasks::model::pub use message :: { Action , Message , Part , ToolCall } ;
+tasks::model::pub use thread :: { Context , Event , Scope , SendResult , Thread , ThreadPage , Threads } ;
+tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Scope { # [serde (default)] pub up_to_chapter : Option < i32 > , }
+tasks::model::thread::# [derive (Debug , Clone , Default , PartialEq , Eq)] pub struct Threads { pub threads : Vec < Thread > , }
+tasks::model::thread::# [derive (Debug , Clone , PartialEq , Eq , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct Context { pub kind : String , pub label : String , # [serde (default)] pub book : Option < String > , # [serde (default)] pub up_to_chapter : Option < i32 > , # [serde (default)] pub quote : Option < String > , # [serde (default)] pub locator : Option < String > , }
+tasks::model::thread::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Thread { pub id : String , pub title : String , pub mode : String , pub book : Option < String > , pub book_title : Option < String > , pub pinned : bool , pub archived : bool , pub choice : Option < ModelChoice > , pub created_at : i64 , pub updated_at : i64 , pub preview : Option < String > , pub live_task : Option < String > , pub messages : i32 , }
+tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub enum Event { Snapshot (Vec < Task >) , Changed (Box < Task >) , Step { id : String , step : Step , } , Text { id : String , delta : String , } , Reasoning { id : String , delta : String , source : ReasoningSource , } , Tool { id : String , call : ToolCall , } , Ping , Thread (Box < Thread >) , Message (Box < Message >) , }
+tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub struct SendResult { pub message : Message , pub thread : Thread , pub task : String , }
+tasks::model::thread::# [derive (Debug , Clone , PartialEq)] pub struct ThreadPage { pub thread : Thread , pub messages : Vec < Message > , }
+tasks::model::thread::impl Context : Wire
+tasks::model::thread::impl Context::fn wire (& self , mode : Mode) -> Value
+tasks::model::thread::impl Event : Wire
+tasks::model::thread::impl Event::fn wire (& self , mode : Mode) -> Value
+tasks::model::thread::impl Scope : Wire
+tasks::model::thread::impl Scope::fn wire (& self , mode : Mode) -> Value
+tasks::model::thread::impl SendResult : Wire
+tasks::model::thread::impl SendResult::fn wire (& self , mode : Mode) -> Value
+tasks::model::thread::impl Thread : Wire
+tasks::model::thread::impl Thread::fn wire (& self , mode : Mode) -> Value
+tasks::model::thread::impl ThreadPage : Wire
+tasks::model::thread::impl ThreadPage::fn wire (& self , mode : Mode) -> Value
+tasks::model::thread::impl Threads : Wire
+tasks::model::thread::impl Threads::fn wire (& self , mode : Mode) -> Value
 tasks::problems::const BUSY: [& str ; 2]
 tasks::problems::const RETRYABLE: [& str ; 8]
 tasks::problems::const STOPPED: & str

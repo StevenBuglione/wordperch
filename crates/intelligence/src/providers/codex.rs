@@ -1,16 +1,15 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use tokio::sync::{OwnedMutexGuard, watch};
+use tokio::sync::OwnedMutexGuard;
 use wordperch_agents::host::NO_ENGINE;
 use wordperch_agents::process::ContainerProcess;
 use wordperch_agents::runs::CredentialsOutcome;
 use zeroize::Zeroizing;
 
 use super::hosting::Hosting;
-use super::lines::{self, Lines};
+use super::lines::{self};
 use super::task::{Draft, TaskRequest, TaskResult};
 use super::{
     AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Failure, Problem, SignIn,
@@ -20,6 +19,7 @@ use crate::gate::Usage;
 mod containers;
 mod image;
 pub mod realtime;
+mod sign_in;
 mod stream;
 mod vault;
 mod voice;
@@ -453,240 +453,6 @@ async fn stepped(
     }
     step.close(ended).await;
     answer
-}
-
-struct Session {
-    inner: Arc<Inner>,
-    containers: CodexContainers,
-    reader: String,
-    process: Mutex<Option<Arc<ContainerProcess>>>,
-    guard: Mutex<Option<OwnedMutexGuard<()>>>,
-    output: Arc<Mutex<String>>,
-    readers: Mutex<Vec<tokio::task::JoinHandle<()>>>,
-    ended: AtomicBool,
-}
-
-impl Session {
-    async fn end(&self) {
-        if self.ended.swap(true, Ordering::SeqCst) {
-            return;
-        }
-        let process = lock(&self.process).take();
-        if let Some(process) = process {
-            process.destroy().await;
-        }
-        let _ = self.containers.remove_volume(&self.reader).await;
-        lock(&self.guard).take();
-    }
-
-    fn output(&self) -> String {
-        lock(&self.output).clone()
-    }
-
-    fn collect(&self, stream: Option<tokio::io::DuplexStream>) {
-        let Some(stream) = stream else { return };
-        let output = Arc::clone(&self.output);
-        let reading = tokio::spawn(async move {
-            let mut lines = Lines::new(stream);
-            while let Ok(Some(line)) = lines.next().await {
-                let mut kept = lock(&output);
-                if kept.len() < 65536 {
-                    kept.push_str(&line);
-                    kept.push('\n');
-                }
-            }
-        });
-        lock(&self.readers).push(reading);
-    }
-
-    async fn drained(&self) {
-        let readers: Vec<_> = lock(&self.readers).drain(..).collect();
-        for reading in readers {
-            let _ = tokio::time::timeout(Duration::from_secs(1), reading).await;
-        }
-    }
-
-    async fn prompt(&self) -> Result<DevicePrompt, CodexFailure> {
-        let volume = self.containers.fresh_volume(&self.reader).await?;
-        let process = Arc::new(self.containers.start(&volume, &login_arguments()).await?);
-        *lock(&self.process) = Some(Arc::clone(&process));
-        process.close_input().await;
-        self.collect(process.stdout());
-        self.collect(process.stderr());
-        let deadline = tokio::time::Instant::now() + self.inner.times.prompt;
-        loop {
-            if let Some(found) = stream::prompt(&self.output()) {
-                return Ok(found);
-            }
-            let alive = process.is_alive();
-            if !alive || tokio::time::Instant::now() > deadline {
-                if !alive {
-                    self.drained().await;
-                    if let Some(found) = stream::prompt(&self.output()) {
-                        return Ok(found);
-                    }
-                }
-                if setting_off(&self.output()) {
-                    return Err(CodexFailure::new(CodexProblem::SignInSetting, SETTING_OFF));
-                }
-                let exit = process
-                    .exit_value()
-                    .map_or_else(|| "none".to_owned(), |c| c.to_string());
-                return Err(CodexFailure::new(
-                    CodexProblem::SignIn,
-                    format!("Codex showed no device sign-in (exit {exit})"),
-                ));
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-    }
-
-    async fn complete(&self) -> Result<AccountStatus, CodexFailure> {
-        let Some(process) = lock(&self.process).clone() else {
-            return Err(CodexFailure::new(CodexProblem::SignIn, "the sign-in ended"));
-        };
-        let Ok(code) = tokio::time::timeout(self.inner.times.sign_in, process.wait()).await else {
-            return Err(CodexFailure::new(CodexProblem::SignIn, "the device code expired"));
-        };
-        if code != 0 {
-            self.drained().await;
-            if setting_off(&self.output()) {
-                return Err(CodexFailure::new(CodexProblem::SignInSetting, SETTING_OFF));
-            }
-            return Err(CodexFailure::new(
-                CodexProblem::SignIn,
-                format!("Codex reported the sign-in failed (exit {code})"),
-            ));
-        }
-        let auth = self
-            .containers
-            .read_auth(&self.reader)
-            .await?
-            .map(Zeroizing::new)
-            .ok_or_else(|| CodexFailure::new(CodexProblem::SignIn, "Codex left no sign-in"))?;
-        if let Some(reason) = refusal(&auth) {
-            return Err(CodexFailure::new(CodexProblem::SignIn, reason));
-        }
-        let compacted = compact(&auth)
-            .map(Zeroizing::new)
-            .ok_or_else(|| CodexFailure::new(CodexProblem::SignIn, "the sign-in file is not a JSON object"))?;
-        self.inner
-            .vault
-            .link(&self.reader, compacted)
-            .await
-            .map_err(|reason| CodexFailure::new(CodexProblem::SignIn, reason))?;
-        Ok(AccountStatus::Connected)
-    }
-}
-
-struct DeviceSignIn {
-    prompt: DevicePrompt,
-    session: Arc<Session>,
-    result: watch::Receiver<Option<Result<AccountStatus, Failure>>>,
-    task: tokio::task::AbortHandle,
-    cancelled: AtomicBool,
-}
-
-impl SignIn for DeviceSignIn {
-    fn authorize_url(&self) -> &str {
-        &self.prompt.url
-    }
-
-    fn domain(&self) -> &str {
-        self.prompt.host()
-    }
-
-    fn user_code(&self) -> Option<&str> {
-        Some(&self.prompt.code)
-    }
-
-    fn prepare(&self, pasted: &str) -> Result<String, Failure> {
-        if wordperch_core::utf16::is_blank(pasted) {
-            Ok(String::new())
-        } else {
-            Err(Failure::with(
-                Problem::SignInCodeFormat,
-                "nothing is pasted for this sign-in: type the code on OpenAI's page",
-            ))
-        }
-    }
-
-    fn submit(&self, _code: String) -> BoxFuture<'_, Result<AccountStatus, Failure>> {
-        let mut result = self.result.clone();
-        Box::pin(async move {
-            match result.wait_for(Option::is_some).await {
-                Ok(done) => done.clone().unwrap_or(Err(Failure::new(Problem::Cancelled))),
-                Err(_) => Err(Failure::new(Problem::Cancelled)),
-            }
-        })
-    }
-
-    fn finished(&self) -> Option<bool> {
-        if self.cancelled.load(Ordering::SeqCst) {
-            return Some(false);
-        }
-        self.result.borrow().as_ref().map(Result::is_ok)
-    }
-
-    fn cancel(&self) {
-        self.cancelled.store(true, Ordering::SeqCst);
-        self.task.abort();
-        let session = Arc::clone(&self.session);
-        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            runtime.spawn(async move { session.end().await });
-        }
-    }
-}
-
-impl Inner {
-    async fn begin(self: Arc<Self>, reader: &str) -> Result<Box<dyn SignIn>, Failure> {
-        let containers = self.pinned().await.map_err(|f| failure(&f))?;
-        let guard = self.claim(reader)?;
-        let session = Arc::new(Session {
-            inner: Arc::clone(&self),
-            containers,
-            reader: reader.to_owned(),
-            process: Mutex::default(),
-            guard: Mutex::new(Some(guard)),
-            output: Arc::default(),
-            readers: Mutex::default(),
-            ended: AtomicBool::new(false),
-        });
-        let prompt = match session.prompt().await {
-            Ok(prompt) => prompt,
-            Err(problem) => {
-                session.end().await;
-                return Err(sign_in_failure(&problem));
-            }
-        };
-        let (done, result) = watch::channel(None);
-        let finishing = Arc::clone(&session);
-        let task = tokio::spawn(async move {
-            let outcome = finishing.complete().await.map_err(|p| sign_in_failure(&p));
-            finishing.end().await;
-            let _ = done.send(Some(outcome));
-        });
-        Ok(Box::new(DeviceSignIn {
-            prompt,
-            session,
-            result,
-            task: task.abort_handle(),
-            cancelled: AtomicBool::new(false),
-        }))
-    }
-
-    async fn disconnect(&self, reader: &str) -> Result<Disconnection, Failure> {
-        let step = Arc::clone(lock(&self.steps).entry(reader.to_owned()).or_default());
-        let held = tokio::time::timeout(self.times.disconnect, step.lock_owned())
-            .await
-            .map_err(|_| Failure::with(Problem::Unavailable, "another Codex step is running for this reader"))?;
-        self.vault.remove(reader).await;
-        if let Ok(containers) = self.pinned().await {
-            let _ = containers.remove_volume(reader).await;
-        }
-        drop(held);
-        Ok(Disconnection::Removed)
-    }
 }
 
 impl AccountProvider for CodexProvider {
