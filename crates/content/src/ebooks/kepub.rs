@@ -35,17 +35,17 @@ pub fn unwrap(html: &str) -> String {
     let mut i = 0;
     while i < units.len() {
         let Some(lt) = find(&units, &[u16::from(b'<')], i) else {
-            out.extend_from_slice(&units[i..]);
+            out.extend_from_slice(units.get(i..).unwrap_or_default());
             break;
         };
-        out.extend_from_slice(&units[i..lt]);
+        out.extend_from_slice(units.get(i..lt).unwrap_or_default());
         if let Some(close) = passed_through(&units, lt) {
-            out.extend_from_slice(&units[lt..close]);
+            out.extend_from_slice(units.get(lt..close).unwrap_or_default());
             i = close;
             continue;
         }
         let gt = find(&units, &[u16::from(b'>')], lt).unwrap_or(units.len() - 1);
-        let tag = &units[lt..=gt];
+        let tag = units.get(lt..=gt).unwrap_or_default();
         if let Some(name) = closing(tag) {
             let stack = if name == Name::Span { &mut spans } else { &mut divs };
             if stack.pop() != Some(true) {
@@ -85,7 +85,7 @@ fn ascii(text: &str) -> Vec<u16> {
 
 fn passed_through(units: &[u16], lt: usize) -> Option<usize> {
     for (start, end) in [("<!--", "-->"), ("<![CDATA[", "]]>")] {
-        if units[lt..].starts_with(&ascii(start)) {
+        if units.get(lt..).is_some_and(|rest| rest.starts_with(&ascii(start))) {
             let end = ascii(end);
             return Some(find(units, &end, lt).map_or(units.len(), |at| at + end.len()));
         }
@@ -95,11 +95,12 @@ fn passed_through(units: &[u16], lt: usize) -> Option<usize> {
 
 fn starts_with_ignore_case(units: &[u16], at: usize, word: &str) -> bool {
     let word = word.as_bytes();
-    units.len() >= at + word.len()
-        && units[at..at + word.len()]
+    units.get(at..at + word.len()).is_some_and(|prefix| {
+        prefix
             .iter()
             .zip(word)
             .all(|(&u, &w)| u8::try_from(u).is_ok_and(|u| u.eq_ignore_ascii_case(&w)))
+    })
 }
 
 fn space(unit: u16) -> bool {
@@ -129,7 +130,7 @@ fn closing(tag: &[u16]) -> Option<Name> {
     }
     let (name, after) = name_at(tag, skip_spaces(tag, 2))?;
     let end = skip_spaces(tag, after);
-    (end + 1 == tag.len() && tag[end] == 0x3E).then_some(name)
+    (end + 1 == tag.len() && tag.get(end) == Some(&0x3E)).then_some(name)
 }
 
 fn opening(tag: &[u16]) -> Option<(Name, &[u16])> {
@@ -137,11 +138,11 @@ fn opening(tag: &[u16]) -> Option<(Name, &[u16])> {
         return None;
     }
     let (name, after) = name_at(tag, 1)?;
-    let next = code_point_at(tag, after);
+    let next = code_point_at(tag, after)?;
     if word(next) || is_non_spacing_mark(next) {
         return None;
     }
-    Some((name, &tag[after..tag.len() - 1]))
+    Some((name, tag.get(after..tag.len() - 1)?))
 }
 
 fn kobo(attributes: &[u16]) -> bool {
@@ -164,7 +165,10 @@ fn kobo_class(units: &[u16], at: usize) -> bool {
     let Some(start) = value_start(units, at + 5) else {
         return false;
     };
-    let end = units[start..]
+    let Some(rest) = units.get(start..) else {
+        return false;
+    };
+    let end = rest
         .iter()
         .position(|&u| u == 0x22 || u == 0x27)
         .map_or(units.len(), |p| p + start);
@@ -185,22 +189,24 @@ fn kobo_id(units: &[u16], at: usize) -> bool {
         .any(|id| starts_with_ignore_case(units, start, id) && matches!(units.get(start + id.len()), Some(0x22 | 0x27)))
 }
 
-fn code_point_at(units: &[u16], at: usize) -> u32 {
-    let high = units[at];
-    match units.get(at + 1) {
+fn code_point_at(units: &[u16], at: usize) -> Option<u32> {
+    let high = *units.get(at)?;
+    Some(match units.get(at + 1) {
         Some(&low) if (0xD800..0xDC00).contains(&high) && (0xDC00..0xE000).contains(&low) => {
             0x1_0000 + ((u32::from(high) - 0xD800) << 10) + (u32::from(low) - 0xDC00)
         }
         _ => u32::from(high),
-    }
+    })
 }
 
-fn code_point_before(units: &[u16], at: usize) -> u32 {
-    let low = units[at - 1];
-    if at >= 2 && (0xDC00..0xE000).contains(&low) && (0xD800..0xDC00).contains(&units[at - 2]) {
-        code_point_at(units, at - 2)
-    } else {
-        u32::from(low)
+fn code_point_before(units: &[u16], at: usize) -> Option<u32> {
+    let low = *units.get(at.checked_sub(1)?)?;
+    let pair = at.checked_sub(2).filter(|&high| {
+        (0xDC00..0xE000).contains(&low) && units.get(high).is_some_and(|unit| (0xD800..0xDC00).contains(unit))
+    });
+    match pair {
+        Some(high) => code_point_at(units, high),
+        None => Some(u32::from(low)),
     }
 }
 
@@ -210,7 +216,9 @@ fn word(cp: u32) -> bool {
 
 fn has_base_character(units: &[u16], from: usize) -> bool {
     for x in (0..=from).rev() {
-        let cp = code_point_at(units, x);
+        let Some(cp) = code_point_at(units, x) else {
+            return false;
+        };
         if is_letter_or_digit(cp) {
             return true;
         }
@@ -225,15 +233,14 @@ fn left_is_word(units: &[u16], at: usize) -> bool {
     if at == 0 {
         return false;
     }
-    let cp = code_point_before(units, at);
+    let Some(cp) = code_point_before(units, at) else {
+        return false;
+    };
     word(cp) || (is_non_spacing_mark(cp) && has_base_character(units, at - 1))
 }
 
 fn right_is_word(units: &[u16], at: usize) -> bool {
-    at < units.len() && {
-        let cp = code_point_at(units, at);
-        word(cp) || (is_non_spacing_mark(cp) && has_base_character(units, at))
-    }
+    code_point_at(units, at).is_some_and(|cp| word(cp) || (is_non_spacing_mark(cp) && has_base_character(units, at)))
 }
 
 #[cfg(test)]

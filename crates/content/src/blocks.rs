@@ -31,14 +31,15 @@ pub fn reading_blocks<'a>(resources: impl IntoIterator<Item = (&'a str, &'a str)
         let mut from = 0;
         loop {
             let mut end = (from + BLOCK_UNITS).min(units.len());
-            if end > 0
-                && end < units.len()
-                && (0xD800..=0xDBFF).contains(&units[end - 1])
-                && (0xDC00..=0xDFFF).contains(&units[end])
+            if let Some(before) = end.checked_sub(1)
+                && let Some(high) = units.get(before)
+                && let Some(low) = units.get(end)
+                && (0xD800..=0xDBFF).contains(high)
+                && (0xDC00..=0xDFFF).contains(low)
             {
-                end -= 1;
+                end = before;
             }
-            let chunk = String::from_utf16_lossy(&units[from..end]);
+            let chunk = String::from_utf16_lossy(units.get(from..end).unwrap_or_default());
             let digest = hex_sha256(chunk.as_bytes());
             let id = hex_sha256(format!("{href}\n{from}\n{end}\n{digest}").as_bytes());
             blocks.push(Block {

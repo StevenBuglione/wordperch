@@ -95,8 +95,8 @@ const CONTAINER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<container 
 
 fn chapter_sections<'a, 'input>(main: El<'a, 'input>) -> Vec<El<'a, 'input>> {
     let top = children(main, Some("section"));
-    if top.len() == 1 {
-        let inner = children(top[0], Some("section"));
+    if let [only] = top.as_slice() {
+        let inner = children(*only, Some("section"));
         if inner.len() > 1 {
             return inner;
         }
@@ -192,7 +192,8 @@ impl Book<'_, '_, '_> {
     fn image(&self, id: &str) -> Option<(&str, &[u8])> {
         self.image_at
             .get(id)
-            .map(|&at| (self.images[at].1.as_str(), self.images[at].2.as_slice()))
+            .and_then(|&at| self.images.get(at))
+            .map(|(_, name, data)| (name.as_str(), data.as_slice()))
     }
 
     fn binaries(&mut self, root: El<'_, '_>) -> Result<(), Failure> {
@@ -225,8 +226,10 @@ impl Book<'_, '_, '_> {
                 .take(40)
                 .collect();
             let name = format!("image-{:03}-{safe}.{ext}", self.images.len() + 1);
-            if let Some(&at) = self.image_at.get(&id) {
-                self.images[at] = (id, name, data);
+            if let Some(&at) = self.image_at.get(&id)
+                && let Some(slot) = self.images.get_mut(at)
+            {
+                *slot = (id, name, data);
             } else {
                 self.image_at.insert(id.clone(), self.images.len());
                 self.images.push((id, name, data));
@@ -251,10 +254,9 @@ impl Book<'_, '_, '_> {
         let mut chapters = Vec::with_capacity(sections.len());
         for (index, section) in sections.iter().enumerate() {
             let mut html = String::new();
-            if index == 0 {
-                for child in &lead {
-                    self.block(*child, 1, &mut html);
-                }
+            let opening: &[El<'_, '_>] = if index == 0 { &lead } else { &[] };
+            for child in opening {
+                self.block(*child, 1, &mut html);
             }
             self.section(*section, if index == 0 && titled { 2 } else { 1 }, &mut html);
             chapters.push((format!("chapter-{:03}.xhtml", index + 1), html));
@@ -269,19 +271,23 @@ impl Book<'_, '_, '_> {
                 self.block(title, 1, &mut html);
             }
             for section in children(*body, Some("section")) {
-                let id = self.xml.attribute(section, "id");
-                html.push_str("<aside epub:type=\"footnote\"");
-                if !id.is_empty() {
-                    let _ = write!(html, " id=\"{}\"", attr(&id));
-                }
-                html.push('>');
-                for child in children(section, None) {
-                    self.block(child, 3, &mut html);
-                }
-                html.push_str("</aside>\n");
+                self.note(section, &mut html);
             }
         }
         html
+    }
+
+    fn note(&self, section: El<'_, '_>, html: &mut String) {
+        let id = self.xml.attribute(section, "id");
+        html.push_str("<aside epub:type=\"footnote\"");
+        if !id.is_empty() {
+            let _ = write!(html, " id=\"{}\"", attr(&id));
+        }
+        html.push('>');
+        for child in children(section, None) {
+            self.block(child, 3, html);
+        }
+        html.push_str("</aside>\n");
     }
 
     fn opf(&self, info: &Info, spine: &[&str], bytes: &[u8]) -> String {
@@ -290,7 +296,7 @@ impl Book<'_, '_, '_> {
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<package xmlns=\"http://www.idpf.org/2007/opf\" \
              version=\"3.0\" unique-identifier=\"id\">\n<metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\n\
              <dc:identifier id=\"id\">urn:wordperch:fb2:{}</dc:identifier>\n<dc:title>{}</dc:title>\n",
-            &digest[..32],
+            digest.get(..32).unwrap_or_default(),
             text(&info.title)
         );
         for a in &info.authors {
@@ -384,18 +390,7 @@ impl Book<'_, '_, '_> {
                 let _ = writeln!(out, "<p class=\"author\">{}</p>", self.inline(el));
             }
             "poem" => self.poem(el, depth, out),
-            "table" => {
-                for row in children(el, Some("tr")) {
-                    let cells: Vec<String> = children(row, None)
-                        .into_iter()
-                        .filter(|c| matches!(c.tag_name().name(), "td" | "th"))
-                        .map(|c| self.inline(c))
-                        .collect();
-                    if !cells.is_empty() {
-                        let _ = writeln!(out, "<p class=\"row\">{}</p>", cells.join(" \u{b7} "));
-                    }
-                }
-            }
+            "table" => self.table(el, out),
             "section" => self.section(el, depth + 1, out),
             "annotation" => {
                 for child in children(el, None) {
@@ -403,6 +398,19 @@ impl Book<'_, '_, '_> {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn table(&self, el: El<'_, '_>, out: &mut String) {
+        for row in children(el, Some("tr")) {
+            let cells: Vec<String> = children(row, None)
+                .into_iter()
+                .filter(|c| matches!(c.tag_name().name(), "td" | "th"))
+                .map(|c| self.inline(c))
+                .collect();
+            if !cells.is_empty() {
+                let _ = writeln!(out, "<p class=\"row\">{}</p>", cells.join(" \u{b7} "));
+            }
         }
     }
 
@@ -418,19 +426,21 @@ impl Book<'_, '_, '_> {
         out.push_str("<div class=\"poem\">");
         for child in children(el, None) {
             match child.tag_name().name() {
-                "stanza" => {
-                    out.push_str("<div class=\"stanza\">");
-                    for line in children(child, None) {
-                        if line.tag_name().name() == "v" {
-                            let _ = write!(out, "<p class=\"verse\">{}</p>", self.inline(line));
-                        } else {
-                            self.block(line, depth + 1, out);
-                        }
-                    }
-                    out.push_str("</div>\n");
-                }
+                "stanza" => self.stanza(child, depth, out),
                 "title" => self.block(child, depth + 1, out),
                 _ => self.block(child, depth, out),
+            }
+        }
+        out.push_str("</div>\n");
+    }
+
+    fn stanza(&self, stanza: El<'_, '_>, depth: usize, out: &mut String) {
+        out.push_str("<div class=\"stanza\">");
+        for line in children(stanza, None) {
+            if line.tag_name().name() == "v" {
+                let _ = write!(out, "<p class=\"verse\">{}</p>", self.inline(line));
+            } else {
+                self.block(line, depth + 1, out);
             }
         }
         out.push_str("</div>\n");

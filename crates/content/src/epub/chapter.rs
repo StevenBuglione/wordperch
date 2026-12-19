@@ -141,7 +141,7 @@ impl Walk<'_> {
     fn place_marks(&mut self, base: usize, length: usize, map: &[usize]) {
         if let Some(heading) = &self.heading {
             let mut mark = Mark::new(base, base + length, "heading");
-            mark.level = heading[1..].parse().ok();
+            mark.level = heading.get(1..).and_then(|level| level.parse().ok());
             self.marks.push(mark);
         }
         if self.epigraph.is_some() && self.heading.is_none() {
@@ -149,11 +149,16 @@ impl Walk<'_> {
         } else if self.heading.is_none() {
             self.prose += 1;
         }
-        let last = map.len() - 1;
+        let Some(last) = map.len().checked_sub(1) else {
+            return;
+        };
         for &index in &self.raw {
-            let r = &self.raws[index];
-            let from = map[r.start.min(last)];
-            let to = map[r.end.min(last)];
+            let Some(r) = self.raws.get(index) else {
+                continue;
+            };
+            let (Some(&from), Some(&to)) = (map.get(r.start.min(last)), map.get(r.end.min(last))) else {
+                continue;
+            };
             if to > from {
                 let mut mark = Mark::new(base + from, base + to, r.kind);
                 mark.target.clone_from(&r.target);
@@ -182,7 +187,7 @@ impl Walk<'_> {
         if !self.with_markup {
             return;
         }
-        if name.len() == 2 && name.starts_with('h') && matches!(name.as_bytes()[1], b'1'..=b'6') {
+        if matches!(name.as_bytes(), [b'h', b'1'..=b'6']) {
             self.heading = Some(name.to_owned());
         }
         let kind = format!("{} {}", dom.attr(node, "epub:type"), dom.attr(node, "role"));
@@ -243,7 +248,7 @@ impl Walk<'_> {
         match resolve(self.archive_path, &dom.units(src)) {
             Ok(Some(path)) => {
                 let alt = dom.units(dom.attr(node, "alt"));
-                let alt = alt[..alt.len().min(300)].to_vec();
+                let alt = alt.get(..alt.len().min(300)).unwrap_or_default().to_vec();
                 self.figures.push((self.blocks.len(), path, alt));
             }
             Ok(None) => {}
@@ -255,8 +260,10 @@ impl Walk<'_> {
         if self.error.is_some() || !self.dom.node(node).is_element_node() {
             return;
         }
-        if let Some(index) = self.open.remove(&node) {
-            self.raws[index].end = self.current.len();
+        if let Some(index) = self.open.remove(&node)
+            && let Some(raw) = self.raws.get_mut(index)
+        {
+            raw.end = self.current.len();
         }
         let name = self.dom.normal_name(node).unwrap_or_default();
         if BLOCK_TAGS.contains(&name) || self.epigraph == Some(node) {
@@ -315,25 +322,29 @@ fn is_space_unit(unit: u16) -> bool {
 pub(crate) fn normalize(raw: &[u16]) -> (Vec<u16>, Vec<usize>) {
     let mut out = Vec::with_capacity(raw.len());
     let mut map = vec![0; raw.len() + 1];
+    let space = u16::from(b' ');
     let mut i = 0;
-    while i < raw.len() {
-        if is_space_unit(raw[i]) {
-            while i < raw.len() && is_space_unit(raw[i]) {
-                map[i] = out.len();
-                i += 1;
-            }
-            out.push(u16::from(b' '));
+    while let Some(&unit) = raw.get(i) {
+        let written = out.len();
+        if is_space_unit(unit) {
+            let run = raw.iter().skip(i).take_while(|&&u| is_space_unit(u)).count();
+            map.get_mut(i..i + run).unwrap_or_default().fill(written);
+            i += run;
+            out.push(space);
         } else {
-            map[i] = out.len();
-            out.push(raw[i]);
+            if let Some(slot) = map.get_mut(i) {
+                *slot = written;
+            }
+            out.push(unit);
             i += 1;
         }
     }
-    map[raw.len()] = out.len();
-    let space = u16::from(b' ');
+    if let Some(slot) = map.last_mut() {
+        *slot = out.len();
+    }
     let lead = usize::from(out.first() == Some(&space));
     let trail = usize::from(out.len() > lead && out.last() == Some(&space));
-    let text = out[lead..out.len() - trail].to_vec();
+    let text = out.get(lead..out.len() - trail).unwrap_or_default().to_vec();
     for m in &mut map {
         *m = m.saturating_sub(lead).min(text.len());
     }
@@ -353,7 +364,7 @@ pub(crate) fn resolve(from: &str, src: &[u16]) -> Result<Option<Vec<u16>>, Failu
         .map(units)
         .collect();
     let hash = src.iter().position(|&u| u == u16::from(b'#')).unwrap_or(src.len());
-    let decoded = url_decode_units(&src[..hash]).map_err(|e| Failure::Invalid(e.to_string()))?;
+    let decoded = url_decode_units(src.get(..hash).unwrap_or_default()).map_err(|e| Failure::Invalid(e.to_string()))?;
     let (dot, slash) = (u16::from(b'.'), u16::from(b'/'));
     for part in decoded.split(|&u| u == slash) {
         match part {

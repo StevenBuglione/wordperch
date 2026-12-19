@@ -261,7 +261,7 @@ impl Notes<'_> {
         } else {
             chapter::resolve(self.archive_path, target).ok()??
         };
-        let id = &target[target.iter().position(|&u| u == hash)? + 1..];
+        let id = target.get(target.iter().position(|&u| u == hash)? + 1..)?;
         if id.is_empty() {
             return None;
         }
@@ -281,7 +281,7 @@ impl Notes<'_> {
         }
         let text = stored(&element_text(dom, element));
         let tidied: Vec<u16> = collapse_whitespace(&text).encode_utf16().collect();
-        let taken = tidied[..tidied.len().min(800)].to_vec();
+        let taken = tidied.get(..tidied.len().min(800)).unwrap_or_default().to_vec();
         (!taken.is_empty()).then_some(taken)
     }
 }

@@ -129,7 +129,7 @@ impl Book {
             .archive
             .entry(path)
             .ok_or_else(|| invalid(format!("missing entry {path}")))?;
-        if entry.is_directory() || entry.size > MAX_TEXT_ENTRY as u64 {
+        if entry.is_directory() || usize::try_from(entry.size).map_or(true, |size| size > MAX_TEXT_ENTRY) {
             return Err(Failure::TextLimit);
         }
         let bytes = self
@@ -150,7 +150,9 @@ impl Book {
         }
         let limit = usize::try_from(MAX_IMAGE_BYTES).ok()? + 1;
         let bytes = self.archive.read(&entry, limit).ok()?;
-        (bytes.len() as u64 <= MAX_IMAGE_BYTES).then_some(bytes)
+        u64::try_from(bytes.len())
+            .is_ok_and(|len| len <= MAX_IMAGE_BYTES)
+            .then_some(bytes)
     }
 }
 

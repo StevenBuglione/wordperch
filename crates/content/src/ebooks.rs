@@ -110,7 +110,7 @@ fn zip_format(path: &Path) -> Result<Option<Format>, ZipError> {
     if zip.entry("mimetype").is_some() {
         return Ok(kobo(&zip, &names)?.then_some(Format::Kepub));
     }
-    Ok((names.len() == 1 && names[0].to_ascii_lowercase().ends_with(".fb2")).then_some(Format::Fb2Zip))
+    Ok(matches!(names.as_slice(), [only] if only.to_ascii_lowercase().ends_with(".fb2")).then_some(Format::Fb2Zip))
 }
 
 fn kobo(zip: &ZipFile, names: &[&str]) -> Result<bool, ZipError> {
@@ -123,7 +123,7 @@ fn kobo(zip: &ZipFile, names: &[&str]) -> Result<bool, ZipError> {
         let Some(entry) = zip.entry(name) else {
             continue;
         };
-        if entry.size <= LIMIT as u64 {
+        if usize::try_from(entry.size).is_ok_and(|size| size <= LIMIT) {
             let bytes = zip.read(&entry, LIMIT)?;
             if crate::java::text::decode_utf8(&bytes).contains("koboSpan") {
                 return Ok(true);
@@ -134,13 +134,14 @@ fn kobo(zip: &ZipFile, names: &[&str]) -> Result<bool, ZipError> {
 }
 
 pub fn kindle(head: &[u8]) -> Result<Option<bool>, Failure> {
-    if head.len() < 78 || &head[60..68] != b"BOOKMOBI" {
+    if head.len() < 78 || head.get(60..68) != Some(b"BOOKMOBI".as_slice()) {
         return Ok(None);
     }
-    let offset = head
+    let offset: [u8; 4] = head
         .get(78..82)
+        .and_then(|bytes| bytes.try_into().ok())
         .ok_or_else(|| Failure::Io("a Kindle header cut short".into()))?;
-    let first = i32::from_be_bytes([offset[0], offset[1], offset[2], offset[3]]);
+    let first = i32::from_be_bytes(offset);
     let len = i32::try_from(head.len()).unwrap_or(i32::MAX);
     if first < 0 || first.wrapping_add(14) > len {
         return Ok(Some(false));
@@ -155,8 +156,8 @@ pub fn kindle(head: &[u8]) -> Result<Option<bool>, Failure> {
 fn fb2_head(head: &[u8]) -> bool {
     let start = head
         .iter()
-        .position(|b| !matches!(b, 0xEF | 0xBB | 0xBF | b' ' | b'\n' | b'\r' | b'\t'));
-    start.is_some_and(|at| head[at] == b'<') && head.windows(12).any(|w| w == b"<FictionBook")
+        .find(|b| !matches!(b, 0xEF | 0xBB | 0xBF | b' ' | b'\n' | b'\r' | b'\t'));
+    start == Some(&b'<') && head.windows(12).any(|w| w == b"<FictionBook")
 }
 
 pub fn converted(original: &Path, format: Format) -> Result<Vec<u8>, Failure> {
@@ -165,7 +166,10 @@ pub fn converted(original: &Path, format: Format) -> Result<Vec<u8>, Failure> {
         Format::Fb2 => {
             let mut bytes = Vec::new();
             File::open(original)
-                .and_then(|f| f.take(MAX_FB2_BYTES as u64 + 1).read_to_end(&mut bytes))
+                .and_then(|f| {
+                    f.take(u64::try_from(MAX_FB2_BYTES + 1).unwrap_or(u64::MAX))
+                        .read_to_end(&mut bytes)
+                })
                 .map_err(io)?;
             if bytes.len() > MAX_FB2_BYTES {
                 return Err(Failure::SizeLimit);
@@ -179,7 +183,7 @@ pub fn converted(original: &Path, format: Format) -> Result<Vec<u8>, Failure> {
                 .first()
                 .cloned()
                 .ok_or_else(|| Failure::Io("an empty zip".into()))?;
-            if entry.size > MAX_FB2_BYTES as u64 {
+            if usize::try_from(entry.size).map_or(true, |size| size > MAX_FB2_BYTES) {
                 return Err(Failure::SizeLimit);
             }
             let bytes = zip.read(&entry, MAX_FB2_BYTES + 1).map_err(io)?;
