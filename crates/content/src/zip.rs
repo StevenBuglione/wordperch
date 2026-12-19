@@ -1,21 +1,20 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
-)]
-
 use std::fs::File;
 use std::io;
 use std::os::unix::fs::FileExt;
 use std::path::Path;
 
-const LOCHDR: u64 = 30;
+use wordperch_core::numeric::Wrap;
+
+const LOCHDR: usize = 30;
+const LOCHDR_I64: i64 = 30;
 const CENHDR: usize = 46;
 const ENDHDR: usize = 22;
-const ZIP64_LOCHDR: u64 = 20;
+const ENDHDR_U64: u64 = 22;
+const ENDHDR_I64: i64 = 22;
+const ZIP64_LOCHDR: usize = 20;
+const ZIP64_LOCHDR_U64: u64 = 20;
 const ZIP64_ENDHDR: usize = 56;
-const END_MAXLEN: u64 = 0xFFFF + ENDHDR as u64;
+const END_MAXLEN: i64 = 0xFFFF + ENDHDR_I64;
 const READBLOCKSZ: i64 = 128;
 const MAGIC32: u64 = 0xFFFF_FFFF;
 const STORED: u16 = 0;
@@ -52,22 +51,38 @@ pub struct ZipFile {
     entries: Vec<Entry>,
 }
 
-fn u16_at(b: &[u8], at: usize) -> u16 {
-    u16::from_le_bytes([b[at], b[at + 1]])
+fn u16_at(b: &[u8], at: usize) -> Option<u16> {
+    b.get(at..)?.first_chunk().map(|bytes| u16::from_le_bytes(*bytes))
 }
 
-fn u32_at(b: &[u8], at: usize) -> u64 {
-    u64::from(u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]))
+fn u32_at(b: &[u8], at: usize) -> Option<u64> {
+    b.get(at..)?
+        .first_chunk()
+        .map(|bytes| u64::from(u32::from_le_bytes(*bytes)))
 }
 
-fn i64_at(b: &[u8], at: usize) -> i64 {
-    let mut bytes = [0u8; 8];
-    bytes.copy_from_slice(&b[at..at + 8]);
-    i64::from_le_bytes(bytes)
+fn i64_at(b: &[u8], at: usize) -> Option<i64> {
+    b.get(at..)?.first_chunk().map(|bytes| i64::from_le_bytes(*bytes))
 }
 
 fn format(message: &'static str) -> ZipError {
     ZipError::Format(message)
+}
+
+fn cen_u16(cen: &[u8], at: usize) -> Result<u16, ZipError> {
+    u16_at(cen, at).ok_or(format("invalid CEN header (bad header size)"))
+}
+
+fn cen_u32(cen: &[u8], at: usize) -> Result<u64, ZipError> {
+    u32_at(cen, at).ok_or(format("invalid CEN header (bad header size)"))
+}
+
+fn cen_i64(cen: &[u8], at: usize) -> Result<i64, ZipError> {
+    i64_at(cen, at).ok_or(format("invalid CEN header (bad header size)"))
+}
+
+fn to_u64(n: usize) -> io::Result<u64> {
+    u64::try_from(n).map_err(io::Error::other)
 }
 
 struct End {
@@ -85,9 +100,12 @@ fn read_at(file: &File, pos: i64, len: usize) -> io::Result<Vec<u8>> {
     let mut block = vec![0u8; len.min(1 << 16)];
     while buf.len() < len {
         let want = (len - buf.len()).min(block.len());
-        match file.read_at(&mut block[..want], pos + buf.len() as u64)? {
+        let Some(chunk) = block.get_mut(..want) else {
+            break;
+        };
+        match file.read_at(chunk, pos + to_u64(buf.len())?)? {
             0 => break,
-            n => buf.extend_from_slice(&block[..n]),
+            n => buf.extend_from_slice(chunk.get(..n).unwrap_or_default()),
         }
     }
     Ok(buf)
@@ -95,6 +113,72 @@ fn read_at(file: &File, pos: i64, len: usize) -> io::Result<Vec<u8>> {
 
 fn signature(file: &File, pos: i64, expected: [u8; 4]) -> bool {
     read_at(file, pos, 4).is_ok_and(|b| b == expected)
+}
+
+fn zip64_field(extra: &[u8]) -> Option<(usize, &[u8])> {
+    let mut at = 0;
+    while at + 4 < extra.len() {
+        let (tag, size) = (u16_at(extra, at)?, usize::from(u16_at(extra, at + 2)?));
+        at += 4;
+        if at + size > extra.len() {
+            return None;
+        }
+        if tag == 1 {
+            return Some((size, extra.get(at..)?));
+        }
+        at += size;
+    }
+    None
+}
+
+fn zip64_sizes(field: &[u8], size: &mut u64, compressed_size: &mut u64) {
+    if *size == MAGIC32 {
+        let Some(value) = i64_at(field, 0) else {
+            return;
+        };
+        *size = value.wrap();
+    }
+    if *compressed_size == MAGIC32
+        && let Some(value) = i64_at(field, 8)
+    {
+        *compressed_size = value.wrap();
+    }
+}
+
+fn zip64_span(field: &[u8], mut size: usize, values: [&mut u64; 3]) {
+    let mut at = 0;
+    for value in values {
+        if *value != MAGIC32 {
+            continue;
+        }
+        let read = if size < 8 { None } else { i64_at(field, at) };
+        let Some(read) = read else {
+            return;
+        };
+        *value = read.wrap();
+        size -= 8;
+        at += 8;
+    }
+}
+
+fn check_zip64(cen: &[u8], pos: usize, at: usize, size: usize) -> Result<(), ZipError> {
+    let (csize, usize_) = (cen_u32(cen, pos + 20)?, cen_u32(cen, pos + 24)?);
+    if size == 0 {
+        if csize == MAGIC32 || usize_ == MAGIC32 {
+            return Err(format("Invalid CEN header (invalid zip64 extra data field size)"));
+        }
+        return Ok(());
+    }
+    if ![8, 16, 24, 28].contains(&size) {
+        return Err(format("Invalid CEN header (invalid zip64 extra data field size)"));
+    }
+    if usize_ == MAGIC32 && cen_i64(cen, at)? < 0 {
+        return Err(format("Invalid zip64 extra block size value"));
+    }
+    if csize == MAGIC32 && size >= 16 && cen_i64(cen, at + 8)? < 0 {
+        return Err(format("Invalid zip64 extra block compressed size value"));
+    }
+    Ok(())
 }
 
 impl ZipFile {
@@ -125,11 +209,12 @@ impl ZipFile {
         self.locpos = cen_pos
             .checked_sub(end.cen_off)
             .ok_or(format("invalid END header (bad central directory offset)"))?;
-        if end.cen_len + ENDHDR as u64 >= i32::MAX as u64 {
+        if end.cen_len + ENDHDR_U64 >= u64::from(i32::MAX.unsigned_abs()) {
             return Err(format("invalid END header (central directory size too large)"));
         }
-        let want = (end.cen_len + ENDHDR as u64) as usize;
-        self.cen = read_at(&self.file, cen_pos as i64, want)?;
+        let want = usize::try_from(end.cen_len + ENDHDR_U64)
+            .map_err(|_| format("invalid END header (central directory size too large)"))?;
+        self.cen = read_at(&self.file, cen_pos.wrap(), want)?;
         if self.cen.len() != want {
             return Err(format("read CEN tables failed"));
         }
@@ -138,10 +223,14 @@ impl ZipFile {
         let mut pos = 0;
         while pos + CENHDR <= limit {
             let name_len = self.check_entry(pos)?;
-            let entry = self.entry_at(pos, None);
+            let entry = self
+                .entry_at(pos, None)
+                .ok_or(format("invalid CEN header (bad header size)"))?;
             self.entries.push(entry);
-            pos +=
-                CENHDR + name_len + usize::from(u16_at(&self.cen, pos + 32)) + usize::from(u16_at(&self.cen, pos + 30));
+            pos += CENHDR
+                + name_len
+                + usize::from(cen_u16(&self.cen, pos + 32)?)
+                + usize::from(cen_u16(&self.cen, pos + 30)?);
         }
         if pos + ENDHDR != self.cen.len() {
             return Err(format("invalid CEN header (bad header size)"));
@@ -151,26 +240,29 @@ impl ZipFile {
 
     fn check_entry(&self, pos: usize) -> Result<usize, ZipError> {
         let cen = &self.cen;
-        if &cen[pos..pos + 4] != b"PK\x01\x02" {
+        if !cen.get(pos..).is_some_and(|b| b.starts_with(b"PK\x01\x02")) {
             return Err(format("invalid CEN header (bad signature)"));
         }
-        if u16_at(cen, pos + 8) & 1 != 0 {
+        if cen_u16(cen, pos + 8)? & 1 != 0 {
             return Err(format("invalid CEN header (encrypted entry)"));
         }
-        let method = u16_at(cen, pos + 10);
+        let method = cen_u16(cen, pos + 10)?;
         if method != STORED && method != DEFLATED {
             return Err(format("invalid CEN header (bad compression method)"));
         }
-        let name_len = usize::from(u16_at(cen, pos + 28));
+        let name_len = usize::from(cen_u16(cen, pos + 28)?);
         let name_at = pos + CENHDR;
         if name_at + name_len > cen.len() - ENDHDR {
             return Err(format("invalid CEN header (bad header size)"));
         }
-        let extra_len = usize::from(u16_at(cen, pos + 30));
+        let extra_len = usize::from(cen_u16(cen, pos + 30)?);
         if extra_len > 0 {
             self.check_extra(pos, name_at + name_len, extra_len)?;
         }
-        if std::str::from_utf8(&cen[name_at..name_at + name_len]).is_err() {
+        let name = cen
+            .get(name_at..name_at + name_len)
+            .ok_or(format("invalid CEN header (bad header size)"))?;
+        if std::str::from_utf8(name).is_err() {
             return Err(format("invalid CEN header (bad entry name)"));
         }
         Ok(name_len)
@@ -184,80 +276,44 @@ impl ZipFile {
         }
         let mut at = start;
         while at + 4 <= end {
-            let tag = u16_at(cen, at);
-            let size = usize::from(u16_at(cen, at + 2));
+            let tag = cen_u16(cen, at)?;
+            let size = usize::from(cen_u16(cen, at + 2)?);
             at += 4;
             if at + size > end {
                 return Err(format("Invalid CEN header (invalid extra data field size)"));
             }
             if tag == 1 {
-                let (csize, usize_) = (u32_at(cen, pos + 20), u32_at(cen, pos + 24));
-                if size == 0 {
-                    if csize == MAGIC32 || usize_ == MAGIC32 {
-                        return Err(format("Invalid CEN header (invalid zip64 extra data field size)"));
-                    }
-                } else {
-                    if ![8, 16, 24, 28].contains(&size) {
-                        return Err(format("Invalid CEN header (invalid zip64 extra data field size)"));
-                    }
-                    if usize_ == MAGIC32 && i64_at(cen, at) < 0 {
-                        return Err(format("Invalid zip64 extra block size value"));
-                    }
-                    if csize == MAGIC32 && size >= 16 && i64_at(cen, at + 8) < 0 {
-                        return Err(format("Invalid zip64 extra block compressed size value"));
-                    }
-                }
+                check_zip64(cen, pos, at, size)?;
             }
             at += size;
         }
         Ok(())
     }
 
-    fn entry_at(&self, pos: usize, name: Option<&str>) -> Entry {
+    fn entry_at(&self, pos: usize, name: Option<&str>) -> Option<Entry> {
         let cen = &self.cen;
-        let name_len = usize::from(u16_at(cen, pos + 28));
-        let extra_len = usize::from(u16_at(cen, pos + 30));
-        let raw = &cen[pos + CENHDR..pos + CENHDR + name_len];
+        let name_len = usize::from(u16_at(cen, pos + 28)?);
+        let extra_len = usize::from(u16_at(cen, pos + 30)?);
+        let raw = cen.get(pos + CENHDR..pos + CENHDR + name_len)?;
         let own = String::from_utf8_lossy(raw).into_owned();
         let name = match name {
             Some(n) if name_len > 0 && !n.is_empty() && raw.ends_with(b"/") && !n.ends_with('/') => format!("{n}/"),
             Some(n) => n.to_owned(),
             None => own,
         };
-        let mut size = u32_at(cen, pos + 24);
-        let mut compressed_size = u32_at(cen, pos + 20);
-        let extra = &cen[pos + CENHDR + name_len..pos + CENHDR + name_len + extra_len];
-        let mut at = 0;
-        while at + 4 < extra.len() {
-            let (tag, sz) = (u16_at(extra, at), usize::from(u16_at(extra, at + 2)));
-            at += 4;
-            if at + sz > extra.len() {
-                break;
-            }
-            if tag == 1 {
-                if size == MAGIC32 {
-                    if at + 8 > extra.len() {
-                        break;
-                    }
-                    size = i64_at(extra, at) as u64;
-                }
-                if compressed_size == MAGIC32 {
-                    if at + 16 > extra.len() {
-                        break;
-                    }
-                    compressed_size = i64_at(extra, at + 8) as u64;
-                }
-                break;
-            }
-            at += sz;
+        let mut size = u32_at(cen, pos + 24)?;
+        let mut compressed_size = u32_at(cen, pos + 20)?;
+        let extra = cen.get(pos + CENHDR + name_len..pos + CENHDR + name_len + extra_len)?;
+        if let Some((_, field)) = zip64_field(extra) {
+            zip64_sizes(field, &mut size, &mut compressed_size);
         }
-        Entry {
+        Some(Entry {
             name,
             size,
             compressed_size,
-            method: u16_at(cen, pos + 10),
+            method: u16_at(cen, pos + 10)?,
             position: pos,
-        }
+        })
     }
 
     pub fn entries(&self) -> &[Entry] {
@@ -265,20 +321,24 @@ impl ZipFile {
     }
 
     pub fn entry(&self, name: &str) -> Option<Entry> {
-        let exact = self.entries.iter().rev().find(|e| self.raw_name(e) == name.as_bytes());
+        let exact = self
+            .entries
+            .iter()
+            .rev()
+            .find(|e| self.raw_name(e) == Some(name.as_bytes()));
         let found = exact.or_else(|| {
             let slashed = format!("{name}/");
             self.entries
                 .iter()
                 .rev()
-                .find(|e| self.raw_name(e) == slashed.as_bytes())
+                .find(|e| self.raw_name(e) == Some(slashed.as_bytes()))
         })?;
-        Some(self.entry_at(found.position, Some(name)))
+        self.entry_at(found.position, Some(name))
     }
 
-    fn raw_name(&self, entry: &Entry) -> &[u8] {
-        let len = usize::from(u16_at(&self.cen, entry.position + 28));
-        &self.cen[entry.position + CENHDR..entry.position + CENHDR + len]
+    fn raw_name(&self, entry: &Entry) -> Option<&[u8]> {
+        let len = usize::from(u16_at(&self.cen, entry.position + 28)?);
+        self.cen.get(entry.position + CENHDR..entry.position + CENHDR + len)
     }
 
     pub fn read(&self, entry: &Entry, limit: usize) -> Result<Vec<u8>, ZipError> {
@@ -297,114 +357,121 @@ impl ZipFile {
 
     fn data_span(&self, pos: usize) -> Result<(i64, u64), ZipError> {
         let cen = &self.cen;
-        let mut remaining = u32_at(cen, pos + 20);
-        let mut size = u32_at(cen, pos + 24);
-        let mut offset = u32_at(cen, pos + 42);
+        let mut remaining = cen_u32(cen, pos + 20)?;
+        let mut size = cen_u32(cen, pos + 24)?;
+        let mut offset = cen_u32(cen, pos + 42)?;
         if remaining == MAGIC32 || size == MAGIC32 || offset == MAGIC32 {
-            let name_len = usize::from(u16_at(cen, pos + 28));
-            let mut at = pos + CENHDR + name_len;
-            let end = at + usize::from(u16_at(cen, pos + 30));
-            while at + 4 < end {
-                let (tag, mut sz) = (u16_at(cen, at), usize::from(u16_at(cen, at + 2)));
-                at += 4;
-                if at + sz > end {
-                    break;
-                }
-                if tag == 1 {
-                    for field in [&mut size, &mut remaining, &mut offset] {
-                        if *field == MAGIC32 {
-                            if sz < 8 || at + 8 > end {
-                                break;
-                            }
-                            *field = i64_at(cen, at) as u64;
-                            sz -= 8;
-                            at += 8;
-                        }
-                    }
-                    break;
-                }
-                at += sz;
+            let name_len = usize::from(cen_u16(cen, pos + 28)?);
+            let start = pos + CENHDR + name_len;
+            let end = start + usize::from(cen_u16(cen, pos + 30)?);
+            let extra = cen.get(start..end).unwrap_or_default();
+            if let Some((field_size, field)) = zip64_field(extra) {
+                zip64_span(field, field_size, [&mut size, &mut remaining, &mut offset]);
             }
         }
-        let local = (offset as i64).wrapping_add(self.locpos as i64);
-        let header = read_at(&self.file, local, LOCHDR as usize)?;
-        if header.len() != LOCHDR as usize {
+        let local = Wrap::<i64>::wrap(offset).wrapping_add(self.locpos.wrap());
+        let header = read_at(&self.file, local, LOCHDR)?;
+        if header.len() != LOCHDR {
             return Err(format("ZipFile error reading zip file"));
         }
-        if &header[..4] != b"PK\x03\x04" {
+        if !header.starts_with(b"PK\x03\x04") {
             return Err(format("ZipFile invalid LOC header (bad signature)"));
         }
-        let start = local + LOCHDR as i64 + i64::from(u16_at(&header, 26)) + i64::from(u16_at(&header, 28));
+        let name_len = u16_at(&header, 26).ok_or(format("ZipFile error reading zip file"))?;
+        let extra_len = u16_at(&header, 28).ok_or(format("ZipFile error reading zip file"))?;
+        let start = local + LOCHDR_I64 + i64::from(name_len) + i64::from(extra_len);
         Ok((start, remaining))
     }
 }
 
 fn find_end(file: &File, length: u64) -> Result<End, ZipError> {
-    let length = length as i64;
-    let min_hdr = (length - END_MAXLEN as i64).max(0);
-    let min_pos = min_hdr - (READBLOCKSZ - ENDHDR as i64);
+    let length: i64 = length.wrap();
+    let min_hdr = (length - END_MAXLEN).max(0);
+    let min_pos = min_hdr - (READBLOCKSZ - ENDHDR_I64);
     let mut pos = length - READBLOCKSZ;
     while pos >= min_pos {
-        let off = if pos < 0 { -pos } else { 0 };
-        let mut block = vec![0u8; off as usize];
-        let read = read_at(file, pos + off, (READBLOCKSZ - off) as usize)?;
-        if read.len() != (READBLOCKSZ - off) as usize {
-            return Err(format("zip END header not found"));
-        }
-        block.extend(read);
-        for i in (0..=(READBLOCKSZ as usize - ENDHDR)).rev() {
-            if &block[i..i + 4] != b"PK\x05\x06" {
-                continue;
-            }
-            let record = &block[i..i + ENDHDR];
-            let mut end = End {
-                total: u64::from(u16_at(record, 10)),
-                cen_len: u32_at(record, 12),
-                cen_off: u32_at(record, 16),
-                record_at: (pos + i as i64) as u64,
-            };
-            let comment = i64::from(u16_at(record, 20));
-            if end.record_at as i64 + ENDHDR as i64 + comment != length {
-                let cen_pos = end.record_at as i64 - end.cen_len as i64;
-                let loc_pos = cen_pos - end.cen_off as i64;
-                if cen_pos < 0
-                    || loc_pos < 0
-                    || !signature(file, cen_pos, *b"PK\x01\x02")
-                    || !signature(file, loc_pos, *b"PK\x03\x04")
-                {
-                    continue;
-                }
-            }
-            zip64_end(file, &mut end);
+        let block = read_block(file, pos)?;
+        if let Some(end) = block_end(file, &block, pos, length) {
             return Ok(end);
         }
-        pos -= READBLOCKSZ - ENDHDR as i64;
+        pos -= READBLOCKSZ - ENDHDR_I64;
     }
     Err(format("zip END header not found"))
 }
 
+fn read_block(file: &File, pos: i64) -> Result<Vec<u8>, ZipError> {
+    let off = if pos < 0 { -pos } else { 0 };
+    let zeros = usize::try_from(off).map_err(|_| format("zip END header not found"))?;
+    let want = usize::try_from(READBLOCKSZ - off).map_err(|_| format("zip END header not found"))?;
+    let mut block = vec![0u8; zeros];
+    let read = read_at(file, pos + off, want)?;
+    if read.len() != want {
+        return Err(format("zip END header not found"));
+    }
+    block.extend(read);
+    Ok(block)
+}
+
+fn end_record(record: &[u8], record_at: u64) -> Option<(End, i64)> {
+    let end = End {
+        total: u64::from(u16_at(record, 10)?),
+        cen_len: u32_at(record, 12)?,
+        cen_off: u32_at(record, 16)?,
+        record_at,
+    };
+    Some((end, i64::from(u16_at(record, 20)?)))
+}
+
+fn block_end(file: &File, block: &[u8], pos: i64, length: i64) -> Option<End> {
+    for (i, record) in block.windows(ENDHDR).enumerate().rev() {
+        if !record.starts_with(b"PK\x05\x06") {
+            continue;
+        }
+        let Ok(i) = i64::try_from(i) else {
+            continue;
+        };
+        let Some((mut end, comment)) = end_record(record, (pos + i).wrap()) else {
+            continue;
+        };
+        if Wrap::<i64>::wrap(end.record_at) + ENDHDR_I64 + comment != length && !directory_found(file, &end) {
+            continue;
+        }
+        zip64_end(file, &mut end);
+        return Some(end);
+    }
+    None
+}
+
+fn directory_found(file: &File, end: &End) -> bool {
+    let cen_pos = Wrap::<i64>::wrap(end.record_at) - Wrap::<i64>::wrap(end.cen_len);
+    let loc_pos = cen_pos - Wrap::<i64>::wrap(end.cen_off);
+    cen_pos >= 0 && loc_pos >= 0 && signature(file, cen_pos, *b"PK\x01\x02") && signature(file, loc_pos, *b"PK\x03\x04")
+}
+
 fn zip64_end(file: &File, end: &mut End) {
-    if end.record_at < ZIP64_LOCHDR {
+    if end.record_at < ZIP64_LOCHDR_U64 {
         return;
     }
-    let Ok(locator) = read_at(file, (end.record_at - ZIP64_LOCHDR) as i64, ZIP64_LOCHDR as usize) else {
+    let Ok(locator) = read_at(file, (end.record_at - ZIP64_LOCHDR_U64).wrap(), ZIP64_LOCHDR) else {
         return;
     };
-    if locator.len() != ZIP64_LOCHDR as usize || &locator[..4] != b"PK\x06\x07" {
+    if locator.len() != ZIP64_LOCHDR || !locator.starts_with(b"PK\x06\x07") {
         return;
     }
-    let end64_pos = i64_at(&locator, 8);
+    let Some(end64_pos) = i64_at(&locator, 8) else {
+        return;
+    };
     let Ok(record) = read_at(file, end64_pos, ZIP64_ENDHDR) else {
         return;
     };
-    if record.len() != ZIP64_ENDHDR || &record[..4] != b"PK\x06\x06" {
+    if record.len() != ZIP64_ENDHDR || !record.starts_with(b"PK\x06\x06") {
         return;
     }
-    let (cen_len, cen_off, total) = (
-        i64_at(&record, 40) as u64,
-        i64_at(&record, 48) as u64,
-        i64_at(&record, 32) as u64,
-    );
+    let (Some(cen_len), Some(cen_off), Some(total)) = (i64_at(&record, 40), i64_at(&record, 48), i64_at(&record, 32))
+    else {
+        return;
+    };
+    let (cen_len, cen_off, total): (u64, u64, u64) = (cen_len.wrap(), cen_off.wrap(), total.wrap());
     if (cen_len != end.cen_len && end.cen_len != MAGIC32)
         || (cen_off != end.cen_off && end.cen_off != MAGIC32)
         || (total != end.total && end.total != 0xFFFF)
@@ -415,7 +482,7 @@ fn zip64_end(file: &File, end: &mut End) {
         total,
         cen_len,
         cen_off,
-        record_at: end64_pos as u64,
+        record_at: end64_pos.wrap(),
     };
 }
 
@@ -429,11 +496,11 @@ impl Stored<'_> {
     fn next(&mut self) -> io::Result<Vec<u8>> {
         let want = usize::try_from(self.remaining.min(1 << 16)).unwrap_or(1 << 16);
         let block = read_at(self.file, self.at, want)?;
-        self.at += block.len() as i64;
+        self.at += i64::try_from(block.len()).map_err(io::Error::other)?;
         self.remaining = if block.len() < want {
             0
         } else {
-            self.remaining - block.len() as u64
+            self.remaining - to_u64(block.len())?
         };
         Ok(block)
     }
@@ -464,13 +531,15 @@ fn inflate(source: &mut Stored<'_>, limit: usize) -> Result<Vec<u8>, ZipError> {
         }
         let want = (limit - out.len()).min(buf.len());
         let (before_in, before_out) = (inflater.total_in(), inflater.total_out());
+        let pending = input.get(used..).ok_or(format("invalid deflate data"))?;
+        let space = buf.get_mut(..want).ok_or(format("invalid deflate data"))?;
         let status = inflater
-            .decompress(&input[used..], &mut buf[..want], FlushDecompress::None)
+            .decompress(pending, space, FlushDecompress::None)
             .map_err(|_| format("invalid deflate data"))?;
         let consumed = usize::try_from(inflater.total_in() - before_in).unwrap_or(0);
         let produced = usize::try_from(inflater.total_out() - before_out).unwrap_or(0);
         used += consumed;
-        out.extend_from_slice(&buf[..produced]);
+        out.extend_from_slice(space.get(..produced).ok_or(format("invalid deflate data"))?);
         if status == Status::StreamEnd {
             break;
         }

@@ -6,10 +6,16 @@ mod png;
 mod tiff;
 mod webp;
 
+use wordperch_core::numeric::Approx;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Failed;
 
 pub(crate) type Read<T> = Result<T, Failed>;
+
+fn wide(n: usize) -> u64 {
+    u64::try_from(n).unwrap_or(u64::MAX)
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct Input<'a> {
@@ -28,7 +34,7 @@ impl<'a> Input<'a> {
     }
 
     pub(crate) fn len(&self) -> u64 {
-        self.data.len() as u64
+        wide(self.data.len())
     }
 
     pub(crate) fn pos(&self) -> u64 {
@@ -63,25 +69,26 @@ impl<'a> Input<'a> {
         }
         let start = usize::try_from(self.pos).map_err(|_| Failed)?;
         self.pos = end;
-        Ok(&self.data[start..start + usize::try_from(n).map_err(|_| Failed)?])
+        self.data
+            .get(start..start + usize::try_from(n).map_err(|_| Failed)?)
+            .ok_or(Failed)
     }
 
     pub(crate) fn some(&mut self, n: usize) -> &'a [u8] {
         let start = usize::try_from(self.pos).unwrap_or(usize::MAX).min(self.data.len());
         let end = start.saturating_add(n).min(self.data.len());
         if end > start {
-            self.pos = end as u64;
+            self.pos = wide(end);
         }
-        &self.data[start..end]
+        self.data.get(start..end).unwrap_or_default()
     }
 
     pub(crate) fn u8(&mut self) -> Read<u8> {
-        Ok(self.bytes(1)?[0])
+        self.bytes(1)?.first().copied().ok_or(Failed)
     }
 
     fn array<const N: usize>(&mut self) -> Read<[u8; N]> {
-        let mut out = [0; N];
-        out.copy_from_slice(self.bytes(N as u64)?);
+        let mut out: [u8; N] = *self.bytes(wide(N))?.first_chunk().ok_or(Failed)?;
         if !self.big_endian {
             out.reverse();
         }
@@ -172,9 +179,8 @@ fn format(data: &[u8]) -> Option<Format> {
     data.starts_with(&[0xFF, 0xD8]).then_some(Format::Jpeg)
 }
 
-#[expect(clippy::cast_precision_loss, reason = "sizes are 32-bit floats made from integers")]
 pub fn size(data: &[u8]) -> Option<(f32, f32)> {
-    dimensions(data).map(|(width, height)| (width as f32, height as f32))
+    dimensions(data).map(|(width, height)| (width.approx(), height.approx()))
 }
 
 pub fn dimensions(data: &[u8]) -> Option<(i32, i32)> {

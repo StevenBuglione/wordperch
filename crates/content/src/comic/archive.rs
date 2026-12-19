@@ -101,16 +101,17 @@ fn read_entry(entry: &ArchiveEntry, reader: &mut dyn Read, folder: &Folder) -> R
     if folder.shifted {
         return Err(ComicError::invalid());
     }
-    let take = entry.size.min(MAX_PAGE_BYTES as u64 + 1);
+    let take = entry.size.min(u64::try_from(MAX_PAGE_BYTES + 1).unwrap_or(u64::MAX));
     let mut bytes = Vec::new();
     reader
         .take(take)
         .read_to_end(&mut bytes)
         .map_err(|_| ComicError::invalid())?;
-    if (bytes.len() as u64) < take {
+    let read = u64::try_from(bytes.len()).map_err(|_| ComicError::invalid())?;
+    if read < take {
         return Err(ComicError::invalid());
     }
-    if bytes.len() as u64 == entry.size && entry.has_crc {
+    if read == entry.size && entry.has_crc {
         let mut crc = flate2::Crc::new();
         crc.update(&bytes);
         if u64::from(crc.sum()) != entry.crc {
@@ -118,6 +119,30 @@ fn read_entry(entry: &ArchiveEntry, reader: &mut dyn Read, folder: &Folder) -> R
         }
     }
     bounded(bytes)
+}
+
+fn unread_bytes(empty: bool) -> Result<Vec<u8>, ComicError> {
+    if empty {
+        Ok(Vec::new())
+    } else {
+        Err(ComicError::invalid())
+    }
+}
+
+fn visit_entry(
+    entry: &ArchiveEntry,
+    reader: &mut dyn Read,
+    folder: &mut Folder,
+    visit: &mut Visit<'_>,
+) -> Result<(), ComicError> {
+    if entry.is_directory {
+        return Ok(());
+    }
+    let mut read = || {
+        folder.unread = false;
+        read_entry(entry, reader, folder)
+    };
+    visit(&entry.name, &mut read)
 }
 
 impl SevenZip {
@@ -128,8 +153,13 @@ impl SevenZip {
         wanted: &dyn Fn(&str) -> bool,
         visit: &mut Visit<'_>,
     ) -> Result<usize, ComicError> {
-        let first = self.archive.stream_map.block_first_file_index[block];
-        let coders = &self.archive.blocks[block].coders;
+        let first = *self
+            .archive
+            .stream_map
+            .block_first_file_index
+            .get(block)
+            .ok_or_else(ComicError::invalid)?;
+        let coders = &self.archive.blocks.get(block).ok_or_else(ComicError::invalid)?.coders;
         let aes = |id: &[u8]| id == EncoderMethod::ID_AES256_SHA256;
         let encrypted = coders.iter().any(|c| aes(c.encoder_method_id()));
         if !coders
@@ -157,15 +187,9 @@ impl SevenZip {
             } else if !wanted(&entry.name) || entry.is_directory {
                 folder.unread |= entry.size > 0;
             }
-            if !entry.is_directory {
-                let mut read = || {
-                    folder.unread = false;
-                    read_entry(entry, reader, &folder)
-                };
-                if let Err(error) = visit(&entry.name, &mut read) {
-                    failure = Some(error);
-                    return Err(sevenz_rust2::Error::Other("stopped".into()));
-                }
+            if let Err(error) = visit_entry(entry, reader, &mut folder, visit) {
+                failure = Some(error);
+                return Err(sevenz_rust2::Error::Other("stopped".into()));
             }
             Ok(at < last)
         };
@@ -186,54 +210,66 @@ impl Archive for SevenZip {
     fn each(&mut self, wanted: &dyn Fn(&str) -> bool, visit: &mut Visit<'_>) -> Result<(), ComicError> {
         let count = self.archive.files.len();
         let mut last_wanted = vec![None; self.archive.blocks.len()];
-        for (i, file) in self.archive.files.iter().enumerate() {
-            if let Some(block) = self.archive.stream_map.file_block_index[i]
-                && !file.is_directory
-                && file.size > 0
-                && wanted(&file.name)
-            {
-                last_wanted[block] = Some(i);
+        let blocks = &self.archive.stream_map.file_block_index;
+        for (i, (file, block)) in self.archive.files.iter().zip(blocks).enumerate() {
+            let Some(block) = *block else {
+                continue;
+            };
+            if !file.is_directory && file.size > 0 && wanted(&file.name) {
+                *last_wanted.get_mut(block).ok_or_else(ComicError::invalid)? = Some(i);
             }
         }
         let mut i = 0;
         while i < count {
-            match self.archive.stream_map.file_block_index[i] {
-                Some(block) if self.archive.stream_map.block_first_file_index[block] == i => {
-                    let resumed = self.block(block, last_wanted[block], wanted, visit)?;
-                    i = self.rest(resumed.max(i), block, visit)?;
-                }
-                Some(_) => return Err(ComicError::invalid()),
-                None => {
-                    let file = &self.archive.files[i];
-                    if !file.is_directory {
-                        visit(&file.name, &mut || Ok(Vec::new()))?;
-                    }
-                    i += 1;
-                }
-            }
+            i = self.step(i, &last_wanted, wanted, visit)?;
         }
         Ok(())
     }
 }
 
 impl SevenZip {
+    fn step(
+        &mut self,
+        i: usize,
+        last_wanted: &[Option<usize>],
+        wanted: &dyn Fn(&str) -> bool,
+        visit: &mut Visit<'_>,
+    ) -> Result<usize, ComicError> {
+        let map = &self.archive.stream_map;
+        match *map.file_block_index.get(i).ok_or_else(ComicError::invalid)? {
+            Some(block) if map.block_first_file_index.get(block) == Some(&i) => {
+                let last = *last_wanted.get(block).ok_or_else(ComicError::invalid)?;
+                let resumed = self.block(block, last, wanted, visit)?;
+                self.rest(resumed.max(i), block, visit)
+            }
+            Some(_) => Err(ComicError::invalid()),
+            None => {
+                let file = self.archive.files.get(i).ok_or_else(ComicError::invalid)?;
+                if !file.is_directory {
+                    visit(&file.name, &mut || Ok(Vec::new()))?;
+                }
+                Ok(i + 1)
+            }
+        }
+    }
+
     fn rest(&self, from: usize, block: usize, visit: &mut Visit<'_>) -> Result<usize, ComicError> {
         let map = &self.archive.stream_map.file_block_index;
         let end = map
             .iter()
             .rposition(|b| *b == Some(block))
             .map_or(from, |last| last + 1);
-        for file in self.archive.files.iter().take(end).skip(from) {
-            if !file.is_directory {
-                let empty = !file.has_stream || file.size == 0;
-                visit(&file.name, &mut || {
-                    if empty {
-                        Ok(Vec::new())
-                    } else {
-                        Err(ComicError::invalid())
-                    }
-                })?;
-            }
+        for file in self
+            .archive
+            .files
+            .iter()
+            .take(end)
+            .skip(from)
+            .filter(|f| !f.is_directory)
+        {
+            let empty = !file.has_stream || file.size == 0;
+            let mut read = || unread_bytes(empty);
+            visit(&file.name, &mut read)?;
         }
         Ok(end.max(from))
     }

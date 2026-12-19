@@ -1,10 +1,6 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    reason = "Java's (int) casts of TIFF values"
-)]
-
 use std::collections::BTreeMap;
+
+use wordperch_core::numeric::Wrap;
 
 use super::{Failed, Input, Read};
 
@@ -92,6 +88,10 @@ const ASCII: u16 = 2;
 const SHORT: u16 = 3;
 const LONG: u16 = 4;
 
+fn size_of_kind(kind: u16) -> Read<u64> {
+    SIZES.get(usize::from(kind)).copied().ok_or(Failed)
+}
+
 #[derive(Debug, Clone)]
 struct Field {
     count: u64,
@@ -106,7 +106,7 @@ impl Field {
 
 fn values(input: &mut Input<'_>, kind: u16, count: u64) -> Read<Field> {
     let length = if kind == ASCII { count.min(0xFFFF) } else { count };
-    let bytes = input.bytes(length * SIZES[usize::from(kind)])?;
+    let bytes = input.bytes(length * size_of_kind(kind)?)?;
     let mut field = Field {
         count,
         values: Vec::new(),
@@ -121,7 +121,7 @@ fn values(input: &mut Input<'_>, kind: u16, count: u64) -> Read<Field> {
         let mut values = Input::new(bytes);
         values.set_big_endian(input.big_endian);
         field.values = (0..count.min(4096))
-            .map(|_| values.u32().map(|v| v as i32))
+            .map(|_| values.u32().map(Wrap::<i32>::wrap))
             .collect::<Read<_>>()?;
     } else if matches!(kind, 5 | 10) && count == 0 {
         return Err(Failed);
@@ -148,8 +148,9 @@ fn fields(input: &mut Input<'_>) -> Read<BTreeMap<u16, Field>> {
         if expected > 0 && Ok(count) != u64::try_from(expected) {
             return Err(Failed);
         }
-        let length = if kind == ASCII { count.min(0xFFFF) } else { count } * SIZES[usize::from(kind)];
-        if count * SIZES[usize::from(kind)] > i32::MAX as u64 {
+        let unit = size_of_kind(kind)?;
+        let length = if kind == ASCII { count.min(0xFFFF) } else { count } * unit;
+        if count * unit > u64::from(i32::MAX.unsigned_abs()) {
             input.skip(4)?;
             continue;
         }
@@ -158,14 +159,15 @@ fn fields(input: &mut Input<'_>) -> Read<BTreeMap<u16, Field>> {
             found.push((number, kind, count, None));
         } else {
             let field = values(input, kind, count)?;
-            input.skip(4 - length as i64)?;
+            input.skip(4 - i64::try_from(length).map_err(|_| Failed)?)?;
             found.push((number, kind, count, Some(field)));
         }
     }
     for (index, offset) in deferred {
-        let (_, kind, count, _) = found[index];
-        input.seek(offset as i64)?;
-        found[index].3 = Some(values(input, kind, count)?);
+        let slot = found.get_mut(index).ok_or(Failed)?;
+        let (_, kind, count, _) = *slot;
+        input.seek(i64::try_from(offset).map_err(|_| Failed)?)?;
+        slot.3 = Some(values(input, kind, count)?);
     }
     Ok(found.into_iter().filter_map(|(n, _, _, f)| f.map(|f| (n, f))).collect())
 }
@@ -187,7 +189,7 @@ fn size_of(fields: &BTreeMap<u16, Field>) -> Read<(i32, i32)> {
         let Some(field) = fields.get(&number) else {
             return Ok(Vec::new());
         };
-        if field.count == samples as u64 {
+        if field.count == u64::try_from(samples).map_err(|_| Failed)? {
             (0..samples).map(|i| field.int(i)).collect()
         } else {
             Ok(vec![field.int(0)?])

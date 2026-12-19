@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use wordperch_core::numeric::{Approx, Saturate};
 
 pub use archive::{Archive, ReadEntry, Visit, bounded, open};
 pub use info::{ComicInfo, comic_info};
@@ -73,7 +74,8 @@ pub fn page_href(page: usize) -> String {
 }
 
 pub fn source_name(entry: &str) -> String {
-    crate::blocks::hex(&Sha256::digest(entry.as_bytes())[..16])
+    let digest = Sha256::digest(entry.as_bytes());
+    crate::blocks::hex(digest.get(..16).unwrap_or_default())
 }
 
 pub fn is_page(name: &str) -> bool {
@@ -93,18 +95,18 @@ pub fn is_page(name: &str) -> bool {
         && !name.contains("/__MACOSX/")
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss,
-    reason = "the layout's 32-bit float arithmetic on integers, truncated toward zero"
-)]
 pub fn drawn_size(w: i32, h: i32, width: u32) -> Result<(u32, u32), ComicError> {
     if i64::from(w) * i64::from(h) > MAX_PAGE_PIXELS {
         return Err(ComicError::refused("comic_page_limit"));
     }
-    let scale = 1f32.min(width as f32 / w as f32).min(MAX_PAGE_PIXELS_HIGH / h as f32);
-    let side = |pixels: i32| ((pixels as f32 * scale) as i32).max(1) as u32;
+    let scale = 1f32
+        .min(Approx::<f32>::approx(width) / Approx::<f32>::approx(w))
+        .min(MAX_PAGE_PIXELS_HIGH / Approx::<f32>::approx(h));
+    let side = |pixels: i32| {
+        Saturate::<i32>::saturate(Approx::<f32>::approx(pixels) * scale)
+            .max(1)
+            .unsigned_abs()
+    };
     Ok((side(w), side(h)))
 }
 
@@ -119,7 +121,7 @@ pub fn kind(path: &Path) -> Option<Kind> {
     let read = std::fs::File::open(path)
         .and_then(|mut f| read_head(&mut f, &mut head))
         .ok()?;
-    let head = &head[..read];
+    let head = head.get(..read).unwrap_or_default();
     if head.starts_with(&[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]) {
         Some(Kind::SevenZip)
     } else if head.starts_with(b"Rar!\x1a\x07") {
@@ -135,7 +137,10 @@ fn read_head(file: &mut std::fs::File, head: &mut [u8]) -> std::io::Result<usize
     use std::io::Read as _;
     let mut filled = 0;
     while filled < head.len() {
-        match file.read(&mut head[filled..])? {
+        let Some(rest) = head.get_mut(filled..) else {
+            break;
+        };
+        match file.read(rest)? {
             0 => break,
             n => filled += n,
         }
@@ -243,7 +248,8 @@ impl ComicBook {
                 );
             }
         }
-        format!("{}{extra}}}", &scan[..scan.len() - 1])
+        let body = scan.get(..scan.len().saturating_sub(1)).unwrap_or_default();
+        format!("{body}{extra}}}")
     }
 
     pub fn markup_json(href: &str) -> String {
@@ -256,9 +262,15 @@ impl ComicBook {
 
 fn sorted(names: &[&str]) -> Result<Vec<usize>, ComicError> {
     let order = hash_map_order(names);
-    let keys: Vec<&str> = order.iter().map(|&i| names[i]).collect();
+    let keys: Vec<&str> = order
+        .iter()
+        .map(|&i| names.get(i).copied().ok_or_else(ComicError::invalid))
+        .collect::<Result<_, _>>()?;
     let sorted = sort_pages(&keys).map_err(|_| ComicError::invalid())?;
-    Ok(sorted.into_iter().map(|i| order[i]).collect())
+    sorted
+        .into_iter()
+        .map(|i| order.get(i).copied().ok_or_else(ComicError::invalid))
+        .collect()
 }
 
 #[derive(Default)]
@@ -284,18 +296,30 @@ impl Pages {
                 return Err(ComicError::refused("comic_page_limit"));
             }
             let bytes = read()?;
-            self.total += bytes.len() as u64;
+            self.total += u64::try_from(bytes.len()).unwrap_or(u64::MAX);
             if self.total > MAX_COMIC_BYTES {
                 return Err(ComicError::refused("comic_page_limit"));
             }
             if let Some(size) = size::size(&bytes) {
-                if self.sizes.insert(name.to_owned(), size).is_none() {
-                    self.names.push(name.to_owned());
-                }
-                if let Some(dir) = extract.filter(|_| kind != Kind::Zip) {
-                    std::fs::write(dir.join(source_name(name)), &bytes).map_err(|_| ComicError::invalid())?;
-                }
+                self.keep(name, &bytes, size, kind, extract)?;
             }
+        }
+        Ok(())
+    }
+
+    fn keep(
+        &mut self,
+        name: &str,
+        bytes: &[u8],
+        size: (f32, f32),
+        kind: Kind,
+        extract: Option<&Path>,
+    ) -> Result<(), ComicError> {
+        if self.sizes.insert(name.to_owned(), size).is_none() {
+            self.names.push(name.to_owned());
+        }
+        if let Some(dir) = extract.filter(|_| kind != Kind::Zip) {
+            std::fs::write(dir.join(source_name(name)), bytes).map_err(|_| ComicError::invalid())?;
         }
         Ok(())
     }
@@ -313,14 +337,15 @@ pub fn read_archive(archive: &mut dyn Archive, extract: Option<&Path>) -> Result
     let pages_in_order = sorted(&names)?
         .into_iter()
         .map(|i| {
-            let (width, height) = pages.sizes[names[i]];
-            ComicPage {
-                name: names[i].to_owned(),
+            let name = names.get(i).ok_or_else(ComicError::invalid)?;
+            let &(width, height) = pages.sizes.get(*name).ok_or_else(ComicError::invalid)?;
+            Ok(ComicPage {
+                name: (*name).to_owned(),
                 width,
                 height,
-            }
+            })
         })
-        .collect();
+        .collect::<Result<_, ComicError>>()?;
     Ok(ComicBook {
         kind,
         pages: pages_in_order,
@@ -347,7 +372,7 @@ pub fn page_bytes(archive: &mut dyn Archive, page: usize, extracted: Option<&Pat
     let order = sorted(&names)?;
     let name = order
         .get(page)
-        .map(|&i| names[i])
+        .and_then(|&i| names.get(i).copied())
         .ok_or_else(|| ComicError::refused("page_not_found"))?;
     if let Some(path) = kept(name) {
         return std::fs::read(path).map_err(|_| ComicError::invalid());
@@ -381,10 +406,15 @@ pub fn read(helper: &Helper, path: &Path, extract: Option<&Path>) -> Result<Comi
             };
             match reply(helper.run(job))? {
                 JobResult::Comic(book) => Ok(book),
-                _ => Err(ComicError::invalid()),
+                JobResult::Echo { .. }
+                | JobResult::Limits { .. }
+                | JobResult::Pdfium { .. }
+                | JobResult::Pdf(_)
+                | JobResult::PdfPage(_)
+                | JobResult::ComicPage(_) => Err(ComicError::invalid()),
             }
         }
-        kind => read_archive(open(path, kind)?.as_mut(), extract),
+        kind @ (Kind::Zip | Kind::SevenZip) => read_archive(open(path, kind)?.as_mut(), extract),
     }
 }
 
@@ -406,7 +436,12 @@ pub fn render(
     };
     match reply(helper.run(job))? {
         JobResult::ComicPage(drawn) => Ok(drawn),
-        _ => Err(ComicError::invalid()),
+        JobResult::Echo { .. }
+        | JobResult::Limits { .. }
+        | JobResult::Pdfium { .. }
+        | JobResult::Pdf(_)
+        | JobResult::PdfPage(_)
+        | JobResult::Comic(_) => Err(ComicError::invalid()),
     }
 }
 
@@ -425,9 +460,8 @@ mod tests {
         for name in names {
             let hash = spread(name);
             keys.push(hash);
-            let bucket = keys
-                .iter()
-                .filter(|&&k| (k as usize & (capacity - 1)) == (hash as usize & (capacity - 1)));
+            let mask = u32::try_from(capacity - 1).unwrap_or(u32::MAX);
+            let bucket = keys.iter().filter(|&&k| (k & mask) == (hash & mask));
             if capacity >= 64 {
                 largest = largest.max(bucket.count());
             }

@@ -8,8 +8,9 @@ pub(super) fn size(data: &[u8]) -> Read<(i32, i32)> {
     }
     let width = input.i32()?;
     let height = input.i32()?;
-    let fields = input.bytes(5)?;
-    let (depth, colour, compression, filter, interlace) = (fields[0], fields[1], fields[2], fields[3], fields[4]);
+    let &[depth, colour, compression, filter, interlace] = input.bytes(5)? else {
+        return Err(Failed);
+    };
     let ok = width > 0
         && height > 0
         && matches!(depth, 1 | 2 | 4 | 8 | 16)

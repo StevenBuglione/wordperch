@@ -34,7 +34,7 @@ impl Source<'_> {
         if self.fake.is_empty() {
             self.at = self.at.saturating_add(n);
         } else if n <= self.fake.len() {
-            self.fake = &self.fake[n..];
+            self.fake = self.fake.get(n..).unwrap_or_default();
         } else {
             self.fake = &[];
             self.at = self.data.len();
@@ -100,12 +100,12 @@ fn sos(src: &mut Source<'_>, frame: &Frame) -> Read<()> {
             .iter()
             .take(4)
             .enumerate()
-            .find(|(ci, c)| **c == id && slots[*ci].is_none());
+            .find(|(ci, c)| **c == id && slots.get(*ci).is_some_and(Option::is_none));
         let Some((index, _)) = found else {
             return Err(Failed);
         };
-        slots[i] = Some(index);
-        if slots[..i].contains(&Some(index)) {
+        *slots.get_mut(i).ok_or(Failed)? = Some(index);
+        if slots.get(..i).is_some_and(|earlier| earlier.contains(&Some(index))) {
             return Err(Failed);
         }
     }
@@ -257,20 +257,21 @@ fn setup(frame: &Frame) -> Read<()> {
 fn icc_profile(saved: &[Vec<u8>]) -> Read<Option<Vec<u8>>> {
     let mut chunks: Vec<Option<&[u8]>> = vec![None; 256];
     let (mut count, mut found) = (0, 0);
-    for data in saved
-        .iter()
-        .filter(|d| d.len() >= 14 && d.starts_with(b"ICC_PROFILE\0"))
-    {
+    for data in saved.iter().filter(|d| d.starts_with(b"ICC_PROFILE\0")) {
+        let Some(&[.., seq, total]) = data.first_chunk::<14>() else {
+            continue;
+        };
         if count == 0 {
-            count = usize::from(data[13]);
-        } else if count != usize::from(data[13]) {
+            count = usize::from(total);
+        } else if count != usize::from(total) {
             return Err(Failed);
         }
-        let seq = usize::from(data[12]);
-        if seq > count || chunks[seq].is_some() {
+        let seq = usize::from(seq);
+        let slot = chunks.get_mut(seq).ok_or(Failed)?;
+        if seq > count || slot.is_some() {
             return Err(Failed);
         }
-        chunks[seq] = Some(data);
+        *slot = Some(data);
         found += 1;
     }
     if count == 0 {
@@ -279,14 +280,14 @@ fn icc_profile(saved: &[Vec<u8>]) -> Read<Option<Vec<u8>>> {
     if count != found {
         return Err(Failed);
     }
-    let first = usize::from(chunks[0].is_none());
+    let first = usize::from(matches!(chunks.first(), Some(None)));
     let mut profile = Vec::new();
-    for chunk in &chunks[first..found + first] {
+    for chunk in chunks.get(first..found + first).ok_or(Failed)? {
         let data = chunk.ok_or(Failed)?;
         if data.len() > 65533 {
             return Err(Failed);
         }
-        profile.extend_from_slice(&data[14..]);
+        profile.extend_from_slice(data.get(14..).ok_or(Failed)?);
     }
     if profile.is_empty() {
         Err(Failed)
@@ -296,7 +297,7 @@ fn icc_profile(saved: &[Vec<u8>]) -> Read<Option<Vec<u8>>> {
 }
 
 fn stream_tables(data: &[u8]) -> Option<usize> {
-    if data.len() < 3 || data[2] != 0xFF {
+    if data.get(2) != Some(&0xFF) {
         return None;
     }
     let mut at = 2;

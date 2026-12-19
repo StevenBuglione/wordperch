@@ -10,11 +10,17 @@ const ANMF: u32 = u32::from_le_bytes(*b"ANMF");
 pub(super) fn can_decode(data: &[u8]) -> bool {
     data.len() >= 16
         && data.starts_with(b"RIFF")
-        && &data[8..12] == b"WEBP"
+        && data.get(8..12) == Some(b"WEBP".as_slice())
         && matches!(
-            u32::from_le_bytes([data[12], data[13], data[14], data[15]]),
-            VP8 | VP8L | VP8X
+            data.get(12..)
+                .and_then(<[u8]>::first_chunk)
+                .map(|b| u32::from_le_bytes(*b)),
+            Some(VP8 | VP8L | VP8X)
         )
+}
+
+fn int(bits: u64) -> Read<i32> {
+    i32::try_from(bits).map_err(|_| Failed)
 }
 
 struct Bits {
@@ -81,7 +87,6 @@ struct Header {
     height: i32,
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "readBits(n).toInt() of at most 24 bits")]
 fn extended(input: &mut Input<'_>, bits: &mut Bits, header: &mut Header) -> Read<()> {
     if header.length != 10 || bits.read(input, 1)? != 0 {
         return Err(Failed);
@@ -94,8 +99,8 @@ fn extended(input: &mut Input<'_>, bits: &mut Bits, header: &mut Header) -> Read
     if bits.read(input, 26)? != 0 {
         return Err(Failed);
     }
-    header.width = 1 + bits.read(input, 24)? as i32;
-    header.height = 1 + bits.read(input, 24)? as i32;
+    header.width = 1 + int(bits.read(input, 24)?)?;
+    header.height = 1 + int(bits.read(input, 24)?)?;
     if profile {
         while i64::try_from(input.pos()).map_err(|_| Failed)? < header.file_size {
             let fourcc = input.u32()?;
@@ -111,7 +116,6 @@ fn extended(input: &mut Input<'_>, bits: &mut Bits, header: &mut Header) -> Read
     Ok(())
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "readBits(n).toInt() of at most 14 bits")]
 fn read_header(input: &mut Input<'_>, bits: &mut Bits) -> Read<Header> {
     input.set_big_endian(false);
     if input.bytes(4)? != b"RIFF" {
@@ -148,8 +152,8 @@ fn read_header(input: &mut Input<'_>, bits: &mut Bits) -> Read<Header> {
             if input.u8()? != 0x2F {
                 return Err(Failed);
             }
-            header.width = 1 + bits.read(input, 14)? as i32;
-            header.height = 1 + bits.read(input, 14)? as i32;
+            header.width = 1 + int(bits.read(input, 14)?)?;
+            header.height = 1 + int(bits.read(input, 14)?)?;
             bits.read(input, 1)?;
             if bits.read(input, 3)? != 0 {
                 return Err(Failed);
@@ -161,7 +165,6 @@ fn read_header(input: &mut Input<'_>, bits: &mut Bits) -> Read<Header> {
     Ok(header)
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "readBits(24).toInt()")]
 fn first_frame(input: &mut Input<'_>, bits: &mut Bits, header: &Header) -> Read<(i32, i32)> {
     input.seek(header.start + header.length)?;
     while i64::try_from(input.pos()).map_err(|_| Failed)? < header.file_size {
@@ -171,8 +174,8 @@ fn first_frame(input: &mut Input<'_>, bits: &mut Bits, header: &Header) -> Read<
         if fourcc == ANMF {
             bits.read(input, 24)?;
             bits.read(input, 24)?;
-            let width = 1 + bits.read(input, 24)? as i32;
-            let height = 1 + bits.read(input, 24)? as i32;
+            let width = 1 + int(bits.read(input, 24)?)?;
+            let height = 1 + int(bits.read(input, 24)?)?;
             bits.read(input, 24)?;
             input.u8()?;
             return Ok((width, height));

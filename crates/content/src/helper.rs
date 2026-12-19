@@ -193,8 +193,8 @@ impl Helper {
             .map_err(HelperError::Start)?;
         let result = self.supervise(&mut child, input);
         if result.is_err() {
-            let _ = child.kill();
-            let _ = child.wait();
+            drop(child.kill());
+            drop(child.wait());
         }
         result
     }
@@ -205,7 +205,7 @@ impl Helper {
         let stderr = child.stderr.take().ok_or_else(|| std::io::Error::other("no stderr"))?;
         let input = input.to_vec();
         let writer = std::thread::spawn(move || {
-            let _ = stdin.write_all(&input);
+            drop(stdin.write_all(&input));
         });
         let limit = self.limits.output_bytes;
         let overflow = Arc::new(AtomicBool::new(false));
@@ -213,7 +213,7 @@ impl Helper {
         let out = std::thread::spawn(move || read_capped(stdout, limit, Some(flag.as_ref())));
         let err = std::thread::spawn(move || read_capped(stderr, 16 << 10, None));
         let status = self.wait(child, &overflow);
-        let _ = writer.join();
+        drop(writer.join());
         if overflow.load(Ordering::Relaxed) {
             return Err(HelperError::OutputTooLarge(limit));
         }
@@ -245,16 +245,16 @@ impl Helper {
                 return Ok(status);
             }
             if overflow.load(Ordering::Relaxed) {
-                let _ = child.kill();
+                drop(child.kill());
                 return Ok(child.wait()?);
             }
             let now = Instant::now();
             if now >= deadline {
-                let _ = child.kill();
-                let _ = child.wait();
+                drop(child.kill());
+                drop(child.wait());
                 return Err(HelperError::TimedOut(self.limits.timeout));
             }
-            std::thread::sleep(pause.min(deadline - now));
+            std::thread::park_timeout(pause.min(deadline - now));
             pause = (pause * 2).min(Duration::from_millis(50));
         }
     }
@@ -275,6 +275,6 @@ fn read_capped(mut source: impl Read, limit: usize, overflow: Option<&AtomicBool
             flag.store(true, Ordering::Relaxed);
             return Ok(kept);
         }
-        kept.extend_from_slice(&buf[..n.min(room)]);
+        kept.extend_from_slice(buf.get(..n.min(room)).unwrap_or_default());
     }
 }

@@ -1,9 +1,4 @@
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss,
-    reason = "Java's int and long arithmetic: narrowing casts wrap as `as` does"
-)]
+use wordperch_core::numeric::Wrap;
 
 use super::icc::{self, Profile};
 use super::{Failed, Input, Read};
@@ -31,8 +26,8 @@ struct Header {
 }
 
 fn palette(input: &mut Input<'_>, header: &mut Header, entry: i64) -> Read<()> {
-    let entries = ((i64::from(header.offset) - 14 - i64::from(header.size)) / entry) as i32;
-    read_palette(input, header, entries.wrapping_mul(entry as i32))?;
+    let entries: i32 = ((i64::from(header.offset) - 14 - i64::from(header.size)) / entry).wrap();
+    read_palette(input, header, entries.wrapping_mul(entry.wrap()))?;
     header.palette_size = entries;
     Ok(())
 }
@@ -77,8 +72,8 @@ fn info_40(input: &mut Input<'_>, header: &mut Header, colours_used: u32) -> Rea
             }
             masks(input, header, 3)?;
             if colours_used != 0 {
-                read_palette(input, header, (colours_used as i32).wrapping_mul(4))?;
-                header.palette_size = colours_used as i32;
+                read_palette(input, header, colours_used.cast_signed().wrapping_mul(4))?;
+                header.palette_size = colours_used.cast_signed();
             }
         }
         _ => return Err(Failed),
@@ -114,7 +109,7 @@ fn info_v4(input: &mut Input<'_>, header: &mut Header) -> Read<()> {
         header.profile_size = input.i32()?;
         input.skip(4)?;
     }
-    header.colour_space = colour_space as i32;
+    header.colour_space = colour_space.cast_signed();
     palette(input, header, 4)?;
     extended_bits(header)
 }
@@ -190,7 +185,7 @@ fn count_bits(mask: i32) -> i32 {
     }
     let shifted = mask.cast_unsigned() >> mask.trailing_zeros();
     if shifted & (shifted.wrapping_add(1)) == 0 {
-        shifted.count_ones() as i32
+        shifted.count_ones().cast_signed()
     } else {
         -1
     }
@@ -201,7 +196,7 @@ fn sample_model(width: i32, height: i32) -> bool {
 }
 
 fn packed(header: &Header, profile: Option<Profile>, bits: i32, alpha: bool) -> bool {
-    let masks = &header.masks[..if alpha { 4 } else { 3 }];
+    let masks = header.masks.get(..if alpha { 4 } else { 3 }).unwrap_or_default();
     let element = if bits == 16 { 0xFFFF } else { -1 };
     let counts: Vec<i32> = masks.iter().map(|m| count_bits(*m)).collect();
     sample_model(header.width, header.height)
@@ -210,7 +205,7 @@ fn packed(header: &Header, profile: Option<Profile>, bits: i32, alpha: bool) -> 
         && counts.iter().any(|c| *c > 0)
         && profile.is_none_or(Profile::is_rgb)
         && masks.iter().zip(&counts).all(|(m, c)| {
-            let offset = if *m == 0 { 0 } else { m.trailing_zeros() as i32 };
+            let offset = if *m == 0 { 0 } else { m.trailing_zeros().cast_signed() };
             offset + c <= bits
         })
 }
@@ -224,15 +219,19 @@ fn models(header: &Header, profile: Option<Profile>) -> bool {
             let entry = if header.size == 12 { 3 } else { 4 };
             let entries = (header.palette.len() / entry).min(256);
             let grey = entries == 256
-                && (0..256).all(|i| {
-                    header.palette[i * entry..i * entry + 3]
-                        .iter()
-                        .all(|c| usize::from(*c) == i)
-                });
+                && header
+                    .palette
+                    .chunks_exact(entry)
+                    .take(256)
+                    .enumerate()
+                    .all(|(i, colour)| colour.iter().take(3).all(|c| usize::from(*c) == i));
             sample_model(width, height) && (grey || entries >= 1)
         }
         16 => packed(header, profile, 16, false),
-        32 => packed(header, profile, 32, header.masks[3] != 0),
+        32 => {
+            let [.., alpha] = header.masks;
+            packed(header, profile, 32, alpha != 0)
+        }
         _ => {
             let stride = 3 * i64::from(width);
             sample_model(width, height) && stride <= i64::from(i32::MAX / height) && profile.is_none_or(Profile::is_rgb)

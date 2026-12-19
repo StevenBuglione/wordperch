@@ -4,27 +4,29 @@ use serde_json::{Value, json};
 use wordperch_content::blocks::reading_blocks;
 use wordperch_content::comic::{self, ComicBook, Kind};
 use wordperch_content::zip::ZipFile;
+use wordperch_core::numeric::{Saturate, Wrap};
 
 use super::{book_input, book_vectors, first_difference, fixture, root, sha256_hex, str_of};
 
-fn picture(input: &str, seen: &mut std::collections::HashSet<String>) -> Vec<u8> {
+fn picture(input: &str, seen: &mut std::collections::HashSet<String>) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let Some((archive, entry)) = input.split_once('!') else {
-        let bytes = fs::read(root().join(input)).unwrap();
+        let bytes = fs::read(root().join(input))?;
         seen.insert(sha256_hex(&bytes));
-        return bytes;
+        return Ok(bytes);
     };
     let path = if archive.starts_with("corpus/") {
         root().join(archive)
     } else {
         root().join("..").join(archive)
     };
-    let zip = ZipFile::open(&path).unwrap();
-    zip.entries()
-        .iter()
-        .filter(|e| e.name == entry)
-        .map(|e| zip.read(e, usize::MAX).unwrap())
-        .find(|bytes| !bytes.is_empty() && seen.insert(sha256_hex(bytes)))
-        .unwrap()
+    let zip = ZipFile::open(&path)?;
+    for e in zip.entries().iter().filter(|e| e.name == entry) {
+        let bytes = zip.read(e, usize::MAX)?;
+        if !bytes.is_empty() && seen.insert(sha256_hex(&bytes)) {
+            return Ok(bytes);
+        }
+    }
+    Err(format!("no new picture {input}").into())
 }
 
 #[test]
@@ -36,17 +38,18 @@ fn every_pictures_size_reads_as_imageio_reads_it() {
     for v in vectors["images"].as_array().unwrap() {
         let input = str_of(&v["input"]);
         if v["damage"].as_array().unwrap().is_empty() {
-            original = picture(input, &mut seen);
+            original = picture(input, &mut seen).unwrap();
         }
         let mut bytes = original.clone();
         for d in v["damage"].as_array().unwrap() {
             let (at, value) = (d[0].as_i64().unwrap(), d[1].as_u64().unwrap());
             match usize::try_from(at) {
-                Ok(at) => bytes[at] = value as u8,
-                Err(_) => bytes.truncate(value as usize),
+                Ok(at) => bytes[at] = value.wrap(),
+                Err(_) => bytes.truncate(usize::try_from(value).unwrap()),
             }
         }
-        let got = comic::size::size(&bytes).map(|(w, h)| format!("{}x{}", w as i32, h as i32));
+        let got = comic::size::size(&bytes)
+            .map(|(w, h)| format!("{}x{}", Saturate::<i32>::saturate(w), Saturate::<i32>::saturate(h)));
         if Value::from(got.clone()) != v["size"] {
             differences.push(format!("{input} {}: got {got:?}, expected {}", v["damage"], v["size"]));
         }

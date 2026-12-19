@@ -25,8 +25,8 @@ impl Profile {
     }
 }
 
-fn int(data: &[u8], at: usize) -> i32 {
-    i32::from_be_bytes([data[at], data[at + 1], data[at + 2], data[at + 3]])
+fn int(data: &[u8], at: usize) -> Option<i32> {
+    data.get(at..)?.first_chunk().map(|bytes| i32::from_be_bytes(*bytes))
 }
 
 fn known_colour_space(sig: u32) -> bool {
@@ -51,17 +51,19 @@ fn verified(data: &[u8]) -> bool {
     if data.len() < 132 {
         return false;
     }
-    let size = int(data, 0);
-    let count = int(data, 128);
+    let (Some(size), Some(count)) = (int(data, 0), int(data, 128)) else {
+        return false;
+    };
     if !(0..=100).contains(&count) || size < 132 + count * 12 || usize::try_from(size).is_ok_and(|s| s > data.len()) {
         return false;
     }
-    if int(data, 36) != 0x6163_7370 {
+    if int(data, 36) != Some(0x6163_7370) {
         return false;
     }
     (0..usize::try_from(count).unwrap_or(0)).all(|i| {
-        let offset = int(data, 132 + i * 12 + 4);
-        let length = int(data, 132 + i * 12 + 8);
+        let (Some(offset), Some(length)) = (int(data, 132 + i * 12 + 4), int(data, 132 + i * 12 + 8)) else {
+            return false;
+        };
         (132..=size).contains(&offset) && length >= 0 && length <= i32::MAX - offset && length + offset <= size
     })
 }
@@ -70,8 +72,10 @@ pub(super) fn profile(data: &[u8]) -> Option<Profile> {
     if !verified(data) {
         return None;
     }
-    let sig = |at| int(data, at).cast_unsigned();
-    let (class, colour_space, pcs) = (sig(12), sig(16), sig(20));
+    let sig = |at| int(data, at).map(i32::cast_unsigned);
+    let (Some(class), Some(colour_space), Some(pcs)) = (sig(12), sig(16), sig(20)) else {
+        return None;
+    };
     let class_ok = matches!(
         class,
         INPUT | DISPLAY | OUTPUT | LINK | COLOUR_SPACE | ABSTRACT | NAMED_COLOUR
@@ -81,6 +85,6 @@ pub(super) fn profile(data: &[u8]) -> Option<Profile> {
     } else {
         matches!(pcs, XYZ | LAB)
     };
-    let intent = u16::from_be_bytes([data[66], data[67]]);
+    let intent = u16::from_be_bytes(*data.get(66..)?.first_chunk()?);
     (class_ok && known_colour_space(colour_space) && pcs_ok && intent <= 3).then_some(Profile { class, colour_space })
 }
