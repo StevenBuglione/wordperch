@@ -97,7 +97,7 @@ fn database(dir: &std::path::Path) -> Arc<Store> {
 async fn world() -> World {
     let dir = tempfile::tempdir().unwrap();
     let engine = FakeEngine::start(Kind::Podman, dir.path()).unwrap();
-    let places = discovery::candidates(Some(dir.path()))[..2].to_vec();
+    let places: Vec<_> = discovery::candidates(Some(dir.path())).into_iter().take(2).collect();
     let status = discovery::detect(&places, false, discovery::current_uid()).await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
     let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
@@ -284,10 +284,11 @@ impl Device {
     }
 
     async fn json(&mut self) -> Value {
-        match self.next().await {
-            Outgoing::Text(text) => serde_json::from_str(&text).unwrap(),
-            other @ (Outgoing::Binary(_) | Outgoing::Close(..)) => panic!("expected text, got {other:?}"),
-        }
+        let text = match self.next().await {
+            Outgoing::Text(text) => Ok(text),
+            other @ (Outgoing::Binary(_) | Outgoing::Close(..)) => Err(other),
+        };
+        serde_json::from_str(&text.unwrap()).unwrap()
     }
 
     async fn say(&self, value: Value) {
@@ -297,11 +298,14 @@ impl Device {
     async fn ended(&mut self, reason: &str) {
         let ended = self.json().await;
         assert_eq!(
-            (ended["type"].as_str(), ended["reason"].as_str()),
+            (
+                ended.get("type").and_then(Value::as_str),
+                ended.get("reason").and_then(Value::as_str)
+            ),
             (Some("ended"), Some(reason)),
             "{ended}"
         );
-        assert!(ended["seconds"].is_u64());
+        assert!(ended.get("seconds").is_some_and(Value::is_u64));
         assert_eq!(self.next().await, Outgoing::Close(1000, "ended".into()));
     }
 }

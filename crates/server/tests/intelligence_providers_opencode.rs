@@ -6,6 +6,11 @@ mod support {
     pub(crate) mod store;
 }
 
+mod opencode_harness {
+    mod image;
+    mod relay;
+}
+
 use std::io::Write as _;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -54,7 +59,7 @@ struct World {
 async fn world() -> World {
     let dir = tempfile::tempdir().unwrap();
     let engine = FakeEngine::start(Kind::Podman, dir.path()).unwrap();
-    let places = discovery::candidates(Some(dir.path()))[..2].to_vec();
+    let places: Vec<_> = discovery::candidates(Some(dir.path())).into_iter().take(2).collect();
     let status = discovery::detect(&places, false, discovery::current_uid()).await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
     let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
@@ -345,108 +350,6 @@ async fn a_permission_request_is_refused_with_its_reject_option() {
 }
 
 #[tokio::test]
-async fn openrouters_rate_limit_on_every_completion_is_quota() {
-    let world = world().await;
-    world
-        .engine
-        .script(&id(RELAY), relay(&[completion(&generation(), 429)]));
-    let transcript = agent(&session(&[&pinned()], &pinned()), &[]).held();
-    world.engine.script(&id(OPENCODE), transcript);
-    let failure = world.provider().run(explain()).await.unwrap_err();
-    assert_eq!(failure.problem, Problem::Quota);
-    assert_eq!(world.outcomes(), ["failed"]);
-}
-
-#[tokio::test]
-async fn a_second_completion_leaves_the_outcome_unknown() {
-    let world = world().await;
-    let id = generation();
-    world
-        .engine
-        .script(&self::id(RELAY), relay(&[completion(&id, 200), completion(&id, 200)]));
-    world
-        .engine
-        .script(&self::id(OPENCODE), agent(&session(&[&pinned()], &pinned()), &answer()));
-    let failure = world.provider().run(explain()).await.unwrap_err();
-    assert_eq!(failure.problem, Problem::OutcomeUnknown);
-    assert!(
-        world
-            .stand_in
-            .seen()
-            .iter()
-            .all(|s| !s.target.starts_with("/generation"))
-    );
-}
-
-#[tokio::test]
-async fn a_completion_logged_as_the_relay_drains_still_counts() {
-    let world = world().await;
-    let id = generation();
-    let late = [completion(&id, 200)];
-    world
-        .engine
-        .script(&self::id(RELAY), relay_draining(&[completion(&id, 200)], Some(&late)));
-    world
-        .engine
-        .script(&self::id(OPENCODE), agent(&session(&[&pinned()], &pinned()), &answer()));
-    world
-        .stand_in
-        .queue("/generation", 200, &router::record(&id, MODEL, 120, 30, "0"));
-    let failure = world.provider().run(explain()).await.unwrap_err();
-    assert_eq!(failure.problem, Problem::OutcomeUnknown);
-    assert_eq!(failure.detail.as_deref(), Some("OpenCode sent 2 completions, not one"));
-    let stops: Vec<String> = world
-        .engine
-        .requests()
-        .iter()
-        .filter(|r| r.line() == "POST /containers/c1/stop")
-        .map(|r| r.target.clone())
-        .collect();
-    assert_eq!(stops, ["/containers/c1/stop?t=10"]);
-    assert!(!world.engine.killed().contains(&"c1".to_owned()));
-    assert_eq!(world.engine.containers(), 0);
-}
-
-#[tokio::test]
-async fn a_relay_that_does_not_drain_leaves_the_outcome_unknown() {
-    let world = world().await;
-    let id = generation();
-    world
-        .engine
-        .script(&self::id(RELAY), relay_draining(&[completion(&id, 200)], None));
-    world
-        .engine
-        .script(&self::id(OPENCODE), agent(&session(&[&pinned()], &pinned()), &answer()));
-    world
-        .stand_in
-        .queue("/generation", 200, &router::record(&id, MODEL, 120, 30, "0"));
-    let failure = world.provider().run(explain()).await.unwrap_err();
-    assert_eq!(failure.problem, Problem::OutcomeUnknown);
-    assert_eq!(failure.detail.as_deref(), Some(opencode::relay::UNDRAINED));
-    assert_eq!(world.engine.stopped(), ["c1"]);
-    assert!(world.engine.killed().contains(&"c1".to_owned()));
-    assert_eq!(world.outcomes(), ["failed"]);
-
-    world
-        .engine
-        .script(&self::id(RELAY), relay_draining(&[completion(&id, 429)], None));
-    let transcript = agent(&session(&[&pinned()], &pinned()), &[]).held();
-    world.engine.script(&self::id(OPENCODE), transcript);
-    let failure = world.provider().run(explain()).await.unwrap_err();
-    assert_eq!(failure.problem, Problem::OutcomeUnknown);
-    assert_eq!(world.engine.containers(), 0);
-}
-
-#[tokio::test]
-async fn a_relay_that_never_starts_is_unavailable() {
-    let world = world().await;
-    world.engine.script(&id(RELAY), Transcript::new(1).input());
-    let failure = world.provider().run(explain()).await.unwrap_err();
-    assert_eq!(failure.problem, Problem::Unavailable);
-    assert_eq!(world.created_agents(), 0);
-}
-
-#[tokio::test]
 async fn nothing_starts_without_a_key_or_an_engine() {
     let world = world().await;
     world.keys.remove("ann").unwrap();
@@ -482,88 +385,6 @@ async fn a_dropped_task_removes_its_containers_and_is_recorded_as_stopped() {
     }
     assert_eq!(world.engine.containers(), 0);
     assert_eq!(world.outcomes(), ["stopped"]);
-}
-
-fn archive(entries: &[TarEntry]) -> Vec<u8> {
-    let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
-    gzip.write_all(&tar::write(entries)).unwrap();
-    gzip.finish().unwrap()
-}
-
-#[tokio::test]
-async fn the_plan_waits_for_the_owners_archive_and_builds_the_image_from_it() {
-    let world = world().await;
-    let runtime = world.hosting.runtime.clone().unwrap();
-    let folder = world.dir.path();
-    let settings = |pairs: Vec<(&'static str, String)>| -> Env {
-        Arc::new(move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| v.clone()))
-    };
-    let waiting = opencode::plan(&runtime, &settings(vec![])).unwrap();
-    assert!(matches!(waiting.source, ProgramSource::Refused(ref why) if why == OPENCODE_WAITING));
-    let archive_path = folder.join("opencode.tar.gz");
-    let no_glibc = opencode::plan(
-        &runtime,
-        &settings(vec![("WORDPERCH_OPENCODE_ARCHIVE", archive_path.display().to_string())]),
-    )
-    .unwrap();
-    assert!(matches!(no_glibc.source, ProgramSource::Refused(ref why) if why.contains("WORDPERCH_OPENCODE_GLIBC")));
-
-    let glibc = folder.join("glibc");
-    std::fs::create_dir_all(&glibc).unwrap();
-    for library in [
-        "ld-linux-x86-64.so.2",
-        "libc.so.6",
-        "libm.so.6",
-        "libpthread.so.0",
-        "libdl.so.2",
-        "librt.so.1",
-    ] {
-        std::fs::write(glibc.join(library), b"synthetic library").unwrap();
-    }
-    let trust = folder.join("trust.crt");
-    std::fs::write(&trust, b"synthetic trust store").unwrap();
-    let plan = opencode::plan(
-        &runtime,
-        &settings(vec![
-            ("WORDPERCH_OPENCODE_ARCHIVE", archive_path.display().to_string()),
-            ("WORDPERCH_CLAUDE_GLIBC", glibc.display().to_string()),
-            ("WORDPERCH_OPENCODE_TRUST_STORE", trust.display().to_string()),
-        ]),
-    )
-    .unwrap();
-    assert!(matches!(plan.source, ProgramSource::Local(ref path) if *path == archive_path));
-    assert_eq!(plan.recipe.program, "opencode");
-
-    let program = b"synthetic opencode".to_vec();
-    let layout = (plan.layout)(&archive(&[
-        TarEntry::new("opencode", Some(program.clone()), 0x1ed).unwrap()
-    ]))
-    .unwrap();
-    assert_eq!(layout.entrypoint, [opencode::BINARY]);
-    assert_eq!(layout.labels[opencode::LABEL], wordperch_agents::sha256(&program));
-    let paths: Vec<&str> = layout.files.iter().map(|f| f.path.as_str()).collect();
-    for path in [
-        "opt/opencode/opencode",
-        "lib64/ld-linux-x86-64.so.2",
-        "lib/libc.so.6",
-        "etc/ssl/certs/ca-certificates.crt",
-        "etc/passwd",
-        "tmp",
-    ] {
-        assert!(paths.contains(&path), "{path}");
-    }
-    let two = archive(&[
-        TarEntry::new("opencode", Some(program.clone()), 0x1ed).unwrap(),
-        TarEntry::new("extra", Some(program), 0x1ed).unwrap(),
-    ]);
-    assert!((plan.layout)(&two).is_err());
-
-    world.engine.script(&id(OPENCODE), Transcript::new(0).stdout("2.5.1\n"));
-    assert_eq!((plan.smoke)(id(OPENCODE)).await, Vec::<String>::new());
-    let version = world.engine.created().pop().unwrap();
-    assert_eq!(version["Cmd"], json!(["--version"]));
-    world.engine.script(&id(OPENCODE), Transcript::new(0).stdout("2.4.0\n"));
-    assert_eq!((plan.smoke)(id(OPENCODE)).await, ["OpenCode reported another version"]);
 }
 
 #[tokio::test]

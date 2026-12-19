@@ -1,10 +1,10 @@
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
-use std::io::{Read as _, Write as _};
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use wordperch_testkit::apns::{Apple, key};
 
@@ -139,7 +139,7 @@ fn start(apple: &Apple) -> Running {
     drop(free);
     let base = apple.base();
     let port_text = port.to_string();
-    let child = relay(&[
+    let mut child = relay(&[
         ("WORDPERCH_RELAY_APNS_KEY_FILE", &file),
         ("WORDPERCH_RELAY_APNS_KEY_ID", "KEY123"),
         ("WORDPERCH_RELAY_APNS_TEAM_ID", "TEAM456"),
@@ -149,16 +149,21 @@ fn start(apple: &Apple) -> Running {
     ])
     .stdin(Stdio::null())
     .stdout(Stdio::null())
-    .stderr(Stdio::null())
+    .stderr(Stdio::piped())
     .spawn()
     .unwrap();
-    let mut running = Running(child, port);
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while TcpStream::connect(("127.0.0.1", port)).is_err() {
-        assert!(running.0.try_wait().unwrap().is_none(), "the relay stopped");
-        assert!(Instant::now() < deadline, "the relay never listened");
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    let mut log = BufReader::new(child.stderr.take().unwrap());
+    let running = Running(child, port);
+    let listening = (&mut log)
+        .lines()
+        .map_while(Result::ok)
+        .any(|line| line.contains("the relay is listening"));
+    assert!(listening, "the relay stopped");
+    std::thread::spawn(move || std::io::copy(&mut log, &mut std::io::sink()));
+    assert!(
+        TcpStream::connect(("127.0.0.1", port)).is_ok(),
+        "the relay never listened"
+    );
     running
 }
 

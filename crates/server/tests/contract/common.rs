@@ -1,5 +1,6 @@
 #![allow(dead_code, reason = "each subject uses part of it")]
 
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Value, json};
@@ -20,6 +21,10 @@ pub(crate) fn id(reference: &str) -> String {
     format!("sha256:{}", wordperch_agents::sha256(reference.as_bytes()))
 }
 
+pub(crate) fn boxed<'a, T>(work: impl Future<Output = T> + Send + 'a) -> Pin<Box<dyn Future<Output = T> + Send + 'a>> {
+    Box::pin(work)
+}
+
 pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -34,7 +39,7 @@ pub(crate) struct Bench {
 pub(crate) async fn engine() -> Bench {
     let dir = tempfile::tempdir().unwrap();
     let engine = FakeEngine::start(Kind::Podman, dir.path()).unwrap();
-    let places = discovery::candidates(Some(dir.path()))[..2].to_vec();
+    let places: Vec<_> = discovery::candidates(Some(dir.path())).into_iter().take(2).collect();
     let status = discovery::detect(&places, false, discovery::current_uid()).await;
     assert!(matches!(status, EngineStatus::Ready { .. }), "{status:?}");
     let runtime = AgentRuntime::new(status, &[7u8; 32]).unwrap();
@@ -80,7 +85,7 @@ pub(crate) fn command(spec: &Value) -> Vec<String> {
 }
 
 pub(crate) fn volume(spec: &Value) -> Option<String> {
-    spec["HostConfig"]["Mounts"]
+    spec.pointer("/HostConfig/Mounts")?
         .as_array()?
         .iter()
         .find(|m| m["Type"] == "volume")

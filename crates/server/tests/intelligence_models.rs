@@ -4,6 +4,11 @@ mod support {
     pub(crate) mod store;
 }
 
+mod model_calls {
+    mod explain;
+    mod sweep;
+}
+
 use std::sync::{Arc, Mutex};
 use wordperch_server::Domains;
 
@@ -207,16 +212,18 @@ fn scope() -> Scope {
 
 fn pending(question: &str) -> ask::Pending {
     match ask::ask(&scope(), question, None) {
-        Asked::Pending(pending) => *pending,
-        Asked::Done(answer) => panic!("answered without a model: {answer:?}"),
+        Asked::Pending(pending) => Ok(*pending),
+        Asked::Done(answer) => Err(answer),
     }
+    .unwrap()
 }
 
 fn code<T: std::fmt::Debug>(result: Result<T, Error>) -> &'static str {
     match result {
-        Err(Error::Failure(code)) => code,
-        other => panic!("not a failure: {other:?}"),
+        Err(Error::Failure(code)) => Ok(code),
+        other => Err(other),
     }
+    .unwrap()
 }
 
 #[test]
@@ -493,165 +500,4 @@ fn a_conversations_answer_is_the_models_words_or_fails() {
     );
     let silent = models::prose(pending("Where did Mara row?"), Ok(ask::Prose::default()));
     assert_eq!(code(silent), UNANSWERED);
-}
-
-struct Plain(Arc<wordperch_intelligence::tasks::store::Handle>);
-
-impl Receipt<wordperch_store::Sqlite, wordperch_intelligence::Intelligence> for Plain {
-    fn sending(&self) -> std::pin::Pin<Box<dyn Future<Output = wordperch_store::Result<()>> + Send + '_>> {
-        Box::pin(async { Ok(()) })
-    }
-    fn ceiling(&self) -> Option<i64> {
-        None
-    }
-    fn reference(&self, _id: &str) {}
-    fn settle(&self, _outcome: Outcome) {}
-    fn task(&self) -> &Arc<wordperch_intelligence::tasks::store::Handle> {
-        &self.0
-    }
-}
-
-fn study(lens: Option<&str>, passages: &[&str]) -> TaskRequest {
-    TaskRequest {
-        study: Some(StudySpec {
-            mode: "explain".into(),
-            count: 1,
-            lens: lens.map(str::to_owned),
-            depth: None,
-            focus: vec![],
-        }),
-        ..TaskRequest::new("ann", "explain", passages.iter().map(|p| (*p).to_owned()).collect())
-    }
-}
-
-#[tokio::test]
-async fn an_explain_only_route_answers_a_plain_explain_as_one_item() {
-    let (_dir, store) = store();
-    let tasks = Tasks::new(store);
-    let handle = tasks
-        .start(Start::new(Some("ann".into()), OP, TaskKind::Explain, "Explain"))
-        .unwrap();
-    let receipt = Plain(handle);
-    let (scripted, entry) = account("claude", Identity::Claude, vec![capability("explain", false)]);
-    let route = routes::claude(entry);
-    assert!(
-        route.explains_only && route.chooses_model && route.accepts("ann", "sonnet") && !route.accepts("ann", "gpt-4")
-    );
-    assert_eq!(route.models("ann")[0].id, "haiku");
-    let earlier = "The sky was clear at noon.";
-    let result = route
-        .run("ann", study(None, &[earlier, PASSAGE]), &receipt)
-        .await
-        .unwrap();
-    assert_eq!(
-        result.draft,
-        Draft::StudySet(vec![StudyItem {
-            passage: 1,
-            kind: "Meaning".into(),
-            point: "She went ahead of the weather.".into(),
-            prompt: String::new(),
-            quote: "before the storm".into(),
-        }])
-    );
-    let seen = scripted.seen.lock().unwrap().clone();
-    assert_eq!(
-        seen[0].passages,
-        [format!("{earlier}\n\n{PASSAGE}")],
-        "one explanation of every passage"
-    );
-    for refused in [study(Some("plot"), &[PASSAGE]), study(None, &[])] {
-        assert_eq!(
-            code(route.run("ann", refused, &receipt).await),
-            "local_provider_unavailable"
-        );
-    }
-    assert_eq!(
-        scripted.seen.lock().unwrap().len(),
-        1,
-        "a set it doesn't make is never asked for"
-    );
-    let plain = route
-        .run(
-            "ann",
-            TaskRequest::new("ann", "explain", vec![PASSAGE.into()]),
-            &receipt,
-        )
-        .await
-        .unwrap();
-    assert!(
-        matches!(plain.draft, Draft::Explanation { .. }),
-        "a plain request passes through"
-    );
-}
-
-#[test]
-fn the_minute_sweep_ends_abandoned_requests_and_drops_old_receipts() {
-    let (_dir, store) = store();
-    let now = 1_797_300_000_i64;
-    let rows = [
-        ("abandoned", "openai", None, "estimate", now - 901, None),
-        ("free", "openai", None, "none", now - 900, None),
-        ("routed", "elsewhere", Some("openrouter"), "estimate", now - 1000, None),
-        ("recent", "openai", None, "estimate", now - 899, None),
-        ("unnamed", "elsewhere", None, "estimate", now - 1000, None),
-        (
-            "old",
-            "openai",
-            None,
-            "none",
-            now - gate::MONTH - 1,
-            Some(now - gate::MONTH),
-        ),
-        (
-            "kept",
-            "openai",
-            None,
-            "none",
-            now - gate::MONTH,
-            Some(now - gate::MONTH + 1),
-        ),
-    ];
-    store
-        .write(|tx| {
-            for (id, destination, provider, charge, started, finished) in rows {
-                tx.execute(
-                    "INSERT INTO ai_operation(principal_id,id,book_id,task,model,destination,state,started_at,finished_at,provider,charge)
-                        VALUES('ann',?,'b1','ask','m',?,?,?,?,?,?)",
-                    rusqlite::params![
-                        id,
-                        destination,
-                        if finished.is_some() { "succeeded" } else { "started" },
-                        started,
-                        finished,
-                        provider,
-                        charge
-                    ],
-                )?;
-            }
-            gate::expire_receipts(tx, now)
-        })
-        .unwrap();
-    let left: Vec<(String, String, String, Option<i64>)> = store
-        .read(|db| {
-            let mut statement = db.prepare("SELECT id,state,charge,finished_at FROM ai_operation ORDER BY id")?;
-            let rows = statement
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
-                .collect::<rusqlite::Result<_>>()?;
-            Ok::<_, Error>(rows)
-        })
-        .unwrap();
-    let row = |id: &str, state: &str, charge: &str, finished: Option<i64>| {
-        (id.to_owned(), state.to_owned(), charge.to_owned(), finished)
-    };
-    assert_eq!(
-        left,
-        vec![
-            row("abandoned", "unknown", "unknown", Some(now)),
-            row("free", "unknown", "none", Some(now)),
-            row("kept", "succeeded", "none", Some(now - gate::MONTH + 1)),
-            row("recent", "started", "estimate", None),
-            row("routed", "unknown", "unknown", Some(now)),
-            row("unnamed", "started", "estimate", None),
-        ]
-    );
 }

@@ -193,11 +193,37 @@ fn seed(db: &Connection) {
     .unwrap();
 }
 
+fn the_news_reads_as_sent(news: &inbox::Item, xray: &inbox::Item, idea: &inbox::Item, report: &inbox::Item) {
+    assert_eq!(news.title, "4 new books on your server");
+    assert_eq!(news.body, "Including Day 2. Added by your server's admin.");
+    assert_eq!(news.book_id.as_deref(), Some("day-2"));
+    assert_eq!(xray.title, "Wide's X-Ray is ready");
+    assert_eq!(xray.at, NOW - 4 * DAY);
+    assert_eq!(idea.title, "Your admin read your idea");
+    assert_eq!(report.title, "Your admin dealt with your problem report");
+    assert_eq!(report.body, format!("\u{201c}{}?\u{201d}", "x".repeat(119)));
+}
+
+fn kept_replies_wait_for_their_chapter(opened: &inbox::Item, waits: &inbox::Item, past: &inbox::Item) {
+    assert_eq!((opened.title.as_str(), opened.waits_for), ("Kept opened", None));
+    assert_eq!(waits.title, "A reply waits for Chapter 3");
+    assert_eq!(waits.waits_for, Some(3));
+    assert_eq!(
+        waits.body,
+        "It talks about Wide up to Chapter 3, so it opens when you get there."
+    );
+    assert!(past.body.starts_with("Your place is past Chapter 1, but WordPerch"));
+}
+
+fn drafts_name_their_device(den: &inbox::Item, other: &inbox::Item) {
+    assert_eq!(den.title, "Finish your note from Den TV");
+    assert_eq!(den.body, "A note at Chapter 2 of Wide, still to write.");
+    assert_eq!(other.title, "Finish your note from another device");
+    let promise: String = "Jory's promise ".repeat(12).chars().take(160).collect();
+    assert_eq!(other.body, format!("\u{201c}{promise}\u{201d}, at Near."));
+}
+
 #[test]
-#[expect(
-    clippy::cognitive_complexity,
-    reason = "one transaction walks every inbox kind in delivery order"
-)]
 fn every_kind_in_order() {
     let (_dir, store) = store();
     store
@@ -225,34 +251,31 @@ fn every_kind_in_order() {
                     "book-near",
                 ]
             );
-            let items = &inbox.items;
-            assert_eq!(items[0].title, "4 new books on your server");
-            assert_eq!(items[0].body, "Including Day 2. Added by your server's admin.");
-            assert_eq!(items[0].book_id.as_deref(), Some("day-2"));
-            assert_eq!(items[1].title, "Wide's X-Ray is ready");
-            assert_eq!(items[1].at, NOW - 4 * DAY);
-            assert_eq!(items[3].title, "Your admin read your idea");
-            assert_eq!(items[4].title, "Your admin dealt with your problem report");
-            assert_eq!(items[4].body, format!("\u{201c}{}?\u{201d}", "x".repeat(119)));
-            assert_eq!((items[5].title.as_str(), items[5].waits_for), ("Kept opened", None));
-            assert_eq!(items[6].title, "A reply waits for Chapter 3");
-            assert_eq!(items[6].waits_for, Some(3));
-            assert_eq!(
-                items[6].body,
-                "It talks about Wide up to Chapter 3, so it opens when you get there."
-            );
-            assert!(items[7].body.starts_with("Your place is past Chapter 1, but WordPerch"));
-            assert_eq!(items[8].book_id, None);
-            assert_eq!(items[9].book_id.as_deref(), Some("wide"));
-            assert_eq!(items[10].title, "Finish your note from Den TV");
-            assert_eq!(items[10].body, "A note at Chapter 2 of Wide, still to write.");
-            assert_eq!(items[11].title, "Finish your note from another device");
-            assert_eq!(
-                items[11].body,
-                format!("\u{201c}{}\u{201d}, at Near.", &"Jory's promise ".repeat(12)[..160])
-            );
+            let [
+                news,
+                xray,
+                lone,
+                idea,
+                report,
+                opened,
+                waits,
+                past,
+                gone,
+                loan,
+                den,
+                other,
+                ..,
+            ] = &inbox.items[..]
+            else {
+                panic!("{} items", inbox.items.len());
+            };
+            the_news_reads_as_sent(news, xray, idea, report);
+            kept_replies_wait_for_their_chapter(opened, waits, past);
+            assert_eq!(gone.book_id, None);
+            assert_eq!(loan.book_id.as_deref(), Some("wide"));
+            drafts_name_their_device(den, other);
             assert_eq!(inbox.unread, 3);
-            assert!(items[..3].iter().all(|i| i.unread) && !items[3].unread);
+            assert!(news.unread && xray.unread && lone.unread && !idea.unread);
             Ok::<_, Error>(())
         })
         .unwrap();

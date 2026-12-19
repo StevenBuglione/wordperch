@@ -107,8 +107,11 @@ impl StandIn {
         self.explained.fetch_add(1, Ordering::SeqCst);
         let alias = arguments
             .windows(2)
-            .find(|w| w[0] == "--model")
-            .map_or("haiku", |w| w[1].as_str());
+            .find_map(|w| match w {
+                [flag, alias] if flag == "--model" => Some(alias.as_str()),
+                _ => None,
+            })
+            .unwrap_or("haiku");
         let evidence = if self.unground.swap(false, Ordering::SeqCst) {
             UNGROUNDED
         } else {
@@ -173,7 +176,7 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     );
     let image = common::id("wp/claude:test");
     let stand_in = Arc::new(StandIn::default());
-    engine.engine.program(&image, Arc::clone(&stand_in) as Arc<dyn Program>);
+    engine.engine.program(&image, Arc::<StandIn>::clone(&stand_in));
     let times = Times {
         status: Duration::from_secs(5),
         sign_out: Duration::from_secs(5),

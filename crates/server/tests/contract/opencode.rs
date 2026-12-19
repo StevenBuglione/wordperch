@@ -93,7 +93,10 @@ fn reply(id: &Value, result: &Value) -> String {
 impl StandIn {
     fn relay(&self, spec: &Value) -> Transcript {
         let arguments = command(spec);
-        let body = arguments.windows(2).find(|w| w[0] == "-body").map(|w| w[1].clone());
+        let body = arguments.windows(2).find_map(|w| match w {
+            [flag, body] if flag == "-body" => Some(body.clone()),
+            _ => None,
+        });
         *lock(&self.body) = body.and_then(|b| serde_json::from_str(&b).ok()).unwrap_or_default();
         let n = self.generations.fetch_add(1, Ordering::SeqCst);
         let id = format!("gen-1766000000-5eed{n:012}");
@@ -139,10 +142,12 @@ impl StandIn {
             EVIDENCE
         };
         let body = lock(&self.body).clone();
-        let schema = &body["response_format"]["json_schema"]["schema"];
-        if schema.is_null() {
+        let Some(schema) = body
+            .pointer("/response_format/json_schema/schema")
+            .filter(|schema| !schema.is_null())
+        else {
             return format!("{MEANING} [1]");
-        }
+        };
         let subject = SUBJECT
             .captures(prompt)
             .map_or("", |c| c.get(1).map_or("", |m| m.as_str()));
@@ -191,16 +196,21 @@ impl Program for StandIn {
         let Ok(message) = serde_json::from_slice::<Value>(line) else {
             return Reaction::default();
         };
-        if message["method"] != "session/prompt" || self.stalling.load(Ordering::SeqCst) {
+        if message.get("method").is_none_or(|method| method != "session/prompt") || self.stalling.load(Ordering::SeqCst)
+        {
             return Reaction::default();
         }
         self.prompted.fetch_add(1, Ordering::SeqCst);
-        let prompt = message["params"]["prompt"][0]["text"].as_str().unwrap_or_default();
+        let prompt = message
+            .pointer("/params/prompt/0/text")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         let chunk = json!({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "ses_5eed",
             "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": self.answer(prompt)}}}});
-        Reaction::default()
-            .stdout(&self::line(&chunk))
-            .stdout(&reply(&message["id"], &json!({"stopReason": "end_turn"})))
+        Reaction::default().stdout(&self::line(&chunk)).stdout(&reply(
+            message.get("id").unwrap_or(&Value::Null),
+            &json!({"stopReason": "end_turn"}),
+        ))
     }
 }
 
@@ -230,7 +240,7 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     for image in [OPENCODE, RELAY] {
         engine
             .engine
-            .program(&common::id(image), Arc::clone(&stand_in) as Arc<dyn Program>);
+            .program(&common::id(image), Arc::<StandIn>::clone(&stand_in));
     }
     let route = RouterRoute::new(
         MODEL,
@@ -246,9 +256,9 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     let keys = Arc::new(Keys::default());
     let openrouter = OpenRouter::new(keys, route, &router.base, true).reconciliation(quick);
     let hosting = engine.hosting(&common::id(OPENCODE), "opencode", opencode::VERSION, &"00".repeat(32));
-    let relay = Arc::new(|| Box::pin(async { Ok(common::id(RELAY)) }) as _);
+    let relay = Arc::new(|| common::boxed(async { Ok(common::id(RELAY)) }));
     let provider = OpenCodeProvider::new(openrouter, hosting, relay, None).seconds(10);
-    let models = Arc::new(|_| Box::pin(async { Ok(vec![ModelInfo::new(MODEL, "Lantern small (free)")]) }) as _);
+    let models = Arc::new(|_| common::boxed(async { Ok(vec![ModelInfo::new(MODEL, "Lantern small (free)")]) }));
     Arc::new(OpenCodeSubject {
         _engine: engine,
         stand_in,
@@ -292,8 +302,9 @@ impl Subject for OpenCodeSubject {
 
     fn limit_upstream(&self) -> bool {
         let mut endpoints = router::endpoints(MODEL);
-        endpoints["data"]["endpoints"][0]["supported_parameters"] =
-            json!(["max_tokens", "temperature", "response_format"]);
+        if let Some(parameters) = endpoints.pointer_mut("/data/endpoints/0/supported_parameters") {
+            *parameters = json!(["max_tokens", "temperature", "response_format"]);
+        }
         self.stand_in
             .router
             .fix(&format!("/models/{MODEL}/endpoints"), 200, &endpoints);

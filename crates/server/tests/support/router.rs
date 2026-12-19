@@ -83,18 +83,20 @@ fn default(path: &str, bearer: &str) -> (u16, String) {
     }
 }
 
+async fn accept(listener: tokio::net::TcpListener, shared: Arc<Mutex<State>>) {
+    while let Ok((stream, _)) = listener.accept().await {
+        let state = Arc::clone(&shared);
+        tokio::spawn(async move { serve(stream, &state).await });
+    }
+}
+
 impl Router {
     pub(crate) async fn start() -> Self {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://127.0.0.1:{}/api/v1", listener.local_addr().unwrap().port());
         let state: Arc<Mutex<State>> = Arc::default();
         let shared = Arc::clone(&state);
-        tokio::spawn(async move {
-            while let Ok((stream, _)) = listener.accept().await {
-                let state = Arc::clone(&shared);
-                tokio::spawn(async move { serve(stream, &state).await });
-            }
-        });
+        tokio::spawn(accept(listener, shared));
         Self { base, state }
     }
 

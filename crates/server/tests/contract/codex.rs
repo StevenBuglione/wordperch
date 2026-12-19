@@ -170,7 +170,7 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
         .image("wp/codex:test", json!({"dev.wordperch.harness": "codex"}));
     let image = common::id("wp/codex:test");
     let stand_in = Arc::new(StandIn::default());
-    engine.engine.program(&image, Arc::clone(&stand_in) as Arc<dyn Program>);
+    engine.engine.program(&image, Arc::<StandIn>::clone(&stand_in));
     engine.engine.file("/profile/auth.json", &auth());
     let dir = tempfile::tempdir().unwrap();
     let aead = Arc::new(wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap());
@@ -190,7 +190,7 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     let route = codex.route_model().to_owned();
     let models = Arc::new(move |_| {
         let model = ModelInfo::new(&route, &wordperch_core::utf16::take(&route, 60));
-        Box::pin(async move { Ok(vec![model]) }) as _
+        common::boxed(async move { Ok(vec![model]) })
     });
     Arc::new(CodexSubject {
         _engine: engine,
