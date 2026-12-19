@@ -361,7 +361,7 @@ async fn fields_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
         Route::Fields(edition) => {
             let token = early(token(api, &call.parts, false).await)?;
             let shown = on_edition(api, token, edition, |db, user, e, _| {
-                S::StudyEnrichments::read(db, user, e, false)
+                S::StudyEnrichments::read::<S::StudyReading>(db, user, e, false)
             })
             .await?;
             Ok(ok(&shown))
@@ -394,7 +394,7 @@ async fn export<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     let request: enrichments::Export = call.json(2048, "invalid_enrichment_export").await?;
     let edition = request.edition_id.clone();
     let zip = on_edition(api, token, edition, move |db, user, _, _| {
-        S::StudyEnrichments::export(db, user, &request)
+        S::StudyEnrichments::export::<S::StudyReading>(db, user, &request)
     })
     .await?;
     let mut reply = Response::new(Body::from(zip));
@@ -425,7 +425,7 @@ async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     };
     call.body = Body::from(bundle.clone());
     let imported = act(api, token, false, true, move |db, g, now| {
-        S::StudyBundle::import(
+        S::StudyBundle::import::<S::StudyReading>(
             db,
             &g.id,
             &bundle,

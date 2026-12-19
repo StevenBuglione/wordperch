@@ -1,7 +1,6 @@
-mod service;
-
-use wordperch_core::java;
-pub use wordperch_reading_api::zip::TooLarge;
+use crate::java;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TooLarge;
 
 fn u16_of(value: usize) -> Result<u16, TooLarge> {
     u16::try_from(value).map_err(|_| TooLarge)
@@ -78,7 +77,7 @@ pub fn read(zip: &[u8]) -> Option<Vec<(String, Vec<u8>)>> {
     };
     let end = (0..=zip.len().checked_sub(22)?)
         .rev()
-        .find(|&at| zip[at..at + 4] == 0x0605_4b50u32.to_le_bytes())?;
+        .find(|&at| zip.get(at..at + 4) == Some(&0x0605_4b50u32.to_le_bytes()[..]))?;
     let (count, mut at) = (le16(end + 10)?, le32(end + 16)?);
     let mut out = Vec::with_capacity(count);
     for _ in 0..count {

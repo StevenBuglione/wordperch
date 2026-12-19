@@ -13,6 +13,7 @@ impl wordperch_http::Services for Wired {
     type StudyMetadata = wordperch_study::Study;
     type StudyNotes = wordperch_study::Study;
     type StudySearch = wordperch_study::Study;
+    type StudyReading = wordperch_reading::Reading;
     type Accounts = wordperch_accounts::Accounts;
     type AccountsDisplay = wordperch_accounts::Accounts;
     type AccountsHousehold = wordperch_accounts::Accounts;

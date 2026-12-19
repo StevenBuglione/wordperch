@@ -4,8 +4,14 @@ use wordperch_study_api::bundle::Import;
 
 impl wordperch_study_api::bundle::Bundle<Sqlite> for crate::Study {
     #[inline]
-    fn import(db: &Connection, principal: &str, zip: &[u8], import: Import<'_>, now: i64) -> Result<Summary> {
-        super::import(
+    fn import<R: wordperch_study_api::reading::Reading<Sqlite>>(
+        db: &Connection,
+        principal: &str,
+        zip: &[u8],
+        import: Import<'_>,
+        now: i64,
+    ) -> Result<Summary> {
+        super::import::<R>(
             db,
             principal,
             zip,

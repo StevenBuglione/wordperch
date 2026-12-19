@@ -6,3 +6,4 @@ pub mod json;
 pub mod reading;
 pub mod thrown;
 pub mod utf16;
+pub mod zip;

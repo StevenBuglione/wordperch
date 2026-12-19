@@ -3,8 +3,9 @@ mod service;
 use crate::notes;
 use rusqlite::Connection;
 use wordperch_core::utf16;
-use wordperch_reading::evidence;
+use wordperch_store::Sqlite;
 use wordperch_store::{Error, Result};
+use wordperch_study_api::reading::Reading;
 pub use wordperch_study_api::search::NoteSearchHit;
 
 const LIMIT: usize = 25;
@@ -21,11 +22,11 @@ fn match_expression(query: &str) -> Option<String> {
     (!tokens.is_empty()).then(|| tokens.join(" AND "))
 }
 
-fn covered(db: &Connection, principal: &str, edition: &str, href: &str, end: i32) -> Result<bool> {
+fn covered<R: Reading<Sqlite>>(db: &Connection, principal: &str, edition: &str, href: &str, end: i32) -> Result<bool> {
     if href.is_empty() || end <= 0 {
         return Ok(true);
     }
-    Ok(evidence::confirmed_reach(db, principal, edition)?.prefix(href) >= end)
+    Ok(R::confirmed_reach(db, principal, edition)?.prefix(href) >= end)
 }
 
 fn ranked(db: &Connection, principal: &str, expression: &str) -> rusqlite::Result<Vec<(String, String)>> {
@@ -42,7 +43,7 @@ fn ranked(db: &Connection, principal: &str, expression: &str) -> rusqlite::Resul
     .collect()
 }
 
-pub fn search_notes(db: &Connection, principal: &str, query: &str) -> Result<Vec<NoteSearchHit>> {
+pub fn search_notes<R: Reading<Sqlite>>(db: &Connection, principal: &str, query: &str) -> Result<Vec<NoteSearchHit>> {
     let Some(expression) = match_expression(query) else {
         return Ok(Vec::new());
     };
@@ -54,7 +55,7 @@ pub fn search_notes(db: &Connection, principal: &str, query: &str) -> Result<Vec
             Err(Error::Failure(_)) => continue,
             Err(other) => return Err(other),
         };
-        if !covered(db, principal, &edition, &note.href, note.end)? {
+        if !covered::<R>(db, principal, &edition, &note.href, note.end)? {
             continue;
         }
         hits.push(NoteSearchHit {

@@ -186,7 +186,7 @@ pub fn export(db: &Connection, principal: &str, name: &str, now: i64, options: &
             .map(|(file, _, body)| (file.to_owned(), body.into_bytes())),
     );
     Ok(File {
-        bytes: crate::zip::write(&entries, now).map_err(|_| Error::Internal("the export is too large"))?,
+        bytes: wordperch_core::zip::write(&entries, now).map_err(|_| Error::Internal("the export is too large"))?,
         name: format!("{stem}.zip"),
         zip: true,
     })
@@ -545,7 +545,7 @@ fn markdown(
     if by_book.is_empty() {
         entries.push((format!("{}/README.md", o.folder), b"No notes to export yet.\n".to_vec()));
     }
-    crate::zip::write(&entries, now).map_err(|_| Error::Internal("the export is too large"))
+    wordperch_core::zip::write(&entries, now).map_err(|_| Error::Internal("the export is too large"))
 }
 
 fn note_file(

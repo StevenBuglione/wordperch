@@ -5,9 +5,9 @@
 
 use rusqlite::{Connection, params};
 use serde_json::json;
+use wordperch_core::zip;
 use wordperch_reading::archive::{self, note_tags, pretty};
 use wordperch_reading::export::{self, Options, file_name, tags};
-use wordperch_reading::zip;
 use wordperch_store::Error;
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 

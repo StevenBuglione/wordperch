@@ -18,4 +18,3 @@ pub mod remote;
 pub mod restore;
 pub mod shared;
 pub mod stats;
-pub mod zip;

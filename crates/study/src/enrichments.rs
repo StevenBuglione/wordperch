@@ -2,6 +2,8 @@ mod service;
 
 use std::cell::OnceCell;
 use std::collections::HashMap;
+use wordperch_store::Sqlite;
+use wordperch_study_api::reading::Reading;
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
@@ -89,19 +91,24 @@ struct Reach<'a> {
 }
 
 impl Reach<'_> {
-    fn covers(&self, href: &str, end: i32) -> Result<bool> {
+    fn covers<R: Reading<Sqlite>>(&self, href: &str, end: i32) -> Result<bool> {
         if href.is_empty() || end <= 0 {
             return Ok(true);
         }
         if self.read.get().is_none() {
-            let reach = wordperch_reading::evidence::confirmed_reach(self.db, self.principal, self.edition)?;
+            let reach = R::confirmed_reach(self.db, self.principal, self.edition)?;
             let _ = self.read.set(reach);
         }
         Ok(self.read.get().is_some_and(|r| r.prefix(href) >= end))
     }
 }
 
-pub fn read(db: &Connection, principal: &str, edition: &str, reveal_all: bool) -> Result<Projection> {
+pub fn read<R: Reading<Sqlite>>(
+    db: &Connection,
+    principal: &str,
+    edition: &str,
+    reveal_all: bool,
+) -> Result<Projection> {
     let rows: Vec<Field> = db
         .prepare(&format!(
             "SELECT audience, field_key, {COLUMNS} FROM enrichment_field_revision
@@ -131,14 +138,14 @@ pub fn read(db: &Connection, principal: &str, edition: &str, reveal_all: bool) -
         let Some(active) = revisions.iter().find(|f| f.review_state == "published") else {
             continue;
         };
-        if !reveal_all && !reach.covers(&active.max_input_href, active.max_input_end_utf16)? {
+        if !reveal_all && !reach.covers::<R>(&active.max_input_href, active.max_input_end_utf16)? {
             continue;
         }
         let candidate = match revisions
             .iter()
             .find(|f| f.review_state == "candidate" && f.revision > active.revision)
         {
-            Some(c) if reveal_all || reach.covers(&c.max_input_href, c.max_input_end_utf16)? => Some(c.revision),
+            Some(c) if reveal_all || reach.covers::<R>(&c.max_input_href, c.max_input_end_utf16)? => Some(c.revision),
             _ => None,
         };
         let mut shown = active.clone();
@@ -346,7 +353,7 @@ fn is_bundle_format(format: &String) -> bool {
     format == BUNDLE_FORMAT
 }
 
-pub fn export(db: &Connection, principal: &str, request: &Export) -> Result<Vec<u8>> {
+pub fn export<R: Reading<Sqlite>>(db: &Connection, principal: &str, request: &Export) -> Result<Vec<u8>> {
     let invalid = || Error::Failure("invalid_enrichment_export");
     let full = match request.mode.as_str() {
         "filtered" => false,
@@ -370,7 +377,7 @@ pub fn export(db: &Connection, principal: &str, request: &Export) -> Result<Vec<
         )
         .optional()?
         .ok_or(Error::Failure("book_not_found"))?;
-    let fields = read(db, principal, &request.edition_id, full)?
+    let fields = read::<R>(db, principal, &request.edition_id, full)?
         .fields
         .into_iter()
         .filter(|f| f.audience == request.audience)
@@ -398,7 +405,7 @@ pub fn export(db: &Connection, principal: &str, request: &Export) -> Result<Vec<
         fields,
     };
     let json = serde_json::to_vec(&manifest).map_err(|_| Error::Internal("a manifest didn't write"))?;
-    wordperch_reading::zip::write(&[("manifest.json".to_owned(), json)], 0)
+    wordperch_core::zip::write(&[("manifest.json".to_owned(), json)], 0)
         .map_err(|_| Error::Internal("a bundle didn't fit in a ZIP"))
 }
 

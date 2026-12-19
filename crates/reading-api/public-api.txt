@@ -189,6 +189,3 @@ stats::trait StatsCalls< D : Db >
 stats::trait StatsCalls< D : Db >::fn change_finish (db : & D :: Conn , principal : & str , change : & FinishChange , now : i64) -> Result < Vec < i64 > , D :: Failure >
 stats::trait StatsCalls< D : Db >::fn set_goals (db : & D :: Conn , principal : & str , change : & GoalsChange , now : i64) -> Result < Goals , D :: Failure >
 stats::trait StatsCalls< D : Db >::fn stats (db : & D :: Conn , principal : & str , zone : & java :: Zone , now_millis : i64) -> Result < Stats , D :: Failure >
-zip::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct TooLarge ;
-zip::trait Zip< D : Db >
-zip::trait Zip< D : Db >::fn write (entries : & [(String , Vec < u8 >)] , seconds : i64) -> Result < Vec < u8 > , TooLarge >

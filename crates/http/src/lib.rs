@@ -149,6 +149,7 @@ pub trait Services: Send + Sync + 'static {
     type StudyMetadata: wordperch_study_api::metadata::Metadata<wordperch_store::Sqlite>;
     type StudyNotes: wordperch_study_api::notes::Notes<wordperch_store::Sqlite>;
     type StudySearch: wordperch_study_api::search::Search<wordperch_store::Sqlite>;
+    type StudyReading: wordperch_study_api::reading::Reading<wordperch_store::Sqlite>;
     type Accounts: wordperch_accounts_api::Common<wordperch_store::Sqlite>;
     type AccountsDisplay: wordperch_accounts_api::display::Display<wordperch_store::Sqlite>;
     type AccountsHousehold: wordperch_accounts_api::household::Household<wordperch_store::Sqlite>;
@@ -236,6 +237,7 @@ impl Services for Tested {
     type StudyMetadata = wordperch_study::Study;
     type StudyNotes = wordperch_study::Study;
     type StudySearch = wordperch_study::Study;
+    type StudyReading = wordperch_reading::Reading;
     type Accounts = wordperch_accounts::Accounts;
     type AccountsDisplay = wordperch_accounts::Accounts;
     type AccountsHousehold = wordperch_accounts::Accounts;

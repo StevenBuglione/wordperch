@@ -10,6 +10,7 @@ pub mod grants;
 pub mod jobs;
 pub mod metadata;
 pub mod notes;
+pub mod reading;
 pub mod search;
 
 use wordperch_core::db::Db;

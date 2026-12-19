@@ -447,7 +447,7 @@ fn load_book_detail<S: Services>(
         });
     };
     let sections = sections::<S>(db, principal, &book.id, &edition)?;
-    let enrichments = S::StudyEnrichments::read(db, principal, &edition, false)?
+    let enrichments = S::StudyEnrichments::read::<S::StudyReading>(db, principal, &edition, false)?
         .fields
         .into_iter()
         .map(|f| EnrichmentItem {

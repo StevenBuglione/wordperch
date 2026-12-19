@@ -486,9 +486,9 @@ mod tests {
             ("notes/a.md".to_owned(), b"# A".to_vec()),
             ("x/wordperch.json".to_owned(), json.clone()),
         ];
-        let zip = crate::zip::write(&entries, 0).expect("a zip");
+        let zip = wordperch_core::zip::write(&entries, 0).expect("a zip");
         assert!(matches!(unpack(&zip), Unpacked::Text(t) if t.as_bytes() == json.as_slice()));
-        let only = crate::zip::write(&[("notes.md".to_owned(), b"x".to_vec())], 0).expect("a zip");
+        let only = wordperch_core::zip::write(&[("notes.md".to_owned(), b"x".to_vec())], 0).expect("a zip");
         assert!(matches!(unpack(&only), Unpacked::Missing));
         let mut broken = zip.clone();
         broken[14] ^= 1;

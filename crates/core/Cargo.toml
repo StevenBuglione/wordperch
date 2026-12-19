@@ -14,8 +14,10 @@ layer = "platform"
 workspace = true
 
 [dependencies]
+crc32fast = "1.5"
 # Region time zones from the system's database (TZDIR), never a bundled copy (#270, D6).
 jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+miniz_oxide = "0.8"
 serde.workspace = true
 unicode-general-category = "1.1"
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

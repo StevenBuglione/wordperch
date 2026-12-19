@@ -18,7 +18,7 @@ pub(super) fn catch_up<S: Services>(
     let Some(edition) = &book.edition_id else {
         return Ok(Vec::new());
     };
-    let fields = S::StudyEnrichments::read(tx, principal, edition, false)?.fields;
+    let fields = S::StudyEnrichments::read::<S::StudyReading>(tx, principal, edition, false)?.fields;
     let mut cards = Vec::new();
     for (kind, title) in [("recap", "Recap"), ("cast", "Who's who"), ("quiz", "Quick quiz")] {
         let has = |key: &str, part: &str| key.to_lowercase().contains(part);

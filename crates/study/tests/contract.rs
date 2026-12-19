@@ -1,8 +1,10 @@
 #![expect(clippy::unwrap_used, reason = "a database that cannot be made fails the test")]
 
 use rusqlite::Connection;
+use wordperch_core::reading::reach::ConfirmedReach;
 use wordperch_store::{Sqlite, migrations};
 use wordperch_study::Study;
+use wordperch_study_api::reading::Reading;
 use wordperch_study_api::study_contract;
 
 const SEED: &str = r#"
@@ -50,4 +52,22 @@ fn fresh() -> Connection {
     db
 }
 
-study_contract!(Sqlite, Study, fresh());
+struct NothingRead;
+
+impl Reading<Sqlite> for NothingRead {
+    fn confirmed_reach(_: &Connection, _: &str, _: &str) -> wordperch_store::Result<ConfirmedReach> {
+        ConfirmedReach::of(Vec::new(), &[], |_| {
+            Err(wordperch_store::Error::Failure("invalid_anchor"))
+        })
+    }
+
+    fn evidence_text(db: &Connection, edition: &str, href: &str) -> wordperch_store::Result<String> {
+        Ok(db.query_row(
+            "SELECT text FROM reading_resource WHERE edition_id=? AND href=?",
+            [edition, href],
+            |row| row.get(0),
+        )?)
+    }
+}
+
+study_contract!(Sqlite, Study, NothingRead, fresh());

@@ -25,5 +25,11 @@ pub struct Import<'a> {
 }
 
 pub trait Bundle<D: Db> {
-    fn import(db: &D::Conn, principal: &str, zip: &[u8], import: Import<'_>, now: i64) -> Result<Summary, D::Failure>;
+    fn import<R: crate::reading::Reading<D>>(
+        db: &D::Conn,
+        principal: &str,
+        zip: &[u8],
+        import: Import<'_>,
+        now: i64,
+    ) -> Result<Summary, D::Failure>;
 }

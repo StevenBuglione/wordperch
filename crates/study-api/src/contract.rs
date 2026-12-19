@@ -57,11 +57,11 @@ fn done<T>(step: &str, zoned: Zoned<T>) -> T {
 
 const NOTHING: [String; 0] = [];
 
-fn found<D: Db, S: Search<D>>(db: &D::Conn, principal: &str, query: &str) -> Vec<String>
+fn found<D: Db, S: Search<D>, R: crate::reading::Reading<D>>(db: &D::Conn, principal: &str, query: &str) -> Vec<String>
 where
     D::Failure: Debug,
 {
-    held("search", S::search_notes(db, principal, query))
+    held("search", S::search_notes::<R>(db, principal, query))
         .into_iter()
         .map(|hit| hit.note_id)
         .collect()
@@ -158,19 +158,23 @@ where
     assert_eq!(history.first().and_then(|r| r.restored_from), Some(1));
 }
 
-pub fn a_search_finds_only_the_readers_reached_notes<D: Db, S: Notes<D> + Search<D>>(db: &D::Conn)
-where
+pub fn a_search_finds_only_the_readers_reached_notes<D: Db, S: Notes<D> + Search<D>, R: crate::reading::Reading<D>>(
+    db: &D::Conn,
+) where
     D::Failure: Debug,
 {
     let reached = held("save", S::save(db, READER, EDITION, ANSWERED, NOW));
     held("save beyond reach", S::save(db, READER, EDITION, BEYOND_REACH, NOW));
-    assert_eq!(found::<D, S>(db, READER, "lantern"), std::slice::from_ref(&reached.id));
-    assert_eq!(found::<D, S>(db, READER, "harbour"), NOTHING);
-    assert_eq!(found::<D, S>(db, OTHER, "lantern"), NOTHING);
-    assert_eq!(found::<D, S>(db, READER, "a"), NOTHING);
+    assert_eq!(
+        found::<D, S, R>(db, READER, "lantern"),
+        std::slice::from_ref(&reached.id)
+    );
+    assert_eq!(found::<D, S, R>(db, READER, "harbour"), NOTHING);
+    assert_eq!(found::<D, S, R>(db, OTHER, "lantern"), NOTHING);
+    assert_eq!(found::<D, S, R>(db, READER, "a"), NOTHING);
     let edit = reflect(1, FIRST_OPERATION, "Embers remember.");
     held("edit", S::change(db, READER, EDITION, &reached.id, &edit, NOW + 1));
-    let found = held("search the reflection", S::search_notes(db, READER, "embers"));
+    let found = held("search the reflection", S::search_notes::<R>(db, READER, "embers"));
     assert_eq!(found.iter().map(|h| h.revision).collect::<Vec<_>>(), [2]);
 }
 
@@ -316,7 +320,7 @@ where
 
 #[macro_export]
 macro_rules! study_contract {
-    ($db:ty, $study:ty, $fresh:expr) => {
+    ($db:ty, $study:ty, $reading:ty, $fresh:expr) => {
         #[test]
         fn a_saved_note_reads_back_and_starts_its_history() {
             let db = $fresh;
@@ -332,7 +336,7 @@ macro_rules! study_contract {
         #[test]
         fn a_search_finds_only_the_readers_reached_notes() {
             let db = $fresh;
-            $crate::contract::a_search_finds_only_the_readers_reached_notes::<$db, $study>(&db);
+            $crate::contract::a_search_finds_only_the_readers_reached_notes::<$db, $study, $reading>(&db);
         }
 
         #[test]

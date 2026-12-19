@@ -27,6 +27,7 @@ wordperch-core = { path = "../core" }
 wordperch-library = { path = "../library" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-reading-api = { path = "../reading-api" }
+wordperch-study-api = { path = "../study-api" }
 
 [dev-dependencies]
 wordperch-reading-api = { path = "../reading-api", features = ["contract"] }

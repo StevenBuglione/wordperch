@@ -14,5 +14,9 @@ pub struct NoteSearchHit {
 }
 
 pub trait Search<D: Db> {
-    fn search_notes(db: &D::Conn, principal: &str, query: &str) -> Result<Vec<NoteSearchHit>, D::Failure>;
+    fn search_notes<R: crate::reading::Reading<D>>(
+        db: &D::Conn,
+        principal: &str,
+        query: &str,
+    ) -> Result<Vec<NoteSearchHit>, D::Failure>;
 }

@@ -19,7 +19,6 @@ pub mod shared;
 pub mod stats;
 mod text;
 mod unzip;
-pub mod zip;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Reading;

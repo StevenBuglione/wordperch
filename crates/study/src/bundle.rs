@@ -3,7 +3,9 @@ mod service;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use sha2::{Digest as _, Sha256};
 use wordperch_core::reading::anchor::valid_offsets;
+use wordperch_store::Sqlite;
 use wordperch_store::{Error, Result};
+use wordperch_study_api::reading::Reading;
 
 use crate::enrichments::{BUNDLE_FORMAT, Manifest, Portable};
 use crate::grants::is_curator;
@@ -175,7 +177,7 @@ fn entries(zip: &[u8]) -> std::result::Result<Option<Vec<u8>>, ()> {
     Ok(manifest)
 }
 
-pub fn import(
+pub fn import<R: Reading<Sqlite>>(
     db: &Connection,
     principal: &str,
     zip: &[u8],
@@ -225,7 +227,7 @@ pub fn import(
         .optional()?;
     let summary = match edition {
         None => unbound(db, principal, &manifest, sha, dry_run, now)?,
-        Some(edition) => merge(db, principal, &edition, &manifest.fields, (audience, dry_run, sha), now)?,
+        Some(edition) => merge::<R>(db, principal, &edition, &manifest.fields, (audience, dry_run, sha), now)?,
     };
     if let (false, Some(op)) = (dry_run, operation) {
         db.execute(
@@ -270,11 +272,11 @@ fn unbound(
     })
 }
 
-fn quote_holds(db: &Connection, edition: &str, incoming: &Portable) -> Result<bool> {
+fn quote_holds<R: Reading<Sqlite>>(db: &Connection, edition: &str, incoming: &Portable) -> Result<bool> {
     if incoming.quote_href.is_empty() {
         return Ok(true);
     }
-    let text: Vec<u16> = wordperch_reading::evidence::evidence_text(db, edition, &incoming.quote_href)?
+    let text: Vec<u16> = R::evidence_text(db, edition, &incoming.quote_href)?
         .encode_utf16()
         .collect();
     if !valid_offsets(&text, incoming.quote_start, incoming.quote_end) {
@@ -289,7 +291,7 @@ fn quote_holds(db: &Connection, edition: &str, incoming: &Portable) -> Result<bo
     Ok(text[start..end].iter().copied().eq(incoming.quote.encode_utf16()))
 }
 
-fn merge(
+fn merge<R: Reading<Sqlite>>(
     db: &Connection,
     principal: &str,
     edition: &str,
@@ -313,7 +315,7 @@ fn merge(
         if !crate::enrichments::valid_key(&incoming.field_key) {
             return Err(invalid());
         }
-        if !quote_holds(db, edition, incoming)? {
+        if !quote_holds::<R>(db, edition, incoming)? {
             summary.conflict += 1;
             continue;
         }
@@ -348,7 +350,7 @@ mod tests {
     use super::*;
 
     fn zip(name: &str, data: &[u8]) -> Vec<u8> {
-        wordperch_reading::zip::write(&[(name.to_owned(), data.to_vec())], 0).unwrap()
+        wordperch_core::zip::write(&[(name.to_owned(), data.to_vec())], 0).unwrap()
     }
 
     fn entry(flags: u16, method: u16, sums: (u32, u32, u32), name: &[u8], data: &[u8]) -> Vec<u8> {

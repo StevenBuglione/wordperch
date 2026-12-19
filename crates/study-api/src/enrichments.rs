@@ -73,7 +73,12 @@ pub fn filtered() -> String {
 }
 
 pub trait Enrichments<D: Db> {
-    fn read(db: &D::Conn, principal: &str, edition: &str, reveal_all: bool) -> Result<Projection, D::Failure>;
+    fn read<R: crate::reading::Reading<D>>(
+        db: &D::Conn,
+        principal: &str,
+        edition: &str,
+        reveal_all: bool,
+    ) -> Result<Projection, D::Failure>;
     fn edit(
         db: &D::Conn,
         principal: &str,
@@ -82,5 +87,9 @@ pub trait Enrichments<D: Db> {
         edit: &Edit,
         now: i64,
     ) -> Result<Field, D::Failure>;
-    fn export(db: &D::Conn, principal: &str, request: &Export) -> Result<Vec<u8>, D::Failure>;
+    fn export<R: crate::reading::Reading<D>>(
+        db: &D::Conn,
+        principal: &str,
+        request: &Export,
+    ) -> Result<Vec<u8>, D::Failure>;
 }

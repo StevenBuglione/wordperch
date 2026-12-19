@@ -3,8 +3,13 @@ use wordperch_store::Sqlite;
 
 impl wordperch_study_api::enrichments::Enrichments<Sqlite> for crate::Study {
     #[inline]
-    fn read(db: &Connection, principal: &str, edition: &str, reveal_all: bool) -> Result<Projection> {
-        super::read(db, principal, edition, reveal_all)
+    fn read<R: wordperch_study_api::reading::Reading<Sqlite>>(
+        db: &Connection,
+        principal: &str,
+        edition: &str,
+        reveal_all: bool,
+    ) -> Result<Projection> {
+        super::read::<R>(db, principal, edition, reveal_all)
     }
 
     #[inline]
@@ -13,7 +18,11 @@ impl wordperch_study_api::enrichments::Enrichments<Sqlite> for crate::Study {
     }
 
     #[inline]
-    fn export(db: &Connection, principal: &str, request: &Export) -> Result<Vec<u8>> {
-        super::export(db, principal, request)
+    fn export<R: wordperch_study_api::reading::Reading<Sqlite>>(
+        db: &Connection,
+        principal: &str,
+        request: &Export,
+    ) -> Result<Vec<u8>> {
+        super::export::<R>(db, principal, request)
     }
 }

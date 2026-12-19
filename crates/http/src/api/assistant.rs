@@ -170,7 +170,7 @@ async fn search_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<R
     }
     let reader = reader(api, token, false).await?;
     let hits = read_current(api, &reader, move |db, user| {
-        S::StudySearch::search_notes(db, user, &query)
+        S::StudySearch::search_notes::<S::StudyReading>(db, user, &query)
     })
     .await?;
     Ok(ok(&hits))

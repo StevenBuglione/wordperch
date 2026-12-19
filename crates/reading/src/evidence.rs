@@ -1,4 +1,5 @@
 mod service;
+mod study;
 
 use std::collections::HashMap;
 

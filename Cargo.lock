@@ -4311,7 +4311,9 @@ dependencies = [
 name = "wordperch-core"
 version = "0.0.0"
 dependencies = [
+ "crc32fast",
  "jiff",
+ "miniz_oxide 0.8.9",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -4646,6 +4648,7 @@ dependencies = [
  "wordperch-library",
  "wordperch-reading-api",
  "wordperch-store",
+ "wordperch-study-api",
  "workspace-hack",
 ]
 
@@ -4729,7 +4732,6 @@ dependencies = [
  "tempfile",
  "wordperch-core",
  "wordperch-crypto",
- "wordperch-reading",
  "wordperch-store",
  "wordperch-study-api",
  "workspace-hack",

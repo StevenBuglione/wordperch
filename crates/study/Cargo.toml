@@ -23,7 +23,6 @@ serde_json.workspace = true
 sha2 = "0.11"
 wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
-wordperch-reading = { path = "../reading" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-study-api = { path = "../study-api" }
 
