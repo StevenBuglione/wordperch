@@ -1080,4 +1080,5 @@
     <string name="settings_player_progress">Show progress in the player</string>
     <string name="settings_player_progress_note">Adds the chapter's share and time left beside the progress line. Tap the line for the chapter and the book.</string>
     <string name="settings_player_progress_note_tv">Adds the chapter's share and time left beside the progress line. Press down to it for the chapter and the book.</string>
+    <string name="settings_quick_menu">Quick settings</string>
 </resources>

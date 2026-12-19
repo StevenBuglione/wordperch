@@ -134,10 +134,6 @@ class _AccessPage extends State<AccessPage> {
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!short || split) ...[
-          text('WordPerch', 15, bold: true, color: muted),
-          gap(10),
-        ],
         Semantics(
           header: true,
           child: text(
@@ -145,8 +141,9 @@ class _AccessPage extends State<AccessPage> {
             short
                 ? 24
                 : width < 600
-                ? 28
-                : 31,
+                ? 32
+                : 36,
+            tracking: -1,
             bold: true,
           ),
         ),
@@ -303,23 +300,29 @@ class _AccessPage extends State<AccessPage> {
               maxWidth: split
                   ? 750
                   : width < 600
-                  ? 362
-                  : 400,
+                  ? 410
+                  : 466,
             ),
-            child: AutofillGroup(
-              child: split
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(flex: 86, child: heading),
-                        gap(24),
-                        Expanded(flex: 100, child: fields),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [heading, gap(short ? 12 : 26), fields],
-                    ),
+            child: GlassSurface(
+              radius: 32,
+              child: Padding(
+                padding: EdgeInsets.all(short ? 16 : 24),
+                child: AutofillGroup(
+                  child: split
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 86, child: heading),
+                            gap(24),
+                            Expanded(flex: 100, child: fields),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [heading, gap(short ? 12 : 26), fields],
+                        ),
+                ),
+              ),
             ),
           ),
         ),

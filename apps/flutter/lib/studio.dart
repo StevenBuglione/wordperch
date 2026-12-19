@@ -45,6 +45,7 @@ Future<void> _start() async {
     final canvas = GlobalKey();
     final library = StudioLibrary(
       query['state'] ?? 'standard',
+      signedOut: scene == 'signin',
       layout: switch (scene) {
         'pdf' || 'comic' => scene,
         'scan' => 'pdf-scan',

@@ -14,18 +14,20 @@ class SettingsFrame extends StatefulWidget {
     this.header,
     this.name, {
     required this.tvFooter,
+    this.initial,
     super.key,
   });
   final List<SettingsSection> sections;
   final Widget header;
   final String name, tvFooter;
+  final String? initial;
 
   @override
   State<SettingsFrame> createState() => _SettingsFrameState();
 }
 
 class _SettingsFrameState extends State<SettingsFrame> {
-  String chosen = 'reading';
+  late String chosen = widget.initial ?? 'reading';
   final rail = FocusScopeNode(debugLabel: 'Settings categories');
   final body = FocusScopeNode(debugLabel: 'Settings options');
 
@@ -71,6 +73,7 @@ class _SettingsFrameState extends State<SettingsFrame> {
       selected: compact ? null : current.id,
       select: select,
     );
+    if (compact && widget.initial == current.id) return current.page;
     if (compact) return Scaffold(body: SafeArea(child: menu));
     final margin = tv
         ? d.w * .047

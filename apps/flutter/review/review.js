@@ -170,9 +170,12 @@ async function load(resize=false,restore=0) {
   if(!keep) cursor=0;
   progress();
   updateLink();
-  if(display==='tv'&&['admin','versions','draft','editor','talk'].includes($('scene').value)){
+  const admin=$('scene').value.startsWith('admin');
+  if($('scene').value==='signin'){
+    notice('Sample sign-in only. Do not enter real account information.');
+  }else if(display==='tv'&&(admin||['versions','draft','editor','talk','devices'].includes($('scene').value))){
     notice('This action is private. The display stays in the reader.');
-  }else if($('scene').value==='admin' && $('state').value!=='owner'){
+  }else if(admin && $('state').value!=='owner'){
     notice('Reader access only. Choose Sample owner in Environment to review administration.');
   }
   $('status').hidden=!!keep;

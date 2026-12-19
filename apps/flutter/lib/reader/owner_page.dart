@@ -85,9 +85,18 @@ class _OwnerPage extends State<OwnerPage> {
   Widget tab(_Place p) => ListTile(
     leading: WpGlyph(p.icon),
     selected: place == p,
-    selectedTileColor: Tones.of(context).surface(context),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    title: Text(p.title),
+    selectedColor: GlassSurface.selection(context),
+    selectedTileColor: Tones.of(context).ink.withValues(alpha: .10),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+    title: text(
+      p.title,
+      16,
+      lines: 2,
+      bold: place == p,
+      color: place == p
+          ? GlassSurface.selection(context)
+          : Tones.of(context).ink,
+    ),
     onTap: () => move(p),
   );
   Widget content() {
@@ -150,16 +159,25 @@ class _OwnerPage extends State<OwnerPage> {
       }
       return LayoutBuilder(
         builder: (c, b) {
-          final narrow = b.maxWidth < 850;
+          final scale = MediaQuery.textScalerOf(c).scale(1);
+          final narrow = b.maxWidth < 850 || b.maxWidth / scale < 720;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (!narrow)
                 SizedBox(
-                  width: 246,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 22, 0, 30),
-                    children: [for (final p in _Place.values) tab(p)],
+                  width: (b.maxWidth * .252).clamp(248, 314),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 0, 22),
+                    child: Material(
+                      color: Tones.of(c).ink.withValues(alpha: .044),
+                      borderRadius: BorderRadius.circular(26),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(9, 12, 9, 20),
+                        children: [for (final p in _Place.values) tab(p)],
+                      ),
+                    ),
                   ),
                 ),
               Expanded(

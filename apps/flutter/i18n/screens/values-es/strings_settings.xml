@@ -1080,4 +1080,5 @@
     <string name="settings_player_progress">Mostrar el progreso en el reproductor</string>
     <string name="settings_player_progress_note">Añade la parte del capítulo y el tiempo restante junto a la línea de progreso. Toca la línea para ver el capítulo y el libro.</string>
     <string name="settings_player_progress_note_tv">Añade la parte del capítulo y el tiempo restante junto a la línea de progreso. Baja hasta ella para ver el capítulo y el libro.</string>
+    <string name="settings_quick_menu">Ajustes rápidos</string>
 </resources>

@@ -20,7 +20,8 @@ http.Response jsonReply(Object data, [int status = 200]) => http.Response.bytes(
 );
 
 class StudioLibrary {
-  StudioLibrary(this.state, {this.layout});
+  StudioLibrary(this.state, {this.layout, bool signedOut = false})
+    : _signedOut = signedOut;
   final String? layout;
   final printed = PrintedSamples();
   final String state;
@@ -28,7 +29,7 @@ class StudioLibrary {
   late final notes = SampleNotebook(state == 'empty');
   final chats = SampleChats();
   final study = SampleStudy();
-  bool _signedOut = false;
+  bool _signedOut;
 
   final _places = <String, Json>{};
   var _failed = false;

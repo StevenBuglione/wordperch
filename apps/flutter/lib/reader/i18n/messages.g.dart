@@ -3505,6 +3505,7 @@ class ReaderStrings {
   String get settingsPutFirst => _language == 'es' ? "Poner primero" : kDebugMode && _language == 'en-XA' ? "⟦Þûţ ƒîŕšţ ŏñé⟧" : "Put first";
   String get settingsQrStale => _language == 'es' ? "Ese código QR es de una cuenta de IA que tu servidor ya no ofrece." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥåţ ǪŔ çöđé îš ƒöŕ åñ ÅÎ åççöûñţ ýöûŕ šéŕʋéŕ ñö ļöñĝéŕ öƒƒéŕš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "That QR code is for an AI account your server no longer offers.";
   String settingsQuestions(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 pregunta" : "$v1 preguntas") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ǫûéšţîöñ ŏñé⟧" : "⟦$v1 ǫûéšţîöñš ŏñé⟧") : (count == 1 ? "$v1 question" : "$v1 questions");
+  String get settingsQuickMenu => _language == 'es' ? "Ajustes rápidos" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîçķ šéţţîñĝš öñé⟧" : "Quick settings";
   String get settingsQuiet => _language == 'es' ? "Silencio" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîéţ ŏñ⟧" : "Quiet";
   String get settingsQuietHours => _language == 'es' ? "Horas de silencio" : kDebugMode && _language == 'en-XA' ? "⟦Ǫûîéţ ĥöûŕš ŏñé⟧" : "Quiet hours";
   String get settingsQuietHoursNote => _language == 'es' ? "Según el reloj de cada dispositivo. Todo espera en tu bandeja de entrada hasta que terminen." : kDebugMode && _language == 'en-XA' ? "⟦Ɓý éåçĥ đéʋîçé'š öŵñ çļöçķ. Éʋéŕýţĥîñĝ ŵåîţš îñ ýöûŕ Îñƀöх ûñţîļ ţĥéý éñđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "By each device's own clock. Everything waits in your Inbox until they end.";

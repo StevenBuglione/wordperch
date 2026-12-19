@@ -35,12 +35,14 @@ import 'typefaces.dart';
 class ReaderSettings extends StatefulWidget {
   const ReaderSettings(
     this.session, {
+    this.initial,
     required this.header,
     required this.notebook,
     required this.open,
     super.key,
   });
   final LibrarySession session;
+  final String? initial;
   final Widget header;
   final BookAction open;
   final VoidCallback notebook;
@@ -313,6 +315,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
             ],
             widget.header,
             name,
+            initial: widget.initial,
             tvFooter: w.settingsTvVersion(
               appLabel,
               style?.settings.serverName ?? session.api.server.authority,

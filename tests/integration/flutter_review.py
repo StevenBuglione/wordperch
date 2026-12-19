@@ -30,7 +30,7 @@ async def command(page, name):
 
 async def open_screen(page, origin, display, scene):
     options = {"display": display, "scene": scene}
-    if scene == "admin":
+    if scene.startswith("admin"):
         options["state"] = "owner"
     await page.goto(origin + "flutter/index.html?" + urlencode(options))
     await page.wait_for_function("typeof wpStudio === 'function'")
@@ -146,7 +146,9 @@ async def display_check(browser, model, display, args, limit):
                     checks[scene] = await capture(page, f"{display}-{scene}", args)
                 except Exception as error:
                     failures.append((scene, str(error)[:300]))
-            if len(checks) >= 10 and len(set(checks.values())) < 10:
+            eligible = {name: value for name, value in checks.items() if display != "tv" or
+                        (not name.startswith("admin") and name not in ("versions","draft","editor","talk","devices"))}
+            if len(eligible) >= 10 and len(set(eligible.values())) < 10:
                 failures.append(("scenes", "Too many identical screens"))
             for name in args.journeys if args.journeys is not None else model["journeys"]:
                 try:

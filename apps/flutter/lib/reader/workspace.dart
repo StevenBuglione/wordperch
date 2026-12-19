@@ -496,7 +496,8 @@ class _Workspace extends State<Workspace> {
     });
   }
 
-  Widget settings() => ReaderSettings(
+  Widget settings({String? initial}) => ReaderSettings(
+    initial: initial,
     session,
     open: open,
     notebook: () {
@@ -521,7 +522,10 @@ class _Workspace extends State<Workspace> {
       tv: session.api.isDisplay,
     );
     if (!mounted) return;
-    if (item == AccountAction.inbox) {
+    if (item == AccountAction.notes) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      tab(Destination.notebook, reopen: true);
+    } else if (item == AccountAction.inbox) {
       await showPage<void>(
         context,
         Inbox(session, open),
@@ -529,10 +533,16 @@ class _Workspace extends State<Workspace> {
       );
     } else if (item == AccountAction.activity) {
       await showPage<void>(context, ActivityPage(session, open));
-    } else if (item == AccountAction.settings) {
+    } else if (item != null &&
+        [
+          AccountAction.settings,
+          AccountAction.reading,
+          AccountAction.voice,
+          AccountAction.account,
+        ].contains(item)) {
       await showPage<void>(
         context,
-        settings(),
+        settings(initial: item == AccountAction.settings ? null : item.name),
         location: const ReaderLocation(['settings'], 'Settings'),
       );
     }

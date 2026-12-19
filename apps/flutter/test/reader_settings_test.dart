@@ -63,6 +63,29 @@ Future<void> back(WidgetTester t) async {
 void main() {
   for (final d in Display.values) {
     testWidgets(
+      'Account shortcuts respect dismissal and open Reading on ${d.name}',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(d.w, d.h);
+        addTearDown(t.view.reset);
+        final style = await stored({'welcomed': '1'});
+        await t.pumpWidget(
+          ReaderApplication(fixture(tv: d.couch), style: style),
+        );
+        await t.pumpAndSettle();
+        await click(t, 'Account');
+        await click(t, 'Quick settings');
+        expect(find.text('Reading'), findsOneWidget);
+        await back(t);
+        expect(find.text('Inbox'), findsOneWidget);
+        await click(t, 'Quick settings');
+        await click(t, 'Reading');
+        expect(find.byType(ReadingSettingsPage), findsOneWidget);
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
       'Settings layout, reading pace and listening rate on ${d.name}',
       (t) async {
         final entries = await settings(t, d);

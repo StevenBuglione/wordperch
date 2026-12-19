@@ -139,6 +139,13 @@ class Driver {
 
   Future<void> prepare(String scene) async {
     final tv = display() == 'tv';
+    if (scene == 'profile' || scene == 'quick') {
+      await _wait('@art');
+      await Future<void>.delayed(const Duration(milliseconds: 530));
+      await perform('Account', 'Quick settings');
+      if (scene == 'quick') await perform('Quick settings', 'text:Reading');
+      return;
+    }
     if (scene == 'talk' && tv) return;
     if (scene == 'models' || scene == 'picker') {
       await _wait('@model');
