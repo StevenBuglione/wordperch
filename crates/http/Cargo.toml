@@ -24,6 +24,7 @@ getrandom = "0.4"
 http-body-util = "0.1"
 httpdate = "1"
 percent-encoding = "2"
+reqwest.workspace = true
 rusqlite.workspace = true
 regex = "1"
 # Admin's disk use: the state folder's file system (`statvfs`), as the JDK's `FileStore` reads it (M10 slice S5d).
@@ -47,7 +48,6 @@ wordperch-jobs-api = { path = "../jobs-api" }
 wordperch-kavita = { path = "../kavita" }
 wordperch-library-provider-api = { path = "../library-provider-api" }
 wordperch-mcp = { path = "../mcp" }
-wordperch-notify = { path = "../notify" }
 # The WebAssembly plugin host, built only while the front door runs plugins (M9, #269).
 wordperch-plugins = { path = "../plugins" }
 wordperch-store = { path = "../store" }
@@ -57,8 +57,10 @@ wordperch-study-api = { path = "../study-api" }
 wordperch-accounts-api = { path = "../accounts-api" }
 wordperch-library-api = { path = "../library-api" }
 wordperch-reading-api = { path = "../reading-api" }
+wordperch-notify-api = { path = "../notify-api" }
 
 [dev-dependencies]
+wordperch-notify = { path = "../notify" }
 wordperch-reading = { path = "../reading" }
 wordperch-library = { path = "../library" }
 tempfile = "3"

@@ -149,8 +149,11 @@
     "clippy::excessive_nesting": 2,
     "clippy::indexing_slicing": 2,
     "clippy::too_many_arguments": 1,
-    "clippy::wildcard_enum_match_arm": 5,
+    "clippy::wildcard_enum_match_arm": 3,
     "let_underscore_drop": 2
+  },
+  "notify-api": {
+    "clippy::wildcard_enum_match_arm": 2
   },
   "open-library": {
     "clippy::excessive_nesting": 1,

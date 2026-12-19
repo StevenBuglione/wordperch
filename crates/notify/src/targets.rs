@@ -1,61 +1,14 @@
+mod service;
+
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use serde::Serialize;
 use wordperch_core::utf16;
 
 use crate::automations::{Outcome, Record, TEXT_EVENTS};
 use crate::guard::{self, Policy};
-
-pub const QUOTE_CHARS: usize = 1000;
-pub const NOTE_CHARS: usize = 4000;
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Event {
-    pub id: String,
-    pub kind: String,
-    pub at: i64,
-    pub book: Book,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub chapter: Option<Chapter>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub highlight: Option<Highlight>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub quiz: Option<Quiz>,
-    pub text_withheld: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Book {
-    pub id: String,
-    pub title: String,
-    pub authors: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Chapter {
-    pub href: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub number: Option<i32>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Highlight {
-    pub id: String,
-    pub quote: String,
-    pub note: String,
-    pub href: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub chapter: Option<i32>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Quiz {
-    pub correct: i32,
-    pub total: i32,
-}
+pub use wordperch_notify_api::targets::{Book, Chapter, Event, Highlight, NOTE_CHARS, Note, QUOTE_CHARS, Quiz};
 
 pub fn sample(kind: &str, now: i64) -> Result<Event, wordperch_store::Error> {
     Ok(Event {
@@ -213,13 +166,6 @@ pub async fn readwise_test(token: impl FnOnce() -> Option<String>, base: &str) -
         "Readwise",
     )
     .await
-}
-
-#[derive(Debug, Clone)]
-pub struct Note {
-    pub quote: String,
-    pub body: String,
-    pub chapter: Option<i32>,
 }
 
 pub fn markdown_folder(root: Option<&Path>, record: &Record) -> Option<PathBuf> {

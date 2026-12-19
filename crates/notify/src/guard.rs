@@ -1,14 +1,11 @@
+mod service;
+
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use reqwest::{Client, redirect};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Policy {
-    Push { allow_private: bool },
-    Webhook { allow_private: bool },
-}
+pub use wordperch_notify_api::guard::{Checked, Policy};
 
 fn canonical(ip: IpAddr) -> IpAddr {
     match ip {
@@ -82,12 +79,6 @@ pub fn allowed(policy: Policy, ip: IpAddr) -> bool {
             }
         }
     }
-}
-
-#[derive(Debug, Clone)]
-pub struct Checked {
-    host: String,
-    addresses: Vec<SocketAddr>,
 }
 
 pub async fn check(host: &str, port: u16, policy: Policy) -> Option<Checked> {

@@ -8,3 +8,6 @@ pub mod push;
 pub mod sender;
 pub mod targets;
 pub mod vapid;
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Notify;

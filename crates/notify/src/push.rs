@@ -1,7 +1,9 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::{Deserialize, Serialize};
 use wordperch_core::utf16;
 use wordperch_crypto::webpush;
+pub use wordperch_notify_api::push::{Config, Device, DeviceInput, Endpoint, Message, Rules, TestResult};
 use wordperch_reading::inbox::Item;
 use wordperch_store::{Error, Result};
 
@@ -11,82 +13,8 @@ pub const STALE_SECONDS: i64 = 60 * 86_400;
 pub const MAX_FAILURES: i64 = 20;
 const MAX_DEVICES: i64 = 20;
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct DeviceInput {
-    pub name: String,
-    pub transport: String,
-    pub endpoint: String,
-    #[serde(default)]
-    pub p256dh: Option<String>,
-    #[serde(default)]
-    pub auth: Option<String>,
-    #[serde(default = "phone")]
-    pub form: String,
-    #[serde(default)]
-    pub utc_offset_minutes: i32,
-}
-
-fn phone() -> String {
-    "phone".into()
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Config {
-    pub web_push_key: String,
-    pub relay: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct TestResult {
-    pub sent: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Message {
-    pub id: String,
-    pub kind: String,
-    pub title: String,
-    pub body: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub book: Option<String>,
-    pub at: i64,
-}
-
-#[derive(Debug, Clone)]
-pub struct Device {
-    pub principal: String,
-    pub id: String,
-    pub name: String,
-    pub transport: String,
-    pub endpoint: String,
-    pub p256dh: Option<String>,
-    pub auth: Option<String>,
-    pub form: String,
-    pub utc_offset_minutes: i64,
-    pub pushed_through: i64,
-    pub failures: i64,
-}
-
 pub fn valid_device(id: &str) -> bool {
     (8..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-}
-
-#[derive(Debug, Clone)]
-pub struct Endpoint {
-    pub scheme: String,
-    pub host: String,
-    pub port: Option<u16>,
-}
-
-impl Endpoint {
-    pub fn audience(&self) -> String {
-        match self.port {
-            Some(port) => format!("{}://{}:{port}", self.scheme, self.host),
-            None => format!("{}://{}", self.scheme, self.host),
-        }
-    }
 }
 
 pub fn endpoint_form(endpoint: &str, allow_private: bool) -> Result<Endpoint> {
@@ -125,12 +53,6 @@ pub(crate) fn collapse_spaces(text: &str) -> String {
         }
     }
     out
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Rules {
-    pub relay_on: bool,
-    pub allow_private: bool,
 }
 
 pub fn check(id: &str, input: &DeviceInput, rules: Rules) -> Result<String> {

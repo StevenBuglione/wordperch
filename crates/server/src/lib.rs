@@ -71,4 +71,11 @@ impl wordperch_http::Services for Wired {
     type ReadingRestore = wordperch_reading::Reading;
     type ReadingShared = wordperch_reading::Reading;
     type ReadingStats = wordperch_reading::Reading;
+    type NotifyAutomations = wordperch_notify::Notify;
+    type NotifyGuard = wordperch_notify::Notify;
+    type NotifyHooks = wordperch_notify::Notify;
+    type NotifyPush = wordperch_notify::Notify;
+    type NotifySender = wordperch_notify::Notify;
+    type NotifyTargets = wordperch_notify::Notify;
+    type NotifyVapid = wordperch_notify::Notify;
 }

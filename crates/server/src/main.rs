@@ -130,7 +130,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
             .map_or(30, |n| n.clamp(1, 100).unsigned_abs()),
         boot: random_hex(16)?,
         push: wordperch_http::PushOptions::read(&raw, public).map_err(anyhow::Error::msg)?,
-        push_round: wordperch_http::push_round_every(&raw).map_err(anyhow::Error::msg)?,
+        push_round: wordperch_notify::sender::round_every(&raw).map_err(anyhow::Error::msg)?,
         automation: wordperch_http::AutomationOptions::read(&raw),
         intelligence: wordperch_http::api::Intelligence {
             ai_providers: var("WORDPERCH_AI_PROVIDERS").is_some_and(|v| v.split(',').any(|p| !p.trim().is_empty())),

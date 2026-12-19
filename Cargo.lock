@@ -4350,6 +4350,7 @@ dependencies = [
  "httpdate",
  "percent-encoding",
  "regex",
+ "reqwest",
  "rusqlite",
  "rustix",
  "serde",
@@ -4377,6 +4378,7 @@ dependencies = [
  "wordperch-library-provider-api",
  "wordperch-mcp",
  "wordperch-notify",
+ "wordperch-notify-api",
  "wordperch-plugins",
  "wordperch-reading",
  "wordperch-reading-api",
@@ -4542,11 +4544,25 @@ dependencies = [
  "wordperch-accounts",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-notify-api",
  "wordperch-reading",
  "wordperch-store",
  "wordperch-testkit",
  "workspace-hack",
  "zeroize",
+]
+
+[[package]]
+name = "wordperch-notify-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wordperch-accounts-api",
+ "wordperch-core",
+ "wordperch-crypto",
+ "wordperch-reading-api",
+ "workspace-hack",
 ]
 
 [[package]]

@@ -5,6 +5,10 @@ use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::loans::Loans as _;
+use wordperch_notify_api::guard::Guard as _;
+use wordperch_notify_api::push::Push as _;
+use wordperch_notify_api::sender::Sender as _;
+use wordperch_notify_api::vapid::Vapid as _;
 use wordperch_reading_api::account::Account as _;
 use wordperch_reading_api::inbox::InboxCalls as _;
 
@@ -15,10 +19,10 @@ use axum::response::Response;
 use serde_json::Value;
 use wordperch_accounts_api::reader::Grant;
 use wordperch_crypto::webpush::VapidKey;
-use wordperch_notify::guard::{self, Policy};
-use wordperch_notify::push::{self as devices, Config, Device, DeviceInput, Message, TestResult};
-use wordperch_notify::sender::{self, Outcome};
-use wordperch_notify::vapid;
+use wordperch_notify_api::guard::Policy;
+use wordperch_notify_api::push as devices;
+use wordperch_notify_api::push::{Config, Device, DeviceInput, Message, TestResult};
+use wordperch_notify_api::sender::Outcome;
 use wordperch_reading_api::inbox::Inbox;
 use wordperch_store::{Error, now};
 
@@ -63,7 +67,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 async fn vapid_key<S: Services>(api: &Arc<Api<S>>) -> Result<VapidKey, Stop> {
     let aead = api.aead().ok_or_else(super::served::unavailable)?;
     Ok(api
-        .db(move |store| store.write(|tx| vapid::get_or_create(tx, &aead)))
+        .db(move |store| store.write(|tx| S::NotifyVapid::get_or_create(tx, &aead)))
         .await?)
 }
 
@@ -86,14 +90,14 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, device: String) -
     let token = token(api, &call.parts, false).await?;
     let options = &api.config.push;
     if input.transport != "relay" {
-        let endpoint = devices::endpoint_form(&input.endpoint, options.allow_private)?;
+        let endpoint = S::NotifyPush::endpoint_form(&input.endpoint, options.allow_private)?;
         let port = endpoint
             .port
             .unwrap_or(if endpoint.scheme == "https" { 443 } else { 80 });
         let policy = Policy::Push {
             allow_private: options.allow_private,
         };
-        if guard::check(&endpoint.host, port, policy).await.is_none() {
+        if S::NotifyGuard::check(&endpoint.host, port, policy).await.is_none() {
             return Err(Stop::Fail(Error::Failure("invalid_push_endpoint")));
         }
     }
@@ -102,7 +106,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, device: String) -
         allow_private: options.allow_private,
     };
     act(api, token, false, true, move |db, grant, now| {
-        devices::save(db, &grant.id, &grant.session()?, &device, &input, rules, now)
+        S::NotifyPush::save(db, &grant.id, &grant.session()?, &device, &input, rules, now)
     })
     .await?;
     Ok(no_content())
@@ -113,11 +117,11 @@ async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, device: String) -
         return Err(untrusted());
     }
     let token = token(api, parts, false).await?;
-    if !devices::valid_device(&device) {
+    if !S::NotifyPush::valid_device(&device) {
         return Err(Stop::Fail(Error::Failure("invalid_push_device")));
     }
     act(api, token, false, true, move |db, grant, _| {
-        Ok(devices::remove(db, &grant.id, &device)?)
+        Ok(S::NotifyPush::remove(db, &grant.id, &device)?)
     })
     .await?;
     Ok(no_content())
@@ -129,14 +133,14 @@ async fn test<S: Services>(api: &Arc<Api<S>>, parts: &Parts, device: String) -> 
     }
     let token = token(api, parts, false).await?;
     let found = act(api, token, false, false, move |db, grant, _| {
-        Ok(devices::device(db, &grant.id, &device)?)
+        Ok(S::NotifyPush::device(db, &grant.id, &device)?)
     })
     .await?
     .ok_or(Stop::Fail(Error::Failure("push_device_not_found")))?;
     let now = now();
     let key = vapid_key(api).await?;
-    let message = devices::test_message(&found, now);
-    let (outcome, error) = sender::send(&api.config.push, &found, &message, &key, now).await;
+    let message = S::NotifyPush::test_message(&found, now);
+    let (outcome, error) = S::NotifySender::send(&api.config.push, &found, &message, &key, now).await;
     if outcome != Outcome::Sent {
         tracing::warn!(transport = %found.transport, error = error.as_deref().unwrap_or(""), "push test failed");
     }
@@ -157,9 +161,9 @@ async fn record<S: Services>(
     api.db(move |store| {
         store.write(|tx| {
             match outcome {
-                Outcome::Sent => devices::delivered(tx, &device, through, now)?,
-                Outcome::Gone => devices::remove(tx, &device.principal, &device.id)?,
-                Outcome::Retry => devices::failed(tx, &device, error.as_deref().unwrap_or("failed"))?,
+                Outcome::Sent => S::NotifyPush::delivered(tx, &device, through, now)?,
+                Outcome::Gone => S::NotifyPush::remove(tx, &device.principal, &device.id)?,
+                Outcome::Retry => S::NotifyPush::failed(tx, &device, error.as_deref().unwrap_or("failed"))?,
             }
             Ok(())
         })
@@ -193,14 +197,14 @@ enum Reach {
 async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
     let start = now();
     let principals = api
-        .db(move |store| store.write(|tx| Ok(devices::principals(tx, start)?)))
+        .db(move |store| store.write(|tx| Ok(S::NotifyPush::principals(tx, start)?)))
         .await?;
     let mut key: Option<VapidKey> = None;
     for principal in principals {
         let inbox = match reach(api, &principal).await? {
             Reach::Gone => {
                 let p = principal.clone();
-                api.db(move |store| store.write(|tx| Ok(devices::remove_all(tx, &p)?)))
+                api.db(move |store| store.write(|tx| Ok(S::NotifyPush::remove_all(tx, &p)?)))
                     .await?;
                 continue;
             }
@@ -212,13 +216,17 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
             .db(move |store| {
                 store.read(|db| {
                     let prefs = S::ReadingAccount::preferences(db, &p)?.values;
-                    Ok((devices::for_principal(db, &p)?, prefs, devices::last_read_at(db, &p)?))
+                    Ok((
+                        S::NotifyPush::for_principal(db, &p)?,
+                        prefs,
+                        S::NotifyPush::last_read_at(db, &p)?,
+                    ))
                 })
             })
             .await?;
         let lookup = |name: &str| prefs.get(name).and_then(Value::as_str).map(str::to_owned);
         for device in found {
-            let Some((messages, through)) = devices::due(&device, &inbox.items, &lookup, last_read, start) else {
+            let Some((messages, through)) = S::NotifyPush::due(&device, &inbox.items, &lookup, last_read, start) else {
                 continue;
             };
             let (outcome, error) = deliver(api, &mut key, &device, &messages, start).await?;
@@ -240,7 +248,7 @@ async fn deliver<S: Services>(
             Some(vapid) => vapid,
             None => key.insert(vapid_key(api).await?),
         };
-        let (outcome, why) = sender::send(&api.config.push, device, message, vapid, now).await;
+        let (outcome, why) = S::NotifySender::send(&api.config.push, device, message, vapid, now).await;
         if outcome != Outcome::Sent {
             tracing::warn!(transport = %device.transport, error = why.as_deref().unwrap_or(""), "push failed");
             return Ok((outcome, why));

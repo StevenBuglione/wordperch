@@ -35,6 +35,7 @@ wordperch-core = { path = "../core" }
 wordperch-reading = { path = "../reading" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 zeroize = "1.9"
+wordperch-notify-api = { path = "../notify-api" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }

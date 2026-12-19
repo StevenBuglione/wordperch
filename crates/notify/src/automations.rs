@@ -1,15 +1,13 @@
-use std::path::PathBuf;
+mod service;
 
 use rusqlite::{Connection, OptionalExtension as _, params, params_from_iter};
-use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use wordperch_core::utf16;
+pub use wordperch_notify_api::automations::{
+    Change, Created, Deliveries, Delivery, Due, EventRow, HOOK, Input, Last, List, MARKDOWN, Options, Outcome,
+    READWISE, Record, Target, TestResult, View, WEBHOOK, primitive,
+};
 use wordperch_store::{Error, Result};
-
-pub const MARKDOWN: &str = "markdown";
-pub const WEBHOOK: &str = "webhook";
-pub const READWISE: &str = "readwise";
-pub const HOOK: &str = "hook";
 
 pub const KINDS: [&str; 6] = [
     "book.finished",
@@ -22,195 +20,6 @@ pub const KINDS: [&str; 6] = [
 pub const TEXT_EVENTS: [&str; 2] = ["highlight.created", "note.created"];
 const MAX_PER_READER: i64 = 20;
 pub const MAX_ATTEMPTS: i64 = 10;
-
-#[derive(Debug, Clone)]
-pub struct Options {
-    pub export_root: Option<PathBuf>,
-    pub allow_private: bool,
-    pub readwise: String,
-}
-
-impl Options {
-    pub fn read(var: &impl Fn(&str) -> Option<String>) -> Self {
-        let set = |name: &str| var(name).filter(|v| !utf16::is_blank(v));
-        Self {
-            export_root: set("WORDPERCH_AUTOMATION_EXPORT_DIR").map(|dir| absolute(utf16::trim(&dir))),
-            allow_private: var("WORDPERCH_AUTOMATION_ALLOW_PRIVATE").as_deref() == Some("true"),
-            readwise: set("WORDPERCH_AUTOMATION_READWISE_URL")
-                .map_or_else(|| "https://readwise.io/".into(), |u| utf16::trim(&u).to_owned()),
-        }
-    }
-}
-
-fn absolute(dir: &str) -> PathBuf {
-    use std::path::Component;
-    let path = std::path::absolute(dir).unwrap_or_else(|_| PathBuf::from(dir));
-    let mut out = PathBuf::new();
-    for part in path.components() {
-        match part {
-            Component::ParentDir => {
-                out.pop();
-            }
-            Component::CurDir => {}
-            other => out.push(other),
-        }
-    }
-    out
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct View {
-    pub id: String,
-    pub target: String,
-    pub label: String,
-    pub events: Vec<String>,
-    pub paused: bool,
-    pub created_at: i64,
-    pub url: Option<String>,
-    pub folder: Option<String>,
-    pub plugin: Option<String>,
-    pub hook: Option<String>,
-    pub last: Option<Last>,
-    pub waiting: i64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Last {
-    pub state: String,
-    pub at: i64,
-    pub detail: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Input {
-    pub target: String,
-    pub label: String,
-    pub events: Vec<String>,
-    #[serde(default)]
-    pub url: Option<String>,
-    #[serde(default)]
-    pub folder: Option<String>,
-    #[serde(default)]
-    pub token: Option<String>,
-    #[serde(default)]
-    pub plugin: Option<String>,
-    #[serde(default)]
-    pub hook: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Change {
-    #[serde(default)]
-    pub paused: Option<bool>,
-    #[serde(default)]
-    pub label: Option<String>,
-    #[serde(default)]
-    pub events: Option<Vec<String>>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Created {
-    pub automation: View,
-    pub secret: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Delivery {
-    pub event: String,
-    pub kind: String,
-    pub book_id: String,
-    pub happened_at: i64,
-    pub state: String,
-    pub attempts: i64,
-    pub detail: Option<String>,
-    pub finished_at: Option<i64>,
-    pub next_at: Option<i64>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Deliveries {
-    pub deliveries: Vec<Delivery>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct TestResult {
-    pub state: String,
-    pub detail: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Target {
-    pub target: String,
-    pub label: String,
-    pub events: Vec<String>,
-    pub available: bool,
-    pub reason: Option<String>,
-    pub plugin: Option<String>,
-    pub hook: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct List {
-    pub automations: Vec<View>,
-    pub targets: Vec<Target>,
-}
-
-#[derive(Debug, Clone)]
-pub struct Record {
-    pub id: String,
-    pub principal: String,
-    pub target: String,
-    pub label: String,
-    pub events: Vec<String>,
-    pub config: Map<String, Value>,
-    pub paused: bool,
-}
-
-impl Record {
-    pub fn config(&self, key: &str) -> Option<String> {
-        self.config.get(key).and_then(primitive)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Outcome {
-    Delivered(Option<String>),
-    Skipped(String),
-    Retry(String, Option<i64>),
-    Failed(String),
-}
-
-impl Outcome {
-    pub fn detail(&self) -> Option<&str> {
-        match self {
-            Self::Delivered(detail) => detail.as_deref(),
-            Self::Skipped(detail) | Self::Retry(detail, _) | Self::Failed(detail) => Some(detail),
-        }
-    }
-
-    pub fn state(&self) -> &'static str {
-        match self {
-            Self::Delivered(_) => "delivered",
-            Self::Skipped(_) => "skipped",
-            Self::Retry(..) => "retrying",
-            Self::Failed(_) => "failed",
-        }
-    }
-}
-
-pub fn primitive(value: &Value) -> Option<String> {
-    match value {
-        Value::String(s) => Some(s.clone()),
-        Value::Number(n) => Some(n.to_string()),
-        Value::Bool(b) => Some(b.to_string()),
-        Value::Null => Some("null".into()),
-        _ => None,
-    }
-}
 
 fn events(text: &str) -> Result<Vec<String>> {
     let parsed: Vec<Value> = serde_json::from_str(text).map_err(|_| Error::Failure("JsonDecodingException"))?;
@@ -620,14 +429,6 @@ pub fn prune(db: &Connection) -> Result<()> {
     drop_delivered_events(db)
 }
 
-#[derive(Debug, Clone)]
-pub struct Due {
-    pub seq: i64,
-    pub automation: String,
-    pub event: String,
-    pub attempts: i64,
-}
-
 pub fn due(db: &Connection, now: i64, limit: i64, hooks: bool) -> Result<Vec<Due>> {
     let others = if hooks { "" } else { "AND a.target<>'hook'" };
     let mut statement = db.prepare(&format!(
@@ -645,16 +446,6 @@ pub fn due(db: &Connection, now: i64, limit: i64, hooks: bool) -> Result<Vec<Due
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
-}
-
-#[derive(Debug, Clone)]
-pub struct EventRow {
-    pub id: String,
-    pub principal: String,
-    pub kind: String,
-    pub book: String,
-    pub data: Map<String, Value>,
-    pub at: i64,
 }
 
 pub fn event_row(db: &Connection, id: &str) -> Result<Option<EventRow>> {
@@ -743,6 +534,7 @@ pub fn finish(db: &Connection, item: &Due, outcome: &Outcome, now: i64, jitter: 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn the_backoff_doubles_from_thirty_seconds_up_to_six_hours() {

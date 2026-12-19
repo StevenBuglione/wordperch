@@ -19,8 +19,8 @@ use axum::response::{IntoResponse, Response};
 pub use reader::require_client as require_reader_client;
 pub use release::Release;
 pub use wordperch_intelligence::settings::AiOptions;
-pub use wordperch_notify::automations::Options as AutomationOptions;
-pub use wordperch_notify::sender::{Options as PushOptions, round_every as push_round_every};
+pub use wordperch_notify_api::automations::Options as AutomationOptions;
+pub use wordperch_notify_api::sender::Options as PushOptions;
 
 #[derive(Debug)]
 pub struct FrontDoor {
@@ -207,6 +207,13 @@ pub trait Services: Send + Sync + 'static {
     type ReadingRestore: wordperch_reading_api::restore::Restore<wordperch_store::Sqlite>;
     type ReadingShared: wordperch_reading_api::shared::Shared<wordperch_store::Sqlite>;
     type ReadingStats: wordperch_reading_api::stats::StatsCalls<wordperch_store::Sqlite>;
+    type NotifyAutomations: wordperch_notify_api::automations::Automations<wordperch_store::Sqlite>;
+    type NotifyGuard: wordperch_notify_api::guard::Guard<wordperch_store::Sqlite, Client = reqwest::Client>;
+    type NotifyHooks: wordperch_notify_api::hooks::HooksCalls<wordperch_store::Sqlite>;
+    type NotifyPush: wordperch_notify_api::push::Push<wordperch_store::Sqlite>;
+    type NotifySender: wordperch_notify_api::sender::Sender<wordperch_store::Sqlite>;
+    type NotifyTargets: wordperch_notify_api::targets::Targets<wordperch_store::Sqlite>;
+    type NotifyVapid: wordperch_notify_api::vapid::Vapid<wordperch_store::Sqlite>;
 }
 
 #[cfg(test)]
@@ -282,4 +289,11 @@ impl Services for Tested {
     type ReadingRestore = wordperch_reading::Reading;
     type ReadingShared = wordperch_reading::Reading;
     type ReadingStats = wordperch_reading::Reading;
+    type NotifyAutomations = wordperch_notify::Notify;
+    type NotifyGuard = wordperch_notify::Notify;
+    type NotifyHooks = wordperch_notify::Notify;
+    type NotifyPush = wordperch_notify::Notify;
+    type NotifySender = wordperch_notify::Notify;
+    type NotifyTargets = wordperch_notify::Notify;
+    type NotifyVapid = wordperch_notify::Notify;
 }

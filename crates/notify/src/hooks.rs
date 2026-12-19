@@ -1,4 +1,4 @@
-use std::future::Future;
+mod service;
 
 use rusqlite::Connection;
 use wordperch_core::utf16;
@@ -6,49 +6,7 @@ use wordperch_store::Result;
 
 use crate::automations::{HOOK, KINDS, Outcome, Record, Target};
 use crate::targets::{self, Event};
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Hook {
-    pub plugin: String,
-    pub id: String,
-    pub label: String,
-    pub events: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Called {
-    Delivered,
-    Refused {
-        message: String,
-        retry: bool,
-        retry_after: Option<i64>,
-    },
-    Unavailable,
-    TimedOut,
-    Failed,
-}
-
-pub trait Hooks: Sync {
-    fn hooks(&self) -> Vec<Hook>;
-
-    fn deliver(&self, plugin: &str, hook: &str, event: &Event) -> impl Future<Output = Called> + Send;
-}
-
-impl<H: Hooks> Hooks for Option<H> {
-    fn hooks(&self) -> Vec<Hook> {
-        self.as_ref().map_or_else(Vec::new, Hooks::hooks)
-    }
-
-    fn deliver(&self, plugin: &str, hook: &str, event: &Event) -> impl Future<Output = Called> + Send {
-        let call = self.as_ref().map(|host| host.deliver(plugin, hook, event));
-        async move {
-            match call {
-                Some(call) => call.await,
-                None => Called::Unavailable,
-            }
-        }
-    }
-}
+pub use wordperch_notify_api::hooks::{Called, Hook, Hooks};
 
 pub fn chosen(db: &Connection, principal: &str, plugin: &str) -> Result<bool> {
     Ok(db.query_row(
