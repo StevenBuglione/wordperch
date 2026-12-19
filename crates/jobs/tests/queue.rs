@@ -1,4 +1,4 @@
-#![allow(
+#![expect(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
 )]
@@ -56,7 +56,14 @@ fn r<T>(store: &Store, f: impl FnOnce(&Connection) -> rusqlite::Result<T>) -> T 
 
 fn submit(store: &Store, id: &str, kind: &str, subject: &str, principal: Option<&str>, now: i64) {
     w(store, |tx| {
-        wordperch_jobs::submit(tx, id, kind, subject, id, principal, now)
+        let job = wordperch_jobs::Submission {
+            id,
+            kind,
+            subject,
+            title: id,
+            principal,
+        };
+        wordperch_jobs::submit(tx, job, now)
     });
 }
 

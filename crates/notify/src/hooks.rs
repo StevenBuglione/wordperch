@@ -96,7 +96,6 @@ pub async fn test(hooks: &impl Hooks, chosen: bool, record: &Record, now: i64) -
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, reason = "tests")]
 
     use std::sync::Mutex;
 

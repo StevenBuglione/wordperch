@@ -11,6 +11,19 @@ pub struct Slot {
     pub reader_linked: bool,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct Entry<'a> {
+    pub slot: Slot,
+    pub secret: &'a str,
+    pub label: Option<&'a str>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Swap<'a> {
+    pub expected: &'a str,
+    pub secret: &'a str,
+}
+
 pub const KAVITA: Slot = Slot {
     kind: "library",
     provider: "kavita",
@@ -76,24 +89,19 @@ pub trait Vault<D: Db> {
         secret: &str,
         now: i64,
     ) -> Result<String, D::Failure>;
-    #[expect(clippy::too_many_arguments, reason = "the vault entry's columns")]
     fn link_labelled(
         tx: &D::Tx<'_>,
         aead: &Aead,
         principal: &str,
-        slot: Slot,
-        secret: &str,
-        label: Option<&str>,
+        entry: Entry<'_>,
         now: i64,
     ) -> Result<String, D::Failure>;
-    #[expect(clippy::too_many_arguments, reason = "the vault entry's columns")]
     fn replace_if(
         tx: &D::Tx<'_>,
         aead: &Aead,
         principal: &str,
         slot: Slot,
-        expected: &str,
-        secret: &str,
+        swap: Swap<'_>,
         now: i64,
     ) -> Result<bool, D::Failure>;
     fn statuses(db: &D::Conn, principal: &str, now: i64) -> Result<Vec<Status>, D::Failure>;

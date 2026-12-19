@@ -297,20 +297,21 @@ fn reads_claim_values_along_a_path() {
 }
 
 fn settings(readers: &[&str], admins: &[&str]) -> OidcSettings {
-    OidcSettings::new(
-        ISSUER.into(),
-        CLIENT.into(),
-        None,
-        "Example".into(),
-        "https://books.example.test/api/v2/auth/oidc/callback".into(),
-        vec!["openid".into(), "profile".into(), "email".into()],
-        "groups".into(),
-        readers.iter().map(|&r| r.to_owned()).collect(),
-        admins.iter().map(|&a| a.to_owned()).collect(),
-        false,
-        900,
-        3600,
-    )
+    OidcSettings {
+        issuer: ISSUER.into(),
+        client_id: CLIENT.into(),
+        client_secret: None,
+        name: "Example".into(),
+        redirect_uri: "https://books.example.test/api/v2/auth/oidc/callback".into(),
+        scopes: vec!["openid".into(), "profile".into(), "email".into()],
+        role_claim: "groups".into(),
+        reader_roles: readers.iter().map(|&r| r.to_owned()).collect(),
+        admin_roles: admins.iter().map(|&a| a.to_owned()).collect(),
+        allow_http: false,
+        check_seconds: 900,
+        confirmed_seconds: 3600,
+    }
+    .checked()
     .unwrap()
 }
 

@@ -324,7 +324,7 @@ pub fn write_markdown(
         .write_all(markdown(event, notes, finished, now).as_bytes())
         .and_then(|()| std::fs::rename(&temp, &file));
     if written.is_err() {
-        let _ = std::fs::remove_file(&temp);
+        drop(std::fs::remove_file(&temp));
     }
     written?;
     let name = file.file_name().map_or_default(|n| n.to_string_lossy().into_owned());
@@ -404,7 +404,7 @@ mod tests {
     #[test]
     fn markdown_files_are_named_and_written() {
         let dir = std::env::temp_dir().join(format!("wordperch-md-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        drop(std::fs::remove_dir_all(&dir));
         let notes = [
             Note {
                 quote: " First\nline ".into(),

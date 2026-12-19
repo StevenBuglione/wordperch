@@ -53,7 +53,7 @@ impl Queue<Sqlite> for Jobs {
 
     #[inline]
     fn submit(db: &Connection, job: Submission<'_>, now: i64) -> rusqlite::Result<String> {
-        crate::submit(db, job.id, job.kind, job.subject, job.title, job.principal, now)
+        crate::submit(db, job, now)
     }
 
     #[inline]
@@ -68,7 +68,7 @@ impl Queue<Sqlite> for Jobs {
         within: i64,
         now: i64,
     ) -> rusqlite::Result<Option<String>> {
-        crate::submit_unless_finished(db, job.id, job.kind, job.subject, job.title, job.principal, within, now)
+        crate::submit_unless_finished(db, job, within, now)
     }
 
     #[inline]

@@ -1,18 +1,10 @@
-use super::{Connection, Identity, Pending, Result, Transaction};
+use super::{Connection, Identity, Pending, Result, Started, Transaction};
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::oidc_sign_in::OidcSignIn<Sqlite> for crate::Accounts {
     #[inline]
-    fn start(
-        db: &Transaction<'_>,
-        state: &str,
-        binding: &str,
-        code_verifier: &str,
-        nonce: &str,
-        principal: Option<&str>,
-        now: i64,
-    ) -> Result<()> {
-        super::start(db, state, binding, code_verifier, nonce, principal, now)
+    fn start(db: &Transaction<'_>, started: Started<'_>, now: i64) -> Result<()> {
+        super::start(db, started, now)
     }
 
     #[inline]

@@ -105,7 +105,11 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, device: String) -
         allow_private: options.allow_private,
     };
     act(api, token, false, true, move |db, grant, now| {
-        S::NotifyPush::save(db, &grant.id, &grant.session()?, &device, &input, rules, now)
+        let owner = wordperch_notify_api::push::Owner {
+            principal: &grant.id,
+            session: &grant.session()?,
+        };
+        S::NotifyPush::save(db, owner, &device, &input, rules, now)
     })
     .await?;
     Ok(no_content())

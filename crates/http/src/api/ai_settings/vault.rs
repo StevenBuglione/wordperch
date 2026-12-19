@@ -98,7 +98,12 @@ pub(super) async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call, kind: 
             .db(move |store| {
                 let now = now();
                 store.write(|tx| {
-                    S::AccountsVault::link_labelled(tx, &aead, &principal, slot, &secret, label.as_deref(), now)
+                    let entry = vault::Entry {
+                        slot,
+                        secret: &secret,
+                        label: label.as_deref(),
+                    };
+                    S::AccountsVault::link_labelled(tx, &aead, &principal, entry, now)
                 })?;
                 status_of::<S>(store, &principal, slot, now)
             })

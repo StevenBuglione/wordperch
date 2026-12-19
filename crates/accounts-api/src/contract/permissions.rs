@@ -10,7 +10,7 @@ use crate::identity::{GroupPermission, Identity};
 use crate::oidc_sign_in::OidcSignIn;
 use crate::owner_readers::{Counts, OwnerReaders};
 use crate::permissions::{Permissions, ReaderPermissions, Stored};
-use crate::vault::{CODEX, OPENROUTER, Status, Vault};
+use crate::vault::{CODEX, OPENROUTER, Status, Swap, Vault};
 
 const NO_STATUS: [Status; 0] = [];
 
@@ -198,6 +198,12 @@ where
         held(step, <A as Vault<D>>::opened(db, &aead, READER, CODEX, now))
             .map(|(secret, fresh)| (secret.as_str().to_owned(), fresh))
     };
+    let replace = |step: &str, expected: &str, secret: &str, now: i64| {
+        held(
+            step,
+            <A as Vault<D>>::replace_if(tx, &aead, READER, CODEX, Swap { expected, secret }, now),
+        )
+    };
     assert_eq!(<A as Vault<D>>::fixed("intelligence", "codex"), Some(CODEX));
     assert_eq!(<A as Vault<D>>::fixed("intelligence", "unknown"), None);
     assert_eq!(
@@ -212,10 +218,7 @@ where
         <A as Vault<D>>::checked(OPENROUTER, "   ", None),
         "invalid_credential",
     );
-    assert!(!held(
-        "replace before a link",
-        <A as Vault<D>>::replace_if(tx, &aead, READER, CODEX, "first", "second", NOW)
-    ));
+    assert!(!replace("replace before a link", "first", "second", NOW));
     let handle = held("link", <A as Vault<D>>::link(tx, &aead, READER, CODEX, "first", NOW));
     let statuses = held("statuses", <A as Vault<D>>::statuses(db, READER, NOW));
     let status = some("status", statuses.first());
@@ -225,14 +228,8 @@ where
         (handle.as_str(), "linked", "Codex sign-in")
     );
     assert_eq!(opened("opened", NOW), Some(("first".to_owned(), true)));
-    assert!(!held(
-        "replace from an older secret",
-        <A as Vault<D>>::replace_if(tx, &aead, READER, CODEX, "older", "second", NOW + 1)
-    ));
-    assert!(held(
-        "replace",
-        <A as Vault<D>>::replace_if(tx, &aead, READER, CODEX, "first", "second", NOW + 2)
-    ));
+    assert!(!replace("replace from an older secret", "older", "second", NOW + 1));
+    assert!(replace("replace", "first", "second", NOW + 2));
     assert_eq!(
         opened("opened after replace", NOW + 2),
         Some(("second".to_owned(), true))

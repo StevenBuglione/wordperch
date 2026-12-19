@@ -10,10 +10,10 @@ use super::{
 };
 use crate::identity::{Change, Environment, Identity, SecretChange};
 use crate::oidc::Logout;
-use crate::oidc_sign_in::{OidcSignIn, PENDING_SECONDS};
+use crate::oidc_sign_in::{OidcSignIn, PENDING_SECONDS, Started};
 use crate::owner::Owner;
 use crate::owner_readers::OwnerReaders;
-use crate::provider_sessions::ProviderSessions;
+use crate::provider_sessions::{ProviderSessions, SignIn};
 use crate::reader::Reader;
 
 const SEALED: &[u8] = b"sealed-refresh";
@@ -41,7 +41,17 @@ where
     let start = |state: &str, now: i64| {
         held(
             "start",
-            <A as OidcSignIn<D>>::start(tx, state, &binding, "code-verifier", "nonce", Some(READER), now),
+            <A as OidcSignIn<D>>::start(
+                tx,
+                Started {
+                    state,
+                    binding: &binding,
+                    code_verifier: "code-verifier",
+                    nonce: "nonce",
+                    principal: Some(READER),
+                },
+                now,
+            ),
         );
     };
     let take = |state: &str, binding: Option<&str>, now: i64| {
@@ -156,13 +166,15 @@ where
         "record",
         <A as ProviderSessions<D>>::record(
             tx,
-            SIGN_IN,
-            &ada,
-            "reader",
-            Some(READER),
-            Some(&token),
-            None,
-            None,
+            SignIn {
+                id: SIGN_IN,
+                identity: &ada,
+                role: "reader",
+                principal: Some(READER),
+                reader_token: Some(&token),
+                owner_token: None,
+                sealed: None,
+            },
             NOW,
             CONFIRMED,
         ),
@@ -212,13 +224,15 @@ where
         "record",
         <A as ProviderSessions<D>>::record(
             tx,
-            SIGN_IN,
-            &identity(SUBJECT, None, &[]),
-            "administrator",
-            Some(READER),
-            Some(&token),
-            Some(&owner),
-            Some(SEALED),
+            SignIn {
+                id: SIGN_IN,
+                identity: &identity(SUBJECT, None, &[]),
+                role: "administrator",
+                principal: Some(READER),
+                reader_token: Some(&token),
+                owner_token: Some(&owner),
+                sealed: Some(SEALED),
+            },
             NOW,
             CONFIRMED,
         ),

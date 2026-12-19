@@ -8,7 +8,7 @@ pub use service::Jobs;
 pub use view::{for_reader, list};
 pub use wordperch_jobs_api::kinds::{self, Kind, Registered};
 pub use wordperch_jobs_api::{Action, Controlled};
-pub use wordperch_jobs_api::{MAX_ATTEMPTS, Run, Share};
+pub use wordperch_jobs_api::{MAX_ATTEMPTS, Run, Share, Submission};
 pub use wordperch_jobs_api::{ServerJob, ServerJobs};
 
 use workspace_hack as _;
@@ -110,11 +110,13 @@ pub fn open_state(db: &Connection, kind: &str, subject: &str) -> rusqlite::Resul
 
 pub fn submit(
     db: &Connection,
-    id: &str,
-    kind: &str,
-    subject: &str,
-    title: &str,
-    principal: Option<&str>,
+    Submission {
+        id,
+        kind,
+        subject,
+        title,
+        principal,
+    }: Submission<'_>,
     now: i64,
 ) -> rusqlite::Result<String> {
     let open: Option<(String, String)> = db
@@ -150,19 +152,14 @@ pub fn wants(db: &Connection, kind: &str, subject: &str, within: i64, now: i64) 
     Ok(open_state(db, kind, subject)?.is_none() && !finished_since(db, kind, subject, now - within)?)
 }
 
-#[expect(clippy::too_many_arguments, reason = "`submit`'s arguments and the window")]
 pub fn submit_unless_finished(
     db: &Connection,
-    id: &str,
-    kind: &str,
-    subject: &str,
-    title: &str,
-    principal: Option<&str>,
+    job: Submission<'_>,
     within: i64,
     now: i64,
 ) -> rusqlite::Result<Option<String>> {
-    if open_state(db, kind, subject)?.is_none() && finished_since(db, kind, subject, now - within)? {
+    if open_state(db, job.kind, job.subject)?.is_none() && finished_since(db, job.kind, job.subject, now - within)? {
         return Ok(None);
     }
-    submit(db, id, kind, subject, title, principal, now).map(Some)
+    submit(db, job, now).map(Some)
 }

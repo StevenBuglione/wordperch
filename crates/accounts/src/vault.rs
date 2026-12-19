@@ -7,7 +7,7 @@ use wordperch_crypto::vault::{self, DataKey};
 use zeroize::Zeroizing;
 
 use crate::{Error, Result};
-pub use wordperch_accounts_api::vault::{CODEX, KAVITA, OPENAI, OPENROUTER, SLOTS, Slot, Status};
+pub use wordperch_accounts_api::vault::{CODEX, Entry, KAVITA, OPENAI, OPENROUTER, SLOTS, Slot, Status, Swap};
 
 const MAX_SECRET: usize = 8192;
 
@@ -80,7 +80,17 @@ pub fn checked<'a>(slot: Slot, secret: &'a str, label: Option<&'a str>) -> Resul
 }
 
 pub fn link(tx: &Transaction<'_>, aead: &Aead, principal: &str, slot: Slot, secret: &str, now: i64) -> Result<String> {
-    link_labelled(tx, aead, principal, slot, secret, None, now)
+    link_labelled(
+        tx,
+        aead,
+        principal,
+        Entry {
+            slot,
+            secret,
+            label: None,
+        },
+        now,
+    )
 }
 
 fn data_key(tx: &Transaction<'_>, aead: &Aead, principal: &str, now: i64) -> Result<DataKey> {
@@ -96,16 +106,8 @@ fn data_key(tx: &Transaction<'_>, aead: &Aead, principal: &str, now: i64) -> Res
     Ok(key)
 }
 
-pub fn link_labelled(
-    tx: &Transaction<'_>,
-    aead: &Aead,
-    principal: &str,
-    slot: Slot,
-    secret: &str,
-    label: Option<&str>,
-    now: i64,
-) -> Result<String> {
-    link_as(tx, aead, principal, (slot, secret, label), "reader", now)
+pub fn link_labelled(tx: &Transaction<'_>, aead: &Aead, principal: &str, entry: Entry<'_>, now: i64) -> Result<String> {
+    link_as(tx, aead, principal, entry, "reader", now)
 }
 
 pub fn link_by_server(
@@ -116,7 +118,12 @@ pub fn link_by_server(
     secret: &str,
     now: i64,
 ) -> Result<String> {
-    link_as(tx, aead, principal, (slot, secret, None), "server", now)
+    let entry = Entry {
+        slot,
+        secret,
+        label: None,
+    };
+    link_as(tx, aead, principal, entry, "server", now)
 }
 
 pub fn replace_if(
@@ -124,15 +131,19 @@ pub fn replace_if(
     aead: &Aead,
     principal: &str,
     slot: Slot,
-    expected: &str,
-    secret: &str,
+    Swap { expected, secret }: Swap<'_>,
     now: i64,
 ) -> Result<bool> {
     let current = peek(tx, aead, principal, slot, false, now)?;
     if current.as_deref().map(String::as_str) != Some(expected) {
         return Ok(false);
     }
-    link_as(tx, aead, principal, (slot, secret, None), "server", now)?;
+    let entry = Entry {
+        slot,
+        secret,
+        label: None,
+    };
+    link_as(tx, aead, principal, entry, "server", now)?;
     Ok(true)
 }
 
@@ -140,7 +151,7 @@ fn link_as(
     tx: &Transaction<'_>,
     aead: &Aead,
     principal: &str,
-    (slot, secret, label): (Slot, &str, Option<&str>),
+    Entry { slot, secret, label }: Entry<'_>,
     actor: &str,
     now: i64,
 ) -> Result<String> {
@@ -171,7 +182,7 @@ fn link_as(
         )?;
     }
     let action = if existing.is_none() { "linked" } else { "replaced" };
-    audit(tx, principal, &handle, slot.kind, slot.provider, action, actor, now)?;
+    audit(tx, principal, &handle, (slot.kind, slot.provider), (action, actor), now)?;
     Ok(handle)
 }
 
@@ -185,15 +196,12 @@ fn handle_of(db: &Connection, principal: &str, slot: Slot) -> Result<Option<Stri
         .optional()?)
 }
 
-#[expect(clippy::too_many_arguments, reason = "the audit table's own columns")]
 fn audit(
     db: &Connection,
     principal: &str,
     handle: &str,
-    kind: &str,
-    provider: &str,
-    action: &str,
-    actor: &str,
+    (kind, provider): (&str, &str),
+    (action, actor): (&str, &str),
     now: i64,
 ) -> Result<()> {
     db.execute(
@@ -253,7 +261,7 @@ pub fn remove(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> 
         )
         .optional()?;
     let (kind, provider) = removed.ok_or(Error::Failure("credential_not_found"))?;
-    audit(tx, principal, handle, &kind, &provider, "removed", "reader", now)
+    audit(tx, principal, handle, (&kind, &provider), ("removed", "reader"), now)
 }
 
 pub fn needs_relink(tx: &Transaction<'_>, principal: &str, slot: Slot, now: i64) -> Result<()> {
@@ -270,10 +278,8 @@ pub fn needs_relink(tx: &Transaction<'_>, principal: &str, slot: Slot, now: i64)
             tx,
             principal,
             &handle,
-            slot.kind,
-            slot.provider,
-            "needs_relink",
-            "server",
+            (slot.kind, slot.provider),
+            ("needs_relink", "server"),
             now,
         ),
         None => Ok(()),
@@ -312,7 +318,6 @@ pub fn mark_used(tx: &Transaction<'_>, principal: &str, slot: Slot, now: i64) ->
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
 
     use rusqlite::Connection;
 
@@ -340,10 +345,49 @@ mod tests {
         let mut db = database();
         let aead = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
         let tx = db.transaction().unwrap();
-        assert!(!replace_if(&tx, &aead, "ann", CODEX, "first", "second", 10).unwrap());
+        assert!(
+            !replace_if(
+                &tx,
+                &aead,
+                "ann",
+                CODEX,
+                Swap {
+                    expected: "first",
+                    secret: "second"
+                },
+                10
+            )
+            .unwrap()
+        );
         link(&tx, &aead, "ann", CODEX, "first", 10).unwrap();
-        assert!(!replace_if(&tx, &aead, "ann", CODEX, "older", "second", 11).unwrap());
-        assert!(replace_if(&tx, &aead, "ann", CODEX, "first", "second", 12).unwrap());
+        assert!(
+            !replace_if(
+                &tx,
+                &aead,
+                "ann",
+                CODEX,
+                Swap {
+                    expected: "older",
+                    secret: "second"
+                },
+                11
+            )
+            .unwrap()
+        );
+        assert!(
+            replace_if(
+                &tx,
+                &aead,
+                "ann",
+                CODEX,
+                Swap {
+                    expected: "first",
+                    secret: "second"
+                },
+                12
+            )
+            .unwrap()
+        );
         let kept = peek(&tx, &aead, "ann", CODEX, false, 12).unwrap().unwrap();
         assert_eq!(kept.as_str(), "second");
         let actors: Vec<String> = tx
@@ -355,6 +399,19 @@ mod tests {
             .unwrap();
         assert_eq!(actors, ["linked:reader", "replaced:server"]);
         needs_relink(&tx, "ann", CODEX, 13).unwrap();
-        assert!(!replace_if(&tx, &aead, "ann", CODEX, "second", "third", 14).unwrap());
+        assert!(
+            !replace_if(
+                &tx,
+                &aead,
+                "ann",
+                CODEX,
+                Swap {
+                    expected: "second",
+                    secret: "third"
+                },
+                14
+            )
+            .unwrap()
+        );
     }
 }

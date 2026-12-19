@@ -5,15 +5,17 @@ use wordperch_crypto::tokens::{verifier, verifier_matches};
 
 use crate::oidc::Identity;
 use crate::{Error, Result, identity, owner, reader, secret_token, token_shaped};
-pub use wordperch_accounts_api::oidc_sign_in::{PENDING_SECONDS, Pending};
+pub use wordperch_accounts_api::oidc_sign_in::{PENDING_SECONDS, Pending, Started};
 
 pub fn start(
     db: &Transaction<'_>,
-    state: &str,
-    binding: &str,
-    code_verifier: &str,
-    nonce: &str,
-    principal: Option<&str>,
+    Started {
+        state,
+        binding,
+        code_verifier,
+        nonce,
+        principal,
+    }: Started<'_>,
     now: i64,
 ) -> Result<()> {
     db.execute("DELETE FROM oidc_pending WHERE expires_at<=?", [now])?;

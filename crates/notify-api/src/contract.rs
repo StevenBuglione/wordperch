@@ -24,27 +24,24 @@ const LAST_READ: i64 = 1_772_366_300;
 const NOW: i64 = 1_772_366_400;
 const DAY: i64 = 86_400;
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> T {
     match result {
         Ok(value) => value,
-        Err(error) => panic!("{step}: {error:?}"),
+        Err(error) => unreachable!("{step}: {error:?}"),
     }
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn refused<T: Debug, E: Debug>(step: &str, result: Result<T, E>, code: &str) {
     match result {
-        Ok(value) => panic!("{step} was accepted: {value:?}"),
+        Ok(value) => unreachable!("{step} was accepted: {value:?}"),
         Err(error) => assert!(format!("{error:?}").contains(code), "{step}: {error:?}"),
     }
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn some<T>(step: &str, value: Option<T>) -> T {
     match value {
         Some(value) => value,
-        None => panic!("{step}: nothing came back"),
+        None => unreachable!("{step}: nothing came back"),
     }
 }
 
@@ -52,12 +49,11 @@ fn empty<T: Debug>(step: &str, items: &[T]) {
     assert!(items.is_empty(), "{step}: {items:?}");
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn ready<F: Future>(step: &str, future: F) -> F::Output {
     let mut future = pin!(future);
     match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
         Poll::Ready(value) => value,
-        Poll::Pending => panic!("{step}: did not finish without waiting"),
+        Poll::Pending => unreachable!("{step}: did not finish without waiting"),
     }
 }
 

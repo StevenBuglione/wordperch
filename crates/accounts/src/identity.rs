@@ -65,31 +65,36 @@ fn put(db: &Connection, name: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
-#[expect(clippy::too_many_arguments, reason = "the stored settings, one by one")]
+#[derive(Debug, Clone, Copy)]
+struct Named<'a> {
+    issuer: &'a str,
+    client_id: &'a str,
+    name: &'a str,
+    role_claim: &'a str,
+}
+
 fn settings_of(
     env: &Environment,
-    issuer: &str,
-    client_id: &str,
+    named: Named<'_>,
     secret: Option<String>,
-    name: &str,
-    role_claim: &str,
     admins: Vec<String>,
     readers: Vec<String>,
 ) -> std::result::Result<OidcSettings, &'static str> {
-    OidcSettings::new(
-        utf16::trim(issuer).to_owned(),
-        utf16::trim(client_id).to_owned(),
-        secret,
-        utf16::trim(name).to_owned(),
-        format!("{}/api/v2/auth/oidc/callback", env.callback_base),
-        vec!["openid".into(), "profile".into(), "email".into()],
-        utf16::trim(role_claim).to_owned(),
-        readers,
-        admins,
-        env.allow_http,
-        CHECK_SECONDS,
-        CONFIRMED_SECONDS,
-    )
+    OidcSettings {
+        issuer: utf16::trim(named.issuer).to_owned(),
+        client_id: utf16::trim(named.client_id).to_owned(),
+        client_secret: secret,
+        name: utf16::trim(named.name).to_owned(),
+        redirect_uri: format!("{}/api/v2/auth/oidc/callback", env.callback_base),
+        scopes: vec!["openid".into(), "profile".into(), "email".into()],
+        role_claim: utf16::trim(named.role_claim).to_owned(),
+        reader_roles: readers,
+        admin_roles: admins,
+        allow_http: env.allow_http,
+        check_seconds: CHECK_SECONDS,
+        confirmed_seconds: CONFIRMED_SECONDS,
+    }
+    .checked()
 }
 
 fn open_secret(db: &Connection, key: Option<&Aead>) -> Result<std::result::Result<Option<String>, ()>> {
@@ -113,17 +118,16 @@ pub fn provider(db: &Connection, env: &Environment, key: Option<&Aead>) -> Resul
     let Ok(secret) = open_secret(db, key)? else {
         return Ok(None);
     };
-    Ok(settings_of(
-        env,
-        &issuer,
-        &text(db, CLIENT_ID)?.unwrap_or_default(),
-        secret,
-        &text(db, NAME)?.unwrap_or_else(|| "single sign-on".into()),
-        &text(db, ROLE_CLAIM)?.unwrap_or_else(|| "groups".into()),
-        list(db, ADMIN_GROUPS)?,
-        list(db, READER_GROUPS)?,
-    )
-    .ok())
+    let client_id = text(db, CLIENT_ID)?.unwrap_or_default();
+    let name = text(db, NAME)?.unwrap_or_else(|| "single sign-on".into());
+    let role_claim = text(db, ROLE_CLAIM)?.unwrap_or_else(|| "groups".into());
+    let named = Named {
+        issuer: &issuer,
+        client_id: &client_id,
+        name: &name,
+        role_claim: &role_claim,
+    };
+    Ok(settings_of(env, named, secret, list(db, ADMIN_GROUPS)?, list(db, READER_GROUPS)?).ok())
 }
 
 pub fn password_sign_in(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<bool> {
@@ -318,13 +322,16 @@ pub fn check(
         }
         Some(s) => (Some(utf16::trim(&s).to_owned()), SecretChange::Set),
     };
+    let named = Named {
+        issuer: &change.issuer,
+        client_id: &change.client_id,
+        name: &change.name,
+        role_claim: &change.role_claim,
+    };
     let Ok(settings) = settings_of(
         env,
-        &change.issuer,
-        &change.client_id,
+        named,
         secret,
-        &change.name,
-        &change.role_claim,
         change.admin_groups.clone(),
         change.reader_groups.clone(),
     ) else {

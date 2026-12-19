@@ -1,32 +1,10 @@
-use super::{Due, Identity, Logout, Result, Transaction};
+use super::{Due, Logout, Result, SignIn, Transaction};
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::provider_sessions::ProviderSessions<Sqlite> for crate::Accounts {
     #[inline]
-    fn record(
-        db: &Transaction<'_>,
-        id: &str,
-        identity: &Identity,
-        role: &str,
-        principal: Option<&str>,
-        reader_token: Option<&str>,
-        owner_token: Option<&str>,
-        sealed: Option<&[u8]>,
-        now: i64,
-        confirmed_seconds: i64,
-    ) -> Result<()> {
-        super::record(
-            db,
-            id,
-            identity,
-            role,
-            principal,
-            reader_token,
-            owner_token,
-            sealed,
-            now,
-            confirmed_seconds,
-        )
+    fn record(db: &Transaction<'_>, sign_in: SignIn<'_>, now: i64, confirmed_seconds: i64) -> Result<()> {
+        super::record(db, sign_in, now, confirmed_seconds)
     }
 
     #[inline]

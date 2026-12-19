@@ -1,4 +1,4 @@
-use super::{Connection, Device, DeviceInput, Endpoint, Item, Message, Result, Rules};
+use super::{Connection, Device, DeviceInput, Endpoint, Item, Message, Owner, Result, Rules};
 use wordperch_store::Sqlite;
 
 impl wordperch_notify_api::push::Push<Sqlite> for crate::Notify {
@@ -13,16 +13,8 @@ impl wordperch_notify_api::push::Push<Sqlite> for crate::Notify {
     }
 
     #[inline]
-    fn save(
-        db: &Connection,
-        principal: &str,
-        session: &[u8],
-        id: &str,
-        input: &DeviceInput,
-        rules: Rules,
-        now: i64,
-    ) -> Result<()> {
-        super::save(db, principal, session, id, input, rules, now)
+    fn save(db: &Connection, owner: Owner<'_>, id: &str, input: &DeviceInput, rules: Rules, now: i64) -> Result<()> {
+        super::save(db, owner, id, input, rules, now)
     }
 
     #[inline]

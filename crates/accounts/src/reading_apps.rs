@@ -18,8 +18,11 @@ fn draw(count: usize) -> Result<String> {
     while out.len() < count {
         let mut byte = [0_u8; 1];
         getrandom::fill(&mut byte).map_err(|e| Error::Random(e.to_string()))?;
-        if byte[0] < 248 {
-            out.push(char::from(ALPHABET[usize::from(byte[0] % 31)]));
+        let [drawn] = byte;
+        if drawn < 248
+            && let Some(&letter) = ALPHABET.get(usize::from(drawn % 31))
+        {
+            out.push(char::from(letter));
         }
     }
     Ok(out)

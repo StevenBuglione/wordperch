@@ -1,4 +1,4 @@
-#![allow(
+#![expect(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
 )]
@@ -74,13 +74,15 @@ fn owner_sign_in(store: &Store, id: &str, subject: &str, sealed: Option<&[u8]>) 
             let token = oidc_sign_in::owner_session(tx, NOW)?.unwrap();
             provider_sessions::record(
                 tx,
-                id,
-                &identity(subject),
-                "administrator",
-                None,
-                None,
-                Some(&token),
-                sealed,
+                provider_sessions::SignIn {
+                    id,
+                    identity: &identity(subject),
+                    role: "administrator",
+                    principal: None,
+                    reader_token: None,
+                    owner_token: Some(&token),
+                    sealed,
+                },
                 NOW,
                 CONFIRMED,
             )?;
@@ -108,7 +110,16 @@ fn a_started_sign_in_is_taken_once_by_its_own_browser() {
     let (_dir, store) = store();
     let start = || {
         store
-            .write(|tx| oidc_sign_in::start(tx, STATE, BINDING, "verifier", "nonce", None, NOW))
+            .write(|tx| {
+                let started = oidc_sign_in::Started {
+                    state: STATE,
+                    binding: BINDING,
+                    code_verifier: "verifier",
+                    nonce: "nonce",
+                    principal: None,
+                };
+                oidc_sign_in::start(tx, started, NOW)
+            })
             .unwrap();
     };
     let take = |binding: Option<&str>, now| store.write(|tx| oidc_sign_in::take(tx, STATE, binding, now)).unwrap();
@@ -211,7 +222,7 @@ fn a_round_checks_what_is_due_and_ends_what_lapsed() {
         .unwrap();
     assert_eq!(owner_expiry(&store, &checked), None);
     assert_eq!(owner_expiry(&store, &unchecked), Some(NOW + CONFIRMED));
-    let _ = due(NOW + CONFIRMED);
+    drop(due(NOW + CONFIRMED));
     assert_eq!(owner_expiry(&store, &unchecked), None);
     let left: Vec<String> = store
         .read(|db| -> Result<Vec<String>> {

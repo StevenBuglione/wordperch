@@ -66,7 +66,9 @@ fn move_job(db: &Connection, id: &str, up: bool) -> rusqlite::Result<bool> {
     let Some(other) = other.and_then(|o| waiting.get(o)) else {
         return Ok(false);
     };
-    let mine = &waiting[at];
+    let Some(mine) = waiting.get(at) else {
+        return Ok(false);
+    };
     let (first, second) = if mine.1 != other.1 {
         (mine.1, other.1)
     } else if up {

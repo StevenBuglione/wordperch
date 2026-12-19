@@ -1,5 +1,3 @@
-#![allow(clippy::expect_used, reason = "tests fail by panicking")]
-
 use wordperch_kavita::{Kavita, KavitaLibraryProvider};
 use wordperch_testkit::library::{ContractIds, FakeKavita, Subject};
 

@@ -70,9 +70,9 @@ identity::impl GroupPermission : Serialize
 identity::impl GroupPermission::fn from (input : GroupPermissionInput) -> Self
 identity::impl GroupPermission::fn serialize < S : serde :: Serializer > (& self , serializer : S) -> Result < S :: Ok , S :: Error >
 identity::impl OidcSettings : fmt :: Debug
+identity::impl OidcSettings::fn checked (self) -> Result < Self , & 'static str >
 identity::impl OidcSettings::fn fmt (& self , f : & mut fmt :: Formatter < '_ >) -> fmt :: Result
 identity::impl OidcSettings::fn logout_uri (& self) -> String
-identity::impl OidcSettings::fn new (issuer : String , client_id : String , client_secret : Option < String > , name : String , redirect_uri : String , scopes : Vec < String > , role_claim : String , reader_roles : Vec < String > , admin_roles : Vec < String > , allow_http : bool , check_seconds : i64 , confirmed_seconds : i64 ,) -> Result < Self , & 'static str >
 identity::trait Identity< D : Db >
 identity::trait Identity< D : Db >::fn apply_groups (db : & D :: Tx < '_ > , principal : & str , groups : & [String] , now : i64) -> Result < () , D :: Failure >
 identity::trait Identity< D : Db >::fn check (db : & D :: Conn , env : & Environment , key : Option < & Aead > , change : Change ,) -> Result < Result < Checked , & 'static str > , D :: Failure >
@@ -133,6 +133,7 @@ oidc::trait OidcClient::fn refresh (& self , token : & str , subject : & str , n
 oidc::trait OidcClient::fn role (& self , claims : & Object) -> Option < & 'static str >
 oidc::trait OidcClient::fn settings (& self) -> & OidcSettings
 oidc::trait OidcClient::fn verify_logout (& self , token : & str , now : impl Fn () -> i64 + Send + Sync ,) -> impl Future < Output = Result < Logout , Failure > > + Send
+oidc_sign_in::# [derive (Debug , Clone , Copy)] pub struct Started < 'a > { pub state : & 'a str , pub binding : & 'a str , pub code_verifier : & 'a str , pub nonce : & 'a str , pub principal : Option < & 'a str > , }
 oidc_sign_in::# [derive (Debug)] pub struct Pending { pub code_verifier : String , pub nonce : String , pub principal : Option < String > , }
 oidc_sign_in::const PENDING_SECONDS: i64
 oidc_sign_in::trait OidcSignIn< D : Db >
@@ -141,7 +142,7 @@ oidc_sign_in::trait OidcSignIn< D : Db >::fn link_of (db : & D :: Conn , princip
 oidc_sign_in::trait OidcSignIn< D : Db >::fn owner_session (db : & D :: Tx < '_ > , now : i64) -> Result < Option < String > , D :: Failure >
 oidc_sign_in::trait OidcSignIn< D : Db >::fn reader_for (db : & D :: Tx < '_ > , identity : & Identity , role : & str , now : i64) -> Result < Option < String > , D :: Failure >
 oidc_sign_in::trait OidcSignIn< D : Db >::fn reader_session (db : & D :: Tx < '_ > , principal : & str , now : i64) -> Result < String , D :: Failure >
-oidc_sign_in::trait OidcSignIn< D : Db >::fn start (db : & D :: Tx < '_ > , state : & str , binding : & str , code_verifier : & str , nonce : & str , principal : Option < & str > , now : i64 ,) -> Result < () , D :: Failure >
+oidc_sign_in::trait OidcSignIn< D : Db >::fn start (db : & D :: Tx < '_ > , started : Started < '_ > , now : i64) -> Result < () , D :: Failure >
 oidc_sign_in::trait OidcSignIn< D : Db >::fn take (db : & D :: Tx < '_ > , state : & str , binding : Option < & str > , now : i64) -> Result < Option < Pending > , D :: Failure >
 oidc_sign_in::trait OidcSignIn< D : Db >::fn unlink (db : & D :: Tx < '_ > , principal : & str) -> Result < () , D :: Failure >
 owner::# [derive (Debug , PartialEq , Eq)] pub enum Claim { Success (String) , Invalid , Unavailable , RateLimited , }
@@ -176,12 +177,13 @@ permissions::trait Permissions< D : Db >::fn read (db : & D :: Conn , principal 
 permissions::trait Permissions< D : Db >::fn read_stored (db : & D :: Conn , principal : & str) -> Result < Stored , D :: Failure >
 permissions::trait Permissions< D : Db >::fn set_by (db : & D :: Conn , principal : & str) -> Result < Option < String > , D :: Failure >
 permissions::trait Permissions< D : Db >::fn write (db : & D :: Conn , principal : & str , permissions : & Stored , now : i64 , set_by : & str) -> Result < () , D :: Failure >
+provider_sessions::# [derive (Debug , Clone , Copy)] pub struct SignIn < 'a > { pub id : & 'a str , pub identity : & 'a Identity , pub role : & 'a str , pub principal : Option < & 'a str > , pub reader_token : Option < & 'a str > , pub owner_token : Option < & 'a str > , pub sealed : Option < & 'a [u8] > , }
 provider_sessions::# [derive (Debug , Clone)] pub struct Due { pub id : String , pub subject : String , pub role : String , pub sealed : Vec < u8 > , }
 provider_sessions::trait ProviderSessions< D : Db >
 provider_sessions::trait ProviderSessions< D : Db >::fn confirmed (db : & D :: Tx < '_ > , id : & str , role : & str , sealed : Option < & [u8] > , now : i64 , confirmed_seconds : i64 ,) -> Result < () , D :: Failure >
 provider_sessions::trait ProviderSessions< D : Db >::fn due (db : & D :: Tx < '_ > , now : i64 , check_seconds : i64 , confirmed_seconds : i64 , limit : i64 ,) -> Result < Vec < Due > , D :: Failure >
 provider_sessions::trait ProviderSessions< D : Db >::fn logout (db : & D :: Tx < '_ > , logout : & Logout , now : i64) -> Result < usize , D :: Failure >
-provider_sessions::trait ProviderSessions< D : Db >::fn record (db : & D :: Tx < '_ > , id : & str , identity : & Identity , role : & str , principal : Option < & str > , reader_token : Option < & str > , owner_token : Option < & str > , sealed : Option < & [u8] > , now : i64 , confirmed_seconds : i64 ,) -> Result < () , D :: Failure >
+provider_sessions::trait ProviderSessions< D : Db >::fn record (db : & D :: Tx < '_ > , sign_in : SignIn < '_ > , now : i64 , confirmed_seconds : i64) -> Result < () , D :: Failure >
 provider_sessions::trait ProviderSessions< D : Db >::fn rejected (db : & D :: Tx < '_ > , id : & str) -> Result < () , D :: Failure >
 provider_sessions::trait ProviderSessions< D : Db >::fn unrefreshable (db : & D :: Tx < '_ > , id : & str) -> Result < () , D :: Failure >
 reader::# [derive (Debug , Clone)] pub struct Grant { pub id : String , pub name : String , pub digest : [u8 ; 32] , pub fence : Vec < u8 > , pub renew : bool , pub display : bool , pub key : bool , pub key_libraries : Option < Vec < String > > , }
@@ -228,6 +230,8 @@ upstream::trait Upstream< D : Db >::fn of_grant (db : & D :: Conn , grant : & cr
 upstream::trait Upstream< D : Db >::fn scheduled (db : & D :: Conn , reader : & str , connection : & str) -> Result < Linked , D :: Failure >
 upstream::trait Upstream< D : Db >::fn still_current (db : & D :: Conn , linked : & Linked , connection : & str) -> Result < bool , D :: Failure >
 vault::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct Slot { pub kind : & 'static str , pub provider : & 'static str , pub method : & 'static str , pub title : & 'static str , pub reader_linked : bool , }
+vault::# [derive (Debug , Clone , Copy)] pub struct Entry < 'a > { pub slot : Slot , pub secret : & 'a str , pub label : Option < & 'a str > , }
+vault::# [derive (Debug , Clone , Copy)] pub struct Swap < 'a > { pub expected : & 'a str , pub secret : & 'a str , }
 vault::# [derive (Debug , Clone , PartialEq , Eq , serde :: Serialize)] # [serde (rename_all = "camelCase")] pub struct Status { pub handle : String , pub kind : String , pub provider : String , pub method : String , pub title : String , pub label : Option < String > , pub state : String , pub expires_at : Option < i64 > , pub created_at : i64 , pub updated_at : i64 , pub last_used_at : Option < i64 > , }
 vault::const CODEX: Slot
 vault::const KAVITA: Slot
@@ -238,11 +242,11 @@ vault::trait Vault< D : Db >
 vault::trait Vault< D : Db >::fn checked < 'a > (slot : Slot , secret : & 'a str , label : Option < & 'a str > ,) -> Result < (& 'a str , Option < & 'a str >) , D :: Failure >
 vault::trait Vault< D : Db >::fn fixed (kind : & str , provider : & str) -> Option < Slot >
 vault::trait Vault< D : Db >::fn link (tx : & D :: Tx < '_ > , aead : & Aead , principal : & str , slot : Slot , secret : & str , now : i64 ,) -> Result < String , D :: Failure >
-vault::trait Vault< D : Db >::fn link_labelled (tx : & D :: Tx < '_ > , aead : & Aead , principal : & str , slot : Slot , secret : & str , label : Option < & str > , now : i64 ,) -> Result < String , D :: Failure >
+vault::trait Vault< D : Db >::fn link_labelled (tx : & D :: Tx < '_ > , aead : & Aead , principal : & str , entry : Entry < '_ > , now : i64 ,) -> Result < String , D :: Failure >
 vault::trait Vault< D : Db >::fn mark_used (tx : & D :: Tx < '_ > , principal : & str , slot : Slot , now : i64) -> Result < () , D :: Failure >
 vault::trait Vault< D : Db >::fn needs_relink (tx : & D :: Tx < '_ > , principal : & str , slot : Slot , now : i64) -> Result < () , D :: Failure >
 vault::trait Vault< D : Db >::fn opened (db : & D :: Conn , aead : & Aead , principal : & str , slot : Slot , now : i64 ,) -> Result < Option < (Zeroizing < String > , bool) > , D :: Failure >
 vault::trait Vault< D : Db >::fn remove (tx : & D :: Tx < '_ > , principal : & str , handle : & str , now : i64) -> Result < () , D :: Failure >
-vault::trait Vault< D : Db >::fn replace_if (tx : & D :: Tx < '_ > , aead : & Aead , principal : & str , slot : Slot , expected : & str , secret : & str , now : i64 ,) -> Result < bool , D :: Failure >
+vault::trait Vault< D : Db >::fn replace_if (tx : & D :: Tx < '_ > , aead : & Aead , principal : & str , slot : Slot , swap : Swap < '_ > , now : i64 ,) -> Result < bool , D :: Failure >
 vault::trait Vault< D : Db >::fn slot_of (db : & D :: Conn , principal : & str , handle : & str) -> Result < Option < (String , String) > , D :: Failure >
 vault::trait Vault< D : Db >::fn statuses (db : & D :: Conn , principal : & str , now : i64) -> Result < Vec < Status > , D :: Failure >

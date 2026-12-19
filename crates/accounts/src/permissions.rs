@@ -34,7 +34,9 @@ pub fn read(db: &Connection, principal: &str) -> Result<ReaderPermissions> {
                 .map(|id| match id {
                     Value::String(s) => Ok(provider_id(s)),
                     Value::Number(n) => Ok(provider_id(&n.to_string())),
-                    _ => Err(crate::Error::Internal("ID expected")),
+                    Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => {
+                        Err(crate::Error::Internal("ID expected"))
+                    }
                 })
                 .collect()
         })
@@ -59,7 +61,9 @@ pub fn library_ids(text: &str) -> Result<Vec<String>> {
         .map(|id| match id {
             Value::Array(_) | Value::Object(_) => Err(crate::Error::Internal("ID expected")),
             Value::Null => Ok("null".to_owned()),
-            other => Ok(crate::identity::primitive_content(other).unwrap_or_default()),
+            other @ (Value::Bool(_) | Value::Number(_) | Value::String(_)) => {
+                Ok(crate::identity::primitive_content(other).unwrap_or_default())
+            }
         })
         .collect()
 }

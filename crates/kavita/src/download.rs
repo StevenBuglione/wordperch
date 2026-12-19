@@ -75,16 +75,21 @@ impl Kavita {
     }
 }
 
+fn within(total: u64, part: &[u8], limit: u64) -> Result<u64, Failure> {
+    let total = u64::try_from(part.len()).map_or(u64::MAX, |n| total.saturating_add(n));
+    if total > limit {
+        return Err(Failure("epub_size_limit"));
+    }
+    Ok(total)
+}
+
 async fn pump(mut response: reqwest::Response, limit: u64, sink: &mut dyn ContentSink) -> Result<Receipt, Failure> {
     let declared_bytes = declared_length(&response);
     let mut digest = Sha256::new();
     let mut total: u64 = 0;
     while let Some(chunk) = response.chunk().await.map_err(|_| Failure("upstream_unavailable"))? {
         for part in chunk.chunks(BUFFER) {
-            total += part.len() as u64;
-            if total > limit {
-                return Err(Failure("epub_size_limit"));
-            }
+            total = within(total, part, limit)?;
             digest.update(part);
             sink.write(part).await.map_err(|_| Failure("upstream_unavailable"))?;
         }
@@ -105,23 +110,28 @@ mod tests {
     use tokio::io::AsyncReadExt as _;
     use tokio::net::TcpListener;
 
+    async fn read_head(socket: &mut tokio::net::TcpStream) -> Vec<u8> {
+        let mut request = Vec::new();
+        let mut buf = [0u8; 1024];
+        while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+            let n = socket.read(&mut buf).await.unwrap();
+            if n == 0 {
+                break;
+            }
+            request.extend_from_slice(&buf[..n]);
+        }
+        request
+    }
+
     async fn stand_in(head: &'static str, body: Vec<u8>) -> (Kavita, tokio::task::JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let server = tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await.unwrap();
-            let mut request = Vec::new();
-            let mut buf = [0u8; 1024];
-            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
-                let n = socket.read(&mut buf).await.unwrap();
-                if n == 0 {
-                    break;
-                }
-                request.extend_from_slice(&buf[..n]);
-            }
+            let request = read_head(&mut socket).await;
             socket.write_all(head.as_bytes()).await.unwrap();
-            let _ = socket.write_all(&body).await;
-            let _ = socket.shutdown().await;
+            drop(socket.write_all(&body).await);
+            drop(socket.shutdown().await);
             String::from_utf8_lossy(&request).into_owned()
         });
         (Kavita::new(&base, None).unwrap(), server)
@@ -147,7 +157,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), body);
-        assert_eq!(receipt.bytes, body.len() as u64);
+        assert_eq!(receipt.bytes, u64::try_from(body.len()).unwrap());
         assert_eq!(receipt.declared_bytes, Some(i64::try_from(body.len()).unwrap()));
         let expected = hex(&Sha256::digest(&body));
         assert_eq!(receipt.sha256, expected);

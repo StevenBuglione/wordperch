@@ -43,7 +43,7 @@ pub fn absolute(dir: &str) -> PathBuf {
                 out.pop();
             }
             Component::CurDir => {}
-            other => out.push(other),
+            other @ (Component::Prefix(_) | Component::RootDir | Component::Normal(_)) => out.push(other),
         }
     }
     out
@@ -199,7 +199,7 @@ pub fn primitive(value: &Value) -> Option<String> {
         Value::Number(n) => Some(n.to_string()),
         Value::Bool(b) => Some(b.to_string()),
         Value::Null => Some("null".into()),
-        _ => None,
+        Value::Array(_) | Value::Object(_) => None,
     }
 }
 

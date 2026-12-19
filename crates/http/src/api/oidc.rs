@@ -110,15 +110,14 @@ pub(super) async fn start<S: Services>(api: &Arc<Api<S>>, request: Request) -> R
         );
         api.db(move |store| {
             store.write(|tx| {
-                S::AccountsOidcSignIn::start(
-                    tx,
-                    &state,
-                    &binding,
-                    &verifier,
-                    &nonce,
-                    principal.as_deref(),
-                    wordperch_store::now(),
-                )
+                let started = wordperch_accounts_api::oidc_sign_in::Started {
+                    state: &state,
+                    binding: &binding,
+                    code_verifier: &verifier,
+                    nonce: &nonce,
+                    principal: principal.as_deref(),
+                };
+                S::AccountsOidcSignIn::start(tx, started, wordperch_store::now())
             })
         })
         .await
@@ -277,18 +276,16 @@ pub(super) async fn callback<S: Services>(api: &Arc<Api<S>>, request: Request) -
         let principal = principal.filter(|_| reader.is_some());
         api.db(move |store| {
             store.write(|tx| {
-                S::AccountsProviderSessions::record(
-                    tx,
-                    &id,
-                    &identity,
+                let sign_in = wordperch_accounts_api::provider_sessions::SignIn {
+                    id: &id,
+                    identity: &identity,
                     role,
-                    principal.as_deref(),
-                    reader.as_deref(),
-                    owner.as_deref(),
-                    sealed.as_deref(),
-                    wordperch_store::now(),
-                    confirmed,
-                )
+                    principal: principal.as_deref(),
+                    reader_token: reader.as_deref(),
+                    owner_token: owner.as_deref(),
+                    sealed: sealed.as_deref(),
+                };
+                S::AccountsProviderSessions::record(tx, sign_in, wordperch_store::now(), confirmed)
             })
         })
         .await

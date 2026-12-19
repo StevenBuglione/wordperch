@@ -10,20 +10,19 @@ pub struct Due {
     pub sealed: Vec<u8>,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct SignIn<'a> {
+    pub id: &'a str,
+    pub identity: &'a Identity,
+    pub role: &'a str,
+    pub principal: Option<&'a str>,
+    pub reader_token: Option<&'a str>,
+    pub owner_token: Option<&'a str>,
+    pub sealed: Option<&'a [u8]>,
+}
+
 pub trait ProviderSessions<D: Db> {
-    #[expect(clippy::too_many_arguments, reason = "the sign-in's columns")]
-    fn record(
-        db: &D::Tx<'_>,
-        id: &str,
-        identity: &Identity,
-        role: &str,
-        principal: Option<&str>,
-        reader_token: Option<&str>,
-        owner_token: Option<&str>,
-        sealed: Option<&[u8]>,
-        now: i64,
-        confirmed_seconds: i64,
-    ) -> Result<(), D::Failure>;
+    fn record(db: &D::Tx<'_>, sign_in: SignIn<'_>, now: i64, confirmed_seconds: i64) -> Result<(), D::Failure>;
     fn logout(db: &D::Tx<'_>, logout: &Logout, now: i64) -> Result<usize, D::Failure>;
     fn due(
         db: &D::Tx<'_>,

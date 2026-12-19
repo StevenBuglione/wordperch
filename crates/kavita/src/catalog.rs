@@ -6,6 +6,9 @@ use wordperch_core::reading::kavita::ProgressLocator;
 use wordperch_core::utf16;
 use wordperch_library_provider_api::{AgeLimit, BookListing, LibrarySection, LinkedAccount, Person, SeriesListing};
 
+mod lists;
+mod volumes;
+
 use crate::{Failure, Kavita, VERSION, is_text_whitespace, reply, reply_with_header, time};
 pub use wordperch_kavita_api::catalog::{Page, ReadingList, ReadingListItem, Series};
 
@@ -290,98 +293,13 @@ impl Kavita {
             }
             None => None,
         };
-        let more = pages.map_or(rows.len() == size as usize, |total| i64::from(page) < i64::from(total));
+        let more = pages.map_or(usize::try_from(size).is_ok_and(|size| rows.len() == size), |total| {
+            i64::from(page) < i64::from(total)
+        });
         Ok(Page {
             rows: rows.into_iter().map(|Obj(r)| listing(r)).collect(),
             more,
         })
-    }
-
-    pub async fn reading_lists(&self, key: &str) -> Result<Vec<ReadingList>, Failure> {
-        let listed: Vec<Obj<ReadingList>> = reply(
-            self.http
-                .post(format!(
-                    "{}?includePromoted=true&sortByLastModified=false",
-                    self.endpoint("ReadingList/lists")
-                ))
-                .header("x-api-key", key)
-                .header(reqwest::header::CONTENT_TYPE, "application/json")
-                .body("{}")
-                .send()
-                .await,
-        )
-        .await?;
-        Ok(listed.into_iter().map(|Obj(l)| l).collect())
-    }
-
-    pub async fn reading_list_items(&self, key: &str, list: &str) -> Result<Vec<ReadingListItem>, Failure> {
-        let list = id(list)?;
-        let items: Vec<Obj<ReadingListItem>> = reply(
-            self.http
-                .get(format!("{}?readingListId={list}", self.endpoint("ReadingList/items")))
-                .header("x-api-key", key)
-                .send()
-                .await,
-        )
-        .await?;
-        Ok(items.into_iter().map(|Obj(i)| i).collect())
-    }
-
-    pub async fn create_reading_list(&self, key: &str, title: &str) -> Result<ReadingList, Failure> {
-        let body = serde_json::json!({ "title": title }).to_string();
-        let Obj(list): Obj<ReadingList> = reply(
-            self.http
-                .post(self.endpoint("ReadingList/create"))
-                .header("x-api-key", key)
-                .header(reqwest::header::CONTENT_TYPE, "application/json")
-                .body(body)
-                .send()
-                .await,
-        )
-        .await?;
-        Ok(list)
-    }
-
-    pub async fn add_to_reading_list(
-        &self,
-        key: &str,
-        list: &str,
-        series: &str,
-        chapter: Option<&str>,
-    ) -> Result<(), Failure> {
-        let (list, series) = (id(list)?, id(series)?);
-        let (route, body) = match chapter.map(id).transpose()? {
-            Some(chapter) => (
-                "ReadingList/update-by-chapter",
-                format!(r#"{{"readingListId":{list},"seriesId":{series},"chapterId":{chapter}}}"#),
-            ),
-            None => (
-                "ReadingList/update-by-series",
-                format!(r#"{{"readingListId":{list},"seriesId":{series}}}"#),
-            ),
-        };
-        accepted(
-            self.http
-                .post(self.endpoint(route))
-                .header("x-api-key", key)
-                .header(reqwest::header::CONTENT_TYPE, "application/json")
-                .body(body)
-                .send()
-                .await,
-        )
-    }
-
-    pub async fn remove_from_reading_list(&self, key: &str, list: &str, item: &str) -> Result<(), Failure> {
-        let (list, item) = (id(list)?, id(item)?);
-        accepted(
-            self.http
-                .post(self.endpoint("ReadingList/delete-item"))
-                .header("x-api-key", key)
-                .header(reqwest::header::CONTENT_TYPE, "application/json")
-                .body(format!(r#"{{"readingListId":{list},"readingListItemId":{item}}}"#))
-                .send()
-                .await,
-        )
     }
 
     pub async fn series_total(&self, key: &str, series: &str) -> Result<Option<i32>, Failure> {
@@ -412,82 +330,6 @@ impl Kavita {
             .map(|(c, number, volume)| book(c, number, volume))
             .collect())
     }
-}
-
-impl Kavita {
-    pub async fn reading_order(&self, key: &str, series: &str) -> Result<Vec<String>, Failure> {
-        let series = id(series)?;
-        let volumes: Vec<Volume> = reply(
-            self.http
-                .get(format!("{}?seriesId={series}", self.endpoint("Series/volumes")))
-                .header("x-api-key", key)
-                .send()
-                .await,
-        )
-        .await?;
-        Ok(volume_order(volumes).into_iter().map(|(id, _)| id).collect())
-    }
-
-    pub async fn files(&self, key: &str, series: &str) -> Result<Vec<(String, Option<String>)>, Failure> {
-        let series = id(series)?;
-        let volumes: Vec<Volume> = reply(
-            self.http
-                .get(format!("{}?seriesId={series}", self.endpoint("Series/volumes")))
-                .header("x-api-key", key)
-                .send()
-                .await,
-        )
-        .await?;
-        Ok(volume_order(volumes))
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Volume {
-    chapters: Vec<VolumeChapter>,
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    min_number: Option<f64>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct VolumeChapter {
-    id: i32,
-    #[serde(default)]
-    title_name: Option<String>,
-    #[serde(default)]
-    title: Option<String>,
-}
-
-fn file_title(chapter: &VolumeChapter, volume: Option<&str>) -> Option<String> {
-    [chapter.title_name.as_deref(), volume, chapter.title.as_deref()]
-        .into_iter()
-        .flatten()
-        .map(|t| t.trim_matches(is_text_whitespace))
-        .find(|t| !t.is_empty() && t.chars().any(char::is_alphabetic))
-        .map(crate::setup::book_title)
-}
-
-fn volume_order(mut volumes: Vec<Volume>) -> Vec<(String, Option<String>)> {
-    let loose = |n: Option<f64>| n.is_none_or(|n| n <= 0.0 || n >= 100_000.0);
-    volumes.sort_by(|a, b| {
-        loose(a.min_number)
-            .cmp(&loose(b.min_number))
-            .then(a.min_number.unwrap_or(0.0).total_cmp(&b.min_number.unwrap_or(0.0)))
-    });
-    let mut seen = std::collections::HashSet::new();
-    let mut files = Vec::new();
-    for volume in volumes {
-        for chapter in &volume.chapters {
-            if seen.insert(chapter.id) {
-                files.push((chapter.id.to_string(), file_title(chapter, volume.name.as_deref())));
-            }
-        }
-    }
-    files
 }
 
 #[derive(Deserialize)]
@@ -635,19 +477,6 @@ fn book(c: DetailChapter, number: Option<f64>, volume_name: Option<String>) -> B
     }
 }
 
-fn accepted(sent: reqwest::Result<reqwest::Response>) -> Result<(), Failure> {
-    let Ok(response) = sent else {
-        return Err(Failure("upstream_unavailable"));
-    };
-    match response.status().as_u16() {
-        200 | 204 => Ok(()),
-        401 => Err(Failure("upstream_key_rejected")),
-        403 => Err(Failure("upstream_access_denied")),
-        404 => Err(Failure("upstream_not_found")),
-        _ => Err(Failure("upstream_unavailable")),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -666,17 +495,6 @@ mod tests {
         for bad in ["0", "-1", "", "x", "99999999999", "1.0"] {
             assert_eq!(id(bad), Err(Failure("upstream_not_found")), "{bad}");
         }
-    }
-
-    #[test]
-    fn the_reading_order_puts_numbered_volumes_first_and_names_each_book_once() {
-        let volumes: Vec<Volume> = serde_json::from_str(
-            r#"[{"minNumber":0,"chapters":[{"id":9}]},{"minNumber":2,"chapters":[{"id":4},{"id":5}]},
-                {"minNumber":100000,"chapters":[{"id":7}]},{"minNumber":1,"chapters":[{"id":3},{"id":4}]},{"chapters":[{"id":8}]}]"#,
-        )
-        .unwrap();
-        let ids: Vec<String> = volume_order(volumes).into_iter().map(|(id, _)| id).collect();
-        assert_eq!(ids, ["3", "4", "5", "9", "8", "7"]);
     }
 
     #[test]

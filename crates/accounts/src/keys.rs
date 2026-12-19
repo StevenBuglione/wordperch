@@ -20,22 +20,7 @@ fn invalid() -> Error {
     Error::Failure("invalid_api_key")
 }
 
-pub fn create(db: &Transaction<'_>, principal: Option<&str>, input: &Input, now: i64) -> Result<Created> {
-    let name = utf16::trim(&input.label);
-    if name.is_empty() || utf16::utf16_len(name) > 60 || name.chars().any(utf16::is_iso_control) {
-        return Err(invalid());
-    }
-    let allowed: &[&str] = if principal.is_none() {
-        &SCOPES[4..]
-    } else {
-        &SCOPES[..4]
-    };
-    if input.scopes.iter().any(|s| !SCOPES.contains(&s.as_str())) {
-        return Err(invalid());
-    }
-    if input.scopes.is_empty() || input.scopes.iter().any(|s| !allowed.contains(&s.as_str())) {
-        return Err(invalid());
-    }
+fn libraries_of(principal: Option<&str>, input: &Input) -> Result<Option<Vec<String>>> {
     let libraries = input.libraries.as_ref().map(|list| {
         let mut seen = Vec::<String>::new();
         for id in list.iter().map(|id| utf16::trim(id)) {
@@ -55,6 +40,26 @@ pub fn create(db: &Transaction<'_>, principal: Option<&str>, input: &Input, now:
     {
         return Err(invalid());
     }
+    Ok(libraries)
+}
+
+pub fn create(db: &Transaction<'_>, principal: Option<&str>, input: &Input, now: i64) -> Result<Created> {
+    let name = utf16::trim(&input.label);
+    if name.is_empty() || utf16::utf16_len(name) > 60 || name.chars().any(utf16::is_iso_control) {
+        return Err(invalid());
+    }
+    let allowed: &[&str] = if principal.is_none() {
+        &SCOPES[4..]
+    } else {
+        &SCOPES[..4]
+    };
+    if input.scopes.iter().any(|s| !SCOPES.contains(&s.as_str())) {
+        return Err(invalid());
+    }
+    if input.scopes.is_empty() || input.scopes.iter().any(|s| !allowed.contains(&s.as_str())) {
+        return Err(invalid());
+    }
+    let libraries = libraries_of(principal, input)?;
     let days = input.expires_in_days.map(i64::from);
     if days.is_some_and(|d| !(1..=MAX_DAYS).contains(&d)) {
         return Err(invalid());

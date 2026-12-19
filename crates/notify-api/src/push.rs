@@ -83,14 +83,18 @@ pub struct Rules {
     pub allow_private: bool,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct Owner<'a> {
+    pub principal: &'a str,
+    pub session: &'a [u8],
+}
+
 pub trait Push<D: Db> {
     fn valid_device(id: &str) -> bool;
     fn endpoint_form(endpoint: &str, allow_private: bool) -> Result<Endpoint, D::Failure>;
-    #[expect(clippy::too_many_arguments, reason = "every value the operation stores")]
     fn save(
         db: &D::Conn,
-        principal: &str,
-        session: &[u8],
+        owner: Owner<'_>,
         id: &str,
         input: &DeviceInput,
         rules: Rules,

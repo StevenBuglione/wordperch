@@ -22,7 +22,7 @@ pub fn run(
     })
     .map_err(|error| ended(&error))?;
     let manifest = snapshot::verify(&target).map_err(|error| ended(&error))?;
-    let steps = 1 + count(manifest.originals.len() as u64);
+    let steps = 1 + u64::try_from(manifest.originals.len()).map_or(i64::MAX, count);
     if progress(steps, steps) {
         Ok(manifest)
     } else {

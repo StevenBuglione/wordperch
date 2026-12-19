@@ -65,7 +65,7 @@ impl Algorithm {
     const fn key_type(self) -> &'static str {
         match self {
             Self::Es256 | Self::Es384 => "EC",
-            _ => "RSA",
+            Self::Rs256 | Self::Rs384 | Self::Rs512 | Self::Ps256 | Self::Ps384 => "RSA",
         }
     }
 
@@ -73,7 +73,7 @@ impl Algorithm {
         match self {
             Self::Es256 => Some(("P-256", 32)),
             Self::Es384 => Some(("P-384", 48)),
-            _ => None,
+            Self::Rs256 | Self::Rs384 | Self::Rs512 | Self::Ps256 | Self::Ps384 => None,
         }
     }
 
@@ -99,12 +99,13 @@ pub(crate) enum Key {
 fn number(jwk: &Object, name: &str) -> Option<Vec<u8>> {
     let bytes = decode(&primitive_content(jwk.get(name)?)?)?;
     let start = bytes.iter().position(|b| *b != 0).unwrap_or(bytes.len());
-    Some(bytes[start..].to_vec())
+    bytes.get(start..).map(<[u8]>::to_vec)
 }
 
 fn bit_length(n: &[u8]) -> usize {
     n.first()
-        .map_or(0, |first| n.len() * 8 - first.leading_zeros() as usize)
+        .and_then(|first| usize::try_from(first.leading_zeros()).ok())
+        .map_or(0, |zeros| n.len() * 8 - zeros)
 }
 
 impl Key {
@@ -189,12 +190,15 @@ fn object(part: &str) -> Result<Object, Failure> {
 
 pub(crate) fn parse(token: &str) -> Result<Parsed, Failure> {
     let parts: Vec<&str> = token.split('.').collect();
-    if parts.len() != 3 || utf16::utf16_len(token) > 16_384 {
+    let &[encoded_header, encoded_claims, encoded_signature] = parts.as_slice() else {
+        return Err(Failure("oidc_token_invalid"));
+    };
+    if utf16::utf16_len(token) > 16_384 {
         return Err(Failure("oidc_token_invalid"));
     }
-    let header = object(parts[0])?;
-    let claims = object(parts[1])?;
-    let signature = decode(parts[2]).ok_or(Failure("oidc_token_invalid"))?;
+    let header = object(encoded_header)?;
+    let claims = object(encoded_claims)?;
+    let signature = decode(encoded_signature).ok_or(Failure("oidc_token_invalid"))?;
     let name = header
         .get("alg")
         .and_then(primitive_content)
@@ -205,7 +209,7 @@ pub(crate) fn parse(token: &str) -> Result<Parsed, Failure> {
     }
     let kid = header.get("kid").and_then(primitive_content);
     Ok(Parsed {
-        signed: format!("{}.{}", parts[0], parts[1]).into_bytes(),
+        signed: format!("{encoded_header}.{encoded_claims}").into_bytes(),
         header,
         claims,
         algorithm,

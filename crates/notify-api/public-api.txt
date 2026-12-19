@@ -72,6 +72,7 @@ hooks::trait HooksCalls< D : Db >::fn record_chosen (db : & D :: Conn , record :
 hooks::trait HooksCalls< D : Db >::fn targets (db : & D :: Conn , principal : & str , running : & [Hook]) -> Result < Vec < Target > , D :: Failure >
 hooks::trait HooksCalls< D : Db >::fn test (hooks : & impl Hooks , chosen : bool , record : & Record , now : i64 ,) -> impl :: core :: future :: Future < Output = Result < Outcome , D :: Failure > > + Send
 macro notify_contract
+push::# [derive (Debug , Clone , Copy)] pub struct Owner < 'a > { pub principal : & 'a str , pub session : & 'a [u8] , }
 push::# [derive (Debug , Clone , Copy)] pub struct Rules { pub relay_on : bool , pub allow_private : bool , }
 push::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields , rename_all = "camelCase")] pub struct DeviceInput { pub name : String , pub transport : String , pub endpoint : String , # [serde (default)] pub p256dh : Option < String > , # [serde (default)] pub auth : Option < String > , # [serde (default = "phone")] pub form : String , # [serde (default)] pub utc_offset_minutes : i32 , }
 push::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Message { pub id : String , pub kind : String , pub title : String , pub body : String , # [serde (default , skip_serializing_if = "Option::is_none")] pub book : Option < String > , pub at : i64 , }
@@ -92,7 +93,7 @@ push::trait Push< D : Db >::fn last_read_at (db : & D :: Conn , principal : & st
 push::trait Push< D : Db >::fn principals (db : & D :: Conn , now : i64) -> Result < Vec < String > , D :: Error >
 push::trait Push< D : Db >::fn remove (db : & D :: Conn , principal : & str , id : & str) -> Result < () , D :: Error >
 push::trait Push< D : Db >::fn remove_all (db : & D :: Conn , principal : & str) -> Result < () , D :: Error >
-push::trait Push< D : Db >::fn save (db : & D :: Conn , principal : & str , session : & [u8] , id : & str , input : & DeviceInput , rules : Rules , now : i64 ,) -> Result < () , D :: Failure >
+push::trait Push< D : Db >::fn save (db : & D :: Conn , owner : Owner < '_ > , id : & str , input : & DeviceInput , rules : Rules , now : i64 ,) -> Result < () , D :: Failure >
 push::trait Push< D : Db >::fn test_message (device : & Device , now : i64) -> Message
 push::trait Push< D : Db >::fn valid_device (id : & str) -> bool
 sender::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Outcome { Sent , Gone , Retry , }

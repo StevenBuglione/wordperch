@@ -1,4 +1,4 @@
-#![allow(
+#![expect(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
 )]
@@ -262,7 +262,7 @@ fn signed_in_owner(store: &Store, now: i64) -> String {
     issue(store, false, now);
     match store.write(|tx| owner::claim(tx, CODE, "Owner", now)).unwrap() {
         Claim::Success(session) => session,
-        other => panic!("claim failed: {other:?}"),
+        other @ (Claim::Invalid | Claim::Unavailable | Claim::RateLimited) => unreachable!("claim failed: {other:?}"),
     }
 }
 
@@ -453,10 +453,11 @@ fn recorded_kavita_key() -> (wordperch_crypto::tink::Aead, serde_json::Value) {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/crypto/vectors.json");
     let vectors: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let keyset = base64::engine::general_purpose::STANDARD
-        .decode(vectors["keyset"].as_str().unwrap())
+        .decode(vectors.get("keyset").and_then(serde_json::Value::as_str).unwrap())
         .unwrap();
-    let entry = vectors["aead"]
-        .as_array()
+    let entry = vectors
+        .get("aead")
+        .and_then(serde_json::Value::as_array)
         .unwrap()
         .iter()
         .find(|e| e["use"] == "kavita-key")
@@ -465,17 +466,17 @@ fn recorded_kavita_key() -> (wordperch_crypto::tink::Aead, serde_json::Value) {
     (wordperch_crypto::tink::Aead::from_keyset_bytes(&keyset).unwrap(), entry)
 }
 
-#[test]
-fn legacy_kavita_keys_move_into_the_vault_and_unopened_ones_stay() {
+fn field<'a>(value: &'a serde_json::Value, name: &str) -> &'a str {
+    value.get(name).and_then(serde_json::Value::as_str).unwrap()
+}
+
+fn seed_kavita_readers(store: &Store, aead: &wordperch_crypto::tink::Aead, entry: &serde_json::Value) -> Vec<u8> {
     use base64::Engine as _;
-    use wordperch_accounts::{Error, kavita, vault};
-    let (_dir, store) = store();
-    let now = 3_000_000;
-    let (aead, entry) = recorded_kavita_key();
-    let context = &entry["context"];
-    let connection = context["connection"].as_str().unwrap();
+    use wordperch_accounts::Error;
+    let context = entry.get("context").unwrap();
+    let connection = field(context, "connection");
     let recorded_sealed = base64::engine::general_purpose::STANDARD
-        .decode(entry["ciphertext"].as_str().unwrap())
+        .decode(field(entry, "ciphertext"))
         .unwrap();
     let rust_sealed = aead
         .encrypt(
@@ -497,12 +498,23 @@ fn legacy_kavita_keys_move_into_the_vault_and_unopened_ones_stay() {
             )?;
             tx.execute("INSERT INTO library_active_source VALUES(1, ?)", [connection])?;
             let reader = "INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES(?,?,?,?,?,1)";
-            tx.execute(reader, params![context["reader"].as_str().unwrap(), connection, context["upstream"].as_str().unwrap(), "ada", recorded_sealed])?;
+            tx.execute(reader, params![field(context, "reader"), connection, field(context, "upstream"), "ada", recorded_sealed])?;
             tx.execute(reader, params!["reader-b", connection, "13", "bea", rust_sealed])?;
             tx.execute(reader, params!["reader-c", connection, "14", "cal", misplaced])?;
             Ok::<_, Error>(())
         })
         .unwrap();
+    misplaced
+}
+
+#[test]
+fn legacy_kavita_keys_move_into_the_vault_and_unopened_ones_stay() {
+    use base64::Engine as _;
+    use wordperch_accounts::{Error, kavita, vault};
+    let (_dir, store) = store();
+    let now = 3_000_000;
+    let (aead, entry) = recorded_kavita_key();
+    let misplaced = seed_kavita_readers(&store, &aead, &entry);
     let moved = store.write(|tx| kavita::move_keys_into_vault(tx, &aead, now)).unwrap();
     assert_eq!(moved, 2);
     let row = |id: &str| {

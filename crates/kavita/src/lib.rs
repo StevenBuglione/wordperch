@@ -216,7 +216,10 @@ fn transport(error: &(dyn std::error::Error + 'static)) -> Failure {
             return Failure("upstream_dns_error");
         }
         source = match e.downcast_ref::<std::io::Error>().and_then(std::io::Error::get_ref) {
-            Some(wrapped) => Some(wrapped as &(dyn std::error::Error + 'static)),
+            Some(wrapped) => {
+                let wrapped: &(dyn std::error::Error + 'static) = wrapped;
+                Some(wrapped)
+            }
             None => e.source(),
         };
     }

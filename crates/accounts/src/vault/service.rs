@@ -1,4 +1,4 @@
-use super::{Aead, Connection, Result, Slot, Status, Transaction, Zeroizing};
+use super::{Aead, Connection, Entry, Result, Slot, Status, Swap, Transaction, Zeroizing};
 use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::vault::Vault<Sqlite> for crate::Accounts {
@@ -18,16 +18,8 @@ impl wordperch_accounts_api::vault::Vault<Sqlite> for crate::Accounts {
     }
 
     #[inline]
-    fn link_labelled(
-        tx: &Transaction<'_>,
-        aead: &Aead,
-        principal: &str,
-        slot: Slot,
-        secret: &str,
-        label: Option<&str>,
-        now: i64,
-    ) -> Result<String> {
-        super::link_labelled(tx, aead, principal, slot, secret, label, now)
+    fn link_labelled(tx: &Transaction<'_>, aead: &Aead, principal: &str, entry: Entry<'_>, now: i64) -> Result<String> {
+        super::link_labelled(tx, aead, principal, entry, now)
     }
 
     #[inline]
@@ -36,11 +28,10 @@ impl wordperch_accounts_api::vault::Vault<Sqlite> for crate::Accounts {
         aead: &Aead,
         principal: &str,
         slot: Slot,
-        expected: &str,
-        secret: &str,
+        swap: Swap<'_>,
         now: i64,
     ) -> Result<bool> {
-        super::replace_if(tx, aead, principal, slot, expected, secret, now)
+        super::replace_if(tx, aead, principal, slot, swap, now)
     }
 
     #[inline]

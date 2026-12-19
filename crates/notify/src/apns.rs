@@ -232,9 +232,13 @@ pub fn read_key(file: &Path) -> Result<EcdsaKeyPair, String> {
 }
 
 fn read_error(file: &Path, error: &std::io::Error) -> String {
-    match error.kind() {
-        std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied => java_path(file),
-        _ => system_text(error),
+    if matches!(
+        error.kind(),
+        std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied
+    ) {
+        java_path(file)
+    } else {
+        system_text(error)
     }
 }
 
@@ -273,17 +277,11 @@ fn java_base64(text: &str) -> Result<Vec<u8>, String> {
     }
     let mut out = Vec::with_capacity(src.len() / 4 * 3 + 2);
     let (mut bits, mut shift, mut at) = (0u32, 18i32, 0usize);
-    while at < src.len() {
-        let byte = src[at];
+    while let Some(&byte) = src.get(at) {
         at += 1;
         let Some(value) = sextet(byte) else {
             if byte == b'=' {
-                if (shift == 6 && (at == src.len() || src[at] != b'=')) || shift == 18 {
-                    return Err("Input byte array has wrong 4-byte ending unit".into());
-                }
-                if shift == 6 {
-                    at += 1;
-                }
+                at += padding(shift, src.get(at))?;
                 break;
             }
             return Err(format!("Illegal base64 character {}", java_hex(byte)));
@@ -306,6 +304,13 @@ fn java_base64(text: &str) -> Result<Vec<u8>, String> {
         return Err(format!("Input byte array has incorrect ending byte at {at}"));
     }
     Ok(out)
+}
+
+fn padding(shift: i32, next: Option<&u8>) -> Result<usize, String> {
+    if (shift == 6 && next != Some(&b'=')) || shift == 18 {
+        return Err("Input byte array has wrong 4-byte ending unit".into());
+    }
+    Ok(usize::from(shift == 6))
 }
 
 fn sextet(byte: u8) -> Option<u32> {

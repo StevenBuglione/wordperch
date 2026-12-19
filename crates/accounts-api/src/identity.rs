@@ -52,21 +52,21 @@ pub const CONFIRMED_SECONDS: i64 = 12 * 3600;
 pub const CHECK_SECONDS: i64 = 15 * 60;
 
 impl OidcSettings {
-    #[expect(clippy::too_many_arguments, reason = "every setting, field for field")]
-    pub fn new(
-        issuer: String,
-        client_id: String,
-        client_secret: Option<String>,
-        name: String,
-        redirect_uri: String,
-        scopes: Vec<String>,
-        role_claim: String,
-        reader_roles: Vec<String>,
-        admin_roles: Vec<String>,
-        allow_http: bool,
-        check_seconds: i64,
-        confirmed_seconds: i64,
-    ) -> Result<Self, &'static str> {
+    pub fn checked(self) -> Result<Self, &'static str> {
+        let Self {
+            issuer,
+            client_id,
+            client_secret,
+            name,
+            redirect_uri,
+            scopes,
+            role_claim,
+            reader_roles,
+            admin_roles,
+            allow_http,
+            check_seconds,
+            confirmed_seconds,
+        } = self;
         if blank(&client_id) || utf16::utf16_len(&client_id) > 256 {
             return Err("Set WORDPERCH_OIDC_CLIENT_ID.");
         }
@@ -315,20 +315,22 @@ pub fn environment_provider(
     } else {
         named
     });
-    let settings = OidcSettings::new(
+    let settings = OidcSettings {
         issuer,
-        utf16::trim(&var("WORDPERCH_OIDC_CLIENT_ID").unwrap_or_default()).to_owned(),
-        secret,
-        set("WORDPERCH_OIDC_NAME").unwrap_or_else(|| "single sign-on".into()),
-        format!("{callback_base}/api/v2/auth/oidc/callback"),
-        distinct(scopes),
-        set("WORDPERCH_OIDC_ROLE_CLAIM").unwrap_or_else(|| "groups".into()),
-        list("WORDPERCH_OIDC_READER_ROLES"),
-        list("WORDPERCH_OIDC_ADMIN_ROLES"),
+        client_id: utf16::trim(&var("WORDPERCH_OIDC_CLIENT_ID").unwrap_or_default()).to_owned(),
+        client_secret: secret,
+        name: set("WORDPERCH_OIDC_NAME").unwrap_or_else(|| "single sign-on".into()),
+        redirect_uri: format!("{callback_base}/api/v2/auth/oidc/callback"),
+        scopes: distinct(scopes),
+        role_claim: set("WORDPERCH_OIDC_ROLE_CLAIM").unwrap_or_else(|| "groups".into()),
+        reader_roles: list("WORDPERCH_OIDC_READER_ROLES"),
+        admin_roles: list("WORDPERCH_OIDC_ADMIN_ROLES"),
         allow_http,
-        number("WORDPERCH_OIDC_CHECK_MINUTES")?.map_or(CHECK_SECONDS, |m| m.saturating_mul(60)),
-        number("WORDPERCH_OIDC_SESSION_HOURS")?.map_or(CONFIRMED_SECONDS, |h| h.saturating_mul(3600)),
-    );
+        check_seconds: number("WORDPERCH_OIDC_CHECK_MINUTES")?.map_or(CHECK_SECONDS, |m| m.saturating_mul(60)),
+        confirmed_seconds: number("WORDPERCH_OIDC_SESSION_HOURS")?
+            .map_or(CONFIRMED_SECONDS, |h| h.saturating_mul(3600)),
+    }
+    .checked();
     settings.map(Some).map_err(|message| {
         if message == "oidc_misconfigured" {
             "WORDPERCH_OIDC_ISSUER or the public origin is not an address WordPerch accepts.".to_owned()

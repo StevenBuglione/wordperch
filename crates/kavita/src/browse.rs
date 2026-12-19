@@ -92,9 +92,11 @@ impl Kavita {
             None => None,
         };
         Ok(SeriesPage {
-            more: info.as_ref().map_or(rows.len() == size as usize, |i| {
-                i64::from(page) < i64::from(i.total_pages)
-            }),
+            more: info
+                .as_ref()
+                .map_or(usize::try_from(size).is_ok_and(|size| rows.len() == size), |i| {
+                    i64::from(page) < i64::from(i.total_pages)
+                }),
             total: info.and_then(|i| i.total_items).filter(|n| *n >= 0),
             rows: rows
                 .into_iter()

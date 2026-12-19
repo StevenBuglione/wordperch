@@ -13,18 +13,16 @@ use upstream::Upstream;
 const KEY: &str = "synthetic-key-0001";
 const CREATED: &str = "2026-01-02T03:04:05Z";
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn held<T, E: Debug>(step: &str, result: Result<T, E>) -> T {
     match result {
         Ok(value) => value,
-        Err(error) => panic!("{step}: {error:?}"),
+        Err(error) => unreachable!("{step}: {error:?}"),
     }
 }
 
-#[expect(clippy::panic, reason = "a contract check fails the test that runs it")]
 fn failed<T: Debug>(step: &str, result: Result<T, Failure>, code: &str) {
     match result {
-        Ok(value) => panic!("{step} was accepted: {value:?}"),
+        Ok(value) => unreachable!("{step} was accepted: {value:?}"),
         Err(failure) => assert_eq!(failure.0, code, "{step}"),
     }
 }

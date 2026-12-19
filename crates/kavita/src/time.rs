@@ -82,12 +82,12 @@ fn parse(text: &str) -> Option<(i64, u32)> {
     let offset = match s {
         "" | "Z" => 0,
         _ => {
-            let sign = match s.as_bytes()[0] {
-                b'+' => 1,
-                b'-' => -1,
-                _ => return None,
+            let (sign, unsigned) = if let Some(unsigned) = s.strip_prefix('+') {
+                (1, unsigned)
+            } else {
+                (-1, s.strip_prefix('-')?)
             };
-            let (h, rest) = digits(&s[1..], 2)?;
+            let (h, rest) = digits(unsigned, 2)?;
             let (m, rest) = digits(expect(rest, ':')?, 2)?;
             let sec = if rest.is_empty() {
                 0

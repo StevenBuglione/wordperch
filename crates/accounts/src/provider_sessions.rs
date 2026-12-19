@@ -4,19 +4,20 @@ use rusqlite::{Connection, Transaction, params};
 use wordperch_crypto::tokens::verifier;
 
 use crate::Result;
-use crate::oidc::{Identity, Logout};
-pub use wordperch_accounts_api::provider_sessions::Due;
+use crate::oidc::Logout;
+pub use wordperch_accounts_api::provider_sessions::{Due, SignIn};
 
-#[expect(clippy::too_many_arguments, reason = "the sign-in's columns")]
 pub fn record(
     db: &Transaction<'_>,
-    id: &str,
-    identity: &Identity,
-    role: &str,
-    principal: Option<&str>,
-    reader_token: Option<&str>,
-    owner_token: Option<&str>,
-    sealed: Option<&[u8]>,
+    SignIn {
+        id,
+        identity,
+        role,
+        principal,
+        reader_token,
+        owner_token,
+        sealed,
+    }: SignIn<'_>,
     now: i64,
     confirmed_seconds: i64,
 ) -> Result<()> {

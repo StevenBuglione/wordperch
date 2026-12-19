@@ -142,9 +142,11 @@ pub fn book_title(name: &str) -> String {
 }
 
 fn without_year(name: &str) -> &str {
-    let b = name.as_bytes();
-    if b.len() > 6 && b[0] == b'(' && b[1..5].iter().all(u8::is_ascii_digit) && b[5] == b')' && java_space(b[6]) {
-        return name[6..].trim_start_matches(|c: char| c.is_ascii() && java_space(c as u8));
+    if let [b'(', year @ .., b')', space] = name.as_bytes().get(..7).unwrap_or_default()
+        && year.iter().all(u8::is_ascii_digit)
+        && java_space(*space)
+    {
+        return name[6..].trim_start_matches(|c: char| c.is_ascii() && u8::try_from(c).is_ok_and(java_space));
     }
     name
 }
@@ -154,7 +156,7 @@ fn joined(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let (mut copied, mut i) = (0, 1);
     while i < b.len() {
-        if java_word(b[i - 1])
+        if b.get(i - 1).copied().is_some_and(java_word)
             && let Some(end) = dash_run(b, i)
         {
             out.push_str(&text[copied..i]);
@@ -171,7 +173,7 @@ fn joined(text: &str) -> String {
 
 fn dash_run(b: &[u8], start: usize) -> Option<usize> {
     let skip = |mut j: usize, f: fn(u8) -> bool| {
-        while j < b.len() && f(b[j]) {
+        while b.get(j).copied().is_some_and(f) {
             j += 1;
         }
         j
@@ -182,7 +184,7 @@ fn dash_run(b: &[u8], start: usize) -> Option<usize> {
         return None;
     }
     let end = skip(after, java_space);
-    (end < b.len() && java_word(b[end])).then_some(end)
+    b.get(end).copied().is_some_and(java_word).then_some(end)
 }
 
 #[cfg(test)]

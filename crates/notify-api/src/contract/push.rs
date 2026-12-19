@@ -4,7 +4,12 @@ use wordperch_core::db::Db;
 use wordperch_reading_api::inbox::Item;
 
 use super::{DAY, LAST_READ, NOW, OTHER, READER, SESSION, empty, held, refused, some};
-use crate::push::{Device, DeviceInput, Push, Rules};
+use crate::push::{Device, DeviceInput, Owner, Push, Rules};
+
+const SIGNED_IN: Owner<'static> = Owner {
+    principal: READER,
+    session: SESSION,
+};
 
 const RELAY_ON: Rules = Rules {
     relay_on: true,
@@ -67,8 +72,7 @@ where
         "save the phone",
         N::save(
             db,
-            READER,
-            SESSION,
+            SIGNED_IN,
             "device-phone",
             &relay("  My\t phone ", "phone"),
             RELAY_ON,
@@ -79,8 +83,7 @@ where
         "save the tablet",
         N::save(
             db,
-            READER,
-            SESSION,
+            SIGNED_IN,
             "device-tablet",
             &relay("Tablet", "tablet"),
             RELAY_ON,
@@ -95,8 +98,7 @@ where
         "rename the phone",
         N::save(
             db,
-            READER,
-            SESSION,
+            SIGNED_IN,
             "device-phone",
             &relay("Kitchen phone", "phone"),
             RELAY_ON,
@@ -198,7 +200,7 @@ where
     D::Failure: Debug,
     N: Push<D>,
 {
-    let save = |id: &str, input: &DeviceInput, rules: Rules| N::save(db, READER, SESSION, id, input, rules, NOW);
+    let save = |id: &str, input: &DeviceInput, rules: Rules| N::save(db, SIGNED_IN, id, input, rules, NOW);
     for (step, id, input, rules, code) in invalid_devices() {
         refused(step, save(id, &input, rules), code);
     }
@@ -240,22 +242,16 @@ where
     let start = NOW - 1000;
     held(
         "save the phone",
-        N::save(
-            db,
-            READER,
-            SESSION,
-            "device-phone",
-            &relay("Phone", "phone"),
-            RELAY_ON,
-            start,
-        ),
+        N::save(db, SIGNED_IN, "device-phone", &relay("Phone", "phone"), RELAY_ON, start),
     );
     held(
         "save a device with no sign-in",
         N::save(
             db,
-            OTHER,
-            &[11],
+            Owner {
+                principal: OTHER,
+                session: &[11],
+            },
             "device-other",
             &relay("Phone", "phone"),
             RELAY_ON,
@@ -266,8 +262,7 @@ where
         "save a device unused for months",
         N::save(
             db,
-            READER,
-            SESSION,
+            SIGNED_IN,
             "device-stale",
             &relay("Old", "phone"),
             RELAY_ON,
@@ -309,8 +304,7 @@ where
         "save the phone",
         N::save(
             db,
-            READER,
-            SESSION,
+            SIGNED_IN,
             "device-phone",
             &relay("Phone", "phone"),
             RELAY_ON,

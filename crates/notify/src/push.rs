@@ -3,7 +3,7 @@ mod service;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::utf16;
 use wordperch_crypto::webpush;
-pub use wordperch_notify_api::push::{Config, Device, DeviceInput, Endpoint, Message, Rules, TestResult};
+pub use wordperch_notify_api::push::{Config, Device, DeviceInput, Endpoint, Message, Owner, Rules, TestResult};
 use wordperch_reading_api::inbox::Item;
 use wordperch_store::{Error, Result};
 
@@ -95,8 +95,7 @@ pub fn check(id: &str, input: &DeviceInput, rules: Rules) -> Result<String> {
 
 pub fn save(
     db: &Connection,
-    principal: &str,
-    session: &[u8],
+    Owner { principal, session }: Owner<'_>,
     id: &str,
     input: &DeviceInput,
     rules: Rules,

@@ -110,9 +110,12 @@ fn encrypted(device: &Device, message: &Message) -> Result<Vec<u8>, String> {
         &webpush::unb64(p256dh).ok_or_else(bad)?,
         &webpush::unb64(auth).ok_or_else(bad)?,
     )
-    .map_err(|e| match e {
-        wordperch_crypto::Error::Push(reason) => reason.to_owned(),
-        other => other.to_string(),
+    .map_err(|e| {
+        if let wordperch_crypto::Error::Push(reason) = e {
+            reason.to_owned()
+        } else {
+            e.to_string()
+        }
     })
 }
 
