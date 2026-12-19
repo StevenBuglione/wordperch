@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Fails when the server's instructions per reader request rise more than 1% above the recorded baseline.
+
+Counts user-space instructions with perf over a fixed replay (tests/integration/conformance.py --replay), three
+times, and keeps the lowest. Instruction counts hold steady on a busy machine, unlike latency. The baseline is
+kept per processor model, since library code picks instruction sets at run time. Usage:
+
+    tools/dev/perf-compare            check against the baseline (records one for a processor it hasn't seen)
+    tools/dev/perf-compare --record   replace this processor's baseline after an approved improvement
+"""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+BASELINE = ROOT / "tools/dev/perf-baseline.json"
+PASSES = 40
+RUNS = 3
+SLACK = 0.01
+
+
+def processor():
+    model = next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
+                  if line.startswith("model name")), "unknown")
+    return hashlib.sha256(model.encode()).hexdigest()[:16]
+
+
+def perf():
+    if found := os.environ.get("PERF"):
+        return found
+    built = subprocess.run(["nix", "build", "--no-link", "--print-out-paths", "--inputs-from", str(ROOT), "nixpkgs#perf"],
+                           check=True, capture_output=True, text=True).stdout.strip()
+    return f"{built}/bin/perf"
+
+
+def measure():
+    env = dict(os.environ, PERF=perf())
+    counts = []
+    for _ in range(RUNS):
+        out = subprocess.run([sys.executable, str(ROOT / "tests/integration/conformance.py"), "--replay", str(PASSES)],
+                             cwd=ROOT, env=env, check=True, capture_output=True, text=True).stdout
+        counts.append(json.loads(out.strip().splitlines()[-1])["per_request"])
+    return min(counts), counts
+
+
+def main():
+    record = "--record" in sys.argv[1:]
+    key = processor()
+    baselines = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
+    measured, runs = measure()
+    known = baselines.get(key)
+    print(json.dumps({"processor": key, "per_request": measured, "runs": runs, "baseline": known}))
+    if known is None or record:
+        baselines[key] = measured
+        BASELINE.write_text(json.dumps(baselines, indent=2, sort_keys=True) + "\n")
+        print(f"perf-compare: recorded {measured} instructions per request for processor {key}")
+        return 0
+    if measured > known * (1 + SLACK):
+        print(f"perf-compare: {measured} instructions per request is {100 * (measured / known - 1):.2f}% above the "
+              f"baseline {known}", file=sys.stderr)
+        return 1
+    print(f"perf-compare: {measured} instructions per request ({100 * (measured / known - 1):+.2f}% of {known})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

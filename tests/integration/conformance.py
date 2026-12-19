@@ -39,13 +39,15 @@ def main():
     parser.add_argument("--server", choices=KINDS, default=os.environ.get("WORDPERCH_TEST_SERVER") or "rust")
     parser.add_argument("--compare", help="two kinds to compare: rust,rust")
     parser.add_argument("--load", type=int, metavar="SECONDS", help="measure the server under load instead")
+    parser.add_argument("--replay", type=int, metavar="PASSES",
+                        help="count the server's instructions over a fixed replay of a reader's requests instead")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--oidc", action="store_true", help="add the OpenID Connect stand-in and its scenarios")
     parser.add_argument("--reader-admission", choices=("open", "closed"), default="closed",
                         help="closed (the default, as a household runs) needs an invitation for a new Kavita account")
     arg = parser.parse_args()
-    if arg.compare and arg.load:
-        parser.error("--compare and --load are separate runs")
+    if arg.compare and (arg.load or arg.replay):
+        parser.error("--compare, --load and --replay are separate runs")
 
     command = conformance()
     if command[0].endswith("cargo"):
@@ -72,9 +74,13 @@ def main():
             elif arg.load:
                 run = [*command, "--descriptor", str(descriptor), "load", "--seconds", str(arg.load),
                        "--workers", str(arg.workers)]
+            elif arg.replay:
+                code = replay(command, descriptor, arg.replay)
+                run = None
             else:
                 run = [*command, "--descriptor", str(descriptor), "run"]
-            code = subprocess.run(run, cwd=ROOT).returncode
+            if run:
+                code = subprocess.run(run, cwd=ROOT).returncode
         finally:
             server.stdin.close()
             try:
@@ -84,8 +90,29 @@ def main():
                 server.wait()
     if code:
         sys.exit(code)
-    if not arg.load:
+    if not arg.load and not arg.replay:
         print(json.dumps({"conformance": "passed", "servers": arg.compare or arg.server}))
+
+
+def replay(command, descriptor, passes):
+    """Counts the server's user-space instructions while one client replays a reader's requests, and prints them."""
+    perf = os.environ.get("PERF") or "perf"
+    pid = json.loads(descriptor.read_text())["servers"][0]["pid"]
+    # perf counts only the threads that exist when it attaches: a short pass first starts the ones the requests use.
+    subprocess.run([*command, "--descriptor", str(descriptor), "replay", "--passes", "5"], cwd=ROOT, check=True,
+                   stdout=subprocess.DEVNULL)
+    counted = subprocess.run([perf, "stat", "-x", ",", "-e", "instructions:u", "-p", str(pid), "--",
+                              *command, "--descriptor", str(descriptor), "replay", "--passes", str(passes)],
+                             cwd=ROOT, capture_output=True, text=True)
+    if counted.returncode:
+        sys.stderr.write(counted.stdout + counted.stderr)
+        return counted.returncode
+    requests = json.loads(counted.stdout.strip().splitlines()[-1])["requests"]
+    instructions = next(int(line.split(",")[0]) for line in counted.stderr.splitlines()
+                        if "instructions" in line and line.split(",")[0].isdigit())
+    print(json.dumps({"requests": requests, "instructions": instructions,
+                      "per_request": round(instructions / requests)}))
+    return 0
 
 
 if __name__ == "__main__":

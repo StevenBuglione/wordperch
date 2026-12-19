@@ -176,6 +176,8 @@ pub struct Client {
     exchanged: Mutex<Option<std::time::Instant>>,
     /// Off for load: no recording and no judging, so the client costs as little as possible.
     record: bool,
+    /// JSON bodies are decoded even when nothing is recorded: load needs the IDs that writes return.
+    decode: bool,
 }
 
 impl Client {
@@ -193,11 +195,21 @@ impl Client {
             windows: Mutex::default(),
             exchanged: Mutex::default(),
             record: true,
+            decode: true,
         })
     }
 
     /// A client for load: it neither records nor judges.
     pub fn lean(origin: &str, contract: Arc<Contract>) -> anyhow::Result<Self> {
+        Ok(Self {
+            record: false,
+            decode: false,
+            ..Self::new(origin, contract)?
+        })
+    }
+
+    /// A client for load that still decodes JSON replies, for the IDs that writes return.
+    pub fn lean_json(origin: &str, contract: Arc<Contract>) -> anyhow::Result<Self> {
         Ok(Self {
             record: false,
             ..Self::new(origin, contract)?
@@ -459,7 +471,7 @@ impl Client {
         let json = typed(&headers, "application/json");
         let bytes = response.bytes()?;
         self.counted(&name, target, status, &headers);
-        let body = decoded(&headers, &bytes, json && (record || self.record));
+        let body = decoded(&headers, &bytes, json && (record || self.record || self.decode));
         let raw = (body.is_none() && !bytes.is_empty()).then(|| (bytes.len(), fnv(&bytes)));
         let reply = Reply {
             status,

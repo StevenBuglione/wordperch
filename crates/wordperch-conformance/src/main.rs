@@ -52,6 +52,13 @@ enum Command {
         #[arg(long, default_value_t = 8)]
         workers: usize,
     },
+    /// Make a fixed number of passes through the reader's requests on one connection and print how many were made.
+    Replay {
+        #[arg(long)]
+        server: Option<String>,
+        #[arg(long, default_value_t = 200)]
+        passes: usize,
+    },
 }
 
 fn main() -> ExitCode {
@@ -120,6 +127,11 @@ fn run() -> anyhow::Result<bool> {
             let report = load::run(&descriptor, server.as_deref(), &contract, seconds, workers)?;
             println!("{}", serde_json::to_string_pretty(&report)?);
             Ok(report.errors == 0)
+        }
+        Command::Replay { server, passes } => {
+            let requests = load::replay(&descriptor, server.as_deref(), &contract, passes)?;
+            println!("{}", serde_json::json!({ "requests": requests }));
+            Ok(true)
         }
     }
 }

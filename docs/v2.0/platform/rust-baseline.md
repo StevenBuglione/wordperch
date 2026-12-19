@@ -4,6 +4,67 @@ This is the [Rust server](rust-server.md)'s performance baseline: start-up, memo
 
 It was recorded on 2026-12-18 for [#270](https://github.com/StevenBuglione/wordperch/issues/270) from `main` at `337dcb69`.
 
+## Before the modular refactor
+
+Recorded on 2026-12-18 for [#275](https://github.com/StevenBuglione/wordperch/issues/275), the baseline for [#274](https://github.com/StevenBuglione/wordperch/issues/274). It measures `main` at `c88e11b5`, the shipping package from `nix build .#wordperch-server`. Every milestone of #274 is compared with it.
+
+### Instructions per request
+
+```bash
+tools/dev/perf-compare           # the main gate's perf lane runs it on the gate's binaries
+```
+
+`perf stat -e instructions:u` counts the server's user-space instructions while one client replays the reader's requests below 40 times (`tests/integration/conformance.py --replay 40`, 520 requests), after a short warm-up pass. Instruction counts barely move on a busy machine, unlike latency. Three runs of the shipping package on the workstation gave 1,682,315, 1,682,614 and 1,684,341 instructions per request, a spread of 0.12%. The gate keeps the lowest of three runs and fails when it is more than 1% above the baseline that `tools/dev/perf-baseline.json` records for that processor model.
+
+### Load
+
+```bash
+python3 tests/integration/conformance.py --load 30 --workers 8   # three runs; medians below
+```
+
+The load now includes reading and writing as well as browsing:
+- the edition's manifest, its first text block and the reading position;
+- adding a bookmark and removing it again, each worker at its own offset;
+- a real search: `query=lantern`. The earlier harness sent `q=`, which the server ignores, so it measured an empty search.
+
+The load client was the development build of `wordperch-conformance`. It is the same for every comparison in #274, and it limits throughput, so compare throughput only against this table.
+
+| Measure | Result |
+| --- | ---: |
+| Start-up | 34 ms |
+| Idle memory (RSS) | 40.6 MiB |
+| Memory under load (RSS, after) | 106.5 MiB |
+| Throughput | 1,576 requests/s (runs: 1,572 to 1,576) |
+| Errors | 0 |
+
+| Route | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: |
+| `GET /api/v2/editions/{id}/blocks/{id}` | 5.06 ms | 13.66 ms | 18.46 ms |
+| `GET /api/v2/books/{id}` | 4.36 ms | 10.09 ms | 14.87 ms |
+| `POST /api/v2/books/{id}/bookmarks` | 9.57 ms | 17.99 ms | 22.67 ms |
+| `DELETE /api/v2/bookmarks/{id}` | 3.87 ms | 8.98 ms | 11.98 ms |
+| `GET /api/v2/books/{id}/bookmarks` | 6.79 ms | 14.91 ms | 20.00 ms |
+| `GET /api/v2/highlights` | 0.34 ms | 0.47 ms | 0.55 ms |
+| `GET /api/v2/home` | 7.16 ms | 15.80 ms | 20.69 ms |
+| `GET /api/v2/books` | 2.55 ms | 6.61 ms | 9.25 ms |
+| `GET /api/v2/editions/{id}/manifest` | 9.36 ms | 18.08 ms | 23.00 ms |
+| `GET /api/v2/me` | 0.23 ms | 0.28 ms | 0.31 ms |
+| `GET /api/v2/editions/{id}/progress` | 6.30 ms | 13.63 ms | 17.98 ms |
+| `GET /api/v2/release` | 0.11 ms | 0.15 ms | 0.17 ms |
+| `GET /api/v2/search` | 4.08 ms | 9.08 ms | 11.85 ms |
+
+The 1-minute load average was 2.4 to 3.9 across the runs.
+
+### Compile time
+
+Measured with `tools/dev/cargo` (forge) on the workstation, in a worktree whose build was already warm. Each figure is after adding one line to the file named.
+
+| Change | `check -p wordperch-server` | `build -p wordperch-server` |
+| --- | ---: | ---: |
+| `wordperch-http` (`api/search.rs`) | 1.7 s | 6.3 s |
+| `wordperch-jobs` (`lib.rs`) | 1.8 s | 6.3 s |
+| `wordperch-reading` (`lib.rs`) | 2.7 s | 5.1 s |
+
 ## How it is measured
 
 ```bash

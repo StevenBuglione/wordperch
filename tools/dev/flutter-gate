@@ -9,6 +9,7 @@
 #   reader   the web reader (built from its own staged copy of the app)
 #   compare  the conformance suite on two Rust servers, compared (tools/dev/rust-gate conformance-run): it starts as
 #            soon as the comparison's binaries and the reader exist, while the Rust checks and the shipping build run
+#   perf     the server's instructions per reader request against the recorded baseline (tools/dev/perf-compare)
 # Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -45,7 +46,7 @@ lane() {
 
 # A lane marks a stage done with a file the comparison lane waits for.
 mark() { printf 'touch %q' "$work/$1.ready"; }
-lanes=(rust ship flutter reader compare)
+lanes=(rust ship flutter reader compare perf)
 lane rust "tools/dev/rust-gate conformance-build" "$(mark binaries)" "tools/dev/rust-gate check"
 lane ship "tools/dev/rust-gate ship"
 lane flutter "tools/dev/flutter-review check" "tools/dev/flutter-native android"
@@ -61,6 +62,7 @@ await() {
 export work
 export -f await
 lane compare "await binaries rust && await reader reader" "tools/dev/rust-gate conformance-run"
+lane perf "await binaries rust && await reader reader" "tools/dev/rust-gate perf-run"
 wait
 
 failed=()

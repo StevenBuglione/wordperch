@@ -60,6 +60,13 @@ if [[ ${1:-} == conformance-build ]]; then
   gate_build
   exit 0
 fi
+if [[ ${1:-} == perf-run ]]; then
+  # The server's instructions per reader request, on the comparison's binaries, against this processor's baseline
+  # (tools/dev/perf-compare): a change that costs more than 1% fails.
+  step perf
+  WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/gate/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch \
+    exec tools/dev/perf-compare
+fi
 if [[ ${1:-} == conformance || ${1:-} == conformance-run ]]; then
   # The suite and comparison runner, built with the shipping toolchain, against disposable servers: two Rust servers on
   # copies of one install (and two on a fresh one) must answer and write alike, which catches nondeterminism. Every
