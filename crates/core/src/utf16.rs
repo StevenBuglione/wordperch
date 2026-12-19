@@ -127,6 +127,10 @@ mod tests {
         assert_eq!(take("ab😀c", 4), "ab😀");
         assert_eq!(take("abc", 9), "abc");
         assert!(is_blank(" \u{3000}") && !is_blank(" x"));
+    }
+
+    #[test]
+    fn classifies_and_slices_as_java_does() {
         assert!(is_letter('é') && is_letter_or_digit('٣') && !is_letter('٣') && !is_letter_or_digit('_'));
         assert!(is_number('Ⅻ') && !is_letter_or_digit('Ⅻ'));
         assert!(!unit_is_letter_or_digit(0xD835) && unit_is_letter(u16::from(b'a')));

@@ -196,6 +196,10 @@ mod tests {
         ] {
             assert_eq!(parse_double(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn reads_floats_and_integers_as_java_does() {
         assert_eq!(parse_float("16777217"), Some(16_777_216.0));
         assert_eq!(to_int_or_null("٣٤"), Some(34));
         assert_eq!(to_int_or_null("+１２"), Some(12));
