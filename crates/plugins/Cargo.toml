@@ -38,8 +38,7 @@ wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
 # The test-only library-plugin world behind the library contract (#269; nothing serves it until #209).
 wordperch-library-provider-api = { path = "../library-provider-api" }
-# Readers' automations reach plugin hooks through its `Hooks` seam (slice 7c).
-wordperch-notify = { path = "../notify" }
+wordperch-notify-api = { path = "../notify-api" }
 wordperch-store = { path = "../store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
