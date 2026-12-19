@@ -3,7 +3,7 @@ use std::cell::{Cell, Ref, RefCell};
 
 use html5ever::interface::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::tendril::StrTendril;
-use html5ever::{Attribute, QualName};
+use html5ever::{Attribute, QualName, local_name, ns};
 
 use super::Namespace;
 
@@ -33,6 +33,17 @@ pub struct Node {
     qual: QualName,
 }
 
+pub(super) static DETACHED: Node = Node {
+    parent: None,
+    children: Vec::new(),
+    kind: Kind::Other,
+    qual: QualName {
+        prefix: None,
+        ns: ns!(),
+        local: local_name!(""),
+    },
+};
+
 impl Node {
     pub fn is_text(&self) -> bool {
         matches!(self.kind, Kind::Text { data: false, .. })
@@ -49,7 +60,7 @@ impl Node {
     pub fn text(&self) -> Option<&str> {
         match &self.kind {
             Kind::Text { text, .. } => Some(text),
-            _ => None,
+            Kind::Document | Kind::Element { .. } | Kind::Other => None,
         }
     }
 }
@@ -78,7 +89,7 @@ fn is_data(kind: &Kind) -> bool {
             namespace: Namespace::Svg,
             ..
         } => name == "script",
-        _ => false,
+        Kind::Element { .. } | Kind::Document | Kind::Text { .. } | Kind::Other => false,
     }
 }
 
@@ -143,15 +154,37 @@ impl Sink {
     }
 
     fn detach(nodes: &mut [Node], id: NodeId) {
-        if let Some(parent) = nodes[id].parent.take() {
-            nodes[parent].children.retain(|&c| c != id);
+        let parent = nodes.get_mut(id).and_then(|node| node.parent.take());
+        if let Some(parent) = parent.and_then(|parent| nodes.get_mut(parent)) {
+            parent.children.retain(|&c| c != id);
         }
+    }
+
+    fn take_run(nodes: &mut [Node], run: Appended) -> Option<String> {
+        let Some(Node {
+            kind: Kind::Text { text, .. },
+            ..
+        }) = nodes.get_mut(run.node)
+        else {
+            return None;
+        };
+        if run.end > text.len() {
+            return None;
+        }
+        let taken = text.drain(run.start..run.end).collect::<String>();
+        if text.is_empty() {
+            Self::detach(nodes, run.node);
+        }
+        Some(taken)
     }
 
     fn text_into(&self, parent: NodeId, merge_with: Option<NodeId>, text: &str) -> Option<NodeId> {
         let mut nodes = self.nodes.borrow_mut();
         if let Some(previous) = merge_with
-            && let Kind::Text { text: existing, .. } = &mut nodes[previous].kind
+            && let Some(Node {
+                kind: Kind::Text { text: existing, .. },
+                ..
+            }) = nodes.get_mut(previous)
         {
             let start = existing.len();
             existing.push_str(text);
@@ -162,7 +195,7 @@ impl Sink {
             });
             return None;
         }
-        let data = is_data(&nodes[parent].kind);
+        let data = nodes.get(parent).is_some_and(|node| is_data(&node.kind));
         nodes.push(Node {
             parent: None,
             children: Vec::new(),
@@ -183,19 +216,13 @@ impl Sink {
 
     pub(super) fn move_text(&self, runs: &[Appended], to: NodeId) {
         let mut moved = Vec::with_capacity(runs.len());
-        {
-            let mut nodes = self.nodes.borrow_mut();
-            for run in runs.iter().rev() {
-                if let Kind::Text { text, .. } = &mut nodes[run.node].kind
-                    && run.end <= text.len()
-                {
-                    moved.push(text.drain(run.start..run.end).collect::<String>());
-                    if text.is_empty() {
-                        Self::detach(&mut nodes, run.node);
-                    }
-                }
+        let mut nodes = self.nodes.borrow_mut();
+        for run in runs.iter().rev() {
+            if let Some(taken) = Self::take_run(&mut nodes, *run) {
+                moved.push(taken);
             }
         }
+        drop(nodes);
         let text: String = moved.iter().rev().map(String::as_str).collect();
         if !text.is_empty() {
             self.append(&to, NodeOrText::AppendText(StrTendril::from(text)));
@@ -204,11 +231,9 @@ impl Sink {
 
     pub(super) fn html_element(&self) -> Option<NodeId> {
         let nodes = self.nodes.borrow();
-        nodes[0]
-            .children
-            .iter()
-            .copied()
-            .find(|&c| matches!(&nodes[c].kind, Kind::Element { name, .. } if name == "html"))
+        nodes.first()?.children.iter().copied().find(
+            |&c| matches!(nodes.get(c).map(|node| &node.kind), Some(Kind::Element { name, .. }) if name == "html"),
+        )
     }
 }
 
@@ -240,7 +265,9 @@ impl TreeSink for Sink {
     }
 
     fn elem_name<'a>(&'a self, target: &'a NodeId) -> Ref<'a, QualName> {
-        Ref::map(self.nodes.borrow(), |nodes| &nodes[*target].qual)
+        Ref::map(self.nodes.borrow(), |nodes| {
+            nodes.get(*target).map_or(&DETACHED.qual, |node| &node.qual)
+        })
     }
 
     fn create_element(&self, name: QualName, attrs: Vec<Attribute>, flags: ElementFlags) -> NodeId {
@@ -267,7 +294,11 @@ impl TreeSink for Sink {
         let child = match child {
             NodeOrText::AppendNode(node) => node,
             NodeOrText::AppendText(text) => {
-                let last = self.nodes.borrow()[*parent].children.last().copied();
+                let last = self
+                    .nodes
+                    .borrow()
+                    .get(*parent)
+                    .and_then(|node| node.children.last().copied());
                 match self.text_into(*parent, last, &text) {
                     Some(node) => node,
                     None => return,
@@ -276,12 +307,21 @@ impl TreeSink for Sink {
         };
         let mut nodes = self.nodes.borrow_mut();
         Self::detach(&mut nodes, child);
-        nodes[child].parent = Some(*parent);
-        nodes[*parent].children.push(child);
+        if let Some(node) = nodes.get_mut(child) {
+            node.parent = Some(*parent);
+        }
+        if let Some(node) = nodes.get_mut(*parent) {
+            node.children.push(child);
+        }
     }
 
     fn append_based_on_parent_node(&self, element: &NodeId, prev_element: &NodeId, child: NodeOrText<NodeId>) {
-        if self.nodes.borrow()[*element].parent.is_some() {
+        if self
+            .nodes
+            .borrow()
+            .get(*element)
+            .is_some_and(|node| node.parent.is_some())
+        {
             self.append_before_sibling(element, child);
         } else {
             self.append(prev_element, child);
@@ -304,7 +344,7 @@ impl TreeSink for Sink {
     fn set_quirks_mode(&self, _mode: QuirksMode) {}
 
     fn append_before_sibling(&self, sibling: &NodeId, new_node: NodeOrText<NodeId>) {
-        let Some(parent) = self.nodes.borrow()[*sibling].parent else {
+        let Some(parent) = self.nodes.borrow().get(*sibling).and_then(|node| node.parent) else {
             return;
         };
         let child = match new_node {
@@ -312,12 +352,12 @@ impl TreeSink for Sink {
             NodeOrText::AppendText(text) => {
                 let previous = {
                     let nodes = self.nodes.borrow();
-                    let siblings = &nodes[parent].children;
+                    let siblings = nodes.get(parent).map_or(&[][..], |node| node.children.as_slice());
                     siblings
                         .iter()
                         .position(|c| c == sibling)
                         .and_then(|at| at.checked_sub(1))
-                        .map(|at| siblings[at])
+                        .and_then(|at| siblings.get(at).copied())
                 };
                 match self.text_into(parent, previous, &text) {
                     Some(node) => node,
@@ -327,23 +367,32 @@ impl TreeSink for Sink {
         };
         let mut nodes = self.nodes.borrow_mut();
         Self::detach(&mut nodes, child);
-        let at = nodes[parent]
-            .children
-            .iter()
-            .position(|c| c == sibling)
-            .unwrap_or(nodes[parent].children.len());
-        nodes[parent].children.insert(at, child);
-        nodes[child].parent = Some(parent);
+        if let Some(node) = nodes.get_mut(parent) {
+            let at = node
+                .children
+                .iter()
+                .position(|c| c == sibling)
+                .unwrap_or(node.children.len());
+            node.children.insert(at, child);
+        }
+        if let Some(node) = nodes.get_mut(child) {
+            node.parent = Some(parent);
+        }
     }
 
     fn add_attrs_if_missing(&self, target: &NodeId, add: Vec<Attribute>) {
         let mut nodes = self.nodes.borrow_mut();
-        if let Kind::Element { attrs, .. } = &mut nodes[*target].kind {
-            for attribute in &add {
-                let key = attribute_key(attribute);
-                if !attrs.iter().any(|(k, _)| *k == key) {
-                    attrs.push((key, attribute.value.to_string()));
-                }
+        let Some(Node {
+            kind: Kind::Element { attrs, .. },
+            ..
+        }) = nodes.get_mut(*target)
+        else {
+            return;
+        };
+        for attribute in &add {
+            let key = attribute_key(attribute);
+            if !attrs.iter().any(|(k, _)| *k == key) {
+                attrs.push((key, attribute.value.to_string()));
             }
         }
     }
@@ -354,20 +403,29 @@ impl TreeSink for Sink {
 
     fn reparent_children(&self, node: &NodeId, new_parent: &NodeId) {
         let mut nodes = self.nodes.borrow_mut();
-        let children = std::mem::take(&mut nodes[*node].children);
+        let Some(from) = nodes.get_mut(*node) else {
+            return;
+        };
+        let children = std::mem::take(&mut from.children);
         for &child in &children {
-            nodes[child].parent = Some(*new_parent);
+            if let Some(moved) = nodes.get_mut(child) {
+                moved.parent = Some(*new_parent);
+            }
         }
-        nodes[*new_parent].children.extend(children);
+        if let Some(to) = nodes.get_mut(*new_parent) {
+            to.children.extend(children);
+        }
     }
 
     fn is_mathml_annotation_xml_integration_point(&self, handle: &NodeId) -> bool {
-        matches!(
-            self.nodes.borrow()[*handle].kind,
-            Kind::Element {
-                integration_point: true,
-                ..
-            }
-        )
+        self.nodes.borrow().get(*handle).is_some_and(|node| {
+            matches!(
+                node.kind,
+                Kind::Element {
+                    integration_point: true,
+                    ..
+                }
+            )
+        })
     }
 }

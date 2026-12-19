@@ -60,60 +60,61 @@ pub fn parse(html: &str) -> Dom {
 
 impl Dom {
     pub fn node(&self, id: NodeId) -> &Node {
-        &self.nodes[id]
+        self.nodes.get(id).unwrap_or(&sink::DETACHED)
     }
 
     pub fn parent(&self, id: NodeId) -> Option<NodeId> {
-        self.nodes[id].parent
+        self.node(id).parent
     }
 
     pub fn children(&self, id: NodeId) -> &[NodeId] {
-        &self.nodes[id].children
+        &self.node(id).children
     }
 
     pub fn next_sibling(&self, id: NodeId) -> Option<NodeId> {
-        let parent = self.nodes[id].parent?;
-        let siblings = &self.nodes[parent].children;
+        let parent = self.node(id).parent?;
+        let siblings = &self.node(parent).children;
         let at = siblings.iter().position(|&c| c == id)?;
         siblings.get(at + 1).copied()
     }
 
     pub fn normal_name(&self, id: NodeId) -> Option<&str> {
-        match &self.nodes[id].kind {
+        match &self.node(id).kind {
             Kind::Document => Some("#root"),
             Kind::Element { name, .. } => Some(name),
-            _ => None,
+            Kind::Text { .. } | Kind::Other => None,
         }
     }
 
     pub fn is_element(&self, id: NodeId) -> bool {
-        matches!(self.nodes[id].kind, Kind::Element { .. } | Kind::Document)
+        matches!(self.node(id).kind, Kind::Element { .. } | Kind::Document)
     }
 
     pub fn attr(&self, id: NodeId, key: &str) -> &str {
-        match &self.nodes[id].kind {
+        match &self.node(id).kind {
             Kind::Element { attrs, .. } => attrs
                 .iter()
                 .find(|(k, _)| k.eq_ignore_ascii_case(key))
                 .map_or("", |(_, v)| v.as_str()),
-            _ => "",
+            Kind::Document | Kind::Text { .. } | Kind::Other => "",
         }
     }
 
     pub fn has_attr(&self, id: NodeId, key: &str) -> bool {
-        match &self.nodes[id].kind {
+        match &self.node(id).kind {
             Kind::Element { attrs, .. } => attrs.iter().any(|(k, _)| k.eq_ignore_ascii_case(key)),
-            _ => false,
+            Kind::Document | Kind::Text { .. } | Kind::Other => false,
         }
     }
 
     pub fn body(&self) -> Option<NodeId> {
-        let html = self.nodes[DOCUMENT]
+        let html = self
+            .node(DOCUMENT)
             .children
             .iter()
             .copied()
             .find(|&c| self.normal_name(c) == Some("html"))?;
-        self.nodes[html]
+        self.node(html)
             .children
             .iter()
             .copied()
@@ -127,7 +128,7 @@ impl Dom {
             if self.is_element(id) {
                 found.push(id);
             }
-            stack.extend(self.nodes[id].children.iter().rev());
+            stack.extend(self.node(id).children.iter().rev());
         }
         found
     }
@@ -142,8 +143,9 @@ impl Dom {
             })
             .collect();
         for id in matching {
-            if let Some(parent) = self.nodes[id].parent.take() {
-                self.nodes[parent].children.retain(|&c| c != id);
+            let parent = self.nodes.get_mut(id).and_then(|node| node.parent.take());
+            if let Some(siblings) = parent.and_then(|parent| self.nodes.get_mut(parent)) {
+                siblings.children.retain(|&c| c != id);
             }
         }
     }
@@ -151,7 +153,7 @@ impl Dom {
     pub fn element_by_id(&self, root: NodeId, id: &[u16]) -> Option<NodeId> {
         self.elements(root)
             .into_iter()
-            .find(|&e| self.nodes[e].is_element_node() && self.units(self.attr(e, "id")) == id)
+            .find(|&e| self.node(e).is_element_node() && self.units(self.attr(e, "id")) == id)
     }
 
     pub fn units(&self, text: &str) -> Vec<u16> {
@@ -164,14 +166,16 @@ impl Dom {
         }
         let raw: Vec<NodeId> = (0..self.nodes.len())
             .filter(|&id| {
-                self.nodes[id].is_text()
-                    && self.nodes[id]
-                        .parent
-                        .is_some_and(|p| self.nodes[p].is_html_named("plaintext"))
+                let node = self.node(id);
+                node.is_text() && node.parent.is_some_and(|p| self.node(p).is_html_named("plaintext"))
             })
             .collect();
         for id in raw {
-            if let Kind::Text { text, .. } = &mut self.nodes[id].kind {
+            if let Some(Node {
+                kind: Kind::Text { text, .. },
+                ..
+            }) = self.nodes.get_mut(id)
+            {
                 *text = self.surrogates.literal(text);
             }
         }
@@ -206,7 +210,9 @@ impl Surrogates {
                 u16::try_from(r.value).ok().filter(|u| (0xD800..=0xDFFF).contains(u))?,
             ))
         }) {
-            let literal = &html[r.start..r.end];
+            let (Some(literal), Some(before)) = (html.get(r.start..r.end), html.get(copied..r.start)) else {
+                continue;
+            };
             let stand_in = match by_literal.get(literal) {
                 Some(&c) => c,
                 None => match free.next().and_then(char::from_u32) {
@@ -218,11 +224,11 @@ impl Surrogates {
                     None => continue,
                 },
             };
-            out.push_str(&html[copied..r.start]);
+            out.push_str(before);
             out.push(stand_in);
             copied = r.end;
         }
-        out.push_str(&html[copied..]);
+        out.push_str(html.get(copied..).unwrap_or_default());
         (out, Self { stand_ins })
     }
 
@@ -258,20 +264,17 @@ fn numeric_references(html: &str) -> Vec<Reference> {
     let bytes = html.as_bytes();
     let mut found = Vec::new();
     let mut at = 0;
-    while let Some(offset) = html[at..].find("&#") {
+    while let Some(offset) = html.get(at..).and_then(|rest| rest.find("&#")) {
         let start = at + offset;
         let mut p = start + 2;
-        let hex = p < bytes.len() && (bytes[p] == b'x' || bytes[p] == b'X');
+        let hex = matches!(bytes.get(p), Some(b'x' | b'X'));
         if hex {
             p += 1;
         }
         let digits = p;
-        while p < bytes.len()
-            && (if hex {
-                bytes[p].is_ascii_hexdigit()
-            } else {
-                bytes[p].is_ascii_digit()
-            })
+        while bytes
+            .get(p)
+            .is_some_and(|b| if hex { b.is_ascii_hexdigit() } else { b.is_ascii_digit() })
         {
             p += 1;
         }
@@ -279,11 +282,11 @@ fn numeric_references(html: &str) -> Vec<Reference> {
             at = start + 2;
             continue;
         }
-        let value = bytes[digits..p].iter().fold(0u32, |v, &b| {
+        let value = bytes.get(digits..p).unwrap_or_default().iter().fold(0u32, |v, &b| {
             let digit = char::from(b).to_digit(16).unwrap_or(0);
             v.saturating_mul(if hex { 16 } else { 10 }).saturating_add(digit)
         });
-        if p < bytes.len() && bytes[p] == b';' {
+        if bytes.get(p) == Some(&b';') {
             p += 1;
         }
         found.push(Reference { start, end: p, value });

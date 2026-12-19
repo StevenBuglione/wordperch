@@ -76,7 +76,7 @@ fn tag(dom: &Dom, id: NodeId) -> Option<(Namespace, &str)> {
     match &dom.node(id).kind {
         Kind::Document => Some((Namespace::Html, "#root")),
         Kind::Element { name, namespace, .. } => Some((*namespace, name.as_str())),
-        _ => None,
+        Kind::Text { .. } | Kind::Other => None,
     }
 }
 
@@ -227,5 +227,5 @@ pub fn element_text(dom: &Dom, id: NodeId) -> Vec<u16> {
 pub fn java_trim(units: &[u16]) -> &[u16] {
     let start = units.iter().position(|&u| u > 0x20).unwrap_or(units.len());
     let end = units.iter().rposition(|&u| u > 0x20).map_or(start, |e| e + 1);
-    &units[start..end]
+    units.get(start..end).unwrap_or_default()
 }

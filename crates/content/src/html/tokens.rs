@@ -31,8 +31,8 @@ fn breaks(input: &str) -> Vec<Break> {
     let bytes = input.as_bytes();
     let mut found = Vec::new();
     let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
+    while let Some(&byte) = bytes.get(i) {
+        match byte {
             b'\r' if bytes.get(i + 1) == Some(&b'\n') => {
                 found.push(Break::CrLf);
                 i += 1;
@@ -91,7 +91,10 @@ impl Jsoup {
                 out.push(c);
                 continue;
             }
-            let form = self.breaks[self.used.get()];
+            let Some(&form) = self.breaks.get(self.used.get()) else {
+                out.push(c);
+                continue;
+            };
             self.used.set(self.used.get() + 1);
             out.push_str(if after_pre && i == 0 { "\n" } else { form.text() });
         }
@@ -100,7 +103,10 @@ impl Jsoup {
 
     fn tag(&self, tag: &mut Tag, line: u64) {
         let consumed = self.consumed(line);
-        let inside = &self.breaks[self.used.get().min(consumed)..consumed];
+        let inside = self
+            .breaks
+            .get(self.used.get().min(consumed)..consumed)
+            .unwrap_or_default();
         self.used.set(consumed);
         let Some(&form) = inside.first() else { return };
         if form == Break::Lf || inside.iter().any(|&b| b != form) {
@@ -122,7 +128,7 @@ impl Jsoup {
                 Token::TagToken(tag)
             }
             Token::ParseError(_) => token,
-            other => {
+            other @ (Token::DoctypeToken(_) | Token::CommentToken(_) | Token::NullCharacterToken | Token::EOFToken) => {
                 self.used.set(self.consumed(line).max(self.used.get()));
                 other
             }
@@ -148,13 +154,24 @@ impl Jsoup {
     fn end_tag_name(token: &Token) -> Option<LocalName> {
         match token {
             Token::TagToken(tag) if tag.kind == TagKind::EndTag => Some(tag.name.clone()),
-            _ => None,
+            Token::TagToken(_)
+            | Token::DoctypeToken(_)
+            | Token::CommentToken(_)
+            | Token::CharacterTokens(_)
+            | Token::NullCharacterToken
+            | Token::EOFToken
+            | Token::ParseError(_) => None,
         }
     }
 
     fn follow(&self, keeps_mode: bool, end_tag: Option<LocalName>, errors_before: usize) {
         let sink = &self.builder.sink;
-        let errors: Vec<_> = sink.unexpected.borrow()[errors_before..].to_vec();
+        let errors: Vec<_> = sink
+            .unexpected
+            .borrow()
+            .get(errors_before..)
+            .unwrap_or_default()
+            .to_vec();
         let run = *self.run.borrow();
         if let Some(run) = run
             && !keeps_mode
@@ -188,7 +205,12 @@ impl Jsoup {
 
     fn move_run(&self, run: AfterRun, until: usize) {
         let sink = &self.builder.sink;
-        let runs: Vec<_> = sink.appended.borrow()[run.since..until.max(run.since)].to_vec();
+        let runs: Vec<_> = sink
+            .appended
+            .borrow()
+            .get(run.since..until.max(run.since))
+            .unwrap_or_default()
+            .to_vec();
         if runs.is_empty() {
             return;
         }
