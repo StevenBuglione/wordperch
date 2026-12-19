@@ -85,7 +85,14 @@ pub(super) async fn serve<S: Services>(
         Route::Models => (Private::After, models(api, &call.parts).await),
         Route::Grants => (Private::Before, grants(api, &call.parts).await),
         Route::ChangeGrant => (Private::After, change_grant(api, &call.parts).await),
-        route => (Private::After, edition_route(api, &mut call, route).await),
+        route @ (Route::Notes(_)
+        | Route::SaveNote(_)
+        | Route::History { .. }
+        | Route::Revise { .. }
+        | Route::Markdown { .. }
+        | Route::LatestJob(_)
+        | Route::Job { .. }
+        | Route::CancelJob { .. }) => (Private::After, edition_route(api, &mut call, route).await),
     };
     Ok(finish(private, result))
 }
@@ -200,7 +207,12 @@ async fn edition_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: R
             .await?;
             Ok(markdown::<S>(&found))
         }
-        route => jobs_route(api, &call.parts, token, route).await,
+        route @ (Route::Models
+        | Route::Grants
+        | Route::ChangeGrant
+        | Route::LatestJob(_)
+        | Route::Job { .. }
+        | Route::CancelJob { .. }) => jobs_route(api, &call.parts, token, route).await,
     }
 }
 
@@ -237,7 +249,14 @@ async fn jobs_route<S: Services>(
             .await?;
             Ok(ok(&job))
         }
-        _ => Err(super::account::misrouted()),
+        Route::Models
+        | Route::Grants
+        | Route::ChangeGrant
+        | Route::Notes(_)
+        | Route::SaveNote(_)
+        | Route::History { .. }
+        | Route::Revise { .. }
+        | Route::Markdown { .. } => Err(super::account::misrouted()),
     }
 }
 
@@ -266,19 +285,17 @@ fn markdown<S: Services>(note: &notes::Note) -> Response {
     reply
 }
 
+fn sweep<S: Services>(tx: &rusqlite::Transaction<'_>) -> wordperch_store::Result<()> {
+    let now = wordperch_store::now();
+    S::Study::sweep(tx, now)?;
+    S::AiLedger::expire_receipts(tx, now)
+}
+
 pub(super) fn spawn_sweep<S: Services>(api: &Arc<Api<S>>) {
     let api = Arc::clone(api);
     tokio::spawn(async move {
         loop {
-            let swept = api
-                .db(|store| {
-                    store.write(|tx| {
-                        let now = wordperch_store::now();
-                        S::Study::sweep(tx, now)?;
-                        S::AiLedger::expire_receipts(tx, now)
-                    })
-                })
-                .await;
+            let swept = api.db(|store| store.write(sweep::<S>)).await;
             if let Err(error) = swept {
                 tracing::debug!(%error, "The study and metadata job sweep failed; the next one tries again");
             }

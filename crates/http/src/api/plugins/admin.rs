@@ -133,7 +133,9 @@ pub(super) async fn settings<S: Services>(
         .into_iter()
         .map(|(key, value)| match value {
             Value::String(value) => Ok((key, value)),
-            _ => Err(Stop::Reply(error(StatusCode::BAD_REQUEST, "invalid_plugin_request"))),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) => {
+                Err(Stop::Reply(error(StatusCode::BAD_REQUEST, "invalid_plugin_request")))
+            }
         })
         .collect::<Result<Vec<_>, _>>()?;
     admin(plugins.host.configure(&id, &values).await)
@@ -177,7 +179,7 @@ fn admin(result: Result<PluginInfo, HostError<Error>>) -> Result<Response, Stop>
 fn host_failure(error: HostError<Error>) -> Stop {
     match error {
         HostError::Store(store) => Stop::Reply(failure(&store)),
-        other => {
+        other @ (HostError::NotFound | HostError::Invalid(_) | HostError::Package(_) | HostError::Io(_)) => {
             tracing::warn!(error = %other, "a plugin operation failed");
             Stop::Reply(internal(&other.to_string()))
         }

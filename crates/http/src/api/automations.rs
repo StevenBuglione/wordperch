@@ -84,7 +84,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
 fn privately(stop: Stop) -> Stop {
     match stop {
         Stop::Fail(e) => Stop::Reply(failure_after_private(&e)),
-        other => other,
+        other @ (Stop::Reply(_) | Stop::Library(_)) => other,
     }
 }
 
@@ -331,23 +331,7 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
     for item in &due {
         let (a, e, key) = (item.automation.clone(), item.event.clone(), aead.clone());
         let found = api
-            .db(move |store| {
-                store.read(|db| {
-                    let (Some(record), Some(row)) = (
-                        S::NotifyAutomations::record(db, &a)?,
-                        S::NotifyAutomations::event_row(db, &e)?,
-                    ) else {
-                        return Ok(None);
-                    };
-                    let secret = match &key {
-                        Some(key) if record.target != MARKDOWN && record.target != HOOK => {
-                            S::NotifyAutomations::secret(db, key, &record)?
-                        }
-                        _ => None,
-                    };
-                    Ok(Some((record, row, secret)))
-                })
-            })
+            .db(move |store| store.read(|db| delivery::<S>(db, &a, &e, key.as_deref())))
             .await?;
         let Some((record, row, secret)) = found else {
             continue;
@@ -364,6 +348,27 @@ async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
             .await?;
     }
     Ok(())
+}
+
+fn delivery<S: Services>(
+    db: &Connection,
+    automation: &str,
+    event: &str,
+    key: Option<&wordperch_crypto::tink::Aead>,
+) -> wordperch_store::Result<Option<(Record, EventRow, Option<String>)>> {
+    let (Some(record), Some(row)) = (
+        S::NotifyAutomations::record(db, automation)?,
+        S::NotifyAutomations::event_row(db, event)?,
+    ) else {
+        return Ok(None);
+    };
+    let secret = match key {
+        Some(key) if record.target != MARKDOWN && record.target != HOOK => {
+            S::NotifyAutomations::secret(db, key, &record)?
+        }
+        _ => None,
+    };
+    Ok(Some((record, row, secret)))
 }
 
 async fn deliver<S: Services>(

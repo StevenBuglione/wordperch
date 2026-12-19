@@ -79,7 +79,7 @@ fn creator(fields: &str) -> Option<String> {
         serde_json::Value::Null => Some("null".into()),
         serde_json::Value::Number(n) => Some(n.to_string()),
         serde_json::Value::Bool(b) => Some(b.to_string()),
-        _ => None,
+        serde_json::Value::Array(_) | serde_json::Value::Object(_) => None,
     }
 }
 

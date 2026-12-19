@@ -26,12 +26,7 @@ impl Query {
                 b'=' if name == i => name = i + 1,
                 b'=' if value.is_none_or(|v| v < name) => value = Some(i + 1),
                 b'&' => {
-                    if query.add(raw, name, value, i)? {
-                        added += 1;
-                        if added == LIMIT {
-                            return Ok(query);
-                        }
-                    }
+                    added += usize::from(query.add(raw, name, value, i)?);
                     (name, value) = (i + 1, None);
                 }
                 b'#' => {
@@ -39,6 +34,9 @@ impl Query {
                     break;
                 }
                 _ => {}
+            }
+            if added == LIMIT {
+                return Ok(query);
             }
         }
         query.add(raw, name, value, end)?;
@@ -88,14 +86,14 @@ fn decode(text: &str) -> Result<String, Undecodable> {
     let mut run = Vec::new();
     let mut i = 0;
     let mut plain = 0;
-    while i < bytes.len() {
-        if bytes[i] != b'%' {
+    while let Some(&byte) = bytes.get(i) {
+        if byte != b'%' {
             i += 1;
             continue;
         }
         out.push_str(&text[plain..i].replace('+', " "));
         run.clear();
-        while i < bytes.len() && bytes[i] == b'%' {
+        while bytes.get(i) == Some(&b'%') {
             let pair = bytes.get(i + 1..i + 3).ok_or(Undecodable)?;
             let hex = std::str::from_utf8(pair).map_err(|_| Undecodable)?;
             let byte = u8::from_str_radix(hex, 16)

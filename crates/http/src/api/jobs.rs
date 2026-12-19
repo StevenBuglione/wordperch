@@ -156,6 +156,19 @@ impl Queue {
     }
 }
 
+async fn recover<S: Services>(api: &Arc<Api<S>>) {
+    let recovered = api.db(|store| store.write(|tx| Ok(S::Jobs::recover(tx, now())?))).await;
+    match recovered {
+        Ok(count) => {
+            if count > 0 {
+                tracing::info!(count, "Resuming interrupted jobs");
+            }
+            api.queue.started.send_replace(true);
+        }
+        Err(error) => tracing::warn!(%error, "Interrupted jobs could not be put back"),
+    }
+}
+
 pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     let api = Arc::clone(api);
     tokio::spawn(async move {
@@ -166,16 +179,7 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
         let mut pruned: Option<Instant> = None;
         loop {
             if !*api.queue.started.borrow() {
-                let recovered = api.db(|store| store.write(|tx| Ok(S::Jobs::recover(tx, now())?))).await;
-                match recovered {
-                    Ok(count) => {
-                        if count > 0 {
-                            tracing::info!(count, "Resuming interrupted jobs");
-                        }
-                        api.queue.started.send_replace(true);
-                    }
-                    Err(error) => tracing::warn!(%error, "Interrupted jobs could not be put back"),
-                }
+                recover(&api).await;
             }
             if pruned.is_none_or(|at| at.elapsed() >= Duration::from_secs(3_600)) {
                 drop(api.db(|store| store.write(|tx| Ok(S::Jobs::prune(tx, now())?))).await);

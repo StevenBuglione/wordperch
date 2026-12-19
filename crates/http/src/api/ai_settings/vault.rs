@@ -184,17 +184,22 @@ pub(super) async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts, handle
             .await?;
         let is_kavita =
             slot.is_some_and(|(kind, provider)| kind == vault::KAVITA.kind && provider == vault::KAVITA.provider);
-        api.db(move |store| {
-            store.write(|tx| {
-                if is_kavita {
-                    S::AccountsKavita::unlink(tx, &principal, &handle, now())
-                } else {
-                    S::AccountsVault::remove(tx, &principal, &handle, now())
-                }
-            })
-        })
-        .await?;
+        api.db(move |store| store.write(|tx| forget::<S>(tx, is_kavita, &principal, &handle)))
+            .await?;
         Ok(no_content())
     };
     (Private::After, answer.await)
+}
+
+fn forget<S: Services>(
+    tx: &rusqlite::Transaction<'_>,
+    is_kavita: bool,
+    principal: &str,
+    handle: &str,
+) -> wordperch_store::Result<()> {
+    if is_kavita {
+        S::AccountsKavita::unlink(tx, principal, handle, now())
+    } else {
+        S::AccountsVault::remove(tx, principal, handle, now())
+    }
 }

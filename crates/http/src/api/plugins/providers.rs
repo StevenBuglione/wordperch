@@ -21,7 +21,7 @@ use crate::api::support::{failure_after_private, private_json};
 fn after_private(stop: Stop) -> Stop {
     match stop {
         Stop::Fail(e) => Stop::Reply(failure_after_private(&e)),
-        other => other,
+        other @ (Stop::Reply(_) | Stop::Library(_)) => other,
     }
 }
 

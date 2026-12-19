@@ -43,8 +43,9 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
     let rest = local.strip_prefix("me/ai/")?;
     let parts: Vec<&str> = rest.split('/').collect();
-    let provider = super::segment(parts.first()?)?;
-    Some(match (method, &parts[1..]) {
+    let (first, after) = parts.split_first()?;
+    let provider = super::segment(first)?;
+    Some(match (method, after) {
         (&Method::DELETE, []) => Route::Disconnect(provider),
         (&Method::POST, ["sign-in"]) => Route::Begin(provider),
         (&Method::POST, ["handoff"]) => Route::Handoff(provider),

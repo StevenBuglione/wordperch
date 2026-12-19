@@ -23,6 +23,7 @@ use wordperch_accounts_api::reader::Grant;
 use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 use wordperch_kavita_api::client::Client;
 use wordperch_library_api::catalog::query;
+use wordperch_library_api::catalog::sync::SyncState;
 use wordperch_library_api::{notes, suggestions};
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::{Error, now};
@@ -320,16 +321,8 @@ async fn reach<S: Services>(
             account.created_at.clone(),
         );
         let scheduled = reader.scheduled;
-        api.db(move |store| {
-            store.write(|tx| {
-                if scheduled {
-                    S::AccountsUpstream::keep_created(tx, &l, &c, &created)
-                } else {
-                    S::AccountsUpstream::keep_created_for(tx, &g, &l, &c, &created, now())
-                }
-            })
-        })
-        .await?;
+        api.db(move |store| store.write(|tx| keep_created::<S>(tx, scheduled, &g, &l, &c, &created)))
+            .await?;
     }
     let p = linked.id.clone();
     let mut listed: Vec<(String, String)> = Vec::new();
@@ -369,20 +362,8 @@ async fn refresh<S: Services>(api: &Arc<Api<S>>, connection: &str, principal: &s
             let last = S::LibraryCatalogSync::state(tx, &p, &c)?;
             let upgraded = first && S::LibraryCatalogSync::outdated(tx, &c)?;
             let now = now();
-            if let Some(last) = &last {
-                if !upgraded && last.failure.is_none() && last.finished_at.is_some_and(|f| now - f < FRESH_SECONDS) {
-                    return Ok(());
-                }
-                if let Some(failure) = &last.failure {
-                    let wait = if failure == STOPPED_BY_OWNER {
-                        FRESH_SECONDS
-                    } else {
-                        RETRY_SECONDS
-                    };
-                    if now - last.started_at < wait {
-                        return Ok(());
-                    }
-                }
+            if last.as_ref().is_some_and(|last| synced_lately(last, upgraded, now)) {
+                return Ok(());
             }
             let subject = format!("{c}/{p}");
             S::Jobs::submit(
@@ -401,6 +382,36 @@ async fn refresh<S: Services>(api: &Arc<Api<S>>, connection: &str, principal: &s
     })
     .await?;
     Ok(())
+}
+
+fn keep_created<S: Services>(
+    tx: &rusqlite::Transaction<'_>,
+    scheduled: bool,
+    grant: &Grant,
+    linked: &Linked,
+    connection: &str,
+    created: &str,
+) -> wordperch_store::Result<()> {
+    if scheduled {
+        S::AccountsUpstream::keep_created(tx, linked, connection, created)
+    } else {
+        S::AccountsUpstream::keep_created_for(tx, grant, linked, connection, created, now())
+    }
+}
+
+fn synced_lately(last: &SyncState, upgraded: bool, now: i64) -> bool {
+    if !upgraded && last.failure.is_none() && last.finished_at.is_some_and(|f| now - f < FRESH_SECONDS) {
+        return true;
+    }
+    let Some(failure) = &last.failure else {
+        return false;
+    };
+    let wait = if failure == STOPPED_BY_OWNER {
+        FRESH_SECONDS
+    } else {
+        RETRY_SECONDS
+    };
+    now - last.started_at < wait
 }
 
 pub(super) async fn current<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<(), Stop> {

@@ -138,7 +138,16 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
             owner_route(api, &mut call, route).await
         }
         Route::Fields(_) | Route::EditField { .. } | Route::Import => fields_route(api, &mut call, route).await,
-        route => reader_route(api, &mut call, route).await,
+        route @ (Route::Batches
+        | Route::NewBatch
+        | Route::Batch(_)
+        | Route::Job(_)
+        | Route::ChangeJob { .. }
+        | Route::Schedules
+        | Route::NewSchedule
+        | Route::Schedule(_)
+        | Route::ChangeSchedule(_)
+        | Route::DeleteSchedule(_)) => reader_route(api, &mut call, route).await,
     };
     Ok(finish(Private::Before, result))
 }
@@ -213,7 +222,18 @@ async fn reader_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
             let schedule: metadata::NewSchedule = call.json(32_768, "invalid_metadata_schedule").await?;
             no_provider(api, token, schedule.provider_id).await
         }
-        route => schedule_route(api, call, token, route).await,
+        route @ (Route::Curators
+        | Route::SetCurator(_)
+        | Route::Fields(_)
+        | Route::EditField { .. }
+        | Route::AdminJobs
+        | Route::AdminJob { .. }
+        | Route::Schedules
+        | Route::Schedule(_)
+        | Route::ChangeSchedule(_)
+        | Route::DeleteSchedule(_)
+        | Route::Export
+        | Route::Import) => schedule_route(api, call, token, route).await,
     }
 }
 
@@ -279,7 +299,34 @@ async fn schedule_route<S: Services>(
                 .await?,
             ))
         }
-        _ => Err(super::account::misrouted()),
+        Route::Curators
+        | Route::SetCurator(_)
+        | Route::Fields(_)
+        | Route::EditField { .. }
+        | Route::AdminJobs
+        | Route::AdminJob { .. }
+        | Route::Batches
+        | Route::NewBatch
+        | Route::Batch(_)
+        | Route::Job(_)
+        | Route::ChangeJob { .. }
+        | Route::NewSchedule
+        | Route::Export
+        | Route::Import => Err(super::account::misrouted()),
+    }
+}
+
+fn settle_job<S: Services>(
+    tx: &rusqlite::Transaction<'_>,
+    id: &str,
+    retry: bool,
+) -> wordperch_store::Result<metadata::Job> {
+    let now = wordperch_store::now();
+    let principal = S::StudyMetadata::job_owner(tx, id)?;
+    if retry {
+        S::StudyMetadata::retry(tx, &principal, id, now)
+    } else {
+        S::StudyMetadata::cancel(tx, &principal, id, now)
     }
 }
 
@@ -295,17 +342,7 @@ async fn owner_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Rou
         Route::AdminJob { id, retry } => {
             checked(&id, "metadata_job_not_found")?;
             let job = api
-                .db(move |store| {
-                    store.write(|tx| {
-                        let now = wordperch_store::now();
-                        let principal = S::StudyMetadata::job_owner(tx, &id)?;
-                        if retry {
-                            S::StudyMetadata::retry(tx, &principal, &id, now)
-                        } else {
-                            S::StudyMetadata::cancel(tx, &principal, &id, now)
-                        }
-                    })
-                })
+                .db(move |store| store.write(|tx| settle_job::<S>(tx, &id, retry)))
                 .await?;
             Ok(ok(&job))
         }
@@ -319,7 +356,20 @@ async fn owner_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Rou
             let change: grants::CuratorChange = call.json(2048, "invalid_enrichment_edit").await?;
             Ok(ok(&curators(api, cookie, Some((id, change.curator))).await?.pop()))
         }
-        _ => Err(super::account::misrouted()),
+        Route::Fields(_)
+        | Route::EditField { .. }
+        | Route::Batches
+        | Route::NewBatch
+        | Route::Batch(_)
+        | Route::Job(_)
+        | Route::ChangeJob { .. }
+        | Route::Schedules
+        | Route::NewSchedule
+        | Route::Schedule(_)
+        | Route::ChangeSchedule(_)
+        | Route::DeleteSchedule(_)
+        | Route::Export
+        | Route::Import => Err(super::account::misrouted()),
     }
 }
 
@@ -382,7 +432,22 @@ async fn fields_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Ro
             .await?;
             Ok(ok(&field))
         }
-        _ => import(api, call).await,
+        Route::Curators
+        | Route::SetCurator(_)
+        | Route::AdminJobs
+        | Route::AdminJob { .. }
+        | Route::Batches
+        | Route::NewBatch
+        | Route::Batch(_)
+        | Route::Job(_)
+        | Route::ChangeJob { .. }
+        | Route::Schedules
+        | Route::NewSchedule
+        | Route::Schedule(_)
+        | Route::ChangeSchedule(_)
+        | Route::DeleteSchedule(_)
+        | Route::Export
+        | Route::Import => import(api, call).await,
     }
 }
 

@@ -1,5 +1,6 @@
 use axum::http::{HeaderMap, Method, StatusCode};
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
+use wordperch_core::numeric::Saturate as _;
 
 const ROUTES: &str = include_str!("routes.txt");
 
@@ -71,6 +72,7 @@ struct Search {
     found: Vec<Answer>,
     failed: Option<(Quality, StatusCode)>,
     depth: usize,
+    trail: Vec<Quality>,
 }
 
 impl Tree {
@@ -86,14 +88,19 @@ impl Tree {
             let depth = (line.len() - text.len()) / 2 + 1;
             let (text, handled) = text.strip_suffix(" *").map_or((text, false), |t| (t, true));
             stack.truncate(depth);
-            let signature = format!("{}/{text}", stack[depth - 1].1);
+            let Some(&(parent, ref above)) = stack.get(depth - 1) else {
+                continue;
+            };
+            let signature = format!("{above}/{text}");
             let id = nodes.len();
             nodes.push(Node {
                 selector: selector(text),
                 answer: handled.then(|| answer(&signature)),
                 children: Vec::new(),
             });
-            nodes[stack[depth - 1].0].children.push(id);
+            if let Some(node) = nodes.get_mut(parent) {
+                node.children.push(id);
+            }
             stack.push((id, signature));
         }
         let mut tree = Self { nodes };
@@ -106,23 +113,34 @@ impl Tree {
         let Some((last, rest)) = segments.split_last() else {
             return;
         };
-        let root_children = self.nodes[0].children.clone();
-        let Some(&slash) = root_children
-            .iter()
-            .find(|&&c| self.nodes[c].selector == Selector::TrailingSlash)
-        else {
+        let Some(root) = self.nodes.first() else {
             return;
         };
-        self.nodes[slash].selector = Selector::Constant(decoded(last));
+        let root_children = root.children.clone();
+        let Some(&slash) = root_children.iter().find(|&&c| {
+            self.nodes
+                .get(c)
+                .is_some_and(|node| node.selector == Selector::TrailingSlash)
+        }) else {
+            return;
+        };
+        let Some(node) = self.nodes.get_mut(slash) else {
+            return;
+        };
+        node.selector = Selector::Constant(decoded(last));
         let redirect = self.push(Selector::Method(Method::GET), Some(Answer::Redirect), vec![]);
         let first = self.push(Selector::TrailingSlash, None, vec![redirect]);
-        self.nodes[slash].children.insert(0, first);
+        if let Some(node) = self.nodes.get_mut(slash) {
+            node.children.insert(0, first);
+        }
         let mut top = slash;
         for segment in rest.iter().rev() {
             top = self.push(Selector::Constant(decoded(segment)), None, vec![top]);
         }
         let position = root_children.iter().position(|&c| c == slash).unwrap_or(0);
-        self.nodes[0].children[position] = top;
+        if let Some(child) = self.nodes.first_mut().and_then(|root| root.children.get_mut(position)) {
+            *child = top;
+        }
     }
 
     fn push(&mut self, selector: Selector, answer: Option<Answer>, children: Vec<usize>) -> usize {
@@ -145,8 +163,9 @@ impl Tree {
             found: Vec::new(),
             failed: Some((0, StatusCode::NOT_FOUND)),
             depth: 0,
+            trail: Vec::new(),
         };
-        self.handle(0, 0, &request, &mut Vec::new(), MIN, &mut search);
+        self.handle(0, 0, &request, MIN, &mut search);
         match search.found.first() {
             Some(_) if search.found.contains(&Answer::Handled) => Resolved::Found(Answer::Handled),
             Some(&answer) => Resolved::Found(answer),
@@ -154,21 +173,15 @@ impl Tree {
         }
     }
 
-    fn handle(
-        &self,
-        id: usize,
-        index: usize,
-        request: &Request,
-        trait_: &mut Vec<Quality>,
-        matched: Quality,
-        search: &mut Search,
-    ) -> Quality {
-        let node = &self.nodes[id];
+    fn handle(&self, id: usize, index: usize, request: &Request<'_>, matched: Quality, search: &mut Search) -> Quality {
+        let Some(node) = self.nodes.get(id) else {
+            return MIN;
+        };
         let size = request.segments.len();
         let (quality, increment) = match evaluate(&node.selector, request, index) {
             Evaluation::Failure(quality, status) => {
                 if index == size {
-                    search.fail(quality, status, trait_);
+                    search.fail(quality, status);
                 }
                 return MIN;
             }
@@ -181,7 +194,7 @@ impl Tree {
         if node.children.is_empty() && next != size {
             return MIN;
         }
-        trait_.push(quality);
+        search.trail.push(quality);
         let mut best = MIN;
         if let Some(answer) = node.answer
             && next == size
@@ -191,26 +204,26 @@ impl Tree {
             search.failed = None;
         }
         for &child in &node.children {
-            let child_quality = self.handle(child, next, request, trait_, best, search);
+            let child_quality = self.handle(child, next, request, best, search);
             if child_quality > 0 {
                 best = best.max(child_quality);
             }
         }
-        trait_.pop();
+        search.trail.pop();
         if best > 0 { quality } else { MIN }
     }
 }
 
 impl Search {
-    fn fail(&mut self, quality: Quality, status: StatusCode, trait_: &[Quality]) {
+    fn fail(&mut self, quality: Quality, status: StatusCode) {
         let Some((current, _)) = self.failed else {
             return;
         };
-        if (current < quality || self.depth < trait_.len())
-            && trait_.iter().all(|&q| q == TRANSPARENT_QUALITY || q == ONE)
+        if (current < quality || self.depth < self.trail.len())
+            && self.trail.iter().all(|&q| q == TRANSPARENT_QUALITY || q == ONE)
         {
             self.failed = Some((quality, status));
-            self.depth = trait_.len();
+            self.depth = self.trail.len();
         }
     }
 }
@@ -274,7 +287,7 @@ pub(super) fn plain(path: &str) -> String {
     format!("/{}", escaped.join("/"))
 }
 
-fn evaluate(selector: &Selector, request: &Request, index: usize) -> Evaluation {
+fn evaluate(selector: &Selector, request: &Request<'_>, index: usize) -> Evaluation {
     let segments = &request.segments;
     match selector {
         Selector::Root => CONSTANT,
@@ -293,16 +306,16 @@ fn evaluate(selector: &Selector, request: &Request, index: usize) -> Evaluation 
     }
 }
 
-fn trailing_slash(request: &Request, index: usize) -> Evaluation {
+fn trailing_slash(request: &Request<'_>, index: usize) -> Evaluation {
     let segments = &request.segments;
-    let Some(last) = segments.len().checked_sub(1) else {
+    let (Some(last), Some(final_segment)) = (segments.len().checked_sub(1), segments.last()) else {
         return CONSTANT;
     };
     if index < last {
         TRANSPARENT
-    } else if index > last || (segments[last].is_empty() && !request.trailing_slash) {
+    } else if index > last || (final_segment.is_empty() && !request.trailing_slash) {
         FAILED_PATH
-    } else if !segments[last].is_empty() {
+    } else if !final_segment.is_empty() {
         TRANSPARENT
     } else {
         CONSTANT_PATH
@@ -325,18 +338,23 @@ pub(super) fn header(headers: &HeaderMap, name: &str, value: &str) -> Option<Qua
     })
 }
 
-#[expect(clippy::cast_possible_truncation, reason = "clamped to a thousand either way")]
 fn thousandths(q: f64) -> Quality {
-    (q.clamp(-1.0, 1.0) * 1000.0).round() as Quality
+    (q.clamp(-1.0, 1.0) * 1000.0).round().saturate()
 }
 
-#[expect(clippy::expect_used, reason = "the checked-in route tree, which its tests read")]
 fn selector(text: &str) -> Selector {
-    if let Some(method) = text.strip_prefix("(method:").and_then(|t| t.strip_suffix(')')) {
-        return Selector::Method(Method::from_bytes(method.as_bytes()).expect("the tree writes a method"));
+    if let Some(method) = text
+        .strip_prefix("(method:")
+        .and_then(|t| t.strip_suffix(')'))
+        .and_then(|method| Method::from_bytes(method.as_bytes()).ok())
+    {
+        return Selector::Method(method);
     }
-    if let Some(header) = text.strip_prefix("(header:").and_then(|t| t.strip_suffix(')')) {
-        let (name, value) = header.split_once(" = ").expect("the tree writes `name = value`");
+    if let Some((name, value)) = text
+        .strip_prefix("(header:")
+        .and_then(|t| t.strip_suffix(')'))
+        .and_then(|header| header.split_once(" = "))
+    {
         return Selector::Header(name.to_owned(), value.to_owned());
     }
     match text {

@@ -220,7 +220,7 @@ enum Fence {
 async fn fence<S: Services>(api: &Arc<Api<S>>, token: String, open: &voice::Open) -> Result<(String, String), Fence> {
     let thrown = |stop: Stop| match stop {
         Stop::Fail(Error::Failure(code)) => Fence::Denied(code),
-        _ => Fence::Thrown,
+        Stop::Fail(_) | Stop::Reply(_) | Stop::Library(_) => Fence::Thrown,
     };
     let reader = super::catalog::reader(api, Some(token), false).await.map_err(thrown)?;
     if !voice::place_valid(&open.href, open.offset) {

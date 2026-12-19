@@ -45,9 +45,7 @@ fn leaves() -> Vec<Leaf> {
                 leaf.headers.push((name.to_owned(), value.to_owned()));
             } else if selector.starts_with("(RateLimit ") {
             } else if selector == "<slash>" {
-                if at > 0 {
-                    leaf.pieces.push(Piece::Slash);
-                }
+                leaf.pieces.extend((at > 0).then_some(Piece::Slash));
             } else if selector == "{...}" {
                 leaf.pieces.push(Piece::Tailcard);
             } else if selector.starts_with('{') {

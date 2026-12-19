@@ -130,16 +130,7 @@ impl Reader {
     fn find(&self, relative: &str, gzip: bool) -> Option<Found> {
         let mut parts: Vec<String> = Vec::new();
         for segment in relative.split('/').filter(|s| !s.is_empty()) {
-            for part in crate::api::decoded_segment(segment).split('/') {
-                match part {
-                    "" | "." => {}
-                    ".." => {
-                        parts.pop();
-                    }
-                    _ if part.contains('\0') => return None,
-                    _ => parts.push(part.to_owned()),
-                }
-            }
+            walk(&mut parts, &crate::api::decoded_segment(segment))?;
         }
         let mut path = parts.iter().fold(self.root.clone(), |path, part| path.join(part));
         let mut name = parts.last().cloned().unwrap_or_default();
@@ -178,22 +169,7 @@ impl Reader {
             return Some(tag.clone());
         }
         let file = path.to_path_buf();
-        let tag = tokio::task::spawn_blocking(move || -> std::io::Result<String> {
-            let mut hasher = Sha256::new();
-            let mut reader = std::fs::File::open(file)?;
-            let mut buffer = vec![0; 1 << 16];
-            loop {
-                let read = reader.read(&mut buffer)?;
-                if read == 0 {
-                    break;
-                }
-                hasher.update(&buffer[..read]);
-            }
-            Ok(hex(&hasher.finalize()))
-        })
-        .await
-        .ok()?
-        .ok()?;
+        let tag = tokio::task::spawn_blocking(move || digest(&file)).await.ok()?.ok()?;
         let mut tags = self.tags.lock().unwrap_or_else(PoisonError::into_inner);
         if tags.len() > 4096 {
             tags.clear();
@@ -270,6 +246,34 @@ fn content_type(name: &str) -> String {
         Some("webmanifest") => "application/manifest+json".to_owned(),
         _ => crate::mimes::for_file(name),
     }
+}
+
+fn walk(parts: &mut Vec<String>, decoded: &str) -> Option<()> {
+    for part in decoded.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            _ if part.contains('\0') => return None,
+            _ => parts.push(part.to_owned()),
+        }
+    }
+    Some(())
+}
+
+fn digest(file: &Path) -> std::io::Result<String> {
+    let mut hasher = Sha256::new();
+    let mut reader = std::fs::File::open(file)?;
+    let mut buffer = vec![0; 1 << 16];
+    loop {
+        let read = reader.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(buffer.get(..read).ok_or(std::io::ErrorKind::UnexpectedEof)?);
+    }
+    Ok(hex(&hasher.finalize()))
 }
 
 #[cfg(test)]

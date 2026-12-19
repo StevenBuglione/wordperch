@@ -1,6 +1,7 @@
 use std::fmt::Write as _;
 
 use base64::Engine as _;
+use wordperch_core::numeric::Saturate as _;
 use wordperch_core::{java, utf16};
 
 pub(crate) const ATOM: &str = "http://www.w3.org/2005/Atom";
@@ -74,11 +75,9 @@ fn link(out: &mut String, rel: &str, href: &str, kind: Option<&str>) {
 }
 
 pub(crate) fn number(n: f64) -> String {
-    #[expect(clippy::float_cmp, reason = "`n == n.floor()`: whole numbers exactly")]
-    let whole_number = n == n.floor();
+    let whole_number = n.is_infinite() || n.fract() == 0.0;
     if whole_number {
-        #[expect(clippy::cast_possible_truncation, reason = "the conversion saturates as `as` does")]
-        let whole = n as i64;
+        let whole: i64 = n.saturate();
         whole.to_string()
     } else {
         java::double_to_string(n)

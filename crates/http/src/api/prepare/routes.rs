@@ -177,16 +177,15 @@ async fn markup<S: Services>(
     let prepared = prepared_file(api, reader, &edition).await?;
     let key = format!("{}\n{href}", prepared.digest);
     if let Some(found) = api.prepare.pages.markup(&key) {
-        return Ok(json_body(found.as_str().to_owned()));
+        return Ok(json_body(found.as_ref().to_owned()));
     }
     let (state, digest) = (Arc::clone(api), prepared.digest.clone());
     let found = tokio::task::spawn_blocking(move || chapter_markup(&state, &digest, &href))
         .await
         .map_err(super::internal)?
         .map_err(unread)?;
-    let found = Arc::new(found);
-    api.prepare.pages.keep_markup(key, Arc::clone(&found));
-    Ok(json_body(found.as_str().to_owned()))
+    api.prepare.pages.keep_markup(key, Arc::from(found.as_str()));
+    Ok(json_body(found))
 }
 
 fn readable<S: Services>(api: &Api<S>, digest: &str, kind: Format) -> Result<std::path::PathBuf, Unread> {
@@ -360,7 +359,11 @@ async fn words<S: Services>(
         .ok_or_else(|| refused("page_not_found"))?;
     if !layout.text {
         let empty = pdf::PdfWords {
-            href: layout.pages[at - 1].clone(),
+            href: layout
+                .pages
+                .get(at - 1)
+                .cloned()
+                .ok_or_else(|| refused("page_not_found"))?,
             words: Vec::new(),
         };
         return Ok(json_body(empty.to_json()));
@@ -401,12 +404,11 @@ impl Original {
             .collect();
         let mut spaced = String::with_capacity(kept.len());
         for c in kept.chars() {
-            if matches!(c, ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r') {
-                if !spaced.ends_with(' ') {
-                    spaced.push(' ');
-                }
-            } else {
+            let space = matches!(c, ' ' | '\t' | '\n' | '\u{b}' | '\u{c}' | '\r');
+            if !space {
                 spaced.push(c);
+            } else if !spaced.ends_with(' ') {
+                spaced.push(' ');
             }
         }
         let cut = utf16::take(utf16::trim(&spaced), 80);
@@ -478,11 +480,11 @@ pub(in crate::api) async fn original_for<S: Services>(
         pdf: kind == Format::Pdf,
         ebook: match kind {
             Format::Ebook(ebook) => Some(ebook),
-            _ => None,
+            Format::Epub | Format::Pdf | Format::Comic(_) | Format::Refused(_) => None,
         },
         comic: match kind {
             Format::Comic(kind) => Some(kind),
-            _ => None,
+            Format::Epub | Format::Pdf | Format::Ebook(_) | Format::Refused(_) => None,
         },
         title,
     })
@@ -507,7 +509,7 @@ fn whole<S: Services>(api: &Api<S>, digest: &str) -> Option<(u64, Format)> {
         if read == 0 {
             break;
         }
-        hasher.update(&buffer[..read]);
+        hasher.update(buffer.get(..read)?);
     }
     if wordperch_content::blocks::hex(&hasher.finalize()) != digest {
         return None;
@@ -537,7 +539,7 @@ async fn content_link<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: St
 async fn content<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     library(api).await.map_err(|stop| match stop {
         Stop::Fail(e) => Stop::Reply(crate::api::support::failure(&e)),
-        other => other,
+        other @ (Stop::Reply(_) | Stop::Library(_)) => other,
     })?;
     let ticket = param(parts, "ticket").filter(|t| utf16::utf16_len(t) == 43);
     let original = if let Some(ticket) = ticket {

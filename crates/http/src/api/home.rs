@@ -86,7 +86,7 @@ type Curated = Arc<Vec<(shelves::Row, Vec<Book>)>>;
 #[derive(Debug, Default)]
 pub(super) struct State {
     version: AtomicU64,
-    every: Mutex<Option<(u64, Arc<Vec<Book>>)>>,
+    every: Mutex<Option<(u64, Arc<[Book]>)>>,
     sets: Mutex<HashMap<SetKey, (u64, Arc<BookSet>)>>,
     curated: Mutex<HashMap<String, (Inputs, Curated)>>,
     reopened: tokio::sync::Notify,
@@ -124,14 +124,11 @@ pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
                     continue;
                 }
             }
-            wait = if api.serves_library().await {
-                if let Err(error) = run(&api).await {
-                    tracing::warn!(error = %error, "Home edition");
-                }
-                Duration::from_hours(1)
-            } else {
-                soon
-            };
+            let serves = api.serves_library().await;
+            if serves && let Err(error) = run(&api).await {
+                tracing::warn!(error = %error, "Home edition");
+            }
+            wait = if serves { Duration::from_hours(1) } else { soon };
         }
     });
 }

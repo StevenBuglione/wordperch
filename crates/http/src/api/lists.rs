@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde_json::json;
 use wordperch_core::utf16;
 use wordperch_kavita_api::catalog::{ReadingList, ReadingListItem};
+use wordperch_library_api::catalog::query::View;
 use wordperch_library_api::catalog::text::WHOLE_SERIES;
 use wordperch_library_api::shelves;
 use wordperch_store::Error;
@@ -165,42 +166,49 @@ pub(super) async fn reading_list<S: Services>(
         upstream.view::<S>(&reader.connection),
     );
     let books = api
-        .db(move |store| {
-            store.read(|db| {
-                let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
-                let mut by_place: HashMap<(String, String), String> = HashMap::new();
-                for copy in S::LibraryCopies::all(db, &c)? {
-                    by_place.insert((copy.series, copy.chapter), copy.work);
-                }
-                let mut works: Vec<String> = Vec::new();
-                for item in &items {
-                    let series = item.series_id.to_string();
-                    let work = by_place
-                        .get(&(series.clone(), item.chapter_id.to_string()))
-                        .or_else(|| by_place.get(&(series, WHOLE_SERIES.to_owned())));
-                    if let Some(work) = work
-                        && !works.contains(work)
-                    {
-                        works.push(work.clone());
-                    }
-                }
-                let mut books = Vec::new();
-                for work in works {
-                    if let Some(book) = S::LibraryCatalogQuery::book(db, &c, &work)?
-                        && S::LibraryCatalogQuery::view_allows(&shown, &book)
-                    {
-                        books.push(shelf_book(&book, &libraries, states.get(&book.id)));
-                    }
-                }
-                Ok(books)
-            })
-        })
+        .db(move |store| store.read(|db| list_books::<S>(db, &p, &c, &items, &libraries, &shown)))
         .await?;
     Ok(ok(&Detail {
         id,
         title: list.title,
         books,
     }))
+}
+
+fn list_books<S: Services>(
+    db: &rusqlite::Connection,
+    principal: &str,
+    connection: &str,
+    items: &[ReadingListItem],
+    libraries: &[(String, String)],
+    shown: &View,
+) -> wordperch_store::Result<Vec<ShelfBook>> {
+    let states = S::LibraryCatalogStates::reading_states(db, principal, connection)?;
+    let mut by_place: HashMap<(String, String), String> = HashMap::new();
+    for copy in S::LibraryCopies::all(db, connection)? {
+        by_place.insert((copy.series, copy.chapter), copy.work);
+    }
+    let mut works: Vec<String> = Vec::new();
+    for item in items {
+        let series = item.series_id.to_string();
+        let work = by_place
+            .get(&(series.clone(), item.chapter_id.to_string()))
+            .or_else(|| by_place.get(&(series, WHOLE_SERIES.to_owned())));
+        if let Some(work) = work
+            && !works.contains(work)
+        {
+            works.push(work.clone());
+        }
+    }
+    let mut books = Vec::new();
+    for work in works {
+        if let Some(book) = S::LibraryCatalogQuery::book(db, connection, &work)?
+            && S::LibraryCatalogQuery::view_allows(shown, &book)
+        {
+            books.push(shelf_book(&book, libraries, states.get(&book.id)));
+        }
+    }
+    Ok(books)
 }
 
 async fn lists_all<S: Services>(

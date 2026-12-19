@@ -16,7 +16,7 @@ use wordperch_store::Result;
 use super::page::{Ask, Listed, last_read};
 use super::{BookSet, Curated, Inputs, State, age_key, lock};
 
-pub(super) fn every<S: Services>(state: &State, db: &Connection, keeps: bool) -> Result<Arc<Vec<Book>>> {
+pub(super) fn every<S: Services>(state: &State, db: &Connection, keeps: bool) -> Result<Arc<[Book]>> {
     let version = state.version.load(Ordering::Acquire);
     if keeps
         && let Some((at, kept)) = lock(&state.every).as_ref()
@@ -24,7 +24,7 @@ pub(super) fn every<S: Services>(state: &State, db: &Connection, keeps: bool) ->
     {
         return Ok(Arc::clone(kept));
     }
-    let built = Arc::new(S::LibraryHomeBooks::every_book(db)?);
+    let built: Arc<[Book]> = Arc::from(S::LibraryHomeBooks::every_book(db)?);
     if keeps {
         *lock(&state.every) = Some((version, Arc::clone(&built)));
     }

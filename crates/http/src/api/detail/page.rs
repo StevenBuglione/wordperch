@@ -16,6 +16,7 @@ use wordperch_study_api::enrichments::Enrichments as _;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
+use wordperch_core::numeric::Wrap as _;
 use wordperch_core::reading::kavita::{kavita_place, kavita_time};
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query};
@@ -496,8 +497,7 @@ fn sections<S: Services>(
         .into_iter()
         .enumerate()
     {
-        #[expect(clippy::cast_possible_truncation, reason = "a count's low 32 bits, wrapping")]
-        let (length, words) = (section.length as i32, section.words as i32);
+        let (length, words): (i32, i32) = (section.length.wrap(), section.words.wrap());
         let number = (i64::from(length) >= states::CHAPTER_MIN_CHARS).then(|| {
             chapter += 1;
             chapter

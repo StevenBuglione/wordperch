@@ -97,7 +97,15 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::Tv(route) => return super::tv::serve(api, request, route).await,
         Route::Shared(route) => return super::shared::serve(api, request, route).await,
         Route::Files(route) => return super::prepare::routes::serve(api, request, route).await,
-        route => route,
+        route @ (Route::Progress { .. }
+        | Route::SaveProgress(_)
+        | Route::SaveDisplayProgress(_)
+        | Route::Recovery { .. }
+        | Route::Chapters { .. }
+        | Route::CompleteChapter { .. }
+        | Route::Reach { .. }
+        | Route::Ranges(_)
+        | Route::Writer(_)) => route,
     };
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

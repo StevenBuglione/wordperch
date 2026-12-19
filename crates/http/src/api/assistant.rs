@@ -9,8 +9,9 @@ use axum::extract::Request;
 use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
+use wordperch_accounts_api::reader::Grant;
 use wordperch_core::utf16;
-use wordperch_intelligence_api::assistant::turns::TurnRequest;
+use wordperch_intelligence_api::assistant::turns::{TurnRequest, TurnResponse};
 use wordperch_intelligence_api::rules::debrief;
 use wordperch_intelligence_api::rules::scope::Scope;
 use wordperch_intelligence_api::rules::xray;
@@ -202,18 +203,23 @@ async fn turn_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<R
         .await?
     } else {
         let (g, c) = (reader.grant, reader.connection);
-        api.db(move |store| {
-            store.write(|tx| {
-                let now = now();
-                if !S::AccountsReader::still_current(tx, &g, &c, now)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
-                S::AiTurns::run_turn::<Ports<S>>(tx, &g.id, &request, now)
-            })
-        })
-        .await?
+        api.db(move |store| store.write(|tx| signed_in_turn::<S>(tx, &g, &c, &request)))
+            .await?
     };
     Ok(ok(&response))
+}
+
+fn signed_in_turn<S: Services>(
+    tx: &rusqlite::Transaction<'_>,
+    grant: &Grant,
+    connection: &str,
+    request: &TurnRequest,
+) -> wordperch_store::Result<TurnResponse> {
+    let now = now();
+    if !S::AccountsReader::still_current(tx, grant, connection, now)? {
+        return Err(Error::Failure("sign_in_required"));
+    }
+    S::AiTurns::run_turn::<Ports<S>>(tx, &grant.id, request, now)
 }
 
 async fn clear_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {

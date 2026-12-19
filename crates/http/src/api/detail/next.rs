@@ -6,6 +6,7 @@ use wordperch_reading_api::edition::Edition as _;
 
 use regex::Regex;
 use serde::Serialize;
+use wordperch_core::numeric::Approx as _;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query};
 use wordperch_store::Error;
@@ -37,14 +38,13 @@ fn skipped(from: Option<f64>, to: Option<f64>, missing: &[i64]) -> Vec<i64> {
     if to <= from {
         return Vec::new();
     }
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "an issue number is compared with a decimal as a double"
-    )]
     let mut between: Vec<i64> = missing
         .iter()
         .copied()
-        .filter(|n| (*n as f64) > from && (*n as f64) < to)
+        .filter(|&n| {
+            let n: f64 = n.approx();
+            n > from && n < to
+        })
         .collect();
     between.sort_unstable();
     between
@@ -52,7 +52,8 @@ fn skipped(from: Option<f64>, to: Option<f64>, missing: &[i64]) -> Vec<i64> {
 
 fn series_order(numbers: &[Option<f64>]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..numbers.len()).collect();
-    order.sort_by(|a, b| match (numbers[*a], numbers[*b]) {
+    let number = |at: usize| numbers.get(at).copied().flatten();
+    order.sort_by(|&a, &b| match (number(a), number(b)) {
         (Some(x), Some(y)) => x.total_cmp(&y),
         (None, Some(_)) => std::cmp::Ordering::Greater,
         (Some(_), None) => std::cmp::Ordering::Less,
@@ -121,7 +122,11 @@ pub(super) async fn next_issue<S: Services>(api: &Arc<Api<S>>, reader: &Reader, 
     };
     let numbers: Vec<Option<f64>> = facts.rows.iter().map(|b| b.number).collect();
     let order = series_order(&numbers);
-    let Some(at) = order.iter().position(|i| facts.rows[*i].id == id) else {
+    let Some((at, &current)) = order
+        .iter()
+        .enumerate()
+        .find(|&(_, &i)| facts.rows.get(i).is_some_and(|row| row.id == id))
+    else {
         return Ok(NONE);
     };
     let Some(next) = order.get(at + 1).copied() else {
@@ -130,7 +135,8 @@ pub(super) async fn next_issue<S: Services>(api: &Arc<Api<S>>, reader: &Reader, 
     let skipped = if hide {
         Vec::new()
     } else {
-        skipped(numbers[order[at]], numbers[next], &missing(&numbers, None))
+        let number = |at: usize| numbers.get(at).copied().flatten();
+        skipped(number(current), number(next), &missing(&numbers, None))
     };
     Ok(NextIssue {
         book: facts.shelf.get(next).cloned(),

@@ -118,7 +118,7 @@ impl<V: Clone> Lru<V> {
 #[derive(Debug)]
 pub(in crate::api) struct Caches {
     layouts: Mutex<Lru<Arc<Layout>>>,
-    markups: Mutex<Lru<Arc<String>>>,
+    markups: Mutex<Lru<Arc<str>>>,
     gate: tokio::sync::Semaphore,
 }
 
@@ -144,11 +144,11 @@ impl Caches {
         drop(files::write_atomically(&target, json.as_bytes()));
     }
 
-    pub(in crate::api) fn markup(&self, key: &str) -> Option<Arc<String>> {
+    pub(in crate::api) fn markup(&self, key: &str) -> Option<Arc<str>> {
         lock(&self.markups).get(key)
     }
 
-    pub(in crate::api) fn keep_markup(&self, key: String, markup: Arc<String>) {
+    pub(in crate::api) fn keep_markup(&self, key: String, markup: Arc<str>) {
         lock(&self.markups).put(key, markup);
     }
 }

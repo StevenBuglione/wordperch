@@ -121,10 +121,12 @@ async fn read(
 
 fn too_big(error: axum::Error) -> Option<usize> {
     let error = error.into_inner();
-    match error.downcast_ref::<tokio_tungstenite::tungstenite::Error>()? {
-        tokio_tungstenite::tungstenite::Error::Capacity(CapacityError::MessageTooLong { size, .. }) => Some(*size),
-        _ => None,
-    }
+    let tokio_tungstenite::tungstenite::Error::Capacity(CapacityError::MessageTooLong { size, .. }) =
+        error.downcast_ref::<tokio_tungstenite::tungstenite::Error>()?
+    else {
+        return None;
+    };
+    Some(*size)
 }
 
 enum Ping {
@@ -216,19 +218,41 @@ mod tests {
     use tokio_tungstenite::tungstenite::Message as Client;
     use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
+    async fn echo_texts(mut socket: Socket) {
+        while let Some(frame) = socket.incoming.recv().await {
+            if let Incoming::Text(text) = frame {
+                drop(socket.outgoing.send(Outgoing::Text(text)).await);
+            }
+        }
+    }
+
+    async fn first_frame_only(mut socket: Socket) {
+        let _first = socket.incoming.recv().await;
+    }
+
+    fn pinged(message: Client) -> i32 {
+        match message {
+            Client::Ping(data) => {
+                let data = String::from_utf8(data.to_vec()).unwrap();
+                assert!(
+                    data.starts_with("[ping ") && data.ends_with(" ping]") && data.len() == 76,
+                    "{data}"
+                );
+                1
+            }
+            Client::Text(text) => {
+                assert_eq!(text.as_str(), "one");
+                0
+            }
+            other @ (Client::Binary(_) | Client::Pong(_) | Client::Close(_) | Client::Frame(_)) => panic!("{other:?}"),
+        }
+    }
+
     async fn echo(timing: Timing) -> String {
         let app = axum::Router::new().route(
             "/live",
             get(move |upgrade: WebSocketUpgrade| async move {
-                limited(upgrade).on_upgrade(move |ws| {
-                    run(ws, timing, |mut socket| async move {
-                        while let Some(frame) = socket.incoming.recv().await {
-                            if let Incoming::Text(text) = frame {
-                                drop(socket.outgoing.send(Outgoing::Text(text)).await);
-                            }
-                        }
-                    })
-                })
+                limited(upgrade).on_upgrade(move |ws| run(ws, timing, echo_texts))
             }),
         );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -255,11 +279,7 @@ mod tests {
         let app = axum::Router::new().route(
             "/live",
             get(|upgrade: WebSocketUpgrade| async move {
-                limited(upgrade).on_upgrade(|ws| {
-                    run(ws, Timing::default(), |mut socket| async move {
-                        let _first = socket.incoming.recv().await;
-                    })
-                })
+                limited(upgrade).on_upgrade(|ws| run(ws, Timing::default(), first_frame_only))
             }),
         );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -296,25 +316,14 @@ mod tests {
         let mut pings = 0;
         let deadline = Instant::now() + Duration::from_millis(700);
         while let Ok(Some(Ok(message))) = tokio::time::timeout_at(deadline, client.next()).await {
-            match message {
-                Client::Ping(data) => {
-                    let data = String::from_utf8(data.to_vec()).unwrap();
-                    assert!(
-                        data.starts_with("[ping ") && data.ends_with(" ping]") && data.len() == 76,
-                        "{data}"
-                    );
-                    pings += 1;
-                }
-                Client::Text(text) => assert_eq!(text.as_str(), "one"),
-                other => panic!("{other:?}"),
-            }
+            pings += pinged(message);
         }
         assert!(pings >= 2, "pings {pings}");
         tokio::time::sleep(Duration::from_millis(600)).await;
         let close = loop {
             match client.next().await {
                 Some(Ok(Client::Close(close))) => break close.unwrap(),
-                Some(Ok(_)) => {}
+                Some(Ok(_)) => (),
                 other => panic!("{other:?}"),
             }
         };

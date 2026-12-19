@@ -62,14 +62,18 @@ pub(super) fn detect(path: &Path) -> std::io::Result<Format> {
 pub(super) fn kept(path: &Path) -> std::io::Result<Format> {
     Ok(match detect(path)? {
         Format::Refused(_) => Format::Epub,
-        other => other,
+        other @ (Format::Epub | Format::Pdf | Format::Comic(_) | Format::Ebook(_)) => other,
     })
 }
 
 pub(super) fn ebook_failure(failure: &ebooks::Failure) -> Unread {
     match failure {
         ebooks::Failure::Io(why) => Unread::Internal(why.clone()),
-        other => Unread::Reader(other.code()),
+        other @ (ebooks::Failure::KindleDrm
+        | ebooks::Failure::Kindle
+        | ebooks::Failure::SizeLimit
+        | ebooks::Failure::TextLimit
+        | ebooks::Failure::InvalidFb2) => Unread::Reader(other.code()),
     }
 }
 

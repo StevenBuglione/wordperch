@@ -171,6 +171,18 @@ async fn visible<S: Services>(api: &Arc<Api<S>>, reader: &Reader, books: &[Strin
     Ok(visible)
 }
 
+fn known_edition<S: Services>(
+    db: &rusqlite::Connection,
+    principal: &str,
+    book: &str,
+) -> wordperch_store::Result<Option<(String, String)>> {
+    let Some(edition) = S::LibraryNotes::edition_for(db, principal, book)? else {
+        return Ok(None);
+    };
+    let sha = S::ReadingEdition::source(db, &edition)?.map(|(sha, _)| sha);
+    Ok(sha.map(|sha| (edition, sha)))
+}
+
 async fn editions<S: Services>(
     api: &Arc<Api<S>>,
     reader: &Reader,
@@ -181,15 +193,7 @@ async fn editions<S: Services>(
     for book in archive.with_places().into_iter().filter(|b| visible.contains(b)) {
         let (p, b) = (reader.grant.id.clone(), book.clone());
         let known = api
-            .db(move |store| {
-                store.read(|db| {
-                    let Some(edition) = S::LibraryNotes::edition_for(db, &p, &b)? else {
-                        return Ok(None);
-                    };
-                    let sha = S::ReadingEdition::source(db, &edition)?.map(|(sha, _)| sha);
-                    Ok(sha.map(|sha| (edition, sha)))
-                })
-            })
+            .db(move |store| store.read(|db| known_edition::<S>(db, &p, &b)))
             .await?;
         let edition = match known {
             Some(found) => Some(found),
