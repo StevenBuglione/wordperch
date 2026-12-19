@@ -264,7 +264,12 @@ class _RemotePlayerState extends State<RemotePlayer> {
               focusNode: playing,
               canRequestFocus: hidden,
               child:
-                  widget.listen?.stage(context, preview) ??
+                  widget.listen?.stage(
+                    context,
+                    preview,
+                    widget.session,
+                    widget.book,
+                  ) ??
                   FocusStage(r, toggle: r.toggle, preview: preview),
             ),
           if (isFocus && hidden && pace != null)
@@ -305,8 +310,8 @@ class _RemotePlayerState extends State<RemotePlayer> {
               child: LinearProgressIndicator(
                 semanticsLabel: w.clientChapterProgress,
                 value: widget.listen?.player.position ?? r.fraction,
-                minHeight: 4,
-                color: gold,
+                minHeight: 3,
+                color: Colors.white,
                 backgroundColor: glass,
               ),
             ),

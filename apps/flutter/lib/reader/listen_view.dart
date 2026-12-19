@@ -84,16 +84,14 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
       builder: (c, _) {
         final p = player;
         if (displayOf(c).couch) {
-          return SafeArea(
-            child: p.remaining > 0
-                ? _UpNext(p)
-                : TvListen(
-                    widget.session,
-                    widget.book,
-                    p,
-                    minimize: widget.minimize == null ? null : minimize,
-                  ),
-          );
+          return p.remaining > 0
+              ? SafeArea(child: _UpNext(p))
+              : TvListen(
+                  widget.session,
+                  widget.book,
+                  p,
+                  minimize: widget.minimize == null ? null : minimize,
+                );
         }
         return CallbackShortcuts(
           bindings: {

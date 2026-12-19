@@ -34,6 +34,7 @@ Future<void> _start() async {
     'ui.language': 'en',
     if (query['material'] == 'solid') 'a11y.solid': 'on',
     if (scene == 'focus' || scene == 'listen') 'reader.way': scene,
+    if (scene == 'pdf') 'reader.pdfView.test': 'original',
     if (query['theme'] == 'paper') 'mode': 'PAPER',
     if (query['theme'] == 'contrast') 'mode': 'CONTRAST',
   });
@@ -42,7 +43,14 @@ Future<void> _start() async {
     final style = DeviceStyle(await ReadingSettings.open(null));
     final active = ValueNotifier(preset(query['display']));
     final canvas = GlobalKey();
-    final library = StudioLibrary(query['state'] ?? 'standard');
+    final library = StudioLibrary(
+      query['state'] ?? 'standard',
+      layout: switch (scene) {
+        'pdf' || 'comic' => scene,
+        'scan' => 'pdf-scan',
+        _ => null,
+      },
+    );
     final driver = Driver(
       canvas,
       () => active.value.name,
@@ -89,7 +97,16 @@ Future<void> _start() async {
       ),
     );
     await WidgetsBinding.instance.endOfFrame;
+    String? issue;
+    if (query['state'] == null || query['state'] == 'standard') {
+      try {
+        await driver.prepare(scene);
+      } on Object catch (error) {
+        issue = error.toString();
+      }
+    }
     Future<JSString> drive(JSString command) async {
+      if (issue != null) return 'Failed: $issue'.toJS;
       try {
         return (await driver.handle(command.toDart)).toJS;
       } on Object catch (error) {

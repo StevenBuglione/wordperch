@@ -69,7 +69,7 @@ class RemoteKey extends StatelessWidget {
                     ? white
                     : selected == true
                     ? const Color(0x32ffffff)
-                    : glyph != null || selected != null || play
+                    : glyph != null || play
                     ? glass
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(50),

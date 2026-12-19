@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
+import 'artwork.dart';
 import 'focus/listen_transport.dart';
 import 'focus/remote.dart';
 import 'i18n/language.dart';
@@ -80,22 +81,29 @@ class _TvListenState extends State<TvListen> {
   }
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: base,
-    child: Stack(
+  Widget build(BuildContext context) => BookLight(
+    widget.session,
+    widget.book,
+    Stack(
       fit: StackFit.expand,
       children: [
-        RemotePlayer(
-          widget.session,
-          widget.book,
-          player.r,
-          listen: ListenTransport(player, hidden, active),
-          minimize: widget.minimize != null ? collapse : null,
+        AnimatedContainer(
+          duration: motion(context, 260),
+          color: hidden ? Colors.black : Colors.transparent,
+        ),
+        SafeArea(
+          child: RemotePlayer(
+            widget.session,
+            widget.book,
+            player.r,
+            listen: ListenTransport(player, hidden, active),
+            minimize: widget.minimize != null ? collapse : null,
+          ),
         ),
         if (!hidden && widget.minimize != null)
           Positioned(
-            top: 12,
-            left: 24,
+            top: MediaQuery.paddingOf(context).top + 12,
+            left: MediaQuery.paddingOf(context).left + 24,
             child: action(
               context.words.studyMinimize,
               Icons.keyboard_arrow_down_rounded,
@@ -106,5 +114,7 @@ class _TvListenState extends State<TvListen> {
           ),
       ],
     ),
+    immersive: true,
+    dim: .14,
   );
 }

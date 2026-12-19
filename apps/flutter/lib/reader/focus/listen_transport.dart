@@ -2,9 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/catalog.dart';
 import '../../domain/narration.dart';
 import '../../kit.dart';
+import '../artwork.dart';
 import '../i18n/language.dart';
+import '../library_session.dart';
 import '../listen_controller.dart';
 import '../listen_options.dart';
 import '../listen_passage.dart';
@@ -75,7 +78,12 @@ class ListenTransport {
     );
   }
 
-  Widget stage(BuildContext context, ValueListenable<double?> preview) {
+  Widget stage(
+    BuildContext context,
+    ValueListenable<double?> preview,
+    LibrarySession session,
+    CatalogBook book,
+  ) {
     final w = context.words;
     final motionTime = motion(context, 200);
     return AnimatedContainer(
@@ -83,7 +91,7 @@ class ListenTransport {
       curve: Curves.easeOut,
       padding: EdgeInsets.fromLTRB(
         240,
-        hidden && motionTime != Duration.zero ? 255 : 170,
+        hidden && motionTime != Duration.zero ? 255 : 38,
         240,
         hidden && motionTime != Duration.zero ? 255 : 340,
       ),
@@ -99,7 +107,38 @@ class ListenTransport {
             )
           : ValueListenableBuilder<double?>(
               valueListenable: preview,
-              builder: (c, f, _) => ListenPassage(player, true, preview: f),
+              builder: (c, f, _) {
+                final showText = f != null || hidden;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ExcludeSemantics(
+                      excluding: !showText,
+                      child: AnimatedOpacity(
+                        opacity: showText ? 1 : 0,
+                        duration: motionTime,
+                        child: ListenPassage(player, true, preview: f),
+                      ),
+                    ),
+                    if (!showText)
+                      Center(
+                        child: LayoutBuilder(
+                          builder: (c, b) => AnimatedScale(
+                            scale: player.playing ? 1 : .91,
+                            duration: motion(c, 410),
+                            curve: Curves.easeOutCubic,
+                            child: BookCover(
+                              session,
+                              book,
+                              b.maxHeight.clamp(1, 525),
+                              lifted: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
     );
   }

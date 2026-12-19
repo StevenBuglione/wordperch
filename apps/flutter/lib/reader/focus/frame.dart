@@ -272,7 +272,7 @@ class _FocusFrameState extends State<FocusFrame> {
                     semanticsLabel: w.clientChapterProgress,
                     minHeight: 2,
                     value: r.fraction,
-                    color: gold,
+                    color: Colors.white,
                     backgroundColor: glass,
                   ),
                 ),

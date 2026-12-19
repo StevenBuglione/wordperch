@@ -34,13 +34,13 @@ async def open_screen(page, origin, display, scene):
         options["state"] = "owner"
     await page.goto(origin + "flutter/index.html?" + urlencode(options))
     await page.wait_for_function("typeof wpStudio === 'function'")
-    marker = {"reader": "@page", "focus": "@focus", "listen": "@listen",
+    marker = {"pdf": "@print", "comic": "@print", "scan": "@print", "reader": "@page", "focus": "@focus", "listen": "@listen",
               "home": "Continue reading", "details": "Chapters", "notes": "@notebook"}.get(scene)
     if marker:
         await page.wait_for_function(
             "async value => JSON.parse(await wpStudio('probe')).controls.includes(value)",
             arg=marker, timeout=12000, polling=125)
-    if scene in ("home", "library", "details", "author", "series"):
+    if scene in ("home", "library", "details", "author", "series", "search", "pdf", "comic", "scan"):
         await command(page, "settle")
         await page.wait_for_timeout(950)
     elif scene in ("ask", "notes"):
@@ -141,7 +141,7 @@ async def display_check(browser, model, display, args, limit):
                 try:
                     state = await open_screen(page, args.url, display, scene)
                     if scene in ("reader", "focus", "listen"):
-                        marker = {"reader": "@page", "focus": "@focus", "listen": "@listen"}[scene]
+                        marker = {"pdf": "@print", "comic": "@print", "scan": "@print", "reader": "@page", "focus": "@focus", "listen": "@listen"}[scene]
                         assert marker in state["controls"], state
                     checks[scene] = await capture(page, f"{display}-{scene}", args)
                 except Exception as error:

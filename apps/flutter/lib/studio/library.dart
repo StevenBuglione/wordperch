@@ -9,6 +9,7 @@ import 'covers.dart';
 import 'fixture.dart';
 import 'notebook.dart';
 import 'owner.dart';
+import 'printed.dart';
 import 'sample_books.dart';
 import 'study.dart';
 
@@ -19,7 +20,9 @@ http.Response jsonReply(Object data, [int status = 200]) => http.Response.bytes(
 );
 
 class StudioLibrary {
-  StudioLibrary(this.state);
+  StudioLibrary(this.state, {this.layout});
+  final String? layout;
+  final printed = PrintedSamples();
   final String state;
   final covers = Covers();
   late final notes = SampleNotebook(state == 'empty');
@@ -233,6 +236,9 @@ class StudioLibrary {
         final value = study.reply(path, body, i);
         if (value != null) return jsonReply(value);
       }
+      if (layout != null && path.contains('/pages')) {
+        return printed.reply(path, layout!);
+      }
       if (path.endsWith('/cover') || parts.first == 'covers') {
         return state == 'missing'
             ? http.Response('', 404)
@@ -345,6 +351,7 @@ class StudioLibrary {
     final copy = {
       'title': books[i]['title'],
       'editionId': id(i),
+      'layout': ?layout,
       'sourceSha256': 'sample-$i',
       'textVersion': '1',
     };

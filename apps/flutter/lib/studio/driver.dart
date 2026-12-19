@@ -14,6 +14,7 @@ import '../reader/note_list.dart';
 import '../reader/notes/detail.dart';
 import '../reader/page_body.dart';
 import '../reader/player_pull.dart';
+import '../reader/printed_reader.dart';
 import '../reader/tv_page.dart';
 import 'catalog.dart';
 
@@ -52,6 +53,7 @@ class Driver {
       if (w is RawImage && w.image != null) found['@art'] = e;
       if (w is NoteList) found['@notebook'] = e;
       if (w is NoteDetail) found['@detail'] = e;
+      if (w is PrintedReader) found['@print'] = e;
       if (w is PageBody) found['@page'] = e;
       if (w is TvPage) found['@remote'] = e;
       if (w is ListenView) {
@@ -130,6 +132,27 @@ class Driver {
 
   Future<void> step(String name, int index) async {
     final (_, action, expect) = journeys[name]![index];
+    await perform(action, expect);
+  }
+
+  Future<void> prepare(String scene) async {
+    final target = const {
+      'controls': '',
+      'chapters': 'Contents',
+      'display': 'Display',
+      'xray': 'X-Ray',
+    }[scene];
+    if (target == null) return;
+    await _wait('@page');
+    await Future<void>.delayed(const Duration(milliseconds: 520));
+    await perform('@center', 'Reading mode');
+    if (target.isNotEmpty) {
+      await _tap(await _wait(target));
+      await Future<void>.delayed(const Duration(milliseconds: 430));
+    }
+  }
+
+  Future<void> perform(String action, String expect) async {
     final tv = display() == 'tv';
     switch (action) {
       case '@query' when tv:

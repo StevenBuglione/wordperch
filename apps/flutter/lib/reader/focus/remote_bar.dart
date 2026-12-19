@@ -223,21 +223,35 @@ class RemoteBar extends StatelessWidget {
         gap(compact ? 12 : 24),
         Row(
           children: [
-            key(PlayerTarget.focus, w.settingsFocus, () {
-              if (mode != PlayerTarget.focus) {
-                page?.hide();
-                r.mode(true);
-              }
-            }),
-            gap(16),
-            key(PlayerTarget.listen, w.settingsListen, () {
-              page?.hide();
-              if (narration == null) r.listen();
-            }),
-            gap(16),
-            key(PlayerTarget.page, w.settingsPage, () {
-              if (page == null) r.mode(false);
-            }),
+            Semantics(
+              container: true,
+              label: w.clientReadingMode,
+              child: GlassSurface(
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      key(PlayerTarget.focus, w.settingsFocus, () {
+                        if (mode != PlayerTarget.focus) {
+                          page?.hide();
+                          r.mode(true);
+                        }
+                      }),
+                      gap(16),
+                      key(PlayerTarget.listen, w.settingsListen, () {
+                        page?.hide();
+                        if (narration == null) r.listen();
+                      }),
+                      gap(16),
+                      key(PlayerTarget.page, w.settingsPage, () {
+                        if (page == null) r.mode(false);
+                      }),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             if (page case final p?) ...[
               gap(22),
               Expanded(

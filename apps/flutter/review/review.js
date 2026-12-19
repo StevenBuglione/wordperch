@@ -234,7 +234,7 @@ async function gallery(){
         f=iframe(id,$('scene').value,host);
         if(!await waitFor(f,ticket))return;
         await wait($('state').value==='loading'?400:1900);
-        if($('state').value==='standard'&&['home','details','author','series','library'].includes($('scene').value))await drive(f,'settle');
+        if($('state').value==='standard'&&['home','details','author','series','library','search'].includes($('scene').value))await drive(f,'settle');
         await replay(f,ticket,cursor);
       }else{
         f.width=w; f.height=h;

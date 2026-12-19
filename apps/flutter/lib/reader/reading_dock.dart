@@ -47,58 +47,60 @@ class _ReadingDock extends State<ReadingDock> {
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= 540;
-        final pill = Container(
-          decoration: pane(
-            fill: Color.alphaBlend(tones.control, tones.canvas),
-            line: tones.ink.withValues(alpha: .15),
-          ),
-          padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 5, vertical: 5),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: wide ? 10 : 2,
-            children: [
-              Press(
-                w.clientReadingMode,
-                widget.chooseMode ?? () => setState(() => choosing = !choosing),
-                Container(
-                  height: 44,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: pane(fill: tones.control),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      text(active, 15, bold: true, lines: 1),
-                      gap(4),
-                      WpGlyph(
-                        choosing ? Icons.expand_less : Icons.expand_more,
-                        size: 17,
-                        color: tones.secondary,
-                      ),
-                    ],
+        final pill = GlassSurface(
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: wide ? 12 : 5,
+              vertical: 5,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: wide ? 10 : 2,
+              children: [
+                Press(
+                  w.clientReadingMode,
+                  widget.chooseMode ??
+                      () => setState(() => choosing = !choosing),
+                  Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: pane(fill: tones.control),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        text(active, 15, bold: true, lines: 1),
+                        gap(4),
+                        WpGlyph(
+                          choosing ? Icons.expand_less : Icons.expand_more,
+                          size: 17,
+                          color: tones.secondary,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              for (final item in items)
-                if (wide && item.$2 == Icons.auto_awesome_outlined)
-                  Press(
-                    item.$1,
-                    item.$3,
-                    SizedBox(
-                      height: 44,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          WpGlyph(item.$2, size: 20),
-                          gap(7),
-                          text(item.$1, 15, bold: true),
-                        ],
+                for (final item in items)
+                  if (wide && item.$2 == Icons.auto_awesome_outlined)
+                    Press(
+                      item.$1,
+                      item.$3,
+                      SizedBox(
+                        height: 44,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            WpGlyph(item.$2, size: 20),
+                            gap(7),
+                            text(item.$1, 15, bold: true),
+                          ],
+                        ),
                       ),
-                    ),
-                  )
-                else
-                  circle(item.$1, item.$2, item.$3, flat: true),
-            ],
+                    )
+                  else
+                    circle(item.$1, item.$2, item.$3, flat: true),
+              ],
+            ),
           ),
         );
         return Column(

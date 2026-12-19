@@ -111,7 +111,7 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(t.getCenter(button('Chapter 10')).dx, closeTo(195, 12));
-      await t.drag(find.byType(ListView), const Offset(2800, 0));
+      await t.drag(find.byType(ListView), const Offset(0, 2800));
       await t.pumpAndSettle();
       await click(t, 'Chapter 1');
       expect(opened, 'part1');

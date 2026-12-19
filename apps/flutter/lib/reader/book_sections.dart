@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
-import '../ui/rail.dart';
+
 import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
 import 'components.dart';
@@ -146,30 +146,73 @@ class BookChapters extends StatelessWidget {
         ),
       );
     }
-    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 3.0);
-    final count = d.wide
-        ? 4
-        : d.split
-        ? 3
-        : 2;
-    final room = d.w - 2 * inset;
-    final width = d.w < 500 ? d.w * .62 : (room - 20 * (count - 1) - 6) / count;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final extent = (d.couch ? 92.0 : 67.0) * scale.clamp(1.0, 4.0);
+    final rows = (d.h * .48 / extent).floor().clamp(2, 8);
     final fraction = window.fraction;
+    Widget row(int i) => _Chapter(detail, chapters[i], fraction, open);
+    final limit = math.min(chapters.length, rows);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: inset),
-      child: Rail(
-        d,
-        context.words.libraryBookChapters,
-        chapters.length,
-        (i, _) => _Chapter(detail, chapters[i], fraction, open),
-        key: ValueKey(detail.book.id),
-        initial: window.initial,
-        heading: heading ?? const SizedBox.shrink(),
-        size: (width * scale).clamp(140.0, math.max(140.0, room - 6)),
-        height: (d.couch ? 202.0 : 120.0) * scale,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ?heading,
+          if (chapters.length <= rows)
+            for (int i = 0; i < chapters.length; i++) row(i)
+          else
+            SizedBox(
+              height: extent * limit,
+              child: _ChapterIndex(
+                key: ValueKey((detail.book.id, extent, limit)),
+                first: (window.initial - rows ~/ 2).clamp(
+                  0,
+                  chapters.length - limit,
+                ),
+                extent: extent,
+                count: chapters.length,
+                row: row,
+              ),
+            ),
+        ],
       ),
     );
   }
+}
+
+class _ChapterIndex extends StatefulWidget {
+  const _ChapterIndex({
+    super.key,
+    required this.first,
+    required this.extent,
+    required this.count,
+    required this.row,
+  });
+  final int first, count;
+  final double extent;
+  final Widget Function(int) row;
+  @override
+  State<_ChapterIndex> createState() => _ChapterList();
+}
+
+class _ChapterList extends State<_ChapterIndex> {
+  late final controller = ScrollController(
+    initialScrollOffset: widget.first * widget.extent,
+  );
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView.builder(
+    controller: controller,
+    padding: EdgeInsets.zero,
+    itemExtent: widget.extent,
+    itemCount: widget.count,
+    itemBuilder: (_, i) => widget.row(i),
+  );
 }
 
 class _Chapter extends StatelessWidget {
@@ -191,76 +234,85 @@ class _Chapter extends StatelessWidget {
     final title = (section['title'] as String?)?.trim();
     final minutes = StyleScope.pace(context).section(section);
     final duration = minutes == null ? null : w.libraryMinutesShort(minutes);
-    final tint = selected ? gold : muted;
+    final tint = selected
+        ? GlassSurface.selection(context)
+        : Tones.of(context).ink;
+    final meta = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        if (notes > 0) ...[
+          WpGlyph(Icons.edit_note, size: tv ? 24 : 16, color: muted),
+          text('$notes', tv ? 22 : 13, color: muted),
+        ],
+        if (duration != null) text(duration, tv ? 24 : 14, color: muted),
+        if (done || selected)
+          WpGlyph(
+            done ? Icons.check_circle_outline : Icons.bookmark_outline,
+            size: tv ? 26 : 18,
+            color: tint,
+          ),
+      ],
+    );
     final body = Container(
-      padding: EdgeInsets.all(tv ? 24 : 14),
+      constraints: BoxConstraints(minHeight: tv ? 84 : 54),
+      padding: EdgeInsets.symmetric(
+        horizontal: tv ? 10 : 3,
+        vertical: tv ? 12 : 8,
+      ),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(tv ? 18 : 12),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Tones.of(context)
-                .resolve(selected ? gold : white)
-                .withValues(alpha: selected ? .15 : .085),
-            Tones.of(context).ink.withValues(alpha: .035),
-          ],
+        border: Border(
+          top: BorderSide(
+            width: .65,
+            color: Tones.of(context).ink.withValues(alpha: .16),
+          ),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final stacked =
+              box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 240;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Expanded(
-                child: text(
-                  name,
-                  tv ? 25 : 14,
-                  lines: 1,
-                  color: tint,
-                  weight: FontWeight.w500,
-                ),
+              Row(
+                spacing: 12,
+                children: [
+                  Expanded(
+                    child: text(
+                      name,
+                      tv ? 28 : 17,
+                      color: tint,
+                      bold: selected,
+                      lines: 1,
+                    ),
+                  ),
+                  if (!stacked)
+                    Flexible(
+                      child: FittedBox(fit: BoxFit.scaleDown, child: meta),
+                    ),
+                ],
               ),
-              if (selected || done)
-                WpGlyph(
-                  selected
-                      ? Icons.bookmark_outline
-                      : Icons.check_circle_outline,
-                  size: tv ? 28 : 17,
-                  color: Tones.of(context).resolve(tint),
-                ),
-            ],
-          ),
-          if (title != null && title.isNotEmpty && title != name)
-            text(title, tv ? 35 : 20, book: true, lines: 1, height: 1.05),
-          Row(
-            spacing: 6,
-            children: [
-              if (duration != null)
-                Expanded(
-                  child: text(duration, tv ? 24 : 14, lines: 1, color: muted),
-                ),
-              if (notes > 0) ...[
-                WpGlyph(
-                  Icons.edit_note,
-                  size: tv ? 24 : 16,
-                  color: Tones.of(context).secondary,
-                ),
-                Flexible(
-                  child: text('$notes', tv ? 22 : 13, lines: 1, color: muted),
+              if (title != null && title.isNotEmpty && title != name)
+                text(title, tv ? 22 : 14, lines: 1, color: muted),
+              if (stacked) ...[
+                gap(4),
+                FittedBox(fit: BoxFit.scaleDown, child: meta),
+              ],
+              if (selected && fraction > 0) ...[
+                gap(4),
+                LinearProgressIndicator(
+                  value: fraction,
+                  minHeight: 2,
+                  color: tint,
+                  backgroundColor: glass,
                 ),
               ],
             ],
-          ),
-          if (selected)
-            LinearProgressIndicator(
-              value: fraction,
-              minHeight: tv ? 4 : 2,
-              color: Tones.of(context).resolve(gold),
-              backgroundColor: glass,
-            ),
-        ],
+          );
+        },
       ),
     );
     final href = section['href'] as String?;

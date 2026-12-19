@@ -142,13 +142,7 @@ class _FocusStageState extends State<FocusStage> {
                   return Align(
                     alignment: Alignment(
                       0,
-                      d.couch
-                          ? -.1
-                          : wide
-                          ? -.18
-                          : box.maxHeight < 720
-                          ? -.23
-                          : -.14,
+                      d.couch ? 0 : (wide || box.maxHeight < 720 ? -.12 : 0),
                     ),
                     child: FocusWord(
                       metrics,
