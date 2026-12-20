@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'access_scope.dart';
 import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'motion.dart';
 import 'navigation_mark.dart';
+import 'phone_tab_track.dart';
 import 'press.dart';
 import 'tones.dart';
 import 'typography.dart';
@@ -131,7 +133,14 @@ class _Tabs extends State<GlassTabs> {
                 (barWidth - 8 - unit - extra).clamp(0.0, barWidth),
               )
             : target;
-        final lens = portrait && tone == Tones.phoneDark;
+        final track =
+            portrait &&
+            tone == Tones.phoneDark &&
+            index >= 0 &&
+            widget.leading == null &&
+            !MediaQuery.disableAnimationsOf(context) &&
+            !MediaQuery.highContrastOf(context) &&
+            !AccessScope.opaque(context);
         void update(double x) {
           final logical = Directionality.of(context) == TextDirection.rtl
               ? barWidth - x
@@ -144,42 +153,89 @@ class _Tabs extends State<GlassTabs> {
           );
         }
 
-        Widget item(int n) {
-          final tab = tabs[n], on = n == onIndex;
-          final icon = phone || compact || !labels || tab.icon == Icons.search;
-          final color = highlight && on
-              ? const Color(0xff07111e)
-              : (highlight ? n == index : on)
-              ? GlassSurface.selection(context)
-              : tone.ink;
-          final title = FittedBox(
-            fit: BoxFit.scaleDown,
-            child: text(
-              tab.title,
-              inline
-                  ? 14
-                  : portrait
-                  ? 11.0
-                  : phone
-                  ? 11.0
-                  : tv
-                  ? 27
-                  : tablet
-                  ? 19
-                  : desktop
-                  ? 17
-                  : 16,
-              weight: portrait && on
-                  ? FontWeight.w600
-                  : phone || tablet || desktop || tv
-                  ? FontWeight.w500
-                  : FontWeight.w600,
-              height: portrait ? 1.1 : 1.26,
-              tracking: phone ? 0 : -.3,
-              color: color,
-              lines: 1,
-            ),
-          );
+        Widget item(int n, PhoneTabLens? lens) {
+          final tab = tabs[n];
+          Widget face(bool on) {
+            final icon =
+                phone || compact || !labels || tab.icon == Icons.search;
+            final color = highlight && on
+                ? const Color(0xff07111e)
+                : (highlight ? n == index : on)
+                ? GlassSurface.selection(context)
+                : tone.ink;
+            final title = FittedBox(
+              fit: BoxFit.scaleDown,
+              child: text(
+                tab.title,
+                inline
+                    ? 14
+                    : portrait
+                    ? 11.0
+                    : phone
+                    ? 11.0
+                    : tv
+                    ? 27
+                    : tablet
+                    ? 19
+                    : desktop
+                    ? 17
+                    : 16,
+                weight: portrait && on
+                    ? FontWeight.w600
+                    : phone || tablet || desktop || tv
+                    ? FontWeight.w500
+                    : FontWeight.w600,
+                height: portrait ? 1.1 : 1.26,
+                tracking: phone ? 0 : -.3,
+                color: color,
+                lines: 1,
+              ),
+            );
+            return inline
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 5,
+                      children: [
+                        NavigationMark(tab.icon, color, 19),
+                        Flexible(child: title),
+                      ],
+                    ),
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: portrait ? 1 : 2,
+                    children: [
+                      if (portrait)
+                        AnimatedScale(
+                          scale: lens == null && holding && on ? 1.12 : 1,
+                          duration: motion(context, 180),
+                          curve: curve,
+                          child: NavigationMark(
+                            tab.icon,
+                            color,
+                            size <= 1.5 ? 28 : 24,
+                          ),
+                        )
+                      else if (icon)
+                        NavigationMark(tab.icon, color, tv ? 30 : 24),
+                      if (!icon || phone && labels && !widget.horizontal)
+                        Flexible(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: screen.narrow ? 6 : 2,
+                            ),
+                            child: MediaQuery.withClampedTextScaling(
+                              maxScaleFactor: (unit / 52).clamp(1.0, 1.35),
+                              child: title,
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+          }
+
           return Semantics(
             selected: n == index,
             child: Press(
@@ -188,49 +244,7 @@ class _Tabs extends State<GlassTabs> {
               SizedBox(
                 width: unit,
                 height: height,
-                child: inline
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          spacing: 5,
-                          children: [
-                            NavigationMark(tab.icon, color, 19),
-                            Flexible(child: title),
-                          ],
-                        ),
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: portrait ? 1 : 2,
-                        children: [
-                          if (portrait)
-                            AnimatedScale(
-                              scale: holding && on ? 1.12 : 1,
-                              duration: motion(context, 180),
-                              curve: curve,
-                              child: NavigationMark(
-                                tab.icon,
-                                color,
-                                size <= 1.5 ? 26.5 : 24,
-                              ),
-                            )
-                          else if (icon)
-                            NavigationMark(tab.icon, color, tv ? 30 : 24),
-                          if (!icon || phone && labels && !widget.horizontal)
-                            Flexible(
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: screen.narrow ? 6 : 2,
-                                ),
-                                child: MediaQuery.withClampedTextScaling(
-                                  maxScaleFactor: (unit / 52).clamp(1.0, 1.35),
-                                  child: title,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                child: lens?.face(context, n, face) ?? face(n == onIndex),
               ),
               first: tv && widget.autofocus && n == index,
               focusNode: tv ? _node(tab) : tab.focus,
@@ -246,6 +260,16 @@ class _Tabs extends State<GlassTabs> {
           );
         }
 
+        Widget row(PhoneTabLens? lens) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (gutter > 0) SizedBox(width: gutter),
+            if (widget.leading != null)
+              SizedBox.square(dimension: margin, child: widget.leading),
+            for (int i = 0; i < tabs.length; i++) item(i, lens),
+            if (gutter > 0) SizedBox(width: gutter),
+          ],
+        );
         return SizedBox(
           width: barWidth,
           child: GestureDetector(
@@ -270,75 +294,50 @@ class _Tabs extends State<GlassTabs> {
                 : null,
             child: Listener(
               onPointerCancel: (_) => setState(() => drag = null),
-              child: GlassSurface(
-                overArtwork: portrait,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Stack(
-                    children: [
-                      if (index >= 0 || highlight)
-                        AnimatedPositionedDirectional(
-                          duration: drag != null
-                              ? Duration.zero
-                              : motion(context, tv ? 190 : 285),
-                          curve: Curves.easeOutCubic,
-                          start: left,
-                          top: 0,
-                          height: height,
-                          width: unit + extra,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(80),
-                              color: highlight || tone == Tones.paper
-                                  ? Colors.white
-                                  : lens
-                                  ? null
-                                  : const Color(0x8004070d),
-                              gradient: lens
-                                  ? LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: holding
-                                          ? const [
-                                              Color(0xa14b4b50),
-                                              Color(0xa32d2e35),
-                                            ]
-                                          : const [
-                                              Color(0xb537373d),
-                                              Color(0xae24252c),
-                                            ],
-                                    )
-                                  : null,
-                              border: Border.all(
-                                color: tone.ink.withValues(
-                                  alpha: lens
-                                      ? holding
-                                            ? .25
-                                            : .07
-                                      : .12,
+              child: track
+                  ? PhoneTabTrack(
+                      index: index,
+                      drag: drag,
+                      gutter: gutter,
+                      unit: unit,
+                      height: height,
+                      row: row,
+                    )
+                  : GlassSurface(
+                      overArtwork: portrait,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Stack(
+                          children: [
+                            if (index >= 0 || highlight)
+                              AnimatedPositionedDirectional(
+                                duration: drag != null
+                                    ? Duration.zero
+                                    : motion(context, tv ? 190 : 285),
+                                curve: Curves.easeOutCubic,
+                                start: left,
+                                top: 0,
+                                height: height,
+                                width: unit + extra,
+                                child: DecoratedBox(
+                                  key: const ValueKey('tab-lens'),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(80),
+                                    color: highlight || tone == Tones.paper
+                                        ? Colors.white
+                                        : const Color(0x8004070d),
+                                    border: Border.all(
+                                      color: tone.ink.withValues(alpha: .12),
+                                      width: .7,
+                                    ),
+                                  ),
                                 ),
-                                width: .7,
                               ),
-                            ),
-                          ),
+                            row(null),
+                          ],
                         ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (gutter > 0) SizedBox(width: gutter),
-                          if (widget.leading != null)
-                            SizedBox.square(
-                              dimension: margin,
-                              child: widget.leading,
-                            ),
-                          for (int i = 0; i < tabs.length; i++) item(i),
-                          if (gutter > 0) SizedBox(width: gutter),
-                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
             ),
           ),
         );

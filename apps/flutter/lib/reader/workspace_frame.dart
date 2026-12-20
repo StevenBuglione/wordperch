@@ -268,6 +268,7 @@ class _Frame extends State<WorkspaceFrame> {
                 ),
               if (visible && !keyboard && (d.mobile || playing != null))
                 Positioned(
+                  key: const ValueKey('workspace-dock'),
                   bottom: inset,
                   left: edge,
                   right: edge,

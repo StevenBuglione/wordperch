@@ -12,7 +12,11 @@ class GlassSurface extends StatelessWidget {
     required this.child,
     this.radius = 100,
     this.overArtwork = false,
-  });
+  }) : _dock = false;
+  const GlassSurface.dock({super.key, required this.child, this.radius = 100})
+    : _dock = true,
+      overArtwork = true;
+  final bool _dock;
   final Widget child;
   final bool overArtwork;
   final double radius;
@@ -32,7 +36,12 @@ class GlassSurface extends StatelessWidget {
         !MediaQuery.highContrastOf(context);
     final light = tone == Tones.paper;
     if (clear && tone == Tones.phoneDark) {
-      return PhoneGlass(radius: radius, overArtwork: overArtwork, child: child);
+      return PhoneGlass(
+        radius: radius,
+        overArtwork: overArtwork,
+        dock: _dock,
+        child: child,
+      );
     }
     final corners = BorderRadius.circular(radius);
     final blur = ui.ImageFilter.blur(sigmaX: 15, sigmaY: 15);

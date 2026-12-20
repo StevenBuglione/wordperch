@@ -110,7 +110,7 @@ class _PlayerLift extends State<PlayerLift>
           builder: (context, _) {
             final up = rise.value;
             if (up == 0 || origin == null) {
-              return GlassSurface(overArtwork: true, child: widget.row(false));
+              return GlassSurface.dock(child: widget.row(false));
             }
             final frame = window(up);
             return Stack(
@@ -175,9 +175,8 @@ class _LiftedPlayer extends StatelessWidget {
     final timeline = Curves.easeInOut.transform(
       ((room - baseline - insets.bottom - 50) / 64).clamp(0, 1),
     );
-    return GlassSurface(
+    return GlassSurface.dock(
       radius: 24 + grow * 14,
-      overArtwork: true,
       child: Stack(
         children: [
           Positioned(

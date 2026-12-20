@@ -6,12 +6,13 @@ class PhoneGlass extends StatefulWidget {
   const PhoneGlass({
     required this.radius,
     required this.overArtwork,
+    required this.dock,
     required this.child,
     super.key,
   });
 
   final double radius;
-  final bool overArtwork;
+  final bool overArtwork, dock;
   final Widget child;
 
   @override
@@ -60,7 +61,9 @@ class _PhoneGlassState extends State<PhoneGlass> {
       child: ClipRRect(
         borderRadius: corners,
         child: BackdropFilter(
-          filter: widget.overArtwork
+          filter: widget.dock
+              ? _dock
+              : widget.overArtwork
               ? _art
               : capsule
               ? _control
@@ -130,6 +133,7 @@ ui.ImageFilter _material(
   );
 }
 
+final _dock = _material(3.6, .38, .59, 33);
 final _art = _material(11, .37, .70, 23);
 final _control = _material(14, .34, .46, 26);
 final _menu = _material(22, .26, .35, 33);

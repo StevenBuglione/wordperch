@@ -5,6 +5,7 @@ import 'package:wordperch_playground/reader/destinations.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/ui/navigation_mark.dart';
 
+import 'phone_playback_path_test.dart' show openPhone;
 import 'review_test.dart' show button;
 
 void main() {
@@ -61,6 +62,37 @@ void main() {
     }
   });
 
+  Rect lens(WidgetTester t) =>
+      t.getRect(find.byKey(const ValueKey('tab-lens')));
+
+  testWidgets('Home and Notebook share the moving tab selection', (t) async {
+    await openPhone(t);
+
+    final x = lens(t).left;
+    final width = lens(t).width;
+    await t.tap(button('Notebook').hitTestable());
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 90));
+    final crossing = lens(t).left;
+    expect(lens(t).width, greaterThan(width));
+    await t.pumpAndSettle();
+    expect(crossing, inExclusiveRange(x, lens(t).left));
+    expect(lens(t).width, closeTo(width, .01));
+    expect(find.text('Home'), findsOneWidget);
+    await t.tap(button('Home').hitTestable());
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 86));
+    final interrupted = lens(t);
+    await t.tap(button('Library').hitTestable());
+    await t.pump();
+    expect(lens(t).center.dx, closeTo(interrupted.center.dx, .01));
+    expect(lens(t).width, closeTo(interrupted.width, .01));
+    await t.pumpAndSettle();
+    expect(lens(t).center, t.getCenter(button('Library').hitTestable()));
+    expect(button('Library').hitTestable(), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final rtl in [false, true]) {
     for (final reduced in [false, true]) {
       testWidgets(
@@ -73,40 +105,51 @@ void main() {
           );
           final start = t.getCenter(button('Home'));
           final ask = t.getCenter(button('Ask'));
-          AnimatedPositionedDirectional lens() => t.widget(
-            find.descendant(
-              of: find.byType(GlassTabs),
-              matching: find.byType(AnimatedPositionedDirectional),
-            ),
-          );
-          final rest = lens().width!;
+
+          final rest = lens(t).width;
           expect(rest, closeTo(76.8, .01));
           expect(start.dx, closeTo(rtl ? 402 - 63.4 : 63.4, .01));
           final finger = await t.startGesture(start);
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 160));
+          expect(lens(t).height, reduced ? 54 : greaterThan(62));
+          expect(visits, isEmpty);
+          expect(button('Home').hitTestable(), findsOneWidget);
           await finger.moveTo(ask);
           await finger.moveBy(Offset(rtl ? -18 : 18, 0));
           await t.pump();
           expect(visits, isEmpty);
-          expect(lens().width, reduced ? rest : greaterThan(rest));
           expect(
-            lens().start! + lens().width! / 2,
-            closeTo(177 + (reduced ? 0 : 18), .01),
+            lens(t).width,
+            reduced ? closeTo(rest, .01) : greaterThan(rest),
+          );
+          expect(
+            lens(t).center.dx,
+            closeTo(
+              ask.dx +
+                  (reduced
+                      ? 0
+                      : rtl
+                      ? -18
+                      : 18),
+              .01,
+            ),
           );
           if (!reduced) {
             for (final distance in [33.4, 35.4, 33.4, -35.4]) {
               await finger.moveTo(ask + Offset(rtl ? -distance : distance, 0));
               await t.pump();
               expect(
-                lens().start! + lens().width! / 2,
-                closeTo(177 + distance, .01),
+                lens(t).center.dx,
+                closeTo(ask.dx + (rtl ? -distance : distance), .01),
               );
               expect(visits, isEmpty);
             }
           }
           await finger.cancel();
           await t.pumpAndSettle();
-          expect(lens().width, rest);
-          expect(lens().start!, closeTo(1, .01));
+          expect(lens(t).width, closeTo(rest, .01));
+          expect(lens(t).center.dx, closeTo(start.dx, .01));
           expect(visits, isEmpty);
           await t.dragFrom(start, ask - start);
           await t.pumpAndSettle();
