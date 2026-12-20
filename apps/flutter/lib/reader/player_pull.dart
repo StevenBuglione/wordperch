@@ -202,7 +202,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     final frost = phone ? 1 - const Interval(.72, .99).transform(t) : 1.0;
     final color = Tones.of(context).raised;
     return ClipRRect(
-      clipper: _PlayerBounds(rect, radius),
+      clipper: PlayerBounds(rect, radius),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -226,18 +226,6 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
       ),
     );
   }
-}
-
-class _PlayerBounds extends CustomClipper<RRect> {
-  const _PlayerBounds(this.rect, this.radius);
-  final Rect rect;
-  final double radius;
-  @override
-  RRect getClip(Size size) =>
-      RRect.fromRectAndRadius(rect, Radius.circular(radius));
-  @override
-  bool shouldReclip(_PlayerBounds old) =>
-      rect != old.rect || radius != old.radius;
 }
 
 class PlayerPull extends StatefulWidget {

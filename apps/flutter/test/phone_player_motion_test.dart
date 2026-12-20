@@ -4,6 +4,8 @@ import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/listening_controls.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
+import 'package:wordperch_playground/reader/mode_transition.dart';
+import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/player_pull.dart';
 
 import 'library_test.dart' show click;
@@ -11,6 +13,57 @@ import 'phone_playback_path_test.dart' show openPhone;
 import 'review_test.dart' show button;
 
 void main() {
+  for (final reduced in [false, true]) {
+    testWidgets(
+      'Changing from Page to Listen lifts a single paused player, reduced: $reduced',
+      (t) async {
+        t.platformDispatcher.accessibilityFeaturesTestValue =
+            FakeAccessibilityFeatures(disableAnimations: reduced);
+        addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        await openPhone(t);
+        await click(t, 'Continue reading');
+        final session = t.widget<PageBody>(find.byType(PageBody)).reader;
+        final offset = session.offset;
+        await click(t, 'Reading mode');
+        await t.tap(button('Listen').hitTestable().first);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 75));
+        final player = find.byType(ListenView);
+        expect(find.byType(PageBody), findsNothing);
+        expect(player, findsOneWidget);
+        final during = t.getTopLeft(player).dy;
+        await t.pump(const Duration(milliseconds: 105));
+        final closer = t.getTopLeft(player).dy;
+        await t.pumpAndSettle();
+        final end = t.getTopLeft(player).dy;
+        if (reduced) {
+          expect(during, end);
+          expect(closer, end);
+        } else {
+          expect(during, greaterThan(closer));
+          expect(closer, greaterThan(end));
+        }
+        expect(session.narrating!(), isFalse);
+        expect(session.offset, offset);
+        expect(t.widget<ListenView>(player).reader, same(session));
+        session.mode(false);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 92));
+        expect(player, findsNothing);
+        final pictures = find.descendant(
+          of: find.byType(ReadingModeTransition),
+          matching: find.byType(RawImage),
+        );
+        if (!reduced) expect(pictures, findsOneWidget);
+        await t.pumpAndSettle();
+        expect(pictures, findsNothing);
+        expect(t.widget<PageBody>(find.byType(PageBody)).reader, same(session));
+        expect(session.offset, offset);
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets('A released phone jacket travels with the sheet to either dock', (
     t,
   ) async {

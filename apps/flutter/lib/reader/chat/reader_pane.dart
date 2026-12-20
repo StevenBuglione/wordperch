@@ -11,11 +11,13 @@ import '../../domain/text_anchor.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../ask.dart';
+import '../ask_controller.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../passage_lift.dart';
 import 'pane_motion.dart';
+import 'parked_question.dart';
 import 'phone_passage.dart';
 
 Future<void> askFromReading(
@@ -67,11 +69,17 @@ class ReaderAskHost extends StatefulWidget {
     this.session,
     this.book, {
     required this.child,
+    this.onRestore,
+    this.takeQuestion,
+    this.passageActions,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
   final Widget child;
+  final VoidCallback? onRestore;
+  final ParkedQuestion? Function()? takeQuestion;
+  final PassageActions Function(ReadingPassage)? passageActions;
   @override
   State<ReaderAskHost> createState() => ReaderAskHostState();
 }
@@ -94,6 +102,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
   }
 
   void restore() {
+    widget.onRestore?.call();
     setState(() => _bar = false);
     _motion.move(context, _full ? 2 : 1);
   }
@@ -110,14 +119,46 @@ class ReaderAskHostState extends State<ReaderAskHost>
   }
 
   ReadingQuestion? _question;
-  ({String href, ReadRange range, String quote})? _passage;
+  ReadingPassage? _passage;
   bool _draft = false;
   bool _bar = false, _full = false, _floating = false;
-  Key _key = UniqueKey();
+  GlobalKey<AskPageState> _key = GlobalKey();
+  AskController? _resume;
+
+  ParkedQuestion? park() {
+    final page = _key.currentState;
+    final question = _question;
+    if (page == null || question == null || !_bar) return null;
+    return ParkedQuestion(
+      page.park(),
+      widget.book.id,
+      question,
+      _passage,
+      _full,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
+    final parked = widget.takeQuestion?.call();
+    if (parked != null) {
+      if (parked.belongsTo(widget.session, widget.book.id)) {
+        _resume = parked.controller;
+        _question = parked.question;
+        _bar = true;
+        _full = parked.full;
+        _passage = parked.passage;
+        if (parked.passage case final passage?) {
+          _motion.anchored = true;
+          final actions = widget.passageActions?.call(passage);
+          _annotate = actions?.annotate;
+          _talk = actions?.talk;
+        }
+      } else {
+        parked.controller.dispose();
+      }
+    }
     if (!widget.session.api.isDisplay &&
         !widget.session.offline &&
         widget.session.reader.canAsk) {
@@ -225,7 +266,8 @@ class ReaderAskHostState extends State<ReaderAskHost>
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _draft = false;
-      _key = UniqueKey();
+      _key = GlobalKey();
+      _resume = null;
       _question = question;
       _passage = switch ((anchor, question.quote)) {
         (final location?, final quote?) => (
@@ -258,6 +300,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
     hide(
       () => setState(() {
         _question = null;
+        _resume = null;
         _passage = null;
         _annotate = null;
         _talk = null;
@@ -453,6 +496,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
                     child: AskPage(
                       widget.session,
                       key: _key,
+                      resume: _resume,
                       book: widget.book,
                       origin: question,
                       onDraftChanged: (v) => _draft = v,

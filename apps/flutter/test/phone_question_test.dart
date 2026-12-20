@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/access.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/conversations.dart';
@@ -12,8 +13,11 @@ import 'package:wordperch_playground/reader/annotation_editor.dart';
 import 'package:wordperch_playground/reader/ask_controller.dart';
 import 'package:wordperch_playground/reader/chat/chats.dart';
 import 'package:wordperch_playground/reader/chat/composer.dart';
+import 'package:wordperch_playground/reader/chat/parked_question.dart';
 import 'package:wordperch_playground/reader/chat/phone_passage.dart';
 import 'package:wordperch_playground/reader/chat/reader_pane.dart';
+import 'package:wordperch_playground/reader/library_session.dart';
+import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/ui/editor/manuscript_view.dart';
 
@@ -232,6 +236,114 @@ void main() {
       ]) {
         expect(jsonEncode(writes), isNot(contains(value)));
       }
+    },
+  );
+
+  test(
+    'A parked question belongs to the same private reader, API and book',
+    () {
+      final api = fixture();
+      final other = fixture();
+      final display = fixture(tv: true);
+      for (final client in [api, other, display]) {
+        addTearDown(client.close);
+      }
+      LibrarySession session(
+        Api client, {
+        String id = 'a',
+        bool allowed = true,
+        bool offline = false,
+      }) {
+        final s = LibrarySession(
+          Access(client, browser: false),
+          ReaderIdentity.fromJson({
+            'id': id,
+            'name': id,
+            'role': 'reader',
+            'permissions': {'intelligence': allowed},
+          }),
+          offline: offline,
+        );
+        addTearDown(s.dispose);
+        return s;
+      }
+
+      ParkedQuestion park(Api client) {
+        final controller = AskController(Conversations(client, 'a'));
+        addTearDown(controller.dispose);
+        return ParkedQuestion(
+          controller,
+          'book',
+          const ReadingQuestion(),
+          null,
+          false,
+        );
+      }
+
+      final parked = park(api);
+      expect(parked.belongsTo(session(api), 'book'), isTrue);
+      expect(parked.belongsTo(session(api), 'another'), isFalse);
+      expect(parked.belongsTo(session(other), 'book'), isFalse);
+      expect(parked.belongsTo(session(api, id: 'b'), 'book'), isFalse);
+      expect(parked.belongsTo(session(api, allowed: false), 'book'), isFalse);
+      expect(parked.belongsTo(session(api, offline: true), 'book'), isFalse);
+      expect(park(display).belongsTo(session(display), 'book'), isFalse);
+    },
+  );
+
+  testWidgets(
+    'Docking Listen keeps a passage draft and its answer in the same book',
+    (t) async {
+      await openPhone(t);
+      await click(t, 'Continue reading');
+      final body = t.widget<PageBody>(find.byType(PageBody));
+      final r = body.reader;
+      final start = r.text.indexOf(quote);
+      body.ask!(quote, true, (start: start, end: start + quote.length));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).last, question);
+      AskController controller() =>
+          t.widget<ChatComposer>(find.byType(ChatComposer)).controller;
+      final original = controller();
+      final answers = original.messages.length;
+      expect(answers, greaterThan(0));
+      await t.tap(find.byTooltip('Minimize'));
+      await t.pumpAndSettle();
+      await click(t, 'Reading mode');
+      await t.tap(button('Listen').hitTestable().first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 140));
+      final bar = find.byType(PhoneQuestionBar);
+      expect(bar, findsNothing);
+      await t.pumpAndSettle();
+      expect(bar, findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        await click(t, 'Minimize');
+        expect(find.byType(ChatComposer, skipOffstage: false), findsNothing);
+        expect(bar, findsNothing);
+        await click(t, 'Continue listening');
+        expect(t.widget<ListenView>(find.byType(ListenView)).reader, same(r));
+        expect(bar, findsOneWidget);
+        await t.tap(
+          find.descendant(of: bar, matching: find.byType(TextButton)),
+        );
+        await t.pumpAndSettle();
+        expect(controller(), same(original));
+        expect(controller().messages, hasLength(answers));
+        expect(controller().draft.text, question);
+        expect(controller().origin?.quote, quote);
+        await click(t, 'Selected passage');
+        expect(button('Add note').hitTestable(), findsOneWidget);
+        await click(t, 'Close');
+        await t.tap(find.byTooltip('Minimize'));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.descendant(of: bar, matching: button('Close')));
+      await t.pumpAndSettle();
+      await click(t, 'Minimize');
+      await click(t, 'Continue listening');
+      expect(bar, findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
     },
   );
 

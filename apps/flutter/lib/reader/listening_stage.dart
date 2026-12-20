@@ -13,6 +13,7 @@ import 'listen_options.dart';
 import 'listen_passage.dart';
 import 'listening_controls.dart';
 import 'listening_layout.dart';
+import 'mode_transition.dart';
 import 'player_motion.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
@@ -166,6 +167,7 @@ class _ListeningStage extends State<ListeningStage> {
                 : short
                 ? .38
                 : .50);
+        final question = PhoneQuestionSlot.of(context);
         final mode = widget.status != null || readAlong;
         final gapY = landscape
             ? 18.0
@@ -294,15 +296,19 @@ class _ListeningStage extends State<ListeningStage> {
                 body: body,
                 index: widget.index,
                 horizontal: horizontal,
-                top: landscape ? 20 : 38,
+                top: landscape
+                    ? 20
+                    : phone && question != null
+                    ? 58
+                    : 38,
               ),
             ),
-            if (PhoneQuestionSlot.of(context) case final bar?)
+            if (question case final bar?)
               Positioned(
                 left: 12,
                 width: (width - 132) / 2,
                 top: 0,
-                child: bar,
+                child: ModeArrival.reveal(context, bar),
               ),
             Align(
               alignment: Alignment.topCenter,

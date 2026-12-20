@@ -362,7 +362,10 @@ class PhoneQuestionBar extends StatelessWidget {
           builder: (context, box) {
             final color = GlassSurface.selection(context);
             final label = context.words.aiOpen;
-            final showText = box.maxWidth >= 144;
+            final showText =
+                box.maxWidth >= 144 ||
+                (box.maxWidth >= 128 &&
+                    MediaQuery.textScalerOf(context).scale(16) <= 17);
             final showIcon =
                 !showText || MediaQuery.textScalerOf(context).scale(16) <= 22;
             return GlassSurface(
@@ -372,37 +375,46 @@ class PhoneQuestionBar extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Flexible(
-                      child: Tooltip(
-                        message: about,
-                        child: TextButton(
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(44, 44),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            foregroundColor: color,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: showText ? 12 : 0,
+                      child: Semantics(
+                        button: true,
+                        label: about,
+                        onTap: restore,
+                        excludeSemantics: true,
+                        child: Tooltip(
+                          excludeFromSemantics: true,
+                          message: about,
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(44, 44),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              foregroundColor: color,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: showText
+                                    ? (box.maxWidth < 144 ? 7 : 12)
+                                    : 0,
+                              ),
                             ),
-                          ),
-                          onPressed: restore,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (showIcon)
-                                WpGlyph(
-                                  Icons.chat_bubble_outline,
-                                  size: 19,
-                                  color: color,
-                                ),
-                              if (showIcon && showText) gap(8),
-                              if (showText)
-                                Flexible(
-                                  child: Text(
-                                    label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                            onPressed: restore,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (showIcon)
+                                  WpGlyph(
+                                    Icons.chat_bubble_outline,
+                                    size: 19,
+                                    color: color,
                                   ),
-                                ),
-                            ],
+                                if (showIcon && showText) gap(8),
+                                if (showText)
+                                  Flexible(
+                                    child: Text(
+                                      label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

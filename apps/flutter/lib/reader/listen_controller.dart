@@ -7,6 +7,7 @@ import '../domain/text_anchor.dart';
 import '../speech/native_speaker.dart'
     if (dart.library.js_interop) '../speech/web_speaker.dart';
 import '../speech/speaker.dart';
+import 'chat/parked_question.dart';
 import 'components.dart';
 import 'reading_session.dart';
 
@@ -19,6 +20,18 @@ class ListenController extends ChangeNotifier {
     r.addListener(_followReader);
   }
   final ReadingSession r;
+  ParkedQuestion? _question;
+  void parkQuestion(ParkedQuestion? question) {
+    _question?.controller.dispose();
+    _question = question;
+  }
+
+  ParkedQuestion? takeQuestion() {
+    final question = _question;
+    _question = null;
+    return question;
+  }
+
   final Speaker speaker;
   NarrationTrack track;
   ReadRange? highlight;
@@ -241,6 +254,7 @@ class ListenController extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    parkQuestion(null);
     r.removeListener(_followReader);
     r.stopVoice = null;
     pause();

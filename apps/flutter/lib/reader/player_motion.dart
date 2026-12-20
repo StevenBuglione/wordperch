@@ -37,3 +37,15 @@ class PlayerMotion extends Curve {
     );
   }
 }
+
+class PlayerBounds extends CustomClipper<RRect> {
+  const PlayerBounds(this.rect, this.radius);
+  final Rect rect;
+  final double radius;
+  @override
+  RRect getClip(Size size) =>
+      RRect.fromRectAndRadius(rect, Radius.circular(radius));
+  @override
+  bool shouldReclip(PlayerBounds old) =>
+      rect != old.rect || radius != old.radius;
+}

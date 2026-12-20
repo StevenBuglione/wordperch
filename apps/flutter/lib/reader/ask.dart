@@ -36,10 +36,12 @@ class AskPage extends StatefulWidget {
     this.header = false,
     this.onThread,
     this.onDraftChanged,
+    this.resume,
     super.key,
   });
   final LibrarySession session;
   final bool header;
+  final AskController? resume;
 
   final bool askNow;
   final ReadingQuestion? origin;
@@ -49,15 +51,24 @@ class AskPage extends StatefulWidget {
   final CatalogBook? book;
   final String? question, thread;
   @override
-  State<AskPage> createState() => _AskPage();
+  State<AskPage> createState() => AskPageState();
 }
 
-class _AskPage extends State<AskPage> {
-  late final controller = AskController(
-    Conversations(widget.session.api, widget.session.reader.id),
-    feed: widget.session.activity,
-    origin: widget.origin,
-  );
+class AskPageState extends State<AskPage> {
+  bool _parked = false;
+  AskController park() {
+    _parked = true;
+    controller.draft.removeListener(draftChanged);
+    return controller;
+  }
+
+  late final controller =
+      widget.resume ??
+      AskController(
+        Conversations(widget.session.api, widget.session.reader.id),
+        feed: widget.session.activity,
+        origin: widget.origin,
+      );
   void draftChanged() {
     widget.onDraftChanged?.call(controller.draft.text.trim().isNotEmpty);
   }
@@ -65,6 +76,12 @@ class _AskPage extends State<AskPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.resume != null) {
+      controller.draft.addListener(draftChanged);
+      draftChanged();
+      unawaited(controller.refreshModels());
+      return;
+    }
     final ready = controller.refreshModels();
     if (widget.book != null) controller.reset(widget.book);
     controller.draft.addListener(draftChanged);
@@ -75,6 +92,7 @@ class _AskPage extends State<AskPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         await ready;
         if (!mounted ||
+            _parked ||
             ModalRoute.of(context)?.isCurrent != true ||
             controller.draft.text != first ||
             controller.thread != null ||
@@ -89,7 +107,7 @@ class _AskPage extends State<AskPage> {
 
   @override
   void dispose() {
-    controller.dispose();
+    if (!_parked) controller.dispose();
     super.dispose();
   }
 
