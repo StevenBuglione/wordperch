@@ -5,6 +5,7 @@ import 'artwork.dart';
 import 'components.dart';
 import 'destinations.dart';
 import 'i18n/language.dart';
+import 'landscape_dock.dart';
 import 'library_session.dart';
 import 'phone_bar.dart';
 import 'phone_chrome.dart';
@@ -100,7 +101,7 @@ class _Frame extends State<WorkspaceFrame> {
     final visible = !widget.expandedNote && !(keyboard && d.mobile);
     final playing = widget.player;
     final inset = d.short
-        ? 6.0
+        ? LandscapeDock.bottom
         : d.mobile
         ? 0.0
         : 10.0;
@@ -190,18 +191,18 @@ class _Frame extends State<WorkspaceFrame> {
                   height:
                       underlap +
                       (compact && playing != null && !d.short ? 60 : bottom),
-                  child: PhoneBarFade(overCovers: browse && !d.short),
+                  child: PhoneBarFade(overCovers: browse),
                 ),
               if (visible && !keyboard && (d.mobile || playing != null))
                 Positioned(
                   bottom: inset,
-                  left: d.short ? 10 : 16,
-                  right: d.short ? 10 : 16,
+                  left: d.short ? LandscapeDock.inset : 16,
+                  right: d.short ? LandscapeDock.inset : 16,
                   child: Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
                         maxWidth: d.short
-                            ? 708
+                            ? LandscapeDock.limit
                             : d.mobile
                             ? 440
                             : tv
@@ -323,7 +324,7 @@ class _WorkspaceLight extends StatelessWidget {
         ),
       ),
     );
-    if (!home || !display.mobile || display.short) return light;
+    if (!home || !display.mobile) return light;
     return ColoredBox(
       color: Tones.of(context).canvas,
       child: ListenableBuilder(

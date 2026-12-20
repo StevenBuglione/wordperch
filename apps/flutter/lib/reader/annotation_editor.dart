@@ -281,10 +281,14 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   }
 
   Widget _wrap(Widget child) => widget.wrap?.call(child) ?? child;
-  bool get autoFocus =>
-      widget.passage == null ||
-      widget.changeBook != null ||
-      displayOf(context).name == 'web';
+  bool get autoFocus {
+    final d = displayOf(context);
+    if (d.short && widget.original != null) return false;
+    return widget.passage == null ||
+        widget.changeBook != null ||
+        d.name == 'web';
+  }
+
   Widget get hints => EntryHints(
     prompt: prompt,
     field: field,

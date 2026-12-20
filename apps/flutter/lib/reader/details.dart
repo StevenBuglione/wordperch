@@ -19,6 +19,7 @@ import 'cover_stage.dart';
 import 'download_controls.dart';
 import 'finished_book.dart';
 import 'i18n/language.dart';
+import 'landscape_dock.dart';
 import 'library_session.dart';
 import 'mini_player.dart';
 import 'original_file.dart';
@@ -158,7 +159,11 @@ class _BookDetails extends State<BookDetails> {
         widget.navigation != null &&
         MediaQuery.viewInsetsOf(context).bottom == 0;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    final gapBelowBar = safeBottom >= 18 ? safeBottom : safeBottom + 10;
+    final gapBelowBar = d.short
+        ? safeBottom + LandscapeDock.bottom
+        : safeBottom >= 18
+        ? safeBottom
+        : safeBottom + 10;
     final clearance = phoneBar
         ? gapBelowBar +
               (d.short
@@ -305,8 +310,8 @@ class _BookDetails extends State<BookDetails> {
                 ),
               if (phoneBar)
                 Positioned(
-                  left: 16,
-                  right: 16,
+                  left: d.short ? LandscapeDock.inset : 16,
+                  right: d.short ? LandscapeDock.inset : 16,
                   bottom: gapBelowBar,
                   child: d.short
                       ? LandscapeBar(
@@ -421,7 +426,6 @@ class _BookDetails extends State<BookDetails> {
             jacketKey: jacketKey,
             docked:
                 d.mobile &&
-                !d.short &&
                 clearance > 0 &&
                 widget.dock?.item.book.id == v.book.id,
             read: () => widget.read(v.book, null),

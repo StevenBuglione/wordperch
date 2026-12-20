@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
@@ -82,7 +83,13 @@ class PhoneAnswer extends StatelessWidget {
     final row = AnimatedContainer(
       duration: motion(context, 210),
       curve: Curves.easeOutCubic,
-      constraints: BoxConstraints(minHeight: compact ? 56 : 64),
+      constraints: BoxConstraints(
+        minHeight: displayOf(context).short
+            ? 48
+            : compact
+            ? 56
+            : 64,
+      ),
       decoration: pane(
         fill: active
             ? Color.alphaBlend(color.withValues(alpha: .1), tone.raised)
@@ -90,7 +97,10 @@ class PhoneAnswer extends StatelessWidget {
         radius: 20,
         line: active ? color.withValues(alpha: .58) : null,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      padding: EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: displayOf(context).short ? 8 : 13,
+      ),
       child: Row(
         spacing: 14,
         children: [

@@ -111,8 +111,9 @@ class _FocusFrameState extends State<FocusFrame> {
             );
           }
 
-          final phone = displayOf(c).mobile && !short && width >= 360;
-          final largeText = phone && MediaQuery.textScalerOf(c).scale(17) > 22;
+          final phone = displayOf(c).mobile && width >= 360;
+          final largeText =
+              phone && !short && MediaQuery.textScalerOf(c).scale(17) > 22;
           Widget button(Widget child) =>
               phone ? GlassSurface(child: child) : child;
           final header = Row(
@@ -124,10 +125,10 @@ class _FocusFrameState extends State<FocusFrame> {
                   widget.close,
                 ),
               ),
-              if (short)
-                Expanded(child: widget.dock())
-              else if (PhoneQuestionSlot.of(c) case final bar?)
+              if (PhoneQuestionSlot.of(c) case final bar?)
                 Expanded(child: bar)
+              else if (short)
+                Expanded(child: widget.dock(display: phone ? display : null))
               else if (largeText)
                 Expanded(
                   child: Padding(
@@ -167,7 +168,7 @@ class _FocusFrameState extends State<FocusFrame> {
             r,
             small: slim || !stacked && width < 820,
           );
-          final tools = phone
+          final tools = phone && (!short || width >= 650)
               ? PhonePace(r)
               : Row(
                   mainAxisSize: MainAxisSize.min,

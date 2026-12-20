@@ -42,6 +42,33 @@ void main() {
   });
 
   testWidgets(
+    'Landscape keeps Resume and Details above the tabs at double text size',
+    (t) async {
+      await openPhone(t);
+      const d = Display.landscape;
+      t.view.physicalSize = Size(d.w, d.h);
+      t.view.padding = FakeViewPadding(
+        left: d.side,
+        right: d.side,
+        bottom: d.bottom,
+      );
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      final top = t.getTopLeft(button('Home').last).dy;
+      for (final name in ['Continue reading', 'Details']) {
+        final target = button(name).first;
+        expect(target.hitTestable(), findsOneWidget);
+        expect(t.getBottomRight(target).dy, lessThan(top));
+      }
+      await t.tap(button('Details').first);
+      await t.pumpAndSettle();
+      expect(button('Resume').hitTestable(), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'The first shelf frame uses the returning book mode while preferences reload',
     (t) async {
       await openPhone(t);

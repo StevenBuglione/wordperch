@@ -151,7 +151,6 @@ class _PageLabel extends StatelessWidget {
 bool centerPageHeading(BuildContext context) {
   final d = displayOf(context);
   return d.mobile &&
-      !d.short &&
       d.w >= 360 &&
       MediaQuery.textScalerOf(context).scale(1) <= 1.25;
 }

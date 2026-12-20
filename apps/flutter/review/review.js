@@ -40,17 +40,16 @@ const readerTours = {
     ['night','Switch to Night'],['dismiss','Return to the page'],['open','Reopen display']
   ]}
 };
-function portraitPhone(id){return id==='phone'||id==='small';}
-function phone(id){return portraitPhone(id)||id==='landscape';}
+function phone(id){return ['phone','small','landscape'].includes(id);}
 function tourForDevice(id) {
   const tour=readerTours[$('scene').value];
-  return phone(id) && (id!=='landscape'||!tour?.portrait) && tour && $('state').value===(tour.state||'standard') ? tour : null;
+  return phone(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
 }
 const phoneTrip = {name:'Read from Home', command:'phoneJourney'};
 const forms = {name:'Review forms', command:'settingsReview'};
 function chooseReaderTour(id) {
   const trip=$('phoneTrip');
-  trip.hidden=trip.disabled=!(portraitPhone(id) && $('scene').value==='home' && $('state').value==='standard');
+  trip.hidden=trip.disabled=!(phone(id) && $('scene').value==='home' && $('state').value==='standard');
   if(trip.disabled && trip.selected)$('flow').selectedIndex=0;
   const tour=tourForDevice(id);
   const option=$('readerTour');
@@ -236,7 +235,7 @@ async function load(resize=false,restore=0) {
   busy=false;
   const target=$('device').value;
   const sameRole=(target==='tv')===(display==='tv');
-  const switchingTrip=$('phoneTrip').selected && !portraitPhone(target);
+  const switchingTrip=$('phoneTrip').selected && !phone(target);
   const switchingSheet=switchingTrip || resize && readerTours[$('scene').value] && Boolean(tourForDevice(display))!==Boolean(tourForDevice(target));
   const keep=resize && sameRole && !switchingSheet && ready && player;
   display=target;
@@ -301,7 +300,7 @@ async function gallery(){
   $('frame').replaceChildren();
   player=null;
   const trip=activeTour();
-  const canReplay=id=>trip===phoneTrip ? portraitPhone(id) : !trip || !!tourForDevice(id);
+  const canReplay=id=>trip===phoneTrip ? phone(id) : !trip || !!tourForDevice(id);
   const cards=[];
   for(const [id,[label,w,h]] of Object.entries(model.displays)){
     const card=document.createElement('button');
@@ -400,15 +399,15 @@ async function init(){
   phoneTrip.actions=model.phoneJourney;
   forms.actions=model.formReview;
   for(const scene of ['pdf','scan','comic']) {
-    readerTours[scene]={name:'Inspect original pages',command:'printReview',portrait:true,actions:model.printReview};
+    readerTours[scene]={name:'Inspect original pages',command:'printReview',actions:model.printReview};
   }
-  readerTours.person={name:'Follow a connection',command:'connectionReview',portrait:true,actions:model.connectionReview};
-  readerTours.talk={name:'Talk about the crossing',command:'voiceReview',portrait:true,actions:model.voiceReview};
-  readerTours.editor={name:'Edit and revisit a note',command:'writingReview',portrait:true,actions:model.writingReview};
-  readerTours.bookAsk={name:'Recap and test yourself',command:'studyReview',portrait:true,actions:model.studyReview};
-  readerTours.selection={name:'Keep a question open',command:'questionReview',portrait:true,actions:model.questionReview};
-  readerTours.controls={name:'Read with X-Ray',command:'passageReview',portrait:true,actions:model.passageReview};
-  readerTours.details={name:'Explore the book',command:'bookReview',portrait:true,actions:model.bookReview};
+  readerTours.person={name:'Follow a connection',command:'connectionReview',actions:model.connectionReview};
+  readerTours.talk={name:'Talk about the crossing',command:'voiceReview',actions:model.voiceReview};
+  readerTours.editor={name:'Edit and revisit a note',command:'writingReview',actions:model.writingReview};
+  readerTours.bookAsk={name:'Recap and test yourself',command:'studyReview',actions:model.studyReview};
+  readerTours.selection={name:'Keep a question open',command:'questionReview',actions:model.questionReview};
+  readerTours.controls={name:'Read with X-Ray',command:'passageReview',actions:model.passageReview};
+  readerTours.details={name:'Explore the book',command:'bookReview',actions:model.bookReview};
   readerTours.settings={name:'Review preferences',command:'settingsReview',actions:model.settingsReview};
   readerTours.admin={name:'Review administration',state:'owner',command:'ownerReview',actions:model.ownerReview};
   for (const [id,[group,label]] of Object.entries(model.scenes)){

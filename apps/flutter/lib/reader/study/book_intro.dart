@@ -24,16 +24,16 @@ class StudyBookIntro extends StatelessWidget {
     final display = displayOf(context);
     final height = (display.h * .162).clamp(96.0, 164.0);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: EdgeInsets.symmetric(vertical: display.short ? 2 : 10),
       child: Column(
         children: [
           BookCover(session, book, height, lifted: true),
-          gap(16),
+          gap(display.short ? 6 : 16),
           Semantics(
             header: true,
             child: text(
               book.title,
-              25,
+              display.short ? 22 : 25,
               align: TextAlign.center,
               lines: 3,
               bold: true,
@@ -44,7 +44,7 @@ class StudyBookIntro extends StatelessWidget {
             gap(6),
             text(caption!, 16, align: TextAlign.center, color: muted),
           ],
-          if (action != null) ...[gap(18), action!],
+          if (action != null) ...[gap(display.short ? 10 : 18), action!],
         ],
       ),
     );

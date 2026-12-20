@@ -88,6 +88,44 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Rotating a draft into a side pane keeps the source, position and keyboard target',
+    (t) async {
+      await openPhone(t);
+      await click(t, 'Continue reading');
+      final r = t.widget<PageBody>(find.byType(PageBody)).reader;
+      final saved = (r.href, r.offset);
+      final host = t.state<ReaderAskHostState>(find.byType(ReaderAskHost));
+      host.open(const ReadingQuestion(quote: quote, chapter: 1, explain: true));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).last, question);
+      t.view.physicalSize = const Size(874, 402);
+      t.view.padding = const FakeViewPadding(left: 54, right: 54, bottom: 21);
+      await t.pumpAndSettle();
+      expect(button(citation), findsOneWidget);
+      expect(
+        t.getRect(find.byType(PageBody)).right,
+        lessThanOrEqualTo(t.getRect(find.byType(PhoneAskHeader)).left),
+      );
+      t.view.viewInsets = const FakeViewPadding(bottom: 226);
+      await t.pumpAndSettle();
+      expect(button('Send').hitTestable(), findsOneWidget);
+      expect(t.getBottomRight(button('Send')).dy, lessThanOrEqualTo(176));
+      t.view.resetViewInsets();
+      await t.pumpAndSettle();
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      final reopen = find.widgetWithText(TextButton, 'Open');
+      expect(reopen.hitTestable(), findsOneWidget);
+      expect(t.getRect(find.byType(PageBody)).right, greaterThan(600));
+      await t.tap(reopen);
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      expect((r.href, r.offset), saved);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   for (final scale in [1.0, 2.0]) {
     testWidgets(
       'A follow-up survives expansion, source inspection and the keyboard at $scale',

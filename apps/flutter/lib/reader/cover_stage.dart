@@ -19,7 +19,7 @@ extension DiscoveryLayout on Display {
   }
 
   String progressSeparator(BuildContext context) =>
-      mobile && !short && MediaQuery.textScalerOf(context).scale(16) >= 24
+      mobile && MediaQuery.textScalerOf(context).scale(16) >= 24
       ? '\n'
       : '  ·  ';
 
@@ -87,7 +87,7 @@ class PhoneCoverTitle extends StatelessWidget {
           weight: FontWeight.w700,
           lines: long ? 5 : 2,
           height: long ? 1.14 : 1.09,
-          align: TextAlign.center,
+          align: d.sideTitle ? TextAlign.start : TextAlign.center,
         );
       },
     );
@@ -101,10 +101,11 @@ class CoverStage extends StatelessWidget {
     required this.introduction,
     required this.actions,
     this.aside,
+    this.progress,
     this.detail = false,
   });
   final Widget art, introduction;
-  final Widget? actions, aside;
+  final Widget? actions, aside, progress;
   final bool detail;
 
   @override
@@ -118,6 +119,18 @@ class CoverStage extends StatelessWidget {
         ? 17.0
         : 19.0;
     final phone = d.mobile && !d.short;
+    final split =
+        d.short &&
+        d.sideTitle &&
+        MediaQuery.textScalerOf(context).scale(16) >= 24;
+    final trailing = split
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: spacing,
+            children: [?progress, ?actions, ?aside],
+          )
+        : aside;
     final info = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: d.sideTitle
@@ -125,9 +138,12 @@ class CoverStage extends StatelessWidget {
           : CrossAxisAlignment.center,
       children: [
         introduction,
-        if (actions case final controls?) ...[
-          SizedBox(height: phone ? (detail ? 15 : 21) : spacing),
-          controls,
+        if (!split) ...[
+          ?progress,
+          if (actions case final controls?) ...[
+            SizedBox(height: phone ? (detail ? 15 : 21) : spacing),
+            controls,
+          ],
         ],
       ],
     );
@@ -137,7 +153,7 @@ class CoverStage extends StatelessWidget {
         edge,
         detail
             ? (d.short
-                  ? 58
+                  ? (d.h * .15).clamp(50, 66)
                   : d.couch
                   ? 108
                   : d.mobile
@@ -146,7 +162,7 @@ class CoverStage extends StatelessWidget {
                   ? 106
                   : 66)
             : d.short
-            ? 8
+            ? (d.h * .048).clamp(8, 20)
             : 16,
         edge,
         d.short
@@ -161,7 +177,9 @@ class CoverStage extends StatelessWidget {
       ),
       child: d.sideTitle
           ? Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: split
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.end,
               children: [
                 Expanded(
                   child: Padding(
@@ -176,7 +194,7 @@ class CoverStage extends StatelessWidget {
                 Expanded(
                   child: Padding(
                     padding: EdgeInsetsDirectional.only(start: spacing),
-                    child: aside,
+                    child: trailing,
                   ),
                 ),
               ],

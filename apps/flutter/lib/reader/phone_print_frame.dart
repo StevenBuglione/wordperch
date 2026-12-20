@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import 'chat/phone_passage.dart';
 import 'i18n/language.dart';
 import 'phone_print_strip.dart';
@@ -34,6 +35,7 @@ class PhonePrintFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = controller;
+    final short = displayOf(context).short;
     final w = context.words;
     final pages = p.layout.pages.length;
     final direction = rtl ? TextDirection.rtl : TextDirection.ltr;
@@ -90,7 +92,20 @@ class PhonePrintFrame extends StatelessWidget {
                               bookmarks,
                             ),
                           ),
-                          const Spacer(),
+                          Expanded(
+                            child: short
+                                ? Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                    ),
+                                    child: Center(
+                                      child: glass(
+                                        _PageTitle(title, p.page + 1, pages),
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
                           glass(
                             Row(
                               mainAxisSize: MainAxisSize.min,
@@ -144,7 +159,7 @@ class PhonePrintFrame extends StatelessWidget {
                       gap(6),
                       bar,
                     ],
-                    if (!p.end) ...[
+                    if (!p.end && !short) ...[
                       gap(9),
                       Semantics(
                         header: true,
@@ -221,6 +236,41 @@ class PhonePrintFrame extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PageTitle extends StatelessWidget {
+  const _PageTitle(this.title, this.number, this.count);
+  final String title;
+  final int number, count;
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final showTitle =
+              box.maxWidth >= MediaQuery.textScalerOf(context).scale(180);
+          final position = text(
+            '$number / $count',
+            15,
+            weight: FontWeight.w600,
+            lines: 1,
+          );
+          if (!showTitle) return position;
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: text(title, 15, lines: 1, weight: FontWeight.w600),
+              ),
+              text('  ·  ', 15),
+              position,
+            ],
+          );
+        },
       ),
     );
   }

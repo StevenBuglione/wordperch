@@ -582,8 +582,8 @@ class Driver {
       case 'questionReview':
       case 'passageReview':
         final device = preset(display());
-        if (!device.mobile || device.short) {
-          throw StateError('Select a portrait phone');
+        if (!device.mobile) {
+          throw StateError('Select a phone layout');
         }
         final plan = switch (parts.first) {
           'phoneJourney' => phoneJourney,

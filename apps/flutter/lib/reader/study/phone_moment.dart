@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'narration.dart';
@@ -135,9 +136,13 @@ class _PhoneMomentState extends State<PhoneMoment> {
                 transform: Matrix4.translationValues(shift, 0, 0),
                 duration: dragging ? Duration.zero : motion(context, 220),
                 curve: Curves.easeOutCubic,
-                constraints: const BoxConstraints(minHeight: 152),
+                constraints: BoxConstraints(
+                  minHeight: displayOf(context).short ? 74 : 152,
+                ),
                 alignment: AlignmentDirectional.centerStart,
-                padding: const EdgeInsets.symmetric(vertical: 20),
+                padding: EdgeInsets.symmetric(
+                  vertical: displayOf(context).short ? 7 : 20,
+                ),
                 child: TweenAnimationBuilder<double>(
                   key: ValueKey(at),
                   tween: Tween(begin: 0, end: 1),

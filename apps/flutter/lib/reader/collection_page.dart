@@ -27,7 +27,7 @@ Future<void> showGroup(
     id,
   ], type == GroupType.author ? 'Author' : 'Series');
   final d = displayOf(context);
-  if (!d.mobile || d.short) {
+  if (!d.mobile) {
     return showPage<void>(context, page, location: location);
   }
   final settings = RouteSettings(arguments: location);
@@ -91,7 +91,7 @@ class _CollectionPage extends State<CollectionPage> {
     final title = series
         ? context.words.appTabSeries
         : context.words.librarySortAuthor;
-    final phone = d.mobile && !d.short;
+    final phone = d.mobile;
     final page = Pending(request, (group) {
       final q = filter.text.toLowerCase().trim();
       final all = group.books;
@@ -155,11 +155,7 @@ class _CollectionPage extends State<CollectionPage> {
                             BookCover(
                               widget.session,
                               focus,
-                              d.couch
-                                  ? 310
-                                  : d.short
-                                  ? 140
-                                  : 214,
+                              d.couch ? 310 : 214,
                             ),
                             radius: 12,
                           ),

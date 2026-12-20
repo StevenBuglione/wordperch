@@ -127,8 +127,9 @@
         let pair=example?[example[0],example[1]+' · interaction reference']:null;
         if(['details','home','controls'].includes(scene) && !pair && guideKey && !guideKey.includes(':'))pair=[null,'No direct reference for '+label];
         if(guideKey?.includes(':')){
-          const [group,state]=guideKey.split(':');
+          const [group,requested]=guideKey.split(':');
           const kit=group==='kit';
+          const state=kit?pairing.kitFrame(requested,id):requested;
           const file=lookup(kit?'Kit':'Before',state);
           const description=kit?'Kit · '+(pairing.names[state]||state):'Earlier Studio · '+(model.scenes[state]?.[1]||label)+' · no kit frame';
           pair=file?[file,description]:[null,'No reference for '+state];

@@ -128,7 +128,7 @@ class _StudyQuizState extends State<StudyQuiz> {
     final weak = (page.record['weak'] as List? ?? const []).contains(q['kind']);
     final last = page.results.length == total;
     final d = displayOf(context);
-    final phone = d.mobile && !d.short;
+    final phone = d.mobile;
     final simple = phone && !recall && !ordered;
     final compact = simple && d.h < 840;
     final length = '${page.requested ?? request['count'] ?? 5}';
@@ -266,6 +266,15 @@ class _StudyQuizState extends State<StudyQuiz> {
                   ),
                 ],
                 if (verdict != null && !recall && !simple) feedback,
+                if (d.short && simple && verdict != null)
+                  PhoneFeedback(
+                    verdict,
+                    q,
+                    source,
+                    next,
+                    () => widget.read(source),
+                    last: last,
+                  ),
               ],
             ),
             Column(
@@ -286,7 +295,7 @@ class _StudyQuizState extends State<StudyQuiz> {
                         wrong: verdict == false && picks.contains(i),
                       ),
                     ),
-                  if (verdict != null)
+                  if (verdict != null && !d.short)
                     PhoneFeedback(
                       verdict,
                       q,

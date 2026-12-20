@@ -440,4 +440,20 @@ The private Phone360 viewer keeps the original build stamps. Chromium with Canva
 
 Both images decoded at 1,679 positions across 133 entries, including 1,214 motion samples. Of the 68 entry screens, 11 have a direct kit frame, 16 use an Apple interaction guide and 41 compare with earlier Studio. The Apple captures are iPhone references for this adaptation. Review included screen pairs, journey contact sheets and selected frame sequences. The counters measure available evidence. Individual animation frames, physical timing, TalkBack, VoiceOver, real keyboards and audio have no blanket sign-off.
 
-The next review is the 874 × 402 landscape phone. Begin with the same book, the first visible chapter, the player and return. Check the keyboard, every mode and the cited passage with the shorter viewport before studying larger displays.
+### 874 × 402 landscape phone
+
+Open **Phone landscape → Home → Read from Home**. Studio reserves 54 logical pixels at each side and 21 at the bottom. The phone tours stay available when switching between phone presets. With the sample book, check these transitions in order.
+
+| Journey | What to compare |
+| --- | --- |
+| Home, Library and Details | The kit centers the jacket. At double text size, the reading position and actions move to its right so the tabs leave Resume accessible. Check the author, series order and return through Search. |
+| Listen and return | The mini player sits beside navigation. Use its own jacket for tap and lift, then reverse a drag, cancel a drag and release a partial pull. Compare with the kit’s mini player at the side. The collapsed portrait bar belongs to taller screens. The cover, tint and reading offset should follow the same book. |
+| Page, Focus and fixed layouts | Open Contents, Display and X-Ray. Change speed in paused Focus, play against black, pause and return to Page. The mode picker replaces the short header controls. In a PDF, scan or comic, check that the page count survives a long title and that the filmstrip stays reachable. |
+| Ask, Talk and Notebook | Open a citation next to the page. Type a follow-up, dismiss the keyboard, minimize and reopen it. Check that the full page reappears before reopening the draft. At double text size, keep Send and End conversation reachable. Existing notes open with their source visible. |
+| Study | Pick coverage, length and perspective before requesting a recap. Compare the passage with its evidence, change moments, then check the answer and explanation together. In a debrief the first passage actions should clear the fixed footer. |
+
+The private Phone874 comparison viewer uses Studio build `d6e49dcf556b` with CanvasKit. Chromium covered 68 starting scenes, 13 cases, all seven journeys with 48 stops, and the phone tours. Linux WebKit replayed Home, selection, note editing, book questions and the chapter debrief. The 16-step walkthrough, resizing, reload and gallery handoff passed. The private host served the same bundle, manifest and review scripts. The Flutter check passed 1,991 tests including keyboard insets, rotation with a draft and 200% text. A packaged reader smoke test with an isolated server passed in both engines before the last large-text, editor and chapter layout changes.
+
+Both columns decoded at 1,692 positions across 133 entries. The viewer includes 1,227 motion samples. Eleven starting scenes use the landscape kit directly, 16 use iPhone interaction references from Books, Music and TV, and 41 compare with earlier Studio. The earlier passage-to-note step was recaptured from `8df55dd65609`. The normal and reduced-motion recordings use synthetic books and silent playback. Selected transitions and the journey sheets received visual review. The counts describe capture availability. Differences in cover color, the simulated keyboard, animation timing, assistive technology and physical-device behavior still need separate judgment.
+
+Next in the review order is the 834 × 1194 portrait iPad. Begin from Home and keep its reading position through the first chapter, Listen and return before evaluating the wider study workspace.

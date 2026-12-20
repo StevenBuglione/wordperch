@@ -36,6 +36,9 @@ const pairing = (() => {
   function roleGuard(display,scene) {
     return display==='tv' && (scene.startsWith('admin') || privateScenes.includes(scene));
   }
+  function kitFrame(key,display) {
+    return key==='compactBar' && display!=='small' && display!=='phone' ? 'mini' : key;
+  }
   function match(scene,display,flow,index,pull) {
     if (phases.includes(Number(pull))) return 'pull'+pull;
     const step=paths[flow]?.[index];
@@ -47,8 +50,7 @@ const pairing = (() => {
     if(key==='listenXray')return 'xray';
     if(key==='quick')return 'settings';
     if(key==='controls')return 'reader';
-    if(key==='compactBar')return display==='small'||display==='phone'?'compactBar':'mini';
-    return missing.has(key)?null:key;
+    return missing.has(key)?null:kitFrame(key,display);
   }
   function phase(flow,index,n) {
     if(flow!=='Read and listen')return null;
@@ -63,5 +65,5 @@ const pairing = (() => {
     if(step==='cancel' && index===0)return 'pull25';
     return null;
   }
-  return {match, names, roleGuard, remoteVariant, phase, playerStep};
+  return {match, kitFrame, names, roleGuard, remoteVariant, phase, playerStep};
 })();

@@ -28,8 +28,7 @@ class _RecapSetupState extends State<RecapSetup> {
       : 'all';
   late String depth = switch (widget.initial['depth']) {
     'deep' => 'deep',
-    'standard' when displayOf(context).mobile && !displayOf(context).short =>
-      'standard',
+    'standard' when displayOf(context).mobile => 'standard',
     _ => 'quick',
   };
   String name = '';
@@ -59,7 +58,7 @@ class _RecapSetupState extends State<RecapSetup> {
   });
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context), tv = d.couch, phone = d.mobile && !d.short;
+    final d = displayOf(context), tv = d.couch, phone = d.mobile;
     final w = context.words;
     Widget choose(
       Map<String, String> values,
@@ -70,62 +69,65 @@ class _RecapSetupState extends State<RecapSetup> {
         : Options(values, selected, select);
     final names = (data['people'] as List? ?? const []).cast<String>();
     Widget heading(String s) => Padding(
-      padding: const EdgeInsets.only(top: 22, bottom: 8),
+      padding: EdgeInsets.only(top: d.short ? 8 : 22, bottom: 8),
       child: text(s, tv ? 25 : 17, bold: true),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        heading(context.words.studyRecapCover),
+    final coverage = <Widget>[
+      heading(context.words.studyRecapCover),
+      choose(
+        {
+          'chapter': chapter != null && chapter != end
+              ? w.studyChapter(chapter)
+              : w.studyRecapScopeChapter,
+          if (since != null) 'since': w.studyRecapScopeSince,
+          'all': w.studyRecapScopeAll,
+        },
+        scope,
+        (s) => setState(() => scope = s),
+      ),
+      gap(8),
+      Semantics(
+        liveRegion: true,
+        child: text(boundary(w), tv ? 24 : 15, color: muted),
+      ),
+      heading(context.words.studyRecapLength),
+      choose(
+        {
+          'quick': w.studyRecapBrief,
+          if (phone) 'standard': w.studyDepthStandard,
+          'deep': w.studyRecapDetailed,
+        },
+        depth,
+        (s) => setState(() => depth = s),
+      ),
+    ];
+    final perspective = <Widget>[
+      if (names.isNotEmpty) ...[
+        heading(context.words.studyRecapPerspective),
         choose(
-          {
-            'chapter': chapter != null && chapter != end
-                ? w.studyChapter(chapter)
-                : w.studyRecapScopeChapter,
-            if (since != null) 'since': w.studyRecapScopeSince,
-            'all': w.studyRecapScopeAll,
-          },
-          scope,
-          (s) => setState(() => scope = s),
-        ),
-        gap(8),
-        Semantics(
-          liveRegion: true,
-          child: text(boundary(w), tv ? 24 : 15, color: muted),
-        ),
-        heading(context.words.studyRecapLength),
-        choose(
-          {
-            'quick': w.studyRecapBrief,
-            if (phone) 'standard': w.studyDepthStandard,
-            'deep': w.studyRecapDetailed,
-          },
-          depth,
-          (s) => setState(() => depth = s),
-        ),
-        if (names.isNotEmpty) ...[
-          heading(context.words.studyRecapPerspective),
-          choose(
-            {'': w.studyRecapBookOrder, for (final n in names) n: n},
-            name,
-            (s) => setState(() => name = s),
-          ),
-        ],
-        gap(24),
-        text(context.words.studyRecapPrivacy, tv ? 22 : 15, color: muted),
-        gap(16),
-        SizedBox(
-          width: phone ? double.infinity : null,
-          child: action(
-            context.words.studyRecap,
-            Icons.auto_stories_outlined,
-            start,
-            tv: tv,
-            primary: true,
-            size: phone ? 52 : null,
-          ),
+          {'': w.studyRecapBookOrder, for (final n in names) n: n},
+          name,
+          (s) => setState(() => name = s),
         ),
       ],
-    );
+      gap(d.short ? 12 : 24),
+      text(context.words.studyRecapPrivacy, tv ? 22 : 15, color: muted),
+      gap(16),
+      SizedBox(
+        width: phone ? double.infinity : null,
+        child: action(
+          context.words.studyRecap,
+          Icons.auto_stories_outlined,
+          start,
+          tv: tv,
+          primary: true,
+          size: phone ? 52 : null,
+        ),
+      ),
+    ];
+    Widget section(List<Widget> items) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: items);
+    if (d.short) return StudyColumns(section(coverage), section(perspective));
+    return section([...coverage, ...perspective]);
   }
 }

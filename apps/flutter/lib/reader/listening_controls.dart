@@ -39,7 +39,7 @@ class ListeningControls extends StatelessWidget {
       IconData icon,
       VoidCallback run, {
       bool play = false,
-    }) => d.mobile && !d.short && !compact
+    }) => d.mobile && (d.short || !compact)
         ? PhoneTransport(
             label,
             play
@@ -115,7 +115,11 @@ class ListeningControls extends StatelessWidget {
             trackShape: const RoundedRectSliderTrackShape(),
           ),
           child: SizedBox(
-            height: compact ? 30 : 40,
+            height: d.short
+                ? 44
+                : compact
+                ? 30
+                : 40,
             child: ReaderSlider(
               label: 'Chapter position',
               value: p.position,
@@ -154,14 +158,14 @@ class ListeningControls extends StatelessWidget {
                 Icons.fast_rewind_rounded,
                 () => p.skip(-1),
               ),
-              const Flexible(child: SizedBox(width: 36)),
+              Flexible(child: SizedBox(width: d.short ? 56 : 36)),
               key(
                 p.playing ? w.readerPlaybackPause : w.settingsPlay,
                 p.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                 p.toggle,
                 play: true,
               ),
-              const Flexible(child: SizedBox(width: 36)),
+              Flexible(child: SizedBox(width: d.short ? 56 : 36)),
               key(
                 w.clientNextSentence,
                 Icons.fast_forward_rounded,
@@ -170,7 +174,13 @@ class ListeningControls extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(height: compact ? 6 : gapY * 1.2),
+        SizedBox(
+          height: d.short
+              ? 14
+              : compact
+              ? 6
+              : gapY * 1.2,
+        ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [

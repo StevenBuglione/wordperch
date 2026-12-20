@@ -96,75 +96,96 @@ class PhoneCollectionHeading extends StatelessWidget {
         ? w.libraryBookCount(total, total)
         : w.librarySeriesOwnedOf(group.books.length, total);
     final focus = target ?? group.books.firstOrNull;
-    final alignment = series ? TextAlign.center : TextAlign.start;
+    final display = displayOf(context);
+    final across = display.short && display.w >= 640;
+    final centered = series && !across;
+    final alignment = centered ? TextAlign.center : TextAlign.start;
+    final metadata = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: text(
+            group.name,
+            across
+                ? 27
+                : series
+                ? 28
+                : 34,
+            weight: FontWeight.w700,
+            tracking: -.95,
+            align: alignment,
+          ),
+        ),
+        if (group.author case final String writer)
+          if (group.authorId case final String id)
+            Press(
+              writer,
+              () => author(id),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Flexible(
+                      child: text(writer, 20, tracking: -.45, align: alignment),
+                    ),
+                    const WpGlyph(Icons.chevron_right, size: 16, color: muted),
+                  ],
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 6),
+              child: text(writer, 20, align: alignment),
+            )
+        else
+          gap(6),
+        text(
+          group.read > 0 ? w.librarySeriesOwnedRead(count, group.read) : count,
+          17,
+          color: Tones.of(context).coverCaption,
+          align: alignment,
+        ),
+      ],
+    );
+    final continuation = switch (target) {
+      final book? => _Continue(session, book, open, series: series),
+      null => null,
+    };
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, series ? 20 : 22),
+      padding: EdgeInsets.fromLTRB(20, across ? 8 : 14, 20, series ? 20 : 22),
       child: Column(
         crossAxisAlignment: series
             ? CrossAxisAlignment.center
             : CrossAxisAlignment.start,
         children: [
-          if (series && focus != null) ...[
-            _Jackets(session, group.books, focus, open),
-            gap(22),
-          ],
-          Semantics(
-            header: true,
-            child: text(
-              group.name,
-              series ? 28 : 34,
-              weight: FontWeight.w700,
-              tracking: -.95,
-              align: alignment,
-            ),
-          ),
-          if (group.author case final String writer)
-            if (group.authorId case final String id)
-              Press(
-                writer,
-                () => author(id),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
-                    children: [
-                      Flexible(
-                        child: text(
-                          writer,
-                          20,
-                          tracking: -.45,
-                          align: alignment,
-                        ),
-                      ),
-                      const WpGlyph(
-                        Icons.chevron_right,
-                        size: 16,
-                        color: muted,
-                      ),
-                    ],
+          if (across)
+            Row(
+              spacing: 26,
+              children: [
+                Expanded(child: metadata),
+                if (series && focus != null)
+                  SizedBox(
+                    width: 156,
+                    child: _Jackets(session, group.books, focus, open),
                   ),
-                ),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 6),
-                child: text(writer, 20, align: alignment),
-              )
-          else
-            gap(6),
-          text(
-            group.read > 0
-                ? w.librarySeriesOwnedRead(count, group.read)
-                : count,
-            17,
-            color: Tones.of(context).coverCaption,
-            align: alignment,
-          ),
-          if (target case final book?) ...[
-            gap(18),
-            _Continue(session, book, open, series: series),
+                Expanded(child: continuation ?? const SizedBox.shrink()),
+              ],
+            )
+          else ...[
+            if (series && focus != null) ...[
+              _Jackets(session, group.books, focus, open),
+              gap(22),
+            ],
+            metadata,
           ],
+          if (!across && continuation != null) ...[gap(18), continuation],
           if (group.missing.isNotEmpty) ...[
             gap(14),
             text(
@@ -193,7 +214,10 @@ class _Jackets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = (displayOf(context).w * .53).clamp(140.0, 225.0);
+    final display = displayOf(context);
+    final height = display.short
+        ? (display.h * .32).clamp(96.0, 138.0)
+        : (display.w * .53).clamp(140.0, 225.0);
     final center = books.indexOf(focus);
     final others = <CatalogBook>[];
     for (var i = 1; i < books.length && others.length < 4; i++) {

@@ -98,7 +98,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
 
   void hide(VoidCallback done) {
     FocusManager.instance.primaryFocus?.unfocus();
-    if (sheet && !_bar) {
+    if (!_bar && (sheet || displayOf(context).short)) {
       _motion.move(context, 0, after: done);
     } else {
       _motion.level.value = 0;
@@ -138,7 +138,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
     if (quote == null) return;
     final action = _annotate;
     final d = displayOf(context);
-    final edit = d.mobile && !d.short
+    final edit = d.mobile
         ? await showPhonePassage(
             context,
             label: question.chapter == null
@@ -219,7 +219,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
 
   bool dismiss() {
     if (_question == null) return false;
-    if (!_bar && _draft && sheet) {
+    if (!_bar && _draft && (sheet || displayOf(context).mobile)) {
       minimize();
       return true;
     }
@@ -258,7 +258,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
             TargetPlatform.android,
             TargetPlatform.iOS,
           }.contains(defaultTargetPlatform);
-      final layout = _full
+      final layout = _full || display.short && keyboard > 0
           ? _Layout.full
           : width < 840
           ? _Layout.sheet
@@ -267,8 +267,11 @@ class ReaderAskHostState extends State<ReaderAskHost>
           : _Layout.dock;
       final question = _question;
       final active = question != null && !_bar;
-      final modal = active && (layout == _Layout.sheet || _full);
-      final panelWidth = (width * .37).clamp(340.0, 440.0);
+      final modal =
+          active && (layout == _Layout.sheet || layout == _Layout.full);
+      final panelWidth = display.short
+          ? width * .5
+          : (width * .37).clamp(340.0, 440.0);
       final inset = active && layout == _Layout.dock ? panelWidth + 1 : 0.0;
       final about = c.words.studyAskAbout(widget.book.title);
       final top = math.min(80.0, height * .18);
@@ -311,7 +314,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
               child: ExcludeSemantics(
                 excluding: modal,
                 child: PhoneQuestionSlot(
-                  portrait && question != null && _bar
+                  display.mobile && question != null && _bar
                       ? PhoneQuestionBar(about, restore, close)
                       : null,
                   child: widget.child,
@@ -339,69 +342,75 @@ class ReaderAskHostState extends State<ReaderAskHost>
               animation: _motion.level,
               builder: (context, child) {
                 final expanded = (_motion.level.value - 1).clamp(0.0, 1.0);
+                final position = display.short && width >= 840
+                    ? rect.translate(
+                        rect.width * (1 - _motion.level.value.clamp(0.0, 1.0)),
+                        0,
+                      )
+                    : _motion.place(
+                        rect,
+                        Size(width, height),
+                        sheet: width < 840,
+                      );
                 return Positioned.fromRect(
-                  rect: _motion.place(
-                    rect,
-                    Size(width, height),
-                    sheet: width < 840,
-                  ),
-                  child: Material(
-                    color: portrait
-                        ? Color.lerp(tone.raised, tone.canvas, expanded)
-                        : base,
-                    borderRadius: portrait
-                        ? BorderRadius.vertical(
-                            top: Radius.circular(32 * (1 - expanded)),
-                          )
-                        : radius,
-                    clipBehavior: Clip.antiAlias,
-                    elevation: layout == _Layout.floating ? 18 : 0,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        top: portrait ? safe * expanded : 0,
+                  rect: position,
+                  child: Offstage(
+                    offstage: _bar,
+                    child: Material(
+                      color: portrait
+                          ? Color.lerp(tone.raised, tone.canvas, expanded)
+                          : base,
+                      borderRadius: portrait
+                          ? BorderRadius.vertical(
+                              top: Radius.circular(32 * (1 - expanded)),
+                            )
+                          : radius,
+                      clipBehavior: Clip.antiAlias,
+                      elevation: layout == _Layout.floating ? 18 : 0,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: portrait ? safe * expanded : 0,
+                        ),
+                        child: child,
                       ),
-                      child: child,
                     ),
                   ),
                 );
               },
-              child: Offstage(
-                offstage: _bar,
-                child: ExcludeFocus(
-                  excluding: _bar,
-                  child: Semantics(
-                    container: true,
-                    label: about,
-                    child: SafeArea(
-                      top: !portrait && layout != _Layout.sheet,
-                      bottom: !portrait || keyboard == 0,
-                      child: AskPage(
-                        widget.session,
-                        key: _key,
-                        book: widget.book,
-                        origin: question,
-                        onDraftChanged: (v) => _draft = v,
-                        question: question.first,
-                        askNow: question.first != null,
-                        paneHeader: (title) => _PaneHeader(
-                          title,
-                          close: _full ? dismiss : close,
-                          motion: width < 840 ? _motion : null,
-                          height: height,
-                          resize: resize,
-                          source: question.quote == null
-                              ? null
-                              : () => source(question),
-                          expand: _full ? null : () => resize(true),
-                          minimize: minimize,
-                        ),
+              child: ExcludeFocus(
+                excluding: _bar,
+                child: Semantics(
+                  container: true,
+                  label: about,
+                  child: SafeArea(
+                    top: !portrait && layout != _Layout.sheet,
+                    bottom: !portrait || keyboard == 0,
+                    child: AskPage(
+                      widget.session,
+                      key: _key,
+                      book: widget.book,
+                      origin: question,
+                      onDraftChanged: (v) => _draft = v,
+                      question: question.first,
+                      askNow: question.first != null,
+                      paneHeader: (title) => _PaneHeader(
+                        title,
+                        close: _full ? dismiss : close,
+                        motion: width < 840 ? _motion : null,
+                        height: height,
+                        resize: resize,
+                        source: question.quote == null
+                            ? null
+                            : () => source(question),
+                        expand: _full ? null : () => resize(true),
+                        minimize: minimize,
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-            if (_bar && !portrait)
+            if (_bar && !display.mobile)
               Positioned(
                 left: 16,
                 right: 16,
@@ -475,9 +484,10 @@ class _PaneHeader extends StatelessWidget {
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerCancel: (_) => finish(),
-        child: displayOf(context).mobile && !displayOf(context).short
+        child: displayOf(context).mobile
             ? PhoneAskHeader(
                 title: title,
+                draggable: travel != null,
                 close: close,
                 minimize: minimize,
                 expand: expand,

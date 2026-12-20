@@ -95,7 +95,6 @@ class DiscoveryView extends StatelessWidget {
                   resume: resume,
                   docked:
                       d.mobile &&
-                      !d.short &&
                       listeningBook == book.id &&
                       MediaQuery.viewInsetsOf(context).bottom == 0,
                 )

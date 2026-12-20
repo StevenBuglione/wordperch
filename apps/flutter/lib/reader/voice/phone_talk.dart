@@ -105,16 +105,33 @@ class PhoneTalk extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final compact = box.maxHeight < 494 || keyboard;
+        final tight = box.maxHeight < 240;
         return Column(
           children: [
-            _Header(talk, heading, jacket, finish),
+            if (tight)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(child: text(heading, 16, bold: true, lines: 1)),
+                    circle(
+                      w.studyVoiceEnd,
+                      Icons.close_rounded,
+                      finish,
+                      flat: true,
+                    ),
+                  ],
+                ),
+              )
+            else
+              _Header(talk, heading, jacket, finish),
             Expanded(
-              child: CustomScrollView(
-                reverse: !empty,
-                primary: false,
-                slivers: [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
+              child: LayoutBuilder(
+                builder: (context, body) => SingleChildScrollView(
+                  reverse: !empty,
+                  primary: false,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: body.maxHeight),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
                       child: Column(
@@ -165,7 +182,7 @@ class PhoneTalk extends StatelessWidget {
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
             if (listening)
@@ -202,8 +219,8 @@ class PhoneTalk extends StatelessWidget {
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
-              child: VoiceControls(talk, draft, send: send),
+              padding: EdgeInsets.fromLTRB(18, 4, 18, tight ? 4 : 12),
+              child: VoiceControls(talk, draft, send: send, singleLine: tight),
             ),
             if (!compact && !large)
               Padding(

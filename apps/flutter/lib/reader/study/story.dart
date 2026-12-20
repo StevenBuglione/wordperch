@@ -196,7 +196,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final phone = d.mobile && !d.short;
+    final phone = d.mobile;
     final w = context.words;
     final tv = d.couch, explain = request['mode'] == 'explain';
     final plan = widget.plan;
@@ -309,10 +309,29 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                   semantics: const {'context': 'Explain earlier context'},
                 )
               else ...[
-                text(_scope(request, page.upTo), tv ? 22 : 15, color: muted),
-                gap(6),
-                text(widget.title, tv ? 44 : 31, book: true),
-                gap(12),
+                if (d.short)
+                  Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(
+                        child: text(widget.title, 22, book: true, lines: 1),
+                      ),
+                      Flexible(
+                        child: text(
+                          _scope(request, page.upTo),
+                          15,
+                          color: muted,
+                          lines: 1,
+                        ),
+                      ),
+                    ],
+                  )
+                else ...[
+                  text(_scope(request, page.upTo), tv ? 22 : 15, color: muted),
+                  gap(6),
+                  text(widget.title, tv ? 44 : 31, book: true),
+                ],
+                gap(d.short ? 6 : 12),
                 if (phone)
                   StudyChoice(
                     {

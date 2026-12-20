@@ -70,7 +70,7 @@ class _PrintedReader extends State<PrintedReader> {
 
   bool phone(BuildContext c) {
     final d = displayOf(c);
-    return d.mobile && !d.short && d.w >= 350;
+    return d.mobile && d.w >= 350;
   }
 
   Widget image(BuildContext c, int i) => PrintImage(
@@ -130,7 +130,7 @@ class _PrintedReader extends State<PrintedReader> {
           ? PrintScroll(
               layout: l,
               inset: phone(context)
-                  ? const EdgeInsets.only(top: 104, bottom: 72)
+                  ? EdgeInsets.only(top: d.short ? 62 : 104, bottom: 72)
                   : EdgeInsets.zero,
               page: p.page,
               depth: p.depth,

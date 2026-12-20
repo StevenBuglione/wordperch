@@ -12,7 +12,7 @@ import '../i18n/language.dart';
 
 bool phoneWriting(BuildContext context) {
   final display = displayOf(context);
-  return display.mobile && !display.short;
+  return display.mobile;
 }
 
 Future<bool?> showWriting(

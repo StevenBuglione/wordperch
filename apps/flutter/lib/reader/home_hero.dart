@@ -47,6 +47,7 @@ class HomeHero extends StatelessWidget {
     );
     final art = d.couch ? cover : Press(book.title, details, cover, radius: 10);
     final stage = CoverStage(
+      progress: _PositionLabel(book),
       art: _MovingCover(art),
       introduction: _BookIntroduction(
         book,
@@ -87,7 +88,7 @@ class HomeHero extends StatelessWidget {
             )
           : null,
     );
-    return pair ? _ShelfAnchor(book.id, docked, stage) : stage;
+    return d.mobile ? _ShelfAnchor(book.id, docked, stage) : stage;
   }
 }
 
@@ -186,31 +187,8 @@ class _BookIntroduction extends StatelessWidget {
     final d = displayOf(context);
 
     final words = context.words;
-    final minutes = StyleScope.pace(
-      context,
-    ).minutes(book.wordsLeft, book.minutesLeft);
-    final time = switch (minutes) {
-      null => null,
-      < 60 => words.libraryLeftMinutes(minutes),
-      _ when minutes % 60 == 0 => words.libraryLeftHours(minutes ~/ 60),
-      _ => words.libraryLeftHoursMinutes(minutes ~/ 60, minutes % 60),
-    };
-    final position = book.chapter != null
-        ? time == null
-              ? words.libraryChapter(book.chapter)
-              : words.libraryChapterAndTime(book.chapter, time)
-        : book.percent > 0
-        ? words.libraryPercentRead(book.percent)
-        : null;
-    final caption = [
-      if (book.chapter != null && book.percent > 0) ...[
-        words.libraryChapter(book.chapter),
-        words.libraryPercentRead(book.percent),
-      ] else
-        ?position,
-    ].join(d.progressSeparator(context));
     final alignment = d.sideTitle ? TextAlign.start : TextAlign.center;
-    final phone = d.mobile && !d.short;
+    final phone = d.mobile;
     final title = phone
         ? PhoneCoverTitle(book.title)
         : text(
@@ -218,7 +196,7 @@ class _BookIntroduction extends StatelessWidget {
             size,
             weight: FontWeight.w700,
             tracking: -.85,
-            lines: d.short ? 1 : 2,
+            lines: 2,
             height: 1.09,
             align: alignment,
           );
@@ -229,7 +207,7 @@ class _BookIntroduction extends StatelessWidget {
             d.couch
                 ? 29
                 : d.short
-                ? 15
+                ? 17
                 : d.wide
                 ? 21
                 : d.mobile
@@ -261,7 +239,7 @@ class _BookIntroduction extends StatelessWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            gap(26),
+                            if (!d.sideTitle) gap(26),
                             Flexible(child: title),
                             gap(6),
                             WpGlyph(
@@ -279,23 +257,55 @@ class _BookIntroduction extends StatelessWidget {
                 ),
         ),
         if (!compact && subtitle != null) ...[gap(4), subtitle],
-        if (caption.isNotEmpty) ...[
-          gap(d.homeGap * .42),
-          text(
-            caption,
-            d.couch
-                ? 27
-                : d.mobile
-                ? d.short
-                      ? 15
-                      : 16
-                : 18,
-            lines: phone ? null : 1,
-            color: Tones.of(context).coverCaption,
-            align: alignment,
-          ),
-        ],
       ],
+    );
+  }
+}
+
+class _PositionLabel extends StatelessWidget {
+  const _PositionLabel(this.book);
+  final CatalogBook book;
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    final words = context.words;
+    final minutes = StyleScope.pace(
+      context,
+    ).minutes(book.wordsLeft, book.minutesLeft);
+    final time = switch (minutes) {
+      null => null,
+      < 60 => words.libraryLeftMinutes(minutes),
+      _ when minutes % 60 == 0 => words.libraryLeftHours(minutes ~/ 60),
+      _ => words.libraryLeftHoursMinutes(minutes ~/ 60, minutes % 60),
+    };
+    final position = book.chapter != null
+        ? time == null
+              ? words.libraryChapter(book.chapter)
+              : words.libraryChapterAndTime(book.chapter, time)
+        : book.percent > 0
+        ? words.libraryPercentRead(book.percent)
+        : null;
+    final caption = [
+      if (book.chapter != null && book.percent > 0) ...[
+        words.libraryChapter(book.chapter),
+        words.libraryPercentRead(book.percent),
+      ] else
+        ?position,
+    ].join(d.progressSeparator(context));
+    if (caption.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(top: d.homeGap * .42),
+      child: text(
+        caption,
+        d.couch
+            ? 27
+            : d.mobile
+            ? 16
+            : 18,
+        lines: d.mobile ? null : 1,
+        color: Tones.of(context).coverCaption,
+        align: d.sideTitle ? TextAlign.start : TextAlign.center,
+      ),
     );
   }
 }
@@ -347,20 +357,19 @@ class _HomeButtons extends StatelessWidget {
       child: FutureBuilder<ReadingWay>(
         future: session.openingWay(book.id),
         builder: (_, state) {
-          final (label, icon) = readingAction(
-            words,
-            state.data ?? ReadingWay.page,
-            book.percent > 0,
-          );
+          final mode = state.connectionState == ConnectionState.waiting
+              ? session.returningWay(book.id) ?? state.data ?? ReadingWay.page
+              : state.data ?? ReadingWay.page;
+          final (label, icon) = readingAction(words, mode, book.percent > 0);
           return action(
             label,
             icon,
             read!,
-            caption: book.percent > 0 && state.data != ReadingWay.listen
+            caption: book.percent > 0 && mode != ReadingWay.listen
                 ? words.libraryBookResume
                 : null,
             primary: true,
-            prominent: phone,
+            prominent: d.mobile,
             tv: d.couch,
             first: d.couch,
             focusNode: resume,

@@ -43,8 +43,8 @@ void main() {
         await t.pumpAndSettle();
       }
       await click(t, 'Arden Vale');
-      final portrait = d.mobile && !d.short;
-      expect(find.text(portrait ? '65 books' : '0 of 65 read'), findsOneWidget);
+      final phone = d.mobile;
+      expect(find.text(phone ? '65 books' : '0 of 65 read'), findsOneWidget);
       final filter = find.byType(TextField).last;
       if (filter.evaluate().isEmpty) {
         await t.scrollUntilVisible(
@@ -59,16 +59,16 @@ void main() {
       expect(button('Volume 65'), findsOneWidget);
       await click(
         t,
-        portrait ? 'The Lantern Cycle, See all' : 'The Lantern Cycle',
+        phone ? 'The Lantern Cycle, See all' : 'The Lantern Cycle',
       );
       expect(
-        find.text(portrait ? '2 of 3 owned · 1 read' : '1 of 3 read'),
+        find.text(phone ? '2 of 3 owned · 1 read' : '1 of 3 read'),
         findsOneWidget,
       );
       expect(find.textContaining('Missing from your library'), findsOneWidget);
       await click(
         t,
-        portrait ? 'The Lantern, Reading now · 25% read' : 'Continue reading',
+        phone ? 'The Lantern, Reading now · 25% read' : 'Continue reading',
       );
       await click(t, 'Book actions');
       await t.tap(find.text('Read next'));

@@ -36,41 +36,35 @@ class BookAskStart extends StatelessWidget {
       (Icons.quiz_outlined, w.studyQuizMe, 'Quiz me'),
       (Icons.edit_note, w.studyExploreMyNotes, 'My notes'),
     ];
-    if (d.mobile && !short) {
-      return Column(
+    if (d.mobile) {
+      final intro = StudyBookIntro(
+        session,
+        book,
+        caption: w.studyAskWithinPages,
+        action: Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          alignment: WrapAlignment.center,
+          children: [
+            action(
+              w.studyCatchMeUp,
+              Icons.history,
+              () => ask(CatchUpAsk.recap.prompt),
+              primary: true,
+              size: 48,
+            ),
+            action(
+              w.studyQuizMe,
+              Icons.quiz_outlined,
+              () => ask('Quiz me'),
+              size: 48,
+            ),
+          ],
+        ),
+      );
+      final links = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          StudyBookIntro(
-            session,
-            book,
-            caption: w.studyAskWithinPages,
-            action: Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              alignment: WrapAlignment.center,
-              children: [
-                action(
-                  w.studyCatchMeUp,
-                  Icons.history,
-                  () => ask(CatchUpAsk.recap.prompt),
-                  primary: true,
-                  size: 48,
-                ),
-                action(
-                  w.studyQuizMe,
-                  Icons.quiz_outlined,
-                  () => ask('Quiz me'),
-                  size: 48,
-                ),
-              ],
-            ),
-          ),
-          gap(16),
-          Semantics(
-            header: true,
-            child: text(w.studyExploreThisBook, 22, bold: true, tracking: -.6),
-          ),
-          gap(8),
           for (final (i, (icon, label, prompt))
               in choices.where((v) => v.$3 != 'Quiz me').indexed) ...[
             if (i > 0)
@@ -79,7 +73,7 @@ class BookAskStart extends StatelessWidget {
               label,
               () => ask(prompt),
               ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 53),
+                constraints: BoxConstraints(minHeight: short ? 44 : 53),
                 child: Row(
                   spacing: 16,
                   children: [
@@ -93,6 +87,28 @@ class BookAskStart extends StatelessWidget {
               grow: false,
             ),
           ],
+        ],
+      );
+      if (short) {
+        return Row(
+          children: [
+            Expanded(child: intro),
+            gap(28),
+            Expanded(child: links),
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          intro,
+          gap(16),
+          Semantics(
+            header: true,
+            child: text(w.studyExploreThisBook, 22, bold: true, tracking: -.6),
+          ),
+          gap(8),
+          links,
         ],
       );
     }

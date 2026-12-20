@@ -33,7 +33,7 @@ class _RoundEndState extends State<RoundEnd> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final tv = d.couch, phone = d.mobile && !d.short;
+    final tv = d.couch, phone = d.mobile;
     final page = widget.page;
     final missed = page.results.indexed
         .where((e) => !e.$2)

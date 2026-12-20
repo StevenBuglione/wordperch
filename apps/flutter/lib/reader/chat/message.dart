@@ -85,7 +85,7 @@ class AssistantTurn extends StatelessWidget {
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
     final d = displayOf(context);
-    final portrait = d.mobile && !d.short;
+    final phone = d.mobile;
     final content = bodyText(message);
     final hasText = content.trim().isNotEmpty;
     final cites = parts(message, 'citation');
@@ -96,7 +96,7 @@ class AssistantTurn extends StatelessWidget {
     final answered = hasText && (task == null || task?['status'] == 'done');
     final line = answered ? answerLine(message, task, short: tv) : '';
     final grouped =
-        portrait &&
+        phone &&
         cites.length == 1 &&
         line.isEmpty &&
         hasText &&
@@ -107,7 +107,7 @@ class AssistantTurn extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: tv
           ? 16
-          : portrait
+          : phone
           ? 6
           : 10,
       children: [
@@ -118,9 +118,9 @@ class AssistantTurn extends StatelessWidget {
             liveRegion: true,
             child: text(error, tv ? 26 : 15, color: muted),
           ),
-        if (portrait && !grouped && cites.isNotEmpty)
+        if (phone && !grouped && cites.isNotEmpty)
           Wrap(spacing: 10, runSpacing: 6, children: cites.map(source).toList())
-        else if (!portrait && cites.isNotEmpty)
+        else if (!phone && cites.isNotEmpty)
           Wrap(
             spacing: 8,
             runSpacing: 8,

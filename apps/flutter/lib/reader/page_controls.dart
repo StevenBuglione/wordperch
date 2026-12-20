@@ -73,7 +73,7 @@ class PageControls extends StatelessWidget {
         (Icons.menu_book_outlined, words.readerAboutBook, about!),
     ];
     final d = displayOf(context);
-    final choice = d.mobile && !d.short
+    final choice = d.mobile
         ? await showGlassMenu<int>(
             context,
             dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
@@ -127,6 +127,7 @@ class PageControls extends StatelessWidget {
     );
     final question = PhoneQuestionSlot.of(context);
     final anchored = centerPageHeading(context);
+    final titleGap = anchored && !d.short && question == null ? 62.0 : 10.0;
     Widget quietBar() => Padding(
       padding: EdgeInsets.symmetric(
         horizontal: anchored
@@ -143,7 +144,7 @@ class PageControls extends StatelessWidget {
             back,
             tint: ink,
           ),
-          SizedBox(width: anchored && question == null ? 62 : 10),
+          SizedBox(width: titleGap),
           Expanded(
             child:
                 question ??
@@ -173,8 +174,7 @@ class PageControls extends StatelessWidget {
             ),
             BookmarkButton(places, r, quiet: true),
           ],
-          if (anchored || question != null)
-            SizedBox(width: question == null ? 62 : 10),
+          if (anchored || question != null) SizedBox(width: titleGap),
           display(quiet: true),
         ],
       ),
@@ -434,11 +434,16 @@ class PageControls extends StatelessWidget {
                                     display(quiet: false),
                                   ],
                                 ),
-                              PageTimeline(
-                                r,
-                                showLabel: progress,
-                                toggleInfo: toggle,
-                                hideInfo: hideInfo,
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: d.short ? 470 : double.infinity,
+                                ),
+                                child: PageTimeline(
+                                  r,
+                                  showLabel: progress,
+                                  toggleInfo: toggle,
+                                  hideInfo: hideInfo,
+                                ),
                               ),
                               gap(
                                 slim

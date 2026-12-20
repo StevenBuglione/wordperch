@@ -47,7 +47,7 @@ Future<CatalogBook?> openCitedPassage(
   final page = ReadingPage(session, book, citation.anchor, citation: citation);
   final location = ReaderLocation(['reader', book.id], book.title);
   final device = displayOf(context);
-  if (!device.mobile || device.short) {
+  if (!device.mobile) {
     covered?.call();
     return showPage<CatalogBook>(context, page, location: location);
   }
@@ -704,10 +704,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 },
               ),
               initial: widget.resume?.r,
-              waiting:
-                  !widget.startListening &&
-                      displayOf(context).mobile &&
-                      !displayOf(context).short
+              waiting: !widget.startListening && displayOf(context).mobile
                   ? OpeningPage(widget.book.title)
                   : null,
               retry: () => setState(() {

@@ -4,6 +4,7 @@ import '../ui/navigation_mark.dart';
 import 'components.dart';
 import 'destinations.dart';
 import 'i18n/language.dart';
+import 'landscape_dock.dart';
 
 class PhoneBar extends StatelessWidget {
   const PhoneBar({
@@ -47,7 +48,7 @@ class PhoneBar extends StatelessWidget {
           ),
         );
     if (d.short) {
-      return LandscapeBar(nav, mini?.call(true));
+      return LandscapeBar(nav, mini?.call(false));
     }
     if (mini == null) {
       return Column(mainAxisSize: MainAxisSize.min, children: [?shortcut, nav]);
@@ -130,24 +131,30 @@ class LandscapeBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mini = this.mini;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: 12,
-      children: [
-        Flexible(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: mini == null ? 614 : 356),
-            child: nav,
-          ),
+    if (mini == null) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 614),
+          child: nav,
         ),
-        if (mini != null)
-          Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 296),
-              child: mini,
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = LandscapeDock.width(box.maxWidth);
+        final dock = LandscapeDock.player(width);
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: LandscapeDock.gap,
+          children: [
+            SizedBox(
+              width: (width - dock - LandscapeDock.gap).clamp(0.0, width),
+              child: nav,
             ),
-          ),
-      ],
+            SizedBox(width: dock, child: mini),
+          ],
+        );
+      },
     );
   }
 }

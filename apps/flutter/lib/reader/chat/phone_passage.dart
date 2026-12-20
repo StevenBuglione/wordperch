@@ -111,6 +111,7 @@ Future<bool?> showPhonePassage(
 
 class PhoneAskHeader extends StatelessWidget {
   const PhoneAskHeader({
+    required this.draggable,
     required this.title,
     required this.close,
     required this.expand,
@@ -121,6 +122,7 @@ class PhoneAskHeader extends StatelessWidget {
   });
 
   final String title;
+  final bool draggable;
   final VoidCallback close, minimize, restore;
   final VoidCallback? expand, source;
 
@@ -178,7 +180,7 @@ class PhoneAskHeader extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!full)
+        if (!full && draggable)
           Container(
             width: 36,
             height: 5,

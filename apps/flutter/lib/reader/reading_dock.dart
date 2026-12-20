@@ -55,15 +55,21 @@ class _ReadingDock extends State<ReadingDock> {
     }
 
     final d = displayOf(context);
-    if (d.mobile && !d.short && !r.listening) {
-      void toggle() {
-        if (!choosing && r.focus) {
-          r.stopVoice?.call();
-          r.pause();
-        }
-        setState(() => choosing = !choosing);
+    void toggle() {
+      if (!choosing && r.focus) {
+        r.stopVoice?.call();
+        r.pause();
       }
+      setState(() => choosing = !choosing);
+    }
 
+    if (d.short && r.focus && !r.listening && choosing) {
+      return TapRegion(
+        onTapOutside: (_) => toggle(),
+        child: PageModes(r, dismiss),
+      );
+    }
+    if (d.mobile && !d.short && !r.listening) {
       return TapRegion(
         onTapOutside: r.focus && choosing ? (_) => toggle() : null,
         child: PhoneReadingDock(
@@ -95,8 +101,9 @@ class _ReadingDock extends State<ReadingDock> {
               children: [
                 Press(
                   w.clientReadingMode,
-                  widget.chooseMode ??
-                      () => setState(() => choosing = !choosing),
+                  d.short && r.focus && !r.listening
+                      ? toggle
+                      : widget.chooseMode ?? toggle,
                   Container(
                     height: 44,
                     alignment: Alignment.center,

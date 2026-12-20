@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import 'landscape_dock.dart';
 import 'player_motion.dart';
 
 class ReaderRoute<T> extends MaterialPageRoute<T> {
@@ -15,6 +16,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     required this.listening,
     required this.reduced,
     this.dockBounds,
+    this.dockViewport,
     this.expanded,
     this.linkedPassage = false,
   });
@@ -24,6 +26,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   bool listening;
   bool docking = false;
   final Rect? dockBounds;
+  final Size? dockViewport;
   final VoidCallback? expanded;
   final bool linkedPassage;
   final bool reduced;
@@ -130,24 +133,27 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     final size = MediaQuery.sizeOf(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
     final d = displayOf(context);
-    final phone = d.mobile && !d.short;
+    final phone = d.mobile;
     final wide = size.width >= 600;
     final h = wide ? 62.0 : 50.0;
     final w = (size.width - (phone ? 32 : 40)).clamp(
       50.0,
       wide ? 690.0 : 440.0,
     );
-    final fallback = Rect.fromLTWH(
-      (size.width - w) / 2,
-      phone
-          ? size.height - 120 - bottom.clamp(10, double.infinity)
-          : size.height - h - bottom - (wide ? 10 : 80),
-      w,
-      h,
-    );
+    final fallback = d.short
+        ? LandscapeDock.bounds(context)
+        : Rect.fromLTWH(
+            (size.width - w) / 2,
+            phone
+                ? size.height - 120 - bottom.clamp(10, double.infinity)
+                : size.height - h - bottom - (wide ? 10 : 80),
+            w,
+            h,
+          );
     final start = dockBounds;
     final target =
         start != null &&
+            (dockViewport == null || dockViewport == size) &&
             start.right <= size.width &&
             start.bottom <= size.height
         ? start
@@ -260,7 +266,7 @@ class _PlayerPull extends State<PlayerPull> {
         route.release(
           speed > 720 || speed > -160 && distance > height * .21,
           widget.minimize,
-          phone: d.mobile && !d.short,
+          phone: d.mobile,
         );
       },
       onVerticalDragCancel: () => route.release(false, widget.minimize),

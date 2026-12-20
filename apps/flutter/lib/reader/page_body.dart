@@ -131,7 +131,6 @@ class _PageBody extends State<PageBody> {
   Widget build(BuildContext context) {
     final r = widget.reader, d = displayOf(context);
     final look = r.look, ink = PageTone.of(r).palette(context).ink;
-    final portrait = d.mobile && !d.short;
     final paragraphGap =
         look.paragraphGap ??
         (d.couch
@@ -148,7 +147,7 @@ class _PageBody extends State<PageBody> {
         ? 0.0
         : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
     final style = pageTextStyle(context, r);
-    final title = portrait ? chapterTitleStyle(style) : null;
+    final title = d.mobile ? chapterTitleStyle(style) : null;
     final scaler = MediaQuery.textScalerOf(context);
     return Center(
       child: ConstrainedBox(

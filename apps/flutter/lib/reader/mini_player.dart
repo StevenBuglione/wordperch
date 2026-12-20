@@ -85,7 +85,11 @@ class MiniPlayer extends StatelessWidget {
                         Padding(
                           padding: EdgeInsets.only(left: tv ? 12 : 8),
                           child: Row(
-                            spacing: tv ? 20 : 10,
+                            spacing: tv
+                                ? 20
+                                : d.short
+                                ? 7
+                                : 10,
                             children: [
                               cover,
                               Expanded(
@@ -98,6 +102,8 @@ class MiniPlayer extends StatelessWidget {
                                         item.book.title,
                                         tv
                                             ? 23
+                                            : d.short
+                                            ? 15
                                             : compact
                                             ? 16
                                             : 17,
@@ -115,6 +121,8 @@ class MiniPlayer extends StatelessWidget {
                                           w.libraryChapter(p.r.section + 1),
                                           tv
                                               ? 19
+                                              : d.short
+                                              ? 13
                                               : compact
                                               ? 14
                                               : 15,
@@ -140,7 +148,7 @@ class MiniPlayer extends StatelessWidget {
                         flat: true,
                         tv: tv,
                       )
-                    else if (d.mobile && !d.short)
+                    else if (d.mobile)
                       PhoneTransport(
                         running ? w.readerPlaybackPause : w.settingsPlay,
                         running ? TransportMark.pause : TransportMark.play,
@@ -157,7 +165,7 @@ class MiniPlayer extends StatelessWidget {
                         flat: true,
                         size: actionSize,
                       ),
-                    if (!compact && d.mobile && !d.short)
+                    if (!compact && d.mobile)
                       PhoneTransport(
                         w.clientNextSentence,
                         TransportMark.next,

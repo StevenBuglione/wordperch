@@ -85,8 +85,15 @@ class _Debrief extends State<Debrief> {
 
   Widget moment(Json item, bool tv) {
     final key = '${item['href']}#${item['start']}';
+    final short = displayOf(context).short;
     return Container(
-      padding: EdgeInsets.all(tv ? 32 : 20),
+      padding: EdgeInsets.all(
+        tv
+            ? 32
+            : short
+            ? 14
+            : 20,
+      ),
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Tones.of(context).control,
@@ -96,7 +103,7 @@ class _Debrief extends State<Debrief> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           text(item['title'] as String, tv ? 22 : 15, lines: 2, bold: true),
-          gap(12),
+          gap(short ? 6 : 12),
           text(
             item['quote'] as String,
             tv
@@ -108,7 +115,7 @@ class _Debrief extends State<Debrief> {
             book: true,
             height: 1.45,
           ),
-          gap(16),
+          gap(short ? 8 : 16),
           Wrap(
             spacing: 10,
             runSpacing: 8,
@@ -194,7 +201,10 @@ class _Debrief extends State<Debrief> {
               children: [
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.all(18),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: d.short ? 8 : 18,
+                    ),
                     children: [
                       if (phone)
                         StudyBookIntro(
@@ -209,13 +219,13 @@ class _Debrief extends State<Debrief> {
                           book: true,
                           lines: 2,
                         ),
-                      gap(18),
+                      gap(d.short ? 6 : 18),
                       if (!phone && met.isNotEmpty) ...[
                         Text(
                           'Met in this chapter — ${met.join(', ')}.',
                           style: TextStyle(fontSize: tv ? 24 : 16),
                         ),
-                        gap(14),
+                        gap(d.short ? 8 : 14),
                       ],
                       if (moments.isEmpty) ...[
                         text(

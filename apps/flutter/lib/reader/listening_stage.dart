@@ -138,7 +138,9 @@ class _ListeningStage extends State<ListeningStage> {
                 ? .38
                 : .50);
         final mode = widget.status != null || readAlong;
-        final gapY = short
+        final gapY = landscape
+            ? 18.0
+            : short
             ? 6.0
             : phone
             ? available * .025
@@ -160,7 +162,8 @@ class _ListeningStage extends State<ListeningStage> {
           gapY: gapY,
         );
         final route = ModalRoute.of(context);
-        final flight = phone && route is ReaderRoute<Object?> && !route.reduced
+        final flight =
+            d.mobile && route is ReaderRoute<Object?> && !route.reduced
             ? route.motion
             : null;
         final image = AnimatedScale(

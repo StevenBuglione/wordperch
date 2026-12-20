@@ -111,7 +111,7 @@ class BookHeading extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: phone
+          child: d.mobile
               ? PhoneCoverTitle(book.title)
               : text(
                   book.title,
@@ -154,27 +154,6 @@ class BookHeading extends StatelessWidget {
             ),
             writer == null ? null : () => writer!(author),
           ),
-        if (phone && book.percent > 0)
-          text(
-            [
-              if (book.chapter != null) w.libraryChapter(book.chapter),
-              w.libraryPercentRead(book.percent),
-            ].join(d.progressSeparator(context)),
-            16,
-            color: Tones.of(context).coverCaption,
-            align: TextAlign.center,
-          )
-        else if (book.percent > 0)
-          BookProgress(detail)
-        else if (detail.facts(context).isNotEmpty)
-          text(
-            detail.facts(context),
-            tv ? 25 : 15,
-            lines: 2,
-            color: muted,
-            align: centered ? TextAlign.center : TextAlign.start,
-          ),
-        if (book.loan case final loan?) LoanLine(loan),
       ],
     );
     return Column(
@@ -183,6 +162,35 @@ class BookHeading extends StatelessWidget {
           detail: true,
           art: cover(height),
           introduction: title,
+          progress: Column(
+            crossAxisAlignment: centered
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (d.mobile && book.percent > 0)
+                text(
+                  [
+                    if (book.chapter != null) w.libraryChapter(book.chapter),
+                    w.libraryPercentRead(book.percent),
+                  ].join(d.progressSeparator(context)),
+                  16,
+                  color: Tones.of(context).coverCaption,
+                  align: centered ? TextAlign.center : TextAlign.start,
+                )
+              else if (book.percent > 0)
+                BookProgress(detail)
+              else if (detail.facts(context).isNotEmpty)
+                text(
+                  detail.facts(context),
+                  tv ? 25 : 15,
+                  lines: 2,
+                  color: muted,
+                  align: centered ? TextAlign.center : TextAlign.start,
+                ),
+              if (book.loan case final loan?) LoanLine(loan),
+            ],
+          ),
           actions: docked && detail.canRead ? null : actions,
           aside: d.short && d.sideTitle && seriesLink != null
               ? Align(
@@ -233,7 +241,7 @@ class _BookControls extends StatelessWidget {
     final w = context.words;
     final book = detail.book;
     final tv = d.couch;
-    if (d.mobile && !d.short && detail.canRead) {
+    if (d.mobile && detail.canRead) {
       return PhoneBookActions(session, book, read: read, listen: listen);
     }
     if (tv && !detail.canRead) {

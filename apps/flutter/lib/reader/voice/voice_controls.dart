@@ -7,10 +7,17 @@ import '../i18n/language.dart';
 import 'conversation.dart';
 
 class VoiceControls extends StatelessWidget {
-  const VoiceControls(this.talk, this.draft, {required this.send, super.key});
+  const VoiceControls(
+    this.talk,
+    this.draft, {
+    required this.send,
+    this.singleLine = false,
+    super.key,
+  });
   final Conversation talk;
   final TextEditingController draft;
   final VoidCallback send;
+  final bool singleLine;
 
   Widget? actionFor(BuildContext context) {
     final w = context.words;
@@ -99,16 +106,20 @@ class VoiceControls extends StatelessWidget {
         child: TextField(
           controller: draft,
           minLines: 1,
-          maxLines: MediaQuery.textScalerOf(context).scale(17) > 23 ? 2 : 3,
+          maxLines: singleLine
+              ? 1
+              : MediaQuery.textScalerOf(context).scale(17) > 23
+              ? 2
+              : 3,
           textInputAction: TextInputAction.send,
           onSubmitted: (_) => send(),
           style: type(17, color: tone.ink),
           decoration: InputDecoration(
             isDense: true,
             filled: false,
-            contentPadding: const EdgeInsets.symmetric(
+            contentPadding: EdgeInsets.symmetric(
               horizontal: 19,
-              vertical: 16,
+              vertical: singleLine ? 8 : 16,
             ),
             hintText: talk.lines.isEmpty ? w.phoneVoiceType : w.phoneVoiceReply,
             hintStyle: type(17, color: tone.secondary),
