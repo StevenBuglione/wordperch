@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/location.dart';
 import '../ui/adaptive.dart';
 import 'phone_bar.dart';
 import 'portrait_dock.dart';
@@ -9,9 +10,15 @@ class CollectionChrome extends InheritedWidget {
     this.bar, {
     required super.child,
     this.jacketSource,
+    this.removedBook,
     super.key,
   });
   final Object? jacketSource;
+  final ReaderLocation? removedBook;
+
+  Key? sourceKey(String id) =>
+      removedBook?.id == id ? ObjectKey(removedBook) : null;
+
   final WidgetBuilder bar;
 
   static WidgetBuilder? of(BuildContext context) =>
@@ -24,7 +31,9 @@ class CollectionChrome extends InheritedWidget {
 
   @override
   bool updateShouldNotify(CollectionChrome oldWidget) =>
-      bar != oldWidget.bar || jacketSource != oldWidget.jacketSource;
+      bar != oldWidget.bar ||
+      jacketSource != oldWidget.jacketSource ||
+      removedBook != oldWidget.removedBook;
 }
 
 class CollectionDock extends StatelessWidget {

@@ -188,6 +188,7 @@ class _Workspace extends State<Workspace> {
   );
 
   final pageStack = GlobalKey();
+  ReaderLocation? removedBook;
   bool inspectingNote = false;
   final notebookKey = GlobalKey<NotebookPageState>();
   void openStudyNote({bool due = false, SavedTarget? saved}) {
@@ -444,6 +445,10 @@ class _Workspace extends State<Workspace> {
           book != null &&
           book.isCurrent &&
           !book.isFirst) {
+        if (book.settings.arguments case final ReaderLocation location
+            when location.key == 'book') {
+          setState(() => removedBook = location);
+        }
         nav.removeRoute(book);
       }
       nav.popUntil((r) => r.isFirst);
@@ -929,7 +934,11 @@ class _Workspace extends State<Workspace> {
       scrolled: scrolled,
       expandedNote: expandedNote,
       nav: nav,
-      body: CollectionChrome(collectionBar, child: body),
+      body: CollectionChrome(
+        collectionBar,
+        removedBook: removedBook,
+        child: body,
+      ),
       account: account,
       activity: activity,
       search: findBooks,

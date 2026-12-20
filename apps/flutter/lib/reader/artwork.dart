@@ -9,11 +9,10 @@ import 'library_session.dart';
 
 Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) {
   if (MediaQuery.disableAnimationsOf(context)) return cover;
-  final source = context
-      .dependOnInheritedWidgetOfExactType<CollectionChrome>()
-      ?.jacketSource;
+  final chrome = context.dependOnInheritedWidgetOfExactType<CollectionChrome>();
+  final source = chrome?.jacketSource;
   return Hero(
-    key: key,
+    key: key ?? chrome?.sourceKey(cover.book.id),
     tag: source == null ? ('featured', cover.book.id) : (source, cover.book.id),
     transitionOnUserGestures: true,
     createRectTween: (begin, end) => RectTween(begin: begin, end: end),

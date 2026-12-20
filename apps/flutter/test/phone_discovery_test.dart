@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/phone_collection.dart';
 import 'package:wordperch_playground/reader/search/result_tiles.dart';
 import 'package:wordperch_playground/reader/search/results_model.dart';
@@ -157,6 +158,38 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('Search jacket returns after leaving Details through Home', (
+    t,
+  ) async {
+    await openPhone(t);
+    await click(t, 'Search');
+    await enter(t, 'river');
+    final cover = find.descendant(
+      of: find.byType(BookMatch),
+      matching: find.byType(BookCover),
+    );
+    expect(cover, findsOneWidget);
+    final bounds = t.getRect(cover);
+    final match = t.widget<BookCover>(cover);
+    match.session.rememberCover(
+      match.book.id,
+      const ResizeImage(AssetImage('assets/river-gate.jpg'), width: 60),
+    );
+    expect(match.session.lastCover(match.book.id), isNotNull);
+    await click(t, 'The River Gate');
+    await click(t, 'Listen');
+    await click(t, 'Minimize');
+    await click(t, 'Home');
+    await click(t, 'Search');
+    expect(button('The River Gate'), findsOneWidget);
+    expect(cover, findsOneWidget);
+    expect(t.getRect(cover), bounds);
+    await click(t, 'The River Gate');
+    await click(t, 'Back');
+    expect(t.getRect(cover), bounds);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('Library and Search stay distinct on the nested portrait dock', (
     t,
