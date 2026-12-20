@@ -174,6 +174,9 @@ async def menu_motion(page, display, args, checks, model):
     await page.clock.install()
     if "listen" in checks:
         await player_motion(page, display, args, panels=display in model["reviewLayouts"])
+        if display == "phone":
+            await menu_taps(page, display, args, "listen", "Sleep timer", (350, 573), (201, 720))
+            await page.clock.resume()
     if display in model["reviewLayouts"]:
         return
     if "settings" in checks:
@@ -431,6 +434,11 @@ async def menu_taps(page, display, args, scene, marker, trigger, outside, start=
             ("closeQuick", (x - 202, y + 58), marker, True),
         ])
     taps.append(("dismiss", outside, marker, False))
+    if scene == "listen":
+        # The final tap lands on Play. Dismissing a menu must consume it.
+        taps = [("rate", (55, 801), "1.5×", True), ("rateClose", (201, 215), "1.5×", False),
+                ("tools", trigger, marker, True), ("timer", (257, 450), "15 minutes", True),
+                ("timerClose", outside, "15 minutes", False)]
     if scene == "listenXray":
         taps = [("scopeOpen", trigger, marker, True), ("scopeClose", outside, marker, False)]
     for step, target, control, visible in taps:
@@ -444,7 +452,10 @@ async def menu_taps(page, display, args, scene, marker, trigger, outside, start=
             times.append({"virtualMs": ms})
             previous = ms
         await page.clock.run_for(128)
-        assert (control in (await command(page, "probe"))["controls"]) == visible, stem
+        state = await command(page, "probe")
+        assert (control in state["controls"]) == visible, stem
+        if scene == "listen":
+            assert state["narrating"] is False and "1.0×" in state["controls"], stem
         await capture(page, stem, args)
         (args.output / f"{stem}.json").write_text(json.dumps(times))
 

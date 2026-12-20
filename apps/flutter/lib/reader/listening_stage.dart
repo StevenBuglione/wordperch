@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/glass_menu.dart';
 import 'artwork.dart';
 import 'chat/phone_passage.dart';
 import 'components.dart';
@@ -43,10 +44,11 @@ class ListeningStage extends StatefulWidget {
 class _ListeningStage extends State<ListeningStage> {
   bool readAlong = false;
   void switchView() => setState(() => readAlong = !readAlong);
-  Future<void> tools() async {
+  Future<void> tools(BuildContext anchor) async {
     if (widget.index != null) widget.dock.contents();
     final w = context.words, p = widget.player, d = widget.dock;
     final display = displayOf(context);
+    final floating = display.mobile && !display.short;
     Future<void>? closed;
     Future<void> explore() async {
       p.pause();
@@ -55,7 +57,7 @@ class _ListeningStage extends State<ListeningStage> {
       await openXray(context, widget.session, widget.book, p.r, listening: p);
     }
 
-    final choices = <(String, IconData, VoidCallback)>[
+    final reading = <(String, IconData, VoidCallback)>[
       if (d.chooseMode case final choose?)
         (w.clientReadingMode, Icons.chrome_reader_mode_outlined, choose),
       (
@@ -71,17 +73,41 @@ class _ListeningStage extends State<ListeningStage> {
         ),
       if (d.ask case final ask?)
         (w.readerAsk, Icons.chat_bubble_outline_rounded, ask),
-      (
-        w.settingsSectionVoice,
-        Icons.record_voice_over_outlined,
-        () => listenVoices(context, p, widget.book.title),
-      ),
+    ];
+    final voice = (
+      w.settingsSectionVoice,
+      Icons.record_voice_over_outlined,
+      () => listenVoices(context, p, widget.book.title),
+    );
+    final close = (w.clientCloseBook, Icons.close, widget.close);
+    if (floating) {
+      final selected = await showGlassMenu<VoidCallback>(
+        anchor,
+        origin: AlignmentDirectional.bottomEnd,
+        width: 252,
+        dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        items: [
+          for (final (label, icon, run) in reading)
+            GlassMenuItem(run, label, icon),
+          null,
+          GlassMenuItem(voice.$3, voice.$1, voice.$2),
+          sleepSubmenu(context, p),
+          null,
+          GlassMenuItem(close.$3, close.$1, close.$2),
+        ],
+      );
+      if (mounted && anchor.mounted) selected?.call();
+      return;
+    }
+    final choices = <(String, IconData, VoidCallback)>[
+      ...reading,
+      voice,
       (
         w.readerListenSleepTimer,
         Icons.bedtime_outlined,
         () => listenSleep(context, p),
       ),
-      (w.clientCloseBook, Icons.close, widget.close),
+      close,
     ];
     final selected = await showPanel<VoidCallback>(
       context,

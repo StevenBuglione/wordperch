@@ -436,7 +436,17 @@ On the 402 × 874 iPhone, compare **Read from Home** and **Read and listen** wit
 
 The private PhoneDock viewer compares the original kit, Apple guides and earlier Studio views. The immediate baseline was `ecb277e86508`. The restored dock on `1910442c41aa` showed the clipped controls. On `8758c19f43be` the phone review covers 68 scene entries, 13 environment cases and all 48 stops in seven standard journeys. Chromium touch replay also covered a cancelled and a committed tab drag, a cancelled and a committed seek, contraction, restoration and interrupted player gestures. The final change on `4c93f8814033` only adjusted the scripted swipe. Both Chromium and Linux WebKit repeated the 16-step Home journey. Chromium repeated the 18-step listening journey. The viewer decoded both columns at 357 positions. These include earlier Studio screens and related layouts where no direct kit counterpart exists. Normal and reduced-motion recordings are private.
 
-The full Flutter check passed 2,035 tests before the last animation adjustment. Analysis and 71 focused tests passed after it. The script-only adjustment passed analysis and browser replay. These runs used synthetic books and simulated speech. Browser timing, physical input, VoiceOver and headset playback need separate device checks. The short listening menus still use sheets where Music sometimes uses a menu anchored to a button. Search results, author and series views and the study tools still need design judgment on the phone. Keep #289 open.
+The full Flutter check passed 2,035 tests before the last animation adjustment. Analysis and 71 focused tests passed after it. The script-only adjustment passed analysis and browser replay. These runs used synthetic books and simulated speech. Browser timing, physical input, VoiceOver and headset playback need separate device checks. Search results, author and series views and the study tools still need design judgment on the phone. Keep #289 open.
+
+#### Portrait listening menus
+
+Compare the iPhone Music 31-Options recording at 1.75–2.13 s with the More reveal. Compare Books 34-Timer at 5.22 s and 11.73 s with playback speed and the checked timer list. The existing five narration speeds stay directly selectable. At large text sizes they become rows. Voice and chapter selection keep a scrolling sheet.
+
+The first build placed the speed menu across part of Play and opened a second layer over the closing actions. On `90019d8ee355` each short menu opens eight points above its control. The timer replaces the contents of More and has a back arrow. The active timer button stays on the centerline as the speed label changes. Tapping the dimmed player dismisses the menu without forwarding the tap.
+
+On that build, Chromium and Linux WebKit selected 1.5×, entered and backed out of the timer, set 15 minutes, checked the selection and turned the timer off. The chapter offset stayed at zero and narration stayed paused. The private PhoneDock viewer uses `--follow-up Framing --follow-up Choices`. Select Listen and compare the touch samples with the corresponding Music and Books captures. Both columns loaded at 436 positions across the recorded builds. Chromium captured four intermediate samples for each of five short menu actions. The captures illustrate control placement. They do not establish identical frame timing.
+
+The 16-step Home journey completed in Chromium and Linux WebKit on the menu build. The full Flutter check passed all 2,037 tests. Two host and gallery checks also passed. Keep the 402 × 874 review open for Search results, the author and series screens and study tools.
 
 ### 360 × 800 portrait phone
 

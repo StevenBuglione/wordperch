@@ -21,7 +21,8 @@ class ListeningControls extends StatelessWidget {
   });
   final ListenController player;
   final String title;
-  final VoidCallback more, contents;
+  final ValueChanged<BuildContext> more;
+  final VoidCallback contents;
   final bool short;
   final double gapY;
   final Widget? bookmark;
@@ -98,12 +99,14 @@ class ListeningControls extends StatelessWidget {
               ),
             ),
             ?bookmark,
-            circle(
-              w.libraryMore,
-              Icons.more_horiz,
-              more,
-              flat: true,
-              tint: ink,
+            Builder(
+              builder: (anchor) => circle(
+                w.libraryMore,
+                Icons.more_horiz,
+                () => more(anchor),
+                flat: true,
+                tint: ink,
+              ),
             ),
           ],
         ),
@@ -168,40 +171,54 @@ class ListeningControls extends StatelessWidget {
               ? 6
               : gapY * 1.2,
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Stack(
+          alignment: Alignment.center,
           children: [
-            Press(
-              rate,
-              () => listenSpeed(context, p),
-              SizedBox(
-                height: 48,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: text(
-                      p.rate == 1 ? '1×' : rate,
-                      18,
-                      weight: FontWeight.w600,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Builder(
+                  builder: (anchor) => Press(
+                    rate,
+                    () => listenSpeed(anchor, p, anchored: portrait),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 48),
+                      height: 48,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: text(
+                            p.rate == 1 ? '1×' : rate,
+                            18,
+                            weight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+                circle(
+                  w.readerContents,
+                  Icons.format_list_bulleted_rounded,
+                  contents,
+                  flat: true,
+                  tint: ink,
+                ),
+              ],
             ),
             if (p.sleep != 0)
-              circle(
-                w.readerListenSleepTimer,
-                Icons.bedtime_outlined,
-                () => listenSleep(context, p),
-                flat: true,
+              Builder(
+                builder: (anchor) => circle(
+                  w.readerListenSleepTimer,
+                  Icons.bedtime_outlined,
+                  () => listenSleep(
+                    anchor,
+                    p,
+                    origin: portrait ? AlignmentDirectional.bottomCenter : null,
+                  ),
+                  flat: true,
+                ),
               ),
-            circle(
-              w.readerContents,
-              Icons.format_list_bulleted_rounded,
-              contents,
-              flat: true,
-              tint: ink,
-            ),
           ],
         ),
       ],

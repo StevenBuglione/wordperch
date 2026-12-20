@@ -13,6 +13,7 @@ import 'package:wordperch_playground/reader/listen_passage.dart';
 import 'package:wordperch_playground/reader/listening_timeline.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/speech/speaker.dart';
+import 'package:wordperch_playground/ui/glass_menu.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
@@ -256,6 +257,79 @@ void main() {
       await t.pumpAndSettle();
     });
   }
+  testWidgets(
+    'Portrait listening menus follow their controls and cancel in place',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(402, 874);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ReaderApplication(fixture()));
+      await t.pumpAndSettle();
+      await click(t, 'Continue reading');
+      await click(t, 'Reading mode');
+      await t.tap(find.text('Listen'));
+      await t.pumpAndSettle();
+      final menu = find.byType(GlassMenuReveal);
+      final more = t.getRect(button('More'));
+      final play = t.getCenter(button('Play'));
+      await click(t, 'More');
+      expect(t.getRect(menu).bottomRight, more.topRight - const Offset(0, 8));
+      expect(t.getRect(menu).contains(play), isFalse);
+      await t.tapAt(play);
+      await t.pumpAndSettle();
+      expect(menu, findsNothing);
+      expect(button('Play'), findsOneWidget);
+      await click(t, 'More');
+      await click(t, 'Sleep timer');
+      expect(t.getRect(menu).bottomRight, more.topRight - const Offset(0, 8));
+      await click(t, 'Back');
+      expect(button('Reading mode'), findsOneWidget);
+      await click(t, 'Sleep timer');
+      await click(t, '15 minutes');
+      await click(t, 'Sleep timer');
+      expect(t.getCenter(menu).dx, closeTo(201, 4));
+      await click(t, 'Off');
+      expect(button('Sleep timer'), findsNothing);
+      final speed = t.getRect(button('1.0×'));
+      expect(speed.width, greaterThanOrEqualTo(44));
+      await click(t, '1.0×');
+      expect(t.getRect(menu).bottomLeft, speed.topLeft - const Offset(0, 8));
+      expect(t.getCenter(button('0.8×')).dy, t.getCenter(button('1.8×')).dy);
+      await t.drag(menu, const Offset(0, 95));
+      await t.pumpAndSettle();
+      expect(menu, findsNothing);
+      expect(button('1.0×'), findsOneWidget);
+      expect(t.getCenter(button('Play')), play);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+    },
+  );
+  testWidgets('Large type presents all five listening rates as a list', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(402, 874);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(ReaderApplication(fixture()));
+    await t.pumpAndSettle();
+    await click(t, 'Continue reading');
+    await click(t, 'Reading mode');
+    await t.tap(find.text('Listen'));
+    await t.pumpAndSettle();
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.pumpAndSettle();
+    await click(t, '1.0×');
+    expect(
+      t.getCenter(button('0.8×')).dy,
+      lessThan(t.getCenter(button('1.8×')).dy),
+    );
+    await click(t, '1.8×');
+    expect(button('1.8×'), findsOneWidget);
+    expect(button('Play'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
   for (final d in Display.values) {
     testWidgets('Listen stays paused on ${d.name} until Play', (t) async {
       const speech = MethodChannel('wordperch/speech');

@@ -119,7 +119,7 @@ def main():
         if not match or path.is_symlink() or not path.is_file():
             continue
         app, source, scene = match.groups()
-        if scene in model["scenes"] or scene in ("displayLayout", "indexMarks", "noteTools", "bookInformation", "bookNotes"):
+        if scene in model["scenes"] or scene in ("displayLayout", "indexMarks", "noteTools", "bookInformation", "bookNotes", "listenSpeed"):
             guides[source + "-" + scene] = [path.relative_to(root).as_posix(), "Apple " + app + " · " + source]
     payload = json.dumps({
         "guides": guides,
