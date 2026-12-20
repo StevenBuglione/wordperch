@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../ui/scroll_edge.dart';
+
 abstract final class PortraitDock {
   static const tabs = 62.0;
   static const gap = 8.0;
@@ -29,24 +31,19 @@ class DockContent extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ShaderMask(
-    blendMode: BlendMode.dstIn,
-    shaderCallback: (bounds) {
-      final top = clearance > 0
-          ? bounds.bottom - clearance - 26
-          : bounds.bottom;
-      return const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0xffffffff),
-          Color(0xbdffffff),
-          Color(0x17ffffff),
-          Color(0x00ffffff),
-        ],
-        stops: [0, .32, .74, 1],
-      ).createShader(Rect.fromLTWH(bounds.left, top, bounds.width, 38));
-    },
-    child: child,
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    clipBehavior: Clip.none,
+    children: [
+      child,
+      if (clearance > 0)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: clearance + 24,
+          child: const ScrollEdge(top: false),
+        ),
+    ],
   );
 }

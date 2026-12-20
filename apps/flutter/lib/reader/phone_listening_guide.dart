@@ -135,29 +135,32 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
   }
 
   Widget backdrop(BuildContext context, double y) {
-    final color = Tones.of(context).canvas;
+    final tone = Tones.of(context);
+    final solid =
+        AccessScope.opaque(context) ||
+        tone == Tones.contrast ||
+        MediaQuery.highContrastOf(context);
+    final color = tone.navigationCanvas;
     return Positioned(
-      top: y - 56,
+      top: y - 104,
       left: 0,
       right: 0,
       bottom: 0,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 56,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [color.withValues(alpha: 0), color],
-                ),
-              ),
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: const [0, .26, 1],
+              colors: [
+                color.withValues(alpha: 0),
+                color.withValues(alpha: solid ? 1 : .56),
+                color.withValues(alpha: solid ? 1 : .8),
+              ],
             ),
           ),
-          Expanded(child: ColoredBox(color: color)),
-        ],
+        ),
       ),
     );
   }
@@ -196,7 +199,7 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final reduce = MediaQuery.disableAnimationsOf(context);
     return Material(
-      color: Tones.of(context).canvas,
+      color: Tones.of(context).navigationCanvas,
       child: BookLight(
         widget.session,
         widget.book,

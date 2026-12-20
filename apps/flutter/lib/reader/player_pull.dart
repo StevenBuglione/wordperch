@@ -37,11 +37,12 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   double? _jacketTravel;
 
   RectTween jacket(Rect? begin, Rect? end) {
-    if (lifted != null &&
+    final origin = lifted ?? dockBounds;
+    if (origin != null &&
         begin != null &&
         end != null &&
         animation?.status == AnimationStatus.forward) {
-      _jacketTravel = (end.bottom - (begin.bottom - lifted!.top)).clamp(
+      _jacketTravel = (end.bottom - (begin.bottom - origin.top)).clamp(
         0.0,
         end.bottom,
       );
@@ -49,9 +50,9 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     return RectTween(begin: begin, end: end);
   }
 
-  double controlOffset(double distance) {
+  double controlOffset(double distance, {required bool phone}) {
     if (expansionInset == 0) return 0;
-    if (lifted != null && _jacketTravel != null) {
+    if (_jacketTravel != null && (phone || lifted != null)) {
       return -_jacketTravel! *
           (1 - PlayerMotion.opening.transform(animation!.value));
     }

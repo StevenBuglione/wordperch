@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'access_scope.dart';
+import 'phone_glass.dart';
 import 'tones.dart';
 
 class GlassSurface extends StatelessWidget {
@@ -30,8 +31,10 @@ class GlassSurface extends StatelessWidget {
         tone != Tones.contrast &&
         !MediaQuery.highContrastOf(context);
     final light = tone == Tones.paper;
+    if (clear && tone == Tones.phoneDark) {
+      return PhoneGlass(radius: radius, overArtwork: overArtwork, child: child);
+    }
     final corners = BorderRadius.circular(radius);
-    final vibrant = overArtwork && clear && tone == Tones.phoneDark;
     final blur = ui.ImageFilter.blur(sigmaX: 15, sigmaY: 15);
     final panel = DecoratedBox(
       decoration: BoxDecoration(
@@ -41,8 +44,6 @@ class GlassSurface extends StatelessWidget {
           colors: clear
               ? light
                     ? const [Color(0xeafffefb), Color(0xdde7e5df)]
-                    : vibrant
-                    ? const [Color(0x9f202023), Color(0xa2161619)]
                     : const [Color(0x9228282b), Color(0x991b1b1e)]
               : [tone.raised, tone.raised],
         ),
@@ -64,42 +65,12 @@ class GlassSurface extends StatelessWidget {
         borderRadius: corners,
         child: CustomPaint(
           foregroundPainter: _EdgeLight(radius, light, clear),
-          child: clear
-              ? BackdropFilter(
-                  filter: vibrant
-                      ? ui.ImageFilter.compose(inner: blur, outer: _coverColor)
-                      : blur,
-                  child: panel,
-                )
-              : panel,
+          child: clear ? BackdropFilter(filter: blur, child: panel) : panel,
         ),
       ),
     );
   }
 }
-
-const _coverColor = ColorFilter.matrix([
-  1.71,
-  -.64,
-  -.07,
-  0,
-  0,
-  -.19,
-  1.26,
-  -.07,
-  0,
-  0,
-  -.19,
-  -.64,
-  1.83,
-  0,
-  0,
-  0,
-  0,
-  0,
-  1,
-  0,
-]);
 
 class _EdgeLight extends CustomPainter {
   const _EdgeLight(this.radius, this.light, this.clear);

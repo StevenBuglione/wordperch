@@ -62,6 +62,39 @@ async def open_screen(page, origin, display, scene, *, library=None):
     return result
 
 
+_PHONE_SURFACES = {
+    "home", "library", "search", "results", "details", "author", "series",
+    "notes", "note", "ask", "listenXray", "pdf", "scan", "comic",
+    "home-scroll", "home-minimize", "home-home", "details-chapterLight",
+    "details-coverLight", "details-minimize", "ask-prompt",
+    "catalogueTrip-shelf", "catalogueTrip-current", "catalogueTrip-next",
+}
+
+
+def check_phone_surface(frame, name):
+    if frame.size != (402, 874) or not name.startswith("phone-"):
+        return
+    if name == "phone-signin" or (name.startswith("phone-admin") and name.count("-") == 1):
+        rgb = frame.convert("RGB")
+        for y in (54, 840):
+            before, after = (rgb.getpixel((3, row)) for row in (y - 1, y))
+            assert max(abs(a - b) for a, b in zip(before, after)) <= 4, (name, y, before, after)
+        return
+    if name.removeprefix("phone-").split("-frame")[0] not in _PHONE_SURFACES:
+        return
+    rgb = frame.convert("RGB")
+    sample = range(3, 402, 8)
+    run = 0
+    for y in range(874):
+        if max(rgb.getpixel((3, y))) <= 12 and max(rgb.getpixel((398, y))) <= 12:
+            dark = sum(max(rgb.getpixel((x, y))) <= 12 for x in sample)
+            if dark >= len(sample) * .85:
+                run += 1
+                assert run < 8, f"{name} black band at rows {y - run + 1}–{y}"
+                continue
+        run = 0
+
+
 def check_navigation_color(frame, name):
     # The left margin is outside the tab glass and book content at 402 × 874.
     rgb = frame.convert("RGB")
@@ -79,6 +112,7 @@ async def capture(page, name, args):
     pixels = await page.screenshot()
     with Image.open(BytesIO(pixels)) as frame:
         assert max(high - low for low, high in frame.getextrema()[:3]) > 30, f"Empty canvas at {name}"
+        check_phone_surface(frame, name)
         if name in ("phone-details", "phone-catalogueTrip-current", "phone-catalogueTrip-next",
                     "phone-catalogueTrip-shelf", "phone-series", "phone-author"):
             check_navigation_color(frame, name)
@@ -180,7 +214,11 @@ async def sample_step(page, action, stem, output):
     assert frames, f"Missing samples for {action}"
     for index, frame in enumerate(frames):
         png = base64.b64decode(frame.pop("png"), validate=True)
-        (output / f"{stem}-frame{index}.png").write_bytes(png)
+        sample = f"{stem}-frame{index}"
+        (output / f"{sample}.png").write_bytes(png)
+        if stem.startswith("phone-") and stem[6:] in _PHONE_SURFACES:
+            with Image.open(BytesIO(png)) as surface:
+                check_phone_surface(surface, sample)
     (output / f"{stem}.json").write_text(json.dumps(frames))
     return result["state"]
 

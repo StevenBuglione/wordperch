@@ -395,7 +395,10 @@ class _LibrarySearch extends State<LibrarySearch> {
             SliverToBoxAdapter(child: header)
           else if (header != null)
             PinnedHeaderSliver(
-              child: ColoredBox(color: Tones.of(context).canvas, child: header),
+              child: ColoredBox(
+                color: Tones.of(context).navigationCanvas,
+                child: header,
+              ),
             )
           else
             SliverToBoxAdapter(

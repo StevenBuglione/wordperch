@@ -302,11 +302,21 @@ class _BookDetails extends State<BookDetails> {
                   top: d.browserTools ? (d.browserBarHeight - 44) / 2 : 6,
                   child: BookRoute.tools(
                     context,
-                    circle(
-                      context.words.commonBack,
-                      Icons.arrow_back_ios_new,
-                      () => Navigator.pop(context),
-                    ),
+                    phone && !d.short
+                        ? GlassSurface(
+                            overArtwork: true,
+                            child: circle(
+                              context.words.commonBack,
+                              Icons.arrow_back_ios_new,
+                              () => Navigator.pop(context),
+                              flat: true,
+                            ),
+                          )
+                        : circle(
+                            context.words.commonBack,
+                            Icons.arrow_back_ios_new,
+                            () => Navigator.pop(context),
+                          ),
                   ),
                 ),
               if (!d.couch)

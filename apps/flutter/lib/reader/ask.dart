@@ -23,6 +23,7 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'intelligence/accounts.dart';
 import 'library_session.dart';
+import 'phone_chrome.dart';
 
 class AskPage extends StatefulWidget {
   const AskPage(
@@ -472,8 +473,37 @@ class AskPageState extends State<AskPage> {
                 ),
               );
               if (conversation) {
-                if (welcome && m.bookContext == null) return content;
                 final showCover = m.messages.isEmpty && m.bookContext != null;
+                if (portrait) {
+                  final edge = PhoneChrome.backgroundOf(context);
+                  return Stack(
+                    fit: StackFit.expand,
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned(
+                        top: -edge.top,
+                        left: 0,
+                        right: 0,
+                        bottom: -edge.bottom,
+                        child: IgnorePointer(
+                          child: BookLight(
+                            widget.session,
+                            showCover ? m.book : null,
+                            ColoredBox(
+                              color: Tones.of(
+                                context,
+                              ).navigationCanvas.withValues(alpha: .42),
+                            ),
+                            navigation: true,
+                            dim: .18,
+                          ),
+                        ),
+                      ),
+                      content,
+                    ],
+                  );
+                }
+                if (welcome && m.bookContext == null) return content;
                 return BookLight(
                   widget.session,
                   showCover ? m.book : null,

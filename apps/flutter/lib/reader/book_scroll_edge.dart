@@ -1,8 +1,7 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
+import '../ui/scroll_edge.dart';
 
 class BookScrollEdge extends StatelessWidget {
   const BookScrollEdge(
@@ -23,11 +22,7 @@ class BookScrollEdge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = Tones.of(context);
-    final opaque =
-        AccessScope.opaque(context) ||
-        MediaQuery.highContrastOf(context) ||
-        tone != Tones.phoneDark;
+    final start = MediaQuery.sizeOf(context).height * .42;
     return IgnorePointer(
       child: ExcludeSemantics(
         child: AnimatedBuilder(
@@ -36,8 +31,8 @@ class BookScrollEdge extends StatelessWidget {
               ? null
               : Padding(
                   padding: EdgeInsetsDirectional.only(
-                    start: 78,
-                    end: 136,
+                    start: 124,
+                    end: 124,
                     top: inset,
                   ),
                   child: Align(
@@ -59,76 +54,19 @@ class BookScrollEdge extends StatelessWidget {
                 ),
           builder: (context, child) {
             final offset = scroll.hasClients ? scroll.offset : 0.0;
-            if (offset <= 0) return const SizedBox.shrink();
-            final edge = (offset / 68).clamp(0.0, 1.0);
-            final show =
-                ((offset - MediaQuery.sizeOf(context).height * .42) / 54).clamp(
-                  0.0,
-                  1.0,
-                );
-            final compact = title == null ? 0.0 : show;
-            final shade = edge * (title == null ? .68 : .36 + compact * .59);
-            final toolbar = shade * (.65 + compact * .29);
+            final progress = (offset / 68).clamp(0.0, 1.0);
+            final compact = title == null
+                ? 0.0
+                : ((offset - start) / 54).clamp(0.0, 1.0);
             return Stack(
               fit: StackFit.expand,
               children: [
-                if (!opaque)
-                  for (final (extent, sigma) in [
-                    (78 + 10 * compact, 2.6),
-                    (62 + 26 * compact, 13 + 5 * compact),
-                  ])
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 0,
-                      height: inset + extent,
-                      child: ClipRect(
-                        child: BackdropFilter(
-                          filter: ui.ImageFilter.blur(
-                            sigmaX: sigma * edge,
-                            sigmaY: sigma * edge,
-                          ),
-                          child: const DecoratedBox(
-                            decoration: BoxDecoration(
-                              backgroundBlendMode: BlendMode.dstIn,
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.black,
-                                  Colors.black,
-                                  Colors.transparent,
-                                ],
-                                stops: [0, .68, 1],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        tone.canvas.withValues(alpha: opaque ? 1 : shade),
-                        tone.canvas.withValues(alpha: opaque ? 1 : shade * .94),
-                        tone.canvas.withValues(alpha: opaque ? 1 : toolbar),
-                        tone.canvas.withValues(alpha: 0),
-                      ],
-                      stops: [
-                        0,
-                        .33,
-                        opaque ? .61 : .61 + compact * .08,
-                        opaque ? .75 : .91 + compact * .05,
-                      ],
-                    ),
-                  ),
-                  child: child == null
-                      ? null
-                      : Opacity(opacity: show, child: child),
+                ScrollEdge(
+                  top: true,
+                  strength: progress,
+                  shade: .12 + compact * .58,
                 ),
+                if (child != null) Opacity(opacity: compact, child: child),
               ],
             );
           },

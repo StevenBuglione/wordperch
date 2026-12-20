@@ -86,7 +86,7 @@ class PhoneTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = landscape ? 27.0 : 37.5;
+    final size = landscape ? 27.0 : 36.0;
     return text(
       label,
       size,
@@ -97,7 +97,7 @@ class PhoneTitle extends StatelessWidget {
           ? 0
           : landscape
           ? -.45
-          : -1.05,
+          : -.95,
       optical: true,
     );
   }

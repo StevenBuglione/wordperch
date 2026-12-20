@@ -76,8 +76,8 @@ class PhoneBar extends StatelessWidget {
         curve: Curves.easeOutCubic,
         builder: (context, t, _) {
           final inset = PortraitDock.playerInset(bounds.maxWidth) * t;
-          final showTabs = (1 - t / .55).clamp(0.0, 1.0);
-          final alpha = ((t - .4) / .50).clamp(0.0, 1.0);
+          final showTabs = (1 - t / .62).clamp(0.0, 1.0);
+          final alpha = ((t - .32) / .60).clamp(0.0, 1.0);
           return SizedBox(
             height: PortraitDock.expanded,
             child: Stack(
@@ -92,7 +92,7 @@ class PhoneBar extends StatelessWidget {
                       active: !compact,
                       opacity: showTabs,
                       child: Transform.scale(
-                        scale: .75 + .25 * showTabs,
+                        scale: .88 + .12 * showTabs,
                         alignment: AlignmentDirectional.centerStart,
                         transformHitTests: false,
                         child: nav,

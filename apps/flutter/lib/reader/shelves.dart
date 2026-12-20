@@ -76,6 +76,7 @@ class DiscoveryView extends StatelessWidget {
           child: ListView(
             key: const PageStorageKey('discovery'),
             controller: scroll,
+            clipBehavior: d.mobile && !d.short ? Clip.none : Clip.hardEdge,
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               if (d.mobile) const PhoneHomeTitle(),

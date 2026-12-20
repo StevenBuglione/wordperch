@@ -120,16 +120,18 @@ class _Tabs extends State<GlassTabs> {
         final holding =
             dragging && portrait && !MediaQuery.disableAnimationsOf(context);
         final offset = (location - onIndex) * unit;
-        final drift = holding ? (offset * .6).clamp(-16.0, 16.0) : 0.0;
         final extra =
             gutter * 1.6 +
             (holding ? 5 + (offset.abs() * .48).clamp(0.0, 17.0) : 0.0);
-        final left =
-            margin +
-            gutter +
-            (portrait ? onIndex : location) * unit +
-            drift -
-            extra / 2;
+        final center = portrait && !holding ? onIndex.toDouble() : location;
+        final target = margin + gutter + center * unit - extra / 2;
+        final left = holding
+            ? target.clamp(
+                0.0,
+                (barWidth - 8 - unit - extra).clamp(0.0, barWidth),
+              )
+            : target;
+        final lens = portrait && tone == Tones.phoneDark;
         void update(double x) {
           final logical = Directionality.of(context) == TextDirection.rtl
               ? barWidth - x
@@ -157,7 +159,7 @@ class _Tabs extends State<GlassTabs> {
               inline
                   ? 14
                   : portrait
-                  ? 10.6
+                  ? 11.0
                   : phone
                   ? 11.0
                   : tv
@@ -210,7 +212,7 @@ class _Tabs extends State<GlassTabs> {
                               child: NavigationMark(
                                 tab.icon,
                                 color,
-                                size <= 1.5 ? 27.5 : 24,
+                                size <= 1.5 ? 26.5 : 24,
                               ),
                             )
                           else if (icon)
@@ -289,13 +291,30 @@ class _Tabs extends State<GlassTabs> {
                               borderRadius: BorderRadius.circular(80),
                               color: highlight || tone == Tones.paper
                                   ? Colors.white
-                                  : portrait
-                                  ? const Color(0x9c060608)
+                                  : lens
+                                  ? null
                                   : const Color(0x8004070d),
+                              gradient: lens
+                                  ? LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: holding
+                                          ? const [
+                                              Color(0xa14b4b50),
+                                              Color(0xa32d2e35),
+                                            ]
+                                          : const [
+                                              Color(0xb537373d),
+                                              Color(0xae24252c),
+                                            ],
+                                    )
+                                  : null,
                               border: Border.all(
                                 color: tone.ink.withValues(
-                                  alpha: portrait && tone == Tones.phoneDark
-                                      ? .035
+                                  alpha: lens
+                                      ? holding
+                                            ? .25
+                                            : .07
                                       : .12,
                                 ),
                                 width: .7,

@@ -652,13 +652,16 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   }
                   returning = null;
                   if (r.original) {
-                    return SafeArea(
-                      child: PrintedReader(
-                        r,
-                        widget.session,
-                        widget.book,
-                        places,
-                        close,
+                    return ColoredBox(
+                      color: d.mobile ? phoneCanvas : Colors.black,
+                      child: SafeArea(
+                        child: PrintedReader(
+                          r,
+                          widget.session,
+                          widget.book,
+                          places,
+                          close,
+                        ),
                       ),
                     );
                   }

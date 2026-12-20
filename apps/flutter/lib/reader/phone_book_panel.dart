@@ -195,6 +195,7 @@ class PhoneBookTools extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GlassSurface(
+    overArtwork: true,
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [

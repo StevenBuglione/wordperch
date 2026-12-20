@@ -14,6 +14,53 @@ void main() {
     addTearDown(t.view.reset);
   }
 
+  testWidgets('A retired glass surface ignores the rest of a held pointer', (
+    t,
+  ) async {
+    phone(t);
+    for (final cancel in [true, false]) {
+      await t.pumpWidget(
+        _surface(const GlassSurface(child: SizedBox(height: 44))),
+      );
+      final touch = await t.startGesture(
+        t.getCenter(find.byType(GlassSurface)),
+      );
+      await t.pumpWidget(_surface(const SizedBox.shrink()));
+      await touch.moveBy(const Offset(0, -120));
+      if (cancel) {
+        await touch.cancel();
+      } else {
+        await touch.up();
+      }
+      expect(t.takeException(), isNull);
+    }
+  });
+
+  testWidgets('Phone glass respects solid and increased contrast', (t) async {
+    phone(t);
+    for (final solid in [false, true]) {
+      for (final contrast in [false, true]) {
+        await t.pumpWidget(
+          _surface(
+            AccessScope(
+              solid: solid,
+              boldRing: false,
+              platformMotion: false,
+              child: MediaQuery(
+                data: MediaQueryData(highContrast: contrast),
+                child: const GlassSurface(child: SizedBox(height: 44)),
+              ),
+            ),
+          ),
+        );
+        expect(
+          find.byType(BackdropFilter),
+          solid || contrast ? findsNothing : findsOneWidget,
+        );
+      }
+    }
+  });
+
   for (final rtl in [false, true]) {
     for (final reduced in [false, true]) {
       testWidgets(
@@ -43,8 +90,19 @@ void main() {
           expect(lens().width, reduced ? rest : greaterThan(rest));
           expect(
             lens().start! + lens().width! / 2,
-            closeTo(177 + (reduced ? 0 : 10.8), .01),
+            closeTo(177 + (reduced ? 0 : 18), .01),
           );
+          if (!reduced) {
+            for (final distance in [33.4, 35.4, 33.4, -35.4]) {
+              await finger.moveTo(ask + Offset(rtl ? -distance : distance, 0));
+              await t.pump();
+              expect(
+                lens().start! + lens().width! / 2,
+                closeTo(177 + distance, .01),
+              );
+              expect(visits, isEmpty);
+            }
+          }
           await finger.cancel();
           await t.pumpAndSettle();
           expect(lens().width, rest);

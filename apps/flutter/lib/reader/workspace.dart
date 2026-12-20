@@ -316,6 +316,9 @@ class _Workspace extends State<Workspace> {
     await showPage<void>(
       context,
       Scaffold(
+        backgroundColor: displayOf(context).mobile
+            ? Tones.of(context).navigationCanvas
+            : null,
         body: SafeArea(
           child: AskPage(
             session,

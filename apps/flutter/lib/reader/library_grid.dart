@@ -8,6 +8,7 @@ import '../data/catalog.dart';
 import '../data/offline/saved_copy.dart';
 import '../kit.dart';
 import '../ui/navigation_mark.dart';
+import '../ui/scroll_edge.dart';
 import '../ui/wp_glyph.dart';
 import 'collections/shelf_index.dart';
 import 'components.dart';
@@ -237,7 +238,9 @@ class _LibraryGrid extends State<LibraryGrid> {
           () => setState(() => allBooks = false),
         ),
     ];
-    return CustomScrollView(
+    final portrait = d.mobile && !d.short;
+    final collection = CustomScrollView(
+      clipBehavior: portrait ? Clip.none : Clip.hardEdge,
       controller: scroll,
       slivers: [
         SliverPadding(
@@ -414,6 +417,12 @@ class _LibraryGrid extends State<LibraryGrid> {
             ),
           ),
       ],
+    );
+    if (!portrait) return collection;
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [collection, StatusEdge(scroll)],
     );
   }
 }

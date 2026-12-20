@@ -2,6 +2,23 @@
 
 Review one preset at a time. Use the original Navigation and Study kit for composition. Use Apple Music, Books and TV recordings for gesture direction, interruption, layering and settling. Keep private art and clips on the review workstation. Studio uses the shared reader with synthetic books and disposable roles.
 
+## 402 × 874 phone surfaces and motion
+
+The [mobile review sequence](mobile-design-review.md) is the current plan for #288 and #289–#294. Keep the phone fixed until the owner has reviewed this pair of phases. Older display records below are history. They do not approve this build.
+
+For the review, start on **Book details → Explore the book**. Scroll into the chapters, reverse, open the author, inspect the series and follow a note back to its passage. Then use **Home → Read from Home**. Start playback, pull down, scroll until the dock contracts and reopen it. Pause the tour to slide across the tab bar, reverse and cancel. Check that the original tab stays selected until release.
+
+Compare the same gestures with the Navigation and Study kit, Apple Music Bar, Detail, Live and Center recordings, Apple Books reading and PDF controls, and Apple TV Details. Music supplies the player and material references. Books and TV inform edge treatment and hierarchy. Their content, system chrome and aspect ratios differ. The Flutter Studio uses Inter and simulated insets. The glass filters the live backdrop, adjusts luminance and chroma and paints an edge highlight that responds to touch. It does not reproduce system optical refraction. Solid and high contrast controls skip backdrop sampling.
+
+| Check | Evidence on the phone preset |
+| --- | --- |
+| Initial sweep | Chromium and CanvasKit build `4ab6bb4d53e3` covered 68 entry screens, 13 variations and 48 journey stops. Reviewing the frames exposed a safe-area mismatch in account routes and a player overlap. |
+| Continuity | On `03a3aee626c2`, touch replay covered five destinations, held tab selection, reversal and cancellation. Timed replay covered both scroll directions and the player. The running player briefly crossed its title during expansion. The root surface correction on `676e6b311097` passed 25 targeted entries including sign-in and administration. |
+| Corrected build | `cbba2d75e905` passed the Home, chapter, Book details and Ask scripts in Chromium, 19 supporting entries and 13 variants. Replayed expansion at 16 controlled times and compared the title position with the earlier overlap. The 13 stops in Explore the book also passed in Linux WebKit through the Studio shell. |
+| Regression checks | The Flutter check passed 2,084 tests. A held pointer can outlive the mini player. Verify that cancellation and release are harmless after its removal. Check the moving jacket against the controls in both dock positions. The browser guard samples both margins and the interior for broad black strips and checks account boundaries separately. Intentional black Focus playback remains available. |
+
+The private comparison includes the original references, timed strips, earlier and corrected frames, and build identifiers. The tests used synthetic content and loopback HTTP. The private Studio host was checked against the compiled assets. There was no phone installation, real account, inference, device recording or household update. These checks do not measure iOS frame pacing. Keyboard insets were simulated in widget tests. Native keyboard, physical gestures, VoiceOver and owner approval are open. Leave the other display presets and generated answer work for their scheduled reviews.
+
 ## Reproduce
 
 Build with `tools/dev/flutter-review build` and open the [Studio workspace](studio.md#review-a-change). In **Environment**, load the matching PNGs or choose **Open clip**, set in and out points and replay alongside a journey. Check the reference label. The two clocks run independently.

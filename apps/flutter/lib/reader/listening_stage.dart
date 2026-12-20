@@ -282,9 +282,20 @@ class _ListeningStage extends State<ListeningStage> {
                             0,
                             route.controlOffset(
                               math.min(available * .65, height * 1.42),
+                              phone: phone,
                             ),
                           ),
-                          child: child,
+                          child: Opacity(
+                            opacity: phone
+                                ? 1 -
+                                      const Interval(
+                                        .07,
+                                        .29,
+                                        curve: Curves.easeOut,
+                                      ).transform(route.expansionInset)
+                                : 1,
+                            child: child,
+                          ),
                         ),
                       )
                     else

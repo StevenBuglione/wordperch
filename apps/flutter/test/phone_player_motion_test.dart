@@ -233,7 +233,12 @@ void main() {
     expect(t.widget<MiniPlayer>(mini).compact, isTrue);
     await t.tap(button('Continue listening'));
     await pump(0);
-    await verifyFlight(full, 95);
+    await verifyFlight(full, 52);
+    expect(
+      t.getRect(find.byType(ListeningControls)).top,
+      greaterThanOrEqualTo(jacket().bottom),
+    );
+    await verifyFlight(full, 43);
     await t.pumpAndSettle();
     expect(t.widget<ListenView>(player).reader, same(session));
     expect(session.playing, isFalse);

@@ -41,12 +41,7 @@ class PhonePrintFrame extends StatelessWidget {
     final direction = rtl ? TextDirection.rtl : TextDirection.ltr;
     Widget button(String label, IconData icon, VoidCallback run) =>
         circle(label, icon, run, flat: true);
-    Widget glass(Widget child) => GlassSurface(
-      child: ColoredBox(
-        color: Colors.black.withValues(alpha: .42),
-        child: child,
-      ),
-    );
+    Widget glass(Widget child) => GlassSurface(overArtwork: true, child: child);
     Widget reveal(double dy, Widget child) => IgnorePointer(
       ignoring: !p.bars,
       child: ExcludeFocus(
@@ -64,7 +59,7 @@ class PhonePrintFrame extends StatelessWidget {
       ),
     );
     return ColoredBox(
-      color: Colors.black,
+      color: phoneCanvas,
       child: ToneScope(
         Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.phoneDark,
         child: Stack(

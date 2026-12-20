@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
+import '../ui/scroll_edge.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'destinations.dart';
@@ -129,6 +130,10 @@ class _Frame extends State<WorkspaceFrame> {
               ? 124.0
               : 84.0
         : 0.0;
+    final portrait = d.mobile && !d.short;
+    final statusHeight = portrait
+        ? MediaQuery.paddingOf(Navigator.of(context).context).top
+        : 0.0;
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: tv ? 16 : 8,
@@ -221,15 +226,46 @@ class _Frame extends State<WorkspaceFrame> {
                   child: PhoneChrome(
                     button: d.mobile ? widget.account : null,
                     clearance: underBar ? bottom + underlap : 0,
+                    backgroundInsets: portrait && selected == Destination.ask
+                        ? EdgeInsets.only(
+                            top: statusHeight,
+                            bottom: bottom + widget.safeBottom,
+                          )
+                        : EdgeInsets.zero,
                     child: widget.body,
                   ),
                 ),
               ),
-              if (d.mobile &&
-                  selected == Destination.home &&
-                  !widget.scrolled &&
-                  !hideAccount)
-                Positioned(top: 8, right: 18, child: actions),
+              if (portrait && browse && visible && !keyboard)
+                Positioned(
+                  bottom: -underlap,
+                  left: 0,
+                  right: 0,
+                  height: underlap + 40,
+                  child: const ScrollEdge(
+                    top: false,
+                    shade: .07,
+                    strength: .34,
+                  ),
+                ),
+              if (portrait && selected == Destination.home)
+                StatusEdge(widget.homeScroll),
+              if (d.mobile && selected == Destination.home)
+                Positioned(
+                  top: 8,
+                  right: 18,
+                  child: IgnorePointer(
+                    ignoring: widget.scrolled || hideAccount,
+                    child: ExcludeFocus(
+                      excluding: widget.scrolled || hideAccount,
+                      child: AnimatedOpacity(
+                        duration: motion(context, 140),
+                        opacity: widget.scrolled || hideAccount ? 0 : 1,
+                        child: actions,
+                      ),
+                    ),
+                  ),
+                ),
               if (visible && !keyboard && (d.mobile || playing != null))
                 Positioned(
                   bottom: inset,
