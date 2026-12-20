@@ -9,6 +9,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listen_tv.dart';
+import 'listening_layout.dart';
 import 'listening_stage.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
@@ -23,6 +24,7 @@ class ListenView extends StatefulWidget {
     this.dock, {
     this.resume,
     this.bookmark,
+    this.index,
     this.minimize,
     this.transferred,
     super.key,
@@ -33,7 +35,7 @@ class ListenView extends StatefulWidget {
   String get title => book.title;
   final VoidCallback close;
   final ReadingDock dock;
-  final Widget? bookmark;
+  final Widget? bookmark, index;
   final ListenController? resume;
   final ValueChanged<ListenController>? minimize;
   final bool Function()? transferred;
@@ -100,7 +102,8 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                 p.skip(-1),
             const SingleActivator(LogicalKeyboardKey.mediaTrackNext): () =>
                 p.skip(1),
-            const SingleActivator(LogicalKeyboardKey.escape): widget.close,
+            const SingleActivator(LogicalKeyboardKey.escape):
+                widget.index == null ? widget.close : widget.dock.contents,
             if (widget.minimize != null)
               const SingleActivator(LogicalKeyboardKey.keyM, control: true):
                   minimize,
@@ -117,7 +120,8 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
               widget.book,
               dim: .09,
               immersive: true,
-              SafeArea(
+              ListeningBackdrop(
+                opened: widget.index != null,
                 child: ListeningStage(
                   widget.session,
                   widget.book,
@@ -126,6 +130,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                   close: widget.close,
                   dock: widget.dock,
                   bookmark: widget.bookmark,
+                  index: widget.index,
                   status: p.remaining > 0
                       ? _UpNext(p)
                       : p.error != null

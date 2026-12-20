@@ -359,10 +359,20 @@ void main() {
             final first = t.widget<ChapterSurface>(surfaces.first);
             final second = t.widget<ChapterSurface>(surfaces.last);
             expect(first.end, second.start);
-            expect(
-              t.getTopLeft(surfaces.last).dx - t.getTopRight(surfaces.first).dx,
-              64,
-            );
+            double gutter() =>
+                t.getTopLeft(surfaces.last).dx -
+                t.getTopRight(surfaces.first).dx;
+            expect(gutter(), d == Display.large ? 120 : 64);
+            if (d == Display.large) {
+              expect(t.getRect(surfaces.first).width, 525);
+              expect(t.getRect(surfaces.first).left, 98);
+              expect(t.getRect(surfaces.last).right, d.w - 98);
+              r.adjust('margins', 'narrow');
+              await t.pumpAndSettle();
+              keepsPlace();
+              expect(gutter(), 64);
+              expect(t.getRect(surfaces.first).width, greaterThan(525));
+            }
           }
           t.view.physicalSize = const Size(979, 790);
           await t.pumpAndSettle();

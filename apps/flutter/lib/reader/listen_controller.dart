@@ -16,6 +16,7 @@ class ListenController extends ChangeNotifier {
       track = NarrationTrack(r.text) {
     preview();
     r.stopVoice = pause;
+    r.addListener(_followReader);
   }
   final ReadingSession r;
   final Speaker speaker;
@@ -39,6 +40,15 @@ class ListenController extends ChangeNotifier {
   String seekLabel(double f) {
     final total = track.words.length;
     return '${track.clock((total * f).floor(), rate)} / ${track.clock(total, rate)}';
+  }
+
+  void _followReader() {
+    if (track.text != r.text) {
+      track = NarrationTrack(r.text);
+      ended = false;
+      error = null;
+    }
+    if (!playing) preview();
   }
 
   void preview() {
@@ -219,8 +229,6 @@ class ListenController extends ChangeNotifier {
       if (!current(turn)) return;
       await r.load(r.section + 1, 0);
       if (_closed) return;
-      track = NarrationTrack(r.text);
-      preview();
       if (current(turn)) await _play();
     } on Object catch (e) {
       if (current(turn)) {
@@ -233,6 +241,7 @@ class ListenController extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    r.removeListener(_followReader);
     r.stopVoice = null;
     pause();
     _timer?.cancel();

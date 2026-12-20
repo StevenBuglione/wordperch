@@ -43,11 +43,13 @@ class ReadingIndex extends StatefulWidget {
     this.places, {
     required this.offline,
     required this.saved,
+    this.onSelect,
     super.key,
   });
   final ReadingSession reader;
   final Places places;
   final bool offline, saved;
+  final ValueChanged<(int, int)?>? onSelect;
 
   @override
   State<ReadingIndex> createState() => _ReadingIndexState();
@@ -55,6 +57,23 @@ class ReadingIndex extends StatefulWidget {
 
 class _ReadingIndexState extends State<ReadingIndex> {
   late bool saved = widget.saved;
+  final inlineScroll = ScrollController();
+
+  @override
+  void dispose() {
+    inlineScroll.dispose();
+    super.dispose();
+  }
+
+  void select((int, int)? destination) {
+    final callback = widget.onSelect;
+    if (callback == null) {
+      Navigator.pop(context, destination);
+    } else {
+      callback(destination);
+    }
+  }
+
   double? chapterOffset, markOffset;
 
   void switchTo(bool next, ScrollController scroll, double extent) {
@@ -104,6 +123,81 @@ class _ReadingIndexState extends State<ReadingIndex> {
         : tall
         ? .98
         : .62;
+    Widget entries(ScrollController scroll) {
+      if (!opened) {
+        opened = true;
+        restore(scroll, rowHeight);
+      }
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+            child: ReaderSegments<bool>(
+              values: {
+                false: words.libraryBookChapters,
+                true: words.readerBookmarks,
+              },
+              selected: saved,
+              choose: (next) => switchTo(next, scroll, rowHeight),
+            ),
+          ),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([r, widget.places]),
+              builder: (context, _) => CustomScrollView(
+                controller: scroll,
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  if (saved)
+                    _Bookmarks(widget.places, r, select)
+                  else
+                    _Chapters(r, rowHeight, select),
+                  if (!widget.offline)
+                    SliverToBoxAdapter(
+                      child: PluginSurface(
+                        PluginViews(
+                          widget.places.store.api,
+                          PluginSlot.reader,
+                          book: widget.places.store.book,
+                          href: r.href,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (widget.onSelect != null) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 20, end: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: text(
+                      words.readerContents,
+                      25,
+                      weight: FontWeight.w700,
+                      tracking: -.6,
+                      lines: 2,
+                    ),
+                  ),
+                ),
+                circle(words.commonClose, Icons.close, () => select(null)),
+              ],
+            ),
+          ),
+          Expanded(child: entries(inlineScroll)),
+        ],
+      );
+    }
     return DraggableScrollableSheet(
       expand: false,
       snap: true,
@@ -116,10 +210,6 @@ class _ReadingIndexState extends State<ReadingIndex> {
       initialChildSize: start,
       maxChildSize: .98,
       builder: (context, scroll) {
-        if (!opened) {
-          opened = true;
-          restore(scroll, rowHeight);
-        }
         return Material(
           color: tones.raised,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
@@ -144,7 +234,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
                       circle(
                         words.commonClose,
                         Icons.close,
-                        () => Navigator.pop(context),
+                        () => select(null),
                         size: portrait ? 48 : 44,
                       ),
                       Expanded(
@@ -173,43 +263,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                  child: ReaderSegments<bool>(
-                    values: {
-                      false: words.libraryBookChapters,
-                      true: words.readerBookmarks,
-                    },
-                    selected: saved,
-                    choose: (next) => switchTo(next, scroll, rowHeight),
-                  ),
-                ),
-                Expanded(
-                  child: ListenableBuilder(
-                    listenable: Listenable.merge([r, widget.places]),
-                    builder: (context, _) => CustomScrollView(
-                      controller: scroll,
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      slivers: [
-                        if (saved)
-                          _Bookmarks(widget.places, r)
-                        else
-                          _Chapters(r, rowHeight),
-                        if (!widget.offline)
-                          SliverToBoxAdapter(
-                            child: PluginSurface(
-                              PluginViews(
-                                widget.places.store.api,
-                                PluginSlot.reader,
-                                book: widget.places.store.book,
-                                href: r.href,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+                Expanded(child: entries(scroll)),
               ],
             ),
           ),
@@ -220,7 +274,8 @@ class _ReadingIndexState extends State<ReadingIndex> {
 }
 
 class _Chapters extends StatelessWidget {
-  const _Chapters(this.reader, this.extent);
+  const _Chapters(this.reader, this.extent, this.select);
+  final ValueChanged<(int, int)> select;
   final ReadingSession reader;
   final double extent;
 
@@ -242,7 +297,9 @@ class _Chapters extends StatelessWidget {
         final title = raw is String && raw.trim().isNotEmpty
             ? raw.trim()
             : w.libraryChapter(i + 1);
-        final minutes = reader.look.pace.section(section);
+        final minutes = reader.listening
+            ? null
+            : reader.look.pace.section(section);
         final current = i == reader.section;
         final complete = reader.completed.contains(href);
         final time = minutes == null ? '' : w.libraryMinutesShort(minutes);
@@ -257,7 +314,7 @@ class _Chapters extends StatelessWidget {
                 if (complete) w.libraryBookCompleted,
                 if (time.isNotEmpty) time,
               ].join(', '),
-              () => Navigator.pop(context, (i, 0)),
+              () => select((i, 0)),
               Container(
                 decoration: current
                     ? pane(radius: 15, fill: tones.control)
@@ -321,7 +378,8 @@ class _Chapters extends StatelessWidget {
 }
 
 class _Bookmarks extends StatelessWidget {
-  const _Bookmarks(this.places, this.reader);
+  const _Bookmarks(this.places, this.reader, this.select);
+  final ValueChanged<(int, int)> select;
   final Places places;
   final ReadingSession reader;
 
@@ -387,7 +445,7 @@ class _Bookmarks extends StatelessWidget {
             color: tones.secondary,
           ),
           subtitle: text(mark.excerpt, 18, book: true, lines: 3),
-          onTap: i < 0 ? null : () => Navigator.pop(context, (i, mark.offset)),
+          onTap: i < 0 ? null : () => select((i, mark.offset)),
         );
       },
     );

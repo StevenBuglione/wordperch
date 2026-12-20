@@ -90,7 +90,7 @@ class Display {
   bool get portraitTablet =>
       (split || name == 'pad' && w >= 600) && !wide && h > w && !couch;
   bool get narrow => name == 'compact';
-  bool get wide => w >= 1000;
+  bool get wide => w >= 1000 && !(name == 'tablet' && h > w);
   bool get split => w >= 800 && !short;
   double get header =>
       top +

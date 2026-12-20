@@ -775,7 +775,7 @@ class Driver {
       'controls': c.keys
           .where((k) => !k.startsWith('text:') && !k.startsWith('row:'))
           .toList(),
-      'href': page?.reader.href ?? stage?.r.href,
+      'href': page?.reader.href ?? stage?.r.href ?? listening?.href,
       if (page?.reader.citedRange case final range?)
         'citation': [range.start, range.end],
       if (page?.reader.visiblePage case final visible?)

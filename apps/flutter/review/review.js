@@ -410,7 +410,7 @@ async function init(){
   model=await (await fetch('manifest.json')).json();
   phoneTrip.actions=model.phoneJourney;
   for(const [scene,actions] of Object.entries(model.tabletReview||{})){
-    const name={library:'Navigate without losing your place',profile:'Explore the account menu',settings:'Review tablet preferences'}[scene];
+    const name={library:'Navigate without losing your place',listenChapters:'Choose a chapter while listening',profile:'Explore the account menu',settings:'Review tablet preferences'}[scene];
     tabletTours[scene]={name,command:'tabletReview/'+scene,actions};
   }
   tabletTours.landscapeNavigation={...tabletTours.library,actions:model.landscapeNavigation};

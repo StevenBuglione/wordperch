@@ -100,10 +100,11 @@ class PhoneCollectionHeading extends StatelessWidget {
     final display = displayOf(context);
     final across =
         display.short && display.w >= 640 ||
-        display.compactTablet &&
+        display.landscapeTablet &&
             MediaQuery.textScalerOf(context).scale(1) <= 1.35;
     final centered = series && !across;
-    final edge = display.compactTablet ? display.discoveryEdge : 20.0;
+    final roomy = display.landscapeTablet && !display.compactTablet && across;
+    final edge = display.landscapeTablet ? display.discoveryEdge : 20.0;
     final alignment = centered ? TextAlign.center : TextAlign.start;
     final metadata = Column(
       mainAxisSize: MainAxisSize.min,
@@ -115,7 +116,9 @@ class PhoneCollectionHeading extends StatelessWidget {
           header: true,
           child: text(
             group.name,
-            across
+            roomy
+                ? 32
+                : across
                 ? 27
                 : series
                 ? 28
@@ -175,7 +178,28 @@ class PhoneCollectionHeading extends StatelessWidget {
             ? CrossAxisAlignment.center
             : CrossAxisAlignment.start,
         children: [
-          if (across)
+          if (roomy && series && focus != null)
+            Row(
+              spacing: 32,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: _Jackets(session, group.books, focus, open),
+                ),
+                Expanded(
+                  flex: 6,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      metadata,
+                      if (continuation != null) ...[gap(18), continuation],
+                    ],
+                  ),
+                ),
+              ],
+            )
+          else if (across)
             Row(
               spacing: 26,
               children: [
@@ -229,6 +253,8 @@ class _Jackets extends StatelessWidget {
         ? (display.h * .32).clamp(96.0, 138.0)
         : display.compactTablet
         ? (display.h * .24).clamp(140.0, 164.0)
+        : display.landscapeTablet
+        ? 190.0
         : (display.w * .53).clamp(140.0, 225.0);
     final center = books.indexOf(focus);
     final others = <CatalogBook>[];

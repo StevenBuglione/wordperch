@@ -158,6 +158,7 @@ void main() {
     Size(402, 874),
     Size(834, 1194),
     Size(600, 1024),
+    Size(1024, 1366),
   ]) {
     final phone = portrait.width < 600;
     testWidgets(

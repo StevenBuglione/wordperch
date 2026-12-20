@@ -11,6 +11,7 @@ import 'listen_controller.dart';
 import 'listen_options.dart';
 import 'listen_passage.dart';
 import 'listening_controls.dart';
+import 'listening_layout.dart';
 import 'player_motion.dart';
 import 'player_pull.dart';
 import 'reading_dock.dart';
@@ -25,6 +26,7 @@ class ListeningStage extends StatefulWidget {
     required this.close,
     required this.dock,
     this.bookmark,
+    this.index,
     this.status,
     super.key,
   });
@@ -33,7 +35,7 @@ class ListeningStage extends StatefulWidget {
   final ListenController player;
   final VoidCallback minimize, close;
   final ReadingDock dock;
-  final Widget? bookmark, status;
+  final Widget? bookmark, status, index;
   @override
   State<ListeningStage> createState() => _ListeningStage();
 }
@@ -42,6 +44,7 @@ class _ListeningStage extends State<ListeningStage> {
   bool readAlong = false;
   void switchView() => setState(() => readAlong = !readAlong);
   Future<void> tools() async {
+    if (widget.index != null) widget.dock.contents();
     final w = context.words, p = widget.player, d = widget.dock;
     final display = displayOf(context);
     Future<void>? closed;
@@ -258,16 +261,11 @@ class _ListeningStage extends State<ListeningStage> {
         return Stack(
           children: [
             Positioned.fill(
-              top: landscape ? 20 : 38,
-              child: LayoutBuilder(
-                builder: (context, box) => SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  padding: EdgeInsets.symmetric(horizontal: horizontal),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: box.maxHeight),
-                    child: Center(child: body),
-                  ),
-                ),
+              child: ListeningLayout(
+                body: body,
+                index: widget.index,
+                horizontal: horizontal,
+                top: landscape ? 20 : 38,
               ),
             ),
             if (PhoneQuestionSlot.of(context) case final bar?)

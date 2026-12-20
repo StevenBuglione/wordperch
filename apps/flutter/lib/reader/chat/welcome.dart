@@ -124,6 +124,8 @@ class ReaderWelcome extends StatelessWidget {
                               : 45
                         : d.portraitTablet
                         ? 95
+                        : d.landscapeTablet
+                        ? (d.h * .22 - 136).clamp(46.0, 95.0)
                         : 46,
                   ),
                   composer!,
@@ -132,28 +134,36 @@ class ReaderWelcome extends StatelessWidget {
                 if (book != null && !d.mobile)
                   ValueListenableBuilder(
                     valueListenable: chat.draft,
-                    builder: (context, value, _) => value.text.isNotEmpty
-                        ? const SizedBox.shrink()
-                        : Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: tv ? 24 : 10,
-                            children: [
-                              action(
-                                'Catch me up',
-                                Icons.history,
-                                () => draft(CatchUpAsk.recap),
-                                tv: tv,
-                                flat: true,
-                              ),
-                              action(
-                                'Who’s who',
-                                Icons.people_outline,
-                                () => draft(CatchUpAsk.cast),
-                                tv: tv,
-                                flat: true,
-                              ),
-                            ],
-                          ),
+                    builder: (context, value, child) {
+                      final reserve = d.landscapeTablet && composer != null;
+                      return Visibility(
+                        visible: value.text.isEmpty,
+                        maintainSize: reserve,
+                        maintainAnimation: reserve,
+                        maintainState: reserve,
+                        child: child!,
+                      );
+                    },
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: tv ? 24 : 10,
+                      children: [
+                        action(
+                          'Catch me up',
+                          Icons.history,
+                          () => draft(CatchUpAsk.recap),
+                          tv: tv,
+                          flat: true,
+                        ),
+                        action(
+                          'Who’s who',
+                          Icons.people_outline,
+                          () => draft(CatchUpAsk.cast),
+                          tv: tv,
+                          flat: true,
+                        ),
+                      ],
+                    ),
                   ),
               ],
             ),

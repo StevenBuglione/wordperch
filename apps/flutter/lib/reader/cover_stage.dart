@@ -158,6 +158,9 @@ class CoverStage extends StatelessWidget {
       ],
     );
     final edge = d.discoveryEdge;
+    final headroom = d.landscapeTablet
+        ? ((d.h - 850) * .14).clamp(0.0, 24.0)
+        : 0.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         edge,
@@ -171,12 +174,12 @@ class CoverStage extends StatelessWidget {
                   : d.compactTablet
                   ? 82
                   : d.tabletTools || d.narrow && d.h >= 700
-                  ? 106
+                  ? 106 + headroom
                   : 66)
             : d.short
             ? (d.h * .048).clamp(8, 20)
             : d.tabletTools
-            ? 22
+            ? 22 + headroom
             : 16,
         edge,
         d.short

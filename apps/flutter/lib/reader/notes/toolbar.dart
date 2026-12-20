@@ -26,6 +26,7 @@ class NotesToolbar extends StatelessWidget {
     this.chosen,
     super.key,
   });
+  static const recentWidth = 930.0;
   final NotebookIndex index;
   final VoidCallback? create;
   final ValueChanged<String> tool;
@@ -90,52 +91,58 @@ class NotesToolbar extends StatelessWidget {
     }
     if (recent) {
       if (d.touchTools) {
-        return Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: text(
-                      w.notesRecentTitle,
-                      24,
-                      bold: true,
-                      tracking: -.65,
-                      lines: 1,
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: recentWidth),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: text(
+                          w.notesRecentTitle,
+                          24,
+                          bold: true,
+                          tracking: -.65,
+                          lines: 1,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-            if (due > 0)
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: d.w * .24),
-                child: action(
-                  w.notesDueCount(due, due),
-                  null,
-                  () => tool('review'),
-                  size: 44,
+                if (due > 0)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: d.w * .24),
+                    child: action(
+                      w.notesDueCount(due, due),
+                      null,
+                      () => tool('review'),
+                      size: 44,
+                    ),
+                  ),
+                if (showBrowser != null)
+                  Tooltip(
+                    message: w.notesSearch,
+                    child: circle(
+                      w.notesSearch,
+                      Icons.search,
+                      showBrowser!,
+                      flat: true,
+                    ),
+                  ),
+                _Options(
+                  index,
+                  tool,
+                  select:
+                      create != null && index.catalog.entries.any(selectable),
                 ),
-              ),
-            if (showBrowser != null)
-              Tooltip(
-                message: w.notesSearch,
-                child: circle(
-                  w.notesSearch,
-                  Icons.search,
-                  showBrowser!,
-                  flat: true,
-                ),
-              ),
-            _Options(
-              index,
-              tool,
-              select: create != null && index.catalog.entries.any(selectable),
+              ],
             ),
-          ],
+          ),
         );
       }
       return Row(

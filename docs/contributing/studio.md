@@ -124,6 +124,18 @@ Choose **Small landscape** (1024 × 600) and play **Read from Home**. Look for t
 
 The [small tablet record](studio-review.md#1024--600-small-landscape) separates touch behavior from a desktop browser at the same width.
 
+### Review the large landscape tablet
+
+Choose **Large landscape** (1366 × 1024), **Home** and **Read from Home**. Press Play to follow the centered jacket from the shelf to Details, into Listen and back. With the player open, pull down partway and slide back up before lifting your finger. The same chapter should still be playing.
+
+- Tap the author in **Book details** and open the series. Compare the book in front of the stack with the highlighted volume. Pull down once to return to the author, then tap outside to return to the same chapter list.
+- Open **Page controls**. Check the space between the two pages, then change the margins and turn back a page. The chosen margins should take precedence.
+- Choose **Listening chapters** and play **Choose a chapter while listening**. Check Bookmarks, return to Chapters and select the second chapter. The player should recenter and stay paused. Reopen Contents to verify the highlighted chapter, then close the list.
+- In **Ask**, type a question and erase it. The shortcuts should disappear and return without moving the input. In **Explain selection**, try minimizing a draft and reopening it.
+- In **Notebook**, follow the Recent Notes heading down to the covers, select a note and open its source. Return through the editor and try a revision.
+
+The [large tablet record](studio-review.md#1366--1024-large-landscape) describes the comparison and rotation checks.
+
 ### Phone controls and account settings
 
 Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return, dismiss and reopen. Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.

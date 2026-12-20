@@ -753,6 +753,16 @@ async def display_check(browser, model, display, args, limit):
                         for step, _, _ in plan:
                             name = f"{display}-{scene}-{step}"
                             state = await sample_step(page, f"tabletReview/{scene}/{step}", name, args.output)
+                            if scene == "listenChapters":
+                                if step in ("next", "close"):
+                                    # Slow frame readback can leave the outgoing list in the tree.
+                                    await page.wait_for_function(
+                                        "async () => !JSON.parse(await wpStudio('probe')).controls.includes('Bookmarks')",
+                                        timeout=3500, polling=80)
+                                    state = await command(page, "probe")
+                                assert "@silent" in state["controls"], state
+                                assert state["href"] == ("a" if step in ("marks", "list") else "b"), state
+                                assert ("Bookmarks" in state["controls"]) == (step not in ("next", "close")), state
                             if scene == "library":
                                 if step == "collapse":
                                     # The recorded state predates readback of the last frame. Wait for
@@ -879,7 +889,7 @@ async def phone_trip(page, url):
     await expect(flow).to_have_value("Read from Home")
     await page.click("#next")
     await expect(steps).to_have_count(1)
-    for device in ("phone", "landscape", "pad", "tablet", "android", "slate", "mini", "small"):
+    for device in ("phone", "landscape", "pad", "tablet", "android", "slate", "mini", "large", "small"):
         await page.select_option("#device", device)
         await expect(page.locator("#play")).to_be_enabled(timeout=30000)
         await expect(flow).to_have_value("Read from Home")

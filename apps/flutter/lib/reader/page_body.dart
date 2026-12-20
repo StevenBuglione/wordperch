@@ -144,7 +144,13 @@ class _PageBody extends State<PageBody> {
     final columns = !d.couch && look.paged && d.w >= 980 && look.columns == 2
         ? 2
         : 1;
-    const gutter = 64.0;
+    final tabletSpread =
+        columns == 2 && d.landscapeTablet && look.get('margins') == null;
+    const columnWidth = 525.0, outerMargin = 98.0;
+    final measure = tabletSpread ? columnWidth : look.measure(d.mobile);
+    final gutter = tabletSpread
+        ? (d.w - 2 * (measure + outerMargin)).clamp(64.0, 120.0)
+        : 64.0;
     final inset = d.couch
         ? 0.0
         : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
@@ -158,9 +164,7 @@ class _PageBody extends State<PageBody> {
         constraints: BoxConstraints(
           maxWidth: d.couch
               ? look.tvMeasure
-              : look.measure(d.mobile) * columns +
-                    (columns - 1) * gutter +
-                    2 * inset,
+              : measure * columns + (columns - 1) * gutter + 2 * inset,
         ),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: inset),
@@ -452,7 +456,7 @@ class _PageBody extends State<PageBody> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: render(page.start, cut)),
-                    const SizedBox(width: gutter),
+                    SizedBox(width: gutter),
                     Expanded(
                       child: cut < page.end
                           ? render(cut, page.end)

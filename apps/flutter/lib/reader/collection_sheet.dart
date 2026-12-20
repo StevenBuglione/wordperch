@@ -28,7 +28,13 @@ Future<void> showCollectionSheet(
   ),
   builder: (context) => LayoutBuilder(
     builder: (context, bounds) => SizedBox(
-      height: bounds.maxHeight - (bounds.maxHeight >= 540 ? 64 : 0),
+      height:
+          bounds.maxHeight -
+          (bounds.maxHeight >= 540
+              ? displayOf(context).landscapeTablet
+                    ? (bounds.maxHeight * .105).clamp(64.0, 102.0)
+                    : 64.0
+              : 0.0),
       child: Stack(
         fit: StackFit.expand,
         children: [

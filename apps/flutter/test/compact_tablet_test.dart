@@ -12,8 +12,11 @@ import 'library_test.dart' show click;
 import 'reader_search_test.dart' show enter;
 import 'review_test.dart' show button;
 
-Future<void> openTablet(WidgetTester t, {List<String> path = const []}) async {
-  const d = Display.mini;
+Future<void> openTablet(
+  WidgetTester t, {
+  List<String> path = const [],
+  Display d = Display.mini,
+}) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = Size(d.w, d.h);
   t.view.padding = FakeViewPadding(top: d.top, bottom: d.bottom);

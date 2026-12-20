@@ -43,8 +43,10 @@ Display displayOf(BuildContext context) {
     if (size.width >= 600 && size.width < 800 && size.height > size.width) {
       return Display('pad', 'Window', size.width, size.height);
     }
-    final landscape = Display('tablet', 'Window', size.width, size.height);
-    if (landscape.landscapeTablet) return landscape;
+    final screen = Display('tablet', 'Window', size.width, size.height);
+    if (screen.landscapeTablet || size.width >= 1000 && screen.portraitTablet) {
+      return screen;
+    }
   }
   return Display.fromSize(size.width, size.height, tv: tv);
 }
@@ -66,7 +68,7 @@ Display browserDisplay(
       ? 'phone'
       : width < 800 && !(tabletScreen && size.height > width)
       ? 'compact'
-      : tabletScreen && size.width > size.height
+      : tabletScreen && (size.width > size.height || width >= 1000)
       ? 'tablet'
       : width < 1100
       ? 'pad'

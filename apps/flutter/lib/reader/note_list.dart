@@ -355,6 +355,8 @@ class _RecentNote extends StatelessWidget {
                     ? 76
                     : compact
                     ? 34
+                    : d.landscapeTablet
+                    ? (d.h * .06).clamp(50.0, 60.0)
                     : 50,
               ),
               PositionedDirectional(

@@ -25,7 +25,7 @@ void main() {
       'tabletLayouts': tabletLayouts,
       'touchTours': [
         for (final d in Display.values)
-          if (d.mobile || tabletLayouts.containsKey(d.name)) d.name,
+          if (d.touchTools) d.name,
       ],
       'landscapeNavigation': [
         for (final step in landscapeNavigation) [step.$1, step.$2, step.$5],

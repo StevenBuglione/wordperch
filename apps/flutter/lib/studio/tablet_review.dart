@@ -1,10 +1,10 @@
-const tabletLayouts = {
-  'pad': 'portrait',
-  'android': 'portrait',
-  'tablet': 'landscape',
-  'slate': 'landscape',
-  'mini': 'landscape',
-};
+import '../presets.dart';
+
+final tabletLayouts = Map<String, String>.unmodifiable({
+  for (final display in Display.values)
+    if (display.tabletTools)
+      display.name: display.landscapeTablet ? 'landscape' : 'portrait',
+});
 
 const tabletReview = {
   'library': [
@@ -29,6 +29,37 @@ const tabletReview = {
     ),
     ('close', 'Dismiss in place', 'Close', 'Chapters', 'kit:details'),
     ('shelf', 'Return to the library', 'Library', 'Navigation', 'kit:library'),
+  ],
+  'listenChapters': [
+    (
+      'marks',
+      'Check saved places',
+      'Bookmarks',
+      'text:No bookmarks yet.',
+      'before:chapters',
+    ),
+    (
+      'list',
+      'Return to chapters',
+      'Chapters',
+      'text:The map room',
+      'listenChapters',
+    ),
+    (
+      'next',
+      'Move to the second chapter',
+      'text:The map room',
+      'text:Chapter 2',
+      'kit:listen',
+    ),
+    (
+      'open',
+      'Check the current chapter',
+      'Contents',
+      'text:The map room',
+      'listenChapters',
+    ),
+    ('close', 'Return without playing', 'Close', 'Play', 'kit:listen'),
   ],
   'profile': [
     (

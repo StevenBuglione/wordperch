@@ -29,6 +29,7 @@ import 'player_pull.dart';
 import 'printed_reader.dart';
 import 'reading_dock.dart';
 import 'reading_frame.dart';
+import 'reading_index.dart';
 import 'reading_session.dart';
 import 'reading_tools.dart';
 import 'tv_page.dart';
@@ -118,6 +119,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
   late final talkAccount = voiceAccount(widget.session);
   TvPlaces? tvPlaces;
   bool busy = false, controls = false, showModes = false;
+  bool listeningIndex = false;
+
+  void dismissIndex() => setState(() => listeningIndex = false);
   void hide() {
     if (mounted && controls) {
       setState(() {
@@ -428,6 +432,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
     canPop: false,
     onPopInvokedWithResult: (popped, _) {
       if (!popped && !(askHost.currentState?.dismiss() ?? false)) {
+        if (listeningIndex && reader?.listening == true) {
+          dismissIndex();
+          return;
+        }
         final cancel = reader?.cancelSeek;
         if (cancel != null) {
           cancel();
@@ -503,7 +511,18 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                 account,
                               ),
                             ),
-                      contents: () => paused(showContents),
+                      contents: () {
+                        if (r.listening && listeningIndex) {
+                          dismissIndex();
+                        } else if (r.listening &&
+                            d.landscapeTablet &&
+                            !d.compactTablet) {
+                          unawaited(places.refresh());
+                          setState(() => listeningIndex = true);
+                        } else {
+                          paused(showContents);
+                        }
+                      },
                       ask: canAsk ? ask : null,
                       xray: canAsk ? () => paused(() => tools.xray(c)) : null,
                       chooseMode: () => paused(() => tools.mode(c)),
@@ -528,6 +547,20 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                       widget.book,
                       close,
                       dock(),
+                      index: listeningIndex
+                          ? ReadingIndex(
+                              r,
+                              places,
+                              offline: widget.session.offline,
+                              saved: false,
+                              onSelect: (target) {
+                                dismissIndex();
+                                if (target == null) return;
+                                r.stopVoice?.call();
+                                unawaited(load(target.$1, target.$2));
+                              },
+                            )
+                          : null,
                       bookmark: widget.session.offline
                           ? null
                           : BookmarkButton(places, r),

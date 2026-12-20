@@ -23,7 +23,13 @@ Future<void> showGroup(
   ReaderLocation? restored,
 }) {
   final d = displayOf(context);
-  final page = CollectionPage(session, open, type, id, sheet: d.compactTablet);
+  final page = CollectionPage(
+    session,
+    open,
+    type,
+    id,
+    sheet: d.landscapeTablet,
+  );
   final location =
       restored ??
       ReaderLocation([
@@ -31,7 +37,7 @@ Future<void> showGroup(
         type.name,
         id,
       ], type == GroupType.author ? 'Author' : 'Series');
-  if (d.compactTablet) {
+  if (d.landscapeTablet) {
     return showCollectionSheet(context, page, location);
   }
   if (!d.mobile || restored != null) {

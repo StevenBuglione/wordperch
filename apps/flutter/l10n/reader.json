@@ -592,8 +592,8 @@
     "es": "Usar por defecto"
   },
   "clientMarkAPlaceWithTheBookmarkAbove": {
-    "en": "Mark a place with the bookmark above the page.",
-    "es": "Marca una posición con el marcador que hay encima de la página."
+    "en": "Mark a place with the bookmark button.",
+    "es": "Usa el botón de marcador para guardar tu posición."
   },
   "clientMarkAllAsRead": {
     "en": "Mark all as read",

@@ -550,7 +550,9 @@ class NotebookPageState extends State<NotebookPage> {
           browse: recent
               ? Center(
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: tv ? 1240 : 930),
+                    constraints: BoxConstraints(
+                      maxWidth: tv ? 1240 : NotesToolbar.recentWidth,
+                    ),
                     child: NoteList(
                       index,
                       browse.open,
