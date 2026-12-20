@@ -9,6 +9,9 @@ import 'device_style.dart';
 import 'home_settings.dart';
 import 'i18n/language.dart';
 import 'i18n/language_picker.dart';
+import 'settings/heading.dart';
+import 'settings/phone_choice.dart';
+import 'settings/phone_rows.dart';
 
 class TabSettings extends StatelessWidget {
   const TabSettings({required this.chats, this.account, super.key});
@@ -22,15 +25,57 @@ class TabSettings extends StatelessWidget {
     final phone = displayOf(context).mobile;
     void save(String key, Object value) =>
         style.change((s) => s.setChrome(s.chrome.change(key, value)));
-    Widget toggle(String field, String label) => SwitchListTile(
-      value: prefs.enabled(
+    Widget toggle(String field, String label) {
+      final enabled = prefs.enabled(
         field,
         fallback: field != 'resume' && field != 'libraryTabs',
-      ),
-      title: Text(label),
-      onChanged: (v) => save(field, v),
-    );
+      );
+      void change(bool value) => save(field, value);
+      return phone
+          ? PhoneToggle(label, enabled, change)
+          : SwitchListTile(
+              value: enabled,
+              title: Text(label),
+              onChanged: change,
+            );
+    }
+
     final start = Destination.byId(prefs.start);
+    void arrange() => showPage<void>(context, _ArrangeTabs(chats));
+    void home() => showPage<void>(
+      context,
+      const HomeSettings(),
+      location: const ReaderLocation(['settings', 'home'], 'Home'),
+    );
+    if (phone) {
+      return PhoneSettingsPage(words.settingsSectionPersonalize, [
+        PhoneGroup([
+          if (account case final account?) LanguagePicker(account),
+          PhoneRow(
+            words.settingsHome,
+            value: words.settingsRowOrder,
+            onTap: home,
+          ),
+        ]),
+        PhoneGroup(title: words.settingsNavigation, [
+          PhoneChoice(
+            words.settingsOpenOn,
+            {
+              for (final key in Personalization.starts)
+                key: Destination.byId(key).title(words),
+            },
+            prefs.start,
+            (id) => save('start', id),
+          ),
+          toggle('labels', words.settingsShowLabels),
+          PhoneRow(words.settingsArrangeTabs, onTap: arrange),
+          toggle('resume', words.settingsResumeTab),
+          if (prefs.enabled('resume', fallback: false) && chats)
+            toggle('ask', words.settingsAskBesideResume),
+        ]),
+        PhoneGroup([toggle('ambient', words.settingsAmbientColors)]),
+      ]);
+    }
     return Subpage(
       words.settingsSectionPersonalize,
       ListView(
@@ -41,11 +86,7 @@ class TabSettings extends StatelessWidget {
             title: Text(words.settingsHome),
             subtitle: Text(words.settingsRowOrder),
             trailing: const WpGlyph(Icons.chevron_right),
-            onTap: () => showPage<void>(
-              context,
-              const HomeSettings(),
-              location: const ReaderLocation(['settings', 'home'], 'Home'),
-            ),
+            onTap: home,
           ),
           ListTile(
             title: Text(
@@ -81,16 +122,10 @@ class TabSettings extends StatelessWidget {
           ListTile(
             title: Text(words.settingsArrangeTabs),
             trailing: const WpGlyph(Icons.chevron_right),
-            onTap: () => showPage<void>(context, _ArrangeTabs(chats)),
+            onTap: arrange,
           ),
-          if (phone) ...[
-            toggle('resume', words.settingsResumeTab),
-            if (prefs.enabled('resume', fallback: false) && chats)
-              toggle('ask', words.settingsAskBesideResume),
-          ] else ...[
-            toggle('libraryTabs', words.settingsSeriesAuthorsTabs),
-            if (chats) toggle('ask', words.settingsAskShortcut),
-          ],
+          toggle('libraryTabs', words.settingsSeriesAuthorsTabs),
+          if (chats) toggle('ask', words.settingsAskShortcut),
           toggle('ambient', words.settingsAmbientColors),
         ],
       ),
@@ -115,7 +150,7 @@ class _ArrangeTabs extends StatelessWidget {
     void move(int index, int by) => style.change(
       (s) => s.setChrome(s.chrome.move(index, by, phone: phone, chats: chats)),
     );
-    return Subpage(
+    return PreferencePage(
       words.settingsArrangeTabs,
       ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),

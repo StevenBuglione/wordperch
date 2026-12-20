@@ -7,6 +7,7 @@ import '../../data/reader_account.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../device_style.dart';
+import '../settings/phone_choice.dart';
 import 'language.dart';
 
 class LanguagePicker extends StatelessWidget {
@@ -25,6 +26,16 @@ class LanguagePicker extends StatelessWidget {
       'es': 'Español',
       if (kDebugMode) 'en-XA': 'Ëñĝļîšĥ (pseudo)',
     };
+    if (displayOf(context).mobile) {
+      return PhoneChoice(
+        words.languageTitle,
+        choices,
+        current,
+        (value) => unawaited(style.chooseLanguage(account, value)),
+        help: words.languageNote,
+        fallback: words.languageDevice,
+      );
+    }
     return ListTile(
       leading: const Icon(Icons.language),
       title: Text(words.languageTitle),

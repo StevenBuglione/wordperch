@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import '../../data/api.dart';
 import '../../data/reading_models.dart';
 import '../../ui/wp_glyph.dart';
+import '../components.dart';
 import '../i18n/language.dart';
 import '../panel_row.dart';
+import '../settings/phone_rows.dart';
 
 class ModelOverview extends StatelessWidget {
   const ModelOverview(
@@ -85,17 +87,32 @@ class ModelOverview extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PanelRow(
-          ListTile(
-            title: Text(title),
-            subtitle: Text(detail),
-            leading: WpGlyph(
-              available ? Icons.memory : Icons.menu_book_outlined,
+        if (displayOf(context).mobile)
+          PhoneGroup(
+            [
+              PhoneRow(
+                title,
+                leading: WpGlyph(
+                  available ? Icons.memory : Icons.menu_book_outlined,
+                ),
+                onTap: canChoose ? choose : null,
+              ),
+            ],
+            title: context.words.settingsDefaultModel,
+            footer: detail,
+          )
+        else
+          PanelRow(
+            ListTile(
+              title: Text(title),
+              subtitle: Text(detail),
+              leading: WpGlyph(
+                available ? Icons.memory : Icons.menu_book_outlined,
+              ),
+              trailing: canChoose ? const WpGlyph(Icons.chevron_right) : null,
+              onTap: canChoose ? choose : null,
             ),
-            trailing: canChoose ? const WpGlyph(Icons.chevron_right) : null,
-            onTap: canChoose ? choose : null,
           ),
-        ),
         if (shared) ...[
           PanelRow(
             ListTile(

@@ -4,6 +4,7 @@ import '../../data/model_usage.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../settings/phone_rows.dart';
 import 'recent_activity.dart';
 
 class UsageSection extends StatelessWidget {
@@ -42,6 +43,51 @@ class UsageSection extends StatelessWidget {
           ? LinearProgressIndicator(value: (used / limit).clamp(0, 1))
           : null,
     );
+    Future<void> activity() async {
+      await showPage<void>(context, RecentActivity(store));
+      if (context.mounted) reload();
+    }
+
+    final phone = displayOf(context).mobile;
+    final rows = <Widget>[
+      if (u != null) ...[
+        window('Last 24 hours', u.day, u.daily),
+        window('Last 30 days', u.month, u.monthly),
+        if (u.costs.isNotEmpty)
+          ListTile(
+            title: Text('Reported cost · ${u.reported}'),
+            subtitle: Text(context.words.settingsReportedCostNote),
+          ),
+        if (u.unpriced > 0)
+          ListTile(
+            title: Text('Cost unknown · ${u.unpriced}'),
+            subtitle: Text(context.words.settingsCostUnknownNote),
+          ),
+      ],
+      if (phone)
+        PhoneRow(context.words.settingsRecentActivity, onTap: activity)
+      else
+        ListTile(
+          title: Text(context.words.settingsRecentActivity),
+          subtitle: Text(description),
+          trailing: const WpGlyph(Icons.chevron_right),
+          onTap: activity,
+        ),
+      if (review || unknown > 0)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            review ? context.words.settingsReviewUsage : '$unknown to check',
+          ),
+        ),
+    ];
+    if (phone) {
+      return PhoneGroup(
+        rows,
+        title: context.words.settingsUsage,
+        footer: description,
+      );
+    }
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -52,38 +98,7 @@ class UsageSection extends StatelessWidget {
             header: true,
             child: ListTile(title: Text(context.words.settingsUsage)),
           ),
-          if (u != null) ...[
-            window('Last 24 hours', u.day, u.daily),
-            window('Last 30 days', u.month, u.monthly),
-            if (u.costs.isNotEmpty)
-              ListTile(
-                title: Text('Reported cost · ${u.reported}'),
-                subtitle: Text(context.words.settingsReportedCostNote),
-              ),
-            if (u.unpriced > 0)
-              ListTile(
-                title: Text('Cost unknown · ${u.unpriced}'),
-                subtitle: Text(context.words.settingsCostUnknownNote),
-              ),
-          ],
-          ListTile(
-            title: Text(context.words.settingsRecentActivity),
-            subtitle: Text(description),
-            trailing: const WpGlyph(Icons.chevron_right),
-            onTap: () async {
-              await showPage<void>(context, RecentActivity(store));
-              if (context.mounted) reload();
-            },
-          ),
-          if (review || unknown > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                review
-                    ? context.words.settingsReviewUsage
-                    : '$unknown to check',
-              ),
-            ),
+          ...rows,
         ],
       ),
     );

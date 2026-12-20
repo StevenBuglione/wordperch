@@ -12,7 +12,10 @@ const readerTours = {
   profile: {name:'Explore settings', command:'accountMenu', actions:[
     ['shortcuts','Open quick settings'],['return','Go back to Account'],
     ['settings','Open all settings'],['reading','Check reading preferences'],
-    ['back','Back to Settings'],['close','Close Settings'],['reopen','Return to Account']
+    ['speed','Review reading speeds'],['speedBack','Keep your speed'],['back','Back to Settings'],
+    ['access','Open Accessibility'],['textSize','Review text sizes'],['sizeBack','Keep your text size'],
+    ['accessBack','Back to Settings'],['personal','Open Personalize'],['personalBack','Return to Settings'],
+    ['close','Close Settings'],['reopen','Return to Account']
   ]},
   ask: {name:'Prepare a question', command:'askDraft', actions:[
     ['books','Choose a book'],['prompt','Draft a recap request'],['models','Review models'],

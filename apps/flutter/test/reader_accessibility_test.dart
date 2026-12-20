@@ -126,6 +126,12 @@ void main() {
       expect(AccessScope.of(c)!.boldRing, isTrue);
       expect(MediaQuery.boldTextOf(c), isTrue);
       expect(motion(c, 200), Duration.zero);
+      if (d.mobile) {
+        await t.ensureVisible(find.text('Detail'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Detail'));
+        await t.pumpAndSettle();
+      }
       await t.scrollUntilVisible(
         find.text('Full'),
         360,

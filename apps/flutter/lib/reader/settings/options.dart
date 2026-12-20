@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
-import '../../ui/reader_segments.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import 'phone_choice.dart';
+import 'phone_rows.dart';
 
 class OptionGroup extends StatelessWidget {
   const OptionGroup(this.children, {this.title, this.note, super.key});
@@ -12,6 +13,9 @@ class OptionGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (displayOf(context).mobile) {
+      return PhoneGroup(children, title: title, footer: note);
+    }
     final tones = Tones.of(context);
     final tv = displayOf(context).couch;
     return Column(
@@ -62,7 +66,12 @@ class Option extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
-    final phone = displayOf(context).mobile;
+    if (displayOf(context).mobile) {
+      if (child case final InlineChoice choice) {
+        return choice.phone(label, hint);
+      }
+      return PhoneRow(label, subtitle: hint, onTap: onTap, trailing: trailing);
+    }
     return Semantics(
       container: true,
       child: InkWell(
@@ -77,39 +86,14 @@ class Option extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  if (phone && trailing != null && onTap != null)
-                    Expanded(
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 10,
-                        runSpacing: 4,
-                        children: [text(label, 17, tracking: -.32), trailing!],
-                      ),
-                    )
-                  else ...[
-                    Expanded(
-                      child: text(
-                        label,
-                        tv
-                            ? 26
-                            : phone
-                            ? 17
-                            : 16,
-                        bold: !phone,
-                        tracking: phone ? -.32 : 0,
+                  Expanded(child: text(label, tv ? 26 : 16, bold: true)),
+                  if (trailing != null)
+                    Flexible(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: trailing!,
                       ),
                     ),
-                    if (phone && trailing is Switch)
-                      trailing!
-                    else if (trailing != null)
-                      Flexible(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: trailing!,
-                        ),
-                      ),
-                  ],
                   if (onTap != null)
                     const WpGlyph(Icons.chevron_right, size: 19),
                 ],
@@ -127,7 +111,15 @@ class Option extends StatelessWidget {
   }
 }
 
-class Options<T> extends StatelessWidget {
+abstract interface class InlineChoice {
+  Widget phone(String label, String? help);
+}
+
+class Options<T> extends StatelessWidget implements InlineChoice {
+  @override
+  Widget phone(String label, String? help) =>
+      PhoneChoice(label, values, current, choose, help: help);
+
   const Options(this.values, this.current, this.choose, {super.key});
   final Map<T, String> values;
   final T current;
@@ -136,12 +128,6 @@ class Options<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
     final tv = displayOf(context).couch;
-    if (displayOf(context).mobile &&
-        values.length <= 4 &&
-        values.containsKey(current) &&
-        MediaQuery.textScalerOf(context).scale(15) <= 18) {
-      return ReaderSegments(values: values, selected: current, choose: choose);
-    }
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: pane(
@@ -196,41 +182,45 @@ class OptionPicker<T> extends StatelessWidget {
   final T current;
   final ValueChanged<T> choose;
   @override
-  Widget build(BuildContext context) => Option(
-    label,
-    hint: hint,
-    trailing: text(
-      values[current] ?? '',
-      displayOf(context).couch ? 23 : 15,
-      color: muted,
-    ),
-    onTap: () async {
-      final next = await showPanel<T>(
-        context,
-        Builder(
-          builder: (c) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                container: true,
-                header: true,
-                child: text(label, 22, bold: true),
-              ),
-              for (final entry in values.entries)
-                ListTile(
-                  selected: entry.key == current,
-                  autofocus: entry.key == current,
-                  title: Text(entry.value),
-                  trailing: entry.key == current
-                      ? const WpGlyph(Icons.check)
-                      : null,
-                  onTap: () => Navigator.pop(c, entry.key),
-                ),
-            ],
+  Widget build(BuildContext context) => displayOf(context).mobile
+      ? PhoneChoice(label, values, current, choose, help: hint)
+      : Option(
+          label,
+          hint: hint,
+          trailing: text(
+            values[current] ?? '',
+            displayOf(context).couch ? 23 : 15,
+            color: muted,
           ),
-        ),
-      );
-      if (context.mounted && next != null && next != current) choose(next);
-    },
-  );
+          onTap: () async {
+            final next = await showPanel<T>(
+              context,
+              Builder(
+                builder: (c) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      container: true,
+                      header: true,
+                      child: text(label, 22, bold: true),
+                    ),
+                    for (final entry in values.entries)
+                      ListTile(
+                        selected: entry.key == current,
+                        autofocus: entry.key == current,
+                        title: Text(entry.value),
+                        trailing: entry.key == current
+                            ? const WpGlyph(Icons.check)
+                            : null,
+                        onTap: () => Navigator.pop(c, entry.key),
+                      ),
+                  ],
+                ),
+              ),
+            );
+            if (context.mounted && next != null && next != current) {
+              choose(next);
+            }
+          },
+        );
 }

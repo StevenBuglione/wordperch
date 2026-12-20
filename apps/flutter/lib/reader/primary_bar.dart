@@ -133,6 +133,20 @@ class AccountBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = displayOf(context).couch ? 62.0 : 44.0;
+    return Press(
+      context.words.settingsAccount,
+      open,
+      AccountPortrait(name, size),
+    );
+  }
+}
+
+class AccountPortrait extends StatelessWidget {
+  const AccountPortrait(this.name, this.size, {super.key});
+  final String name;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
     final letter = name
         .trim()
         .split(RegExp(r'\s+'))
@@ -141,32 +155,28 @@ class AccountBadge extends StatelessWidget {
         .map((s) => s.characters.first)
         .join();
     final tone = Tones.of(context);
-    return Press(
-      context.words.settingsAccount,
-      open,
-      Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: tone == Tones.contrast
-                ? [tone.canvas, tone.raised]
-                : const [Color(0xffa9c3dd), Color(0xff405e82)],
-          ),
-          border: Border.all(color: Colors.white38),
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: tone == Tones.contrast
+              ? [tone.canvas, tone.raised]
+              : const [Color(0xffa9c3dd), Color(0xff405e82)],
         ),
-        child: letter.isEmpty
-            ? const WpGlyph(Icons.person_outline)
-            : Text(
-                letter.toUpperCase(),
-                style: type(size * .38, weight: FontWeight.w700),
-                maxLines: 1,
-              ),
+        border: Border.all(color: Colors.white38),
       ),
+      child: letter.isEmpty
+          ? const WpGlyph(Icons.person_outline)
+          : Text(
+              letter.toUpperCase(),
+              style: type(size * .38, weight: FontWeight.w700),
+              maxLines: 1,
+            ),
     );
   }
 }

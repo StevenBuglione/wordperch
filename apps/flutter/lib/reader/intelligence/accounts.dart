@@ -9,6 +9,8 @@ import '../connections/credentials.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../panel_row.dart';
+import '../settings/heading.dart';
+import '../settings/phone_rows.dart';
 import 'account_detail.dart';
 import 'device_accounts.dart';
 import 'model_controls.dart';
@@ -118,20 +120,44 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
       if (accounts.isEmpty && chat) {
         return Notice(context.words.aiConnectNone);
       }
+      final phone = !chat && displayOf(context).mobile;
       final local = remote.api.personal;
       final served = {
         for (final a in list.all) a.id,
         for (final a in list.retired) a.provider,
       };
+      final entries = [
+        for (final account in accounts)
+          AccountRow(
+            account,
+            chat: chat,
+            freeOnly: list.freeOnly,
+            open:
+                account.available &&
+                    (!chat ||
+                        account.canStart && !account.linked && list.personal)
+                ? () => open(list, account)
+                : null,
+          ),
+      ];
       return ListView(
-        padding: EdgeInsets.symmetric(horizontal: tv ? 40 : 18, vertical: 16),
+        padding: EdgeInsets.symmetric(
+          horizontal: tv
+              ? 40
+              : phone
+              ? 16
+              : 18,
+          vertical: 16,
+        ),
         children: [
           if (!chat)
             ModelControls(
               ReadingModels(remote.api, remote.reader),
               key: ObjectKey(list),
             ),
-          if (!chat && (accounts.isNotEmpty || list.retired.isNotEmpty))
+          if (!chat &&
+              (!phone || entries.isEmpty) &&
+              (accounts.isNotEmpty || list.retired.isNotEmpty))
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Semantics(
@@ -144,18 +170,10 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
                 ),
               ),
             ),
-          for (final account in accounts)
-            AccountRow(
-              account,
-              chat: chat,
-              freeOnly: list.freeOnly,
-              open:
-                  account.available &&
-                      (!chat ||
-                          account.canStart && !account.linked && list.personal)
-                  ? () => open(list, account)
-                  : null,
-            ),
+          if (phone && entries.isNotEmpty)
+            PhoneGroup(entries, title: context.words.clientAccounts)
+          else
+            ...entries,
           if (!chat)
             for (final secret in list.retired)
               VaultRow(widget.session, secret, reload, manage: list.personal),
@@ -193,7 +211,7 @@ class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
         ],
       );
     }
-    return Subpage(
+    return PreferencePage(
       title,
       Align(
         alignment: Alignment.topCenter,
@@ -223,6 +241,13 @@ class AccountRow extends StatelessWidget {
     final a = account;
     final tv = displayOf(context).couch;
     final cost = a.chatCost(freeOnly), handling = a.chatPrivacy(freeOnly);
+    if (!chat && displayOf(context).mobile) {
+      return PhoneRow(
+        [a.label, if (a.harness != null) a.harness!].join(' · '),
+        value: a.status,
+        onTap: open,
+      );
+    }
     return PanelRow(
       ListTile(
         contentPadding: EdgeInsets.symmetric(

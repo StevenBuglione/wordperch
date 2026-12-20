@@ -487,7 +487,15 @@ class Driver {
           'return' => ('Back', 'Quick settings'),
           'settings' => ('Settings', 'text:Personalize'),
           'reading' => ('text:Reading', 'text:Preview'),
-          'back' => ('Back', 'text:Personalize'),
+          'speed' => ('text:Reading speed', 'text:300 words a minute'),
+          'speedBack' => ('Back', 'text:App theme'),
+          'access' => ('text:Accessibility', 'text:Bold text'),
+          'textSize' => ('text:Text size', 'text:Larger'),
+          'sizeBack' => ('Back', 'text:Bold text'),
+          'personal' => ('text:Personalize', 'text:Show labels'),
+          'back' ||
+          'accessBack' ||
+          'personalBack' => ('Back', 'text:Personalize'),
           'close' => ('Close', 'Account'),
           'reopen' => ('Account', 'Quick settings'),
           _ => throw StateError('Unknown settings action'),

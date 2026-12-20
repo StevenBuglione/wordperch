@@ -25,6 +25,7 @@ import 'session_host.dart';
 import 'settings/frame.dart';
 import 'settings/heading.dart';
 import 'settings/menu.dart';
+import 'settings/phone_rows.dart';
 import 'settings/reading.dart';
 import 'settings/summary.dart';
 import 'settings/version.dart';
@@ -75,21 +76,23 @@ class _ReaderSettingsState extends State<ReaderSettings> {
       id,
       title,
       icon,
-      PreferencePage(
-        title,
-        ListView(
-          padding: EdgeInsets.fromLTRB(
-            12,
-            12,
-            12,
-            12 +
-                (displayOf(context).mobile
-                    ? MediaQuery.paddingOf(context).bottom
-                    : 0),
-          ),
-          children: children,
-        ),
-      ),
+      displayOf(context).mobile
+          ? PhoneSettingsPage(title, [PhoneGroup(children)])
+          : PreferencePage(
+              title,
+              ListView(
+                padding: EdgeInsets.fromLTRB(
+                  12,
+                  12,
+                  12,
+                  12 +
+                      (displayOf(context).mobile
+                          ? MediaQuery.paddingOf(context).bottom
+                          : 0),
+                ),
+                children: children,
+              ),
+            ),
       summary: summary,
     );
     return FutureBuilder(

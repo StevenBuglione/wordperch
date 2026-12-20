@@ -197,8 +197,7 @@ async def submenu_swipes(page, display, args):
     await command(page, "accountMenu/reading")
     await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
     w, h = page.viewport_size["width"], page.viewport_size["height"]
-    edge = 56 if display == "landscape" else 2
-    await swipe_pair(page, display, args, (edge, h * .47), (w * .19, w * .71), ("edgeCancel", "edgeBack"),
+    await swipe_pair(page, display, args, (2, h * .47), (w * .19, w * .71), ("edgeCancel", "edgeBack"),
                      ("Back", "Close"))
     top = {"phone": 96, "small": 71, "landscape": 34}[display]
     await swipe_pair(page, display, args, (w / 2, top), (h * .14, h * .63), ("pullCancel", "pullClose"),
@@ -280,7 +279,15 @@ async def phone_account(page, display, initial, args):
         ("return", {"Quick settings"}, {"Reading"}),
         ("settings", {"Close"}, {"Quick settings"}),
         ("reading", {"Back"}, {"Close"}),
+        ("speed", {"Back"}, {"Close"}),
+        ("speedBack", {"Back"}, {"Close"}),
         ("back", {"Close"}, {"Back", "Quick settings"}),
+        ("access", {"Back"}, {"Close"}),
+        ("textSize", {"Back"}, {"Close"}),
+        ("sizeBack", {"Back"}, {"Close"}),
+        ("accessBack", {"Close"}, {"Back"}),
+        ("personal", {"Back"}, {"Close"}),
+        ("personalBack", {"Close"}, {"Back"}),
         ("close", {"Account"}, {"Close"}),
         ("reopen", {"Quick settings"}, {"Reading"}),
     )
@@ -623,7 +630,7 @@ async def workspace(browser, args):
         for scene, tour, count in (
             ("display", "Adjust the page", 6), ("chapters", "Find a chapter", 5),
             ("listenXray", "Explore while listening", 7),
-            ("profile", "Explore settings", 7), ("ask", "Prepare a question", 6),
+            ("profile", "Explore settings", 15), ("ask", "Prepare a question", 6),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
         ):
             await page.goto(args.url + "#display=phone&scene=" + scene)
@@ -637,7 +644,7 @@ async def workspace(browser, args):
             await ready()
             await expect(page.locator("#track .seen")).to_have_count(1)
             await page.click("#play")
-            await expect(page.locator("#step")).to_contain_text("Complete", timeout=30000)
+            await expect(page.locator("#step")).to_contain_text("Complete", timeout=max(30000, count * 3200))
             await expect(page.locator("#track .seen")).to_have_count(count)
             assert "scene=" + scene in page.url
             await snap(scene + "-tour")

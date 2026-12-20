@@ -11,6 +11,7 @@ import '../linked_libraries.dart';
 import '../plugins/views.dart';
 import '../reader_exit.dart';
 import '../session_host.dart';
+import '../settings/heading.dart';
 import 'automations.dart';
 import 'form.dart';
 import 'grants.dart';
@@ -35,7 +36,7 @@ class LibraryConnections extends StatelessWidget {
       description,
       GrantPage(api, kind, agents: agents),
     );
-    return Subpage(
+    return PreferencePage(
       context.words.settingsSectionLibrary,
       Align(
         alignment: Alignment.topCenter,

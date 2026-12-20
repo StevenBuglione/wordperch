@@ -5,6 +5,9 @@ import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
+import 'settings/heading.dart';
+import 'settings/phone_choice.dart';
+import 'settings/phone_rows.dart';
 
 class HomeSettings extends StatelessWidget {
   const HomeSettings({super.key});
@@ -29,6 +32,40 @@ class HomeSettings extends StatelessWidget {
     };
     void save(HomeRows next) => style.change((s) => s.setHomeRows(next));
     final tv = displayOf(context).couch;
+    if (displayOf(context).mobile) {
+      return PhoneSettingsPage(words.settingsHome, [
+        PhoneGroup(footer: words.settingsHomeRowsNoteDevice, [
+          for (final row in rows.visible.entries)
+            PhoneToggle(
+              label(row.key),
+              row.value,
+              (v) => save(rows.show(row.key, v)),
+              key: ValueKey(row.key),
+            ),
+        ]),
+        PhoneGroup(
+          title: words.settingsRowOrder,
+          [
+            PhoneChoice(
+              words.settingsPutFirst,
+              {for (final key in rows.visible.keys) key: label(key)},
+              rows.visible.keys.firstOrNull,
+              (v) => save(rows.first(v)),
+              help: words.settingsRowOrderNote,
+            ),
+            PhoneRow(
+              words.settingsUsualOrder,
+              value: words.settingsReset,
+              onTap: () => save(HomeRows.read(null)),
+              disclosure: false,
+            ),
+          ],
+          footer: rows.shown.isEmpty
+              ? words.settingsNoRows
+              : rows.shown.map(label).join(', '),
+        ),
+      ]);
+    }
     return Subpage(
       context.words.settingsHome,
       Align(

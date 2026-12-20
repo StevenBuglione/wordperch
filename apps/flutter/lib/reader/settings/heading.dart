@@ -1,23 +1,35 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'route.dart';
 
 class PreferencePage extends StatelessWidget {
-  const PreferencePage(this.title, this.content, {super.key});
+  const PreferencePage(
+    this.title,
+    this.content, {
+    this.actions = const [],
+    super.key,
+  });
   final String title;
   final Widget content;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
-    if (!displayOf(context).mobile) return Subpage(title, content);
+    if (!displayOf(context).mobile) {
+      return Subpage(title, content, actions: actions);
+    }
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            SettingsHeading(title),
+            SettingsHeading(title, actions: actions),
             Expanded(child: content),
           ],
         ),
@@ -26,47 +38,196 @@ class PreferencePage extends StatelessWidget {
   }
 }
 
+class PhoneSettingsPage extends StatelessWidget {
+  const PhoneSettingsPage(
+    this.title,
+    this.groups, {
+    this.sheet = false,
+    super.key,
+  });
+  final String title;
+  final List<Widget> groups;
+  final bool sheet;
+  @override
+  Widget build(BuildContext context) {
+    final tones = Tones.of(context);
+    final short = displayOf(context).short;
+    final base = sheet && tones.isDark ? tones.raised : tones.canvas;
+    return Scaffold(
+      backgroundColor: base,
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            CustomScrollView(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              slivers: [
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _PinnedHeading(
+                    base,
+                    SettingsHeading.height(context),
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    short
+                        ? 10
+                        : sheet
+                        ? 24
+                        : 18,
+                    16,
+                    12 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: groups,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Listener(
+              behavior: HitTestBehavior.opaque,
+              child: SettingsHeading(title, inSheet: sheet),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PinnedHeading extends SliverPersistentHeaderDelegate {
+  const _PinnedHeading(this.base, this.height);
+
+  final Color base;
+  final double height;
+  @override
+  double get maxExtent => height;
+  @override
+  double get minExtent => height;
+  @override
+  bool shouldRebuild(_PinnedHeading old) =>
+      old.base != base || old.height != height;
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final tones = Tones.of(context);
+    final frost =
+        overlapsContent &&
+        !AccessScope.opaque(context) &&
+        tones != Tones.contrast;
+    return ClipRect(
+      child: BackdropFilter(
+        enabled: frost,
+        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: frost ? base.withValues(alpha: .75) : base,
+            border: overlapsContent
+                ? Border(bottom: BorderSide(color: tones.control, width: .6))
+                : null,
+          ),
+          child: const SizedBox.expand(),
+        ),
+      ),
+    );
+  }
+}
+
 class SettingsHeading extends StatelessWidget {
-  const SettingsHeading(this.title, {this.inSheet = false, super.key});
+  const SettingsHeading(
+    this.title, {
+    this.inSheet = false,
+    this.actions = const [],
+    super.key,
+  });
   final String title;
   final bool inSheet;
+  final List<Widget> actions;
+
+  Widget _back(BuildContext context, String label) {
+    final button = circle(
+      label,
+      Icons.arrow_back_ios_new,
+      () => Navigator.maybePop(context),
+    );
+    if (ModalRoute.of(context) is! SettingsDetail ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return button;
+    }
+    return Hero(
+      tag: SettingsHeading,
+      transitionOnUserGestures: true,
+      child: button,
+    );
+  }
+
+  static double height(BuildContext context) {
+    final regular = displayOf(context).short ? 52.0 : 68.0;
+    return MediaQuery.textScalerOf(context).scale(20) > 28
+        ? regular + 16
+        : regular;
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final short = displayOf(context).short;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(14, short ? 4 : 12, 14, short ? 4 : 12),
-      child: Row(
-        children: [
-          if (inSheet)
-            const SizedBox(width: 44)
-          else
-            circle(
-              w.commonBack,
-              Icons.chevron_left,
-              () => Navigator.maybePop(context),
-            ),
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: text(
-                title,
-                18,
-                bold: true,
-                tracking: -.42,
-                align: TextAlign.center,
+    return SizedBox(
+      height: height(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            if (inSheet)
+              SizedBox.square(
+                dimension: 38,
+                child: Center(
+                  child: WpGlyph(
+                    Icons.settings_outlined,
+                    size: 28,
+                    color: Tones.of(context).ink,
+                  ),
+                ),
+              )
+            else
+              _back(context, w.commonBack),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Semantics(
+                  header: true,
+                  child: text(
+                    title,
+                    19.5,
+                    bold: true,
+                    tracking: -.44,
+                    lines: 2,
+                    align: inSheet ? TextAlign.start : TextAlign.center,
+                  ),
+                ),
               ),
             ),
-          ),
-          if (inSheet)
-            circle(
-              w.commonClose,
-              Icons.close,
-              () => Navigator.maybePop(context),
-            )
-          else
-            const SizedBox(width: 44),
-        ],
+            if (inSheet)
+              circle(
+                w.commonClose,
+                Icons.close,
+                () => Navigator.maybePop(context),
+              )
+            else if (actions.isNotEmpty)
+              ...actions
+            else
+              const SizedBox(width: 44),
+          ],
+        ),
       ),
     );
   }

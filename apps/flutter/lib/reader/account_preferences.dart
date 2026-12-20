@@ -11,6 +11,8 @@ import 'components.dart';
 import 'forget_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'settings/phone_choice.dart';
+import 'settings/phone_rows.dart';
 
 const _routes = {
   'inbox': 'Inbox only',
@@ -47,56 +49,66 @@ class SyncedPreferences extends StatelessWidget {
       (context, values, update) {
         Widget setting(String key, String title, Values choices) {
           final current = values[key];
+          final phone = displayOf(context).mobile;
+          Future<void> choose() async {
+            final next = phone
+                ? await pickPreference(context, title, choices, current)
+                : await showPanel<String>(
+                    context,
+                    Builder(
+                      builder: (c) => Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          text(title, 22, bold: true),
+                          gap(10),
+                          for (final entry in choices.entries)
+                            ListTile(
+                              title: Text(entry.value),
+                              autofocus: current == entry.key,
+                              selected: current == entry.key,
+                              trailing: current == entry.key
+                                  ? const WpGlyph(Icons.check)
+                                  : null,
+                              onTap: () => Navigator.pop(c, entry.key),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+            if (!context.mounted || next == null || next == current) return;
+            if (key == 'ask.keepDays' &&
+                next != '0' &&
+                (current == '0' ||
+                    int.parse(next) < (int.tryParse(current ?? '') ?? 365))) {
+              if (!await confirmChange(
+                context,
+                context.words.clientShortenAskHistory,
+                context.words.clientOlderEntriesMayBePermanentlyRemovedAcross,
+                context.words.clientChangeRetention,
+              )) {
+                return;
+              }
+            }
+            await update(() async {
+              final changed = await account.change(key, next);
+              if (key.startsWith('notify.')) {
+                await session.alerts.changed(changed);
+              }
+              if (key == 'library.missingVolumes') session.refresh();
+              return changed;
+            });
+          }
+
+          final label = choices[current] ?? 'Default';
+          if (phone) {
+            final row = PhoneRow(title, value: label, onTap: choose);
+            return voice == null ? row : PhoneGroup([row]);
+          }
           return ListTile(
             title: Text(title),
-            subtitle: Text(choices[current] ?? 'Default'),
+            subtitle: Text(label),
             trailing: const WpGlyph(Icons.chevron_right),
-            onTap: () async {
-              final next = await showPanel<String>(
-                context,
-                Builder(
-                  builder: (c) => Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      text(title, 22, bold: true),
-                      gap(10),
-                      for (final entry in choices.entries)
-                        ListTile(
-                          title: Text(entry.value),
-                          autofocus: current == entry.key,
-                          selected: current == entry.key,
-                          trailing: current == entry.key
-                              ? const WpGlyph(Icons.check)
-                              : null,
-                          onTap: () => Navigator.pop(c, entry.key),
-                        ),
-                    ],
-                  ),
-                ),
-              );
-              if (!context.mounted || next == null || next == current) return;
-              if (key == 'ask.keepDays' &&
-                  next != '0' &&
-                  (current == '0' ||
-                      int.parse(next) < (int.tryParse(current ?? '') ?? 365))) {
-                if (!await confirmChange(
-                  context,
-                  context.words.clientShortenAskHistory,
-                  context.words.clientOlderEntriesMayBePermanentlyRemovedAcross,
-                  context.words.clientChangeRetention,
-                )) {
-                  return;
-                }
-              }
-              await update(() async {
-                final changed = await account.change(key, next);
-                if (key.startsWith('notify.')) {
-                  await session.alerts.changed(changed);
-                }
-                if (key == 'library.missingVolumes') session.refresh();
-                return changed;
-              });
-            },
+            onTap: choose,
           );
         }
 

@@ -1,14 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
-import 'heading.dart';
 import 'menu.dart';
+import 'route.dart';
 
 Future<void> openSettingsMenu(
   BuildContext context,
@@ -31,51 +30,8 @@ Future<void> openSettingsMenu(
       duration: motion(context, 385),
       reverseDuration: motion(context, 290),
     ),
-    builder: (context) => _sheetBounds(page),
+    builder: (context) => settingsBounds(page),
   );
-}
-
-Widget _sheetBounds(Widget page) => Padding(
-  padding: const EdgeInsets.only(top: 10),
-  child: ClipRRect(
-    borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-    child: page,
-  ),
-);
-
-class _SettingsDetail extends CupertinoPageRoute<void> {
-  _SettingsDetail(SettingsSection item, this.reduced)
-    : super(
-        settings: RouteSettings(arguments: item.location),
-        builder: (_) => item.page,
-      );
-
-  final bool reduced;
-  @override
-  Duration get transitionDuration =>
-      reduced ? Duration.zero : const Duration(milliseconds: 320);
-
-  @override
-  Widget buildTransitions(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    final content = reduced
-        ? child
-        : super.buildTransitions(context, animation, secondaryAnimation, child);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        FadeTransition(
-          opacity: animation,
-          child: const ColoredBox(color: Colors.black),
-        ),
-        SafeArea(bottom: false, child: _sheetBounds(content)),
-      ],
-    );
-  }
 }
 
 class SettingsFrame extends StatefulWidget {
@@ -130,9 +86,10 @@ class _SettingsFrameState extends State<SettingsFrame> {
           unawaited(
             inSheet && !item.external
                 ? Navigator.of(context).push(
-                    _SettingsDetail(
-                      item,
-                      MediaQuery.disableAnimationsOf(context),
+                    SettingsDetail<void>(
+                      builder: (_) => item.page,
+                      settings: RouteSettings(arguments: item.location),
+                      reduced: MediaQuery.disableAnimationsOf(context),
                     ),
                   )
                 : showPage<void>(context, item.page, location: item.location),
@@ -153,20 +110,7 @@ class _SettingsFrameState extends State<SettingsFrame> {
       select: select,
     );
     if (compact && widget.initial == current.id) return current.page;
-    if (compact) {
-      final inSheet = ModalRoute.of(context) is ModalBottomSheetRoute;
-      return Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              SettingsHeading(context.words.settingsTitle, inSheet: inSheet),
-              Expanded(child: menu),
-            ],
-          ),
-        ),
-      );
-    }
+    if (compact) return menu;
     final margin = tv
         ? d.w * .047
         : d.w < 900

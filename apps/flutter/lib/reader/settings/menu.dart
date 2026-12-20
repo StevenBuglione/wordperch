@@ -4,6 +4,9 @@ import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import '../primary_bar.dart';
+import 'heading.dart';
+import 'phone_rows.dart';
 
 class SettingsSection {
   const SettingsSection(
@@ -40,31 +43,15 @@ class SettingsMenu extends StatelessWidget {
     final w = context.words;
     final tv = displayOf(context).couch;
     final tones = Tones.of(context);
-    final account = sections.where((s) => s.id == 'account').firstOrNull;
-    final phone = selected == null;
-    int groupFor(String id) => switch (id) {
-      'activity' => 0,
-      'reading' || 'personalize' || 'accessibility' => 1,
-      'intelligence' || 'voice' || 'notes' || 'xray' => 2,
-      'devices' || 'library' || 'connections' || 'admin' => 4,
-      'about' => 5,
-      _ => 3,
-    };
-    final groups = <int, List<SettingsSection>>{};
-    if (phone) {
-      for (final section in sections) {
-        if (section.id == 'account') continue;
-        (groups[groupFor(section.id)] ??= []).add(section);
-      }
-    }
+    if (selected == null) return phoneMenu(context);
     final avatar = Row(
       children: [
         CircleAvatar(
-          radius: phone ? 27 : 22,
+          radius: 22,
           backgroundColor: tones.surface(context),
           child: text(
             name.trim().characters.firstOrNull?.toUpperCase() ?? '',
-            phone ? 20 : 16,
+            16,
             bold: true,
           ),
         ),
@@ -73,23 +60,13 @@ class SettingsMenu extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              text(name, phone ? 18 : 16, bold: true, lines: 1),
+              text(name, 16, bold: true, lines: 1),
               gap(2),
-              text(
-                phone ? w.settingsAccount : w.settingsYourKavitaAccount,
-                phone ? 13 : 12,
-                color: muted,
-                lines: 2,
-              ),
+              text(w.settingsYourKavitaAccount, 12, color: muted, lines: 2),
             ],
           ),
         ),
-        if (phone)
-          WpGlyph(Icons.chevron_right, size: 18, color: tones.secondary),
       ],
-    );
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
     );
     Widget tile(SettingsSection item) {
       final active = selected == item.id;
@@ -110,67 +87,13 @@ class SettingsMenu extends StatelessWidget {
             focusColor: tones.ink.withValues(alpha: .22),
             borderRadius: BorderRadius.circular(tv ? 15 : 9),
             child: Container(
-              constraints: BoxConstraints(
-                minHeight: tv
-                    ? 62
-                    : phone
-                    ? 52
-                    : 42,
-              ),
-              padding: EdgeInsets.symmetric(
-                horizontal: phone ? 16 : 12,
-                vertical: 6,
-              ),
+              constraints: BoxConstraints(minHeight: tv ? 62 : 42),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Row(
                 children: [
-                  if (phone)
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: pane(
-                        fill: tones.surface(context),
-                        radius: 10,
-                      ),
-                      child: WpGlyph(item.icon, size: 19, color: tones.ink),
-                    )
-                  else
-                    WpGlyph(item.icon, size: tv ? 28 : 18, color: tones.ink),
+                  WpGlyph(item.icon, size: tv ? 28 : 18, color: tones.ink),
                   SizedBox(width: tv ? 18 : 12),
-                  Expanded(
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 12,
-                      runSpacing: 2,
-                      children: [
-                        text(
-                          item.title,
-                          tv
-                              ? 25
-                              : phone
-                              ? 17
-                              : 16,
-                          tracking: phone ? -.32 : 0,
-                          bold: active,
-                        ),
-                        if (phone && item.summary.isNotEmpty)
-                          text(
-                            item.summary,
-                            15,
-                            tracking: -.24,
-                            color: muted,
-                            lines: 2,
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (phone) const SizedBox(width: 6),
-                  if (phone)
-                    WpGlyph(
-                      Icons.chevron_right,
-                      size: 18,
-                      color: tones.secondary,
-                    ),
+                  Expanded(child: text(item.title, tv ? 25 : 16, bold: active)),
                 ],
               ),
             ),
@@ -179,62 +102,112 @@ class SettingsMenu extends StatelessWidget {
       );
     }
 
-    Widget group(Iterable<SettingsSection> rows) => Padding(
-      padding: const EdgeInsets.only(bottom: 15),
-      child: Material(
-        color: tones.raised,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            for (final (i, item) in rows.indexed) ...[
-              if (i > 0) Divider(height: 1, indent: 58, color: tones.control),
-              tile(item),
-            ],
-          ],
-        ),
-      ),
-    );
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        phone ? 20 : 0,
-        phone ? 2 : 0,
-        phone ? 20 : 0,
-        24 + (phone ? MediaQuery.paddingOf(context).bottom : 0),
-      ),
+      padding: const EdgeInsets.only(bottom: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (phone) ...[
-            if (account != null) ...[
-              Material(
-                shape: shape,
-                color: tones.raised,
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => select(account),
-                  child: Padding(
-                    padding: const EdgeInsets.all(15),
-                    child: avatar,
-                  ),
-                ),
-              ),
-              gap(15),
-            ],
-            for (final key in groups.keys.toList()..sort()) group(groups[key]!),
-          ] else ...[
-            if (!tv)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 8, 16),
-                child: avatar,
-              ),
-            for (final item in sections)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 3),
-                child: tile(item),
-              ),
-          ],
+          if (!tv)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 8, 16),
+              child: avatar,
+            ),
+          for (final item in sections)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 3),
+              child: tile(item),
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget phoneMenu(BuildContext context) {
+    final sheet = ModalRoute.of(context) is ModalBottomSheetRoute;
+    final account = sections.where((i) => i.id == 'account').firstOrNull;
+    final groups = <int, List<Widget>>{};
+    for (final item in sections) {
+      if (item.id == 'account') continue;
+      final group = switch (item.id) {
+        'activity' => 0,
+        'reading' || 'personalize' || 'accessibility' => 1,
+        'intelligence' || 'voice' || 'notes' || 'xray' => 2,
+        'devices' || 'library' || 'connections' || 'admin' => 4,
+        'about' => 5,
+        _ => 3,
+      };
+      final value = switch (item.id) {
+        'activity' ||
+        'reading' ||
+        'notes' ||
+        'library' ||
+        'devices' ||
+        'connections' ||
+        'about' => item.summary,
+        _ => null,
+      };
+      (groups[group] ??= []).add(
+        PhoneRow(
+          item.title,
+          leading: _CategoryIcon(item),
+          value: value,
+          onTap: () => select(item),
+        ),
+      );
+    }
+    return PhoneSettingsPage(context.words.settingsTitle, [
+      if (account != null)
+        PhoneGroup([
+          PhoneRow(
+            name,
+            emphasis: true,
+            leading: ExcludeSemantics(child: AccountPortrait(name, 58)),
+            subtitle: context.words.settingsYourKavitaAccount,
+            onTap: () => select(account),
+          ),
+        ], elevated: sheet),
+      for (final group in groups.keys.toList()..sort())
+        PhoneGroup(groups[group]!, indent: 62, elevated: sheet),
+    ], sheet: sheet);
+  }
+}
+
+class _CategoryIcon extends StatelessWidget {
+  const _CategoryIcon(this.item);
+  final SettingsSection item;
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    final color = Color(switch (item.id) {
+      'reading' => 0xffff8b12,
+      'activity' => 0xff28b856,
+      'personalize' => 0xff5856d6,
+      'accessibility' || 'privacy' => 0xff087fff,
+      'intelligence' => 0xff9b50ed,
+      'voice' => 0xffef3261,
+      'xray' => 0xff00a5b9,
+      'notes' => 0xffe8aa00,
+      'notifications' => 0xffff3c32,
+      'connections' => 0xff34b781,
+      'devices' => 0xff3979ea,
+      _ => 0xff787880,
+    });
+    return ExcludeSemantics(
+      child: Container(
+        width: 30,
+        height: 30,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: tone == Tones.contrast
+                ? [tone.canvas, tone.canvas]
+                : [Color.lerp(color, Colors.white, .14)!, color],
+          ),
+        ),
+        child: WpGlyph(item.icon, size: 20, color: Colors.white),
       ),
     );
   }

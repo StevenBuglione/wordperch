@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,15 +114,21 @@ void main() {
           expect(find.byType(SettingsMenu), findsNothing);
         }
         expect(find.byType(ReadingSettingsPage), findsOneWidget);
-        expect(t.widget<Switch>(find.byType(Switch).first).value, isFalse);
+        final progress = find.byType(d.mobile ? CupertinoSwitch : Switch).first;
+        expect(
+          d.mobile
+              ? t.widget<CupertinoSwitch>(progress).value
+              : t.widget<Switch>(progress).value,
+          isFalse,
+        );
         await tap(t, 'Reading speed');
         await tap(t, '300 words a minute');
         expect(entries['reader.wpm'], '300');
         expect(entries['reader.focusWpm'], isNull);
         expect(entries['listen.rate'], isNull);
-        await t.ensureVisible(find.byType(Switch).first);
+        await t.ensureVisible(progress);
         await t.pumpAndSettle();
-        await t.tap(find.byType(Switch).first);
+        await t.tap(progress);
         await t.pumpAndSettle();
         final prefs = jsonDecode(entries['appearance.v1']!) as Map;
         expect(prefs['playerProgress'], true);

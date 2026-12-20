@@ -4,6 +4,8 @@ import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'settings/heading.dart';
+import 'settings/phone_rows.dart';
 
 class AccountPanel<T> extends StatefulWidget {
   const AccountPanel(this.title, this.fetch, this.content, {super.key});
@@ -50,7 +52,7 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
   }
 
   @override
-  Widget build(BuildContext context) => Subpage(
+  Widget build(BuildContext context) => PreferencePage(
     widget.title,
     Align(
       alignment: Alignment.topCenter,
@@ -95,27 +97,29 @@ class AccountGroup extends StatelessWidget {
   final String title;
   final List<Widget> rows;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 24),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-          child: text(
-            title,
-            displayOf(context).couch ? 22 : 16,
-            bold: true,
-            color: muted,
+  Widget build(BuildContext context) => displayOf(context).mobile
+      ? PhoneGroup(rows, title: title)
+      : Padding(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: text(
+                  title,
+                  displayOf(context).couch ? 22 : 16,
+                  bold: true,
+                  color: muted,
+                ),
+              ),
+              Ink(
+                decoration: pane(radius: 20),
+                child: Column(children: rows),
+              ),
+            ],
           ),
-        ),
-        Ink(
-          decoration: pane(radius: 20),
-          child: Column(children: rows),
-        ),
-      ],
-    ),
-  );
+        );
 }
 
 Future<bool> confirmChange(

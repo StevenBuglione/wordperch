@@ -11,6 +11,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../session_host.dart';
+import '../settings/heading.dart';
 import 'activity.dart' show ago;
 
 const _purpose =
@@ -35,7 +36,7 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
   @override
   Widget build(BuildContext context) {
     final tv = vault.api.isDisplay || displayOf(context).couch;
-    return Subpage(
+    return PreferencePage(
       context.words.settingsSectionAccounts,
       Pending(
         request,
