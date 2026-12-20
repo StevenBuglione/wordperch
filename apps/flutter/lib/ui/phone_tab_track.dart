@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'glass_surface.dart';
 import 'motion.dart';
+import 'phone_tab_glass.dart';
 
 class PhoneTabTrack extends StatefulWidget {
   const PhoneTabTrack({
@@ -136,9 +137,10 @@ class _Track extends State<PhoneTabTrack> with SingleTickerProviderStateMixin {
                     height: lens.height,
                     width: width,
                     child: IgnorePointer(
-                      child: DecoratedBox(
+                      child: PhoneTabGlass(
                         key: const ValueKey('tab-lens'),
-                        decoration: _decoration(lift),
+                        size: Size(width, lens.height),
+                        lift: lift,
                       ),
                     ),
                   ),
@@ -152,33 +154,6 @@ class _Track extends State<PhoneTabTrack> with SingleTickerProviderStateMixin {
         );
       },
     ),
-  );
-}
-
-BoxDecoration _decoration(double lift) {
-  Color blend(int a, int b) => Color.lerp(Color(a), Color(b), lift)!;
-  return BoxDecoration(
-    borderRadius: BorderRadius.circular(80),
-    gradient: LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        blend(0x6619191e, 0x42ffffff),
-        blend(0x8514161c, 0x0affffff),
-        blend(0x96151920, 0x16ffffff),
-        blend(0x72151920, 0x48ffffff),
-      ],
-      stops: const [0, .43, .90, 1],
-    ),
-    border: Border.all(color: blend(0x18ffffff, 0x36ffffff), width: .8),
-    boxShadow: [
-      if (lift > 0)
-        BoxShadow(
-          color: Colors.black.withValues(alpha: .16 * lift),
-          blurRadius: 7 * lift,
-          offset: Offset(0, 2 * lift),
-        ),
-    ],
   );
 }
 

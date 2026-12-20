@@ -170,7 +170,7 @@ class _Tabs extends State<GlassTabs> {
                 inline
                     ? 14
                     : portrait
-                    ? 11.0
+                    ? 10.5
                     : phone
                     ? 11.0
                     : tv

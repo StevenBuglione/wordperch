@@ -84,7 +84,7 @@ class _PhoneGlassState extends State<PhoneGlass> {
             onPointerCancel: _end,
             child: CustomPaint(
               painter: _TouchLight(_light),
-              foregroundPainter: _Rim(radius, _light),
+              foregroundPainter: _Rim(radius, _light, widget.dock),
               child: widget.child,
             ),
           ),
@@ -98,8 +98,9 @@ ui.ImageFilter _material(
   double sigma,
   double light,
   double color,
-  double floor,
-) {
+  double floor, {
+  double opacity = 1,
+}) {
   final mix = light - color;
   final r = .213 * mix, g = .715 * mix, b = .072 * mix;
   return ui.ImageFilter.compose(
@@ -127,13 +128,13 @@ ui.ImageFilter _material(
       0,
       0,
       0,
-      1,
+      opacity,
       0,
     ]),
   );
 }
 
-final _dock = _material(3.6, .38, .59, 33);
+final _dock = _material(3.3, .23, .46, 37, opacity: .82);
 final _art = _material(11, .37, .70, 23);
 final _control = _material(14, .34, .46, 26);
 final _menu = _material(22, .26, .35, 33);
@@ -162,8 +163,34 @@ class _TouchLight extends CustomPainter {
 }
 
 class _Rim extends CustomPainter {
-  _Rim(this.radius, this.point) : super(repaint: point);
+  static const _dockRim = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Color(0x61ffffff),
+      Color(0x20ffffff),
+      Color(0x0cffffff),
+      Color(0x29ffffff),
+      Color(0x50ffffff),
+    ],
+    stops: [0, .12, .48, .93, 1],
+  );
+  static const _controlRim = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color(0x9cffffff),
+      Color(0x34ffffff),
+      Color(0x13ffffff),
+      Color(0x30ffffff),
+      Color(0x79ffffff),
+    ],
+    stops: [0, .15, .52, .84, 1],
+  );
+
+  _Rim(this.radius, this.point, this.dock) : super(repaint: point);
   final double radius;
+  final bool dock;
   final ValueNotifier<Offset?> point;
 
   @override
@@ -177,18 +204,7 @@ class _Rim extends CustomPainter {
     final edge = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = .9;
-    edge.shader = const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color(0x9cffffff),
-        Color(0x34ffffff),
-        Color(0x13ffffff),
-        Color(0x30ffffff),
-        Color(0x79ffffff),
-      ],
-      stops: [0, .15, .52, .84, 1],
-    ).createShader(area);
+    edge.shader = (dock ? _dockRim : _controlRim).createShader(area);
     if (size.shortestSide >= 12) {
       final depth = const LinearGradient(
         begin: Alignment.topCenter,
@@ -222,5 +238,6 @@ class _Rim extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Rim old) => radius != old.radius || point != old.point;
+  bool shouldRepaint(_Rim old) =>
+      radius != old.radius || point != old.point || dock != old.dock;
 }
