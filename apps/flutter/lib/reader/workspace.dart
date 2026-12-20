@@ -919,11 +919,11 @@ class _Workspace extends State<Workspace> {
       shortcut: shortcut,
       player: playing == null
           ? null
-          : (compact) => MiniPlayer(
+          : (collapse) => MiniPlayer(
               session,
               playing,
               () => read(playing.book),
-              compact: compact,
+              collapse: collapse,
               key: dockKey,
             ),
       back: back,

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'access_scope.dart';
 
-const phoneTint = Color(0xff29acff),
+const phoneTint = Color(0xff26adff),
     base = Color(0xff0a0a0b),
     gold = Color(0xfff4c26b),
     muted = Color(0xffd1d1d6),

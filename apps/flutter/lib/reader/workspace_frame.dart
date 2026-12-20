@@ -9,6 +9,7 @@ import 'landscape_dock.dart';
 import 'library_session.dart';
 import 'phone_bar.dart';
 import 'phone_chrome.dart';
+import 'portrait_dock.dart';
 
 class WorkspaceFrame extends StatefulWidget {
   const WorkspaceFrame({
@@ -39,7 +40,7 @@ class WorkspaceFrame extends StatefulWidget {
   final bool scrolled, expandedNote, searching, sidebar;
   final Widget nav, body, account, activity;
   final Widget? shortcut;
-  final Widget Function(bool)? player;
+  final Widget Function(double)? player;
   final VoidCallback search, back, leaveSearch, toggleSidebar;
   @override
   State<WorkspaceFrame> createState() => _Frame();
@@ -105,6 +106,11 @@ class _Frame extends State<WorkspaceFrame> {
         : d.mobile
         ? 0.0
         : 10.0;
+    final edge = d.short
+        ? LandscapeDock.inset
+        : d.mobile
+        ? PortraitDock.edge(d.w)
+        : 16.0;
     final browse =
         selected == Destination.home || selected == Destination.library;
     final underBar =
@@ -229,16 +235,22 @@ class _Frame extends State<WorkspaceFrame> {
                   left: 0,
                   right: 0,
                   bottom: -underlap,
-                  height:
-                      underlap +
-                      (compact && playing != null && !d.short ? 60 : bottom),
-                  child: PhoneBarFade(overCovers: browse),
+                  child: AnimatedContainer(
+                    duration: motion(context, PortraitDock.duration),
+                    curve: Curves.easeOutCubic,
+                    height:
+                        underlap +
+                        (compact && browse && playing != null && !d.short
+                            ? PortraitDock.tabs
+                            : bottom),
+                    child: PhoneBarFade(overCovers: browse),
+                  ),
                 ),
               if (visible && !keyboard && (d.mobile || playing != null))
                 Positioned(
                   bottom: inset,
-                  left: d.short ? LandscapeDock.inset : 16,
-                  right: d.short ? LandscapeDock.inset : 16,
+                  left: edge,
+                  right: edge,
                   child: Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
@@ -265,7 +277,7 @@ class _Frame extends State<WorkspaceFrame> {
                               player: playing,
                               shortcut: widget.shortcut,
                             )
-                          : playing!(false),
+                          : playing!(0),
                     ),
                   ),
                 ),

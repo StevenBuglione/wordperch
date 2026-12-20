@@ -185,14 +185,18 @@ class Driver {
     binding.handlePointerEvent(PointerUpEvent(pointer: 42, position: point));
   }
 
-  Future<void> drag(Offset from, double delta) async {
+  Future<void> drag(Offset from, double delta, {bool settle = false}) async {
     _recording?.begin();
     final binding = WidgetsBinding.instance;
     var point = from;
     binding.handlePointerEvent(PointerDownEvent(pointer: 43, position: from));
     for (var i = 1; i <= 14; i++) {
-      final diff = Offset(0, delta / 14);
-      point += diff;
+      final t = i / 14;
+      final next =
+          from +
+          Offset(0, delta * (settle ? Curves.easeInOutCubic.transform(t) : t));
+      final diff = next - point;
+      point = next;
       binding.handlePointerEvent(
         PointerMoveEvent(
           pointer: 43,
@@ -203,6 +207,7 @@ class Driver {
       );
       await Future<void>.delayed(const Duration(milliseconds: 22));
     }
+    if (settle) await Future<void>.delayed(const Duration(milliseconds: 110));
     binding.handlePointerEvent(
       PointerUpEvent(
         pointer: 43,
@@ -452,11 +457,18 @@ class Driver {
         final render = canvas.currentContext!.findRenderObject()! as RenderBox;
         final h = render.size.height;
         final browse = action == '@scroll';
+        final settleShelf = browse && display() == 'phone';
+        final distance = settleShelf
+            ? -.32
+            : browse
+            ? -.37
+            : .115;
         await drag(
           render.localToGlobal(
             Offset(render.size.width * .5, h * (browse ? .57 : .26)),
           ),
-          h * (browse ? -.37 : .115),
+          h * distance,
+          settle: settleShelf,
         );
       case '@cancelPull':
         final node = FocusManager.instance.primaryFocus;

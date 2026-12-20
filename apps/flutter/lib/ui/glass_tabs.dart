@@ -105,19 +105,37 @@ class _Tabs extends State<GlassTabs> {
         final barWidth = phone
             ? box.maxWidth
             : (width * tabs.length + 8 + margin).clamp(0.0, box.maxWidth);
-        final unit = (barWidth - 8 - margin) / tabs.length;
+        final portrait = phone && !widget.horizontal;
+        final gutter = portrait
+            ? ((barWidth - 8 - margin - 44 * tabs.length) / 2).clamp(0.0, 5.0)
+            : 0.0;
+        final unit = (barWidth - 8 - margin - 2 * gutter) / tabs.length;
         final inline = widget.horizontal && labels && unit >= 94 && size <= 1.3;
         final highlight = tv && focused != null && focused! < tabs.length;
         final location = highlight
             ? focused!.toDouble()
             : drag?.clamp(0.0, tabs.length - 1.0) ?? index.toDouble();
         final onIndex = location.round();
+        final dragging = drag != null;
+        final holding =
+            dragging && portrait && !MediaQuery.disableAnimationsOf(context);
+        final offset = (location - onIndex) * unit;
+        final drift = holding ? (offset * .6).clamp(-16.0, 16.0) : 0.0;
+        final extra =
+            gutter * 1.6 +
+            (holding ? 5 + (offset.abs() * .48).clamp(0.0, 17.0) : 0.0);
+        final left =
+            margin +
+            gutter +
+            (portrait ? onIndex : location) * unit +
+            drift -
+            extra / 2;
         void update(double x) {
           final logical = Directionality.of(context) == TextDirection.rtl
               ? barWidth - x
               : x;
           setState(
-            () => drag = ((logical - 4 - margin) / unit - .5).clamp(
+            () => drag = ((logical - 4 - margin - gutter) / unit - .5).clamp(
               0.0,
               tabs.length - 1.0,
             ),
@@ -138,6 +156,8 @@ class _Tabs extends State<GlassTabs> {
               tab.title,
               inline
                   ? 14
+                  : portrait
+                  ? 10.6
                   : phone
                   ? 11.0
                   : tv
@@ -147,9 +167,12 @@ class _Tabs extends State<GlassTabs> {
                   : desktop
                   ? 17
                   : 16,
-              weight: phone || tablet || desktop || tv
+              weight: portrait && on
+                  ? FontWeight.w600
+                  : phone || tablet || desktop || tv
                   ? FontWeight.w500
                   : FontWeight.w600,
+              height: portrait ? 1.1 : 1.26,
               tracking: phone ? 0 : -.3,
               color: color,
               lines: 1,
@@ -177,18 +200,21 @@ class _Tabs extends State<GlassTabs> {
                       )
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: 2,
+                        spacing: portrait ? 1 : 2,
                         children: [
-                          if (icon)
-                            NavigationMark(
-                              tab.icon,
-                              color,
-                              tv
-                                  ? 30
-                                  : phone && !widget.horizontal && size <= 1.5
-                                  ? 27
-                                  : 24,
-                            ),
+                          if (portrait)
+                            AnimatedScale(
+                              scale: holding && on ? 1.12 : 1,
+                              duration: motion(context, 180),
+                              curve: curve,
+                              child: NavigationMark(
+                                tab.icon,
+                                color,
+                                size <= 1.5 ? 27.5 : 24,
+                              ),
+                            )
+                          else if (icon)
+                            NavigationMark(tab.icon, color, tv ? 30 : 24),
                           if (!icon || phone && labels && !widget.horizontal)
                             Flexible(
                               child: Padding(
@@ -253,18 +279,24 @@ class _Tabs extends State<GlassTabs> {
                               ? Duration.zero
                               : motion(context, tv ? 190 : 285),
                           curve: Curves.easeOutCubic,
-                          start: margin + location * unit,
+                          start: left,
                           top: 0,
                           height: height,
-                          width: unit,
+                          width: unit + extra,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(80),
                               color: highlight || tone == Tones.paper
                                   ? Colors.white
+                                  : portrait
+                                  ? const Color(0x9c060608)
                                   : const Color(0x8004070d),
                               border: Border.all(
-                                color: tone.ink.withValues(alpha: .12),
+                                color: tone.ink.withValues(
+                                  alpha: portrait && tone == Tones.phoneDark
+                                      ? .035
+                                      : .12,
+                                ),
                                 width: .7,
                               ),
                             ),
@@ -273,12 +305,14 @@ class _Tabs extends State<GlassTabs> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (gutter > 0) SizedBox(width: gutter),
                           if (widget.leading != null)
                             SizedBox.square(
                               dimension: margin,
                               child: widget.leading,
                             ),
                           for (int i = 0; i < tabs.length; i++) item(i),
+                          if (gutter > 0) SizedBox(width: gutter),
                         ],
                       ),
                     ],

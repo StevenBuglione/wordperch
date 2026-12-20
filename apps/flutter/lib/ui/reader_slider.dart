@@ -7,6 +7,8 @@ class ReaderSlider extends StatefulWidget {
   const ReaderSlider({
     required this.value,
     required this.onChanged,
+    this.onChangeStart,
+    this.onChangeEnd,
     this.min = 0,
     this.max = 1,
     this.divisions,
@@ -22,6 +24,7 @@ class ReaderSlider extends StatefulWidget {
   final String? label;
   final String Function(double)? semanticFormatterCallback;
   final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onChangeStart, onChangeEnd;
   final Color? activeColor, inactiveColor;
   final EdgeInsetsGeometry? padding;
   @override
@@ -39,6 +42,8 @@ class _ReaderSlider extends State<ReaderSlider> {
       return Slider(
         value: w.value,
         onChanged: w.onChanged,
+        onChangeStart: w.onChangeStart,
+        onChangeEnd: w.onChangeEnd,
         min: w.min,
         max: w.max,
         divisions: w.divisions,
@@ -102,6 +107,8 @@ class _ReaderSlider extends State<ReaderSlider> {
               divisions: w.divisions,
               activeColor: accent,
               onChanged: w.onChanged,
+              onChangeStart: w.onChangeStart,
+              onChangeEnd: w.onChangeEnd,
             ),
           ),
         ),

@@ -27,6 +27,7 @@ import 'original_file.dart';
 import 'phone_bar.dart';
 import 'phone_book_panel.dart';
 import 'plugins/views.dart';
+import 'portrait_dock.dart';
 import 'remote_screen.dart';
 import 'search_groups.dart';
 import 'shelves.dart';
@@ -311,8 +312,8 @@ class _BookDetails extends State<BookDetails> {
                 ),
               if (phoneBar)
                 Positioned(
-                  left: d.short ? LandscapeDock.inset : 16,
-                  right: d.short ? LandscapeDock.inset : 16,
+                  left: d.short ? LandscapeDock.inset : PortraitDock.edge(d.w),
+                  right: d.short ? LandscapeDock.inset : PortraitDock.edge(d.w),
                   bottom: gapBelowBar,
                   child: d.short
                       ? LandscapeBar(
@@ -321,7 +322,7 @@ class _BookDetails extends State<BookDetails> {
                         )
                       : Column(
                           mainAxisSize: MainAxisSize.min,
-                          spacing: 8,
+                          spacing: PortraitDock.gap,
                           children: [
                             ?widget.dock,
                             Builder(builder: widget.navigation!),

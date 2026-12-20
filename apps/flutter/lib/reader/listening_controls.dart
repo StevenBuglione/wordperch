@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import '../kit.dart';
 import '../ui/adaptive.dart';
 import '../ui/phone_transport.dart';
-import '../ui/reader_slider.dart';
 
 import 'i18n/language.dart';
 import 'listen_controller.dart';
 import 'listen_options.dart';
+import 'listening_timeline.dart';
 
 class ListeningControls extends StatelessWidget {
   const ListeningControls(
@@ -29,11 +29,11 @@ class ListeningControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words, p = player, ink = Tones.of(context).ink;
-    final at = p.track.word(p.r.offset), total = p.track.words.length;
     final dim = ink.withValues(alpha: .77);
     final fast = motion(context, 180);
     final d = displayOf(context);
     final compact = short || MediaQuery.sizeOf(context).height < 480;
+    final portrait = d.mobile && !d.short && !compact;
     Widget key(
       String label,
       IconData icon,
@@ -50,6 +50,7 @@ class ListeningControls extends StatelessWidget {
                 ? TransportMark.previous
                 : TransportMark.next,
             run,
+            size: portrait ? (play ? 46 : 38) : null,
           )
         : Press(
             label,
@@ -81,14 +82,14 @@ class ListeningControls extends StatelessWidget {
                 children: [
                   text(
                     title,
-                    19,
+                    portrait ? 20 : 19,
                     weight: FontWeight.w600,
                     tracking: -.45,
                     lines: 1,
                   ),
                   text(
                     w.libraryChapter(p.r.section + 1),
-                    18,
+                    portrait ? 19 : 18,
                     tracking: -.35,
                     color: dim,
                     lines: 1,
@@ -107,45 +108,15 @@ class ListeningControls extends StatelessWidget {
           ],
         ),
         if (!compact) SizedBox(height: gapY * .46),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 7,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 0),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 15),
-            trackShape: const RoundedRectSliderTrackShape(),
-          ),
-          child: SizedBox(
-            height: d.short || d.sidePanels && compact
-                ? 44
-                : compact
-                ? 30
-                : 40,
-            child: ReaderSlider(
-              label: 'Chapter position',
-              value: p.position,
-              onChanged: p.seek,
-              activeColor: ink.withValues(alpha: .76),
-              inactiveColor: ink.withValues(alpha: .22),
-              padding: EdgeInsets.zero,
-            ),
-          ),
-        ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            text(
-              p.track.clock(at, p.rate),
-              13,
-              weight: FontWeight.w600,
-              color: dim,
-            ),
-            text(
-              '−${p.track.clock(total - at, p.rate)}',
-              13,
-              weight: FontWeight.w600,
-              color: dim,
-            ),
-          ],
+        ListeningTimeline(
+          p,
+          key: ObjectKey(p.track),
+          portrait: portrait,
+          height: portrait || d.short || d.sidePanels && compact
+              ? 44
+              : compact
+              ? 30
+              : 40,
         ),
         SizedBox(height: gapY),
         SizedBox(
@@ -159,7 +130,13 @@ class ListeningControls extends StatelessWidget {
                 () => p.skip(-1),
               ),
               Flexible(
-                child: SizedBox(width: d.short || d.panelLayout ? 56 : 36),
+                child: SizedBox(
+                  width: d.short || d.panelLayout
+                      ? 56
+                      : portrait
+                      ? 30
+                      : 36,
+                ),
               ),
               key(
                 p.playing ? w.readerPlaybackPause : w.settingsPlay,
@@ -168,7 +145,13 @@ class ListeningControls extends StatelessWidget {
                 play: true,
               ),
               Flexible(
-                child: SizedBox(width: d.short || d.panelLayout ? 56 : 36),
+                child: SizedBox(
+                  width: d.short || d.panelLayout
+                      ? 56
+                      : portrait
+                      ? 30
+                      : 36,
+                ),
               ),
               key(
                 w.clientNextSentence,

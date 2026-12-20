@@ -5,6 +5,7 @@ import 'components.dart';
 import 'destinations.dart';
 import 'i18n/language.dart';
 import 'landscape_dock.dart';
+import 'portrait_dock.dart';
 
 class PhoneBar extends StatelessWidget {
   const PhoneBar({
@@ -21,7 +22,7 @@ class PhoneBar extends StatelessWidget {
   });
   final Widget nav;
   final Widget? shortcut;
-  final Widget Function(bool)? player;
+  final Widget Function(double)? player;
   final Destination dest;
   final bool compact, searching;
   final VoidCallback restore, search, back;
@@ -30,98 +31,142 @@ class PhoneBar extends StatelessWidget {
     final d = displayOf(context);
     final w = context.words;
     final mini = player;
-    Widget endpoint(String name, IconData icon, VoidCallback run) =>
-        GlassSurface(
-          child: Press(
-            name,
-            run,
-            SizedBox.square(
-              dimension: 50,
-              child: Center(
-                child: NavigationMark(
-                  icon,
-                  GlassSurface.selection(context),
-                  23,
-                ),
-              ),
+    Widget endpoint(
+      String name,
+      IconData icon,
+      VoidCallback run, {
+      required bool selected,
+    }) => GlassSurface(
+      child: Press(
+        name,
+        run,
+        SizedBox.square(
+          dimension: PortraitDock.height,
+          child: Center(
+            child: NavigationMark(
+              icon,
+              selected
+                  ? GlassSurface.selection(context)
+                  : Tones.of(context).ink,
+              25,
             ),
           ),
-        );
+        ),
+      ),
+    );
     if (d.short) {
-      return LandscapeBar(nav, mini?.call(false));
+      return LandscapeBar(nav, mini?.call(0));
     }
     if (mini == null) {
       return Column(mainAxisSize: MainAxisSize.min, children: [?shortcut, nav]);
     }
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: compact ? 1 : 0),
-      duration: motion(context, 330),
-      curve: Curves.easeOutCubic,
-      builder: (context, t, _) {
-        final inset = 58 * t;
-        return SizedBox(
-          height: 120,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              if (t < 1)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    ignoring: compact,
-                    child: Transform.scale(
-                      scale: 1 - .48 * t,
-                      alignment: Alignment.centerLeft,
-                      child: Opacity(opacity: 1 - t, child: nav),
+    return LayoutBuilder(
+      builder: (context, bounds) => TweenAnimationBuilder<double>(
+        tween: Tween(end: compact ? 1 : 0),
+        duration: motion(context, PortraitDock.duration),
+        curve: Curves.easeOutCubic,
+        builder: (context, t, _) {
+          final inset = PortraitDock.playerInset(bounds.maxWidth) * t;
+          final showTabs = (1 - t / .55).clamp(0.0, 1.0);
+          final alpha = ((t - .4) / .50).clamp(0.0, 1.0);
+          return SizedBox(
+            height: PortraitDock.expanded,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                if (showTabs > 0)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: _DockLayer(
+                      active: !compact,
+                      opacity: showTabs,
+                      child: Transform.scale(
+                        scale: .75 + .25 * showTabs,
+                        alignment: AlignmentDirectional.centerStart,
+                        transformHitTests: false,
+                        child: nav,
+                      ),
                     ),
                   ),
-                ),
-              if (t > 0)
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    ignoring: !compact,
-                    child: Opacity(
-                      opacity: t,
+                if (alpha > 0)
+                  Positioned(
+                    bottom: PortraitDock.inset,
+                    left: PortraitDock.inset,
+                    right: PortraitDock.inset,
+                    child: _DockLayer(
+                      active: compact,
+                      opacity: alpha,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          searching
-                              ? endpoint(
-                                  w.commonBack,
-                                  Icons.arrow_back_ios_new,
-                                  back,
-                                )
-                              : endpoint(
-                                  w.settingsNavigation,
-                                  dest.icon,
-                                  restore,
-                                ),
-                          endpoint(w.appTabSearch, Icons.search, () {
-                            restore();
-                            search();
-                          }),
+                          Transform.scale(
+                            scale: .88 + .12 * alpha,
+                            child: searching
+                                ? endpoint(
+                                    w.commonBack,
+                                    Icons.arrow_back_ios_new,
+                                    back,
+                                    selected: false,
+                                  )
+                                : endpoint(
+                                    w.settingsNavigation,
+                                    dest.icon,
+                                    restore,
+                                    selected: true,
+                                  ),
+                          ),
+                          Transform.scale(
+                            scale: .88 + .12 * alpha,
+                            child: endpoint(w.appTabSearch, Icons.search, () {
+                              restore();
+                              search();
+                            }, selected: searching),
+                          ),
                         ],
                       ),
                     ),
                   ),
+                Positioned(
+                  bottom:
+                      PortraitDock.lift +
+                      (PortraitDock.inset - PortraitDock.lift) * t,
+                  left: inset,
+                  right: inset,
+                  child: mini(t),
                 ),
-              Positioned(
-                bottom: 70 * (1 - t),
-                left: inset,
-                right: inset,
-                child: mini(t > .36),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
+}
+
+class _DockLayer extends StatelessWidget {
+  const _DockLayer({
+    required this.active,
+    required this.opacity,
+    required this.child,
+  });
+
+  final bool active;
+  final double opacity;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+    excluding: !active,
+    child: ExcludeSemantics(
+      excluding: !active,
+      child: IgnorePointer(
+        ignoring: !active,
+        child: Opacity(opacity: opacity, child: child),
+      ),
+    ),
+  );
 }
 
 class LandscapeBar extends StatelessWidget {

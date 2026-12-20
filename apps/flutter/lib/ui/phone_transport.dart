@@ -12,12 +12,14 @@ class PhoneTransport extends StatelessWidget {
     this.mark,
     this.run, {
     this.mini = false,
+    this.size,
     super.key,
   });
   final String label;
   final TransportMark mark;
   final VoidCallback run;
   final bool mini;
+  final double? size;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +42,7 @@ class PhoneTransport extends StatelessWidget {
                 current ?? const SizedBox.shrink(),
             child: CustomPaint(
               key: ValueKey(mark),
-              size: Size.square(mini ? 22 : 40),
+              size: Size.square(size ?? (mini ? 22 : 40)),
               painter: _TransportPainter(mark, ink),
             ),
           ),

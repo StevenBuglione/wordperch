@@ -10,6 +10,7 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/focus/remote.dart';
 import 'package:wordperch_playground/reader/listen_controller.dart';
 import 'package:wordperch_playground/reader/listen_passage.dart';
+import 'package:wordperch_playground/reader/listening_timeline.dart';
 import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/speech/speaker.dart';
 
@@ -93,6 +94,60 @@ void main() {
     source.dispose();
     await t.pump();
   });
+  testWidgets(
+    'Scrubbing previews time, cancels cleanly and restarts speech only on release',
+    (t) async {
+      final source = await ReadingSession.open(fixture(), 'u', 'test', null);
+      final voice = _Voice();
+      final player = ListenController(source, engine: voice);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 342,
+                child: ListeningTimeline(player, portrait: true, height: 44),
+              ),
+            ),
+          ),
+        ),
+      );
+      player.toggle();
+      await t.pump();
+      final slider = find.byType(Slider);
+      expect(t.getSize(slider).height, 44);
+      final origin = t.getCenter(slider);
+      final finger = await t.startGesture(origin);
+      await finger.moveBy(const Offset(40, 0));
+      await finger.moveBy(const Offset(60, 0));
+      await t.pump();
+      expect(t.widget<Slider>(slider).value, greaterThan(.65));
+      expect(player.position, 0);
+      expect(voice.phrases, hasLength(1));
+      await finger.cancel();
+      await t.pumpAndSettle();
+      expect(t.widget<Slider>(slider).value, 0);
+      expect(player.position, 0);
+      expect(voice.phrases, hasLength(1));
+      await t.timedDragFrom(
+        origin,
+        const Offset(100, 0),
+        const Duration(milliseconds: 500),
+      );
+      await t.pumpAndSettle();
+      expect(voice.phrases, hasLength(2));
+      expect(player.position, greaterThan(.6));
+      player.pause();
+      await t.tapAt(origin - const Offset(108, 0));
+      await t.pumpAndSettle();
+      expect(voice.phrases, hasLength(2));
+      expect(player.position, lessThan(.35));
+      expect(player.playing, isFalse);
+      player.dispose();
+      source.dispose();
+      await t.pump();
+    },
+  );
   for (final density in [1.0, 2.0]) {
     testWidgets('TV Listen remote preview, idle, rate and return at $density', (
       t,

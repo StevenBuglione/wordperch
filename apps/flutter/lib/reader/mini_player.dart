@@ -8,6 +8,7 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_options.dart';
 import 'listening_dock.dart';
+import 'portrait_dock.dart';
 
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer(
@@ -15,12 +16,13 @@ class MiniPlayer extends StatelessWidget {
     this.item,
     this.expand, {
     super.key,
-    this.compact = false,
+    this.collapse = 0,
   });
   final LibrarySession session;
   final ListeningItem item;
   final VoidCallback expand;
-  final bool compact;
+  final double collapse;
+  bool get compact => collapse == 1;
 
   @override
   Widget build(BuildContext context) {
@@ -28,8 +30,11 @@ class MiniPlayer extends StatelessWidget {
     final w = context.words;
     final p = item.player;
     final tv = d.couch;
+    final portrait = d.mobile && !d.short;
     final height = tv
         ? 84.0
+        : portrait
+        ? PortraitDock.height
         : d.mobile
         ? 50.0
         : 62.0;
@@ -37,7 +42,7 @@ class MiniPlayer extends StatelessWidget {
     final cover = Hero(
       createRectTween: (a, b) => RectTween(begin: a, end: b),
       tag: ('listening', item.book.id),
-      child: BookCover(session, item.book, height - 14),
+      child: BookCover(session, item.book, portrait ? 35 : height - 14),
     );
     return _Lift(
       expand: expand,
@@ -103,7 +108,9 @@ class MiniPlayer extends StatelessWidget {
                         w.libraryContinueListening,
                         expand,
                         Padding(
-                          padding: EdgeInsets.only(left: tv ? 12 : 8),
+                          padding: EdgeInsetsDirectional.only(
+                            start: tv ? 12 : 8,
+                          ),
                           child: Row(
                             spacing: tv
                                 ? 20
@@ -124,10 +131,13 @@ class MiniPlayer extends StatelessWidget {
                                             ? 23
                                             : d.short
                                             ? 15
-                                            : compact
-                                            ? 16
+                                            : portrait
+                                            ? 18 - collapse
                                             : 17,
-                                        bold: true,
+                                        height: portrait ? 1.15 : 1.26,
+                                        weight: portrait
+                                            ? FontWeight.w500
+                                            : FontWeight.w600,
                                         lines: 1,
                                         tracking: -.3,
                                       ),
@@ -143,11 +153,15 @@ class MiniPlayer extends StatelessWidget {
                                               ? 19
                                               : d.short
                                               ? 13
-                                              : compact
-                                              ? 14
+                                              : portrait
+                                              ? 17 - collapse
                                               : 15,
+                                          height: portrait ? 1.15 : 1.26,
                                           lines: 1,
-                                          color: muted,
+                                          tracking: portrait ? -.35 : 0,
+                                          color: portrait
+                                              ? Tones.of(context).ink
+                                              : muted,
                                         ),
                                       ),
                                   ],
@@ -176,16 +190,52 @@ class MiniPlayer extends StatelessWidget {
                         mini: true,
                       ),
                     if (!compact && d.mobile)
-                      PhoneTransport(
-                        w.clientNextSentence,
-                        TransportMark.next,
-                        () => p.skip(1),
-                        mini: true,
+                      _RetractingSkip(
+                        collapse,
+                        PhoneTransport(
+                          w.clientNextSentence,
+                          TransportMark.next,
+                          () => p.skip(1),
+                          mini: true,
+                        ),
                       ),
                   ],
                 ),
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RetractingSkip extends StatelessWidget {
+  const _RetractingSkip(this.collapse, this.child);
+
+  final double collapse;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final moving = collapse > 0;
+    return ExcludeFocus(
+      excluding: moving,
+      child: ExcludeSemantics(
+        excluding: moving,
+        child: IgnorePointer(
+          ignoring: moving,
+          child: Align(
+            widthFactor: 1 - collapse,
+            alignment: AlignmentDirectional.centerStart,
+            child: Transform.scale(
+              scale: 1 - collapse,
+              alignment: AlignmentDirectional.centerStart,
+              child: Opacity(
+                opacity: (1 - collapse * 1.5).clamp(0, 1),
+                child: child,
+              ),
+            ),
           ),
         ),
       ),

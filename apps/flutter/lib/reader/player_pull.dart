@@ -8,6 +8,7 @@ import '../kit.dart';
 import '../ui/adaptive.dart';
 import 'landscape_dock.dart';
 import 'player_motion.dart';
+import 'portrait_dock.dart';
 
 class ReaderRoute<T> extends MaterialPageRoute<T> {
   ReaderRoute({
@@ -135,17 +136,21 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     final d = displayOf(context);
     final phone = d.mobile;
     final wide = size.width >= 600;
-    final h = wide ? 62.0 : 50.0;
-    final w = (size.width - (phone ? 32 : 40)).clamp(
-      50.0,
-      wide ? 690.0 : 440.0,
-    );
+    final h = phone
+        ? PortraitDock.height
+        : wide
+        ? 62.0
+        : 50.0;
+    final w = (size.width - (phone ? PortraitDock.edge(size.width) * 2 : 40))
+        .clamp(50.0, wide ? 690.0 : 440.0);
     final fallback = d.short
         ? LandscapeDock.bounds(context)
         : Rect.fromLTWH(
             (size.width - w) / 2,
             phone
-                ? size.height - 120 - bottom.clamp(10, double.infinity)
+                ? size.height -
+                      PortraitDock.expanded -
+                      bottom.clamp(10, double.infinity)
                 : size.height - h - bottom - (wide ? 10 : 80),
             w,
             h,

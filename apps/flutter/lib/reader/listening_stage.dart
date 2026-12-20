@@ -153,7 +153,10 @@ class _ListeningStage extends State<ListeningStage> {
             : (short ? 201.0 : 238.0) + gapY * 2 + (atLarge ? 48 : 0);
         final height = math.max(
           48.0,
-          math.min(math.min(maxCover, width * .99), h - 44 - reserve),
+          math.min(
+            math.min(maxCover, width * (phone && !short ? 1.06 : .99)),
+            h - 44 - reserve,
+          ),
         );
         final controls = ListeningControls(
           p,

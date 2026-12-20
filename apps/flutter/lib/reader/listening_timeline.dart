@@ -1,0 +1,103 @@
+import 'package:flutter/material.dart';
+
+import '../kit.dart';
+import '../ui/reader_slider.dart';
+import 'listen_controller.dart';
+
+class ListeningTimeline extends StatefulWidget {
+  const ListeningTimeline(
+    this.player, {
+    super.key,
+    required this.height,
+    required this.portrait,
+  });
+
+  final ListenController player;
+  final double height;
+  final bool portrait;
+
+  @override
+  State<ListeningTimeline> createState() => _Timeline();
+}
+
+class _Timeline extends State<ListeningTimeline> {
+  double? preview;
+
+  void change(double value) {
+    if (preview == null) {
+      widget.player.seek(value);
+    } else {
+      setState(() => preview = value);
+    }
+  }
+
+  void finish(double value) {
+    if (preview == null) return;
+    setState(() => preview = null);
+    widget.player.seek(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.player;
+    final ink = Tones.of(context).ink;
+    final total = p.track.words.length;
+    final at = preview == null
+        ? p.track.word(p.r.offset)
+        : (total * preview!).floor();
+    final clock = type(
+      widget.portrait ? 14.5 : 13,
+      weight: FontWeight.w600,
+      color: ink.withValues(alpha: preview == null ? .77 : 1),
+    ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Listener(
+          onPointerCancel: (_) {
+            if (preview != null) setState(() => preview = null);
+          },
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: preview == null ? 7 : 11),
+            duration: motion(context, 180),
+            curve: curve,
+            builder: (context, thickness, child) => SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: thickness,
+                thumbShape: SliderComponentShape.noThumb,
+                overlayShape: widget.portrait
+                    ? SliderComponentShape.noOverlay
+                    : const RoundSliderOverlayShape(overlayRadius: 15),
+                trackShape: const RoundedRectSliderTrackShape(),
+              ),
+              child: child!,
+            ),
+            child: SizedBox(
+              height: widget.height,
+              child: ReaderSlider(
+                label: 'Chapter position',
+                value: preview ?? p.position,
+                semanticFormatterCallback: p.seekLabel,
+                onChangeStart: widget.portrait
+                    ? (v) => setState(() => preview = v)
+                    : null,
+                onChangeEnd: widget.portrait ? finish : null,
+                onChanged: change,
+                activeColor: ink.withValues(alpha: .76),
+                inactiveColor: ink.withValues(alpha: .22),
+                padding: EdgeInsets.zero,
+              ),
+            ),
+          ),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(p.track.clock(at, p.rate), style: clock),
+            Text('−${p.track.clock(total - at, p.rate)}', style: clock),
+          ],
+        ),
+      ],
+    );
+  }
+}
