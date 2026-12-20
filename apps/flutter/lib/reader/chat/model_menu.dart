@@ -8,6 +8,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../panel_row.dart';
 import 'model_line.dart';
+import 'phone_sheet.dart';
 
 Future<Model?> openModels(
   BuildContext context,
@@ -17,19 +18,15 @@ Future<Model?> openModels(
   VoidCallback? connect,
 }) {
   final d = displayOf(context);
-  final body = ModelMenu(remote, selected, loaded: loaded, connect: connect);
+  ModelMenu body([ScrollController? scroll]) => ModelMenu(
+    remote,
+    selected,
+    loaded: loaded,
+    connect: connect,
+    sheetScroll: scroll,
+  );
   if (d.mobile) {
-    return showModalBottomSheet<Model>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Tones.of(context).raised,
-      showDragHandle: !d.short,
-      builder: (c) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
-        child: SafeArea(top: false, child: body),
-      ),
-    );
+    return showChatSheet<Model>(context, context.words.aiModelSheetTitle, body);
   }
   return showDialog<Model>(
     context: context,
@@ -39,7 +36,7 @@ Future<Model?> openModels(
       child: SizedBox(
         width: d.couch ? 820 : 560,
         height: d.couch ? 1080 : 720,
-        child: body,
+        child: body(),
       ),
     ),
   );
@@ -51,10 +48,12 @@ class ModelMenu extends StatefulWidget {
     this.current, {
     required this.loaded,
     this.connect,
+    this.sheetScroll,
     super.key,
   });
   final Conversations remote;
   final ModelId? current;
+  final ScrollController? sheetScroll;
   final ValueChanged<ChatModels> loaded;
   final VoidCallback? connect;
   @override
@@ -63,7 +62,8 @@ class ModelMenu extends StatefulWidget {
 
 class _ModelMenuState extends State<ModelMenu> {
   late Future<ChatModels> request = load();
-  final scroll = ScrollController();
+  final localScroll = ScrollController();
+  ScrollController get scroll => widget.sheetScroll ?? localScroll;
   final landing = GlobalKey();
   bool positioned = false;
   final opened = <String>{};
@@ -92,7 +92,7 @@ class _ModelMenuState extends State<ModelMenu> {
 
   @override
   void dispose() {
-    scroll.dispose();
+    localScroll.dispose();
     super.dispose();
   }
 
@@ -106,11 +106,11 @@ class _ModelMenuState extends State<ModelMenu> {
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: tv ? 28 : 14,
-        vertical: d.short ? 0 : 10,
+        vertical: d.mobile ? 0 : 10,
       ),
       child: Column(
         children: [
-          if (!compact)
+          if (!compact && widget.sheetScroll == null)
             Row(
               children: [
                 Expanded(
@@ -139,6 +139,14 @@ class _ModelMenuState extends State<ModelMenu> {
               }
               final current = widget.current ?? data.forThread(null)?.id;
               final lines = data.lines(current, query, opened);
+              if (d.mobile &&
+                  data.accounts.length == 1 &&
+                  data.accounts.single.models.length <= 6) {
+                final firstAccount = lines.indexWhere(
+                  (line) => line is AccountLine,
+                );
+                if (firstAccount > 0) lines.removeRange(0, firstAccount);
+              }
               final chosen = lines
                   .whereType<PickLine>()
                   .where(

@@ -123,7 +123,7 @@ void main() {
       await click(t, 'Close book');
       await click(t, 'Back');
       await click(t, 'Ask');
-      expect(button('Send'), findsOneWidget);
+      expect(button('Send'), display.mobile ? findsNothing : findsOneWidget);
       await click(t, 'Chats');
       expect(find.text('No chats yet'), findsOneWidget);
       await click(t, 'New chat');

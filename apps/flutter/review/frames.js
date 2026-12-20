@@ -68,6 +68,9 @@
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
     const sequence={
+      ask:[['books','Choose a book'],['prompt','Stage a recap'],['models','Review models'],
+        ['resume','Resume the draft'],['history','Open chat history'],['return','Dismiss history'],
+        ['unfold','Touch replay · open books'],['dismiss','Touch replay · close books']],
       note:[['practice','Practice'],['reveal','Reveal answer'],['again','Try again'],['note','Return to note'],
           ['source','Read passage','reader'],['back','Resume the note'],['filter','Follow a tag'],
           ['clear','Clear the filter'],['reopen','Reopen the note']],

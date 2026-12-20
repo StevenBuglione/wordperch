@@ -29,12 +29,13 @@ class ChatComposer extends StatefulWidget {
     required this.send,
     this.pick,
     this.modelInHeader = false,
+    this.phoneAsk = false,
     super.key,
   });
   final AskController controller;
   final VoidCallback models, send;
   final VoidCallback? pick;
-  final bool modelInHeader;
+  final bool modelInHeader, phoneAsk;
   @override
   State<ChatComposer> createState() => _ChatComposerState();
 }
@@ -100,8 +101,13 @@ class _ChatComposerState extends State<ChatComposer> {
             hint: ExcludeSemantics(
               child: Text(
                 widget.modelInHeader && chat.messages.isEmpty
-                    ? 'Ask anything'
+                    ? chat.bookContext == null
+                          ? 'Ask anything'
+                          : context.words.studyAskAboutThisBook
                     : hint,
+                style: widget.phoneAsk
+                    ? type(18, color: Tones.of(context).secondary)
+                    : null,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -176,25 +182,37 @@ class _ChatComposerState extends State<ChatComposer> {
                 flat: true,
               )
             : null;
-        final mic = SpeechPrompt(context.words.settingsSpeakQuestion, (words) {
-          if (chat.busy || chat.responding) return;
-          final draft = chat.draft;
-          final prefix = draft.text.trimRight();
-          final line = prefix.isEmpty ? words : '$prefix $words';
-          draft.value = TextEditingValue(
-            text: line,
-            selection: TextSelection.collapsed(offset: line.length),
-          );
-        }, tv: tv);
+        final mic = SpeechPrompt(
+          context.words.settingsSpeakQuestion,
+          (words) {
+            if (chat.busy || chat.responding) return;
+            final draft = chat.draft;
+            final prefix = draft.text.trimRight();
+            final line = prefix.isEmpty ? words : '$prefix $words';
+            draft.value = TextEditingValue(
+              text: line,
+              selection: TextSelection.collapsed(offset: line.length),
+            );
+          },
+          tv: tv,
+          waveform: widget.phoneAsk,
+        );
         final actions = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!cramped &&
+            if ((!cramped || widget.phoneAsk) &&
                 box.maxWidth >= 292 &&
                 !chat.responding &&
                 !chat.busy)
               mic,
-            if (!tv || chat.responding) send,
+            if (widget.phoneAsk && !chat.responding)
+              ValueListenableBuilder(
+                valueListenable: chat.draft,
+                builder: (_, value, _) =>
+                    value.text.trim().isEmpty ? const SizedBox.shrink() : send,
+              )
+            else if (!tv || chat.responding)
+              send,
           ],
         );
         final editor = ConstrainedBox(
@@ -239,7 +257,12 @@ class _ChatComposerState extends State<ChatComposer> {
                               constraints: BoxConstraints(
                                 maxWidth: box.maxWidth * .28,
                               ),
-                              child: ChatModel(chat, widget.models, tv: tv),
+                              child: ChatModel(
+                                chat,
+                                widget.models,
+                                tv: tv,
+                                quiet: widget.phoneAsk,
+                              ),
                             ),
                           actions,
                         ],
@@ -278,12 +301,21 @@ class _ChatComposerState extends State<ChatComposer> {
 }
 
 class ChatModel extends StatelessWidget {
-  const ChatModel(this.chat, this.models, {this.tv = false, super.key});
+  const ChatModel(
+    this.chat,
+    this.models, {
+    this.tv = false,
+    this.quiet = false,
+    super.key,
+  });
   final AskController chat;
   final VoidCallback models;
-  final bool tv;
+  final bool tv, quiet;
   @override
   Widget build(BuildContext context) => TextButton(
+    style: quiet
+        ? TextButton.styleFrom(foregroundColor: Tones.of(context).secondary)
+        : null,
     onPressed: chat.busy ? null : models,
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -291,9 +323,14 @@ class ChatModel extends StatelessWidget {
         Flexible(
           child: text(
             chat.selected?.chip ?? context.words.aiChooseModel,
-            tv ? 26 : 15,
+            tv
+                ? 26
+                : quiet
+                ? 14
+                : 15,
+            color: quiet ? Tones.of(context).secondary : white,
             lines: 1,
-            bold: true,
+            bold: !quiet,
           ),
         ),
         WpGlyph(Icons.expand_more, size: tv ? 26 : 18),

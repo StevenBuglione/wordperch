@@ -104,6 +104,7 @@ class ModelRow extends StatelessWidget {
       ListTile(
         enabled: m.enabled || starred && !tv,
         selected: current,
+        selectedColor: displayOf(context).mobile ? Tones.of(context).ink : null,
         autofocus: tv && first && m.enabled,
         contentPadding: EdgeInsets.symmetric(
           horizontal: tv ? 22 : 12,
@@ -158,7 +159,13 @@ class ModelRow extends StatelessWidget {
             else if (tv && starred)
               const WpGlyph(Icons.star_rounded, color: gold),
             if (current)
-              WpGlyph(Icons.check, semanticLabel: context.words.studySelected),
+              WpGlyph(
+                Icons.check,
+                color: displayOf(context).mobile
+                    ? GlassSurface.selection(context)
+                    : null,
+                semanticLabel: context.words.studySelected,
+              ),
           ],
         ),
         onTap: m.enabled ? pick : null,

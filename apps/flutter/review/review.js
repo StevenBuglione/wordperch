@@ -4,6 +4,10 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fields = ['scene', 'device', 'state', 'theme', 'material', 'scale', 'flow'];
 const refs = new Map();
 const readerTours = {
+  ask: {name:'Prepare a question', command:'askDraft', actions:[
+    ['books','Choose a book'],['prompt','Draft a recap request'],['models','Review models'],
+    ['resume','Return to your draft'],['history','Open chat history'],['return','Resume the draft']
+  ]},
   note: {name:'Review and trace a note', command:'reviewNote', actions:[
     ['practice','Practice from memory'],['reveal','Reveal the answer'],['again','Try again'],
     ['note','Return to the note'],['source','Read the linked passage'],['back','Resume the note'],

@@ -156,17 +156,26 @@ async def sample_step(page, action, stem, output):
     return result["state"]
 
 
-async def menu_motion(page, display, args):
+async def menu_motion(page, display, args, checks):
     # Run last. The virtual clock spans navigations in this browser context.
     # Between paints the browser may spend longer on readback than the whole
     # animation. Real-time samples above remain independent of this tap replay.
     await page.clock.install()
-    await open_screen(page, args.url, display, "notes")
+    if "ask" in checks:
+        plus = {"phone": (48, 555), "small": (48, 506), "landscape": (154, 197)}[display]
+        await menu_taps(page, display, args, "ask", "Catch me up", plus, (5, 90))
+        await page.clock.resume()
+    if "notes" in checks:
+        more = {"phone": (359, 137), "small": (318, 106), "landscape": (781, 72)}[display]
+        await menu_taps(page, display, args, "notes", "Select notes", more, (16, 135))
+
+
+async def menu_taps(page, display, args, scene, marker, trigger, outside):
+    await open_screen(page, args.url, display, scene)
     await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
     # Exercise the touch targets in the standard sample, including the scrim.
-    more = {"phone": (359, 137), "small": (318, 106), "landscape": (781, 72)}[display]
-    for step, target in (("unfold", more), ("dismiss", (16, 135))):
-        stem = f"{display}-notes-{step}"
+    for step, target in (("unfold", trigger), ("dismiss", outside)):
+        stem = f"{display}-{scene}-{step}"
         await page.touchscreen.tap(*target)
         times = []
         previous = 0
@@ -176,9 +185,19 @@ async def menu_motion(page, display, args):
             times.append({"virtualMs": ms})
             previous = ms
         await page.clock.run_for(128)
-        assert ("Select notes" in (await command(page, "probe"))["controls"]) == (step == "unfold")
+        assert (marker in (await command(page, "probe"))["controls"]) == (step == "unfold"), stem
         await capture(page, stem, args)
         (args.output / f"{stem}.json").write_text(json.dumps(times))
+
+
+async def phone_ask(page, display, initial, args):
+    assert "Choose a book" in initial["controls"] and "Send" not in initial["controls"]
+    for step in ("books", "prompt", "models", "resume", "history", "return"):
+        name = f"{display}-ask-{step}"
+        current = await sample_step(page, "askDraft/" + step, name, args.output)
+        if step in ("prompt", "resume", "return"):
+            assert {"@model", "Send", "Choose a book"} <= set(current["controls"]), current
+        await capture(page, name, args)
 
 
 async def phone_note(page, display, initial, args):
@@ -335,6 +354,8 @@ async def display_check(browser, model, display, args, limit):
                     if (scene == "controls" and args.motion and args.engine == "chromium"
                             and w >= 1000 and display != "tv"):
                         await swipe_spread(page, display, args.output)
+                    if scene == "ask" and args.motion and display in ("phone", "small", "landscape"):
+                        await phone_ask(page, display, state, args)
                     if scene == "note" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_note(page, display, state, args)
                     if scene == "notes" and args.motion and display in ("phone", "small", "landscape"):
@@ -358,12 +379,12 @@ async def display_check(browser, model, display, args, limit):
                     failures.append((name, str(error)[:300]))
                     if args.output:
                         await page.screenshot(path=args.output / f"{display}-failure-{name}.png")
-            if (args.engine == "chromium" and args.motion and "notes" in checks
+            if (args.engine == "chromium" and args.motion and ("notes" in checks or "ask" in checks)
                     and display in ("phone", "small", "landscape")):
                 try:
-                    await menu_motion(page, display, args)
+                    await menu_motion(page, display, args, checks)
                 except Exception as error:
-                    failures.append(("Notebook menu", str(error)[:300]))
+                    failures.append(("Phone menu", str(error)[:300]))
         finally:
             await page.close()
         print(display, len(checks), "screens", failures or "passed", errors[:4], flush=True)
@@ -489,6 +510,7 @@ async def workspace(browser, args):
         await page.click("#environment")
         for scene, tour, count in (
             ("display", "Adjust the page", 6), ("chapters", "Find a chapter", 5),
+            ("ask", "Prepare a question", 6),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
         ):
             await page.goto(args.url + "#display=phone&scene=" + scene)

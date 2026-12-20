@@ -3,16 +3,50 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
+import '../../domain/study_shortcuts.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../ask_controller.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../search/result_tiles.dart';
+import 'phone_sheet.dart';
+
+typedef ChatChoice = ({CatalogBook book, String? prompt});
+
+Future<ChatChoice?> chooseChatBook(
+  BuildContext context,
+  LibrarySession session,
+  AskController chat,
+) {
+  if (!displayOf(context).mobile) {
+    return showPage<ChatChoice>(context, ChatBookPicker(session));
+  }
+  return showChatSheet<ChatChoice>(
+    context,
+    context.words.notesChooseBook,
+    (scroll) => ChatBookPicker(
+      session,
+      scroll: scroll,
+      selected: chat.book,
+      shortcuts: chat.draft.text.isEmpty,
+    ),
+  );
+}
 
 class ChatBookPicker extends StatefulWidget {
-  const ChatBookPicker(this.session, {super.key});
+  const ChatBookPicker(
+    this.session, {
+    this.scroll,
+    this.selected,
+    this.shortcuts = false,
+    super.key,
+  });
   final LibrarySession session;
+  final CatalogBook? selected;
+  final ScrollController? scroll;
+  final bool shortcuts;
   @override
   State<ChatBookPicker> createState() => _ChatBookPicker();
 }
@@ -21,12 +55,15 @@ class _ChatBookPicker extends State<ChatBookPicker> {
   Timer? debounce;
   late Future<List<CatalogBook>> choices = lookup('');
   String query = '';
+  CatalogBook? suggested;
   Future<List<CatalogBook>> lookup(String term) async {
     final session = widget.session;
     final books = <CatalogBook>[];
     if (term.isEmpty) {
       final home = await session.home;
+      suggested = widget.selected ?? home.askBook;
       books.addAll([
+        if (widget.scroll != null) ?suggested,
         ?home.featured,
         ...home.reading,
         ...home.titles,
@@ -47,50 +84,95 @@ class _ChatBookPicker extends State<ChatBookPicker> {
     super.dispose();
   }
 
+  void choose(CatalogBook book, [CatchUpAsk? task]) =>
+      Navigator.pop<ChatChoice>(context, (book: book, prompt: task?.prompt));
+
+  Widget results(ScrollController? scroll) {
+    final w = context.words;
+    return Pending(
+      choices,
+      (books) => books.isEmpty
+          ? Notice(w.notesNoBooks)
+          : ListView.separated(
+              controller: scroll,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              itemCount: books.length,
+              separatorBuilder: (_, _) => gap(6),
+              itemBuilder: (context, i) {
+                final book = books[i];
+                final row = BookMatch(widget.session, book, () => choose(book));
+                if (!widget.shortcuts ||
+                    i != 0 ||
+                    query.isNotEmpty ||
+                    suggested?.id != book.id) {
+                  return row;
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    row,
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        action(
+                          w.studyCatchMeUp,
+                          Icons.history,
+                          () => choose(book, CatchUpAsk.recap),
+                          flat: true,
+                        ),
+                        action(
+                          w.libraryHomeCast,
+                          Icons.people_outline,
+                          () => choose(book, CatchUpAsk.cast),
+                          flat: true,
+                        ),
+                      ],
+                    ),
+                    Divider(
+                      height: 14,
+                      color: Tones.of(context).ink.withValues(alpha: .16),
+                      thickness: .6,
+                    ),
+                  ],
+                );
+              },
+            ),
+      retry: load,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
+    final search = TextField(
+      decoration: InputDecoration(
+        hintText: w.notesFindBook,
+        hintMaxLines: 1,
+        prefixIcon: const WpGlyph(Icons.search),
+      ),
+      onChanged: (value) {
+        debounce?.cancel();
+        query = value.trim();
+        debounce = Timer(const Duration(milliseconds: 200), load);
+      },
+    );
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: Column(
+        children: [
+          search,
+          gap(8),
+          Expanded(child: results(widget.scroll)),
+        ],
+      ),
+    );
+    if (widget.scroll != null) return content;
     return Subpage(
       w.notesChooseBook,
       Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 740),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              children: [
-                TextField(
-                  decoration: InputDecoration(
-                    hintText: w.notesFindBook,
-                    prefixIcon: const WpGlyph(Icons.search),
-                  ),
-                  onChanged: (value) {
-                    debounce?.cancel();
-                    query = value.trim();
-                    debounce = Timer(const Duration(milliseconds: 200), load);
-                  },
-                ),
-                gap(10),
-                Expanded(
-                  child: Pending(
-                    choices,
-                    (books) => books.isEmpty
-                        ? Notice(w.notesNoBooks)
-                        : ListView.separated(
-                            itemCount: books.length,
-                            separatorBuilder: (_, _) => gap(6),
-                            itemBuilder: (context, i) => BookMatch(
-                              widget.session,
-                              books[i],
-                              () => Navigator.pop(context, books[i]),
-                            ),
-                          ),
-                    retry: load,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          child: content,
         ),
       ),
     );

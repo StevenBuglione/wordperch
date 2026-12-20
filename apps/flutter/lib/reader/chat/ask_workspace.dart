@@ -8,6 +8,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
 import 'chats.dart';
+import 'phone_history.dart';
 
 class AskWorkspace extends StatelessWidget {
   const AskWorkspace(
@@ -36,6 +37,8 @@ class AskWorkspace extends StatelessWidget {
         ? (d.w * .28).clamp(308.0, 380.0)
         : d.couch
         ? 690.0
+        : d.mobile
+        ? (d.w - 44).clamp(248.0, 450.0)
         : d.w.clamp(0.0, 480.0);
     final duration = motion(context, 265);
     final modal = history && !inline;
@@ -44,6 +47,24 @@ class AskWorkspace extends StatelessWidget {
       toggleHistory(value);
     }
 
+    final drawer = FocusScope(
+      autofocus: !inline,
+      child: Material(
+        color: Tones.of(context).raised,
+        borderRadius: const BorderRadius.horizontal(right: Radius.circular(24)),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: width,
+          child: Chats(
+            Conversations(session.api, session.reader.id),
+            feed: session.activity,
+            active: active,
+            close: () => toggle(false),
+            open: open,
+          ),
+        ),
+      ),
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -86,17 +107,27 @@ class AskWorkspace extends StatelessWidget {
                           if (!inline || !history)
                             circle(
                               words.appTabChats,
-                              Icons.history_rounded,
+                              d.mobile
+                                  ? Icons.access_time
+                                  : Icons.history_rounded,
                               () => toggle(true),
                               flat: true,
-                              size: d.couch ? 64 : 44,
+                              size: d.couch
+                                  ? 64
+                                  : d.mobile
+                                  ? 48
+                                  : 44,
                             ),
                           circle(
                             words.aiNewChat,
                             Icons.edit_square,
                             () => open(null),
                             flat: true,
-                            size: d.couch ? 64 : 44,
+                            size: d.couch
+                                ? 64
+                                : d.mobile
+                                ? 48
+                                : 44,
                           ),
                         ],
                       ),
@@ -111,13 +142,20 @@ class AskWorkspace extends StatelessWidget {
             ),
           ),
         ),
-        if (modal)
+        if (d.mobile)
+          PhoneHistory(
+            open: history,
+            close: () => toggle(false),
+            width: width,
+            child: drawer,
+          )
+        else if (modal)
           ModalBarrier(
             color: Colors.black45,
             onDismiss: () => toggle(false),
             semanticsLabel: words.commonClose,
           ),
-        if (history)
+        if (history && !d.mobile)
           Align(
             alignment: Alignment.centerLeft,
             child: TweenAnimationBuilder<double>(
@@ -128,26 +166,7 @@ class AskWorkspace extends StatelessWidget {
                 translation: Offset(x, 0),
                 child: child,
               ),
-              child: FocusScope(
-                autofocus: !inline,
-                child: Material(
-                  color: Tones.of(context).raised,
-                  borderRadius: const BorderRadius.horizontal(
-                    right: Radius.circular(24),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: SizedBox(
-                    width: width,
-                    child: Chats(
-                      Conversations(session.api, session.reader.id),
-                      feed: session.activity,
-                      active: active,
-                      close: () => toggle(false),
-                      open: open,
-                    ),
-                  ),
-                ),
-              ),
+              child: drawer,
             ),
           ),
       ],

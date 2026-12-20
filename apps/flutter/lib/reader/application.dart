@@ -191,14 +191,15 @@ class _ReaderApplication extends State<ReaderApplication> {
     theme: readerTheme(tones),
   );
 
-  Widget _entry(BuildContext context) => _screen(
-    context,
-    displayOf(context).mobile
-        ? math.max(10.0, MediaQuery.paddingOf(context).bottom)
-        : 0.0,
-  );
+  Widget _entry(BuildContext context) {
+    final phone = displayOf(context).mobile;
+    return _screen(
+      phone ? math.max(10.0, MediaQuery.paddingOf(context).bottom) : 0.0,
+      phone ? MediaQuery.viewInsetsOf(context) : null,
+    );
+  }
 
-  Widget _screen(BuildContext context, double safeBottom) => Scaffold(
+  Widget _screen(double safeBottom, EdgeInsets? phoneInsets) => Scaffold(
     body: SafeArea(
       minimum: EdgeInsets.only(bottom: safeBottom),
       child: Pending(
@@ -254,14 +255,17 @@ class _ReaderApplication extends State<ReaderApplication> {
               }
               entered = true;
               widget.api.onUnauthorized = reset;
-              return Workspace(
-                access,
-                reader,
-                reset,
-                safeBottom: safeBottom,
-                initial: link,
-                takeHandoff: widget.browser ? widget.takeHandoff : null,
-                takePair: widget.browser ? widget.takePair : null,
+              return MediaQuery(
+                data: MediaQuery.of(context).copyWith(viewInsets: phoneInsets),
+                child: Workspace(
+                  access,
+                  reader,
+                  reset,
+                  safeBottom: safeBottom,
+                  initial: link,
+                  takeHandoff: widget.browser ? widget.takeHandoff : null,
+                  takePair: widget.browser ? widget.takePair : null,
+                ),
               );
             }
             if (widget.api.isDisplay) {

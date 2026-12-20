@@ -442,6 +442,20 @@ class Driver {
         await inspect(parts.last);
       case 'retry':
         await perform('Try again|Retry', 'Continue reading');
+      case 'askDraft':
+        if (!preset(display()).mobile) {
+          throw StateError('Select a phone layout');
+        }
+        final (action, expected) = switch (parts.last) {
+          'books' => ('Choose a book', 'Catch me up'),
+          'prompt' => ('Catch me up', 'Send'),
+          'models' => ('@model', 'text:Model for this chat'),
+          'resume' => ('@back', 'Send'),
+          'history' => ('Chats', 'text:Chats'),
+          'return' => ('Close', 'Send'),
+          _ => throw StateError('Unknown draft action'),
+        };
+        await perform(action, expected);
       case 'reviewNote':
         if (!preset(display()).mobile) {
           throw StateError('Select a phone layout');

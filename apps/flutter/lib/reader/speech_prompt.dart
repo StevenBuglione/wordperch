@@ -10,12 +10,13 @@ class SpeechPrompt extends StatefulWidget {
     this.label,
     this.accept, {
     this.first = false,
+    this.waveform = false,
     this.tv = false,
     super.key,
   });
   final String label;
   final ValueChanged<String> accept;
-  final bool tv, first;
+  final bool tv, first, waveform;
   @override
   State<SpeechPrompt> createState() => _SpeechPromptState();
 }
@@ -52,7 +53,7 @@ class _SpeechPromptState extends State<SpeechPrompt> {
     builder: (context, s) => s.data == true
         ? circle(
             widget.label,
-            Icons.mic_none,
+            widget.waveform ? Icons.graphic_eq : Icons.mic_none,
             hear,
             first: widget.first,
             size: widget.tv ? 62 : 46,

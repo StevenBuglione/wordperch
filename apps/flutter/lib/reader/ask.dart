@@ -85,6 +85,7 @@ class _AskPage extends State<AskPage> {
     super.dispose();
   }
 
+  final _input = GlobalKey();
   bool _dialog = false;
   Future<bool> consent() => reviewTerms(
     context,
@@ -151,11 +152,21 @@ class _AskPage extends State<AskPage> {
     _dialog = true;
     FocusManager.instance.primaryFocus?.unfocus();
     try {
-      final book = await showPage<CatalogBook>(
-        context,
-        ChatBookPicker(widget.session),
-      );
-      if (mounted && book != null) controller.selectBook(book);
+      final choice = await chooseChatBook(context, widget.session, controller);
+      if (!mounted ||
+          choice == null ||
+          controller.busy ||
+          controller.thread != null) {
+        return;
+      }
+      if (choice.prompt != null && controller.draft.text.isNotEmpty) return;
+      controller.selectBook(choice.book);
+      if (choice.prompt case final line?) {
+        controller.draft.value = TextEditingValue(
+          text: line,
+          selection: TextSelection.collapsed(offset: line.length),
+        );
+      }
     } finally {
       _dialog = false;
     }
@@ -192,15 +203,20 @@ class _AskPage extends State<AskPage> {
         listenable: controller,
         builder: (c, _) {
           final m = controller;
-          final tv = displayOf(context).couch;
+          final display = displayOf(context);
+          final tv = display.couch;
           final title = m.thread?['title'] as String? ?? modeName(m.mode);
           return LayoutBuilder(
             builder: (c, box) {
               final tight = box.maxHeight < 240;
+              final phoneAsk =
+                  widget.paneHeader != null &&
+                  widget.origin == null &&
+                  display.mobile;
               final insets = tv && widget.header
                   ? const EdgeInsets.symmetric(horizontal: 90, vertical: 40)
                   : EdgeInsets.symmetric(
-                      horizontal: 12,
+                      horizontal: phoneAsk && !tight ? 20 : 12,
                       vertical: tight ? 0 : 8,
                     );
               final unavailable = widget.thread != null && m.thread == null;
@@ -224,6 +240,8 @@ class _AskPage extends State<AskPage> {
                   !tight;
               final input = ChatComposer(
                 m,
+                key: _input,
+                phoneAsk: phoneAsk,
                 models: models,
                 send: send,
                 pick: freeContext ? pickBook : null,
@@ -233,14 +251,18 @@ class _AskPage extends State<AskPage> {
                   ? Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ChatModel(m, models),
+                        ChatModel(m, models, quiet: phoneAsk),
                         Flexible(child: input),
                       ],
                     )
                   : input;
               final centered =
                   welcome &&
-                  box.maxHeight > 505 &&
+                  (box.maxHeight > 505 ||
+                      display.short &&
+                          box.maxHeight >= 280 &&
+                          box.maxWidth >= 660 &&
+                          MediaQuery.textScalerOf(context).scale(17) < 22) &&
                   MediaQuery.viewInsetsOf(context).bottom == 0 &&
                   m.error == null;
               final content = Padding(
@@ -314,7 +336,11 @@ class _AskPage extends State<AskPage> {
                                                 ? ConstrainedBox(
                                                     constraints: BoxConstraints(
                                                       maxHeight: tv ? 254 : 250,
-                                                      maxWidth: tv ? 1020 : 680,
+                                                      maxWidth: tv
+                                                          ? 1020
+                                                          : display.short
+                                                          ? 620
+                                                          : 680,
                                                     ),
                                                     child: composer,
                                                   )

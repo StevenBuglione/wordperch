@@ -55,7 +55,17 @@ class ReaderWelcome extends StatelessWidget {
 
         return Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: EdgeInsets.only(
+              top: 10,
+              bottom:
+                  d.mobile &&
+                      composer != null &&
+                      book != null &&
+                      !selected &&
+                      MediaQuery.textScalerOf(context).scale(17) <= 21
+                  ? d.h * (d.short ? .12 : .078)
+                  : 10,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -81,7 +91,7 @@ class ReaderWelcome extends StatelessWidget {
                   tracking: -.85,
                   bold: true,
                 ),
-                if (book != null)
+                if (book != null && !(selected && d.mobile && composer != null))
                   action(
                     selected ? 'Change book' : words.aiAskAboutBook(book.title),
                     null,
@@ -91,7 +101,7 @@ class ReaderWelcome extends StatelessWidget {
                     caption: book.title,
                     tint: muted,
                   )
-                else
+                else if (book == null)
                   text(
                     words.aiEmptyAnyNote,
                     tv ? 24 : 16,
@@ -99,11 +109,19 @@ class ReaderWelcome extends StatelessWidget {
                     align: TextAlign.center,
                   ),
                 if (composer != null) ...[
-                  gap(d.mobile ? 22 : 46),
+                  gap(
+                    d.short
+                        ? 6
+                        : d.mobile
+                        ? selected
+                              ? 4
+                              : 45
+                        : 46,
+                  ),
                   composer!,
                   gap(12),
                 ],
-                if (book != null && !d.short)
+                if (book != null && !d.mobile)
                   ValueListenableBuilder(
                     valueListenable: chat.draft,
                     builder: (context, value, _) => value.text.isNotEmpty

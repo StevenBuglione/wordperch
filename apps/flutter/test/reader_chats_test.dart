@@ -47,7 +47,7 @@ void main() {
       await click(t, 'Ask');
       expect(find.text('What’s on your mind?'), findsOneWidget);
       final field = find.byType(TextField).last;
-      expect(t.getCenter(button('Send')).dy, closeTo(t.getCenter(field).dy, 6));
+      expect(button('Send'), findsNothing);
       expect(
         t.getCenter(find.text('Choose a model')).dy,
         lessThan(t.getTopLeft(field).dy),
@@ -56,7 +56,10 @@ void main() {
         find.byTooltip('Don’t include The Lantern · up to Chapter 1'),
         findsNothing,
       );
+      expect(button('Catch me up'), findsNothing);
+      await click(t, 'Choose a book');
       await click(t, 'Catch me up');
+      expect(t.getCenter(button('Send')).dy, closeTo(t.getCenter(field).dy, 6));
       final draft = t.widget<TextField>(field).controller!.text;
       expect(draft, contains('recap'));
       await t.tap(
@@ -199,7 +202,10 @@ void main() {
       await t.pumpWidget(ReaderApplication(api));
       await t.pumpAndSettle();
       await click(t, 'Ask');
-      expect(button('Send'), d.couch ? findsNothing : findsOneWidget);
+      expect(
+        button('Send'),
+        d.couch || d.mobile ? findsNothing : findsOneWidget,
+      );
       await click(t, 'Chats');
       expect(
         button('More for The crossing'),

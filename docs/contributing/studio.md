@@ -70,7 +70,9 @@ Opening **Notebook** selects **Organize notes**. Play opens the menu, selects a 
 
 Opening **Open a note** selects **Review and trace a note**. Play switches to Practice, reveals the answer, resets the prompt, opens the source, returns, filters by tag, clears the filter and reopens the original note. In manual review, slide across the Note, Explain and Practice control. Lift to select or cancel the gesture to leave the current tab alone.
 
-These four sequences apply only to the phone layouts. Other gallery entries show their own starting screen. For manual review, take over in the reader and try dragging the chapter sheet up and down, cancelling a mode change or changing type size. Replaying after takeover starts with a fresh sample.
+Opening **Ask** selects **Prepare a question**. Play uses the plus button, stages a recap for the suggested book, checks the model, returns to the draft, opens history and closes it. The tour leaves the draft unsent. Take over to change the book, remove its context, pull either chooser down or drag the history drawer to the left. A short drag springs back. The waveform appears when dictation is available. It enters text in the composer and does not start a live voice session.
+
+These five sequences apply only to the phone layouts. Other gallery entries show their own starting screen. For manual review, take over in the reader and try dragging the chapter sheet up and down, cancelling a mode change or changing type size. Replaying after takeover starts with a fresh sample.
 
 ### Read and listen
 
