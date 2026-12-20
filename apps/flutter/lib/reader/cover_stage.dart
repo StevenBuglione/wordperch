@@ -38,6 +38,8 @@ extension DiscoveryLayout on Display {
       ? 64
       : short
       ? 27
+      : landscapeTablet
+      ? (w * .036).clamp(34, 48)
       : wide
       ? (w * .033).clamp(31, 50)
       : split || portraitTablet
@@ -171,10 +173,8 @@ class CoverStage extends StatelessWidget {
                   : 66)
             : d.short
             ? (d.h * .048).clamp(8, 20)
-            : d.portraitTablet
-            ? 22
             : d.tabletTools
-            ? 9
+            ? 22
             : 16,
         edge,
         d.short
@@ -183,6 +183,8 @@ class CoverStage extends StatelessWidget {
                   : 16
             : d.couch
             ? 54
+            : !detail && d.landscapeTablet
+            ? 50
             : detail && d.mobile
             ? 13
             : 28,

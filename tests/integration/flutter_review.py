@@ -96,7 +96,7 @@ async def turn_page(page, display, state):
             display, "page turn", forward, state["offset"], position)
 
 
-async def swipe_spread(page, display, output):
+async def swipe_spread(page, display, output, tablet_layout):
     width, height = page.viewport_size["width"], page.viewport_size["height"]
     session = await page.context.new_cdp_session(page)
     stem = f"{display}-controls"
@@ -139,7 +139,7 @@ async def swipe_spread(page, display, output):
         await frame(3)
         await pull(-1)
         assert await position() == first, f"{display} previous spread was not restored"
-        if display == "tablet":
+        if tablet_layout == "landscape":
             await touch("Start", width // 2)
             await touch("End")
             await page.wait_for_timeout(600)
@@ -747,7 +747,7 @@ async def display_check(browser, model, display, args, limit):
                     checks[scene] = await capture(page, f"{display}-{scene}", args)
                     if (scene == "controls" and args.motion and args.engine == "chromium"
                             and w >= 1000 and display != "tv"):
-                        await swipe_spread(page, display, args.output)
+                        await swipe_spread(page, display, args.output, tablet_layout)
                     if tablet_layout and args.motion and scene in model["tabletReview"]:
                         plan = model["landscapeNavigation"] if tablet_layout == "landscape" and scene == "library" else model["tabletReview"][scene]
                         for step, _, _ in plan:
@@ -879,7 +879,7 @@ async def phone_trip(page, url):
     await expect(flow).to_have_value("Read from Home")
     await page.click("#next")
     await expect(steps).to_have_count(1)
-    for device in ("phone", "landscape", "pad", "tablet", "android", "small"):
+    for device in ("phone", "landscape", "pad", "tablet", "android", "slate", "small"):
         await page.select_option("#device", device)
         await expect(page.locator("#play")).to_be_enabled(timeout=30000)
         await expect(flow).to_have_value("Read from Home")

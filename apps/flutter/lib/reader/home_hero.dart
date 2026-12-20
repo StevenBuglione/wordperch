@@ -251,7 +251,10 @@ class _BookIntroduction extends StatelessWidget {
                             ),
                           ],
                         ),
-                        if (compact && subtitle != null) ...[gap(2), subtitle],
+                        if (compact && subtitle != null) ...[
+                          gap(d.landscapeTablet ? 7 : 2),
+                          subtitle,
+                        ],
                       ],
                     ),
                   ),
@@ -296,7 +299,7 @@ class _PositionLabel extends StatelessWidget {
     ].join(d.progressSeparator(context));
     if (caption.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.only(top: d.homeGap * .42),
+      padding: EdgeInsets.only(top: d.landscapeTablet ? 12 : d.homeGap * .42),
       child: text(
         caption,
         d.couch

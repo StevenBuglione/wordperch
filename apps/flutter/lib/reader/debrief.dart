@@ -193,6 +193,43 @@ class _Debrief extends State<Debrief> {
             ),
           ],
         );
+        if (d.landscapeTablet) {
+          return LayoutBuilder(
+            builder: (context, bounds) => SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (bounds.maxHeight - 40).clamp(0, double.infinity),
+                ),
+                child: StudySpread(
+                  StudyBookIntro(widget.session, widget.book, action: footer),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      text(
+                        context.words.studyChapterComplete,
+                        27,
+                        bold: true,
+                        tracking: -.8,
+                      ),
+                      if (met.isNotEmpty) ...[
+                        gap(8),
+                        text(
+                          context.words.studyDebriefMet(met.join(', ')),
+                          17,
+                          color: muted,
+                        ),
+                      ],
+                      gap(18),
+                      for (final item in moments) moment(item, false),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
         return Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -222,7 +259,7 @@ class _Debrief extends State<Debrief> {
                       gap(d.short ? 6 : 18),
                       if (!phone && met.isNotEmpty) ...[
                         Text(
-                          'Met in this chapter — ${met.join(', ')}.',
+                          context.words.studyDebriefMet(met.join(', ')),
                           style: TextStyle(fontSize: tv ? 24 : 16),
                         ),
                         gap(d.short ? 8 : 14),

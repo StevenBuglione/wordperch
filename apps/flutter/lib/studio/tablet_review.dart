@@ -2,6 +2,7 @@ const tabletLayouts = {
   'pad': 'portrait',
   'android': 'portrait',
   'tablet': 'landscape',
+  'slate': 'landscape',
 };
 
 const tabletReview = {

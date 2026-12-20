@@ -45,7 +45,8 @@
     const id=device.value, key=id+'-'+scene;
     if(bundle)$('build').textContent=bundle.revisions?.[key]||bundle.builds?.[id]||bundle.build;
     const lookup=(group,name)=>images[group+'/'+id+'-'+name+'.png'];
-    const match=pairing.match(scene,id,flow,index);
+    const tablet=model.tabletLayouts?.[id];
+    const match=pairing.match(scene,id,flow,index,null,tablet);
     const exact=match && lookup('Kit',match);
     const before=lookup('Before',scene);
     const prior=flow && index ? lookup('Review',flow.replaceAll(' ','-')+'-'+(index-1)) :
@@ -67,7 +68,6 @@
     frames=[];
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
-    const tablet=model.tabletLayouts?.[id];
     const sequence=(tablet==='landscape' && scene==='library' && model.landscapeNavigation) || (tablet && model.tabletReview?.[scene]) || {
       home:model.phoneJourney,
       details:model.bookReview,

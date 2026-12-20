@@ -130,7 +130,14 @@ class _StudyQuizState extends State<StudyQuiz> {
     final d = displayOf(context);
     final phone = d.touchTools;
     final simple = phone && !recall && !ordered;
-    final compact = simple && d.h < 840;
+    final compact = simple && d.mobile && d.h < 840;
+    final besideChoices = d.short || d.landscapeTablet;
+    final promptSize = switch ((tv, d.landscapeTablet, prompt.length > 130)) {
+      (true, _, final long) => long ? 29.0 : 40.0,
+      (_, _, true) => 19.0,
+      (_, true, _) => 34.0,
+      _ => 26.0,
+    };
     final length = '${page.requested ?? request['count'] ?? 5}';
     void resize(String s) =>
         widget.change({...request, 'count': int.parse(s), 'restart': true});
@@ -235,7 +242,13 @@ class _StudyQuizState extends State<StudyQuiz> {
           if (!phone && adjustable)
             Options(const {'3': '3', '5': '5', '10': '10'}, length, resize),
           StudyMeter(at + 1, total),
-          gap(compact ? 12 : 18),
+          gap(
+            d.landscapeTablet
+                ? 34
+                : compact
+                ? 12
+                : 18,
+          ),
           StudyColumns(
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,12 +263,7 @@ class _StudyQuizState extends State<StudyQuiz> {
                 ],
                 Semantics(
                   header: true,
-                  child: text(
-                    prompt,
-                    prompt.length > 130 ? (tv ? 29 : 19) : (tv ? 40 : 26),
-                    book: true,
-                    height: 1.32,
-                  ),
+                  child: text(prompt, promptSize, book: true, height: 1.32),
                 ),
                 if (weak && verdict == null) ...[
                   gap(12),
@@ -266,7 +274,7 @@ class _StudyQuizState extends State<StudyQuiz> {
                   ),
                 ],
                 if (verdict != null && !recall && !simple) feedback,
-                if (d.short && simple && verdict != null)
+                if (besideChoices && simple && verdict != null)
                   PhoneFeedback(
                     verdict,
                     q,
@@ -295,7 +303,7 @@ class _StudyQuizState extends State<StudyQuiz> {
                         wrong: verdict == false && picks.contains(i),
                       ),
                     ),
-                  if (verdict != null && !d.short)
+                  if (verdict != null && !besideChoices)
                     PhoneFeedback(
                       verdict,
                       q,

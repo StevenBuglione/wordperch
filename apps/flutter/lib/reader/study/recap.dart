@@ -4,11 +4,21 @@ import '../../data/api.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'book_intro.dart';
 import 'layout.dart';
 import 'phone_page.dart';
 
 class RecapSetup extends StatefulWidget {
-  const RecapSetup(this.initial, this.scopes, this.start, {super.key});
+  const RecapSetup(
+    this.initial,
+    this.scopes,
+    this.start, {
+    required this.title,
+    this.intro,
+    super.key,
+  });
+  final String title;
+  final Widget? intro;
   final Json initial, scopes;
   final ValueChanged<Json> start;
   @override
@@ -128,6 +138,19 @@ class _RecapSetupState extends State<RecapSetup> {
     Widget section(List<Widget> items) =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: items);
     if (d.short) return StudyColumns(section(coverage), section(perspective));
-    return section([...coverage, ...perspective]);
+    final intro = d.landscapeTablet ? widget.intro : null;
+    final form = section([
+      if (phone) ...[
+        text(w.studyRecap, 27, tracking: -.8, bold: true),
+        if (intro == null) ...[
+          gap(5),
+          text(widget.title, 18, color: muted, lines: 2),
+        ],
+        gap(8),
+      ],
+      ...coverage,
+      ...perspective,
+    ]);
+    return intro == null ? form : StudySpread(intro, form);
   }
 }

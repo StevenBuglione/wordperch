@@ -100,25 +100,12 @@ class BookAskStart extends StatelessWidget {
         child: text(w.studyExploreThisBook, 22, bold: true, tracking: -.6),
       );
       if (d.landscapeTablet) {
-        return Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 924,
-              minHeight: (d.h * .62).clamp(400, 640),
-            ),
-            child: Row(
-              children: [
-                Expanded(child: intro),
-                gap(58),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [heading, gap(16), links],
-                  ),
-                ),
-              ],
-            ),
+        return StudySpread(
+          intro,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [heading, gap(16), links],
           ),
         );
       }

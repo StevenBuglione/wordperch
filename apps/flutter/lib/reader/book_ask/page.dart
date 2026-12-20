@@ -16,6 +16,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_page.dart';
 import '../speech_prompt.dart';
+import '../study/book_intro.dart';
 import '../study/models.dart';
 import '../study/phone_page.dart';
 import '../study/surface.dart';
@@ -139,6 +140,7 @@ class _BookAskPageState extends State<BookAskPage> {
             book.title,
             request,
             onClose: () => Navigator.pop(context),
+            recapIntro: StudyBookIntro(session, book),
             onUnserved: round.original,
           ),
           quiet: true,

@@ -62,6 +62,10 @@ void main() {
           findsOneWidget,
         );
         expect(cover.center.dx, closeTo(d.w / 2, 1));
+        if (d.landscapeTablet) {
+          final tabs = t.getRect(button('Navigation'));
+          expect(cover.top - tabs.bottom, greaterThanOrEqualTo(20));
+        }
         if (d.wide || d.short) {
           expect(start.right, lessThanOrEqualTo(cover.left));
           expect(start.bottom, lessThanOrEqualTo(cover.bottom));

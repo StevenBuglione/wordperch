@@ -10,8 +10,9 @@ class StudyColumns extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final tv = displayOf(context).couch;
-      if (displayOf(context).portraitTablet) {
+      final d = displayOf(context);
+      final tv = d.couch;
+      if (d.portraitTablet) {
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 610),
@@ -32,7 +33,13 @@ class StudyColumns extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(flex: 6, child: main),
-          SizedBox(width: tv ? 32 : 20),
+          SizedBox(
+            width: d.landscapeTablet
+                ? 56
+                : tv
+                ? 32
+                : 20,
+          ),
           Expanded(flex: 5, child: side),
         ],
       );

@@ -42,9 +42,9 @@ const pairing = (() => {
   function kitFrame(key,display) {
     return key==='compactBar' && display!=='small' && display!=='phone' ? 'mini' : key;
   }
-  function match(scene,display,flow,index,pull) {
+  function match(scene,display,flow,index,pull,layout) {
     if (phases.includes(Number(pull))) return 'pull'+pull;
-    if(display==='tablet' && flow==='Navigate without losing your place'){
+    if(layout==='landscape' && flow==='Navigate without losing your place'){
       if(index===1)return 'sidebar';
       if(index===2)return 'home';
     }

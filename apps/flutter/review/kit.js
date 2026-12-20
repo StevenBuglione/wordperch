@@ -30,7 +30,7 @@ const kit = (() => {
   }
   function selected() {
     return $('kitState').value || pairing.match(
-      $('scene').value, display, $('flow').value, cursor - 1, $('pull').value
+      $('scene').value, display, $('flow').value, cursor - 1, $('pull').value, model.tabletLayouts?.[display]
     );
   }
   function has() {

@@ -54,3 +54,25 @@ class StudyBookIntro extends StatelessWidget {
     );
   }
 }
+
+class StudySpread extends StatelessWidget {
+  const StudySpread(this.intro, this.details, {super.key});
+  final Widget intro, details;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: 924,
+        minHeight: (displayOf(context).h * .62).clamp(400, 640),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: intro),
+          gap(58),
+          Expanded(child: details),
+        ],
+      ),
+    ),
+  );
+}

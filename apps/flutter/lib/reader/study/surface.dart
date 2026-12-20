@@ -26,10 +26,12 @@ class StudySurface extends StatefulWidget {
     this.initial, {
     required this.onClose,
     this.note,
+    this.recapIntro,
     this.onUnserved,
     super.key,
   });
   final Json? note;
+  final Widget? recapIntro;
   final VoidCallback? onUnserved;
   final LibrarySession session;
   final String book, title;
@@ -293,18 +295,12 @@ class _StudySurfaceState extends State<StudySurface> {
       return NoteAnswer(widget.session, widget.note!, read, widget.onClose);
     }
     if (scope != null) {
-      final d = displayOf(context);
-      final setup = RecapSetup(request, scope, change);
-      if (!d.touchTools || d.short) return setup;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          text(context.words.studyRecap, 27, tracking: -.8, bold: true),
-          gap(5),
-          text(widget.title, 18, color: muted, lines: 2),
-          gap(8),
-          setup,
-        ],
+      return RecapSetup(
+        request,
+        scope,
+        change,
+        title: widget.title,
+        intro: widget.recapIntro,
       );
     }
     if (error != null || page?.message != null) {
@@ -493,11 +489,27 @@ class _StudySurfaceState extends State<StudySurface> {
 
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
-    return SingleChildScrollView(
-      controller: scroll,
-      padding: EdgeInsets.all(tv ? 32 : 16),
-      child: StudyMotion(content(tv)),
+    final d = displayOf(context);
+    final spread = d.landscapeTablet && widget.note == null;
+    final body = StudyMotion(content(d.couch));
+    return LayoutBuilder(
+      builder: (_, bounds) {
+        final margin = d.couch ? 32.0 : 16.0;
+        final inset = spread && bounds.hasBoundedHeight
+            ? ((bounds.maxHeight - 500) / 2).clamp(16.0, 148.0)
+            : margin;
+        return SingleChildScrollView(
+          controller: scroll,
+          padding: EdgeInsets.fromLTRB(margin, inset, margin, margin),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: spread ? 1024 : double.infinity,
+              child: body,
+            ),
+          ),
+        );
+      },
     );
   }
 }

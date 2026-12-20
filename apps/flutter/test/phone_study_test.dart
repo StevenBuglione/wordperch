@@ -6,11 +6,14 @@ import 'package:wordperch_playground/domain/reader_citation.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/study/book_intro.dart';
 import 'package:wordperch_playground/reader/study/phone_moment.dart';
+import 'package:wordperch_playground/reader/study/phone_page.dart';
 import 'package:wordperch_playground/reader/study/phone_quiz.dart';
 import 'package:wordperch_playground/studio/library.dart';
 import 'package:wordperch_playground/studio/sample_chapter.dart';
 
+import 'display_window.dart';
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
@@ -22,7 +25,10 @@ Future<void> openStudy(WidgetTester t, [Display d = Display.phone]) async {
   final api = StudioLibrary('missing').open(tv: false);
   addTearDown(api.close);
   await t.pumpWidget(
-    ReaderApplication(api, browser: true, startPath: const ['ask', 'test']),
+    presetWindow(
+      d,
+      ReaderApplication(api, browser: true, startPath: const ['ask', 'test']),
+    ),
   );
   await t.pumpAndSettle();
 }
@@ -183,6 +189,65 @@ void main() {
       await t.tapAt(next.center);
       await t.pumpAndSettle();
       expect(find.textContaining('disappeared').hitTestable(), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'Recap keeps the book beside its choices and preserves selections on rotation',
+    (t) async {
+      await openStudy(t, Display.slate);
+      await click(t, 'Catch me up');
+      final intro = find.byType(StudyBookIntro);
+      final choices = find.byType(StudyChoice);
+      expect(t.getRect(intro).right, lessThan(t.getRect(choices.first).left));
+      expect(
+        t.getRect(button('Recap')).bottom,
+        lessThan(Display.slate.h - Display.slate.bottom),
+      );
+      for (final label in ['This chapter', 'Brief', 'Jory']) {
+        await t.tap(find.text(label));
+        await t.pumpAndSettle();
+      }
+      for (final display in [Display.android, Display.slate]) {
+        t.view.physicalSize = Size(display.w, display.h);
+        t.view.padding = FakeViewPadding(
+          top: display.top,
+          bottom: display.bottom,
+        );
+        await t.pumpAndSettle();
+        expect(t.widgetList<StudyChoice>(choices).map((item) => item.current), [
+          'chapter',
+          'quick',
+          'Jory',
+        ]);
+      }
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'A landscape quiz holds the answers in place beside the explanation',
+    (t) async {
+      await openStudy(t, Display.slate);
+      await click(t, 'Quiz me');
+      final answer = find.text('Ferry routes');
+      final start = t.getRect(answer);
+      await click(t, 'Ferry routes');
+      expect(t.getRect(answer), start);
+      expect(t.getRect(find.text('Not quite')).right, lessThan(start.left));
+      expect(button('Read passage').hitTestable(), findsOneWidget);
+      expect(button('Next question').hitTestable(), findsOneWidget);
+      t.view.physicalSize = Size(Display.android.w, Display.android.h);
+      await t.pumpAndSettle();
+      expect(find.text('Not quite'), findsOneWidget);
+      expect(
+        t
+            .widgetList<PhoneAnswer>(find.byType(PhoneAnswer))
+            .singleWhere((a) => a.wrong)
+            .value,
+        'Ferry routes',
+      );
+      await click(t, 'Next question');
+      expect(find.text('2 of 5'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     },
   );

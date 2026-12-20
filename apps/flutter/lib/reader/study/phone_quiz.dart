@@ -95,7 +95,7 @@ class PhoneAnswer extends StatelessWidget {
             ? Color.alphaBlend(color.withValues(alpha: .1), tone.raised)
             : tone.surface(context),
         radius: 20,
-        line: active ? color.withValues(alpha: .58) : null,
+        line: color.withValues(alpha: active ? .58 : 0),
       ),
       padding: EdgeInsets.symmetric(
         horizontal: 16,

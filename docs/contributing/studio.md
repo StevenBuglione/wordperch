@@ -102,6 +102,17 @@ Choose **Android tablet** (800 × 1280), **Home**, the standard sample and **Rea
 
 The [portrait tablet record](studio-review.md#800--1280-android-tablet) describes the reference material and remaining checks. Narrow web uses pointer controls at the same width where a resized touch tablet retains the portrait reader.
 
+### Review the landscape Android tablet
+
+Choose **Android landscape** (1280 × 800) and **Read from Home**. Keep an eye on the cover as the book opens and Listen collapses. When you return to Home the same book should still be centered in the available space.
+
+- In **Library**, play **Navigate without losing your place**. Home shares the screen with the open sidebar. Collapse it and check that Search returns to the same shelf. Open Details and dismiss the floating sidebar without closing the book.
+- In **Ask about a book**, play **Recap and test yourself**. Compare the recap with the passage beside it. Give a wrong answer. The explanation belongs under the question and the choices should stay still. Open the cited passage, return and advance to the next question.
+- To try a rotation, open **Catch me up**, change the scope, length and perspective, then switch to the portrait Android tablet and back. Repeat with a graded quiz and a draft passage question. Use the same running session.
+- In **Page controls**, reverse a turn before release and try a full turn. In **Chapter debrief**, check that you can save a passage or return to the book without opening another menu.
+
+The [landscape Android record](studio-review.md#1280--800-android-landscape) lists the comparison sources and gaps.
+
 ### Phone controls and account settings
 
 Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return, dismiss and reopen. Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.
