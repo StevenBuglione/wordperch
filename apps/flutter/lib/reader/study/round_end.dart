@@ -7,6 +7,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import 'layout.dart';
 import 'models.dart';
+import 'phone_page.dart';
 import 'phone_quiz.dart';
 
 class RoundEnd extends StatefulWidget {
@@ -40,20 +41,29 @@ class _RoundEndState extends State<RoundEnd> {
         .map((e) => page.questions[e.$1]);
     final total = page.questions.length, hits = total - missed.length;
     final recent = (page.record['recent'] as List? ?? const []).cast<String>();
+    final inBook = studyShowsBook(context);
     final ring = SizedBox.square(
       dimension: tv
           ? 100
+          : inBook
+          ? 144
           : phone
           ? 112
           : 68,
       child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: hits / total),
+        tween: Tween(
+          begin: MediaQuery.disableAnimationsOf(context) ? hits / total : 0,
+          end: hits / total,
+        ),
+        curve: inBook ? Curves.easeOutCubic : Curves.linear,
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 430),
         builder: (c, f, _) => CircularProgressIndicator(
           value: f,
-          color: Tones.of(context).accent,
+          color: inBook
+              ? GlassSurface.selection(context)
+              : Tones.of(context).accent,
           backgroundColor: Tones.of(context).surface(context),
           strokeWidth: phone ? 9 : 7,
           strokeCap: phone ? StrokeCap.round : null,
@@ -74,7 +84,13 @@ class _RoundEndState extends State<RoundEnd> {
             gap(12),
             Semantics(
               header: true,
-              child: text(summary, 26, bold: true, align: TextAlign.center),
+              child: text(
+                summary,
+                inBook ? 31 : 26,
+                book: inBook,
+                bold: true,
+                align: TextAlign.center,
+              ),
             ),
             gap(26),
             Stack(
@@ -82,10 +98,15 @@ class _RoundEndState extends State<RoundEnd> {
               children: [
                 ExcludeSemantics(child: ring),
                 SizedBox(
-                  width: 88,
+                  width: inBook ? 114 : 88,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: text(score, 22, weight: FontWeight.w600),
+                    child: text(
+                      score,
+                      inBook ? 30 : 22,
+                      book: inBook,
+                      weight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],

@@ -144,8 +144,11 @@ class _RecapSetupState extends State<RecapSetup> {
     final form = section([
       if (tv) text(w.studyCatchMeUp, 44, bold: true),
       if (phone) ...[
-        text(w.studyRecap, 27, tracking: -.8, bold: true),
-        if (intro == null) ...[
+        if (studyShowsBook(context))
+          StudyHeading(w.studyRecap)
+        else
+          text(w.studyRecap, 27, tracking: -.8, bold: true),
+        if (intro == null && !studyShowsBook(context)) ...[
           gap(5),
           text(widget.title, 18, color: muted, lines: 2),
         ],

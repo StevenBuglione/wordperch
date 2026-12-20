@@ -9,6 +9,7 @@ import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'layout.dart';
+import 'phone_page.dart';
 
 class PhoneQuizLength extends StatelessWidget {
   const PhoneQuizLength(this.count, this.change, {super.key});
@@ -114,10 +115,24 @@ class PhoneAnswer extends StatelessWidget {
                 color: active ? color : tone.control,
               ),
               child: active
-                  ? WpGlyph(
-                      right ? Icons.check : Icons.close,
-                      size: 18,
-                      color: tone.canvas,
+                  ? TweenAnimationBuilder<double>(
+                      tween: Tween(
+                        begin:
+                            studyShowsBook(context) &&
+                                !MediaQuery.disableAnimationsOf(context)
+                            ? .4
+                            : 1,
+                        end: 1,
+                      ),
+                      duration: motion(context, 180),
+                      curve: Curves.easeOutCubic,
+                      builder: (_, scale, child) =>
+                          Transform.scale(scale: scale, child: child),
+                      child: WpGlyph(
+                        right ? Icons.check : Icons.close,
+                        size: 18,
+                        color: tone.canvas,
+                      ),
                     )
                   : FittedBox(
                       fit: BoxFit.scaleDown,
@@ -244,7 +259,6 @@ class PhoneReason extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final tone = Tones.of(context);
     final quote = source['quote'] as String;
     final why = (question['why'] as String).trim();
     final showWhy =
@@ -260,18 +274,7 @@ class PhoneReason extends StatelessWidget {
         if (showWhy) ...[gap(7), text(why, 17, height: 1.4)],
         if (showQuote) ...[
           gap(16),
-          Container(
-            padding: const EdgeInsetsDirectional.only(start: 13),
-            decoration: BoxDecoration(
-              border: BorderDirectional(
-                start: BorderSide(
-                  color: tone.ink.withValues(alpha: .25),
-                  width: 3,
-                ),
-              ),
-            ),
-            child: text(quote, 19, book: true, height: 1.32, lines: 4),
-          ),
+          PassageInset(text(quote, 19, book: true, height: 1.32, lines: 4)),
         ],
         Align(
           alignment: AlignmentDirectional.centerStart,

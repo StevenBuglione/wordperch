@@ -169,6 +169,7 @@ class _StudyModelsState extends State<StudyModels> {
         if (id != resolved) widget.change(id);
       }
 
+      final compact = displayOf(c).mobile && !displayOf(c).short;
       final shortcut =
           configure &&
           resolved == 'source' &&
@@ -180,8 +181,13 @@ class _StudyModelsState extends State<StudyModels> {
         children: [
           action(
             widget.original?.answerLabel ?? state.label(resolved),
-            shortcut ? Icons.settings_outlined : Icons.auto_awesome_outlined,
+            shortcut
+                ? Icons.settings_outlined
+                : compact
+                ? null
+                : Icons.auto_awesome_outlined,
             shortcut ? settings : () => choose(false),
+            arrow: compact && !shortcut,
             tv: tv,
             flat: true,
           ),

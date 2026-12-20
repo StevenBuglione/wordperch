@@ -9,6 +9,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'layout.dart';
+import 'phone_page.dart';
 import 'phone_quiz.dart';
 import 'place.dart';
 import 'round_end.dart';
@@ -212,8 +213,18 @@ class _StudyQuizState extends State<StudyQuiz> {
         ),
       ],
     );
-    return StudyMotion(
-      key: ValueKey(at),
+    final inBook = studyShowsBook(context);
+    Widget turn(Widget child, {required bool animate}) {
+      if (!animate) return child;
+      return StudyMotion(
+        child,
+        key: ValueKey(at),
+        initialOpacity: inBook ? .55 : 0,
+      );
+    }
+
+    return turn(
+      animate: !inBook,
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -254,6 +265,18 @@ class _StudyQuizState extends State<StudyQuiz> {
                   ),
               ],
             )
+          else if (inBook)
+            StudyHeading(
+              note
+                  ? context.words.studyQuizPractice
+                  : context.words.studyQuickQuiz,
+              trailing: allowResize
+                  ? Visibility.maintain(
+                      visible: adjustable,
+                      child: PhoneQuizLength(int.parse(length), resize),
+                    )
+                  : null,
+            )
           else if (phone)
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 46),
@@ -289,61 +312,34 @@ class _StudyQuizState extends State<StudyQuiz> {
                 ? 12
                 : 18,
           ),
-          StudyColumns(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!phone || q['kind'] != 'Choice' || q['ai'] == true) ...[
-                  text(
-                    '${_skills[q['kind']] ?? q['kind']}${q['ai'] == true ? '  ·  AI' : ''}',
-                    tv ? 23 : 16,
-                    color: muted,
-                  ),
-                  gap(10),
-                ],
-                Semantics(
-                  header: true,
-                  child: text(prompt, promptSize, book: true, height: 1.32),
-                ),
-                if (weak && verdict == null) ...[
-                  gap(12),
-                  text(
-                    context.words.studyQuizRevisiting,
-                    tv ? 21 : 14,
-                    color: muted,
-                  ),
-                ],
-                if (verdict != null && !recall && !simple) feedback,
-                if (besideChoices && simple && verdict != null)
-                  PhoneFeedback(
-                    verdict,
-                    q,
-                    source,
-                    next,
-                    () => widget.read(source),
-                    last: last,
-                  ),
-              ],
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (simple) ...[
-                  for (final (i, value) in options.indexed)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: compact ? 8 : 10),
-                      child: PhoneAnswer(
-                        value,
-                        i,
-                        sending || verdict != null ? null : () => send([i]),
-                        compact: compact,
-                        right:
-                            verdict != null &&
-                            (q['correct'] as List).contains(i),
-                        wrong: verdict == false && picks.contains(i),
-                      ),
+          turn(
+            animate: inBook,
+            StudyColumns(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!phone || q['kind'] != 'Choice' || q['ai'] == true) ...[
+                    text(
+                      '${_skills[q['kind']] ?? q['kind']}${q['ai'] == true ? '  ·  AI' : ''}',
+                      tv ? 23 : 16,
+                      color: muted,
                     ),
-                  if (verdict != null && !besideChoices)
+                    gap(10),
+                  ],
+                  Semantics(
+                    header: true,
+                    child: text(prompt, promptSize, book: true, height: 1.32),
+                  ),
+                  if (weak && verdict == null) ...[
+                    gap(12),
+                    text(
+                      context.words.studyQuizRevisiting,
+                      tv ? 21 : 14,
+                      color: muted,
+                    ),
+                  ],
+                  if (verdict != null && !recall && !simple) feedback,
+                  if (besideChoices && simple && verdict != null)
                     PhoneFeedback(
                       verdict,
                       q,
@@ -352,59 +348,89 @@ class _StudyQuizState extends State<StudyQuiz> {
                       () => widget.read(source),
                       last: last,
                     ),
-                ] else if (recall)
-                  _Recall(
-                    options.first,
-                    sending,
-                    verdict,
-                    send,
-                    key: ValueKey(at),
-                  )
-                else
-                  _Choices(
-                    q,
-                    picks,
-                    verdict,
-                    sending,
-                    (i) {
-                      if (!ordered) {
-                        unawaited(send([i]));
-                        return;
-                      }
-                      setState(
-                        () => picks = picks.contains(i)
-                            ? ([...picks]..remove(i))
-                            : [...picks, i],
-                      );
-                    },
-                    () => send(picks),
-                    () => setState(() => picks = []),
-                  ),
-                if (verdict != null && recall) feedback,
-                if (sending) const LinearProgressIndicator(),
-                if (error) ...[
-                  gap(12),
-                  text(context.words.studySyncFailed, tv ? 23 : 16),
-                  gap(10),
-                  Wrap(
-                    spacing: 12,
-                    children: [
-                      action(
-                        context.words.commonTryAgain,
-                        Icons.refresh,
-                        () => send(picks),
-                        tv: tv,
-                      ),
-                      action(
-                        context.words.studyContinue,
-                        Icons.arrow_forward,
-                        resume,
-                        tv: tv,
-                      ),
-                    ],
-                  ),
                 ],
-              ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (simple) ...[
+                    for (final (i, value) in options.indexed)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: compact ? 8 : 10),
+                        child: PhoneAnswer(
+                          value,
+                          i,
+                          sending || verdict != null ? null : () => send([i]),
+                          compact: compact,
+                          right:
+                              verdict != null &&
+                              (q['correct'] as List).contains(i),
+                          wrong: verdict == false && picks.contains(i),
+                        ),
+                      ),
+                    if (verdict != null && !besideChoices)
+                      PhoneFeedback(
+                        verdict,
+                        q,
+                        source,
+                        next,
+                        () => widget.read(source),
+                        last: last,
+                      ),
+                  ] else if (recall)
+                    _Recall(
+                      options.first,
+                      sending,
+                      verdict,
+                      send,
+                      key: ValueKey(at),
+                    )
+                  else
+                    _Choices(
+                      q,
+                      picks,
+                      verdict,
+                      sending,
+                      (i) {
+                        if (!ordered) {
+                          unawaited(send([i]));
+                          return;
+                        }
+                        setState(
+                          () => picks = picks.contains(i)
+                              ? ([...picks]..remove(i))
+                              : [...picks, i],
+                        );
+                      },
+                      () => send(picks),
+                      () => setState(() => picks = []),
+                    ),
+                  if (verdict != null && recall) feedback,
+                  if (sending) const LinearProgressIndicator(),
+                  if (error) ...[
+                    gap(12),
+                    text(context.words.studySyncFailed, tv ? 23 : 16),
+                    gap(10),
+                    Wrap(
+                      spacing: 12,
+                      children: [
+                        action(
+                          context.words.commonTryAgain,
+                          Icons.refresh,
+                          () => send(picks),
+                          tv: tv,
+                        ),
+                        action(
+                          context.words.studyContinue,
+                          Icons.arrow_forward,
+                          resume,
+                          tv: tv,
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],

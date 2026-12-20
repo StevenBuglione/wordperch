@@ -5,6 +5,7 @@ import 'package:wordperch_playground/data/study.dart';
 import 'package:wordperch_playground/domain/reader_citation.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/study/book_intro.dart';
 import 'package:wordperch_playground/reader/study/phone_moment.dart';
@@ -110,6 +111,80 @@ void main() {
       }
     },
   );
+  testWidgets('Portrait study keeps the book, controls and source in reach', (
+    t,
+  ) async {
+    await openStudy(t);
+    await click(t, 'Catch me up');
+    final jacket = find.byType(BookCover);
+    final header = t.getRect(jacket);
+    expect(header.height, lessThanOrEqualTo(44));
+    await click(t, 'This chapter');
+    await click(t, 'Recap');
+    final play = button('Listen to recap');
+    final start = t.getCenter(play);
+    expect(start.dx, closeTo(Display.phone.w / 2, .5));
+    for (var at = 1; at <= 3; at++) {
+      if (at > 1) {
+        await t.tap(find.byTooltip('Next moment'));
+        await t.pumpAndSettle();
+      }
+      expect(t.getRect(jacket), header);
+      expect(t.getCenter(play), start);
+      expect(find.text('$at / 3'), findsOneWidget);
+      expect(button('Read passage').hitTestable(), findsOneWidget);
+      expect(button('Quiz me').hitTestable(), findsOneWidget);
+      expect(find.byType(PassageInset), findsOneWidget);
+    }
+    await click(t, 'Quiz me');
+    expect(t.getRect(jacket), header);
+    await click(t, 'Ferry routes');
+    expect(t.getRect(jacket), header);
+    expect(button('Next question').hitTestable(), findsOneWidget);
+    expect(find.byType(PassageInset), findsOneWidget);
+    final title = find.text('Quick quiz');
+    final baseline = t.getRect(title);
+    await t.tap(button('Next question'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 65));
+    expect(t.getRect(title), baseline);
+    expect(t.getRect(jacket), header);
+    expect(find.text('2 of 3'), findsOneWidget);
+    await t.pumpAndSettle();
+    expect(t.getRect(title), baseline);
+    await t.pumpWidget(const SizedBox());
+  });
+  testWidgets('A committed swipe brings the next passage from the far edge', (
+    t,
+  ) async {
+    await openStudy(t);
+    await click(t, 'Catch me up');
+    await click(t, 'Recap');
+    expect(find.text('Up to Chapter 1'), findsOneWidget);
+    expect(button('Sources only'), findsOneWidget);
+    final moment = find.byType(PhoneMoment);
+    final first = find.textContaining('Mara measures');
+    final start = t.getTopLeft(first).dx;
+    final drag = await t.startGesture(t.getCenter(moment));
+    await drag.moveBy(const Offset(-26, 0));
+    await drag.moveBy(const Offset(-98, 0));
+    await t.pump();
+    expect(t.getTopLeft(first).dx, lessThan(start));
+    await drag.up();
+    await t.pump();
+    final next = find.textContaining('The coastline is familiar');
+    expect(t.getTopLeft(next).dx, greaterThan(start));
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(next).dx, closeTo(start, .1));
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Previous moment'));
+    await t.pump();
+    expect(t.getTopLeft(first).dx, closeTo(start, .1));
+    await t.pumpWidget(const SizedBox());
+  });
   testWidgets(
     'Cancelled swipes, boundaries and a cited passage preserve the recap',
     (t) async {

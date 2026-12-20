@@ -460,6 +460,16 @@ On `62fe49822bfa` the 11 discovery steps, 11 book steps and 16 Home steps passed
 
 The private viewer loaded both images at 544 positions across builds. Search accounts for 55 positions, including 42 transition samples. The focus animation yielded only two timed samples under load. Inspect the separate six-frame touch sequence for the field and trailing close button. Use the 402 × 874 recording for continuity. These are simulated displays with synthetic jackets. Keyboard animation on iOS, physical interaction and frame pacing remain unqualified. Keep this phone open for study interactions and owner review.
 
+#### iPhone recap and quiz
+
+For #292 and #294 choose **Ask about a book → Recap and test yourself** on the 402 × 874 iPhone. Use the standard synthetic library. Include `--follow-up Studying` after Discovery in the private PhoneDock viewer. Start with the Study kit’s reading and study guidance, then compare the jacket, passage controls and result with Books iPhone 30-Details Book, 04-Contents Highlights and 38-Goals Goals. These references inform hierarchy, grouping and progress. The interactive quiz and recap have no exact Apple counterpart.
+
+On `62fe49822bfa` the heading repeated the reading scope, the story began with two labels for the book and Quiz me sat between the player and its source. The portrait reader now keeps the jacket and title at the top. The scope remains beside the model control. Check that the passage under the recap has the same inset as the quote explaining a missed answer. The controls stay centered through the three sample moments. Longer passages and enlarged text can still push controls down the scroll view.
+
+The recording on `d558a7b1a32a` exposed a fade across the whole quiz when advancing. On `9f01cd8fc357` compare the second question at 66, 132, 259 and 401 ms after input. The question and choices appear under a stationary title. The meter advances one segment. Check the transition into the result ring, then press Done. A separate touch pass covers a cancelled drag, a forward swipe and a reverse swipe. A committed swipe brings in text from the opposite edge. Reduce Motion skips the travel.
+
+Chromium recorded 64 timed samples across 16 steps and another 16 samples across the four connection steps. The second moment matched byte for byte after visiting its passage and after the quiz. The graded question also matched after reading its source. Linux WebKit ran the 16 steps with standard and reduced motion. The Flutter check passed 2,043 tests. The offline viewer decoded both sides at 646 positions across builds. The 27-second silent recording and the private comparisons are for design review. Physical iPhone input, speech and performance remain unverified. Keep the review on this phone through the passage, Ask and Notebook handoff.
+
 ### 360 × 800 portrait phone
 
 The Android phone preset follows the iPhone review sequence with its own insets and available width. Use **Read from Home** with the standard sample. Compare the same book on both portrait phones. Keep the shelves visible under the tab bar and check that the cover tint moves offscreen with the book. At double text size, the two lines of progress and both actions should remain visible. Try the long title separately. Titles beyond five lines can still ellipsize.

@@ -155,6 +155,7 @@ class EvidenceState extends State<Evidence> {
     final w = context.words;
     final d = displayOf(context);
     final phone = d.readerChrome;
+    final inBook = studyShowsBook(context);
     final categories = {
       'source': w.studyPassage,
       for (final k in index.groups.keys) k: _categoryLabel(w, k),
@@ -168,6 +169,7 @@ class EvidenceState extends State<Evidence> {
         widget.read(source);
       },
       focusNode: readButton,
+      tint: inBook ? GlassSurface.selection(context) : null,
       tv: tv,
       flat: true,
     );
@@ -178,11 +180,13 @@ class EvidenceState extends State<Evidence> {
     final names =
         (source['names'] as List?)?.cast<String>().toSet() ?? <String>{};
     return Container(
-      decoration: BoxDecoration(
-        color: tones.surface(context),
-        borderRadius: BorderRadius.circular(tv ? 32 : 22),
-      ),
-      padding: EdgeInsets.all(tv ? 28 : 17),
+      decoration: inBook
+          ? null
+          : BoxDecoration(
+              color: tones.surface(context),
+              borderRadius: BorderRadius.circular(tv ? 32 : 22),
+            ),
+      padding: inBook ? EdgeInsets.zero : EdgeInsets.all(tv ? 28 : 17),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -231,7 +235,15 @@ class EvidenceState extends State<Evidence> {
                   ],
                 ),
               ),
-              if (inline) Flexible(child: readLink),
+              if (inline)
+                Flexible(
+                  child: inBook
+                      ? Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: readLink,
+                        )
+                      : readLink,
+                ),
               if (items != null && items.length > 1) ...[
                 IconButton(
                   tooltip: w.studyEarlierPassage,
@@ -259,7 +271,10 @@ class EvidenceState extends State<Evidence> {
           ],
           if (group != 'source' || widget.shownQuote != source['quote']) ...[
             gap(inline ? 2 : 12),
-            QuotedLine(source['quote'] as String, who),
+            if (inBook)
+              PassageInset(QuotedLine(source['quote'] as String, who))
+            else
+              QuotedLine(source['quote'] as String, who),
           ],
           if (!inline) ...[gap(8), readLink],
         ],

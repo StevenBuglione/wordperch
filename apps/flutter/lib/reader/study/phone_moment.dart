@@ -1,11 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import 'layout.dart';
 import 'narration.dart';
 
 class PhoneMoment extends StatefulWidget {
@@ -65,6 +64,7 @@ class _PhoneMomentState extends State<PhoneMoment> {
   Widget build(BuildContext context) {
     final w = context.words;
     final tone = Tones.of(context);
+    final d = displayOf(context);
     final at = audio.cursor;
     final count = audio.lines.length;
     final rtl = Directionality.of(context) == TextDirection.rtl;
@@ -72,6 +72,7 @@ class _PhoneMomentState extends State<PhoneMoment> {
     final edge =
         (at == 0 && (travel > 0) != rtl) ||
         (at == count - 1 && (travel < 0) != rtl);
+    final fourLines = 4 * 1.36 * MediaQuery.textScalerOf(context).scale(26);
     final shift = reduced
         ? 0.0
         : travel.clamp(-110.0, 110.0) * (edge ? .14 : .58);
@@ -94,24 +95,7 @@ class _PhoneMomentState extends State<PhoneMoment> {
         if (count > 1)
           Semantics(
             label: w.studyMomentNOfM(at + 1, count),
-            child: Row(
-              children: [
-                for (var i = 0; i < count; i++) ...[
-                  if (i > 0) gap(math.min(5, 80 / count).toDouble()),
-                  Expanded(
-                    child: AnimatedContainer(
-                      duration: motion(context, 200),
-                      height: 3.5,
-                      decoration: pane(
-                        fill: i <= at
-                            ? tone.ink
-                            : tone.ink.withValues(alpha: .2),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+            child: StudyTrack(at + 1, count, tone.ink),
           ),
         Listener(
           onPointerCancel: (_) {
@@ -133,28 +117,33 @@ class _PhoneMomentState extends State<PhoneMoment> {
             onHorizontalDragEnd: count == 1 ? null : finish,
             child: ClipRect(
               child: AnimatedContainer(
+                key: ValueKey(at),
                 transform: Matrix4.translationValues(shift, 0, 0),
                 duration: dragging ? Duration.zero : motion(context, 220),
                 curve: Curves.easeOutCubic,
                 constraints: BoxConstraints(
-                  minHeight: displayOf(context).short ? 74 : 152,
+                  minHeight: d.short
+                      ? 74
+                      : d.mobile
+                      ? 40 + fourLines
+                      : 152,
                 ),
                 alignment: AlignmentDirectional.centerStart,
-                padding: EdgeInsets.symmetric(
-                  vertical: displayOf(context).short ? 7 : 20,
-                ),
+                padding: EdgeInsets.symmetric(vertical: d.short ? 7 : 20),
                 child: TweenAnimationBuilder<double>(
-                  key: ValueKey(at),
-                  tween: Tween(begin: 0, end: 1),
-                  duration: motion(context, 275),
+                  tween: Tween(begin: reduced ? 1 : 0, end: 1),
+                  duration: motion(context, 210),
                   curve: Curves.easeOutCubic,
                   child: widget.paragraph,
-                  builder: (_, v, child) => Transform.translate(
-                    offset: Offset(
-                      (rtl ? -1 : 1) * direction * 34 * (1 - v),
-                      0,
+                  builder: (_, v, child) => Opacity(
+                    opacity: .5 + v * .5,
+                    child: Transform.translate(
+                      offset: Offset(
+                        (rtl ? -1 : 1) * direction * 34 * (1 - v),
+                        0,
+                      ),
+                      child: child,
                     ),
-                    child: child,
                   ),
                 ),
               ),

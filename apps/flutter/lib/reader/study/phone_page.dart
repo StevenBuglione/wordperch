@@ -20,6 +20,7 @@ Widget studyPage(
   final d = displayOf(context);
   final tv = d.couch;
   if (!d.readerChrome && !tv) return Subpage(title, child);
+  final bookInHeader = quiet && d.mobile && !d.short;
   final backSize = tv ? 68.0 : 44.0;
   return Scaffold(
     backgroundColor: Tones.of(context).canvas,
@@ -58,13 +59,31 @@ Widget studyPage(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: Semantics(
                         header: true,
-                        child: text(
-                          title,
-                          tv ? 29 : 17,
-                          weight: FontWeight.w600,
-                          lines: 2,
-                          align: TextAlign.center,
-                        ),
+                        child: bookInHeader
+                            ? Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  ExcludeSemantics(
+                                    child: BookCover(session, book, 36),
+                                  ),
+                                  gap(10),
+                                  Flexible(
+                                    child: text(
+                                      book.title,
+                                      17,
+                                      weight: FontWeight.w600,
+                                      lines: 2,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : text(
+                                title,
+                                tv ? 29 : 17,
+                                weight: FontWeight.w600,
+                                lines: 2,
+                                align: TextAlign.center,
+                              ),
                       ),
                     ),
                   ),
@@ -72,11 +91,70 @@ Widget studyPage(
                 ],
               ),
             ),
-            Expanded(child: child),
+            Expanded(child: _StudyContext(bookInHeader, child: child)),
           ],
         ),
       ),
     ),
+  );
+}
+
+class _StudyContext extends InheritedWidget {
+  const _StudyContext(this.showsBook, {required super.child});
+  final bool showsBook;
+  @override
+  bool updateShouldNotify(_StudyContext oldWidget) =>
+      showsBook != oldWidget.showsBook;
+}
+
+bool studyShowsBook(BuildContext context) =>
+    context.dependOnInheritedWidgetOfExactType<_StudyContext>()?.showsBook ??
+    false;
+
+class StudyHeading extends StatelessWidget {
+  const StudyHeading(this.title, {super.key, this.trailing});
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 46),
+    child: Row(
+      spacing: 12,
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: text(title, 31, book: true, tracking: -.6, bold: true),
+          ),
+        ),
+        if (trailing != null)
+          Flexible(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: trailing,
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class PassageInset extends StatelessWidget {
+  const PassageInset(this.child, {super.key});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsetsDirectional.only(start: 13),
+    decoration: BoxDecoration(
+      border: BorderDirectional(
+        start: BorderSide(
+          color: Tones.of(context).ink.withValues(alpha: .25),
+          width: 3,
+        ),
+      ),
+    ),
+    child: child,
   );
 }
 

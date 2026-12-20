@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'phone_page.dart';
 import 'tv_option.dart';
 
 class StudyColumns extends StatelessWidget {
@@ -49,17 +52,21 @@ class StudyColumns extends StatelessWidget {
 }
 
 class StudyMotion extends StatelessWidget {
-  const StudyMotion(this.child, {super.key});
+  const StudyMotion(this.child, {this.initialOpacity = 0, super.key});
   final Widget child;
+  final double initialOpacity;
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     duration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 240),
-    tween: Tween(begin: 0, end: 1),
+    tween: Tween(
+      begin: MediaQuery.disableAnimationsOf(context) ? 1 : 0,
+      end: 1,
+    ),
     child: child,
     builder: (_, v, child) => Opacity(
-      opacity: v,
+      opacity: initialOpacity + (1 - initialOpacity) * v,
       child: Transform.translate(offset: Offset(0, (1 - v) * 9), child: child),
     ),
   );
@@ -111,6 +118,30 @@ class Options extends StatelessWidget {
   }
 }
 
+class StudyTrack extends StatelessWidget {
+  const StudyTrack(this.position, this.total, this.color, {super.key});
+  final int position, total;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: math.min(5.0, 80 / total),
+    children: [
+      for (var i = 0; i < total; i++)
+        Expanded(
+          child: AnimatedContainer(
+            duration: motion(context, 200),
+            height: 3.5,
+            decoration: pane(
+              fill: i < position
+                  ? color
+                  : Tones.of(context).ink.withValues(alpha: .2),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
 class StudyMeter extends StatelessWidget {
   const StudyMeter(this.position, this.total, {super.key});
   final int position, total;
@@ -120,13 +151,15 @@ class StudyMeter extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: LinearProgressIndicator(
-            value: position / total,
-            minHeight: 5,
-            borderRadius: BorderRadius.circular(4),
-            backgroundColor: tones.surface(context),
-            color: tones.accent,
-          ),
+          child: studyShowsBook(context) && total <= 10
+              ? StudyTrack(position, total, GlassSurface.selection(context))
+              : LinearProgressIndicator(
+                  value: position / total,
+                  minHeight: 5,
+                  borderRadius: BorderRadius.circular(4),
+                  backgroundColor: tones.surface(context),
+                  color: tones.accent,
+                ),
         ),
         const SizedBox(width: 14),
         text(

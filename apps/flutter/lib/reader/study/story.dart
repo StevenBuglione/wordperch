@@ -199,6 +199,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
     final phone = d.readerChrome;
     final w = context.words;
     final tv = d.couch, explain = request['mode'] == 'explain';
+    final inBook = !explain && studyShowsBook(context);
     final plan = widget.plan;
     final selected = comparison;
     if (selected != null && plan != null) {
@@ -242,6 +243,25 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
             ? 'Source passage'
             : 'From your reading';
         final mark = audio.word;
+        final scope = inBook ? _scope(request, page.upTo, compact: w) : '';
+        final origin = scope.isEmpty
+            ? label
+            : detail || block['ai'] == true
+            ? '$scope · $label'
+            : scope;
+        final quiz = action(
+          explain ? w.studyTestMyself : w.studyQuizMe,
+          inBook ? null : Icons.quiz_outlined,
+          () => change({
+            'mode': 'quiz',
+            'chapter': ?request['chapter'],
+            'count': explain || request['chapter'] != null ? 3 : 5,
+            'noteId': ?request['noteId'],
+          }),
+          flat: inBook,
+          tint: inBook ? GlassSurface.selection(context) : null,
+          tv: tv,
+        );
         final paragraph = mark != null
             ? Text.rich(
                 TextSpan(
@@ -257,6 +277,8 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 style: type(
                   tv
                       ? 32
+                      : inBook && value.length > 210
+                      ? 19
                       : phone && !explain && value.length <= 210
                       ? 26
                       : 21,
@@ -309,7 +331,9 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                   semantics: const {'context': 'Explain earlier context'},
                 )
               else ...[
-                if (d.short)
+                if (inBook)
+                  StudyHeading(w.studyRecap, trailing: quiz)
+                else if (d.short)
                   Row(
                     spacing: 12,
                     children: [
@@ -356,14 +380,22 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                     child: Semantics(
                       liveRegion: true,
                       child: text(
-                        label,
+                        origin,
                         tv ? 22 : 15,
                         bold: true,
                         color: muted,
                       ),
                     ),
                   ),
-                  if (phone) Flexible(child: models),
+                  if (phone)
+                    Flexible(
+                      child: inBook
+                          ? Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: models,
+                            )
+                          : models,
+                    ),
                   if (!tv &&
                       !widget.study.api.isDisplay &&
                       plan != null &&
@@ -446,55 +478,48 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                   tv ? 22 : 15,
                   color: muted,
                 ),
-              gap(phone ? 8 : 14),
-              Align(
-                alignment: phone
-                    ? Alignment.center
-                    : AlignmentDirectional.centerStart,
-                child: Wrap(
-                  alignment: phone ? WrapAlignment.center : WrapAlignment.start,
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    if (plan != null &&
-                        plan.supportsSaving &&
-                        page.canSave(i)) ...[
-                      ParagraphSave(
-                        widget.study,
-                        plan,
-                        i,
-                        'note',
-                        explain ? 'Save explanation' : 'Save moment',
-                        widget.kept,
-                        key: ValueKey('note$i'),
-                      ),
-                      if (explain)
+              if (!inBook ||
+                  (plan != null && plan.supportsSaving && page.canSave(i))) ...[
+                gap(phone ? 8 : 14),
+                Align(
+                  alignment: phone
+                      ? Alignment.center
+                      : AlignmentDirectional.centerStart,
+                  child: Wrap(
+                    alignment: phone
+                        ? WrapAlignment.center
+                        : WrapAlignment.start,
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      if (plan != null &&
+                          plan.supportsSaving &&
+                          page.canSave(i)) ...[
                         ParagraphSave(
                           widget.study,
                           plan,
                           i,
-                          'card',
-                          'Make flashcard',
+                          'note',
+                          explain ? 'Save explanation' : 'Save moment',
                           widget.kept,
-                          key: ValueKey('card$i'),
+                          key: ValueKey('note$i'),
                         ),
+                        if (explain)
+                          ParagraphSave(
+                            widget.study,
+                            plan,
+                            i,
+                            'card',
+                            'Make flashcard',
+                            widget.kept,
+                            key: ValueKey('card$i'),
+                          ),
+                      ],
+                      if (!inBook) quiz,
                     ],
-                    action(
-                      explain
-                          ? context.words.studyTestMyself
-                          : context.words.studyQuizMe,
-                      Icons.quiz_outlined,
-                      () => change({
-                        'mode': 'quiz',
-                        'chapter': ?request['chapter'],
-                        'count': explain || request['chapter'] != null ? 3 : 5,
-                        'noteId': ?request['noteId'],
-                      }),
-                      tv: tv,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
               if (page.withheld > 0)
                 text(
                   '${page.withheld} unsupported lines left out.',
@@ -534,7 +559,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
     );
   }
 
-  String _scope(Json r, int? end) {
+  String _scope(Json r, int? end, {ReaderStrings? compact}) {
     final chapter = r['chapter'],
         person = r['person'],
         from = r['from'] as int?;
@@ -542,8 +567,10 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
       if (from != null)
         'Since you last read${end != null && end > from ? ' · Chapters $from–$end' : ''}'
       else if (chapter != null)
-        'Chapter $chapter'
-      else if (person == null)
+        compact?.studyChapter(chapter) ?? 'Chapter $chapter'
+      else if (compact != null && end != null)
+        compact.tvReaderUpToChapter(end)
+      else if (compact == null && person == null)
         'Previously in',
       ?person,
     ].join(' · ');
