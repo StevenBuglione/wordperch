@@ -5,6 +5,7 @@ import 'package:wordperch_playground/reader/destinations.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/ui/navigation_mark.dart';
+import 'package:wordperch_playground/ui/phone_tab_glass.dart';
 
 import 'library_test.dart' show click;
 import 'phone_playback_path_test.dart' show openPhone;
@@ -172,6 +173,8 @@ void main() {
           final start = t.getCenter(button('Home'));
           final ask = t.getCenter(button('Ask'));
 
+          final edge = find.byType(PhoneTabEdge);
+          expect(edge, findsNothing);
           final rest = lens(t).width;
           expect(rest, closeTo(76.8, .01));
           expect(start.dx, closeTo(rtl ? 402 - 63.4 : 63.4, .01));
@@ -179,6 +182,7 @@ void main() {
           await t.pump();
           await t.pump(const Duration(milliseconds: 160));
           expect(lens(t).height, reduced ? 54 : greaterThan(62));
+          expect(edge, reduced ? findsNothing : findsOneWidget);
           expect(visits, isEmpty);
           expect(button('Home').hitTestable(), findsOneWidget);
           await finger.moveTo(ask);
@@ -214,6 +218,7 @@ void main() {
           }
           await finger.cancel();
           await t.pumpAndSettle();
+          expect(edge, findsNothing);
           expect(lens(t).width, closeTo(rest, .01));
           expect(lens(t).center.dx, closeTo(start.dx, .01));
           expect(visits, isEmpty);

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'glass_surface.dart';
 import 'motion.dart';
 import 'phone_tab_glass.dart';
+import 'phone_tab_ink.dart';
 
 class PhoneTabTrack extends StatefulWidget {
   const PhoneTabTrack({
@@ -120,6 +121,14 @@ class _Track extends State<PhoneTabTrack> with SingleTickerProviderStateMixin {
           height + 16 * lift,
           lift,
         );
+        final extent = Size(width, lens.height);
+        Widget position(Widget child) => PositionedDirectional(
+          start: center - width / 2,
+          top: -8 * lift,
+          width: width,
+          height: lens.height,
+          child: IgnorePointer(child: child),
+        );
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -131,22 +140,18 @@ class _Track extends State<PhoneTabTrack> with SingleTickerProviderStateMixin {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  PositionedDirectional(
-                    start: center - width / 2,
-                    top: -8 * lift,
-                    height: lens.height,
-                    width: width,
-                    child: IgnorePointer(
-                      child: PhoneTabGlass(
-                        key: const ValueKey('tab-lens'),
-                        size: Size(width, lens.height),
-                        lift: lift,
-                      ),
+                  position(
+                    PhoneTabGlass(
+                      key: const ValueKey('tab-lens'),
+                      size: extent,
+                      lift: lift,
                     ),
                   ),
                   widget.row(
                     lift > 0 || _position != widget.index ? lens : null,
                   ),
+                  if (lift > 0)
+                    position(PhoneTabEdge(size: extent, lift: lift)),
                 ],
               ),
             ),
@@ -178,6 +183,7 @@ class PhoneTabLens {
       Rect.fromCenter(center: center, width: width, height: height),
       Radius.circular(height / 2),
     );
+    final scale = 1 + .14 * lift;
     return Stack(
       fit: StackFit.expand,
       clipBehavior: Clip.none,
@@ -187,8 +193,13 @@ class PhoneTabLens {
           clipper: _Slice(outline, true),
           child: Transform.scale(
             alignment: Alignment(.85 * dx / unit, 0),
-            scale: 1 + .14 * lift,
-            child: label(true),
+            scale: scale,
+            child: PhoneTabInk(
+              glass: Size(width / scale, height / scale),
+              shift: dx * (.425 + .575 / scale),
+              lift: lift,
+              child: label(true),
+            ),
           ),
         ),
       ],

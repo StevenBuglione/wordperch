@@ -10,7 +10,7 @@ from pathlib import Path
 import shutil
 from urllib.parse import urlencode, urlsplit
 
-from PIL import Image
+from PIL import Image, ImageChops
 from playwright.async_api import async_playwright, expect
 
 
@@ -63,7 +63,7 @@ async def open_screen(page, origin, display, scene, *, library=None):
 
 
 _PHONE_SURFACES = {
-    "home", "library", "search", "results", "details", "author", "series",
+    "home", "home-tabs", "library", "search", "results", "details", "author", "series",
     "notes", "note", "ask", "listenXray", "pdf", "scan", "comic",
     "home-scroll", "home-minimize", "home-home", "details-chapterLight",
     "details-coverLight", "details-minimize", "ask-prompt",
@@ -272,6 +272,54 @@ async def menu_motion(page, display, args, checks, model):
     if "notes" in checks:
         more = {"phone": (359, 137), "small": (318, 106), "landscape": (781, 72)}[display]
         await menu_taps(page, display, args, "notes", "Select notes", more, (16, 135))
+
+
+async def phone_tab_motion(page, args):
+    session = await page.context.new_cdp_session(page) if args.engine == "chromium" else None
+
+    async def gesture(kind, x=None):
+        if session:
+            points = [] if x is None else [{"x": x, "y": 809, "id": 1}]
+            await session.send("Input.dispatchTouchEvent", {"type": "touch" + kind, "touchPoints": points})
+        elif kind == "Start":
+            await page.mouse.move(x, 809)
+            await page.mouse.down()
+        elif kind == "Move":
+            await page.mouse.move(x, 809, steps=3)
+        else:
+            await page.mouse.up()
+
+    async def record(step):
+        name = "phone-home-tabs-frame" + step
+        await capture(page, name, args)
+        with Image.open(args.output / (name + ".png")) as frame:
+            return frame.convert("RGB").crop((12, 768, 390, 850))
+
+    def changes(a, b):
+        delta = ImageChops.difference(a, b).convert("L").histogram()
+        return sum(delta[24:])
+
+    rest = await record("Rest")
+    await gesture("Start", 63)
+    try:
+        await page.wait_for_timeout(260)
+        held = await record("Hold")
+        assert changes(rest, held) > 120, "The Home tab did not lift"
+        for step, x in [("Across", 97), ("Library", 132), ("Ask", 201),
+                        ("Notebook", 270), ("Search", 339), ("Reverse", 166), ("Home", 63)]:
+            await gesture("Move", x)
+            await page.wait_for_timeout(110)
+            current = await record(step)
+            if step == "Search":
+                assert changes(held, current) > 500, "The lifted tab did not follow the pointer"
+    finally:
+        await gesture("Cancel")
+        if session:
+            await session.detach()
+    await page.wait_for_timeout(500)
+    after = await record("Restored")
+    assert changes(rest, after) < 80, "Tab or hover lens remained after the gesture"
+    assert "Continue reading" in (await command(page, "probe"))["controls"]
 
 
 async def phone_journey(page, display, args, steps):
@@ -955,6 +1003,8 @@ async def display_check(browser, model, display, args, limit):
                                     assert ("Close" in controls) == (step in ("show", "overlay", "panel")), state
                             await capture(page, name, args)
                     if scene == "home" and args.motion and reader_tours:
+                        if display == "phone":
+                            await phone_tab_motion(page, args)
                         await phone_journey(page, display, args, model["phoneJourney"])
                         if display == "phone":
                             await chapter_journey(page, args, model["chapterJourney"])

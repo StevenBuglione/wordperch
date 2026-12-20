@@ -19,6 +19,7 @@ class Press extends StatefulWidget {
     this.focusChanged,
     this.solidFocus = false,
     this.grow = true,
+    this.pointerFeedback = true,
   });
   final String name;
   final Widget child;
@@ -28,6 +29,7 @@ class Press extends StatefulWidget {
   final ValueChanged<bool>? focusChanged;
   final bool solidFocus;
   final bool grow;
+  final bool pointerFeedback;
   final double radius;
   final bool first;
   @override
@@ -93,11 +95,11 @@ class _PressState extends State<Press> {
           onTapCancel: () => setState(() => down = false),
           onTapUp: (_) => setState(() => down = false),
           child: AnimatedScale(
-            scale: down
+            scale: down && widget.pointerFeedback
                 ? UiScale.pressed
                 : focus && tv && widget.grow
                 ? UiScale.focused
-                : over && widget.grow
+                : over && widget.grow && widget.pointerFeedback
                 ? UiScale.hovered
                 : 1,
             curve: curve,
@@ -105,7 +107,9 @@ class _PressState extends State<Press> {
             child: DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
-                color: over ? const Color(0x11ffffff) : null,
+                color: over && widget.pointerFeedback
+                    ? const Color(0x11ffffff)
+                    : null,
                 borderRadius: BorderRadius.circular(widget.radius),
                 border:
                     focus &&

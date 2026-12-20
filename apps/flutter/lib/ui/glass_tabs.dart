@@ -258,6 +258,7 @@ class _Tabs extends State<GlassTabs> {
                       setState(() => focused = active ? n : null);
                     }
                   : null,
+              pointerFeedback: !track || (lens == null && n != index),
               grow: false,
             ),
           );

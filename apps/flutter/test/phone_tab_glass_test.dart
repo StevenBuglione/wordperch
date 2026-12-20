@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/ui/phone_glass.dart';
 import 'package:wordperch_playground/ui/phone_tab_glass.dart';
+import 'package:wordperch_playground/ui/phone_tab_ink.dart';
 
 Future<ByteData> _pixels(WidgetTester t, GlobalKey key) async {
   final surface =
@@ -137,4 +138,119 @@ void main() {
       }
     }
   });
+
+  testWidgets(
+    'A moving tab bends ink continuously at either edge and leaves the center sharp',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(402, 874);
+      addTearDown(t.view.reset);
+      final key = GlobalKey();
+      const glass = Size(98, 70);
+      for (final shift in [-24.0, 0.0, 24.0]) {
+        await t.pumpWidget(
+          RepaintBoundary(
+            key: key,
+            child: MediaQuery(
+              data: const MediaQueryData(size: Size(402, 874)),
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: ColoredBox(
+                  color: Colors.black,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 166,
+                        top: 782,
+                        width: 70,
+                        height: 54,
+                        child: PhoneTabInk(
+                          glass: glass,
+                          shift: shift,
+                          lift: 1,
+                          child: Stack(
+                            children: [
+                              for (final dx in [-19.0, 0.0, 19.0])
+                                Positioned(
+                                  left: 35 + dx - 1,
+                                  top: 0,
+                                  width: 3,
+                                  height: 54,
+                                  child: const ColoredBox(color: Colors.white),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final bytes = await _pixels(t, key);
+        int red(int dx, [int dy = 0]) =>
+            bytes.getUint8(((809 + dy) * 402 + 201 + dx) * 4);
+        expect(red(0), 255);
+        expect(red(0, -30), 0);
+        for (final side in [-1, 1]) {
+          final bent = side * shift < 0;
+          expect(red(side * 18), bent ? 0 : 255);
+          for (var dx = 19; dx <= 22; dx++) {
+            expect(
+              red(side * dx),
+              bent || dx <= 20 ? greaterThan(120) : 0,
+              reason: 'The stroke should stay continuous on side $side at $dx',
+            );
+          }
+          expect(red(side * 25), 0);
+        }
+      }
+    },
+  );
+  testWidgets(
+    'A traveling tab reuses the ink and refreshes it when the label changes',
+    (t) async {
+      final paints = <Color>[];
+      Widget tab(double shift, Color color) => MediaQuery(
+        data: const MediaQueryData(size: Size(402, 874), devicePixelRatio: 3),
+        child: Center(
+          child: SizedBox(
+            width: 70,
+            height: 54,
+            child: PhoneTabInk(
+              glass: const Size(98, 70),
+              shift: shift,
+              lift: 1,
+              child: CustomPaint(painter: _CountInk(paints, color)),
+            ),
+          ),
+        ),
+      );
+      for (final dx in [12.0, 21.0, 37.0, 18.0]) {
+        await t.pumpWidget(tab(dx, Colors.blue));
+      }
+      expect(paints, [Colors.blue]);
+      await t.pumpWidget(tab(20, Colors.cyan));
+      expect(paints, [Colors.blue, Colors.cyan]);
+      await t.pumpWidget(const SizedBox.shrink());
+      expect(t.takeException(), isNull);
+    },
+  );
+}
+
+class _CountInk extends CustomPainter {
+  const _CountInk(this.paints, this.color);
+  final List<Color> paints;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    paints.add(color);
+    canvas.drawRect(Offset.zero & size, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_CountInk old) => color != old.color;
 }
