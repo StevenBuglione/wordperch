@@ -196,6 +196,7 @@ class _GuideState extends State<_Guide> {
                         widget.session.notes,
                         name,
                         select,
+                        panel: !displayOf(context).short,
                         key: ValueKey(name),
                       ),
               );

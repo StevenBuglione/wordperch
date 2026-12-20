@@ -36,48 +36,6 @@ class PageHeading extends StatelessWidget {
         )?.settings.chrome.enabled('playerArt', fallback: false) ??
         false;
     final chapter = r.chapter(r.href);
-    final ink = pageInk(r);
-    final color = quiet ? ink : Colors.white;
-    final label = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: centered
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
-      children: [
-        if (quiet && centered && chapter != null)
-          SizedBox(height: MediaQuery.textScalerOf(context).scale(13) * 1.26),
-        if (!quiet && chapter != null)
-          text(
-            words.readerNumberedChapter(chapter),
-            d.mobile || slim || r.focus && d.w < 660 ? 13 : 16,
-            color: color.withValues(alpha: .74),
-            lines: 1,
-          ),
-        text(
-          book.title,
-          quiet
-              ? 16
-              : d.short || slim
-              ? 18
-              : d.mobile || stacked
-              ? 24
-              : d.w < 1100
-              ? 25
-              : 30,
-          bold: true,
-          color: color,
-          lines: quiet || d.short || slim || r.focus && !stacked ? 1 : 2,
-          height: r.focus ? 1.1 : 1.26,
-        ),
-        if (quiet && chapter != null)
-          text(
-            words.readerNumberedChapter(chapter),
-            13,
-            color: color.withValues(alpha: .73),
-            lines: 1,
-          ),
-      ],
-    );
     if (!quiet) {
       return Row(
         children: [
@@ -85,10 +43,46 @@ class PageHeading extends StatelessWidget {
             BookCover(session, book, d.mobile ? 34 : 45),
             gap(12),
           ],
-          Expanded(child: label),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: centered
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              children: [
+                if (chapter != null)
+                  text(
+                    words.readerNumberedChapter(chapter),
+                    d.mobile || slim || r.focus && d.w < 660 ? 13 : 16,
+                    color: Colors.white.withValues(alpha: .74),
+                    lines: 1,
+                  ),
+                text(
+                  book.title,
+                  d.short || slim
+                      ? 18
+                      : d.mobile || stacked
+                      ? 24
+                      : d.w < 1100
+                      ? 25
+                      : 30,
+                  bold: true,
+                  color: Colors.white,
+                  lines: d.short || slim || r.focus && !stacked ? 1 : 2,
+                  height: r.focus ? 1.1 : 1.26,
+                ),
+              ],
+            ),
+          ),
         ],
       );
     }
+    final label = _PageLabel(
+      book.title,
+      chapter == null ? null : words.readerNumberedChapter(chapter),
+      pageInk(r),
+      centered,
+    );
     final target = about;
     return Align(
       alignment: centered ? Alignment.center : Alignment.centerLeft,
@@ -112,6 +106,89 @@ class PageHeading extends StatelessWidget {
               ),
               radius: 10,
             ),
+    );
+  }
+}
+
+double pageHeadingHeight(BuildContext context) {
+  final d = displayOf(context);
+  final minimum = d.mobile && !d.short && d.h >= 680
+      ? 76.0
+      : d.w < 660 || d.h < 510
+      ? 58.0
+      : 88.0;
+  return (MediaQuery.textScalerOf(context).scale(16) * 2.4 + 16).clamp(
+    minimum,
+    108.0,
+  );
+}
+
+class _PageLabel extends StatelessWidget {
+  const _PageLabel(this.title, this.detail, this.ink, this.centered);
+  final String title;
+  final String? detail;
+  final Color ink;
+  final bool centered;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: centered
+        ? CrossAxisAlignment.center
+        : CrossAxisAlignment.start,
+    children: [
+      if (centered && detail != null)
+        SizedBox(height: MediaQuery.textScalerOf(context).scale(13) * 1.26),
+      Flexible(child: text(title, 16, bold: true, color: ink, lines: 1)),
+      if (detail case final value?)
+        Flexible(
+          child: text(value, 13, color: ink.withValues(alpha: .73), lines: 1),
+        ),
+    ],
+  );
+}
+
+bool centerPageHeading(BuildContext context) {
+  final d = displayOf(context);
+  return d.mobile &&
+      !d.short &&
+      d.w >= 360 &&
+      MediaQuery.textScalerOf(context).scale(1) <= 1.25;
+}
+
+class OpeningPage extends StatelessWidget {
+  const OpeningPage(this.title, {super.key});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = StyleScope.of(context)?.settings.get('theme');
+    final tone = PageTone.values.firstWhere(
+      (option) => option.name == theme,
+      orElse: () => PageTone.night,
+    );
+    final palette = tone.palette(context);
+    final centered = centerPageHeading(context);
+    return ColoredBox(
+      color: palette.background,
+      child: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Container(
+            alignment: centered
+                ? Alignment.center
+                : AlignmentDirectional.centerStart,
+            padding: EdgeInsets.symmetric(horizontal: centered ? 118 : 64),
+            height: pageHeadingHeight(context),
+            child: _PageLabel(
+              title,
+              context.words.commonLoading,
+              palette.ink,
+              centered,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

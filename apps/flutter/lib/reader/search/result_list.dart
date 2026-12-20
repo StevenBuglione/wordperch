@@ -126,9 +126,8 @@ class _Results extends State<ResultList> {
 
   List<Widget> standard() {
     final d = displayOf(context);
-    final promoted = top && d.mobile && !d.short
-        ? hits.collectionFor(widget.term)
-        : null;
+    final phone = d.mobile && !d.short;
+    final promoted = top && phone ? hits.collectionFor(widget.term) : null;
     final best = promoted == null ? hits.best : null;
     List<CollectionRef> remaining(List<CollectionRef> groups) =>
         promoted == null ? groups : (groups.toList()..remove(promoted));
@@ -145,12 +144,9 @@ class _Results extends State<ResultList> {
       ...hits.books.where((b) => !top || b.id != best?.id),
     ];
     final lead = [
-      if (promoted != null) ...[
-        heading(w.librarySearchTopResult),
-        collection(promoted, featured: true),
-      ],
+      if (promoted != null) collection(promoted, featured: true),
       if (top && best != null) ...[
-        heading(w.librarySearchTopResult),
+        if (!phone) heading(w.librarySearchTopResult),
         BookMatch(widget.session, best, () => widget.open(best), best: true),
         if (paired && widget.ask != null) ask,
       ],
@@ -277,44 +273,43 @@ class _Results extends State<ResultList> {
         : tv
         ? television()
         : standard();
-    final theme = Tones.of(context);
+    final d = displayOf(context);
+    final phone = d.mobile && !d.short;
     return SliverMainAxisGroup(
       slivers: [
-        if (!displayOf(context).mobile || hits.counts.length > 1)
+        if (!d.mobile || hits.counts.length > 1)
           SliverToBoxAdapter(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                spacing: tv ? 12 : 8,
+                spacing: tv
+                    ? 12
+                    : phone
+                    ? 2
+                    : 8,
                 children: [
                   for (final entry in hits.counts.entries)
-                    ChoiceChip(
-                      showCheckmark: false,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      label: Text(
-                        [
-                          label(entry.key),
-                          if (!tv && entry.value > 0) '${entry.value}',
-                        ].join('  '),
-                        style: type(tv ? 22 : 15, bold: true, color: theme.ink),
-                      ),
-                      backgroundColor: theme.ink.withValues(alpha: .06),
-                      selectedColor: theme.ink.withValues(alpha: .16),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: tv ? 16 : 6,
-                        vertical: tv ? 14 : 8,
-                      ),
+                    _SearchScope(
+                      label: [
+                        label(entry.key),
+                        if (!tv && entry.value > 0) '${entry.value}',
+                      ].join('  '),
                       selected: scope == entry.key,
-                      onSelected: (_) => setState(() => selected = entry.key),
-                      shape: const StadiumBorder(),
-                      side: BorderSide.none,
+                      select: () => setState(() => selected = entry.key),
                     ),
                 ],
               ),
             ),
           ),
         SliverPadding(
-          padding: EdgeInsets.only(top: tv ? 28 : 14, bottom: 44),
+          padding: EdgeInsets.only(
+            top: tv
+                ? 28
+                : phone
+                ? 8
+                : 14,
+            bottom: 44,
+          ),
           sliver: SliverList.separated(
             key: ValueKey(scope),
             itemCount: rows.length,
@@ -323,6 +318,75 @@ class _Results extends State<ResultList> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SearchScope extends StatelessWidget {
+  const _SearchScope({
+    required this.label,
+    required this.selected,
+    required this.select,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback select;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    final d = displayOf(context);
+    if (!d.mobile || d.short) {
+      final tv = d.couch;
+      return ChoiceChip(
+        showCheckmark: false,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        label: Text(
+          label,
+          style: type(tv ? 22 : 15, bold: true, color: tone.ink),
+        ),
+        backgroundColor: tone.ink.withValues(alpha: .06),
+        selectedColor: tone.ink.withValues(alpha: .16),
+        padding: EdgeInsets.symmetric(
+          horizontal: tv ? 16 : 6,
+          vertical: tv ? 14 : 8,
+        ),
+        selected: selected,
+        onSelected: (_) => select(),
+        shape: const StadiumBorder(),
+        side: BorderSide.none,
+      );
+    }
+    return Semantics(
+      selected: selected,
+      child: Press(
+        label,
+        select,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Center(
+            child: AnimatedContainer(
+              duration: motion(context, 180),
+              curve: Curves.easeOut,
+              decoration: BoxDecoration(
+                color: selected
+                    ? GlassSurface.selection(context)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(30),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: text(
+                label,
+                15,
+                tracking: -.3,
+                weight: FontWeight.w600,
+                color: selected ? tone.canvas : tone.ink,
+              ),
+            ),
+          ),
+        ),
+        grow: false,
+      ),
     );
   }
 }

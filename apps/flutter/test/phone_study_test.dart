@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/study.dart';
 import 'package:wordperch_playground/domain/reader_citation.dart';
@@ -13,8 +14,7 @@ import 'package:wordperch_playground/studio/sample_chapter.dart';
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
-Future<void> openStudy(WidgetTester t) async {
-  const d = Display.phone;
+Future<void> openStudy(WidgetTester t, [Display d = Display.phone]) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = Size(d.w, d.h);
   t.view.padding = FakeViewPadding(top: d.top, bottom: d.bottom);
@@ -29,6 +29,14 @@ Future<void> openStudy(WidgetTester t) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    for (final font in ['Inter', 'Newsreader']) {
+      await (FontLoader(
+        font,
+      )..addFont(rootBundle.load('assets/${font.toLowerCase()}.ttf'))).load();
+    }
+  });
+
   test(
     'All three quiz lengths grade and restore independently of the recap',
     () async {
@@ -158,6 +166,23 @@ void main() {
       expect(verdict.bottom, lessThan(Display.phone.h - Display.phone.bottom));
       await click(t, 'Next question');
       expect(find.textContaining('disappeared'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'A short screen shows the verdict and the complete action before advancing',
+    (t) async {
+      const d = Display.small;
+      await openStudy(t, d);
+      await click(t, 'Quiz me');
+      await click(t, 'Ferry routes');
+      final verdict = t.getRect(find.text('Not quite'));
+      final next = t.getRect(button('Next question'));
+      expect(verdict.top, greaterThan(d.top));
+      expect(next.bottom, lessThanOrEqualTo(d.h - d.bottom));
+      await t.tapAt(next.center);
+      await t.pumpAndSettle();
+      expect(find.textContaining('disappeared').hitTestable(), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     },
   );

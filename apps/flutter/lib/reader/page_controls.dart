@@ -126,11 +126,7 @@ class PageControls extends StatelessWidget {
       tint: quiet ? ink : Colors.white,
     );
     final question = PhoneQuestionSlot.of(context);
-    final anchored =
-        d.mobile &&
-        !d.short &&
-        d.w >= 360 &&
-        MediaQuery.textScalerOf(context).scale(1) <= 1.25;
+    final anchored = centerPageHeading(context);
     Widget quietBar() => Padding(
       padding: EdgeInsets.symmetric(
         horizontal: anchored
@@ -224,14 +220,7 @@ class PageControls extends StatelessWidget {
         initiallyChoosing: showModes,
       ),
     );
-    final top = (MediaQuery.textScalerOf(context).scale(16) * 2.4 + 16).clamp(
-      portrait && d.h >= 680
-          ? 76.0
-          : compact || short
-          ? 58.0
-          : 88.0,
-      108.0,
-    );
+    final top = pageHeadingHeight(context);
     final side = d.mobile ? 24.0 : 32.0;
     final fade = (1 - 355 / d.h).clamp(.36, .67);
     final solid = (1 - 207 / d.h).clamp(.60, .83);

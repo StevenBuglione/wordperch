@@ -153,13 +153,22 @@ class LandscapeBar extends StatelessWidget {
 }
 
 class PhoneBarFade extends StatelessWidget {
-  const PhoneBarFade({this.backdrop, this.overText = false, super.key});
-  final bool overText;
+  const PhoneBarFade({
+    this.backdrop,
+    this.overText = false,
+    this.overCovers = false,
+    super.key,
+  });
+  final bool overText, overCovers;
   final Color? backdrop;
 
   @override
   Widget build(BuildContext context) {
     final canvas = backdrop ?? Tones.of(context).canvas;
+    final covers =
+        overCovers &&
+        !AccessScope.opaque(context) &&
+        Tones.of(context) == Tones.phoneDark;
     return IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -169,9 +178,19 @@ class PhoneBarFade extends StatelessWidget {
             colors: [
               canvas.withValues(alpha: 0),
               if (overText) canvas.withValues(alpha: .82),
-              canvas.withValues(alpha: overText ? .98 : .86),
+              canvas.withValues(
+                alpha: overText
+                    ? .98
+                    : covers
+                    ? .56
+                    : .86,
+              ),
             ],
-            stops: overText ? const [0, .29, 1] : const [.38, 1],
+            stops: overText
+                ? const [0, .29, 1]
+                : covers
+                ? const [.52, 1]
+                : const [.38, 1],
           ),
         ),
       ),

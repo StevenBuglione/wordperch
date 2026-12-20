@@ -164,7 +164,7 @@ class PhoneAskHeader extends StatelessWidget {
                       16,
                       tracking: -.28,
                       weight: FontWeight.w600,
-                      lines: large ? 2 : 1,
+                      lines: large ? 3 : 2,
                       align: TextAlign.center,
                     ),
                   ),
@@ -192,8 +192,13 @@ class PhoneAskHeader extends StatelessWidget {
                   ? tool(w.adminBackToReading, Icons.arrow_back_ios_new, close)
                   : tool(w.commonClose, Icons.close, close),
             ),
-            if (!full && !large) const SizedBox(width: 44),
-            Expanded(child: head),
+            if (!full && !large && source == null) const SizedBox(width: 44),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: head,
+              ),
+            ),
             GlassSurface(
               child: Row(
                 mainAxisSize: MainAxisSize.min,

@@ -47,6 +47,7 @@ class AuthorShelves extends StatelessWidget {
           open,
           key: PageStorageKey(('author', id)),
           linkJackets: true,
+          authorShelf: true,
           seeAll: id != null
               ? () => series(id)
               : group.value.length <= 3

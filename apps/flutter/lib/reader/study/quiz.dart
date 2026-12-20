@@ -130,6 +130,7 @@ class _StudyQuizState extends State<StudyQuiz> {
     final d = displayOf(context);
     final phone = d.mobile && !d.short;
     final simple = phone && !recall && !ordered;
+    final compact = simple && d.h < 840;
     final length = '${page.requested ?? request['count'] ?? 5}';
     void resize(String s) =>
         widget.change({...request, 'count': int.parse(s), 'restart': true});
@@ -230,11 +231,11 @@ class _StudyQuizState extends State<StudyQuiz> {
             )
           else
             heading,
-          gap(14),
+          gap(compact ? 8 : 14),
           if (!phone && adjustable)
             Options(const {'3': '3', '5': '5', '10': '10'}, length, resize),
           StudyMeter(at + 1, total),
-          gap(18),
+          gap(compact ? 12 : 18),
           StudyColumns(
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -273,11 +274,12 @@ class _StudyQuizState extends State<StudyQuiz> {
                 if (simple) ...[
                   for (final (i, value) in options.indexed)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
+                      padding: EdgeInsets.only(bottom: compact ? 8 : 10),
                       child: PhoneAnswer(
                         value,
                         i,
                         sending || verdict != null ? null : () => send([i]),
+                        compact: compact,
                         right:
                             verdict != null &&
                             (q['correct'] as List).contains(i),

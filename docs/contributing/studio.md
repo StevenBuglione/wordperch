@@ -62,6 +62,12 @@ Studio starts ReaderApplication with a mock HTTP client and disposable device se
 
 ## Inspect a workflow
 
+### Start on a portrait phone
+
+Choose **iPhone** (402 × 874) or **Android phone** (360 × 800), **Home**, the standard sample and **Read from Home**. Press **Play** to follow a book from the shelf to a chapter and into Listen. The tour starts playback explicitly, minimizes to Details, scrolls Home, reopens the player, reverses a pull and returns paused. Use **Next step** to stop and inspect a transition. Switching between these two sizes keeps the current step. The gallery uses the starting screen on displays without the portrait walkthrough.
+
+To check the narrow phone by hand, tap Search and enter `Mae`. Open the author, go back to the results and clear the query. The same text field should still have focus. Open **Quiz feedback** after a wrong answer and compare the passage and next action at both sizes. The [review record](studio-review.md#360--800-portrait-phone) separates design comparisons from browser checks.
+
 ### Phone controls and account settings
 
 Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return, dismiss and reopen. Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.

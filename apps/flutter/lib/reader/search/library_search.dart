@@ -382,12 +382,7 @@ class _LibrarySearch extends State<LibrarySearch> {
           if (profile != null)
             SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  inset,
-                  8,
-                  inset,
-                  MediaQuery.viewInsetsOf(context).bottom > 0 ? 12 : 24,
-                ),
+                padding: EdgeInsets.fromLTRB(inset, 8, inset, 0),
                 child: PhoneSearchHeader(
                   controller: input,
                   account: profile,

@@ -34,6 +34,7 @@ class DiscoveryView extends StatelessWidget {
     required this.listen,
     this.resume,
     this.listeningBook,
+    this.scroll,
     super.key,
   });
   final LibrarySession session;
@@ -43,6 +44,7 @@ class DiscoveryView extends StatelessWidget {
   final AskFromBook ask;
   final FocusNode? resume;
   final String? listeningBook;
+  final ScrollController? scroll;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
@@ -72,6 +74,7 @@ class DiscoveryView extends StatelessWidget {
           },
           child: ListView(
             key: const PageStorageKey('discovery'),
+            controller: scroll,
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
               if (d.mobile) const PhoneHomeTitle(),
@@ -201,11 +204,12 @@ class BookShelf extends StatefulWidget {
     this.flush = false,
     this.searchInset,
     this.linkJackets = false,
+    this.authorShelf = false,
     this.seeAll,
     this.seriesBook,
     this.doubleRow = false,
   });
-  final bool upNext, flush, linkJackets;
+  final bool upNext, flush, linkJackets, authorShelf;
   final double? searchInset;
   final VoidCallback? seeAll;
   final String? seriesBook;
@@ -245,7 +249,9 @@ class _BookShelf extends State<BookShelf> {
     final headingLink =
         d.mobile && (!d.short || widget.seriesBook == null) && !widget.upNext;
     final phone = d.mobile && !d.short;
-    final height = search && !d.short
+    final height = widget.authorShelf && row.books.length > 2
+        ? (d.w * .286).clamp(96, 152) / .675
+        : search && !d.short
         ? (d.w * .368).clamp(114, 170) / .675
         : d.shelfHeight;
     final edge = widget.searchInset ?? (widget.flush ? 0.0 : d.discoveryEdge);
@@ -264,6 +270,15 @@ class _BookShelf extends State<BookShelf> {
         (height * .675 + 18) * row.books.length > d.w - edge * 2;
     Widget tile(BuildContext c, int i) {
       final book = row.books[i];
+      final byline = widget.authorShelf
+          ? [
+              if (book.series != null && book.number != null)
+                context.words.libraryVolumeNumber(
+                  book.number.toString().replaceFirst(RegExp(r'\.0$'), ''),
+                ),
+              ?book.year?.toString(),
+            ].join(' · ')
+          : book.author;
       if (widget.seriesBook != null) {
         final selected = widget.seriesBook == book.id;
         final child = Stack(
@@ -343,8 +358,14 @@ class _BookShelf extends State<BookShelf> {
                 lines: 1,
                 tracking: -.25,
               ),
-              if (book.author != null)
-                text(book.author!, labelSize - 1, color: muted, lines: 1),
+              if (byline != null && byline.isNotEmpty)
+                text(
+                  byline,
+                  widget.authorShelf ? 14 : labelSize - 1,
+                  tracking: widget.authorShelf ? -.2 : 0,
+                  color: muted,
+                  lines: 1,
+                ),
             ],
           ),
         ),

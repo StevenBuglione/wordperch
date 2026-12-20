@@ -30,19 +30,24 @@ class MatchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tv = d.couch;
+    final phone = d.mobile && !d.short;
     return Press(
       title,
       open,
       Container(
-        padding: EdgeInsets.all(
-          featured
-              ? 14
-              : tv
-              ? 12
-              : 4,
-        ),
+        padding: phone
+            ? const EdgeInsets.symmetric(vertical: 3)
+            : EdgeInsets.all(
+                featured
+                    ? 14
+                    : tv
+                    ? 12
+                    : 4,
+              ),
         decoration: BoxDecoration(
-          color: featured ? Tones.of(context).ink.withValues(alpha: .06) : null,
+          color: featured && !phone
+              ? Tones.of(context).ink.withValues(alpha: .06)
+              : null,
           borderRadius: BorderRadius.circular(18),
         ),
         child: Row(
@@ -57,7 +62,9 @@ class MatchTile extends StatelessWidget {
                   text(
                     title,
                     featured
-                        ? 24
+                        ? phone
+                              ? 20
+                              : 24
                         : tv
                         ? 28
                         : 17,
@@ -77,7 +84,7 @@ class MatchTile extends StatelessWidget {
                           ? 22
                           : 13,
                       color: muted,
-                      lines: featured ? 2 : 1,
+                      lines: featured || phone ? 2 : 1,
                     ),
                   if (featured && percent > 0)
                     LinearProgressIndicator(
@@ -92,6 +99,8 @@ class MatchTile extends StatelessWidget {
                 ],
               ),
             ),
+            if (phone && featured)
+              const WpGlyph(Icons.chevron_right, size: 18, color: muted),
           ],
         ),
       ),
@@ -115,14 +124,20 @@ class BookMatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final number = book.number?.toString().replaceFirst(RegExp(r'\.0$'), '');
+    final d = displayOf(context);
+    final phone = d.mobile && !d.short;
+    final year = !best ? book.year?.toString() : null;
     final detail = [
-      ?book.author,
+      if (phone && book.author != null)
+        [book.author!, ?year].join(' · ')
+      else
+        ?book.author,
       if (book.series case final String series)
         number == null
             ? series
             : context.words.librarySearchSeriesBook(series, number),
-      if (!best && book.year != null) book.year.toString(),
-    ].join(' · ');
+      if (!phone || book.author == null) ?year,
+    ].join(phone ? '\n' : ' · ');
     return MatchTile(
       book.title,
       detail,

@@ -59,13 +59,14 @@ class PhoneAnswer extends StatelessWidget {
     this.index,
     this.onTap, {
     required this.right,
+    required this.compact,
     required this.wrong,
     super.key,
   });
   final String value;
   final int index;
   final VoidCallback? onTap;
-  final bool right, wrong;
+  final bool right, wrong, compact;
   @override
   Widget build(BuildContext context) {
     final tone = Tones.of(context);
@@ -81,7 +82,7 @@ class PhoneAnswer extends StatelessWidget {
     final row = AnimatedContainer(
       duration: motion(context, 210),
       curve: Curves.easeOutCubic,
-      constraints: const BoxConstraints(minHeight: 64),
+      constraints: BoxConstraints(minHeight: compact ? 56 : 64),
       decoration: pane(
         fill: active
             ? Color.alphaBlend(color.withValues(alpha: .1), tone.raised)
@@ -175,7 +176,10 @@ class _PhoneFeedbackState extends State<PhoneFeedback> {
             ancestor: scroll.context.findRenderObject(),
           )
           .dy;
-      if (top >= 0 && top + 144 <= scroll.position.viewportDimension) return;
+      if (top >= 0 &&
+          top + box.size.height <= scroll.position.viewportDimension) {
+        return;
+      }
       final tall = box.size.height > scroll.position.viewportDimension;
       unawaited(
         Scrollable.ensureVisible(
@@ -216,6 +220,7 @@ class _PhoneFeedbackState extends State<PhoneFeedback> {
             primary: true,
             size: 52,
           ),
+          gap(8),
         ],
       ),
     );

@@ -43,7 +43,7 @@ class HomeHero extends StatelessWidget {
     final pair = d.mobile && !d.short && read != null && listen != null;
     final cover = linkedJacket(
       context,
-      BookCover(session, book, d.jacketHeight, lifted: true),
+      BookCover(session, book, d.coverHeight(context), lifted: true),
     );
     final art = d.couch ? cover : Press(book.title, details, cover, radius: 10);
     final stage = CoverStage(
@@ -208,17 +208,20 @@ class _BookIntroduction extends StatelessWidget {
         words.libraryPercentRead(book.percent),
       ] else
         ?position,
-    ].join('  ·  ');
+    ].join(d.progressSeparator(context));
     final alignment = d.sideTitle ? TextAlign.start : TextAlign.center;
-    final title = text(
-      book.title,
-      size,
-      weight: FontWeight.w700,
-      tracking: -.85,
-      lines: d.short ? 1 : 2,
-      height: 1.09,
-      align: alignment,
-    );
+    final phone = d.mobile && !d.short;
+    final title = phone
+        ? PhoneCoverTitle(book.title)
+        : text(
+            book.title,
+            size,
+            weight: FontWeight.w700,
+            tracking: -.85,
+            lines: d.short ? 1 : 2,
+            height: 1.09,
+            align: alignment,
+          );
     final subtitle = book.author == null
         ? null
         : text(
@@ -232,7 +235,8 @@ class _BookIntroduction extends StatelessWidget {
                 : d.mobile
                 ? 20
                 : 18,
-            lines: 1,
+            lines: phone ? 2 : 1,
+            align: alignment,
             tracking: -.4,
           );
     return Column(
@@ -286,7 +290,7 @@ class _BookIntroduction extends StatelessWidget {
                       ? 15
                       : 16
                 : 18,
-            lines: 1,
+            lines: phone ? null : 1,
             color: Tones.of(context).coverCaption,
             align: alignment,
           ),

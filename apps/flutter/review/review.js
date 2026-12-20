@@ -40,7 +40,8 @@ const readerTours = {
     ['night','Switch to Night'],['dismiss','Return to the page'],['open','Reopen display']
   ]}
 };
-function phone(id){return ['phone','small','landscape'].includes(id);}
+function portraitPhone(id){return id==='phone'||id==='small';}
+function phone(id){return portraitPhone(id)||id==='landscape';}
 function tourForDevice(id) {
   const tour=readerTours[$('scene').value];
   return phone(id) && (id!=='landscape'||!tour?.portrait) && tour && $('state').value===(tour.state||'standard') ? tour : null;
@@ -49,7 +50,7 @@ const phoneTrip = {name:'Read from Home', command:'phoneJourney'};
 const forms = {name:'Review forms', command:'settingsReview'};
 function chooseReaderTour(id) {
   const trip=$('phoneTrip');
-  trip.hidden=trip.disabled=!(id==='phone' && $('scene').value==='home' && $('state').value==='standard');
+  trip.hidden=trip.disabled=!(portraitPhone(id) && $('scene').value==='home' && $('state').value==='standard');
   if(trip.disabled && trip.selected)$('flow').selectedIndex=0;
   const tour=tourForDevice(id);
   const option=$('readerTour');
@@ -235,7 +236,7 @@ async function load(resize=false,restore=0) {
   busy=false;
   const target=$('device').value;
   const sameRole=(target==='tv')===(display==='tv');
-  const switchingTrip=resize && $('phoneTrip').selected && target!=='phone';
+  const switchingTrip=$('phoneTrip').selected && !portraitPhone(target);
   const switchingSheet=switchingTrip || resize && readerTours[$('scene').value] && Boolean(tourForDevice(display))!==Boolean(tourForDevice(target));
   const keep=resize && sameRole && !switchingSheet && ready && player;
   display=target;
@@ -299,6 +300,8 @@ async function gallery(){
   $('status').hidden=true;
   $('frame').replaceChildren();
   player=null;
+  const trip=activeTour();
+  const canReplay=id=>trip===phoneTrip ? portraitPhone(id) : !trip || !!tourForDevice(id);
   const cards=[];
   for(const [id,[label,w,h]] of Object.entries(model.displays)){
     const card=document.createElement('button');
@@ -310,7 +313,7 @@ async function gallery(){
     image.alt='';
     card.append(image,caption);
     card.dataset.ready='false';
-    card.onclick=()=>{$('device').value=id; load(false,cursor);};
+    card.onclick=()=>{$('device').value=id; load(false,canReplay(id)?cursor:0);};
     $('gallery').append(card);
     cards.push({id,w,h,card,image});
   }
@@ -321,7 +324,7 @@ async function gallery(){
   document.body.append(host);
   try{
     let f;
-    const sheet=readerTours[$('scene').value];
+    const sheet=readerTours[$('scene').value] || (trip===phoneTrip && cursor>0);
     for(const {id,w,h,card,image} of cards){
       if(ticket!==generation)return;
       if(!f||id==='tv'||sheet){
@@ -329,7 +332,7 @@ async function gallery(){
         if(!await waitFor(f,ticket))return;
         await wait($('state').value==='loading'?400:1900);
         if($('state').value==='standard'&&['home','details','author','series','library','search'].includes($('scene').value))await drive(f,'settle');
-        if(!sheet||tourForDevice(id))await replay(f,ticket,cursor);
+        if(canReplay(id))await replay(f,ticket,cursor);
       }else{
         f.width=w; f.height=h;
         await drive(f,'resize/'+id);

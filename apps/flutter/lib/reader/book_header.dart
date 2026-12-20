@@ -78,7 +78,7 @@ class BookHeading extends StatelessWidget {
       );
     }
     final seriesLine = detail.seriesLine(w, short: true);
-    final height = d.detailJacketHeight;
+    final height = d.coverHeight(context, detail: true);
     Widget link(String label, Widget content, VoidCallback? open) =>
         open == null
         ? content
@@ -111,15 +111,17 @@ class BookHeading extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: text(
-            book.title,
-            d.displayTitle,
-            tracking: -.85,
-            lines: 2,
-            weight: FontWeight.w700,
-            height: 1.08,
-            align: centered ? TextAlign.center : TextAlign.start,
-          ),
+          child: phone
+              ? PhoneCoverTitle(book.title)
+              : text(
+                  book.title,
+                  d.displayTitle,
+                  tracking: -.85,
+                  lines: 2,
+                  weight: FontWeight.w700,
+                  height: 1.08,
+                  align: centered ? TextAlign.center : TextAlign.start,
+                ),
         ),
         if (author != null)
           link(
@@ -135,7 +137,8 @@ class BookHeading extends StatelessWidget {
                         : d.short
                         ? 17
                         : 20,
-                    lines: 1,
+                    lines: phone ? 2 : 1,
+                    align: centered ? TextAlign.center : TextAlign.start,
                     tracking: -.4,
                   ),
                 ),
@@ -156,7 +159,7 @@ class BookHeading extends StatelessWidget {
             [
               if (book.chapter != null) w.libraryChapter(book.chapter),
               w.libraryPercentRead(book.percent),
-            ].join('  ·  '),
+            ].join(d.progressSeparator(context)),
             16,
             color: Tones.of(context).coverCaption,
             align: TextAlign.center,

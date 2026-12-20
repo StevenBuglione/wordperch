@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../presets.dart';
 import '../ui/adaptive.dart';
+import '../ui/typography.dart';
 
 extension DiscoveryLayout on Display {
   bool get sideTitle => wide || short && w >= 670;
@@ -11,7 +12,17 @@ extension DiscoveryLayout on Display {
       : mobile
       ? 20
       : (w * (wide ? .031 : .041)).clamp(18, 50);
-  double get detailJacketHeight => jacketHeight * .93;
+  double coverHeight(BuildContext context, {bool detail = false}) {
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final factor = mobile && !short ? scale.clamp(1.0, 1.45) : 1.0;
+    return jacketHeight * (detail ? .93 : 1) / factor;
+  }
+
+  String progressSeparator(BuildContext context) =>
+      mobile && !short && MediaQuery.textScalerOf(context).scale(16) >= 24
+      ? '\n'
+      : '  ·  ';
+
   double get jacketHeight => couch
       ? (h * .437).clamp(240, 500)
       : short
@@ -43,6 +54,44 @@ extension DiscoveryLayout on Display {
           ? (w * .14).clamp(150, 192)
           : (w * .2).clamp(134, 170)) /
       .675;
+}
+
+class PhoneCoverTitle extends StatelessWidget {
+  const PhoneCoverTitle(this.title, {super.key});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    final style = type(
+      d.displayTitle,
+      tracking: -.85,
+      weight: FontWeight.w700,
+      optical: true,
+      height: 1.09,
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final measure = TextPainter(
+          text: TextSpan(text: title, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 2,
+        )..layout(maxWidth: box.maxWidth);
+        final long = measure.didExceedMaxLines;
+        measure.dispose();
+        return text(
+          title,
+          long ? 22 : d.displayTitle,
+          tracking: long ? -.55 : -.85,
+          weight: FontWeight.w700,
+          lines: long ? 5 : 2,
+          height: long ? 1.14 : 1.09,
+          align: TextAlign.center,
+        );
+      },
+    );
+  }
 }
 
 class CoverStage extends StatelessWidget {

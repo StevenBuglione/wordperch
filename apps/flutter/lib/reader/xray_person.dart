@@ -235,11 +235,23 @@ class _XrayPerson extends State<XrayPerson> {
               () => Navigator.pop(context, Mentions(widget.name)),
             ),
             if (moments.isNotEmpty && !saved)
-              action(
-                saving ? context.words.commonSaving : context.words.commonSave,
-                Icons.bookmark_outline,
-                () => save(moments.first),
-              ),
+              if (widget.panel)
+                Tooltip(
+                  message: saving ? words.commonSaving : words.commonSave,
+                  excludeFromSemantics: true,
+                  child: circle(
+                    saving ? words.commonSaving : words.commonSave,
+                    saving ? Icons.more_horiz : Icons.bookmark_outline,
+                    () => save(moments.first),
+                    size: UiSize.action,
+                  ),
+                )
+              else
+                action(
+                  saving ? words.commonSaving : words.commonSave,
+                  Icons.bookmark_outline,
+                  () => save(moments.first),
+                ),
           ],
         ),
         if (widget.panel)

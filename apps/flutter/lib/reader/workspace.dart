@@ -111,6 +111,7 @@ class _Workspace extends State<Workspace> {
   }
 
   bool highlights = false;
+  final homeScroll = ScrollController();
   final resume = FocusNode(debugLabel: 'Home primary');
   late final homeTab = FocusNode(
     debugLabel: 'Home tab',
@@ -376,6 +377,7 @@ class _Workspace extends State<Workspace> {
   Destination selected = Destination.home;
   @override
   void dispose() {
+    homeScroll.dispose();
     resume.dispose();
     homeTab.dispose();
     notebookTab.dispose();
@@ -694,6 +696,7 @@ class _Workspace extends State<Workspace> {
         openStudyNote,
         (book, action) =>
             openChat(null, book: book, question: action.prompt, askNow: true),
+        scroll: displayOf(context).mobile ? homeScroll : null,
         resume: displayOf(context).couch ? resume : null,
         listen: (book) => read(book, null, null, true),
         listeningBook: listening.visibleItem?.book.id,
@@ -848,6 +851,7 @@ class _Workspace extends State<Workspace> {
       ],
     );
     return WorkspaceFrame(
+      homeScroll: homeScroll,
       session: session,
       safeBottom: widget.safeBottom,
       selected: selected,

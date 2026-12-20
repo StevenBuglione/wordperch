@@ -178,7 +178,10 @@ class _Tabs extends State<GlassTabs> {
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 2,
                                 ),
-                                child: title,
+                                child: MediaQuery.withClampedTextScaling(
+                                  maxScaleFactor: (unit / 52).clamp(1.0, 1.35),
+                                  child: title,
+                                ),
                               ),
                             ),
                         ],

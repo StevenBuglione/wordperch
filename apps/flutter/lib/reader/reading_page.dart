@@ -23,6 +23,7 @@ import 'note_handoff.dart';
 import 'notes/writing.dart';
 import 'page_body.dart';
 import 'page_controls.dart';
+import 'page_heading.dart';
 import 'places.dart';
 import 'player_pull.dart';
 import 'printed_reader.dart';
@@ -703,6 +704,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 },
               ),
               initial: widget.resume?.r,
+              waiting:
+                  !widget.startListening &&
+                      displayOf(context).mobile &&
+                      !displayOf(context).short
+                  ? OpeningPage(widget.book.title)
+                  : null,
               retry: () => setState(() {
                 opened = open();
               }),

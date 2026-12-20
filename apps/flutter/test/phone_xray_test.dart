@@ -4,6 +4,7 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/phone_listening_guide.dart';
+import 'package:wordperch_playground/reader/phone_xray_context.dart';
 import 'package:wordperch_playground/studio/library.dart';
 
 import 'library_test.dart' show click;
@@ -61,6 +62,11 @@ void main() {
         await t.tap(find.text('Mara'));
         await t.pumpAndSettle();
         expect(button('Back to X-Ray').hitTestable(), findsOneWidget);
+        if (!d.short) {
+          expect(find.byType(PhoneXrayContext), findsOneWidget);
+          expect(button('Save').hitTestable(), findsOneWidget);
+          expect(t.getSize(button('Save')).width, lessThanOrEqualTo(48));
+        }
         await t.binding.handlePopRoute();
         await t.pumpAndSettle();
         expect(find.textContaining('8 mentions'), findsOneWidget);

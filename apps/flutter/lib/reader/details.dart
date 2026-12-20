@@ -184,10 +184,9 @@ class _BookDetails extends State<BookDetails> {
                     child: ColoredBox(
                       color: Tones.of(context).canvas.withValues(
                         alpha: scroll.hasClients
-                            ? (scroll.offset / d.detailJacketHeight).clamp(
-                                0.0,
-                                1.0,
-                              )
+                            ? (scroll.offset /
+                                      d.coverHeight(context, detail: true))
+                                  .clamp(0.0, 1.0)
                             : 0,
                       ),
                     ),
@@ -217,19 +216,21 @@ class _BookDetails extends State<BookDetails> {
                                 BookCover(
                                   widget.session,
                                   widget.book,
-                                  d.detailJacketHeight,
+                                  d.coverHeight(context, detail: true),
                                   lifted: true,
                                 ),
                                 key: jacketKey,
                               ),
-                              introduction: text(
-                                widget.book.title,
-                                d.displayTitle,
-                                weight: FontWeight.w700,
-                                tracking: -.85,
-                                lines: 2,
-                                align: TextAlign.center,
-                              ),
+                              introduction: !d.short
+                                  ? PhoneCoverTitle(widget.book.title)
+                                  : text(
+                                      widget.book.title,
+                                      d.displayTitle,
+                                      weight: FontWeight.w700,
+                                      tracking: -.85,
+                                      lines: 2,
+                                      align: TextAlign.center,
+                                    ),
                               actions: const Center(
                                 child: CircularProgressIndicator.adaptive(),
                               ),

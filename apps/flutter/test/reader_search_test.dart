@@ -147,7 +147,16 @@ void main() {
       );
       await enter(t, 'lantern');
       expect(button('The Lantern'), findsOneWidget);
-      if (!d.couch) expect(find.text('Top result'), findsOneWidget);
+      if (d.mobile && !d.short) {
+        expect(find.text('Top result'), findsNothing);
+        expect(button('Top results').hitTestable(), findsOneWidget);
+        expect(
+          t.getSize(button('Top results')).height,
+          greaterThanOrEqualTo(44),
+        );
+      } else if (!d.couch) {
+        expect(find.text('Top result'), findsOneWidget);
+      }
       await scope(t, d.couch ? 'Books' : 'Books  2');
       expect(button('The Voyage'), findsOneWidget);
       await scope(t, d.couch ? 'Notes' : 'Notes  1');

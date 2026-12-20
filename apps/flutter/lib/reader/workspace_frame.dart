@@ -16,6 +16,7 @@ class WorkspaceFrame extends StatefulWidget {
     required this.safeBottom,
     required this.selected,
     required this.scrolled,
+    required this.homeScroll,
     required this.expandedNote,
     required this.nav,
     required this.body,
@@ -31,6 +32,7 @@ class WorkspaceFrame extends StatefulWidget {
     this.player,
   });
   final LibrarySession session;
+  final ScrollController homeScroll;
   final double safeBottom;
   final Destination selected;
   final bool scrolled, expandedNote, searching, sidebar;
@@ -50,7 +52,10 @@ class _Frame extends State<WorkspaceFrame> {
     super.didUpdateWidget(old);
     if (widget.player == null) travel = 0;
     if (old.selected != widget.selected || old.searching != widget.searching) {
-      if (old.selected != widget.selected) hideAccount = false;
+      if (widget.selected == Destination.home) {
+        hideAccount =
+            widget.homeScroll.hasClients && widget.homeScroll.offset > 26;
+      }
       compact = false;
       travel = 0;
     }
@@ -185,7 +190,7 @@ class _Frame extends State<WorkspaceFrame> {
                   height:
                       underlap +
                       (compact && playing != null && !d.short ? 60 : bottom),
-                  child: const PhoneBarFade(),
+                  child: PhoneBarFade(overCovers: browse && !d.short),
                 ),
               if (visible && !keyboard && (d.mobile || playing != null))
                 Positioned(
@@ -248,23 +253,10 @@ class _Frame extends State<WorkspaceFrame> {
             top: -68,
             bottom: tv ? -68 : -50,
             child: IgnorePointer(
-              child: ListenableBuilder(
-                listenable: widget.session,
-                builder: (_, _) => FutureBuilder(
-                  future: widget.session.home,
-                  builder: (_, snapshot) => BookLight(
-                    widget.session,
-                    selected == Destination.home
-                        ? snapshot.data?.featured
-                        : null,
-                    const SizedBox.expand(),
-                    dim: selected == Destination.home
-                        ? .025
-                        : selected == Destination.ask
-                        ? .55
-                        : .78,
-                  ),
-                ),
+              child: _WorkspaceLight(
+                widget.session,
+                selected,
+                widget.homeScroll,
               ),
             ),
           ),
@@ -300,6 +292,52 @@ class _Frame extends State<WorkspaceFrame> {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _WorkspaceLight extends StatelessWidget {
+  const _WorkspaceLight(this.session, this.selected, this.scroll);
+  final LibrarySession session;
+  final Destination selected;
+  final ScrollController scroll;
+
+  @override
+  Widget build(BuildContext context) {
+    final home = selected == Destination.home;
+    final display = displayOf(context);
+    final light = ListenableBuilder(
+      listenable: session,
+      builder: (_, _) => FutureBuilder(
+        future: session.home,
+        builder: (_, snapshot) => BookLight(
+          session,
+          home ? snapshot.data?.featured : null,
+          const SizedBox.expand(),
+          dim: home
+              ? .025
+              : selected == Destination.ask
+              ? .55
+              : .78,
+        ),
+      ),
+    );
+    if (!home || !display.mobile || display.short) return light;
+    return ColoredBox(
+      color: Tones.of(context).canvas,
+      child: ListenableBuilder(
+        listenable: scroll,
+        child: light,
+        builder: (_, child) => Transform.translate(
+          offset: Offset(
+            0,
+            scroll.hasClients && scroll.position.hasContentDimensions
+                ? -scroll.position.extentBefore.clamp(0.0, display.h)
+                : 0,
+          ),
+          child: child,
+        ),
       ),
     );
   }
