@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:appflowy_editor/appflowy_editor.dart'
     show AppFlowyEditorLocalizations;
@@ -190,9 +191,16 @@ class _ReaderApplication extends State<ReaderApplication> {
     theme: readerTheme(tones),
   );
 
-  Widget _entry(BuildContext context) => Scaffold(
+  Widget _entry(BuildContext context) => _screen(
+    context,
+    displayOf(context).mobile
+        ? math.max(10.0, MediaQuery.paddingOf(context).bottom)
+        : 0.0,
+  );
+
+  Widget _screen(BuildContext context, double safeBottom) => Scaffold(
     body: SafeArea(
-      minimum: EdgeInsets.only(bottom: displayOf(context).mobile ? 10 : 0),
+      minimum: EdgeInsets.only(bottom: safeBottom),
       child: Pending(
         start,
         (s) => Builder(
@@ -250,6 +258,7 @@ class _ReaderApplication extends State<ReaderApplication> {
                 access,
                 reader,
                 reset,
+                safeBottom: safeBottom,
                 initial: link,
                 takeHandoff: widget.browser ? widget.takeHandoff : null,
                 takePair: widget.browser ? widget.takePair : null,

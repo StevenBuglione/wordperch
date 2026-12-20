@@ -13,6 +13,7 @@ class WorkspaceFrame extends StatefulWidget {
   const WorkspaceFrame({
     super.key,
     required this.session,
+    required this.safeBottom,
     required this.selected,
     required this.scrolled,
     required this.expandedNote,
@@ -30,6 +31,7 @@ class WorkspaceFrame extends StatefulWidget {
     this.player,
   });
   final LibrarySession session;
+  final double safeBottom;
   final Destination selected;
   final bool scrolled, expandedNote, searching, sidebar;
   final Widget nav, body, account, activity;
@@ -99,6 +101,7 @@ class _Frame extends State<WorkspaceFrame> {
         : 10.0;
     final browse =
         selected == Destination.home || selected == Destination.library;
+    final underlap = d.mobile && browse && !keyboard ? widget.safeBottom : 0.0;
     final bottom = keyboard || !visible
         ? 0.0
         : d.mobile
@@ -154,9 +157,10 @@ class _Frame extends State<WorkspaceFrame> {
         Expanded(
           child: Stack(
             fit: StackFit.expand,
+            clipBehavior: Clip.none,
             children: [
-              Padding(
-                padding: EdgeInsets.only(bottom: browse ? 0 : bottom),
+              Positioned.fill(
+                bottom: browse ? -underlap : bottom,
                 child: NotificationListener<ScrollUpdateNotification>(
                   onNotification: onScroll,
                   child: PhoneAccount(
@@ -174,8 +178,10 @@ class _Frame extends State<WorkspaceFrame> {
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: 0,
-                  height: compact && playing != null && !d.short ? 60 : bottom,
+                  bottom: -underlap,
+                  height:
+                      underlap +
+                      (compact && playing != null && !d.short ? 60 : bottom),
                   child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -184,9 +190,9 @@ class _Frame extends State<WorkspaceFrame> {
                           end: Alignment.bottomCenter,
                           colors: [
                             Tones.of(context).canvas.withValues(alpha: 0),
-                            Tones.of(context).canvas.withValues(alpha: .72),
+                            Tones.of(context).canvas.withValues(alpha: .86),
                           ],
-                          stops: const [.52, 1],
+                          stops: const [.38, 1],
                         ),
                       ),
                     ),

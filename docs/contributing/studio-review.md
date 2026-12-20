@@ -66,3 +66,9 @@ The Apple Books iPad Fade reference shows stationary text changing over a short 
 On `d29e802cf0b7`, the Chromium motion check for **Page controls** exercises touch over selectable text. It cancels a pull, reverses another, turns slowly, then turns back. Reviewed the iPad landscape samples first, followed by Android landscape, small landscape, large landscape and web. The two intermediate screenshot times vary. Some captures skip the blend. Inspect the current page, the four samples and the original clip independently. Eleven non-TV widget layouts exercise reversal, pointer cancellation, a slow release, an active selection and a fast return. Additional checks cover desktop mouse selection, reduced motion and revisiting the chapter end during a fade.
 
 The Studio workspace check passed, including comparison, replay and takeover. Linux WebKit exercised the phone layout on **Read and listen** and **From passage to note**. The isolated release PWA passed again against the sample service. The offline viewer resolved all 1,573 screen, case, journey and pull entries across the twelve sizes.
+
+### Phone shelf edges
+
+A full-size comparison with the kit showed a hard cutoff at the home indicator. On `4f64c5677f38`, Home and Library paint beneath the glass bar through the safe area. The buttons keep their inset and the keyboard still takes precedence. Compared the bottom edge against both the original and earlier build on the iPhone, smaller Android phone and landscape phone, then inspected the docked player and return. The phone WebKit check covered Home, Library, Browse the library and Read and listen. Three geometry tests check the end of the shelf and the bottom of the buttons separately.
+
+The final local Flutter check passed 1,838 tests. The release PWA isolation check preceded the last phone shelf adjustment. The revised three phone comparisons passed the offline viewer replay check.

@@ -51,6 +51,7 @@ class Workspace extends StatefulWidget {
     this.reader,
     this.exit, {
     super.key,
+    required this.safeBottom,
     this.takePair,
     this.takeHandoff,
     this.initial = ReaderLocation.home,
@@ -58,6 +59,7 @@ class Workspace extends StatefulWidget {
   final Access access;
   final ReaderIdentity reader;
   final VoidCallback exit;
+  final double safeBottom;
   final String? Function()? takePair;
   final SignInLink? Function()? takeHandoff;
   final ReaderLocation initial;
@@ -816,6 +818,7 @@ class _Workspace extends State<Workspace> {
     );
     return WorkspaceFrame(
       session: session,
+      safeBottom: widget.safeBottom,
       selected: selected,
       scrolled: scrolled,
       expandedNote: expandedNote,

@@ -7,12 +7,40 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
+import 'package:wordperch_playground/reader/phone_bar.dart';
+import 'package:wordperch_playground/reader/workspace_frame.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
 void main() {
+  for (final d in [Display.phone, Display.small, Display.landscape]) {
+    testWidgets('${d.name} shelves continue behind the protected tab bar', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(d.w, d.h);
+      t.view.padding = FakeViewPadding(top: d.top, bottom: d.bottom);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ReaderApplication(fixture()));
+      await t.pumpAndSettle();
+      void checkShelf() {
+        final page = t.widget<WorkspaceFrame>(find.byType(WorkspaceFrame));
+        expect(t.getBottomLeft(find.byWidget(page.body)).dy, d.h);
+        expect(
+          t.getBottomLeft(find.byType(PhoneBar)).dy,
+          lessThanOrEqualTo(d.h - d.bottom),
+        );
+      }
+
+      checkShelf();
+      await click(t, 'Library');
+      checkShelf();
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets(
     'scroll reuses visible tiles while resize recomputes their size',
     (t) async {
