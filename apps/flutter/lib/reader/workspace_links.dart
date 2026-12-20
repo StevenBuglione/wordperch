@@ -29,6 +29,7 @@ import 'notes/passage_review.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pairing.dart';
 import 'remote_screen.dart';
+import 'settings/frame.dart';
 import 'settings/reading.dart';
 import 'shelves.dart';
 import 'typefaces.dart';
@@ -205,8 +206,14 @@ class WorkspaceLinks {
             page(const AccessibilityPage(), 'Accessibility');
           } else if (id == 'devices' && !session.api.isDisplay) {
             page(DevicesPage(session, initialCode: scan), 'Devices');
-          } else {
-            page(settings(), 'Settings');
+          } else if (active()) {
+            unawaited(
+              openSettingsMenu(
+                context,
+                settings(),
+                ReaderLocation(route.parts, 'Settings'),
+              ),
+            );
           }
         case 'admin':
           if (await session.admin) {

@@ -4,6 +4,11 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fields = ['scene', 'device', 'state', 'theme', 'material', 'scale', 'flow'];
 const refs = new Map();
 const readerTours = {
+  profile: {name:'Explore settings', command:'accountMenu', actions:[
+    ['shortcuts','Open quick settings'],['return','Go back to Account'],
+    ['settings','Open all settings'],['reading','Check reading preferences'],
+    ['back','Back to Settings'],['close','Close Settings'],['reopen','Return to Account']
+  ]},
   ask: {name:'Prepare a question', command:'askDraft', actions:[
     ['books','Choose a book'],['prompt','Draft a recap request'],['models','Review models'],
     ['resume','Return to your draft'],['history','Open chat history'],['return','Resume the draft']

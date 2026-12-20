@@ -2,6 +2,7 @@
 const pairing = (() => {
   const phases = [25,50,75];
   const paths = {
+    'Explore settings':['quick','profile','settings','readingPrefs','settings','home','profile'],
     'Read and listen':['home','library','search','results','details','reader','controls','mode','listen','playing','mini','mini','compactBar','playing','playing','listen','home','results'],
     'Read a chapter':['home','details','reader','details','home'],
     'Browse the library':['home','library','details','library'],

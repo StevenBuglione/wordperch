@@ -5,6 +5,8 @@ import '../kit.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
+import 'settings/heading.dart';
+import 'settings/options.dart';
 import 'spacing_options.dart';
 import 'welcome.dart';
 
@@ -38,21 +40,24 @@ class AccessibilityPage extends StatelessWidget {
       children: [
         text(label, 16, color: muted),
         gap(5),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          children: [
-            for (final entry in choices.entries)
-              ChoiceChip(
-                label: Text(entry.value),
-                selected: entry.key == current,
-                onSelected: (_) => adjust(key, entry.key),
-              ),
-          ],
-        ),
+        if (displayOf(context).mobile)
+          Options(choices, current, (keyValue) => adjust(key, keyValue))
+        else
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            children: [
+              for (final entry in choices.entries)
+                ChoiceChip(
+                  label: Text(entry.value),
+                  selected: entry.key == current,
+                  onSelected: (_) => adjust(key, entry.key),
+                ),
+            ],
+          ),
       ],
     );
-    return Subpage(
+    return PreferencePage(
       context.words.settingsSectionAccessibility,
       Align(
         alignment: Alignment.topCenter,

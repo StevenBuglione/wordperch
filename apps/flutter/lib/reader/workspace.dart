@@ -40,6 +40,7 @@ import 'search/library_tab.dart';
 import 'search/search_route.dart';
 import 'search_groups.dart';
 import 'settings/account_menu.dart';
+import 'settings/frame.dart';
 import 'shelves.dart';
 import 'tv_link.dart';
 import 'workspace_frame.dart';
@@ -599,16 +600,21 @@ class _Workspace extends State<Workspace> {
       );
     } else if (item == AccountAction.activity) {
       await showPage<void>(context, ActivityPage(session, open));
+    } else if (item == AccountAction.settings) {
+      await openSettingsMenu(
+        context,
+        settings(),
+        const ReaderLocation(['settings'], 'Settings'),
+      );
     } else if (item != null &&
         [
-          AccountAction.settings,
           AccountAction.reading,
           AccountAction.voice,
           AccountAction.account,
         ].contains(item)) {
       await showPage<void>(
         context,
-        settings(initial: item == AccountAction.settings ? null : item.name),
+        settings(initial: item.name),
         location: const ReaderLocation(['settings'], 'Settings'),
       );
     }

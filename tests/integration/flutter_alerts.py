@@ -79,7 +79,9 @@ def verify(engine, width, height):
             assert [c[0] for c in calls] == ["PUT", "POST"]
             if page.viewport_size["width"] < 600:
                 click(page, "Back")
-            click(page, "Home")
+                click(page, "Close")
+            else:
+                click(page, "Home")
             click(page, "Account")
             click(page, "Sign out")
             expect(button(page, "Sign in")).to_be_visible()

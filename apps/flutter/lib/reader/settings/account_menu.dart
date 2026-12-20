@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/catalog.dart';
 import '../../domain/personalization.dart';
 import '../../kit.dart';
+import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../destinations.dart';
@@ -13,17 +14,10 @@ import '../library_session.dart';
 import '../navigation_ask.dart';
 import '../primary_bar.dart';
 import '../shelves.dart';
+import 'account_action.dart';
+import 'phone_account.dart';
 
-enum AccountAction {
-  inbox,
-  activity,
-  settings,
-  notes,
-  reading,
-  voice,
-  account,
-  exit,
-}
+export 'account_action.dart';
 
 Future<AccountAction?> chooseAccountAction(
   BuildContext context,
@@ -31,14 +25,18 @@ Future<AccountAction?> chooseAccountAction(
   required bool tv,
 }) {
   final d = displayOf(context);
-  final duration = motion(context, 240);
+  final phone = d.mobile && !tv;
+  final duration = motion(context, phone ? 340 : 240);
   return showGeneralDialog<AccountAction>(
     context: context,
     barrierDismissible: true,
-    barrierColor: Colors.black38,
+    barrierColor: phone && !AccessScope.opaque(context)
+        ? Colors.black26
+        : Colors.black38,
     barrierLabel: context.words.commonClose,
     transitionDuration: duration,
     transitionBuilder: (c, animation, _, child) {
+      if (phone) return child;
       final curve = animation.drive(CurveTween(curve: Curves.easeOutCubic));
       return FadeTransition(
         opacity: curve,
@@ -49,15 +47,19 @@ Future<AccountAction?> chooseAccountAction(
         ),
       );
     },
-    pageBuilder: (c, _, _) => SafeArea(
+    pageBuilder: (c, animation, _) => SafeArea(
       child: Align(
         alignment: AlignmentDirectional.topEnd,
         child: Padding(
           padding: EdgeInsetsDirectional.only(
-            end: tv ? 58 : 16,
+            end: tv
+                ? 58
+                : phone
+                ? 20
+                : 16,
             start: 16,
-            top: d.short
-                ? 6
+            top: phone
+                ? 60
                 : tv
                 ? 100
                 : 64,
@@ -65,13 +67,24 @@ Future<AccountAction?> chooseAccountAction(
           ),
           child: Material(
             type: MaterialType.transparency,
-            child: SizedBox(
-              width: tv ? 530 : 308,
-              child: GlassSurface(
-                radius: tv ? 38 : 26,
-                child: _AccountChoices(name, tv),
-              ),
-            ),
+            child: phone
+                ? GlassMenuReveal(
+                    animation,
+                    originY: -42,
+                    child: SizedBox(
+                      width: MediaQuery.textScalerOf(c).scale(16) > 20
+                          ? 334
+                          : 256,
+                      child: PhoneAccountMenu(name),
+                    ),
+                  )
+                : SizedBox(
+                    width: tv ? 530 : 308,
+                    child: GlassSurface(
+                      radius: tv ? 38 : 26,
+                      child: _AccountChoices(name, tv),
+                    ),
+                  ),
           ),
         ),
       ),

@@ -8,12 +8,14 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/primary_bar.dart';
+import 'package:wordperch_playground/reader/settings/frame.dart';
 import 'package:wordperch_playground/reader/settings/menu.dart';
 import 'package:wordperch_playground/reader/settings/reading.dart';
 
 import 'library_test.dart' show click;
 import 'reader_language_test.dart' show stored;
 import 'reader_ui_test.dart' show fixture;
+import 'review_test.dart' show button;
 
 Future<Map<String, String>> settings(WidgetTester t, Display d) async {
   t.view.devicePixelRatio = 1;
@@ -77,7 +79,7 @@ void main() {
         await click(t, 'Quick settings');
         expect(find.text('Reading'), findsOneWidget);
         await back(t);
-        expect(find.text('Inbox'), findsOneWidget);
+        expect(button('Inbox').hitTestable(), findsOneWidget);
         await click(t, 'Quick settings');
         await click(t, 'Reading');
         expect(find.byType(ReadingSettingsPage), findsOneWidget);
@@ -91,7 +93,10 @@ void main() {
         final entries = await settings(t, d);
         final both = !d.mobile;
         expect(
-          find.byType(PrimaryBar),
+          find.descendant(
+            of: find.byType(SettingsFrame),
+            matching: find.byType(PrimaryBar),
+          ),
           both && !d.couch ? findsOneWidget : findsNothing,
         );
         expect(
@@ -100,6 +105,7 @@ void main() {
         );
         expect(entries['serverName'], 'Study library');
         if (d.mobile) {
+          expect(find.text('250 words a minute'), findsOneWidget);
           expect(find.text('5-day streak'), findsOneWidget);
           expect(find.text('5'), findsOneWidget);
           expect(find.text('Study library'), findsOneWidget);
@@ -120,7 +126,10 @@ void main() {
         final prefs = jsonDecode(entries['appearance.v1']!) as Map;
         expect(prefs['playerProgress'], true);
         expect(prefs['unknown'], 123);
-        if (d.mobile) await back(t);
+        if (d.mobile) {
+          await back(t);
+          expect(find.text('300 words a minute'), findsOneWidget);
+        }
         await tap(t, 'Voice and Ask');
         await tap(t, 'Speed');
         await tap(t, '1.2×');

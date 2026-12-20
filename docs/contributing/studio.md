@@ -62,7 +62,7 @@ Studio starts ReaderApplication with a mock HTTP client and disposable device se
 
 ## Inspect a workflow
 
-### Phone reading and Notebook controls
+### Phone controls and account settings
 
 Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return, dismiss and reopen. Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.
 
@@ -72,7 +72,9 @@ Opening **Open a note** selects **Review and trace a note**. Play switches to Pr
 
 Opening **Ask** selects **Prepare a question**. Play uses the plus button, stages a recap for the suggested book, checks the model, returns to the draft, opens history and closes it. The tour leaves the draft unsent. Take over to change the book, remove its context, pull either chooser down or drag the history drawer to the left. A short drag springs back. The waveform appears when dictation is available. It enters text in the composer and does not start a live voice session.
 
-These five sequences apply only to the phone layouts. Other gallery entries show their own starting screen. For manual review, take over in the reader and try dragging the chapter sheet up and down, cancelling a mode change or changing type size. Replaying after takeover starts with a fresh sample.
+Opening **Account menu** selects **Explore settings**. Play reveals the shortcuts, returns to Account, opens Settings, visits Reading, comes back, closes the sheet and reopens Account. The tour leaves preferences unchanged. For manual review, use the bell for Inbox and the sliders for Quick settings. Try a short swipe to the right inside Quick settings, then a long one. Open Settings and select Reading. Swipe from the leading edge to return, then pull down on the Settings heading to dismiss. Check that an interrupted gesture keeps the current page.
+
+These six sequences apply only to the phone layouts. Other gallery entries show their own starting screen. For manual review, take over in the reader and try dragging the chapter sheet up and down, cancelling a mode change or changing type size. Replaying after takeover starts with a fresh sample.
 
 ### Read and listen
 

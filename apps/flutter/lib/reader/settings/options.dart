@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/reader_segments.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 
@@ -61,6 +62,7 @@ class Option extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch;
+    final phone = displayOf(context).mobile;
     return Semantics(
       container: true,
       child: InkWell(
@@ -75,14 +77,39 @@ class Option extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: text(label, tv ? 26 : 16, bold: true)),
-                  if (trailing != null)
-                    Flexible(
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: trailing!,
+                  if (phone && trailing != null && onTap != null)
+                    Expanded(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 10,
+                        runSpacing: 4,
+                        children: [text(label, 17, tracking: -.32), trailing!],
+                      ),
+                    )
+                  else ...[
+                    Expanded(
+                      child: text(
+                        label,
+                        tv
+                            ? 26
+                            : phone
+                            ? 17
+                            : 16,
+                        bold: !phone,
+                        tracking: phone ? -.32 : 0,
                       ),
                     ),
+                    if (phone && trailing is Switch)
+                      trailing!
+                    else if (trailing != null)
+                      Flexible(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: trailing!,
+                        ),
+                      ),
+                  ],
                   if (onTap != null)
                     const WpGlyph(Icons.chevron_right, size: 19),
                 ],
@@ -109,6 +136,12 @@ class Options<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
     final tv = displayOf(context).couch;
+    if (displayOf(context).mobile &&
+        values.length <= 4 &&
+        values.containsKey(current) &&
+        MediaQuery.textScalerOf(context).scale(15) <= 18) {
+      return ReaderSegments(values: values, selected: current, choose: choose);
+    }
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: pane(

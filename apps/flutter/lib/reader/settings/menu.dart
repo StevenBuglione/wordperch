@@ -42,7 +42,21 @@ class SettingsMenu extends StatelessWidget {
     final tones = Tones.of(context);
     final account = sections.where((s) => s.id == 'account').firstOrNull;
     final phone = selected == null;
-    final rest = sections.where((s) => s.id != 'activity' && s.id != 'account');
+    int groupFor(String id) => switch (id) {
+      'activity' => 0,
+      'reading' || 'personalize' || 'accessibility' => 1,
+      'intelligence' || 'voice' || 'notes' || 'xray' => 2,
+      'devices' || 'library' || 'connections' || 'admin' => 4,
+      'about' => 5,
+      _ => 3,
+    };
+    final groups = <int, List<SettingsSection>>{};
+    if (phone) {
+      for (final section in sections) {
+        if (section.id == 'account') continue;
+        (groups[groupFor(section.id)] ??= []).add(section);
+      }
+    }
     final avatar = Row(
       children: [
         CircleAvatar(
@@ -62,7 +76,7 @@ class SettingsMenu extends StatelessWidget {
               text(name, phone ? 18 : 16, bold: true, lines: 1),
               gap(2),
               text(
-                phone ? w.settingsAccountSummary : w.settingsYourKavitaAccount,
+                phone ? w.settingsAccount : w.settingsYourKavitaAccount,
                 phone ? 13 : 12,
                 color: muted,
                 lines: 2,
@@ -100,7 +114,7 @@ class SettingsMenu extends StatelessWidget {
                 minHeight: tv
                     ? 62
                     : phone
-                    ? 54
+                    ? 52
                     : 42,
               ),
               padding: EdgeInsets.symmetric(
@@ -123,41 +137,31 @@ class SettingsMenu extends StatelessWidget {
                     WpGlyph(item.icon, size: tv ? 28 : 18, color: tones.ink),
                   SizedBox(width: tv ? 18 : 12),
                   Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, box) {
-                        final label = text(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 2,
+                      children: [
+                        text(
                           item.title,
-                          tv ? 25 : 16,
-                          bold: active || phone,
-                        );
-                        if (!phone || item.summary.isEmpty) return label;
-                        final info = text(
-                          item.summary,
-                          15,
-                          color: muted,
-                          lines: 1,
-                        );
-                        if (box.maxWidth < 208 ||
-                            MediaQuery.textScalerOf(context).scale(16) > 19) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [label, info],
-                          );
-                        }
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: box.maxWidth * .72,
-                              ),
-                              child: label,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(child: info),
-                          ],
-                        );
-                      },
+                          tv
+                              ? 25
+                              : phone
+                              ? 17
+                              : 16,
+                          tracking: phone ? -.32 : 0,
+                          bold: active,
+                        ),
+                        if (phone && item.summary.isNotEmpty)
+                          text(
+                            item.summary,
+                            15,
+                            tracking: -.24,
+                            color: muted,
+                            lines: 2,
+                          ),
+                      ],
                     ),
                   ),
                   if (phone) const SizedBox(width: 6),
@@ -194,31 +198,14 @@ class SettingsMenu extends StatelessWidget {
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         phone ? 20 : 0,
-        phone ? 4 : 0,
+        phone ? 2 : 0,
         phone ? 20 : 0,
-        24,
+        24 + (phone ? MediaQuery.paddingOf(context).bottom : 0),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (phone) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  foregroundColor: tones.ink,
-                ),
-                onPressed: () => Navigator.maybePop(context),
-                icon: const WpGlyph(Icons.chevron_left),
-                label: Text(w.appTabHome),
-              ),
-            ),
-            Semantics(
-              header: true,
-              child: text(w.settingsTitle, 34, bold: true),
-            ),
-            gap(14),
             if (account != null) ...[
               Material(
                 shape: shape,
@@ -234,9 +221,7 @@ class SettingsMenu extends StatelessWidget {
               ),
               gap(15),
             ],
-            group(sections.where((s) => s.id == 'activity')),
-            if (rest.isNotEmpty) group(rest.take(4)),
-            if (rest.length > 4) group(rest.skip(4)),
+            for (final key in groups.keys.toList()..sort()) group(groups[key]!),
           ] else ...[
             if (!tv)
               Padding(

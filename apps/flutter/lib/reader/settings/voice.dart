@@ -10,6 +10,7 @@ import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../speech_prompt.dart';
+import 'heading.dart';
 import 'options.dart';
 
 class VoiceSettings extends StatefulWidget {
@@ -99,9 +100,20 @@ class _VoiceSettingsState extends State<VoiceSettings> {
     if (widget.asks && !widget.session.api.isDisplay) {
       return SyncedPreferences(widget.session, voice: content);
     }
-    return Subpage(
+    return PreferencePage(
       widget.asks ? w.settingsSectionVoiceAsk : w.settingsSectionVoice,
-      SingleChildScrollView(padding: const EdgeInsets.all(16), child: content),
+      SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 +
+              (displayOf(context).mobile
+                  ? MediaQuery.paddingOf(context).bottom
+                  : 0),
+        ),
+        child: content,
+      ),
     );
   }
 }

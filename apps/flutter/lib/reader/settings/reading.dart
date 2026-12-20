@@ -14,6 +14,7 @@ import '../hyphenation.dart';
 import '../i18n/language.dart';
 import '../spacing_options.dart';
 import '../typefaces.dart';
+import 'heading.dart';
 import 'options.dart';
 
 class ReadingSettingsPage extends StatelessWidget {
@@ -40,13 +41,17 @@ class ReadingSettingsPage extends StatelessWidget {
         1.0;
     void adjust(String k, String v) => style.change((s) => s.set(k, v));
     final progress = look.chrome.enabled('playerProgress', fallback: false);
-    return Subpage(
+    return PreferencePage(
       w.settingsSectionReading,
       ListView(
-        padding: EdgeInsets.symmetric(
-          horizontal: d.mobile ? 16 : 0,
-          vertical: d.mobile ? 12 : 0,
-        ),
+        padding: d.mobile
+            ? EdgeInsets.fromLTRB(
+                16,
+                4,
+                16,
+                12 + MediaQuery.paddingOf(context).bottom,
+              )
+            : EdgeInsets.zero,
         children: [
           OptionGroup([
             Padding(

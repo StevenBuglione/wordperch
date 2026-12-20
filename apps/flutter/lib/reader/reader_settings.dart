@@ -23,6 +23,7 @@ import 'provider_sign_in.dart';
 import 'reader_exit.dart';
 import 'session_host.dart';
 import 'settings/frame.dart';
+import 'settings/heading.dart';
 import 'settings/menu.dart';
 import 'settings/reading.dart';
 import 'settings/summary.dart';
@@ -74,9 +75,20 @@ class _ReaderSettingsState extends State<ReaderSettings> {
       id,
       title,
       icon,
-      Subpage(
+      PreferencePage(
         title,
-        ListView(padding: const EdgeInsets.all(12), children: children),
+        ListView(
+          padding: EdgeInsets.fromLTRB(
+            12,
+            12,
+            12,
+            12 +
+                (displayOf(context).mobile
+                    ? MediaQuery.paddingOf(context).bottom
+                    : 0),
+          ),
+          children: children,
+        ),
       ),
       summary: summary,
     );
@@ -104,7 +116,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                     fonts: session.fonts,
                     downloads: session.downloads,
                   ),
-                  summary: w.settingsWordsAMinute(style.settings.speed),
+                  summary: w.settingsWordsAMinute(style.settings.pace.wpm),
                   location: const ReaderLocation([
                     'settings',
                     'reading',

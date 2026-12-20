@@ -1,12 +1,82 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'heading.dart';
 import 'menu.dart';
+
+Future<void> openSettingsMenu(
+  BuildContext context,
+  Widget page,
+  ReaderLocation location,
+) {
+  if (!displayOf(context).mobile) {
+    return showPage<void>(context, page, location: location);
+  }
+  return showModalBottomSheet<void>(
+    context: context,
+    routeSettings: RouteSettings(arguments: location),
+    isScrollControlled: true,
+    useSafeArea: true,
+    elevation: 0,
+    backgroundColor: Colors.transparent,
+    showDragHandle: false,
+    constraints: const BoxConstraints(),
+    sheetAnimationStyle: AnimationStyle(
+      duration: motion(context, 385),
+      reverseDuration: motion(context, 290),
+    ),
+    builder: (context) => _sheetBounds(page),
+  );
+}
+
+Widget _sheetBounds(Widget page) => Padding(
+  padding: const EdgeInsets.only(top: 10),
+  child: ClipRRect(
+    borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+    child: page,
+  ),
+);
+
+class _SettingsDetail extends CupertinoPageRoute<void> {
+  _SettingsDetail(SettingsSection item, this.reduced)
+    : super(
+        settings: RouteSettings(arguments: item.location),
+        builder: (_) => item.page,
+      );
+
+  final bool reduced;
+  @override
+  Duration get transitionDuration =>
+      reduced ? Duration.zero : const Duration(milliseconds: 320);
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final content = reduced
+        ? child
+        : super.buildTransitions(context, animation, secondaryAnimation, child);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FadeTransition(
+          opacity: animation,
+          child: const ColoredBox(color: Colors.black),
+        ),
+        SafeArea(bottom: false, child: _sheetBounds(content)),
+      ],
+    );
+  }
+}
 
 class SettingsFrame extends StatefulWidget {
   const SettingsFrame(
@@ -55,8 +125,17 @@ class _SettingsFrameState extends State<SettingsFrame> {
     void select(SettingsSection item, {bool preview = false}) {
       if (item.external || compact) {
         if (!preview) {
+          final inSheet =
+              compact && ModalRoute.of(context) is ModalBottomSheetRoute;
           unawaited(
-            showPage<void>(context, item.page, location: item.location),
+            inSheet && !item.external
+                ? Navigator.of(context).push(
+                    _SettingsDetail(
+                      item,
+                      MediaQuery.disableAnimationsOf(context),
+                    ),
+                  )
+                : showPage<void>(context, item.page, location: item.location),
           );
         }
         return;
@@ -74,7 +153,20 @@ class _SettingsFrameState extends State<SettingsFrame> {
       select: select,
     );
     if (compact && widget.initial == current.id) return current.page;
-    if (compact) return Scaffold(body: SafeArea(child: menu));
+    if (compact) {
+      final inSheet = ModalRoute.of(context) is ModalBottomSheetRoute;
+      return Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              SettingsHeading(context.words.settingsTitle, inSheet: inSheet),
+              Expanded(child: menu),
+            ],
+          ),
+        ),
+      );
+    }
     final margin = tv
         ? d.w * .047
         : d.w < 900

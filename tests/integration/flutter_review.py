@@ -161,6 +161,12 @@ async def menu_motion(page, display, args, checks):
     # Between paints the browser may spend longer on readback than the whole
     # animation. Real-time samples above remain independent of this tap replay.
     await page.clock.install()
+    if "profile" in checks:
+        avatar = {"phone": (362, 84), "small": (320, 58), "landscape": (778, 27)}[display]
+        await menu_taps(page, display, args, "profile", "Quick settings", avatar, (8, 176), start="home")
+        await page.clock.resume()
+        await submenu_swipes(page, display, args)
+        await page.clock.resume()
     if "ask" in checks:
         plus = {"phone": (48, 555), "small": (48, 506), "landscape": (154, 197)}[display]
         await menu_taps(page, display, args, "ask", "Catch me up", plus, (5, 90))
@@ -170,11 +176,63 @@ async def menu_motion(page, display, args, checks):
         await menu_taps(page, display, args, "notes", "Select notes", more, (16, 135))
 
 
-async def menu_taps(page, display, args, scene, marker, trigger, outside):
-    await open_screen(page, args.url, display, scene)
+async def submenu_swipes(page, display, args):
+    await open_screen(page, args.url, display, "quick")
+    await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
+    x, y = {"phone": (161, 183), "small": (119, 157), "landscape": (579, 134)}[display]
+    await swipe_pair(page, display, args, (x, y), (73, 184), ("swipeCancel", "swipeBack"),
+                     ("Reading", "Quick settings"))
+    await page.clock.resume()
+    await command(page, "accountMenu/settings")
+    await command(page, "accountMenu/reading")
+    await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
+    w, h = page.viewport_size["width"], page.viewport_size["height"]
+    edge = 56 if display == "landscape" else 2
+    await swipe_pair(page, display, args, (edge, h * .47), (w * .19, w * .71), ("edgeCancel", "edgeBack"),
+                     ("Back", "Close"))
+    top = {"phone": 96, "small": 71, "landscape": 34}[display]
+    await swipe_pair(page, display, args, (w / 2, top), (h * .14, h * .63), ("pullCancel", "pullClose"),
+                     ("Close", "Account"), vertical=True)
+
+
+async def swipe_pair(page, display, args, origin, distances, steps, markers, vertical=False):
+    x, y = origin
+    for i, (step, distance) in enumerate(zip(steps, distances)):
+        stem = f"{display}-profile-{step}"
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        for tick in range(3):
+            delta = distance * (tick + 1) / 3
+            await page.mouse.move(x if vertical else x + delta, y + delta if vertical else y, steps=4)
+            await page.clock.run_for(80)
+            await capture(page, f"{stem}-frame{tick}", args)
+        await page.clock.run_for(120)
+        await page.mouse.up()
+        await page.clock.run_for(80)
+        await capture(page, f"{stem}-frame3", args)
+        await page.clock.run_for(480)
+        controls = (await command(page, "probe"))["controls"]
+        assert markers[i] in controls, (stem, controls[:12])
+        if not vertical or i:
+            assert markers[1-i] not in controls, (stem, controls[:12])
+        await capture(page, stem, args)
+        stamps = [{"virtualMs": ms} for ms in (80, 160, 240, 440)]
+        (args.output / f"{stem}.json").write_text(json.dumps(stamps))
+
+
+async def menu_taps(page, display, args, scene, marker, trigger, outside, start=None):
+    await open_screen(page, args.url, display, start or scene)
     await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
     # Exercise the touch targets in the standard sample, including the scrim.
-    for step, target in (("unfold", trigger), ("dismiss", outside)):
+    taps = [("unfold", trigger, marker, True)]
+    if scene == "profile":
+        x, y = trigger
+        taps.extend([
+            ("openQuick", (x - 12, y + 58), "Reading", True),
+            ("closeQuick", (x - 202, y + 58), marker, True),
+        ])
+    taps.append(("dismiss", outside, marker, False))
+    for step, target, control, visible in taps:
         stem = f"{display}-{scene}-{step}"
         await page.touchscreen.tap(*target)
         times = []
@@ -185,9 +243,34 @@ async def menu_taps(page, display, args, scene, marker, trigger, outside):
             times.append({"virtualMs": ms})
             previous = ms
         await page.clock.run_for(128)
-        assert (marker in (await command(page, "probe"))["controls"]) == (step == "unfold"), stem
+        assert (control in (await command(page, "probe"))["controls"]) == visible, stem
         await capture(page, stem, args)
         (args.output / f"{stem}.json").write_text(json.dumps(times))
+
+
+async def phone_account(page, display, initial, args):
+    assert {"Quick settings", "Inbox", "Settings", "Reading activity", "Sign out"} <= set(initial["controls"])
+    steps = (
+        ("shortcuts", {"Reading", "Voice", "Back"}, {"Sign out"}),
+        ("return", {"Quick settings"}, {"Reading"}),
+        ("settings", {"Close"}, {"Quick settings"}),
+        ("reading", {"Back"}, {"Close"}),
+        ("back", {"Close"}, {"Back", "Quick settings"}),
+        ("close", {"Account"}, {"Close"}),
+        ("reopen", {"Quick settings"}, {"Reading"}),
+    )
+    for step, present, absent in steps:
+        name = f"{display}-profile-{step}"
+        await sample_step(page, "accountMenu/" + step, name, args.output)
+        # Sample collection can span the last frame of a retiring route in WebKit.
+        # Verify the settled controls independently of the real-time samples.
+        for _ in range(20):
+            controls = set((await command(page, "probe"))["controls"])
+            if present <= controls and not absent & controls:
+                break
+            await page.wait_for_timeout(80)
+        assert present <= controls and not absent & controls, (step, present - controls, absent & controls)
+        await capture(page, name, args)
 
 
 async def phone_ask(page, display, initial, args):
@@ -354,6 +437,8 @@ async def display_check(browser, model, display, args, limit):
                     if (scene == "controls" and args.motion and args.engine == "chromium"
                             and w >= 1000 and display != "tv"):
                         await swipe_spread(page, display, args.output)
+                    if scene == "profile" and args.motion and display in ("phone", "small", "landscape"):
+                        await phone_account(page, display, state, args)
                     if scene == "ask" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_ask(page, display, state, args)
                     if scene == "note" and args.motion and display in ("phone", "small", "landscape"):
@@ -379,7 +464,7 @@ async def display_check(browser, model, display, args, limit):
                     failures.append((name, str(error)[:300]))
                     if args.output:
                         await page.screenshot(path=args.output / f"{display}-failure-{name}.png")
-            if (args.engine == "chromium" and args.motion and ("notes" in checks or "ask" in checks)
+            if (args.engine == "chromium" and args.motion and checks.keys() & {"notes", "ask", "profile"}
                     and display in ("phone", "small", "landscape")):
                 try:
                     await menu_motion(page, display, args, checks)
@@ -510,7 +595,7 @@ async def workspace(browser, args):
         await page.click("#environment")
         for scene, tour, count in (
             ("display", "Adjust the page", 6), ("chapters", "Find a chapter", 5),
-            ("ask", "Prepare a question", 6),
+            ("profile", "Explore settings", 7), ("ask", "Prepare a question", 6),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
         ):
             await page.goto(args.url + "#display=phone&scene=" + scene)

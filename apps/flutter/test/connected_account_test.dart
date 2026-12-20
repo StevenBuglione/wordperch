@@ -53,7 +53,7 @@ void main() {
       }
       await back();
       await click(t, 'Account');
-      await tap('Inbox');
+      await click(t, 'Inbox');
       expect(find.textContaining('future spoiler'), findsNothing);
       expect(find.textContaining('chapter 5'), findsOneWidget);
       await tap('Mark all as read');

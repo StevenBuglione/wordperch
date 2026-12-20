@@ -75,7 +75,7 @@ class _MenuPanel<T> extends StatelessWidget {
             alignment: AlignmentDirectional.topEnd,
             child: Material(
               type: MaterialType.transparency,
-              child: _Unfold(
+              child: GlassMenuReveal(
                 animation,
                 child: SizedBox(
                   width: 286,
@@ -140,10 +140,44 @@ class _MenuPanel<T> extends StatelessWidget {
   }
 }
 
-class _Unfold extends StatelessWidget {
-  const _Unfold(this.animation, {required this.child});
+class GlassMenuReveal extends StatefulWidget {
+  const GlassMenuReveal(
+    this.animation, {
+    required this.child,
+    this.originY = 0,
+    super.key,
+  });
   final Animation<double> animation;
   final Widget child;
+  final double originY;
+
+  @override
+  State<GlassMenuReveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<GlassMenuReveal> {
+  CurvedAnimation timing() => CurvedAnimation(
+    parent: widget.animation,
+    curve: Curves.linear,
+    reverseCurve: Curves.easeInCubic,
+  );
+
+  late CurvedAnimation animation = timing();
+  @override
+  void didUpdateWidget(GlassMenuReveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation) {
+      animation.dispose();
+      animation = timing();
+    }
+  }
+
+  @override
+  void dispose() {
+    animation.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final anchor = AlignmentDirectional.topEnd.resolve(
@@ -155,23 +189,26 @@ class _Unfold extends StatelessWidget {
         opacity: animation.drive(
           CurveTween(curve: const Interval(.22, .8, curve: Curves.easeOut)),
         ),
-        child: child,
+        child: widget.child,
       ),
       builder: (_, body) {
         final p = curve.transform(animation.value);
         final x = .15 + .85 * p;
         final y = .08 + .92 * p;
-        return GlassSurface(
-          radius: 26 + 100 * (1 - p) * (1 - p),
-          child: Align(
-            alignment: anchor,
-            widthFactor: x,
-            heightFactor: y,
-            child: Transform.scale(
+        return Transform.translate(
+          offset: Offset(0, widget.originY * (1 - p)),
+          child: GlassSurface(
+            radius: 26 + 100 * (1 - p) * (1 - p),
+            child: Align(
               alignment: anchor,
-              scaleX: x,
-              scaleY: y,
-              child: body,
+              widthFactor: x,
+              heightFactor: y,
+              child: Transform.scale(
+                alignment: anchor,
+                scaleX: x,
+                scaleY: y,
+                child: body,
+              ),
             ),
           ),
         );

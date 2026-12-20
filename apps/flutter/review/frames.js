@@ -68,6 +68,14 @@
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
     const sequence={
+      profile:[['shortcuts','Quick settings','kit:settings'],['return','Back to Account'],
+        ['settings','Open Settings','before:settings'],['reading','Reading preferences','before:readingPrefs'],
+        ['back','Return to Settings','before:settings'],['close','Close Settings','kit:home'],['reopen','Return to Account'],
+        ['unfold','Touch replay · account'],['openQuick','Touch replay · shortcuts','kit:settings'],
+        ['closeQuick','Touch replay · return'],['dismiss','Touch replay · close','kit:home'],
+        ['swipeCancel','Release a short swipe','kit:settings'],['swipeBack','Swipe back to Account'],
+        ['edgeCancel','Release a short edge swipe','before:readingPrefs'],['edgeBack','Back to Settings','before:settings'],
+        ['pullCancel','Keep Settings open','before:settings'],['pullClose','Pull down to dismiss','kit:home']],
       ask:[['books','Choose a book'],['prompt','Stage a recap'],['models','Review models'],
         ['resume','Resume the draft'],['history','Open chat history'],['return','Dismiss history'],
         ['unfold','Touch replay · open books'],['dismiss','Touch replay · close books']],
@@ -90,7 +98,14 @@
         const still=lookup('Review',name);
         if(!still || !sameBuild(name))continue;
         const example=guideKey && bundle?.guides?.[source+'-'+guideKey];
-        const pair=example?[example[0],example[1]+' · interaction reference']:null;
+        let pair=example?[example[0],example[1]+' · interaction reference']:null;
+        if(guideKey?.includes(':')){
+          const [group,state]=guideKey.split(':');
+          const kit=group==='kit';
+          const file=lookup(kit?'Kit':'Before',state);
+          const label=kit?'Kit · '+(pairing.names[state]||state):'Earlier Studio · '+model.scenes[state][1]+' · no kit frame';
+          pair=file?[file,label]:[null,'No reference for '+state];
+        }
         for(let i=0;i<4;i++){
           const src=lookup('Review',name+'-frame'+i);
           const stamp=bundle?.times?.[id+'-'+name]?.[i];

@@ -442,6 +442,21 @@ class Driver {
         await inspect(parts.last);
       case 'retry':
         await perform('Try again|Retry', 'Continue reading');
+      case 'accountMenu':
+        if (!preset(display()).mobile) {
+          throw StateError('Select a phone layout');
+        }
+        final (action, expected) = switch (parts.last) {
+          'shortcuts' => ('Quick settings', 'Reading'),
+          'return' => ('Back', 'Quick settings'),
+          'settings' => ('Settings', 'text:Personalize'),
+          'reading' => ('text:Reading', 'text:Preview'),
+          'back' => ('Back', 'text:Personalize'),
+          'close' => ('Close', 'Account'),
+          'reopen' => ('Account', 'Quick settings'),
+          _ => throw StateError('Unknown settings action'),
+        };
+        await perform(action, expected);
       case 'askDraft':
         if (!preset(display()).mobile) {
           throw StateError('Select a phone layout');
