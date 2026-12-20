@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:wordperch_playground/data/access.dart';
+import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/domain/note_facts.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/library_session.dart';
 import 'package:wordperch_playground/reader/note_list.dart';
 import 'package:wordperch_playground/reader/phone_bar.dart';
 import 'package:wordperch_playground/ui/press.dart';
@@ -46,6 +52,68 @@ Future<void> openNotebook(WidgetTester t, Display d) async {
 }
 
 void main() {
+  testWidgets(
+    'The first frame back uses the last visible jacket only for the same reader and book',
+    (t) async {
+      final data = await rootBundle.load('assets/library-review.jpg');
+      int loads = 0;
+      LibrarySession session(String reader) {
+        final api = fixture(
+          intercept: (request) async {
+            if (reader != 'a' || !request.url.path.endsWith('/one/cover')) {
+              return null;
+            }
+            loads++;
+            return http.Response.bytes(
+              data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+              200,
+              headers: {'content-type': 'image/jpeg'},
+            );
+          },
+        );
+        final s = LibrarySession(
+          Access(api, browser: false),
+          ReaderIdentity.fromJson({
+            'id': reader,
+            'name': reader,
+            'role': 'reader',
+          }),
+        );
+        addTearDown(api.close);
+        addTearDown(s.dispose);
+        return s;
+      }
+
+      final current = session('a'), other = session('b');
+      Widget frame(LibrarySession s, String book) => MaterialApp(
+        home: Center(
+          child: NoteCover(s, NoteFacts({...storm, 'bookId': book}), 50),
+        ),
+      );
+      await t.pumpWidget(frame(current, 'one'));
+      await t.pumpAndSettle();
+      final image = t.widget<Image>(find.byType(Image)).image;
+      await t.runAsync(() async {
+        await precacheImage(image, t.element(find.byType(NoteCover)));
+      });
+      await t.pumpAndSettle();
+      expect(current.lastCover('one'), image);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpWidget(frame(current, 'one'));
+      expect(t.widget<Image>(find.byType(Image)).image, image);
+      expect(t.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+      expect(loads, 1);
+      await t.pumpWidget(frame(current, 'two'));
+      expect(find.byType(Image), findsNothing);
+      await t.pumpWidget(frame(current, 'one'));
+      expect(find.byType(Image), findsOneWidget);
+      await t.pumpWidget(frame(other, 'one'));
+      expect(find.byType(Image), findsNothing);
+      await t.pumpAndSettle();
+      expect(find.text('The Keeper'), findsOneWidget);
+    },
+  );
+
   const first = 'Chapter 2 The Keeper';
   const tools = 'Notebook tools';
   const search = 'Search notes, books or #tags';

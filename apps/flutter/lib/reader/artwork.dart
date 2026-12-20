@@ -58,7 +58,6 @@ class BookCover extends StatelessWidget {
     final radius = BorderRadius.circular(
       lifted ? (height < 300 ? 8 : 11) : height * .037,
     );
-    final pixels = MediaQuery.devicePixelRatioOf(context);
     return RepaintBoundary(
       child: ExcludeSemantics(
         child: Container(
@@ -96,35 +95,67 @@ class BookCover extends StatelessWidget {
                   ),
                 )
               : null,
-          child: FutureBuilder(
-            key: ValueKey((session, book.id)),
-            future: session.cover(book.id),
-            builder: (c, s) {
-              final provider = s.data == null
-                  ? session.lastCover(book.id)
-                  : ResizeImage(
-                      s.data!,
-                      width: (width * pixels).ceil().clamp(1, 1536),
-                      height: (height * pixels).ceil().clamp(1, 2048),
-                      policy: ResizeImagePolicy.fit,
-                    );
-              if (provider == null) return fallback;
-              return Image(
-                image: provider,
-                gaplessPlayback: true,
-                filterQuality: FilterQuality.low,
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-                frameBuilder: (_, child, frame, _) {
-                  if (frame != null) session.rememberCover(book.id, provider);
-                  return child;
-                },
-                errorBuilder: (_, _, _) => fallback,
-              );
-            },
+          child: CoverImage(
+            session,
+            book.id,
+            width: width,
+            height: height,
+            fallback: fallback,
           ),
         ),
       ),
+    );
+  }
+}
+
+class CoverImage extends StatelessWidget {
+  const CoverImage(
+    this.session,
+    this.id, {
+    required this.width,
+    this.height,
+    required this.fallback,
+    super.key,
+  });
+  final LibrarySession session;
+  final String id;
+  final double width;
+  final double? height;
+  final Widget fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final pixels = MediaQuery.devicePixelRatioOf(context);
+    return FutureBuilder(
+      key: ValueKey((session, id)),
+      future: session.cover(id),
+      builder: (c, s) {
+        final provider = s.data == null
+            ? (s.connectionState == ConnectionState.waiting
+                  ? session.lastCover(id)
+                  : null)
+            : ResizeImage(
+                s.data!,
+                width: (width * pixels).ceil().clamp(1, 1536),
+                height: height == null
+                    ? null
+                    : (height! * pixels).ceil().clamp(1, 2048),
+                policy: ResizeImagePolicy.fit,
+              );
+        if (provider == null) return fallback;
+        return Image(
+          image: provider,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.low,
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+          frameBuilder: (_, child, frame, _) {
+            if (frame != null) session.rememberCover(id, provider);
+            return child;
+          },
+          errorBuilder: (_, _, _) => fallback,
+        );
+      },
     );
   }
 }

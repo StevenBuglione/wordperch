@@ -76,6 +76,8 @@ On the 402 × 874 iPhone, run **Explain selection → Keep a question open**. Lo
 
 For a [manual selection check](studio-review.md#iphone-passage-and-note), open **Page** and hold a single word inside the gold highlight. Tap **Ask**, then the pencil next to Close. Only that word should appear in the new note. Try **Explain** on a lower line, pull the sheet down partway and reverse direction before releasing. Pull farther to minimize. The page and draft should stay together.
 
+Play **Notebook → Organize notes** on this phone. When returning from Highlights, [check the covers](studio-review.md#iphone-notebook-covers) as the list first appears. They should remain visible throughout the transition.
+
 Open **Listen** on the portrait iPhone. Tap **1×** and choose **1.5×**. The chapter time should change while the player stays paused. Open **More → Sleep timer** and use the back arrow to return to the actions. Select **15 minutes**. Tap the moon in the center below Play to confirm the check mark, then turn the timer off. Tap outside More over Play to dismiss the menu. Playback should still be paused. At double text size the speeds use a vertical list.
 
 In **Phone landscape**, check that Listen folds toward the player beside the tabs. Try cancelling a downward pull and swiping up from the jacket. In **Page controls**, change to Focus, adjust speed and return to Page. Open a selected passage, ask a follow-up and minimize it. The page should reclaim the full width. **Open** brings back the draft and its source. Entering text gives the conversation room above the keyboard. **Catch me up** shows the recap beside its evidence. Try both swiping and using the previous and next buttons.

@@ -5,6 +5,7 @@ import '../domain/note_facts.dart';
 import '../domain/proposal/local.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
+import 'artwork.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
@@ -154,29 +155,20 @@ class NoteCover extends StatelessWidget {
       height: width * 1.5,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(6),
-        child: FutureBuilder<MemoryImage?>(
-          key: ValueKey(note.source),
-          future: session.cover(note.source),
-          builder: (c, s) => s.data == null
-              ? ColoredBox(
-                  color: Tones.of(c).surface(c),
-                  child: Padding(
-                    padding: const EdgeInsets.all(5),
-                    child: Align(
-                      alignment: AlignmentDirectional.bottomStart,
-                      child: text(note.book, width * .15, lines: 3, book: true),
-                    ),
-                  ),
-                )
-              : Image(
-                  image: ResizeImage(
-                    s.data!,
-                    width: (width * MediaQuery.devicePixelRatioOf(c)).ceil(),
-                    policy: ResizeImagePolicy.fit,
-                  ),
-                  fit: BoxFit.cover,
-                  excludeFromSemantics: true,
-                ),
+        child: CoverImage(
+          session,
+          note.source,
+          width: width,
+          fallback: ColoredBox(
+            color: Tones.of(context).surface(context),
+            child: Padding(
+              padding: const EdgeInsets.all(5),
+              child: Align(
+                alignment: AlignmentDirectional.bottomStart,
+                child: text(note.book, width * .15, lines: 3, book: true),
+              ),
+            ),
+          ),
         ),
       ),
     );
