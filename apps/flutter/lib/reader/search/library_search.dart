@@ -374,108 +374,95 @@ class _LibrarySearch extends State<LibrarySearch> {
         ),
       );
     }
-    final header = profile == null
-        ? null
-        : Padding(
-            padding: EdgeInsets.fromLTRB(inset, 8, inset, 0),
-            child: PhoneSearchHeader(
-              controller: input,
-              account: profile,
-              back: widget.back,
-              edit: changed,
-              submit: (value) => changed(value, now: true),
-            ),
-          );
+    if (profile != null) {
+      return PhoneSearchView(
+        controller: input,
+        account: profile,
+        back: widget.back,
+        edit: changed,
+        submit: (value) => changed(value, now: true),
+        inset: inset,
+        results: results,
+      );
+    }
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: profile == null ? inset : 0),
+      padding: EdgeInsets.symmetric(horizontal: inset),
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
-          if (header != null && d.short)
-            SliverToBoxAdapter(child: header)
-          else if (header != null)
-            PinnedHeaderSliver(
-              child: ColoredBox(
-                color: Tones.of(context).navigationCanvas,
-                child: header,
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: d.wideBrowser
+                    ? 6
+                    : d.mobile
+                    ? 12
+                    : 18,
+                bottom: d.panelLayout ? 24 : 14,
               ),
-            )
-          else
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  top: d.wideBrowser
-                      ? 6
-                      : d.mobile
-                      ? 12
-                      : 18,
-                  bottom: d.panelLayout ? 24 : 14,
-                ),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    circle(
-                      w.commonBack,
-                      Icons.arrow_back_ios_new,
-                      widget.back,
-                      flat: true,
-                    ),
-                    Expanded(
-                      child: TweenAnimationBuilder<double>(
-                        duration: motion(context, 235),
-                        curve: curve,
-                        tween: Tween(begin: d.mobile ? 1.0 : .32, end: 1),
-                        builder: (context, fraction, child) => Align(
-                          alignment: Alignment.centerLeft,
-                          child: FractionallySizedBox(
-                            widthFactor: fraction,
-                            child: child,
-                          ),
+              child: Row(
+                spacing: 8,
+                children: [
+                  circle(
+                    w.commonBack,
+                    Icons.arrow_back_ios_new,
+                    widget.back,
+                    flat: true,
+                  ),
+                  Expanded(
+                    child: TweenAnimationBuilder<double>(
+                      duration: motion(context, 235),
+                      curve: curve,
+                      tween: Tween(begin: d.mobile ? 1.0 : .32, end: 1),
+                      builder: (context, fraction, child) => Align(
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: fraction,
+                          child: child,
                         ),
-                        child: TextField(
-                          autofocus: !d.mobile && widget.initial.isEmpty,
-                          controller: input,
-                          autocorrect: false,
-                          style: type(
-                            d.panelLayout ? 20 : 16,
-                            color: Tones.of(context).ink,
+                      ),
+                      child: TextField(
+                        autofocus: !d.mobile && widget.initial.isEmpty,
+                        controller: input,
+                        autocorrect: false,
+                        style: type(
+                          d.panelLayout ? 20 : 16,
+                          color: Tones.of(context).ink,
+                        ),
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(100),
+                        ],
+                        textInputAction: TextInputAction.search,
+                        onChanged: changed,
+                        onSubmitted: (v) => changed(v, now: true),
+                        decoration: InputDecoration(
+                          hintText: w.librarySearchPlaceholder,
+                          filled: true,
+                          isDense: true,
+                          fillColor: Tones.of(
+                            context,
+                          ).ink.withValues(alpha: d.panelLayout ? .115 : .06),
+                          prefixIcon: const WpGlyph(Icons.search, size: 20),
+                          prefixIconConstraints: const BoxConstraints(
+                            minHeight: 44,
+                            minWidth: 44,
                           ),
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(100),
-                          ],
-                          textInputAction: TextInputAction.search,
-                          onChanged: changed,
-                          onSubmitted: (v) => changed(v, now: true),
-                          decoration: InputDecoration(
-                            hintText: w.librarySearchPlaceholder,
-                            filled: true,
-                            isDense: true,
-                            fillColor: Tones.of(
-                              context,
-                            ).ink.withValues(alpha: d.panelLayout ? .115 : .06),
-                            prefixIcon: const WpGlyph(Icons.search, size: 20),
-                            prefixIconConstraints: const BoxConstraints(
-                              minHeight: 44,
-                              minWidth: 44,
-                            ),
-                            contentPadding: EdgeInsets.symmetric(
-                              vertical: d.panelLayout ? 16 : 10,
-                              horizontal: 16,
-                            ),
-                            border: const OutlineInputBorder(
-                              borderSide: BorderSide.none,
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(32),
-                              ),
-                            ),
+                          contentPadding: EdgeInsets.symmetric(
+                            vertical: d.panelLayout ? 16 : 10,
+                            horizontal: 16,
+                          ),
+                          border: const OutlineInputBorder(
+                            borderSide: BorderSide.none,
+                            borderRadius: BorderRadius.all(Radius.circular(32)),
                           ),
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
+          ),
           results,
           const SliverToBoxAdapter(child: SizedBox(height: 148)),
         ],

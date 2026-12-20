@@ -228,6 +228,73 @@ void main() {
   });
 
   testWidgets(
+    'Search releases its title, keeps the field pinned and returns above the dock',
+    (t) async {
+      await openPhone(t);
+      await click(t, 'Search');
+      final field = find.byType(TextField);
+      final resting = t.getRect(field);
+      final focus = t.widget<TextField>(field).focusNode!;
+      Future<void> scroll(double dy) async {
+        await t.dragFrom(const Offset(177, 421), Offset(0, dy));
+        await t.pumpAndSettle();
+      }
+
+      await scroll(-163);
+      final pinned = t.getRect(field);
+      expect(pinned.top, closeTo(Display.phone.top + 8, 1));
+      expect(pinned.top, lessThan(resting.top));
+      await scroll(-520);
+      expect(t.getRect(field), pinned);
+      expect(field.hitTestable(), findsOneWidget);
+      final last = button('Ask about this book');
+      expect(last.hitTestable(), findsOneWidget);
+      expect(
+        t.getBottomRight(last).dy,
+        lessThan(t.getTopLeft(button('Search')).dy),
+      );
+      await scroll(740);
+      expect(t.getRect(field), resting);
+      await scroll(-310);
+      await t.tap(field);
+      t.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(field).focusNode, same(focus));
+      expect(focus.hasFocus, isTrue);
+      await enter(t, 'Mae');
+      expect(t.getRect(field).top, pinned.top);
+      expect(button('Mae Linden').hitTestable(), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'The last search action clears a restored player and the bottom inset',
+    (t) async {
+      await openPhone(t);
+      for (final label in ['Details', 'Listen', 'Minimize', 'Search']) {
+        await click(t, label);
+      }
+      final last = button('Ask about this book');
+      await t.dragFrom(const Offset(178, 565), const Offset(0, -435));
+      await t.pumpAndSettle();
+      await t.timedDragFrom(
+        const Offset(176, 320),
+        const Offset(0, 42),
+        const Duration(milliseconds: 600),
+      );
+      await t.pumpAndSettle();
+      expect(button('Continue listening').hitTestable(), findsOneWidget);
+      expect(last.hitTestable(), findsOneWidget);
+      expect(
+        t.getBottomRight(last).dy,
+        lessThan(t.getTopLeft(button('Continue listening')).dy),
+      );
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'Author search leads to one featured match with the two books still available',
     (t) async {
       await openPhone(t);

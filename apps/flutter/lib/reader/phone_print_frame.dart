@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+import '../ui/scroll_edge.dart';
 import 'chat/phone_passage.dart';
 import 'i18n/language.dart';
 import 'phone_print_strip.dart';
@@ -36,6 +37,7 @@ class PhonePrintFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = controller;
     final short = displayOf(context).short;
+    final safe = MediaQuery.paddingOf(context);
     final w = context.words;
     final pages = p.layout.pages.length;
     final direction = rtl ? TextDirection.rtl : TextDirection.ltr;
@@ -66,8 +68,16 @@ class PhonePrintFrame extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             child,
+            if (safe.top > 0 && fit != null && !p.end)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: safe.top + 36,
+                child: const ScrollEdge(top: true, shade: .54),
+              ),
             Positioned(
-              top: 10,
+              top: safe.top + 10,
               left: 14,
               right: 14,
               child: reveal(
@@ -182,7 +192,7 @@ class PhonePrintFrame extends StatelessWidget {
             ),
             if (pages > 1 || p.end)
               Positioned(
-                bottom: 8,
+                bottom: safe.bottom + 8,
                 left: 22,
                 right: 22,
                 child: reveal(

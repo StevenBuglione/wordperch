@@ -108,7 +108,7 @@ Tones interfaceTones(
   return base.forPhone(increasedContrast: MediaQuery.highContrastOf(context));
 }
 
-ThemeData readerTheme(Tones tones) {
+ThemeData readerTheme(Tones tones, {bool phone = false}) {
   final light = tones == Tones.paper;
   final colors = (light ? const ColorScheme.light() : const ColorScheme.dark())
       .copyWith(
@@ -126,6 +126,14 @@ ThemeData readerTheme(Tones tones) {
     colorScheme: colors,
     fontFamily: interfaceFamily(17),
     scaffoldBackgroundColor: tones.canvas,
+    scrollbarTheme: phone
+        ? const ScrollbarThemeData(
+            thickness: WidgetStatePropertyAll(3),
+            radius: Radius.circular(3),
+            crossAxisMargin: 3,
+            mainAxisMargin: 8,
+          )
+        : null,
     chipTheme: ChipThemeData(
       shape: const StadiumBorder(),
       side: BorderSide.none,

@@ -190,7 +190,7 @@ class _ReaderApplication extends State<ReaderApplication> {
       AppFlowyEditorLocalizations.delegate,
       ...GlobalMaterialLocalizations.delegates,
     ],
-    theme: readerTheme(tones),
+    theme: readerTheme(tones, phone: displayOf(context).mobile),
   );
 
   Widget _entry(BuildContext context) {

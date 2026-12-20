@@ -83,6 +83,11 @@ def check_phone_surface(frame, name):
     if name.removeprefix("phone-").split("-frame")[0] not in _PHONE_SURFACES:
         return
     rgb = frame.convert("RGB")
+    if name in ("phone-pdf", "phone-scan"):
+        for x in (8, 393):
+            above, below = (rgb.getpixel((x, y)) for y in (839, 840))
+            assert max(abs(a - b) for a, b in zip(above, below)) <= 12, (name, x, above, below)
+            assert max(rgb.getpixel((x, 870))) > 80, f"{name} lost the paper under the page strip"
     sample = range(3, 402, 8)
     run = 0
     for y in range(874):

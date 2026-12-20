@@ -134,6 +134,7 @@ class _PrintedReader extends State<PrintedReader> {
       final end = IssueEnd(r, widget.book, widget.close);
       final barSize = d.couch ? 64.0 : 44.0;
       final framed = scrolling && d.sidePanels && p.fit;
+      final safe = MediaQuery.paddingOf(context);
       final body = p.end
           ? end
           : scrolling
@@ -143,7 +144,10 @@ class _PrintedReader extends State<PrintedReader> {
                   ? const ScrollCacheExtent.viewport(1)
                   : null,
               inset: phone(context) && !framed
-                  ? EdgeInsets.only(top: d.short ? 62 : 104, bottom: 72)
+                  ? EdgeInsets.only(
+                      top: safe.top + (d.short ? 62 : 104),
+                      bottom: safe.bottom + 72,
+                    )
                   : EdgeInsets.zero,
               page: p.page,
               depth: p.depth,
@@ -216,7 +220,9 @@ class _PrintedReader extends State<PrintedReader> {
                   child: Padding(
                     padding: framed
                         ? const EdgeInsets.only(top: 68, bottom: 68)
-                        : EdgeInsets.zero,
+                        : scrolling && !p.end
+                        ? EdgeInsets.zero
+                        : safe,
                     child: body,
                   ),
                 )

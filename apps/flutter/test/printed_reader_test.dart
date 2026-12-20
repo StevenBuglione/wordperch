@@ -7,6 +7,7 @@ import 'package:wordperch_playground/domain/print_layout.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/print_image.dart';
+import 'package:wordperch_playground/reader/print_scroll.dart';
 import 'package:wordperch_playground/reader/printed_reader.dart';
 
 import 'display_window.dart';
@@ -154,6 +155,9 @@ void main() {
       testWidgets('$layout on ${d.name}', (t) async {
         t.view.devicePixelRatio = 1;
         t.view.physicalSize = Size(d.w, d.h);
+        if (d == Display.phone) {
+          t.view.padding = FakeViewPadding(top: d.top, bottom: d.bottom);
+        }
         addTearDown(t.view.reset);
         await t.pumpWidget(
           presetWindow(
@@ -176,6 +180,22 @@ void main() {
         expect(find.byType(PrintedReader), findsOneWidget);
         expect(button('Play'), findsNothing);
         expect(find.text('1 / 4'), findsOneWidget);
+        if (d == Display.phone && layout != 'comic') {
+          final pages = find.byType(PrintScroll);
+          expect(t.getRect(pages), Rect.fromLTWH(0, 0, d.w, d.h));
+          final firstPage = find.byWidgetPredicate(
+            (w) => w is PrintImage && w.index == 0,
+          );
+          expect(t.getTopLeft(firstPage).dy, d.top + 104);
+          expect(
+            t.getBottomRight(button('Next page')).dy,
+            lessThanOrEqualTo(d.h - d.bottom),
+          );
+          await t.dragFrom(const Offset(151, 452), const Offset(0, -220));
+          await t.pumpAndSettle();
+          expect(t.getRect(firstPage).top, lessThan(0));
+          expect(t.getRect(pages).bottom, d.h);
+        }
         if (d.sidePanels && layout != 'comic') {
           final original = find.byWidgetPredicate(
             (w) => w is PrintImage && w.index == 0,

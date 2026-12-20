@@ -652,9 +652,12 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                   }
                   returning = null;
                   if (r.original) {
+                    final underGlass = d.mobile && !d.short && d.w >= 350;
                     return ColoredBox(
                       color: d.mobile ? phoneCanvas : Colors.black,
                       child: SafeArea(
+                        top: !underGlass,
+                        bottom: !underGlass,
                         child: PrintedReader(
                           r,
                           widget.session,
