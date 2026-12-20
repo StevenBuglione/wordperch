@@ -241,6 +241,38 @@ async def phone_journey(page, display, args, steps):
         await capture(page, name, args)
 
 
+async def chapter_journey(page, args, steps):
+    await open_screen(page, args.url, "phone", "home")
+    await capture(page, "phone-chapterTrip", args)
+    reading = None
+    offset = 0
+    for step, _, _ in steps:
+        name = f"phone-chapterTrip-{step}"
+        state = await sample_step(page, "chapterJourney/" + step, name, args.output)
+        controls = state["controls"]
+        if step == "chapter":
+            reading = (state["href"], state["visible"], state["offset"])
+            assert reading[0] == "a" and reading[1], state
+        if step in ("answerBack", "minimize", "read", "page"):
+            assert (state["href"], state["visible"], state["offset"]) == reading, state
+        if step in ("answerBack", "resume", "save"):
+            assert "@questionDraft" in controls and "@voicePanel" not in controls, state
+        if step in ("listen", "resume", "save", "hide", "close"):
+            assert state["narrating"] is False, state
+        if step in ("play", "dock", "home", "scroll", "reopen", "reverse"):
+            assert state["narrating"] and state["offset"] >= offset, state
+            offset = state["offset"]
+        if step in ("dock", "home", "scroll"):
+            assert "@mini" in controls and "@restoreQuestion" not in controls, state
+        if step in ("listen", "reopen", "hide"):
+            assert "@restoreQuestion" in controls and "@listen" in controls, state
+        if step == "close":
+            assert "@restoreQuestion" not in controls, state
+        if step == "return":
+            assert "Continue listening" in controls and "@listen" not in controls and "@mini" not in controls, state
+        await capture(page, name, args)
+
+
 async def phone_discovery_review(page, args, steps):
     for step, _, _ in steps:
         name = f"phone-search-{step}"
@@ -831,6 +863,8 @@ async def display_check(browser, model, display, args, limit):
                             await capture(page, name, args)
                     if scene == "home" and args.motion and reader_tours:
                         await phone_journey(page, display, args, model["phoneJourney"])
+                        if display == "phone":
+                            await chapter_journey(page, args, model["chapterJourney"])
                     if scene in ("pdf", "comic", "scan") and args.motion and reader_tours:
                         for step, _ in model["printReview"]:
                             name = f"{display}-{scene}-{step}"

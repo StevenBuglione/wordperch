@@ -30,6 +30,7 @@ import '../reader/voice/phone_talk.dart';
 import '../ui/editor/manuscript_view.dart';
 import 'book_review.dart';
 import 'catalog.dart';
+import 'chapter_journey.dart';
 import 'frame_samples.dart';
 import 'owner_review.dart';
 import 'question_review.dart';
@@ -80,6 +81,10 @@ class Driver {
           w.properties.onTap != null &&
           w.properties.label != null) {
         found.putIfAbsent(w.properties.label!, () => e);
+        if (e.findAncestorWidgetOfExactType<PhoneQuestionBar>() != null &&
+            w.child is Tooltip) {
+          found['@restoreQuestion'] = e;
+        }
         if (e.findAncestorWidgetOfExactType<BookNotes>() != null) {
           found['@bookNote'] = e;
         }
@@ -636,6 +641,12 @@ class Driver {
           await route.completed.timeout(const Duration(seconds: 3));
           await WidgetsBinding.instance.endOfFrame;
         }
+      case 'chapterJourney':
+        if (display() != 'phone') throw StateError('Choose the iPhone layout');
+        final step = chapterJourney.singleWhere(
+          (step) => step.$1 == parts.last,
+        );
+        await perform(step.$3, step.$4);
       case 'phoneJourney':
       case 'discoveryReview':
       case 'bookReview':

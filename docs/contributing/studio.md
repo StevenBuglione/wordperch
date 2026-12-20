@@ -64,6 +64,8 @@ Studio starts ReaderApplication with a mock HTTP client and disposable device se
 
 ### Start on a phone
 
+For the full iPhone review, select **iPhone** (402 × 874), **Home**, the standard sample and **Study one chapter**. Press **Play**. All 36 steps use the same book. Use **Next step** to compare the unsent question at steps 4, 8, 29 and 33. Narration should start only at step 23 and pause when the question returns at step 29. The saved note and unsent question are separate. The tour discards the question at step 35 and returns to the same shelf. See the [chapter review](studio-review.md#iphone-chapter-continuity).
+
 Choose **iPhone** (402 × 874), **Android phone** (360 × 800) or **Phone landscape** (874 × 402), **Home**, the standard sample and **Read from Home**. Press **Play** to follow a book from the shelf to a chapter and into Listen. The tour starts playback explicitly, minimizes to Details, scrolls Home, reopens the player, reverses a pull and returns paused. Use **Next step** to stop and inspect a transition. Switching among the phones, both iPad orientations and the portrait Android tablet retains the current step. The gallery opens the starting screen on displays without this tour.
 
 On the iPhone, pause the tour at **Scroll to Recently Added**. Tap the left destination to restore the tabs. Drag between tabs and release over a new destination. A cancelled drag should keep the current screen. Reopen Listen and hold the chapter track. The time should follow your finger while playback stays at its original position. Release to seek once or cancel to leave playback alone. Repeat with Reduce Motion on. Use the [phone comparison notes](studio-review.md#iphone-navigation-and-chapter-scrubbing) to check the intermediate frames.

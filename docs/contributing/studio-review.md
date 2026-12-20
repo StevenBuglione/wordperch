@@ -423,7 +423,7 @@ Start with **Home → Read from Home**. Keep the same title in view through Deta
 | PhoneReturn, `ee5012043ea6` | The 16-step Home route, normal and reduced-motion recordings, a cancelled player dismissal and 62 timed samples. The earlier reduced-motion recording showed Resume and a duplicate listening action before the saved mode loaded. Both replays now show the right first action. | The first book opening yielded two samples. Use the recording for continuity. Neither sampling nor browser capture measures native frame pacing. |
 | Combined phone viewer | 133 selectable entries with both columns available at 1,700 positions across the recorded builds. Each follow-up keeps its own build stamp. | 402 positions use kit frames, 23 use kit motion guides and 243 use Apple captures. The rest use related layouts, earlier Studio, Home or a preceding step. Counts describe available comparisons, not approvals. |
 
-The visual review keeps one prominent cover on Home and Details, the compact reading bar and the book-linked voice sheet. Studio reserves system insets without drawing a pretend status bar. The synthetic library has different jackets and fewer categories than the private kit. Book information and chapter access move some content below the fold. The author and series layouts, short listening menus, interactive study answers and account recovery are adaptations. They still need design review. No physical iPhone timing, screen reader, device keyboard or real audio qualification is implied. Continue the same recovery sequence on the 360 × 800 phone independently.
+The visual review keeps one prominent cover on Home and Details, the compact reading bar and the book-linked voice sheet. Studio reserves system insets without drawing a pretend status bar. The synthetic library has different jackets and fewer categories than the private kit. Book information and chapter access move some content below the fold. The author and series layouts, short listening menus, interactive study answers and account recovery are adaptations. They still need design review. No physical iPhone timing, screen reader, device keyboard or real audio qualification is implied. Keep this phone open until the whole journey has been reviewed. Give the 360 × 800 phone a separate pass afterward.
 
 ### iPhone navigation and chapter scrubbing
 
@@ -513,6 +513,27 @@ On build `3d8f65e91d23`, open **Sign in** at 402 × 874. The kit has no sign-in 
 On an earlier build, **Read and listen** returned to a blank jacket after switching to Home from Details. A loaded cover took part in the opening animation, but tab navigation removed Details without a reverse animation. The source for that title is now rebuilt when the route is removed. The regression test primes the jacket first. Compare the first and last appearance of Search results, steps 4 and 18. Each browser returned pixel-identical results within that engine. Chromium captured 64 transition samples and WebKit captured 68 for the 18-step journey. Chromium captured only two frames each for the first Library and Details transitions. Capture timings do not measure device frame rates.
 
 Append `--follow-up Return` after Voice in the private PhoneDock comparison. Both columns decoded at 960 positions across builds. Analysis, dependency boundaries and 2,053 Flutter tests passed. Keep visual acceptance open for a continuous review of this phone, especially transitions between reading, study and listening. Physical input, VoiceOver, real audio and hardware performance remain separate.
+
+#### iPhone chapter continuity
+
+For #289, #291, #292 and #294, choose **Home → Study one chapter** on the 402 × 874 iPhone. Open the standard sample with no personal credentials. Follow the river passage into Ask, Talk, X-Ray, Focus, Listen and a linked note. This is a continuous session. The original tours still let you start at individual screens.
+
+Compare the jacket, transport and dock with the Navigation kit. The Study kit supplies the page and reading controls. Books iPhone 33-Player at 8.40–9.23 s shows the player coming up over the current page. Music iPhone 24-Live at 6.12–7.15 s and 8.53–9.20 s shows the live collapse and expansion. The source apps use different proportions. No single reference includes a question carried from a page into a listening session. For those stops, inspect the labeled earlier Studio frames and the selected text itself.
+
+| Steps | What to watch |
+| --- | --- |
+| 1–9 | The sample chapter estimate comes from the text. Compare the quote and unsent follow-up before and after the simulated voice conversation. |
+| 10–19 | Follow Mara in X-Ray. Switch to paused Focus and back. The page returns to the same chapter and offset. The outgoing text clears before the first word appears. |
+| 20–28 | Listen opens paused. The new question control appears once the player covers the old one. Start playback, minimize over Details, scroll Home, reopen the compact player and reverse the drag. |
+| 29–36 | Opening the question pauses narration. Check the original quote, save a linked note, compare the unsent draft and dismiss it. Look for Continue listening on the same shelf. |
+
+Previously docking the player disposed the only copy of the unsent question. The active player now keeps a minimized question in memory for the same reader, connection and book. Opening it does not resend the question. Changing books or accounts, losing access or ending the session discards it. The original text must still match before a note or voice action can use the selection. Studio voice, replies and narration remain simulated.
+
+The private PhoneJourney viewer combines the initial `e1831b31792a` pass with `--follow-up Continuity` on `a080289a2996`. An interrupted capture was resumed in batches. Together the two builds cover 68 entry screens, 13 environment cases, the seven standard journeys, held pulls, cancellation and the new chapter walkthrough. Both images decoded at 1,995 positions. The 479 kit comparisons, 30 kit motion guides and 324 Apple comparisons have distinct captions. The remaining positions use earlier Studio frames or preceding steps. Decoding measures availability only.
+
+I reviewed the entry screens, the seven standard journeys and the 36 chapter stops with 142 transition samples. The first book opening returned two samples. A separate replay captured 104 frames at fixed intervals for eight actions. The first pass showed Open twice during the rise and a fading line behind the Focus word. On the follow-up the incoming control waits for the outgoing control to leave, and the two text layers fade in sequence. Play in the Linux WebKit shell completed the chapter. Chromium also repeated it with nine simulated touch inputs among the scripted actions. A separate Linux WebKit recording covered reduced motion. The Flutter check passed 2,058 tests, including session boundaries and the paused return.
+
+Keep this size open. The cold start still shows placeholders before the jackets arrive. Check the first book opening at normal speed, the handoff from the sheet to the full note and the compact player against the original kit. The browser recordings cannot establish actual iPhone frame pacing, VoiceOver behavior or the system keyboard transition. Keep the reference library, screenshots and recordings private.
 
 ### 360 × 800 portrait phone
 

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/catalog.dart';
+import 'package:wordperch_playground/domain/narration.dart';
+import 'package:wordperch_playground/domain/reading_pace.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/book_material.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
@@ -10,6 +12,8 @@ import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/phone_book_panel.dart';
 import 'package:wordperch_playground/reader/reading_dock.dart';
 import 'package:wordperch_playground/studio/library.dart';
+import 'package:wordperch_playground/studio/sample_books.dart';
+import 'package:wordperch_playground/studio/sample_chapter.dart';
 
 import 'library_test.dart' show click;
 import 'phone_playback_path_test.dart' show openPhone;
@@ -165,6 +169,31 @@ void main() {
       await click(t, 'Back');
       expect(t.getRect(visible), anchor);
       await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  test(
+    'Studio estimates each chapter from the text that Listen narrates',
+    () async {
+      final api = StudioLibrary('standard').open(tv: false);
+      addTearDown(api.close);
+      final detail = await Catalog(api).details('test');
+      final sections = (detail['sections'] as List)
+          .cast<Map<String, dynamic>>();
+      int total = 0;
+      for (final section in sections) {
+        final chapter = sampleChapter(
+          section['title'] as String,
+          fixtureBooks.first.line,
+        );
+        final count = NarrationTrack(chapter).words.length;
+        expect(section['words'], count);
+        expect(section['minutes'], const ReadingPace().minutes(count, null));
+        total += count;
+      }
+      final book = CatalogBook.fromJson(detail['book'] as Map<String, dynamic>);
+      expect(book.words, total);
+      expect(book.wordsLeft, (total * (100 - book.percent) / 100).round());
     },
   );
 

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/studio/book_review.dart';
 import 'package:wordperch_playground/studio/catalog.dart';
+import 'package:wordperch_playground/studio/chapter_journey.dart';
 import 'package:wordperch_playground/studio/owner_review.dart';
 import 'package:wordperch_playground/studio/question_review.dart';
 import 'package:wordperch_playground/studio/settings_review.dart';
@@ -36,6 +37,9 @@ void main() {
             for (final step in item.value) [step.$1, step.$2, step.$5],
           ],
       },
+      'chapterJourney': [
+        for (final step in chapterJourney) [step.$1, step.$2, step.$5],
+      ],
       'phoneJourney': [
         for (final step in phoneJourney) [step.$1, step.$2, step.$5],
       ],

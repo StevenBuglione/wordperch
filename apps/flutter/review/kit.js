@@ -29,6 +29,10 @@ const kit = (() => {
     $('comparison').querySelector('span').textContent='Local clip · '+start.toFixed(2)+'–'+end.toFixed(2)+' s';
   }
   function selected() {
+    if(!$('kitState').value && activeTour()===chapterTrip && cursor){
+      const target=chapterTrip.actions[cursor-1]?.[2];
+      return target?.startsWith('kit:') ? target.slice(4) : null;
+    }
     return $('kitState').value || pairing.match(
       $('scene').value, display, $('flow').value, cursor - 1, $('pull').value, model.reviewLayouts?.[display]
     );
@@ -54,7 +58,8 @@ const kit = (() => {
     }
     const state = selected();
     const file = files.get(display+'-'+state);
-    const title = pairing.names[state] || model.scenes[state]?.[1] || state || model.scenes[$('scene').value]?.[1];
+    const step = activeTour()===chapterTrip && cursor ? chapterTrip.actions[cursor-1]?.[1] : null;
+    const title = pairing.names[state] || model.scenes[state]?.[1] || state || step || model.scenes[$('scene').value]?.[1];
     if (!file) {
       caption.textContent = 'Missing · '+title;
       image.removeAttribute('src');

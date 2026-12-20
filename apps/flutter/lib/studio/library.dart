@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/api.dart';
+import '../domain/reading_pace.dart';
 import 'conversations.dart';
 import 'covers.dart';
 import 'fixture.dart';
@@ -55,6 +56,13 @@ class StudioLibrary {
     'cover': 'test',
   };
   static const chapters = ['The crossing', 'The map room', 'The last ferry'];
+  static final _chapterWords = [
+    for (final book in fixtureBooks)
+      [
+        for (final title in chapters)
+          RegExp(r'\S+').allMatches(sampleChapter(title, book.line)).length,
+      ],
+  ];
   static String id(int i) => i == 0 ? 'test' : 'v$i';
   static int index(String id) =>
       id == 'test' ? 0 : int.tryParse(id.replaceFirst('v', '')) ?? -1;
@@ -64,6 +72,9 @@ class StudioLibrary {
   ];
   Json _book(int i) {
     final b = fixtureBooks[i];
+    final words = _chapterWords[i].reduce((a, b) => a + b);
+    final progress = i < _progress.length ? _progress[i] : 0;
+    final left = (words * (100 - progress) / 100).round();
     return {
       'id': id(i),
       'title': i == 0 && state == 'long'
@@ -79,9 +90,11 @@ class StudioLibrary {
       'sectionHref': 'a',
       'chapter': 1,
       'chapters': 3,
-      'minutes': 126 + i * 14,
-      'minutesLeft': 96 + i * 14,
-      'progressPercent': i < _progress.length ? _progress[i] : 0,
+      'words': words,
+      'wordsLeft': left,
+      'minutes': const ReadingPace().minutes(words, null),
+      'minutesLeft': const ReadingPace().minutes(left, null),
+      'progressPercent': progress,
       'status': i < _progress.length ? 'reading' : 'unread',
     };
   }
@@ -444,7 +457,11 @@ class StudioLibrary {
                 'chapter': j + 1,
                 'index': j,
                 'title': title,
-                'minutes': 42,
+                'words': _chapterWords[i][j],
+                'minutes': const ReadingPace().minutes(
+                  _chapterWords[i][j],
+                  null,
+                ),
               },
           ],
         });
@@ -613,6 +630,8 @@ class StudioLibrary {
               'href': 'abc'[j],
               'title': chapters[j],
               'chapter': j + 1,
+              'index': j,
+              'words': _chapterWords[i][j],
               'length': t.length,
             },
         ],

@@ -25,6 +25,7 @@
         add(flow,(i+1)+' · '+label,flow.replaceAll(' ','-')+'-'+i,flow,i);
       });
     }
+    if(device.value==='phone' && model.chapterJourney)add('Reading','Study one chapter','chapterTrip');
     if(!tv){
       for(const phase of [25,50,75])add('Listening','Pull '+phase+'%','pull'+phase);
       add('Listening','Release and return','cancel');
@@ -59,7 +60,7 @@
     if(bundle)$('build').textContent=buildFor(key)||bundle.build;
     const lookup=(group,name)=>images[group+'/'+id+'-'+name+'.png'];
     const tablet=model.reviewLayouts?.[id];
-    const match=pairing.match(scene,id,flow,index,null,tablet);
+    const match=scene==='chapterTrip'?'home':pairing.match(scene,id,flow,index,null,tablet);
     const exact=match && lookup('Kit',match);
     const before=lookup('Before',scene);
     const prior=flow && index ? lookup('Review',flow.replaceAll(' ','-')+'-'+(index-1)) :
@@ -82,6 +83,7 @@
     const sameBuild=name=>buildFor(key)===buildFor(id+'-'+name);
     const sequence=(tablet==='landscape' && scene==='library' && model.landscapeNavigation) || (tablet && model.tabletReview?.[scene]) || {
       home:model.phoneJourney,
+      chapterTrip:model.chapterJourney,
       search:model.discoveryReview,
       details:model.bookReview,
       controls:model.passageReview,
@@ -143,7 +145,7 @@
         if(!still || !sameBuild(name))continue;
         const example=guideKey && bundle?.guides?.[source+'-'+guideKey];
         let pair=example?[example[0],example[1]+' · interaction reference']:null;
-        if(['details','home','controls','search'].includes(scene) && !pair && guideKey && !guideKey.includes(':'))pair=[null,'No direct reference for '+label];
+        if(['details','home','controls','search','chapterTrip'].includes(scene) && !pair && guideKey && !guideKey.includes(':'))pair=[null,'No direct reference for '+label];
         if(guideKey?.includes(':')){
           const [group,requested]=guideKey.split(':');
           const kit=group==='kit';
@@ -158,7 +160,8 @@
           const phase=stamp?.virtualMs!=null ? stamp.virtualMs+' ms on test clock'
             : stamp?.elapsedMs!=null ? stamp.elapsedMs+' ms after input' : 'Sample '+(i+1);
           const earlier=scene==='settings' && lookup('Before',name+'-frame'+i);
-          const pose=scene==='listen' && pairing.playerStep(step,i);
+          const playerAction=scene==='listen'?step:scene==='chapterTrip'?{dock:'shrink',reopen:'expand'}[step]:null;
+          const pose=playerAction && pairing.playerStep(playerAction,i);
           const guide=pose && lookup('Kit',pose);
           const match=guide?[guide,'Kit guide · '+pairing.names[pose]+' · independent timing']:pair;
           if(src)frames.push([src,label+' · '+phase,earlier?[earlier,'Earlier Studio · independent timing']:match]);

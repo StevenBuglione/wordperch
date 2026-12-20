@@ -51,12 +51,15 @@ function tourForDevice(id) {
   }
   return supportsTours(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
 }
+const chapterTrip = {name:'Study one chapter', command:'chapterJourney'};
 const phoneTrip = {name:'Read from Home', command:'phoneJourney'};
 const forms = {name:'Review forms', command:'settingsReview'};
 function chooseReaderTour(id) {
   const trip=$('phoneTrip');
   trip.hidden=trip.disabled=!(supportsTours(id) && $('scene').value==='home' && $('state').value==='standard');
-  if(trip.disabled && trip.selected)$('flow').selectedIndex=0;
+  const chapter=$('chapterTrip');
+  chapter.hidden=chapter.disabled=trip.disabled || id!=='phone';
+  if((trip.disabled && trip.selected)||(chapter.disabled && chapter.selected))$('flow').selectedIndex=0;
   const tour=tourForDevice(id);
   const option=$('readerTour');
   const alternate=$('formTour');
@@ -72,6 +75,7 @@ function chooseReaderTour(id) {
   }
 }
 function activeTour(){
+  if($('chapterTrip').selected && !$('chapterTrip').disabled)return chapterTrip;
   if($('phoneTrip').selected && !$('phoneTrip').disabled)return phoneTrip;
   if($('formTour').selected && !$('formTour').disabled)return forms;
   return $('readerTour').selected ? tourForDevice($('device').value) : null;
@@ -241,14 +245,14 @@ async function load(resize=false,restore=0) {
   busy=false;
   const target=$('device').value;
   const sameRole=(target==='tv')===(display==='tv');
-  const switchingTrip=$('phoneTrip').selected && !supportsTours(target);
+  const switchingTrip=($('phoneTrip').selected && !supportsTours(target)) || ($('chapterTrip').selected && target!=='phone');
   const switchingSheet=switchingTrip || resize && tourForDevice(display)!==tourForDevice(target);
   const keep=resize && sameRole && !switchingSheet && ready && player;
   display=target;
   $('pull').closest('label').hidden=display==='tv';
   chooseReaderTour(display);
   for(const choice of $('flow').options){
-    if(choice.id==='phoneTrip'||choice.id==='readerTour'||choice.id==='formTour')continue;
+    if(choice.id==='chapterTrip'||choice.id==='phoneTrip'||choice.id==='readerTour'||choice.id==='formTour')continue;
     choice.hidden=choice.disabled=display==='tv'&&model.privateJourneys.includes(choice.value);
   }
   const privateFlow=$('flow').selectedOptions[0].disabled;
@@ -307,6 +311,7 @@ async function gallery(){
   const trip=activeTour();
   const canReplay=id=>{
     if(!trip)return true;
+    if(trip===chapterTrip)return id==='phone';
     if(trip===phoneTrip)return supportsTours(id);
     const tour=tourForDevice(id);
     return trip===forms ? tour?.command==='settingsReview' : trip===tour;
@@ -408,6 +413,7 @@ function present(on) {
 }
 async function init(){
   model=await (await fetch('manifest.json')).json();
+  chapterTrip.actions=model.chapterJourney;
   phoneTrip.actions=model.phoneJourney;
   for(const [scene,actions] of Object.entries(model.tabletReview||{})){
     const name={library:'Navigate without losing your place',listenChapters:'Choose a chapter while listening',profile:'Explore the account menu',settings:'Review display preferences'}[scene];
@@ -454,6 +460,9 @@ async function init(){
   const trip=new Option(phoneTrip.name,phoneTrip.name);
   trip.id='phoneTrip';
   $('flow').add(trip);
+  const chapter=new Option(chapterTrip.name,chapterTrip.name);
+  chapter.id='chapterTrip';
+  $('flow').add(chapter);
   const extra=new Option();
   extra.id='readerTour';
   extra.hidden=extra.disabled=true;
