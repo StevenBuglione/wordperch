@@ -18,6 +18,7 @@ import 'ask.dart';
 import 'book_ask/page.dart';
 import 'chat/ask_workspace.dart';
 import 'components.dart';
+import 'desktop_escape.dart';
 import 'destinations.dart';
 import 'details.dart';
 import 'device_style.dart';
@@ -113,7 +114,7 @@ class _Workspace extends State<Workspace> {
 
   void showNavigation(BuildContext source, {VoidCallback? leave}) {
     final d = displayOf(source);
-    if (!d.tabletTools || d.landscapeTablet && leave == null) {
+    if (!d.panelLayout || d.sidePanels && leave == null) {
       leave?.call();
       setState(() => sidebar = leave != null || !sidebar);
       return;
@@ -839,7 +840,7 @@ class _Workspace extends State<Workspace> {
         prefs.enabled('resume', fallback: false) &&
         (selected == Destination.library && !search.searching ||
             selected == Destination.home && scrolled);
-    final nav = pinned && d.landscapeTablet
+    final nav = pinned && d.sidePanels
         ? TabletSidebar(
             prefs: prefs,
             chats: chats,
@@ -896,7 +897,7 @@ class _Workspace extends State<Workspace> {
           ),
       ],
     );
-    return WorkspaceFrame(
+    final frame = WorkspaceFrame(
       homeScroll: homeScroll,
       session: session,
       safeBottom: widget.safeBottom,
@@ -923,6 +924,15 @@ class _Workspace extends State<Workspace> {
               key: dockKey,
             ),
       back: back,
+    );
+    if (!d.wideBrowser) return frame;
+    return DesktopEscape(
+      dismiss: selected == Destination.library && search.searching
+          ? leaveSearch
+          : pinned
+          ? () => setState(() => sidebar = false)
+          : null,
+      child: frame,
     );
   }
 

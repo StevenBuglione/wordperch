@@ -192,7 +192,9 @@ void main() {
       t.widget<TextField>(find.byType(TextField).first).focusNode?.hasFocus,
       isTrue,
     );
-    await click(t, 'Review');
+    await click(t, 'Notebook tools');
+    await t.tap(find.text('Practice all'));
+    await t.pumpAndSettle();
     for (final action in ['Again', 'Got it']) {
       await click(t, 'Reveal passage');
       await click(t, action);

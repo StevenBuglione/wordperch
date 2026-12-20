@@ -85,7 +85,7 @@ class AssistantTurn extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tv = d.couch;
-    final phone = d.touchTools;
+    final phone = d.readerChrome;
     final content = bodyText(message);
     final hasText = content.trim().isNotEmpty;
     final cites = parts(message, 'citation');
@@ -117,7 +117,7 @@ class AssistantTurn extends StatelessWidget {
             content,
             tv
                 ? 32
-                : d.tabletTools
+                : d.panelLayout
                 ? 19
                 : 17,
             height: 1.45,

@@ -46,7 +46,7 @@
     const buildFor=frame=>bundle?.revisions?.[frame]??bundle?.builds?.[id];
     if(bundle)$('build').textContent=buildFor(key)||bundle.build;
     const lookup=(group,name)=>images[group+'/'+id+'-'+name+'.png'];
-    const tablet=model.tabletLayouts?.[id];
+    const tablet=model.reviewLayouts?.[id];
     const match=pairing.match(scene,id,flow,index,null,tablet);
     const exact=match && lookup('Kit',match);
     const before=lookup('Before',scene);

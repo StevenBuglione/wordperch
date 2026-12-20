@@ -134,7 +134,7 @@ class PhoneAskHeader extends StatelessWidget {
     final w = context.words;
     final tone = Tones.of(context);
     final full = expand == null;
-    final target = displayOf(context).tabletTools ? 48.0 : 44.0;
+    final target = displayOf(context).panelLayout ? 48.0 : 44.0;
     Widget tool(String name, IconData icon, VoidCallback tap) => IconButton(
       tooltip: name,
       onPressed: tap,

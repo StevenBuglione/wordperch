@@ -132,7 +132,7 @@ class _OwnerHomeState extends State<OwnerHome> {
           context.words.adminHomePreview,
           '${edition['day']} · ${edition['source'] == 'model' ? 'Server model' : 'Rules'}',
         ),
-        if (displayOf(context).touchTools &&
+        if (displayOf(context).readerChrome &&
             MediaQuery.textScalerOf(context).scale(16) <= 22)
           ReaderSegments(
             values: {

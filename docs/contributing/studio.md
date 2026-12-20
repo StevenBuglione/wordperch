@@ -136,6 +136,17 @@ Choose **Large landscape** (1366 × 1024), **Home** and **Read from Home**. Pres
 
 The [large tablet record](studio-review.md#1366--1024-large-landscape) describes the comparison and rotation checks.
 
+### Review the desktop browser
+
+Choose **Web** (1440 × 900), **Home** and **Read from Home**. Press **Play** to watch the full trip. Click inside the reader to take over with a mouse and keyboard.
+
+- Click the right arrow on Continue Reading. The left arrow appears once there is a way back. Open the featured jacket and press Escape. Check both the centered jacket and the horizontal position of the shelf.
+- Open Search, type a name and press Escape. Open navigation beside Home and press Escape again. The book should stay in place when you return. Use **Library → Navigate without losing your place** to try the separate navigation panel over Details.
+- Open **Page controls** and compare the spread against the reader kit. Hide the controls and use Page Down and Page Up to read and return. Choose **Listening chapters** to check that the queue opens beside the player. Click the handle to minimize and the small jacket to expand.
+- In **Ask**, try **Prepare a question**. In **Notebook**, run **Organize notes**, search for a tag and open **Notebook tools → Practice all**. Leave the review and return to the note.
+
+The [desktop record](studio-review.md#1440--900-web) separates pointer and keyboard checks from simulated touch.
+
 ### Phone controls and account settings
 
 Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return, dismiss and reopen. Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.

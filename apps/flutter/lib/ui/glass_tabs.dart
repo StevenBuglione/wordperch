@@ -75,6 +75,7 @@ class _Tabs extends State<GlassTabs> {
         index = widget.index;
     final tone = Tones.of(context);
     final tablet = displayOf(context).tabletTools;
+    final desktop = displayOf(context).wideBrowser;
     final tapSize = tablet ? 48.0 : 44.0;
     final margin = widget.leading == null ? 0.0 : tapSize;
     final size = MediaQuery.textScalerOf(context).scale(1);
@@ -88,7 +89,7 @@ class _Tabs extends State<GlassTabs> {
         : labels && !phone && tablet
         ? 96.0
         : labels && !phone
-        ? 86.0
+        ? (desktop ? 77.0 : 86.0)
         : 52.0;
     return LayoutBuilder(
       builder: (context, box) {
@@ -138,8 +139,12 @@ class _Tabs extends State<GlassTabs> {
                   ? 24
                   : tablet
                   ? 19
+                  : desktop
+                  ? 17
                   : 16,
-              weight: phone || tablet ? FontWeight.w500 : FontWeight.w600,
+              weight: phone || tablet || desktop
+                  ? FontWeight.w500
+                  : FontWeight.w600,
               tracking: phone ? 0 : -.3,
               color: color,
               lines: 1,

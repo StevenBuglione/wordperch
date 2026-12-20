@@ -152,7 +152,7 @@ class _FocusStageState extends State<FocusStage> {
                       value,
                       phrase: p.count > 1,
                       tv: d.couch,
-                      showAnchor: !d.touchTools || d.short || !r.playing,
+                      showAnchor: !d.readerChrome || d.short || !r.playing,
                     ),
                   );
                   if (!upright) return word;

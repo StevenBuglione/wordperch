@@ -36,7 +36,7 @@ class BookAskStart extends StatelessWidget {
       (Icons.quiz_outlined, w.studyQuizMe, 'Quiz me'),
       (Icons.edit_note, w.studyExploreMyNotes, 'My notes'),
     ];
-    if (d.touchTools) {
+    if (d.readerChrome) {
       final intro = StudyBookIntro(
         session,
         book,
@@ -99,7 +99,7 @@ class BookAskStart extends StatelessWidget {
         header: true,
         child: text(w.studyExploreThisBook, 22, bold: true, tracking: -.6),
       );
-      if (d.landscapeTablet) {
+      if (d.sidePanels) {
         return StudySpread(
           intro,
           Column(

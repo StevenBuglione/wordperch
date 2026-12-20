@@ -20,6 +20,7 @@ import 'library_session.dart';
 import 'on_tv.dart';
 import 'phone_library_notice.dart';
 import 'plugins/views.dart';
+import 'shelf_navigation.dart';
 
 typedef BookAction = void Function(CatalogBook book);
 
@@ -94,7 +95,7 @@ class DiscoveryView extends StatelessWidget {
                   source: home.passageChapter,
                   resume: resume,
                   docked:
-                      d.touchTools &&
+                      d.readerChrome &&
                       listeningBook == book.id &&
                       MediaQuery.viewInsetsOf(context).bottom == 0,
                 )
@@ -154,10 +155,11 @@ class DiscoveryView extends StatelessWidget {
                       key: ValueKey((group, index)),
                       upNext: group == 'upnext',
                       linkJackets:
-                          (d.touchTools && !d.short) && row.builtIn == 'also',
+                          (d.readerChrome && !d.short) && row.builtIn == 'also',
                       seeAll: group == 'recent' && !d.couch
                           ? library
-                          : (d.touchTools && !d.short) && row.builtIn == 'also'
+                          : (d.readerChrome && !d.short) &&
+                                row.builtIn == 'also'
                           ? () => showPage<void>(
                               context,
                               Subpage(
@@ -228,29 +230,16 @@ class _BookShelf extends State<BookShelf> {
     super.dispose();
   }
 
-  void move(int direction) {
-    if (!scroll.hasClients) return;
-    final target =
-        (scroll.offset + direction * scroll.position.viewportDimension * .78)
-            .clamp(0.0, scroll.position.maxScrollExtent);
-    final duration = motion(context, 335);
-    if (duration == Duration.zero) {
-      scroll.jumpTo(target);
-    } else {
-      scroll.animateTo(target, duration: duration, curve: curve);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), row = widget.row;
     final search = widget.searchInset != null;
     final headingLink =
-        d.touchTools &&
+        d.readerChrome &&
         (!d.short || widget.seriesBook == null) &&
         !widget.upNext;
     final phone = d.mobile && !d.short;
-    final height = widget.authorShelf && d.landscapeTablet
+    final height = widget.authorShelf && d.sidePanels
         ? (d.h * .30).clamp(168.0, 204.0)
         : widget.authorShelf && row.books.length > 2
         ? (d.w * .286).clamp(96, 152) / .675
@@ -261,17 +250,12 @@ class _BookShelf extends State<BookShelf> {
     final scale = MediaQuery.textScalerOf(context);
     final labelSize = d.couch
         ? 23.0
-        : phone || d.tabletTools
+        : phone || d.panelLayout
         ? 17.0
         : 15.0;
     final caption = widget.seriesBook != null
         ? 0.0
         : scale.scale(labelSize) * 2.85 + 12;
-    final arrows =
-        d.wide &&
-        !d.touchTools &&
-        !d.couch &&
-        (height * .675 + 18) * row.books.length > d.w - edge * 2;
     Widget tile(BuildContext c, int i) {
       final book = row.books[i];
       final byline = widget.authorShelf
@@ -358,7 +342,7 @@ class _BookShelf extends State<BookShelf> {
               text(
                 book.title,
                 labelSize,
-                weight: phone || d.tabletTools
+                weight: phone || d.panelLayout
                     ? FontWeight.w400
                     : FontWeight.w600,
                 lines: 1,
@@ -382,11 +366,42 @@ class _BookShelf extends State<BookShelf> {
     final two = widget.doubleRow && phone && row.books.length > 4;
     final pad = EdgeInsets.fromLTRB(
       edge,
-      phone && headingLink && widget.seeAll != null ? 6 : 15,
+      (phone || d.wideBrowser) && headingLink && widget.seeAll != null ? 6 : 15,
       edge,
       31,
     );
     final step = height + caption;
+    final books = SizedBox(
+      height: two ? step * 2 + 60 : step + 46,
+      child: two
+          ? GridView.builder(
+              controller: scroll,
+              padding: pad,
+              scrollDirection: Axis.horizontal,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 20,
+                mainAxisSpacing: 14,
+                mainAxisExtent: height * .675,
+              ),
+              itemCount: row.books.length,
+              itemBuilder: tile,
+            )
+          : ListView.separated(
+              padding: pad,
+              controller: scroll,
+              scrollDirection: Axis.horizontal,
+              itemCount: row.books.length,
+              separatorBuilder: (_, _) => gap(
+                d.couch
+                    ? 26
+                    : phone
+                    ? 14
+                    : 16,
+              ),
+              itemBuilder: tile,
+            ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -425,53 +440,17 @@ class _BookShelf extends State<BookShelf> {
                   () => showPanel<void>(context, Text(row.reason!)),
                   flat: true,
                 ),
-              if (arrows) ...[
-                circle(
-                  context.words.clientScrollLeft,
-                  Icons.chevron_left,
-                  () => move(-1),
-                ),
-                gap(10),
-                circle(
-                  context.words.clientScrollRight,
-                  Icons.chevron_right,
-                  () => move(1),
-                ),
-              ],
             ],
           ),
         ),
-        SizedBox(
-          height: two ? step * 2 + 60 : step + 46,
-          child: two
-              ? GridView.builder(
-                  controller: scroll,
-                  padding: pad,
-                  scrollDirection: Axis.horizontal,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 20,
-                    mainAxisSpacing: 14,
-                    mainAxisExtent: height * .675,
-                  ),
-                  itemCount: row.books.length,
-                  itemBuilder: tile,
-                )
-              : ListView.separated(
-                  padding: pad,
-                  controller: scroll,
-                  scrollDirection: Axis.horizontal,
-                  itemCount: row.books.length,
-                  separatorBuilder: (_, _) => gap(
-                    d.couch
-                        ? 26
-                        : phone
-                        ? 14
-                        : 16,
-                  ),
-                  itemBuilder: tile,
-                ),
-        ),
+        if (d.wideBrowser)
+          ShelfNavigation(
+            controller: scroll,
+            center: pad.top + height / 2,
+            child: books,
+          )
+        else
+          books,
       ],
     );
   }
@@ -487,9 +466,9 @@ class _ShelfHeading extends StatelessWidget {
     final d = displayOf(context);
     final label = switch (row.builtIn) {
       'recent' =>
-        d.touchTools ? w.libraryRecentlyAddedHeading : w.libraryRecentlyAdded,
+        d.readerChrome ? w.libraryRecentlyAddedHeading : w.libraryRecentlyAdded,
       'also' =>
-        d.touchTools
+        d.readerChrome
             ? w.libraryContinueReadingHeading
             : w.libraryContinueReading,
       'upnext' => w.libraryUpNext,
@@ -503,7 +482,7 @@ class _ShelfHeading extends StatelessWidget {
           ? 21
           : 25,
       bold: true,
-      tracking: d.touchTools ? -.6 : 0,
+      tracking: d.readerChrome ? -.6 : 0,
     );
     if (open == null) return heading;
     return Align(

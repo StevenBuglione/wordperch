@@ -76,7 +76,7 @@ Future<void> chapters(
 }) async {
   r.pause();
   unawaited(places.refresh());
-  final destination = displayOf(context).touchTools
+  final destination = displayOf(context).readerChrome
       ? await showReadingIndex(
           context,
           r,

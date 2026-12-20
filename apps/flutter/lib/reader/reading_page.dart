@@ -514,9 +514,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                       contents: () {
                         if (r.listening && listeningIndex) {
                           dismissIndex();
-                        } else if (r.listening &&
-                            d.landscapeTablet &&
-                            !d.compactTablet) {
+                        } else if (r.listening && d.splitPlayer) {
                           unawaited(places.refresh());
                           setState(() => listeningIndex = true);
                         } else {

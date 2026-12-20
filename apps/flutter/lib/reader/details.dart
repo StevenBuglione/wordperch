@@ -16,6 +16,7 @@ import 'book_sections.dart';
 import 'collection_page.dart';
 import 'components.dart';
 import 'cover_stage.dart';
+import 'desktop_escape.dart';
 import 'download_controls.dart';
 import 'finished_book.dart';
 import 'i18n/language.dart';
@@ -172,7 +173,7 @@ class _BookDetails extends State<BookDetails> {
                   ? 72
                   : 132)
         : 0.0;
-    return Scaffold(
+    final page = Scaffold(
       body: BookLight(
         widget.session,
         widget.book,
@@ -264,7 +265,7 @@ class _BookDetails extends State<BookDetails> {
                 ),
               if (topNavigation)
                 Positioned(
-                  top: 4,
+                  top: d.wideBrowser ? 20 : 4,
                   left: 72,
                   right: 72,
                   child: Center(child: Builder(builder: widget.navigation!)),
@@ -286,7 +287,7 @@ class _BookDetails extends State<BookDetails> {
               if (!d.couch)
                 Positioned(
                   left: 16,
-                  top: 6,
+                  top: d.wideBrowser ? 24 : 6,
                   child: circle(
                     context.words.commonBack,
                     Icons.arrow_back_ios_new,
@@ -295,7 +296,7 @@ class _BookDetails extends State<BookDetails> {
                 ),
               if (!d.couch)
                 Positioned(
-                  top: 6,
+                  top: d.wideBrowser ? 24 : 6,
                   right: 16,
                   child: phone && !d.short && tab == 0
                       ? PhoneBookTools(menu, () => select(2))
@@ -332,6 +333,9 @@ class _BookDetails extends State<BookDetails> {
         ),
       ),
     );
+    return d.wideBrowser
+        ? DesktopEscape(dismiss: () => Navigator.maybePop(context), child: page)
+        : page;
   }
 
   Widget section(BuildContext source, Details v, int selected) {
@@ -390,6 +394,8 @@ class _BookDetails extends State<BookDetails> {
         ? 20
         : d.couch
         ? 16
+        : d.wideBrowser
+        ? d.discoveryEdge
         : 40;
     final session = widget.session;
     final series = booksIn(v.series, 'books');
@@ -425,7 +431,7 @@ class _BookDetails extends State<BookDetails> {
             tab: selected,
             jacketKey: jacketKey,
             docked:
-                (d.tabletTools || d.mobile && clearance > 0) &&
+                (d.panelLayout || d.mobile && clearance > 0) &&
                 widget.dock?.item.book.id == v.book.id,
             read: () => widget.read(v.book, null),
             listen: () => widget.listen(v.book),

@@ -148,7 +148,7 @@ class _OwnerPage extends State<OwnerPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (displayOf(context).touchTools) {
+    if (displayOf(context).readerChrome) {
       final w = context.words;
       final home = place == OwnerPlace.overview;
       void reload() => setState(() {

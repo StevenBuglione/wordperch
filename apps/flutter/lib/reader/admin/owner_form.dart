@@ -31,7 +31,7 @@ Future<Map<String, String>?> ownerForm(
   final values = {for (final field in fields) field.key: field.value};
   final save = ok ?? context.words.commonSave;
   final cancel = context.words.commonCancel;
-  final phone = displayOf(context).touchTools;
+  final phone = displayOf(context).readerChrome;
   Widget form(BuildContext context) => StatefulBuilder(
     builder: (c, rebuild) {
       final ready = fields.every(

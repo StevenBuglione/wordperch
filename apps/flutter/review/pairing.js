@@ -4,7 +4,7 @@ const pairing = (() => {
   const paths = {
     'Navigate without losing your place':['sidebar','home','sidebar','search','home','details','sidebar','details','library'],
     'Explore the account menu':['quick','profile','settings','accessibility','settings','home'],
-    'Review tablet preferences':['accessibility','personalize','settings'],
+    'Review display preferences':['accessibility','personalize','settings'],
     'Explore while listening':['guideMenu','listenXray','listenPerson','listenXray','listen','listenMore','listenXray'],
     'Explore settings':['quick','profile','settings','readingPrefs','speedChoices','readingPrefs','settings',
       'accessibility','sizeChoices','accessibility','settings','personalize','settings','home','profile'],

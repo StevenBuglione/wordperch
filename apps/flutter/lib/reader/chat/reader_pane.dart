@@ -100,7 +100,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
   void hide(VoidCallback done) {
     FocusManager.instance.primaryFocus?.unfocus();
     final d = displayOf(context);
-    if (!_bar && (sheet || d.short || d.landscapeTablet && !_floating)) {
+    if (!_bar && (sheet || d.short || d.sidePanels && !_floating)) {
       _motion.move(context, 0, after: done);
     } else {
       _motion.level.value = 0;
@@ -141,7 +141,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
     if (quote == null) return;
     final action = _annotate;
     final d = displayOf(context);
-    final edit = d.touchTools
+    final edit = d.readerChrome
         ? await showPhonePassage(
             context,
             label: question.chapter == null
@@ -234,7 +234,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
 
   bool dismiss() {
     if (_question == null) return false;
-    if (!_bar && _draft && (sheet || displayOf(context).touchTools)) {
+    if (!_bar && _draft && (sheet || displayOf(context).readerChrome)) {
       minimize();
       return true;
     }
@@ -262,7 +262,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
     builder: (c, b) {
       final width = b.maxWidth;
       final display = displayOf(c);
-      final portrait = display.touchTools && !display.short && width < 840;
+      final portrait = display.readerChrome && !display.short && width < 840;
       final safe = MediaQuery.paddingOf(c).top;
       final tone = Tones.of(c);
       final keyboard = MediaQuery.viewInsetsOf(c).bottom;
@@ -288,7 +288,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
       final panelWidth = display.short
           ? width * .5
           : (width * .37).clamp(340.0, 440.0);
-      final sliding = display.landscapeTablet && width >= 840 && !_floating;
+      final sliding = display.sidePanels && width >= 840 && !_floating;
       final onLeft = sliding
           ? Directionality.of(c) == TextDirection.rtl
           : nativeTablet;
@@ -346,7 +346,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
               child: ExcludeSemantics(
                 excluding: modal,
                 child: PhoneQuestionSlot(
-                  display.touchTools && question != null && _bar
+                  display.readerChrome && question != null && _bar
                       ? PhoneQuestionBar(about, restore, close)
                       : null,
                   passage: _passage,
@@ -453,7 +453,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
                 ),
               ),
             ),
-            if (_bar && !display.touchTools)
+            if (_bar && !display.readerChrome)
               Positioned(
                 left: 16,
                 right: 16,
@@ -527,7 +527,7 @@ class _PaneHeader extends StatelessWidget {
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerCancel: (_) => finish(),
-        child: displayOf(context).touchTools
+        child: displayOf(context).readerChrome
             ? PhoneAskHeader(
                 title: title,
                 draggable: travel != null,

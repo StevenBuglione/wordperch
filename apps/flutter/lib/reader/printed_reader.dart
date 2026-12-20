@@ -49,7 +49,7 @@ class _PrintedReader extends State<PrintedReader> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     controller.preferFullPage =
-        displayOf(context).landscapeTablet && !controller.layout.comic;
+        displayOf(context).sidePanels && !controller.layout.comic;
   }
 
   @override
@@ -77,7 +77,7 @@ class _PrintedReader extends State<PrintedReader> {
 
   bool phone(BuildContext c) {
     final d = displayOf(c);
-    return d.touchTools && d.w >= 350;
+    return d.readerChrome && d.w >= 350;
   }
 
   Widget image(BuildContext c, int i) => PrintImage(
@@ -132,7 +132,7 @@ class _PrintedReader extends State<PrintedReader> {
       }
       final end = IssueEnd(r, widget.book, widget.close);
       final barSize = d.couch ? 64.0 : 44.0;
-      final framed = scrolling && d.landscapeTablet && p.fit;
+      final framed = scrolling && d.sidePanels && p.fit;
       final body = p.end
           ? end
           : scrolling

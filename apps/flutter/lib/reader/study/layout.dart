@@ -34,7 +34,7 @@ class StudyColumns extends StatelessWidget {
         children: [
           Expanded(flex: 6, child: main),
           SizedBox(
-            width: d.landscapeTablet
+            width: d.sidePanels
                 ? 56
                 : tv
                 ? 32

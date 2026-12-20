@@ -22,7 +22,7 @@ void main() {
         for (final s in scenes.entries) s.key: [s.value.$1, s.value.$2],
       },
       'states': states,
-      'tabletLayouts': tabletLayouts,
+      'reviewLayouts': reviewLayouts,
       'touchTours': [
         for (final d in Display.values)
           if (d.touchTools) d.name,

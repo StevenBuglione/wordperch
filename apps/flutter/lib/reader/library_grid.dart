@@ -249,11 +249,15 @@ class _LibraryGrid extends State<LibraryGrid> {
                 ? 4
                 : d.mobile
                 ? 7
+                : d.wideBrowser
+                ? 6
                 : (20 - d.top).clamp(2, 20).toDouble(),
             inset,
             d.couch
                 ? 24
                 : d.mobile
+                ? 18
+                : d.wideBrowser
                 ? 18
                 : 28,
           ),

@@ -13,6 +13,8 @@ extension DiscoveryLayout on Display {
       ? 20
       : portraitTablet
       ? inset
+      : wideBrowser
+      ? (w / 30).clamp(36, 56)
       : (w * (wide ? .031 : .041)).clamp(18, 50);
   double coverHeight(BuildContext context, {bool detail = false}) {
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
@@ -30,7 +32,7 @@ extension DiscoveryLayout on Display {
       : short
       ? (h * .408).clamp(116, 206)
       : wide
-      ? (h * .45).clamp(208, 430)
+      ? (h * (wideBrowser ? .44 : .45)).clamp(208, 430)
       : split || portraitTablet
       ? (h * (portraitTablet ? .342 : .33)).clamp(260, 445)
       : (h * .308).clamp(145, w * .74);
@@ -38,6 +40,8 @@ extension DiscoveryLayout on Display {
       ? 64
       : short
       ? 27
+      : wideBrowser
+      ? (w * .035).clamp(36, 52)
       : landscapeTablet
       ? (w * .036).clamp(34, 48)
       : wide
@@ -55,7 +59,9 @@ extension DiscoveryLayout on Display {
           : mobile
           ? (w * .38).clamp(114, 170)
           : wide
-          ? (w * .14).clamp(150, 192)
+          ? (wideBrowser
+                ? (w * .131).clamp(148, 208)
+                : (w * .14).clamp(150, 192))
           : (w * .2).clamp(134, 170)) /
       .675;
 }
@@ -84,7 +90,7 @@ class PhoneCoverTitle extends StatelessWidget {
         )..layout(maxWidth: box.maxWidth);
         final long = measure.didExceedMaxLines;
         final fit =
-            d.landscapeTablet &&
+            d.sidePanels &&
                 !long &&
                 MediaQuery.textScalerOf(context).scale(1) <= 1
             ? (box.maxWidth / (measure.maxIntrinsicWidth + 2)).clamp(.84, 1.0)
@@ -92,7 +98,7 @@ class PhoneCoverTitle extends StatelessWidget {
         measure.dispose();
         return text(
           title,
-          long ? (d.tabletTools ? 28 : 22) : d.displayTitle * fit,
+          long ? (d.panelLayout ? 28 : 22) : d.displayTitle * fit,
           tracking: long ? -.55 : -.85,
           weight: FontWeight.w700,
           lines: long ? 5 : 2,
@@ -164,7 +170,11 @@ class CoverStage extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         edge,
-        detail
+        d.wideBrowser
+            ? (detail
+                  ? 101 + d.jacketHeight - d.coverHeight(context, detail: true)
+                  : 9)
+            : detail
             ? (d.short
                   ? (d.h * .15).clamp(50, 66)
                   : d.couch
@@ -182,7 +192,9 @@ class CoverStage extends StatelessWidget {
             ? 22 + headroom
             : 16,
         edge,
-        d.short
+        d.wideBrowser
+            ? 52
+            : d.short
             ? detail
                   ? 4
                   : 16

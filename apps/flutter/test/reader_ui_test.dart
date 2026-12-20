@@ -126,14 +126,12 @@ void main() {
       await click(t, 'Close book');
       await click(t, 'Back');
       await click(t, 'Ask');
-      expect(
-        button('Send'),
-        display.touchTools ? findsNothing : findsOneWidget,
-      );
+      final compactComposer = display.readerChrome || display.couch;
+      expect(button('Send'), compactComposer ? findsNothing : findsOneWidget);
       await click(t, 'Chats');
       expect(find.text('No chats yet'), findsOneWidget);
       await click(t, 'New chat');
-      if (display.touchTools && !display.short) {
+      if (compactComposer && !display.short) {
         expect(button('Send'), findsNothing);
         await t.enterText(
           find.byType(TextField).last,

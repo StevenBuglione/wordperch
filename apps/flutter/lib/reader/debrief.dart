@@ -193,7 +193,7 @@ class _Debrief extends State<Debrief> {
             ),
           ],
         );
-        if (d.landscapeTablet) {
+        if (d.sidePanels) {
           return LayoutBuilder(
             builder: (context, bounds) => SingleChildScrollView(
               padding: const EdgeInsets.all(20),

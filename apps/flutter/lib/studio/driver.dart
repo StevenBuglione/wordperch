@@ -44,8 +44,8 @@ class Driver {
   final String Function() display;
   final ValueChanged<String> resize;
 
-  bool get _tabletTours => tabletLayouts.containsKey(display());
-  bool get _touchTours => preset(display()).mobile || _tabletTours;
+  bool get _panelTours => reviewLayouts.containsKey(display());
+  bool get _readerTours => preset(display()).mobile || _panelTours;
 
   Iterable<Element> _tree() sync* {
     final elements = <Element>[];
@@ -279,7 +279,7 @@ class Driver {
         'listenXray': 'X-Ray',
       }[scene];
       if (name != null) await _tap(name);
-      if (scene == 'listenXray' && _touchTours) {
+      if (scene == 'listenXray' && _readerTours) {
         await _guideReady();
       }
       return;
@@ -336,7 +336,7 @@ class Driver {
     if (target == null) return;
     await _wait('@page');
     await Future<void>.delayed(const Duration(milliseconds: 520));
-    if (_tabletTours && scene == 'display') {
+    if (_panelTours && scene == 'display') {
       await perform('Display', 'Page layout');
       return;
     }
@@ -581,9 +581,9 @@ class Driver {
       case 'retry':
         await perform('Try again|Retry', 'Continue reading');
       case 'tabletReview':
-        if (!_tabletTours) throw StateError('Select a tablet layout');
+        if (!_panelTours) throw StateError('Select a tablet or wide browser');
         final sequence =
-            tabletLayouts[display()] == 'landscape' && parts[1] == 'library'
+            reviewLayouts[display()] == 'landscape' && parts[1] == 'library'
             ? landscapeNavigation
             : tabletReview[parts[1]]!;
         final step = sequence.singleWhere((s) => s.$1 == parts.last);
@@ -603,8 +603,8 @@ class Driver {
       case 'studyReview':
       case 'questionReview':
       case 'passageReview':
-        if (!_touchTours) {
-          throw StateError('Select a phone or tablet layout');
+        if (!_readerTours) {
+          throw StateError('Select a phone, tablet or wide browser layout');
         }
         final plan = switch (parts.first) {
           'phoneJourney' => phoneJourney,
@@ -620,8 +620,8 @@ class Driver {
         final step = plan.singleWhere((s) => s.$1 == parts.last);
         await perform(step.$3, step.$4);
       case 'listenGuide':
-        if (!_touchTours) {
-          throw StateError('Select a phone or tablet layout');
+        if (!_readerTours) {
+          throw StateError('Select a phone, tablet or wide browser layout');
         }
         final (action, expected) = switch (parts.last) {
           'scope' => ('More', 'Book'),
@@ -644,8 +644,8 @@ class Driver {
             .singleWhere((s) => s.id == parts.last);
         await perform(step.target, step.expected);
       case 'ownerReview':
-        if (!_touchTours) {
-          throw StateError('Select a phone or tablet layout');
+        if (!_readerTours) {
+          throw StateError('Select a phone, tablet or wide browser layout');
         }
         final step = ownerReview.singleWhere((s) => s.id == parts.last);
         await perform(step.target, step.expected);
@@ -673,8 +673,8 @@ class Driver {
         };
         await perform(action, expected);
       case 'askDraft':
-        if (!_touchTours) {
-          throw StateError('Select a phone or tablet layout');
+        if (!_readerTours) {
+          throw StateError('Select a phone, tablet or wide browser layout');
         }
         final (action, expected) = switch (parts.last) {
           'books' => ('Choose a book', 'Catch me up'),
@@ -687,8 +687,8 @@ class Driver {
         };
         await perform(action, expected);
       case 'reviewNote':
-        if (!_touchTours) {
-          throw StateError('Select a phone or tablet layout');
+        if (!_readerTours) {
+          throw StateError('Select a phone, tablet or wide browser layout');
         }
         final (action, expected) = switch (parts.last) {
           'practice' => ('Practice', 'Reveal answer'),
@@ -704,8 +704,8 @@ class Driver {
         };
         await perform(action, expected);
       case 'notebook':
-        if (!_touchTours) {
-          throw StateError('Select a phone or tablet layout');
+        if (!_readerTours) {
+          throw StateError('Select a phone, tablet or wide browser layout');
         }
         final (action, expected) = switch (parts.last) {
           'tools' => ('Notebook tools', 'Select notes'),

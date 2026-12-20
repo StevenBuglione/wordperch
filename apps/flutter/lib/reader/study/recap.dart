@@ -38,7 +38,7 @@ class _RecapSetupState extends State<RecapSetup> {
       : 'all';
   late String depth = switch (widget.initial['depth']) {
     'deep' => 'deep',
-    'standard' when displayOf(context).touchTools => 'standard',
+    'standard' when displayOf(context).readerChrome => 'standard',
     _ => 'quick',
   };
   String name = '';
@@ -68,7 +68,7 @@ class _RecapSetupState extends State<RecapSetup> {
   });
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context), tv = d.couch, phone = d.touchTools;
+    final d = displayOf(context), tv = d.couch, phone = d.readerChrome;
     final w = context.words;
     Widget choose(
       Map<String, String> values,
@@ -139,7 +139,7 @@ class _RecapSetupState extends State<RecapSetup> {
     Widget section(List<Widget> items) =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: items);
     if (d.short) return StudyColumns(section(coverage), section(perspective));
-    final intro = d.landscapeTablet ? widget.intro : null;
+    final intro = d.sidePanels ? widget.intro : null;
     final form = section([
       if (phone) ...[
         text(w.studyRecap, 27, tracking: -.8, bold: true),

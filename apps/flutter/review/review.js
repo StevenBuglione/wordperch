@@ -41,20 +41,20 @@ const readerTours = {
     ['night','Switch to Night'],['dismiss','Return to the page'],['open','Reopen display']
   ]}
 };
-function touchTours(id){return model.touchTours.includes(id);}
+function supportsTours(id){return model.touchTours.includes(id) || !!model.reviewLayouts[id];}
 function tourForDevice(id) {
   const tour=readerTours[$('scene').value];
-  if(model.tabletLayouts[id] && tabletTours[$('scene').value]){
+  if(model.reviewLayouts[id] && tabletTours[$('scene').value]){
     if($('state').value!=='standard')return null;
-    return model.tabletLayouts[id]==='landscape' && $('scene').value==='library' ? tabletTours.landscapeNavigation : tabletTours[$('scene').value];
+    return model.reviewLayouts[id]==='landscape' && $('scene').value==='library' ? tabletTours.landscapeNavigation : tabletTours[$('scene').value];
   }
-  return touchTours(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
+  return supportsTours(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
 }
 const phoneTrip = {name:'Read from Home', command:'phoneJourney'};
 const forms = {name:'Review forms', command:'settingsReview'};
 function chooseReaderTour(id) {
   const trip=$('phoneTrip');
-  trip.hidden=trip.disabled=!(touchTours(id) && $('scene').value==='home' && $('state').value==='standard');
+  trip.hidden=trip.disabled=!(supportsTours(id) && $('scene').value==='home' && $('state').value==='standard');
   if(trip.disabled && trip.selected)$('flow').selectedIndex=0;
   const tour=tourForDevice(id);
   const option=$('readerTour');
@@ -240,7 +240,7 @@ async function load(resize=false,restore=0) {
   busy=false;
   const target=$('device').value;
   const sameRole=(target==='tv')===(display==='tv');
-  const switchingTrip=$('phoneTrip').selected && !touchTours(target);
+  const switchingTrip=$('phoneTrip').selected && !supportsTours(target);
   const switchingSheet=switchingTrip || resize && tourForDevice(display)!==tourForDevice(target);
   const keep=resize && sameRole && !switchingSheet && ready && player;
   display=target;
@@ -307,7 +307,7 @@ async function gallery(){
   const trip=activeTour();
   const canReplay=id=>{
     if(!trip)return true;
-    if(trip===phoneTrip)return touchTours(id);
+    if(trip===phoneTrip)return supportsTours(id);
     const tour=tourForDevice(id);
     return trip===forms ? tour?.command==='settingsReview' : trip===tour;
   };
@@ -410,7 +410,7 @@ async function init(){
   model=await (await fetch('manifest.json')).json();
   phoneTrip.actions=model.phoneJourney;
   for(const [scene,actions] of Object.entries(model.tabletReview||{})){
-    const name={library:'Navigate without losing your place',listenChapters:'Choose a chapter while listening',profile:'Explore the account menu',settings:'Review tablet preferences'}[scene];
+    const name={library:'Navigate without losing your place',listenChapters:'Choose a chapter while listening',profile:'Explore the account menu',settings:'Review display preferences'}[scene];
     tabletTours[scene]={name,command:'tabletReview/'+scene,actions};
   }
   tabletTours.landscapeNavigation={...tabletTours.library,actions:model.landscapeNavigation};

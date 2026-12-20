@@ -50,7 +50,7 @@ class _ListeningStage extends State<ListeningStage> {
     Future<void>? closed;
     Future<void> explore() async {
       p.pause();
-      if (display.touchTools) await closed;
+      if (display.readerChrome) await closed;
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       await openXray(context, widget.session, widget.book, p.r, listening: p);
     }
@@ -166,7 +166,7 @@ class _ListeningStage extends State<ListeningStage> {
         );
         final route = ModalRoute.of(context);
         final flight =
-            d.touchTools && route is ReaderRoute<Object?> && !route.reduced
+            d.readerChrome && route is ReaderRoute<Object?> && !route.reduced
             ? route.motion
             : null;
         final image = AnimatedScale(

@@ -80,6 +80,11 @@ class Display {
   bool get short => name == 'landscape';
   bool get touchTools => mobile || tabletTools;
   bool get tabletTools => portraitTablet || landscapeTablet;
+  bool get wideBrowser => name == 'web' && wide;
+  bool get sidePanels => landscapeTablet || wideBrowser;
+  bool get panelLayout => tabletTools || wideBrowser;
+  bool get readerChrome => touchTools || wideBrowser;
+  bool get splitPlayer => sidePanels && !compactTablet && h >= 600;
   bool get compactTablet => landscapeTablet && h < 720;
   bool get landscapeTablet =>
       wide &&

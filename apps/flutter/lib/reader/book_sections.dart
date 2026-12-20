@@ -34,7 +34,7 @@ class BookTabs extends StatelessWidget {
     final items = <(String, int?)>[
       (w.libraryBookChapters, detail.count),
       (
-        d.touchTools ? w.notesKindNotes : w.libraryBookNotebook,
+        d.readerChrome ? w.notesKindNotes : w.libraryBookNotebook,
         detail.annotations,
       ),
       if (!tv)
@@ -69,19 +69,19 @@ class BookTabs extends StatelessWidget {
                           tv
                               ? 30
                               : i == tab
-                              ? (d.touchTools && !d.short)
+                              ? (d.readerChrome && !d.short)
                                     ? 25
                                     : 21
-                              : (d.touchTools && !d.short)
+                              : (d.readerChrome && !d.short)
                               ? 17
                               : 16,
-                          tracking: d.touchTools && !d.short ? -.5 : 0,
+                          tracking: d.readerChrome && !d.short ? -.5 : 0,
                           bold: i == tab,
                           color: i == tab ? white : muted,
                         ),
                         if (i == 1 && n != null && n > 0)
                           text('$n', tv ? 24 : 14, color: muted),
-                        if (i == tab && !d.mobile && !d.landscapeTablet)
+                        if (i == tab && !d.mobile && !d.sidePanels)
                           WpGlyph(
                             Icons.chevron_right,
                             size: tv ? 28 : 18,

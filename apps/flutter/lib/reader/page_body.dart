@@ -145,7 +145,7 @@ class _PageBody extends State<PageBody> {
         ? 2
         : 1;
     final tabletSpread =
-        columns == 2 && d.landscapeTablet && look.get('margins') == null;
+        columns == 2 && d.sidePanels && look.get('margins') == null;
     const columnWidth = 525.0, outerMargin = 98.0;
     final measure = tabletSpread ? columnWidth : look.measure(d.mobile);
     final gutter = tabletSpread
@@ -155,8 +155,8 @@ class _PageBody extends State<PageBody> {
         ? 0.0
         : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
     final style = pageTextStyle(context, r);
-    final title = d.touchTools
-        ? chapterTitleStyle(style, tablet: d.tabletTools)
+    final title = d.readerChrome
+        ? chapterTitleStyle(style, tablet: d.panelLayout)
         : null;
     final scaler = MediaQuery.textScalerOf(context);
     return Center(

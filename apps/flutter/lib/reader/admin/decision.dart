@@ -13,7 +13,7 @@ Future<bool?> ownerDecision(
   required bool destructive,
 }) {
   final cancel = context.words.commonCancel;
-  if (displayOf(context).touchTools) {
+  if (displayOf(context).readerChrome) {
     return showCupertinoDialog<bool>(
       context: context,
       builder: (c) => CupertinoAlertDialog(

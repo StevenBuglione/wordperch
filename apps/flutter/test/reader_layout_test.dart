@@ -362,11 +362,13 @@ void main() {
             double gutter() =>
                 t.getTopLeft(surfaces.last).dx -
                 t.getTopRight(surfaces.first).dx;
-            expect(gutter(), d == Display.large ? 120 : 64);
-            if (d == Display.large) {
+            final largeSpread = d == Display.large || d == Display.web;
+            expect(gutter(), largeSpread ? 120 : 64);
+            if (largeSpread) {
+              final margin = d == Display.web ? 135 : 98;
               expect(t.getRect(surfaces.first).width, 525);
-              expect(t.getRect(surfaces.first).left, 98);
-              expect(t.getRect(surfaces.last).right, d.w - 98);
+              expect(t.getRect(surfaces.first).left, margin);
+              expect(t.getRect(surfaces.last).right, d.w - margin);
               r.adjust('margins', 'narrow');
               await t.pumpAndSettle();
               keepsPlace();

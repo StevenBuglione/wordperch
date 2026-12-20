@@ -22,7 +22,7 @@ class StudyBookIntro extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final display = displayOf(context);
-    final height = display.landscapeTablet
+    final height = display.sidePanels
         ? (display.h * .26).clamp(164.0, 240.0)
         : display.portraitTablet
         ? (display.h * .218).clamp(162.0, 280.0)

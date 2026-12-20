@@ -136,7 +136,7 @@ void main() {
         expect(find.byType(PrintedReader), findsOneWidget);
         expect(button('Play'), findsNothing);
         expect(find.text('1 / 4'), findsOneWidget);
-        if (d.landscapeTablet && layout != 'comic') {
+        if (d.sidePanels && layout != 'comic') {
           final original = find.byWidgetPredicate(
             (w) => w is PrintImage && w.index == 0,
           );

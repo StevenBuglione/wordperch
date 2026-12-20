@@ -128,11 +128,11 @@ class _StudyQuizState extends State<StudyQuiz> {
     final weak = (page.record['weak'] as List? ?? const []).contains(q['kind']);
     final last = page.results.length == total;
     final d = displayOf(context);
-    final phone = d.touchTools;
+    final phone = d.readerChrome;
     final simple = phone && !recall && !ordered;
     final compact = simple && d.mobile && d.h < 840;
-    final besideChoices = d.short || d.landscapeTablet;
-    final promptSize = switch ((tv, d.landscapeTablet, prompt.length > 130)) {
+    final besideChoices = d.short || d.sidePanels;
+    final promptSize = switch ((tv, d.sidePanels, prompt.length > 130)) {
       (true, _, final long) => long ? 29.0 : 40.0,
       (_, _, true) => 19.0,
       (_, true, _) => 34.0,
@@ -243,7 +243,7 @@ class _StudyQuizState extends State<StudyQuiz> {
             Options(const {'3': '3', '5': '5', '10': '10'}, length, resize),
           StudyMeter(at + 1, total),
           gap(
-            d.landscapeTablet
+            d.sidePanels
                 ? 34
                 : compact
                 ? 12

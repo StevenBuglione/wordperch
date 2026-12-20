@@ -40,7 +40,7 @@ class HomeHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final space = d.homeGap;
-    final pair = (d.touchTools && !d.short) && read != null && listen != null;
+    final pair = (d.readerChrome && !d.short) && read != null && listen != null;
     final cover = linkedJacket(
       context,
       BookCover(session, book, d.coverHeight(context), lifted: true),
@@ -188,7 +188,7 @@ class _BookIntroduction extends StatelessWidget {
 
     final words = context.words;
     final alignment = d.sideTitle ? TextAlign.start : TextAlign.center;
-    final title = d.touchTools
+    final title = d.readerChrome
         ? PhoneCoverTitle(book.title)
         : text(
             book.title,
@@ -209,10 +209,10 @@ class _BookIntroduction extends StatelessWidget {
                 ? 17
                 : d.wide
                 ? 21
-                : d.touchTools
+                : d.readerChrome
                 ? 20
                 : 18,
-            lines: d.touchTools ? 2 : 1,
+            lines: d.readerChrome ? 2 : 1,
             align: alignment,
             tracking: -.4,
           );
@@ -252,7 +252,7 @@ class _BookIntroduction extends StatelessWidget {
                           ],
                         ),
                         if (compact && subtitle != null) ...[
-                          gap(d.landscapeTablet ? 7 : 2),
+                          gap(d.sidePanels ? 7 : 2),
                           subtitle,
                         ],
                       ],
@@ -299,7 +299,7 @@ class _PositionLabel extends StatelessWidget {
     ].join(d.progressSeparator(context));
     if (caption.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.only(top: d.landscapeTablet ? 12 : d.homeGap * .42),
+      padding: EdgeInsets.only(top: d.sidePanels ? 12 : d.homeGap * .42),
       child: text(
         caption,
         d.couch
@@ -307,7 +307,7 @@ class _PositionLabel extends StatelessWidget {
             : d.mobile
             ? 16
             : 18,
-        lines: d.touchTools ? null : 1,
+        lines: d.readerChrome ? null : 1,
         color: Tones.of(context).coverCaption,
         align: d.sideTitle ? TextAlign.start : TextAlign.center,
       ),

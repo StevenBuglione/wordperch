@@ -36,7 +36,7 @@ Widget pageButton(
   onPressed,
   Builder(
     builder: (context) => SizedBox.square(
-      dimension: displayOf(context).tabletTools ? 48 : 44,
+      dimension: displayOf(context).panelLayout ? 48 : 44,
       child: Center(child: icon.glyph(tint)),
     ),
   ),

@@ -18,7 +18,7 @@ Widget studyPage(
   bool quiet = false,
 }) {
   final d = displayOf(context);
-  if (!d.touchTools) return Subpage(title, child);
+  if (!d.readerChrome) return Subpage(title, child);
   return Scaffold(
     backgroundColor: Tones.of(context).canvas,
     body: BookLight(

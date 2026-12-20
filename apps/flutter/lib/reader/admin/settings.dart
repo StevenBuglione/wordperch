@@ -42,7 +42,7 @@ class OwnerSettings extends StatelessWidget {
       final covers = count > 0
           ? w.adminCoversNoteCount(count)
           : w.adminCoversNote;
-      if (displayOf(c).touchTools) {
+      if (displayOf(c).readerChrome) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

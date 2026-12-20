@@ -137,7 +137,7 @@ class _Frame extends State<WorkspaceFrame> {
     final column = Column(
       children: [
         if (visible &&
-            d.landscapeTablet &&
+            d.sidePanels &&
             widget.sidebar &&
             selected == Destination.home)
           SizedBox(
@@ -163,6 +163,8 @@ class _Frame extends State<WorkspaceFrame> {
           SizedBox(
             height: tv
                 ? 98
+                : d.wideBrowser
+                ? 92
                 : d.tabletTools
                 ? 56
                 : 64,
@@ -290,7 +292,7 @@ class _Frame extends State<WorkspaceFrame> {
           ),
           Row(
             children: [
-              if (d.landscapeTablet)
+              if (d.sidePanels)
                 AnimatedSwitcher(
                   duration: motion(context, 335),
                   switchInCurve: curve,
@@ -367,7 +369,7 @@ class _WorkspaceLight extends StatelessWidget {
         ),
       ),
     );
-    if (!home || !display.touchTools) return light;
+    if (!home || !display.readerChrome) return light;
     return ColoredBox(
       color: Tones.of(context).canvas,
       child: ListenableBuilder(

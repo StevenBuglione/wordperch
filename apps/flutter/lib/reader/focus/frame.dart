@@ -89,7 +89,7 @@ class _FocusFrameState extends State<FocusFrame> {
               ? 24.0
               : math.min(width * .052, 100.0);
           final side = compact ? 12.0 : margin - 10;
-          final bottom = displayOf(c).tabletTools
+          final bottom = displayOf(c).panelLayout
               ? 6.0
               : short
               ? 8.0
@@ -113,7 +113,7 @@ class _FocusFrameState extends State<FocusFrame> {
             );
           }
 
-          final phone = displayOf(c).touchTools && width >= 360;
+          final phone = displayOf(c).readerChrome && width >= 360;
           final largeText =
               phone && !short && MediaQuery.textScalerOf(c).scale(17) > 22;
           Widget button(Widget child) =>

@@ -35,7 +35,7 @@ Future<void> showPhoneTalk(
   builder: (c) => FractionallySizedBox(
     heightFactor: displayOf(c).portraitTablet
         ? .79
-        : displayOf(c).landscapeTablet
+        : displayOf(c).sidePanels
         ? .9
         : .99,
     child: BookLight(

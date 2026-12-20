@@ -52,7 +52,7 @@ class MiniPlayer extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: tv ? 12 : 5),
                 child: Row(
                   children: [
-                    if (d.tabletTools) ...[
+                    if (d.panelLayout) ...[
                       PhoneTransport(
                         w.clientPreviousSentence,
                         TransportMark.previous,

@@ -208,7 +208,7 @@ void main() {
       await click(t, 'Ask');
       expect(
         button('Send'),
-        d.couch || d.touchTools ? findsNothing : findsOneWidget,
+        d.couch || d.readerChrome ? findsNothing : findsOneWidget,
       );
       await click(t, 'Chats');
       expect(

@@ -58,7 +58,7 @@ void main() {
         expect(start.bottom, lessThan(d.h));
         expect(find.text('Recently added'), findsNothing);
         expect(
-          button(d.touchTools ? 'Details' : 'About the book'),
+          button(d.readerChrome ? 'Details' : 'About the book'),
           findsOneWidget,
         );
         expect(cover.center.dx, closeTo(d.w / 2, 1));

@@ -39,7 +39,7 @@ class ListeningControls extends StatelessWidget {
       IconData icon,
       VoidCallback run, {
       bool play = false,
-    }) => d.touchTools && (d.short || d.tabletTools || !compact)
+    }) => d.readerChrome && (d.short || d.panelLayout || !compact)
         ? PhoneTransport(
             label,
             play
@@ -115,7 +115,7 @@ class ListeningControls extends StatelessWidget {
             trackShape: const RoundedRectSliderTrackShape(),
           ),
           child: SizedBox(
-            height: d.short || d.landscapeTablet && compact
+            height: d.short || d.sidePanels && compact
                 ? 44
                 : compact
                 ? 30
@@ -159,7 +159,7 @@ class ListeningControls extends StatelessWidget {
                 () => p.skip(-1),
               ),
               Flexible(
-                child: SizedBox(width: d.short || d.tabletTools ? 56 : 36),
+                child: SizedBox(width: d.short || d.panelLayout ? 56 : 36),
               ),
               key(
                 p.playing ? w.readerPlaybackPause : w.settingsPlay,
@@ -168,7 +168,7 @@ class ListeningControls extends StatelessWidget {
                 play: true,
               ),
               Flexible(
-                child: SizedBox(width: d.short || d.tabletTools ? 56 : 36),
+                child: SizedBox(width: d.short || d.panelLayout ? 56 : 36),
               ),
               key(
                 w.clientNextSentence,

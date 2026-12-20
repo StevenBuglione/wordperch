@@ -31,7 +31,7 @@ Future<void> showCollectionSheet(
       height:
           bounds.maxHeight -
           (bounds.maxHeight >= 540
-              ? displayOf(context).landscapeTablet
+              ? displayOf(context).sidePanels
                     ? (bounds.maxHeight * .105).clamp(64.0, 102.0)
                     : 64.0
               : 0.0),

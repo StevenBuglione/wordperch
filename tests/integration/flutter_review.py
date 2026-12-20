@@ -166,9 +166,9 @@ async def menu_motion(page, display, args, checks, model):
     # Between paints the browser may spend longer on readback than the whole
     # animation. Real-time samples above remain independent of this tap replay.
     await page.clock.install()
-    if "listen" in checks and display in model["touchTours"]:
-        await phone_player_motion(page, display, args, tablet=display in model["tabletLayouts"])
-    if display in model["tabletLayouts"]:
+    if "listen" in checks:
+        await player_motion(page, display, args, panels=display in model["reviewLayouts"])
+    if display in model["reviewLayouts"]:
         return
     if "settings" in checks:
         for tour in ("formReview", "settingsReview"):
@@ -270,15 +270,15 @@ async def phone_passage_review(page, display, args, steps, start):
         await capture(page, name, args)
 
 
-async def phone_player_motion(page, display, args, *, tablet):
+async def player_motion(page, display, args, *, panels):
     initial = await open_screen(page, args.url, display, "listen")
     assert "@listen" in initial["controls"] and initial["narrating"] is False, initial
     width, height = page.viewport_size["width"], page.viewport_size["height"]
     sideways = display == "landscape"
     touch_x = width / 2
     dock_x = width * .72 if sideways else touch_x
-    top = 20 if sideways else 76 if display == "phone" else 50
-    dock = height - (52 if sideways else 61 if tablet else 129 if display == "phone" else 117)
+    top = 22 if display == "web" else 20 if sideways else 76 if display == "phone" else 50
+    dock = height - (52 if sideways else 61 if panels else 129 if display == "phone" else 117)
     await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     session = await page.context.new_cdp_session(page)
 
@@ -329,9 +329,10 @@ async def phone_player_motion(page, display, args, *, tablet):
         await page.clock.run_for(160)
         await touch("End")
         await record("release", False, (16, 80, 160, 240))
-        await page.touchscreen.tap(dock_x, dock)
+        pointer = page.mouse.click if display == "web" else page.touchscreen.tap
+        await pointer(dock_x, dock)
         await record("expand", True, (96, 192, 288, 400))
-        await page.touchscreen.tap(width / 2, top)
+        await pointer(width / 2, top)
         await record("shrink", False, (80, 160, 240, 336))
         touch_x = dock_x
         await touch("Start", dock)
@@ -735,9 +736,9 @@ async def display_check(browser, model, display, args, limit):
         try:
             if args.variants:
                 await variations(page, display, args, failures)
-            touch_tours = display in model["touchTours"]
-            tablet_layout = model["tabletLayouts"].get(display)
-            phone_forms = touch_tours and not tablet_layout
+            tablet_layout = model["reviewLayouts"].get(display)
+            reader_tours = display in model["touchTours"] or bool(tablet_layout)
+            phone_forms = reader_tours and not tablet_layout
             for scene in args.scenes if args.scenes is not None else model["scenes"]:
                 try:
                     state = await open_screen(page, args.url, display, scene)
@@ -777,31 +778,31 @@ async def display_check(browser, model, display, args, limit):
                                 else:
                                     assert ("Close" in controls) == (step in ("show", "overlay", "panel")), state
                             await capture(page, name, args)
-                    if scene == "home" and args.motion and touch_tours:
+                    if scene == "home" and args.motion and reader_tours:
                         await phone_journey(page, display, args, model["phoneJourney"])
-                    if scene in ("pdf", "comic", "scan") and args.motion and touch_tours:
+                    if scene in ("pdf", "comic", "scan") and args.motion and reader_tours:
                         for step, _ in model["printReview"]:
                             name = f"{display}-{scene}-{step}"
                             state = await sample_step(page, "printReview/" + step, name, args.output)
                             expected = 2 if step in ("next", "zoom") else 1
                             assert f"@printPage{expected}" in state["controls"], state
                             await capture(page, name, args)
-                    if scene == "controls" and args.motion and touch_tours:
+                    if scene == "controls" and args.motion and reader_tours:
                         await phone_passage_review(page, display, args, model["passageReview"], state)
-                    if scene == "details" and args.motion and touch_tours:
+                    if scene == "details" and args.motion and reader_tours:
                         await phone_book_review(page, display, args, model["bookReview"])
-                    if scene == "listenXray" and args.motion and touch_tours:
+                    if scene == "listenXray" and args.motion and reader_tours:
                         await phone_listening_guide(page, display, state, args)
                     if (scene == "settings" and args.motion and args.engine != "chromium"
                             and phone_forms):
                         await phone_preferences(page, display, state, args, model["settingsReview"])
                         state = await open_screen(page, args.url, display, scene)
                         await phone_preferences(page, display, state, args, model["formReview"])
-                    if scene == "admin" and args.motion and touch_tours:
+                    if scene == "admin" and args.motion and reader_tours:
                         await phone_admin(page, display, state, args, model["ownerReview"])
                     if scene == "profile" and args.motion and phone_forms:
                         await phone_account(page, display, state, args)
-                    if scene == "person" and args.motion and touch_tours:
+                    if scene == "person" and args.motion and reader_tours:
                         for step, _, _ in model["connectionReview"]:
                             name = f"{display}-person-{step}"
                             state = await sample_step(page, "connectionReview/" + step, name, args.output)
@@ -809,7 +810,7 @@ async def display_check(browser, model, display, args, limit):
                                 assert state["href"] == "a" and state["citation"][0] > 200, state
                                 assert "Close X-Ray" not in state["controls"], state
                             await capture(page, name, args)
-                    if scene == "talk" and args.motion and touch_tours:
+                    if scene == "talk" and args.motion and reader_tours:
                         for step, _, _ in model["voiceReview"]:
                             name = f"{display}-talk-{step}"
                             state = await sample_step(page, "voiceReview/" + step, name, args.output)
@@ -822,7 +823,7 @@ async def display_check(browser, model, display, args, limit):
                             else:
                                 assert "End conversation" in state["controls"], state
                             await capture(page, name, args)
-                    if scene == "editor" and args.motion and touch_tours:
+                    if scene == "editor" and args.motion and reader_tours:
                         for step, _, _ in model["writingReview"]:
                             name = f"{display}-editor-{step}"
                             state = await sample_step(page, "writingReview/" + step, name, args.output)
@@ -831,7 +832,7 @@ async def display_check(browser, model, display, args, limit):
                             if step in ("save", "back", "return"):
                                 assert "@detail" in state["controls"] and "@annotation" not in state["controls"], state
                             await capture(page, name, args)
-                    if scene == "bookAsk" and args.motion and touch_tours:
+                    if scene == "bookAsk" and args.motion and reader_tours:
                         for step, _, _ in model["studyReview"]:
                             name = f"{display}-bookAsk-{step}"
                             state = await sample_step(page, "studyReview/" + step, name, args.output)
@@ -843,17 +844,17 @@ async def display_check(browser, model, display, args, limit):
                             if step in ("miss", "feedback"):
                                 assert "Next question" in state["controls"], state
                             await capture(page, name, args)
-                    if scene == "selection" and args.motion and touch_tours:
+                    if scene == "selection" and args.motion and reader_tours:
                         await phone_question(page, display, state, args, model["questionReview"])
-                    if scene == "ask" and args.motion and touch_tours:
+                    if scene == "ask" and args.motion and reader_tours:
                         await phone_ask(page, display, state, args)
-                    if scene == "note" and args.motion and touch_tours:
+                    if scene == "note" and args.motion and reader_tours:
                         await phone_note(page, display, state, args)
-                    if scene == "notes" and args.motion and touch_tours:
+                    if scene == "notes" and args.motion and reader_tours:
                         await phone_notebook(page, display, state, args)
-                    if scene == "chapters" and args.motion and touch_tours:
+                    if scene == "chapters" and args.motion and reader_tours:
                         await phone_contents(page, display, state, args)
-                    if scene == "display" and args.motion and touch_tours:
+                    if scene == "display" and args.motion and reader_tours:
                         await phone_appearance(page, display, state, args)
                 except Exception as error:
                     failures.append((scene, str(error)[:300]))
@@ -871,11 +872,11 @@ async def display_check(browser, model, display, args, limit):
                     if args.output:
                         await page.screenshot(path=args.output / f"{display}-failure-{name}.png")
             if (args.engine == "chromium" and args.motion and checks.keys() & {"notes", "ask", "profile", "listen", "listenXray", "accessibility", "settings"}
-                    and touch_tours):
+                    and reader_tours):
                 try:
                     await menu_motion(page, display, args, checks, model)
                 except Exception as error:
-                    failures.append(("Phone menu", str(error)[:300]))
+                    failures.append(("Player and menus", str(error)[:300]))
         finally:
             await page.close()
         print(display, len(checks), "screens", failures or "passed", errors[:4], flush=True)
@@ -889,7 +890,7 @@ async def phone_trip(page, url):
     await expect(flow).to_have_value("Read from Home")
     await page.click("#next")
     await expect(steps).to_have_count(1)
-    for device in ("phone", "landscape", "pad", "tablet", "android", "slate", "mini", "large", "small"):
+    for device in ("phone", "landscape", "pad", "tablet", "android", "slate", "mini", "large", "web", "small"):
         await page.select_option("#device", device)
         await expect(page.locator("#play")).to_be_enabled(timeout=30000)
         await expect(flow).to_have_value("Read from Home")
@@ -897,7 +898,7 @@ async def phone_trip(page, url):
     await page.reload()
     await expect(page.locator("#play")).to_be_enabled(timeout=30000)
     await expect(steps).to_have_count(1)
-    await page.select_option("#device", "web")
+    await page.select_option("#device", "compact")
     await expect(flow).to_have_value("Read and listen")
     await expect(steps).to_have_count(0)
 

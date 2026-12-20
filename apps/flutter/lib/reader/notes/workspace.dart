@@ -37,7 +37,7 @@ class NoteWorkspace extends StatelessWidget {
             side,
             0,
             side,
-            single || short || d.touchTools
+            single || short || d.readerChrome
                 ? 0
                 : tv
                 ? 60

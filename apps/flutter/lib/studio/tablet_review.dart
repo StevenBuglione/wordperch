@@ -6,6 +6,12 @@ final tabletLayouts = Map<String, String>.unmodifiable({
       display.name: display.landscapeTablet ? 'landscape' : 'portrait',
 });
 
+final reviewLayouts = Map<String, String>.unmodifiable({
+  ...tabletLayouts,
+  for (final display in Display.values)
+    if (display.wideBrowser) display.name: 'landscape',
+});
+
 const tabletReview = {
   'library': [
     ('show', 'Open navigation', 'Navigation', 'Authors', 'kit:sidebar'),

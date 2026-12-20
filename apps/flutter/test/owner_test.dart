@@ -155,6 +155,7 @@ void main() {
     testWidgets('browser owner pages at ${d.name} width never write on entry', (
       t,
     ) async {
+      final pages = d.readerChrome || d.couch;
       final s = _Server();
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = Size(d.w, d.h);
@@ -180,19 +181,19 @@ void main() {
         'Feedback',
         'Settings',
       ]) {
-        if (!d.touchTools && d.w < 850) {
+        if (!pages && d.w < 850) {
           await t.tap(find.byTooltip('Admin pages'));
           await t.pumpAndSettle();
         }
         final tab = find
-            .text(d.touchTools && name == 'Settings' ? 'Server settings' : name)
+            .text(pages && name == 'Settings' ? 'Server settings' : name)
             .first;
         await t.ensureVisible(tab);
         await t.pumpAndSettle();
         await t.tap(tab);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: name);
-        if (d.touchTools) {
+        if (pages) {
           expect(find.text('System health'), findsNothing);
           if (name == 'Settings' || name == 'API keys') {
             final option = find.text(

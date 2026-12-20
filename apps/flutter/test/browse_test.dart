@@ -44,7 +44,7 @@ void main() {
         await t.pumpAndSettle();
       }
       await click(t, 'Arden Vale');
-      final sheet = d.mobile || d.landscapeTablet;
+      final sheet = d.mobile || d.sidePanels;
       expect(
         find.descendant(
           of: find.byType(CollectionPage),

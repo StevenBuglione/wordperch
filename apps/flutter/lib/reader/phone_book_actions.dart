@@ -47,7 +47,7 @@ class PhoneBookActions extends StatelessWidget {
           spacing: 11,
           children: [
             action(
-              home || displayOf(context).landscapeTablet
+              home || displayOf(context).sidePanels
                   ? name
                   : resume
                   ? words.libraryBookResume

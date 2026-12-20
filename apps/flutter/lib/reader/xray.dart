@@ -31,7 +31,7 @@ Future<void> openXray(
   if (!session.reader.canAsk) return;
   reader.pause();
   final d = displayOf(context);
-  final phone = d.touchTools;
+  final phone = d.readerChrome;
   final guide = _Guide(
     session,
     book,

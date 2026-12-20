@@ -19,7 +19,7 @@ class ListeningBackdrop extends StatelessWidget {
     return AnimatedContainer(
       duration: motion(context, 340),
       curve: curve,
-      decoration: d.landscapeTablet && !d.compactTablet
+      decoration: d.splitPlayer
           ? BoxDecoration(
               gradient: LinearGradient(
                 begin: AlignmentDirectional.centerStart,
@@ -53,7 +53,7 @@ class ListeningLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final split = d.landscapeTablet && !d.compactTablet;
+    final split = d.splitPlayer;
     final opened = index != null;
     final duration = motion(context, 340);
     return LayoutBuilder(

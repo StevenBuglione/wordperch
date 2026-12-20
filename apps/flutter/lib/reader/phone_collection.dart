@@ -100,11 +100,10 @@ class PhoneCollectionHeading extends StatelessWidget {
     final display = displayOf(context);
     final across =
         display.short && display.w >= 640 ||
-        display.landscapeTablet &&
-            MediaQuery.textScalerOf(context).scale(1) <= 1.35;
+        display.sidePanels && MediaQuery.textScalerOf(context).scale(1) <= 1.35;
     final centered = series && !across;
-    final roomy = display.landscapeTablet && !display.compactTablet && across;
-    final edge = display.landscapeTablet ? display.discoveryEdge : 20.0;
+    final roomy = display.sidePanels && !display.compactTablet && across;
+    final edge = display.sidePanels ? display.discoveryEdge : 20.0;
     final alignment = centered ? TextAlign.center : TextAlign.start;
     final metadata = Column(
       mainAxisSize: MainAxisSize.min,
@@ -253,7 +252,7 @@ class _Jackets extends StatelessWidget {
         ? (display.h * .32).clamp(96.0, 138.0)
         : display.compactTablet
         ? (display.h * .24).clamp(140.0, 164.0)
-        : display.landscapeTablet
+        : display.sidePanels
         ? 190.0
         : (display.w * .53).clamp(140.0, 225.0);
     final center = books.indexOf(focus);

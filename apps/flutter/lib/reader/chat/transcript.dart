@@ -16,7 +16,7 @@ class Transcript extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tv = d.couch;
-    final portrait = d.touchTools && !d.short;
+    final portrait = d.readerChrome && !d.short;
     final live = chat.thread?['liveTask'] as String?;
     final follow = live != null
         ? null
@@ -149,7 +149,7 @@ class _PendingAnswerState extends State<_PendingAnswer> {
                 body,
                 tv
                     ? 32
-                    : d.tabletTools
+                    : d.panelLayout
                     ? 19
                     : 17,
                 height: 1.45,

@@ -58,7 +58,7 @@ class ReaderWelcome extends StatelessWidget {
             padding: EdgeInsets.only(
               top: 10,
               bottom:
-                  d.tabletTools &&
+                  d.panelLayout &&
                       composer != null &&
                       MediaQuery.textScalerOf(context).scale(17) <= 21
                   ? d.h * .16
@@ -86,7 +86,7 @@ class ReaderWelcome extends StatelessWidget {
                   words.aiGreeting,
                   tv
                       ? 46
-                      : d.tabletTools
+                      : d.panelLayout
                       ? 28
                       : d.mobile
                       ? 25
@@ -124,7 +124,7 @@ class ReaderWelcome extends StatelessWidget {
                               : 45
                         : d.portraitTablet
                         ? 95
-                        : d.landscapeTablet
+                        : d.sidePanels
                         ? (d.h * .22 - 136).clamp(46.0, 95.0)
                         : 46,
                   ),
@@ -135,7 +135,7 @@ class ReaderWelcome extends StatelessWidget {
                   ValueListenableBuilder(
                     valueListenable: chat.draft,
                     builder: (context, value, child) {
-                      final reserve = d.landscapeTablet && composer != null;
+                      final reserve = d.sidePanels && composer != null;
                       return Visibility(
                         visible: value.text.isEmpty,
                         maintainSize: reserve,

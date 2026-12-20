@@ -187,7 +187,7 @@ void main() {
       await t.pumpWidget(presetWindow(d, ReaderApplication(api)));
       await t.pumpAndSettle();
       await click(t, 'Notebook');
-      if (d.touchTools) {
+      if (d.readerChrome) {
         await click(t, 'Highlights');
       } else {
         await t.tap(find.text('Highlights'));

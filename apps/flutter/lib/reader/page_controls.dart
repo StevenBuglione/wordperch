@@ -74,7 +74,7 @@ class PageControls extends StatelessWidget {
         (Icons.menu_book_outlined, words.readerAboutBook, about!),
     ];
     final d = displayOf(context);
-    final choice = d.touchTools
+    final choice = d.readerChrome
         ? await showGlassMenu<int>(
             context,
             dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
@@ -191,7 +191,7 @@ class PageControls extends StatelessWidget {
         ? 24.0
         : (d.w * .052).clamp(24.0, 100.0);
     final upper = ((short ? 52 : 72) / d.h).clamp(.04, .2);
-    final portrait = d.touchTools && !d.short;
+    final portrait = d.readerChrome && !d.short;
     final paper = PageTone.of(r).palette(context).background;
     final background = portrait && PageTone.of(r) == PageTone.night
         ? paper
@@ -279,7 +279,7 @@ class PageControls extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: side),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: d.tabletTools ? 560 : double.infinity,
+                  maxWidth: d.panelLayout ? 560 : double.infinity,
                 ),
                 child: PageTimeline(r, showLabel: progress, open: switchModes),
               ),
@@ -332,7 +332,7 @@ class PageControls extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (d.touchTools && r.look.paged)
+                if (d.readerChrome && r.look.paged)
                   PageSwipe(
                     width: d.w,
                     turn: (next) {
@@ -345,7 +345,9 @@ class PageControls extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: compact ? 12 : margin - 10,
-                      vertical: d.tabletTools
+                      vertical: d.wideBrowser
+                          ? 20
+                          : d.panelLayout
                           ? 9
                           : anchored
                           ? (top - 44) / 2
@@ -413,11 +415,13 @@ class PageControls extends StatelessWidget {
                     dockInset,
                     compact || short ? 65 : 88,
                     dockInset,
-                    short
+                    d.wideBrowser
+                        ? 26
+                        : short
                         ? 8
                         : portrait &&
                               docked &&
-                              (d.tabletTools ||
+                              (d.panelLayout ||
                                   MediaQuery.viewPaddingOf(context).bottom > 0)
                         ? 6
                         : compact
@@ -455,7 +459,7 @@ class PageControls extends StatelessWidget {
                                 constraints: BoxConstraints(
                                   maxWidth: d.short
                                       ? 470
-                                      : d.tabletTools
+                                      : d.panelLayout
                                       ? 560
                                       : double.infinity,
                                 ),

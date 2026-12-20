@@ -109,10 +109,10 @@ class BookHeading extends StatelessWidget {
           ? CrossAxisAlignment.center
           : CrossAxisAlignment.start,
       children: [
-        if (d.landscapeTablet) ?seriesLink,
+        if (d.sidePanels) ?seriesLink,
         Semantics(
           header: true,
-          child: d.touchTools
+          child: d.readerChrome
               ? PhoneCoverTitle(book.title)
               : text(
                   book.title,
@@ -143,7 +143,7 @@ class BookHeading extends StatelessWidget {
                     tracking: -.4,
                   ),
                 ),
-                if ((phone || d.landscapeTablet) && writer != null) ...[
+                if ((phone || d.sidePanels) && writer != null) ...[
                   gap(4),
                   WpGlyph(
                     Icons.chevron_right,
@@ -209,9 +209,7 @@ class BookHeading extends StatelessWidget {
                 )
               : null,
         ),
-        if (seriesLink != null &&
-            !d.landscapeTablet &&
-            !(d.short && d.sideTitle))
+        if (seriesLink != null && !d.sidePanels && !(d.short && d.sideTitle))
           Padding(
             padding: EdgeInsets.symmetric(horizontal: d.discoveryEdge),
             child: Align(
@@ -244,7 +242,7 @@ class _BookControls extends StatelessWidget {
     final w = context.words;
     final book = detail.book;
     final tv = d.couch;
-    if (d.touchTools && detail.canRead) {
+    if (d.readerChrome && detail.canRead) {
       return PhoneBookActions(session, book, read: read, listen: listen);
     }
     if (tv && !detail.canRead) {

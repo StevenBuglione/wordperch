@@ -490,7 +490,7 @@ class _StudySurfaceState extends State<StudySurface> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final spread = d.landscapeTablet && widget.note == null;
+    final spread = d.sidePanels && widget.note == null;
     final body = StudyMotion(content(d.couch));
     return LayoutBuilder(
       builder: (_, bounds) {
