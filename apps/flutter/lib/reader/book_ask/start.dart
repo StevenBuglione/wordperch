@@ -36,7 +36,7 @@ class BookAskStart extends StatelessWidget {
       (Icons.quiz_outlined, w.studyQuizMe, 'Quiz me'),
       (Icons.edit_note, w.studyExploreMyNotes, 'My notes'),
     ];
-    if (d.readerChrome) {
+    if (d.readerChrome || tv) {
       final intro = StudyBookIntro(
         session,
         book,
@@ -51,13 +51,16 @@ class BookAskStart extends StatelessWidget {
               Icons.history,
               () => ask(CatchUpAsk.recap.prompt),
               primary: true,
-              size: 48,
+              tv: tv,
+              first: tv,
+              size: tv ? 72 : 48,
             ),
             action(
               w.studyQuizMe,
               Icons.quiz_outlined,
               () => ask('Quiz me'),
-              size: 48,
+              tv: tv,
+              size: tv ? 72 : 48,
             ),
           ],
         ),
@@ -68,13 +71,19 @@ class BookAskStart extends StatelessWidget {
           for (final (i, (icon, label, prompt))
               in choices.where((v) => v.$3 != 'Quiz me').indexed) ...[
             if (i > 0)
-              Divider(height: 1, indent: 44, color: Tones.of(context).control),
+              Divider(
+                height: 1,
+                indent: tv ? 64 : 44,
+                color: Tones.of(context).control,
+              ),
             Press(
               label,
               () => ask(prompt),
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: short
+                  minHeight: tv
+                      ? 95
+                      : short
                       ? 44
                       : d.portraitTablet
                       ? 62
@@ -83,9 +92,13 @@ class BookAskStart extends StatelessWidget {
                 child: Row(
                   spacing: 16,
                   children: [
-                    WpGlyph(icon, size: 24),
-                    Expanded(child: text(label, 18)),
-                    const WpGlyph(Icons.chevron_right, color: muted, size: 19),
+                    WpGlyph(icon, size: tv ? 32 : 24),
+                    Expanded(child: text(label, tv ? 31 : 18)),
+                    WpGlyph(
+                      Icons.chevron_right,
+                      color: muted,
+                      size: tv ? 27 : 19,
+                    ),
                   ],
                 ),
               ),
@@ -97,9 +110,14 @@ class BookAskStart extends StatelessWidget {
       );
       final heading = Semantics(
         header: true,
-        child: text(w.studyExploreThisBook, 22, bold: true, tracking: -.6),
+        child: text(
+          w.studyExploreThisBook,
+          tv ? 38 : 22,
+          bold: true,
+          tracking: -.6,
+        ),
       );
-      if (d.sidePanels) {
+      if (d.sidePanels || tv) {
         return StudySpread(
           intro,
           Column(
@@ -143,15 +161,9 @@ class BookAskStart extends StatelessWidget {
             : wide
             ? 2
             : 1;
-        final space = short
-            ? 6.0
-            : tv
-            ? 22.0
-            : 10.0;
+        final space = short ? 6.0 : 10.0;
         final coverWidth = short
             ? 40.0
-            : tv
-            ? 148.0
             : wide
             ? 116.0
             : 74.0;
@@ -173,8 +185,6 @@ class BookAskStart extends StatelessWidget {
               padding: EdgeInsets.all(
                 short
                     ? 8
-                    : tv
-                    ? 36
                     : wide
                     ? 28
                     : 16,
@@ -194,8 +204,6 @@ class BookAskStart extends StatelessWidget {
                             book.title,
                             short
                                 ? 21
-                                : tv
-                                ? 52
                                 : wide
                                 ? 37
                                 : 23,
@@ -205,11 +213,7 @@ class BookAskStart extends StatelessWidget {
                         ),
                         text(
                           w.studyAskWithinPages,
-                          tv
-                              ? 25
-                              : wide && !short
-                              ? 17
-                              : 14,
+                          wide && !short ? 17 : 14,
                           height: 1.35,
                           color: muted,
                         ),
@@ -223,44 +227,36 @@ class BookAskStart extends StatelessWidget {
               w.studyCatchMeUp,
               Icons.auto_awesome_outlined,
               () => ask(CatchUpAsk.recap.prompt),
-              tv: tv,
               primary: true,
             ),
             if (!short)
               Semantics(
                 header: true,
-                child: text(w.studyExploreThisBook, tv ? 32 : 20, bold: true),
+                child: text(w.studyExploreThisBook, 20, bold: true),
               ),
             Wrap(
               spacing: space,
               runSpacing: space,
               children: [
-                for (final (i, (icon, label, prompt)) in choices.indexed)
+                for (final (icon, label, prompt) in choices)
                   SizedBox(
                     width: (box.maxWidth - (columns - 1) * space) / columns,
                     child: Material(
                       color: tone.raised,
-                      borderRadius: BorderRadius.circular(tv ? 24 : 16),
+                      borderRadius: BorderRadius.circular(16),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        autofocus: tv && i == 0,
                         onTap: () => ask(prompt),
                         child: Padding(
                           padding: EdgeInsets.symmetric(
-                            horizontal: tv ? 26 : 16,
-                            vertical: short
-                                ? 10
-                                : tv
-                                ? 24
-                                : 16,
+                            horizontal: 16,
+                            vertical: short ? 10 : 16,
                           ),
                           child: Row(
                             spacing: 12,
                             children: [
-                              WpGlyph(icon, size: tv ? 32 : 21),
-                              Expanded(
-                                child: text(label, tv ? 25 : 16, bold: true),
-                              ),
+                              WpGlyph(icon, size: 21),
+                              Expanded(child: text(label, 16, bold: true)),
                             ],
                           ),
                         ),

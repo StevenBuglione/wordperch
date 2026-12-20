@@ -22,7 +22,9 @@ class StudyBookIntro extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final display = displayOf(context);
-    final height = display.sidePanels
+    final height = display.couch
+        ? (display.h * .39).clamp(220.0, 430.0)
+        : display.sidePanels
         ? (display.h * .26).clamp(164.0, 240.0)
         : display.portraitTablet
         ? (display.h * .218).clamp(162.0, 280.0)
@@ -37,7 +39,11 @@ class StudyBookIntro extends StatelessWidget {
             header: true,
             child: text(
               book.title,
-              display.short ? 22 : 25,
+              display.couch
+                  ? 44
+                  : display.short
+                  ? 22
+                  : 25,
               align: TextAlign.center,
               lines: 3,
               bold: true,
@@ -46,7 +52,12 @@ class StudyBookIntro extends StatelessWidget {
           ),
           if (caption != null) ...[
             gap(6),
-            text(caption!, 16, align: TextAlign.center, color: muted),
+            text(
+              caption!,
+              display.couch ? 26 : 16,
+              align: TextAlign.center,
+              color: muted,
+            ),
           ],
           if (action != null) ...[gap(display.short ? 10 : 18), action!],
         ],
@@ -60,19 +71,24 @@ class StudySpread extends StatelessWidget {
   final Widget intro, details;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: 924,
-        minHeight: (displayOf(context).h * .62).clamp(400, 640),
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: tv ? 1480 : 924,
+          minHeight: tv
+              ? (displayOf(context).h * .70).clamp(350.0, 780.0)
+              : (displayOf(context).h * .62).clamp(400, 640),
+        ),
+        child: Row(
+          children: [
+            Expanded(flex: tv ? 5 : 1, child: intro),
+            gap(tv ? 88 : 58),
+            Expanded(flex: tv ? 6 : 1, child: details),
+          ],
+        ),
       ),
-      child: Row(
-        children: [
-          Expanded(child: intro),
-          gap(58),
-          Expanded(child: details),
-        ],
-      ),
-    ),
-  );
+    );
+  }
 }

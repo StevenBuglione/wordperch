@@ -633,14 +633,20 @@ The private TV1920 gallery uses Chromium and CanvasKit with synthetic data. Runs
 
 The reduced-motion recording showed a nearly empty black screen while the first chapter loaded. Follow-up `54b8f51fa2f0` keeps the book title centered in the chapter heading while it loads. Seven starting states and three journeys were repeated. Two 16-input recordings cover the route from Home through X-Ray and back to Listen with standard and reduced motion. Arrow keys, Enter and Escape exercised the browser. Flutter tests also covered Select and system Back. The earlier physical remote check predates these changes.
 
-Index the private directory with `--follow-up Remote --follow-up Final --follow-up Title`. All 122 selectable entries loaded. Of the 68 starting states, 11 have kit comparisons, 11 use Books, three use Music, one uses TV and 23 use earlier Studio. The remaining 19 test shared-display restrictions. All 295 positions have a current image. Only those 19 intentionally lack a left image. The combined journeys include 138 intermediate samples across 35 transitions. The first transition in Read a chapter has two samples. Timing under browser capture is approximate.
+Index the private directory with `--follow-up Remote --follow-up Final --follow-up Title --follow-up Couch`. All 122 selectable entries loaded. Of the 68 starting states, 11 have kit comparisons, 11 use Books, three use Music, one uses TV and 23 use earlier Studio. The remaining 19 test shared-display restrictions. All 295 positions have a current image. Only those 19 intentionally lack a left image. The combined journeys include 138 intermediate samples across 35 transitions. The first transition in Read a chapter has two samples. Timing under browser capture is approximate.
 
-Keep design approval open. Search and the single reading column adapt the kit for directional input. The recap and quiz layouts still leave much of the screen unused. Smaller settings labels, long captions, focus visibility, cold artwork and the pause before X-Ray results deserve a separate couch-distance review. The sample cannot verify real playback, voice, pairing, hardware cadence or memory use.
+#### TV study and directional input
+
+The initial recap and quiz left much of the canvas unused. The five revised study screens on `ecb277e86508` use the book’s colors and a two-column composition. Open Ask about a book, then look for the jacket across from the reading tools, the recap beside its passage and the quiz choices across from the question. These are adaptations with earlier Studio images for comparison. The kit has no direct equivalent for these five screens.
+
+An initial Flutter test could start the quiz with Right and Select, but Chromium scrolled instead and opened Recap. The browser TV layout now maps arrow keys to directional focus. A new browser check requires the second question to appear after a wrong first answer and one press of Next. A separate Chromium keyboard run answered all five questions, verified the expected 4 of 5 result and opened the recap from the book. The same build repeated the 16 inputs through listening and X-Ray. Analysis and 125 focused Flutter tests passed.
+
+Keep design approval open. Search and the single reading column adapt the kit for directional input. Smaller settings labels, long captions, focus visibility, cold artwork and the pause before X-Ray results deserve a separate couch-distance review. The sample cannot verify real playback, voice, pairing, hardware cadence or memory use.
 
 ### Review across the twelve presets
 
 The reviews above are separate snapshots of the same evolving Flutter reader. Each section identifies the build used and any retakes. Read the [402 × 874 decision](#402--874-review-decision) first. Keep the original Navigation and Study kit as the visual reference. A related Apple interaction, an earlier Studio frame or a passing test cannot resolve a missing design decision.
 
-After the TV pass, the 402 × 874 Chromium preset replayed all 16 Read from Home steps on `54b8f51fa2f0`. The last frame showed the same shelf with Continue listening and the full tab bar restored.
+After the TV pass, the 402 × 874 Chromium preset replayed all 16 Read from Home steps on `54b8f51fa2f0` and again on `ecb277e86508`. The last frame showed the same shelf with Continue listening and the full tab bar restored.
 
 Leave #289 through #294 open for owner review. Before locking a baseline, record the accepted differences by screen, repeat affected routes on the candidate build and qualify physical input, accessibility, rendering and performance separately. Keep all captures and real library material private. This review changes neither the installed reader nor distribution.

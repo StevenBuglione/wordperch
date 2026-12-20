@@ -12,6 +12,7 @@ import 'layout.dart';
 import 'phone_quiz.dart';
 import 'place.dart';
 import 'round_end.dart';
+import 'tv_option.dart';
 
 const _skills = {
   'Choice': 'Word choice',
@@ -133,7 +134,7 @@ class _StudyQuizState extends State<StudyQuiz> {
     final compact = simple && d.mobile && d.h < 840;
     final besideChoices = d.short || d.sidePanels;
     final promptSize = switch ((tv, d.sidePanels, prompt.length > 130)) {
-      (true, _, final long) => long ? 29.0 : 40.0,
+      (true, _, final long) => long ? 34.0 : 51.0,
       (_, _, true) => 19.0,
       (_, true, _) => 34.0,
       _ => 26.0,
@@ -145,7 +146,7 @@ class _StudyQuizState extends State<StudyQuiz> {
     final adjustable = allowResize && verdict == null;
     final heading = text(
       note ? context.words.studyQuizPractice : context.words.studyQuickQuiz,
-      tv ? 39 : 26,
+      tv ? 44 : 26,
       bold: true,
     );
     final feedback = Column(
@@ -216,7 +217,44 @@ class _StudyQuizState extends State<StudyQuiz> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (phone)
+          if (tv)
+            Row(
+              spacing: 28,
+              children: [
+                Expanded(child: heading),
+                if (allowResize)
+                  Flexible(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Visibility.maintain(
+                        visible: adjustable,
+                        child: Wrap(
+                          spacing: 20,
+                          runSpacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            text(
+                              context.words.notesKindQuestions,
+                              24,
+                              color: muted,
+                            ),
+                            Options(
+                              const {'3': '3', '5': '5', '10': '10'},
+                              length,
+                              resize,
+                              semantics: {
+                                for (final n in [3, 5, 10])
+                                  '$n': context.words.studyQuestions(n, n),
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            )
+          else if (phone)
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 46),
               child: Row(
@@ -239,11 +277,13 @@ class _StudyQuizState extends State<StudyQuiz> {
           else
             heading,
           gap(compact ? 8 : 14),
-          if (!phone && adjustable)
+          if (!phone && !tv && adjustable)
             Options(const {'3': '3', '5': '5', '10': '10'}, length, resize),
           StudyMeter(at + 1, total),
           gap(
-            d.sidePanels
+            tv
+                ? 56
+                : d.sidePanels
                 ? 34
                 : compact
                 ? 12
@@ -494,6 +534,20 @@ class _Choices extends StatelessWidget {
       final note = ordered && graded && picked >= 0 && picked != answer
           ? 'You put ${picked + 1}'
           : null;
+      if (tv && !ordered) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 18),
+          child: TvStudyOption(
+            options[i],
+            busy || graded ? null : () => tap(i),
+            selected: lit,
+            label: label == null ? options[i] : '${options[i]}, $label',
+            letter: String.fromCharCode(65 + i),
+            result: label == null ? null : answer >= 0,
+            first: !graded && i == 0,
+          ),
+        );
+      }
       return Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Material(

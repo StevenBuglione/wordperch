@@ -399,12 +399,13 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 gap(14),
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 6,
+                  spacing: tv ? 14 : 6,
                   runSpacing: 8,
                   children: [
                     if (parts.length > 1)
                       IconButton(
                         tooltip: context.words.studyPreviousMoment,
+                        iconSize: tv ? 38 : null,
                         onPressed: cursor > 0
                             ? () => audio.move(cursor - 1)
                             : null,
@@ -417,11 +418,13 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                           : Icons.play_arrow_rounded,
                       audio.toggle,
                       primary: true,
-                      size: tv ? 66 : 48,
+                      size: tv ? 76 : 48,
+                      first: tv,
                     ),
                     if (parts.length > 1)
                       IconButton(
                         tooltip: context.words.studyNextMoment,
+                        iconSize: tv ? 38 : null,
                         onPressed: cursor + 1 < parts.length
                             ? () => audio.move(cursor + 1)
                             : null,

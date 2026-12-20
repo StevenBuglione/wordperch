@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../presets.dart';
 import 'components.dart';
@@ -35,7 +37,21 @@ class Television extends StatelessWidget {
               viewInsets: data.viewInsets * scale,
               systemGestureInsets: data.systemGestureInsets * scale,
             ),
-            child: child,
+            child: kIsWeb
+                ? Shortcuts(
+                    shortcuts: const {
+                      SingleActivator(LogicalKeyboardKey.arrowLeft):
+                          DirectionalFocusIntent(TraversalDirection.left),
+                      SingleActivator(LogicalKeyboardKey.arrowRight):
+                          DirectionalFocusIntent(TraversalDirection.right),
+                      SingleActivator(LogicalKeyboardKey.arrowUp):
+                          DirectionalFocusIntent(TraversalDirection.up),
+                      SingleActivator(LogicalKeyboardKey.arrowDown):
+                          DirectionalFocusIntent(TraversalDirection.down),
+                    },
+                    child: child,
+                  )
+                : child,
           ),
         ),
       ),

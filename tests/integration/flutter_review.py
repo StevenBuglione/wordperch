@@ -729,6 +729,21 @@ async def variations(page, display, args, failures):
             failures.append((name, str(error)[:300]))
 
 
+async def tv_quiz_keys(page):
+    async def reach(control):
+        await page.wait_for_function(
+            "async value => JSON.parse(await wpStudio('probe')).controls.includes(value)",
+            arg=control, timeout=10000, polling=100)
+
+    await reach("Catch me up")
+    for direction, target in (("ArrowRight", "Tide lines"), ("ArrowDown", "Next question")):
+        await page.keyboard.press(direction)
+        await page.keyboard.press("Enter")
+        await reach(target)
+    await page.keyboard.press("Enter")
+    await reach("The ferry")
+
+
 async def display_check(browser, model, display, args, limit):
     async with limit:
         _, w, h = model["displays"][display]
@@ -839,6 +854,8 @@ async def display_check(browser, model, display, args, limit):
                             if step in ("save", "back", "return"):
                                 assert "@detail" in state["controls"] and "@annotation" not in state["controls"], state
                             await capture(page, name, args)
+                    if scene == "bookAsk" and display == "tv":
+                        await tv_quiz_keys(page)
                     if scene == "bookAsk" and args.motion and reader_tours:
                         for step, _, _ in model["studyReview"]:
                             name = f"{display}-bookAsk-{step}"

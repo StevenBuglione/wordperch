@@ -167,7 +167,8 @@ For a manual pass, start at Home with the Home tab focused. In the simulated TV 
 1. Press Down and select Resume. Select again for the page controls. Move left from Contents to expand the modes and left again to Listen. Select it. Check the centered Play button before starting audio.
 2. From Play, press Down twice to reach the modes. Move right four times to X-Ray on the standard sample. Select it, then select a person. Go back twice. The first press returns to the guide and the second restores focus on X-Ray above the same chapter.
 3. Try **Focus reading** for speed changes and the black playback view. Use **Revisit a note** to follow a saved note to its passage. Private editing and administration require a personal display.
-4. Open **Sign in** and try **New code**. The disposable pairing screen uses a sample address and cannot link a real device.
+4. In **Ask about a book**, press Select twice for the default recap. Return to **Ask about a book**, then press Right and Select to start a quiz. Choose an answer. Check that focus moves to **Next question** while the evidence appears below the question. **Read passage** opens the source.
+5. Open **Sign in** and try **New code**. The disposable pairing screen uses a sample address and cannot link a real device.
 
 The [TV review record](studio-review.md#1920--1080-tv) separates browser input and recorded motion from physical remote qualification.
 

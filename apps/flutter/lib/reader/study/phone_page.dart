@@ -18,18 +18,27 @@ Widget studyPage(
   bool quiet = false,
 }) {
   final d = displayOf(context);
-  if (!d.readerChrome) return Subpage(title, child);
+  final tv = d.couch;
+  if (!d.readerChrome && !tv) return Subpage(title, child);
+  final backSize = tv ? 68.0 : 44.0;
   return Scaffold(
     backgroundColor: Tones.of(context).canvas,
     body: BookLight(
       session,
       book,
-      dim: quiet ? .53 : .16,
+      dim: tv
+          ? (quiet ? .69 : .52)
+          : quiet
+          ? .53
+          : .16,
+      immersive: tv,
       SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 5, 16, 6),
+              padding: tv
+                  ? const EdgeInsets.fromLTRB(32, 18, 32, 0)
+                  : const EdgeInsets.fromLTRB(16, 5, 16, 6),
               child: Row(
                 children: [
                   if (Navigator.canPop(context))
@@ -39,10 +48,11 @@ Widget studyPage(
                         Icons.arrow_back_ios_new,
                         () => Navigator.maybePop(context),
                         flat: true,
+                        size: backSize,
                       ),
                     )
                   else
-                    const SizedBox(width: 44),
+                    SizedBox(width: backSize),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -50,7 +60,7 @@ Widget studyPage(
                         header: true,
                         child: text(
                           title,
-                          17,
+                          tv ? 29 : 17,
                           weight: FontWeight.w600,
                           lines: 2,
                           align: TextAlign.center,
@@ -58,7 +68,7 @@ Widget studyPage(
                       ),
                     ),
                   ),
-                  const SizedBox(width: 44),
+                  SizedBox(width: backSize),
                 ],
               ),
             ),

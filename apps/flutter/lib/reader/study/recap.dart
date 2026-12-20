@@ -81,7 +81,7 @@ class _RecapSetupState extends State<RecapSetup> {
     final compact = d.short || d.compactTablet;
     Widget heading(String s) => Padding(
       padding: EdgeInsets.only(top: compact ? 8 : 22, bottom: 8),
-      child: text(s, tv ? 25 : 17, bold: true),
+      child: text(s, tv ? 29 : 17, bold: true),
     );
     final coverage = <Widget>[
       heading(context.words.studyRecapCover),
@@ -132,6 +132,7 @@ class _RecapSetupState extends State<RecapSetup> {
           start,
           tv: tv,
           primary: true,
+          first: tv,
           size: phone ? 52 : null,
         ),
       ),
@@ -139,8 +140,9 @@ class _RecapSetupState extends State<RecapSetup> {
     Widget section(List<Widget> items) =>
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: items);
     if (d.short) return StudyColumns(section(coverage), section(perspective));
-    final intro = d.sidePanels ? widget.intro : null;
+    final intro = d.sidePanels || tv ? widget.intro : null;
     final form = section([
+      if (tv) text(w.studyCatchMeUp, 44, bold: true),
       if (phone) ...[
         text(w.studyRecap, 27, tracking: -.8, bold: true),
         if (intro == null) ...[

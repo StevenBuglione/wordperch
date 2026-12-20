@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'tv_option.dart';
 
 class StudyColumns extends StatelessWidget {
   const StudyColumns(this.main, this.side, {super.key});
@@ -37,7 +38,7 @@ class StudyColumns extends StatelessWidget {
             width: d.sidePanels
                 ? 56
                 : tv
-                ? 32
+                ? 76
                 : 20,
           ),
           Expanded(flex: 5, child: side),
@@ -80,21 +81,31 @@ class Options extends StatelessWidget {
     final tv = displayOf(context).couch;
     return Wrap(
       spacing: tv ? 14 : 8,
-      runSpacing: 6,
+      runSpacing: tv ? 14 : 6,
       children: [
         for (final e in labels.entries)
-          ChoiceChip(
-            label: Text(
+          if (tv)
+            TvStudyOption(
               e.value,
-              semanticsLabel: semantics[e.key],
-              style: TextStyle(fontSize: tv ? 22 : 15),
+              () {
+                if (selected != e.key) pick(e.key);
+              },
+              label: semantics[e.key],
+              selected: selected == e.key,
+            )
+          else
+            ChoiceChip(
+              label: Text(
+                e.value,
+                semanticsLabel: semantics[e.key],
+                style: const TextStyle(fontSize: 15),
+              ),
+              selected: selected == e.key,
+              showCheckmark: false,
+              onSelected: (_) {
+                if (selected != e.key) pick(e.key);
+              },
             ),
-            selected: selected == e.key,
-            showCheckmark: false,
-            onSelected: (_) {
-              if (selected != e.key) pick(e.key);
-            },
-          ),
       ],
     );
   }

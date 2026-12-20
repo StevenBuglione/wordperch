@@ -495,6 +495,30 @@ class _StudySurfaceState extends State<StudySurface> {
     return LayoutBuilder(
       builder: (_, bounds) {
         final margin = d.couch ? 32.0 : 16.0;
+        if (d.couch && widget.note == null && bounds.hasBoundedHeight) {
+          final quiz = request['mode'] == 'quiz';
+          final top = quiz
+              ? (bounds.maxHeight * .13).clamp(32.0, 116.0)
+              : margin;
+          return SingleChildScrollView(
+            controller: scroll,
+            padding: EdgeInsets.fromLTRB(margin, top, margin, margin),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 1480,
+                  minHeight: quiz
+                      ? 0
+                      : (bounds.maxHeight - margin * 2).clamp(
+                          0.0,
+                          double.infinity,
+                        ),
+                ),
+                child: Center(child: body),
+              ),
+            ),
+          );
+        }
         final inset = spread && bounds.hasBoundedHeight
             ? ((bounds.maxHeight - 500) / 2).clamp(16.0, 148.0)
             : margin;
