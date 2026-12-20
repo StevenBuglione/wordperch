@@ -137,7 +137,7 @@ class _BookDetails extends State<BookDetails> {
   Future<void> select(int value) async {
     final d = displayOf(context);
     if (d.mobile && !d.short && value != 0 && tab == 0) {
-      await showBookPanel(
+      await showBookPanel<void>(
         context,
         PhoneBookPanel(widget.session, value, () => view, section),
       );

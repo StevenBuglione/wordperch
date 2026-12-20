@@ -473,7 +473,8 @@ class _PageBody extends State<PageBody> {
                       key: ValueKey((r.href, current)),
                       showContext:
                           d.mobile &&
-                          widget.linkedPassage == '${r.href}#${r.offset}',
+                          (r.returningToWord ||
+                              widget.linkedPassage == '${r.href}#${r.offset}'),
                       remote: d.couch ? (fn) => r.turnPage = fn : null,
                       endReached: d.couch
                           ? () {

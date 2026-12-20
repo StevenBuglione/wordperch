@@ -429,15 +429,32 @@ class StudioLibrary {
       }
       if (path.endsWith('/xray/person')) {
         final name = query['name'] ?? 'Mara';
+        final place = name == 'The far bank';
+        final total = place
+            ? 1
+            : name == 'Jory'
+            ? 2
+            : 8;
+        const start = 'The crossing\n\n';
         return jsonReply({
           'name': name,
-          'kind': 'person',
-          'total': 8,
+          'kind': place ? 'place' : 'person',
+          'total': total,
           'firstChapter': 1,
-          'chapters': [4],
+          'chapters': [total],
           'connections': [
             {'name': name == 'Mara' ? 'Jory' : 'Mara'},
           ],
+          if (i == 0 && name == 'Mara')
+            'moments': [
+              {
+                'chapter': 1,
+                'quote': b.line,
+                'href': 'a',
+                'start': start.length,
+                'end': start.length + b.line.length,
+              },
+            ],
         });
       }
       if (path.endsWith('/xray')) {

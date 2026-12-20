@@ -84,6 +84,8 @@ class ReadingSession extends ChangeNotifier {
     } on ApiFailure catch (_) {}
   }
 
+  int? _focusReturn;
+  bool get returningToWord => _focusReturn == offset && !focus;
   ReadRange? _visiblePage;
   ReadRange? get visiblePage =>
       focus ? wordAt(text, offset)?.sentence : _visiblePage;
@@ -213,6 +215,7 @@ class ReadingSession extends ChangeNotifier {
 
   void listen() {
     pause();
+    _focusReturn = null;
     focus = false;
     listening = true;
     look.chooseWay(ReadingWay.listen);
@@ -429,6 +432,7 @@ class ReadingSession extends ChangeNotifier {
   void seek(int at) {
     pause();
     if (!validOffsets(text, at, at)) return;
+    _focusReturn = null;
     offset = at;
     playback.select(at);
     changed = true;
@@ -475,6 +479,7 @@ class ReadingSession extends ChangeNotifier {
     stopVoice?.call();
     listening = false;
     playback.select(offset);
+    _focusReturn = focus && !next ? offset : null;
     focus = next;
     look.chooseWay(next ? ReadingWay.focus : ReadingWay.page);
     notifyListeners();

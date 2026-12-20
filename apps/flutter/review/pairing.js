@@ -6,6 +6,7 @@ const pairing = (() => {
     'Explore settings':['quick','profile','settings','readingPrefs','speedChoices','readingPrefs','settings',
       'accessibility','sizeChoices','accessibility','settings','personalize','settings','home','profile'],
     'Read from Home':['details','bookInformation','bookNotes','details','reader','controls','mode','listen','playing','dockedBook','mini','compactBar','playing','playing','listen','shelfReturn'],
+    'Read with X-Ray':['pageMore','controls','xray','xray','person','xray','reader','controls','mode','focusIdle','focusIdle','focusIdle','xray','focusIdle','focus','focusIdle','mode','reader'],
     'Explore the book':['bookInformation','author','bookInformation','series','bookInformation','bookNotes','reader','bookNotes','details','listen','dockedBook'],
     'Read and listen':['home','library','search','results','details','reader','controls','mode','listen','playing','mini','mini','compactBar','playing','playing','listen','home','results'],
     'Read a chapter':['home','details','reader','details','home'],

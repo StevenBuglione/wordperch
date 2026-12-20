@@ -32,7 +32,7 @@ class ReadingFrame extends StatelessWidget {
   final VoidCallback close, escape, find;
   final bool controls, busy;
   final Widget? page;
-  final Widget dock;
+  final Widget Function({VoidCallback? display}) dock;
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +93,30 @@ class ReadingFrame extends StatelessWidget {
       },
       child: Focus(
         autofocus: !d.couch || r.focus,
-        child: r.focus && !r.playing
+        child: r.focus && d.mobile && !d.short
+            ? ColoredBox(
+                color: Colors.black,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    IgnorePointer(
+                      child: AnimatedOpacity(
+                        opacity: r.playing ? 0 : 1,
+                        curve: curve,
+                        duration: motion(context, r.playing ? 140 : 220),
+                        child: BookLight(
+                          session,
+                          book,
+                          const SizedBox.expand(),
+                          dim: .66,
+                        ),
+                      ),
+                    ),
+                    content,
+                  ],
+                ),
+              )
+            : r.focus && !r.playing
             ? BookLight(session, book, content, dim: .66)
             : _Paper(
                 animate: d.mobile && !r.focus && !r.playing,

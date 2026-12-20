@@ -21,10 +21,12 @@ class PrintImage extends StatefulWidget {
     this.places,
     this.notes,
     this.highlight, {
+    this.preview,
     super.key,
   });
   final ReadingSession reader;
   final int index;
+  final void Function(int, Uint8List)? preview;
   final double zoom;
   final Places places;
   final List<Annotation> notes;
@@ -125,7 +127,12 @@ class _PrintImage extends State<PrintImage> {
       );
       if (width != target) {
         width = target;
-        image = widget.reader.images.image(widget.index, target);
+        image = widget.reader.images.image(widget.index, target).then((data) {
+          if (mounted && target == width) {
+            widget.preview?.call(widget.index, data);
+          }
+          return data;
+        });
       }
       void retry() {
         setState(() {

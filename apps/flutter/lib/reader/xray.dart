@@ -13,8 +13,10 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listening_guide.dart';
+import 'phone_book_panel.dart';
 import 'phone_listening_guide.dart';
 import 'phone_xray_list.dart';
+import 'phone_xray_panel.dart';
 import 'reading_session.dart';
 import 'xray_person.dart';
 
@@ -28,10 +30,20 @@ Future<void> openXray(
 }) async {
   if (!session.reader.canAsk) return;
   reader.pause();
-  final phone = listening != null && displayOf(context).mobile;
-  final guide = _Guide(session, book, reader, name, phone ? listening : null);
+  final d = displayOf(context);
+  final phone = d.mobile && (listening != null || !d.short);
+  final guide = _Guide(
+    session,
+    book,
+    reader,
+    name,
+    phone ? listening : null,
+    phone,
+  );
   final result = listening == null
-      ? await showPanel<XrayTarget>(context, guide)
+      ? phone
+            ? await showBookPanel<XrayTarget>(context, guide)
+            : await showPanel<XrayTarget>(context, guide)
       : phone
       ? await Navigator.of(context).push(
           PageRouteBuilder<XrayTarget>(
@@ -73,7 +85,15 @@ Future<void> openXray(
 }
 
 class _Guide extends StatefulWidget {
-  const _Guide(this.session, this.book, this.reader, this.start, this.player);
+  const _Guide(
+    this.session,
+    this.book,
+    this.reader,
+    this.start,
+    this.player,
+    this.phone,
+  );
+  final bool phone;
   final ListenController? player;
   final LibrarySession session;
   final CatalogBook book;
@@ -165,6 +185,36 @@ class _GuideState extends State<_Guide> {
             key: ValueKey(scope),
             retry: () => change(scope),
           ),
+        ),
+      );
+    }
+    if (widget.phone) {
+      return PopScope<XrayTarget>(
+        canPop: name == null,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) select(null);
+        },
+        child: PhoneXrayPanel(
+          title: widget.book.title,
+          scope: scope,
+          name: name,
+          back: () => select(null),
+          change: change,
+          child: name == null
+              ? Pending(
+                  index,
+                  content,
+                  key: ValueKey(scope),
+                  retry: () => change(scope),
+                )
+              : XrayPerson(
+                  lookup,
+                  widget.session.notes,
+                  name,
+                  select,
+                  panel: true,
+                  key: ValueKey(name),
+                ),
         ),
       );
     }
@@ -264,6 +314,8 @@ class _GuideState extends State<_Guide> {
             ),
           if (widget.player != null)
             PhoneXrayList(entries, scope, select)
+          else if (widget.phone)
+            PhoneXrayIndex(entries, scope, select)
           else if (spread)
             LayoutBuilder(
               builder: (context, box) {

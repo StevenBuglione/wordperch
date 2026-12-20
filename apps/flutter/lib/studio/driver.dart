@@ -16,6 +16,7 @@ import '../reader/mini_player.dart';
 import '../reader/note_list.dart';
 import '../reader/notes/detail.dart';
 import '../reader/page_body.dart';
+import '../reader/phone_print_frame.dart';
 import '../reader/player_pull.dart';
 import '../reader/printed_reader.dart';
 import '../reader/settings/phone_rows.dart';
@@ -87,6 +88,10 @@ class Driver {
       if (w is NoteList) found['@notebook'] = e;
       if (w is NoteDetail) found['@detail'] = e;
       if (w is PrintedReader) found['@print'] = e;
+      if (w is PhonePrintFrame) {
+        found[w.controller.bars ? '@printTools' : '@printQuiet'] = e;
+        found['@printPage${w.controller.page + 1}'] = e;
+      }
       if (w is PageBody) found['@page'] = e;
       if (w is TvPage) found['@remote'] = e;
       if (w is ListenView) {
@@ -499,11 +504,18 @@ class Driver {
         await perform('Try again|Retry', 'Continue reading');
       case 'phoneJourney':
       case 'bookReview':
+      case 'printReview':
+      case 'passageReview':
         final device = preset(display());
         if (!device.mobile || device.short) {
           throw StateError('Select a portrait phone');
         }
-        final plan = parts.first == 'phoneJourney' ? phoneJourney : bookReview;
+        final plan = switch (parts.first) {
+          'phoneJourney' => phoneJourney,
+          'bookReview' => bookReview,
+          'printReview' => printReview,
+          _ => passageReview,
+        };
         final step = plan.singleWhere((s) => s.$1 == parts.last);
         await perform(step.$3, step.$4);
       case 'listenGuide':
@@ -662,7 +674,9 @@ class Driver {
       'controls': c.keys
           .where((k) => !k.startsWith('text:') && !k.startsWith('row:'))
           .toList(),
-      'href': page?.reader.href,
+      'href': page?.reader.href ?? stage?.r.href,
+      if (page?.reader.visiblePage case final visible?)
+        'visible': [visible.start, visible.end],
       'offset': page?.reader.offset ?? stage?.r.offset ?? listening?.offset,
       'narrating': dock?.item.player.playing ?? listening?.narrating?.call(),
       'compact': dock?.compact,

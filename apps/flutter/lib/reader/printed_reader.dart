@@ -9,6 +9,8 @@ import '../ui/reader_slider.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'phone_print_frame.dart';
+import 'phone_print_strip.dart';
 import 'places.dart';
 import 'print_controller.dart';
 import 'print_image.dart';
@@ -36,6 +38,7 @@ class PrintedReader extends StatefulWidget {
 }
 
 class _PrintedReader extends State<PrintedReader> {
+  final previews = PagePreviews();
   late final controller = PrintController(
     widget.reader,
     widget.places,
@@ -44,6 +47,7 @@ class _PrintedReader extends State<PrintedReader> {
   );
   @override
   void dispose() {
+    previews.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -64,6 +68,11 @@ class _PrintedReader extends State<PrintedReader> {
     }
   }
 
+  bool phone(BuildContext c) {
+    final d = displayOf(c);
+    return d.mobile && !d.short && d.w >= 350;
+  }
+
   Widget image(BuildContext c, int i) => PrintImage(
     widget.reader,
     i,
@@ -75,6 +84,7 @@ class _PrintedReader extends State<PrintedReader> {
       if (mounted) toast(context, context.words.readerHighlighted);
     }),
     key: ValueKey(i),
+    preview: phone(c) ? previews.remember : null,
   );
 
   @override
@@ -114,6 +124,47 @@ class _PrintedReader extends State<PrintedReader> {
       }
       final end = IssueEnd(r, widget.book, widget.close);
       final barSize = d.couch ? 64.0 : 44.0;
+      final body = p.end
+          ? end
+          : scrolling
+          ? PrintScroll(
+              layout: l,
+              inset: phone(context)
+                  ? const EdgeInsets.only(top: 104, bottom: 72)
+                  : EdgeInsets.zero,
+              page: p.page,
+              depth: p.depth,
+              jump: p.jump,
+              onScroll: (i, depth) => p.to(i, at: depth, scrolling: true),
+              builder: image,
+              fit: p.fit,
+              toggleFit: p.toggleFit,
+              zoom: p.zoom,
+              onZoom: p.scale,
+              toggleBars: p.toggleBars,
+              end: l.comic
+                  ? Center(
+                      child: action(
+                        context.words.readerComicEnd,
+                        Icons.arrow_forward,
+                        p.finish,
+                      ),
+                    )
+                  : null,
+            )
+          : PrintSpread(
+              pages: views[current],
+              rtl: rtl,
+              turn: turn,
+              toggleBars: p.toggleBars,
+              zoom: p.zoom,
+              onZoom: p.scale,
+              builder: image,
+              couch: d.couch,
+            );
+      void zoom() => p.scale(
+        const [1.5, 2.0, 3.0].where((z) => z > p.zoom + .01).firstOrNull ?? 1,
+      );
       return CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): widget.close,
@@ -128,199 +179,187 @@ class _PrintedReader extends State<PrintedReader> {
         },
         child: Focus(
           autofocus: scrolling,
-          child: Column(
-            children: [
-              if (p.bars)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    children: [
-                      circle(
-                        context.words.clientCloseBook,
-                        Icons.close,
-                        widget.close,
-                        flat: true,
-                        size: barSize,
-                      ),
-                      gap(6),
-                      Expanded(
-                        child: text(
-                          widget.book.title,
-                          d.couch ? 24 : 16,
-                          bold: true,
-                          lines: 1,
+          child: phone(context)
+              ? PhonePrintFrame(
+                  controller: p,
+                  title: widget.book.title,
+                  previews: previews,
+                  rtl: rtl,
+                  close: widget.close,
+                  bookmarks: bookmarks,
+                  settings: l.comic
+                      ? () => comicDisplay(context, r, wide)
+                      : l.hasText
+                      ? () => run(() => r.showPrinted(false))
+                      : null,
+                  toggleMark: () => run(p.toggleMark),
+                  zoom: zoom,
+                  fit: scrolling ? p.toggleFit : null,
+                  previous: current > 0 || p.end ? () => turn(-1) : null,
+                  next: !p.end && (!last || l.comic) ? () => turn(1) : null,
+                  child: body,
+                )
+              : Column(
+                  children: [
+                    if (p.bars)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
                         ),
-                      ),
-                      if (!p.end) ...[
-                        ListenableBuilder(
-                          listenable: widget.places,
-                          builder: (c, _) {
-                            final saved = p.here.isNotEmpty;
-                            return circle(
-                              saved
-                                  ? context.words.readerRemoveBookmark
-                                  : context.words.clientAddBookmark,
-                              saved ? Icons.bookmark : Icons.bookmark_outline,
-                              () => run(p.toggleMark),
-                              flat: true,
-                              size: barSize,
-                            );
-                          },
-                        ),
-                        circle(
-                          context.words.readerBookmarks,
-                          Icons.bookmarks_outlined,
-                          bookmarks,
-                          flat: true,
-                          size: barSize,
-                        ),
-                        if (l.comic)
-                          circle(
-                            context.words.readerDisplay,
-                            Icons.tune,
-                            () => comicDisplay(context, r, wide),
-                            flat: true,
-                            size: barSize,
-                          ),
-                        if (l.hasText)
-                          circle(
-                            context.words.clientTextView,
-                            Icons.text_fields,
-                            () => run(() => r.showPrinted(false)),
-                            flat: true,
-                            size: barSize,
-                          ),
-                      ],
-                    ],
-                  ),
-                ),
-              Expanded(
-                child: p.end
-                    ? end
-                    : scrolling
-                    ? PrintScroll(
-                        layout: l,
-                        page: p.page,
-                        depth: p.depth,
-                        jump: p.jump,
-                        onScroll: (i, depth) =>
-                            p.to(i, at: depth, scrolling: true),
-                        builder: image,
-                        fit: p.fit,
-                        toggleFit: p.toggleFit,
-                        zoom: p.zoom,
-                        onZoom: p.scale,
-                        toggleBars: p.toggleBars,
-                        end: l.comic
-                            ? Center(
-                                child: action(
-                                  context.words.readerComicEnd,
-                                  Icons.arrow_forward,
-                                  p.finish,
-                                ),
-                              )
-                            : null,
-                      )
-                    : PrintSpread(
-                        pages: views[current],
-                        rtl: rtl,
-                        turn: turn,
-                        toggleBars: p.toggleBars,
-                        zoom: p.zoom,
-                        onZoom: p.scale,
-                        builder: image,
-                        couch: d.couch,
-                      ),
-              ),
-              if (p.bars)
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 740),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 5,
-                      ),
-                      child: Row(
-                        textDirection: rtl
-                            ? TextDirection.rtl
-                            : TextDirection.ltr,
-                        children: [
-                          if (current > 0 || p.end)
+                        child: Row(
+                          children: [
                             circle(
-                              context.words.tvRemotePreviousPage,
-                              rtl ? Icons.chevron_right : Icons.chevron_left,
-                              () => turn(-1),
-                              flat: true,
-                              size: barSize,
-                            )
-                          else
-                            SizedBox(width: barSize),
-                          text(
-                            '${p.page + 1} / ${l.pages.length}',
-                            d.couch ? 22 : 14,
-                          ),
-                          Expanded(
-                            child: l.pages.length > 1 && !p.end
-                                ? Directionality(
-                                    textDirection: rtl
-                                        ? TextDirection.rtl
-                                        : TextDirection.ltr,
-                                    child: ReaderSlider(
-                                      value: p.page.toDouble(),
-                                      max: l.pages.length - 1.0,
-                                      divisions: l.pages.length - 1,
-                                      label: 'Page',
-                                      onChanged: (v) => p.to(v.round()),
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                          if (!p.end && (!last || l.comic))
-                            circle(
-                              context.words.tvRemoteNextPage,
-                              rtl ? Icons.chevron_left : Icons.chevron_right,
-                              () => turn(1),
-                              flat: true,
-                              size: barSize,
-                            )
-                          else
-                            SizedBox(width: barSize),
-                          if (!p.end && scrolling)
-                            circle(
-                              p.fit
-                                  ? context.words.clientFitWidth
-                                  : context.words.clientFitPage,
-                              p.fit ? Icons.fit_screen : Icons.aspect_ratio,
-                              p.toggleFit,
+                              context.words.clientCloseBook,
+                              Icons.close,
+                              widget.close,
                               flat: true,
                               size: barSize,
                             ),
-                          if (!p.end)
-                            circle(
-                              p.zoom >= 3
-                                  ? context.words.clientResetZoom
-                                  : context.words.clientZoomIn,
-                              p.zoom >= 3 ? Icons.zoom_out : Icons.zoom_in,
-                              () => p.scale(
-                                const [1.5, 2.0, 3.0]
-                                        .where((z) => z > p.zoom + .01)
-                                        .firstOrNull ??
-                                    1,
+                            gap(6),
+                            Expanded(
+                              child: text(
+                                widget.book.title,
+                                d.couch ? 24 : 16,
+                                bold: true,
+                                lines: 1,
                               ),
-                              flat: true,
-                              size: barSize,
                             ),
-                        ],
+                            if (!p.end) ...[
+                              ListenableBuilder(
+                                listenable: widget.places,
+                                builder: (c, _) {
+                                  final saved = p.here.isNotEmpty;
+                                  return circle(
+                                    saved
+                                        ? context.words.readerRemoveBookmark
+                                        : context.words.clientAddBookmark,
+                                    saved
+                                        ? Icons.bookmark
+                                        : Icons.bookmark_outline,
+                                    () => run(p.toggleMark),
+                                    flat: true,
+                                    size: barSize,
+                                  );
+                                },
+                              ),
+                              circle(
+                                context.words.readerBookmarks,
+                                Icons.bookmarks_outlined,
+                                bookmarks,
+                                flat: true,
+                                size: barSize,
+                              ),
+                              if (l.comic)
+                                circle(
+                                  context.words.readerDisplay,
+                                  Icons.tune,
+                                  () => comicDisplay(context, r, wide),
+                                  flat: true,
+                                  size: barSize,
+                                ),
+                              if (l.hasText)
+                                circle(
+                                  context.words.clientTextView,
+                                  Icons.text_fields,
+                                  () => run(() => r.showPrinted(false)),
+                                  flat: true,
+                                  size: barSize,
+                                ),
+                            ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
+                    Expanded(child: body),
+                    if (p.bars)
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 740),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 5,
+                            ),
+                            child: Row(
+                              textDirection: rtl
+                                  ? TextDirection.rtl
+                                  : TextDirection.ltr,
+                              children: [
+                                if (current > 0 || p.end)
+                                  circle(
+                                    context.words.tvRemotePreviousPage,
+                                    rtl
+                                        ? Icons.chevron_right
+                                        : Icons.chevron_left,
+                                    () => turn(-1),
+                                    flat: true,
+                                    size: barSize,
+                                  )
+                                else
+                                  SizedBox(width: barSize),
+                                text(
+                                  '${p.page + 1} / ${l.pages.length}',
+                                  d.couch ? 22 : 14,
+                                ),
+                                Expanded(
+                                  child: l.pages.length > 1 && !p.end
+                                      ? Directionality(
+                                          textDirection: rtl
+                                              ? TextDirection.rtl
+                                              : TextDirection.ltr,
+                                          child: ReaderSlider(
+                                            value: p.page.toDouble(),
+                                            max: l.pages.length - 1.0,
+                                            divisions: l.pages.length - 1,
+                                            label: 'Page',
+                                            onChanged: (v) => p.to(v.round()),
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                                if (!p.end && (!last || l.comic))
+                                  circle(
+                                    context.words.tvRemoteNextPage,
+                                    rtl
+                                        ? Icons.chevron_left
+                                        : Icons.chevron_right,
+                                    () => turn(1),
+                                    flat: true,
+                                    size: barSize,
+                                  )
+                                else
+                                  SizedBox(width: barSize),
+                                if (!p.end && scrolling)
+                                  circle(
+                                    p.fit
+                                        ? context.words.clientFitWidth
+                                        : context.words.clientFitPage,
+                                    p.fit
+                                        ? Icons.fit_screen
+                                        : Icons.aspect_ratio,
+                                    p.toggleFit,
+                                    flat: true,
+                                    size: barSize,
+                                  ),
+                                if (!p.end)
+                                  circle(
+                                    p.zoom >= 3
+                                        ? context.words.clientResetZoom
+                                        : context.words.clientZoomIn,
+                                    p.zoom >= 3
+                                        ? Icons.zoom_out
+                                        : Icons.zoom_in,
+                                    zoom,
+                                    flat: true,
+                                    size: barSize,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
         ),
       );
     },

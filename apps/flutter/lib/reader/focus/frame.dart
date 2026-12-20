@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../components.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -35,7 +36,7 @@ class FocusFrame extends StatefulWidget {
   final ReadingSession r;
   final VoidCallback close;
   final bool busy;
-  final Widget dock;
+  final Widget Function({VoidCallback? display}) dock;
   @override
   State<FocusFrame> createState() => _FocusFrameState();
 }
@@ -109,22 +110,51 @@ class _FocusFrameState extends State<FocusFrame> {
             );
           }
 
+          final phone = displayOf(c).mobile && !short && width >= 360;
+          final largeText = phone && MediaQuery.textScalerOf(c).scale(17) > 22;
+          Widget button(Widget child) =>
+              phone ? GlassSurface(child: child) : child;
           final header = Row(
             children: [
-              pageButton(w.clientCloseBook, PageIcon.chevronLeft, widget.close),
-              if (short) Expanded(child: widget.dock) else const Spacer(),
-              pageButton(
-                w.readerChromeMore,
-                PageIcon.ellipsis,
-                () => focusMenu(
-                  c,
-                  r,
-                  more: true,
-                  inset: EdgeInsets.fromLTRB(
-                    12,
-                    compact || short ? 68 : 82,
-                    side,
-                    12,
+              button(
+                pageButton(
+                  w.clientCloseBook,
+                  PageIcon.chevronLeft,
+                  widget.close,
+                ),
+              ),
+              if (short)
+                Expanded(child: widget.dock())
+              else if (largeText)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: PageHeading(
+                      widget.session,
+                      widget.book,
+                      r,
+                      quiet: false,
+                      slim: true,
+                      centered: true,
+                    ),
+                  ),
+                )
+              else
+                const Spacer(),
+              button(
+                pageButton(
+                  w.readerChromeMore,
+                  PageIcon.ellipsis,
+                  () => focusMenu(
+                    c,
+                    r,
+                    more: true,
+                    inset: EdgeInsets.fromLTRB(
+                      12,
+                      compact || short ? 68 : 82,
+                      side,
+                      12,
+                    ),
                   ),
                 ),
               ),
@@ -134,14 +164,16 @@ class _FocusFrameState extends State<FocusFrame> {
             r,
             small: slim || !stacked && width < 820,
           );
-          final tools = Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(child: FocusSpeed(r)),
-              gap(8),
-              pageButton(w.settingsDisplay, PageIcon.type, display),
-            ],
-          );
+          final tools = phone
+              ? PhonePace(r)
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(child: FocusSpeed(r)),
+                    gap(8),
+                    pageButton(w.settingsDisplay, PageIcon.type, display),
+                  ],
+                );
           final heading = PageHeading(
             widget.session,
             widget.book,
@@ -156,7 +188,10 @@ class _FocusFrameState extends State<FocusFrame> {
               key: lower,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (sentence && !accessible && height >= (stacked ? 740 : 620))
+                if (sentence &&
+                    !accessible &&
+                    !largeText &&
+                    height >= (stacked ? 740 : 620))
                   Padding(
                     padding: EdgeInsets.only(bottom: compact ? 20 : 32),
                     child: ConstrainedBox(
@@ -178,7 +213,9 @@ class _FocusFrameState extends State<FocusFrame> {
                       ),
                     ),
                   ),
-                if (stacked || width < 470) ...[
+                if (largeText)
+                  tools
+                else if (stacked || width < 470) ...[
                   OverflowBar(
                     alignment: MainAxisAlignment.spaceBetween,
                     overflowAlignment: OverflowBarAlignment.end,
@@ -213,7 +250,10 @@ class _FocusFrameState extends State<FocusFrame> {
                   onPreview: (v) => preview.value = v,
                 ),
                 if (stacked) ...[gap(slim ? 6 : 16), transport],
-                if (!short) ...[gap(slim ? 4 : 10), widget.dock],
+                if (!short) ...[
+                  gap(slim ? 4 : 10),
+                  widget.dock(display: phone ? display : null),
+                ],
               ],
             ),
           );
@@ -239,7 +279,10 @@ class _FocusFrameState extends State<FocusFrame> {
                     excluding: !visible,
                     child: AnimatedOpacity(
                       opacity: visible ? 1 : 0,
-                      duration: visible ? Duration.zero : motion(context, 140),
+                      duration: visible
+                          ? (phone ? motion(context, 200) : Duration.zero)
+                          : motion(context, 140),
+                      curve: phone ? curve : Curves.linear,
                       child: Stack(
                         children: [
                           Positioned.fill(
@@ -248,7 +291,11 @@ class _FocusFrameState extends State<FocusFrame> {
                           Positioned(
                             left: side,
                             right: side,
-                            top: compact || short ? 8 : 20,
+                            top: phone
+                                ? 16
+                                : compact || short
+                                ? 8
+                                : 20,
                             child: dismissible(header),
                           ),
                           Positioned(

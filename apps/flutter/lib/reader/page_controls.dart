@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
 import '../kit.dart';
+import '../ui/glass_menu.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
@@ -70,22 +71,34 @@ class PageControls extends StatelessWidget {
       if (about != null)
         (Icons.menu_book_outlined, words.readerAboutBook, about!),
     ];
-    final choice = await showPanel<int>(
-      context,
-      Builder(
-        builder: (c) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (i, item) in options.indexed)
-              ListTile(
-                leading: WpGlyph(item.$1),
-                title: Text(item.$2),
-                onTap: () => Navigator.pop(c, i),
+    final d = displayOf(context);
+    final choice = d.mobile && !d.short
+        ? await showGlassMenu<int>(
+            context,
+            dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+            items: [
+              for (final (i, item) in options.indexed) ...[
+                if (i == 2) null,
+                GlassMenuItem(i, item.$2, item.$1),
+              ],
+            ],
+          )
+        : await showPanel<int>(
+            context,
+            Builder(
+              builder: (c) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, item) in options.indexed)
+                    ListTile(
+                      leading: WpGlyph(item.$1),
+                      title: Text(item.$2),
+                      onTap: () => Navigator.pop(c, i),
+                    ),
+                ],
               ),
-          ],
-        ),
-      ),
-    );
+            ),
+          );
     if (context.mounted && choice != null) {
       hide();
       options[choice].$3();
@@ -184,7 +197,7 @@ class PageControls extends StatelessWidget {
     final docked =
         !d.couch &&
         (!short || d.w >= 650) &&
-        MediaQuery.textScalerOf(context).scale(1) <= 1.25 &&
+        (portrait || MediaQuery.textScalerOf(context).scale(1) <= 1.25) &&
         d.w >= 360;
     final dockInset = docked && d.w < 380 ? 12.0 : margin;
     final actions = FutureBuilder<String?>(
@@ -353,11 +366,13 @@ class PageControls extends StatelessWidget {
                           gap(10),
                           GlassSurface(child: BookmarkButton(places, r)),
                           gap(8),
-                          GlassSurface(
-                            child: pageButton(
-                              words.readerChromeMore,
-                              PageIcon.ellipsis,
-                              () => more(context),
+                          Builder(
+                            builder: (anchor) => GlassSurface(
+                              child: pageButton(
+                                words.readerChromeMore,
+                                PageIcon.ellipsis,
+                                () => more(anchor),
+                              ),
                             ),
                           ),
                         ] else ...[
@@ -367,10 +382,12 @@ class PageControls extends StatelessWidget {
                             back,
                           ),
                           const Spacer(),
-                          pageButton(
-                            words.readerChromeMore,
-                            PageIcon.ellipsis,
-                            () => more(context),
+                          Builder(
+                            builder: (anchor) => pageButton(
+                              words.readerChromeMore,
+                              PageIcon.ellipsis,
+                              () => more(anchor),
+                            ),
                           ),
                         ],
                       ],

@@ -18,9 +18,11 @@ class PrintScroll extends StatefulWidget {
     required this.zoom,
     required this.onZoom,
     required this.toggleBars,
+    this.inset = EdgeInsets.zero,
     this.end,
   });
   final PrintLayout layout;
+  final EdgeInsets inset;
   final int page, jump;
   final double depth, zoom;
   final bool fit;
@@ -39,6 +41,7 @@ class _PrintScroll extends State<PrintScroll> {
   final pointers = <int, Offset>{};
   double? pinch;
   Size? bounds;
+  EdgeInsets? previousInset;
   double? previousZoom;
   bool? previousFit;
   int? lastJump;
@@ -79,6 +82,7 @@ class _PrintScroll extends State<PrintScroll> {
 
   void measure(Size size) {
     if (bounds == size &&
+        previousInset == widget.inset &&
         lastJump == widget.jump &&
         previousZoom == widget.zoom &&
         previousFit == widget.fit) {
@@ -91,10 +95,14 @@ class _PrintScroll extends State<PrintScroll> {
     tops = [0];
     for (final page in widget.layout.pages) {
       final w = widget.fit
-          ? math.min(size.width, size.height * page.ratio)
+          ? math.min(
+              size.width,
+              math.max(1.0, size.height - widget.inset.vertical) * page.ratio,
+            )
           : size.width;
       tops.add(tops.last + w * widget.zoom / page.ratio + 10);
     }
+    previousInset = widget.inset;
     bounds = size;
     previousFit = widget.fit;
     lastJump = widget.jump;
@@ -137,7 +145,12 @@ class _PrintScroll extends State<PrintScroll> {
       measure(size);
       final count = widget.layout.pages.length;
       final extra = widget.end == null
-          ? math.max(0.0, size.height - (tops.last - tops[count - 1]))
+          ? math.max(
+              0.0,
+              size.height -
+                  widget.inset.vertical -
+                  (tops.last - tops[count - 1]),
+            )
           : size.height;
       return Listener(
         onPointerDown: pointer,
@@ -157,7 +170,7 @@ class _PrintScroll extends State<PrintScroll> {
             child: SizedBox(
               width: size.width * widget.zoom,
               child: ListView.builder(
-                padding: EdgeInsets.zero,
+                padding: widget.inset,
                 controller: down,
                 itemCount: count + (extra > 0 ? 1 : 0),
                 itemExtentBuilder: (i, _) =>

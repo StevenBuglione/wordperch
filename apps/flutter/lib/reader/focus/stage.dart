@@ -142,7 +142,7 @@ class _FocusStageState extends State<FocusStage> {
                       ),
                     );
                   }
-                  return Align(
+                  final word = Align(
                     alignment: Alignment(
                       0,
                       d.couch ? 0 : (wide || box.maxHeight < 720 ? -.12 : 0),
@@ -154,6 +154,15 @@ class _FocusStageState extends State<FocusStage> {
                       tv: d.couch,
                       showAnchor: !d.mobile || d.short || !r.playing,
                     ),
+                  );
+                  if (!upright) return word;
+                  return TweenAnimationBuilder<double>(
+                    tween: Tween(begin: .95, end: 1),
+                    duration: motion(c, 240),
+                    curve: curve,
+                    builder: (_, scale, child) =>
+                        Transform.scale(scale: scale, child: child),
+                    child: word,
                   );
                 },
               ),

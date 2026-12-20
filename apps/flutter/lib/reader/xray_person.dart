@@ -12,6 +12,7 @@ import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'phone_xray_context.dart';
 
 sealed class XrayTarget {}
 
@@ -37,8 +38,10 @@ class XrayPerson extends StatefulWidget {
     this.notes,
     this.name,
     this.select, {
+    this.panel = false,
     super.key,
   });
+  final bool panel;
   final ReaderLookup lookup;
   final Annotations notes;
   final String name;
@@ -139,13 +142,21 @@ class _XrayPerson extends State<XrayPerson> {
     final canDescribe = offer != null && about == null && notice == null;
     final counts = (p['chapters'] as List? ?? const <int>[]).cast<int>();
     final first = p['firstChapter'];
+    final words = context.words;
+    final tone = Tones.of(context);
+    final total = p['total'] as int? ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         text(
-          '${p['total'] ?? 0} mentions${first == null ? '' : ' · First in chapter $first'}',
+          widget.panel
+              ? first == null
+                    ? words.readerXrayMentions(total, total)
+                    : words.readerXrayMentionsFirst(total, total, first)
+              : '${p['total'] ?? 0} mentions${first == null ? '' : ' · First in chapter $first'}',
           16,
-          color: muted,
+          color: tone.secondary,
+          align: widget.panel ? TextAlign.center : TextAlign.start,
         ),
         gap(12),
         if (confirmation != null)
@@ -183,8 +194,14 @@ class _XrayPerson extends State<XrayPerson> {
             ],
           ),
         ),
-        gap(12),
+        if (!widget.panel ||
+            canDescribe ||
+            request != null ||
+            about != null ||
+            notice != null)
+          gap(12),
         Wrap(
+          alignment: widget.panel ? WrapAlignment.center : WrapAlignment.start,
           spacing: 8,
           runSpacing: 8,
           children: [
@@ -223,30 +240,45 @@ class _XrayPerson extends State<XrayPerson> {
               ),
           ],
         ),
-        if (counts.isNotEmpty) ...[
-          gap(22),
-          text(context.words.notesOrderByChapter, 15, bold: true, color: muted),
-          gap(10),
-          _Counts(counts),
+        if (widget.panel)
+          PhoneXrayContext(
+            moments: moments,
+            links: links,
+            select: widget.select,
+            jump: (href, start) => Navigator.pop(context, Moment(href, start)),
+            chart: counts.length > 1 ? _Counts(counts) : null,
+          )
+        else ...[
+          if (counts.isNotEmpty) ...[
+            gap(22),
+            text(
+              context.words.notesOrderByChapter,
+              15,
+              bold: true,
+              color: muted,
+            ),
+            gap(10),
+            _Counts(counts),
+          ],
+          if (links.isNotEmpty) ...[
+            gap(22),
+            text(context.words.clientConnections, 15, bold: true, color: muted),
+            gap(10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final link in links)
+                  action(
+                    link['name'] as String,
+                    null,
+                    () => widget.select(link['name'] as String),
+                  ),
+              ],
+            ),
+          ],
         ],
-        if (links.isNotEmpty) ...[
-          gap(22),
-          text(context.words.clientConnections, 15, bold: true, color: muted),
-          gap(10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final link in links)
-                action(
-                  link['name'] as String,
-                  null,
-                  () => widget.select(link['name'] as String),
-                ),
-            ],
-          ),
-        ],
-        if (moments.isNotEmpty) ...[
+        if (!widget.panel && moments.isNotEmpty) ...[
           gap(22),
           text(context.words.readerXrayMoments, 15, bold: true, color: muted),
           for (final m in moments)

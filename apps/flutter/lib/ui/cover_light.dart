@@ -12,16 +12,18 @@ class CoverLight extends StatefulWidget {
     this.tile,
     this.immersive = false,
     this.spotlight = false,
+    this.immediate = false,
   }) : art = null;
   const CoverLight.fromArt(this.art, this.size, this.dim, {super.key})
     : immersive = false,
       spotlight = false,
+      immediate = false,
       tile = null,
       image = null;
   final ImageProvider? image;
   final CustomPainter? art;
   final int? tile;
-  final bool immersive, spotlight;
+  final bool immersive, spotlight, immediate;
   final Size size;
   final double dim;
 
@@ -70,11 +72,11 @@ class _CoverLight extends State<CoverLight> {
   }
 
   void _received(ImageInfo info, bool sync) {
-    unawaited(_draw(info.image));
+    unawaited(_draw(info.image, immediate: sync && widget.immediate));
     info.dispose();
   }
 
-  Future<void> _draw(ui.Image? source) async {
+  Future<void> _draw(ui.Image? source, {bool immediate = false}) async {
     final generation = _generation;
     final size = widget.size * .20;
     final recorder = ui.PictureRecorder();
@@ -117,7 +119,9 @@ class _CoverLight extends State<CoverLight> {
     canvas.restore();
     final picture = recorder.endRecording();
     try {
-      final blur = await picture.toImage(size.width.ceil(), size.height.ceil());
+      final blur = immediate
+          ? picture.toImageSync(size.width.ceil(), size.height.ceil())
+          : await picture.toImage(size.width.ceil(), size.height.ceil());
       if (!mounted || generation != _generation) {
         blur.dispose();
         return;
@@ -256,7 +260,9 @@ class _CoverLight extends State<CoverLight> {
       final photo = composed.endRecording();
       final ui.Image image;
       try {
-        image = await photo.toImage(target.width.ceil(), target.height.ceil());
+        image = immediate
+            ? photo.toImageSync(target.width.ceil(), target.height.ceil())
+            : await photo.toImage(target.width.ceil(), target.height.ceil());
       } finally {
         photo.dispose();
         blur.dispose();
@@ -266,7 +272,11 @@ class _CoverLight extends State<CoverLight> {
         return;
       }
       _image?.dispose();
-      setState(() => _image = image);
+      if (immediate) {
+        _image = image;
+      } else {
+        setState(() => _image = image);
+      }
     } finally {
       picture.dispose();
     }

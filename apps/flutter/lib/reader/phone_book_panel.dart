@@ -9,8 +9,8 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 
-Future<void> showBookPanel(BuildContext context, PhoneBookPanel panel) =>
-    showModalBottomSheet<void>(
+Future<T?> showBookPanel<T>(BuildContext context, Widget panel) =>
+    showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

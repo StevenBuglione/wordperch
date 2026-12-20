@@ -9,8 +9,10 @@ import 'package:wordperch_playground/reader/focus/word.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/phone_xray_panel.dart';
 import 'package:wordperch_playground/reader/reading_dock.dart';
 import 'package:wordperch_playground/studio/library.dart';
+import 'package:wordperch_playground/ui/glass_menu.dart';
 
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
@@ -35,6 +37,101 @@ void main() {
         font,
       )..addFont(rootBundle.load('assets/${font.toLowerCase()}.ttf'))).load();
     }
+  });
+
+  testWidgets(
+    'Leaving Focus keeps the paused line in view without moving the saved offset',
+    (t) async {
+      await openPhone(t);
+      await click(t, 'Continue reading');
+      final r = t.widget<PageBody>(find.byType(PageBody)).reader;
+      await click(t, 'Reading mode');
+      await click(t, 'Focus');
+      final at = r.text.indexOf('traced');
+      expect(at, greaterThan(0));
+      r.seek(at);
+      await t.pumpAndSettle();
+      await click(t, 'Reading mode');
+      await click(t, 'Page');
+      expect(r.offset, at);
+      expect(r.visiblePage!.start, 0);
+      expect(r.visiblePage!.end, greaterThan(at));
+      expect(r.playing, isFalse);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets('The page menu opens at More and dismisses on a downward pull', (
+    t,
+  ) async {
+    await openPhone(t);
+    await click(t, 'Continue reading');
+    await t.tapAt(t.getCenter(find.byType(PageBody)));
+    await t.pump(const Duration(milliseconds: 370));
+    await t.pumpAndSettle();
+    final origin = t.getRect(button('More').hitTestable());
+    await click(t, 'More');
+    final menu = find.byType(GlassMenuReveal);
+    final frame = t.getRect(menu);
+    expect(frame.right, closeTo(origin.right, 3));
+    expect(frame.top, closeTo(origin.top, 3));
+    expect(button('Find in book').hitTestable(), findsOneWidget);
+    await t.drag(menu, const Offset(0, 120));
+    await t.pumpAndSettle();
+    expect(menu, findsNothing);
+    expect(button('Reading mode').hitTestable(), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('X-Ray, pace and Display stay accessible in paused Focus', (
+    t,
+  ) async {
+    await openPhone(t);
+    await click(t, 'Continue reading');
+    final session = t.widget<PageBody>(find.byType(PageBody)).reader;
+    await t.tapAt(t.getCenter(find.byType(PageBody)));
+    await t.pump(const Duration(milliseconds: 370));
+    await t.pumpAndSettle();
+    final bar = find.byType(ReadingDock);
+    final before = t.getRect(bar);
+    await click(t, 'Reading mode');
+    await click(t, 'Focus');
+    final offset = session.offset;
+    final speed = session.wpm;
+    expect(t.getRect(bar).width, closeTo(before.width, 1));
+    expect(t.getRect(bar).bottom, closeTo(before.bottom, 2));
+    for (final label in ['Slower', 'Faster', 'Display', 'X-Ray', 'Play']) {
+      expect(
+        t.getRect(button(label).hitTestable()).shortestSide,
+        greaterThanOrEqualTo(44),
+      );
+    }
+    await click(t, 'Faster');
+    expect(session.wpm, greaterThan(speed));
+    await click(t, 'Slower');
+    expect(session.wpm, speed);
+    await click(t, 'X-Ray');
+    final panel = find.byType(PhoneXrayPanel);
+    expect(panel, findsOneWidget);
+    await click(t, 'Book');
+    await t.tap(find.text('Mara'));
+    await t.pumpAndSettle();
+    expect(button('Back to X-Ray'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Jory'), findsOneWidget);
+    final surface = find
+        .descendant(of: panel, matching: find.byType(Material))
+        .first;
+    final box = t.getRect(surface);
+    await t.dragFrom(
+      Offset(box.center.dx, box.top + 9),
+      Offset(0, box.height * .8),
+    );
+    await t.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(session.offset, offset);
+    expect(session.playing, isFalse);
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets(

@@ -3,9 +3,42 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../kit.dart';
+import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
+
+class PhonePace extends StatelessWidget {
+  const PhonePace(this.reader, {super.key});
+  final ReadingSession reader;
+  @override
+  Widget build(BuildContext context) {
+    final index = reader.look.speedIndex;
+    Widget step(String title, IconData icon, int delta) {
+      final target = index + delta;
+      final enabled = target >= 0 && target < reader.look.speeds.length;
+      return enabled
+          ? circle(title, icon, () => reader.paceStep(target), flat: true)
+          : SizedBox.square(
+              dimension: 44,
+              child: Center(
+                child: WpGlyph(icon, size: 20, color: Colors.white30),
+              ),
+            );
+    }
+
+    return GlassSurface(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          step(context.words.clientSlower, Icons.remove, -1),
+          Flexible(child: FocusSpeed(reader)),
+          step(context.words.clientFaster, Icons.add, 1),
+        ],
+      ),
+    );
+  }
+}
 
 class FocusSpeed extends StatefulWidget {
   const FocusSpeed(this.r, {super.key});

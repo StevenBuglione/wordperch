@@ -149,6 +149,10 @@ class BookLight extends StatelessWidget {
           (StyleScope.of(context)?.settings.chrome.enabled('ambient') ?? true))
         FutureBuilder(
           key: ValueKey((session, book!.id)),
+          initialData: switch (session.lastCover(book!.id)?.imageProvider) {
+            final MemoryImage source => source,
+            _ => null,
+          },
           future: session.cover(book!.id),
           builder: (c, s) => s.data == null
               ? const SizedBox.shrink()
@@ -163,6 +167,10 @@ class BookLight extends StatelessWidget {
                       b.biggest,
                       dim,
                       immersive: immersive,
+                      immediate:
+                          Tones.of(context) == Tones.phoneDark &&
+                          b.maxHeight > b.maxWidth &&
+                          b.maxWidth * b.maxHeight <= 640000,
                       spotlight:
                           !immersive &&
                           dim < .2 &&

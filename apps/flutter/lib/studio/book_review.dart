@@ -96,3 +96,50 @@ final phoneJourney = [
     'before:Read-and-listen-16',
   ),
 ];
+
+const passageReview = [
+  ('more', 'Open the page menu', 'More', 'Find in book', 'pageMore'),
+  ('dismiss', 'Dismiss the menu', '@back', 'X-Ray', 'kit:reader'),
+  ('index', 'Look up this chapter', 'X-Ray', 'text:Mara', 'before:xray'),
+  ('book', 'Check the book so far', 'Book', 'text:Mara', 'before:xray'),
+  (
+    'person',
+    'Follow Mara through the book',
+    'text:Mara',
+    'Back to X-Ray',
+    'before:person',
+  ),
+  ('back', 'Return to the index', 'Back to X-Ray', 'text:Jory', 'before:xray'),
+  ('read', 'Return to the passage', 'Close X-Ray', '@page', 'reader'),
+  ('tools', 'Show the reading tools', '@center', 'Reading mode', 'kit:reader'),
+  ('modes', 'Open the mode picker', 'Reading mode', 'Focus', 'before:mode'),
+  ('focus', 'Enter Focus paused', 'Focus', '@paused', 'before:focus'),
+  ('faster', 'Increase the pace', 'Faster', 'Slower', 'before:focus'),
+  ('slower', 'Restore your pace', 'Slower', 'Faster', 'before:focus'),
+  (
+    'check',
+    'Look up the chapter in Focus',
+    'X-Ray',
+    'text:Mara',
+    'before:xray',
+  ),
+  (
+    'resume',
+    'Keep your place, still paused',
+    'Close X-Ray',
+    '@paused',
+    'before:focus',
+  ),
+  ('play', 'Start reading', 'Play', '@playing', 'kit:focus'),
+  ('pause', 'Pause on a word', '@center', '@paused', 'before:focus'),
+  ('switch', 'Change reading mode', 'Reading mode', 'Page', 'before:mode'),
+  ('page', 'Continue on the same page', 'Page', '@page', 'reader'),
+];
+
+const printReview = [
+  ('next', 'Move to page two', 'Next page', '@printPage2', ''),
+  ('zoom', 'Look more closely', 'Zoom in', 'Previous page', ''),
+  ('previous', 'Return to page one', 'Previous page', '@printPage1', ''),
+  ('hide', 'Read without controls', '@print', '@printQuiet', ''),
+  ('show', 'Restore the controls', '@print', '@printTools', ''),
+];

@@ -238,6 +238,31 @@ async def phone_book_review(page, display, args, steps):
         await capture(page, name, args)
 
 
+async def phone_passage_review(page, display, args, steps, start):
+    pace = paused = None
+    for step, _, _ in steps:
+        name = f"{display}-controls-{step}"
+        state = await sample_step(page, "passageReview/" + step, name, args.output)
+        if step == "focus":
+            pace = state["speed"]
+        if step in ("focus", "faster", "slower", "resume", "pause"):
+            assert "@paused" in state["controls"], state
+            assert state["speed"] == pace + (step == "faster"), state
+        if step == "pause":
+            paused = state["offset"]
+        if step == "page":
+            assert state["offset"] == paused, state
+            first, end = state["visible"]
+            assert first <= paused < end, state
+        if step == "play":
+            assert "@playing" in state["controls"], state
+        if step in ("read", "page"):
+            assert state["href"] == start["href"], state
+            if step == "read":
+                assert state["offset"] == start["offset"], state
+        await capture(page, name, args)
+
+
 async def phone_player_motion(page, display, args):
     initial = await open_screen(page, args.url, display, "listen")
     assert "@listen" in initial["controls"] and initial["narrating"] is False
@@ -690,6 +715,15 @@ async def display_check(browser, model, display, args, limit):
                         await swipe_spread(page, display, args.output)
                     if scene == "home" and args.motion and display == "phone":
                         await phone_journey(page, args, model["phoneJourney"])
+                    if scene in ("pdf", "comic", "scan") and display == "phone" and args.motion:
+                        for step, _ in model["printReview"]:
+                            name = f"{display}-{scene}-{step}"
+                            state = await sample_step(page, "printReview/" + step, name, args.output)
+                            expected = 2 if step in ("next", "zoom") else 1
+                            assert f"@printPage{expected}" in state["controls"], state
+                            await capture(page, name, args)
+                    if scene == "controls" and args.motion and display in ("phone", "small"):
+                        await phone_passage_review(page, display, args, model["passageReview"], state)
                     if scene == "details" and args.motion and display in ("phone", "small"):
                         await phone_book_review(page, display, args, model["bookReview"])
                     if scene == "listenXray" and args.motion and display in ("phone", "small", "landscape"):
@@ -860,6 +894,8 @@ async def workspace(browser, args):
         for scene, tour, count in (
             ("display", "Adjust the page", 6), ("chapters", "Find a chapter", 5),
             ("details", "Explore the book", 11),
+            ("controls", "Read with X-Ray", 18),
+            ("comic", "Inspect original pages", 5),
             ("listenXray", "Explore while listening", 7),
             ("profile", "Explore settings", 15), ("ask", "Prepare a question", 6),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),

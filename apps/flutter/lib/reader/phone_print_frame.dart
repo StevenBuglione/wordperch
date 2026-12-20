@@ -1,0 +1,222 @@
+import 'package:flutter/material.dart';
+
+import '../kit.dart';
+import 'i18n/language.dart';
+import 'phone_print_strip.dart';
+import 'print_controller.dart';
+
+class PhonePrintFrame extends StatelessWidget {
+  const PhonePrintFrame({
+    required this.controller,
+    required this.title,
+    required this.previews,
+    required this.rtl,
+    required this.close,
+    required this.bookmarks,
+    required this.settings,
+    required this.toggleMark,
+    required this.zoom,
+    required this.fit,
+    required this.previous,
+    required this.next,
+    required this.child,
+    super.key,
+  });
+  final PrintController controller;
+  final String title;
+  final PagePreviews previews;
+  final bool rtl;
+  final VoidCallback close, bookmarks, toggleMark, zoom;
+  final VoidCallback? previous, next, settings, fit;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = controller;
+    final w = context.words;
+    final pages = p.layout.pages.length;
+    final direction = rtl ? TextDirection.rtl : TextDirection.ltr;
+    Widget button(String label, IconData icon, VoidCallback run) =>
+        circle(label, icon, run, flat: true);
+    Widget glass(Widget child) => GlassSurface(
+      child: ColoredBox(
+        color: Colors.black.withValues(alpha: .42),
+        child: child,
+      ),
+    );
+    Widget reveal(double dy, Widget child) => IgnorePointer(
+      ignoring: !p.bars,
+      child: ExcludeFocus(
+        excluding: !p.bars,
+        child: AnimatedSlide(
+          duration: motion(context, 265),
+          curve: curve,
+          offset: p.bars ? Offset.zero : Offset(0, dy),
+          child: AnimatedOpacity(
+            duration: motion(context, p.bars ? 215 : 155),
+            opacity: p.bars ? 1 : 0,
+            child: child,
+          ),
+        ),
+      ),
+    );
+    return ColoredBox(
+      color: Colors.black,
+      child: ToneScope(
+        Tones.of(context) == Tones.contrast ? Tones.contrast : Tones.phoneDark,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            child,
+            Positioned(
+              top: 10,
+              left: 14,
+              right: 14,
+              child: reveal(
+                -.35,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Row(
+                      children: [
+                        glass(button(w.clientCloseBook, Icons.close, close)),
+                        if (!p.end) ...[
+                          gap(10),
+                          glass(
+                            button(
+                              w.readerBookmarks,
+                              Icons.format_list_bulleted,
+                              bookmarks,
+                            ),
+                          ),
+                          const Spacer(),
+                          glass(
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (fit != null)
+                                  button(
+                                    p.fit ? w.clientFitWidth : w.clientFitPage,
+                                    p.fit
+                                        ? Icons.fit_screen
+                                        : Icons.aspect_ratio,
+                                    fit!,
+                                  ),
+                                if (settings != null)
+                                  button(
+                                    p.layout.comic
+                                        ? w.readerDisplay
+                                        : w.clientTextView,
+                                    p.layout.comic
+                                        ? Icons.tune
+                                        : Icons.text_fields,
+                                    settings!,
+                                  ),
+                                button(
+                                  p.zoom >= 3
+                                      ? w.clientResetZoom
+                                      : w.clientZoomIn,
+                                  p.zoom >= 3 ? Icons.zoom_out : Icons.zoom_in,
+                                  zoom,
+                                ),
+                                ListenableBuilder(
+                                  listenable: p.places,
+                                  builder: (_, _) => p.here.isNotEmpty
+                                      ? button(
+                                          w.readerRemoveBookmark,
+                                          Icons.bookmark,
+                                          toggleMark,
+                                        )
+                                      : button(
+                                          w.clientAddBookmark,
+                                          Icons.bookmark_border,
+                                          toggleMark,
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (!p.end) ...[
+                      gap(9),
+                      Semantics(
+                        header: true,
+                        label:
+                            '$title, ${w.readerOriginalPageOf(p.page + 1, pages)}',
+                        excludeSemantics: true,
+                        child: glass(
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 5,
+                            ),
+                            child: text(
+                              '${p.page + 1} / $pages',
+                              14,
+                              weight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (pages > 1 || p.end)
+              Positioned(
+                bottom: 8,
+                left: 22,
+                right: 22,
+                child: reveal(
+                  .58,
+                  Center(
+                    child: Directionality(
+                      textDirection: direction,
+                      child: glass(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (previous != null)
+                              button(
+                                w.tvRemotePreviousPage,
+                                rtl ? Icons.chevron_right : Icons.chevron_left,
+                                previous!,
+                              )
+                            else
+                              const SizedBox(width: 44),
+                            if (!p.end)
+                              Flexible(
+                                child: SizedBox(
+                                  width: (pages * 43.0).clamp(129, 246),
+                                  child: PhonePrintStrip(
+                                    current: p.page,
+                                    count: pages,
+                                    previews: previews,
+                                    go: p.to,
+                                  ),
+                                ),
+                              ),
+                            if (next != null)
+                              button(
+                                w.tvRemoteNextPage,
+                                rtl ? Icons.chevron_left : Icons.chevron_right,
+                                next!,
+                              )
+                            else if (!p.end)
+                              const SizedBox(width: 44),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

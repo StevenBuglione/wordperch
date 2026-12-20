@@ -20,6 +20,12 @@ void main() {
       'phoneJourney': [
         for (final step in phoneJourney) [step.$1, step.$2, step.$5],
       ],
+      'printReview': [
+        for (final step in printReview) [step.$1, step.$2],
+      ],
+      'passageReview': [
+        for (final step in passageReview) [step.$1, step.$2, step.$5],
+      ],
       'bookReview': [
         for (final step in bookReview) [step.$1, step.$2, step.$5],
       ],

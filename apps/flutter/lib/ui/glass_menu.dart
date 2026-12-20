@@ -163,6 +163,7 @@ class _RevealState extends State<GlassMenuReveal> {
   );
 
   late CurvedAnimation animation = timing();
+  double pull = 0;
   @override
   void didUpdateWidget(GlassMenuReveal oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -185,11 +186,22 @@ class _RevealState extends State<GlassMenuReveal> {
     );
     return AnimatedBuilder(
       animation: animation,
-      child: FadeTransition(
-        opacity: animation.drive(
-          CurveTween(curve: const Interval(.22, .8, curve: Curves.easeOut)),
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        onVerticalDragStart: (_) => pull = 0,
+        onVerticalDragUpdate: (event) => pull += event.delta.dy,
+        onVerticalDragEnd: (event) {
+          if ((pull > 48 || (event.primaryVelocity ?? 0) > 780) &&
+              widget.animation.isCompleted) {
+            Navigator.of(context).pop();
+          }
+        },
+        child: FadeTransition(
+          opacity: animation.drive(
+            CurveTween(curve: const Interval(.22, .8, curve: Curves.easeOut)),
+          ),
+          child: widget.child,
         ),
-        child: widget.child,
       ),
       builder: (_, body) {
         final p = curve.transform(animation.value);

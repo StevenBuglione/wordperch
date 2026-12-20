@@ -444,7 +444,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     load,
                     offline: widget.session.offline,
                   );
-                  ReadingDock dock() {
+                  ReadingDock dock({VoidCallback? display, String? account}) {
                     final tools = ReadingTools(widget.session, widget.book, r);
                     void paused(VoidCallback open) {
                       r.stopVoice?.call();
@@ -454,10 +454,34 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
 
                     return ReadingDock(
                       r,
+                      display: display,
+                      talk: account == null
+                          ? null
+                          : () => paused(
+                              () => talkHere(
+                                context,
+                                widget.session,
+                                r,
+                                widget.book.id,
+                                widget.book.title,
+                                account,
+                              ),
+                            ),
                       contents: () => paused(showContents),
                       ask: canAsk ? ask : null,
                       xray: canAsk ? () => paused(() => tools.xray(c)) : null,
                       chooseMode: () => paused(() => tools.mode(c)),
+                    );
+                  }
+
+                  Widget focusDock({VoidCallback? display}) {
+                    if (!canAsk || display == null) {
+                      return dock(display: display);
+                    }
+                    return FutureBuilder<String?>(
+                      future: talkAccount,
+                      builder: (_, snapshot) =>
+                          dock(display: display, account: snapshot.data),
                     );
                   }
 
@@ -629,7 +653,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     close: close,
                     find: find,
                     controls: controls,
-                    dock: dock(),
+                    dock: focusDock,
                     busy: busy,
                     page: pageMode ? page() : null,
                     escape: () {

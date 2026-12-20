@@ -70,6 +70,8 @@
     const sequence={
       home:model.phoneJourney,
       details:model.bookReview,
+      controls:model.passageReview,
+      ...Object.fromEntries(['pdf','scan','comic'].map(format=>[format,model.printReview])),
       accessibility:[['boldOn','Drag Bold text on','before:accessibility'],['boldOff','Drag Bold text off','before:accessibility']],
       settings:[...(model.settingsReview||[]),...(model.formReview||[])].map(([id,label])=>[id,label,'before:settings-'+id]),
       admin:model.ownerReview?.map(([id,label,scene])=>[id,label,'before:'+scene]),
@@ -118,7 +120,7 @@
         if(!still || !sameBuild(name))continue;
         const example=guideKey && bundle?.guides?.[source+'-'+guideKey];
         let pair=example?[example[0],example[1]+' · interaction reference']:null;
-        if((scene==='details'||scene==='home') && !pair && guideKey && !guideKey.includes(':'))pair=[null,'No direct reference for '+label];
+        if(['details','home','controls'].includes(scene) && !pair && guideKey && !guideKey.includes(':'))pair=[null,'No direct reference for '+label];
         if(guideKey?.includes(':')){
           const [group,state]=guideKey.split(':');
           const kit=group==='kit';

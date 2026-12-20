@@ -119,14 +119,17 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
                                       vertical: 7,
                                     ),
                                     alignment: Alignment.center,
-                                    child: text(
-                                      widget.values[key]!,
-                                      15,
-                                      weight: FontWeight.w600,
-                                      color: n == selected.round()
-                                          ? ink
-                                          : tones.secondary,
-                                      align: TextAlign.center,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: text(
+                                        widget.values[key]!,
+                                        15,
+                                        weight: FontWeight.w600,
+                                        color: n == selected.round()
+                                            ? ink
+                                            : tones.secondary,
+                                        align: TextAlign.center,
+                                      ),
                                     ),
                                   ),
                                   grow: false,
