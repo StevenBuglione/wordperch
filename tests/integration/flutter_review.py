@@ -29,8 +29,10 @@ async def command(page, name):
     return json.loads(result)
 
 
-async def open_screen(page, origin, display, scene):
+async def open_screen(page, origin, display, scene, *, library=None):
     options = {"display": display, "scene": scene}
+    if library:
+        options["state"] = library
     if scene.startswith("admin"):
         options["state"] = "owner"
     await page.goto(origin + "flutter/index.html?" + urlencode(options))
@@ -60,10 +62,26 @@ async def open_screen(page, origin, display, scene):
     return result
 
 
+def check_navigation_color(frame, name):
+    # The left margin is outside the tab glass and book content at 402 × 874.
+    rgb = frame.convert("RGB")
+    chapter = rgb.getpixel((7, 700))
+    edge = rgb.getpixel((7, 858))
+    assert max(edge) >= 16, f"{name} lost the book color below the tabs: {edge}"
+    assert max(abs(a - b) for a, b in zip(chapter, edge)) <= 12, (name, chapter, edge)
+    if name == "phone-catalogueTrip-current":
+        assert edge[0] > edge[2], f"{name} lost the warm jacket tint: {edge}"
+    if name == "phone-catalogueTrip-next":
+        assert edge[2] > edge[0], f"{name} lost the cool jacket tint: {edge}"
+
+
 async def capture(page, name, args):
     pixels = await page.screenshot()
     with Image.open(BytesIO(pixels)) as frame:
         assert max(high - low for low, high in frame.getextrema()[:3]) > 30, f"Empty canvas at {name}"
+        if name in ("phone-details", "phone-catalogueTrip-current", "phone-catalogueTrip-next",
+                    "phone-catalogueTrip-shelf", "phone-series", "phone-author"):
+            check_navigation_color(frame, name)
     if args.output:
         (args.output / (name + ".png")).write_bytes(pixels)
     if args.baseline and name.count("-") == 1:
@@ -270,6 +288,23 @@ async def chapter_journey(page, args, steps):
             assert "@restoreQuestion" not in controls, state
         if step == "return":
             assert "Continue listening" in controls and "@listen" not in controls and "@mini" not in controls, state
+        await capture(page, name, args)
+
+
+async def phone_catalogue_review(page, args, steps):
+    await open_screen(page, args.url, "phone", "author", library="catalogue")
+    await capture(page, "phone-catalogueTrip", args)
+    for step, _, _ in steps:
+        name = f"phone-catalogueTrip-{step}"
+        state = await sample_step(page, "catalogueReview/" + step, name, args.output)
+        controls = state["controls"]
+        if step in ("filter", "return"):
+            assert {"Clear search", "The North Line, See all"}.issubset(controls), state
+            assert "The Harbour novels, See all" not in controls, state
+        if step == "clear":
+            assert "Clear search" not in controls, state
+        if step in ("current", "next"):
+            assert "Chapters" in controls, state
         await capture(page, name, args)
 
 
@@ -881,6 +916,8 @@ async def display_check(browser, model, display, args, limit):
                             await capture(page, name, args)
                     if scene == "controls" and args.motion and reader_tours:
                         await phone_passage_review(page, display, args, model["passageReview"], state)
+                    if scene == "author" and args.motion and display == "phone":
+                        await phone_catalogue_review(page, args, model["catalogueReview"])
                     if scene == "search" and args.motion and display == "phone":
                         await phone_discovery_review(page, args, model["discoveryReview"])
                     if scene == "details" and args.motion and reader_tours:

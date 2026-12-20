@@ -219,18 +219,23 @@ class BookLight extends StatelessWidget {
     this.immersive = false,
     this.playing = false,
     this.detailsScroll,
+    this.navigation = false,
   });
   final LibrarySession session;
   final CatalogBook? book;
   final Widget child;
   final double dim;
-  final bool immersive, playing;
+  final bool immersive, playing, navigation;
   final ScrollController? detailsScroll;
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      ColoredBox(color: Tones.of(context).canvas),
+      ColoredBox(
+        color: navigation
+            ? Tones.of(context).navigationCanvas
+            : Tones.of(context).canvas,
+      ),
       if (book != null &&
           Tones.of(context).isDark &&
           (StyleScope.of(context)?.settings.chrome.enabled('ambient') ?? true))

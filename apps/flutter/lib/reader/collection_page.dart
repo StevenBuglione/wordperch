@@ -7,6 +7,7 @@ import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'collection_chrome.dart';
+import 'collection_filter.dart';
 import 'collection_sheet.dart';
 import 'components.dart';
 import 'cover_grid.dart';
@@ -82,10 +83,12 @@ class _CollectionPage extends State<CollectionPage> {
   late Future<CollectionDetail> request;
   bool get series => widget.type == GroupType.series;
   final filter = TextEditingController();
+  final filterFocus = FocusNode();
   final scroll = ScrollController();
   String? volumeSource;
 
   void openBook(CatalogBook book, {bool fromRow = false}) {
+    filterFocus.unfocus();
     final source = fromRow ? book.id : null;
     if (source != volumeSource) setState(() => volumeSource = source);
     widget.open(book);
@@ -107,6 +110,7 @@ class _CollectionPage extends State<CollectionPage> {
   void dispose() {
     widget.session.removeListener(refresh);
     scroll.dispose();
+    filterFocus.dispose();
     filter.dispose();
     super.dispose();
   }
@@ -148,8 +152,11 @@ class _CollectionPage extends State<CollectionPage> {
                     .firstOrNull ??
                 ongoing.values.firstOrNull
           : ongoing.values.firstOrNull;
-      void visit(GroupType type, String id) =>
-          showGroup(context, widget.session, widget.open, type, id);
+      Future<void> visit(GroupType type, String id) {
+        filterFocus.unfocus();
+        return showGroup(context, widget.session, widget.open, type, id);
+      }
+
       final target = portrait ? reading ?? next : next ?? reading;
       final focus = target ?? all.firstOrNull;
       final seriesIds = <String, String>{
@@ -320,7 +327,15 @@ class _CollectionPage extends State<CollectionPage> {
                 ),
               ),
             ),
-          if (all.length > 12)
+          if (portrait && all.length > 12)
+            SliverToBoxAdapter(
+              child: PhoneCollectionFilter(
+                filter,
+                filterFocus,
+                () => setState(() {}),
+              ),
+            )
+          else if (all.length > 12)
             SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(inset, 0, inset, 20),
@@ -381,11 +396,12 @@ class _CollectionPage extends State<CollectionPage> {
             AuthorShelves(
               widget.session,
               visible,
-              widget.open,
+              openBook,
               (id) => visit(GroupType.series, id),
+              compactJackets: all.length > 12,
             )
           else
-            CoverGrid(widget.session, visible, widget.open),
+            CoverGrid(widget.session, visible, openBook),
           SliverToBoxAdapter(
             child: SizedBox(
               height: portrait && CollectionChrome.of(context) != null
@@ -432,6 +448,18 @@ class _CollectionPage extends State<CollectionPage> {
               )
             : null,
         centerTitle: true,
+        actions: portrait
+            ? [
+                FutureBuilder(
+                  future: request,
+                  builder: (context, snapshot) {
+                    final count = snapshot.data?.books.length ?? 0;
+                    if (count <= 12) return const SizedBox.shrink();
+                    return ReturnToFilter(scroll, filterFocus);
+                  },
+                ),
+              ]
+            : null,
         scrolledUnderElevation: 0,
         backgroundColor: portrait
             ? Colors.transparent
@@ -545,7 +573,7 @@ class _Volume extends StatelessWidget {
                         label,
                         d.couch ? 22 : 16,
                         color: portrait
-                            ? active || next
+                            ? active
                                   ? GlassSurface.selection(context)
                                   : Tones.of(context).coverCaption
                             : next

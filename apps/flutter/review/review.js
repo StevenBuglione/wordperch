@@ -350,7 +350,7 @@ async function gallery(){
         f=iframe(id,$('scene').value,host);
         if(!await waitFor(f,ticket))return;
         await wait($('state').value==='loading'?400:1900);
-        if($('state').value==='standard'&&['home','details','author','series','library','search'].includes($('scene').value))await drive(f,'settle');
+        if(['standard','catalogue'].includes($('state').value)&&['home','details','author','series','library','search'].includes($('scene').value))await drive(f,'settle');
         if(replayHere)await replay(f,ticket,cursor);
         previousReplay=replayHere;
       }else{
@@ -437,6 +437,7 @@ async function init(){
   readerTours.bookAsk={name:'Recap and test yourself',command:'studyReview',actions:model.studyReview};
   readerTours.selection={name:'Keep a question open',command:'questionReview',actions:model.questionReview};
   readerTours.controls={name:'Read with X-Ray',command:'passageReview',actions:model.passageReview};
+  readerTours.author={name:'Explore a large catalogue',display:'phone',state:'catalogue',command:'catalogueReview',actions:model.catalogueReview};
   readerTours.search={name:'Find a book by author',display:'phone',command:'discoveryReview',actions:model.discoveryReview};
   readerTours.details={name:'Explore the book',command:'bookReview',actions:model.bookReview};
   readerTours.settings={name:'Review preferences',command:'settingsReview',actions:model.settingsReview};

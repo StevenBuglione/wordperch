@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../data/location.dart';
 import '../ui/adaptive.dart';
-import 'phone_bar.dart';
 import 'portrait_dock.dart';
 
 class CollectionChrome extends InheritedWidget {
@@ -59,14 +58,7 @@ class CollectionDock extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           child,
-          if (visible) ...[
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: inset + 98,
-              child: const PhoneBarFade(overText: true),
-            ),
+          if (visible)
             Positioned(
               bottom: inset >= 18 ? inset : inset + 10,
               left: edge,
@@ -78,7 +70,6 @@ class CollectionDock extends StatelessWidget {
                 ),
               ),
             ),
-          ],
         ],
       ),
     );

@@ -613,7 +613,7 @@ The private viewer adds `--follow-up BookGlow`. The first capture missed interme
 
 #### iPhone author, series and book color
 
-Use **Search → Find a book by author** at 402 × 874 in Dark. The Navigation and Study kit supplies Search and Details. The author and series layouts use Apple Books interaction references. The sample has two ebooks. The larger 65-book author case has a filter test. It still needs a comparable visual review with a large catalogue.
+Use **Search → Find a book by author** at 402 × 874 in Dark. The Navigation and Study kit supplies Search and Details. The author and series layouts use Apple Books interaction references. The sample has two ebooks. The 65-book filter test now has a companion visual tour with a 58-book author.
 
 | Reference | What to compare |
 | --- | --- |
@@ -627,6 +627,23 @@ The starting review of `f602b09cda89` included 68 entry views and 13 cases. The 
 Studio `a48df85043eb` passed the 13-step Search tour in Chromium and Linux WebKit. Chromium also completed the 13-step Details tour. Both engines scrolled Details with two jackets and checked Author and Series. Chromium repeated a tap on the compact title with the synopsis underneath. The information sheet stayed closed. The full Flutter check passed 2,080 tests.
 
 The private phone viewer uses `--follow-up ShelfReturn --follow-up JacketLight` after BookGlow. Both sides loaded at 1,006 positions across builds. The final build contributed 127 paired positions, reviewed in contact sheets with larger comparisons for cover motion, toolbar blur and chapter contrast. The two scroll directions include frames at 160, 240, 304 and 384 ms on a controlled clock. Capture timing does not establish device frame rate. A physical iPhone check and owner approval are outstanding.
+
+#### iPhone tab bar and large catalogue
+
+On the 402 × 874 **Book details** page, watch the area beside and below the glass, including when the mini player is visible. Compare Navigation Details and Music 10-Detail at 3.5–9.5 s and 13.5–14.5 s. In the previous build the tab bar had a separate full-width gradient that reached 98% opacity. Removing it exposed chapter labels below the tabs. The phone now fades only the scrolling foreground on Details, Author and Series. The cover tint continues to the bottom of the page. Home, Library and Search show the actual shelf behind the glass. Empty shelves and missing artwork use the same neutral surface from top to bottom. The high-contrast page uses charcoal with solid controls.
+
+Use **Author → Large library → Explore a large catalogue**. The sample author has 58 titles in six series and standalone books. Books 35-Author and 36-Series supply the interaction references for the shelves and cover stack. The kit has no exact frame for this catalogue.
+
+| Steps | Check |
+| --- | --- |
+| 1–2 | Filter to The North Line. Jacket widths stay stable. Open all six volumes. Two are finished. |
+| 3–6 | Compare the amber light on the current title with the cool tint on the next one. Only the active volume has a blue caption. Up next stays explicit. |
+| 7–9 | Open the information sheet for the unread title to see pace, longest chapter and X-Ray guidance. Return to Chapters. Scroll to see the selected fourth volume centered in the strip. |
+| 10–12 | Back returns to the same scrolled volume and then the filtered author. Clear restores all shelves. Also scroll down and try the toolbar search shortcut. |
+
+The private viewer adds `--follow-up ClearTabs --follow-up BookEdge` after JacketLight. Both sides loaded at 1,169 positions. I reviewed the 547 positions from these two builds in paired contact sheets, then checked the bottom edge, scrolled chapters, jacket changes and mini player at larger sizes. Home, Ask, Notebook and the chapter journey use `285d5187313d`. The tighter fade in `a76c339b2ac2` includes the 13-step Details and Search tours and 12-step large catalogue tour in Chromium. Linux WebKit completed the catalogue tour through Play. The two Details scroll directions include controlled samples at 160, 240, 304 and 384 ms. Those samples show placement and cannot establish device frame rate.
+
+In the dark sample, the left margin on The River Gate measured `#132b2c` both beside the chapters and below the controls. The earlier bottom edge measured `#000101`. The browser check now compares those areas and verifies that the two new jackets retain opposite warm and cool tints. The full Flutter check passed 2,082 tests. After the high-contrast adjustment, analysis and 17 focused tests passed. Studio `bdaba88b1938` reproduced all eight dark entry screens byte for byte. Additional Chromium captures cover missing artwork, long titles, paper, contrast, solid controls, double type on Details and Author, reduced motion and empty Home. These are simulated CanvasKit views. Physical iPhone performance, owner approval and the remaining display reviews are separate.
 
 ### 360 × 800 portrait phone
 

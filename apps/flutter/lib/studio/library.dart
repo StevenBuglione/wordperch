@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../data/api.dart';
 import '../domain/reading_pace.dart';
+import 'catalogue.dart';
 import 'conversations.dart';
 import 'covers.dart';
 import 'fixture.dart';
@@ -43,37 +44,40 @@ class StudioLibrary {
   final _places = <String, Json>{};
   var _failed = false;
   static const _progress = [24, 37, 50, 63, 18, 83, 45, 9];
-  static const series = {
-    'id': 12,
-    'name': 'The Harbour novels',
-    'books': 2,
-    'cover': 'test',
-  };
-  static const writer = {
-    'id': '003',
-    'name': 'Mae Linden',
-    'books': 2,
-    'cover': 'test',
-  };
+  late final catalogue = SampleCatalogue(books);
   static const chapters = ['The crossing', 'The map room', 'The last ferry'];
-  static final _chapterWords = [
-    for (final book in fixtureBooks)
-      [
-        for (final title in chapters)
-          RegExp(r'\S+').allMatches(sampleChapter(title, book.line)).length,
-      ],
-  ];
+  static final _wordCounts = <int, List<int>>{};
+  static List<int> _chapterWords(int index) => _wordCounts.putIfAbsent(
+    index,
+    () => [
+      for (final title in chapters)
+        RegExp(
+          r'\S+',
+        ).allMatches(sampleChapter(title, sampleBooks[index].line)).length,
+    ],
+  );
   static String id(int i) => i == 0 ? 'test' : 'v$i';
   static int index(String id) =>
       id == 'test' ? 0 : int.tryParse(id.replaceFirst('v', '')) ?? -1;
   late final books = <Json>[
     if (state != 'empty' && state != 'unshared')
-      for (var i = 0; i < 13; i++) _book(i),
+      for (
+        var i = 0;
+        i < (state == 'catalogue' ? sampleBooks.length : fixtureBooks.length);
+        i++
+      )
+        _book(i),
   ];
   Json _book(int i) {
-    final b = fixtureBooks[i];
-    final words = _chapterWords[i].reduce((a, b) => a + b);
-    final progress = i < _progress.length ? _progress[i] : 0;
+    final b = sampleBooks[i];
+    final words = _chapterWords(i).reduce((a, b) => a + b);
+    final progress = i < _progress.length
+        ? _progress[i]
+        : switch ((b.series, b.volume)) {
+            ('The North Line', 1 || 2) => 100,
+            ('The North Line', 3) => 46,
+            _ => 0,
+          };
     final left = (words * (100 - progress) / 100).round();
     return {
       'id': id(i),
@@ -84,7 +88,7 @@ class StudioLibrary {
       'year': b.year,
       'series': ?b.series,
       'number': ?b.volume,
-      if (b.series != null) 'seriesId': 12,
+      if (b.series case final name?) 'seriesId': SampleCatalogue.seriesId(name),
       'library': 'Stories',
       'coverPath': 'books/${id(i)}/cover',
       'sectionHref': 'a',
@@ -95,7 +99,11 @@ class StudioLibrary {
       'minutes': const ReadingPace().minutes(words, null),
       'minutesLeft': const ReadingPace().minutes(left, null),
       'progressPercent': progress,
-      'status': i < _progress.length ? 'reading' : 'unread',
+      'status': progress == 100
+          ? 'finished'
+          : progress > 0
+          ? 'reading'
+          : 'unread',
     };
   }
 
@@ -313,14 +321,13 @@ class StudioLibrary {
       _failed = true;
       return jsonReply({'error': 'unavailable'}, 503);
     }
-    final set = books.take(2).toList().reversed.toList();
     if (path == 'home') {
       return jsonReply({
         'readerName': 'Lee',
         'canRead': true,
         'notes': <Json>[],
         'books': books,
-        'reading': books.take(_progress.length).toList(),
+        'reading': books.where((b) => b['status'] == 'reading').toList(),
         'featured': ?books.firstOrNull,
         if (state == 'offline') 'libraryOffline': true,
         if (state == 'unshared') 'noLibrary': true,
@@ -335,8 +342,10 @@ class StudioLibrary {
                 (matches(b['title'] as String) ||
                     matches(b['author'] as String)) &&
                 (query['status'] == null || query['status'] == b['status']) &&
-                (query['series'] == null || b['series'] != null) &&
-                (query['author'] == null || b['author'] == writer['name']),
+                (query['series'] == null ||
+                    b['seriesId']?.toString() == query['series']) &&
+                (query['author'] == null ||
+                    b['author'] == catalogue.authors[query['author']]?['name']),
           )
           .toList();
       if (query['sort'] == 'title') {
@@ -350,17 +359,14 @@ class StudioLibrary {
         'total': list.length,
       });
     }
-    if (path == 'authors/003') return jsonReply({...writer, 'books': set});
-    if (path == 'series/12') {
-      return jsonReply({
-        ...series,
-        'author': 'Mae Linden',
-        'authorId': '003',
-        'books': set,
-        'missing': <int>[],
-        'next': 'test',
-        'read': 0,
-      });
+    final parts = path.split('/');
+    if (parts.length == 2 &&
+        (parts.first == 'authors' || parts.first == 'series')) {
+      final groups = parts.first == 'authors'
+          ? catalogue.authors
+          : catalogue.series;
+      final group = groups[parts.last];
+      return group == null ? http.Response('', 404) : jsonReply(group);
     }
     if (['search', 'authors', 'series'].contains(path)) {
       return jsonReply({
@@ -372,10 +378,8 @@ class StudioLibrary {
                   matches(book['author'] as String))
                 book,
           ],
-        'authors': [if (books.isNotEmpty && matches('Mae Linden')) writer],
-        'series': [
-          if (books.isNotEmpty && matches('The Harbour novels')) series,
-        ],
+        'authors': catalogue.summaries(catalogue.authors, matches),
+        'series': catalogue.summaries(catalogue.series, matches),
         'people': [
           if (books.isNotEmpty && matches('Mara'))
             {
@@ -390,12 +394,11 @@ class StudioLibrary {
         ],
       });
     }
-    final parts = path.split('/');
     if (parts.length >= 2 &&
         {'books', 'editions', 'covers'}.contains(parts.first)) {
       final i = index(parts[1]);
       if (i < 0 || i >= books.length) return http.Response('', 404);
-      final book = books[i], b = fixtureBooks[i];
+      final book = books[i], b = sampleBooks[i];
       if (path.contains('/intelligence/') ||
           path.endsWith('/study') ||
           path.endsWith('/recap-scopes')) {
@@ -449,7 +452,10 @@ class StudioLibrary {
               : notes.forBook(id(i)),
           'enrichments': <Json>[],
           if (b.series != null)
-            'series': {...series, 'number': b.volume, 'books': set},
+            'series': {
+              ...catalogue.series[book['seriesId'].toString()]!,
+              'number': b.volume,
+            },
           'sections': [
             for (final (j, title) in chapters.indexed)
               {
@@ -457,9 +463,9 @@ class StudioLibrary {
                 'chapter': j + 1,
                 'index': j,
                 'title': title,
-                'words': _chapterWords[i][j],
+                'words': _chapterWords(i)[j],
                 'minutes': const ReadingPace().minutes(
-                  _chapterWords[i][j],
+                  _chapterWords(i)[j],
                   null,
                 ),
               },
@@ -549,7 +555,7 @@ class StudioLibrary {
   }
 
   http.Response? _edition(int i, String path, http.Request request) {
-    final b = fixtureBooks[i];
+    final b = sampleBooks[i];
     final copy = {
       'title': books[i]['title'],
       'editionId': id(i),
@@ -631,7 +637,7 @@ class StudioLibrary {
               'title': chapters[j],
               'chapter': j + 1,
               'index': j,
-              'words': _chapterWords[i][j],
+              'words': _chapterWords(i)[j],
               'length': t.length,
             },
         ],

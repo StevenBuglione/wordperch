@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/access.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/edition.dart';
@@ -15,6 +16,42 @@ import 'package:wordperch_playground/studio/catalog.dart';
 import 'package:wordperch_playground/studio/library.dart';
 
 void main() {
+  test(
+    'Large catalogue keeps the author, series, and volume positions consistent',
+    () async {
+      final api = StudioLibrary('catalogue').open(tv: false);
+      addTearDown(api.close);
+      final browse = Browse(api);
+      final writer = (await browse.search('Linden')).groups.single;
+      expect(writer.count, 58);
+      expect(writer.series, 6);
+      final author = await browse.group(writer.type, writer.id);
+      expect(author.books, hasLength(58));
+      expect(author.read, 2);
+      final matches = await browse.search('North Line');
+      final series = matches.groups.single;
+      expect(series.count, 6);
+      final volumes = await browse.group(series.type, series.id);
+      expect(volumes.authorId, writer.id);
+      expect(volumes.books.map((b) => b.volumeNumber), [
+        '1',
+        '2',
+        '3',
+        '4',
+        '5',
+        '6',
+      ]);
+      expect(volumes.books[2].percent, 46);
+      expect(volumes.next?.title, 'Cold Iron');
+      final small = StudioLibrary('standard').open(tv: false);
+      addTearDown(small.close);
+      expect(
+        (await Browse(small).group(writer.type, writer.id)).books,
+        hasLength(2),
+      );
+      expect((await Browse(small).search('North Line')).groups, isEmpty);
+    },
+  );
   test('TV pairing renews locally without ever signing in', () async {
     final api = StudioLibrary('standard', signedOut: true).open(tv: true);
     addTearDown(api.close);

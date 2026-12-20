@@ -27,6 +27,15 @@ void main() {
     () {
       final phone = Tones.dark.forPhone(increasedContrast: false);
       expect(phone.canvas, Colors.black);
+      for (final tone in [phone, Tones.contrast]) {
+        expect(tone.navigationCanvas, isNot(Colors.black));
+        expect(
+          (tone.ink.computeLuminance() + .05) /
+              (tone.navigationCanvas.computeLuminance() + .05),
+          greaterThan(7),
+        );
+      }
+      expect(Tones.paper.navigationCanvas, Tones.paper.canvas);
       expect(phone.resolve(white), Colors.white);
       expect(phone.resolve(muted), const Color(0xffa3a3ab));
       expect(phone.raised, const Color(0xff1c1c1f));

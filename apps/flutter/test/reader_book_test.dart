@@ -196,7 +196,10 @@ void main() {
       if (d.mobile && !d.short) {
         expect(cover.center.dx, closeTo(d.w / 2, 1));
         expect(primary.top, greaterThan(cover.bottom));
+        expect(find.text('X-Ray stays spoiler-safe'), findsNothing);
+        await click(t, 'Details');
         expect(find.text('X-Ray stays spoiler-safe'), findsOneWidget);
+        await click(t, 'Chapters');
       } else if (d.short) {
         expect(cover.center.dx, closeTo(d.w / 2, 1));
         expect(primary.right, lessThan(cover.left));

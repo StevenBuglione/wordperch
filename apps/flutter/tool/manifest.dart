@@ -71,6 +71,9 @@ void main() {
       'passageReview': [
         for (final step in passageReview) [step.$1, step.$2, step.$5],
       ],
+      'catalogueReview': [
+        for (final step in catalogueReview) [step.$1, step.$2, step.$5],
+      ],
       'discoveryReview': [
         for (final step in discoveryReview) [step.$1, step.$2, step.$5],
       ],

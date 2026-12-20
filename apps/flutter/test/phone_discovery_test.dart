@@ -61,6 +61,50 @@ void main() {
   );
 
   testWidgets(
+    'A long author shelf keeps search within reach and restores the filtered selection',
+    (t) async {
+      final library = StudioLibrary('catalogue');
+      final api = fixture(
+        strict: false,
+        intercept: (request) async {
+          final path = request.url.path;
+          if (path.endsWith('/cover') || path.contains('/covers/')) return null;
+          return library.handle(request);
+        },
+      );
+      addTearDown(api.close);
+      await search(t, Display.phone, api);
+      await enter(t, 'Mae');
+      await click(t, 'Mae Linden');
+      final width = t.getSize(button('The Last Light')).width;
+      await t.dragFrom(const Offset(205, 720), const Offset(0, -537));
+      await t.pumpAndSettle();
+      await click(t, 'Find a title');
+      expect(t.testTextInput.isVisible, isTrue);
+      await enter(t, 'North Line');
+      expect(button('The Last Light'), findsNothing);
+      expect(t.getSize(button('Signal Fire')).width, width);
+      await click(t, 'The North Line, See all');
+      await click(t, 'Signal Fire, Reading now · 46% read');
+      expect(button('Chapter 1'), findsOneWidget);
+      final book = find.byWidgetPredicate(
+        (w) => w is BookCover && w.book.title == 'Signal Fire' && !w.lifted,
+      );
+      expect(t.getCenter(book.last).dx, closeTo(Display.phone.w / 2, 1));
+      await click(t, 'Back');
+      await click(t, 'Back');
+      expect(
+        t.widget<TextField>(find.byType(TextField)).controller!.text,
+        'North Line',
+      );
+      expect(t.testTextInput.isVisible, isFalse);
+      await click(t, 'Clear search');
+      expect(button('The Last Light'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'Two unfinished volumes keep the same active book on Author and Series',
     (t) async {
       await openPhone(t);

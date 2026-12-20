@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'access_scope.dart';
 import 'cover_colors.dart';
+import 'tones.dart';
 
 class CoverWash extends StatefulWidget {
   const CoverWash({
@@ -81,35 +82,39 @@ class _CoverWash extends State<CoverWash> with SingleTickerProviderStateMixin {
       child: widget.child,
     );
     final scroll = widget.detailsScroll;
-    if (scroll == null) return light;
+    if (scroll == null && widget.immersive) return light;
     final anchor = widget.colors.primary;
-    final paper = anchor
-        .withLightness(.103)
-        .withSaturation(anchor.saturation * .55)
-        .toColor();
+    final paper = scroll == null
+        ? phoneCanvas
+        : anchor
+              .withLightness(.125)
+              .withSaturation(anchor.saturation * .62)
+              .toColor();
     final reduced = MediaQuery.disableAnimationsOf(context);
+    final wash = RepaintBoundary(
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              paper.withValues(alpha: 0),
+              paper.withValues(alpha: .4),
+              paper,
+            ],
+            stops: const [.34, .5, .69],
+          ),
+        ),
+        child: light,
+      ),
+    );
+    if (scroll == null) return wash;
     return ColoredBox(
       color: paper,
       child: AnimatedBuilder(
         animation: scroll,
-        child: RepaintBoundary(
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  paper.withValues(alpha: 0),
-                  paper.withValues(alpha: .4),
-                  paper,
-                ],
-                stops: const [.34, .5, .69],
-              ),
-            ),
-            child: light,
-          ),
-        ),
+        child: wash,
         builder: (context, child) {
           final offset = scroll.hasClients ? math.max(0.0, scroll.offset) : 0.0;
           return Transform.translate(

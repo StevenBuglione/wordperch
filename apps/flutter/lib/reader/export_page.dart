@@ -7,7 +7,6 @@ import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
 import 'i18n/language.dart';
-import 'phone_bar.dart' show PhoneBarFade;
 import 'settings/form_sheet.dart';
 import 'settings/heading.dart';
 import 'settings/phone_rows.dart';
@@ -248,6 +247,7 @@ class _ExportPage extends State<ExportPage> {
           child: text(source, 17.5, tracking: -.18, color: muted),
         ),
     ];
+    final surface = preferenceBackground(context);
     final soften =
         split &&
         tone != Tones.contrast &&
@@ -298,8 +298,20 @@ class _ExportPage extends State<ExportPage> {
                             right: 0,
                             bottom: 0,
                             height: 62,
-                            child: PhoneBarFade(
-                              backdrop: preferenceBackground(context),
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      surface.withValues(alpha: 0),
+                                      surface.withValues(alpha: .86),
+                                    ],
+                                    stops: const [.38, 1],
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ],

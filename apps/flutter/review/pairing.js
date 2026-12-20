@@ -15,6 +15,7 @@ const pairing = (() => {
     'Recap and test yourself':['recapSetup','recapSetup','recapStory','recapStory','reader','recapStory','quiz','quizReview','reader','quizReview','quiz','quizReview','quiz','quizReview','quizReview','recapStory'],
     'Keep a question open':['source','selection','selection','conversation','selection','reader','selection','source','passageDraft','passageDraft','selection','reader'],
     'Read with X-Ray':['pageMore','controls','xray','xray','person','xray','reader','controls','mode','focusIdle','focusIdle','focusIdle','xray','focusIdle','focus','focusIdle','mode','reader'],
+    'Explore a large catalogue':['author','series','details','series','series','details','bookInformation','details','details','series','author','author'],
     'Find a book by author':['results','results','results','results','author','series','details','series','details','series','author','results','results'],
     'Explore the book':['bookInformation','author','bookInformation','series','bookInformation','bookNotes','reader','bookNotes','details','listen','dockedBook'],
     'Read and listen':['home','library','search','results','details','reader','controls','mode','listen','playing','mini','mini','compactBar','playing','playing','listen','home','results'],

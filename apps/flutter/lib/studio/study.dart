@@ -38,7 +38,7 @@ class SampleStudy {
     final input = _sessions[op] ?? request;
     final mode = input['mode'];
     if (mode == 'progress') return {'mode': 'progress'};
-    final book = fixtureBooks[index];
+    final book = sampleBooks[index];
     final line = book.line;
     final rich = index == 0 && input['noteId'] == null;
     final first = samplePassage(line, line);

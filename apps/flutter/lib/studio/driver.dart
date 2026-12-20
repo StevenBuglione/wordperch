@@ -427,8 +427,13 @@ class Driver {
         }
       case '@query':
       case '@findAuthor':
+      case '@findCycle':
         if (action == '@query') await _tap('@input');
-        final query = action == '@query' ? 'river' : 'Mae';
+        final query = switch (action) {
+          '@query' => 'river',
+          '@findCycle' => 'North Line',
+          _ => 'Mae',
+        };
         final input = await _wait('@input');
         if (!input.mounted) throw StateError('Search field moved');
         final field = (input as StatefulElement).state as EditableTextState;
@@ -454,10 +459,15 @@ class Driver {
         await WidgetsBinding.instance.endOfFrame;
       case '@scrollBook':
       case '@returnBook':
-        final row = await _wait('Chapter 1');
-        if (!row.mounted) throw StateError('Book details moved');
+      case '@scrollSeries':
+        final row = await _wait(
+          action == '@scrollSeries'
+              ? 'Signal Fire, Reading now · 46% read'
+              : 'Chapter 1',
+        );
+        if (!row.mounted) throw StateError('Scroll target moved');
         final page = Scrollable.of(row, axis: Axis.vertical).position;
-        final target = action == '@scrollBook' ? page.maxScrollExtent : 0.0;
+        final target = action == '@returnBook' ? 0.0 : page.maxScrollExtent;
         if (page.maxScrollExtent < 1) {
           throw StateError('Book details did not have room to scroll');
         }
@@ -676,6 +686,7 @@ class Driver {
         );
         await perform(step.$3, step.$4);
       case 'phoneJourney':
+      case 'catalogueReview':
       case 'discoveryReview':
       case 'bookReview':
       case 'printReview':
@@ -690,6 +701,7 @@ class Driver {
         }
         final plan = switch (parts.first) {
           'phoneJourney' => phoneJourney,
+          'catalogueReview' => catalogueReview,
           'discoveryReview' => discoveryReview,
           'bookReview' => display() == 'phone' ? phoneBookReview : bookReview,
           'printReview' => printReview,

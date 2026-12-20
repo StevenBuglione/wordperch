@@ -4,7 +4,9 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import 'artwork.dart';
 import 'book_scroll_edge.dart';
+import 'collection_chrome.dart';
 import 'library_session.dart';
+import 'portrait_dock.dart';
 
 class PhoneCollectionLight extends StatelessWidget {
   const PhoneCollectionLight({
@@ -26,6 +28,9 @@ class PhoneCollectionLight extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bar =
+        CollectionChrome.of(context) != null &&
+        MediaQuery.viewInsetsOf(context).bottom == 0;
     final shade = !series && Tones.of(context) == Tones.phoneDark;
     return BookLight(
       session,
@@ -33,6 +38,7 @@ class PhoneCollectionLight extends StatelessWidget {
           ? null
           : focus,
       dim: .09,
+      navigation: true,
       detailsScroll: scroll,
       Stack(
         fit: StackFit.expand,
@@ -43,12 +49,21 @@ class PhoneCollectionLight extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x6b000000), Color(0xa3000000), Colors.black],
+                  colors: [
+                    Color(0x6b000000),
+                    Color(0xa3000000),
+                    Color(0x00000000),
+                  ],
                   stops: [0, .29, .75],
                 ),
               ),
             ),
-          SafeArea(top: false, child: child),
+          DockContent(
+            clearance: bar
+                ? MediaQuery.paddingOf(context).bottom + PortraitDock.lift
+                : 0,
+            child: SafeArea(top: false, child: child),
+          ),
           Positioned(
             top: 0,
             left: 0,

@@ -81,6 +81,7 @@ const scenes = <String, Entry>{
 };
 const states = {
   'standard': 'Sample library',
+  'catalogue': 'Large library',
   'empty': 'Empty library',
   'unshared': 'No shared library',
   'loading': 'Slow startup',

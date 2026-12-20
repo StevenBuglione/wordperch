@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../studio/jacket_art.dart';
 import '../../ui/cover_light.dart';
 import '../books.dart';
 import '../presets.dart';
-import 'typeset_jacket.dart';
 
 String coverAsset(int id, bool audio) {
   final name = audio
@@ -64,7 +64,7 @@ class Jacket extends StatelessWidget {
               if (!audio && id == 0)
                 image
               else if (id >= 13)
-                TypesetJacket(id, width, artOnly: light)
+                CustomPaint(painter: JacketArt(id, lettering: !light))
               else
                 Transform.scale(
                   scale: 1.012,

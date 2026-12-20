@@ -208,6 +208,7 @@ class BookShelf extends StatefulWidget {
     this.searchInset,
     this.linkJackets = false,
     this.authorShelf = false,
+    this.compactJackets = false,
     this.seeAll,
     this.seriesBook,
     this.doubleRow = false,
@@ -216,7 +217,7 @@ class BookShelf extends StatefulWidget {
   final double? searchInset;
   final VoidCallback? seeAll;
   final String? seriesBook;
-  final bool doubleRow;
+  final bool doubleRow, compactJackets;
   final LibrarySession session;
   final BookRow row;
   final BookAction open;
@@ -225,10 +226,27 @@ class BookShelf extends StatefulWidget {
 }
 
 class _BookShelf extends State<BookShelf> {
-  final scroll = ScrollController();
+  ScrollController? _controller;
+
+  double _startingOffset(
+    double width,
+    double edge,
+    double viewport,
+    double gap,
+  ) {
+    final current = widget.seriesBook;
+    if (current == null) return 0;
+    final books = widget.row.books;
+    final index = books.indexWhere((b) => b.id == current);
+    final stride = width + gap;
+    final extent = edge * 2 + books.length * stride - gap - viewport;
+    if (index <= 0 || extent <= 0) return 0;
+    return (edge + index * stride - (viewport - width) / 2).clamp(0.0, extent);
+  }
+
   @override
   void dispose() {
-    scroll.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
@@ -241,34 +259,64 @@ class _BookShelf extends State<BookShelf> {
         (!d.short || widget.seriesBook == null) &&
         !widget.upNext;
     final phone = d.mobile && !d.short;
+    final compact =
+        phone &&
+        widget.authorShelf &&
+        (widget.compactJackets || row.books.length > 2);
     final height = widget.authorShelf && d.sidePanels
         ? (d.h * .30).clamp(168.0, 204.0)
-        : widget.authorShelf && phone && row.books.length > 2
-        ? (d.w * .244).clamp(85, 130) / .675
+        : compact
+        ? (d.w * .273).clamp(99, 134) / .675
         : widget.authorShelf && row.books.length > 2
         ? (d.w * .286).clamp(96, 152) / .675
         : search && !d.short
         ? (d.w * .368).clamp(114, 170) / .675
         : d.shelfHeight;
     final edge = widget.searchInset ?? (widget.flush ? 0.0 : d.discoveryEdge);
+    final gapWidth = d.couch
+        ? 26.0
+        : phone
+        ? 14.0
+        : 16.0;
+    final scroll = _controller ??= ScrollController(
+      initialScrollOffset: phone
+          ? _startingOffset(height * .675, edge, d.w, gapWidth)
+          : 0,
+    );
     final scale = MediaQuery.textScalerOf(context);
     final labelSize = d.couch
         ? 23.0
+        : compact
+        ? 16.0
         : phone || d.panelLayout
         ? 17.0
         : 15.0;
     final caption = widget.seriesBook != null
         ? 0.0
         : scale.scale(labelSize) * 2.85 + 12;
+    String? bylineFor(CatalogBook book) {
+      if (!widget.authorShelf) return book.author;
+      final year = book.year?.toString();
+      final number = book.volumeNumber;
+      if (book.series == null || number == null) return year;
+      final volume = context.words.libraryVolumeNumber(number);
+      if (year == null) return volume;
+      final caption = '$volume · $year';
+      if (!compact) return caption;
+      final label = TextPainter(
+        text: TextSpan(text: caption, style: type(14, tracking: -.2)),
+        textDirection: Directionality.of(context),
+        textScaler: scale,
+        maxLines: 1,
+      )..layout(maxWidth: height * .675);
+      final fits = !label.didExceedMaxLines;
+      label.dispose();
+      return fits ? caption : volume;
+    }
+
     Widget tile(BuildContext c, int i) {
       final book = row.books[i];
-      final byline = widget.authorShelf
-          ? [
-              if (book.volumeNumber case final number? when book.series != null)
-                context.words.libraryVolumeNumber(number),
-              ?book.year?.toString(),
-            ].join(' · ')
-          : book.author;
+      final byline = bylineFor(book);
       if (widget.seriesBook != null) {
         final selected = widget.seriesBook == book.id;
         final child = Stack(
@@ -284,7 +332,10 @@ class _BookShelf extends State<BookShelf> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: pane(fill: Colors.black87),
-                child: Text('${i + 1}', style: type(d.couch ? 24 : 14)),
+                child: Text(
+                  book.volumeNumber ?? '${i + 1}',
+                  style: type(d.couch ? 24 : 14),
+                ),
               ),
             ),
           ],
@@ -396,13 +447,7 @@ class _BookShelf extends State<BookShelf> {
               controller: scroll,
               scrollDirection: Axis.horizontal,
               itemCount: row.books.length,
-              separatorBuilder: (_, _) => gap(
-                d.couch
-                    ? 26
-                    : phone
-                    ? 14
-                    : 16,
-              ),
+              separatorBuilder: (_, _) => gap(gapWidth),
               itemBuilder: tile,
             ),
     );

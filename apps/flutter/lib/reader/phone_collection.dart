@@ -18,6 +18,7 @@ class AuthorShelves extends StatelessWidget {
     this.books,
     this.open,
     this.series, {
+    this.compactJackets = false,
     super.key,
   });
 
@@ -25,6 +26,7 @@ class AuthorShelves extends StatelessWidget {
   final List<CatalogBook> books;
   final BookAction open;
   final ValueChanged<String> series;
+  final bool compactJackets;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +51,7 @@ class AuthorShelves extends StatelessWidget {
           key: PageStorageKey(('author', id)),
           linkJackets: true,
           authorShelf: true,
+          compactJackets: compactJackets,
           seeAll: id != null
               ? () => series(id)
               : group.value.length <= 3

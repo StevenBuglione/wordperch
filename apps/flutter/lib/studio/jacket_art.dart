@@ -3,65 +3,7 @@ import 'dart:math';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 
-import '../../studio/sample_books.dart';
-
-class TypesetJacket extends StatelessWidget {
-  const TypesetJacket(this.id, this.width, {super.key, this.artOnly = false});
-  final int id;
-  final double width;
-  final bool artOnly;
-  @override
-  Widget build(BuildContext context) {
-    final book = sampleBooks[id];
-    final longest = book.title.split(' ').map((w) => w.length).max;
-    const paper = Color(0xfffff4db);
-    return ExcludeSemantics(
-      child: CustomPaint(
-        painter: JacketArt(id),
-        child: artOnly
-            ? null
-            : Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned(
-                    top: width * .11,
-                    width: width * .88,
-                    child: Text(
-                      book.title,
-                      textAlign: TextAlign.center,
-                      textScaler: TextScaler.noScaling,
-                      style: TextStyle(
-                        fontFamily: 'Newsreader',
-                        height: 1.03,
-                        fontSize: width * min(.16, 1.32 / longest),
-                        fontWeight: FontWeight.w500,
-                        color: paper,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: width * .095,
-                    width: width * .93,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        book.author.toUpperCase(),
-                        textScaler: TextScaler.noScaling,
-                        style: TextStyle(
-                          fontSize: width * .078,
-                          letterSpacing: width * .014,
-                          fontWeight: FontWeight.w600,
-                          color: paper,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}
+import 'sample_books.dart';
 
 const _palette = [
   (0xff482018, 0xffff9957),
@@ -76,12 +18,14 @@ const _palette = [
 const _cream = Color(0xffffe7ae);
 
 class JacketArt extends CustomPainter {
-  JacketArt(this.id);
+  JacketArt(this.id, {this.lettering = false});
+  final bool lettering;
   final int id;
   int get i => id - fixtureBooks.length;
   double get shift => i % 6 / 5;
   @override
-  bool shouldRepaint(JacketArt old) => id != old.id;
+  bool shouldRepaint(JacketArt old) =>
+      id != old.id || lettering != old.lettering;
   @override
   void paint(Canvas c, Size s) {
     final book = sampleBooks[id];
@@ -193,6 +137,53 @@ class JacketArt extends CustomPainter {
       default:
         _ridge(c, w, h, light, ink);
     }
+    if (!lettering) return;
+    const paper = Color(0xfffff4db);
+    final longest = book.title.split(' ').map((w) => w.length).max;
+    void label(
+      String text,
+      TextStyle style,
+      double width, {
+      bool bottom = false,
+    }) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        textAlign: TextAlign.center,
+      )..layout(maxWidth: width);
+      painter.paint(
+        c,
+        Offset(
+          (w - painter.width) / 2,
+          bottom ? h - w * .095 - painter.height : w * .11,
+        ),
+      );
+      painter.dispose();
+    }
+
+    label(
+      book.title,
+      TextStyle(
+        fontFamily: 'Newsreader',
+        height: 1.03,
+        fontSize: w * min(.16, 1.32 / longest),
+        fontWeight: FontWeight.w500,
+        color: paper,
+      ),
+      w * .88,
+    );
+    label(
+      book.author.toUpperCase(),
+      TextStyle(
+        fontFamily: 'Inter',
+        fontSize: w * .078,
+        letterSpacing: w * .014,
+        fontWeight: FontWeight.w600,
+        color: paper,
+      ),
+      w * .93,
+      bottom: true,
+    );
   }
 
   void _rail(Canvas c, Paint p, double w, double h) {

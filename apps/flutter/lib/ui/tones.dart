@@ -4,6 +4,7 @@ import 'access_scope.dart';
 
 const phoneTint = Color(0xff26adff),
     base = Color(0xff0a0a0b),
+    phoneCanvas = Color(0xff151518),
     gold = Color(0xfff4c26b),
     muted = Color(0xffd1d1d6),
     glass = Color(0x1fffffff),
@@ -45,6 +46,10 @@ enum Tones {
     this.raised,
   );
   final Color canvas, ink, secondary, accent, control, raised;
+  Color get navigationCanvas => switch (this) {
+    phoneDark || contrast => phoneCanvas,
+    _ => canvas,
+  };
   Color get notice => this == phoneDark ? const Color(0xffffbf66) : accent;
   Color get coverCaption =>
       this == phoneDark ? const Color(0xffc8c8ce) : secondary;

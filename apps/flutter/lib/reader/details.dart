@@ -191,6 +191,7 @@ class _BookDetails extends State<BookDetails> {
         widget.session,
         widget.book,
         dim: .08,
+        navigation: phoneBar,
         detailsScroll: phone && !d.short ? scroll : null,
         SafeArea(
           bottom: !phoneBar,
@@ -209,7 +210,12 @@ class _BookDetails extends State<BookDetails> {
                 child: _BookArrival(
                   child: Pending(
                     view,
-                    (v) => content(v, clearance),
+                    (v) => phone
+                        ? DockContent(
+                            clearance: clearance,
+                            child: content(v, clearance),
+                          )
+                        : content(v, clearance),
                     waiting:
                         phone &&
                             (!d.short ||
@@ -249,14 +255,6 @@ class _BookDetails extends State<BookDetails> {
                   ),
                 ),
               ),
-              if (phoneBar)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: clearance + (d.short ? 0 : 28),
-                  child: PhoneBarFade(overText: !d.short),
-                ),
               if (phone && !d.short)
                 Positioned(
                   top: -MediaQuery.paddingOf(context).top,

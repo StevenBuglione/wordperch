@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'cover_colors.dart';
 import 'cover_wash.dart';
+import 'tones.dart';
 
 class CoverLight extends StatefulWidget {
   const CoverLight.fromImage(
@@ -159,7 +160,7 @@ class _CoverLight extends State<CoverLight> {
       final composed = ui.PictureRecorder();
       final layer = Canvas(composed);
       final spot = widget.spotlight;
-      final ground = spot ? Colors.black : const Color(0xff0a0a0b);
+      final ground = spot ? phoneCanvas : const Color(0xff0a0a0b);
       layer.drawColor(ground, BlendMode.src);
       layer.drawImageRect(
         blur,
@@ -241,7 +242,7 @@ class _CoverLight extends State<CoverLight> {
                       Color(0x54000000),
                       Color(0x00000000),
                       Color(0x99000000),
-                      Colors.black,
+                      phoneCanvas,
                     ],
                     stops: [0, .29, .525, .70],
                   ),

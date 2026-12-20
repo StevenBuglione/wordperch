@@ -230,22 +230,6 @@ class _Frame extends State<WorkspaceFrame> {
                   !widget.scrolled &&
                   !hideAccount)
                 Positioned(top: 8, right: 18, child: actions),
-              if (underBar)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: -underlap,
-                  child: AnimatedContainer(
-                    duration: motion(context, PortraitDock.duration),
-                    curve: Curves.easeOutCubic,
-                    height:
-                        underlap +
-                        (compact && browse && playing != null && !d.short
-                            ? PortraitDock.tabs
-                            : bottom),
-                    child: PhoneBarFade(overCovers: browse),
-                  ),
-                ),
               if (visible && !keyboard && (d.mobile || playing != null))
                 Positioned(
                   bottom: inset,
@@ -385,6 +369,7 @@ class _WorkspaceLight extends StatelessWidget {
           session,
           home ? snapshot.data?.featured : null,
           const SizedBox.expand(),
+          navigation: display.mobile,
           dim: home
               ? .025
               : selected == Destination.ask
@@ -395,7 +380,9 @@ class _WorkspaceLight extends StatelessWidget {
     );
     if (!home || !display.readerChrome) return light;
     return ColoredBox(
-      color: Tones.of(context).canvas,
+      color: display.mobile
+          ? Tones.of(context).navigationCanvas
+          : Tones.of(context).canvas,
       child: ListenableBuilder(
         listenable: scroll,
         child: light,

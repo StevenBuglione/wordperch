@@ -219,7 +219,7 @@ class BookHeading extends StatelessWidget {
               child: seriesLink,
             ),
           ),
-        if (detail.starting) ...[gap(16), BeforeReading(detail)],
+        if (!phone && detail.starting) ...[gap(16), BeforeReading(detail)],
       ],
     );
   }

@@ -149,6 +149,87 @@ const discoveryReview = [
   ('clear', 'Clear the query', 'Clear search', '@input', 'results'),
 ];
 
+const catalogueReview = [
+  (
+    'filter',
+    'Find a series among 58 books',
+    '@findCycle',
+    'The North Line, See all',
+    'author',
+  ),
+  (
+    'series',
+    'See all six volumes',
+    'The North Line, See all',
+    '@series',
+    'series',
+  ),
+  (
+    'current',
+    'Open the book in progress',
+    'Signal Fire, Reading now · 46% read',
+    'Chapter 1',
+    'kit:details',
+  ),
+  ('volumes', 'Return to The North Line', 'Back', '@series', 'series'),
+  (
+    'scroll',
+    'Find what comes next',
+    '@scrollSeries',
+    'Cold Iron Book 4  ·  Up next',
+    'series',
+  ),
+  (
+    'next',
+    'Inspect the next book',
+    'Cold Iron Book 4  ·  Up next',
+    'Chapter 1',
+    'kit:details',
+  ),
+  (
+    'info',
+    'Check the book information',
+    'Details',
+    'Chapters',
+    'bookInformation',
+  ),
+  (
+    'chapters',
+    'Return to the chapter list',
+    'Chapters',
+    'Chapter 1',
+    'kit:details',
+  ),
+  (
+    'shelf',
+    'Find the selected volume among its neighbours',
+    '@scrollBook',
+    'Chapter 1',
+    'albumTracks',
+  ),
+  (
+    'back',
+    'Keep the same place in the series',
+    'Back',
+    'Cold Iron Book 4  ·  Up next',
+    'series',
+  ),
+  (
+    'return',
+    'Return to the filtered shelf',
+    'Back',
+    'The North Line, See all',
+    'author',
+  ),
+  (
+    'clear',
+    'Browse all of Mae Linden',
+    'Clear search',
+    'The Harbour novels, See all',
+    'author',
+  ),
+];
+
 const passageReview = [
   ('more', 'Open the page menu', 'More', 'Find in book', 'pageMore'),
   ('dismiss', 'Dismiss the menu', '@back', 'X-Ray', 'kit:reader'),

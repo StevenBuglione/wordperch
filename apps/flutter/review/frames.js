@@ -25,6 +25,7 @@
         add(flow,(i+1)+' · '+label,flow.replaceAll(' ','-')+'-'+i,flow,i);
       });
     }
+    if(device.value==='phone' && model.catalogueReview)add('Browse','Explore a large catalogue','catalogueTrip');
     if(device.value==='phone' && model.chapterJourney)add('Reading','Study one chapter','chapterTrip');
     if(!tv){
       for(const phase of [25,50,75])add('Listening','Pull '+phase+'%','pull'+phase);
@@ -60,7 +61,7 @@
     if(bundle)$('build').textContent=buildFor(key)||bundle.build;
     const lookup=(group,name)=>images[group+'/'+id+'-'+name+'.png'];
     const tablet=model.reviewLayouts?.[id];
-    const match=scene==='chapterTrip'?'home':pairing.match(scene,id,flow,index,null,tablet);
+    const match=scene==='catalogueTrip'?'author':scene==='chapterTrip'?'home':pairing.match(scene,id,flow,index,null,tablet);
     const exact=match && lookup('Kit',match);
     const before=lookup('Before',scene);
     const prior=flow && index ? lookup('Review',flow.replaceAll(' ','-')+'-'+(index-1)) :
@@ -75,7 +76,7 @@
       before?'Earlier Studio · no kit frame':prior?'Previous step · no kit frame':
       lookup('Kit',related)?'Related kit layout · '+related:'Home for context · no kit frame';
     const source=['phone','small','landscape'].includes(id)?'iPhone':'iPad';
-    const guide=bundle?.guides?.[source+'-'+scene];
+    const guide=bundle?.guides?.[source+'-'+(scene==='catalogueTrip'?'author':scene)];
     const adapted=guide&&!exact&&!guarded;
     reference=adapted?[guide[0],guide[1]+' · interaction reference']: [ref,caption];
     frames=[];
@@ -83,6 +84,7 @@
     const sameBuild=name=>buildFor(key)===buildFor(id+'-'+name);
     const sequence=(tablet==='landscape' && scene==='library' && model.landscapeNavigation) || (tablet && model.tabletReview?.[scene]) || {
       home:model.phoneJourney,
+      catalogueTrip:model.catalogueReview,
       chapterTrip:model.chapterJourney,
       search:model.discoveryReview,
       details:id==='phone' && model.phoneBookReview ? model.phoneBookReview : model.bookReview,
@@ -145,7 +147,7 @@
         if(!still || !sameBuild(name))continue;
         const example=guideKey && bundle?.guides?.[source+'-'+guideKey];
         let pair=example?[example[0],example[1]+' · interaction reference']:null;
-        if(['details','home','controls','search','chapterTrip'].includes(scene) && !pair && guideKey && !guideKey.includes(':'))pair=[null,'No direct reference for '+label];
+        if(['details','home','controls','search','chapterTrip','catalogueTrip'].includes(scene) && !pair && guideKey && !guideKey.includes(':'))pair=[null,'No direct reference for '+label];
         if(guideKey?.includes(':')){
           const [group,requested]=guideKey.split(':');
           const kit=group==='kit';
