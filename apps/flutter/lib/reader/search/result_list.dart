@@ -71,6 +71,19 @@ class _Results extends State<ResultList> {
   );
   Widget get ask => AskMatch(widget.term, widget.ask!);
 
+  GroupMatch collection(CollectionRef group, {bool featured = false}) =>
+      GroupMatch(
+        widget.session,
+        group,
+        () => showGroup(
+          context,
+          widget.session,
+          widget.open,
+          group.type,
+          group.id,
+        ),
+        featured: featured,
+      );
   List<Widget> groupRows(Scope kind, List<CollectionRef> groups) => [
     if (groups.isNotEmpty && (top || scope == kind)) ...[
       heading(label(kind)),
@@ -81,17 +94,7 @@ class _Results extends State<ResultList> {
             ? 6
             : groups.length,
       ))
-        GroupMatch(
-          widget.session,
-          group,
-          () => showGroup(
-            context,
-            widget.session,
-            widget.open,
-            group.type,
-            group.id,
-          ),
-        ),
+        collection(group),
     ],
   ];
   List<Widget> get people => [
@@ -122,14 +125,30 @@ class _Results extends State<ResultList> {
   ];
 
   List<Widget> standard() {
-    final best = hits.best;
+    final d = displayOf(context);
+    final promoted = top && d.mobile && !d.short
+        ? hits.collectionFor(widget.term)
+        : null;
+    final best = promoted == null ? hits.best : null;
+    List<CollectionRef> remaining(List<CollectionRef> groups) =>
+        promoted == null ? groups : (groups.toList()..remove(promoted));
     final paired =
         top &&
         best != null &&
         !displayOf(context).mobile &&
         hits.notes.isNotEmpty;
-    final rest = hits.books.where((b) => !top || b.id != best?.id);
+    final rest = [
+      if (promoted != null &&
+          hits.best != null &&
+          !hits.books.any((b) => b.id == hits.best?.id))
+        hits.best!,
+      ...hits.books.where((b) => !top || b.id != best?.id),
+    ];
     final lead = [
+      if (promoted != null) ...[
+        heading(w.librarySearchTopResult),
+        collection(promoted, featured: true),
+      ],
       if (top && best != null) ...[
         heading(w.librarySearchTopResult),
         BookMatch(widget.session, best, () => widget.open(best), best: true),
@@ -140,8 +159,8 @@ class _Results extends State<ResultList> {
       if (paired) pair(column(lead), column(notes)) else ...lead,
       ...people,
       if (!paired) ...notes,
-      ...groupRows(Scope.series, hits.series),
-      ...groupRows(Scope.authors, hits.authors),
+      ...groupRows(Scope.series, remaining(hits.series)),
+      ...groupRows(Scope.authors, remaining(hits.authors)),
       if ((top || scope == Scope.books) && rest.isNotEmpty) ...[
         heading(w.libraryBooks),
         for (final b in rest.take(top ? 6 : hits.books.length))
@@ -261,38 +280,39 @@ class _Results extends State<ResultList> {
     final theme = Tones.of(context);
     return SliverMainAxisGroup(
       slivers: [
-        SliverToBoxAdapter(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: tv ? 12 : 8,
-              children: [
-                for (final entry in hits.counts.entries)
-                  ChoiceChip(
-                    showCheckmark: false,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    label: Text(
-                      [
-                        label(entry.key),
-                        if (!tv && entry.value > 0) '${entry.value}',
-                      ].join('  '),
-                      style: type(tv ? 22 : 15, bold: true, color: theme.ink),
+        if (!displayOf(context).mobile || hits.counts.length > 1)
+          SliverToBoxAdapter(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: tv ? 12 : 8,
+                children: [
+                  for (final entry in hits.counts.entries)
+                    ChoiceChip(
+                      showCheckmark: false,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      label: Text(
+                        [
+                          label(entry.key),
+                          if (!tv && entry.value > 0) '${entry.value}',
+                        ].join('  '),
+                        style: type(tv ? 22 : 15, bold: true, color: theme.ink),
+                      ),
+                      backgroundColor: theme.ink.withValues(alpha: .06),
+                      selectedColor: theme.ink.withValues(alpha: .16),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tv ? 16 : 6,
+                        vertical: tv ? 14 : 8,
+                      ),
+                      selected: scope == entry.key,
+                      onSelected: (_) => setState(() => selected = entry.key),
+                      shape: const StadiumBorder(),
+                      side: BorderSide.none,
                     ),
-                    backgroundColor: theme.ink.withValues(alpha: .06),
-                    selectedColor: theme.ink.withValues(alpha: .16),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tv ? 16 : 6,
-                      vertical: tv ? 14 : 8,
-                    ),
-                    selected: scope == entry.key,
-                    onSelected: (_) => setState(() => selected = entry.key),
-                    shape: const StadiumBorder(),
-                    side: BorderSide.none,
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
         SliverPadding(
           padding: EdgeInsets.only(top: tv ? 28 : 14, bottom: 44),
           sliver: SliverList.separated(

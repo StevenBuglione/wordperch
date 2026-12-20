@@ -23,6 +23,28 @@ class SearchResults {
   final List<CatalogBook> books;
   final List<Json> people, notes;
   final List<CollectionRef> series, authors;
+  CollectionRef? collectionFor(String term) {
+    final q = term.trim().toLowerCase();
+    if (q.isEmpty ||
+        books.any((b) => b.title.toLowerCase() == q) ||
+        best?.title.toLowerCase() == q) {
+      return null;
+    }
+    final choices = [...authors, ...series];
+    final exact = choices.where((g) => g.name.toLowerCase() == q);
+    if (exact.isNotEmpty) return exact.length == 1 ? exact.first : null;
+    if (q.length < 2 || best?.title.toLowerCase().contains(q) == true) {
+      return null;
+    }
+    final prefix = choices.where(
+      (g) => g.name
+          .toLowerCase()
+          .split(RegExp(r'\s+'))
+          .any((word) => word.startsWith(q)),
+    );
+    return prefix.length == 1 ? prefix.first : null;
+  }
+
   late final counts = {
     Scope.top: -1,
     Scope.books: books.length,

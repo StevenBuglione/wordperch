@@ -113,7 +113,23 @@ class LibrarySession extends ChangeNotifier {
   Future<Map<String, BookRow>> personal(int wpm) =>
       _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
   Future<Discovery>? _home;
-  Future<Discovery> get home => _home ??= Discovery.load(api);
+  List<String> _readingOrder = const [];
+  List<String> get readingOrder => _readingOrder;
+  Future<Discovery> get home {
+    if (_home case final existing?) return existing;
+    late final Future<Discovery> request;
+    request = Discovery.load(api).then((result) {
+      if (request == _home && !_disposed) {
+        _readingOrder = List.unmodifiable({
+          ?result.featured?.id,
+          for (final book in result.reading) book.id,
+        });
+      }
+      return result;
+    });
+    return _home = request;
+  }
+
   late Future<bool> admin = access.owner().then((v) => v != null);
   bool _disposed = false;
   final _ways = <String, Future<ReadingWay>>{};
@@ -153,6 +169,7 @@ class LibrarySession extends ChangeNotifier {
     if (_disposed) return;
     _ways.clear();
     _home = null;
+    _readingOrder = const [];
     _personal.clear();
     notifyListeners();
   }

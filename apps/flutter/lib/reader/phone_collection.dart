@@ -1,0 +1,295 @@
+import 'package:flutter/material.dart';
+
+import '../data/browse.dart';
+import '../data/catalog.dart';
+import '../kit.dart';
+import '../ui/wp_glyph.dart';
+import 'artwork.dart';
+import 'components.dart';
+import 'cover_grid.dart';
+import 'i18n/language.dart';
+import 'library_session.dart';
+import 'shelves.dart';
+
+class AuthorShelves extends StatelessWidget {
+  const AuthorShelves(
+    this.session,
+    this.books,
+    this.open,
+    this.series, {
+    super.key,
+  });
+
+  final LibrarySession session;
+  final List<CatalogBook> books;
+  final BookAction open;
+  final ValueChanged<String> series;
+
+  @override
+  Widget build(BuildContext context) {
+    final shelves = <String?, List<CatalogBook>>{};
+    for (final book in books) {
+      final id = book.series?.trim().isNotEmpty == true ? book.seriesId : null;
+      (shelves[id] ??= []).add(book);
+    }
+    final rows = shelves.entries.toList();
+    return SliverList.builder(
+      itemCount: rows.length,
+      itemBuilder: (context, i) {
+        final group = rows[i];
+        final id = group.key;
+        final title = id == null
+            ? context.words.libraryBooks
+            : group.value.first.series!;
+        return BookShelf(
+          session,
+          (builtIn: null, title: title, books: group.value, reason: null),
+          open,
+          key: PageStorageKey(('author', id)),
+          linkJackets: true,
+          seeAll: id != null
+              ? () => series(id)
+              : group.value.length <= 3
+              ? null
+              : () => showPage<void>(
+                  context,
+                  Subpage(
+                    title,
+                    CustomScrollView(
+                      slivers: [
+                        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                        CoverGrid(session, group.value, open),
+                      ],
+                    ),
+                  ),
+                  allowSnapshotting: false,
+                ),
+        );
+      },
+    );
+  }
+}
+
+class PhoneCollectionHeading extends StatelessWidget {
+  const PhoneCollectionHeading(
+    this.session,
+    this.group,
+    this.target,
+    this.open,
+    this.author, {
+    super.key,
+  });
+
+  final LibrarySession session;
+  final CollectionDetail group;
+  final CatalogBook? target;
+  final BookAction open;
+  final ValueChanged<String> author;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final series = group.type == GroupType.series;
+    final total = group.books.length + group.missing.length;
+    final count = group.missing.isEmpty
+        ? w.libraryBookCount(total, total)
+        : w.librarySeriesOwnedOf(group.books.length, total);
+    final focus = target ?? group.books.firstOrNull;
+    final alignment = series ? TextAlign.center : TextAlign.start;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 14, 20, series ? 20 : 22),
+      child: Column(
+        crossAxisAlignment: series
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
+        children: [
+          if (series && focus != null) ...[
+            _Jackets(session, group.books, focus, open),
+            gap(22),
+          ],
+          Semantics(
+            header: true,
+            child: text(
+              group.name,
+              series ? 28 : 34,
+              weight: FontWeight.w700,
+              tracking: -.95,
+              align: alignment,
+            ),
+          ),
+          if (group.author case final String writer)
+            if (group.authorId case final String id)
+              Press(
+                writer,
+                () => author(id),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      Flexible(
+                        child: text(
+                          writer,
+                          20,
+                          tracking: -.45,
+                          align: alignment,
+                        ),
+                      ),
+                      const WpGlyph(
+                        Icons.chevron_right,
+                        size: 16,
+                        color: muted,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 6),
+                child: text(writer, 20, align: alignment),
+              )
+          else
+            gap(6),
+          text(
+            group.read > 0
+                ? w.librarySeriesOwnedRead(count, group.read)
+                : count,
+            17,
+            color: Tones.of(context).coverCaption,
+            align: alignment,
+          ),
+          if (target case final book?) ...[
+            gap(18),
+            _Continue(session, book, open, series: series),
+          ],
+          if (group.missing.isNotEmpty) ...[
+            gap(14),
+            text(
+              'Missing from your library · ${group.missing.join(', ')}',
+              16,
+              align: alignment,
+              color: muted,
+            ),
+          ],
+          if (group.summary case final String about when about.isNotEmpty) ...[
+            gap(18),
+            text(about, 19, book: true, height: 1.45),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Jackets extends StatelessWidget {
+  const _Jackets(this.session, this.books, this.focus, this.open);
+  final LibrarySession session;
+  final List<CatalogBook> books;
+  final CatalogBook focus;
+  final BookAction open;
+
+  @override
+  Widget build(BuildContext context) {
+    final height = (displayOf(context).w * .53).clamp(140.0, 225.0);
+    final center = books.indexOf(focus);
+    final others = <CatalogBook>[];
+    for (var i = 1; i < books.length && others.length < 4; i++) {
+      if (center >= i) others.add(books[center - i]);
+      if (center + i < books.length) others.add(books[center + i]);
+    }
+    final side = center == 0 ? 1 : -1;
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          for (var i = others.take(4).length - 1; i >= 0; i--)
+            IgnorePointer(
+              child: Transform.translate(
+                offset: Offset(
+                  (i.isEven ? side : -side) * height * (i < 2 ? .34 : .54),
+                  0,
+                ),
+                child: BookCover(
+                  session,
+                  others[i],
+                  height * (i < 2 ? .88 : .74),
+                  lifted: true,
+                ),
+              ),
+            ),
+          Press(
+            'Details for ${focus.title}',
+            () => open(focus),
+            linkedJacket(
+              context,
+              BookCover(session, focus, height, lifted: true),
+            ),
+            radius: 10,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Continue extends StatelessWidget {
+  const _Continue(this.session, this.book, this.open, {required this.series});
+  final LibrarySession session;
+  final CatalogBook book;
+  final BookAction open;
+  final bool series;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final reading = book.status == 'reading';
+    final label = reading ? w.libraryAuthorReadingNow : w.libraryUpNext;
+    final info = [
+      label,
+      if (reading) w.libraryPercentRead(book.percent),
+    ].join(' · ');
+    final tone = Tones.of(context);
+    return Press(
+      '${book.title}, $info',
+      () => open(book),
+      Container(
+        decoration: BoxDecoration(
+          color: AccessScope.opaque(context)
+              ? tone.raised
+              : tone.ink.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(21),
+        ),
+        padding: EdgeInsets.fromLTRB(series ? 18 : 11, 11, 14, 11),
+        child: Row(
+          spacing: 14,
+          children: [
+            if (!series) BookCover(session, book, 78, lifted: true),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  text(info, 15, tracking: -.25, color: tone.coverCaption),
+                  text(
+                    book.title,
+                    20,
+                    tracking: -.45,
+                    weight: FontWeight.w600,
+                    lines: 2,
+                  ),
+                ],
+              ),
+            ),
+            const WpGlyph(Icons.chevron_right, size: 18, color: muted),
+          ],
+        ),
+      ),
+      radius: 21,
+    );
+  }
+}

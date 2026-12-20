@@ -135,7 +135,14 @@ class BookMatch extends StatelessWidget {
 }
 
 class GroupMatch extends StatelessWidget {
-  const GroupMatch(this.session, this.group, this.open, {super.key});
+  const GroupMatch(
+    this.session,
+    this.group,
+    this.open, {
+    this.featured = false,
+    super.key,
+  });
+  final bool featured;
   final LibrarySession session;
   final CollectionRef group;
   final VoidCallback open;
@@ -143,6 +150,8 @@ class GroupMatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch, w = context.words;
     final detail = [
+      if (featured)
+        group.type == GroupType.series ? w.librarySeries : w.librarySortAuthor,
       ?group.author,
       if (group.count case final int count)
         tv
@@ -150,7 +159,7 @@ class GroupMatch extends StatelessWidget {
             : w.libraryBookCount(count, count),
       if (group.series case final int n when n > 0 && !tv)
         w.librarySeriesCount(n, n),
-    ].join(', ');
+    ].join(featured ? ' · ' : ', ');
     final fallback = WpGlyph(
       group.type == GroupType.series
           ? Icons.collections_bookmark_outlined
@@ -161,10 +170,26 @@ class GroupMatch extends StatelessWidget {
       group.name,
       detail,
       SizedBox(
-        width: tv ? 60 : 40,
-        height: tv ? 90 : 60,
+        width: featured
+            ? 64
+            : tv
+            ? 60
+            : 40,
+        height: featured
+            ? 96
+            : tv
+            ? 90
+            : 60,
         child: group.cover == null
-            ? fallback
+            ? featured
+                  ? Center(
+                      child: CircleAvatar(
+                        radius: 30,
+                        backgroundColor: Tones.of(context).control,
+                        child: fallback,
+                      ),
+                    )
+                  : fallback
             : FutureBuilder(
                 future: session.cover(group.cover!),
                 builder: (context, s) => s.data == null
@@ -172,14 +197,28 @@ class GroupMatch extends StatelessWidget {
                     : ClipRRect(
                         borderRadius: BorderRadius.circular(6),
                         child: Image(
-                          image: s.data!,
+                          image: ResizeImage(
+                            s.data!,
+                            width:
+                                ((featured
+                                            ? 64
+                                            : tv
+                                            ? 60
+                                            : 40) *
+                                        MediaQuery.devicePixelRatioOf(context))
+                                    .ceil(),
+                            policy: ResizeImagePolicy.fit,
+                          ),
                           fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => fallback,
                           excludeFromSemantics: true,
                         ),
                       ),
               ),
       ),
       open,
+      featured: featured,
+      book: !featured,
     );
   }
 }

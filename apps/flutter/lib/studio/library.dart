@@ -40,8 +40,18 @@ class StudioLibrary {
   final _places = <String, Json>{};
   var _failed = false;
   static const _progress = [24, 37, 50, 63, 18, 83, 45, 9];
-  static const series = {'id': 12, 'name': 'The Harbour novels', 'books': 2};
-  static const writer = {'id': '003', 'name': 'Mae Linden', 'books': 2};
+  static const series = {
+    'id': 12,
+    'name': 'The Harbour novels',
+    'books': 2,
+    'cover': 'test',
+  };
+  static const writer = {
+    'id': '003',
+    'name': 'Mae Linden',
+    'books': 2,
+    'cover': 'test',
+  };
   static const chapters = ['The crossing', 'The map room', 'The last ferry'];
   static String id(int i) => i == 0 ? 'test' : 'v$i';
   static int index(String id) =>

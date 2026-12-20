@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 
 import '../data/browse.dart';
@@ -9,6 +10,7 @@ import 'components.dart';
 import 'cover_grid.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'phone_collection.dart';
 import 'shelves.dart';
 
 Future<void> showGroup(
@@ -17,15 +19,32 @@ Future<void> showGroup(
   BookAction open,
   GroupType type,
   String id,
-) => showPage<void>(
-  context,
-  CollectionPage(session, open, type, id),
-  location: ReaderLocation([
+) {
+  final page = CollectionPage(session, open, type, id);
+  final location = ReaderLocation([
     'shelf',
     type.name,
     id,
-  ], type == GroupType.author ? 'Author' : 'Series'),
-);
+  ], type == GroupType.author ? 'Author' : 'Series');
+  final d = displayOf(context);
+  if (!d.mobile || d.short) {
+    return showPage<void>(context, page, location: location);
+  }
+  final settings = RouteSettings(arguments: location);
+  final route = MediaQuery.disableAnimationsOf(context)
+      ? PageRouteBuilder<void>(
+          settings: settings,
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (_, _, _) => page,
+        )
+      : CupertinoPageRoute<void>(
+          settings: settings,
+          allowSnapshotting: false,
+          builder: (_) => page,
+        );
+  return Navigator.of(context).push<void>(route);
+}
 
 class CollectionPage extends StatefulWidget {
   const CollectionPage(
@@ -86,121 +105,140 @@ class _CollectionPage extends State<CollectionPage> {
                 )
                 .toList();
       final next = group.next;
-      final reading = all.where((b) => b.status == 'reading').firstOrNull;
+      final ongoing = {
+        for (final book in all)
+          if (book.status == 'reading') book.id: book,
+      };
+      final reading = phone
+          ? widget.session.readingOrder
+                    .map((id) => ongoing[id])
+                    .nonNulls
+                    .firstOrNull ??
+                ongoing.values.firstOrNull
+          : ongoing.values.firstOrNull;
+      void visit(GroupType type, String id) =>
+          showGroup(context, widget.session, widget.open, type, id);
       final focus = next ?? reading ?? all.firstOrNull;
       final seriesIds = <String, String>{
         for (final b in all)
           if (b.seriesId != null && b.series != null) b.seriesId!: b.series!,
       };
       final list = CustomScrollView(
-        key: PageStorageKey(widget.id),
+        key: PageStorageKey((widget.type, widget.id)),
+        keyboardDismissBehavior: phone
+            ? ScrollViewKeyboardDismissBehavior.onDrag
+            : ScrollViewKeyboardDismissBehavior.manual,
         slivers: [
-          SliverToBoxAdapter(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 880),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(d.inset, 16, d.inset, 18),
-                  child: Column(
-                    children: [
-                      if (focus != null) ...[
-                        Press(
-                          'Details for ${focus.title}',
-                          () => widget.open(focus),
-                          BookCover(
-                            widget.session,
-                            focus,
-                            d.couch
-                                ? 310
-                                : d.short
-                                ? 140
-                                : 214,
+          if (phone)
+            SliverToBoxAdapter(
+              child: PhoneCollectionHeading(
+                widget.session,
+                group,
+                next ?? reading,
+                widget.open,
+                (id) => visit(GroupType.author, id),
+              ),
+            )
+          else
+            SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 880),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(d.inset, 16, d.inset, 18),
+                    child: Column(
+                      children: [
+                        if (focus != null) ...[
+                          Press(
+                            'Details for ${focus.title}',
+                            () => widget.open(focus),
+                            BookCover(
+                              widget.session,
+                              focus,
+                              d.couch
+                                  ? 310
+                                  : d.short
+                                  ? 140
+                                  : 214,
+                            ),
+                            radius: 12,
                           ),
-                          radius: 12,
-                        ),
-                        gap(24),
-                      ],
-                      text(
-                        group.name,
-                        d.couch
-                            ? 52
-                            : d.mobile
-                            ? 28
-                            : 44,
-                        book: !d.mobile,
-                        weight: d.mobile ? FontWeight.w700 : null,
-                        tracking: d.mobile ? -.85 : 0,
-                        align: TextAlign.center,
-                      ),
-                      if (group.author case final String writer)
-                        TextButton(
-                          onPressed: group.authorId == null
-                              ? null
-                              : () => showGroup(
-                                  context,
-                                  widget.session,
-                                  widget.open,
-                                  GroupType.author,
-                                  group.authorId!,
-                                ),
-                          child: d.mobile
-                              ? text(
-                                  writer,
-                                  phone ? 20 : 17,
-                                  tracking: -.4,
-                                  lines: 1,
-                                )
-                              : Text(writer),
-                        ),
-                      gap(8),
-                      text(
-                        '${group.read} of ${all.length + group.missing.length} read',
-                        d.couch ? 24 : 17,
-                        color: Tones.of(context).coverCaption,
-                      ),
-                      if (next != null || reading != null) ...[
-                        gap(16),
-                        action(
-                          (next ?? reading)!.status == 'reading'
-                              ? context.words.libraryContinueReading
-                              : context.words.clientReadNext,
-                          phone ? Icons.menu_book_rounded : Icons.menu_book,
-                          () => widget.open((next ?? reading)!),
-                          primary: true,
-                          prominent: phone,
-                          size: phone ? 50 : null,
-                          tv: d.couch,
-                          first: d.couch,
-                        ),
-                        gap(12),
+                          gap(24),
+                        ],
                         text(
-                          (next ?? reading)!.title,
-                          18,
-                          lines: 2,
+                          group.name,
+                          d.couch
+                              ? 52
+                              : d.mobile
+                              ? 28
+                              : 44,
+                          book: !d.mobile,
+                          weight: d.mobile ? FontWeight.w700 : null,
+                          tracking: d.mobile ? -.85 : 0,
                           align: TextAlign.center,
                         ),
-                      ],
-                      if (group.missing.isNotEmpty) ...[
-                        gap(12),
+                        if (group.author case final String writer)
+                          TextButton(
+                            onPressed: group.authorId == null
+                                ? null
+                                : () => showGroup(
+                                    context,
+                                    widget.session,
+                                    widget.open,
+                                    GroupType.author,
+                                    group.authorId!,
+                                  ),
+                            child: d.mobile
+                                ? text(writer, 17, tracking: -.4, lines: 1)
+                                : Text(writer),
+                          ),
+                        gap(8),
                         text(
-                          'Missing from your library · ${group.missing.join(', ')}',
-                          16,
-                          align: TextAlign.center,
-                          color: muted,
+                          '${group.read} of ${all.length + group.missing.length} read',
+                          d.couch ? 24 : 17,
+                          color: Tones.of(context).coverCaption,
                         ),
+                        if (next != null || reading != null) ...[
+                          gap(16),
+                          action(
+                            (next ?? reading)!.status == 'reading'
+                                ? context.words.libraryContinueReading
+                                : context.words.clientReadNext,
+                            Icons.menu_book,
+                            () => widget.open((next ?? reading)!),
+                            primary: true,
+                            tv: d.couch,
+                            first: d.couch,
+                          ),
+                          gap(12),
+                          text(
+                            (next ?? reading)!.title,
+                            18,
+                            lines: 2,
+                            align: TextAlign.center,
+                          ),
+                        ],
+                        if (group.missing.isNotEmpty) ...[
+                          gap(12),
+                          text(
+                            'Missing from your library · ${group.missing.join(', ')}',
+                            16,
+                            align: TextAlign.center,
+                            color: muted,
+                          ),
+                        ],
+                        if (group.summary case final String about
+                            when about.isNotEmpty) ...[
+                          gap(18),
+                          text(about, 19, book: true, height: 1.45),
+                        ],
                       ],
-                      if (group.summary case final String about
-                          when about.isNotEmpty) ...[
-                        gap(18),
-                        text(about, 19, book: true, height: 1.45),
-                      ],
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          if (!series && seriesIds.isNotEmpty)
+          if (!phone && !series && seriesIds.isNotEmpty)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 14),
@@ -241,6 +279,22 @@ class _CollectionPage extends State<CollectionPage> {
                   decoration: InputDecoration(
                     prefixIcon: const WpGlyph(Icons.search),
                     hintText: context.words.clientFindATitle,
+                    filled: phone ? true : null,
+                    fillColor: phone ? Tones.of(context).raised : null,
+                    border: phone
+                        ? const OutlineInputBorder(
+                            borderSide: BorderSide.none,
+                            borderRadius: BorderRadius.all(Radius.circular(36)),
+                          )
+                        : null,
+                    suffixIcon: phone && q.isNotEmpty
+                        ? circle(
+                            context.words.notesClearSearch,
+                            Icons.cancel,
+                            () => setState(filter.clear),
+                            flat: true,
+                          )
+                        : null,
                   ),
                 ),
               ),
@@ -259,6 +313,13 @@ class _CollectionPage extends State<CollectionPage> {
                   visible[i] == next,
                 ),
               ),
+            )
+          else if (phone && seriesIds.isNotEmpty)
+            AuthorShelves(
+              widget.session,
+              visible,
+              widget.open,
+              (id) => visit(GroupType.series, id),
             )
           else
             CoverGrid(widget.session, visible, widget.open),
@@ -288,7 +349,11 @@ class _CollectionPage extends State<CollectionPage> {
             : null,
         centerTitle: true,
         scrolledUnderElevation: 0,
-        backgroundColor: Colors.transparent,
+        backgroundColor: WidgetStateColor.resolveWith(
+          (states) => phone && states.contains(WidgetState.scrolledUnder)
+              ? Tones.of(context).canvas
+              : Colors.transparent,
+        ),
         title: text(title, 17, bold: true, tracking: -.25, lines: 1),
       ),
       body: page,
