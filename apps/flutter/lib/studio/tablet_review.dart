@@ -3,6 +3,7 @@ const tabletLayouts = {
   'android': 'portrait',
   'tablet': 'landscape',
   'slate': 'landscape',
+  'mini': 'landscape',
 };
 
 const tabletReview = {

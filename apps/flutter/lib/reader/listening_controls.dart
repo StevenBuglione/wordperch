@@ -39,7 +39,7 @@ class ListeningControls extends StatelessWidget {
       IconData icon,
       VoidCallback run, {
       bool play = false,
-    }) => d.touchTools && (d.short || !compact)
+    }) => d.touchTools && (d.short || d.tabletTools || !compact)
         ? PhoneTransport(
             label,
             play
@@ -115,7 +115,7 @@ class ListeningControls extends StatelessWidget {
             trackShape: const RoundedRectSliderTrackShape(),
           ),
           child: SizedBox(
-            height: d.short
+            height: d.short || d.landscapeTablet && compact
                 ? 44
                 : compact
                 ? 30

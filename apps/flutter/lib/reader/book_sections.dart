@@ -81,7 +81,7 @@ class BookTabs extends StatelessWidget {
                         ),
                         if (i == 1 && n != null && n > 0)
                           text('$n', tv ? 24 : 14, color: muted),
-                        if (i == tab && !d.mobile)
+                        if (i == tab && !d.mobile && !d.compactTablet)
                           WpGlyph(
                             Icons.chevron_right,
                             size: tv ? 28 : 18,

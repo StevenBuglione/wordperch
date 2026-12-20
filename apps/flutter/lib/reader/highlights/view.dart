@@ -125,7 +125,8 @@ class HighlightViewState extends State<HighlightView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (PhoneChrome.accountOf(context) == null)
+                                  if (!d.tabletTools &&
+                                      PhoneChrome.accountOf(context) == null)
                                     text(
                                       context.words.settingsHighlights,
                                       tv

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/collection_page.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
@@ -43,8 +44,14 @@ void main() {
         await t.pumpAndSettle();
       }
       await click(t, 'Arden Vale');
-      final phone = d.mobile;
-      expect(find.text(phone ? '65 books' : '0 of 65 read'), findsOneWidget);
+      final sheet = d.mobile || d == Display.mini;
+      expect(
+        find.descendant(
+          of: find.byType(CollectionPage),
+          matching: find.text(sheet ? '65 books' : '0 of 65 read'),
+        ),
+        findsOneWidget,
+      );
       final filter = find.byType(TextField).last;
       if (filter.evaluate().isEmpty) {
         await t.scrollUntilVisible(
@@ -59,16 +66,16 @@ void main() {
       expect(button('Volume 65'), findsOneWidget);
       await click(
         t,
-        phone ? 'The Lantern Cycle, See all' : 'The Lantern Cycle',
+        sheet ? 'The Lantern Cycle, See all' : 'The Lantern Cycle',
       );
       expect(
-        find.text(phone ? '2 of 3 owned · 1 read' : '1 of 3 read'),
+        find.text(sheet ? '2 of 3 owned · 1 read' : '1 of 3 read'),
         findsOneWidget,
       );
       expect(find.textContaining('Missing from your library'), findsOneWidget);
       await click(
         t,
-        phone ? 'The Lantern, Reading now · 25% read' : 'Continue reading',
+        sheet ? 'The Lantern, Reading now · 25% read' : 'Continue reading',
       );
       await click(t, 'Book actions');
       await t.tap(find.text('Read next'));

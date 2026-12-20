@@ -879,7 +879,7 @@ async def phone_trip(page, url):
     await expect(flow).to_have_value("Read from Home")
     await page.click("#next")
     await expect(steps).to_have_count(1)
-    for device in ("phone", "landscape", "pad", "tablet", "android", "slate", "small"):
+    for device in ("phone", "landscape", "pad", "tablet", "android", "slate", "mini", "small"):
         await page.select_option("#device", device)
         await expect(page.locator("#play")).to_be_enabled(timeout=30000)
         await expect(flow).to_have_value("Read from Home")
@@ -892,7 +892,34 @@ async def phone_trip(page, url):
     await expect(steps).to_have_count(0)
 
 
+async def review_retake(browser, url):
+    page = await browser.new_page()
+    errors = []
+    await restrict_network(page, url, errors)
+    try:
+        model = await (await page.request.get(url + "manifest.json")).json()
+        step = "mini-home-" + model["phoneJourney"][0][0]
+        evidence = {
+            "model": model, "builds": {"mini": "chromium build1"},
+            "revisions": {step: "chromium build1"},
+            "images": {f"Review/{name}.png": "flutter/assets/assets/river-gate.jpg"
+                       for name in ("mini-home", step, step + "-frame0")},
+        }
+        await page.add_init_script("window.localEvidence=" + json.dumps(evidence))
+        await page.goto(url + "frames.html#display=mini&scene=home")
+        timeline = page.locator("#time")
+        await expect(timeline).to_have_attribute("max", "3")
+        for stamp in ("chromium build2", "webkit build1"):
+            await page.evaluate("([key,value]) => localEvidence.revisions[key] = value", [step, stamp])
+            await page.locator("#item").dispatch_event("change")
+            await expect(timeline).to_have_attribute("max", "0")
+        assert not errors, errors
+    finally:
+        await page.close()
+
+
 async def workspace(browser, args):
+    await review_retake(browser, args.url)
     page = await browser.new_page(viewport={"width": 1520, "height": 960})
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))

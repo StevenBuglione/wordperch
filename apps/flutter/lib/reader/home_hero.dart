@@ -307,7 +307,7 @@ class _PositionLabel extends StatelessWidget {
             : d.mobile
             ? 16
             : 18,
-        lines: d.mobile ? null : 1,
+        lines: d.touchTools ? null : 1,
         color: Tones.of(context).coverCaption,
         align: d.sideTitle ? TextAlign.start : TextAlign.center,
       ),

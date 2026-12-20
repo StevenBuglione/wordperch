@@ -109,6 +109,7 @@ class BookHeading extends StatelessWidget {
           ? CrossAxisAlignment.center
           : CrossAxisAlignment.start,
       children: [
+        if (d.compactTablet) ?seriesLink,
         Semantics(
           header: true,
           child: d.touchTools
@@ -142,7 +143,7 @@ class BookHeading extends StatelessWidget {
                     tracking: -.4,
                   ),
                 ),
-                if (phone && writer != null) ...[
+                if ((phone || d.compactTablet) && writer != null) ...[
                   gap(4),
                   WpGlyph(
                     Icons.chevron_right,
@@ -208,7 +209,7 @@ class BookHeading extends StatelessWidget {
                 )
               : null,
         ),
-        if (seriesLink != null && !(d.short && d.sideTitle))
+        if (seriesLink != null && !d.compactTablet && !(d.short && d.sideTitle))
           Padding(
             padding: EdgeInsets.symmetric(horizontal: d.discoveryEdge),
             child: Align(

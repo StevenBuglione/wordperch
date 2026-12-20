@@ -152,10 +152,19 @@ class WorkspaceLinks {
           } else if ((id == 'author' || id == 'series') &&
               route.parts.length >= 3) {
             final type = id == 'series' ? GroupType.series : GroupType.author;
-            page(
-              CollectionPage(session, open, type, route.parts[2]),
-              route.parts.elementAtOrNull(3) ??
-                  (type == GroupType.author ? 'Author' : 'Series'),
+            unawaited(
+              showGroup(
+                context,
+                session,
+                open,
+                type,
+                route.parts[2],
+                restored: ReaderLocation(
+                  route.parts,
+                  route.parts.elementAtOrNull(3) ??
+                      (type == GroupType.author ? 'Author' : 'Series'),
+                ),
+              ),
             );
           }
         case 'chats':

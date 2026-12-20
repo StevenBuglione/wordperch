@@ -10,6 +10,7 @@ import 'package:wordperch_playground/reader/player_pull.dart';
 import 'package:wordperch_playground/reader/television.dart';
 import 'package:wordperch_playground/studio/fixture.dart';
 import 'package:wordperch_playground/ui/adaptive.dart';
+import 'package:wordperch_playground/ui/phone_transport.dart';
 
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
@@ -153,7 +154,11 @@ void main() {
       await t.pumpAndSettle();
     },
   );
-  for (final portrait in const [Size(402, 874), Size(834, 1194)]) {
+  for (final portrait in const [
+    Size(402, 874),
+    Size(834, 1194),
+    Size(600, 1024),
+  ]) {
     final phone = portrait.width < 600;
     testWidgets(
       'Minimizing keeps chapters and the same player through rotation from $portrait',
@@ -197,6 +202,14 @@ void main() {
           t.widget<ListenView>(find.byType(ListenView)).resume,
           same(held.player),
         );
+        if (!phone) {
+          expect(find.byType(PhoneTransport).hitTestable(), findsNWidgets(3));
+          expect(
+            t.getCenter(button('Play')).dx,
+            closeTo(portrait.height / 2, 1),
+          );
+          expect(button('Contents').hitTestable(), findsOneWidget);
+        }
         await click(t, 'More');
         await click(t, 'X-Ray');
         expect(button('Previous sentence').hitTestable(), findsOneWidget);

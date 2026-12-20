@@ -223,8 +223,8 @@ class PageControls extends StatelessWidget {
     );
     final top = pageHeadingHeight(context);
     final side = d.mobile ? 24.0 : 32.0;
-    final fade = (1 - 355 / d.h).clamp(.36, .67);
-    final solid = (1 - 207 / d.h).clamp(.60, .83);
+    final fade = (1 - (d.compactTablet ? 230 : 355) / d.h).clamp(.36, .67);
+    final solid = (1 - (d.compactTablet ? 120 : 207) / d.h).clamp(.60, .83);
     return Stack(
       fit: StackFit.expand,
       children: [

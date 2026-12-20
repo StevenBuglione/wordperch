@@ -193,6 +193,23 @@ void main() {
     },
   );
   testWidgets(
+    'The small tablet shows all three choices and the full Recap action',
+    (t) async {
+      const d = Display.mini;
+      await openStudy(t, d);
+      await click(t, 'Catch me up');
+      final choices = find.byType(StudyChoice);
+      expect(choices, findsNWidgets(3));
+      expect(t.getRect(choices.first).top, greaterThan(d.top));
+      final recap = button('Recap');
+      expect(t.getRect(recap).bottom, lessThanOrEqualTo(d.h - d.bottom));
+      await t.tap(recap);
+      await t.pumpAndSettle();
+      expect(button('Read passage').hitTestable(), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
     'Recap keeps the book beside its choices and preserves selections on rotation',
     (t) async {
       await openStudy(t, Display.slate);

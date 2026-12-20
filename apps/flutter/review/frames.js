@@ -43,7 +43,8 @@
     stop();
     const {scene,title,flow,index} = records.find(record=>record.scene===item.value);
     const id=device.value, key=id+'-'+scene;
-    if(bundle)$('build').textContent=bundle.revisions?.[key]||bundle.builds?.[id]||bundle.build;
+    const buildFor=frame=>bundle?.revisions?.[frame]??bundle?.builds?.[id];
+    if(bundle)$('build').textContent=buildFor(key)||bundle.build;
     const lookup=(group,name)=>images[group+'/'+id+'-'+name+'.png'];
     const tablet=model.tabletLayouts?.[id];
     const match=pairing.match(scene,id,flow,index,null,tablet);
@@ -67,7 +68,7 @@
     reference=adapted?[guide[0],guide[1]+' · interaction reference']: [ref,caption];
     frames=[];
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
-    const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
+    const sameBuild=name=>buildFor(key)===buildFor(id+'-'+name);
     const sequence=(tablet==='landscape' && scene==='library' && model.landscapeNavigation) || (tablet && model.tabletReview?.[scene]) || {
       home:model.phoneJourney,
       details:model.bookReview,

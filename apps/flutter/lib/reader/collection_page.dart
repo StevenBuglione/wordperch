@@ -6,6 +6,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
+import 'collection_sheet.dart';
 import 'components.dart';
 import 'cover_grid.dart';
 import 'i18n/language.dart';
@@ -18,16 +19,22 @@ Future<void> showGroup(
   LibrarySession session,
   BookAction open,
   GroupType type,
-  String id,
-) {
-  final page = CollectionPage(session, open, type, id);
-  final location = ReaderLocation([
-    'shelf',
-    type.name,
-    id,
-  ], type == GroupType.author ? 'Author' : 'Series');
+  String id, {
+  ReaderLocation? restored,
+}) {
   final d = displayOf(context);
-  if (!d.mobile) {
+  final page = CollectionPage(session, open, type, id, sheet: d.compactTablet);
+  final location =
+      restored ??
+      ReaderLocation([
+        'shelf',
+        type.name,
+        id,
+      ], type == GroupType.author ? 'Author' : 'Series');
+  if (d.compactTablet) {
+    return showCollectionSheet(context, page, location);
+  }
+  if (!d.mobile || restored != null) {
     return showPage<void>(context, page, location: location);
   }
   final settings = RouteSettings(arguments: location);
@@ -52,12 +59,14 @@ class CollectionPage extends StatefulWidget {
     this.open,
     this.type,
     this.id, {
+    this.sheet = false,
     super.key,
   });
   final LibrarySession session;
   final BookAction open;
   final GroupType type;
   final String id;
+  final bool sheet;
   @override
   State<CollectionPage> createState() => _CollectionPage();
 }
@@ -91,7 +100,8 @@ class _CollectionPage extends State<CollectionPage> {
     final title = series
         ? context.words.appTabSeries
         : context.words.librarySortAuthor;
-    final phone = d.mobile;
+    final touch = d.mobile || widget.sheet;
+    final inset = widget.sheet ? libraryInset(context) : d.inset;
     final page = Pending(request, (group) {
       final q = filter.text.toLowerCase().trim();
       final all = group.books;
@@ -109,7 +119,7 @@ class _CollectionPage extends State<CollectionPage> {
         for (final book in all)
           if (book.status == 'reading') book.id: book,
       };
-      final reading = phone
+      final reading = touch
           ? widget.session.readingOrder
                     .map((id) => ongoing[id])
                     .nonNulls
@@ -125,11 +135,11 @@ class _CollectionPage extends State<CollectionPage> {
       };
       final list = CustomScrollView(
         key: PageStorageKey((widget.type, widget.id)),
-        keyboardDismissBehavior: phone
+        keyboardDismissBehavior: touch
             ? ScrollViewKeyboardDismissBehavior.onDrag
             : ScrollViewKeyboardDismissBehavior.manual,
         slivers: [
-          if (phone)
+          if (touch)
             SliverToBoxAdapter(
               child: PhoneCollectionHeading(
                 widget.session,
@@ -234,7 +244,7 @@ class _CollectionPage extends State<CollectionPage> {
                 ),
               ),
             ),
-          if (!phone && !series && seriesIds.isNotEmpty)
+          if (!touch && !series && seriesIds.isNotEmpty)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 14),
@@ -268,22 +278,22 @@ class _CollectionPage extends State<CollectionPage> {
           if (all.length > 12)
             SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(d.inset, 0, d.inset, 20),
+                padding: EdgeInsets.fromLTRB(inset, 0, inset, 20),
                 child: TextField(
                   controller: filter,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     prefixIcon: const WpGlyph(Icons.search),
                     hintText: context.words.clientFindATitle,
-                    filled: phone ? true : null,
-                    fillColor: phone ? Tones.of(context).raised : null,
-                    border: phone
+                    filled: touch ? true : null,
+                    fillColor: touch ? Tones.of(context).raised : null,
+                    border: touch
                         ? const OutlineInputBorder(
                             borderSide: BorderSide.none,
                             borderRadius: BorderRadius.all(Radius.circular(36)),
                           )
                         : null,
-                    suffixIcon: phone && q.isNotEmpty
+                    suffixIcon: touch && q.isNotEmpty
                         ? circle(
                             context.words.notesClearSearch,
                             Icons.cancel,
@@ -299,7 +309,7 @@ class _CollectionPage extends State<CollectionPage> {
             SliverToBoxAdapter(child: Notice(context.words.clientNoTitlesFound))
           else if (series)
             SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: d.inset),
+              padding: EdgeInsets.symmetric(horizontal: inset),
               sliver: SliverList.builder(
                 itemCount: visible.length,
                 itemBuilder: (c, i) => _Volume(
@@ -310,7 +320,7 @@ class _CollectionPage extends State<CollectionPage> {
                 ),
               ),
             )
-          else if (phone && seriesIds.isNotEmpty)
+          else if (touch && seriesIds.isNotEmpty)
             AuthorShelves(
               widget.session,
               visible,
@@ -325,11 +335,15 @@ class _CollectionPage extends State<CollectionPage> {
       return BookLight(
         widget.session,
         focus,
-        d.mobile ? SafeArea(child: list) : list,
-        dim: d.mobile ? .08 : .32,
+        touch ? SafeArea(child: list) : list,
+        dim: widget.sheet
+            ? .21
+            : touch
+            ? .08
+            : .32,
       );
     }, retry: refresh);
-    if (!d.mobile) return Subpage(title, page);
+    if (!touch) return Subpage(title, page);
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -346,7 +360,7 @@ class _CollectionPage extends State<CollectionPage> {
         centerTitle: true,
         scrolledUnderElevation: 0,
         backgroundColor: WidgetStateColor.resolveWith(
-          (states) => phone && states.contains(WidgetState.scrolledUnder)
+          (states) => states.contains(WidgetState.scrolledUnder)
               ? Tones.of(context).canvas
               : Colors.transparent,
         ),

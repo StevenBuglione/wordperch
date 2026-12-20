@@ -96,7 +96,33 @@ void main() {
     );
     expect(Display.tv.touchTools, isFalse);
     expect(Display.web.touchTools, isFalse);
-    expect(Display.mini.landscapeTablet, isFalse);
+    expect(Display.mini.landscapeTablet, isTrue);
+    const small = Size(1024, 600);
+    expect(browserDisplay(small, phoneScreen: false).touchTools, isFalse);
+    expect(
+      browserDisplay(
+        small,
+        phoneScreen: false,
+        tabletScreen: true,
+      ).landscapeTablet,
+      isTrue,
+    );
+    expect(
+      browserDisplay(
+        small.flipped,
+        phoneScreen: false,
+        tabletScreen: true,
+      ).portraitTablet,
+      isTrue,
+    );
+    expect(
+      browserDisplay(
+        const Size(1024, 480),
+        phoneScreen: false,
+        tabletScreen: true,
+      ).tabletTools,
+      isFalse,
+    );
   });
   test('tab preference keeps hidden tab positions when reordering a phone', () {
     final prefs = Personalization.read(

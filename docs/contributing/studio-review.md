@@ -532,3 +532,21 @@ Lower-concurrency replays of 18 screens and three journeys covered 185 transitio
 The full Flutter check passed analysis, dependency boundaries and 2,001 tests. Chromium retained the draft, chapter scope, second recap moment and graded quiz on resize. It also passed the interrupted drag, sidebar flick, page turn, player reversal, reload, 16-step Home replay and gallery handoff checks. Both normal and reduced motion have silent Home recordings. Linux WebKit exercised Home, Library, page controls, Contents, scan, passage Ask, editing, book study and simulated Talk over loopback. The private Studio host served the verified bundle, manifest and review scripts.
 
 Keep the baseline provisional. The kit sidebar contains additional destinations. Author and series use full book pages where the iPad reference uses overlays. On the player, check the settling speed and dock contrast over varied covers on hardware. Physical Android input, TalkBack, measured cadence and live audio remain unqualified. Next, focus on 1024 × 600 small landscape.
+
+### 1024 × 600 small landscape
+
+The earlier layout treated this tablet as a desktop. Its author and series headers occupied almost all of the first screen. The touch preset now uses the landscape tours. A desktop window at the same resolution keeps pointer navigation.
+
+| Journey | What changed and what to check |
+| --- | --- |
+| Home and Details | Compare the Navigation kit with the centered cover and first shelf. The series link sits above the title. An author chevron opens the shelf. The active chapter remains visible. At twice the text size, progress wraps above Resume. |
+| Author and Series | Compare the iPad Books author and series sheets. Check the current book against the neighboring covers and volume numbers. Filter a 65-book catalog, open the series, drag down to the author and return to the original query. Try a direct author link and rotate. |
+| Reader and Listen | The control fade leaves more of the two-page spread legible. Test a cancelled, reversed and completed turn over selectable text. The player has a centered Play button and a taller scrub target. Compare interrupted pulls, docking and lifting with the Music iPad clips and the kit phases. |
+| Ask and study | Cancel a pull on the answer, minimize it and restore the draft. Rotate at the scope choice, second recap moment and graded answer. All three Recap choices and the full action fit at standard text size. |
+| Notebook and access | Highlights has one title above search. Follow a passage into an edit and back through its revision history. Exercise sign-in, empty, offline, retry, restricted and sample owner paths separately. |
+
+The private Mini1024 review compares CanvasKit builds `98a28d01d128` and `df0c1b14947e`. Of 68 starting screens, 11 have direct kit pairs, 16 use Apple interaction guides and 41 use earlier Studio captures. Chromium covered 13 additional states, 22 interactive tours and seven journeys with 48 stops. The first run provided 943 intermediate frames for 243 transitions. Fourteen same-build retakes raised that to 970. The comparison viewer now checks a retake against the original display's build and engine. Both columns loaded at all 1,365 positions. Chromium and Linux WebKit kept matching retakes and excluded changed builds and engines.
+
+The Flutter check passed analysis, dependency boundaries and 2,006 tests. The 16-step Home replay, reload, gallery handoff, draft, rotation and sidebar gestures passed in Chromium. The private review includes silent normal and reduced-motion Home recordings. Linux WebKit covered 14 targeted scenes over loopback. The private Studio host served the verified bundle, manifest and review scripts.
+
+Keep the result provisional. The sheet leaves the previous page visible where Books shows neighboring panels. The kit uses different jackets and shorter chapter rows. The scan turn and the first book opening in Read a chapter each yielded three samples. Ten captured actions had their first elapsed sample after 250 ms. A cold comic spread showed numbered placeholders during decode. Sampling adds overhead and the player uses a test clock. Hardware cadence, accessibility services, physical touch and live audio remain unverified. Next, review 1366 × 1024 large landscape independently.

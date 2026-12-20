@@ -78,8 +78,9 @@ class _RecapSetupState extends State<RecapSetup> {
         ? StudyChoice(values, selected, select)
         : Options(values, selected, select);
     final names = (data['people'] as List? ?? const []).cast<String>();
+    final compact = d.short || d.compactTablet;
     Widget heading(String s) => Padding(
-      padding: EdgeInsets.only(top: d.short ? 8 : 22, bottom: 8),
+      padding: EdgeInsets.only(top: compact ? 8 : 22, bottom: 8),
       child: text(s, tv ? 25 : 17, bold: true),
     );
     final coverage = <Widget>[
@@ -120,7 +121,7 @@ class _RecapSetupState extends State<RecapSetup> {
           (s) => setState(() => name = s),
         ),
       ],
-      gap(d.short ? 12 : 24),
+      gap(compact ? 12 : 24),
       text(context.words.studyRecapPrivacy, tv ? 22 : 15, color: muted),
       gap(16),
       SizedBox(
@@ -146,7 +147,7 @@ class _RecapSetupState extends State<RecapSetup> {
           gap(5),
           text(widget.title, 18, color: muted, lines: 2),
         ],
-        gap(8),
+        if (!d.compactTablet) gap(8),
       ],
       ...coverage,
       ...perspective,

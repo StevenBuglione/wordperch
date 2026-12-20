@@ -113,6 +113,17 @@ Choose **Android landscape** (1280 × 800) and **Read from Home**. Keep an eye o
 
 The [landscape Android record](studio-review.md#1280--800-android-landscape) lists the comparison sources and gaps.
 
+### Review the small landscape tablet
+
+Choose **Small landscape** (1024 × 600) and play **Read from Home**. Look for the book to stay centered as Details opens. After Listen docks, scroll Home and reopen the player. Pause and return to the same shelf.
+
+- In **Book details**, play **Explore the book** or tap the author's name. Follow the series heading. Compare the reading position with the volume list. Pull the top of the sheet down to return to the author and tap outside to return to the chapter list.
+- In **Page controls**, turn a spread and tap to bring back the tools. Open **X-Ray**, visit a person and return to the same passage. Start a follow-up in **Explain selection**, minimize it and check the draft when you reopen it.
+- In **Ask about a book**, choose **Catch me up**. All three sets of choices and the full Recap button should fit at standard text size. Open the second moment and its passage, then return and try the quiz.
+- Switch to **Highlights** and check the single heading above search. Try **Home** with 200% text and confirm the reading position wraps above Resume.
+
+The [small tablet record](studio-review.md#1024--600-small-landscape) separates touch behavior from a desktop browser at the same width.
+
 ### Phone controls and account settings
 
 Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return, dismiss and reopen. Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.

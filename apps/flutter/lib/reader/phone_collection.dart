@@ -7,6 +7,7 @@ import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'cover_grid.dart';
+import 'cover_stage.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'shelves.dart';
@@ -97,8 +98,12 @@ class PhoneCollectionHeading extends StatelessWidget {
         : w.librarySeriesOwnedOf(group.books.length, total);
     final focus = target ?? group.books.firstOrNull;
     final display = displayOf(context);
-    final across = display.short && display.w >= 640;
+    final across =
+        display.short && display.w >= 640 ||
+        display.compactTablet &&
+            MediaQuery.textScalerOf(context).scale(1) <= 1.35;
     final centered = series && !across;
+    final edge = display.compactTablet ? display.discoveryEdge : 20.0;
     final alignment = centered ? TextAlign.center : TextAlign.start;
     final metadata = Column(
       mainAxisSize: MainAxisSize.min,
@@ -159,7 +164,12 @@ class PhoneCollectionHeading extends StatelessWidget {
       null => null,
     };
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, across ? 8 : 14, 20, series ? 20 : 22),
+      padding: EdgeInsets.fromLTRB(
+        edge,
+        across ? 8 : 14,
+        edge,
+        series ? 20 : 22,
+      ),
       child: Column(
         crossAxisAlignment: series
             ? CrossAxisAlignment.center
@@ -217,6 +227,8 @@ class _Jackets extends StatelessWidget {
     final display = displayOf(context);
     final height = display.short
         ? (display.h * .32).clamp(96.0, 138.0)
+        : display.compactTablet
+        ? (display.h * .24).clamp(140.0, 164.0)
         : (display.w * .53).clamp(140.0, 225.0);
     final center = books.indexOf(focus);
     final others = <CatalogBook>[];

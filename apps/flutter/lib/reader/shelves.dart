@@ -250,7 +250,9 @@ class _BookShelf extends State<BookShelf> {
         (!d.short || widget.seriesBook == null) &&
         !widget.upNext;
     final phone = d.mobile && !d.short;
-    final height = widget.authorShelf && row.books.length > 2
+    final height = widget.authorShelf && d.compactTablet
+        ? (d.h * .30).clamp(168.0, 204.0)
+        : widget.authorShelf && row.books.length > 2
         ? (d.w * .286).clamp(96, 152) / .675
         : search && !d.short
         ? (d.w * .368).clamp(114, 170) / .675

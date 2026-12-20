@@ -80,12 +80,13 @@ class Display {
   bool get short => name == 'landscape';
   bool get touchTools => mobile || tabletTools;
   bool get tabletTools => portraitTablet || landscapeTablet;
+  bool get compactTablet => landscapeTablet && h < 720;
   bool get landscapeTablet =>
       wide &&
       w < 1400 &&
       w > h &&
-      h >= 720 &&
-      const {'tablet', 'large', 'slate'}.contains(name);
+      h >= 600 &&
+      const {'tablet', 'large', 'slate', 'mini'}.contains(name);
   bool get portraitTablet =>
       (split || name == 'pad' && w >= 600) && !wide && h > w && !couch;
   bool get narrow => name == 'compact';
