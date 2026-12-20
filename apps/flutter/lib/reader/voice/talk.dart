@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../data/catalog.dart';
+import '../../domain/text_anchor.dart';
 import '../artwork.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -42,8 +43,9 @@ Future<void> talkHere(
   LibrarySession session,
   ReadingSession reader,
   CatalogBook book,
-  String account,
-) async {
+  String account, {
+  ReadRange? selection,
+}) async {
   if (reader.text.isEmpty ||
       displayOf(context).couch ||
       session.api.isDisplay ||
@@ -51,11 +53,17 @@ Future<void> talkHere(
       !session.reader.canAsk) {
     return;
   }
-  final offset = (reader.visiblePage?.start ?? reader.offset).clamp(
+  final visible = reader.visiblePage;
+  final selected = selection == null
+      ? null
+      : selectedWords(reader.text, selection);
+  if (selection != null && selected == null) return;
+  final offset = (selected?.start ?? visible?.start ?? reader.offset).clamp(
     0,
     reader.text.length - 1,
   );
   if (reader.text.substring(offset).trim().isEmpty) return;
+  reader.stopVoice?.call();
   reader.pause();
   final heading =
       '${book.title} · ${context.words.notesChapter(reader.section + 1)}';
@@ -71,7 +79,20 @@ Future<void> talkHere(
         context,
         session,
         book,
-        TalkPanel(talk, heading, jacket: BookCover(session, book, 50)),
+        TalkPanel(
+          talk,
+          heading,
+          jacket: BookCover(session, book, 50),
+          excerpt: display.mobile && !display.short
+              ? selected != null
+                    ? reader.text.substring(selected.start, selected.end)
+                    : voiceExcerpt(
+                        reader.text,
+                        visible,
+                        firstBody: reader.markup?.firstBody ?? 0,
+                      )
+              : null,
+        ),
       );
     } else {
       await showPanel<void>(context, TalkPanel(talk, heading));

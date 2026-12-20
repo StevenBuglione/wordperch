@@ -137,10 +137,12 @@ class ReaderAskHostState extends State<ReaderAskHost>
   }
 
   Future<void> Function()? _annotate;
+  Future<VoidCallback?>? _talk;
   Future<void> source(ReadingQuestion question) async {
     final quote = question.quote;
     if (quote == null) return;
     final action = _annotate;
+    final talk = _talk;
     final d = displayOf(context);
     final edit = d.readerChrome
         ? await showPhonePassage(
@@ -154,8 +156,9 @@ class ReaderAskHostState extends State<ReaderAskHost>
             quote: quote,
             selected: true,
             canAnnotate: action != null,
+            talk: talk,
           )
-        : await showPanel<bool>(
+        : await showPanel<PassageChoice>(
             context,
             Builder(
               builder: (c) {
@@ -187,13 +190,18 @@ class ReaderAskHostState extends State<ReaderAskHost>
               },
             ),
           );
-    if (mounted && _question == question && edit == true) await action?.call();
+    if (!mounted || _question != question) return;
+    if (edit == PassageChoice.note) await action?.call();
+    if (edit == PassageChoice.talk) {
+      final start = await talk;
+      if (mounted && _question == question) start?.call();
+    }
   }
 
   Widget _addNote(BuildContext c) => action(
     c.words.clientAddNote,
     Icons.edit_note,
-    () => Navigator.pop(c, true),
+    () => Navigator.pop(c, PassageChoice.note),
     primary: true,
   );
 
@@ -201,6 +209,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
     ReadingQuestion question, {
     ({String href, ReadRange range})? anchor,
     Future<void> Function()? annotate,
+    Future<VoidCallback?>? talk,
   }) {
     final s = widget.session;
     if (!s.reader.canAsk ||
@@ -227,6 +236,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
         _ => null,
       };
       _annotate = annotate;
+      _talk = talk;
       _motion.anchored = _passage != null;
       _full = false;
       _bar = false;
@@ -250,6 +260,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
         _question = null;
         _passage = null;
         _annotate = null;
+        _talk = null;
       }),
     );
     return true;

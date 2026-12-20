@@ -7,16 +7,19 @@ import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import '../passage_lift.dart';
 
-Future<bool?> showPhonePassage(
+enum PassageChoice { note, talk }
+
+Future<PassageChoice?> showPhonePassage(
   BuildContext context, {
   required String label,
   required String quote,
   bool selected = false,
   bool canAnnotate = false,
+  Future<VoidCallback?>? talk,
 }) {
   FocusManager.instance.primaryFocus?.unfocus();
   final tone = Tones.of(context);
-  return showModalBottomSheet<bool>(
+  return showModalBottomSheet<PassageChoice>(
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
@@ -96,14 +99,39 @@ Future<bool?> showPhonePassage(
             if (canAnnotate)
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: action(
-                    w.clientAddNote,
-                    Icons.edit_square,
-                    () => Navigator.pop(c, true),
-                    primary: true,
-                  ),
+                child: FutureBuilder<VoidCallback?>(
+                  future: talk,
+                  builder: (context, available) {
+                    final note = action(
+                      w.clientAddNote,
+                      Icons.edit_square,
+                      () => Navigator.pop(c, PassageChoice.note),
+                      primary: true,
+                    );
+                    if (!available.hasData) {
+                      return SizedBox(width: double.infinity, child: note);
+                    }
+                    final speak = action(
+                      w.readerTalkPassage,
+                      Icons.graphic_eq,
+                      () => Navigator.pop(c, PassageChoice.talk),
+                      caption: w.readerTalk,
+                    );
+                    if (MediaQuery.textScalerOf(context).scale(17) > 21) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 10,
+                        children: [note, speak],
+                      );
+                    }
+                    return Row(
+                      spacing: 12,
+                      children: [
+                        Expanded(child: note),
+                        Expanded(child: speak),
+                      ],
+                    );
+                  },
                 ),
               ),
           ],

@@ -383,6 +383,7 @@ class Driver {
         );
       case '@stopVoice' when !tv:
         await _tap('Speak');
+        await Future<void>.delayed(const Duration(milliseconds: 490));
         await _tap('Stop listening');
       case '@voiceDraft' when !tv:
         final panel = (await _wait('@voicePanel')).widget as PhoneTalk;

@@ -6,22 +6,56 @@ import '../../kit.dart';
 import '../i18n/language.dart';
 import 'conversation.dart';
 
+class VoiceIndicator extends StatelessWidget {
+  const VoiceIndicator(this.talk, {super.key});
+  final Conversation talk;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.circle, size: 10, color: Colors.redAccent),
+          gap(7),
+          Flexible(
+            child: text(
+              talk.simulated ? w.voiceSampleListening : w.studyVoiceMicOn,
+              15,
+              bold: true,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class VoiceControls extends StatelessWidget {
-  const VoiceControls(
+  VoiceControls(
     this.talk,
     this.draft, {
     required this.send,
     this.singleLine = false,
+    this.activity,
     super.key,
-  });
+  }) : canType = talk.canType,
+       canSpeak = talk.canSpeak,
+       phase = talk.phase,
+       followUp = talk.lines.isNotEmpty;
   final Conversation talk;
+  final bool canType, canSpeak, followUp;
+  final TalkPhase phase;
   final TextEditingController draft;
   final VoidCallback send;
   final bool singleLine;
+  final Widget? activity;
 
   Widget? actionFor(BuildContext context) {
     final w = context.words;
-    if (talk.canSpeak) {
+    if (canSpeak) {
       return circle(
         w.studyVoiceSpeak,
         Icons.mic_outlined,
@@ -33,7 +67,7 @@ class VoiceControls extends StatelessWidget {
         size: 54,
       );
     }
-    if (talk.phase == TalkPhase.listening) {
+    if (phase == TalkPhase.listening) {
       return circle(
         w.studyVoiceStopListening,
         Icons.mic_off_outlined,
@@ -43,7 +77,7 @@ class VoiceControls extends StatelessWidget {
         size: 54,
       );
     }
-    if (talk.answering) {
+    if (phase == TalkPhase.thinking || phase == TalkPhase.answering) {
       return circle(
         w.settingsStop,
         Icons.stop_rounded,
@@ -52,7 +86,7 @@ class VoiceControls extends StatelessWidget {
         size: 54,
       );
     }
-    if (talk.phase == TalkPhase.dropped) {
+    if (phase == TalkPhase.dropped) {
       return action(
         w.studyVoiceReconnect,
         Icons.refresh_rounded,
@@ -60,7 +94,7 @@ class VoiceControls extends StatelessWidget {
         primary: true,
       );
     }
-    if (talk.phase == TalkPhase.paused) {
+    if (phase == TalkPhase.paused) {
       return action(
         w.libraryContinue,
         Icons.play_arrow_rounded,
@@ -76,7 +110,30 @@ class VoiceControls extends StatelessWidget {
     final control = actionFor(context);
     final w = context.words;
     final tone = Tones.of(context);
-    if (!talk.canType) {
+    if (!canType) {
+      if (activity != null) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: GlassSurface(
+                radius: 28,
+                child: Container(
+                  alignment: Alignment.center,
+                  constraints: const BoxConstraints(minHeight: 54),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 5,
+                  ),
+                  child: activity,
+                ),
+              ),
+            ),
+            gap(10),
+            ?control,
+          ],
+        );
+      }
       return Center(child: control ?? const SizedBox(height: 54));
     }
     return ValueListenableBuilder(
@@ -121,7 +178,7 @@ class VoiceControls extends StatelessWidget {
               horizontal: 19,
               vertical: singleLine ? 8 : 16,
             ),
-            hintText: talk.lines.isEmpty ? w.phoneVoiceType : w.phoneVoiceReply,
+            hintText: followUp ? w.phoneVoiceReply : w.phoneVoiceType,
             hintStyle: type(17, color: tone.secondary),
             border: InputBorder.none,
           ),

@@ -602,6 +602,39 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                             r.pause();
                             final href = r.href;
                             final text = r.text;
+                            bool stillHere() {
+                              if (!mounted || reader != r) return false;
+                              if (r.href == href &&
+                                  r.text == text &&
+                                  anchorQuote(text, range.start, range.end) ==
+                                      quote) {
+                                FocusManager.instance.primaryFocus?.unfocus();
+                                return true;
+                              }
+                              toast(
+                                context,
+                                context.words.clientThatPassageIsNoLongerInThis,
+                              );
+                              return false;
+                            }
+
+                            VoidCallback? startTalk(String? account) {
+                              if (account == null) return null;
+                              return () {
+                                if (!stillHere()) return;
+                                unawaited(
+                                  talkHere(
+                                    context,
+                                    widget.session,
+                                    r,
+                                    widget.book,
+                                    account,
+                                    selection: range,
+                                  ),
+                                );
+                              };
+                            }
+
                             askHost.currentState?.open(
                               ReadingQuestion(
                                 chapter: r.chapter(r.href),
@@ -609,25 +642,11 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                 explain: explain,
                               ),
                               anchor: (href: href, range: range),
+                              talk: d.mobile && !d.short
+                                  ? talkAccount.then(startTalk)
+                                  : null,
                               annotate: () async {
-                                if (!mounted ||
-                                    reader != r ||
-                                    r.href != href ||
-                                    r.text != text ||
-                                    anchorQuote(text, range.start, range.end) !=
-                                        quote) {
-                                  if (mounted) {
-                                    toast(
-                                      context,
-                                      context
-                                          .words
-                                          .clientThatPassageIsNoLongerInThis,
-                                    );
-                                  }
-                                  return;
-                                }
-                                FocusManager.instance.primaryFocus?.unfocus();
-                                await note(range, exact: true);
+                                if (stillHere()) await note(range, exact: true);
                               },
                             );
                           }

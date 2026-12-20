@@ -193,6 +193,7 @@ void main() {
             ));
             await t.pumpAndSettle();
             await click(t, 'Selected passage');
+            expect(button('Talk about this passage'), findsNothing);
             await click(t, 'Add note');
             final annotation = t
                 .widget<AnnotationEditor>(find.byType(AnnotationEditor))

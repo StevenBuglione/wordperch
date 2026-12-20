@@ -76,6 +76,8 @@ On the 402 × 874 iPhone, run **Explain selection → Keep a question open**. Lo
 
 For a [manual selection check](studio-review.md#iphone-passage-and-note), open **Page** and hold a single word inside the gold highlight. Tap **Ask**, then the pencil next to Close. Only that word should appear in the new note. Try **Explain** on a lower line, pull the sheet down partway and reverse direction before releasing. Pull farther to minimize. The page and draft should stay together.
 
+To [review voice](studio-review.md#iphone-voice-and-return), play **Voice preview → Talk about the crossing**. Then open **Explain selection**, type a question and leave it unsent. Tap **Selected passage → Talk**. Tap the microphone twice to start and interrupt simulated speech. Swipe down to return to the draft. Studio keeps the microphone off.
+
 Play **Notebook → Organize notes** on this phone. When returning from Highlights, [check the covers](studio-review.md#iphone-notebook-covers) as the list first appears. They should remain visible throughout the transition.
 
 Open **Listen** on the portrait iPhone. Tap **1×** and choose **1.5×**. The chapter time should change while the player stays paused. Open **More → Sleep timer** and use the back arrow to return to the actions. Select **15 minutes**. Tap the moon in the center below Play to confirm the check mark, then turn the timer off. Tap outside More over Play to dismiss the menu. Playback should still be paused. At double text size the speeds use a vertical list.

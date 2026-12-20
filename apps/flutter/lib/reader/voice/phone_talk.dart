@@ -6,6 +6,7 @@ import '../../ui/adaptive.dart';
 import '../artwork.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../notes/writing.dart';
 import 'conversation.dart';
 import 'voice_controls.dart';
 import 'wave.dart';
@@ -62,10 +63,12 @@ class PhoneTalk extends StatelessWidget {
     required this.finish,
     required this.send,
     required this.jacket,
+    this.excerpt,
     super.key,
   });
   final Conversation talk;
   final String heading;
+  final String? excerpt;
   final TextEditingController draft;
   final VoidCallback finish, send;
   final Widget jacket;
@@ -95,6 +98,8 @@ class PhoneTalk extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
+    final display = displayOf(context);
+    final phone = display.mobile && !display.short;
     final privacy = talk.simulated
         ? w.voiceSamplePrivacy
         : talk.microphoneDenied
@@ -112,6 +117,14 @@ class PhoneTalk extends StatelessWidget {
       builder: (context, box) {
         final compact = box.maxHeight < 494 || keyboard;
         final tight = box.maxHeight < 240;
+        final pinned = phone && !compact && !large && excerpt != null;
+        final spaciousText = phone && !compact && large && box.maxHeight >= 640;
+        final pinnedPrivacy = !compact && (!large || spaciousText);
+        final readingPrompt =
+            spaciousText &&
+            excerpt != null &&
+            empty &&
+            (talk.phase == TalkPhase.ready || active);
         return Column(
           children: [
             if (tight)
@@ -130,7 +143,18 @@ class PhoneTalk extends StatelessWidget {
                 ),
               )
             else
-              _Header(talk, heading, jacket, finish),
+              _Header(
+                talk,
+                heading,
+                jacket,
+                finish,
+                titleLines: phone && large && !compact ? 3 : 2,
+              ),
+            if (pinned)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 28, 22, 10),
+                child: WritingQuote('“$excerpt”', limit: 4, prominent: true),
+              ),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, body) => SingleChildScrollView(
@@ -139,26 +163,52 @@ class PhoneTalk extends StatelessWidget {
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: body.maxHeight),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
+                      padding: EdgeInsets.fromLTRB(
+                        22,
+                        16,
+                        22,
+                        spaciousText ? 2 : 18,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisAlignment: empty
                             ? MainAxisAlignment.center
+                            : pinned
+                            ? MainAxisAlignment.start
                             : MainAxisAlignment.end,
                         children: [
+                          if (!compact && !pinned && excerpt != null) ...[
+                            WritingQuote(
+                              '“$excerpt”',
+                              limit: 6,
+                              prominent: true,
+                            ),
+                            gap(empty ? 8 : 28),
+                          ],
                           if (!empty) _VoiceLines(talk),
-                          if (!compact && (empty || active)) TalkWave(active),
-                          if (empty || talk.phase != TalkPhase.ready)
+                          if (!compact && (empty || active && !phone))
+                            SizedBox(
+                              height: phone && large ? 42 : null,
+                              child: Semantics(
+                                label: readingPrompt ? status(context) : null,
+                                child: TalkWave(active),
+                              ),
+                            ),
+                          if (empty && !readingPrompt ||
+                              talk.phase != TalkPhase.ready &&
+                                  !(phone && active))
                             Semantics(
                               liveRegion: true,
                               child: text(
                                 status(context),
-                                empty && !compact ? 24 : 17,
+                                empty && !compact && !(phone && large)
+                                    ? 24
+                                    : 17,
                                 weight: FontWeight.w600,
                                 align: TextAlign.center,
                               ),
                             ),
-                          if (empty) ...[
+                          if (empty && (compact || !phone)) ...[
                             gap(10),
                             text(
                               talk.account,
@@ -175,7 +225,7 @@ class PhoneTalk extends StatelessWidget {
                             ),
                           ],
                           if (!compact && !large && empty) gap(32),
-                          if (compact || large) ...[
+                          if (!pinnedPrivacy) ...[
                             gap(16),
                             text(
                               privacy,
@@ -191,27 +241,8 @@ class PhoneTalk extends StatelessWidget {
                 ),
               ),
             ),
-            if (listening)
-              Semantics(
-                liveRegion: true,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.circle, size: 10, color: Colors.redAccent),
-                    gap(7),
-                    Flexible(
-                      child: text(
-                        talk.simulated
-                            ? w.voiceSampleListening
-                            : w.studyVoiceMicOn,
-                        15,
-                        bold: true,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            if (!empty && !compact)
+            if (listening && !phone) VoiceIndicator(talk),
+            if (!compact && (phone || !empty))
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
@@ -226,9 +257,27 @@ class PhoneTalk extends StatelessWidget {
               ),
             Padding(
               padding: EdgeInsets.fromLTRB(18, 4, 18, tight ? 4 : 12),
-              child: VoiceControls(talk, draft, send: send, singleLine: tight),
+              child: VoiceControls(
+                talk,
+                draft,
+                send: send,
+                singleLine: tight,
+                activity: phone && active
+                    ? listening
+                          ? VoiceIndicator(talk)
+                          : Semantics(
+                              liveRegion: true,
+                              child: text(
+                                status(context),
+                                15,
+                                weight: FontWeight.w600,
+                                align: TextAlign.center,
+                              ),
+                            )
+                    : null,
+              ),
             ),
-            if (!compact && !large)
+            if (pinnedPrivacy)
               Padding(
                 padding: const EdgeInsets.fromLTRB(32, 0, 32, 10),
                 child: text(
@@ -313,7 +362,14 @@ class _VoiceLines extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header(this.talk, this.heading, this.jacket, this.finish);
+  const _Header(
+    this.talk,
+    this.heading,
+    this.jacket,
+    this.finish, {
+    required this.titleLines,
+  });
+  final int titleLines;
   final Conversation talk;
   final String heading;
   final Widget jacket;
@@ -339,7 +395,7 @@ class _Header extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    text(heading, 16, bold: true, lines: 2),
+                    text(heading, 16, bold: true, lines: titleLines),
                     gap(2),
                     text(w.studyVoiceBookOnly, 14, color: muted, lines: 1),
                   ],

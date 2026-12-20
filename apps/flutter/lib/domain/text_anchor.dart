@@ -33,6 +33,17 @@ ReadRange? selectedWords(String text, ReadRange selection) {
   return (start: start, end: start + length);
 }
 
+String? voiceExcerpt(String text, ReadRange? range, {required int firstBody}) {
+  if (range == null) return null;
+  final start = firstBody > range.start && firstBody < range.end
+      ? firstBody
+      : range.start;
+  final content = anchorQuote(text, start, range.end)?.trim();
+  if (content == null || content.isEmpty) return null;
+  final end = RegExp(r'[.!?。！？](?=\s|$)|\n').firstMatch(content)?.end;
+  return content.substring(0, end).trim();
+}
+
 List<ReadRange>? mergeReadRanges(String text, Iterable<ReadRange> spans) {
   final ordered = spans.toList()..sort((a, b) => a.start.compareTo(b.start));
   final out = <ReadRange>[];

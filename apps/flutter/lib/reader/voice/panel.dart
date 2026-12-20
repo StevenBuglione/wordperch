@@ -9,9 +9,16 @@ import 'status.dart';
 import 'wave.dart';
 
 class TalkPanel extends StatefulWidget {
-  const TalkPanel(this.conversation, this.heading, {this.jacket, super.key});
+  const TalkPanel(
+    this.conversation,
+    this.heading, {
+    this.jacket,
+    this.excerpt,
+    super.key,
+  });
   final Conversation conversation;
   final String heading;
+  final String? excerpt;
   final Widget? jacket;
   @override
   State<TalkPanel> createState() => _Panel();
@@ -65,6 +72,7 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
           finish: finish,
           send: send,
           jacket: cover,
+          excerpt: widget.excerpt,
         );
       }
       final listening = talk.phase == TalkPhase.listening;

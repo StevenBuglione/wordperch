@@ -488,7 +488,21 @@ Choose **Notebook → Organize notes**. At step six, compare the first visible c
 
 Append `--follow-up Jackets` to the private comparison command. The 892 positions across builds decoded on both sides. Chromium recorded 296 timed frames across 76 steps from eight entries, including **Read from Home** and **Keep a question open**. All 13 settled passage screens matched the previous build. A separate touch replay captured eight phases each of expand, reduce, minimize and restore. Inspect the sheet corners and the position of the quote during the pull. The restored draft matched the first image. Linux WebKit played **Organize notes** and **Keep a question open**. The analyzer and dependency checks passed. The full command stopped after 2,046 passing tests. Both remaining Ask tests and the jacket test passed in a focused run.
 
-Keep this phone open for the next review of voice, interruption and return to a passage. The browser simulations cannot establish physical input latency or native text selection behavior.
+#### iPhone voice and return
+
+Use **Voice preview → Talk about the crossing** to check a seven-step silent conversation. Compare the controls, cover and pull gesture with the Apple Music iPhone queue recording 18. Compare the quote and reading position with the Study kit’s Ask and Page views. Voice is a WordPerch adaptation without a direct kit match.
+
+For the handoff from reading, open **Explain selection**, type a follow-up and leave it unsent. Tap **Selected passage → Talk**. Check the quote under the jacket. Tap the microphone and tap the same spot to interrupt. Repeat and let the sample finish. Try a partial pull, reverse it and release, then dismiss the sheet. The original question, quote and draft should be in the same place. Minimize and reopen Ask to check again.
+
+Only a valid selection with a voice account can offer this shortcut. Opening the selection starts no conversation. On Talk the reader checks the source again and uses the selected start offset with the existing book and chapter. The excerpt identifies the reading location. The server still determines which nearby passages are eligible. The separate voice session clears on dismissal. The text draft stays in Ask. Studio uses fixed replies and never opens a microphone.
+
+On `f3e678e75d98` the draft screenshot matched byte for byte before voice, after dismissal and after minimizing and reopening in each of Chromium and Linux WebKit. Chromium also reversed a drag and returned to the four-turn transcript. Linux WebKit closed with the button and replayed the seven steps with standard and reduced motion. The first outgoing frame at 67 ms retained the composer. The regression checks that audio shuts down before the outgoing view disappears.
+
+The full Flutter run passed 2,050 tests before the final dismissal and text-size adjustments. The analyzer, dependency checks and 44 targeted tests passed after those changes. On `2f5d4069351a` check the sample title, chapter number, excerpt and privacy message at double text size. The larger layout gives the excerpt more lines and keeps the microphone notice below the controls. Longer text can still truncate. Use the source sheet for the full selection.
+
+Append `--follow-up Voice` after Jackets in the private PhoneDock viewer. Both columns loaded at 928 positions across builds. In the latest run, Chromium captured 76 timed frames across 19 steps, and all 22 standard-size stills matched the earlier handoff build. Other checks covered the larger source menu, Paper, opaque high contrast, reduced motion and a restricted reader. The 17-second recording shows the handoff build.
+
+Keep this phone open for access and recovery. The captures use synthetic speech and samples. Hardware voice, physical iPhone input, VoiceOver and device performance remain unverified.
 
 ### 360 × 800 portrait phone
 
