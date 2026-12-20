@@ -300,6 +300,14 @@ async def phone_journey(page, display, args, steps):
         if step == "return":
             assert "@mini" not in controls and "@listen" not in controls, state
         await capture(page, name, args)
+        if display == "phone" and step == "scroll":
+            for phase in (25, 50, 75):
+                held = await command(page, f"pull/{phase}")
+                assert held.get("lift") == phase / 100 and held["narrating"], held
+                assert "@mini" in held["controls"] and "@listen" not in held["controls"], held
+                await capture(page, f"phone-expand{phase}", args)
+            dock = await command(page, "pull/0")
+            assert "lift" not in dock and dock["compact"] and dock["narrating"], dock
 
 
 async def chapter_journey(page, args, steps):

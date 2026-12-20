@@ -46,7 +46,7 @@ class MiniPlayer extends StatelessWidget {
       tag: ('listening', item.book.id),
       child: BookCover(session, item.book, portrait ? 35 : height - 14),
     );
-    Widget row(bool lifted) => SizedBox(
+    Widget row() => SizedBox(
       height: height,
       child: ListenableBuilder(
         listenable: p,
@@ -113,7 +113,7 @@ class MiniPlayer extends StatelessWidget {
                             ? 7
                             : 10,
                         children: [
-                          if (lifted) const SizedBox(width: 24) else cover,
+                          cover,
                           Expanded(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -199,11 +199,17 @@ class MiniPlayer extends StatelessWidget {
       ),
     );
     if (portrait) {
-      return PlayerLift(session, item, open: open, row: row);
+      return PlayerLift(
+        session,
+        item,
+        open: open,
+        row: row(),
+        collapse: collapse,
+      );
     }
     return _Lift(
       expand: expand,
-      child: GlassSurface(overArtwork: portrait, child: row(false)),
+      child: GlassSurface(overArtwork: portrait, child: row()),
     );
   }
 }

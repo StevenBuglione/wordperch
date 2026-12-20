@@ -32,6 +32,7 @@ import 'appearance_review.dart';
 import 'book_review.dart';
 import 'catalog.dart';
 import 'chapter_journey.dart';
+import 'dock_pull.dart';
 import 'frame_samples.dart';
 import 'owner_review.dart';
 import 'question_review.dart';
@@ -589,7 +590,10 @@ class Driver {
   }
 
   ReaderRoute<Object?>? inspection;
+  DockPull? lift;
   void releasePull() {
+    lift?.cancel();
+    lift = null;
     final route = inspection;
     inspection = null;
     if (route != null && route.isCurrent) route.release(false, () {});
@@ -597,10 +601,30 @@ class Driver {
 
   Future<void> inspect(String phase) async {
     if (phase == '0') {
+      final lifted = lift != null;
       releasePull();
+      if (lifted) await Future<void>.delayed(const Duration(milliseconds: 265));
       return;
     }
-    final element = controls['@listen'];
+    final targets = controls;
+    final element = targets['@listen'];
+    final dock = targets['@mini'];
+    const phases = {'25': .25, '50': .5, '75': .75};
+    if (element == null && dock != null && display() == 'phone') {
+      if (lift?.element != dock) releasePull();
+      final hold = lift ??= DockPull.start(dock);
+      if (phase == 'slow') {
+        for (var i = 1; i <= 36 && lift == hold && dock.mounted; i++) {
+          hold.move(i / 36);
+          await Future<void>.delayed(const Duration(milliseconds: 45));
+        }
+        if (lift == hold) releasePull();
+      } else {
+        hold.move(phases[phase] ?? 0);
+      }
+      await WidgetsBinding.instance.endOfFrame;
+      return;
+    }
     if (display() == 'tv' || element == null) {
       throw StateError('Open Listen on a touch or pointer display first.');
     }
@@ -618,7 +642,6 @@ class Driver {
       }
       releasePull();
     } else {
-      const phases = {'25': .25, '50': .5, '75': .75};
       route.pull(phases[phase] ?? 0);
     }
     await WidgetsBinding.instance.endOfFrame;
@@ -646,10 +669,11 @@ class Driver {
       }
     }
     final parts = command.split('/');
-    if (inspection != null &&
-        {'step', 'resize', 'release'}.contains(parts.first)) {
+    if ((inspection != null || lift != null) &&
+        !{'probe', 'snapshot', 'pull'}.contains(parts.first)) {
+      final settling = lift == null ? 215 : 265;
       releasePull();
-      await Future<void>.delayed(const Duration(milliseconds: 215));
+      await Future<void>.delayed(Duration(milliseconds: settling));
     }
     switch (parts.first) {
       case 'boldSwitch':
@@ -881,6 +905,7 @@ class Driver {
       'narrating': dock?.item.player.playing ?? listening?.narrating?.call(),
       'compact': dock?.compact,
       'pull': inspection?.animation?.value,
+      if (lift != null) 'lift': lift?.progress,
       if (route is ReaderRoute<Object?>) 'touchPull': route.displacement,
       'speed': stage?.r.look.speedIndex,
       if (page != null) ...{

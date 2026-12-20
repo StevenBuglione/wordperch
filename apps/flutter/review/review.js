@@ -487,17 +487,21 @@ async function init(){
   $('pull').onchange=async()=>{
     if(busy || !ready || view==='grid'){
       $('pull').value='0';
-      notice('Pause on the open player to inspect its movement.');
+      notice('Pause the walkthrough on the player to inspect its movement.');
       return;
     }
     const phase=$('pull').value;
+    $('pull').disabled=true;
     try{
-      await drive(player,'pull/'+phase);
+      const state=JSON.parse(await drive(player,'pull/'+phase));
+      $('pull').dataset.lift=state.lift ? phase : '';
       if(phase==='slow')$('pull').value='0';
       if(view==='compare' && kit.attached())kit.show();
     }catch(e){
       $('pull').value='0';
       notice(e.message);
+    }finally{
+      $('pull').disabled=false;
     }
   };
   $('reset').onclick=()=>load();

@@ -29,6 +29,10 @@ const kit = (() => {
     $('comparison').querySelector('span').textContent='Local clip · '+start.toFixed(2)+'–'+end.toFixed(2)+' s';
   }
   function selected() {
+    const pull=$('pull');
+    if(!$('kitState').value && pull.dataset.lift===pull.value && pull.value!=='0'){
+      return 'expand'+pull.value;
+    }
     if(!$('kitState').value && activeTour()===chapterTrip && cursor){
       const target=chapterTrip.actions[cursor-1]?.[2];
       return target?.startsWith('kit:') ? target.slice(4) : null;

@@ -14,6 +14,65 @@ import 'phone_playback_path_test.dart' show openPhone;
 import 'review_test.dart' show button;
 
 void main() {
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+      'A full upward pull meets the open player at text scale $scale',
+      (t) async {
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        await openPhone(t);
+        await click(t, 'Listen');
+        final stage = find.byType(ListenView);
+        final mini = find.byType(MiniPlayer);
+        final controls = find.byType(ListeningControls);
+        Finder jacket(Finder parent) =>
+            find.descendant(of: parent, matching: find.byType(Hero));
+        Finder play(Finder parent) =>
+            find.descendant(of: parent, matching: button('Play'));
+        final cover = t.getRect(jacket(stage));
+        final transport = t.getRect(controls);
+        final playButton = t.getCenter(play(stage));
+        await click(t, 'Minimize');
+        final session = t.widget<MiniPlayer>(mini).item.player;
+        final center = t.getCenter(mini);
+        final drag = await t.startGesture(center);
+        await drag.moveBy(const Offset(0, -30));
+        await t.pump();
+        await drag.moveBy(const Offset(0, -235));
+        await t.pump();
+        final title = t.widget<MiniPlayer>(mini).item.book.title;
+        expect(
+          find.descendant(of: controls, matching: find.text(title)),
+          findsOneWidget,
+        );
+        expect(find.descendant(of: mini, matching: controls), findsOneWidget);
+        expect(t.widget<ListeningControls>(controls).player, same(session));
+        await drag.moveTo(center.translate(0, -t.getTopLeft(mini).dy * .75));
+        await t.pump();
+        expect(
+          t.getBottomRight(play(mini)).dy,
+          lessThan(t.view.physicalSize.height / t.view.devicePixelRatio),
+        );
+        await drag.moveTo(Offset(center.dx, 1));
+        await t.pump();
+        expect(stage, findsNothing);
+        expect(t.widget<ListeningControls>(controls).player, same(session));
+        expect(t.getRect(jacket(mini)).top, closeTo(cover.top, .5));
+        expect(t.getRect(jacket(mini)).height, closeTo(cover.height, .5));
+        expect(t.getRect(controls).top, closeTo(transport.top, .5));
+        expect(t.getCenter(play(mini)).dy, closeTo(playButton.dy, .5));
+        expect(play(mini).hitTestable(), findsNothing);
+        await drag.up();
+        await t.pumpAndSettle();
+        expect(t.getRect(jacket(stage)), cover);
+        expect(t.getRect(controls), transport);
+        expect(t.widget<ListenView>(stage).resume, same(session));
+        expect(session.playing, isFalse);
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets('The player paints over the tabs as it expands from Details', (
     t,
   ) async {

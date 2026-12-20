@@ -30,6 +30,9 @@
     if(!tv){
       for(const phase of [25,50,75])add('Listening','Pull '+phase+'%','pull'+phase);
       add('Listening','Release and return','cancel');
+      if(device.value==='phone'){
+        for(const phase of [25,50,75])add('Listening','Lift '+phase+'%','expand'+phase);
+      }
     }
     for(const key of ['loading','empty','unshared','offline','error','retry','missing','long','restricted','contrast','solid','largeType','reduced']){
       add('Environment',model.states[key]||({retry:'After retry',contrast:'High contrast',solid:'Solid controls',largeType:'200% type',reduced:'Reduced motion'})[key],'case-'+key);

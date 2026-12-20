@@ -18,11 +18,28 @@ class ListeningControls extends StatelessWidget {
     required this.gapY,
     this.bookmark,
     super.key,
-  });
+  }) : expanded = 1,
+       lift = 1,
+       collapse = 0;
+
+  const ListeningControls.lifting(
+    this.player, {
+    required this.title,
+    required this.short,
+    required this.gapY,
+    required this.expanded,
+    required this.lift,
+    required this.collapse,
+    required bool hasBookmarks,
+    super.key,
+  }) : more = null,
+       contents = null,
+       bookmark = hasBookmarks ? const SizedBox.square(dimension: 44) : null;
+  final double expanded, collapse, lift;
   final ListenController player;
   final String title;
-  final ValueChanged<BuildContext> more;
-  final VoidCallback contents;
+  final ValueChanged<BuildContext>? more;
+  final VoidCallback? contents;
   final bool short;
   final double gapY;
   final Widget? bookmark;
@@ -72,96 +89,158 @@ class ListeningControls extends StatelessWidget {
             ),
           );
     final rate = '${p.rate.toStringAsFixed(1)}×';
+    final mini = 1 - expanded;
+    final heading = Row(
+      children: [
+        if (mini > 0) SizedBox(width: 42 * mini),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              text(
+                title,
+                (portrait ? 20.0 : 19.0) - (2 + collapse) * mini,
+                weight: expanded > .5 ? FontWeight.w600 : FontWeight.w500,
+                tracking: -.45 + .15 * mini,
+                height: 1.26 - .11 * mini,
+                lines: 1,
+              ),
+              if (expanded > .5 ||
+                  MediaQuery.textScalerOf(context).scale(1) < 1.35)
+                text(
+                  w.libraryChapter(p.r.section + 1),
+                  (portrait ? 19.0 : 18.0) - (2 + collapse) * mini,
+                  tracking: -.35,
+                  height: 1.26 - .11 * mini,
+                  color: Color.lerp(dim, ink, mini)!,
+                  lines: 1,
+                ),
+            ],
+          ),
+        ),
+        if (more case final action?) ...[
+          ?bookmark,
+          Builder(
+            builder: (anchor) => circle(
+              w.libraryMore,
+              Icons.more_horiz,
+              () => action(anchor),
+              flat: true,
+              tint: ink,
+            ),
+          ),
+        ] else if (expanded < .5)
+          Opacity(
+            opacity: 1 - 2 * expanded,
+            child: Row(
+              children: [
+                PhoneTransport(
+                  p.playing ? w.readerPlaybackPause : w.settingsPlay,
+                  p.playing ? TransportMark.pause : TransportMark.play,
+                  p.toggle,
+                  mini: true,
+                ),
+                if (collapse < 1)
+                  PhoneTransport(
+                    w.clientNextSentence,
+                    TransportMark.next,
+                    () => p.skip(1),
+                    mini: true,
+                  ),
+              ],
+            ),
+          )
+        else ...[
+          ?bookmark,
+          SizedBox.square(
+            dimension: 44,
+            child: Icon(
+              Icons.more_horiz,
+              size: 23,
+              color: ink.withValues(alpha: 2 * expanded - 1),
+            ),
+          ),
+        ],
+      ],
+    );
+    if (expanded == 0) {
+      return heading;
+    }
+    final largeType = MediaQuery.textScalerOf(context).scale(1) > 1.28;
+    Widget reveal(double start, Widget child) {
+      if (lift == 1) return child;
+      final at = start + (largeType ? .07 : 0);
+      final amount = Interval(
+        at,
+        at + .07,
+        curve: Curves.easeOut,
+      ).transform(lift);
+      return Opacity(opacity: amount, child: child);
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  text(
-                    title,
-                    portrait ? 20 : 19,
-                    weight: FontWeight.w600,
-                    tracking: -.45,
-                    lines: 1,
-                  ),
-                  text(
-                    w.libraryChapter(p.r.section + 1),
-                    portrait ? 19 : 18,
-                    tracking: -.35,
-                    color: dim,
-                    lines: 1,
-                  ),
-                ],
-              ),
-            ),
-            ?bookmark,
-            Builder(
-              builder: (anchor) => circle(
-                w.libraryMore,
-                Icons.more_horiz,
-                () => more(anchor),
-                flat: true,
-                tint: ink,
-              ),
-            ),
-          ],
-        ),
+        heading,
         if (!compact) SizedBox(height: gapY * .46),
-        ListeningTimeline(
-          p,
-          key: ObjectKey(p.track),
-          portrait: portrait,
-          height: portrait || d.short || d.sidePanels && compact
-              ? 44
-              : compact
-              ? 30
-              : 40,
+        reveal(
+          .47,
+          ListeningTimeline(
+            p,
+            key: ObjectKey(p.track),
+            portrait: portrait,
+            height: portrait || d.short || d.sidePanels && compact
+                ? 44
+                : compact
+                ? 30
+                : 40,
+          ),
         ),
         SizedBox(height: gapY),
-        SizedBox(
-          width: 320,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              key(
-                w.clientPreviousSentence,
-                Icons.fast_rewind_rounded,
-                () => p.skip(-1),
-              ),
-              Flexible(
-                child: SizedBox(
-                  width: d.short || d.panelLayout
-                      ? 56
-                      : portrait
-                      ? 30
-                      : 36,
+        reveal(
+          .69,
+          SizedBox(
+            width: 320,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                key(
+                  w.clientPreviousSentence,
+                  Icons.fast_rewind_rounded,
+                  () => p.skip(-1),
                 ),
-              ),
-              key(
-                p.playing ? w.readerPlaybackPause : w.settingsPlay,
-                p.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                p.toggle,
-                play: true,
-              ),
-              Flexible(
-                child: SizedBox(
-                  width: d.short || d.panelLayout
-                      ? 56
-                      : portrait
-                      ? 30
-                      : 36,
+                Flexible(
+                  child: SizedBox(
+                    width: d.short || d.panelLayout
+                        ? 56
+                        : portrait
+                        ? 30
+                        : 36,
+                  ),
                 ),
-              ),
-              key(
-                w.clientNextSentence,
-                Icons.fast_forward_rounded,
-                () => p.skip(1),
-              ),
-            ],
+                key(
+                  p.playing ? w.readerPlaybackPause : w.settingsPlay,
+                  p.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  p.toggle,
+                  play: true,
+                ),
+                Flexible(
+                  child: SizedBox(
+                    width: d.short || d.panelLayout
+                        ? 56
+                        : portrait
+                        ? 30
+                        : 36,
+                  ),
+                ),
+                key(
+                  w.clientNextSentence,
+                  Icons.fast_forward_rounded,
+                  () => p.skip(1),
+                ),
+              ],
+            ),
           ),
         ),
         SizedBox(
@@ -171,55 +250,69 @@ class ListeningControls extends StatelessWidget {
               ? 6
               : gapY * 1.2,
         ),
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Builder(
-                  builder: (anchor) => Press(
-                    rate,
-                    () => listenSpeed(anchor, p, anchored: portrait),
-                    Container(
-                      constraints: const BoxConstraints(minWidth: 48),
-                      height: 48,
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: text(
-                            p.rate == 1 ? '1×' : rate,
-                            18,
-                            weight: FontWeight.w600,
+        reveal(
+          .86,
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Builder(
+                    builder: (anchor) => Press(
+                      rate,
+                      () => listenSpeed(anchor, p, anchored: portrait),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 48),
+                        height: 48,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: text(
+                              p.rate == 1 ? '1×' : rate,
+                              18,
+                              weight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                circle(
-                  w.readerContents,
-                  Icons.format_list_bulleted_rounded,
-                  contents,
-                  flat: true,
-                  tint: ink,
-                ),
-              ],
-            ),
-            if (p.sleep != 0)
-              Builder(
-                builder: (anchor) => circle(
-                  w.readerListenSleepTimer,
-                  Icons.bedtime_outlined,
-                  () => listenSleep(
-                    anchor,
-                    p,
-                    origin: portrait ? AlignmentDirectional.bottomCenter : null,
-                  ),
-                  flat: true,
-                ),
+                  if (contents case final showIndex?)
+                    circle(
+                      w.readerContents,
+                      Icons.format_list_bulleted_rounded,
+                      showIndex,
+                      flat: true,
+                      tint: ink,
+                    )
+                  else
+                    SizedBox.square(
+                      dimension: 44,
+                      child: Icon(
+                        Icons.format_list_bulleted_rounded,
+                        color: ink,
+                      ),
+                    ),
+                ],
               ),
-          ],
+              if (p.sleep != 0)
+                Builder(
+                  builder: (anchor) => circle(
+                    w.readerListenSleepTimer,
+                    Icons.bedtime_outlined,
+                    () => listenSleep(
+                      anchor,
+                      p,
+                      origin: portrait
+                          ? AlignmentDirectional.bottomCenter
+                          : null,
+                    ),
+                    flat: true,
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
     );

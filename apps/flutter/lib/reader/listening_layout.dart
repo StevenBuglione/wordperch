@@ -1,7 +1,64 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../ui/adaptive.dart';
+
+class ListeningMetrics {
+  ListeningMetrics({
+    required Size viewport,
+    required double screenHeight,
+    required bool mobile,
+    required double typeScale,
+  }) {
+    final h = viewport.height, width = viewport.width;
+    landscape = h < 480 && width > 530;
+    phone = mobile && !landscape;
+    short = h <= 630;
+    largeType = typeScale > 1.28;
+    final maxCover =
+        screenHeight *
+        (landscape
+            ? .68
+            : phone
+            ? .48
+            : short
+            ? .38
+            : .50);
+    gapY = landscape
+        ? 18.0
+        : short
+        ? 6.0
+        : phone
+        ? screenHeight * .025
+        : screenHeight * .018;
+    final reserve = landscape
+        ? 0.0
+        : (short ? 201.0 : 238.0) + gapY * 2 + (largeType ? 48 : 0);
+    height = math.max(
+      48.0,
+      math.min(
+        math.min(maxCover, width * (phone && !short ? 1.06 : .99)),
+        h - 44 - reserve,
+      ),
+    );
+    horizontal = landscape
+        ? 14
+        : width < 400
+        ? 22
+        : 30;
+  }
+
+  late final bool landscape, phone, short, largeType;
+  late final double gapY, height, horizontal;
+
+  double top(bool question) => landscape
+      ? 20
+      : phone && question
+      ? 58
+      : 38;
+}
 
 class ListeningBackdrop extends StatelessWidget {
   const ListeningBackdrop({

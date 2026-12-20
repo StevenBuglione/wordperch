@@ -244,6 +244,8 @@ Open Studio and press **Play** on the default **Read and listen** journey. Pick 
 
 Open **Environment** to compare **Controls → Frosted** and **Solid**. For a motion review open **Listen** directly or pause after step 14 with motion enabled. Choose **Player pull** at 25%, 50% or 75%, then **Rest** or **Slow replay**. These positions inspect the real transition on touch and pointer displays. TV uses directional focus. The link restores the completed step. Select the pull position again after reopening.
 
+On **402 × 874**, try the reverse trip. Choose **Home → Read from Home** and pause after step 11 for the wide mini player or 12 for the compact one. In **Environment → Player pull**, go from 25% to 75% and back. Studio holds an upward gesture on the mini player. **Rest** cancels it. **Slow replay** lifts and returns to the dock. Advance to step 13 to inspect the downward pull instead. With the kit loaded and **Follow the journey** selected, the left image changes between the `expand` and `pull` series. The percentages describe finger travel. A timed still may show a different position. Leave the walkthrough paused and drag directly to test releasing at your own speed.
+
 Useful fragments for a local Studio address are `#display=phone&scene=home&flow=Read+and+listen`, `#display=phone&scene=home&flow=Read+and+listen&step=13` and `#display=tablet&scene=listen`. A copied link with a step replays the sample from Home. A live resize within the same device role keeps the running reader. Crossing the TV boundary creates a new session.
 
 ### Compare against a design reference

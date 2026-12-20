@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import '../kit.dart';
 import 'artwork.dart';
 import 'library_session.dart';
+import 'listening_controls.dart';
 import 'listening_dock.dart';
-import 'listening_timeline.dart';
+import 'listening_layout.dart';
+import 'player_lift_layout.dart';
 import 'portrait_dock.dart';
 
 class PlayerLift extends StatefulWidget {
@@ -16,13 +18,15 @@ class PlayerLift extends StatefulWidget {
     this.item, {
     required this.open,
     required this.row,
+    required this.collapse,
     super.key,
   });
 
   final LibrarySession session;
   final ListeningItem item;
   final ValueChanged<Rect?> open;
-  final Widget Function(bool) row;
+  final Widget row;
+  final double collapse;
 
   @override
   State<PlayerLift> createState() => _PlayerLift();
@@ -110,7 +114,7 @@ class _PlayerLift extends State<PlayerLift>
           builder: (context, _) {
             final up = rise.value;
             if (up == 0 || origin == null) {
-              return GlassSurface.dock(child: widget.row(false));
+              return GlassSurface.dock(child: widget.row);
             }
             final frame = window(up);
             return Stack(
@@ -126,7 +130,7 @@ class _PlayerLift extends State<PlayerLift>
                       widget.session,
                       widget.item,
                       frame: frame,
-                      child: widget.row(true),
+                      collapse: widget.collapse,
                     ),
                   ),
                 ),
@@ -144,99 +148,131 @@ class _LiftedPlayer extends StatelessWidget {
     this.session,
     this.item, {
     required this.frame,
-    required this.child,
+    required this.collapse,
   });
   final LibrarySession session;
   final ListeningItem item;
   final Rect frame;
-  final Widget child;
+  final double collapse;
 
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
+    final insets = MediaQuery.paddingOf(Navigator.of(context).context);
+    final layout = ListeningMetrics(
+      viewport: Size(
+        screen.width - insets.horizontal,
+        screen.height - insets.vertical,
+      ),
+      screenHeight: screen.height,
+      mobile: true,
+      typeScale: MediaQuery.textScalerOf(context).scale(1),
+    );
     final room = frame.height - PortraitDock.height;
-    final grow = Curves.easeInOut.transform(((room - 54) / 176).clamp(0, 1));
+    final lift = (room / (screen.height - PortraitDock.height)).clamp(0.0, 1.0);
     final reveal = Curves.easeInOut.transform((room / 300).clamp(0, 1));
-    final insets = MediaQuery.viewPaddingOf(context);
-    final max = math.min(screen.height * .48, (screen.width - 44) * 1.06);
-    final y = 6.5 + grow * math.min(insets.top + 46, room * .15);
-    final available = room - grow * insets.bottom;
-    final height = math.min(
-      max * (item.player.playing ? 1 : .91),
-      math.min(35 + room * .56, math.max(35.0, available - y - 6)),
-    );
-    final start = Directionality.of(context) == TextDirection.rtl
-        ? frame.width - 37
-        : 13.0;
-    final width = height * (.675 + .029 * grow);
-    final offset = (frame.width - width) / 2;
-    final grip = ((y - 22) / 13).clamp(0.0, 1.0);
-    final baseline = math.min(available, y + height + 22);
-    final timeline = Curves.easeInOut.transform(
-      ((room - baseline - insets.bottom - 50) / 64).clamp(0, 1),
-    );
-    return GlassSurface.dock(
-      radius: 24 + grow * 14,
-      child: Stack(
-        children: [
-          Positioned(
-            top: 0,
-            left: (frame.width - screen.width) / 2,
-            width: screen.width,
-            height: screen.height,
-            child: Opacity(
-              opacity: reveal,
-              child: BookLight(
-                session,
-                item.book,
-                dim: .09,
-                immersive: true,
-                const SizedBox.expand(),
-              ),
-            ),
-          ),
-          Positioned(top: baseline, left: 0, right: 0, child: child),
-          if (timeline > 0)
-            Positioned(
-              top: baseline + PortraitDock.height + 6,
-              left: 30,
-              right: 30,
-              child: Opacity(
-                opacity: timeline,
-                child: ListeningTimeline(
-                  item.player,
-                  height: 44,
-                  portrait: true,
+    final spread = Curves.easeInOut.transform(((room - 54) / 176).clamp(0, 1));
+    final expanded = const Interval(
+      .32,
+      .49,
+      curve: Curves.easeInOut,
+    ).transform(lift);
+    final radius = math.min(24 + spread * 14, frame.top * .22);
+    final player = item.player;
+    return ExcludeSemantics(
+      child: ExcludeFocus(
+        child: ListenableBuilder(
+          listenable: player,
+          builder: (context, _) => Stack(
+            fit: StackFit.expand,
+            children: [
+              if (reveal < 1)
+                GlassSurface.dock(
+                  radius: radius,
+                  child: const SizedBox.expand(),
+                ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(radius),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(
+                      top: 0,
+                      left: (frame.width - screen.width) / 2,
+                      width: screen.width,
+                      height: screen.height,
+                      child: Opacity(
+                        opacity: reveal,
+                        child: BookLight(
+                          session,
+                          item.book,
+                          dim: .09,
+                          immersive: true,
+                          playing: player.playing,
+                          const SizedBox.expand(),
+                        ),
+                      ),
+                    ),
+                    CustomMultiChildLayout(
+                      delegate: PlayerLiftLayout(
+                        layout: layout,
+                        screen: screen,
+                        insets: insets,
+                        playing: player.playing,
+                        question: player.hasParkedQuestion,
+                        rtl: Directionality.of(context) == TextDirection.rtl,
+                        spread: spread,
+                        expanded: expanded,
+                        lift: lift,
+                      ),
+                      children: [
+                        LayoutId(
+                          id: LiftPart.controls,
+                          child: ListeningControls.lifting(
+                            player,
+                            title: item.book.title,
+                            short: layout.short,
+                            gapY: layout.gapY,
+                            expanded: expanded,
+                            lift: lift,
+                            collapse: collapse,
+                            hasBookmarks: !session.offline,
+                          ),
+                        ),
+                        LayoutId(
+                          id: LiftPart.grip,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Tones.of(
+                                context,
+                              ).ink.withValues(alpha: .42 * spread * expanded),
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                          ),
+                        ),
+                        LayoutId(
+                          id: LiftPart.jacket,
+                          child: Hero(
+                            tag: ('listening', item.book.id),
+                            child: FittedBox(
+                              fit: BoxFit.fill,
+                              child: BookCover(
+                                session,
+                                item.book,
+                                layout.height,
+                                lifted: true,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            ),
-          if (grip > 0)
-            Positioned(
-              top: math.max(10, y - 26),
-              left: (frame.width - 60) / 2,
-              width: 60,
-              height: 5,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .42 * grip),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-              ),
-            ),
-          Positioned(
-            top: y,
-            left: start + (offset - start) * grow,
-            height: height,
-            width: width,
-            child: Hero(
-              tag: ('listening', item.book.id),
-              child: FittedBox(
-                fit: BoxFit.fill,
-                child: BookCover(session, item.book, max, lifted: true),
-              ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -152,40 +152,18 @@ class _ListeningStage extends State<ListeningStage> {
     return LayoutBuilder(
       builder: (context, b) {
         final h = b.maxHeight, width = b.maxWidth;
-        final landscape = h < 480 && width > 530;
-        final phone = d.mobile && !landscape;
-        final typeScale = MediaQuery.textScalerOf(context).scale(1);
-        final short = h <= 630;
-        final atLarge = typeScale > 1.28;
         final available = MediaQuery.sizeOf(context).height;
-        final maxCover =
-            available *
-            (landscape
-                ? .68
-                : phone
-                ? .48
-                : short
-                ? .38
-                : .50);
+        final layout = ListeningMetrics(
+          viewport: Size(width, h),
+          screenHeight: available,
+          mobile: d.mobile,
+          typeScale: MediaQuery.textScalerOf(context).scale(1),
+        );
+        final landscape = layout.landscape, phone = layout.phone;
+        final short = layout.short;
+        final gapY = layout.gapY, height = layout.height;
         final question = PhoneQuestionSlot.of(context);
         final mode = widget.status != null || readAlong;
-        final gapY = landscape
-            ? 18.0
-            : short
-            ? 6.0
-            : phone
-            ? available * .025
-            : available * .018;
-        final reserve = landscape
-            ? 0.0
-            : (short ? 201.0 : 238.0) + gapY * 2 + (atLarge ? 48 : 0);
-        final height = math.max(
-          48.0,
-          math.min(
-            math.min(maxCover, width * (phone && !short ? 1.06 : .99)),
-            h - 44 - reserve,
-          ),
-        );
         final controls = ListeningControls(
           p,
           title: widget.book.title,
@@ -246,11 +224,6 @@ class _ListeningStage extends State<ListeningStage> {
                   ),
           ),
         );
-        final horizontal = landscape
-            ? 14.0
-            : width < 400
-            ? 22.0
-            : 30.0;
         final body = landscape
             ? Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -309,12 +282,8 @@ class _ListeningStage extends State<ListeningStage> {
               child: ListeningLayout(
                 body: body,
                 index: widget.index,
-                horizontal: horizontal,
-                top: landscape
-                    ? 20
-                    : phone && question != null
-                    ? 58
-                    : 38,
+                horizontal: layout.horizontal,
+                top: layout.top(question != null),
               ),
             ),
             if (question case final bar?)

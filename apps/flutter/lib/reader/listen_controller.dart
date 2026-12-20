@@ -21,6 +21,8 @@ class ListenController extends ChangeNotifier {
   }
   final ReadingSession r;
   ParkedQuestion? _question;
+  bool get hasParkedQuestion => _question != null;
+
   void parkQuestion(ParkedQuestion? question) {
     _question?.controller.dispose();
     _question = question;
