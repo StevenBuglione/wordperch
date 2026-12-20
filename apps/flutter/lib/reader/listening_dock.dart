@@ -27,15 +27,16 @@ class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     if (expanding) {
       _departing = value;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_departing != value) return;
-        _departing = null;
-        notifyListeners();
-      });
     } else {
       notifyListeners();
     }
     return value;
+  }
+
+  void expanded(ListeningItem item) {
+    if (_departing != item) return;
+    _departing = null;
+    notifyListeners();
   }
 
   @override

@@ -503,12 +503,8 @@ class _Workspace extends State<Workspace> {
     final dockBounds = same && origin is RenderBox && origin.hasSize
         ? origin.localToGlobal(Offset.zero) & origin.size
         : null;
-    var resume = same ? listening.take(expanding: true).player : null;
-    if (resume != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() {});
-      });
-    }
+    final departing = same ? listening.take(expanding: true) : null;
+    var resume = departing?.player;
     CatalogBook? current = book;
     while (mounted && current != null) {
       lastBook = current;
@@ -523,6 +519,11 @@ class _Workspace extends State<Workspace> {
           listening: resume != null || listen,
           linkedPassage: href != null && displayOf(context).mobile,
           dockBounds: resume != null ? dockBounds : null,
+          expanded: resume == null || departing == null
+              ? null
+              : () {
+                  if (mounted) setState(() => listening.expanded(departing));
+                },
           reduced: MediaQuery.disableAnimationsOf(context),
           builder: (_) => ReadingPage(
             session,

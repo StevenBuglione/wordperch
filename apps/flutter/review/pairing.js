@@ -44,9 +44,16 @@ const pairing = (() => {
   }
   function phase(flow,index,n) {
     if(flow!=='Read and listen')return null;
-    if(index===13)return 'expand'+(n+1)*25;
-    if(index===10 && n<3)return 'collapse'+(n+1)*25;
+    if(index===13)return playerStep('expand',n);
+    if(index===10)return playerStep('shrink',n);
     return null;
   }
-  return {match, names, roleGuard, remoteVariant, phase};
+  function playerStep(step,index) {
+    if(step==='expand'||step==='lift')return 'expand'+(index+1)*25;
+    if(step==='shrink' && index<3)return 'collapse'+(index+1)*25;
+    if(step==='release')return index===0?'pull25':'collapse'+index*25;
+    if(step==='cancel' && index===0)return 'pull25';
+    return null;
+  }
+  return {match, names, roleGuard, remoteVariant, phase, playerStep};
 })();

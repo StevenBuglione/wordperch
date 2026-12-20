@@ -71,6 +71,9 @@
       accessibility:[['boldOn','Drag Bold text on','before:accessibility'],['boldOff','Drag Bold text off','before:accessibility']],
       settings:[...(model.settingsReview||[]),...(model.formReview||[])].map(([id,label])=>[id,label,'before:settings-'+id]),
       admin:model.ownerReview?.map(([id,label,scene])=>[id,label,'before:'+scene]),
+      listen:[['reverse','Reverse a pull'],['cancel','Cancel during a pull'],
+        ['release','Release from a partial pull','kit:mini'],['expand','Tap to expand','kit:listen'],
+        ['shrink','Tap to minimize','kit:mini'],['lift','Swipe up from the mini player','kit:listen']],
       listenXray:[['scope','Scope menu','before:listenXray'],['book','Book so far','kit:xray'],
         ['person','Mara','before:person'],['back','Return to X-Ray','kit:xray'],
         ['dismiss','Return to player','kit:listen'],['tools','Player controls','before:listenMore'],
@@ -126,7 +129,10 @@
           const phase=stamp?.virtualMs!=null ? stamp.virtualMs+' ms on test clock'
             : stamp?.elapsedMs!=null ? stamp.elapsedMs+' ms after input' : 'Sample '+(i+1);
           const earlier=scene==='settings' && lookup('Before',name+'-frame'+i);
-          if(src)frames.push([src,label+' · '+phase,earlier?[earlier,'Earlier Studio · independent timing']:pair]);
+          const pose=scene==='listen' && pairing.playerStep(step,i);
+          const guide=pose && lookup('Kit',pose);
+          const match=guide?[guide,'Kit guide · '+pairing.names[pose]+' · independent timing']:pair;
+          if(src)frames.push([src,label+' · '+phase,earlier?[earlier,'Earlier Studio · independent timing']:match]);
         }
         frames.push([still,label,pair]);
       }

@@ -5,6 +5,8 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransition;
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
+import '../ui/adaptive.dart';
+import 'player_motion.dart';
 
 class ReaderRoute<T> extends MaterialPageRoute<T> {
   ReaderRoute({
@@ -13,16 +15,36 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     required this.listening,
     required this.reduced,
     this.dockBounds,
+    this.expanded,
     this.linkedPassage = false,
   });
 
+  late final motion = PlayerMotion(() => _commitFrom ?? 0);
+  double? _commitFrom;
   bool listening;
+  bool docking = false;
   final Rect? dockBounds;
+  final VoidCallback? expanded;
   final bool linkedPassage;
   final bool reduced;
   bool dragging = false;
   bool _interactive = false;
-  double? _commitFrom;
+  double get expansionInset {
+    final status = animation?.status;
+    if (dockBounds == null ||
+        _interactive ||
+        status != AnimationStatus.forward) {
+      return 0;
+    }
+    return 1 - PlayerMotion.opening.transform(animation!.value);
+  }
+
+  @override
+  TickerFuture didPush() {
+    final push = super.didPush();
+    if (expanded case final done?) push.whenCompleteOrCancel(done);
+    return push;
+  }
 
   @override
   Duration get transitionDuration => reduced
@@ -57,12 +79,13 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     controller!.value = 1 - amount.clamp(0.0, .86);
   }
 
-  void release(bool commit, VoidCallback minimize) {
+  void release(bool commit, VoidCallback minimize, {bool phone = false}) {
     if (!dragging) return;
     dragging = false;
     if (!isCurrent) return;
     if (commit) {
       _commitFrom = 1 - controller!.value;
+      if (!reduced && phone) controller!.reverseDuration = motion.dismissal;
       minimize();
     } else if (!reduced) {
       unawaited(
@@ -106,12 +129,19 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     final raw = 1 - animation.value;
     final size = MediaQuery.sizeOf(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final d = displayOf(context);
+    final phone = d.mobile && !d.short;
     final wide = size.width >= 600;
     final h = wide ? 62.0 : 50.0;
-    final w = (size.width - 40).clamp(50.0, wide ? 690.0 : 440.0);
+    final w = (size.width - (phone ? 32 : 40)).clamp(
+      50.0,
+      wide ? 690.0 : 440.0,
+    );
     final fallback = Rect.fromLTWH(
       (size.width - w) / 2,
-      size.height - h - bottom - (wide ? 10 : 80),
+      phone
+          ? size.height - 120 - bottom.clamp(10, double.infinity)
+          : size.height - h - bottom - (wide ? 10 : 80),
       w,
       h,
     );
@@ -125,15 +155,25 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     final from = _commitFrom ?? 0;
     final follow = _interactive && _commitFrom == null;
     final phase = ((raw - from) / (1 - from)).clamp(0.0, 1.0);
+    final hiding =
+        phone &&
+        !follow &&
+        !docking &&
+        animation.status == AnimationStatus.reverse;
     final t = follow
         ? 0.0
         : animation.status == AnimationStatus.forward
-        ? 1 - Curves.easeOutCubic.transform(animation.value)
+        ? 1 -
+              (phone ? PlayerMotion.opening : Curves.easeOutCubic).transform(
+                animation.value,
+              )
+        : phone
+        ? 1 - motion.transform(animation.value)
         : Curves.easeOutCubic.transform(phase);
     final frame = Offset.zero & size;
     final rect = Rect.lerp(
       frame.translate(0, size.height * (follow ? raw : from)),
-      target,
+      hiding ? frame.translate(0, size.height) : target,
       t,
     )!;
     final radius = (rect.top * .22)
@@ -141,22 +181,31 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
         .clamp(0.0, rect.height / 2);
     final transparent =
         !AccessScope.opaque(context) && !MediaQuery.highContrastOf(context);
-    final content =
-        1 - const Interval(.06, .82, curve: Curves.easeInOut).transform(t);
+    final content = hiding
+        ? 1.0
+        : 1 -
+              (phone
+                      ? const Interval(.31, .89, curve: Curves.easeInOut)
+                      : const Interval(.06, .82, curve: Curves.easeInOut))
+                  .transform(t);
+    final frost = phone ? 1 - const Interval(.72, .99).transform(t) : 1.0;
     final color = Tones.of(context).raised;
     return ClipRRect(
       clipper: _PlayerBounds(rect, radius),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (t > 0 && content < 1)
+          if (t > 0 && content < 1 && frost > 0)
             if (transparent)
               BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 17, sigmaY: 17),
-                child: ColoredBox(color: color.withValues(alpha: .43)),
+                filter: ui.ImageFilter.blur(
+                  sigmaX: 17 * frost,
+                  sigmaY: 17 * frost,
+                ),
+                child: ColoredBox(color: color.withValues(alpha: .43 * frost)),
               )
             else
-              ColoredBox(color: color),
+              ColoredBox(color: color.withValues(alpha: frost)),
           Transform.translate(
             key: const ValueKey('listening-surface'),
             offset: Offset(0, rect.top),
@@ -195,6 +244,7 @@ class _PlayerPull extends State<PlayerPull> {
     final route = ModalRoute.of(context);
     if (route is! ReaderRoute<Object?>) return widget.child;
     final height = MediaQuery.sizeOf(context).height;
+    final d = displayOf(context);
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onVerticalDragStart: (_) {
@@ -210,6 +260,7 @@ class _PlayerPull extends State<PlayerPull> {
         route.release(
           speed > 720 || speed > -160 && distance > height * .21,
           widget.minimize,
+          phone: d.mobile && !d.short,
         );
       },
       onVerticalDragCancel: () => route.release(false, widget.minimize),

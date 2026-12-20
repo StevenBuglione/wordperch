@@ -1,0 +1,39 @@
+import 'package:flutter/material.dart';
+
+class PlayerMotion extends Curve {
+  const PlayerMotion(this._release);
+  final double Function() _release;
+  static const opening = Cubic(.15, .86, .23, 1);
+  static const closing = Cubic(.15, .82, .32, 1);
+
+  @override
+  double transformInternal(double t) {
+    final elapsed = (1 - t / (1 - _release())).clamp(0.0, 1.0);
+    return 1 - closing.transform(elapsed);
+  }
+
+  Duration get dismissal =>
+      Duration(milliseconds: (320 / (1 - _release())).round());
+
+  Widget jacket(
+    BuildContext context,
+    Animation<double> animation,
+    HeroFlightDirection direction,
+    BuildContext source,
+    BuildContext destination,
+  ) {
+    final returning = direction == HeroFlightDirection.pop;
+    final from = returning
+        ? _release() * MediaQuery.sizeOf(context).height
+        : 0.0;
+    final full = (returning ? source : destination).widget as Hero;
+    return AnimatedBuilder(
+      animation: animation,
+      child: FittedBox(fit: BoxFit.fill, child: full.child),
+      builder: (_, child) => Transform.translate(
+        offset: Offset(0, from * animation.value),
+        child: child,
+      ),
+    );
+  }
+}

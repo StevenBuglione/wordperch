@@ -639,6 +639,8 @@ class Driver {
     final page = c['@page']?.widget as PageBody?;
     final stage = c['@focus']?.widget as FocusStage?;
     final dock = c['@mini']?.widget as MiniPlayer?;
+    final player = c['@listen'];
+    final route = player == null ? null : ModalRoute.of(player);
     final listening =
         (c['@listen']?.widget as ListenView?)?.reader ?? dock?.item.player.r;
     return jsonEncode({
@@ -651,6 +653,7 @@ class Driver {
       'narrating': dock?.item.player.playing ?? listening?.narrating?.call(),
       'compact': dock?.compact,
       'pull': inspection?.animation?.value,
+      if (route is ReaderRoute<Object?>) 'touchPull': route.displacement,
       'speed': stage?.r.look.speedIndex,
       if (page != null) 'pageTone': page.reader.look.get('theme') ?? 'night',
       'focus': FocusManager.instance.primaryFocus?.debugLabel,

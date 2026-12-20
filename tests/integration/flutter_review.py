@@ -161,6 +161,8 @@ async def menu_motion(page, display, args, checks, model):
     # Between paints the browser may spend longer on readback than the whole
     # animation. Real-time samples above remain independent of this tap replay.
     await page.clock.install()
+    if "listen" in checks and display in ("phone", "small"):
+        await phone_player_motion(page, display, args)
     if "settings" in checks:
         for tour in ("formReview", "settingsReview"):
             initial = await open_screen(page, args.url, display, "settings")
@@ -193,6 +195,75 @@ async def menu_motion(page, display, args, checks, model):
     if "notes" in checks:
         more = {"phone": (359, 137), "small": (318, 106), "landscape": (781, 72)}[display]
         await menu_taps(page, display, args, "notes", "Select notes", more, (16, 135))
+
+
+async def phone_player_motion(page, display, args):
+    initial = await open_screen(page, args.url, display, "listen")
+    assert "@listen" in initial["controls"] and initial["narrating"] is False
+    width, height = page.viewport_size["width"], page.viewport_size["height"]
+    top = 76 if display == "phone" else 50
+    dock = height - (129 if display == "phone" else 117)
+    await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
+    session = await page.context.new_cdp_session(page)
+
+    async def touch(kind, y=None):
+        points = [] if y is None else [{"x": width / 2, "y": y, "id": 1}]
+        await session.send("Input.dispatchTouchEvent", {"type": "touch" + kind, "touchPoints": points})
+
+    async def follow(start, end):
+        for i in range(1, 7):
+            await touch("Move", start + (end - start) * i / 6)
+            await page.clock.run_for(32)
+
+    async def record(step, expanded, times):
+        stem = f"{display}-listen-{step}"
+        previous = 0
+        for index, ms in enumerate(times):
+            await page.clock.run_for(ms - previous)
+            await capture(page, f"{stem}-frame{index}", args)
+            previous = ms
+        await page.clock.run_for(192)
+        state = await command(page, "probe")
+        assert ("@listen" in state["controls"]) == expanded, (step, state)
+        assert ("@mini" in state["controls"]) != expanded, (step, state)
+        assert state["narrating"] is False and state["offset"] == initial["offset"], (step, state)
+        await capture(page, stem, args)
+        (args.output / f"{stem}.json").write_text(json.dumps([{"virtualMs": ms} for ms in times]))
+
+    origin, held = height * .27, height * .66
+
+    async def hold():
+        await touch("Start", origin)
+        await follow(origin, held)
+        state = await command(page, "probe")
+        assert .25 <= state["touchPull"] <= .40, ("Held pull", state["touchPull"])
+
+    try:
+        await session.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+        await hold()
+        await follow(held, origin + 64)
+        assert (await command(page, "probe"))["touchPull"] < .12
+        await touch("End")
+        await record("reverse", True, (16, 64, 128, 224))
+        await hold()
+        await touch("Cancel")
+        await record("cancel", True, (16, 64, 128, 224))
+        await hold()
+        await page.clock.run_for(160)
+        await touch("End")
+        await record("release", False, (16, 80, 160, 240))
+        await page.touchscreen.tap(width / 2, dock)
+        await record("expand", True, (96, 192, 288, 400))
+        await page.touchscreen.tap(width / 2, top)
+        await record("shrink", False, (80, 160, 240, 336))
+        await touch("Start", dock)
+        await follow(dock, dock - 138)
+        await touch("End")
+        await record("lift", True, (96, 192, 288, 400))
+    finally:
+        await session.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+        await session.detach()
+        await page.clock.resume()
 
 
 async def switch_motion(page, display, args):
@@ -612,7 +683,7 @@ async def display_check(browser, model, display, args, limit):
                     failures.append((name, str(error)[:300]))
                     if args.output:
                         await page.screenshot(path=args.output / f"{display}-failure-{name}.png")
-            if (args.engine == "chromium" and args.motion and checks.keys() & {"notes", "ask", "profile", "listenXray", "accessibility", "settings"}
+            if (args.engine == "chromium" and args.motion and checks.keys() & {"notes", "ask", "profile", "listen", "listenXray", "accessibility", "settings"}
                     and display in ("phone", "small", "landscape")):
                 try:
                     await menu_motion(page, display, args, checks, model)

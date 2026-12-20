@@ -10,6 +10,8 @@ import 'listen_controller.dart';
 import 'listen_options.dart';
 import 'listen_passage.dart';
 import 'listening_controls.dart';
+import 'player_motion.dart';
+import 'player_pull.dart';
 import 'reading_dock.dart';
 import 'xray.dart';
 
@@ -156,11 +158,18 @@ class _ListeningStage extends State<ListeningStage> {
           short: short && !landscape,
           gapY: gapY,
         );
+        final route = ModalRoute.of(context);
+        final flight = phone && route is ReaderRoute<Object?> && !route.reduced
+            ? route.motion
+            : null;
         final image = AnimatedScale(
           scale: p.playing ? 1 : .91,
           duration: motion(context, 420),
           curve: Curves.easeOutCubic,
           child: Hero(
+            curve: flight == null ? Curves.fastOutSlowIn : PlayerMotion.opening,
+            reverseCurve: flight,
+            flightShuttleBuilder: flight?.jacket,
             createRectTween: (a, b) => RectTween(begin: a, end: b),
             tag: ('listening', widget.book.id),
             child: BookCover(widget.session, widget.book, height, lifted: true),
@@ -221,7 +230,24 @@ class _ListeningStage extends State<ListeningStage> {
                   children: [
                     panel,
                     SizedBox(height: gapY),
-                    controls,
+                    if (flight != null &&
+                        route is ReaderRoute<Object?> &&
+                        route.dockBounds != null &&
+                        !mode)
+                      AnimatedBuilder(
+                        animation: route.animation!,
+                        child: controls,
+                        builder: (_, child) => Transform.translate(
+                          offset: Offset(
+                            0,
+                            -route.expansionInset *
+                                math.min(available * .65, height * 1.42),
+                          ),
+                          child: child,
+                        ),
+                      )
+                    else
+                      controls,
                   ],
                 ),
               );

@@ -74,7 +74,10 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       return;
     }
     final route = ModalRoute.of(context);
-    if (route is ReaderRoute<Object?>) route.listening = true;
+    if (route is ReaderRoute<Object?>) {
+      route.listening = true;
+      route.docking = true;
+    }
     transferred = true;
     player.r.onFocusBoundary = null;
     player.r.openAnother = null;

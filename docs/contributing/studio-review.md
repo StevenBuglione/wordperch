@@ -295,3 +295,21 @@ When the mini player already opens the featured title, the phone omits duplicate
 Build `0ae71ef95fd0` uses synthetic data. Chromium with CanvasKit covered eight direct entries, 12 variants and all seven journeys at 402 × 874. The private PhoneReading folder holds 267 images including 190 intermediate samples. Both sides of 310 review positions decoded in the standalone and combined viewers. The private Tab-return comparison shows the Details to Home switch at 81 ms beside the earlier overlapping labels. Linux WebKit replayed Read and listen, Read a chapter and Focus reading, plus the controls and mode entries. The shared Flutter check passed 1,937 tests. The separate release reader web build passed the isolated Chromium and WebKit owner checks.
 
 The moving jacket still passes in front of the same cover in Details when minimizing. The kit shows a different title behind it. The early expansion samples also show a smaller cover than in the kit. Browser samples record elapsed time and cannot establish equal phase, smoothness or physical touch response. Retain these as review items with actual iPhone input, font rendering, VoiceOver and the other presets.
+
+## iPhone player motion
+
+For #289 and #291 in the #294 review, open **Read and listen** at 402 × 874. Watch the jacket when minimizing over Details, opening the compact player on Home and closing playback. In **Listen**, drag the cover down a third of the screen and reverse direction before release. Repeat and release while holding still, then swipe up from the mini player. Playback should stay paused in this exercise.
+
+| Private source | Comparison |
+| --- | --- |
+| Navigation and Study, phone pull 25/50/75, collapse 25/50/75, mini, expand 25/50/75/100 | Compare jacket size and position within the moving surface and when the title and transport become legible. The phases in the kit and the browser clock are independent. |
+| iPhone Music, 24-Live, 6.22–7.15 s and 8.51–9.20 s, 25-Center, 3.91–4.87 s | Follow the release into the small player and the reverse movement. Music has square art. The WordPerch kit sets portrait jacket geometry. |
+| Earlier Studio and the first timed pass | The first replay showed a cover jumping up on release. At 96 ms into reopening, the controls still sat below the screen. The background could also gain a duplicate Resume button while the mini player was leaving. |
+
+The portrait phone uses the release position and a shared curve for the cover and the sheet. The same listening session moves immediately, while the backdrop retains the mini player's layout through expansion. Closing a session without minimizing slides the sheet away. Reduce Motion skips the transition.
+
+Run the Studio browser review with `--devices phone --scenes listen --motion --journeys "Read and listen"`. In the private PhonePlayer review, Listen adds six Chromium touch sequences with four clock samples each. They cover reversing, system cancellation, release, tap to expand, tap to minimize and swipe up. The driver checks the actual pull distance, the resting surface, reading offset and paused state. The walkthrough also has elapsed-time samples, which can vary with browser load.
+
+Studio `2424177c3905` ran Read and listen in Chromium and Linux WebKit with CanvasKit. The first Chromium walkthrough under load missed five intermediate samples. The repeat captured 125 images including 96 intermediate samples. The 24 clocked gesture frames matched byte for byte across runs. Both sides of 144 positions decoded in each offline viewer. The 360 × 800 Android preset separately passed the six gesture checks. The first assertion excluded a real 26 percent pull on that preset. The check now allows a quarter to two fifths of the viewport, above the 21 percent commit threshold. The full Flutter check passed 1,939 tests. The separate release web reader passed the isolated Chromium and WebKit checks.
+
+The 96 ms expansion comparison now shows the controls with the jacket. The kit has a slightly larger jacket early in the transition. The synthetic title can still be visible twice as the sheet moves over Home or Details. The walkthrough uses Details behind the held pulls and the kit uses Home. No exact cancel sequence exists in the kit. Leave these differences, physical smoothness and real touch response open for review.
