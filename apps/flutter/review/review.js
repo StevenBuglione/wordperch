@@ -3,6 +3,43 @@ const $ = id => document.getElementById(id);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fields = ['scene', 'device', 'state', 'theme', 'material', 'scale', 'flow'];
 const refs = new Map();
+const readerTours = {
+  chapters: {name:'Find a chapter', command:'contents', actions:[
+    ['marks','Check bookmarks'],['list','Return to chapters'],['dismiss','Return to the page'],
+    ['reveal','Reveal reading controls'],['open','Reopen contents']
+  ]},
+  display: {name:'Adjust the page', command:'appearance', actions:[
+    ['sepia','Switch to Sepia'],['layout','Preview page layout'],['back','Return to display'],
+    ['night','Switch to Night'],['dismiss','Return to the page'],['open','Reopen display']
+  ]}
+};
+function phone(id){return ['phone','small','landscape'].includes(id);}
+function tourForDevice(id) {
+  return phone(id) && $('state').value==='standard' ? readerTours[$('scene').value] : null;
+}
+function chooseReaderTour(id) {
+  const tour=tourForDevice(id);
+  const option=$('readerTour');
+  if(tour){
+    option.value=option.textContent=tour.name;
+    option.hidden=option.disabled=false;
+    option.selected=true;
+  }else{
+    if(option.selected)$('flow').selectedIndex=0;
+    option.hidden=option.disabled=true;
+  }
+}
+function activeTour(){
+  return $('readerTour').selected ? tourForDevice($('device').value) : null;
+}
+function stepsForFlow(){
+  return activeTour()?.actions.map(step=>step[1]) || model.journeys[$('flow').value];
+}
+function stepCommand(index){
+  const tour=activeTour();
+  return tour ? tour.command+'/'+tour.actions[index][0] : 'step/'+$('flow').value+'/'+index;
+}
+let freshSheet=false;
 let model, player, running = false, busy = false, cursor = 0;
 let generation = 0, view = 'live', messageTimer, display, ready = false;
 const paths = {
@@ -96,7 +133,7 @@ function enable(on) {
   $('pin').disabled = !on || view==='grid';
 }
 function progress(label) {
-  const steps=model.journeys[$('flow').value];
+  const steps=stepsForFlow();
   $('track').replaceChildren(...steps.map((_,i)=>{
     const line=document.createElement('i');
     line.classList.toggle('seen',i<cursor);
@@ -143,15 +180,15 @@ async function drive(f,command) {
 function openLink(){
   const values = new URLSearchParams(location.hash.slice(1));
   setValues();
+  chooseReaderTour($('device').value);
   const step=Number(values.get('step'));
-  const valid=$('scene').value==='home' && $('state').value==='standard'
-    && Number.isInteger(step) && step>0 && step<=model.journeys[$('flow').value].length;
+  const valid=($('scene').value==='home'||activeTour()) && $('state').value==='standard'
+    && Number.isInteger(step) && step>0 && step<=stepsForFlow().length;
   return load(false,valid?step:0);
 }
 async function replay(frame,ticket,count){
-  const name=$('flow').value;
   for(let i=0;i<count && ticket===generation;i++){
-    await drive(frame,'step/'+name+'/'+i);
+    await drive(frame,stepCommand(i));
   }
 }
 async function load(resize=false,restore=0) {
@@ -160,9 +197,12 @@ async function load(resize=false,restore=0) {
   busy=false;
   const target=$('device').value;
   const sameRole=(target==='tv')===(display==='tv');
-  const keep=resize && sameRole && ready && player;
+  const switchingSheet=resize && readerTours[$('scene').value] && phone(display)!==phone(target);
+  const keep=resize && sameRole && !switchingSheet && ready && player;
   display=target;
+  chooseReaderTour(display);
   for(const choice of $('flow').options){
+    if(choice.id==='readerTour')continue;
     choice.hidden=choice.disabled=display==='tv'&&model.privateJourneys.includes(choice.value);
   }
   const privateFlow=$('flow').selectedOptions[0].disabled;
@@ -172,7 +212,7 @@ async function load(resize=false,restore=0) {
   $('gallery').replaceChildren();
   if(view==='grid'||!kit.has())workspace('live');
   if(resize&&!keep)restore=cursor;
-  if(privateFlow)restore=0;
+  if(privateFlow || switchingSheet || ($('scene').value!=='home' && !activeTour()))restore=0;
   if(!keep) cursor=0;
   progress();
   updateLink();
@@ -188,7 +228,10 @@ async function load(resize=false,restore=0) {
   }
   $('status').hidden=!!keep;
   $('status').textContent='Opening the reader…';
-  if (!keep) player=iframe(display,$('scene').value,$('frame'));
+  if (!keep) {
+    freshSheet=!!activeTour() && !restore;
+    player=iframe(display,$('scene').value,$('frame'));
+  }
   layout();
   try{
     if(!await waitFor(player,ticket)||ticket!==generation)return;
@@ -239,14 +282,15 @@ async function gallery(){
   document.body.append(host);
   try{
     let f;
+    const sheet=readerTours[$('scene').value];
     for(const {id,w,h,card,image} of cards){
       if(ticket!==generation)return;
-      if(!f||id==='tv'){
+      if(!f||id==='tv'||sheet){
         f=iframe(id,$('scene').value,host);
         if(!await waitFor(f,ticket))return;
         await wait($('state').value==='loading'?400:1900);
         if($('state').value==='standard'&&['home','details','author','series','library','search'].includes($('scene').value))await drive(f,'settle');
-        await replay(f,ticket,cursor);
+        if(!sheet||phone(id))await replay(f,ticket,cursor);
       }else{
         f.width=w; f.height=h;
         await drive(f,'resize/'+id);
@@ -261,15 +305,16 @@ async function gallery(){
 }
 async function advance(automatic) {
   if(busy||!ready)return;
-  const name=$('flow').value,steps=model.journeys[name];
+  const name=$('flow').value,steps=stepsForFlow();
   if(cursor===steps.length)cursor=0;
-  if(cursor===0){
-    $('scene').value='home';
+  if(cursor===0 && !(freshSheet && activeTour())){
+    if(!activeTour())$('scene').value='home';
     $('state').value='standard';
     await load();
     if(!ready||name!==$('flow').value)return;
   }
   $('pull').value='0';
+  freshSheet=false;
   const ticket=generation;
   busy=true;
   running=automatic;
@@ -278,7 +323,7 @@ async function advance(automatic) {
     do{
       progress(steps[cursor]);
       if(!automatic && view==='compare')kit.replay();
-      await drive(player,'step/'+name+'/'+cursor);
+      await drive(player,stepCommand(cursor));
       if(ticket!==generation)return;
       cursor++;
       updateLink();
@@ -330,6 +375,10 @@ async function init(){
   for(const [id,[label]] of Object.entries(model.displays))$('device').add(new Option(label,id));
   for(const [id,label] of Object.entries(model.states))$('state').add(new Option(label,id));
   for(const label of Object.keys(model.journeys))$('flow').add(new Option(label,label));
+  const extra=new Option();
+  extra.id='readerTour';
+  extra.hidden=extra.disabled=true;
+  $('flow').add(extra);
   $('device').onchange=()=>load(true);
   for(const id of ['state','scene','theme','material','motion','scale']) $(id).onchange=()=>load();
   $('flow').onchange=()=>{pause();cursor=0;updateLink();progress();if(busy)load();};
@@ -384,6 +433,7 @@ async function init(){
   window.addEventListener('message',e=>{
     if(e.origin!==location.origin||e.source!==player?.contentWindow||!e.data?.interacting)return;
     closeMenu();
+    freshSheet=false;
     if(e.data.escape)present(false);
     if($('pull').value!=='0'){
       $('pull').value='0';

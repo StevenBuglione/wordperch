@@ -427,8 +427,29 @@ async def workspace(browser, args):
             await page.select_option("#pull", phase)
             await frame.wait_for_function(
                 "async v => JSON.parse(await wpStudio('probe')).pull === v", arg=value, timeout=5000)
+        await page.click("#environment")
+        for scene, tour, count in (("display", "Adjust the page", 6), ("chapters", "Find a chapter", 5)):
+            await page.goto(args.url + "#display=phone&scene=" + scene)
+            await expect(page.locator("#flow")).to_have_value(tour)
+            await ready()
+            original = page.frames[1]
+            await page.click("#next")
+            await expect(page.locator("#track .seen")).to_have_count(1)
+            assert page.frames[1] == original
+            await page.reload()
+            await ready()
+            await expect(page.locator("#track .seen")).to_have_count(1)
+            await page.click("#play")
+            await expect(page.locator("#step")).to_contain_text("Complete", timeout=30000)
+            await expect(page.locator("#track .seen")).to_have_count(count)
+            assert "scene=" + scene in page.url
+            await snap(scene + "-tour")
+        await page.select_option("#device", "tablet")
+        await ready()
+        await expect(page.locator("#flow")).to_have_value("Read and listen")
+        assert "step=" not in page.url
         assert not errors, errors
-        print("Studio comparison, gallery, replay, takeover, restore and player inspection passed")
+        print("Studio comparison, gallery, replay, takeover, restore, player and phone sheets passed")
     finally:
         await page.close()
 

@@ -48,8 +48,8 @@ Run `tools/dev/flutter-review dev 'display=web&scene=home'` to edit the reader d
 
 Run `tools/dev/flutter-review build` once to assemble the interactive workspace, then `python3 -m http.server 19782 --bind 127.0.0.1 --directory apps/flutter/build/review`. Open [Studio](http://127.0.0.1:19782/#display=web&scene=home). When only the review shell changes, `tools/dev/flutter-review assemble` reuses the compiled reader. The private review host is a separate explicit deployment. Never point Studio at a reader installation.
 
-- Choose a screen, then change display. Resizing among touch and desktop presets preserves the mounted reader. Entering or leaving TV starts a separate display session. TV uses the display API allowlist, its own keyboard handling and its own player controls.
-- In **Live**, use the reader directly, or choose a journey and press Play. Steps activate application controls and check resulting widgets. Pause between steps, take over with a pointer or key, or reset. Play starts with the standard library. Step forward to inspect one interaction at a time.
+- Choose a screen, then change display. Resizing among touch and desktop presets normally preserves the mounted reader. Crossing the phone boundary on Contents or Page display reopens the requested sheet with the correct layout. Entering or leaving TV starts a separate display session. TV uses the display API allowlist, its own keyboard handling and its own player controls.
+- In **Live**, use the reader directly, or choose a journey and press Play. Steps activate application controls and check resulting widgets. Pause between steps, take over with a pointer or key, or reset. The main journeys start with the standard library. Step forward to inspect one interaction at a time.
 - Open **Gallery** to compare the chosen entry screen or replay a guided step. Studio paints one reader at a time and retains small images, so twelve Flutter engines never compete for memory. Select a thumbnail to interact. Browser performance and safe areas are simulations.
 - Select **Capture**, change appearance, type size or screen, then **Compare**. Choose side by side, wipe or difference. References stay in this tab per display. Discard or reload to clear. **Copy link** shares the starting screen, display, library, accessibility choices, selected journey and completed step. Reopening the link replays the required interactions. Unscripted navigation and the exact playback clock are local. It never includes draft text, a screenshot, a session or a real account.
 - The kit catalog uses the same actions, typography, focus, motion and surfaces as the reader. Try the Paper and High contrast settings. The component catalog sits alongside reader journeys because a component alone cannot demonstrate tab state, reading position or Back.
@@ -61,6 +61,12 @@ Run `tools/dev/flutter-review build` once to assemble the interactive workspace,
 Studio starts ReaderApplication with a mock HTTP client and disposable device settings. No account bootstrap, remote socket, provider, real reading origin or host credentials are needed. The only permitted review origins serve synthetic assets. Do not enter personal data. New scenarios belong in lib/studio/catalog.dart and fixtures belong in lib/studio, never in a shipping widget. Use explicit empty, slow startup, retry, offline flag, missing art, long title and restricted capability fixtures for the states they affect. An offline flag simulates the library response only.
 
 ## Inspect a workflow
+
+### Phone reading controls
+
+Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return, dismiss and reopen. Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.
+
+These two sequences apply only to the phone layouts. Other gallery entries show their own starting screen. For manual review, take over in the reader and try dragging the chapter sheet up and down, cancelling a mode change or changing type size. Replaying after takeover starts with a fresh sample.
 
 ### Read and listen
 
