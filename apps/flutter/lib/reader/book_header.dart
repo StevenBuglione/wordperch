@@ -171,10 +171,10 @@ class BookHeading extends StatelessWidget {
             children: [
               if (d.mobile && book.percent > 0)
                 text(
-                  [
+                  d.progressCaption(context, [
                     if (book.chapter != null) w.libraryChapter(book.chapter),
                     w.libraryPercentRead(book.percent),
-                  ].join(d.progressSeparator(context)),
+                  ]),
                   16,
                   color: Tones.of(context).coverCaption,
                   align: centered ? TextAlign.center : TextAlign.start,

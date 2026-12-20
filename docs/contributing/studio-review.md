@@ -552,6 +552,16 @@ Open the private PhoneJourney viewer with `--follow-up Continuity --follow-up Ar
 
 Keep the phone open for the remaining visual differences. In particular, compare the shelf clearance at larger type, the long title wrapping, and the compact controls against pale artwork. Library only shows the available categories. The two X-Ray layouts need separate references for Page and Listen. Browser samples cannot establish physical cadence, VoiceOver or keyboard behavior. The installed reader and real accounts were untouched.
 
+#### iPhone titles and reading controls
+
+On the 402 × 874 phone in Studio `7f5583f0b644`, choose **Home** and try the long sample title, then double the type size. Open the jacket and return. The title gets the full column when it wraps and the sample now takes four lines at standard size. The first review left a word alone on line five. Home summarizes long titles at larger sizes so Resume and Continue Reading stay above the tabs. Details keeps the whole title in the scroll view, which can put Resume below the fold. Notes and its count move as a unit beside or below Chapters. Check the abbreviated title and the full title with VoiceOver on hardware.
+
+- Compare the Navigation kit's mini player and compact bar with the two Home states during **Study one chapter**. A separate white-cover stress test checked the contrast of both players and the selected icon. The white tiles are test inputs only.
+- For Page, use Books iPhone 04-Contents, Index as a guide for the selector. The app's Page, Chapter and Book choices retain a 44-point touch area around a 32-point rail at standard size. Tap near the top of Book, then drag back to Page. For Listen, use the Navigation kit's X-Ray frame and check the player, scope menu, detail, canceled pull and dismissal. The Books index illustrates the controls. It has no direct equivalent for the character lookup.
+- Keep the reading controls open for the next comparison with Books iPhone 09-ReadingSettings, Style and the Customize Theme guide. The quick Display panel sits higher above the bottom edge. Page layout still has a leading title and the bottom action can sit partly below the first viewport.
+
+Chromium and Linux WebKit completed all 36 chapter steps and the six Home and Details comparisons, including long titles at double size. The full Flutter check passed 2,066 tests. Add `--follow-up Type` after Arrival in the private viewer. The new batch contains 101 stills and 292 transition samples. I surveyed the paired sheets and enlarged the changed screens. Both sides loaded at all 708 positions across builds. The prior review is saved as `Arrival.html`. These are browser simulations with synthetic covers. Physical input, frame pacing and assistive technology still need separate review.
+
 ### 360 × 800 portrait phone
 
 The Android phone preset follows the iPhone review sequence with its own insets and available width. Use **Read from Home** with the standard sample. Compare the same book on both portrait phones. Keep the shelves visible under the tab bar and check that the cover tint moves offscreen with the book. At double text size, the two lines of progress and both actions should remain visible. Try the long title separately. Titles beyond five lines can still ellipsize.

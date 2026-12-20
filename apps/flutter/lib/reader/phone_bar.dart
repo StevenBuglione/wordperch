@@ -43,13 +43,21 @@ class PhoneBar extends StatelessWidget {
         run,
         SizedBox.square(
           dimension: PortraitDock.height,
-          child: Center(
-            child: NavigationMark(
-              icon,
-              selected
-                  ? GlassSurface.selection(context)
-                  : Tones.of(context).ink,
-              25,
+          child: ColoredBox(
+            color:
+                selected &&
+                    Tones.of(context) == Tones.phoneDark &&
+                    !AccessScope.opaque(context)
+                ? const Color(0x48000000)
+                : Colors.transparent,
+            child: Center(
+              child: NavigationMark(
+                icon,
+                selected
+                    ? GlassSurface.selection(context)
+                    : Tones.of(context).ink,
+                25,
+              ),
             ),
           ),
         ),

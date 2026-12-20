@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../presets.dart';
 import '../ui/adaptive.dart';
+import '../ui/tones.dart';
 import '../ui/typography.dart';
+import '../ui/wp_glyph.dart';
 
 extension DiscoveryLayout on Display {
   bool get sideTitle => wide || short && w >= 670;
@@ -18,14 +20,29 @@ extension DiscoveryLayout on Display {
       : (w * (wide ? .031 : .041)).clamp(18, 50);
   double coverHeight(BuildContext context, {bool detail = false}) {
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-    final factor = mobile && !short ? scale.clamp(1.0, 1.45) : 1.0;
+    final factor = mobile && !short ? scale.clamp(1.0, 1.95) : 1.0;
     return jacketHeight * (detail ? .93 : 1) / factor;
   }
 
-  String progressSeparator(BuildContext context) =>
-      mobile && MediaQuery.textScalerOf(context).scale(16) >= 24
-      ? '\n'
-      : '  ·  ';
+  String progressCaption(BuildContext context, List<String> parts) {
+    final scaler = MediaQuery.textScalerOf(context);
+    if (!mobile || parts.length < 2 || scaler.scale(16) < 24) {
+      return parts.join('  ·  ');
+    }
+    if (short) return parts.join('\n');
+    final caption = parts.join(' · ');
+    final line = TextPainter(
+      text: TextSpan(
+        text: caption,
+        style: type(16, optical: true, bold: MediaQuery.boldTextOf(context)),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    final fits = line.width <= w - discoveryEdge * 2;
+    line.dispose();
+    return fits ? caption : parts.join('\n');
+  }
 
   double get jacketHeight => couch
       ? (h * .437).clamp(240, 500)
@@ -67,7 +84,8 @@ extension DiscoveryLayout on Display {
 }
 
 class PhoneCoverTitle extends StatelessWidget {
-  const PhoneCoverTitle(this.title, {super.key});
+  const PhoneCoverTitle(this.title, {this.disclosure = false, super.key});
+  final bool disclosure;
   final String title;
 
   @override
@@ -95,8 +113,14 @@ class PhoneCoverTitle extends StatelessWidget {
                 MediaQuery.textScalerOf(context).scale(1) <= 1
             ? (box.maxWidth / (measure.maxIntrinsicWidth + 2)).clamp(.84, 1.0)
             : 1.0;
+        final showArrow =
+            disclosure && measure.maxIntrinsicWidth + 52 <= box.maxWidth;
         measure.dispose();
-        return text(
+        final portrait = d.mobile && !d.short;
+        if (long && portrait) {
+          return _LongTitle(title, box.maxWidth, preview: disclosure);
+        }
+        final label = text(
           title,
           long ? (d.panelLayout ? 28 : 22) : d.displayTitle * fit,
           tracking: long ? -.55 : -.85,
@@ -105,7 +129,76 @@ class PhoneCoverTitle extends StatelessWidget {
           height: long ? 1.14 : 1.09,
           align: d.sideTitle ? TextAlign.start : TextAlign.center,
         );
+        if (!showArrow) return label;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(width: 26),
+            Flexible(child: label),
+            const SizedBox(width: 6),
+            WpGlyph(
+              Icons.chevron_right,
+              size: 20,
+              color: Tones.of(context).coverCaption,
+            ),
+          ],
+        );
       },
+    );
+  }
+}
+
+class _LongTitle extends StatelessWidget {
+  const _LongTitle(this.title, this.width, {required this.preview});
+  final String title;
+  final double width;
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final style = type(
+      22,
+      weight: FontWeight.w700,
+      tracking: -.55,
+      optical: true,
+      height: 1.14,
+      color: Tones.of(context).ink,
+    );
+    final limit = preview ? (scaler.scale(22) >= 33 ? 3 : 5) : null;
+    final measure = TextPainter(
+      text: TextSpan(text: title, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: limit ?? 6,
+    )..layout(maxWidth: width);
+    var best = width;
+    if (!measure.didExceedMaxLines) {
+      final lines = measure.computeLineMetrics();
+      if (lines.length > 1 && lines.last.width < width * .55) {
+        final height = measure.height;
+        var lower = width * .7;
+        for (var i = 0; i < 4; i++) {
+          final attempt = (lower + best) / 2;
+          measure.layout(maxWidth: attempt);
+          if (measure.didExceedMaxLines || measure.height > height) {
+            lower = attempt;
+          } else {
+            best = attempt;
+          }
+        }
+      }
+    }
+    measure.dispose();
+    return SizedBox(
+      width: best,
+      child: Text(
+        title,
+        style: style,
+        maxLines: limit,
+        textAlign: TextAlign.center,
+        overflow: preview ? TextOverflow.ellipsis : TextOverflow.clip,
+      ),
     );
   }
 }
@@ -127,10 +220,16 @@ class CoverStage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
+    final enlarged =
+        d.mobile &&
+        !d.short &&
+        MediaQuery.textScalerOf(context).scale(16) >= 24;
     final spacing = d.short
         ? 8.0
         : d.couch
         ? 28.0
+        : enlarged
+        ? 12.0
         : d.mobile
         ? 17.0
         : 19.0;
@@ -157,7 +256,7 @@ class CoverStage extends StatelessWidget {
         if (!split) ...[
           ?progress,
           if (actions case final controls?) ...[
-            SizedBox(height: phone ? (detail ? 15 : 21) : spacing),
+            SizedBox(height: phone ? (detail || enlarged ? 15 : 21) : spacing),
             controls,
           ],
         ],
@@ -208,7 +307,7 @@ class CoverStage extends StatelessWidget {
             ? 20
             : !detail && d.landscapeTablet
             ? 50
-            : detail && d.mobile
+            : detail && d.mobile || enlarged
             ? 13
             : 28,
       ),

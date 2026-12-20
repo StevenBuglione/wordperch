@@ -108,12 +108,14 @@ class _PhoneChapterHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Flexible(
-          flex: 3,
-          child: Semantics(
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        children: [
+          Semantics(
             header: true,
             value: count?.toString(),
             child: Press(
@@ -140,11 +142,7 @@ class _PhoneChapterHeading extends StatelessWidget {
               grow: false,
             ),
           ),
-        ),
-        gap(12),
-        Flexible(
-          flex: 2,
-          child: Semantics(
+          Semantics(
             value: notes.toString(),
             child: Press(
               w.notesKindNotes,
@@ -178,8 +176,8 @@ class _PhoneChapterHeading extends StatelessWidget {
               grow: false,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

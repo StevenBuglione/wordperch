@@ -188,8 +188,12 @@ class _BookIntroduction extends StatelessWidget {
 
     final words = context.words;
     final alignment = d.sideTitle ? TextAlign.start : TextAlign.center;
+    final portraitPhone = d.mobile && !d.short;
     final title = d.readerChrome
-        ? PhoneCoverTitle(book.title)
+        ? PhoneCoverTitle(
+            book.title,
+            disclosure: portraitPhone && details != null,
+          )
         : text(
             book.title,
             size,
@@ -238,19 +242,22 @@ class _BookIntroduction extends StatelessWidget {
                           ? CrossAxisAlignment.start
                           : CrossAxisAlignment.center,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (!d.sideTitle) gap(26),
-                            Flexible(child: title),
-                            gap(6),
-                            WpGlyph(
-                              Icons.chevron_right,
-                              size: 20,
-                              color: Tones.of(context).coverCaption,
-                            ),
-                          ],
-                        ),
+                        if (portraitPhone)
+                          title
+                        else
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!d.sideTitle) gap(26),
+                              Flexible(child: title),
+                              gap(6),
+                              WpGlyph(
+                                Icons.chevron_right,
+                                size: 20,
+                                color: Tones.of(context).coverCaption,
+                              ),
+                            ],
+                          ),
                         if (compact && subtitle != null) ...[
                           gap(d.sidePanels ? 7 : 2),
                           subtitle,
@@ -290,13 +297,13 @@ class _PositionLabel extends StatelessWidget {
         : book.percent > 0
         ? words.libraryPercentRead(book.percent)
         : null;
-    final caption = [
+    final caption = d.progressCaption(context, [
       if (book.chapter != null && book.percent > 0) ...[
         words.libraryChapter(book.chapter),
         words.libraryPercentRead(book.percent),
       ] else
         ?position,
-    ].join(d.progressSeparator(context));
+    ]);
     if (caption.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: EdgeInsets.only(top: d.sidePanels ? 12 : d.homeGap * .42),

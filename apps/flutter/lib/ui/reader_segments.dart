@@ -30,7 +30,12 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
-    final target = displayOf(context).tabletTools ? 48.0 : 44.0;
+    final d = displayOf(context);
+    final target = d.tabletTools ? 48.0 : 44.0;
+    final phone = d.mobile && !d.short;
+    final inset = phone && MediaQuery.textScalerOf(context).scale(14) <= 18
+        ? 6.0
+        : 0.0;
     final items = widget.values.keys.toList();
     final index = items.indexOf(widget.selected);
     final selected = position ?? index.toDouble();
@@ -38,13 +43,14 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
         tones == Tones.contrast || MediaQuery.highContrastOf(context);
     final ink = contrast ? tones.canvas : tones.ink;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tones.canvas.withValues(alpha: .46),
-        borderRadius: BorderRadius.circular(60),
-      ),
+    final darkRail = phone && tones == Tones.phoneDark && !contrast;
+    return _Rail(
+      color: darkRail
+          ? const Color(0xff39393c)
+          : tones.canvas.withValues(alpha: .46),
+      inset: inset,
       child: Padding(
-        padding: const EdgeInsets.all(3),
+        padding: EdgeInsets.symmetric(horizontal: 3, vertical: phone ? 0 : 3),
         child: LayoutBuilder(
           builder: (context, size) {
             final unit = size.maxWidth / items.length;
@@ -81,13 +87,15 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
                           : motion(context, 235),
                       curve: curve,
                       start: selected * unit,
-                      top: 0,
-                      bottom: 0,
+                      top: phone ? inset + 2 : 0,
+                      bottom: phone ? inset + 2 : 0,
                       width: unit,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: contrast
                               ? tones.ink
+                              : darkRail
+                              ? const Color(0xff636367)
                               : Color.alphaBlend(tones.control, tones.raised),
                           borderRadius: BorderRadius.circular(60),
                           border: Border.all(
@@ -125,10 +133,14 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
                                       fit: BoxFit.scaleDown,
                                       child: text(
                                         widget.values[key]!,
-                                        15,
-                                        weight: FontWeight.w600,
+                                        phone ? 14 : 15,
+                                        weight: phone && n != selected.round()
+                                            ? FontWeight.w500
+                                            : FontWeight.w600,
                                         color: n == selected.round()
                                             ? ink
+                                            : darkRail
+                                            ? tones.ink
                                             : tones.secondary,
                                         align: TextAlign.center,
                                       ),
@@ -150,4 +162,27 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
       ),
     );
   }
+}
+
+class _Rail extends StatelessWidget {
+  const _Rail({required this.color, required this.inset, required this.child});
+  final Color color;
+  final double inset;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned.fill(
+        top: inset,
+        bottom: inset,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(60),
+          ),
+        ),
+      ),
+      child,
+    ],
+  );
 }

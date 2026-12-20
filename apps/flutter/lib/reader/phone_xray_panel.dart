@@ -97,7 +97,7 @@ class PhoneXrayPanel extends StatelessWidget {
             ),
             if (name == null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+                padding: const EdgeInsets.fromLTRB(22, 6, 22, 0),
                 child: ReaderSegments<String>(
                   values: {
                     'page': w.settingsPage,

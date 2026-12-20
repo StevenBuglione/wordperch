@@ -42,7 +42,7 @@ class GlassSurface extends StatelessWidget {
               ? light
                     ? const [Color(0xeafffefb), Color(0xdde7e5df)]
                     : vibrant
-                    ? const [Color(0x85222225), Color(0x90161619)]
+                    ? const [Color(0x9f202023), Color(0xa2161619)]
                     : const [Color(0x9228282b), Color(0x991b1b1e)]
               : [tone.raised, tone.raised],
         ),

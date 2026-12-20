@@ -18,8 +18,11 @@ import 'library_test.dart' show click;
 import 'reader_search_test.dart' show enter;
 import 'review_test.dart' show button;
 
-Future<void> openCompact(WidgetTester t, {bool longTitle = false}) async {
-  const d = Display.small;
+Future<void> openCompact(
+  WidgetTester t, {
+  bool longTitle = false,
+  Display d = Display.small,
+}) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = Size(d.w, d.h);
   t.view.padding = FakeViewPadding(top: d.top, bottom: d.bottom);
@@ -107,6 +110,73 @@ void main() {
     expect((t.getCenter(current) - at).distance, lessThan(2));
     expect(find.byType(OpeningPage), findsNothing);
   });
+
+  for (final longTitle in [false, true]) {
+    testWidgets(
+      'iPhone keeps the shelf heading above tabs at double type (long title: $longTitle)',
+      (t) async {
+        t.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        await openCompact(t, d: Display.phone, longTitle: longTitle);
+        final shelf = button('Continue Reading, See all');
+        expect(
+          t.getBottomLeft(shelf).dy,
+          lessThan(t.getTopLeft(find.byType(GlassTabs)).dy),
+        );
+        expect(button('Continue reading').hitTestable(), findsOneWidget);
+        await click(t, 'Details');
+        final title = find.descendant(
+          of: find.byType(PhoneCoverTitle),
+          matching: find.byType(RichText),
+        );
+        expect(
+          t.renderObject<RenderParagraph>(title).didExceedMaxLines,
+          isFalse,
+        );
+        if (longTitle) {
+          expect(
+            t.renderObject<RenderParagraph>(title).text.toPlainText(),
+            endsWith('Last Harbour'),
+          );
+        } else {
+          final notes = find.descendant(
+            of: button('Notes'),
+            matching: find.text('Notes'),
+          );
+          expect(t.getSize(notes).height, lessThan(48));
+          expect(t.getSize(button('Notes')).height, greaterThanOrEqualTo(44));
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'iPhone X-Ray keeps a full touch row around the slim scope selector',
+    (t) async {
+      await openCompact(t, d: Display.phone);
+      await click(t, 'Continue reading');
+      await t.tapAt(t.getCenter(find.byType(PageBody)));
+      await t.pump(const Duration(milliseconds: 370));
+      await t.pumpAndSettle();
+      await click(t, 'X-Ray');
+      final page = find.descendant(
+        of: find.byType(PhoneXrayPanel),
+        matching: button('Page'),
+      );
+      final book = find.descendant(
+        of: find.byType(PhoneXrayPanel),
+        matching: button('Book'),
+      );
+      final rect = t.getRect(book);
+      expect(rect.height, greaterThanOrEqualTo(44));
+      await t.tapAt(Offset(rect.center.dx, rect.top + 1));
+      await t.pumpAndSettle();
+      expect(find.textContaining('in this chapter'), findsNothing);
+      await t.dragFrom(rect.center, t.getCenter(page) - rect.center);
+      await t.pumpAndSettle();
+      expect(find.textContaining('on this page'), findsWidgets);
+    },
+  );
 
   testWidgets('Double-size progress and Resume stay clear of navigation', (
     t,
