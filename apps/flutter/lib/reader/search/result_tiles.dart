@@ -36,7 +36,7 @@ class MatchTile extends StatelessWidget {
       open,
       Container(
         padding: phone
-            ? const EdgeInsets.symmetric(vertical: 3)
+            ? const EdgeInsets.symmetric(vertical: 10)
             : EdgeInsets.all(
                 featured
                     ? 14
@@ -53,23 +53,32 @@ class MatchTile extends StatelessWidget {
         child: Row(
           spacing: 14,
           children: [
-            leading,
+            if (phone)
+              SizedBox(width: 64, child: Center(child: leading))
+            else
+              leading,
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: featured ? 6 : 3,
+                spacing: phone
+                    ? 3
+                    : featured
+                    ? 6
+                    : 3,
                 children: [
                   text(
                     title,
-                    featured
-                        ? phone
-                              ? 20
-                              : 24
+                    phone
+                        ? 19
+                        : featured
+                        ? 24
                         : tv
                         ? 28
                         : 17,
                     book: book && !d.mobile,
-                    weight: d.mobile
+                    weight: phone
+                        ? (featured ? FontWeight.w600 : FontWeight.w400)
+                        : d.mobile
                         ? (featured ? FontWeight.w700 : FontWeight.w600)
                         : null,
                     tracking: d.mobile ? -.45 : 0,
@@ -78,13 +87,20 @@ class MatchTile extends StatelessWidget {
                   if (detail.isNotEmpty)
                     text(
                       detail,
-                      featured
+                      phone
+                          ? 16
+                          : featured
                           ? 15
                           : tv
                           ? 22
                           : 13,
                       color: muted,
-                      lines: featured || phone ? 2 : 1,
+                      tracking: phone ? -.25 : 0,
+                      lines: phone
+                          ? 3
+                          : featured
+                          ? 2
+                          : 1,
                     ),
                   if (featured && percent > 0)
                     LinearProgressIndicator(
@@ -141,7 +157,9 @@ class BookMatch extends StatelessWidget {
     return MatchTile(
       book.title,
       detail,
-      BookCover(session, book, best ? 96 : 60, lifted: true),
+      phone
+          ? linkedJacket(context, BookCover(session, book, best ? 88 : 76))
+          : BookCover(session, book, best ? 96 : 60, lifted: true),
       open,
       featured: best,
       percent: book.percent,
@@ -155,8 +173,10 @@ class GroupMatch extends StatelessWidget {
     this.group,
     this.open, {
     this.featured = false,
+    this.jackets = const [],
     super.key,
   });
+  final List<CatalogBook> jackets;
   final bool featured;
   final LibrarySession session;
   final CollectionRef group;
@@ -184,53 +204,70 @@ class GroupMatch extends StatelessWidget {
     return MatchTile(
       group.name,
       detail,
-      SizedBox(
-        width: featured
-            ? 64
-            : tv
-            ? 60
-            : 40,
-        height: featured
-            ? 96
-            : tv
-            ? 90
-            : 60,
-        child: group.cover == null
-            ? featured
-                  ? Center(
-                      child: CircleAvatar(
-                        radius: 30,
-                        backgroundColor: Tones.of(context).control,
-                        child: fallback,
-                      ),
-                    )
-                  : fallback
-            : FutureBuilder(
-                future: session.cover(group.cover!),
-                builder: (context, s) => s.data == null
-                    ? fallback
-                    : ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: Image(
-                          image: ResizeImage(
-                            s.data!,
-                            width:
-                                ((featured
-                                            ? 64
-                                            : tv
-                                            ? 60
-                                            : 40) *
-                                        MediaQuery.devicePixelRatioOf(context))
-                                    .ceil(),
-                            policy: ResizeImagePolicy.fit,
-                          ),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => fallback,
-                          excludeFromSemantics: true,
-                        ),
-                      ),
+      featured && jackets.length > 1
+          ? SizedBox(
+              width: 64,
+              height: 82,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  for (var i = jackets.length - 1; i >= 0; i--)
+                    Transform.translate(
+                      offset: Offset(10 - i * 20 / (jackets.length - 1), 0),
+                      child: BookCover(session, jackets[i], 64 - 4.0 * i),
+                    ),
+                ],
               ),
-      ),
+            )
+          : SizedBox(
+              width: featured
+                  ? 54
+                  : tv
+                  ? 60
+                  : 40,
+              height: featured
+                  ? 80
+                  : tv
+                  ? 90
+                  : 60,
+              child: group.cover == null
+                  ? featured
+                        ? Center(
+                            child: CircleAvatar(
+                              radius: 30,
+                              backgroundColor: Tones.of(context).control,
+                              child: fallback,
+                            ),
+                          )
+                        : fallback
+                  : FutureBuilder(
+                      future: session.cover(group.cover!),
+                      builder: (context, s) => s.data == null
+                          ? fallback
+                          : ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: Image(
+                                image: ResizeImage(
+                                  s.data!,
+                                  width:
+                                      ((featured
+                                                  ? 64
+                                                  : tv
+                                                  ? 60
+                                                  : 40) *
+                                              MediaQuery.devicePixelRatioOf(
+                                                context,
+                                              ))
+                                          .ceil(),
+                                  policy: ResizeImagePolicy.fit,
+                                ),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => fallback,
+                                excludeFromSemantics: true,
+                              ),
+                            ),
+                    ),
+            ),
       open,
       featured: featured,
       book: !featured,
@@ -348,6 +385,20 @@ class AskMatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final tv = displayOf(context).couch, w = context.words;
     final title = w.librarySearchAskAbout(term);
+    final d = displayOf(context);
+    if (d.mobile && !d.short) {
+      return MatchTile(
+        title,
+        w.librarySearchAnswersStop,
+        WpGlyph(
+          Icons.auto_awesome_outlined,
+          size: 26,
+          color: GlassSurface.selection(context),
+        ),
+        open,
+        book: false,
+      );
+    }
     return Press(
       title,
       open,

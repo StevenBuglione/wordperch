@@ -243,6 +243,8 @@ class _BookShelf extends State<BookShelf> {
     final phone = d.mobile && !d.short;
     final height = widget.authorShelf && d.sidePanels
         ? (d.h * .30).clamp(168.0, 204.0)
+        : widget.authorShelf && phone && row.books.length > 2
+        ? (d.w * .244).clamp(85, 130) / .675
         : widget.authorShelf && row.books.length > 2
         ? (d.w * .286).clamp(96, 152) / .675
         : search && !d.short
@@ -414,7 +416,11 @@ class _BookShelf extends State<BookShelf> {
           child: Row(
             children: [
               Expanded(
-                child: _ShelfHeading(row, headingLink ? widget.seeAll : null),
+                child: _ShelfHeading(
+                  row,
+                  headingLink ? widget.seeAll : null,
+                  editorial: widget.authorShelf && phone,
+                ),
               ),
               if (!headingLink && widget.seeAll != null)
                 TextButton(
@@ -461,7 +467,8 @@ class _BookShelf extends State<BookShelf> {
 }
 
 class _ShelfHeading extends StatelessWidget {
-  const _ShelfHeading(this.row, this.open);
+  const _ShelfHeading(this.row, this.open, {this.editorial = false});
+  final bool editorial;
   final BookRow row;
   final VoidCallback? open;
   @override
@@ -486,7 +493,8 @@ class _ShelfHeading extends StatelessWidget {
           ? 21
           : 25,
       bold: true,
-      tracking: d.readerChrome ? -.6 : 0,
+      book: editorial,
+      tracking: !editorial && d.readerChrome ? -.6 : 0,
     );
     if (open == null) return heading;
     return Align(

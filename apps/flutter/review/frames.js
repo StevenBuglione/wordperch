@@ -82,6 +82,7 @@
     const sameBuild=name=>buildFor(key)===buildFor(id+'-'+name);
     const sequence=(tablet==='landscape' && scene==='library' && model.landscapeNavigation) || (tablet && model.tabletReview?.[scene]) || {
       home:model.phoneJourney,
+      search:model.discoveryReview,
       details:model.bookReview,
       controls:model.passageReview,
       person:model.connectionReview,
@@ -141,7 +142,7 @@
         if(!still || !sameBuild(name))continue;
         const example=guideKey && bundle?.guides?.[source+'-'+guideKey];
         let pair=example?[example[0],example[1]+' · interaction reference']:null;
-        if(['details','home','controls'].includes(scene) && !pair && guideKey && !guideKey.includes(':'))pair=[null,'No direct reference for '+label];
+        if(['details','home','controls','search'].includes(scene) && !pair && guideKey && !guideKey.includes(':'))pair=[null,'No direct reference for '+label];
         if(guideKey?.includes(':')){
           const [group,requested]=guideKey.split(':');
           const kit=group==='kit';

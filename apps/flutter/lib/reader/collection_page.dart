@@ -6,6 +6,7 @@ import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'artwork.dart';
+import 'collection_chrome.dart';
 import 'collection_sheet.dart';
 import 'components.dart';
 import 'cover_grid.dart';
@@ -21,9 +22,14 @@ Future<void> showGroup(
   GroupType type,
   String id, {
   ReaderLocation? restored,
+  WidgetBuilder? bar,
 }) {
   final d = displayOf(context);
-  final page = CollectionPage(session, open, type, id, sheet: d.sidePanels);
+  final content = CollectionPage(session, open, type, id, sheet: d.sidePanels);
+  final dock = bar ?? CollectionChrome.of(context);
+  final page = dock == null || !d.mobile
+      ? content
+      : CollectionDock(dock, child: content);
   final location =
       restored ??
       ReaderLocation([
@@ -75,6 +81,7 @@ class _CollectionPage extends State<CollectionPage> {
   late Future<CollectionDetail> request;
   bool get series => widget.type == GroupType.series;
   final filter = TextEditingController();
+  final scroll = ScrollController();
   @override
   void initState() {
     super.initState();
@@ -90,6 +97,7 @@ class _CollectionPage extends State<CollectionPage> {
   @override
   void dispose() {
     widget.session.removeListener(refresh);
+    scroll.dispose();
     filter.dispose();
     super.dispose();
   }
@@ -101,7 +109,12 @@ class _CollectionPage extends State<CollectionPage> {
         ? context.words.appTabSeries
         : context.words.librarySortAuthor;
     final touch = d.mobile || widget.sheet;
-    final inset = widget.sheet ? libraryInset(context) : d.inset;
+    final portrait = d.mobile && !d.short;
+    final inset = portrait
+        ? 20.0
+        : widget.sheet
+        ? libraryInset(context)
+        : d.inset;
     final page = Pending(request, (group) {
       final q = filter.text.toLowerCase().trim();
       final all = group.books;
@@ -128,27 +141,63 @@ class _CollectionPage extends State<CollectionPage> {
           : ongoing.values.firstOrNull;
       void visit(GroupType type, String id) =>
           showGroup(context, widget.session, widget.open, type, id);
-      final focus = next ?? reading ?? all.firstOrNull;
+      final target = portrait ? reading ?? next : next ?? reading;
+      final focus = target ?? all.firstOrNull;
       final seriesIds = <String, String>{
         for (final b in all)
           if (b.seriesId != null && b.series != null) b.seriesId!: b.series!,
       };
+      final heading = PhoneCollectionHeading(
+        widget.session,
+        group,
+        target,
+        widget.open,
+        (id) => visit(GroupType.author, id),
+      );
       final list = CustomScrollView(
+        controller: portrait ? scroll : null,
         key: PageStorageKey((widget.type, widget.id)),
         keyboardDismissBehavior: touch
             ? ScrollViewKeyboardDismissBehavior.onDrag
             : ScrollViewKeyboardDismissBehavior.manual,
         slivers: [
-          if (touch)
+          if (portrait) ...[
             SliverToBoxAdapter(
-              child: PhoneCollectionHeading(
-                widget.session,
-                group,
-                next ?? reading,
-                widget.open,
-                (id) => visit(GroupType.author, id),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: BookLight(
+                      widget.session,
+                      AccessScope.opaque(context) ||
+                              Tones.of(context) == Tones.contrast
+                          ? null
+                          : focus,
+                      const SizedBox.expand(),
+                      dim: series ? .3 : .55,
+                      immersive: series,
+                    ),
+                  ),
+                  SafeArea(bottom: false, child: heading),
+                ],
               ),
-            )
+            ),
+            if (series)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(inset, 22, inset, 8),
+                  child: Semantics(
+                    header: true,
+                    child: text(
+                      context.words.libraryBooks,
+                      26,
+                      book: true,
+                      bold: true,
+                    ),
+                  ),
+                ),
+              ),
+          ] else if (touch)
+            SliverToBoxAdapter(child: heading)
           else
             SliverToBoxAdapter(
               child: Center(
@@ -310,13 +359,21 @@ class _CollectionPage extends State<CollectionPage> {
           else if (series)
             SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: inset),
-              sliver: SliverList.builder(
+              sliver: SliverList.separated(
                 itemCount: visible.length,
+                separatorBuilder: (context, i) => portrait
+                    ? Divider(
+                        height: 1,
+                        thickness: .5,
+                        indent: 76,
+                        color: Tones.of(context).ink.withValues(alpha: .18),
+                      )
+                    : const SizedBox.shrink(),
                 itemBuilder: (c, i) => _Volume(
                   widget.session,
                   visible[i],
                   widget.open,
-                  visible[i] == next,
+                  visible[i] == (portrait ? target : next),
                 ),
               ),
             )
@@ -329,9 +386,16 @@ class _CollectionPage extends State<CollectionPage> {
             )
           else
             CoverGrid(widget.session, visible, widget.open),
-          const SliverToBoxAdapter(child: SizedBox(height: 40)),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: portrait && CollectionChrome.of(context) != null
+                  ? 148
+                  : 40,
+            ),
+          ),
         ],
       );
+      if (portrait) return SafeArea(top: false, child: list);
       return BookLight(
         widget.session,
         focus,
@@ -345,6 +409,7 @@ class _CollectionPage extends State<CollectionPage> {
     }, retry: refresh);
     if (!touch) return Subpage(title, page);
     return Scaffold(
+      backgroundColor: portrait ? Tones.of(context).canvas : null,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         leadingWidth: 76,
@@ -364,7 +429,38 @@ class _CollectionPage extends State<CollectionPage> {
               ? Tones.of(context).canvas
               : Colors.transparent,
         ),
-        title: text(title, 17, bold: true, tracking: -.25, lines: 1),
+        title: portrait
+            ? FutureBuilder(
+                future: request,
+                builder: (context, snapshot) {
+                  final group = snapshot.data;
+                  if (group == null) return const SizedBox.shrink();
+                  final fixed = !series && compactByline(context, group);
+                  return ListenableBuilder(
+                    listenable: scroll,
+                    child: text(
+                      group.name,
+                      series ? 18 : 22,
+                      book: true,
+                      weight: FontWeight.w700,
+                      lines: 1,
+                    ),
+                    builder: (context, child) {
+                      final offset = scroll.hasClients ? scroll.offset : 0.0;
+                      final threshold = series
+                          ? phoneStackHeight(d.w) + 52
+                          : 48.0;
+                      final visible = offset >= threshold || fixed;
+                      return AnimatedOpacity(
+                        duration: motion(context, 160),
+                        opacity: visible ? 1 : 0,
+                        child: child,
+                      );
+                    },
+                  );
+                },
+              )
+            : text(title, 17, bold: true, tracking: -.25, lines: 1),
       ),
       body: page,
     );
@@ -380,32 +476,50 @@ class _Volume extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
+    final portrait = d.mobile && !d.short;
     final number = book.number?.toString().replaceFirst(RegExp(r'\.0$'), '');
     final label = [
-      if (number != null) 'Vol. $number',
+      if (number != null)
+        portrait ? context.words.libraryVolumeNumber(number) : 'Vol. $number',
       if (book.status == 'finished')
         'Finished'
       else if (book.status == 'reading')
-        '${book.percent}% read'
+        context.words.libraryPercentRead(book.percent)
       else if (next)
-        'Up next',
+        context.words.libraryUpNext,
     ].join('  ·  ');
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: EdgeInsets.symmetric(vertical: portrait ? 0 : 6),
       child: Press(
         '${book.title} $label',
         () => open(book),
         Padding(
-          padding: const EdgeInsets.all(10),
+          padding: portrait
+              ? const EdgeInsets.symmetric(vertical: 12)
+              : const EdgeInsets.all(10),
           child: Row(
             children: [
-              BookCover(session, book, d.couch ? 126 : 94),
-              gap(18),
+              BookCover(
+                session,
+                book,
+                portrait
+                    ? 88
+                    : d.couch
+                    ? 126
+                    : 94,
+              ),
+              gap(portrait ? 16 : 18),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    text(book.title, d.couch ? 27 : 19, bold: true, lines: 3),
+                    text(
+                      book.title,
+                      d.couch ? 27 : 19,
+                      weight: portrait ? FontWeight.w500 : FontWeight.w600,
+                      tracking: portrait ? -.45 : 0,
+                      lines: 3,
+                    ),
                     if (label.isNotEmpty) ...[
                       gap(5),
                       text(
@@ -417,7 +531,11 @@ class _Volume extends StatelessWidget {
                   ],
                 ),
               ),
-              const WpGlyph(Icons.chevron_right, color: muted),
+              WpGlyph(
+                Icons.chevron_right,
+                size: portrait ? 17 : 24,
+                color: muted,
+              ),
             ],
           ),
         ),

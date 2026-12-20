@@ -44,6 +44,7 @@ const readerTours = {
 function supportsTours(id){return model.touchTours.includes(id) || !!model.reviewLayouts[id];}
 function tourForDevice(id) {
   const tour=readerTours[$('scene').value];
+  if(tour?.display && id!==tour.display)return null;
   if(model.reviewLayouts[id] && tabletTours[$('scene').value]){
     if($('state').value!=='standard')return null;
     return model.reviewLayouts[id]==='landscape' && $('scene').value==='library' ? tabletTours.landscapeNavigation : tabletTours[$('scene').value];
@@ -423,6 +424,7 @@ async function init(){
   readerTours.bookAsk={name:'Recap and test yourself',command:'studyReview',actions:model.studyReview};
   readerTours.selection={name:'Keep a question open',command:'questionReview',actions:model.questionReview};
   readerTours.controls={name:'Read with X-Ray',command:'passageReview',actions:model.passageReview};
+  readerTours.search={name:'Find a book by author',display:'phone',command:'discoveryReview',actions:model.discoveryReview};
   readerTours.details={name:'Explore the book',command:'bookReview',actions:model.bookReview};
   readerTours.settings={name:'Review preferences',command:'settingsReview',actions:model.settingsReview};
   readerTours.admin={name:'Review administration',state:'owner',command:'ownerReview',actions:model.ownerReview};

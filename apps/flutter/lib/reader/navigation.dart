@@ -31,6 +31,11 @@ class ReaderNavigation extends NavigatorObserver {
     ..._pages.values,
   ];
 
+  ReaderLocation? get collection {
+    final current = _pages.keys.lastOrNull?.settings.arguments;
+    return current is ReaderLocation && current.key == 'shelf' ? current : null;
+  }
+
   bool showingBook(String id) {
     final parts = _addresses.last.parts;
     return parts.length == 2 && parts.first == 'book' && parts.last == id;

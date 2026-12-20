@@ -13,6 +13,7 @@ import 'book_material.dart';
 import 'book_overview.dart';
 import 'book_scroll_edge.dart';
 import 'book_sections.dart';
+import 'collection_chrome.dart';
 import 'collection_page.dart';
 import 'components.dart';
 import 'cover_stage.dart';
@@ -102,15 +103,22 @@ class _BookDetails extends State<BookDetails> {
       } else if (writers.isEmpty) {
         await showPage<void>(
           target,
-          GroupIndex(widget.session, widget.open, GroupType.author),
+          CollectionChrome.carry(
+            context,
+            GroupIndex(widget.session, widget.open, GroupType.author),
+          ),
         );
       } else {
         await showPanel<void>(
           target,
-          Column(
-            children: [
-              for (final w in writers) GroupRow(widget.session, widget.open, w),
-            ],
+          CollectionChrome.carry(
+            context,
+            Column(
+              children: [
+                for (final w in writers)
+                  GroupRow(widget.session, widget.open, w),
+              ],
+            ),
           ),
         );
       }
@@ -142,7 +150,10 @@ class _BookDetails extends State<BookDetails> {
     if (d.mobile && !d.short && value != 0 && tab == 0) {
       await showBookPanel<void>(
         context,
-        PhoneBookPanel(widget.session, value, () => view, section),
+        CollectionChrome.carry(
+          context,
+          PhoneBookPanel(widget.session, value, () => view, section),
+        ),
       );
       return;
     }

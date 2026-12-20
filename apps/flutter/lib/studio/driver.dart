@@ -9,6 +9,7 @@ import '../reader/annotation_editor.dart';
 import '../reader/book_material.dart';
 import '../reader/chat/composer.dart';
 import '../reader/chat/phone_passage.dart';
+import '../reader/collection_page.dart';
 import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
 import '../reader/focus/stage.dart';
@@ -83,6 +84,7 @@ class Driver {
           found['@bookNote'] = e;
         }
       }
+      if (w is CollectionPage) found['@${w.type.name}'] = e;
       if (w is PhoneSwitch &&
           e.findAncestorWidgetOfExactType<PhoneToggle>()?.title ==
               'Bold text') {
@@ -417,14 +419,17 @@ class Driver {
           await _tap('text:$letter');
         }
       case '@query':
-        await _tap('@input');
+      case '@findAuthor':
+        if (action == '@query') await _tap('@input');
+        final query = action == '@query' ? 'river' : 'Mae';
         final input = await _wait('@input');
         if (!input.mounted) throw StateError('Search field moved');
         final field = (input as StatefulElement).state as EditableTextState;
+        _recording?.begin();
         field.updateEditingValue(
-          const TextEditingValue(
-            text: 'river',
-            selection: TextSelection.collapsed(offset: 5),
+          TextEditingValue(
+            text: query,
+            selection: TextSelection.collapsed(offset: query.length),
           ),
         );
         field.performAction(TextInputAction.search);
@@ -631,6 +636,7 @@ class Driver {
           await WidgetsBinding.instance.endOfFrame;
         }
       case 'phoneJourney':
+      case 'discoveryReview':
       case 'bookReview':
       case 'printReview':
       case 'connectionReview':
@@ -644,6 +650,7 @@ class Driver {
         }
         final plan = switch (parts.first) {
           'phoneJourney' => phoneJourney,
+          'discoveryReview' => discoveryReview,
           'bookReview' => bookReview,
           'printReview' => printReview,
           'questionReview' => questionReview,

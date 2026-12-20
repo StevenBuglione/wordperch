@@ -83,10 +83,12 @@ class _Results extends State<ResultList> {
           group.id,
         ),
         featured: featured,
+        jackets: featured ? hits.jacketsFor(group) : const [],
       );
   List<Widget> groupRows(Scope kind, List<CollectionRef> groups) => [
     if (groups.isNotEmpty && (top || scope == kind)) ...[
-      heading(label(kind)),
+      if (top || !displayOf(context).mobile || displayOf(context).short)
+        heading(label(kind)),
       for (final group in groups.take(
         top
             ? 3
@@ -143,6 +145,13 @@ class _Results extends State<ResultList> {
         hits.best!,
       ...hits.books.where((b) => !top || b.id != best?.id),
     ];
+    final series = remaining(hits.series);
+    final authors = remaining(hits.authors);
+    final otherSections =
+        hits.people.isNotEmpty ||
+        hits.notes.isNotEmpty ||
+        series.isNotEmpty ||
+        authors.isNotEmpty;
     final lead = [
       if (promoted != null) collection(promoted, featured: true),
       if (top && best != null) ...[
@@ -155,10 +164,10 @@ class _Results extends State<ResultList> {
       if (paired) pair(column(lead), column(notes)) else ...lead,
       ...people,
       if (!paired) ...notes,
-      ...groupRows(Scope.series, remaining(hits.series)),
-      ...groupRows(Scope.authors, remaining(hits.authors)),
+      ...groupRows(Scope.series, series),
+      ...groupRows(Scope.authors, authors),
       if ((top || scope == Scope.books) && rest.isNotEmpty) ...[
-        heading(w.libraryBooks),
+        if (!phone || (top && otherSections)) heading(w.libraryBooks),
         for (final b in rest.take(top ? 6 : hits.books.length))
           BookMatch(widget.session, b, () => widget.open(b)),
       ],
@@ -290,6 +299,7 @@ class _Results extends State<ResultList> {
                 children: [
                   for (final entry in hits.counts.entries)
                     _SearchScope(
+                      title: label(entry.key),
                       label: [
                         label(entry.key),
                         if (!tv && entry.value > 0) '${entry.value}',
@@ -313,7 +323,21 @@ class _Results extends State<ResultList> {
           sliver: SliverList.separated(
             key: ValueKey(scope),
             itemCount: rows.length,
-            separatorBuilder: (_, _) => gap(tv ? 32 : 14),
+            separatorBuilder: (context, i) {
+              if (phone &&
+                  rows[i] is! Semantics &&
+                  rows[i + 1] is! Semantics &&
+                  rows[i] is! NoteMatch &&
+                  rows[i + 1] is! NoteMatch) {
+                return Divider(
+                  height: 1,
+                  thickness: .5,
+                  indent: 78,
+                  color: Tones.of(context).ink.withValues(alpha: .18),
+                );
+              }
+              return gap(tv ? 32 : 14);
+            },
             itemBuilder: (_, i) => rows[i],
           ),
         ),
@@ -324,11 +348,12 @@ class _Results extends State<ResultList> {
 
 class _SearchScope extends StatelessWidget {
   const _SearchScope({
+    required this.title,
     required this.label,
     required this.selected,
     required this.select,
   });
-  final String label;
+  final String title, label;
   final bool selected;
   final VoidCallback select;
 
@@ -376,10 +401,10 @@ class _SearchScope extends StatelessWidget {
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               child: text(
-                label,
-                15,
-                tracking: -.3,
-                weight: FontWeight.w600,
+                title,
+                18,
+                tracking: -.4,
+                weight: selected ? FontWeight.w600 : FontWeight.w500,
                 color: selected ? tone.canvas : tone.ink,
               ),
             ),

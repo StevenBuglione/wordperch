@@ -448,6 +448,18 @@ On that build, Chromium and Linux WebKit selected 1.5×, entered and backed out 
 
 The 16-step Home journey completed in Chromium and Linux WebKit on the menu build. The full Flutter check passed all 2,037 tests. Two host and gallery checks also passed. Keep the 402 × 874 review open for Search results, the author and series screens and study tools.
 
+#### iPhone discovery and return
+
+Run **Search → Find a book by author** on the 402 × 874 iPhone with the standard sample. In the private PhoneDock viewer use `--follow-up Framing --follow-up Choices --follow-up Discovery`. Compare the resting search field with Navigation and the selected book with Details. The remaining frames use interaction references. Music 07-Results at 1.65–2.03 s shows the title folding away and the trailing close control. Books 35-Author at 3.75–4.32 s and 36-Series at 8.18–8.71 s and 11.61–14.06 s show the incoming page, scrolling header and book stack.
+
+The baseline `90019d8ee355` repeated a jacket for the author and the first title. The new row uses up to three distinct matching books. Result counts remain in the accessible filter labels. On this phone the query stays aligned with the left edge as the field narrows. Clear keeps the field active. Closing returns to the previous destination.
+
+The first replay showed two docks and several jackets crossing the screen together. Build `56e2c7f24f76` kept the tabs still and tied the returning jacket to its own shelf. Opening a collection from the book information sheet still lost navigation. Build `62fe49822bfa` carries the dock through that sheet too. A long author name can use the wider heading below the toolbar. The current read takes precedence in the series header. Another suggested volume stays available in the list.
+
+On `62fe49822bfa` the 11 discovery steps, 11 book steps and 16 Home steps passed in Chromium and Linux WebKit. WebKit also replayed discovery with Reduce Motion. Chromium returned to byte-identical results after changing the filter and after visiting the author, series and book. An independent touch replay checked reversing and completing the left-edge swipe. The Flutter check passed 2,041 tests, including the two entry points, a 65-book catalogue, a retained filter, and scroll restoration at double text size. The two host and gallery tests passed.
+
+The private viewer loaded both images at 544 positions across builds. Search accounts for 55 positions, including 42 transition samples. The focus animation yielded only two timed samples under load. Inspect the separate six-frame touch sequence for the field and trailing close button. Use the 402 × 874 recording for continuity. These are simulated displays with synthetic jackets. Keyboard animation on iOS, physical interaction and frame pacing remain unqualified. Keep this phone open for study interactions and owner review.
+
 ### 360 × 800 portrait phone
 
 The Android phone preset follows the iPhone review sequence with its own insets and available width. Use **Read from Home** with the standard sample. Compare the same book on both portrait phones. Keep the shelves visible under the tab bar and check that the cover tint moves offscreen with the book. At double text size, the two lines of progress and both actions should remain visible. Try the long title separately. Titles beyond five lines can still ellipsize.

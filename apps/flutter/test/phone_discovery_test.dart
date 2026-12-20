@@ -15,6 +15,23 @@ import 'review_test.dart' show button;
 
 void main() {
   testWidgets(
+    'Book information passes the portrait dock through both collection links',
+    (t) async {
+      await openPhone(t);
+      await click(t, 'Details');
+      await click(t, 'Details');
+      await click(t, 'Mae Linden');
+      expect(button('Home').hitTestable(), findsOneWidget);
+      await click(t, 'Back');
+      await click(t, '2 of 2 in The Harbour novels');
+      expect(button('Search').hitTestable(), findsOneWidget);
+      await click(t, 'Home');
+      expect(button('Continue reading').hitTestable(), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'A 65-book author can be filtered and cleared without leaving the catalogue',
     (t) async {
       final api = fixture();
@@ -101,6 +118,91 @@ void main() {
       expect(find.byType(GroupMatch), findsNothing);
       expect(book, findsOneWidget);
       expect(button('The Last Light'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Portrait keeps the query and selected scope across nested shelves and a book',
+    (t) async {
+      await openPhone(t);
+      await click(t, 'Search');
+      final field = find.byType(TextField);
+      final resting = t.getRect(field);
+      await enter(t, 'Mae');
+      final editing = t.getRect(field);
+      expect(editing.left, resting.left);
+      expect(editing.height, closeTo(resting.height, 1));
+      expect(t.getCenter(button('Back')).dx, greaterThan(editing.right));
+      final match = t.widget<GroupMatch>(find.byType(GroupMatch));
+      expect(match.jackets.map((b) => b.id).toSet(), hasLength(2));
+      await scope(t, 'Authors  1');
+      expect(button('The River Gate'), findsNothing);
+      await click(t, 'Mae Linden');
+      await click(t, 'The Harbour novels, See all');
+      expect(button('Search').hitTestable(), findsOneWidget);
+      await click(t, 'The River Gate, Reading now · 24% read');
+      expect(button('Chapter 1'), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        await click(t, 'Back');
+      }
+      expect(t.widget<TextField>(field).controller!.text, 'Mae');
+      expect(button('The River Gate'), findsNothing);
+      expect(button('Mae Linden').hitTestable(), findsOneWidget);
+      await click(t, 'Clear search');
+      expect(t.widget<TextField>(field).controller!.text, isEmpty);
+      expect(t.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+      await click(t, 'Back');
+      expect(button('Details'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('Library and Search stay distinct on the nested portrait dock', (
+    t,
+  ) async {
+    await openPhone(t);
+    await click(t, 'Search');
+    await enter(t, 'Mae');
+    await click(t, 'Mae Linden');
+    await click(t, 'The Harbour novels, See all');
+    await click(t, 'Search');
+    expect(button('Mae Linden').hitTestable(), findsOneWidget);
+    await click(t, 'Mae Linden');
+    await click(t, 'Library');
+    expect(find.byType(AuthorShelves), findsNothing);
+    expect(button('Clear search'), findsNothing);
+    expect(button('Search').hitTestable(), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'At double type size a volume can scroll above the dock and hold its place',
+    (t) async {
+      await openPhone(t);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await click(t, 'Search');
+      await enter(t, 'Mae');
+      await click(t, 'Mae Linden');
+      await click(t, 'The Harbour novels, See all');
+      final volume = button('The River Gate Book 2  ·  24% read');
+      await t.dragUntilVisible(
+        volume,
+        find.byType(PhoneCollectionHeading),
+        const Offset(0, -320),
+        maxIteration: 8,
+      );
+      await t.ensureVisible(volume);
+      await t.dragFrom(const Offset(175, 485), const Offset(0, -210));
+      await t.pumpAndSettle();
+      final y = t.getCenter(volume).dy;
+      expect(y, lessThan(t.getTopLeft(button('Search')).dy));
+      await t.tap(volume);
+      await t.pumpAndSettle();
+      expect(button('Chapter 1'), findsOneWidget);
+      await click(t, 'Back');
+      expect(t.getCenter(volume).dy, closeTo(y, 1));
       await t.pumpWidget(const SizedBox.shrink());
     },
   );

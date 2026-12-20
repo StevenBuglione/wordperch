@@ -45,6 +45,19 @@ class SearchResults {
     return prefix.length == 1 ? prefix.first : null;
   }
 
+  List<CatalogBook> jacketsFor(CollectionRef group) {
+    final seen = <String>{};
+    return [?best, ...books]
+        .where((book) {
+          if (!seen.add(book.id)) return false;
+          return group.type == GroupType.series
+              ? book.seriesId == group.id
+              : book.author == group.name;
+        })
+        .take(3)
+        .toList();
+  }
+
   late final counts = {
     Scope.top: -1,
     Scope.books: books.length,

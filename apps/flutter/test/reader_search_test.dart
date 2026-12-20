@@ -73,7 +73,8 @@ Future<void> enter(WidgetTester t, String q) async {
 }
 
 Future<void> scope(WidgetTester t, String label) async {
-  final item = find.text(label);
+  final control = button(label);
+  final item = control.evaluate().isEmpty ? find.text(label) : control;
   await t.ensureVisible(item);
   await t.pumpAndSettle();
   await t.tap(item);

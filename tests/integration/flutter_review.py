@@ -241,10 +241,28 @@ async def phone_journey(page, display, args, steps):
         await capture(page, name, args)
 
 
+async def phone_discovery_review(page, args, steps):
+    for step, _, _ in steps:
+        name = f"phone-search-{step}"
+        state = await sample_step(page, "discoveryReview/" + step, name, args.output)
+        controls = state["controls"]
+        if step in ("writer", "collection", "volume", "volumes", "catalogue"):
+            assert {"Home", "Library", "Search"}.issubset(controls), state
+        if step == "books":
+            assert "Mae Linden" not in controls and "The River Gate" in controls, state
+        if step == "matches":
+            assert {"Clear search", "The Last Light", "Mae Linden"}.issubset(controls), state
+        if step == "clear":
+            assert "Clear search" not in controls and "Mae Linden" not in controls, state
+        await capture(page, name, args)
+
+
 async def phone_book_review(page, display, args, steps):
     for step, _, _ in steps:
         name = f"{display}-details-{step}"
         state = await sample_step(page, "bookReview/" + step, name, args.output)
+        if display == "phone" and step in ("author", "series"):
+            assert {"Home", "Library", "Search"}.issubset(state["controls"]), state
         if step == "source":
             assert state["href"] == "a", state
         if step in ("listen", "minimize"):
@@ -822,6 +840,8 @@ async def display_check(browser, model, display, args, limit):
                             await capture(page, name, args)
                     if scene == "controls" and args.motion and reader_tours:
                         await phone_passage_review(page, display, args, model["passageReview"], state)
+                    if scene == "search" and args.motion and display == "phone":
+                        await phone_discovery_review(page, args, model["discoveryReview"])
                     if scene == "details" and args.motion and reader_tours:
                         await phone_book_review(page, display, args, model["bookReview"])
                     if scene == "listenXray" and args.motion and reader_tours:
@@ -1091,6 +1111,7 @@ async def workspace(browser, args):
         await page.click("#environment")
         for scene, tour, count in (
             ("display", "Adjust the page", 6), ("chapters", "Find a chapter", 5),
+            ("search", "Find a book by author", 11),
             ("details", "Explore the book", 11),
             ("controls", "Read with X-Ray", 18),
             ("selection", "Keep a question open", 12),

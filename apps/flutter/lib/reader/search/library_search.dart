@@ -374,23 +374,28 @@ class _LibrarySearch extends State<LibrarySearch> {
         ),
       );
     }
+    final header = profile == null
+        ? null
+        : Padding(
+            padding: EdgeInsets.fromLTRB(inset, 8, inset, 0),
+            child: PhoneSearchHeader(
+              controller: input,
+              account: profile,
+              back: widget.back,
+              edit: changed,
+              submit: (value) => changed(value, now: true),
+            ),
+          );
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: profile == null ? inset : 0),
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
-          if (profile != null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(inset, 8, inset, 0),
-                child: PhoneSearchHeader(
-                  controller: input,
-                  account: profile,
-                  back: widget.back,
-                  edit: changed,
-                  submit: (value) => changed(value, now: true),
-                ),
-              ),
+          if (header != null && d.short)
+            SliverToBoxAdapter(child: header)
+          else if (header != null)
+            PinnedHeaderSliver(
+              child: ColoredBox(color: Tones.of(context).canvas, child: header),
             )
           else
             SliverToBoxAdapter(

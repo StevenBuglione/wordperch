@@ -47,6 +47,7 @@ class _PhoneSearchHeaderState extends State<PhoneSearchHeader> {
     final short = display.short;
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final compact = short && keyboard;
+    final size = short || display.w < 400 ? 18.0 : 19.0;
     final title = Semantics(
       header: true,
       child: PhoneTitle(w.appTabSearch, landscape: short),
@@ -75,7 +76,12 @@ class _PhoneSearchHeaderState extends State<PhoneSearchHeader> {
               keyboardType: TextInputType.text,
               textInputAction: TextInputAction.search,
               inputFormatters: [LengthLimitingTextInputFormatter(100)],
-              style: type(18, color: tones.ink, tracking: -.32, optical: true),
+              style: type(
+                size,
+                color: tones.ink,
+                tracking: -.32,
+                optical: true,
+              ),
               onChanged: widget.edit,
               onSubmitted: widget.submit,
               decoration: InputDecoration(
@@ -83,8 +89,14 @@ class _PhoneSearchHeaderState extends State<PhoneSearchHeader> {
                 isDense: true,
                 hint: searchPrompt(
                   context,
-                  width: display.w - (editing ? 144 : 96),
-                  size: 18,
+                  width:
+                      display.w -
+                      (editing
+                          ? 164
+                          : display.w < 400
+                          ? 96
+                          : 88),
+                  size: size,
                   full: w.librarySearchPlaceholder,
                   medium: w.librarySearchYourLibrary,
                   short: w.appTabSearch,
@@ -92,7 +104,11 @@ class _PhoneSearchHeaderState extends State<PhoneSearchHeader> {
                 fillColor: tones == Tones.contrast || tones.isDark
                     ? tones.raised
                     : tones.ink.withValues(alpha: .086),
-                prefixIcon: WpGlyph(Icons.search, size: 22, color: tones.ink),
+                prefixIcon: WpGlyph(
+                  Icons.search,
+                  size: short ? 22 : 25,
+                  color: tones.ink,
+                ),
                 prefixIconConstraints: const BoxConstraints(
                   minHeight: 44,
                   minWidth: 44,
@@ -103,14 +119,14 @@ class _PhoneSearchHeaderState extends State<PhoneSearchHeader> {
                         Icons.cancel,
                         clear,
                         flat: true,
-                        tint: tones.secondary,
+                        tint: short ? tones.secondary : tones.ink,
                       )
                     : null,
                 contentPadding: EdgeInsetsDirectional.fromSTEB(
                   0,
-                  editing ? 12 : 19,
+                  short ? (editing ? 12 : 19) : 21,
                   14,
-                  editing ? 12 : 19,
+                  short ? (editing ? 12 : 19) : 21,
                 ),
                 border: const OutlineInputBorder(
                   borderSide: BorderSide.none,
@@ -126,14 +142,17 @@ class _PhoneSearchHeaderState extends State<PhoneSearchHeader> {
                     child: Align(
                       alignment: Alignment.bottomCenter,
                       heightFactor: 1 - progress,
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: short ? 10 : 16),
-                        child: Row(
-                          children: [
-                            if (short && active && !editing) back,
-                            Expanded(child: title),
-                            widget.account,
-                          ],
+                      child: Opacity(
+                        opacity: (1 - progress * 2).clamp(0, 1),
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: short ? 10 : 20),
+                          child: Row(
+                            children: [
+                              if (short && active && !editing) back,
+                              Expanded(child: title),
+                              widget.account,
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -141,14 +160,40 @@ class _PhoneSearchHeaderState extends State<PhoneSearchHeader> {
                 Row(
                   key: const ValueKey('query'),
                   children: [
-                    ClipRect(
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        widthFactor: progress,
-                        child: progress > 0 ? back : const SizedBox.shrink(),
+                    if (short)
+                      ClipRect(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          widthFactor: progress,
+                          child: progress > 0 ? back : const SizedBox.shrink(),
+                        ),
                       ),
-                    ),
                     Expanded(child: field!),
+                    if (!short && progress > 0)
+                      ClipRect(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          widthFactor: progress,
+                          child: Transform.scale(
+                            alignment: AlignmentDirectional.centerEnd,
+                            scale: progress,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: 12,
+                              ),
+                              child: GlassSurface(
+                                child: circle(
+                                  w.commonBack,
+                                  Icons.close_rounded,
+                                  widget.back,
+                                  flat: true,
+                                  size: 56,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 gap(
@@ -156,7 +201,7 @@ class _PhoneSearchHeaderState extends State<PhoneSearchHeader> {
                       ? keyboard
                             ? 12
                             : 24
-                      : 24 - 16 * progress,
+                      : 26 - 12 * progress,
                 ),
               ],
             ),

@@ -72,6 +72,23 @@ class AuthorShelves extends StatelessWidget {
   }
 }
 
+double phoneStackHeight(double width) => (width * .53).clamp(140.0, 225.0);
+
+bool compactByline(BuildContext context, CollectionDetail group) {
+  final title = TextPainter(
+    text: TextSpan(
+      text: group.name,
+      style: type(22, book: true, weight: FontWeight.w700),
+    ),
+    textScaler: MediaQuery.textScalerOf(context),
+    textDirection: Directionality.of(context),
+    maxLines: 1,
+  )..layout(maxWidth: displayOf(context).w - 188);
+  final fits = !title.didExceedMaxLines && title.height <= 48;
+  title.dispose();
+  return fits;
+}
+
 class PhoneCollectionHeading extends StatelessWidget {
   const PhoneCollectionHeading(
     this.session,
@@ -101,7 +118,9 @@ class PhoneCollectionHeading extends StatelessWidget {
     final across =
         display.short && display.w >= 640 ||
         display.sidePanels && MediaQuery.textScalerOf(context).scale(1) <= 1.35;
-    final centered = series && !across;
+    final portrait = display.mobile && !display.short;
+    final byline = portrait && !series && compactByline(context, group);
+    final centered = byline || series && !across;
     final roomy = display.sidePanels && !display.compactTablet && across;
     final edge = display.sidePanels ? display.discoveryEdge : 20.0;
     final alignment = centered ? TextAlign.center : TextAlign.start;
@@ -111,22 +130,24 @@ class PhoneCollectionHeading extends StatelessWidget {
           ? CrossAxisAlignment.center
           : CrossAxisAlignment.start,
       children: [
-        Semantics(
-          header: true,
-          child: text(
-            group.name,
-            roomy
-                ? 32
-                : across
-                ? 27
-                : series
-                ? 28
-                : 34,
-            weight: FontWeight.w700,
-            tracking: -.95,
-            align: alignment,
+        if (!byline)
+          Semantics(
+            header: true,
+            child: text(
+              group.name,
+              roomy
+                  ? 32
+                  : across
+                  ? 27
+                  : series
+                  ? 28
+                  : 34,
+              book: portrait,
+              weight: FontWeight.w700,
+              tracking: portrait ? -.4 : -.95,
+              align: alignment,
+            ),
           ),
-        ),
         if (group.author case final String writer)
           if (group.authorId case final String id)
             Press(
@@ -151,7 +172,7 @@ class PhoneCollectionHeading extends StatelessWidget {
               padding: const EdgeInsets.only(top: 6, bottom: 6),
               child: text(writer, 20, align: alignment),
             )
-        else
+        else if (!byline)
           gap(6),
         text(
           group.read > 0 ? w.librarySeriesOwnedRead(count, group.read) : count,
@@ -168,12 +189,20 @@ class PhoneCollectionHeading extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         edge,
-        across ? 8 : 14,
+        byline
+            ? 0
+            : across
+            ? 8
+            : 14,
         edge,
-        series ? 20 : 22,
+        portrait
+            ? (series ? 28 : 14)
+            : series
+            ? 20
+            : 22,
       ),
       child: Column(
-        crossAxisAlignment: series
+        crossAxisAlignment: series || byline
             ? CrossAxisAlignment.center
             : CrossAxisAlignment.start,
         children: [
@@ -254,7 +283,7 @@ class _Jackets extends StatelessWidget {
         ? (display.h * .24).clamp(140.0, 164.0)
         : display.sidePanels
         ? 190.0
-        : (display.w * .53).clamp(140.0, 225.0);
+        : phoneStackHeight(display.w);
     final center = books.indexOf(focus);
     final others = <CatalogBook>[];
     for (var i = 1; i < books.length && others.length < 4; i++) {
@@ -316,6 +345,53 @@ class _Continue extends StatelessWidget {
       if (reading) w.libraryPercentRead(book.percent),
     ].join(' · ');
     final tone = Tones.of(context);
+    final display = displayOf(context);
+    if (display.mobile && !display.short) {
+      final row = Row(
+        spacing: 14,
+        children: [
+          if (!series) BookCover(session, book, 88),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: series
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                text(info, 15, tracking: -.25, color: tone.coverCaption),
+                text(
+                  book.title,
+                  series ? 18 : 21,
+                  weight: FontWeight.w600,
+                  tracking: -.45,
+                  align: series ? TextAlign.center : TextAlign.start,
+                  lines: 2,
+                ),
+              ],
+            ),
+          ),
+          if (!series)
+            const WpGlyph(Icons.chevron_right, size: 18, color: muted),
+        ],
+      );
+      return Press(
+        '${book.title}, $info',
+        () => open(book),
+        series
+            ? GlassSurface(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 11,
+                    horizontal: 24,
+                  ),
+                  child: row,
+                ),
+              )
+            : row,
+        radius: series ? 100 : 10,
+        grow: false,
+      );
+    }
     return Press(
       '${book.title}, $info',
       () => open(book),

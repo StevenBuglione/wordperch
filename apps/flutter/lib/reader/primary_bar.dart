@@ -115,6 +115,16 @@ class PrimaryBar extends StatelessWidget {
       autofocus: !nested,
       labels: prefs.enabled('labels'),
     );
+    if (ask == null && d.mobile && !d.short) {
+      final tabs = Material(type: MaterialType.transparency, child: bar);
+      if (MediaQuery.disableAnimationsOf(context)) return tabs;
+      return Hero(
+        tag: PrimaryBar,
+        transitionOnUserGestures: true,
+        createRectTween: (a, b) => RectTween(begin: a, end: b),
+        child: tabs,
+      );
+    }
     if (ask == null) return bar;
     return Row(
       mainAxisSize: MainAxisSize.min,

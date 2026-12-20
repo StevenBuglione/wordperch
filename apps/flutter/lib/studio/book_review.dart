@@ -1,6 +1,6 @@
 const bookReview = [
   ('info', 'Inspect the book', 'Details', 'Mae Linden', 'bookInformation'),
-  ('author', 'Open the author', 'Mae Linden', 'text:Author', 'author'),
+  ('author', 'Open the author', 'Mae Linden', '@author', 'author'),
   (
     'authorBack',
     'Return to the book information',
@@ -12,7 +12,7 @@ const bookReview = [
     'series',
     'Find the book in its series',
     '2 of 2 in The Harbour novels',
-    'text:Series',
+    '@series',
     'series',
   ),
   (
@@ -95,6 +95,32 @@ final phoneJourney = [
     'Home',
     'before:Read-and-listen-16',
   ),
+];
+
+const discoveryReview = [
+  ('activate', 'Start a search', '@input', 'Back', 'results'),
+  ('find', 'Find Mae Linden', '@findAuthor', 'Mae Linden', 'results'),
+  ('books', 'Show just the books', 'Books  2', 'The Last Light', 'results'),
+  ('all', 'Return to top results', 'Top results', 'Mae Linden', 'results'),
+  ('writer', 'Browse the author', 'Mae Linden', '@author', 'author'),
+  (
+    'collection',
+    'Open The Harbour novels',
+    'The Harbour novels, See all',
+    '@series',
+    'series',
+  ),
+  (
+    'volume',
+    'See the current book',
+    'The River Gate, Reading now · 24% read',
+    'Chapter 1',
+    'kit:details',
+  ),
+  ('volumes', 'Return to the series', 'Back', '@series', 'series'),
+  ('catalogue', 'Return to Mae Linden', 'Back', '@author', 'author'),
+  ('matches', 'Return to the same results', 'Back', 'Mae Linden', 'results'),
+  ('clear', 'Clear the query', 'Clear search', '@input', 'results'),
 ];
 
 const passageReview = [

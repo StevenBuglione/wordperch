@@ -3,14 +3,18 @@ import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import '../ui/cover_light.dart';
+import 'collection_chrome.dart';
 import 'device_style.dart';
 import 'library_session.dart';
 
 Widget linkedJacket(BuildContext context, BookCover cover, {Key? key}) {
   if (MediaQuery.disableAnimationsOf(context)) return cover;
+  final source = context
+      .dependOnInheritedWidgetOfExactType<CollectionChrome>()
+      ?.jacketSource;
   return Hero(
     key: key,
-    tag: ('featured', cover.book.id),
+    tag: source == null ? ('featured', cover.book.id) : (source, cover.book.id),
     transitionOnUserGestures: true,
     createRectTween: (begin, end) => RectTween(begin: begin, end: end),
     child: cover,

@@ -45,7 +45,9 @@ class WorkspaceLinks {
     this.select,
     this.ask,
     this.settings,
+    this.collectionBar,
   );
+  final WidgetBuilder collectionBar;
   final BuildContext context;
   final LibrarySession session;
   final BookAction open;
@@ -159,6 +161,7 @@ class WorkspaceLinks {
                 open,
                 type,
                 route.parts[2],
+                bar: collectionBar,
                 restored: ReaderLocation(
                   route.parts,
                   route.parts.elementAtOrNull(3) ??

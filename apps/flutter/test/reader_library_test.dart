@@ -200,7 +200,7 @@ void main() {
               t.widget<TextField>(find.byType(TextField)).decoration!.hint!
                   as Text;
           expect(prompt.semanticsLabel, 'Books, series, authors and notes');
-          expect(prompt.style?.fontSize, 18);
+          expect(prompt.style?.fontSize, d == Display.phone ? 19 : 18);
           expect(prompt.style?.color, const Color(0xffa3a3ab));
           if (d == Display.small) expect(prompt.data, 'Search your library');
           await t.tap(find.byType(TextField));

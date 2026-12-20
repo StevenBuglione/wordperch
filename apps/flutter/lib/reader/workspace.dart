@@ -17,6 +17,7 @@ import 'activity_page.dart';
 import 'ask.dart';
 import 'book_ask/page.dart';
 import 'chat/ask_workspace.dart';
+import 'collection_chrome.dart';
 import 'components.dart';
 import 'desktop_escape.dart';
 import 'destinations.dart';
@@ -33,6 +34,7 @@ import 'notebook.dart';
 import 'notebook_views.dart';
 import 'notes/writing.dart';
 import 'player_pull.dart';
+import 'portrait_dock.dart';
 import 'primary_bar.dart';
 import 'reader_exit.dart';
 import 'reader_settings.dart';
@@ -98,6 +100,7 @@ class _Workspace extends State<Workspace> {
     selectLink,
     askLink,
     settings,
+    collectionBar,
   );
   final search = SearchRoute();
   final listening = ListeningDock();
@@ -431,7 +434,66 @@ class _Workspace extends State<Workspace> {
     super.dispose();
   }
 
+  Widget nestedNavigation(BuildContext c) {
+    final size = displayOf(c);
+    void returnToShelf() {
+      final nav = Navigator.of(c);
+      final book = ModalRoute.of(c);
+      if (size.mobile &&
+          !size.short &&
+          book != null &&
+          book.isCurrent &&
+          !book.isFirst) {
+        nav.removeRoute(book);
+      }
+      nav.popUntil((r) => r.isFirst);
+    }
+
+    return PrimaryBar(
+      nested: true,
+      leading: !size.mobile && !size.couch
+          ? circle(
+              c.words.settingsNavigation,
+              Icons.view_sidebar_outlined,
+              () => showNavigation(c, leave: returnToShelf),
+              flat: true,
+            )
+          : null,
+      prefs: StyleScope.of(c)?.settings.chrome ?? Personalization.defaults,
+      selected: selected,
+      select: (next) {
+        returnToShelf();
+        selectTab(next);
+      },
+      searching: selected == Destination.library && search.searching,
+      search: () {
+        returnToShelf();
+        findBooks();
+      },
+      homeTab: homeTab,
+      notebookTab: notebookTab,
+      chats: widget.reader.canAsk,
+    );
+  }
+
+  Widget collectionBar(BuildContext context) => ListenableBuilder(
+    listenable: listening,
+    builder: (context, _) {
+      final item = listening.visibleItem;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: PortraitDock.gap,
+        children: [
+          if (item != null) MiniPlayer(session, item, () => read(item.book)),
+          nestedNavigation(context),
+        ],
+      );
+    },
+  );
+
   void open(CatalogBook book) {
+    final size = displayOf(context);
+    final source = size.mobile && !size.short ? routes?.collection : null;
     final localDock = GlobalKey();
     unawaited(
       showPage<void>(
@@ -440,67 +502,26 @@ class _Workspace extends State<Workspace> {
           listenable: listening,
           builder: (context, _) {
             final item = listening.visibleItem;
-            return BookDetails(
-              session,
-              book,
-              open,
-              read,
-              listen: (book) => read(book, null, null, true, null, localDock),
-              dock: item == null
-                  ? null
-                  : MiniPlayer(
-                      session,
-                      item,
-                      () => read(item.book, null, null, true, null, localDock),
-                      key: localDock,
-                    ),
-              navigation: (c) {
-                final size = displayOf(c);
-                void returnToShelf() {
-                  final nav = Navigator.of(c);
-                  final book = ModalRoute.of(c);
-                  if (size.mobile &&
-                      !size.short &&
-                      book != null &&
-                      book.isCurrent &&
-                      !book.isFirst) {
-                    nav.removeRoute(book);
-                  }
-                  nav.popUntil((r) => r.isFirst);
-                }
-
-                return PrimaryBar(
-                  nested: true,
-                  leading: !size.mobile && !size.couch
-                      ? circle(
-                          c.words.settingsNavigation,
-                          Icons.view_sidebar_outlined,
-                          () => showNavigation(c, leave: returnToShelf),
-                          flat: true,
-                        )
-                      : null,
-                  prefs:
-                      StyleScope.of(c)?.settings.chrome ??
-                      Personalization.defaults,
-                  selected: selected,
-                  select: (next) {
-                    returnToShelf();
-                    if (next != selected ||
-                        search.searching && next == Destination.library) {
-                      tab(next, reopen: true);
-                    }
-                  },
-                  searching:
-                      selected == Destination.library && search.searching,
-                  search: () {
-                    returnToShelf();
-                    findBooks();
-                  },
-                  homeTab: homeTab,
-                  notebookTab: notebookTab,
-                  chats: widget.reader.canAsk,
-                );
-              },
+            return CollectionChrome(
+              collectionBar,
+              jacketSource: source,
+              child: BookDetails(
+                session,
+                book,
+                open,
+                read,
+                listen: (book) => read(book, null, null, true, null, localDock),
+                dock: item == null
+                    ? null
+                    : MiniPlayer(
+                        session,
+                        item,
+                        () =>
+                            read(item.book, null, null, true, null, localDock),
+                        key: localDock,
+                      ),
+                navigation: nestedNavigation,
+              ),
             );
           },
         ),
@@ -908,7 +929,7 @@ class _Workspace extends State<Workspace> {
       scrolled: scrolled,
       expandedNote: expandedNote,
       nav: nav,
-      body: body,
+      body: CollectionChrome(collectionBar, child: body),
       account: account,
       activity: activity,
       search: findBooks,
