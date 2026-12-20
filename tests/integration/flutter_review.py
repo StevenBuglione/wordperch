@@ -96,6 +96,55 @@ async def turn_page(page, display, state):
             display, "page turn", forward, state["offset"], position)
 
 
+async def swipe_spread(page, display, output):
+    width, height = page.viewport_size["width"], page.viewport_size["height"]
+    session = await page.context.new_cdp_session(page)
+    stem = f"{display}-controls"
+
+    async def touch(kind, x=None):
+        points = [] if x is None else [{"x": x, "y": int(height * .44), "id": 1}]
+        await session.send("Input.dispatchTouchEvent", {"type": "touch" + kind, "touchPoints": points})
+
+    async def pull(direction, end="End", reverse=False):
+        xs = [width * (.5 + direction * (.15 - .03 * step)) for step in range(11)]
+        await touch("Start", xs[0])
+        for x in xs[1:] + (xs[-2::-1] if reverse else []):
+            await touch("Move", x)
+            await page.wait_for_timeout(27)
+        await page.wait_for_timeout(165)
+        await touch(end)
+
+    async def position():
+        await page.wait_for_timeout(310)
+        return (await command(page, "probe"))["offset"]
+
+    async def frame(index):
+        await page.screenshot(path=output / f"{stem}-frame{index}.png")
+
+    try:
+        await session.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+        await touch("Start", width // 2)
+        await touch("End")
+        await page.wait_for_timeout(600)
+        first = await position()
+        await frame(0)
+        await pull(1, end="Cancel")
+        assert await position() == first, f"{display} cancelled turn moved"
+        await pull(1, reverse=True)
+        assert await position() == first, f"{display} reversed turn moved"
+        await pull(1)
+        await frame(1)
+        await frame(2)
+        assert await position() > first, f"{display} slow turn failed over selectable text"
+        await frame(3)
+        await pull(-1)
+        assert await position() == first, f"{display} previous spread was not restored"
+        (output / f"{stem}.json").write_text(json.dumps([{} for _ in range(4)]))
+    finally:
+        await session.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+        await session.detach()
+
+
 async def sample_step(page, action, stem, output):
     result = await command(page, "sample/" + action)
     frames = result["frames"]
@@ -209,6 +258,9 @@ async def display_check(browser, model, display, args, limit):
                         marker = {"pdf": "@print", "comic": "@print", "scan": "@print", "reader": "@page", "focus": "@focus", "listen": "@listen"}[scene]
                         assert marker in state["controls"], state
                     checks[scene] = await capture(page, f"{display}-{scene}", args)
+                    if (scene == "controls" and args.motion and args.engine == "chromium"
+                            and w >= 1000 and display != "tv"):
+                        await swipe_spread(page, display, args.output)
                 except Exception as error:
                     failures.append((scene, str(error)[:300]))
             eligible = {name: value for name, value in checks.items() if display != "tv" or

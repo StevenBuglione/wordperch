@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,11 +9,79 @@ import 'package:wordperch_playground/reader/chapter_scroll.dart';
 import 'package:wordperch_playground/reader/chapter_surface.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/page_layout.dart';
+import 'package:wordperch_playground/reader/page_turn.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 
 void main() {
+  testWidgets(
+    'a mouse drag selects text in the same spread that accepts touch swipes',
+    (t) async {
+      await t.pumpWidget(ReaderApplication(fixture()));
+      await t.pumpAndSettle();
+      await click(t, 'Continue reading');
+      final r = t.widget<PageBody>(find.byType(PageBody)).reader;
+      r.adjust('layout', 'pages');
+      await t.pumpAndSettle();
+      final editor = find.byType(EditableText).first;
+      final position = t.getTopLeft(editor) + const Offset(12, 12);
+      final mouse = await t.startGesture(
+        position,
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.moveBy(const Offset(65, 0));
+      await mouse.moveBy(const Offset(100, 0));
+      await mouse.up();
+      await t.pump();
+      expect(
+        t.widget<EditableText>(editor).controller.selection.isCollapsed,
+        isFalse,
+      );
+      expect(r.offset, 0);
+      expect(find.byType(PageSwipe), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
+
+  testWidgets('reduced motion replaces a page with no outgoing layer', (
+    t,
+  ) async {
+    Widget frame(int index) => MediaQuery(
+      data: const MediaQueryData(disableAnimations: true),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: PageFade(start: index, child: Text('Page $index')),
+      ),
+    );
+    await t.pumpWidget(frame(1));
+    await t.pumpWidget(frame(2));
+    expect(find.text('Page 1'), findsNothing);
+    expect(find.text('Page 2'), findsOneWidget);
+    expect(find.byType(FadeTransition), findsNothing);
+  });
+
+  testWidgets('the end of a chapter can be revisited mid-turn', (t) async {
+    await t.pumpWidget(ReaderApplication(fixture()));
+    await t.pumpAndSettle();
+    await click(t, 'Continue reading');
+    final r = t.widget<PageBody>(find.byType(PageBody)).reader;
+    r.adjust('layout', 'pages');
+    await t.pumpAndSettle();
+    final last = r.text.length - 1;
+    for (final offset in [last, 0, last]) {
+      r.seek(offset);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 75));
+      expect(t.takeException(), isNull);
+      expect(r.visiblePage!.start, lessThanOrEqualTo(offset));
+      expect(r.visiblePage!.end, greaterThan(offset));
+    }
+    await t.pumpAndSettle();
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'every two-page spread returns to its previous offset and preserves the text',
     (t) async {
@@ -42,6 +112,72 @@ void main() {
     },
   );
   for (final d in Display.values) {
+    if (!d.couch) {
+      testWidgets(
+        '${d.name} slow page turns respect reversal, cancellation and selection',
+        (t) async {
+          t.view.devicePixelRatio = 1;
+          t.view.physicalSize = Size(d.w, d.h);
+          addTearDown(t.view.reset);
+          await t.pumpWidget(ReaderApplication(fixture()));
+          await t.pumpAndSettle();
+          await click(t, 'Continue reading');
+          final r = t.widget<PageBody>(find.byType(PageBody)).reader;
+          r.adjust('layout', 'pages');
+          r.seek(0);
+          await t.pumpAndSettle();
+          final page = find.byType(PageFade);
+          final position = t.getCenter(page);
+          final first = r.visiblePage!;
+          final pull = Offset(t.getSize(page).width * .28, 0);
+          final start = position + pull / 2;
+          final reversed = await t.startGesture(start);
+          await reversed.moveBy(-pull);
+          await reversed.moveTo(start);
+          await reversed.up();
+          await t.pumpAndSettle();
+          expect(r.offset, 0);
+          final cancelled = await t.startGesture(start);
+          await cancelled.moveBy(-pull);
+          await cancelled.cancel();
+          await t.pumpAndSettle();
+          expect(r.offset, 0);
+          final slow = await t.startGesture(start);
+          await slow.moveBy(-pull);
+          await t.pump(const Duration(milliseconds: 700));
+          await slow.up();
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 95));
+          expect(r.offset, first.end);
+          final layers = find.descendant(
+            of: page,
+            matching: find.byType(FadeTransition),
+          );
+          expect(layers, findsNWidgets(2));
+          expect(
+            t.widget<FadeTransition>(layers.first).opacity.value,
+            inExclusiveRange(0, 1),
+          );
+          await t.pumpAndSettle();
+          expect(layers, findsOneWidget);
+          await t.flingFrom(start - pull, pull, 850);
+          await t.pumpAndSettle();
+          expect(r.offset, 0);
+          final text = t.widget<SelectableText>(
+            find.byType(SelectableText).first,
+          );
+          text.onSelectionChanged!(
+            const TextSelection(baseOffset: 2, extentOffset: 6),
+            SelectionChangedCause.longPress,
+          );
+          await t.pump();
+          await t.dragFrom(start, -pull);
+          await t.pumpAndSettle();
+          expect(r.offset, 0);
+          await t.pumpWidget(const SizedBox.shrink());
+        },
+      );
+    }
     testWidgets(
       '${d.name} chapter position follows scroll and page layout without moving on resize',
       (t) async {

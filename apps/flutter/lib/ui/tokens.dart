@@ -1,6 +1,7 @@
 abstract final class UiMotion {
   static const focusScroll = 170;
   static const press = 140;
+  static const pageTurn = 210;
 }
 
 abstract final class UiScale {

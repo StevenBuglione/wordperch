@@ -14,6 +14,7 @@ import 'display_options.dart';
 import 'hyphenation.dart';
 import 'i18n/language.dart';
 import 'page_layout.dart';
+import 'page_turn.dart';
 import 'passage_tools.dart';
 import 'reading_session.dart';
 
@@ -55,7 +56,7 @@ class _PageBody extends State<PageBody> {
     if (current() && points.isNotEmpty) setState(() => _pendingBreaks = points);
   }
 
-  final tail = GlobalKey();
+  GlobalKey _tail = GlobalKey();
   TextSelection? selection;
   (String, int, int)? selectedPage;
   Timer? _visible, _pendingTap;
@@ -229,6 +230,9 @@ class _PageBody extends State<PageBody> {
               final selectionEnd = continuous ? r.text.length : page.end;
               final visible = (r.href, selectionBase, selectionEnd);
               if (selectedPage != visible) {
+                if (!continuous && page.end == r.text.length) {
+                  _tail = GlobalKey();
+                }
                 selection = null;
                 selectedPage = visible;
               }
@@ -239,7 +243,7 @@ class _PageBody extends State<PageBody> {
                   if (page.end < r.text.length) {
                     r.seek(page.end);
                   } else {
-                    final footer = tail.currentContext;
+                    final footer = _tail.currentContext;
                     if (footer != null) {
                       Scrollable.ensureVisible(
                         footer,
@@ -381,7 +385,9 @@ class _PageBody extends State<PageBody> {
                             : TextAlign.start,
                         onTap: d.couch ? null : () => tap(continuous, turn),
                         onSelectionChanged: (s, _) {
-                          if (!s.isCollapsed) _pendingTap?.cancel();
+                          if (!s.isCollapsed) {
+                            _pendingTap?.cancel();
+                          }
                           if (mounted) {
                             setState(() => selection = relative(s));
                           }
@@ -462,7 +468,7 @@ class _PageBody extends State<PageBody> {
 
               final tailContent = d.couch
                   ? const SizedBox(height: 200)
-                  : KeyedSubtree(key: tail, child: widget.end);
+                  : KeyedSubtree(key: _tail, child: widget.end);
               final surface = continuous
                   ? ChapterScroll(
                       current,
@@ -522,6 +528,14 @@ class _PageBody extends State<PageBody> {
                 );
               }
               if (!d.couch) {
+                if (!continuous) {
+                  pageSurface = PageFade(
+                    key: ValueKey((r.href, current)),
+                    start: page.start,
+                    child: pageSurface,
+                  );
+                }
+                final canSwipe = !continuous && selection?.isCollapsed != false;
                 return Stack(
                   fit: StackFit.expand,
                   children: [
@@ -534,16 +548,15 @@ class _PageBody extends State<PageBody> {
                         excludeFromSemantics: true,
                         behavior: HitTestBehavior.opaque,
                         onTap: () => tap(continuous, turn),
-                        onHorizontalDragEnd: continuous
-                            ? null
-                            : (s) {
-                                if ((s.primaryVelocity ?? 0).abs() > 100) {
-                                  turn(s.primaryVelocity! < 0);
-                                }
-                              },
                         child: pageSurface,
                       ),
                     ),
+                    if (canSwipe)
+                      PageSwipe(
+                        key: ValueKey(visible),
+                        width: b.maxWidth,
+                        turn: turn,
+                      ),
                     if (tools.isNotEmpty)
                       Align(
                         alignment: Alignment.bottomCenter,
