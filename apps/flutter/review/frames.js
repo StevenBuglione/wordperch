@@ -13,14 +13,26 @@
     if(!list){list=document.createElement('optgroup');list.label=group;item.append(list);}
     list.append(new Option(title,scene));
   }
-  for(const [scene,[group,title]] of Object.entries(model.scenes))add(group,title,scene);
-  for(const [flow,steps] of Object.entries(model.journeys)){
-    steps.forEach((title,i)=>add(flow,(i+1)+' · '+title,flow.replaceAll(' ','-')+'-'+i,flow,i));
-  }
-  for(const phase of [25,50,75])add('Listening','Pull '+phase+'%','pull'+phase);
-  add('Listening','Release and return','cancel');
-  for(const key of ['loading','empty','unshared','offline','error','retry','missing','long','restricted','contrast','solid','largeType','reduced']){
-    add('Environment',model.states[key]||({retry:'After retry',contrast:'High contrast',solid:'Solid controls',largeType:'200% type',reduced:'Reduced motion'})[key],'case-'+key);
+  function options(scene){
+    const tv=device.value==='tv';
+    item.replaceChildren();
+    records.length=0;
+    for(const [id,[group,title]] of Object.entries(model.scenes))add(group,title,id);
+    for(const [flow,steps] of Object.entries(model.journeys)){
+      if(tv && model.privateJourneys.includes(flow))continue;
+      steps.forEach((title,i)=>{
+        const label=pairing.stepTitle(device.value,title);
+        add(flow,(i+1)+' · '+label,flow.replaceAll(' ','-')+'-'+i,flow,i);
+      });
+    }
+    if(!tv){
+      for(const phase of [25,50,75])add('Listening','Pull '+phase+'%','pull'+phase);
+      add('Listening','Release and return','cancel');
+    }
+    for(const key of ['loading','empty','unshared','offline','error','retry','missing','long','restricted','contrast','solid','largeType','reduced']){
+      add('Environment',model.states[key]||({retry:'After retry',contrast:'High contrast',solid:'Solid controls',largeType:'200% type',reduced:'Reduced motion'})[key],'case-'+key);
+    }
+    if(records.some(r=>r.scene===scene))item.value=scene;
   }
   function stop(){
     clearInterval(timer);timer=null;
@@ -53,18 +65,17 @@
     const prior=flow && index ? lookup('Review',flow.replaceAll(' ','-')+'-'+(index-1)) :
       scene==='cancel'?lookup('Review','pull75'):null;
     const guarded=pairing.roleGuard(id,scene);
-    const remote=pairing.remoteVariant(id,scene);
     const area=model.scenes[scene]?.[0];
     const related=({'Understand':'ask','Write':'notes','Read':'reader','Manage':'profile',
       'Browse':'library','Administration':'settings'})[area];
-    const ref=guarded?null:remote?lookup('Review',scene.startsWith('listen')?'listen':'controls'):
+    const ref=guarded?null:
       exact || before || prior || lookup('Kit',related) || lookup('Review','home');
-    const caption=guarded?'Private action · unavailable on TV':remote?'TV remote layout · no touch sheet':exact?'Kit · '+(pairing.names[match]||match):
+    const caption=guarded?'Private action · unavailable on TV':exact?'Kit · '+(pairing.names[match]||match):
       before?'Earlier Studio · no kit frame':prior?'Previous step · no kit frame':
       lookup('Kit',related)?'Related kit layout · '+related:'Home for context · no kit frame';
     const source=['phone','small','landscape'].includes(id)?'iPhone':'iPad';
     const guide=bundle?.guides?.[source+'-'+scene];
-    const adapted=guide&&!exact&&!guarded&&!remote;
+    const adapted=guide&&!exact&&!guarded;
     reference=adapted?[guide[0],guide[1]+' · interaction reference']: [ref,caption];
     frames=[];
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
@@ -158,7 +169,7 @@
       if(src)frames.push([src,ms===undefined?'Sample '+(i+1):ms+' ms after input',
         photo?[photo,'Kit guide · '+pairing.names[phase]+' · independent timing']:null]);
     }
-    frames.push([lookup('Review',scene),guarded?'Restricted path':remote?'Remote controls':title]);
+    frames.push([lookup('Review',scene),guarded?'Restricted path':title]);
     time.max=frames.length-1;
     time.value=time.max;
     time.hidden=$('play').hidden=frames.length<2;
@@ -200,7 +211,8 @@
   };
   $('prev').onclick=()=>change(-1);
   $('next').onclick=()=>change(1);
-  item.onchange=device.onchange=refresh;
+  item.onchange=refresh;
+  device.onchange=()=>{options(item.value);refresh();};
   time.oninput=()=>{stop();paint();};
   $('play').onclick=()=>{
     if(timer){stop();return;}
@@ -216,7 +228,7 @@
   });
   const q=new URLSearchParams(location.hash.slice(1));
   if(Object.hasOwn(model.displays,q.get('display')))device.value=q.get('display');
-  if(records.some(r=>r.scene===q.get('scene')))item.value=q.get('scene');
+  options(q.get('scene'));
   if(bundle){
     $('choose').hidden=true;
     $('build').textContent=bundle.build;

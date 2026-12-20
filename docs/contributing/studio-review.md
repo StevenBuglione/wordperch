@@ -616,3 +616,31 @@ The first sampled turn in each fixed layout showed a placeholder. In follow-up `
 Index the gallery with `--follow-up Print` to include the repeated comparisons. Both sides decoded at all 1,380 positions, including the 72 from the follow-up. There are 979 intermediate images across 247 transitions. Four transitions have fewer than four samples and seven have a first elapsed sample later than 250 ms. The final Flutter check passed 2,023 tests. The fixture check passed its 276 selected cases.
 
 Keep design approval open. The sample jackets differ from the private kit. Home offers Listen beside Resume, account access stays visible and pulling down from Details returns to Details. The simulated browser does not qualify screen readers, hardware cadence, live audio or browser history on the connected reader. Review the shared TV separately.
+
+### 1920 × 1080 TV
+
+Use [the TV walkthrough](studio.md#review-the-tv) with the shared display role. Compare the centered navigation, jacket and lower controls to the TV kit. The iPad recordings illustrate specific interactions. They cannot establish how those interactions feel on a remote.
+
+| Area | What to inspect |
+| --- | --- |
+| Browse | The narrower navigation sits above the artwork. Search keeps an on-screen keyboard for directional input. Minimize from a search result and check that the results stay in place. Move down on Home and verify the title and author clear the player. Earlier captures showed the player covering the captions. |
+| Read | Compare the single continuous column with the two-column kit. The text stays put when controls appear. Focus the current mode to reveal the other choices. During Focus playback check the word and chapter progress against black. |
+| Listen | Select Listen without starting audio. Compare the centered transport, jacket and X-Ray cards. Follow a person and back out one level at a time. The same chapter, player and focused X-Ray action should return. Check the chapter list, voice, speed and sleep choices separately. |
+| Ask and Notebook | Compare the compact composer, model label and Recent Notes column with the kit. Dictation depends on availability. Follow a saved note to its passage. The personal editing tour stays off this display. |
+| Account | Compare the shortcuts and quick settings over Home. New code changes a synthetic pairing code. The sample cannot authenticate a device. Restricted actions lead to safe views and have no reference image. |
+
+The private TV1920 gallery uses Chromium and CanvasKit with synthetic data. Runs progressed from the earlier Studio at `f58e9a5ca3cc` through `9bc25324f516`, `10d92765bb5e` and `fc98ce0f5252`. On the latter build all 68 starting states, 13 environment cases and six applicable journeys with 41 stops ran. The 18-step Read and listen walkthrough completed, then restored the last step on reload. Seven reader and listening menus previously showed substitutes. The browser check now compares their images with the parent views and looks for specific controls.
+
+The reduced-motion recording showed a nearly empty black screen while the first chapter loaded. Follow-up `54b8f51fa2f0` keeps the book title centered in the chapter heading while it loads. Seven starting states and three journeys were repeated. Two 16-input recordings cover the route from Home through X-Ray and back to Listen with standard and reduced motion. Arrow keys, Enter and Escape exercised the browser. Flutter tests also covered Select and system Back. The earlier physical remote check predates these changes.
+
+Index the private directory with `--follow-up Remote --follow-up Final --follow-up Title`. All 122 selectable entries loaded. Of the 68 starting states, 11 have kit comparisons, 11 use Books, three use Music, one uses TV and 23 use earlier Studio. The remaining 19 test shared-display restrictions. All 295 positions have a current image. Only those 19 intentionally lack a left image. The combined journeys include 138 intermediate samples across 35 transitions. The first transition in Read a chapter has two samples. Timing under browser capture is approximate.
+
+Keep design approval open. Search and the single reading column adapt the kit for directional input. The recap and quiz layouts still leave much of the screen unused. Smaller settings labels, long captions, focus visibility, cold artwork and the pause before X-Ray results deserve a separate couch-distance review. The sample cannot verify real playback, voice, pairing, hardware cadence or memory use.
+
+### Review across the twelve presets
+
+The reviews above are separate snapshots of the same evolving Flutter reader. Each section identifies the build used and any retakes. Read the [402 × 874 decision](#402--874-review-decision) first. Keep the original Navigation and Study kit as the visual reference. A related Apple interaction, an earlier Studio frame or a passing test cannot resolve a missing design decision.
+
+After the TV pass, the 402 × 874 Chromium preset replayed all 16 Read from Home steps on `54b8f51fa2f0`. The last frame showed the same shelf with Continue listening and the full tab bar restored.
+
+Leave #289 through #294 open for owner review. Before locking a baseline, record the accepted differences by screen, repeat affected routes on the candidate build and qualify physical input, accessibility, rendering and performance separately. Keep all captures and real library material private. This review changes neither the installed reader nor distribution.

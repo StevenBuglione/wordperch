@@ -721,6 +721,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                     find: find,
                     controls: controls,
                     dock: focusDock,
+                    remoteDock: d.couch && r.focus ? dock() : null,
                     busy: busy,
                     page: pageMode ? page() : null,
                     escape: () {
@@ -736,7 +737,9 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                 },
               ),
               initial: widget.resume?.r,
-              waiting: !widget.startListening && displayOf(context).mobile
+              waiting:
+                  !widget.startListening &&
+                      (displayOf(context).mobile || displayOf(context).couch)
                   ? OpeningPage(widget.book.title)
                   : null,
               retry: () => setState(() {

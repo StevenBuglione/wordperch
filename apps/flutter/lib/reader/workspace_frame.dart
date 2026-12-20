@@ -120,7 +120,7 @@ class _Frame extends State<WorkspaceFrame> {
               : 84.0)
         : playing != null
         ? tv
-              ? 110.0
+              ? 124.0
               : 84.0
         : 0.0;
     final actions = Row(
@@ -162,7 +162,7 @@ class _Frame extends State<WorkspaceFrame> {
         if (!d.mobile && visible && !widget.sidebar)
           SizedBox(
             height: tv
-                ? 98
+                ? 80
                 : d.browserTools
                 ? d.browserBarHeight
                 : d.tabletTools
@@ -209,7 +209,7 @@ class _Frame extends State<WorkspaceFrame> {
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(
-                bottom: browse || underBar ? -underlap : bottom,
+                bottom: !tv && (browse || underBar) ? -underlap : bottom,
                 child: NotificationListener<ScrollUpdateNotification>(
                   onNotification: onScroll,
                   child: PhoneChrome(

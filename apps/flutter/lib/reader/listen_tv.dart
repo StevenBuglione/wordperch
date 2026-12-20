@@ -10,18 +10,21 @@ import 'focus/remote.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
+import 'reading_dock.dart';
 
 class TvListen extends StatefulWidget {
   const TvListen(
     this.session,
     this.book,
     this.player, {
+    required this.dock,
     this.minimize,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
   final ListenController player;
+  final ReadingDock dock;
   final VoidCallback? minimize;
 
   @override
@@ -96,6 +99,7 @@ class _TvListenState extends State<TvListen> {
             widget.session,
             widget.book,
             player.r,
+            dock: widget.dock,
             listen: ListenTransport(player, hidden, active),
             minimize: widget.minimize != null ? collapse : null,
           ),

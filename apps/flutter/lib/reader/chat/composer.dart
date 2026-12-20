@@ -53,18 +53,44 @@ class _ChatComposerState extends State<ChatComposer> {
   Widget field(bool tv, bool short) {
     final hint = chatPrompt(chat);
     if (tv && !editing) {
-      final label = chat.draft.text.isEmpty ? hint : chat.draft.text;
-      return Press(
-        label,
-        () => setState(() => editing = true),
-        Container(
-          alignment: Alignment.centerLeft,
-          decoration: pane(),
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          height: 64,
-          child: text(label, 26, lines: 1),
-        ),
-        first: true,
+      return ValueListenableBuilder(
+        valueListenable: chat.draft,
+        builder: (context, value, _) {
+          final label = value.text.isEmpty ? hint : value.text;
+          return Press(
+            label,
+            () => setState(() => editing = true),
+            Builder(
+              builder: (context) {
+                final on = Focus.of(context).hasPrimaryFocus;
+                final tones = Tones.of(context);
+                return AnimatedContainer(
+                  duration: motion(context, 150),
+                  alignment: Alignment.centerLeft,
+                  decoration: BoxDecoration(
+                    color: on ? tones.ink : Colors.transparent,
+                    borderRadius: BorderRadius.circular(36),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  height: 68,
+                  child: text(
+                    label,
+                    28,
+                    color: on
+                        ? tones.canvas
+                        : value.text.isEmpty
+                        ? tones.secondary
+                        : tones.ink,
+                    lines: 1,
+                  ),
+                );
+              },
+            ),
+            first: true,
+            grow: false,
+            solidFocus: true,
+          );
+        },
       );
     }
     return Focus(
@@ -207,7 +233,7 @@ class _ChatComposerState extends State<ChatComposer> {
             );
           },
           tv: tv,
-          waveform: widget.phoneAsk,
+          waveform: widget.phoneAsk || tv,
         );
         final actions = Row(
           mainAxisSize: MainAxisSize.min,
@@ -217,11 +243,11 @@ class _ChatComposerState extends State<ChatComposer> {
                 !chat.responding &&
                 !chat.busy)
               mic,
-            if (widget.phoneAsk && !chat.responding)
+            if ((widget.phoneAsk || tv) && !chat.responding)
               ValueListenableBuilder(
                 valueListenable: chat.draft,
                 builder: (_, value, _) =>
-                    value.text.trim().length < 2 || chat.busy
+                    value.text.trim().length < (tv ? 1 : 2) || chat.busy
                     ? const SizedBox.shrink()
                     : send,
               )
@@ -280,7 +306,7 @@ class _ChatComposerState extends State<ChatComposer> {
                                 chat,
                                 widget.models,
                                 tv: tv,
-                                quiet: widget.phoneAsk,
+                                quiet: widget.phoneAsk || tv,
                               ),
                             ),
                           actions,

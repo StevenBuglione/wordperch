@@ -7,6 +7,7 @@ import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'listen_controller.dart';
+import 'panel_row.dart';
 
 String sleepLabel(int v) => switch (v) {
   0 => 'Off',
@@ -21,13 +22,19 @@ Future<void> listenSpeed(BuildContext c, ListenController player) async {
     Builder(
       builder: (ctx) => Column(
         children: [
-          text(c.words.readerGesturesPlaybackSpeed, 20, bold: true),
+          text(
+            c.words.readerGesturesPlaybackSpeed,
+            displayOf(ctx).couch ? 34 : 20,
+            bold: true,
+          ),
           for (final v in listenRates)
-            ListTile(
-              title: Text('${v.toStringAsFixed(1)}×'),
-              trailing: player.rate == v ? const WpGlyph(Icons.check) : null,
-              autofocus: player.rate == v,
-              onTap: () => Navigator.pop(ctx, v),
+            PanelRow(
+              ListTile(
+                title: Text('${v.toStringAsFixed(1)}×'),
+                trailing: player.rate == v ? const WpGlyph(Icons.check) : null,
+                autofocus: player.rate == v,
+                onTap: () => Navigator.pop(ctx, v),
+              ),
             ),
         ],
       ),
@@ -42,13 +49,19 @@ Future<void> listenSleep(BuildContext c, ListenController player) async {
     Builder(
       builder: (ctx) => Column(
         children: [
-          text(c.words.readerListenSleepTimer, 20, bold: true),
+          text(
+            c.words.readerListenSleepTimer,
+            displayOf(ctx).couch ? 34 : 20,
+            bold: true,
+          ),
           for (final v in listenTimers)
-            ListTile(
-              title: Text(sleepLabel(v)),
-              trailing: player.sleep == v ? const WpGlyph(Icons.check) : null,
-              autofocus: player.sleep == v,
-              onTap: () => Navigator.pop(ctx, v),
+            PanelRow(
+              ListTile(
+                title: Text(sleepLabel(v)),
+                trailing: player.sleep == v ? const WpGlyph(Icons.check) : null,
+                autofocus: player.sleep == v,
+                onTap: () => Navigator.pop(ctx, v),
+              ),
             ),
         ],
       ),
@@ -89,37 +102,44 @@ class _VoicesState extends State<_Voices> {
     final id = option?.id;
     final p = widget.player;
     final name = option?.name ?? 'Device default';
-    return ListTile(
-      title: Text(name),
-      selected: p.voice == id,
-      subtitle: option == null ? null : Text(option.language),
-      leading: p.voice == id
-          ? const WpGlyph(Icons.check)
-          : const SizedBox.square(dimension: 24),
-      trailing: circle('Preview $name', Icons.volume_up_outlined, () async {
-        final turn = ++example;
-        final ok = await p.speaker.speak(
-          'You’re listening to ${widget.title}.',
-          p.rate,
-          id,
-          (_, _) {},
-        );
-        if (mounted && turn == example) {
-          setState(() => message = ok ? null : 'Couldn’t play this voice.');
-        }
-      }, flat: true),
-      onTap: () {
-        example++;
-        p.chooseVoice(id);
-        Navigator.pop(context);
-      },
+    return PanelRow(
+      ListTile(
+        title: Text(name),
+        autofocus: displayOf(context).couch && p.voice == id,
+        selected: p.voice == id,
+        subtitle: option == null ? null : Text(option.language),
+        leading: p.voice == id
+            ? const WpGlyph(Icons.check)
+            : const SizedBox.square(dimension: 24),
+        trailing: circle('Preview $name', Icons.volume_up_outlined, () async {
+          final turn = ++example;
+          final ok = await p.speaker.speak(
+            'You’re listening to ${widget.title}.',
+            p.rate,
+            id,
+            (_, _) {},
+          );
+          if (mounted && turn == example) {
+            setState(() => message = ok ? null : 'Couldn’t play this voice.');
+          }
+        }, flat: true),
+        onTap: () {
+          example++;
+          p.chooseVoice(id);
+          Navigator.pop(context);
+        },
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      text(context.words.settingsSectionVoice, 20, bold: true),
+      text(
+        context.words.settingsSectionVoice,
+        displayOf(context).couch ? 34 : 20,
+        bold: true,
+      ),
       if (message != null) text(message!, 16, color: muted),
       voice(null),
       Pending(

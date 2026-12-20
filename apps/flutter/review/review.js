@@ -183,7 +183,7 @@ function progress(label) {
     return line;
   }));
   const step=label ?? (cursor===0?'Press play or explore freely':cursor===steps.length?'Complete · explore or replay':steps[cursor-1]);
-  $('step').textContent=display==='tv'&&step==='Cancel a short pull'?'Focus Minimize with the remote':step;
+  $('step').textContent=pairing.stepTitle(display,step);
   if (view==='compare' && kit.attached()) kit.show();
   $('play').setAttribute('aria-label',running?'Pause journey':'Play journey');
   $('play').firstElementChild.firstElementChild.setAttribute('d',running?'M6 4h4v16H6Zm8 0h4v16h-4Z':'M6 4 20 12 6 20Z');
@@ -244,6 +244,7 @@ async function load(resize=false,restore=0) {
   const switchingSheet=switchingTrip || resize && tourForDevice(display)!==tourForDevice(target);
   const keep=resize && sameRole && !switchingSheet && ready && player;
   display=target;
+  $('pull').closest('label').hidden=display==='tv';
   chooseReaderTour(display);
   for(const choice of $('flow').options){
     if(choice.id==='phoneTrip'||choice.id==='readerTour'||choice.id==='formTour')continue;
@@ -262,11 +263,9 @@ async function load(resize=false,restore=0) {
   updateLink();
   const admin=$('scene').value.startsWith('admin');
   if($('scene').value==='signin'){
-    notice('Sample sign-in only. Do not enter real account information.');
+    notice(display==='tv'?'Sample TV pairing only. The code cannot link a device.':'Sample sign-in only. Do not enter real account information.');
   }else if(pairing.roleGuard(display,$('scene').value)){
     notice('This action is private. The display stays in the reader.');
-  }else if(pairing.remoteVariant(display,$('scene').value)){
-    notice('TV uses the remote controls in place of this touch sheet.');
   }else if(admin && $('state').value!=='owner'){
     notice('Reader access only. Choose Sample owner in Environment to review administration.');
   }

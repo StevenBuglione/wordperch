@@ -23,7 +23,7 @@ class NoteWorkspace extends StatelessWidget {
     final side = single
         ? 0.0
         : tv
-        ? 96.0
+        ? 16.0
         : short
         ? 14.0
         : d.mobile
@@ -42,7 +42,7 @@ class NoteWorkspace extends StatelessWidget {
             single || short || d.readerChrome
                 ? 0
                 : tv
-                ? 60
+                ? 6
                 : 32,
           ),
           child: LayoutBuilder(

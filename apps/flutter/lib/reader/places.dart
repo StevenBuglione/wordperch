@@ -126,6 +126,12 @@ class _ContentsState extends State<_Contents> {
             ),
           ),
         SegmentedButton<bool>(
+          style: displayOf(context).couch
+              ? SegmentedButton.styleFrom(
+                  textStyle: type(25),
+                  minimumSize: const Size(202, 62),
+                )
+              : null,
           segments: [
             ButtonSegment(
               value: false,

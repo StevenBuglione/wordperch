@@ -222,9 +222,8 @@ void main() {
       if (d.couch) {
         await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await t.pumpAndSettle();
-      } else {
-        await click(t, 'Reading mode');
       }
+      await click(t, 'Reading mode');
       await t.ensureVisible(find.text('Listen'));
       await t.tap(find.text('Listen'));
       await t.pumpAndSettle();
@@ -253,10 +252,8 @@ void main() {
       await t.tap(find.text('1.5×'));
       await t.pumpAndSettle();
       expect(button('1.5×'), findsOneWidget);
-      if (!d.couch) {
-        await click(t, 'More');
-        await click(t, 'Reading mode');
-      }
+      if (!d.couch) await click(t, 'More');
+      await click(t, 'Reading mode');
       await t.tap(find.text('Page'));
       await t.pumpAndSettle();
       expect(

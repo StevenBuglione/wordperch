@@ -9,11 +9,13 @@ import '../../kit.dart';
 import '../device_style.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../reading_dock.dart';
 import '../reading_session.dart';
 import 'light.dart';
 import 'listen_transport.dart';
 import 'remote_bar.dart';
 import 'remote_key.dart';
+import 'remote_modes.dart';
 import 'stage.dart';
 
 class RemotePlayer extends StatefulWidget {
@@ -22,6 +24,7 @@ class RemotePlayer extends StatefulWidget {
     this.book,
     this.r, {
     this.page,
+    this.dock,
     this.listen,
     this.minimize,
     super.key,
@@ -30,6 +33,7 @@ class RemotePlayer extends StatefulWidget {
   final CatalogBook book;
   final ReadingSession r;
   final PageActions? page;
+  final ReadingDock? dock;
   final ListenTransport? listen;
   final FocusNode? minimize;
   @override
@@ -51,9 +55,11 @@ class _RemotePlayerState extends State<RemotePlayer> {
   PlayerTarget get mainKey =>
       isPage ? PlayerTarget.contents : PlayerTarget.play;
   List<PlayerTarget> get lowerKeys => [
-    ...RemoteBar.modes,
-    if (isPage) PlayerTarget.contents,
-    if (widget.page?.ask != null) ...[PlayerTarget.ask, PlayerTarget.xray],
+    ...RemoteModes.choices,
+    if (isPage || widget.dock != null) PlayerTarget.contents,
+    if (widget.page?.ask != null || widget.dock?.ask != null) PlayerTarget.ask,
+    if (widget.page?.ask != null || widget.dock?.xray != null)
+      PlayerTarget.xray,
   ];
   final nodes = {
     for (final target in PlayerTarget.values)
@@ -244,6 +250,7 @@ class _RemotePlayerState extends State<RemotePlayer> {
       nodes,
       preview,
       page: widget.page,
+      dock: widget.dock,
       listen: widget.listen,
       atTrack: atTrack,
       confirm: confirm,
@@ -316,9 +323,9 @@ class _RemotePlayerState extends State<RemotePlayer> {
               ),
             ),
           Positioned(
-            left: 92,
-            right: 92,
-            bottom: 60,
+            left: 36,
+            right: 36,
+            bottom: 24,
             child: IgnorePointer(
               ignoring: hidden,
               child: ExcludeFocus(
@@ -328,7 +335,16 @@ class _RemotePlayerState extends State<RemotePlayer> {
                   child: AnimatedOpacity(
                     opacity: hidden ? 0 : 1,
                     duration: motion(context, hidden ? 140 : 0),
-                    child: controls,
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      heightFactor: 1,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: isPage ? 1220 : 1120,
+                        ),
+                        child: controls,
+                      ),
+                    ),
                   ),
                 ),
               ),

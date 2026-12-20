@@ -29,7 +29,13 @@ void main() {
       await key(down);
       await key(ok);
       await key(down);
-      await t.tap(find.text('Focus'));
+      expect(button('Reading mode'), findsOneWidget);
+      expect(button('Focus'), findsNothing);
+      await key(left);
+      expect(button('Focus'), findsOneWidget);
+      await key(left);
+      await key(left);
+      await key(ok);
       await t.pumpAndSettle();
       final r = t.widget<RemotePlayer>(find.byType(RemotePlayer)).r;
       final anchor = t.getCenter(find.byType(FocusWord));

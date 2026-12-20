@@ -155,6 +155,61 @@ bool centerPageHeading(BuildContext context) {
       MediaQuery.textScalerOf(context).scale(1) <= 1.25;
 }
 
+class TvPageHeading extends StatelessWidget {
+  const TvPageHeading(
+    this.title,
+    this.detail,
+    this.ink, {
+    this.hint = false,
+    super.key,
+  });
+
+  final String title, detail;
+  final Color ink;
+  final bool hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    final side =
+        MediaQuery.sizeOf(context).width < 1250 ||
+            MediaQuery.textScalerOf(context).scale(23) > 30
+        ? 28
+        : 20;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 92, vertical: 36),
+      child: Row(
+        children: [
+          Spacer(flex: side),
+          Expanded(
+            flex: 100 - 2 * side,
+            child: text(
+              words.tvReaderTitleChapter(title, detail),
+              26,
+              align: TextAlign.center,
+              color: ink.withValues(alpha: .94),
+              lines: 1,
+            ),
+          ),
+          Expanded(
+            flex: side,
+            child: Visibility.maintain(
+              visible: hint,
+              child: text(
+                words.tvReaderSelectForControls,
+                23,
+                align: TextAlign.end,
+                color: ink.withValues(alpha: .72),
+                lines: 2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class OpeningPage extends StatelessWidget {
   const OpeningPage(this.title, {super.key});
   final String title;
@@ -167,6 +222,21 @@ class OpeningPage extends StatelessWidget {
       orElse: () => PageTone.night,
     );
     final palette = tone.palette(context);
+    if (displayOf(context).couch) {
+      return ColoredBox(
+        color: palette.background,
+        child: SafeArea(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: TvPageHeading(
+              title,
+              context.words.commonLoading,
+              palette.ink,
+            ),
+          ),
+        ),
+      );
+    }
     final centered = centerPageHeading(context);
     return ColoredBox(
       color: palette.background,

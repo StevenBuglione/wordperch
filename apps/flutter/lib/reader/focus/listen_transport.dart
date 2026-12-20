@@ -91,9 +91,9 @@ class ListenTransport {
       curve: Curves.easeOut,
       padding: EdgeInsets.fromLTRB(
         240,
-        hidden && motionTime != Duration.zero ? 255 : 38,
+        hidden && motionTime != Duration.zero ? 255 : 12,
         240,
-        hidden && motionTime != Duration.zero ? 255 : 340,
+        hidden && motionTime != Duration.zero ? 255 : 405,
       ),
       child: player.error != null || player.ended
           ? Center(
@@ -130,7 +130,7 @@ class ListenTransport {
                             child: BookCover(
                               session,
                               book,
-                              b.maxHeight.clamp(1, 525),
+                              b.maxHeight.clamp(1, 432),
                               lifted: true,
                             ),
                           ),

@@ -10,6 +10,7 @@ import 'focus/menu.dart';
 import 'focus/remote.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'page_heading.dart';
 import 'plugins/views.dart';
 import 'reading_session.dart';
 import 'reading_tools.dart';
@@ -190,33 +191,11 @@ class _TvPageState extends State<TvPage> {
                 onTap: widget.reveal,
                 child: Column(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 92,
-                        vertical: 36,
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: text(
-                              words.tvReaderTitleChapter(
-                                widget.book.title,
-                                heading,
-                              ),
-                              22,
-                              color: ink.withValues(alpha: .72),
-                              lines: 1,
-                            ),
-                          ),
-                          if (!visible)
-                            text(
-                              words.tvReaderSelectForControls,
-                              19,
-                              color: ink.withValues(alpha: .62),
-                              lines: 1,
-                            ),
-                        ],
-                      ),
+                    TvPageHeading(
+                      widget.book.title,
+                      heading,
+                      ink,
+                      hint: !visible,
                     ),
                     Expanded(child: widget.child),
                   ],
@@ -235,12 +214,12 @@ class _TvPageState extends State<TvPage> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0xbd0a0a0b),
-                    Color(0xbd0a0a0b),
+                    Color(0x000a0a0b),
+                    Color(0x100a0a0b),
                     Color(0xfd0a0a0b),
                     base,
                   ],
-                  stops: [0, .40, .61, 1],
+                  stops: [0, .50, .84, 1],
                 ),
               ),
             ),

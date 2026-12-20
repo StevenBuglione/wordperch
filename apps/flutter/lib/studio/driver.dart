@@ -22,6 +22,7 @@ import '../reader/player_pull.dart';
 import '../reader/printed_reader.dart';
 import '../reader/settings/phone_rows.dart';
 import '../reader/settings/phone_switch.dart';
+import '../reader/shelves.dart';
 import '../reader/study/phone_moment.dart';
 import '../reader/tv_page.dart';
 import '../reader/voice/phone_talk.dart';
@@ -265,11 +266,14 @@ class Driver {
     }
     if (scene == 'talk' && tv) return;
     if (scene.startsWith('listen') && scene != 'listen') {
-      if (tv) return;
       await _wait('@listen');
       await Future<void>.delayed(const Duration(milliseconds: 560));
       if (scene == 'listenChapters') {
         await _tap('Contents');
+        return;
+      }
+      if (tv && scene == 'listenXray') {
+        await _tap('X-Ray');
         return;
       }
       await perform('More', 'Sleep timer');
@@ -324,8 +328,8 @@ class Driver {
     }
     final target = {
       'controls': '',
-      'pageMore': tv ? '' : 'More',
-      'mode': tv ? '' : 'Reading mode',
+      'pageMore': 'More',
+      'mode': 'Reading mode',
       'askPane': tv ? 'Ask about this page' : 'Ask',
       'person': 'X-Ray',
       'talk': 'Talk',
@@ -420,6 +424,17 @@ class Driver {
         );
         field.performAction(TextInputAction.search);
         FocusManager.instance.primaryFocus?.unfocus();
+      case '@scroll' when tv:
+        final shelf = FocusManager.instance.rootScope.traversalDescendants
+            .where(
+              (n) =>
+                  n.context?.findAncestorWidgetOfExactType<BookShelf>() != null,
+            )
+            .firstOrNull;
+        if (shelf == null) throw StateError('No focusable TV shelf');
+        _recording?.begin();
+        shelf.requestFocus();
+        await WidgetsBinding.instance.endOfFrame;
       case '@scroll' when preset(display()).narrow:
         final heading = await _wait('text:Continue Reading');
         if (!heading.mounted) throw StateError('Shelf moved');
@@ -492,8 +507,6 @@ class Driver {
         }
       case '@center':
         await _tap('@focus|@page');
-      case 'Reading mode' when display() == 'tv':
-        await _wait('Focus');
       case '@start':
         await _wait('@art');
       default:
@@ -509,7 +522,6 @@ class Driver {
       }
     }
     await _wait(switch (expect) {
-      'Reading mode' when tv => 'Focus',
       '@detail' when tv => '@page',
       _ => expect,
     });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
 import '../page_icons.dart';
 import 'transport.dart';
 
@@ -30,6 +31,7 @@ class RemoteKey extends StatelessWidget {
     this.selected,
     this.icon,
     this.caption = false,
+    this.collapsed = false,
     this.pausedIcon = false,
     super.key,
   });
@@ -38,7 +40,7 @@ class RemoteKey extends StatelessWidget {
   final String label;
   final VoidCallback press;
   final bool? selected;
-  final bool caption, pausedIcon;
+  final bool caption, pausedIcon, collapsed;
   final PageIcon? icon;
   @override
   Widget build(BuildContext context) {
@@ -46,8 +48,9 @@ class RemoteKey extends StatelessWidget {
     final dimension = play ? 92.0 : 76.0;
     return Semantics(
       selected: selected,
+      value: collapsed ? label : null,
       child: Press(
-        label,
+        collapsed ? context.words.clientReadingMode : label,
         press,
         ListenableBuilder(
           listenable: node,
@@ -69,12 +72,21 @@ class RemoteKey extends StatelessWidget {
                     ? white
                     : selected == true
                     ? const Color(0x32ffffff)
-                    : glyph != null || play
+                    : glyph != null && !caption || play
                     ? glass
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(50),
               ),
-              child: caption
+              child: collapsed
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        text(label, 29, bold: true, color: ink, lines: 1),
+                        gap(12),
+                        WpGlyph(Icons.expand_more, size: 28, color: ink),
+                      ],
+                    )
+                  : caption
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

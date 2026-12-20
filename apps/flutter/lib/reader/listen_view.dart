@@ -92,6 +92,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                   widget.session,
                   widget.book,
                   p,
+                  dock: widget.dock,
                   minimize: widget.minimize == null ? null : minimize,
                 );
         }

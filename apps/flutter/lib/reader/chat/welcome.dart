@@ -57,10 +57,11 @@ class ReaderWelcome extends StatelessWidget {
           child: SingleChildScrollView(
             padding: EdgeInsets.only(
               top: 10,
-              bottom:
-                  d.panelLayout &&
-                      composer != null &&
-                      MediaQuery.textScalerOf(context).scale(17) <= 21
+              bottom: tv
+                  ? 72
+                  : d.panelLayout &&
+                        composer != null &&
+                        MediaQuery.textScalerOf(context).scale(17) <= 21
                   ? d.h * (d.narrow ? .07 : .16)
                   : d.mobile &&
                         composer != null &&
@@ -85,7 +86,7 @@ class ReaderWelcome extends StatelessWidget {
                 text(
                   words.aiGreeting,
                   tv
-                      ? 46
+                      ? 40
                       : d.panelLayout
                       ? 28
                       : d.mobile

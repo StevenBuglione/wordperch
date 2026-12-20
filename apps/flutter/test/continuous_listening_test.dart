@@ -251,9 +251,8 @@ void main() {
       if (tv) {
         await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await t.pumpAndSettle();
-      } else {
-        await click(t, 'Reading mode');
       }
+      await click(t, 'Reading mode');
       await t.ensureVisible(find.text('Listen'));
       await t.tap(find.text('Listen'));
       await t.pumpAndSettle();
@@ -280,6 +279,13 @@ void main() {
       final player = t.widget<MiniPlayer>(find.byType(MiniPlayer)).item.player;
       expect(player.r, same(source));
       expect(player.playing, isTrue);
+      if (tv) {
+        final shelf = find.byKey(const PageStorageKey('discovery'));
+        expect(
+          t.getBottomLeft(shelf).dy,
+          lessThanOrEqualTo(t.getTopLeft(find.byType(MiniPlayer)).dy),
+        );
+      }
       if (!tv) {
         t.view.physicalSize = const Size(360, 570);
         await t.pumpAndSettle();

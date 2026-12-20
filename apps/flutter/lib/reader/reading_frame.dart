@@ -9,6 +9,7 @@ import 'display_options.dart';
 import 'focus/frame.dart';
 import 'focus/remote.dart';
 import 'library_session.dart';
+import 'reading_dock.dart';
 import 'reading_session.dart';
 
 class ReadingFrame extends StatelessWidget {
@@ -23,6 +24,7 @@ class ReadingFrame extends StatelessWidget {
     required this.busy,
     required this.page,
     required this.dock,
+    this.remoteDock,
     super.key,
   });
   final ReadingSession r;
@@ -32,6 +34,7 @@ class ReadingFrame extends StatelessWidget {
   final VoidCallback close, escape, find;
   final bool controls, busy;
   final Widget? page;
+  final ReadingDock? remoteDock;
   final Widget Function({VoidCallback? display}) dock;
 
   @override
@@ -40,7 +43,7 @@ class ReadingFrame extends StatelessWidget {
     final pageMode = page != null;
     final content = SafeArea(
       child: r.focus && d.couch
-          ? RemotePlayer(session, book, r)
+          ? RemotePlayer(session, book, r, dock: remoteDock)
           : r.focus
           ? FocusFrame(session, book, r, close: close, busy: busy, dock: dock)
           : page!,

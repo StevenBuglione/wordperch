@@ -31,6 +31,7 @@ class StudioLibrary {
   final chats = SampleChats();
   final study = SampleStudy();
   bool _signedOut;
+  int _pairing = 0;
   bool _inboxRead = false;
   Json _preferences = {'defaultModel': 'source'};
   int _revision = 0;
@@ -98,6 +99,25 @@ class StudioLibrary {
         .replaceFirst(RegExp('^display/'), '');
     final query = r.url.queryParameters;
     final tv = r.url.path.contains('/display/');
+    if (path == 'display' && r.method == 'DELETE') {
+      _signedOut = true;
+      return http.Response('', 204);
+    }
+    if (_signedOut && path == 'display') return http.Response('{}', 401);
+    if (_signedOut && path == 'pairings' && r.method == 'POST') {
+      _pairing++;
+      return jsonReply({
+        'id': 'sample-$_pairing',
+        'code': 'DEMO${(_pairing % 10000).toString().padLeft(4, '0')}',
+        'proof': 'synthetic',
+      });
+    }
+    if (_signedOut && path == 'pairings/sample-$_pairing/exchange') {
+      return http.Response('{}', 409);
+    }
+    if (_signedOut && path == 'pairings/sample-$_pairing/cancel') {
+      return http.Response('', 204);
+    }
     if (path == 'auth/logout') {
       _signedOut = true;
       return http.Response('', 204);

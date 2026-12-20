@@ -39,7 +39,7 @@ class NotebookViews extends StatelessWidget {
         ],
       );
     }
-    final side = tv ? 96.0 : 40.0;
+    final side = tv ? 16.0 : 40.0;
     return Column(
       children: [
         if (!inspect)
@@ -47,7 +47,7 @@ class NotebookViews extends StatelessWidget {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: tv ? 1920 : 1500),
               child: Padding(
-                padding: EdgeInsets.fromLTRB(side, tv ? 18 : 12, side, 4),
+                padding: EdgeInsets.fromLTRB(side, tv ? 4 : 12, side, 4),
                 child: Row(
                   spacing: tv ? 42 : 22,
                   children: [
@@ -80,7 +80,7 @@ class NotebookViews extends StatelessWidget {
                                                     .notesKindHighlights
                                               : context.words.appTabNotes,
                                           value == highlights
-                                              ? d.titleSize
+                                              ? (tv ? 44 : d.titleSize)
                                               : d.meta,
                                           bold: value == highlights,
                                           tracking: value == highlights

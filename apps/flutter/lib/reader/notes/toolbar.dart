@@ -27,6 +27,7 @@ class NotesToolbar extends StatelessWidget {
     super.key,
   });
   static const recentWidth = 930.0;
+  static const tvWidth = 980.0;
   final NotebookIndex index;
   final VoidCallback? create;
   final ValueChanged<String> tool;
@@ -145,32 +146,50 @@ class NotesToolbar extends StatelessWidget {
           ),
         );
       }
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        spacing: 8,
-        children: [
-          if (due > 0)
-            Flexible(
-              child: action(
-                w.notesDueCount(due, due),
-                Icons.check_circle_outline,
-                () => tool('review'),
-                tv: tv,
-              ),
-            ),
-          if (showBrowser != null)
-            circle(
-              w.notesSearch,
-              Icons.search,
-              showBrowser!,
-              size: tv ? 66 : 44,
-            ),
-          if (create != null && index.catalog.entries.any(selectable))
-            circle(w.notesSelect, Icons.check, () => tool('select')),
-          _Options(index, tool),
-          if (create != null)
-            circle(w.notesNewNote, Icons.edit_square, create!),
-        ],
+      return Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: tv ? tvWidth : double.infinity),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            spacing: 8,
+            children: [
+              if (tv)
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: text(
+                      w.notesRecentTitle,
+                      36,
+                      bold: true,
+                      tracking: -.65,
+                      lines: 1,
+                    ),
+                  ),
+                ),
+              if (due > 0)
+                Flexible(
+                  child: action(
+                    w.notesDueCount(due, due),
+                    Icons.check_circle_outline,
+                    () => tool('review'),
+                    tv: tv,
+                  ),
+                ),
+              if (showBrowser != null)
+                circle(
+                  w.notesSearch,
+                  Icons.search,
+                  showBrowser!,
+                  size: tv ? 66 : 44,
+                ),
+              if (create != null && index.catalog.entries.any(selectable))
+                circle(w.notesSelect, Icons.check, () => tool('select')),
+              _Options(index, tool),
+              if (create != null)
+                circle(w.notesNewNote, Icons.edit_square, create!),
+            ],
+          ),
+        ),
       );
     }
     if (chosen case final int count) {

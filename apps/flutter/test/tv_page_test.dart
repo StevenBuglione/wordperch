@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/chapter_scroll.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/page_heading.dart';
+import 'package:wordperch_playground/studio/library.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
@@ -15,6 +17,33 @@ void main() {
       up = LogicalKeyboardKey.arrowUp,
       right = LogicalKeyboardKey.arrowRight,
       left = LogicalKeyboardKey.arrowLeft;
+  testWidgets('TV keeps the title in place when opening with reduced motion', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1920, 1080);
+    addTearDown(t.view.reset);
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final api = StudioLibrary('missing').open(tv: true);
+    addTearDown(api.close);
+    await t.pumpWidget(ReaderApplication(api));
+    await t.pumpAndSettle();
+    await t.tap(button('Continue reading'));
+    await t.pump();
+    final title = find.descendant(
+      of: find.byType(TvPageHeading),
+      matching: find.textContaining('The River Gate'),
+    );
+    expect(find.byType(OpeningPage), findsOneWidget);
+    final at = t.getCenter(title);
+    expect(at.dx, closeTo(960, 1));
+    expect(button('Close book').hitTestable(), findsOneWidget);
+    await t.pumpAndSettle();
+    expect(find.byType(OpeningPage), findsNothing);
+    expect((t.getCenter(title) - at).distance, lessThan(2));
+  });
   for (final ask in [true, false]) {
     testWidgets(
       'paired TV preserves the passage through menus and the end step, Ask $ask',

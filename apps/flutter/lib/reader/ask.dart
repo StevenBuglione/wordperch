@@ -396,7 +396,7 @@ class _AskPage extends State<AskPage> {
                                                     constraints: BoxConstraints(
                                                       maxHeight: tv ? 254 : 250,
                                                       maxWidth: tv
-                                                          ? 1020
+                                                          ? 880
                                                           : display.short ||
                                                                 display
                                                                     .panelLayout
@@ -436,7 +436,7 @@ class _AskPage extends State<AskPage> {
                       if (!centered)
                         ConstrainedBox(
                           constraints: BoxConstraints(
-                            maxWidth: tv ? double.infinity : 784,
+                            maxWidth: tv ? 1060 : 784,
                             maxHeight:
                                 (box.maxHeight -
                                         insets.vertical -

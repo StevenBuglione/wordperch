@@ -33,9 +33,6 @@ const pairing = (() => {
   };
   const missing = new Set(['settings','focus','reader','xray']);
   const privateScenes = ['versions','draft','editor','talk','devices','selection','source','passageDraft'];
-  function remoteVariant(display,scene) {
-    return display==='tv' && (scene==='mode'||scene==='pageMore'||scene.startsWith('listen')&&scene!=='listen');
-  }
   function roleGuard(display,scene) {
     return display==='tv' && (scene.startsWith('admin') || privateScenes.includes(scene));
   }
@@ -49,7 +46,7 @@ const pairing = (() => {
       if(index===2)return 'home';
     }
     const step=paths[flow]?.[index];
-    if(roleGuard(display,scene)||remoteVariant(display,scene))return null;
+    if(roleGuard(display,scene))return null;
     if(display==='tv' && step==='note')return null;
     if(flow==='Read and listen' && step==='mini' && index===10 && ['phone','small'].includes(display))return null;
     if(step==='focus')return 'focus';
@@ -72,5 +69,11 @@ const pairing = (() => {
     if(step==='cancel' && index===0)return 'pull25';
     return null;
   }
-  return {match, kitFrame, names, roleGuard, remoteVariant, phase, playerStep};
+  function stepTitle(display,title) {
+    if(display!=='tv')return title;
+    if(title==='Cancel a short pull')return 'Focus Minimize with the remote';
+    if(title==='Review a saved note')return 'Open the passage from a saved note';
+    return title;
+  }
+  return {match, kitFrame, names, roleGuard, phase, playerStep, stepTitle};
 })();

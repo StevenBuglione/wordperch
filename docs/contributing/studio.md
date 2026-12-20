@@ -158,6 +158,19 @@ Choose **Narrow web** (600 × 760), **Home** and **Read from Home**. Press **Pla
 
 The [narrow browser record](studio-review.md#600--760-narrow-web) distinguishes the 600-pixel layout from the tablet and desktop layouts.
 
+### Review the TV
+
+Choose **TV** (1920 × 1080), **Home** and **Read and listen**. Press **Play**. Follow the search result into the book. Check that the chapter stays in place when the dock appears and the player waits for Play. On the return to Home, look below the focused shelf. The title and author should clear the small player. Reopening it keeps the same book. The remote focuses Minimize where a phone would reverse a pull.
+
+For a manual pass, start at Home with the Home tab focused. In the simulated TV use the arrow keys, Enter and Escape. On a remote, use Select and Back.
+
+1. Press Down and select Resume. Select again for the page controls. Move left from Contents to expand the modes and left again to Listen. Select it. Check the centered Play button before starting audio.
+2. From Play, press Down twice to reach the modes. Move right four times to X-Ray on the standard sample. Select it, then select a person. Go back twice. The first press returns to the guide and the second restores focus on X-Ray above the same chapter.
+3. Try **Focus reading** for speed changes and the black playback view. Use **Revisit a note** to follow a saved note to its passage. Private editing and administration require a personal display.
+4. Open **Sign in** and try **New code**. The disposable pairing screen uses a sample address and cannot link a real device.
+
+The [TV review record](studio-review.md#1920--1080-tv) separates browser input and recorded motion from physical remote qualification.
+
 ### Phone controls and account settings
 
 Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return, dismiss and reopen. Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.

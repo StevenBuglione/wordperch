@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/access.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/device_storage.dart';
 import 'package:wordperch_playground/data/edition.dart';
 import 'package:wordperch_playground/data/highlights.dart';
 import 'package:wordperch_playground/data/offline/platform_store.dart';
+import 'package:wordperch_playground/data/pairing.dart';
 import 'package:wordperch_playground/data/progress.dart';
 import 'package:wordperch_playground/data/reading_models.dart';
 import 'package:wordperch_playground/data/reading_settings.dart';
@@ -13,6 +15,21 @@ import 'package:wordperch_playground/studio/catalog.dart';
 import 'package:wordperch_playground/studio/library.dart';
 
 void main() {
+  test('TV pairing renews locally without ever signing in', () async {
+    final api = StudioLibrary('standard', signedOut: true).open(tv: true);
+    addTearDown(api.close);
+    final access = Access(api, browser: false);
+    expect(await access.restore(), isNull);
+    final pairing = Pairing(api);
+    final first = await pairing.request('TV');
+    expect(await pairing.exchange(first), isNull);
+    await pairing.cancel(first);
+    final second = await pairing.request('TV');
+    expect(second['code'], isNot(first['code']));
+    expect(await pairing.exchange(second), isNull);
+    expect(await access.restore(), isNull);
+    await pairing.cancel(second);
+  });
   test(
     'Display links resolve an explicit preset and never infer a display account from width',
     () {

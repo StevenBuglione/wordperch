@@ -10,11 +10,14 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../listen_options.dart';
 import '../page_icons.dart';
+import '../reading_dock.dart';
 import '../reading_session.dart';
+import '../xray.dart';
 import 'listen_transport.dart';
 import 'menu.dart';
 import 'progress.dart';
 import 'remote_key.dart';
+import 'remote_modes.dart';
 import 'remote_track.dart';
 
 typedef PageActions = ({
@@ -33,6 +36,7 @@ class RemoteBar extends StatelessWidget {
     this.nodes,
     this.preview, {
     required this.page,
+    required this.dock,
     required this.listen,
     required this.atTrack,
     required this.confirm,
@@ -45,24 +49,15 @@ class RemoteBar extends StatelessWidget {
   final Map<PlayerTarget, FocusNode> nodes;
   final ValueNotifier<double?> preview;
   final PageActions? page;
+  final ReadingDock? dock;
   final ListenTransport? listen;
   final bool atTrack;
   final VoidCallback confirm;
   final ValueChanged<double> seek;
-  static const modes = [
-    PlayerTarget.focus,
-    PlayerTarget.listen,
-    PlayerTarget.page,
-  ];
   @override
   Widget build(BuildContext context) {
     final narration = listen?.player;
     final speaking = narration?.playing ?? false;
-    final mode = page != null
-        ? PlayerTarget.page
-        : listen != null
-        ? PlayerTarget.listen
-        : PlayerTarget.focus;
     final w = context.words;
     final style = StyleScope.of(context)?.settings.chrome;
     bool option(String key) => style?.enabled(key, fallback: false) ?? false;
@@ -105,76 +100,85 @@ class RemoteBar extends StatelessWidget {
       icon: icon,
       caption: caption,
       pausedIcon: speaking,
-      selected: RemoteBar.modes.contains(target) ? target == mode : null,
     );
-    final title = Expanded(
-      child: Row(
-        children: [
-          if (option('playerArt') && !compact) ...[
-            BookCover(session, book, 70),
-            gap(18),
-          ],
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (chapter != null) ...[
-                  text(heading, compact ? 23 : 26, color: muted, lines: 1),
-                  gap(8),
-                ],
-                text(
-                  book.title,
-                  compact ? 40 : 52,
-                  bold: true,
-                  lines: compact ? 1 : 2,
-                  height: 1.06,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    final contents = page?.contents ?? dock?.contents;
+    final ask = page?.ask ?? dock?.ask;
+    final xray = page != null ? (ask == null ? null : page!.xray) : dock?.xray;
+    final more = key(
+      PlayerTarget.more,
+      w.readerChromeMore,
+      () => menu(true),
+      icon: PageIcon.ellipsis,
     );
-    final spacing = compact ? 14.0 : 20.0;
+    final display = key(
+      PlayerTarget.display,
+      w.settingsDisplay,
+      () => menu(false),
+      icon: PageIcon.type,
+    );
+    final spacing = compact ? 12.0 : 20.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        atTrack
-            ? ProgressPopover(r, tv: true, player: narration)
-            : const SizedBox.shrink(),
-        Row(
-          children: [
-            title,
-            gap(spacing),
-            if (page == null) ...[
+        if (atTrack) ProgressPopover(r, tv: true, player: narration),
+        if (page == null) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    if (option('playerArt') &&
+                        !compact &&
+                        narration == null) ...[
+                      BookCover(session, book, 62),
+                      gap(18),
+                    ],
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          text(
+                            book.title,
+                            compact ? 32 : 36,
+                            bold: true,
+                            lines: 1,
+                          ),
+                          if (chapter != null) ...[
+                            gap(4),
+                            text(heading, 26, color: muted, lines: 1),
+                          ],
+                        ],
+                      ),
+                    ),
+                    gap(20),
+                  ],
+                ),
+              ),
               key(
                 PlayerTarget.previous,
                 w.readerChromeBackSentence,
                 () => narration != null ? narration.skip(-1) : r.sentence(-1),
                 icon: PageIcon.backSentence,
               ),
-              gap(spacing),
+              gap(32),
               key(
                 PlayerTarget.play,
                 speaking ? w.readerPlaybackPause : w.readerChromePlay,
                 narration?.toggle ?? r.toggle,
               ),
-              gap(spacing),
+              gap(32),
               key(
                 PlayerTarget.ahead,
                 w.readerChromeAheadSentence,
                 () => narration != null ? narration.skip(1) : r.sentence(1),
                 icon: PageIcon.aheadSentence,
               ),
-              gap(spacing),
-            ],
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  if (page == null)
+              Expanded(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  spacing: spacing,
+                  children: [
                     Flexible(
                       child: key(
                         PlayerTarget.speed,
@@ -187,26 +191,15 @@ class RemoteBar extends StatelessWidget {
                             ),
                       ),
                     ),
-                  gap(spacing),
-                  key(
-                    PlayerTarget.more,
-                    w.readerChromeMore,
-                    () => menu(true),
-                    icon: PageIcon.ellipsis,
-                  ),
-                  gap(spacing),
-                  key(
-                    PlayerTarget.display,
-                    w.settingsDisplay,
-                    () => menu(false),
-                    icon: PageIcon.type,
-                  ),
-                ],
+                    more,
+                    display,
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-        gap(compact ? 10 : 20),
+            ],
+          ),
+          gap(spacing),
+        ],
         RemoteTrack(
           r,
           nodes[PlayerTarget.track]!,
@@ -220,81 +213,54 @@ class RemoteBar extends StatelessWidget {
           confirm: confirm,
           jump: seek,
         ),
-        gap(compact ? 12 : 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Semantics(
-              container: true,
-              label: w.clientReadingMode,
-              child: GlassSurface(
-                child: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      key(PlayerTarget.focus, w.settingsFocus, () {
-                        if (mode != PlayerTarget.focus) {
-                          page?.hide();
-                          r.mode(true);
-                        }
-                      }),
-                      gap(16),
-                      key(PlayerTarget.listen, w.settingsListen, () {
-                        page?.hide();
-                        if (narration == null) r.listen();
-                      }),
-                      gap(16),
-                      key(PlayerTarget.page, w.settingsPage, () {
-                        if (page == null) r.mode(false);
-                      }),
-                    ],
-                  ),
-                ),
+        gap(compact ? 8 : 12),
+        GlassSurface(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  RemoteModes(r, nodes, hide: page?.hide),
+                  if (contents != null)
+                    key(
+                      PlayerTarget.contents,
+                      w.tvReaderContents,
+                      contents,
+                      icon: PageIcon.list,
+                      caption: true,
+                    ),
+                  if (ask != null)
+                    key(
+                      PlayerTarget.ask,
+                      w.tvReaderAskPage,
+                      ask,
+                      icon: PageIcon.messageCircle,
+                      caption: true,
+                    ),
+                  if (xray != null)
+                    key(
+                      PlayerTarget.xray,
+                      w.tvReaderXray,
+                      narration == null
+                          ? xray
+                          : () => openXray(
+                              context,
+                              session,
+                              book,
+                              r,
+                              listening: narration,
+                            ),
+                      icon: PageIcon.sparkles,
+                      caption: true,
+                    ),
+                  if (page != null) ...[more, display],
+                ],
               ),
             ),
-            if (page case final p?) ...[
-              gap(22),
-              Flexible(
-                child: Align(
-                  widthFactor: 1,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        key(
-                          PlayerTarget.contents,
-                          w.tvReaderContents,
-                          p.contents,
-                          icon: PageIcon.list,
-                          caption: true,
-                        ),
-                        if (p.ask != null) ...[
-                          gap(16),
-                          key(
-                            PlayerTarget.ask,
-                            w.tvReaderAskPage,
-                            p.ask!,
-                            icon: PageIcon.messageCircle,
-                            caption: true,
-                          ),
-                          gap(16),
-                          key(
-                            PlayerTarget.xray,
-                            w.tvReaderXray,
-                            p.xray,
-                            icon: PageIcon.sparkles,
-                            caption: true,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ],
     );

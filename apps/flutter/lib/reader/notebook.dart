@@ -9,7 +9,6 @@ import '../data/note_changes.dart';
 import '../domain/note_facts.dart';
 import '../domain/proposal/local.dart';
 import '../domain/study_shortcuts.dart';
-import '../kit.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'export_page.dart';
@@ -551,7 +550,9 @@ class NotebookPageState extends State<NotebookPage> {
               ? Center(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: tv ? 1240 : NotesToolbar.recentWidth,
+                      maxWidth: tv
+                          ? NotesToolbar.tvWidth
+                          : NotesToolbar.recentWidth,
                     ),
                     child: NoteList(
                       index,
@@ -572,22 +573,7 @@ class NotebookPageState extends State<NotebookPage> {
                           : null,
                       leading: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ?browse.leading,
-                          if (!d.readerChrome)
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: Semantics(
-                                header: true,
-                                child: text(
-                                  c.words.notesRecentTitle,
-                                  tv ? 34 : 23,
-                                  bold: true,
-                                  tracking: -.65,
-                                ),
-                              ),
-                            ),
-                        ],
+                        children: [?browse.leading],
                       ),
                     ),
                   ),

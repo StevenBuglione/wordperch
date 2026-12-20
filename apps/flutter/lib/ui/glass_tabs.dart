@@ -86,7 +86,7 @@ class _Tabs extends State<GlassTabs> {
         ? 54.0
         : tapSize;
     final width = tv
-        ? 164.0
+        ? 144.0
         : labels && !phone && tablet
         ? 96.0
         : labels && !phone
@@ -141,13 +141,13 @@ class _Tabs extends State<GlassTabs> {
                   : phone
                   ? 11.0
                   : tv
-                  ? 24
+                  ? 27
                   : tablet
                   ? 19
                   : desktop
                   ? 17
                   : 16,
-              weight: phone || tablet || desktop
+              weight: phone || tablet || desktop || tv
                   ? FontWeight.w500
                   : FontWeight.w600,
               tracking: phone ? 0 : -.3,

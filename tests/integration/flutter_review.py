@@ -51,6 +51,12 @@ async def open_screen(page, origin, display, scene):
         await page.wait_for_timeout(800 if marker else 1650)
     result = await command(page, "probe")
     assert result["display"] == display, result
+    if display == "tv":
+        marker = {"signin": "New code", "mode": "Focus", "pageMore": "Bookmarks",
+                  "listenMore": "Sleep timer", "listenXray": "Close X-Ray",
+                  "listenVoice": "Preview Device default"}.get(scene)
+        if marker:
+            assert marker in result["controls"], (scene, result["controls"])
     return result
 
 
@@ -861,6 +867,12 @@ async def display_check(browser, model, display, args, limit):
                     failures.append((scene, str(error)[:300]))
             eligible = {name: value for name, value in checks.items() if display != "tv" or
                         (not name.startswith("admin") and name not in ("versions","draft","editor","talk","devices"))}
+            if display == "tv":
+                for parent, children in (("controls", ("mode", "pageMore")),
+                                         ("listen", ("listenVoice", "listenMore", "listenChapters", "listenSleep", "listenXray"))):
+                    for child in children:
+                        if child in checks and checks[child] == checks.get(parent):
+                            failures.append((child, f"TV screen still shows {parent}"))
             if len(eligible) >= 10 and len(set(eligible.values())) < 10:
                 failures.append(("scenes", "Too many identical screens"))
             for name in args.journeys if args.journeys is not None else model["journeys"]:
