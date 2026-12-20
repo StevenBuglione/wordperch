@@ -83,3 +83,43 @@ final ownerReview = <OwnerStep>[
     ),
   ],
 ];
+
+const accessReview = [
+  (
+    'reject',
+    'Check the sample error',
+    'Sign in',
+    'text:Check your details and try again.',
+  ),
+  (
+    'key',
+    'Switch to an API key',
+    'text:Use a Kavita API key',
+    'text:Use a password',
+  ),
+  (
+    'add',
+    'Include an invitation',
+    'text:I have an invitation',
+    'text:Remove invitation',
+  ),
+  (
+    'remove',
+    'Remove the invitation',
+    'text:Remove invitation',
+    'text:I have an invitation',
+  ),
+  (
+    'password',
+    'Return to username and password',
+    'text:Use a password',
+    'text:Use a Kavita API key',
+  ),
+  (
+    'owner',
+    'Inspect owner sign-in',
+    'text:Owner sign-in',
+    'text:Sign in as owner',
+  ),
+  ('reader', 'Return to reader sign-in', 'Back', 'text:Use a Kavita API key'),
+];

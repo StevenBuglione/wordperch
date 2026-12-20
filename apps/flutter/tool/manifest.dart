@@ -45,6 +45,9 @@ void main() {
       'connectionReview': [
         for (final step in connectionReview) [step.$1, step.$2, step.$5],
       ],
+      'accessReview': [
+        for (final step in accessReview) [step.$1, step.$2, 'before:signin'],
+      ],
       'voiceReview': [
         for (final step in voiceReview) [step.$1, step.$2, step.$5],
       ],

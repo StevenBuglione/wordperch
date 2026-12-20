@@ -155,15 +155,44 @@ class SignInServer extends StatelessWidget {
     this.host, {
     required this.compact,
     this.change,
+    this.inline = false,
+    this.busy = false,
     super.key,
   });
   final String host;
-  final bool compact;
+  final bool compact, inline, busy;
   final VoidCallback? change;
 
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
+    if (inline) {
+      final name = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
+        children: [
+          text(host, 17, color: muted, tracking: -.22),
+          text('WordPerch $appLabel', 13, color: muted),
+        ],
+      );
+      if (change == null) return name;
+      final button = TextButton(
+        onPressed: busy ? null : change,
+        child: Text(context.words.setupSigninChange),
+      );
+      if (MediaQuery.textScalerOf(context).scale(17) > 23) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [name, button],
+        );
+      }
+      return Row(
+        children: [
+          Expanded(child: name),
+          button,
+        ],
+      );
+    }
     return Container(
       decoration: pane(radius: 14, fill: tones.ink.withValues(alpha: .05)),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -196,7 +225,7 @@ class SignInServer extends StatelessWidget {
           ),
           if (change != null)
             TextButton(
-              onPressed: change,
+              onPressed: busy ? null : change,
               child: Text(context.words.setupSigninChange),
             ),
         ],

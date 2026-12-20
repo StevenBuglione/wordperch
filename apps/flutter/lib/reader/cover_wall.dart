@@ -47,7 +47,8 @@ const _bindings = [
 ];
 
 class CoverWall extends StatefulWidget {
-  const CoverWall(this.api, this.child, {super.key});
+  const CoverWall(this.api, this.child, {this.artHeight, super.key});
+  final double? artHeight;
   final Api api;
   final Widget child;
   @override
@@ -67,8 +68,15 @@ class _Wall extends State<CoverWall> {
               builder: (c, b) {
                 final tv = widget.api.isDisplay,
                     phone = !tv && b.maxWidth < 600;
-                if (!tv && b.maxHeight < 540) {
-                  return const ColoredBox(color: base);
+                final canvas = phone ? Tones.of(c).canvas : base;
+                final fade = (widget.artHeight ?? 186.0).clamp(
+                  0.0,
+                  b.maxHeight,
+                );
+                if (!tv &&
+                    (fade < 80 ||
+                        widget.artHeight == null && b.maxHeight < 540)) {
+                  return ColoredBox(color: canvas);
                 }
                 final (w, h, g, x, y, opacity) = tv
                     ? (260.0, 370.0, 28.0, -120.0, -160.0, .3)
@@ -135,14 +143,14 @@ class _Wall extends State<CoverWall> {
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
                                 colors: [
-                                  base.withValues(alpha: .70),
-                                  base.withValues(alpha: .95),
-                                  base,
+                                  canvas,
+                                  canvas.withValues(alpha: .68),
+                                  canvas,
                                 ],
                                 stops: [
                                   0,
-                                  140 / b.maxHeight,
-                                  240 / b.maxHeight,
+                                  .3 * fade / b.maxHeight,
+                                  fade / b.maxHeight,
                                 ],
                               )
                             : RadialGradient(

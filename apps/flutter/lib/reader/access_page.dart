@@ -9,8 +9,11 @@ import 'components.dart';
 import 'cover_wall.dart';
 import 'i18n/language.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
+import 'phone_sign_in.dart';
 import 'server_step.dart';
 import 'session_host.dart';
+import 'settings/heading.dart';
+import 'settings/phone_rows.dart';
 import 'settings/version.dart';
 import 'setup_page.dart';
 
@@ -131,6 +134,40 @@ class _AccessPage extends State<AccessPage> {
     }
   }
 
+  Future<void> openOwner() async {
+    if (entry.admin) {
+      await showPage<void>(
+        context,
+        OwnerPage(widget.access),
+        location: ReaderLocation.admin,
+      );
+    } else {
+      final phone = portraitSignIn(context);
+      var cancelled = false;
+      if (phone) {
+        choose(entry.form);
+        invite = false;
+        invitation.clear();
+      }
+      await openPreference<void>(
+        context,
+        SetupPage(
+          widget.access,
+          reading: false,
+          onCancelRecovery: phone ? () => cancelled = true : null,
+          done: (reader) => SessionHost.finish(context, reader),
+          openAdmin: () => showPage<void>(
+            context,
+            OwnerPage(widget.access),
+            location: ReaderLocation.admin,
+          ),
+        ),
+        location: ReaderLocation.setup,
+      );
+      if (mounted && !cancelled) SessionHost.finish(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (form == AccessForm.wait) {
@@ -149,13 +186,19 @@ class _AccessPage extends State<AccessPage> {
     final short = MediaQuery.sizeOf(context).height < 540;
     final split = short && width >= 660;
     final withKey = form == AccessForm.key;
+    final phone = portraitSignIn(context);
+    InputDecoration field(String title) => phone
+        ? phoneCredential(context, title)
+        : InputDecoration(labelText: title);
     final secondary = width < 600
         ? TextButton.styleFrom(
             minimumSize: const Size(88, 44),
+            splashFactory: phone ? NoSplash.splashFactory : null,
+            overlayColor: phone ? Tones.of(context).secondary : null,
             padding: const EdgeInsets.symmetric(vertical: 9),
             visualDensity: VisualDensity.standard,
             foregroundColor: Tones.of(context).accent,
-            textStyle: type(16, weight: FontWeight.w500),
+            textStyle: type(phone ? 17 : 16, weight: FontWeight.w500),
           )
         : null;
     final heading = Column(
@@ -171,14 +214,23 @@ class _AccessPage extends State<AccessPage> {
                 ? 32
                 : 36,
             tracking: -1,
-            bold: true,
+            weight: phone ? FontWeight.w700 : FontWeight.w600,
+            height: phone ? 1.13 : 1.26,
           ),
         ),
-        gap(short ? 9 : 18),
+        gap(
+          short
+              ? 9
+              : phone
+              ? 8
+              : 18,
+        ),
         SignInServer(
           widget.access.api.server.authority,
           compact: split || width < 380,
-          change: busy ? null : widget.changeServer,
+          inline: phone,
+          busy: busy,
+          change: widget.changeServer,
         ),
         if (width >= 600 && !short) ...[
           gap(12),
@@ -192,54 +244,59 @@ class _AccessPage extends State<AccessPage> {
         ],
       ],
     );
+    final credentials = <Widget>[
+      if (!withKey) ...[
+        TextField(
+          controller: label,
+          enabled: !busy,
+          textInputAction: TextInputAction.next,
+          autocorrect: false,
+          autofillHints: const [AutofillHints.username],
+          decoration: field(context.words.settingsUsername),
+        ),
+        if (!phone) gap(short ? 9 : 14),
+      ],
+      TextField(
+        controller: secret,
+        enabled: !busy,
+        autocorrect: false,
+        enableSuggestions: false,
+        obscureText: true,
+        autofillHints: withKey ? null : const [AutofillHints.password],
+        textInputAction: invite ? TextInputAction.next : TextInputAction.done,
+        onSubmitted: invite ? null : (_) => submit(),
+        decoration: field(
+          withKey
+              ? context.words.clientKavitaAPIKey
+              : context.words.settingsPassword,
+        ),
+      ),
+      if (invite) ...[
+        if (!phone) gap(14),
+        TextField(
+          controller: invitation,
+          enabled: !busy,
+          autocorrect: false,
+          decoration: field(context.words.setupSigninInvitation),
+          onSubmitted: (_) => submit(),
+        ),
+      ],
+    ];
     final fields = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (signingIn) ...[
-          if (!withKey) ...[
-            TextField(
-              controller: label,
-              enabled: !busy,
-              textInputAction: TextInputAction.next,
-              autocorrect: false,
-              autofillHints: const [AutofillHints.username],
-              decoration: InputDecoration(
-                labelText: context.words.settingsUsername,
-              ),
-            ),
-            gap(short ? 9 : 14),
+        if (signingIn)
+          if (phone)
+            AnimatedSize(
+              alignment: Alignment.topCenter,
+              curve: curve,
+              duration: motion(context, 230),
+              child: PhoneGroup(credentials),
+            )
+          else ...[
+            ...credentials,
+            gap(short ? 9 : 16),
           ],
-          TextField(
-            controller: secret,
-            enabled: !busy,
-            autocorrect: false,
-            enableSuggestions: false,
-            obscureText: true,
-            autofillHints: withKey ? null : const [AutofillHints.password],
-            textInputAction: invite
-                ? TextInputAction.next
-                : TextInputAction.done,
-            onSubmitted: invite ? null : (_) => submit(),
-            decoration: InputDecoration(
-              labelText: withKey
-                  ? context.words.clientKavitaAPIKey
-                  : context.words.settingsPassword,
-            ),
-          ),
-          if (invite) ...[
-            gap(14),
-            TextField(
-              controller: invitation,
-              enabled: !busy,
-              autocorrect: false,
-              decoration: InputDecoration(
-                labelText: context.words.setupSigninInvitation,
-              ),
-              onSubmitted: (_) => submit(),
-            ),
-          ],
-          gap(short ? 9 : 16),
-        ],
         if (problem != null)
           Semantics(
             liveRegion: true,
@@ -248,29 +305,40 @@ class _AccessPage extends State<AccessPage> {
               child: text(problem!, 16, color: Tones.of(context).notice),
             ),
           ),
-        if (busy)
+        if (phone && signingIn)
+          PhoneSignInButton(busy: busy, submit: submit)
+        else if (busy)
           const Center(child: CircularProgressIndicator.adaptive())
-        else ...[
-          if (signingIn)
-            action(
-              context.words.optionsAccountSignIn,
-              null,
-              submit,
-              primary: true,
-            ),
+        else if (signingIn)
+          action(
+            context.words.optionsAccountSignIn,
+            null,
+            submit,
+            primary: true,
+          ),
+        if (phone) gap(9),
+        if (!busy || phone) ...[
           if (provider != null && widget.navigate != null) ...[
             gap(12),
-            action(
-              'Continue with $provider',
-              null,
-              () => widget.navigate!(widget.access.provider),
+            ExcludeFocus(
+              excluding: busy,
+              child: IgnorePointer(
+                ignoring: busy,
+                child: action(
+                  context.words.setupSigninContinueWith(provider),
+                  null,
+                  () => widget.navigate!(widget.access.provider),
+                ),
+              ),
             ),
           ],
           if (entry.kavita || invite)
             TextButton(
               style: secondary,
-              onPressed: () =>
-                  choose(withKey ? AccessForm.password : AccessForm.key),
+              onPressed: busy
+                  ? null
+                  : () =>
+                        choose(withKey ? AccessForm.password : AccessForm.key),
               child: Text(
                 withKey
                     ? context.words.clientUseAPassword
@@ -280,7 +348,7 @@ class _AccessPage extends State<AccessPage> {
             ),
           TextButton(
             style: secondary,
-            onPressed: toggleInvitation,
+            onPressed: busy ? null : toggleInvitation,
             child: Text(
               invite
                   ? context.words.accessRemoveInvite
@@ -290,32 +358,14 @@ class _AccessPage extends State<AccessPage> {
           ),
           if (widget.access.browser)
             TextButton(
-              style: secondary,
-              onPressed: () async {
-                if (entry.admin) {
-                  await showPage<void>(
-                    context,
-                    OwnerPage(widget.access),
-                    location: ReaderLocation.admin,
-                  );
-                } else {
-                  await showPage<void>(
-                    context,
-                    SetupPage(
-                      widget.access,
-                      reading: false,
-                      done: (reader) => SessionHost.finish(context, reader),
-                      openAdmin: () => showPage<void>(
-                        context,
-                        OwnerPage(widget.access),
-                        location: ReaderLocation.admin,
+              style: phone
+                  ? secondary?.copyWith(
+                      foregroundColor: WidgetStatePropertyAll(
+                        Tones.of(context).secondary,
                       ),
-                    ),
-                    location: ReaderLocation.setup,
-                  );
-                  if (context.mounted) SessionHost.finish(context);
-                }
-              },
+                    )
+                  : secondary,
+              onPressed: busy ? null : openOwner,
               child: Text(
                 entry.admin
                     ? context.words.clientAdministration
@@ -326,6 +376,13 @@ class _AccessPage extends State<AccessPage> {
         ],
       ],
     );
+    if (phone) {
+      return CoverWall(
+        widget.access.api,
+        PhoneSignIn(heading: heading, fields: fields),
+        artHeight: PhoneSignIn.topInset(context),
+      );
+    }
     return CoverWall(
       widget.access.api,
       Center(

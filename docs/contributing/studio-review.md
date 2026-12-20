@@ -502,7 +502,17 @@ The full Flutter run passed 2,050 tests before the final dismissal and text-size
 
 Append `--follow-up Voice` after Jackets in the private PhoneDock viewer. Both columns loaded at 928 positions across builds. In the latest run, Chromium captured 76 timed frames across 19 steps, and all 22 standard-size stills matched the earlier handoff build. Other checks covered the larger source menu, Paper, opaque high contrast, reduced motion and a restricted reader. The 17-second recording shows the handoff build.
 
-Keep this phone open for access and recovery. The captures use synthetic speech and samples. Hardware voice, physical iPhone input, VoiceOver and device performance remain unverified.
+The captures use synthetic speech and samples. Hardware voice, physical iPhone input, VoiceOver and device performance remain unverified.
+
+#### iPhone sign-in and search return
+
+On build `3d8f65e91d23`, open **Sign in** at 402 × 874. The kit has no sign-in frame. Music iPhone 27-Setup informed the grouped fields and primary button. Compare the previous Studio in Dark and Paper and at double text size. The covers now fade into the selected background, and at double size the form takes priority over decorative artwork. Sign-in keeps the host and inputs in place while checking credentials. Owner sign-in clears the reader inputs before opening. Cancelling the untouched recovery flow keeps the original route alive so the interactive edge swipe can finish.
+
+**Recover sign-in** uses an empty request against the synthetic client. It switches to a key, adds and removes an invitation, switches back, inspects the owner form and returns. Chromium and Linux WebKit captured 28 intermediate samples each. An initial Chromium capture still had both routes mounted at the owner check. The replay now waits for the departing form to leave. A second Chromium run passed on the same build. The WebKit shell played all seven steps. The separate Chromium touch recording shows reversal and completion of the left-edge swipe. Dark, Paper, opaque high contrast and double size were inspected separately. The review used no real credentials, server commands or accounts.
+
+On an earlier build, **Read and listen** returned to a blank jacket after switching to Home from Details. A loaded cover took part in the opening animation, but tab navigation removed Details without a reverse animation. The source for that title is now rebuilt when the route is removed. The regression test primes the jacket first. Compare the first and last appearance of Search results, steps 4 and 18. Each browser returned pixel-identical results within that engine. Chromium captured 64 transition samples and WebKit captured 68 for the 18-step journey. Chromium captured only two frames each for the first Library and Details transitions. Capture timings do not measure device frame rates.
+
+Append `--follow-up Return` after Voice in the private PhoneDock comparison. Both columns decoded at 960 positions across builds. Analysis, dependency boundaries and 2,053 Flutter tests passed. Keep visual acceptance open for a continuous review of this phone, especially transitions between reading, study and listening. Physical input, VoiceOver, real audio and hardware performance remain separate.
 
 ### 360 × 800 portrait phone
 

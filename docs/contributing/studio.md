@@ -78,6 +78,10 @@ For a [manual selection check](studio-review.md#iphone-passage-and-note), open *
 
 To [review voice](studio-review.md#iphone-voice-and-return), play **Voice preview → Talk about the crossing**. Then open **Explain selection**, type a question and leave it unsent. Tap **Selected passage → Talk**. Tap the microphone twice to start and interrupt simulated speech. Swipe down to return to the draft. Studio keeps the microphone off.
 
+For the 402 × 874 iPhone choose **Sign in → Recover sign-in** and press **Play**. Leave the fields empty. The sample rejects the first request, switches methods and shows how to add and remove an invitation. From owner sign-in, swipe a short distance from the left edge and reverse. A full swipe should bring the reader form back without a flash. Never enter a real password, key or invitation into Studio.
+
+In **Read and listen**, compare steps 4 and 18. The same jacket should appear to the left of the first result when returning from Home. See the [return review](studio-review.md#iphone-sign-in-and-search-return).
+
 Play **Notebook → Organize notes** on this phone. When returning from Highlights, [check the covers](studio-review.md#iphone-notebook-covers) as the list first appears. They should remain visible throughout the transition.
 
 Open **Listen** on the portrait iPhone. Tap **1×** and choose **1.5×**. The chapter time should change while the player stays paused. Open **More → Sleep timer** and use the back arrow to return to the actions. Select **15 minutes**. Tap the moon in the center below Play to confirm the check mark, then turn the timer off. Tap outside More over Play to dismiss the menu. Playback should still be paused. At double text size the speeds use a vertical list.

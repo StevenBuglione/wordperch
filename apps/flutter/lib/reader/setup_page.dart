@@ -10,6 +10,10 @@ import '../kit.dart';
 import '../ui/scan_code.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+import 'phone_sign_in.dart';
+import 'settings/form_sheet.dart';
+import 'settings/heading.dart';
+import 'settings/phone_rows.dart';
 
 class SetupPage extends StatefulWidget {
   const SetupPage(
@@ -17,12 +21,14 @@ class SetupPage extends StatefulWidget {
     required this.reading,
     required this.done,
     required this.openAdmin,
+    this.onCancelRecovery,
     super.key,
   });
   final Access access;
   final bool reading;
   final ValueChanged<ReaderIdentity?> done;
   final VoidCallback openAdmin;
+  final VoidCallback? onCancelRecovery;
   @override
   State<SetupPage> createState() => _SetupPageState();
 }
@@ -41,16 +47,32 @@ class _SetupPageState extends State<SetupPage> {
     super.dispose();
   }
 
+  bool get phone => portraitSignIn(context);
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope<void>(
+    onPopInvokedWithResult: (popped, _) {
+      if (popped &&
+          state.step == 'recover' &&
+          !state.busy &&
+          state.problem == null) {
+        widget.onCancelRecovery?.call();
+      }
+    },
+    child: _page(context),
+  );
+
+  Widget _page(BuildContext context) => Scaffold(
     body: DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: RadialGradient(
-          center: Alignment.topLeft,
-          radius: 1.35,
-          colors: [Color(0xff38281f), base],
-        ),
-      ),
+      decoration: phone || !Tones.of(context).isDark
+          ? BoxDecoration(color: Tones.of(context).canvas)
+          : const BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment.topLeft,
+                radius: 1.35,
+                colors: [Color(0xff38281f), base],
+              ),
+            ),
       child: SafeArea(
         child: ListenableBuilder(
           listenable: state,
@@ -59,32 +81,43 @@ class _SetupPageState extends State<SetupPage> {
             final narrow = MediaQuery.sizeOf(c).width < 540;
             return Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 18, 8),
-                  child: Row(
-                    children: [
-                      if (Navigator.canPop(context))
-                        BackButton(
-                          style: narrow
-                              ? IconButton.styleFrom(
-                                  minimumSize: const Size(44, 44),
-                                  visualDensity: VisualDensity.standard,
-                                )
-                              : null,
-                          onPressed: state.busy
-                              ? null
-                              : () => Navigator.maybePop(context),
-                        ),
-                      Expanded(
-                        child: Text(
-                          widget.access.api.server.authority,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                if (phone && Navigator.canPop(context))
+                  ExcludeFocus(
+                    excluding: state.busy,
+                    child: IgnorePointer(
+                      ignoring: state.busy,
+                      child: SettingsHeading(
+                        widget.access.api.server.authority,
                       ),
-                    ],
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 18, 8),
+                    child: Row(
+                      children: [
+                        if (Navigator.canPop(context))
+                          BackButton(
+                            style: narrow
+                                ? IconButton.styleFrom(
+                                    minimumSize: const Size(44, 44),
+                                    visualDensity: VisualDensity.standard,
+                                  )
+                                : null,
+                            onPressed: state.busy
+                                ? null
+                                : () => Navigator.maybePop(context),
+                          ),
+                        Expanded(
+                          child: Text(
+                            widget.access.api.server.authority,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
                 if (state.busy) const LinearProgressIndicator(),
                 Expanded(
                   child: Center(
@@ -121,7 +154,9 @@ class _SetupPageState extends State<SetupPage> {
                                 liveRegion: true,
                                 child: Text(
                                   state.problem!,
-                                  style: const TextStyle(color: gold),
+                                  style: TextStyle(
+                                    color: Tones.of(context).notice,
+                                  ),
                                 ),
                               ),
                               gap(16),
@@ -174,30 +209,59 @@ class _StepState extends State<_Step> {
     super.dispose();
   }
 
-  Widget field(String label, {bool private = false, bool address = false}) =>
-      TextField(
-        controller: private ? secret : name,
-        obscureText: private,
-        autocorrect: false,
-        enableSuggestions: !private,
-        enabled: !session.busy,
-        keyboardType: address ? TextInputType.url : TextInputType.text,
-        decoration: InputDecoration(labelText: label),
-        onChanged: (_) => setState(() {}),
-      );
+  bool get phone => portraitSignIn(context);
+
+  Widget field(
+    String label, {
+    bool private = false,
+    bool address = false,
+    bool grouped = false,
+  }) => TextField(
+    controller: private ? secret : name,
+    obscureText: private,
+    autocorrect: false,
+    enableSuggestions: !private,
+    enabled: !session.busy,
+    keyboardType: address ? TextInputType.url : TextInputType.text,
+    textInputAction: grouped && !private ? TextInputAction.next : null,
+    decoration: grouped
+        ? phoneCredential(context, label)
+        : InputDecoration(labelText: label),
+    onChanged: (_) => setState(() {}),
+  );
   List<Widget> heading(String title, String detail) => [
-    Semantics(header: true, child: text(title, 32, bold: true)),
+    Semantics(
+      header: true,
+      child: text(
+        title,
+        32,
+        weight: phone ? FontWeight.w700 : FontWeight.w600,
+        tracking: phone ? -1 : 0,
+      ),
+    ),
     gap(12),
     Text(
       detail,
-      style: const TextStyle(fontSize: 17, color: muted, height: 1.42),
+      style: TextStyle(
+        fontSize: 17,
+        color: Tones.of(context).secondary,
+        height: 1.42,
+      ),
     ),
     gap(22),
   ];
   Widget primary(String label, VoidCallback? run) => FilledButton(
     onPressed: session.busy ? null : run,
-    style: FilledButton.styleFrom(minimumSize: const Size(56, 48)),
-    child: Text(label),
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(56, 48),
+      backgroundColor: phone ? formAccent(Tones.of(context)) : null,
+      foregroundColor: phone ? formInk(Tones.of(context)) : null,
+      textStyle: phone ? type(19, weight: FontWeight.w600) : null,
+      padding: phone
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 13)
+          : null,
+    ),
+    child: Text(label, textAlign: TextAlign.center),
   );
   Widget skip() => TextButton(
     onPressed: () => session.move('skip', session.step),
@@ -240,6 +304,23 @@ class _StepState extends State<_Step> {
         ]);
       case 'owner':
       case 'recover':
+        final credentials = [
+          field(
+            recover
+                ? context.words.setupOwnerName
+                : context.words.setupYourName,
+            grouped: phone,
+          ),
+          if (!phone) gap(12),
+          field(context.words.clientServerCode, private: true, grouped: phone),
+        ];
+        final command = SelectableText(
+          'docker compose exec wordperch wordperch admin ${recover ? 'recover' : 'claim'}',
+          style: TextStyle(
+            fontFamily: 'monospace',
+            color: Tones.of(context).ink,
+          ),
+        );
         result.addAll([
           ...heading(
             recover
@@ -247,19 +328,19 @@ class _StepState extends State<_Step> {
                 : context.words.setupBecomeOwner,
             'Run this on the server host for a one-time code.',
           ),
-          SelectableText(
-            'docker compose exec wordperch wordperch admin ${recover ? 'recover' : 'claim'}',
-            style: const TextStyle(fontFamily: 'monospace'),
-          ),
+          if (phone)
+            Container(
+              decoration: pane(
+                radius: 14,
+                fill: Tones.of(context).surface(context),
+              ),
+              padding: const EdgeInsets.all(14),
+              child: command,
+            )
+          else
+            command,
           gap(20),
-          field(
-            recover
-                ? context.words.setupOwnerName
-                : context.words.setupYourName,
-          ),
-          gap(12),
-          field(context.words.clientServerCode, private: true),
-          gap(20),
+          if (phone) PhoneGroup(credentials) else ...[...credentials, gap(20)],
           primary(
             recover
                 ? context.words.setupSignInAsOwner

@@ -419,6 +419,7 @@ async function init(){
     readerTours[scene]={name:'Inspect original pages',command:'printReview',actions:model.printReview};
   }
   readerTours.person={name:'Follow a connection',command:'connectionReview',actions:model.connectionReview};
+  readerTours.signin={name:'Recover sign-in',display:'phone',command:'accessReview',actions:model.accessReview};
   readerTours.talk={name:'Talk about the crossing',command:'voiceReview',actions:model.voiceReview};
   readerTours.editor={name:'Edit and revisit a note',command:'writingReview',actions:model.writingReview};
   readerTours.bookAsk={name:'Recap and test yourself',command:'studyReview',actions:model.studyReview};

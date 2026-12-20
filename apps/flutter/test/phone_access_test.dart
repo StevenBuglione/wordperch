@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -88,6 +90,110 @@ void main() {
     expect(button('Administration'), findsNothing);
     expect(button('Sign out'), findsOneWidget);
   });
+  testWidgets(
+    'Sign-in keeps the server and credentials still during recovery',
+    (t) async {
+      const d = Display.phone;
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(d.w, d.h);
+      t.view.padding = FakeViewPadding(top: d.top, bottom: d.bottom);
+      addTearDown(t.view.reset);
+      final library = StudioLibrary('standard', signedOut: true);
+      final reply = Completer<http.Response>();
+      var calls = 0;
+      final api = fixture(
+        strict: false,
+        intercept: (request) async {
+          if (request.url.path.endsWith('/auth/kavita')) {
+            calls++;
+            return reply.future;
+          }
+          return library.handle(request);
+        },
+      );
+      addTearDown(api.close);
+      await t.pumpWidget(ReaderApplication(api));
+      await t.pumpAndSettle();
+      final fields = find.byType(TextField);
+      final alternate = find.widgetWithText(TextButton, 'Use a Kavita API key');
+      final host = find.text('example.test');
+      await t.enterText(fields.first, 'Sample');
+      await t.enterText(fields.last, 'invalid');
+      await t.pumpAndSettle();
+      final server = t.getTopLeft(host);
+      final password = t.getTopLeft(fields.last);
+      final method = t.getTopLeft(alternate);
+      await t.tap(button('Sign in'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(calls, 1);
+      expect(t.getTopLeft(host), server);
+      expect(t.getTopLeft(fields.last), password);
+      expect(t.getTopLeft(alternate), method);
+      expect(t.widget<TextButton>(alternate).onPressed, isNull);
+      expect(button('Sign in'), findsNothing);
+      reply.complete(http.Response('{}', 401));
+      await t.pumpAndSettle();
+      expect(find.text('Check your details and try again.'), findsOneWidget);
+      expect(t.getTopLeft(host), server);
+      expect(t.getTopLeft(fields.last), password);
+      expect(t.widget<TextField>(fields.first).controller!.text, 'Sample');
+      expect(button('Sign in'), findsOneWidget);
+      await t.tap(alternate);
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(host), server);
+      expect(fields, findsOneWidget);
+      expect(t.widget<TextField>(fields).controller!.text, isEmpty);
+      expect(find.text('Check your details and try again.'), findsNothing);
+      expect(calls, 1);
+    },
+  );
+
+  testWidgets('Returning from owner sign-in never submits a code', (t) async {
+    const d = Display.phone;
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = Size(d.w, d.h);
+    t.view.padding = FakeViewPadding(top: d.top, bottom: d.bottom);
+    addTearDown(t.view.reset);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final library = StudioLibrary('standard', signedOut: true);
+    final writes = <String>[];
+    final api = fixture(
+      strict: false,
+      intercept: (request) async {
+        if (request.method != 'GET') writes.add(request.url.path);
+        return library.handle(request);
+      },
+    );
+    addTearDown(api.close);
+    await t.pumpWidget(ReaderApplication(api, browser: true));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'discard password');
+    final original = t.element(find.text('example.test'));
+    final owner = find.widgetWithText(TextButton, 'Owner sign-in');
+    await t.ensureVisible(owner);
+    await t.pumpAndSettle();
+    await t.tap(owner);
+    await t.pumpAndSettle();
+    expect(find.text('Sign in as owner'), findsOneWidget);
+    expect(t.getSize(button('Back')).shortestSide, greaterThanOrEqualTo(44));
+    final code = find.byType(TextField).last;
+    expect(t.widget<TextField>(code).obscureText, isTrue);
+    await t.ensureVisible(code);
+    await t.enterText(code, 'discard');
+    await t.pumpAndSettle();
+    await t.tap(button('Back'));
+    await t.pumpAndSettle();
+    expect(owner, findsOneWidget);
+    expect(t.element(find.text('example.test')), same(original));
+    for (final field in t.widgetList<TextField>(find.byType(TextField))) {
+      expect(field.controller!.text, isEmpty);
+    }
+    expect(writes, isEmpty);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets(
     'Invitation is optional and removable without losing the sign-in method',
     (t) async {

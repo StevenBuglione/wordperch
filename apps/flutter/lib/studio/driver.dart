@@ -687,6 +687,12 @@ class Driver {
             .followedBy(formReview)
             .singleWhere((s) => s.id == parts.last);
         await perform(step.target, step.expected);
+      case 'accessReview':
+        if (display() != 'phone') {
+          throw StateError('Select the portrait iPhone');
+        }
+        final step = accessReview.singleWhere((s) => s.$1 == parts.last);
+        await perform(step.$3, step.$4);
       case 'ownerReview':
         if (!_readerTours) {
           throw StateError('Select a phone, tablet or wide browser layout');

@@ -86,6 +86,7 @@
       details:model.bookReview,
       controls:model.passageReview,
       person:model.connectionReview,
+      signin:model.accessReview,
       talk:model.voiceReview,
       editor:model.writingReview,
       bookAsk:model.studyReview,
