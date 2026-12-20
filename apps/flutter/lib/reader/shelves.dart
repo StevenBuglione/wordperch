@@ -30,6 +30,7 @@ class DiscoveryView extends StatelessWidget {
     this.notebook,
     this.ask, {
     this.resume,
+    this.listeningBook,
     super.key,
   });
   final LibrarySession session;
@@ -38,6 +39,7 @@ class DiscoveryView extends StatelessWidget {
   final OpenStudyNote notebook;
   final AskFromBook ask;
   final FocusNode? resume;
+  final String? listeningBook;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
@@ -96,6 +98,11 @@ class DiscoveryView extends StatelessWidget {
                 passage: home.passage,
                 source: home.passageChapter,
                 resume: resume,
+                docked:
+                    d.mobile &&
+                    !d.short &&
+                    listeningBook == book.id &&
+                    MediaQuery.viewInsetsOf(context).bottom == 0,
               )
             else
               Padding(
@@ -355,13 +362,29 @@ class _BookShelf extends State<BookShelf> {
                             BookCover(widget.session, book, height),
                           if (book.percent > 0 && row.builtIn == 'also')
                             Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              child: LinearProgressIndicator(
-                                value: (book.percent / 100).clamp(0.0, 1.0),
-                                backgroundColor: Colors.black54,
-                                color: Colors.white,
+                              left: phone ? 9 : 0,
+                              right: phone ? 9 : 0,
+                              bottom: phone ? 9 : 0,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(4),
+                                  boxShadow: phone
+                                      ? const [
+                                          BoxShadow(
+                                            color: Colors.black45,
+                                            blurRadius: 6,
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: LinearProgressIndicator(
+                                  value: (book.percent / 100).clamp(0.0, 1.0),
+                                  backgroundColor: Colors.black54,
+                                  color: Colors.white,
+                                  borderRadius: phone
+                                      ? BorderRadius.circular(4)
+                                      : null,
+                                ),
                               ),
                             ),
                         ],

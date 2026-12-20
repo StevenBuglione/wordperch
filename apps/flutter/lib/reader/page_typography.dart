@@ -6,6 +6,7 @@ import '../ui/wp_glyph.dart';
 import 'display_options.dart';
 import 'hyphenation.dart';
 import 'i18n/language.dart';
+import 'page_type.dart';
 import 'reading_session.dart';
 import 'spacing_options.dart';
 
@@ -116,7 +117,7 @@ class _Preview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = reader.look;
-    final tone = PageTone.of(reader);
+    final tone = PageTone.of(reader).palette(context);
     final visible = reader.visiblePage;
     final page =
         visible != null &&
@@ -134,17 +135,7 @@ class _Preview extends StatelessWidget {
         .take(140)
         .toString();
 
-    final style =
-        type(
-          19 * look.scale,
-          height: 1.45 * look.spacing,
-          book: look.serif,
-          color: tone.ink,
-        ).copyWith(
-          fontFamily: reader.pageFamily,
-          letterSpacing: look.letters,
-          wordSpacing: look.wordSpace,
-        );
+    final style = pageTextStyle(context, reader);
     return Container(
       padding: EdgeInsets.symmetric(
         vertical: 18,

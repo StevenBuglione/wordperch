@@ -4,6 +4,7 @@ import '../data/catalog.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
 import '../ui/cover_layout.dart';
+import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'components.dart';
@@ -22,6 +23,7 @@ class HomeHero extends StatelessWidget {
     this.resume,
     this.passage,
     this.source,
+    this.docked = false,
   });
   final LibrarySession session;
   final CatalogBook book;
@@ -30,6 +32,7 @@ class HomeHero extends StatelessWidget {
   final FocusNode? resume;
   final String? passage;
   final int? source;
+  final bool docked;
 
   @override
   Widget build(BuildContext context) {
@@ -42,8 +45,14 @@ class HomeHero extends StatelessWidget {
     final art = d.couch ? cover : Press(book.title, details, cover, radius: 10);
     return CoverStage(
       art: _MovingCover(art),
-      introduction: _BookIntroduction(book, d.displayTitle),
-      actions: _HomeButtons(session, book, read, details, resume),
+      introduction: _BookIntroduction(
+        book,
+        d.displayTitle,
+        docked ? details : null,
+      ),
+      actions: docked
+          ? null
+          : _HomeButtons(session, book, read, details, resume),
       aside: passage != null && !d.mobile
           ? ConstrainedBox(
               constraints: BoxConstraints(maxWidth: d.couch ? 950 : 640),
@@ -78,14 +87,20 @@ class _MovingCover extends StatelessWidget {
     if (position == null || MediaQuery.disableAnimationsOf(context)) {
       return child;
     }
+    final d = displayOf(context);
+    final anchored = d.mobile && !d.short;
     return AnimatedBuilder(
       animation: position,
       child: child,
       builder: (_, art) {
         final fraction = (position.pixels / 246).clamp(0.0, 1.0);
         return Transform.translate(
-          offset: Offset(0, position.pixels * .16),
-          child: Transform.scale(scale: 1 - fraction * .12, child: art),
+          offset: Offset(0, anchored ? 0 : position.pixels * .16),
+          child: Transform.scale(
+            alignment: anchored ? Alignment.bottomCenter : Alignment.center,
+            scale: 1 - fraction * .12,
+            child: art,
+          ),
         );
       },
     );
@@ -93,7 +108,8 @@ class _MovingCover extends StatelessWidget {
 }
 
 class _BookIntroduction extends StatelessWidget {
-  const _BookIntroduction(this.book, this.size);
+  const _BookIntroduction(this.book, this.size, this.details);
+  final VoidCallback? details;
   final CatalogBook book;
   final double size;
   @override
@@ -125,6 +141,15 @@ class _BookIntroduction extends StatelessWidget {
         ?position,
     ].join('  ·  ');
     final alignment = d.sideTitle ? TextAlign.start : TextAlign.center;
+    final title = text(
+      book.title,
+      size,
+      weight: FontWeight.w700,
+      tracking: -.85,
+      lines: d.short ? 1 : 2,
+      height: 1.09,
+      align: alignment,
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: d.sideTitle
@@ -133,15 +158,29 @@ class _BookIntroduction extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: text(
-            book.title,
-            size,
-            weight: FontWeight.w700,
-            tracking: -.85,
-            lines: d.short ? 1 : 2,
-            height: 1.09,
-            align: alignment,
-          ),
+          child: details == null
+              ? title
+              : Press(
+                  words.libraryDetails,
+                  details!,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        gap(26),
+                        Flexible(child: title),
+                        gap(6),
+                        WpGlyph(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: Tones.of(context).coverCaption,
+                        ),
+                      ],
+                    ),
+                  ),
+                  radius: 10,
+                ),
         ),
         if (book.author != null) ...[
           gap(4),

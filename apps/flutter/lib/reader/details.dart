@@ -18,6 +18,7 @@ import 'download_controls.dart';
 import 'finished_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'mini_player.dart';
 import 'original_file.dart';
 import 'phone_bar.dart';
 import 'plugins/views.dart';
@@ -42,7 +43,7 @@ class BookDetails extends StatefulWidget {
   final void Function(CatalogBook, String?, [ReaderCitation?]) read;
   final BookAction listen;
   final WidgetBuilder? navigation;
-  final Widget? dock;
+  final MiniPlayer? dock;
   @override
   State<BookDetails> createState() => _BookDetails();
 }
@@ -325,6 +326,11 @@ class _BookDetails extends State<BookDetails> {
             v,
             tab: selected,
             jacketKey: jacketKey,
+            docked:
+                d.mobile &&
+                !d.short &&
+                clearance > 0 &&
+                widget.dock?.item.book.id == v.book.id,
             read: () => widget.read(v.book, null),
             listen: () => widget.listen(v.book),
             more: menu,

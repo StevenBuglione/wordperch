@@ -15,6 +15,7 @@ class PageLayout {
     this.scaler,
     this.size, {
     this.markup,
+    this.titleStyle,
     this.dropCaps = true,
     this.justify = false,
     this.gap,
@@ -42,6 +43,7 @@ class PageLayout {
       end,
       style,
       markup,
+      titleStyle: titleStyle,
       gap: gap,
       indent: indent,
       dropCaps: dropCaps,
@@ -69,6 +71,7 @@ class PageLayout {
   TextAlign get alignment => justify ? TextAlign.justify : TextAlign.start;
   final String source;
   final TextStyle style;
+  final TextStyle? titleStyle;
   final TextScaler scaler;
   final Size size;
   final List<int> _breaks = [0];

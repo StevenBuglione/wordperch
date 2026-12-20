@@ -277,3 +277,21 @@ A landscape test found that the fixed header's overlap flag stayed false even wi
 The feedback form keeps the original book identifier for a report, provides a choice of Idea or Problem for general feedback, disables empty or duplicate sends and asks before discarding text. The phone checks simulate keyboard insets and exercise the cancellation and discard paths.
 
 Studio build `00f0c707de65` ran 32 preference and 21 form steps in Chromium with CanvasKit on the 402 × 874, 360 × 800 and 874 × 402 phone presets. Each step has four intermediate samples, for 636 frames across those presets. Both sides of the private viewer decoded all 267 Settings positions and the standalone Inbox per preset. Visual review focused on the new screens, the scroll edge, pull to refresh, the nested title transition and the return path. Decoding establishes coverage only. Linux WebKit also replayed both tours at 402 × 874. The Flutter check passed 1,934 tests. The reader web build passed the isolated Chromium and WebKit owner checks. Physical input, VoiceOver, system type and compositing on an iPhone remain unverified.
+
+## iPhone reading and listening
+
+Review the 402 × 874 phone first. Start **Read and listen** from Home. Open the reading controls, expand Page and switch to Listen. Minimize during playback, change to Home, scroll until the tabs collapse and reopen the player. Use **Focus reading** to check the paused state, pace change and first word. Compare **Read a chapter** for Back and **From passage to note** for the saved selection on return.
+
+| Private reference | What to check |
+| --- | --- |
+| Navigation and Study kit, phone reader and Focus | Night paper, even line spacing, centered title, space above the controls, chapter track and playing word. The synthetic book includes a saved highlight. The RSVP pivot stays colored. |
+| iPhone Books, 03-Open, 8.40–8.97 s and 13.98–14.50 s, plus 09-ReadingSettings Controls | Follow the cover and the transition into type. Check the column and Display preview against the same passage. Opening the WordPerch chapter still uses a page transition. The kit has no exact expanded mode control. |
+| iPhone Music, 24-Live, 6.22–7.15 s and 8.51–9.20 s, and 25-Center, 3.91–4.87 s | Pull, release, reopen, then scroll between the two-tier and compact players. Compare the kit's phone mini, compact bar, pull, collapse and expand frames. The kit plays a different title from the featured book. The walkthrough exercises the same title. |
+
+The phone uses Newsreader for Focus when no typeface is saved. A stored choice still wins. Page and Focus share an expanding control. The labels arrive after the bar has room for them. Changing mode keeps playback paused. Canceling a horizontal drag restores the selection. The type preview and the chapter share the same font, spacing and palette.
+
+When the mini player already opens the featured title, the phone omits duplicate playback buttons. Home links the cover and title to Details. Other books retain their own actions. During the first replay, scrolling moved the cover into its title and changing tabs exposed two sets of titles and navigation. The cover now scales from its lower edge. Selecting a tab from Details switches directly. Back retains the cover transition.
+
+Build `0ae71ef95fd0` uses synthetic data. Chromium with CanvasKit covered eight direct entries, 12 variants and all seven journeys at 402 × 874. The private PhoneReading folder holds 267 images including 190 intermediate samples. Both sides of 310 review positions decoded in the standalone and combined viewers. The private Tab-return comparison shows the Details to Home switch at 81 ms beside the earlier overlapping labels. Linux WebKit replayed Read and listen, Read a chapter and Focus reading, plus the controls and mode entries. The shared Flutter check passed 1,937 tests. The separate release reader web build passed the isolated Chromium and WebKit owner checks.
+
+The moving jacket still passes in front of the same cover in Details when minimizing. The kit shows a different title behind it. The early expansion samples also show a smaller cover than in the kit. Browser samples record elapsed time and cannot establish equal phase, smoothness or physical touch response. Retain these as review items with actual iPhone input, font rendering, VoiceOver and the other presets.

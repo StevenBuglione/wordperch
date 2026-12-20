@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
+import '../device_style.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 import 'menu_rows.dart';
@@ -100,6 +101,7 @@ class _MenuState extends State<_Menu> {
         final rows = menuRows(
           r,
           w,
+          typeface: focusTypeface(context, r.look),
           more: widget.more,
           page: widget.actions != null,
         );

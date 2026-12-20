@@ -157,7 +157,11 @@ class PageControls extends StatelessWidget {
         ? 24.0
         : (d.w * .052).clamp(24.0, 100.0);
     final upper = ((short ? 52 : 72) / d.h).clamp(.04, .2);
-    final background = Tones.of(context).canvas;
+    final portrait = d.mobile && !d.short;
+    final paper = PageTone.of(r).palette(context).background;
+    final background = portrait && PageTone.of(r) == PageTone.night
+        ? paper
+        : Tones.of(context).canvas;
     final docked =
         !d.couch &&
         (!short || d.w >= 650) &&
@@ -184,10 +188,16 @@ class PageControls extends StatelessWidget {
       ),
     );
     final top = (MediaQuery.textScalerOf(context).scale(16) * 2.4 + 16).clamp(
-      compact || short ? 58.0 : 88.0,
+      portrait && d.h >= 680
+          ? 76.0
+          : compact || short
+          ? 58.0
+          : 88.0,
       108.0,
     );
     final side = d.mobile ? 24.0 : 32.0;
+    final fade = (1 - 355 / d.h).clamp(.36, .67);
+    final solid = (1 - 207 / d.h).clamp(.60, .83);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -218,6 +228,24 @@ class PageControls extends StatelessWidget {
             alignment: Alignment.topCenter,
             child: SizedBox(height: top, child: quietBar()),
           ),
+          if (portrait && !r.look.paged)
+            Positioned(
+              bottom: progress ? 67 : 44,
+              left: 0,
+              right: 0,
+              height: 30,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [paper.withValues(alpha: 0), paper],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Align(
             alignment: Alignment.bottomCenter,
             child: Padding(
@@ -247,16 +275,22 @@ class PageControls extends StatelessWidget {
                           background.withValues(alpha: .95),
                           background.withValues(alpha: 0),
                           background.withValues(alpha: 0),
-                          background.withValues(alpha: .97),
+                          background.withValues(alpha: portrait ? 1 : .97),
                           background,
                         ],
                         stops: [
                           0,
                           docked ? upper * .55 : upper,
                           docked ? upper : upper * 1.6,
-                          docked ? .67 : .44,
                           docked
-                              ? .88
+                              ? portrait
+                                    ? fade
+                                    : .67
+                              : .44,
+                          docked
+                              ? portrait
+                                    ? solid
+                                    : .88
                               : compact && !slim
                               ? 0.68
                               : 0.76,
@@ -283,7 +317,7 @@ class PageControls extends StatelessWidget {
                               back,
                             ),
                           ),
-                          gap(10),
+                          gap(portrait ? 62 : 10),
                           Expanded(
                             child: text(
                               book.title,
@@ -327,6 +361,10 @@ class PageControls extends StatelessWidget {
                     dockInset,
                     short
                         ? 8
+                        : portrait &&
+                              docked &&
+                              MediaQuery.viewPaddingOf(context).bottom > 0
+                        ? 6
                         : compact
                         ? 16
                         : (d.h * .055).clamp(8.0, 62.0),
@@ -364,7 +402,13 @@ class PageControls extends StatelessWidget {
                                 toggleInfo: toggle,
                                 hideInfo: hideInfo,
                               ),
-                              gap(slim ? 4 : 10),
+                              gap(
+                                slim
+                                    ? 4
+                                    : portrait
+                                    ? 0
+                                    : 10,
+                              ),
                               actions,
                             ],
                           ),

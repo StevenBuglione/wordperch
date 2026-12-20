@@ -411,9 +411,20 @@ class _Workspace extends State<Workspace> {
                       key: localDock,
                     ),
               navigation: (c) {
-                void returnToShelf() =>
-                    Navigator.of(c).popUntil((r) => r.isFirst);
                 final size = displayOf(c);
+                void returnToShelf() {
+                  final nav = Navigator.of(c);
+                  final book = ModalRoute.of(c);
+                  if (size.mobile &&
+                      !size.short &&
+                      book != null &&
+                      book.isCurrent &&
+                      !book.isFirst) {
+                    nav.removeRoute(book);
+                  }
+                  nav.popUntil((r) => r.isFirst);
+                }
+
                 return PrimaryBar(
                   nested: true,
                   leading: !size.mobile && !size.narrow && !size.couch
@@ -682,6 +693,7 @@ class _Workspace extends State<Workspace> {
         (book, action) =>
             openChat(null, book: book, question: action.prompt, askNow: true),
         resume: displayOf(context).couch ? resume : null,
+        listeningBook: listening.visibleItem?.book.id,
       ),
     ),
     Destination.library => LibraryTab(

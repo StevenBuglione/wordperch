@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
+import 'components.dart';
 import 'i18n/language.dart';
 import 'page_modes.dart';
+import 'phone_reading_dock.dart';
 import 'reading_session.dart';
 
 class ReadingDock extends StatefulWidget {
@@ -47,6 +49,33 @@ class _ReadingDock extends State<ReadingDock> {
       if (widget.display case final display?)
         (w.settingsDisplay, Icons.text_fields, display),
     ];
+    void dismiss() {
+      setState(() => choosing = false);
+      widget.close?.call();
+    }
+
+    final d = displayOf(context);
+    if (d.mobile && !d.short && !r.listening) {
+      void toggle() {
+        if (!choosing && r.focus) {
+          r.stopVoice?.call();
+          r.pause();
+        }
+        setState(() => choosing = !choosing);
+      }
+
+      return TapRegion(
+        onTapOutside: r.focus && choosing ? (_) => toggle() : null,
+        child: PhoneReadingDock(
+          reader: r,
+          active: active,
+          actions: items,
+          choosing: choosing,
+          toggle: toggle,
+          dismiss: dismiss,
+        ),
+      );
+    }
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= 540;
@@ -119,13 +148,7 @@ class _ReadingDock extends State<ReadingDock> {
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (choosing) ...[
-              PageModes(r, () {
-                setState(() => choosing = false);
-                widget.close?.call();
-              }),
-              gap(6),
-            ],
+            if (choosing) ...[PageModes(r, dismiss), gap(6)],
             FittedBox(fit: BoxFit.scaleDown, child: pill),
           ],
         );

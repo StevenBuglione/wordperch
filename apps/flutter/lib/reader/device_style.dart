@@ -7,6 +7,13 @@ import '../kit.dart';
 import '../ui/adaptive.dart';
 import 'i18n/language.dart';
 
+String focusTypeface(BuildContext context, ReadingSettings look) {
+  if (look.get('focusFont') == null && displayOf(context).mobile) {
+    return 'serif';
+  }
+  return look.focusSerif ? 'serif' : 'inter';
+}
+
 class DeviceStyle extends ChangeNotifier {
   DeviceStyle(this.settings);
   final ReadingSettings settings;

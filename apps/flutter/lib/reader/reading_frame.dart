@@ -97,7 +97,9 @@ class ReadingFrame extends StatelessWidget {
             ? BookLight(session, book, content, dim: .66)
             : _Paper(
                 animate: d.mobile && !r.focus && !r.playing,
-                color: r.focus ? Colors.black : pageColor(r),
+                color: r.focus || r.playing
+                    ? Colors.black
+                    : PageTone.of(r).palette(context).background,
                 child: content,
               ),
       ),

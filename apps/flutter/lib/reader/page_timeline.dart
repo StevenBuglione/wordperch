@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../domain/text_anchor.dart';
 import '../kit.dart';
+import 'components.dart';
 import 'display_options.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
@@ -49,13 +50,25 @@ class _PageTimeline extends State<PageTimeline> {
     final label = left.chapter == null || preview != null
         ? '$percent%'
         : words.readerChapterBriefMinutesLeft(percent, left.chapter);
+    final d = displayOf(context);
+    final original = d.mobile && !d.short && !r.focus && r.prefs.line == 0;
     final track = LinearProgressIndicator(
       semanticsLabel: words.clientChapterProgress,
       semanticsValue: '$percent',
       value: fraction,
-      minHeight: quiet || r.focus ? 3 : 5,
-      backgroundColor: ink.withValues(alpha: r.focus ? .24 : .16),
-      color: r.prefs.lineColor,
+      minHeight: quiet || r.focus
+          ? 3
+          : original
+          ? 4
+          : 5,
+      backgroundColor: ink.withValues(
+        alpha: original
+            ? .28
+            : r.focus
+            ? .24
+            : .16,
+      ),
+      color: original ? ink : r.prefs.lineColor,
       borderRadius: BorderRadius.circular(5),
     );
     if (quiet) {

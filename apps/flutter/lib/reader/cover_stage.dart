@@ -54,8 +54,8 @@ class CoverStage extends StatelessWidget {
     this.aside,
     this.detail = false,
   });
-  final Widget art, introduction, actions;
-  final Widget? aside;
+  final Widget art, introduction;
+  final Widget? actions, aside;
   final bool detail;
 
   @override
@@ -75,8 +75,10 @@ class CoverStage extends StatelessWidget {
           : CrossAxisAlignment.center,
       children: [
         introduction,
-        SizedBox(height: spacing),
-        actions,
+        if (actions case final controls?) ...[
+          SizedBox(height: spacing),
+          controls,
+        ],
       ],
     );
     final edge = d.discoveryEdge;

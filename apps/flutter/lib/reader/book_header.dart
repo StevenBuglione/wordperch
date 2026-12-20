@@ -24,6 +24,7 @@ class BookHeading extends StatelessWidget {
     this.series,
     required this.tab,
     this.jacketKey,
+    this.docked = false,
     super.key,
   });
   final LibrarySession session;
@@ -31,6 +32,7 @@ class BookHeading extends StatelessWidget {
   final VoidCallback read, listen, more, showChapters;
   final int tab;
   final Key? jacketKey;
+  final bool docked;
   final ValueChanged<String>? writer;
   final VoidCallback? series;
 
@@ -149,7 +151,7 @@ class BookHeading extends StatelessWidget {
           detail: true,
           art: cover(height),
           introduction: title,
-          actions: actions,
+          actions: docked && detail.canRead ? null : actions,
           aside: d.short && d.sideTitle && seriesLink != null
               ? Align(
                   alignment: AlignmentDirectional.bottomEnd,

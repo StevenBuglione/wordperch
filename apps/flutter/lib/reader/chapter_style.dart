@@ -107,7 +107,13 @@ class ChapterStyle {
     return 'Highlighted: $words';
   }
 
-  TextSpan span(int start, int end, TextStyle base, bool dropCaps) {
+  TextSpan span(
+    int start,
+    int end,
+    TextStyle base,
+    bool dropCaps, {
+    TextStyle? titleStyle,
+  }) {
     final inside = styles
         .where(
           (s) =>
@@ -133,6 +139,9 @@ class ChapterStyle {
       for (final mark in inside) {
         if (mark.end <= a || mark.start >= b) continue;
         style = switch (mark.kind) {
+          'heading' when mark.level == 1 && titleStyle != null => style.merge(
+            titleStyle,
+          ),
           'heading' => style.copyWith(
             fontSize:
                 size *

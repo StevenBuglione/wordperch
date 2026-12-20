@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../domain/focus_line.dart';
 import '../../kit.dart';
 import '../components.dart';
+import '../device_style.dart';
 import '../i18n/language.dart';
 import '../reading_session.dart';
 import 'word.dart';
@@ -58,6 +59,7 @@ class _FocusStageState extends State<FocusStage> {
       builder: (c, box) {
         final wide = box.maxWidth > box.maxHeight && box.maxHeight < 560;
         final upright = d.mobile && !wide;
+        final serif = focusTypeface(context, r.look) == 'serif';
         final size = d.couch
             ? switch (p.count) {
                 2 => 96.0,
@@ -65,16 +67,15 @@ class _FocusStageState extends State<FocusStage> {
                 _ => 112.0,
               }
             : d.mobile
-            ? (wide ? 52.0 : 48.0)
+            ? (upright && serif
+                  ? 58.0
+                  : wide
+                  ? 52.0
+                  : 48.0)
             : p.count == 1 && d.split
             ? 90.0
             : 64.0;
-        final metrics = WordMetrics(
-          size,
-          scaler,
-          r.look.focusSerif,
-          upright ? .38 : .5,
-        );
+        final metrics = WordMetrics(size, scaler, serif, upright ? .38 : .5);
         final split =
             upright && !accessible && (r.look.focusVoice || r.look.words == 1);
         final signature = (
@@ -82,7 +83,7 @@ class _FocusStageState extends State<FocusStage> {
           r.text,
           split ? box.maxWidth : null,
           split,
-          r.look.focusSerif,
+          serif,
           scaler,
           accessible,
         );

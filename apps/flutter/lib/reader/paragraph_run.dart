@@ -40,6 +40,7 @@ class ParagraphRun {
     int end,
     TextStyle base,
     ChapterStyle? markup, {
+    TextStyle? titleStyle,
     required double? gap,
     required double indent,
     required bool dropCaps,
@@ -47,7 +48,7 @@ class ParagraphRun {
     List<int> hyphens = const [],
   }) {
     TextSpan original(int from, int to) =>
-        markup?.span(from, to, base, dropCaps) ??
+        markup?.span(from, to, base, dropCaps, titleStyle: titleStyle) ??
         TextSpan(text: source.substring(from, to), style: base);
     if (gap == null && indent == 0 && hyphens.isEmpty || start >= end) {
       return ParagraphRun._(original(start, end), const []);

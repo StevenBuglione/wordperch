@@ -15,6 +15,7 @@ import 'hyphenation.dart';
 import 'i18n/language.dart';
 import 'page_layout.dart';
 import 'page_turn.dart';
+import 'page_type.dart';
 import 'passage_tools.dart';
 import 'reading_session.dart';
 
@@ -129,7 +130,8 @@ class _PageBody extends State<PageBody> {
   @override
   Widget build(BuildContext context) {
     final r = widget.reader, d = displayOf(context);
-    final look = r.look, ink = pageInk(r);
+    final look = r.look, ink = PageTone.of(r).palette(context).ink;
+    final portrait = d.mobile && !d.short;
     final paragraphGap =
         look.paragraphGap ??
         (d.couch
@@ -145,31 +147,8 @@ class _PageBody extends State<PageBody> {
     final inset = d.couch
         ? 0.0
         : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
-    final normal = type(
-      (d.couch
-              ? 40.0
-              : d.mobile
-              ? 19.0
-              : d.narrow
-              ? 22.0
-              : 25.0) *
-          look.scale,
-      book: look.serif,
-      bold: MediaQuery.boldTextOf(context),
-      color: ink,
-      height:
-          (d.couch
-              ? 1.5
-              : d.mobile
-              ? 31 / 19
-              : 1.55) *
-          look.spacing,
-    );
-    final style = normal.copyWith(
-      fontFamily: r.pageFamily,
-      letterSpacing: normal.fontSize! * look.letters,
-      wordSpacing: normal.fontSize! * look.wordSpace,
-    );
+    final style = pageTextStyle(context, r);
+    final title = portrait ? chapterTitleStyle(style) : null;
     final scaler = MediaQuery.textScalerOf(context);
     return Center(
       child: ConstrainedBox(
@@ -196,6 +175,7 @@ class _PageBody extends State<PageBody> {
               if (old == null ||
                   old.autoHyphens != auto ||
                   old.style != style ||
+                  old.titleStyle != title ||
                   old.scaler != scaler ||
                   old.size != size ||
                   old.markup != r.markup ||
@@ -216,6 +196,7 @@ class _PageBody extends State<PageBody> {
                   scaler,
                   size,
                   markup: r.markup,
+                  titleStyle: title,
                   dropCaps: look.dropCaps,
                   justify: look.justify,
                   gap: paragraphGap,

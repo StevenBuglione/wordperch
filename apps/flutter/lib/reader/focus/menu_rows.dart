@@ -12,6 +12,7 @@ typedef PlayerChoice = ({
 Map<String, PlayerChoice> menuRows(
   ReadingSession r,
   ReaderStrings w, {
+  required String typeface,
   required bool more,
   required bool page,
 }) {
@@ -97,11 +98,10 @@ Map<String, PlayerChoice> menuRows(
           'focusPause': toggle(w.readerPausePunctuation, look.linger),
         }
       : <String, PlayerChoice>{
-          'focusFont': row(
-            w.readerTypeface,
-            look.focusSerif ? 'serif' : 'inter',
-            {'inter': 'Inter', 'serif': 'Newsreader'},
-          ),
+          'focusFont': row(w.readerTypeface, typeface, {
+            'inter': 'Inter',
+            'serif': 'Newsreader',
+          }),
           'focusWords': row(w.readerWordsAtOnce, '${look.words}', {
             '1': w.readerOne,
             '2': w.readerTwo,

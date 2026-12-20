@@ -5,6 +5,7 @@ import '../kit.dart';
 import '../ui/reader_slider.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
+import 'device_style.dart';
 import 'hyphenation.dart';
 import 'i18n/language.dart';
 import 'reading_session.dart';
@@ -18,6 +19,24 @@ enum PageTone {
 
   const PageTone(this.background, this.ink);
   final Color background, ink;
+
+  ({Color background, Color ink}) palette(BuildContext context) {
+    if (this == night) {
+      final d = displayOf(context);
+      if (d.mobile && !d.short) {
+        if (Tones.of(context) == Tones.contrast ||
+            MediaQuery.highContrastOf(context)) {
+          return (background: Colors.black, ink: Colors.white);
+        }
+        return (
+          background: const Color(0xff161514),
+          ink: const Color(0xffede8e0),
+        );
+      }
+    }
+    return (background: background, ink: ink);
+  }
+
   static PageTone of(ReadingSession r) => r.focus
       ? night
       : values.firstWhere(
@@ -26,8 +45,6 @@ enum PageTone {
         );
 }
 
-Color pageColor(ReadingSession r) =>
-    r.playing ? Colors.black : PageTone.of(r).background;
 Color pageInk(ReadingSession r) => PageTone.of(r).ink;
 
 class DisplayOptions extends StatelessWidget {
@@ -152,7 +169,7 @@ class DisplayOptions extends StatelessWidget {
             choices(context.words.settingsTypeface, 'focusFont', const {
               'serif': 'Newsreader',
               'inter': 'Inter',
-            }, 'inter')
+            }, focusTypeface(context, look))
           else
             FutureBuilder(
               future: r.fonts?.ensure(),

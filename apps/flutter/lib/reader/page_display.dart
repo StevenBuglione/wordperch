@@ -155,6 +155,7 @@ class _Sample extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = Tones.of(context).ink;
+    final sample = tone.palette(context);
     return Semantics(
       selected: selected,
       child: Tooltip(
@@ -168,7 +169,7 @@ class _Sample extends StatelessWidget {
             curve: curve,
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: tone.background,
+              color: sample.background,
               borderRadius: BorderRadius.circular(18),
             ),
             foregroundDecoration: BoxDecoration(
@@ -193,7 +194,7 @@ class _Sample extends StatelessWidget {
                         style: type(
                           29,
                           book: serif,
-                          color: tone.ink,
+                          color: sample.ink,
                           height: 1.12,
                         ),
                       ),
@@ -203,7 +204,7 @@ class _Sample extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: type(
                           14,
-                          color: tone.ink,
+                          color: sample.ink,
                           weight: FontWeight.w500,
                         ),
                       ),
@@ -214,7 +215,7 @@ class _Sample extends StatelessWidget {
                   PositionedDirectional(
                     end: 10,
                     top: 10,
-                    child: WpGlyph(Icons.check, size: 15, color: tone.ink),
+                    child: WpGlyph(Icons.check, size: 15, color: sample.ink),
                   ),
               ],
             ),
