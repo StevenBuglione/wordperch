@@ -74,8 +74,9 @@ class _Tabs extends State<GlassTabs> {
         tabs = widget.tabs,
         index = widget.index;
     final tone = Tones.of(context);
-    final tablet = displayOf(context).tabletTools;
-    final desktop = displayOf(context).wideBrowser;
+    final screen = displayOf(context);
+    final tablet = screen.tabletTools;
+    final desktop = screen.browserTools;
     final tapSize = tablet ? 48.0 : 44.0;
     final margin = widget.leading == null ? 0.0 : tapSize;
     final size = MediaQuery.textScalerOf(context).scale(1);
@@ -89,7 +90,11 @@ class _Tabs extends State<GlassTabs> {
         : labels && !phone && tablet
         ? 96.0
         : labels && !phone
-        ? (desktop ? 77.0 : 86.0)
+        ? (screen.narrow
+              ? 80.0
+              : desktop
+              ? 77.0
+              : 86.0)
         : 52.0;
     return LayoutBuilder(
       builder: (context, box) {
@@ -187,8 +192,8 @@ class _Tabs extends State<GlassTabs> {
                           if (!icon || phone && labels && !widget.horizontal)
                             Flexible(
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 2,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: screen.narrow ? 6 : 2,
                                 ),
                                 child: MediaQuery.withClampedTextScaling(
                                   maxScaleFactor: (unit / 52).clamp(1.0, 1.35),

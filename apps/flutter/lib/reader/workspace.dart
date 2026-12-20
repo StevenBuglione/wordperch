@@ -471,7 +471,7 @@ class _Workspace extends State<Workspace> {
 
                 return PrimaryBar(
                   nested: true,
-                  leading: !size.mobile && !size.narrow && !size.couch
+                  leading: !size.mobile && !size.couch
                       ? circle(
                           c.words.settingsNavigation,
                           Icons.view_sidebar_outlined,
@@ -736,7 +736,9 @@ class _Workspace extends State<Workspace> {
         openStudyNote,
         (book, action) =>
             openChat(null, book: book, question: action.prompt, askNow: true),
-        scroll: displayOf(context).mobile ? homeScroll : null,
+        scroll: displayOf(context).mobile || displayOf(context).narrow
+            ? homeScroll
+            : null,
         resume: displayOf(context).couch ? resume : null,
         listen: (book) => read(book, null, null, true),
         listeningBook: listening.visibleItem?.book.id,
@@ -831,7 +833,8 @@ class _Workspace extends State<Workspace> {
     final expandedNote =
         selected == Destination.notebook && inspectingNote && !highlights;
     final playing = listening.visibleItem;
-    final pinned = sidebar && d.split && !d.portraitTablet && !d.couch;
+    final pinned =
+        sidebar && d.split && !d.narrow && !d.portraitTablet && !d.couch;
     final showResume =
         playing == null &&
         d.mobile &&
@@ -859,7 +862,7 @@ class _Workspace extends State<Workspace> {
             homeTab: homeTab,
             notebookTab: notebookTab,
             chats: chats,
-            leading: !d.mobile && !d.couch && !d.narrow
+            leading: !d.mobile && !d.couch
                 ? circle(
                     context.words.settingsNavigation,
                     Icons.view_sidebar_outlined,
@@ -925,7 +928,7 @@ class _Workspace extends State<Workspace> {
             ),
       back: back,
     );
-    if (!d.wideBrowser) return frame;
+    if (!d.browserTools) return frame;
     return DesktopEscape(
       dismiss: selected == Destination.library && search.searching
           ? leaveSearch

@@ -84,7 +84,7 @@ class _ReadingDock extends State<ReadingDock> {
     }
     return LayoutBuilder(
       builder: (context, box) {
-        final wide = box.maxWidth >= 540;
+        final wide = !d.narrow && box.maxWidth >= 540;
         final height = d.panelLayout ? 48.0 : 44.0;
         final labels =
             !d.panelLayout || MediaQuery.textScalerOf(context).scale(17) < 22;

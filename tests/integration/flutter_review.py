@@ -41,7 +41,7 @@ async def open_screen(page, origin, display, scene):
         await page.wait_for_function(
             "async value => JSON.parse(await wpStudio('probe')).controls.includes(value)",
             arg=marker, timeout=12000, polling=125)
-    if (scene in ("home", "library", "details", "author", "series", "search", "bookAsk", "pdf", "comic", "scan")
+    if (scene in ("home", "library", "details", "author", "series", "search", "bookAsk", "pdf", "comic", "scan", "listen")
             or display == "tv" and scene.startswith("listen")):
         await command(page, "settle")
         await page.wait_for_timeout(950)
@@ -69,7 +69,7 @@ async def capture(page, name, args):
 async def turn_page(page, display, state):
     if display == "tv":
         assert "@remote" in state["controls"]
-    if display not in ("tv", "web", "phone", "small"):
+    if display not in ("tv", "web", "compact", "phone", "small"):
         return
     if display in ("phone", "small"):
         await page.touchscreen.tap(200, 335)
@@ -277,7 +277,8 @@ async def player_motion(page, display, args, *, panels):
     sideways = display == "landscape"
     touch_x = width / 2
     dock_x = width * .72 if sideways else touch_x
-    top = 22 if display == "web" else 20 if sideways else 76 if display == "phone" else 50
+    browser = display in ("web", "compact")
+    top = 22 if browser else 20 if sideways else 76 if display == "phone" else 50
     dock = height - (52 if sideways else 61 if panels else 129 if display == "phone" else 117)
     await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     session = await page.context.new_cdp_session(page)
@@ -329,7 +330,7 @@ async def player_motion(page, display, args, *, panels):
         await page.clock.run_for(160)
         await touch("End")
         await record("release", False, (16, 80, 160, 240))
-        pointer = page.mouse.click if display == "web" else page.touchscreen.tap
+        pointer = page.mouse.click if browser else page.touchscreen.tap
         await pointer(dock_x, dock)
         await record("expand", True, (96, 192, 288, 400))
         await pointer(width / 2, top)
@@ -708,7 +709,7 @@ async def variations(page, display, args, failures):
                 await command(page, "settle")
             result = await command(page, "probe")
             assert result["display"] == display, result
-            if display in ("phone", "small") and name in ("empty", "unshared", "error"):
+            if display in ("phone", "small", "compact") and name in ("empty", "unshared", "error"):
                 label = "Try again" if name == "error" else "Check again"
                 assert label in result["controls"], result
             if name == "restricted":
@@ -890,7 +891,7 @@ async def phone_trip(page, url):
     await expect(flow).to_have_value("Read from Home")
     await page.click("#next")
     await expect(steps).to_have_count(1)
-    for device in ("phone", "landscape", "pad", "tablet", "android", "slate", "mini", "large", "web", "small"):
+    for device in ("phone", "landscape", "pad", "tablet", "android", "slate", "mini", "large", "web", "compact", "small"):
         await page.select_option("#device", device)
         await expect(page.locator("#play")).to_be_enabled(timeout=30000)
         await expect(flow).to_have_value("Read from Home")
@@ -898,7 +899,7 @@ async def phone_trip(page, url):
     await page.reload()
     await expect(page.locator("#play")).to_be_enabled(timeout=30000)
     await expect(steps).to_have_count(1)
-    await page.select_option("#device", "compact")
+    await page.select_option("#device", "tv")
     await expect(flow).to_have_value("Read and listen")
     await expect(steps).to_have_count(0)
 

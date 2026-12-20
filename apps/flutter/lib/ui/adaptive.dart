@@ -62,16 +62,21 @@ Display browserDisplay(
   final width = size.width;
   final phone = width < 600 || (phoneScreen && width < 1100);
   final short = phone && size.height < 540 && width >= 520;
-  final name = short
-      ? 'landscape'
-      : phone
-      ? 'phone'
-      : width < 800 && !(tabletScreen && size.height > width)
+  if (phone) {
+    return Display(short ? 'landscape' : 'phone', 'Window', width, size.height);
+  }
+  if (!tabletScreen) {
+    return Display(
+      width < 1000 ? 'compact' : 'web',
+      'Window',
+      width,
+      size.height,
+    );
+  }
+  final name = width < 800 && size.height <= width
       ? 'compact'
-      : tabletScreen && (size.width > size.height || width >= 1000)
+      : width > size.height || width >= 1000
       ? 'tablet'
-      : width < 1100
-      ? 'pad'
-      : 'web';
+      : 'pad';
   return Display(name, 'Window', width, size.height);
 }

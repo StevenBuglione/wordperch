@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../domain/print_layout.dart';
 
@@ -19,10 +20,12 @@ class PrintScroll extends StatefulWidget {
     required this.onZoom,
     required this.toggleBars,
     this.inset = EdgeInsets.zero,
+    this.cache,
     this.end,
   });
   final PrintLayout layout;
   final EdgeInsets inset;
+  final ScrollCacheExtent? cache;
   final int page, jump;
   final double depth, zoom;
   final bool fit;
@@ -172,6 +175,7 @@ class _PrintScroll extends State<PrintScroll> {
               child: ListView.builder(
                 padding: widget.inset,
                 controller: down,
+                scrollCacheExtent: widget.cache,
                 itemCount: count + (extra > 0 ? 1 : 0),
                 itemExtentBuilder: (i, _) =>
                     i == count ? extra : tops[i + 1] - tops[i],

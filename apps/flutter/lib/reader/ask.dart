@@ -228,7 +228,11 @@ class _AskPage extends State<AskPage> {
                   ? const EdgeInsets.symmetric(horizontal: 90, vertical: 40)
                   : EdgeInsets.symmetric(
                       horizontal: display.panelLayout && widget.origin == null
-                          ? (display.wideBrowser ? 48 : 34)
+                          ? (display.narrow
+                                ? display.inset
+                                : display.wideBrowser
+                                ? 48
+                                : 34)
                           : phoneAsk && !tight
                           ? 20
                           : 12,

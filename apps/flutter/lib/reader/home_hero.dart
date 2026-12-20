@@ -88,7 +88,7 @@ class HomeHero extends StatelessWidget {
             )
           : null,
     );
-    return d.mobile ? _ShelfAnchor(book.id, docked, stage) : stage;
+    return d.mobile || d.narrow ? _ShelfAnchor(book.id, docked, stage) : stage;
   }
 }
 

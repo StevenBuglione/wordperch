@@ -28,6 +28,8 @@ class NoteWorkspace extends StatelessWidget {
         ? 14.0
         : d.mobile
         ? 20.0
+        : d.narrow
+        ? d.inset
         : 40.0;
     return Center(
       child: ConstrainedBox(

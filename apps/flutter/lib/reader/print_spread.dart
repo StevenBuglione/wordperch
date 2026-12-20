@@ -5,6 +5,7 @@ class PrintSpread extends StatefulWidget {
   const PrintSpread({
     super.key,
     required this.pages,
+    this.singlePageCount,
     required this.rtl,
     required this.turn,
     required this.toggleBars,
@@ -14,6 +15,7 @@ class PrintSpread extends StatefulWidget {
     required this.couch,
   });
   final List<int> pages;
+  final int? singlePageCount;
   final bool rtl, couch;
   final ValueChanged<int> turn;
   final VoidCallback toggleBars;
@@ -109,6 +111,37 @@ class _PrintSpread extends State<PrintSpread> {
     return KeyEventResult.handled;
   }
 
+  Widget pageView(BuildContext context) {
+    final count = widget.singlePageCount;
+    if (count == null) {
+      return Row(
+        textDirection: widget.rtl ? TextDirection.rtl : TextDirection.ltr,
+        children: [
+          for (final index in widget.pages)
+            Expanded(
+              key: ValueKey(index),
+              child: widget.builder(context, index),
+            ),
+        ],
+      );
+    }
+    final current = widget.pages.single;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final index in [
+          current,
+          if (widget.zoom == 1 && current + 1 < count) current + 1,
+        ])
+          Offstage(
+            key: ValueKey(index),
+            offstage: index != current,
+            child: widget.builder(context, index),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Focus(
     focusNode: focus,
@@ -156,18 +189,7 @@ class _PrintSpread extends State<PrintSpread> {
               panEnabled: widget.zoom > 1,
               onInteractionEnd: (_) =>
                   widget.onZoom(matrix.value.getMaxScaleOnAxis().clamp(1, 5)),
-              child: Row(
-                textDirection: widget.rtl
-                    ? TextDirection.rtl
-                    : TextDirection.ltr,
-                children: [
-                  for (final index in widget.pages)
-                    Expanded(
-                      key: ValueKey(index),
-                      child: widget.builder(context, index),
-                    ),
-                ],
-              ),
+              child: pageView(context),
             ),
           ),
         );

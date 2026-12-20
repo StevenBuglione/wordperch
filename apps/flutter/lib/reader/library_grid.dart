@@ -249,7 +249,7 @@ class _LibraryGrid extends State<LibraryGrid> {
                 ? 4
                 : d.mobile
                 ? 7
-                : d.wideBrowser
+                : d.browserTools
                 ? 6
                 : (20 - d.top).clamp(2, 20).toDouble(),
             inset,
@@ -257,7 +257,7 @@ class _LibraryGrid extends State<LibraryGrid> {
                 ? 24
                 : d.mobile
                 ? 18
-                : d.wideBrowser
+                : d.browserTools
                 ? 18
                 : 28,
           ),

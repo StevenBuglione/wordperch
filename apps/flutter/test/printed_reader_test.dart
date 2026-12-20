@@ -9,6 +9,7 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/print_image.dart';
 import 'package:wordperch_playground/reader/printed_reader.dart';
 
+import 'display_window.dart';
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
@@ -112,6 +113,42 @@ void main() {
       expect(current.initial, isNotNull);
     },
   );
+  for (final layout in ['comic', 'pdf-scan']) {
+    testWidgets('Narrow $layout prepares one turn without moving the reader', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(600, 760);
+      addTearDown(t.view.reset);
+      final requests = <int>[];
+      final api = fixture(
+        layout: layout,
+        intercept: (request) async {
+          if (request.url.path.contains('/editions/e/pages/')) {
+            requests.add(int.parse(request.url.pathSegments.last));
+          }
+          return null;
+        },
+      );
+      await t.pumpWidget(presetWindow(Display.compact, ReaderApplication(api)));
+      await t.pumpAndSettle();
+      await click(t, 'Continue reading');
+      expect(requests, [1, 2]);
+      expect(find.text('1 / 4'), findsOneWidget);
+      Finder second({bool offstage = false}) => find.byWidgetPredicate(
+        (w) => w is PrintImage && w.index == 1,
+        skipOffstage: !offstage,
+      );
+      final prepared = t.state(second(offstage: true));
+      if (layout == 'comic') expect(second(), findsNothing);
+      await click(t, 'Next page');
+      expect(t.state(second()), same(prepared));
+      expect(find.text('2 / 4'), findsOneWidget);
+      expect(requests, [1, 2, 3]);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+    });
+  }
   for (final d in Display.values) {
     for (final layout in ['pdf-scan', 'comic', 'pdf']) {
       testWidgets('$layout on ${d.name}', (t) async {
@@ -119,7 +156,10 @@ void main() {
         t.view.physicalSize = Size(d.w, d.h);
         addTearDown(t.view.reset);
         await t.pumpWidget(
-          ReaderApplication(fixture(layout: layout, tv: d.couch)),
+          presetWindow(
+            d,
+            ReaderApplication(fixture(layout: layout, tv: d.couch)),
+          ),
         );
         await t.pumpAndSettle();
         await click(t, 'Continue reading');

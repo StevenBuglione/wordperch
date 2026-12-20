@@ -159,9 +159,9 @@ class _ChatComposerState extends State<ChatComposer> {
   );
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
-    final label =
-        widget.phoneAsk && !displayOf(context).short && widget.modelInHeader
+    final display = displayOf(context);
+    final tv = display.couch;
+    final label = display.mobile && !display.short && widget.modelInHeader
         ? null
         : chat.bookContext?['label'] as String?;
     final send = chat.responding

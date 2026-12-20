@@ -11,7 +11,7 @@ extension DiscoveryLayout on Display {
       ? side.clamp(20, 58)
       : mobile
       ? 20
-      : portraitTablet
+      : portraitTablet || narrow
       ? inset
       : wideBrowser
       ? (w / 30).clamp(36, 56)
@@ -35,7 +35,7 @@ extension DiscoveryLayout on Display {
       ? (h * (wideBrowser ? .44 : .45)).clamp(208, 430)
       : split || portraitTablet
       ? (h * (portraitTablet ? .342 : .33)).clamp(260, 445)
-      : (h * .308).clamp(145, w * .74);
+      : (h * (narrow ? .317 : .308)).clamp(145, w * .74);
   double get displayTitle => couch
       ? 64
       : short
@@ -167,13 +167,17 @@ class CoverStage extends StatelessWidget {
     final headroom = d.landscapeTablet
         ? ((d.h - 850) * .14).clamp(0.0, 24.0)
         : 0.0;
+    final browserGap = d.narrow ? 16.0 : 9.0;
+    final coverOffset = detail && d.browserTools
+        ? d.browserBarHeight +
+              d.jacketHeight -
+              d.coverHeight(context, detail: true)
+        : 0.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         edge,
-        d.wideBrowser
-            ? (detail
-                  ? 101 + d.jacketHeight - d.coverHeight(context, detail: true)
-                  : 9)
+        d.browserTools
+            ? browserGap + coverOffset
             : detail
             ? (d.short
                   ? (d.h * .15).clamp(50, 66)
@@ -183,7 +187,7 @@ class CoverStage extends StatelessWidget {
                   ? (d.h * .098).clamp(66, 86)
                   : d.compactTablet
                   ? 82
-                  : d.tabletTools || d.narrow && d.h >= 700
+                  : d.tabletTools
                   ? 106 + headroom
                   : 66)
             : d.short

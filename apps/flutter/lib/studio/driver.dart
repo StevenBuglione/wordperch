@@ -420,6 +420,18 @@ class Driver {
         );
         field.performAction(TextInputAction.search);
         FocusManager.instance.primaryFocus?.unfocus();
+      case '@scroll' when preset(display()).narrow:
+        final heading = await _wait('text:Continue Reading');
+        if (!heading.mounted) throw StateError('Shelf moved');
+        _recording?.begin();
+        await Scrollable.ensureVisible(
+          heading,
+          alignment: .05,
+          duration: MediaQuery.disableAnimationsOf(heading)
+              ? Duration.zero
+              : const Duration(milliseconds: 380),
+          curve: Curves.easeOutCubic,
+        );
       case '@scroll':
       case '@cancelPull' when !tv:
         final render = canvas.currentContext!.findRenderObject()! as RenderBox;

@@ -223,8 +223,18 @@ class PageControls extends StatelessWidget {
     );
     final top = pageHeadingHeight(context);
     final side = d.mobile ? 24.0 : 32.0;
-    final fade = (1 - (d.compactTablet ? 230 : 355) / d.h).clamp(.36, .67);
-    final solid = (1 - (d.compactTablet ? 120 : 207) / d.h).clamp(.60, .83);
+    final (fadeDepth, solidDepth) = switch (d) {
+      _ when d.narrow => (278, 172),
+      _ when d.compactTablet => (230, 120),
+      _ => (355, 207),
+    };
+    final fade = (1 - fadeDepth / d.h).clamp(.36, .67);
+    final solid = (1 - solidDepth / d.h).clamp(.60, .83);
+    final timelineWidth = d.narrow
+        ? 400.0
+        : d.panelLayout
+        ? 560.0
+        : double.infinity;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -278,9 +288,7 @@ class PageControls extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: side),
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: d.panelLayout ? 560 : double.infinity,
-                ),
+                constraints: BoxConstraints(maxWidth: timelineWidth),
                 child: PageTimeline(r, showLabel: progress, open: switchModes),
               ),
             ),
@@ -344,8 +352,14 @@ class PageControls extends StatelessWidget {
                   alignment: Alignment.topCenter,
                   child: Padding(
                     padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 12 : margin - 10,
-                      vertical: d.wideBrowser
+                      horizontal: d.narrow
+                          ? d.inset
+                          : compact
+                          ? 12
+                          : margin - 10,
+                      vertical: d.narrow && !short
+                          ? 16
+                          : d.wideBrowser
                           ? 20
                           : d.panelLayout
                           ? 9
@@ -417,6 +431,8 @@ class PageControls extends StatelessWidget {
                     dockInset,
                     d.wideBrowser
                         ? 26
+                        : d.narrow && !short
+                        ? 18
                         : short
                         ? 8
                         : portrait &&
@@ -457,11 +473,7 @@ class PageControls extends StatelessWidget {
                                 ),
                               ConstrainedBox(
                                 constraints: BoxConstraints(
-                                  maxWidth: d.short
-                                      ? 470
-                                      : d.panelLayout
-                                      ? 560
-                                      : double.infinity,
+                                  maxWidth: d.short ? 470 : timelineWidth,
                                 ),
                                 child: PageTimeline(
                                   r,

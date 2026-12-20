@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 
 import '../data/catalog.dart';
@@ -138,6 +139,9 @@ class _PrintedReader extends State<PrintedReader> {
           : scrolling
           ? PrintScroll(
               layout: l,
+              cache: d.narrow && p.zoom == 1
+                  ? const ScrollCacheExtent.viewport(1)
+                  : null,
               inset: phone(context) && !framed
                   ? EdgeInsets.only(top: d.short ? 62 : 104, bottom: 72)
                   : EdgeInsets.zero,
@@ -163,6 +167,9 @@ class _PrintedReader extends State<PrintedReader> {
             )
           : PrintSpread(
               pages: views[current],
+              singlePageCount: d.narrow && mode == 'single'
+                  ? l.pages.length
+                  : null,
               rtl: rtl,
               turn: turn,
               toggleBars: p.toggleBars,

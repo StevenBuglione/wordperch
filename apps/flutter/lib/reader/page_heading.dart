@@ -114,7 +114,7 @@ double pageHeadingHeight(BuildContext context) {
   final d = displayOf(context);
   final minimum = d.mobile && !d.short && d.h >= 680
       ? 76.0
-      : d.w < 660 || d.h < 510
+      : d.w < 660 && !d.narrow || d.h < 510
       ? 58.0
       : 88.0;
   return (MediaQuery.textScalerOf(context).scale(16) * 2.4 + 16).clamp(

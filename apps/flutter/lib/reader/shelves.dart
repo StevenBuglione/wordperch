@@ -56,7 +56,7 @@ class DiscoveryView extends StatelessWidget {
         final rows =
             StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null);
         if (!home.hasBooks) {
-          if (d.mobile) return PhoneHomeStatus(session, home: home);
+          if (d.mobile || d.narrow) return PhoneHomeStatus(session, home: home);
           return Notice(
             home.noLibrary
                 ? context.words.clientThisAccountHasNoLibraryAccess
@@ -185,8 +185,10 @@ class DiscoveryView extends StatelessWidget {
         );
       },
       retry: session.refresh,
-      waiting: displayOf(context).mobile ? PhoneHomeStatus(session) : null,
-      failure: displayOf(context).mobile
+      waiting: displayOf(context).mobile || displayOf(context).narrow
+          ? PhoneHomeStatus(session)
+          : null,
+      failure: displayOf(context).mobile || displayOf(context).narrow
           ? (e) => e is ApiFailure && e.unavailable
                 ? PhoneHomeStatus(session, failed: true)
                 : Notice(humanError(e), retry: session.refresh)
@@ -366,7 +368,9 @@ class _BookShelf extends State<BookShelf> {
     final two = widget.doubleRow && phone && row.books.length > 4;
     final pad = EdgeInsets.fromLTRB(
       edge,
-      (phone || d.wideBrowser) && headingLink && widget.seeAll != null ? 6 : 15,
+      (phone || d.browserTools) && headingLink && widget.seeAll != null
+          ? 6
+          : 15,
       edge,
       31,
     );
@@ -443,7 +447,7 @@ class _BookShelf extends State<BookShelf> {
             ],
           ),
         ),
-        if (d.wideBrowser)
+        if (d.browserTools)
           ShelfNavigation(
             controller: scroll,
             center: pad.top + height / 2,

@@ -147,6 +147,17 @@ Choose **Web** (1440 × 900), **Home** and **Read from Home**. Press **Play** to
 
 The [desktop record](studio-review.md#1440--900-web) separates pointer and keyboard checks from simulated touch.
 
+### Review the narrow browser
+
+Choose **Narrow web** (600 × 760), **Home** and **Read from Home**. Press **Play** or take over inside the reader.
+
+- Follow the jacket from Home into Details. Open a chapter, choose **Reading mode → Listen** and press Play. Minimize and return to Home. Scroll until Continue Reading is at the top, reopen the player and close it. Check that the same books remain in view.
+- Move the shelf with an arrow, open a book and press Escape. Open navigation, then dismiss it. Neither visit should move the shelf. Try Search with a keyboard and use Escape to return.
+- In **Page controls**, open the mode picker above the dock. Try X-Ray, then close it and return to the same passage. With the controls hidden, use Page Down and Page Up to read and return.
+- In **Ask**, type a draft, choose a book and check the chapter limit above the input. Visit Chats and return, then remove the book. The draft should remain. In **Notebook**, follow a note to the passage and back.
+
+The [narrow browser record](studio-review.md#600--760-narrow-web) distinguishes the 600-pixel layout from the tablet and desktop layouts.
+
 ### Phone controls and account settings
 
 Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return, dismiss and reopen. Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.

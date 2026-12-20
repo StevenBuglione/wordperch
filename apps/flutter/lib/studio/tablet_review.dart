@@ -9,7 +9,8 @@ final tabletLayouts = Map<String, String>.unmodifiable({
 final reviewLayouts = Map<String, String>.unmodifiable({
   ...tabletLayouts,
   for (final display in Display.values)
-    if (display.wideBrowser) display.name: 'landscape',
+    if (display.browserTools)
+      display.name: display.sidePanels ? 'landscape' : 'portrait',
 });
 
 const tabletReview = {

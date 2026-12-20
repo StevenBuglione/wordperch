@@ -153,6 +153,8 @@ class _PageBody extends State<PageBody> {
         : 64.0;
     final inset = d.couch
         ? 0.0
+        : d.narrow && look.get('margins') == null
+        ? d.inset
         : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
     final style = pageTextStyle(context, r);
     final title = d.readerChrome

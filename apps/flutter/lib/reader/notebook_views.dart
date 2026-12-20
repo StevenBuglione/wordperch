@@ -150,6 +150,8 @@ class _PhoneTitle extends StatelessWidget {
     final short = d.short;
     final side = short
         ? 14.0
+        : d.narrow
+        ? d.inset
         : d.panelLayout
         ? (d.wideBrowser ? 48.0 : 40.0)
         : 20.0;

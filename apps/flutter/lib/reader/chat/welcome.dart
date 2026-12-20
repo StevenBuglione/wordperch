@@ -61,7 +61,7 @@ class ReaderWelcome extends StatelessWidget {
                   d.panelLayout &&
                       composer != null &&
                       MediaQuery.textScalerOf(context).scale(17) <= 21
-                  ? d.h * .16
+                  ? d.h * (d.narrow ? .07 : .16)
                   : d.mobile &&
                         composer != null &&
                         book != null &&

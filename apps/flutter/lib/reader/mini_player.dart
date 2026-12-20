@@ -72,7 +72,7 @@ class MiniPlayer extends StatelessWidget {
                         mini: true,
                       ),
                       gap(14),
-                    ] else if (!d.mobile && !d.narrow) ...[
+                    ] else if (!d.mobile) ...[
                       circle(
                         w.clientPreviousSentence,
                         Icons.fast_rewind_rounded,
@@ -160,7 +160,7 @@ class MiniPlayer extends StatelessWidget {
                         grow: false,
                       ),
                     ),
-                    if (!d.mobile && !d.narrow)
+                    if (!d.mobile)
                       action(
                         '${p.rate.toStringAsFixed(1)}×',
                         null,
@@ -168,22 +168,12 @@ class MiniPlayer extends StatelessWidget {
                         flat: true,
                         tv: tv,
                       )
-                    else if (d.mobile)
+                    else
                       PhoneTransport(
                         running ? w.readerPlaybackPause : w.settingsPlay,
                         running ? TransportMark.pause : TransportMark.play,
                         p.toggle,
                         mini: true,
-                      )
-                    else
-                      circle(
-                        running ? w.readerPlaybackPause : w.settingsPlay,
-                        running
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        p.toggle,
-                        flat: true,
-                        size: actionSize,
                       ),
                     if (!compact && d.mobile)
                       PhoneTransport(
@@ -191,14 +181,6 @@ class MiniPlayer extends StatelessWidget {
                         TransportMark.next,
                         () => p.skip(1),
                         mini: true,
-                      )
-                    else if (!compact && (d.mobile || d.narrow))
-                      circle(
-                        w.clientNextSentence,
-                        Icons.fast_forward_rounded,
-                        () => p.skip(1),
-                        flat: true,
-                        size: actionSize,
                       ),
                   ],
                 ),

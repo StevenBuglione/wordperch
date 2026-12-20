@@ -163,8 +163,8 @@ class _Frame extends State<WorkspaceFrame> {
           SizedBox(
             height: tv
                 ? 98
-                : d.wideBrowser
-                ? 92
+                : d.browserTools
+                ? d.browserBarHeight
                 : d.tabletTools
                 ? 56
                 : 64,
@@ -173,22 +173,34 @@ class _Frame extends State<WorkspaceFrame> {
                 horizontal: tv
                     ? 50
                     : d.narrow
-                    ? 10
+                    ? 16
                     : 24,
               ),
-              child: Row(
-                children: [
-                  if (!d.narrow) SizedBox(width: tv ? 172 : 102),
-                  Expanded(child: Align(child: widget.nav)),
-                  SizedBox(
-                    width: tv ? 172 : 102,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: FittedBox(fit: BoxFit.scaleDown, child: actions),
+              child: d.narrow
+                  ? NavigationToolbar(
+                      middleSpacing: 8,
+                      middle: widget.nav,
+                      trailing: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 144),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: actions),
+                      ),
+                    )
+                  : Row(
+                      children: [
+                        SizedBox(width: tv ? 172 : 102),
+                        Expanded(child: Align(child: widget.nav)),
+                        SizedBox(
+                          width: tv ? 172 : 102,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: actions,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
         Expanded(

@@ -45,7 +45,7 @@ class PhoneHomeStatus extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const PhoneHomeTitle(),
+      if (displayOf(context).mobile) const PhoneHomeTitle(),
       Expanded(
         child: Center(
           child: SingleChildScrollView(
