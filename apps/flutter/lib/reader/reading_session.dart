@@ -98,11 +98,19 @@ class ReadingSession extends ChangeNotifier {
   late final Annotations notes;
   List<Json> _decorations = [];
   Json? _citation;
+  ReadRange? get citedRange => switch (_citation) {
+    {'start': final int start, 'end': final int end} => (
+      start: start,
+      end: end,
+    ),
+    _ => null,
+  };
   bool markCitation(ReaderCitation quote) {
     final span = quote.match(_book, href, offset, text);
-    if (span == null || !editions.api.isDisplay || imageOnly) return false;
+    if (_closed || span == null || imageOnly) return false;
     _citation = {'kind': 'highlight', 'start': span.start, 'end': span.end};
     markup = ChapterStyle(text, [..._decorations, ?_citation], href: href);
+    notifyListeners();
     return true;
   }
 

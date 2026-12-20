@@ -399,6 +399,8 @@ async function init(){
   for(const scene of ['pdf','scan','comic']) {
     readerTours[scene]={name:'Inspect original pages',command:'printReview',portrait:true,actions:model.printReview};
   }
+  readerTours.person={name:'Follow a connection',command:'connectionReview',portrait:true,actions:model.connectionReview};
+  readerTours.bookAsk={name:'Recap and test yourself',command:'studyReview',portrait:true,actions:model.studyReview};
   readerTours.selection={name:'Keep a question open',command:'questionReview',portrait:true,actions:model.questionReview};
   readerTours.controls={name:'Read with X-Ray',command:'passageReview',portrait:true,actions:model.passageReview};
   readerTours.details={name:'Explore the book',command:'bookReview',portrait:true,actions:model.bookReview};

@@ -22,6 +22,7 @@ import '../reader/player_pull.dart';
 import '../reader/printed_reader.dart';
 import '../reader/settings/phone_rows.dart';
 import '../reader/settings/phone_switch.dart';
+import '../reader/study/phone_moment.dart';
 import '../reader/tv_page.dart';
 import '../ui/editor/manuscript_view.dart';
 import 'book_review.dart';
@@ -30,6 +31,7 @@ import 'frame_samples.dart';
 import 'owner_review.dart';
 import 'question_review.dart';
 import 'settings_review.dart';
+import 'study_review.dart';
 
 class Driver {
   Driver(this.canvas, this.display, this.resize);
@@ -94,17 +96,22 @@ class Driver {
         found[w.controller.bars ? '@printTools' : '@printQuiet'] = e;
         found['@printPage${w.controller.page + 1}'] = e;
       }
-      if (w is PageBody) found['@page'] = e;
+      if (w is PageBody) {
+        found['@page'] = e;
+        if (w.reader.citedRange != null) found['@citation'] = e;
+      }
       if (w is TvPage) found['@remote'] = e;
       if (w is ListenView) {
         found['@listen'] = e;
         found[w.reader.narrating?.call() == true ? '@speaking' : '@silent'] = e;
       }
       if (w is MiniPlayer) found['@mini'] = e;
+      if (w is PhoneMoment) found['@moment${w.playback.cursor + 1}'] = e;
       if (w is ChatModel) found['@model'] = e;
       if (w is IconButton &&
           w.tooltip != null &&
-          e.findAncestorWidgetOfExactType<PhoneAskHeader>() != null) {
+          (e.findAncestorWidgetOfExactType<PhoneAskHeader>() != null ||
+              e.findAncestorWidgetOfExactType<PhoneMoment>() != null)) {
         found[w.tooltip!] = e;
       }
       if (w is ChatComposer) found['@questionComposer'] = e;
@@ -267,9 +274,12 @@ class Driver {
       await _wait('Catch me up');
       await Future<void>.delayed(const Duration(milliseconds: 510));
       if (scene.startsWith('quiz')) {
-        await perform('Quiz me|text:Quiz me', 'text:What opens this chapter?');
+        await perform(
+          'Quiz me|text:Quiz me',
+          'text:What is Mara tracing on the map?',
+        );
         if (scene == 'quizReview') {
-          await _tap('text:A train arrived before dawn.');
+          await _tap('text:Ferry routes');
         }
       } else {
         await perform('Catch me up', 'Recap');
@@ -524,6 +534,8 @@ class Driver {
       case 'phoneJourney':
       case 'bookReview':
       case 'printReview':
+      case 'connectionReview':
+      case 'studyReview':
       case 'questionReview':
       case 'passageReview':
         final device = preset(display());
@@ -535,6 +547,8 @@ class Driver {
           'bookReview' => bookReview,
           'printReview' => printReview,
           'questionReview' => questionReview,
+          'studyReview' => studyReview,
+          'connectionReview' => connectionReview,
           _ => passageReview,
         };
         final step = plan.singleWhere((s) => s.$1 == parts.last);
@@ -696,6 +710,8 @@ class Driver {
           .where((k) => !k.startsWith('text:') && !k.startsWith('row:'))
           .toList(),
       'href': page?.reader.href ?? stage?.r.href,
+      if (page?.reader.citedRange case final range?)
+        'citation': [range.start, range.end],
       if (page?.reader.visiblePage case final visible?)
         'visible': [visible.start, visible.end],
       'offset': page?.reader.offset ?? stage?.r.offset ?? listening?.offset,

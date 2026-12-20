@@ -287,6 +287,7 @@
     <string name="reader_xray_describe_note">Describir usa %1$s en tu servidor y los pasajes que has leído.</string>
     <string name="reader_xray_often_with">Suele aparecer con</string>
     <string name="reader_xray_moments">Momentos</string>
+    <string name="reader_xray_shared">%1$d pasajes en común</string>
     <string name="reader_xray_chapter">Capítulo %1$d</string>
     <string name="reader_xray_ask_what">¿Qué es %1$s?</string>
     <string name="reader_xray_ask_who">¿Quién es %1$s?</string>

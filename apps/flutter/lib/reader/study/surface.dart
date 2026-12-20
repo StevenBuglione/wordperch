@@ -249,7 +249,14 @@ class _StudySurfaceState extends State<StudySurface> {
         source['quote'] as String,
         end: source['end'] as int,
       );
-      if (ids != null) {
+      void covered() {
+        if (ids == null ||
+            restore ||
+            !mounted ||
+            active != current ||
+            !opening) {
+          return;
+        }
         restore = true;
         setState(() {
           result = null;
@@ -258,11 +265,15 @@ class _StudySurfaceState extends State<StudySurface> {
           returning = ids;
         });
       }
-      await showPage<CatalogBook>(
+
+      await openCitedPassage(
         context,
-        ReadingPage(widget.session, book, anchor, citation: citation),
-        location: ReaderLocation(['reader', book.id], book.title),
+        widget.session,
+        book,
+        citation,
+        covered: covered,
       );
+      covered();
     } on Object catch (e) {
       if (mounted) toast(context, humanError(e));
     } finally {

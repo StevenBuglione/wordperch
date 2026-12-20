@@ -44,12 +44,25 @@ class BookAskStart extends StatelessWidget {
             session,
             book,
             caption: w.studyAskWithinPages,
-            action: action(
-              w.studyCatchMeUp,
-              Icons.history,
-              () => ask(CatchUpAsk.recap.prompt),
-              primary: true,
-              size: 48,
+            action: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
+              children: [
+                action(
+                  w.studyCatchMeUp,
+                  Icons.history,
+                  () => ask(CatchUpAsk.recap.prompt),
+                  primary: true,
+                  size: 48,
+                ),
+                action(
+                  w.studyQuizMe,
+                  Icons.quiz_outlined,
+                  () => ask('Quiz me'),
+                  size: 48,
+                ),
+              ],
             ),
           ),
           gap(16),
@@ -58,7 +71,8 @@ class BookAskStart extends StatelessWidget {
             child: text(w.studyExploreThisBook, 22, bold: true, tracking: -.6),
           ),
           gap(8),
-          for (final (i, (icon, label, prompt)) in choices.indexed) ...[
+          for (final (i, (icon, label, prompt))
+              in choices.where((v) => v.$3 != 'Quiz me').indexed) ...[
             if (i > 0)
               Divider(height: 1, indent: 44, color: Tones.of(context).control),
             Press(

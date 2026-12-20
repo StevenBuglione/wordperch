@@ -12,13 +12,14 @@ class PhoneXrayPanel extends StatelessWidget {
     required this.scope,
     required this.name,
     required this.back,
+    this.previous,
     required this.change,
     required this.child,
     super.key,
   });
 
   final String title, scope;
-  final String? name;
+  final String? name, previous;
   final VoidCallback back;
   final ValueChanged<String> change;
   final Widget child;
@@ -61,7 +62,11 @@ class PhoneXrayPanel extends StatelessWidget {
                   if (name == null)
                     close
                   else
-                    circle(w.readerXrayBack, Icons.arrow_back_ios_new, back),
+                    circle(
+                      previous == null ? w.readerXrayBack : w.commonBack,
+                      Icons.arrow_back_ios_new,
+                      back,
+                    ),
                   Expanded(
                     child: Semantics(
                       header: true,
@@ -74,7 +79,14 @@ class PhoneXrayPanel extends StatelessWidget {
                             lines: 1,
                             tracking: -.35,
                           ),
-                          text(title, 14, color: tone.secondary, lines: 1),
+                          text(
+                            previous == null
+                                ? title
+                                : '${w.clientConnections} · $previous',
+                            14,
+                            color: tone.secondary,
+                            lines: 1,
+                          ),
                         ],
                       ),
                     ),

@@ -35,6 +35,32 @@ import 'voice/talk.dart';
 import 'word_sheet.dart';
 import 'xray.dart';
 
+Future<CatalogBook?> openCitedPassage(
+  BuildContext context,
+  LibrarySession session,
+  CatalogBook book,
+  ReaderCitation citation, {
+  VoidCallback? covered,
+}) {
+  final page = ReadingPage(session, book, citation.anchor, citation: citation);
+  final location = ReaderLocation(['reader', book.id], book.title);
+  final device = displayOf(context);
+  if (!device.mobile || device.short) {
+    covered?.call();
+    return showPage<CatalogBook>(context, page, location: location);
+  }
+  return Navigator.of(context).push(
+    ReaderRoute<CatalogBook>(
+      builder: (_) => page,
+      settings: RouteSettings(arguments: location),
+      listening: false,
+      linkedPassage: true,
+      expanded: covered,
+      reduced: MediaQuery.disableAnimationsOf(context),
+    ),
+  );
+}
+
 class ReadingPage extends StatefulWidget {
   const ReadingPage(
     this.session,
@@ -132,9 +158,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       r.listening = true;
     }
     if (mounted) {
-      if (widget.session.api.isDisplay &&
-          widget.citation != null &&
-          !r.markCitation(widget.citation!)) {
+      if (widget.citation != null && !r.markCitation(widget.citation!)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             toast(context, context.words.tvReaderCitationChanged);

@@ -2859,6 +2859,7 @@ class ReaderStrings {
   String get readerXrayScopeBook => _language == 'es' ? "Libro hasta aquí" : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķ šö ƒåŕ ŏñé⟧" : "Book so far";
   String get readerXrayScopeChapter => _language == 'es' ? "Este capítulo" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš çĥåþţéŕ ŏñé⟧" : "This chapter";
   String get readerXrayScopePage => _language == 'es' ? "Esta página" : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš þåĝé ŏñé⟧" : "This page";
+  String readerXrayShared(Object? v1) => _language == 'es' ? "$v1 pasajes en común" : kDebugMode && _language == 'en-XA' ? "⟦$v1 šĥåŕéð þåššåĝéš ŏñé ţŵŏ⟧" : "$v1 shared passages";
   String get readerXraySoFar => _language == 'es' ? "Hasta ahora" : kDebugMode && _language == 'en-XA' ? "⟦Šö ƒåŕ ŏñ⟧" : "So far";
   String get readerXrayStartBody => _language == 'es' ? "X-Ray muestra las personas y los lugares que ya conoces, así que se va completando a medida que lees." : kDebugMode && _language == 'en-XA' ? "⟦Х-Ŕåý šĥöŵš ţĥé þéöþļé åñđ þļåçéš ýöû'ʋé ɱéţ, šö îţ ƒîļļš îñ åš ýöû ŕéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋ⟧" : "X-Ray shows the people and places you've met, so it fills in as you read.";
   String get readerXrayStartTitle => _language == 'es' ? "Empieza a leer primero" : kDebugMode && _language == 'en-XA' ? "⟦Šţåŕţ ŕéåđîñĝ ƒîŕšţ ŏñé ţŵ⟧" : "Start reading first";

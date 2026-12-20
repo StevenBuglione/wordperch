@@ -752,6 +752,26 @@ async def display_check(browser, model, display, args, limit):
                         await phone_admin(page, display, state, args, model["ownerReview"])
                     if scene == "profile" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_account(page, display, state, args)
+                    if scene == "person" and args.motion and display == "phone":
+                        for step, _, _ in model["connectionReview"]:
+                            name = f"{display}-person-{step}"
+                            state = await sample_step(page, "connectionReview/" + step, name, args.output)
+                            if step == "source":
+                                assert state["href"] == "a" and state["citation"][0] > 200, state
+                                assert "Close X-Ray" not in state["controls"], state
+                            await capture(page, name, args)
+                    if scene == "bookAsk" and args.motion and display == "phone":
+                        for step, _, _ in model["studyReview"]:
+                            name = f"{display}-bookAsk-{step}"
+                            state = await sample_step(page, "studyReview/" + step, name, args.output)
+                            if step in ("second", "return", "resume"):
+                                assert "@moment2" in state["controls"], state
+                            if step in ("evidence", "verify"):
+                                assert state["href"] == "a" and "@citation" in state["controls"], state
+                                assert (state["citation"][0] > 200) == (step == "evidence"), state
+                            if step in ("miss", "feedback"):
+                                assert "Next question" in state["controls"], state
+                            await capture(page, name, args)
                     if scene == "selection" and args.motion and display == "phone":
                         await phone_question(page, display, state, args, model["questionReview"])
                     if scene == "ask" and args.motion and display in ("phone", "small", "landscape"):
@@ -913,6 +933,7 @@ async def workspace(browser, args):
             ("details", "Explore the book", 11),
             ("controls", "Read with X-Ray", 18),
             ("selection", "Keep a question open", 12),
+            ("person", "Follow a connection", 4), ("bookAsk", "Recap and test yourself", 16),
             ("comic", "Inspect original pages", 5),
             ("listenXray", "Explore while listening", 7),
             ("profile", "Explore settings", 15), ("ask", "Prepare a question", 6),

@@ -19,6 +19,8 @@ import 'explore.dart';
 import 'layout.dart';
 import 'models.dart';
 import 'narration.dart';
+import 'phone_moment.dart';
+import 'phone_page.dart';
 import 'place.dart';
 import 'save.dart';
 
@@ -193,7 +195,10 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch, explain = request['mode'] == 'explain';
+    final d = displayOf(context);
+    final phone = d.mobile && !d.short;
+    final w = context.words;
+    final tv = d.couch, explain = request['mode'] == 'explain';
     final plan = widget.plan;
     final selected = comparison;
     if (selected != null && plan != null) {
@@ -237,6 +242,61 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
             ? 'Source passage'
             : 'From your reading';
         final mark = audio.word;
+        final paragraph = mark != null
+            ? Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: value.substring(0, mark.start)),
+                    TextSpan(
+                      text: value.substring(mark.start, mark.end),
+                      style: TextStyle(color: Tones.of(context).accent),
+                    ),
+                    TextSpan(text: value.substring(mark.end)),
+                  ],
+                ),
+                style: type(
+                  tv
+                      ? 32
+                      : phone && !explain && value.length <= 210
+                      ? 26
+                      : 21,
+                  book: true,
+                  color: Tones.of(context).ink,
+                  height: 1.36,
+                ),
+              )
+            : detail
+            ? QuotedLine(value, block['text'] as String, detail: true)
+            : Semantics(
+                liveRegion: true,
+                child: text(
+                  value,
+                  tv
+                      ? 32
+                      : value.length > 210
+                      ? 19
+                      : explain
+                      ? 22
+                      : 26,
+                  book: true,
+                  height: 1.36,
+                ),
+              );
+        final models = StudyModels(
+          widget.study,
+          page.mode,
+          request['choice'] as String?,
+          (id) => change({...request, 'choice': id}),
+          key: const ValueKey('model'),
+          original: page.generated ? plan : null,
+          highlight:
+              !tv && explain && request['noteId'] != null && lens == 'meaning',
+          compare: (m) {
+            audio.pause();
+            setState(() => comparison = m);
+            widget.move(cursor);
+          },
+        );
         return _columns(
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,13 +313,24 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                 gap(6),
                 text(widget.title, tv ? 44 : 31, book: true),
                 gap(12),
-                Options(
-                  _depths,
-                  request['depth'] as String? ?? 'standard',
-                  (s) => change({...request, 'depth': s}),
-                ),
+                if (phone)
+                  StudyChoice(
+                    {
+                      'quick': w.studyRecapBrief,
+                      'standard': w.studyDepthStandard,
+                      'deep': w.studyRecapDetailed,
+                    },
+                    request['depth'] as String? ?? 'standard',
+                    (s) => change({...request, 'depth': s}),
+                  )
+                else
+                  Options(
+                    _depths,
+                    request['depth'] as String? ?? 'standard',
+                    (s) => change({...request, 'depth': s}),
+                  ),
               ],
-              gap(16),
+              gap(phone ? 6 : 16),
               Row(
                 children: [
                   Expanded(
@@ -273,6 +344,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
+                  if (phone) Flexible(child: models),
                   if (!tv &&
                       !widget.study.api.isDisplay &&
                       plan != null &&
@@ -296,155 +368,110 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
                     ),
                 ],
               ),
-              StudyModels(
-                widget.study,
-                page.mode,
-                request['choice'] as String?,
-                (id) => change({...request, 'choice': id}),
-                key: const ValueKey('model'),
-                original: page.generated ? plan : null,
-                highlight:
-                    !tv &&
-                    explain &&
-                    request['noteId'] != null &&
-                    lens == 'meaning',
-                compare: (m) {
-                  audio.pause();
-                  setState(() => comparison = m);
-                  widget.move(cursor);
-                },
-              ),
-              if (parts.length > 1) ...[
-                StudyMeter(cursor + 1, parts.length),
-                gap(15),
-              ],
-              StudyMotion(
-                key: ValueKey(cursor),
-                mark != null
-                    ? Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(text: value.substring(0, mark.start)),
-                            TextSpan(
-                              text: value.substring(mark.start, mark.end),
-                              style: TextStyle(color: Tones.of(context).accent),
-                            ),
-                            TextSpan(text: value.substring(mark.end)),
-                          ],
-                        ),
-                        style: type(
-                          tv ? 32 : 21,
-                          book: true,
-                          color: Tones.of(context).ink,
-                          height: 1.36,
-                        ),
-                      )
-                    : detail
-                    ? QuotedLine(value, block['text'] as String, detail: true)
-                    : Semantics(
-                        liveRegion: true,
-                        child: text(
-                          value,
-                          tv
-                              ? 32
-                              : value.length > 210
-                              ? 19
-                              : explain
-                              ? 22
-                              : 26,
-                          book: true,
-                          height: 1.36,
-                        ),
-                      ),
-              ),
-              gap(14),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 6,
-                runSpacing: 8,
-                children: [
-                  if (parts.length > 1)
-                    IconButton(
-                      tooltip: context.words.studyPreviousMoment,
-                      onPressed: cursor > 0
-                          ? () => audio.move(cursor - 1)
-                          : null,
-                      icon: const Icon(Icons.skip_previous_rounded),
-                    ),
-                  circle(
-                    _playbackLabel(context.words, explain),
-                    audio.playing
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                    audio.toggle,
-                    primary: true,
-                    size: tv ? 66 : 48,
-                  ),
-                  if (parts.length > 1)
-                    IconButton(
-                      tooltip: context.words.studyNextMoment,
-                      onPressed: cursor + 1 < parts.length
-                          ? () => audio.move(cursor + 1)
-                          : null,
-                      icon: const Icon(Icons.skip_next_rounded),
-                    ),
-                  action(
-                    audio.rate == 1 ? '1×' : '${audio.rate}×',
-                    null,
-                    audio.cycle,
-                    flat: true,
-                    tv: tv,
-                  ),
+              if (!phone) models,
+              if (phone)
+                PhoneMoment(audio, _playbackLabel(w, explain), paragraph)
+              else ...[
+                if (parts.length > 1) ...[
+                  StudyMeter(cursor + 1, parts.length),
+                  gap(15),
                 ],
-              ),
+                StudyMotion(key: ValueKey(cursor), paragraph),
+                gap(14),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 8,
+                  children: [
+                    if (parts.length > 1)
+                      IconButton(
+                        tooltip: context.words.studyPreviousMoment,
+                        onPressed: cursor > 0
+                            ? () => audio.move(cursor - 1)
+                            : null,
+                        icon: const Icon(Icons.skip_previous_rounded),
+                      ),
+                    circle(
+                      _playbackLabel(context.words, explain),
+                      audio.playing
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      audio.toggle,
+                      primary: true,
+                      size: tv ? 66 : 48,
+                    ),
+                    if (parts.length > 1)
+                      IconButton(
+                        tooltip: context.words.studyNextMoment,
+                        onPressed: cursor + 1 < parts.length
+                            ? () => audio.move(cursor + 1)
+                            : null,
+                        icon: const Icon(Icons.skip_next_rounded),
+                      ),
+                    action(
+                      audio.rate == 1 ? '1×' : '${audio.rate}×',
+                      null,
+                      audio.cycle,
+                      flat: true,
+                      tv: tv,
+                    ),
+                  ],
+                ),
+              ],
               if (audio.interrupted)
                 text(
                   context.words.studyNarrationStopped,
                   tv ? 22 : 15,
                   color: muted,
                 ),
-              gap(14),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  if (plan != null &&
-                      plan.supportsSaving &&
-                      page.canSave(i)) ...[
-                    ParagraphSave(
-                      widget.study,
-                      plan,
-                      i,
-                      'note',
-                      explain ? 'Save explanation' : 'Save moment',
-                      widget.kept,
-                      key: ValueKey('note$i'),
-                    ),
-                    if (explain)
+              gap(phone ? 8 : 14),
+              Align(
+                alignment: phone
+                    ? Alignment.center
+                    : AlignmentDirectional.centerStart,
+                child: Wrap(
+                  alignment: phone ? WrapAlignment.center : WrapAlignment.start,
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    if (plan != null &&
+                        plan.supportsSaving &&
+                        page.canSave(i)) ...[
                       ParagraphSave(
                         widget.study,
                         plan,
                         i,
-                        'card',
-                        'Make flashcard',
+                        'note',
+                        explain ? 'Save explanation' : 'Save moment',
                         widget.kept,
-                        key: ValueKey('card$i'),
+                        key: ValueKey('note$i'),
                       ),
+                      if (explain)
+                        ParagraphSave(
+                          widget.study,
+                          plan,
+                          i,
+                          'card',
+                          'Make flashcard',
+                          widget.kept,
+                          key: ValueKey('card$i'),
+                        ),
+                    ],
+                    action(
+                      explain
+                          ? context.words.studyTestMyself
+                          : context.words.studyQuizMe,
+                      Icons.quiz_outlined,
+                      () => change({
+                        'mode': 'quiz',
+                        'chapter': ?request['chapter'],
+                        'count': explain || request['chapter'] != null ? 3 : 5,
+                        'noteId': ?request['noteId'],
+                      }),
+                      tv: tv,
+                    ),
                   ],
-                  action(
-                    explain
-                        ? context.words.studyTestMyself
-                        : context.words.studyQuizMe,
-                    Icons.quiz_outlined,
-                    () => change({
-                      'mode': 'quiz',
-                      'chapter': ?request['chapter'],
-                      'count': explain || request['chapter'] != null ? 3 : 5,
-                      'noteId': ?request['noteId'],
-                    }),
-                    tv: tv,
-                  ),
-                ],
+                ),
               ),
               if (page.withheld > 0)
                 text(
@@ -457,7 +484,14 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Evidence(page, source, read, widget.place, key: evidence),
+              Evidence(
+                page,
+                source,
+                read,
+                widget.place,
+                key: evidence,
+                shownQuote: phone && !detail ? value : null,
+              ),
               if (prompt != null) ...[
                 gap(18),
                 text(context.words.studyThinkAbout, tv ? 22 : 15, color: muted),

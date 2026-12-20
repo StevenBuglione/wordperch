@@ -11,6 +11,7 @@ import 'notebook.dart';
 import 'owner.dart';
 import 'printed.dart';
 import 'sample_books.dart';
+import 'sample_chapter.dart';
 import 'study.dart';
 
 http.Response jsonReply(Object data, [int status = 200]) => http.Response.bytes(
@@ -433,9 +434,9 @@ class StudioLibrary {
         final total = place
             ? 1
             : name == 'Jory'
-            ? 2
+            ? 3
             : 8;
-        const start = 'The crossing\n\n';
+        final focus = name == 'Jory' ? ferryLine : b.line;
         return jsonReply({
           'name': name,
           'kind': place ? 'place' : 'person',
@@ -443,18 +444,10 @@ class StudioLibrary {
           'firstChapter': 1,
           'chapters': [total],
           'connections': [
-            {'name': name == 'Mara' ? 'Jory' : 'Mara'},
+            if (!place && i == 0)
+              {'name': name == 'Mara' ? 'Jory' : 'Mara', 'together': 2},
           ],
-          if (i == 0 && name == 'Mara')
-            'moments': [
-              {
-                'chapter': 1,
-                'quote': b.line,
-                'href': 'a',
-                'start': start.length,
-                'end': start.length + b.line.length,
-              },
-            ],
+          if (i == 0 && !place) 'moments': [samplePassage(b.line, focus)],
         });
       }
       if (path.endsWith('/xray')) {
@@ -475,7 +468,7 @@ class StudioLibrary {
                 'name': 'Jory',
                 'kind': 'person',
                 'mentions': 2,
-                'total': 2,
+                'total': 3,
                 'firstChapter': 1,
               },
               {
@@ -559,16 +552,7 @@ class StudioLibrary {
       });
     }
     final texts = [
-      for (final chapter in chapters)
-        '''$chapter
-
-${b.line} The old iron key was still cold. Mara held it close as she walked down the path to the water. A single lamp moved between the windows of the house on the far bank.
-
-${'''She had drawn the coastline from memory so many times that the curves felt like handwriting. Only the river had changed. It was wider now, and the little bridge had gone.
-
-“Who has the other map?” she asked. Jory looked up from the ferry steps. For a moment the only sound was the water moving under the boards.
-
-''' * 9}''',
+      for (final chapter in chapters) sampleChapter(chapter, b.line),
     ];
     final blocks = [
       for (final (j, t) in texts.indexed)

@@ -1,0 +1,185 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/study.dart';
+import 'package:wordperch_playground/domain/reader_citation.dart';
+import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/study/phone_moment.dart';
+import 'package:wordperch_playground/reader/study/phone_quiz.dart';
+import 'package:wordperch_playground/studio/library.dart';
+import 'package:wordperch_playground/studio/sample_chapter.dart';
+
+import 'library_test.dart' show click;
+import 'review_test.dart' show button;
+
+Future<void> openStudy(WidgetTester t) async {
+  const d = Display.phone;
+  t.view.devicePixelRatio = 1;
+  t.view.physicalSize = Size(d.w, d.h);
+  t.view.padding = FakeViewPadding(top: d.top, bottom: d.bottom);
+  addTearDown(t.view.reset);
+  final api = StudioLibrary('missing').open(tv: false);
+  addTearDown(api.close);
+  await t.pumpWidget(
+    ReaderApplication(api, browser: true, startPath: const ['ask', 'test']),
+  );
+  await t.pumpAndSettle();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'All three quiz lengths grade and restore independently of the recap',
+    () async {
+      final api = StudioLibrary('standard').open(tv: false);
+      addTearDown(api.close);
+      final study = Study(api, 'u', 'test');
+      final recap = study.start();
+      final first = await recap.read({
+        'mode': 'recap',
+        'choice': 'source',
+        'depth': 'standard',
+      });
+      expect(first.sources, hasLength(3));
+      for (final n in [3, 5, 10]) {
+        final run = study.start();
+        final page = await run.read({
+          'mode': 'quiz',
+          'choice': 'source',
+          'count': n,
+        });
+        expect(page.questions, hasLength(n));
+        expect(checkedStudy(page), isTrue);
+        for (final (i, q) in page.questions.indexed) {
+          final picks = (q['correct'] as List).cast<int>();
+          final graded = await study.grade(
+            page.session!,
+            i,
+            i == 0 ? [1] : picks,
+          );
+          expect(graded.results.last, i > 0);
+        }
+        final restored = await study.restore(
+          run.plan!.forReturn(),
+          quiz: page.session,
+        );
+        expect(restored.results, [false, ...List.filled(n - 1, true)]);
+      }
+      expect(
+        (await study.restore(recap.plan!.forReturn())).sources,
+        first.sources,
+      );
+    },
+  );
+  test(
+    'Brief, story, detailed and character views keep their own evidence',
+    () async {
+      final api = StudioLibrary('missing').open(tv: false);
+      addTearDown(api.close);
+      final study = Study(api, 'u', 'test');
+      for (final (depth, person, total) in [
+        ('quick', null, 2),
+        ('standard', null, 3),
+        ('deep', null, 5),
+        ('standard', 'Jory', 1),
+      ]) {
+        final page = await study.start().read({
+          'mode': 'recap',
+          'depth': depth,
+          'person': ?person,
+          'choice': 'source',
+        });
+        expect(checkedStudy(page), isTrue);
+        expect(page.sources, hasLength(total));
+        if (person != null) expect(page.sources.single['quote'], ferryLine);
+      }
+    },
+  );
+  testWidgets(
+    'Cancelled swipes, boundaries and a cited passage preserve the recap',
+    (t) async {
+      await openStudy(t);
+      await click(t, 'Catch me up');
+      await click(t, 'Recap');
+      final moment = find.byType(PhoneMoment);
+      int at() => t.widget<PhoneMoment>(moment).playback.cursor;
+      expect(at(), 0);
+      final start = t.getCenter(moment);
+      final gesture = await t.startGesture(start);
+      await gesture.moveBy(const Offset(-24, 0));
+      await gesture.moveBy(const Offset(-94, 0));
+      await t.pump();
+      await gesture.cancel();
+      await t.pumpAndSettle();
+      expect(at(), 0);
+      for (final (dx, index) in [
+        (126, 0),
+        (-126, 1),
+        (-126, 2),
+        (-126, 2),
+        (126, 1),
+      ]) {
+        await t.dragFrom(start, Offset(dx.toDouble(), 0));
+        await t.pumpAndSettle();
+        expect(at(), index);
+      }
+      expect(t.widget<PhoneMoment>(moment).playback.playing, isFalse);
+      await click(t, 'Read passage');
+      final r = t.widget<PageBody>(find.byType(PageBody)).reader;
+      final quote = r.citedRange!;
+      expect(r.text.substring(quote.start, quote.end), riverLine);
+      expect(
+        r.markCitation(
+          ReaderCitation('test', 'a#${quote.start}', 'Wrong text'),
+        ),
+        isFalse,
+      );
+      expect(r.citedRange, quote);
+      await click(t, 'Close book');
+      expect(at(), 1);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'At double text size grading brings the verdict into view even with motion disabled',
+    (t) async {
+      await openStudy(t);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await t.pumpAndSettle();
+      await click(t, 'Quiz me');
+      await click(t, 'Ferry routes');
+      final verdict = t.getRect(find.text('Not quite'));
+      expect(verdict.top, greaterThan(Display.phone.top));
+      expect(verdict.bottom, lessThan(Display.phone.h - Display.phone.bottom));
+      await click(t, 'Next question');
+      expect(find.textContaining('disappeared'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets('Change quiz length without moving choices during feedback', (
+    t,
+  ) async {
+    await openStudy(t);
+    await click(t, 'Quiz me');
+    await click(t, '5 questions');
+    await click(t, '3 questions');
+    expect(find.text('1 of 3'), findsOneWidget);
+    final choice = find.text('Ferry routes');
+    final top = t.getTopLeft(choice).dy;
+    await click(t, 'Ferry routes');
+    expect(t.getTopLeft(choice).dy, closeTo(top, 1));
+    expect(button('Next question'), findsOneWidget);
+    await click(t, 'Read passage');
+    await click(t, 'Close book');
+    final answers = t.widgetList<PhoneAnswer>(find.byType(PhoneAnswer));
+    expect(answers.singleWhere((a) => a.wrong).value, 'Ferry routes');
+    expect(answers.singleWhere((a) => a.right).value, 'Tide lines');
+    expect(button('Next question'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+}

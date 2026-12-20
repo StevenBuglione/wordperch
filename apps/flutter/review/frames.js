@@ -71,6 +71,8 @@
       home:model.phoneJourney,
       details:model.bookReview,
       controls:model.passageReview,
+      person:model.connectionReview,
+      bookAsk:model.studyReview,
       selection:model.questionReview,
       ...Object.fromEntries(['pdf','scan','comic'].map(format=>[format,model.printReview])),
       accessibility:[['boldOn','Drag Bold text on','before:accessibility'],['boldOff','Drag Bold text off','before:accessibility']],

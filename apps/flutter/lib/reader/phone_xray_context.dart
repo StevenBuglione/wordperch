@@ -15,7 +15,7 @@ class PhoneXrayContext extends StatelessWidget {
     super.key,
   });
   final List<Json> moments, links;
-  final void Function(String href, int start) jump;
+  final ValueChanged<Json> jump;
   final ValueChanged<String> select;
   final Widget? chart;
 
@@ -53,14 +53,30 @@ class PhoneXrayContext extends StatelessWidget {
           lines(
             links.map((e) {
               final name = e['name'] as String;
+              final shared = e['together'];
+              final detail = shared is int && shared >= 2
+                  ? words.readerXrayShared(shared)
+                  : null;
               return Press(
                 name,
                 () => select(name),
                 Container(
-                  constraints: const BoxConstraints(minHeight: 48),
+                  constraints: const BoxConstraints(minHeight: 50),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(
                     children: [
-                      Expanded(child: text(name, 17)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            text(name, 17, weight: FontWeight.w500),
+                            if (detail != null) ...[
+                              gap(3),
+                              text(detail, 15, color: tone.secondary),
+                            ],
+                          ],
+                        ),
+                      ),
                       WpGlyph(
                         Icons.chevron_right,
                         size: 17,
@@ -84,7 +100,7 @@ class PhoneXrayContext extends StatelessWidget {
     final tone = Tones.of(context);
     return Press(
       '$chapter, $quote',
-      () => jump(m['href'] as String, m['start'] as int),
+      () => jump(m),
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(

@@ -7,6 +7,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import 'layout.dart';
 import 'models.dart';
+import 'phone_quiz.dart';
 
 class RoundEnd extends StatefulWidget {
   const RoundEnd(
@@ -31,54 +32,84 @@ class _RoundEndState extends State<RoundEnd> {
   late String? choice = widget.request['choice'] as String?;
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
+    final d = displayOf(context);
+    final tv = d.couch, phone = d.mobile && !d.short;
     final page = widget.page;
     final missed = page.results.indexed
         .where((e) => !e.$2)
         .map((e) => page.questions[e.$1]);
     final total = page.questions.length, hits = total - missed.length;
     final recent = (page.record['recent'] as List? ?? const []).cast<String>();
+    final ring = SizedBox.square(
+      dimension: tv
+          ? 100
+          : phone
+          ? 112
+          : 68,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: hits / total),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 430),
+        builder: (c, f, _) => CircularProgressIndicator(
+          value: f,
+          color: Tones.of(context).accent,
+          backgroundColor: Tones.of(context).surface(context),
+          strokeWidth: phone ? 9 : 7,
+          strokeCap: phone ? StrokeCap.round : null,
+        ),
+      ),
+    );
+    final summary = hits == total
+        ? context.words.studyQuizPerfect
+        : context.words.studyQuizComplete;
+    final score = context.words.studyNOfM(hits, total);
     return StudyColumns(
       Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: phone
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
         children: [
-          text(
-            hits == total
-                ? context.words.studyQuizPerfect
-                : context.words.studyQuizComplete,
-            tv ? 25 : 17,
-            color: muted,
-            bold: true,
-          ),
-          gap(14),
-          Row(
-            children: [
-              SizedBox.square(
-                dimension: tv ? 100 : 68,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: hits / total),
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 430),
-                  builder: (c, f, _) => CircularProgressIndicator(
-                    value: f,
-                    color: Tones.of(context).accent,
-                    backgroundColor: Tones.of(context).surface(context),
-                    strokeWidth: 7,
+          if (phone) ...[
+            gap(12),
+            Semantics(
+              header: true,
+              child: text(summary, 26, bold: true, align: TextAlign.center),
+            ),
+            gap(26),
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                ExcludeSemantics(child: ring),
+                SizedBox(
+                  width: 88,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: text(score, 22, weight: FontWeight.w600),
                   ),
                 ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: text('$hits of $total', tv ? 56 : 38, book: true),
+              ],
+            ),
+            gap(6),
+          ] else ...[
+            text(summary, tv ? 25 : 17, color: muted, bold: true),
+            gap(14),
+            Row(
+              children: [
+                ring,
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: text(score, tv ? 56 : 38, book: true),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
           gap(22),
           Wrap(
+            alignment: phone ? WrapAlignment.center : WrapAlignment.start,
             spacing: 12,
             runSpacing: 10,
             children: [
@@ -131,7 +162,11 @@ class _RoundEndState extends State<RoundEnd> {
               gap(14),
               text(
                 q['prompt'] as String,
-                tv ? 26 : 18,
+                tv
+                    ? 26
+                    : phone
+                    ? 22
+                    : 18,
                 book: true,
                 height: 1.38,
               ),
@@ -143,13 +178,20 @@ class _RoundEndState extends State<RoundEnd> {
                 tv ? 24 : 17,
                 bold: true,
               ),
-              action(
-                context.words.studyReadPassage,
-                Icons.menu_book,
-                () => widget.read(page.sources[q['source'] as int]),
-                tv: tv,
-                flat: true,
-              ),
+              if (phone)
+                PhoneReason(
+                  q,
+                  page.sources[q['source'] as int],
+                  () => widget.read(page.sources[q['source'] as int]),
+                )
+              else
+                action(
+                  context.words.studyReadPassage,
+                  Icons.menu_book,
+                  () => widget.read(page.sources[q['source'] as int]),
+                  tv: tv,
+                  flat: true,
+                ),
             ],
           ],
         ],

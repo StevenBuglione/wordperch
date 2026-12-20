@@ -12,6 +12,7 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'study/book_intro.dart';
+import 'study/phone_page.dart';
 
 class Debrief extends StatefulWidget {
   const Debrief(this.session, this.book, this.chapter, this.read, {super.key});
@@ -148,8 +149,11 @@ class _Debrief extends State<Debrief> {
   Widget build(BuildContext context) {
     final d = displayOf(context), tv = d.couch;
     final phone = d.mobile && !d.short;
-    return Subpage(
-      'Chapter ${widget.chapter}',
+    return studyPage(
+      context,
+      widget.session,
+      widget.book,
+      context.words.studyChapter(widget.chapter),
       Pending(result, (data) {
         final moments = items(data, 'moments'),
             met = (data['met'] as List?) ?? [];

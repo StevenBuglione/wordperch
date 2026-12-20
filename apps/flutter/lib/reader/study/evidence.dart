@@ -10,6 +10,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import 'evidence_people.dart';
 import 'layout.dart';
+import 'phone_page.dart';
 import 'place.dart';
 
 const _categories = {
@@ -69,7 +70,15 @@ class EvidenceIndex {
 }
 
 class Evidence extends StatefulWidget {
-  const Evidence(this.page, this.source, this.read, this.place, {super.key});
+  const Evidence(
+    this.page,
+    this.source,
+    this.read,
+    this.place, {
+    this.shownQuote,
+    super.key,
+  });
+  final String? shownQuote;
   final StudyPage page;
   final StudyPlace place;
   final Json source;
@@ -144,6 +153,28 @@ class EvidenceState extends State<Evidence> {
         : widget.page.sources[items[at]];
     final tones = Tones.of(context);
     final w = context.words;
+    final d = displayOf(context);
+    final phone = d.mobile && !d.short;
+    final categories = {
+      'source': w.studyPassage,
+      for (final k in index.groups.keys) k: _categoryLabel(w, k),
+    };
+    void choose(String s) => select(() => widget.place.category = s);
+    final readLink = action(
+      w.studyReadPassage,
+      Icons.menu_book_outlined,
+      () {
+        widget.place.returnToEvidence = group != 'source';
+        widget.read(source);
+      },
+      focusNode: readButton,
+      tv: tv,
+      flat: true,
+    );
+    final inline =
+        phone &&
+        items == null &&
+        MediaQuery.textScalerOf(context).scale(16) <= 20;
     final names =
         (source['names'] as List?)?.cast<String>().toSet() ?? <String>{};
     return Container(
@@ -156,16 +187,16 @@ class EvidenceState extends State<Evidence> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (index.groups.isNotEmpty) ...[
-            Options(
-              {
-                'source': w.studyPassage,
-                for (final k in index.groups.keys) k: _categoryLabel(w, k),
-              },
-              group,
-              (s) => select(() => widget.place.category = s),
-              semantics: {'Contrast': w.clientEarlierPassages},
-            ),
-            gap(14),
+            if (phone && categories.length <= 3)
+              StudyChoice(categories, group, choose)
+            else
+              Options(
+                categories,
+                group,
+                choose,
+                semantics: {'Contrast': w.clientEarlierPassages},
+              ),
+            gap(phone ? 6 : 14),
           ],
           if (who.isNotEmpty) ...[
             EvidencePeople(
@@ -200,6 +231,7 @@ class EvidenceState extends State<Evidence> {
                   ],
                 ),
               ),
+              if (inline) Flexible(child: readLink),
               if (items != null && items.length > 1) ...[
                 IconButton(
                   tooltip: w.studyEarlierPassage,
@@ -225,20 +257,11 @@ class EvidenceState extends State<Evidence> {
             text(w.studyNamedTogether, tv ? 22 : 14, color: muted),
             text(names.join('  ·  '), tv ? 25 : 16, bold: true),
           ],
-          gap(12),
-          QuotedLine(source['quote'] as String, who),
-          gap(12),
-          action(
-            w.studyReadPassage,
-            Icons.menu_book_outlined,
-            () {
-              widget.place.returnToEvidence = group != 'source';
-              widget.read(source);
-            },
-            focusNode: readButton,
-            tv: tv,
-            flat: true,
-          ),
+          if (group != 'source' || widget.shownQuote != source['quote']) ...[
+            gap(inline ? 2 : 12),
+            QuotedLine(source['quote'] as String, who),
+          ],
+          if (!inline) ...[gap(8), readLink],
         ],
       ),
     );

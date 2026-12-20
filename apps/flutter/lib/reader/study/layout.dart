@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 
 class StudyColumns extends StatelessWidget {
   const StudyColumns(this.main, this.side, {super.key});
@@ -100,7 +101,7 @@ class StudyMeter extends StatelessWidget {
         ),
         const SizedBox(width: 14),
         text(
-          '$position of $total',
+          context.words.studyNOfM(position, total),
           displayOf(context).couch ? 22 : 15,
           color: muted,
         ),

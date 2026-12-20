@@ -72,12 +72,13 @@ Future<void> openXray(
   switch (result) {
     case Mentions(:final name):
       await findInBook(context, reader, book.id, initial: name);
-    case Moment(:final href, :final start):
+    case Moment(:final href, :final start, :final citation):
       await jumpTo(
         context,
         reader,
         reader.edition.chapters.indexOf(href),
         start,
+        citation: citation,
       );
     case Question(:final prompt):
       await askFromReading(context, session, book, prompt);
@@ -131,7 +132,24 @@ class _GuideState extends State<_Guide> {
     }
   }
 
-  void select(String? next) => setState(() => name = next);
+  final trail = <String>[];
+  void select(String? next) => setState(() {
+    if (widget.phone && widget.player == null && name != null) {
+      if (next == null && trail.isNotEmpty) {
+        name = trail.removeLast();
+        return;
+      }
+      if (next != null && next != name) {
+        final index = trail.indexOf(next);
+        if (index < 0) {
+          trail.add(name!);
+        } else {
+          trail.removeRange(index, trail.length);
+        }
+      }
+    }
+    name = next;
+  });
   bool get spread =>
       widget.reader.listening &&
       MediaQuery.sizeOf(context).width >= ListeningGuide.spreadWidth &&
@@ -199,6 +217,7 @@ class _GuideState extends State<_Guide> {
           scope: scope,
           name: name,
           back: () => select(null),
+          previous: trail.lastOrNull,
           change: change,
           child: name == null
               ? Pending(

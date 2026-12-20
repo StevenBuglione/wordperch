@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/reader_lookup.dart';
+import '../domain/reader_citation.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
@@ -30,14 +31,18 @@ Future<void> jumpTo(
   BuildContext context,
   ReadingSession r,
   int chapter,
-  int offset,
-) async {
+  int offset, {
+  ReaderCitation? citation,
+}) async {
   if (chapter < 0) {
     toast(context, context.words.clientThatPassageIsNoLongerInThis);
     return;
   }
   try {
     await r.load(chapter, offset);
+    if (citation != null && context.mounted && !r.markCitation(citation)) {
+      toast(context, context.words.tvReaderCitationChanged);
+    }
   } on Object catch (e) {
     if (context.mounted) toast(context, humanError(e));
   }

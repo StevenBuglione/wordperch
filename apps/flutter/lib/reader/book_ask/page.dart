@@ -17,6 +17,7 @@ import '../library_session.dart';
 import '../reading_page.dart';
 import '../speech_prompt.dart';
 import '../study/models.dart';
+import '../study/phone_page.dart';
 import '../study/surface.dart';
 import 'part_views.dart';
 import 'reply.dart';
@@ -105,11 +106,7 @@ class _BookAskPageState extends State<BookAskPage> {
       end: moment['end'] as int,
     );
     try {
-      await showPage<CatalogBook>(
-        context,
-        ReadingPage(session, book, anchor, citation: citation),
-        location: ReaderLocation(['reader', book.id], book.title),
-      );
+      await openCitedPassage(context, session, book, citation);
     } finally {
       opening = false;
     }
@@ -131,7 +128,10 @@ class _BookAskPageState extends State<BookAskPage> {
               a!.upTo,
             );
       if (request != null) {
-        return Subpage(
+        return studyPage(
+          context,
+          session,
+          book,
           w.studyWhereReadingSoFar,
           StudySurface(
             session,
@@ -141,10 +141,16 @@ class _BookAskPageState extends State<BookAskPage> {
             onClose: () => Navigator.pop(context),
             onUnserved: round.original,
           ),
+          quiet: true,
         );
       }
       final size = tv ? 24.0 : 16.0;
-      return Subpage(
+      final phone = d.mobile && !d.short;
+      final models = StudyModels(study, 'ask', round.choice, round.select);
+      return studyPage(
+        context,
+        session,
+        book,
         name,
         Column(
           children: [
@@ -214,9 +220,10 @@ class _BookAskPageState extends State<BookAskPage> {
                     ] else ...[
                       if (a != null)
                         text(w.studyNextQuestion, tv ? 22 : 14, color: muted),
-                      StudyModels(study, 'ask', round.choice, round.select),
+                      if (!phone || a != null) models,
                       if (a == null) ...[
                         BookAskStart(session, book, ask),
+                        if (phone) Align(child: models),
                         if (!tv && pins != null && pins!.parts.isNotEmpty) ...[
                           Semantics(
                             header: true,
@@ -259,6 +266,7 @@ class _BookAskPageState extends State<BookAskPage> {
                           ? w.studyAskAbout(book.title)
                           : w.studyAskFollowUp,
                       filled: true,
+                      fillColor: phone ? Tones.of(context).raised : null,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(26),
                         borderSide: BorderSide.none,
@@ -267,7 +275,11 @@ class _BookAskPageState extends State<BookAskPage> {
                         valueListenable: field,
                         builder: (context, value, _) =>
                             value.text.trim().isEmpty
-                            ? SpeechPrompt(w.studyAskByVoice, ask)
+                            ? SpeechPrompt(
+                                w.studyAskByVoice,
+                                ask,
+                                waveform: phone,
+                              )
                             : circle(
                                 w.studySendQuestion,
                                 Icons.arrow_upward,

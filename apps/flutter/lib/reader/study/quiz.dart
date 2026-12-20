@@ -9,6 +9,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'layout.dart';
+import 'phone_quiz.dart';
 import 'place.dart';
 import 'round_end.dart';
 
@@ -48,7 +49,8 @@ class _StudyQuizState extends State<StudyQuiz> {
   late StudyPage page = widget.initial;
   late int at = widget.place.question ?? page.results.length;
   bool sending = false, error = false, conflict = false;
-  List<int> picks = [];
+  List<int> get picks => widget.place.picks;
+  set picks(List<int> next) => widget.place.picks = next;
   void next() {
     setState(() {
       at = page.results.length;
@@ -125,6 +127,19 @@ class _StudyQuizState extends State<StudyQuiz> {
     final why = (q['why'] as String).trim(), prompt = q['prompt'] as String;
     final weak = (page.record['weak'] as List? ?? const []).contains(q['kind']);
     final last = page.results.length == total;
+    final d = displayOf(context);
+    final phone = d.mobile && !d.short;
+    final simple = phone && !recall && !ordered;
+    final length = '${page.requested ?? request['count'] ?? 5}';
+    void resize(String s) =>
+        widget.change({...request, 'count': int.parse(s), 'restart': true});
+    final allowResize = at == 0 && !note && total >= 3 && page.chapter == null;
+    final adjustable = allowResize && verdict == null;
+    final heading = text(
+      note ? context.words.studyQuizPractice : context.words.studyQuickQuiz,
+      tv ? 39 : 26,
+      bold: true,
+    );
     final feedback = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -193,40 +208,45 @@ class _StudyQuizState extends State<StudyQuiz> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          text(
-            note
-                ? context.words.studyQuizPractice
-                : context.words.studyQuickQuiz,
-            tv ? 39 : 26,
-            bold: true,
-          ),
+          if (phone)
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 46),
+              child: Row(
+                spacing: 12,
+                children: [
+                  Expanded(child: heading),
+                  if (allowResize)
+                    Flexible(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Visibility.maintain(
+                          visible: adjustable,
+                          child: PhoneQuizLength(int.parse(length), resize),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            )
+          else
+            heading,
           gap(14),
-          if (at == 0 &&
-              !note &&
-              total >= 3 &&
-              page.chapter == null &&
-              verdict == null)
-            Options(
-              const {'3': '3', '5': '5', '10': '10'},
-              '${page.requested ?? request['count'] ?? 5}',
-              (s) => widget.change({
-                ...request,
-                'count': int.parse(s),
-                'restart': true,
-              }),
-            ),
+          if (!phone && adjustable)
+            Options(const {'3': '3', '5': '5', '10': '10'}, length, resize),
           StudyMeter(at + 1, total),
           gap(18),
           StudyColumns(
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                text(
-                  '${_skills[q['kind']] ?? q['kind']}${q['ai'] == true ? '  ·  AI' : ''}',
-                  tv ? 23 : 16,
-                  color: muted,
-                ),
-                gap(10),
+                if (!phone || q['kind'] != 'Choice' || q['ai'] == true) ...[
+                  text(
+                    '${_skills[q['kind']] ?? q['kind']}${q['ai'] == true ? '  ·  AI' : ''}',
+                    tv ? 23 : 16,
+                    color: muted,
+                  ),
+                  gap(10),
+                ],
                 Semantics(
                   header: true,
                   child: text(
@@ -244,13 +264,36 @@ class _StudyQuizState extends State<StudyQuiz> {
                     color: muted,
                   ),
                 ],
-                if (verdict != null && !recall) feedback,
+                if (verdict != null && !recall && !simple) feedback,
               ],
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (recall)
+                if (simple) ...[
+                  for (final (i, value) in options.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: PhoneAnswer(
+                        value,
+                        i,
+                        sending || verdict != null ? null : () => send([i]),
+                        right:
+                            verdict != null &&
+                            (q['correct'] as List).contains(i),
+                        wrong: verdict == false && picks.contains(i),
+                      ),
+                    ),
+                  if (verdict != null)
+                    PhoneFeedback(
+                      verdict,
+                      q,
+                      source,
+                      next,
+                      () => widget.read(source),
+                      last: last,
+                    ),
+                ] else if (recall)
                   _Recall(
                     options.first,
                     sending,

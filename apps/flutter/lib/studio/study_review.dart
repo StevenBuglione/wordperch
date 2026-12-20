@@ -1,0 +1,111 @@
+import 'sample_chapter.dart';
+
+const studyReview = [
+  (
+    'setup',
+    'Choose what to revisit',
+    'Catch me up',
+    'Recap',
+    'before:recapSetup',
+  ),
+  (
+    'chapter',
+    'Stay in this chapter',
+    'text:This chapter',
+    'text:Chapter 1, ‘The crossing’',
+    'before:recapSetup',
+  ),
+  ('story', 'Start the recap', 'Recap', '@moment1', 'before:recapStory'),
+  (
+    'second',
+    'Move to the changed crossing',
+    'Next moment',
+    '@moment2',
+    'before:recapStory',
+  ),
+  ('evidence', 'Check the passage', 'Read passage', '@page', 'kit:reader'),
+  (
+    'return',
+    'Pick up at the same moment',
+    'Close book',
+    '@moment2',
+    'before:recapStory',
+  ),
+  ('practice', 'Test your recall', 'Quiz me', 'Tide lines', 'before:quiz'),
+  (
+    'miss',
+    'Try a different answer',
+    'Ferry routes',
+    'text:Not quite',
+    'before:quizReview',
+  ),
+  ('verify', 'Look back at the map', 'Read passage', '@page', 'kit:reader'),
+  (
+    'feedback',
+    'Keep the explanation in view',
+    'Close book',
+    'text:Not quite',
+    'before:quizReview',
+  ),
+  (
+    'crossing',
+    'Try the next question',
+    'Next question',
+    'The little bridge',
+    'before:quiz',
+  ),
+  (
+    'bridge',
+    'Recall the missing bridge',
+    'The little bridge',
+    'text:Correct',
+    'before:quizReview',
+  ),
+  (
+    'ferry',
+    'Remember the conversation',
+    'Next question',
+    'Jory',
+    'before:quiz',
+  ),
+  ('jory', 'Find who looked up', 'Jory', 'See results', 'before:quizReview'),
+  (
+    'results',
+    'Review the missed question',
+    'See results',
+    'text:2 of 3',
+    'before:quizReview',
+  ),
+  (
+    'resume',
+    'Return to the same moment',
+    'Done',
+    '@moment2',
+    'before:recapStory',
+  ),
+];
+
+const connectionReview = [
+  (
+    'follow',
+    'Follow Mara’s connection to Jory',
+    'Jory',
+    'Chapter 1, $ferryLine',
+    'before:person',
+  ),
+  ('back', 'Go back to Mara', 'Back', 'Back to X-Ray', 'before:person'),
+  (
+    'again',
+    'Reopen the shared passage',
+    'Jory',
+    'Chapter 1, $ferryLine',
+    'before:person',
+  ),
+  (
+    'source',
+    'Read the exchange in context',
+    'Chapter 1, $ferryLine',
+    '@citation',
+    'kit:reader',
+  ),
+];

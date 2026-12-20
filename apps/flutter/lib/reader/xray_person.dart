@@ -7,6 +7,7 @@ import '../data/api.dart';
 import '../data/discovery.dart';
 import '../data/notes.dart';
 import '../data/reader_lookup.dart';
+import '../domain/reader_citation.dart';
 import '../domain/text_anchor.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
@@ -17,7 +18,8 @@ import 'phone_xray_context.dart';
 sealed class XrayTarget {}
 
 class Moment extends XrayTarget {
-  Moment(this.href, this.start);
+  Moment(this.href, this.start, {this.citation});
+  final ReaderCitation? citation;
   final String href;
   final int start;
 }
@@ -245,7 +247,23 @@ class _XrayPerson extends State<XrayPerson> {
             moments: moments,
             links: links,
             select: widget.select,
-            jump: (href, start) => Navigator.pop(context, Moment(href, start)),
+            jump: (m) {
+              final href = m['href'] as String;
+              final start = m['start'] as int;
+              Navigator.pop(
+                context,
+                Moment(
+                  href,
+                  start,
+                  citation: ReaderCitation(
+                    widget.lookup.book,
+                    '$href#$start',
+                    m['quote'] as String,
+                    end: m['end'] as int?,
+                  ),
+                ),
+              );
+            },
             chart: counts.length > 1 ? _Counts(counts) : null,
           )
         else ...[

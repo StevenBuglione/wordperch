@@ -5,6 +5,7 @@ import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'layout.dart';
+import 'phone_page.dart';
 
 class RecapSetup extends StatefulWidget {
   const RecapSetup(this.initial, this.scopes, this.start, {super.key});
@@ -25,16 +26,27 @@ class _RecapSetupState extends State<RecapSetup> {
       : since != null
       ? 'since'
       : 'all';
-  late String depth = widget.initial['depth'] == 'deep' ? 'deep' : 'quick';
+  late String depth = switch (widget.initial['depth']) {
+    'deep' => 'deep',
+    'standard' when displayOf(context).mobile && !displayOf(context).short =>
+      'standard',
+    _ => 'quick',
+  };
   String name = '';
-  String get boundary {
+  String boundary(ReaderStrings w) {
     final title = current?['title'];
-    final label = 'Chapter $end${title == null ? '' : ', ‘$title’'}';
+    final label = title == null
+        ? w.studyChapter(end)
+        : w.studyChapterTitled(end, title);
     if (scope == 'chapter') {
-      return chapter == null || chapter == end ? label : 'Chapter $chapter';
+      return chapter == null || chapter == end
+          ? label
+          : w.studyChapter(chapter);
     }
     final from = scope == 'since' ? (since?['from']) : 1;
-    return '${from == end ? '' : 'Chapters $from–$end  ·  '}Up to $label';
+    return from == end
+        ? w.tvReaderUpToChapter(end)
+        : w.studyChaptersRange(from, end);
   }
 
   void start() => widget.start({
@@ -47,7 +59,15 @@ class _RecapSetupState extends State<RecapSetup> {
   });
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
+    final d = displayOf(context), tv = d.couch, phone = d.mobile && !d.short;
+    final w = context.words;
+    Widget choose(
+      Map<String, String> values,
+      String selected,
+      ValueChanged<String> select,
+    ) => phone
+        ? StudyChoice(values, selected, select)
+        : Options(values, selected, select);
     final names = (data['people'] as List? ?? const []).cast<String>();
     Widget heading(String s) => Padding(
       padding: const EdgeInsets.only(top: 22, bottom: 8),
@@ -57,13 +77,13 @@ class _RecapSetupState extends State<RecapSetup> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         heading(context.words.studyRecapCover),
-        Options(
+        choose(
           {
             'chapter': chapter != null && chapter != end
-                ? 'Chapter $chapter'
-                : 'This chapter',
-            if (since != null) 'since': 'Since you last read',
-            'all': 'Everything so far',
+                ? w.studyChapter(chapter)
+                : w.studyRecapScopeChapter,
+            if (since != null) 'since': w.studyRecapScopeSince,
+            'all': w.studyRecapScopeAll,
           },
           scope,
           (s) => setState(() => scope = s),
@@ -71,18 +91,22 @@ class _RecapSetupState extends State<RecapSetup> {
         gap(8),
         Semantics(
           liveRegion: true,
-          child: text(boundary, tv ? 24 : 16, color: muted),
+          child: text(boundary(w), tv ? 24 : 15, color: muted),
         ),
         heading(context.words.studyRecapLength),
-        Options(
-          const {'quick': 'Brief', 'deep': 'Detailed'},
+        choose(
+          {
+            'quick': w.studyRecapBrief,
+            if (phone) 'standard': w.studyDepthStandard,
+            'deep': w.studyRecapDetailed,
+          },
           depth,
           (s) => setState(() => depth = s),
         ),
         if (names.isNotEmpty) ...[
           heading(context.words.studyRecapPerspective),
-          Options(
-            {'': 'The book’s order', for (final n in names) n: n},
+          choose(
+            {'': w.studyRecapBookOrder, for (final n in names) n: n},
             name,
             (s) => setState(() => name = s),
           ),
@@ -90,12 +114,16 @@ class _RecapSetupState extends State<RecapSetup> {
         gap(24),
         text(context.words.studyRecapPrivacy, tv ? 22 : 15, color: muted),
         gap(16),
-        action(
-          context.words.studyRecap,
-          Icons.auto_stories_outlined,
-          start,
-          tv: tv,
-          primary: true,
+        SizedBox(
+          width: phone ? double.infinity : null,
+          child: action(
+            context.words.studyRecap,
+            Icons.auto_stories_outlined,
+            start,
+            tv: tv,
+            primary: true,
+            size: phone ? 52 : null,
+          ),
         ),
       ],
     );
