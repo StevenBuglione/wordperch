@@ -595,6 +595,22 @@ After changing the ticker visibility check to the current Flutter API, Chromium 
 
 The Linux WebKit Studio Play walkthrough completed all 36 steps on the second build after two earlier capture processes were interrupted. The Flutter check passed analysis, layer rules and 2,074 tests. Both Studio host tests passed. The local recording follows Home, Play, minimize, reopen and pause with simulated narration. The comparisons establish placement, palette and motion states in Studio. Frame pacing, power use and display color on an actual iPhone remain open.
 
+#### iPhone Book Details and Mini Player
+
+Choose **Book details → Explore the book** in Dark with glass on the 402 × 874 iPhone. Use the original Navigation and Study kit for placement and the private iPhone Music captures for the way the light changes. Studio uses synthetic jackets. The comparison checks the direction and depth of the tint across covers with different palettes.
+
+| Reference | What to look for |
+| --- | --- |
+| Navigation and Study, phone Details. Music 10-Detail, Detail and Tracks, 3.5–9.5 s | Step 1 scrolls from the jacket to the chapter list. Light from the cover softens into a darker version of the same color behind the synopsis, chapters and series. Scrolling content should blur behind the top controls without a black line at the safe area. |
+| Music 10-Detail, 13.5–14.5 s | Step 2 returns to the jacket. The colors should move back into place with the cover. Reduce Motion removes the difference in travel and the tour moves directly to the destination. |
+| Navigation Mini, Expand and Listen. Music 24-Live, 6.12–7.15 s and 8.53–9.20 s | Step 12 opens Listen paused. Step 13 returns to Details with the Mini Player. Pull the player up slowly and reverse. The jacket should grow above the title, with the player covering the tabs. Release halfway to open Listen without starting narration or changing position. |
+
+The first scroll test exposed a sharp edge below the safe area and a title drawn over unblurred text. The first player pull from Details exposed tabs painted over the transport. Home painted the player last and hid that problem. The shared portrait dock now paints the player above the tabs on Details and collection pages.
+
+Studio `a18c9ae380a2` covered four jackets in Linux WebKit and seven Chromium variants including missing art, long titles, double type, Paper, solid controls, contrast and reduced motion. After the dock correction, Studio `f602b09cda89` completed the 13-step book tour in Chromium and Linux WebKit. Chromium also repeated the 16-step Home and 36-step chapter tours, the Listen gestures and a separate 43-frame touch sequence that started on Details. Reversing a lift, cancelling it and reopening kept the paused position.
+
+The private viewer adds `--follow-up BookGlow`. The first capture missed intermediate scroll positions, so both directions use the same build at 160, 240, 304 and 384 ms on the test clock. These times describe sample positions only. Both images decoded at 953 positions across revisions, including 67 on Book Details. Visual review focused on the changed transitions. Recheck scroll smoothness, thumb reach and glass contrast on an actual phone before approval.
+
 ### 360 × 800 portrait phone
 
 The Android phone preset follows the iPhone review sequence with its own insets and available width. Use **Read from Home** with the standard sample. Compare the same book on both portrait phones. Keep the shelves visible under the tab bar and check that the cover tint moves offscreen with the book. At double text size, the two lines of progress and both actions should remain visible. Try the long title separately. Titles beyond five lines can still ellipsize.

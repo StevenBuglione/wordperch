@@ -884,7 +884,8 @@ async def display_check(browser, model, display, args, limit):
                     if scene == "search" and args.motion and display == "phone":
                         await phone_discovery_review(page, args, model["discoveryReview"])
                     if scene == "details" and args.motion and reader_tours:
-                        await phone_book_review(page, display, args, model["bookReview"])
+                        plan = "phoneBookReview" if display == "phone" else "bookReview"
+                        await phone_book_review(page, display, args, model[plan])
                     if scene == "listenXray" and args.motion and reader_tours:
                         await phone_listening_guide(page, display, state, args)
                     if (scene == "settings" and args.motion and args.engine != "chromium"
@@ -1169,7 +1170,7 @@ async def workspace(browser, args):
         for scene, tour, count in (
             ("display", "Adjust the page", 13), ("chapters", "Find a chapter", 5),
             ("search", "Find a book by author", 11),
-            ("details", "Explore the book", 11),
+            ("details", "Explore the book", 13),
             ("controls", "Read with X-Ray", 18),
             ("selection", "Keep a question open", 12),
             ("person", "Follow a connection", 4), ("bookAsk", "Recap and test yourself", 16),

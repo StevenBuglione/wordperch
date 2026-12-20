@@ -452,6 +452,29 @@ class Driver {
         _recording?.begin();
         shelf.requestFocus();
         await WidgetsBinding.instance.endOfFrame;
+      case '@scrollBook':
+      case '@returnBook':
+        final row = await _wait('Chapter 1');
+        if (!row.mounted) throw StateError('Book details moved');
+        final page = Scrollable.of(row, axis: Axis.vertical).position;
+        final target = action == '@scrollBook' ? page.maxScrollExtent : 0.0;
+        if (page.maxScrollExtent < 1) {
+          throw StateError('Book details did not have room to scroll');
+        }
+        _recording?.begin();
+        if (MediaQuery.disableAnimationsOf(row) ||
+            (page.pixels - target).abs() < 1) {
+          page.jumpTo(target);
+        } else {
+          await page.animateTo(
+            target,
+            duration: const Duration(milliseconds: 540),
+            curve: Curves.easeInOutCubic,
+          );
+        }
+        if ((target - page.pixels).abs() > 1) {
+          throw StateError('Book scroll interrupted');
+        }
       case '@layoutOptions':
       case '@scroll' when preset(display()).narrow:
         final options = action == '@layoutOptions';
@@ -668,7 +691,7 @@ class Driver {
         final plan = switch (parts.first) {
           'phoneJourney' => phoneJourney,
           'discoveryReview' => discoveryReview,
-          'bookReview' => bookReview,
+          'bookReview' => display() == 'phone' ? phoneBookReview : bookReview,
           'printReview' => printReview,
           'questionReview' => questionReview,
           'voiceReview' => voiceReview,

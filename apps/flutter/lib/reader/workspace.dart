@@ -482,17 +482,22 @@ class _Workspace extends State<Workspace> {
     );
   }
 
+  MiniPlayer mini(ListeningItem item, {GlobalKey? key, double collapse = 0}) =>
+      MiniPlayer(
+        session,
+        item,
+        (frame) => read(item.book, null, null, true, null, key, frame),
+        key: key,
+        collapse: collapse,
+      );
+
   Widget collectionBar(BuildContext context) => ListenableBuilder(
     listenable: listening,
     builder: (context, _) {
       final item = listening.visibleItem;
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: PortraitDock.gap,
-        children: [
-          if (item != null) MiniPlayer(session, item, () => read(item.book)),
-          nestedNavigation(context),
-        ],
+      return PortraitDock.aboveTabs(
+        nestedNavigation(context),
+        item == null ? null : mini(item),
       );
     },
   );
@@ -514,14 +519,7 @@ class _Workspace extends State<Workspace> {
             open,
             read,
             listen: (book) => read(book, null, null, true, null, localDock),
-            dock: item == null
-                ? null
-                : MiniPlayer(
-                    session,
-                    item,
-                    () => read(item.book, null, null, true, null, localDock),
-                    key: localDock,
-                  ),
+            dock: item == null ? null : mini(item, key: localDock),
             navigation: nestedNavigation,
           ),
         );
@@ -557,6 +555,7 @@ class _Workspace extends State<Workspace> {
     bool listen = false,
     String? person,
     GlobalKey? sourceDock,
+    Rect? lifted,
   ]) async {
     if (listening.saving) return;
     final parked = listening.item;
@@ -602,6 +601,7 @@ class _Workspace extends State<Workspace> {
           linkedPassage: href != null && displayOf(context).mobile,
           dockBounds: resume != null ? dockBounds : null,
           dockViewport: dockViewport,
+          lifted: resume != null ? lifted : null,
           expanded: resume == null || departing == null
               ? null
               : () {
@@ -963,13 +963,7 @@ class _Workspace extends State<Workspace> {
       shortcut: shortcut,
       player: playing == null
           ? null
-          : (collapse) => MiniPlayer(
-              session,
-              playing,
-              () => read(playing.book),
-              collapse: collapse,
-              key: dockKey,
-            ),
+          : (collapse) => mini(playing, key: dockKey, collapse: collapse),
       back: back,
     );
     if (!d.browserTools) return frame;

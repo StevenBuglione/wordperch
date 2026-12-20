@@ -218,12 +218,14 @@ class BookLight extends StatelessWidget {
     this.dim = .32,
     this.immersive = false,
     this.playing = false,
+    this.detailsScroll,
   });
   final LibrarySession session;
   final CatalogBook? book;
   final Widget child;
   final double dim;
   final bool immersive, playing;
+  final ScrollController? detailsScroll;
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
@@ -275,6 +277,7 @@ class BookLight extends StatelessWidget {
                             ? s.data
                             : null,
                         playing: playing,
+                        detailsScroll: detailsScroll,
                         immediate: immediate,
                         spotlight: spotlight,
                       ),

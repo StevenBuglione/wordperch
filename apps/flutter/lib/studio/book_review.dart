@@ -36,6 +36,24 @@ const bookReview = [
   ),
 ];
 
+const phoneBookReview = [
+  (
+    'chapterLight',
+    'Scroll to the chapters and series',
+    '@scrollBook',
+    'Chapter 1',
+    'albumTracks',
+  ),
+  (
+    'coverLight',
+    'Return to the cover',
+    '@returnBook',
+    'Chapter 1',
+    'kit:details',
+  ),
+  ...bookReview,
+];
+
 final phoneJourney = [
   ('book', 'Open the last book', 'Details', 'Chapters', 'kit:details'),
   ...bookReview.where(

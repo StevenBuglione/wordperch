@@ -17,6 +17,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
     required this.listening,
     required this.reduced,
     this.dockBounds,
+    this.lifted,
     this.dockViewport,
     this.expanded,
     this.linkedPassage = false,
@@ -26,21 +27,50 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
   double? _commitFrom;
   bool listening;
   bool docking = false;
-  final Rect? dockBounds;
+  final Rect? dockBounds, lifted;
   final Size? dockViewport;
   final VoidCallback? expanded;
   final bool linkedPassage;
   final bool reduced;
   bool dragging = false;
   bool _interactive = false;
+  double? _jacketTravel;
+
+  RectTween jacket(Rect? begin, Rect? end) {
+    if (lifted != null &&
+        begin != null &&
+        end != null &&
+        animation?.status == AnimationStatus.forward) {
+      _jacketTravel = (end.bottom - (begin.bottom - lifted!.top)).clamp(
+        0.0,
+        end.bottom,
+      );
+    }
+    return RectTween(begin: begin, end: end);
+  }
+
+  double controlOffset(double distance) {
+    if (expansionInset == 0) return 0;
+    if (lifted != null && _jacketTravel != null) {
+      return -_jacketTravel! *
+          (1 - PlayerMotion.opening.transform(animation!.value));
+    }
+    return -distance * expansionInset;
+  }
+
   double get expansionInset {
     final status = animation?.status;
-    if (dockBounds == null ||
+    if ((dockBounds == null && lifted == null) ||
         _interactive ||
         status != AnimationStatus.forward) {
       return 0;
     }
-    return 1 - PlayerMotion.opening.transform(animation!.value);
+    final fraction = lifted == null || dockViewport == null
+        ? 1.0
+        : 1 -
+              (lifted!.height - PortraitDock.height) /
+                  (dockViewport!.height - PortraitDock.height);
+    return (1 - PlayerMotion.opening.transform(animation!.value)) * fraction;
   }
 
   @override
@@ -155,7 +185,8 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
             w,
             h,
           );
-    final start = dockBounds;
+    final rising = animation.status == AnimationStatus.forward && !_interactive;
+    final start = rising && lifted != null ? lifted : dockBounds;
     final target =
         start != null &&
             (dockViewport == null || dockViewport == size) &&
@@ -198,7 +229,7 @@ class ReaderRoute<T> extends MaterialPageRoute<T> {
               (phone
                       ? const Interval(.31, .89, curve: Curves.easeInOut)
                       : const Interval(.06, .82, curve: Curves.easeInOut))
-                  .transform(t);
+                  .transform(rising && lifted != null ? expansionInset : t);
     final frost = phone ? 1 - const Interval(.72, .99).transform(t) : 1.0;
     final color = Tones.of(context).raised;
     return ClipRRect(

@@ -12,10 +12,12 @@ class CoverWash extends StatefulWidget {
     required this.immersive,
     required this.dim,
     required this.child,
+    this.detailsScroll,
     super.key,
   });
 
   final CoverColors colors;
+  final ScrollController? detailsScroll;
   final bool playing, immersive;
   final double dim;
   final Widget child;
@@ -68,15 +70,56 @@ class _CoverWash extends State<CoverWash> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    foregroundPainter: _WashPainter(
-      widget.colors,
-      widget.immersive,
-      widget.dim,
-      drift,
-    ),
-    child: widget.child,
-  );
+  Widget build(BuildContext context) {
+    final light = CustomPaint(
+      foregroundPainter: _WashPainter(
+        widget.colors,
+        widget.immersive,
+        widget.dim,
+        drift,
+      ),
+      child: widget.child,
+    );
+    final scroll = widget.detailsScroll;
+    if (scroll == null) return light;
+    final anchor = widget.colors.primary;
+    final paper = anchor
+        .withLightness(.103)
+        .withSaturation(anchor.saturation * .55)
+        .toColor();
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return ColoredBox(
+      color: paper,
+      child: AnimatedBuilder(
+        animation: scroll,
+        child: RepaintBoundary(
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  paper.withValues(alpha: 0),
+                  paper.withValues(alpha: .4),
+                  paper,
+                ],
+                stops: const [.34, .5, .69],
+              ),
+            ),
+            child: light,
+          ),
+        ),
+        builder: (context, child) {
+          final offset = scroll.hasClients ? math.max(0.0, scroll.offset) : 0.0;
+          return Transform.translate(
+            offset: Offset(0, -offset * (reduced ? 1.0 : .82)),
+            child: child,
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _WashPainter extends CustomPainter {

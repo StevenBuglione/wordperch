@@ -7,12 +7,108 @@ import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/mode_transition.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/player_pull.dart';
+import 'package:wordperch_playground/reader/portrait_dock.dart';
 
 import 'library_test.dart' show click;
 import 'phone_playback_path_test.dart' show openPhone;
 import 'review_test.dart' show button;
 
 void main() {
+  testWidgets('The player paints over the tabs as it expands from Details', (
+    t,
+  ) async {
+    const tabs = ColoredBox(
+      color: Colors.blue,
+      child: SizedBox.square(dimension: 48),
+    );
+    const player = ColoredBox(
+      color: Colors.red,
+      child: SizedBox.square(dimension: 48),
+    );
+    await t.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: PortraitDock.aboveTabs(
+            tabs,
+            Transform.translate(
+              offset: const Offset(0, 48 + PortraitDock.gap),
+              child: player,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(t.getRect(find.byWidget(player)), t.getRect(find.byWidget(tabs)));
+    expect(
+      find.byType(Column),
+      paints
+        ..rect(color: Colors.blue)
+        ..rect(color: Colors.red),
+    );
+  });
+
+  testWidgets(
+    'A held mini player follows the finger, reverses and hands off once',
+    (t) async {
+      await openPhone(t);
+      await click(t, 'Listen');
+      await click(t, 'Minimize');
+      final mini = find.byType(MiniPlayer);
+      final bar = t.getRect(mini);
+      final player = t.widget<MiniPlayer>(mini).item.player;
+      final at = player.r.offset;
+      final jacket = find.descendant(of: mini, matching: find.byType(Hero));
+      final rest = t.getRect(jacket);
+      Future<void> move(TestGesture drag, double y) async {
+        await drag.moveBy(Offset(0, y));
+        await t.pump(const Duration(milliseconds: 20));
+      }
+
+      final drag = await t.startGesture(bar.center);
+      await move(drag, -30);
+      await move(drag, -235);
+      final held = t.getRect(jacket);
+      expect(held.top, lessThan(bar.top - 145));
+      expect(held.height, greaterThan(150));
+      expect(find.byType(ListenView), findsNothing);
+      await move(drag, 150);
+      expect(t.getRect(jacket).top, greaterThan(held.top + 90));
+      await drag.cancel();
+      await t.pump(const Duration(milliseconds: 64));
+      final again = await t.startGesture(bar.center);
+      await move(again, -30);
+      await move(again, -60);
+      expect(t.getRect(jacket).height, greaterThan(rest.height));
+      await again.cancel();
+      await t.pumpAndSettle();
+      expect(t.getRect(jacket), rest);
+      expect(t.widget<MiniPlayer>(mini).item.player, same(player));
+
+      final next = await t.startGesture(bar.center);
+      await move(next, -30);
+      await move(next, -235);
+      final last = t.getRect(jacket);
+      await t.pump(const Duration(milliseconds: 160));
+      await next.up();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 1));
+      final flying = t.getRect(find.byType(BookCover).last);
+      expect(flying.center.dy, closeTo(last.center.dy, 13));
+      await t.pumpAndSettle();
+      expect(find.byType(MiniPlayer, skipOffstage: false), findsNothing);
+      expect(
+        t.widget<ListenView>(find.byType(ListenView)).resume,
+        same(player),
+      );
+      expect(player.playing, isFalse);
+      expect(player.r.offset, at);
+      await click(t, 'Minimize');
+      expect(t.getRect(mini), bar);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   for (final reduced in [false, true]) {
     testWidgets(
       'Changing from Page to Listen lifts a single paused player, reduced: $reduced',
@@ -164,6 +260,19 @@ void main() {
         same(session),
       );
       await t.tap(button('Continue listening'));
+      await t.pumpAndSettle();
+      expect(t.widget<ListenView>(player).reader, same(session));
+      await click(t, 'Minimize');
+      final bar = find.byType(MiniPlayer);
+      final cover = find.descendant(of: bar, matching: find.byType(Hero));
+      final thumb = t.getRect(cover);
+      final drag = await t.startGesture(t.getCenter(bar));
+      await drag.moveBy(const Offset(0, -30));
+      await drag.moveBy(const Offset(0, -180));
+      await t.pump(const Duration(milliseconds: 80));
+      expect(t.getRect(cover), thumb);
+      expect(player, findsNothing);
+      await drag.up();
       await t.pump();
       await t.pump(const Duration(milliseconds: 16));
       expect(find.byType(MiniPlayer, skipOffstage: false), findsNothing);

@@ -42,8 +42,10 @@ const readerTours = {
   ]}
 };
 function supportsTours(id){return model.touchTours.includes(id) || !!model.reviewLayouts[id];}
+const phoneBook={name:'Explore the book',command:'bookReview'};
 const phoneAppearance={name:'Adjust the page',command:'appearance'};
 function tourForDevice(id) {
+  if(id==='phone' && $('scene').value==='details' && $('state').value==='standard')return phoneBook;
   if(id==='phone' && $('scene').value==='display' && $('state').value==='standard')return phoneAppearance;
   const tour=readerTours[$('scene').value];
   if(tour?.display && id!==tour.display)return null;
@@ -415,6 +417,7 @@ function present(on) {
 }
 async function init(){
   model=await (await fetch('manifest.json')).json();
+  phoneBook.actions=model.phoneBookReview;
   phoneAppearance.actions=model.appearanceReview;
   chapterTrip.actions=model.chapterJourney;
   phoneTrip.actions=model.phoneJourney;

@@ -85,7 +85,7 @@
       home:model.phoneJourney,
       chapterTrip:model.chapterJourney,
       search:model.discoveryReview,
-      details:model.bookReview,
+      details:id==='phone' && model.phoneBookReview ? model.phoneBookReview : model.bookReview,
       controls:model.passageReview,
       person:model.connectionReview,
       signin:model.accessReview,

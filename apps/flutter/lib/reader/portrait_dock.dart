@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 abstract final class PortraitDock {
   static const tabs = 62.0;
   static const gap = 8.0;
@@ -6,6 +8,13 @@ abstract final class PortraitDock {
   static const expanded = lift + height;
   static const inset = (tabs - height) / 2;
   static const duration = 330;
+
+  static Widget aboveTabs(Widget tabs, Widget? player) => Column(
+    verticalDirection: VerticalDirection.up,
+    mainAxisSize: MainAxisSize.min,
+    spacing: gap,
+    children: [tabs, ?player],
+  );
 
   static double edge(double width) => ((width - 360) / 10 + 16).clamp(16, 20);
 

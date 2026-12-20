@@ -208,7 +208,9 @@ class _ListeningStage extends State<ListeningStage> {
             curve: flight == null ? Curves.fastOutSlowIn : PlayerMotion.opening,
             reverseCurve: flight,
             flightShuttleBuilder: flight?.jacket,
-            createRectTween: (a, b) => RectTween(begin: a, end: b),
+            createRectTween: route is ReaderRoute<Object?>
+                ? route.jacket
+                : (a, b) => RectTween(begin: a, end: b),
             tag: ('listening', widget.book.id),
             child: BookCover(widget.session, widget.book, height, lifted: true),
           ),
@@ -270,7 +272,7 @@ class _ListeningStage extends State<ListeningStage> {
                     SizedBox(height: gapY),
                     if (flight != null &&
                         route is ReaderRoute<Object?> &&
-                        route.dockBounds != null &&
+                        (route.dockBounds != null || route.lifted != null) &&
                         !mode)
                       AnimatedBuilder(
                         animation: route.animation!,
@@ -278,8 +280,9 @@ class _ListeningStage extends State<ListeningStage> {
                         builder: (_, child) => Transform.translate(
                           offset: Offset(
                             0,
-                            -route.expansionInset *
-                                math.min(available * .65, height * 1.42),
+                            route.controlOffset(
+                              math.min(available * .65, height * 1.42),
+                            ),
                           ),
                           child: child,
                         ),

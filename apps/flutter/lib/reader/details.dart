@@ -191,26 +191,13 @@ class _BookDetails extends State<BookDetails> {
         widget.session,
         widget.book,
         dim: .08,
+        detailsScroll: phone && !d.short ? scroll : null,
         SafeArea(
           bottom: !phoneBar,
           child: Stack(
             fit: StackFit.expand,
+            clipBehavior: Clip.none,
             children: [
-              if (phone && !d.short)
-                AnimatedBuilder(
-                  animation: scroll,
-                  builder: (context, _) => IgnorePointer(
-                    child: ColoredBox(
-                      color: Tones.of(context).canvas.withValues(
-                        alpha: scroll.hasClients
-                            ? (scroll.offset /
-                                      d.coverHeight(context, detail: true))
-                                  .clamp(0.0, 1.0)
-                            : 0,
-                      ),
-                    ),
-                  ),
-                ),
               Padding(
                 padding: EdgeInsets.only(
                   bottom: topNavigation && widget.dock != null
@@ -272,11 +259,15 @@ class _BookDetails extends State<BookDetails> {
                 ),
               if (phone && !d.short)
                 Positioned(
-                  top: 0,
+                  top: -MediaQuery.paddingOf(context).top,
                   left: 0,
                   right: 0,
-                  height: 102,
-                  child: BookScrollEdge(scroll, widget.book.title),
+                  height: 102 + MediaQuery.paddingOf(context).top,
+                  child: BookScrollEdge(
+                    scroll,
+                    widget.book.title,
+                    inset: MediaQuery.paddingOf(context).top,
+                  ),
                 ),
               if (topNavigation)
                 Positioned(
@@ -340,13 +331,9 @@ class _BookDetails extends State<BookDetails> {
                           Builder(builder: widget.navigation!),
                           widget.dock,
                         )
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: PortraitDock.gap,
-                          children: [
-                            ?widget.dock,
-                            Builder(builder: widget.navigation!),
-                          ],
+                      : PortraitDock.aboveTabs(
+                          Builder(builder: widget.navigation!),
+                          widget.dock,
                         ),
                 ),
             ],
@@ -443,6 +430,7 @@ class _BookDetails extends State<BookDetails> {
     );
     return SingleChildScrollView(
       controller: scroll,
+      clipBehavior: d.mobile && !d.short ? Clip.none : Clip.hardEdge,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

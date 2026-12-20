@@ -8,19 +8,21 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_options.dart';
 import 'listening_dock.dart';
+import 'player_lift.dart';
 import 'portrait_dock.dart';
 
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer(
     this.session,
     this.item,
-    this.expand, {
+    this.open, {
     super.key,
     this.collapse = 0,
   });
   final LibrarySession session;
   final ListeningItem item;
-  final VoidCallback expand;
+  final ValueChanged<Rect?> open;
+  void expand() => open(null);
   final double collapse;
   bool get compact => collapse == 1;
 
@@ -44,169 +46,164 @@ class MiniPlayer extends StatelessWidget {
       tag: ('listening', item.book.id),
       child: BookCover(session, item.book, portrait ? 35 : height - 14),
     );
-    return _Lift(
-      expand: expand,
-      child: GlassSurface(
-        overArtwork: portrait,
-        child: SizedBox(
-          height: height,
-          child: ListenableBuilder(
-            listenable: p,
-            builder: (context, _) {
-              final running = p.playing || p.remaining > 0;
-              return Padding(
-                padding: EdgeInsets.symmetric(horizontal: tv ? 12 : 5),
-                child: Row(
-                  children: [
-                    if (d.panelLayout) ...[
-                      PhoneTransport(
-                        w.clientPreviousSentence,
-                        TransportMark.previous,
-                        () => p.skip(-1),
-                        mini: true,
-                      ),
-                      PhoneTransport(
-                        running ? w.readerPlaybackPause : w.settingsPlay,
-                        running ? TransportMark.pause : TransportMark.play,
-                        p.toggle,
-                        mini: true,
-                      ),
-                      PhoneTransport(
-                        w.clientNextSentence,
-                        TransportMark.next,
-                        () => p.skip(1),
-                        mini: true,
-                      ),
-                      gap(14),
-                    ] else if (!d.mobile) ...[
-                      circle(
-                        w.clientPreviousSentence,
-                        Icons.fast_rewind_rounded,
-                        () => p.skip(-1),
-                        flat: true,
-                        size: actionSize,
-                      ),
-                      circle(
-                        running ? w.readerPlaybackPause : w.settingsPlay,
-                        running
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        p.toggle,
-                        flat: true,
-                        size: actionSize,
-                      ),
-                      circle(
-                        w.clientNextSentence,
-                        Icons.fast_forward_rounded,
-                        () => p.skip(1),
-                        flat: true,
-                        size: actionSize,
-                      ),
-                      gap(14),
-                    ],
-                    Expanded(
-                      child: Press(
-                        w.libraryContinueListening,
-                        expand,
-                        Padding(
-                          padding: EdgeInsetsDirectional.only(
-                            start: tv ? 12 : 8,
-                          ),
-                          child: Row(
-                            spacing: tv
-                                ? 20
-                                : d.short
-                                ? 7
-                                : 10,
-                            children: [
-                              cover,
-                              Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Flexible(
-                                      child: text(
-                                        item.book.title,
-                                        tv
-                                            ? 23
-                                            : d.short
-                                            ? 15
-                                            : portrait
-                                            ? 18 - collapse
-                                            : 17,
-                                        height: portrait ? 1.15 : 1.26,
-                                        weight: portrait
-                                            ? FontWeight.w500
-                                            : FontWeight.w600,
-                                        lines: 1,
-                                        tracking: -.3,
-                                      ),
-                                    ),
-                                    if (MediaQuery.textScalerOf(
-                                          context,
-                                        ).scale(1) <
-                                        1.35)
-                                      Flexible(
-                                        child: text(
-                                          w.libraryChapter(p.r.section + 1),
-                                          tv
-                                              ? 19
-                                              : d.short
-                                              ? 13
-                                              : portrait
-                                              ? 17 - collapse
-                                              : 15,
-                                          height: portrait ? 1.15 : 1.26,
-                                          lines: 1,
-                                          tracking: portrait ? -.35 : 0,
-                                          color: portrait
-                                              ? Tones.of(context).ink
-                                              : muted,
-                                        ),
-                                      ),
-                                  ],
+    Widget row(bool lifted) => SizedBox(
+      height: height,
+      child: ListenableBuilder(
+        listenable: p,
+        builder: (context, _) {
+          final running = p.playing || p.remaining > 0;
+          return Padding(
+            padding: EdgeInsets.symmetric(horizontal: tv ? 12 : 5),
+            child: Row(
+              children: [
+                if (d.panelLayout) ...[
+                  PhoneTransport(
+                    w.clientPreviousSentence,
+                    TransportMark.previous,
+                    () => p.skip(-1),
+                    mini: true,
+                  ),
+                  PhoneTransport(
+                    running ? w.readerPlaybackPause : w.settingsPlay,
+                    running ? TransportMark.pause : TransportMark.play,
+                    p.toggle,
+                    mini: true,
+                  ),
+                  PhoneTransport(
+                    w.clientNextSentence,
+                    TransportMark.next,
+                    () => p.skip(1),
+                    mini: true,
+                  ),
+                  gap(14),
+                ] else if (!d.mobile) ...[
+                  circle(
+                    w.clientPreviousSentence,
+                    Icons.fast_rewind_rounded,
+                    () => p.skip(-1),
+                    flat: true,
+                    size: actionSize,
+                  ),
+                  circle(
+                    running ? w.readerPlaybackPause : w.settingsPlay,
+                    running ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    p.toggle,
+                    flat: true,
+                    size: actionSize,
+                  ),
+                  circle(
+                    w.clientNextSentence,
+                    Icons.fast_forward_rounded,
+                    () => p.skip(1),
+                    flat: true,
+                    size: actionSize,
+                  ),
+                  gap(14),
+                ],
+                Expanded(
+                  child: Press(
+                    w.libraryContinueListening,
+                    expand,
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(start: tv ? 12 : 8),
+                      child: Row(
+                        spacing: tv
+                            ? 20
+                            : d.short
+                            ? 7
+                            : 10,
+                        children: [
+                          if (lifted) const SizedBox(width: 24) else cover,
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Flexible(
+                                  child: text(
+                                    item.book.title,
+                                    tv
+                                        ? 23
+                                        : d.short
+                                        ? 15
+                                        : portrait
+                                        ? 18 - collapse
+                                        : 17,
+                                    height: portrait ? 1.15 : 1.26,
+                                    weight: portrait
+                                        ? FontWeight.w500
+                                        : FontWeight.w600,
+                                    lines: 1,
+                                    tracking: -.3,
+                                  ),
                                 ),
-                              ),
-                            ],
+                                if (MediaQuery.textScalerOf(context).scale(1) <
+                                    1.35)
+                                  Flexible(
+                                    child: text(
+                                      w.libraryChapter(p.r.section + 1),
+                                      tv
+                                          ? 19
+                                          : d.short
+                                          ? 13
+                                          : portrait
+                                          ? 17 - collapse
+                                          : 15,
+                                      height: portrait ? 1.15 : 1.26,
+                                      lines: 1,
+                                      tracking: portrait ? -.35 : 0,
+                                      color: portrait
+                                          ? Tones.of(context).ink
+                                          : muted,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                        first: tv,
-                        grow: false,
+                        ],
                       ),
                     ),
-                    if (!d.mobile)
-                      action(
-                        '${p.rate.toStringAsFixed(1)}×',
-                        null,
-                        () => listenSpeed(context, p),
-                        flat: true,
-                        tv: tv,
-                      )
-                    else
-                      PhoneTransport(
-                        running ? w.readerPlaybackPause : w.settingsPlay,
-                        running ? TransportMark.pause : TransportMark.play,
-                        p.toggle,
-                        mini: true,
-                      ),
-                    if (!compact && d.mobile)
-                      _RetractingSkip(
-                        collapse,
-                        PhoneTransport(
-                          w.clientNextSentence,
-                          TransportMark.next,
-                          () => p.skip(1),
-                          mini: true,
-                        ),
-                      ),
-                  ],
+                    first: tv,
+                    grow: false,
+                  ),
                 ),
-              );
-            },
-          ),
-        ),
+                if (!d.mobile)
+                  action(
+                    '${p.rate.toStringAsFixed(1)}×',
+                    null,
+                    () => listenSpeed(context, p),
+                    flat: true,
+                    tv: tv,
+                  )
+                else
+                  PhoneTransport(
+                    running ? w.readerPlaybackPause : w.settingsPlay,
+                    running ? TransportMark.pause : TransportMark.play,
+                    p.toggle,
+                    mini: true,
+                  ),
+                if (!compact && d.mobile)
+                  _RetractingSkip(
+                    collapse,
+                    PhoneTransport(
+                      w.clientNextSentence,
+                      TransportMark.next,
+                      () => p.skip(1),
+                      mini: true,
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
+    );
+    if (portrait) {
+      return PlayerLift(session, item, open: open, row: row);
+    }
+    return _Lift(
+      expand: expand,
+      child: GlassSurface(overArtwork: portrait, child: row(false)),
     );
   }
 }

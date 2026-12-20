@@ -46,6 +46,11 @@ const pairing = (() => {
       if(index===1)return 'sidebar';
       if(index===2)return 'home';
     }
+    if(display==='phone' && flow==='Explore the book'){
+      if(index===0)return null;
+      if(index===1)return 'details';
+      index-=2;
+    }
     const step=paths[flow]?.[index];
     if(roleGuard(display,scene))return null;
     if(display==='tv' && step==='note')return null;

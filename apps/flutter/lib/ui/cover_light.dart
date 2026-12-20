@@ -14,6 +14,7 @@ class CoverLight extends StatefulWidget {
     super.key,
     this.tile,
     this.colorSource,
+    this.detailsScroll,
     this.playing = false,
     this.immersive = false,
     this.spotlight = false,
@@ -21,6 +22,7 @@ class CoverLight extends StatefulWidget {
   }) : art = null;
   const CoverLight.fromArt(this.art, this.size, this.dim, {super.key})
     : colorSource = null,
+      detailsScroll = null,
       playing = false,
       immersive = false,
       spotlight = false,
@@ -31,6 +33,7 @@ class CoverLight extends StatefulWidget {
   final CustomPainter? art;
   final int? tile;
   final MemoryImage? colorSource;
+  final ScrollController? detailsScroll;
   final bool playing;
   final bool immersive, spotlight, immediate;
   final Size size;
@@ -324,6 +327,7 @@ class _CoverLight extends State<CoverLight> {
     final light = switch (_colors) {
       final colors? => CoverWash(
         colors: colors,
+        detailsScroll: widget.detailsScroll,
         playing: widget.playing,
         immersive: widget.immersive,
         dim: widget.dim,

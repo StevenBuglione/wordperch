@@ -56,6 +56,66 @@ void main() {
     expect(reds.accent.hue, reds.primary.hue);
   });
 
+  testWidgets('Book light scrolls above a stable dark chapter tint', (t) async {
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    const page = Key('paper');
+    const wash = Key('jacket');
+    Future<void> render(int rgb, {bool reduced = false}) async {
+      await t.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: MediaQueryData(disableAnimations: reduced),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CoverWash(
+                  key: page,
+                  colors: sample([rgb]),
+                  playing: false,
+                  immersive: false,
+                  dim: .08,
+                  detailsScroll: scroll,
+                  child: const SizedBox.expand(key: wash),
+                ),
+                SingleChildScrollView(
+                  controller: scroll,
+                  child: const SizedBox(height: 1800),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    Color ink() => t
+        .widget<ColoredBox>(
+          find.descendant(
+            of: find.byKey(page),
+            matching: find.byType(ColoredBox),
+          ),
+        )
+        .color;
+    await render(0x0b526cff);
+    final blue = ink();
+    expect(blue.b, greaterThan(blue.r));
+    expect(blue.computeLuminance(), lessThan(.04));
+    scroll.jumpTo(300);
+    await t.pump();
+    expect(t.getTopLeft(find.byKey(wash)).dy, inExclusiveRange(-300, -200));
+    expect(ink(), blue);
+    await render(0xbb2010ff, reduced: true);
+    expect(ink().r, greaterThan(ink().b));
+    expect(t.getTopLeft(find.byKey(wash)).dy, -300);
+    scroll.jumpTo(0);
+    await t.pump();
+    expect(t.getTopLeft(find.byKey(wash)).dy, 0);
+    expect(t.binding.hasScheduledFrame, isFalse);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Only active visible listening paints a moving backdrop', (
     t,
   ) async {

@@ -74,6 +74,9 @@ void main() {
       'discoveryReview': [
         for (final step in discoveryReview) [step.$1, step.$2, step.$5],
       ],
+      'phoneBookReview': [
+        for (final step in phoneBookReview) [step.$1, step.$2, step.$5],
+      ],
       'bookReview': [
         for (final step in bookReview) [step.$1, step.$2, step.$5],
       ],
