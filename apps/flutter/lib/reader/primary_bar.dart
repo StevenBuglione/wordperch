@@ -21,6 +21,7 @@ class PrimaryBar extends StatelessWidget {
     this.search,
     this.searching = false,
     this.sidebar = false,
+    this.nested = false,
     this.leading,
   });
   final Personalization prefs;
@@ -30,7 +31,7 @@ class PrimaryBar extends StatelessWidget {
   final bool chats;
   final Widget? ask, leading;
   final VoidCallback? search;
-  final bool searching, sidebar;
+  final bool searching, sidebar, nested;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +43,7 @@ class PrimaryBar extends StatelessWidget {
           title: dest.title(context.words),
           icon: dest.icon,
           open: () => select(dest),
-          focus: !d.couch
+          focus: !d.couch || nested
               ? null
               : switch (dest) {
                   Destination.home => homeTab,
@@ -111,6 +112,7 @@ class PrimaryBar extends StatelessWidget {
       phone: d.mobile,
       horizontal: d.mobile && d.short,
       tv: d.couch,
+      autofocus: !nested,
       labels: prefs.enabled('labels'),
     );
     if (ask == null) return bar;

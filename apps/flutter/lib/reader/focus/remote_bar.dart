@@ -222,6 +222,7 @@ class RemoteBar extends StatelessWidget {
         ),
         gap(compact ? 12 : 24),
         Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Semantics(
               container: true,
@@ -254,9 +255,9 @@ class RemoteBar extends StatelessWidget {
             ),
             if (page case final p?) ...[
               gap(22),
-              Expanded(
+              Flexible(
                 child: Align(
-                  alignment: Alignment.centerRight,
+                  widthFactor: 1,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Row(

@@ -58,6 +58,18 @@ void main() {
         ),
       );
       final initial = t.widget<BookCover>(tile);
+      int columns() {
+        final grid = t.widget<SliverGrid>(
+          find.descendant(
+            of: find.byType(CoverGrid),
+            matching: find.byType(SliverGrid),
+          ),
+        );
+        return (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
+            .crossAxisCount;
+      }
+
+      expect(columns(), 7);
       final y = t.getTopLeft(tile).dy;
       await t.drag(tile, const Offset(0, -86));
       await t.pumpAndSettle();
@@ -66,6 +78,12 @@ void main() {
       t.view.physicalSize = const Size(1000, 820);
       await t.pumpAndSettle();
       expect(t.widget<BookCover>(tile).height, isNot(initial.height));
+      expect(columns(), 6);
+      for (final width in [1024.0, 1194.0, 1280.0, 1366.0, 1440.0]) {
+        t.view.physicalSize = Size(width, 834);
+        await t.pumpAndSettle();
+        expect(columns(), width == 1440 ? 7 : 6);
+      }
       await t.pumpWidget(const SizedBox.shrink());
     },
   );

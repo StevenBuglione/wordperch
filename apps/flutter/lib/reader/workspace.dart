@@ -411,6 +411,7 @@ class _Workspace extends State<Workspace> {
                     Navigator.of(c).popUntil((r) => r.isFirst);
                 final size = displayOf(c);
                 return PrimaryBar(
+                  nested: true,
                   leading: !size.mobile && !size.narrow && !size.couch
                       ? circle(
                           c.words.settingsNavigation,

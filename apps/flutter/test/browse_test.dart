@@ -29,6 +29,19 @@ void main() {
       await t.pump(const Duration(milliseconds: 380));
       await t.pumpAndSettle();
       expect(find.text('Mara'), findsOneWidget);
+      if (d.short) {
+        await t.scrollUntilVisible(
+          button('Arden Vale'),
+          160,
+          scrollable: find
+              .ancestor(
+                of: find.text('Mara'),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await t.pumpAndSettle();
+      }
       await click(t, 'Arden Vale');
       expect(find.text('0 of 65 read'), findsOneWidget);
       final filter = find.byType(TextField).last;
@@ -61,6 +74,11 @@ void main() {
         } else {
           await click(t, 'Back');
         }
+      }
+      if (d.short) {
+        expect(button('Arden Vale').hitTestable(), findsOneWidget);
+        await t.drag(button('Arden Vale'), const Offset(0, 900));
+        await t.pumpAndSettle();
       }
       expect(find.text('Arden'), findsOneWidget);
       await t.pumpWidget(const SizedBox.shrink());

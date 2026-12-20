@@ -24,10 +24,11 @@ class GlassTabs extends StatefulWidget {
     required this.labels,
     this.leading,
     this.horizontal = false,
+    this.autofocus = true,
   });
   final List<GlassTabItem> tabs;
   final int index;
-  final bool phone, tv, labels, horizontal;
+  final bool phone, tv, labels, horizontal, autofocus;
 
   final Widget? leading;
   @override
@@ -36,6 +37,34 @@ class GlassTabs extends StatefulWidget {
 
 class _Tabs extends State<GlassTabs> {
   double? drag;
+  int? focused;
+  final _remote = <String, FocusNode>{};
+
+  FocusNode _node(GlassTabItem item) =>
+      item.focus ??
+      _remote.putIfAbsent(item.title, () => FocusNode(debugLabel: item.title));
+
+  @override
+  void didUpdateWidget(GlassTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final index = widget.index;
+    if (!widget.tv ||
+        index < 0 ||
+        index == oldWidget.index ||
+        focused == null) {
+      return;
+    }
+    _node(widget.tabs[index]).requestFocus();
+  }
+
+  @override
+  void dispose() {
+    for (final node in _remote.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final phone = widget.phone,
@@ -67,8 +96,10 @@ class _Tabs extends State<GlassTabs> {
             : (width * tabs.length + 8 + margin).clamp(0.0, box.maxWidth);
         final unit = (barWidth - 8 - margin) / tabs.length;
         final inline = widget.horizontal && labels && unit >= 94 && size <= 1.3;
-        final location =
-            drag?.clamp(0.0, tabs.length - 1.0) ?? index.toDouble();
+        final highlight = tv && focused != null && focused! < tabs.length;
+        final location = highlight
+            ? focused!.toDouble()
+            : drag?.clamp(0.0, tabs.length - 1.0) ?? index.toDouble();
         final onIndex = location.round();
         void update(double x) {
           final logical = Directionality.of(context) == TextDirection.rtl
@@ -85,7 +116,11 @@ class _Tabs extends State<GlassTabs> {
         Widget item(int n) {
           final tab = tabs[n], on = n == onIndex;
           final icon = phone || compact || !labels || tab.icon == Icons.search;
-          final color = on ? GlassSurface.selection(context) : tone.ink;
+          final color = highlight && on
+              ? const Color(0xff07111e)
+              : (highlight ? n == index : on)
+              ? GlassSurface.selection(context)
+              : tone.ink;
           final title = FittedBox(
             fit: BoxFit.scaleDown,
             child: text(
@@ -139,8 +174,15 @@ class _Tabs extends State<GlassTabs> {
                         ],
                       ),
               ),
-              first: tv && on,
-              focusNode: tab.focus,
+              first: tv && widget.autofocus && n == index,
+              focusNode: tv ? _node(tab) : tab.focus,
+              solidFocus: tv,
+              focusChanged: tv
+                  ? (active) {
+                      if (!mounted || !active && focused != n) return;
+                      setState(() => focused = active ? n : null);
+                    }
+                  : null,
               grow: false,
             ),
           );
@@ -175,11 +217,11 @@ class _Tabs extends State<GlassTabs> {
                   padding: const EdgeInsets.all(4),
                   child: Stack(
                     children: [
-                      if (index >= 0)
+                      if (index >= 0 || highlight)
                         AnimatedPositionedDirectional(
                           duration: drag != null
                               ? Duration.zero
-                              : motion(context, 285),
+                              : motion(context, tv ? 190 : 285),
                           curve: Curves.easeOutCubic,
                           start: margin + location * unit,
                           top: 0,
@@ -188,7 +230,7 @@ class _Tabs extends State<GlassTabs> {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(80),
-                              color: tone == Tones.paper
+                              color: highlight || tone == Tones.paper
                                   ? Colors.white
                                   : const Color(0x8004070d),
                               border: Border.all(

@@ -43,7 +43,7 @@
     stop();
     const {scene,title,flow,index} = records.find(record=>record.scene===item.value);
     const id=device.value, key=id+'-'+scene;
-    if(bundle)$('build').textContent=bundle.builds?.[id]||bundle.build;
+    if(bundle)$('build').textContent=bundle.revisions?.[key]||bundle.builds?.[id]||bundle.build;
     const lookup=(group,name)=>images[group+'/'+id+'-'+name+'.png'];
     const match=pairing.match(scene,id,flow,index);
     const exact=match && lookup('Kit',match);
@@ -60,7 +60,10 @@
     const caption=guarded?'Private action · unavailable on TV':remote?'TV remote layout · no touch sheet':exact?'Kit · '+(pairing.names[match]||match):
       before?'Earlier Studio · no kit frame':prior?'Previous step · no kit frame':
       lookup('Kit',related)?'Related kit layout · '+related:'Home for context · no kit frame';
-    reference=[ref,caption];
+    const source=['phone','small','landscape'].includes(id)?'iPhone':'iPad';
+    const guide=bundle?.guides?.[source+'-'+scene];
+    const adapted=guide&&!exact&&!guarded&&!remote;
+    reference=adapted?[guide[0],guide[1]+' · interaction reference']: [ref,caption];
     frames=[];
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     for(let i=0;i<4;i++){
@@ -78,7 +81,8 @@
     const ready=frames.at(-1)[0];
     $('status').textContent=!ready?'Capture unavailable · '+key:guarded?'Check that no private editor or administration is visible.':
       frames.length>1?'Sampled frames only. Replay speed is illustrative.':
-      exact?'Check layout, type and control placement.':'No equivalent in the original kit. Review the adaptation.';
+      exact?'Check layout, type and control placement.':
+      adapted?'Apple capture for comparison. Review the adaptation for this display.':'No equivalent in the original kit. Review the adaptation.'
     paint();
     history.replaceState(null,'','#'+new URLSearchParams({display:id,scene}));
   }

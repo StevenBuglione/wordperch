@@ -75,12 +75,14 @@ Future<void> _start() async {
         valueListenable: active,
         child: VoiceScope(sampleConversation, child: child),
         builder: (context, display, app) {
-          final insets = EdgeInsets.fromLTRB(
-            display.side,
-            display.top,
-            display.side,
-            display.bottom,
-          );
+          final insets = display.couch && scene != 'components'
+              ? EdgeInsets.zero
+              : EdgeInsets.fromLTRB(
+                  display.side,
+                  display.top,
+                  display.side,
+                  display.bottom,
+                );
           return RepaintBoundary(
             key: canvas,
             child: MediaQuery(

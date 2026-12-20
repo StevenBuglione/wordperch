@@ -53,7 +53,11 @@ void main() {
           t.getCenter(button('Contents')).dx,
           lessThan(t.getCenter(button('Ask')).dx),
         );
-        expect(t.getCenter(button('Display')).dx, greaterThan(d.w * .82));
+        final display = t.getRect(button('Display').hitTestable());
+        final ask = t.getRect(button('Ask').hitTestable());
+        expect(display.left, greaterThanOrEqualTo(ask.right));
+        expect(display.center.dy, closeTo(ask.center.dy, 1));
+        expect(display.right, lessThanOrEqualTo(d.w));
         expect(t.getRect(body), origin);
         final timeline = find.byType(PageTimeline);
         final originalTrack = t.getRect(timeline);

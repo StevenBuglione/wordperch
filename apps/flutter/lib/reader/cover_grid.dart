@@ -26,7 +26,7 @@ class CoverGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final spacing = d.spacing;
-    final rowGap = spacing * 1.3;
+    final rowGap = d.wide && !d.couch ? 27.0 : spacing * 1.3;
     final track = d.couch ? 5.0 : 3.0;
     final label = MediaQuery.textScalerOf(context).scale(d.couch ? 23 : 15);
     double? lastWidth;

@@ -251,7 +251,7 @@ class _Frame extends State<WorkspaceFrame> {
             left: -110,
             right: -110,
             top: -68,
-            bottom: -50,
+            bottom: tv ? -68 : -50,
             child: IgnorePointer(
               child: ListenableBuilder(
                 listenable: widget.session,

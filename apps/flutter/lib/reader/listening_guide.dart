@@ -8,6 +8,7 @@ import 'library_session.dart';
 import 'listen_controller.dart';
 
 class ListeningGuide extends StatelessWidget {
+  static const spreadWidth = 600.0;
   const ListeningGuide(
     this.session,
     this.book,
@@ -39,7 +40,8 @@ class ListeningGuide extends StatelessWidget {
             final height = box.maxHeight;
             final safe = MediaQuery.paddingOf(context);
             final compact = height < 540 && box.maxWidth >= 550;
-            final roomy = height >= 540 && box.maxWidth >= 720 && !large;
+            final roomy =
+                height >= 540 && box.maxWidth >= spreadWidth && !large;
             final room = (height >= 610 || roomy) && !large;
             final smallArt = compact && height >= 336 && !large;
             final transport = Column(

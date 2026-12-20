@@ -13,9 +13,33 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 HOST = runpy.run_path(str(ROOT / "tools/dev/flutter-review-host"))
 complete = HOST["complete_bundle"]
+revisions = runpy.run_path(str(ROOT / "tools/dev/studio-evidence"))["revisions"]
 
 
 class HostTest(unittest.TestCase):
+    def test_repeated_scene_replaces_the_whole_motion_sequence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "Repeat" / "Review"
+            target.mkdir(parents=True)
+            (target / "phone-build.txt").write_text("webkit " + "f" * 64)
+            (target / "phone-book.png").touch()
+            (target / "phone-book-frame0.png").touch()
+            (target / "phone-book.json").write_text('[{"elapsedMs":82}]')
+            images = {"Review/phone-book-frame1.png": "old", "Review/phone-home.png": "base"}
+            times = {"phone-book": [{"elapsedMs": 10}, {"elapsedMs": 30}]}
+            stamps = revisions(root, ["phone"], images, times, ["Repeat"])
+            self.assertEqual(stamps, {"phone-book": "webkit " + "f" * 12})
+            self.assertNotIn("Review/phone-book-frame1.png", images)
+            self.assertEqual(images["Review/phone-book-frame0.png"], "Repeat/Review/phone-book-frame0.png")
+            self.assertEqual(images["Review/phone-home.png"], "base")
+            self.assertEqual(times, {"phone-book": [{"elapsedMs": 82}]})
+            with self.assertRaises(ValueError):
+                revisions(root, ["phone"], images, times, ["../other"])
+            (target / "phone-build.txt").write_text("malformed")
+            with self.assertRaises(ValueError):
+                revisions(root, ["phone"], images, times, ["Repeat"])
+
     def test_accounts_need_all_four_marks_before_switching_previews(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

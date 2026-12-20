@@ -15,6 +15,7 @@ class Press extends StatefulWidget {
     this.first = false,
     this.radius = 100,
     this.focusNode,
+    this.focusChanged,
     this.solidFocus = false,
     this.grow = true,
   });
@@ -22,6 +23,7 @@ class Press extends StatefulWidget {
   final Widget child;
   final VoidCallback run;
   final FocusNode? focusNode;
+  final ValueChanged<bool>? focusChanged;
   final bool solidFocus;
   final bool grow;
   final double radius;
@@ -56,6 +58,7 @@ class _PressState extends State<Press> {
         onFocusChange: (v) {
           if (tv && mounted) setState(() => focus = v);
           _focused = v;
+          widget.focusChanged?.call(v);
           if (v) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted || !_focused) return;

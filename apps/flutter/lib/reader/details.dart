@@ -133,7 +133,7 @@ class _BookDetails extends State<BookDetails> {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final phone = d.mobile;
-    final topNavigation = !phone && !d.couch && widget.navigation != null;
+    final topNavigation = !phone && widget.navigation != null;
     return Scaffold(
       body: BookLight(
         widget.session,
@@ -150,7 +150,9 @@ class _BookDetails extends State<BookDetails> {
                             ? 64
                             : (widget.dock == null ? 72 : 132)
                       : topNavigation && widget.dock != null
-                      ? 84
+                      ? d.couch
+                            ? 110
+                            : 84
                       : 0,
                 ),
                 child: Pending(view, content, retry: refresh),
@@ -232,7 +234,7 @@ class _BookDetails extends State<BookDetails> {
     final double inset = d.mobile
         ? 20
         : d.couch
-        ? 90
+        ? 16
         : 40;
     final session = widget.session;
     final series = booksIn(v.series, 'books');

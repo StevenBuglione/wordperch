@@ -7,12 +7,79 @@ import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/player_pull.dart';
+import 'package:wordperch_playground/reader/television.dart';
 import 'package:wordperch_playground/studio/fixture.dart';
+import 'package:wordperch_playground/ui/adaptive.dart';
 
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
 void main() {
+  for (final ratio in [1.0, 2.0]) {
+    testWidgets('TV safe area is applied once at density $ratio', (t) async {
+      t.view.devicePixelRatio = ratio;
+      t.view.physicalSize = const Size(1920, 1080);
+      addTearDown(t.view.reset);
+      const surface = Key('content');
+      await t.pumpWidget(
+        const MaterialApp(
+          home: Television(
+            child: SafeArea(child: SizedBox.expand(key: surface)),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final content = t.getRect(find.byKey(surface));
+      expect(content.topLeft * ratio, const Offset(96, 62));
+      expect(content.bottomRight * ratio, const Offset(1824, 1018));
+    });
+  }
+
+  testWidgets('TV focus can travel without opening the next destination', (
+    t,
+  ) async {
+    final calls = <String>[];
+    Widget bar(int index) => MaterialApp(
+      home: Scaffold(
+        body: DisplayScope(
+          true,
+          child: Center(
+            child: GlassTabs(
+              phone: false,
+              tv: true,
+              index: index,
+              labels: true,
+              tabs: [
+                for (final name in ['Home', 'Library', 'Ask'])
+                  (
+                    title: name,
+                    icon: Icons.book,
+                    focus: null,
+                    open: () => calls.add(name),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpWidget(bar(0));
+    await t.pumpAndSettle();
+    bool focused(String title) =>
+        Focus.of(t.element(find.text(title))).hasFocus;
+    expect(focused('Home'), isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.pumpAndSettle();
+    expect(focused('Library'), isTrue);
+    expect(calls, isEmpty);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(calls, ['Library']);
+    await t.pumpWidget(bar(2));
+    await t.pumpAndSettle();
+    expect(focused('Ask'), isTrue);
+  });
+
   testWidgets(
     'Sliding across the connected bar chooses exactly one destination',
     (t) async {

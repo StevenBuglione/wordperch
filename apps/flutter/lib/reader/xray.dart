@@ -92,13 +92,14 @@ class _GuideState extends State<_Guide> {
   }
 
   void select(String? next) => setState(() => name = next);
+  bool get spread =>
+      widget.reader.listening &&
+      MediaQuery.sizeOf(context).width >= ListeningGuide.spreadWidth &&
+      MediaQuery.textScalerOf(context).scale(1) <= 1.25;
   @override
   Widget build(BuildContext context) {
     final name = this.name;
-    final wide =
-        MediaQuery.sizeOf(context).width >= 720 &&
-        MediaQuery.textScalerOf(context).scale(1) <= 1.25 &&
-        widget.reader.listening;
+    final wide = spread;
     final scopeControl = SegmentedButton<String>(
       segments: [
         ButtonSegment(value: 'page', label: Text(context.words.settingsPage)),
@@ -163,10 +164,6 @@ class _GuideState extends State<_Guide> {
 
   Widget content(Json data) {
     final entries = items(data, 'entries');
-    final spread =
-        widget.reader.listening &&
-        MediaQuery.sizeOf(context).width >= 720 &&
-        MediaQuery.textScalerOf(context).scale(1) <= 1.25;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -200,7 +197,7 @@ class _GuideState extends State<_Guide> {
           if (spread)
             LayoutBuilder(
               builder: (context, box) {
-                final count = box.maxWidth >= 606 ? 3 : 2;
+                final count = box.maxWidth >= 552 ? 3 : 2;
                 return Wrap(
                   spacing: 10,
                   runSpacing: 10,

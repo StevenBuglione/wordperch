@@ -12,11 +12,51 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps/flutter"
 
 
+def revisions(root, displays, images, times, names):
+    stamps = {}
+    for name in names:
+        if not re.fullmatch(r"[a-zA-Z0-9-]+", name):
+            raise ValueError("Use a folder name within the private evidence directory")
+        target = root / name / "Review"
+        if target.parent.is_symlink() or target.is_symlink() or not target.is_dir():
+            raise ValueError("Choose a local follow-up directory containing Review")
+        for still in target.glob("*.png"):
+            stem = still.stem
+            device = stem.split("-", 1)[0]
+            if device not in displays or still.is_symlink() or re.search(r"-frame\d+$", stem):
+                continue
+            if not re.fullmatch(r"[a-zA-Z0-9-]+", stem):
+                continue
+            build = target / f"{device}-build.txt"
+            if build.is_symlink() or not build.is_file():
+                raise ValueError("Missing follow-up build stamp for " + device)
+            prefix, space, code = build.read_text().strip().rpartition(" ")
+            if not re.fullmatch(r"[a-f0-9]{64}", code):
+                raise ValueError("Invalid follow-up stamp for " + device)
+            stamps[stem] = prefix + space + code[:12]
+            images["Review/" + still.name] = still.relative_to(root).as_posix()
+            times.pop(stem, None)
+            for index in range(4):
+                images.pop(f"Review/{stem}-frame{index}.png", None)
+            record = still.with_suffix(".json")
+            if not record.is_file() or record.is_symlink():
+                continue
+            times[stem] = []
+            for index, value in enumerate(json.loads(record.read_text())[:4]):
+                frame = target / f"{stem}-frame{index}.png"
+                if frame.is_symlink() or not frame.is_file():
+                    raise ValueError("Incomplete follow-up for " + stem)
+                images["Review/" + frame.name] = frame.relative_to(root).as_posix()
+                times[stem].append({"elapsedMs": value.get("elapsedMs")})
+    return stamps
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Private directory with Kit, Review and optional Before")
     parser.add_argument("--build", type=Path, default=APP / "build/review")
     parser.add_argument("--renderer", default="Chromium · CanvasKit · simulated displays")
+    parser.add_argument("--follow-up", action="append", default=[], help="Local repeat folder, oldest first")
     args = parser.parse_args()
     root = args.folder.resolve(strict=True)
     if root.is_relative_to(ROOT) or root == Path.home():
@@ -60,7 +100,24 @@ def main():
             prefix, space, code = file.read_text().strip().rpartition(" ")
             if re.fullmatch(r"[a-f0-9]{64}", code):
                 builds[device] = prefix + space + code[:12]
+    try:
+        latest = revisions(root, model["displays"], images, times, args.follow_up)
+    except ValueError as error:
+        parser.error(str(error))
+    guides = {}
+    directory = root / "Guides"
+    if directory.is_symlink():
+        parser.error("Choose a local Guides directory without links")
+    for path in sorted(directory.glob("*.png")):
+        match = re.fullmatch(r"(Books|Music|TV)-(iPhone|iPad)-([a-zA-Z0-9]+)", path.stem)
+        if not match or path.is_symlink() or not path.is_file():
+            continue
+        app, source, scene = match.groups()
+        if scene in model["scenes"]:
+            guides[source + "-" + scene] = [path.relative_to(root).as_posix(), "Apple " + app + " · " + source]
     payload = json.dumps({
+        "guides": guides,
+        "revisions": latest,
         "builds": builds,
         "times": times,
         "model": model, "images": images,

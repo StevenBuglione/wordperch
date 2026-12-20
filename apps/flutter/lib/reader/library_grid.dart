@@ -230,15 +230,15 @@ class _LibraryGrid extends State<LibraryGrid> {
           padding: EdgeInsets.fromLTRB(
             inset,
             d.couch
-                ? 74
+                ? 2
                 : d.short
                 ? 4
                 : d.mobile
                 ? 14
-                : 2,
+                : (20 - d.top).clamp(2, 20).toDouble(),
             inset,
             d.couch
-                ? 58
+                ? 24
                 : d.mobile
                 ? 18
                 : 28,

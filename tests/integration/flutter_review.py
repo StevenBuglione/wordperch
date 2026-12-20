@@ -41,7 +41,8 @@ async def open_screen(page, origin, display, scene):
         await page.wait_for_function(
             "async value => JSON.parse(await wpStudio('probe')).controls.includes(value)",
             arg=marker, timeout=12000, polling=125)
-    if scene in ("home", "library", "details", "author", "series", "search", "pdf", "comic", "scan"):
+    if (scene in ("home", "library", "details", "author", "series", "search", "pdf", "comic", "scan")
+            or display == "tv" and scene.startswith("listen")):
         await command(page, "settle")
         await page.wait_for_timeout(950)
     elif scene in ("ask", "notes", "picker", "models", "editor", "note"):

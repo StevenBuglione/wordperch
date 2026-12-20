@@ -253,6 +253,15 @@ class Driver {
 
   Future<void> perform(String action, String expect) async {
     final tv = display() == 'tv';
+    if (tv &&
+        const {
+          '@center',
+          '@cancelPull',
+          'Reading mode',
+          '@library',
+        }.contains(action)) {
+      _recording?.begin();
+    }
     switch (action) {
       case '@explain' when !tv:
         await explainSelection();

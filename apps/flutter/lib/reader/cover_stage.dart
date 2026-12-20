@@ -5,7 +5,7 @@ import '../ui/adaptive.dart';
 extension DiscoveryLayout on Display {
   bool get sideTitle => wide || short && w >= 670;
   double get discoveryEdge => couch
-      ? 78
+      ? 16
       : short
       ? side.clamp(20, 58)
       : (w * (wide ? .031 : .041)).clamp(18, 50);
@@ -82,7 +82,9 @@ class CoverStage extends StatelessWidget {
             ? (d.short
                   ? 58
                   : d.couch
-                  ? 88
+                  ? 108
+                  : d.narrow && d.h >= 700
+                  ? 106
                   : 66)
             : d.short
             ? 8
