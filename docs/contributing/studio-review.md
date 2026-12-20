@@ -562,6 +562,21 @@ On the 402 × 874 phone in Studio `7f5583f0b644`, choose **Home** and try the lo
 
 Chromium and Linux WebKit completed all 36 chapter steps and the six Home and Details comparisons, including long titles at double size. The full Flutter check passed 2,066 tests. Add `--follow-up Type` after Arrival in the private viewer. The new batch contains 101 stills and 292 transition samples. I surveyed the paired sheets and enlarged the changed screens. Both sides loaded at all 708 positions across builds. The prior review is saved as `Arrival.html`. These are browser simulations with synthetic covers. Physical input, frame pacing and assistive technology still need separate review.
 
+#### iPhone page display and layout
+
+In 402 × 874 Studio `578b38af275f`, open **Page display → Adjust the page** on the standard sample. Press **Play**. At step 3 compare the typefaces, then at 6 check the new leading. Watch the visible passage at step 10 as the lower controls scroll. **Done** at step 12 returns directly to the chapter. The final step reopens Display. Back or pulling down on Page layout returns to the quick controls. Both keep the changes.
+
+| Private guide | What to compare |
+| --- | --- |
+| Navigation and Study, phone reader | Preserve the same passage, highlight, font and type size when returning to the book. The kit has no dedicated Page layout frame. |
+| Books iPhone 09-ReadingSettings, Style, 5.58–6.18 s | Watch the page dim and the inset panel rise. The 8-point bottom margin belongs outside the glass. WordPerch has four paper tones, a text-size slider and Scroll or Pages. |
+| Books iPhone 14-Themes, Customize, 17.05–17.77 s | A second sheet rises from below. At rest the top edge is at 62 points and the 44-point buttons begin at 78. The sample reflects the chosen paper. Back replaces Cancel since changes apply immediately. |
+| Books iPhone 15-Type, Top, Lower and Fonts, 4.78–7.04 s and 8.45–9.62 s | The sample stays above the scrolling options. Expand the typefaces in place. WordPerch retains presets and a Custom slider for each spacing control. The Books sliders are a related interaction guide. |
+
+The first comparison exposed a pale Back arrow on Sepia, white size controls over Paper, a clipped Custom choice at double text size and an animated layout error with Reduce Motion. Check the solid and contrast variants for complete sample lines. The preview uses the reader's paragraph formatter and can show a drop cap where the source has one. A short visible sample may have no paragraph break.
+
+Chromium checked the same chapter and offset through 13 steps, including the selected font and spacing before and after reset. Linux WebKit completed the Studio Play sequence. The private viewer adds `--follow-up Display` after Type. The new batch has 14 stills and 52 timed samples. Both sides loaded at 746 positions across builds. I inspected the sequences and separate Chromium views at standard and double scale, Paper, solid, high contrast and reduced motion. The full Flutter run passed 2,068 tests before the last accessibility and tour adjustments. Analysis, the dependency check, seven targeted Flutter tests and two host checks passed afterward. Browser recordings do not establish physical frame timing, touch feel or VoiceOver behavior.
+
 ### 360 × 800 portrait phone
 
 The Android phone preset follows the iPhone review sequence with its own insets and available width. Use **Read from Home** with the standard sample. Compare the same book on both portrait phones. Keep the shelves visible under the tab bar and check that the cover tint moves offscreen with the book. At double text size, the two lines of progress and both actions should remain visible. Try the long title separately. Titles beyond five lines can still ellipsize.

@@ -11,10 +11,12 @@ class ReaderSegments<T> extends StatefulWidget {
     required this.values,
     required this.selected,
     required this.choose,
+    this.prominent = false,
     super.key,
   });
   final Map<T, String> values;
   final T selected;
+  final bool prominent;
   final ValueChanged<T> choose;
 
   @override
@@ -31,9 +33,16 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
     final d = displayOf(context);
-    final target = d.tabletTools ? 48.0 : 44.0;
+    final target = widget.prominent
+        ? 58.0
+        : d.tabletTools
+        ? 48.0
+        : 44.0;
     final phone = d.mobile && !d.short;
-    final inset = phone && MediaQuery.textScalerOf(context).scale(14) <= 18
+    final inset =
+        phone &&
+            !widget.prominent &&
+            MediaQuery.textScalerOf(context).scale(14) <= 18
         ? 6.0
         : 0.0;
     final items = widget.values.keys.toList();
@@ -133,7 +142,11 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
                                       fit: BoxFit.scaleDown,
                                       child: text(
                                         widget.values[key]!,
-                                        phone ? 14 : 15,
+                                        widget.prominent
+                                            ? 17
+                                            : phone
+                                            ? 14
+                                            : 15,
                                         weight: phone && n != selected.round()
                                             ? FontWeight.w500
                                             : FontWeight.w600,

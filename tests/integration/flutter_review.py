@@ -690,17 +690,24 @@ async def phone_contents(page, display, initial, args):
             await capture(page, name, args)
 
 
-async def phone_appearance(page, display, initial, args):
+async def phone_appearance(page, display, initial, args, actions):
     assert "Page layout" in initial["controls"], "Missing page display tray"
-    for step in ("sepia", "layout", "back", "night", "dismiss", "open"):
-        name = f"{display}-display" + ("" if step == "open" else "-" + step)
+    phone = display == "phone"
+    steps = [action[0] for action in actions] if phone else ("sepia", "layout", "back", "night", "dismiss", "open")
+    for step in steps:
+        name = f"{display}-display" + ("-" + step if phone or step != "open" else "")
         current = await sample_step(page, "appearance/" + step, name, args.output)
         assert current["href"] == initial["href"] and current["offset"] == initial["offset"], step
-        expected = "sepia" if step in ("sepia", "layout", "back") else "night"
+        expected = "sepia" if step in ("sepia", "layout", "faces", "inter", "spacing", "relaxed", "back") else "night"
         assert current["pageTone"] == expected, (step, current["pageTone"])
-        if step == "dismiss":
-            assert "Page layout" not in current["controls"], "Tray still open"
-        if step != "open":
+        if phone:
+            edited = step in ("inter", "spacing", "relaxed", "back", "night", "verify", "lower")
+            assert current["pageSerif"] == (False if edited else initial["pageSerif"]), step
+            spaced = step in ("relaxed", "back", "night", "verify", "lower")
+            assert current["pageSpacing"] == (1.14 if spaced else initial["pageSpacing"]), step
+        if step in ("dismiss", "done"):
+            assert "Page layout" not in current["controls"] and "Done" not in current["controls"], "Tray still open"
+        if phone or step != "open":
             await capture(page, name, args)
 
 
@@ -960,7 +967,7 @@ async def display_check(browser, model, display, args, limit):
                     if scene == "chapters" and args.motion and reader_tours:
                         await phone_contents(page, display, state, args)
                     if scene == "display" and args.motion and reader_tours:
-                        await phone_appearance(page, display, state, args)
+                        await phone_appearance(page, display, state, args, model["appearanceReview"])
                 except Exception as error:
                     failures.append((scene, str(error)[:300]))
             eligible = {name: value for name, value in checks.items() if display != "tv" or
@@ -1160,7 +1167,7 @@ async def workspace(browser, args):
                 "async v => JSON.parse(await wpStudio('probe')).pull === v", arg=value, timeout=5000)
         await page.click("#environment")
         for scene, tour, count in (
-            ("display", "Adjust the page", 6), ("chapters", "Find a chapter", 5),
+            ("display", "Adjust the page", 13), ("chapters", "Find a chapter", 5),
             ("search", "Find a book by author", 11),
             ("details", "Explore the book", 11),
             ("controls", "Read with X-Ray", 18),

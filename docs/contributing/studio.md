@@ -196,7 +196,11 @@ The [TV review record](studio-review.md#1920--1080-tv) separates browser input a
 
 ### Phone controls and account settings
 
-Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return, dismiss and reopen. Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.
+Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return to the book and reopen the panel.
+
+On the 402 × 874 iPhone, this tour has 13 steps. Compare Newsreader and Inter at steps 3 and 4. Watch the line spacing change on the same passage at step 6. Step 10 scrolls down to the reset action while the preview stays still. Step 11 restores the sample device defaults. **Back** keeps the adjustment and returns to Display. **Done** closes both panels. For a manual check, open Page layout and choose Line spacing → Custom. Move the slider, then pull down on the heading to return to Display.
+
+Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.
 
 Opening **Notebook** selects **Organize notes**. Play opens the menu, selects a note in place, finishes selection, opens Highlights, returns, searches and cancels. Take over and long-press an editable note to bypass the menu. **Revisit a note** and **From passage to note** remain available in the journey picker.
 

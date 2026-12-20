@@ -28,6 +28,7 @@ import '../reader/study/phone_moment.dart';
 import '../reader/tv_page.dart';
 import '../reader/voice/phone_talk.dart';
 import '../ui/editor/manuscript_view.dart';
+import 'appearance_review.dart';
 import 'book_review.dart';
 import 'catalog.dart';
 import 'chapter_journey.dart';
@@ -451,13 +452,17 @@ class Driver {
         _recording?.begin();
         shelf.requestFocus();
         await WidgetsBinding.instance.endOfFrame;
+      case '@layoutOptions':
       case '@scroll' when preset(display()).narrow:
-        final heading = await _wait('text:Continue Reading');
-        if (!heading.mounted) throw StateError('Shelf moved');
+        final options = action == '@layoutOptions';
+        final heading = await _wait(
+          options ? 'row:Use device defaults' : 'text:Continue Reading',
+        );
+        if (!heading.mounted) throw StateError('Scroll target moved');
         _recording?.begin();
         await Scrollable.ensureVisible(
           heading,
-          alignment: .05,
+          alignment: options ? .84 : .05,
           duration: MediaQuery.disableAnimationsOf(heading)
               ? Duration.zero
               : const Duration(milliseconds: 380),
@@ -791,16 +796,12 @@ class Driver {
         };
         await perform(action, expected);
       case 'appearance':
-        final (action, expected) = switch (parts.last) {
-          'open' => ('Display', 'Page layout'),
-          'sepia' => ('Sepia', 'Page layout'),
-          'layout' => ('Page layout', 'text:Typeface'),
-          'back' => ('Back', 'Page layout'),
-          'night' => ('Night', 'Page layout'),
-          'dismiss' => ('Close', 'Display'),
-          _ => throw StateError('Unknown display action'),
-        };
-        await perform(action, expected);
+        if (parts.last == 'dismiss') {
+          await perform('Close', 'Display');
+        } else {
+          final step = appearanceReview.singleWhere((s) => s.$1 == parts.last);
+          await perform(step.$3, step.$4);
+        }
       case 'resize':
         final target = preset(parts.last);
         if (target.couch == preset(display()).couch) resize(target.name);
@@ -847,7 +848,11 @@ class Driver {
       'pull': inspection?.animation?.value,
       if (route is ReaderRoute<Object?>) 'touchPull': route.displacement,
       'speed': stage?.r.look.speedIndex,
-      if (page != null) 'pageTone': page.reader.look.get('theme') ?? 'night',
+      if (page != null) ...{
+        'pageTone': page.reader.look.get('theme') ?? 'night',
+        'pageSerif': page.reader.look.serif,
+        'pageSpacing': page.reader.look.spacing,
+      },
       'focus': FocusManager.instance.primaryFocus?.debugLabel,
     });
   }

@@ -74,7 +74,11 @@ void main() {
         expect(find.byType(PageTypography), findsOneWidget);
         await t.tap(find.byTooltip('Typeface'));
         await t.pumpAndSettle();
-        await t.tap(find.widgetWithText(CheckedPopupMenuItem<String>, 'Inter'));
+        await t.tap(
+          d.short
+              ? find.widgetWithText(CheckedPopupMenuItem<String>, 'Inter')
+              : find.text('Inter'),
+        );
         await t.pumpAndSettle();
         expect(r.look.get('font'), 'inter');
         await t.ensureVisible(find.byTooltip('Line spacing'));
@@ -82,7 +86,9 @@ void main() {
         await t.tap(find.byTooltip('Line spacing'));
         await t.pumpAndSettle();
         await t.tap(
-          find.widgetWithText(CheckedPopupMenuItem<String>, 'Custom'),
+          d.short
+              ? find.widgetWithText(CheckedPopupMenuItem<String>, 'Custom')
+              : button('Custom'),
         );
         await t.pumpAndSettle();
         final slider = find.descendant(
@@ -111,6 +117,135 @@ void main() {
     );
   }
 
+  testWidgets(
+    'iPhone layout pins the live sample through scroll and cancelled dismissal',
+    (t) async {
+      final r = await open(t, Display.phone);
+      final start = r.offset;
+      final tray = find.byType(ReadingTray);
+      final origin = t.getTopLeft(tray);
+      expect(origin.dx, 8);
+      expect(t.getSize(tray).width, 386);
+      expect(t.getBottomRight(tray).dy, 826);
+      await click(t, 'Page layout');
+      final back = button('Back').hitTestable();
+      final before = t.getRect(back);
+      expect(before, const Rect.fromLTWH(16, 78, 44, 44));
+      expect(t.getRect(button('Done')), const Rect.fromLTWH(342, 78, 44, 44));
+      final sample = find.descendant(
+        of: find.byType(PageTypography),
+        matching: find.byWidgetPredicate(
+          (w) => w is Text && w.textSpan != null,
+        ),
+      );
+      final sampleTop = t.getTopLeft(sample);
+      final sampleText = t.widget<Text>(sample).textSpan!.toPlainText();
+      expect(sampleText, isNotEmpty);
+      expect(t.widget<Text>(sample).style!.fontFamily, 'Newsreader');
+      await t.tap(find.byTooltip('Typeface'));
+      await t.pumpAndSettle();
+      expect(find.text('Inter').hitTestable(), findsOneWidget);
+      await t.tap(find.text('Inter'));
+      await t.pumpAndSettle();
+      expect(find.text('Inter'), findsOneWidget);
+      expect(t.widget<Text>(sample).style!.fontFamily, 'Inter');
+      expect(t.widget<Text>(sample).textSpan!.toPlainText(), sampleText);
+      final original = r.look.dropCaps;
+      await t.tap(find.text('Drop caps'));
+      await t.pumpAndSettle();
+      final changed = r.look.dropCaps;
+      expect(changed, !original);
+      await t.ensureVisible(find.text('Use device defaults'));
+      await t.pumpAndSettle();
+      expect(find.text('Use device defaults').hitTestable(), findsOneWidget);
+      expect(t.getRect(back), before);
+      expect(t.getTopLeft(sample), sampleTop);
+      final drag = await t.startGesture(const Offset(201, 110));
+      await drag.moveBy(const Offset(0, 24));
+      await drag.moveBy(const Offset(0, 100));
+      await t.pump();
+      expect(t.getTopLeft(button('Back')).dy, greaterThan(before.top));
+      await drag.cancel();
+      await t.pumpAndSettle();
+      expect(t.getRect(back), before);
+      await t.flingFrom(const Offset(201, 110), const Offset(0, 460), 1300);
+      await t.pumpAndSettle();
+      expect(find.byType(PageTypography), findsNothing);
+      expect(t.getTopLeft(tray), origin);
+      expect(r.look.dropCaps, changed);
+      await click(t, 'Page layout');
+      await click(t, 'Done');
+      expect(find.byType(PageDisplay), findsNothing);
+      expect(find.byType(PageBody), findsOneWidget);
+      expect(r.offset, start);
+      expect(r.look.get('font'), 'inter');
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('reduced motion places the page sample immediately', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await open(t, Display.phone);
+    await t.tap(button('Page layout'));
+    await t.pump();
+    await t.pump();
+    expect(t.getTopLeft(button('Done')).dy, 78);
+    await t.tap(find.byTooltip('Typeface'));
+    await t.pump();
+    expect(find.text('Inter').hitTestable(), findsOneWidget);
+    await t.tap(find.text('Inter'));
+    await t.pump();
+    await t.tap(button('Back'));
+    await t.pump();
+    await t.pump();
+    expect(button('Page layout').hitTestable(), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'iPhone high contrast keeps whole lines and the custom spacing control at double size',
+    (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(highContrast: true);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await open(t, Display.phone);
+      await click(t, 'Page layout');
+      final preview = find.descendant(
+        of: find.byType(PageTypography),
+        matching: find.byWidgetPredicate(
+          (w) => w is Text && w.textSpan != null,
+        ),
+      );
+      final sample = t.widget<Text>(preview);
+      expect(sample.maxLines, greaterThanOrEqualTo(1));
+      expect(sample.overflow, TextOverflow.ellipsis);
+      final row = find.byTooltip('Line spacing');
+      await Scrollable.ensureVisible(t.element(row), alignment: .82);
+      await t.pumpAndSettle();
+      await t.tap(row);
+      await t.pumpAndSettle();
+      final custom = button('Custom');
+      expect(custom.hitTestable(), findsOneWidget);
+      expect(t.getBottomLeft(custom).dy, lessThanOrEqualTo(840));
+      await t.tap(custom);
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(PageTypography),
+          matching: find.byType(ReaderSlider),
+        ),
+        findsOneWidget,
+      );
+      await click(t, 'Done');
+      expect(find.byType(PageDisplay), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('large text keeps the tray controls and reset reachable', (
     t,
   ) async {
@@ -125,7 +260,7 @@ void main() {
     await t.tap(reset);
     await t.pumpAndSettle();
     expect(reader.look.customized, isFalse);
-    await click(t, 'Close');
+    await click(t, 'Done');
     expect(find.byType(PageDisplay), findsNothing);
     await t.pumpWidget(const SizedBox.shrink());
   });

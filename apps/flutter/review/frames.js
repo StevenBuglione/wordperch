@@ -132,7 +132,7 @@
           ['stop','Finish selecting'],['highlights','Review highlights','highlights'],['return','Back to notes'],
           ['search','Search notes'],['cancel','Return to recent notes'],
           ['unfold','Touch replay · open menu','noteTools'],['dismiss','Touch replay · close menu','noteTools']],
-      display:[['sepia','Sepia'],['layout','Page layout','displayLayout'],['back','Back to display'],
+      display:id==='phone' && model.appearanceReview && lookup('Review','display-faces') ? model.appearanceReview : [['sepia','Sepia'],['layout','Page layout','displayLayout'],['back','Back to display'],
           ['night','Night'],['dismiss','Dismiss']],
       chapters:[['marks','Bookmarks','indexMarks'],['list','Chapters'],['dismiss','Dismiss'],['reveal','Show reading controls']]
     }[scene];

@@ -21,6 +21,33 @@ class PageDisplay extends StatefulWidget {
 class _PageDisplayState extends State<PageDisplay> {
   bool typography = false;
 
+  Future<void> customize() async {
+    if (!floatingTray(context)) {
+      setState(() => typography = true);
+      return;
+    }
+    final done = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: false,
+      elevation: 0,
+      backgroundColor: Colors.transparent,
+      barrierColor: const Color(0x99000000),
+      sheetAnimationStyle: AnimationStyle(
+        duration: motion(context, 475),
+        reverseDuration: motion(context, 335),
+      ),
+      builder: (_) => ListenableBuilder(
+        listenable: widget.reader,
+        builder: (context, _) => PageTypography(widget.reader, fullSheet: true),
+      ),
+    );
+    if (done == true && mounted && ModalRoute.isCurrentOf(context) == true) {
+      Navigator.pop(context);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.words;
@@ -32,9 +59,8 @@ class _PageDisplayState extends State<PageDisplay> {
       back: typography ? () => setState(() => typography = false) : null,
       child: ListenableBuilder(
         listenable: r,
-        builder: (context, _) => typography
-            ? PageTypography(r)
-            : _Controls(r, () => setState(() => typography = true)),
+        builder: (context, _) =>
+            typography ? PageTypography(r) : _Controls(r, customize),
       ),
     );
   }
@@ -50,6 +76,8 @@ class _Controls extends StatelessWidget {
     final w = context.words;
     final tone = Tones.of(context);
     final look = reader.look;
+    final phone = floatingTray(context);
+    final roomy = roomyTray(context);
     Widget theme(PageTone page, String label) => Expanded(
       child: _Sample(
         tone: page,
@@ -61,11 +89,12 @@ class _Controls extends StatelessWidget {
     );
     final controls = <Widget>[
       ReaderSegments<bool>(
+        prominent: roomy,
         values: {false: w.readerScroll, true: w.readerPages},
         selected: look.paged,
         choose: (paged) => reader.adjust('layout', paged ? 'pages' : 'scroll'),
       ),
-      gap(6),
+      gap(roomy ? 12 : 6),
       _TypeScale(reader),
     ];
     final samples = Column(
@@ -91,15 +120,30 @@ class _Controls extends StatelessWidget {
       w.clientPageLayout,
       customize,
       Container(
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: BoxConstraints(minHeight: phone ? 60 : 52),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: pane(fill: tone.control),
+        decoration: pane(
+          fill: phone && tone == Tones.phoneDark
+              ? tone.ink.withValues(alpha: .16)
+              : tone.control,
+        ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            WpGlyph(Icons.tune, size: 20, color: tone.ink),
+            WpGlyph(Icons.tune, size: phone ? 24 : 20, color: tone.ink),
             gap(8),
-            Flexible(child: text(w.clientPageLayout, 16, bold: true)),
+            Flexible(
+              child: text(
+                w.clientPageLayout,
+                roomy
+                    ? 20
+                    : phone
+                    ? 18
+                    : 16,
+                bold: true,
+                tracking: phone ? -.4 : 0,
+              ),
+            ),
           ],
         ),
       ),
@@ -129,7 +173,7 @@ class _Controls extends StatelessWidget {
           )
         else ...[
           ...controls,
-          gap(8),
+          gap(roomy ? 14 : 8),
           samples,
           gap(16),
           layout,
@@ -156,6 +200,8 @@ class _Sample extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = Tones.of(context).ink;
     final sample = tone.palette(context);
+    final roomy = roomyTray(context);
+    final phone = floatingTray(context);
     return Semantics(
       selected: selected,
       child: Tooltip(
@@ -183,8 +229,8 @@ class _Sample extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 11,
+                  padding: EdgeInsets.symmetric(
+                    vertical: roomy ? 12 : 11,
                     horizontal: 10,
                   ),
                   child: Column(
@@ -192,7 +238,7 @@ class _Sample extends StatelessWidget {
                       Text(
                         context.words.clientAa,
                         style: type(
-                          29,
+                          phone ? 30 : 29,
                           book: serif,
                           color: sample.ink,
                           height: 1.12,
@@ -203,7 +249,7 @@ class _Sample extends StatelessWidget {
                         label,
                         textAlign: TextAlign.center,
                         style: type(
-                          14,
+                          roomy ? 15 : 14,
                           color: sample.ink,
                           weight: FontWeight.w500,
                         ),
@@ -211,7 +257,9 @@ class _Sample extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (selected)
+                if (selected &&
+                    (!phone ||
+                        MediaQuery.textScalerOf(context).scale(15) <= 19))
                   PositionedDirectional(
                     end: 10,
                     top: 10,
@@ -248,6 +296,9 @@ class _TypeScale extends StatelessWidget {
       icon: Text(
         'A',
         style: TextStyle(
+          color: (increase ? value < 2 : value > .5)
+              ? ink
+              : ink.withValues(alpha: .45),
           fontSize: increase ? 24 : 15,
           fontWeight: FontWeight.w500,
         ),
@@ -261,6 +312,14 @@ class _TypeScale extends StatelessWidget {
             label: w.settingsTextSize,
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
+                thumbShape: floatingTray(context)
+                    ? ReadingThumb(
+                        animate: !MediaQuery.disableAnimationsOf(context),
+                      )
+                    : null,
+                overlayShape: floatingTray(context)
+                    ? SliderComponentShape.noOverlay
+                    : null,
                 trackHeight: 5,
                 tickMarkShape: SliderTickMarkShape.noTickMark,
               ),
