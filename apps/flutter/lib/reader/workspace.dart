@@ -391,7 +391,7 @@ class _Workspace extends State<Workspace> {
         ListenableBuilder(
           listenable: listening,
           builder: (context, _) {
-            final item = listening.item;
+            final item = listening.visibleItem;
             return BookDetails(
               session,
               book,
@@ -486,7 +486,7 @@ class _Workspace extends State<Workspace> {
     final dockBounds = same && origin is RenderBox && origin.hasSize
         ? origin.localToGlobal(Offset.zero) & origin.size
         : null;
-    var resume = same ? listening.take().player : null;
+    var resume = same ? listening.take(expanding: true).player : null;
     if (resume != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
@@ -756,7 +756,7 @@ class _Workspace extends State<Workspace> {
     final chats = widget.reader.canAsk;
     final expandedNote =
         selected == Destination.notebook && inspectingNote && !highlights;
-    final playing = listening.item;
+    final playing = listening.visibleItem;
     final pinned = sidebar && d.w >= 800 && !d.mobile && !d.couch;
     final showResume =
         playing == null &&

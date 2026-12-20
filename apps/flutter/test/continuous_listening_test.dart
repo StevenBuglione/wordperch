@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/player_pull.dart';
@@ -82,7 +83,18 @@ void main() {
           expect(dock.top, greaterThan(portrait.width * .7));
         }
         expect(button('Chapters'), findsOneWidget);
-        await click(t, 'Continue listening');
+        await t.tap(button('Continue listening'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 125));
+        expect(
+          find.descendant(
+            of: find.byType(ListenView),
+            matching: find.byType(BookCover),
+          ),
+          findsNothing,
+          reason: 'During expansion the cover should travel in the overlay',
+        );
+        await t.pumpAndSettle();
         expect(
           t.widget<ListenView>(find.byType(ListenView)).resume,
           same(held.player),

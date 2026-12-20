@@ -7,23 +7,34 @@ import 'listen_controller.dart';
 typedef ListeningItem = ({CatalogBook book, ListenController player});
 
 class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
-  ListeningItem? _item;
+  ListeningItem? _item, _departing;
+  ListeningItem? get visibleItem => _item ?? _departing;
   bool _saving = false;
   ListeningItem? get item => _item;
   bool get saving => _saving;
 
   void park(ListeningItem item) {
     assert(_item == null);
+    _departing = null;
     _item = item;
     WidgetsBinding.instance.addObserver(this);
     notifyListeners();
   }
 
-  ListeningItem take() {
+  ListeningItem take({bool expanding = false}) {
     final value = _item!;
     _item = null;
     WidgetsBinding.instance.removeObserver(this);
-    notifyListeners();
+    if (expanding) {
+      _departing = value;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_departing != value) return;
+        _departing = null;
+        notifyListeners();
+      });
+    } else {
+      notifyListeners();
+    }
     return value;
   }
 
@@ -57,6 +68,7 @@ class ListeningDock extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     final last = _item;
+    _departing = null;
     _item = null;
     last?.player.dispose();
     last?.player.r.dispose();
