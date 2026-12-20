@@ -232,3 +232,30 @@ Build `d4bbb5f2a3fa` used Flutter web with CanvasKit. I reviewed 402 × 874, 360
 The 360-point widget check opened and returned from 15 Settings entries at double text size with high contrast and motion disabled. Linux WebKit ran both standard reader tours at 402 × 874. The Wasm and JavaScript reader build passed the isolated Chromium and WebKit owner checks. No personal credentials or hardware were used. Deeper screens such as the export form, reading goals editor and library credential details still require independent visual review. Keep the design review open.
 
 The final Flutter check passed analysis, dependency checks and 1,915 tests. The landscape archive test now scrolls back up from profile deletion to the book-specific controls. It verifies cancellation sends no deletion and confirms the selected book alone is forgotten. The Studio shell passed playback, reload, takeover, gallery and comparison checks.
+
+## Phone Settings forms
+
+This follow-up to #293 stays on the #294 review branch. Start with the standard reader and open **Settings → Review forms**. **Review preferences** remains available separately. Neither tour needs a real account. Reusing the sample for both tours could leave Settings scrolled down to About. Each tour now starts with a fresh reader at the top of the sheet.
+
+| Private iPhone reference | Design decision and review boundary |
+| --- | --- |
+| Books 40-Preferences Account, Notifications and Goals | Center the title and keep the close control at the trailing edge of the root sheet. Keep the same charcoal surface through the next push. The sheet and its grouped rows use the measured dark colors `#1C1C1E` and `#2C2C2E`. |
+| Music 27-Setup Notifications, 28-Settings Top and 30-Audio Quality | Distinguish an elevated sheet from a standalone page. Use a lighter row within each sheet, inset separators, quieter group headings and explanatory text outside the selection list. |
+| Books 38-Goals Goals, Year and Film | Around 4.96–5.25 s the arc finishes over a numeric total. Around 5.44–6.10 s the number yields to the completion disc and check. Compare the annual summary after scrolling at 10.70–12.07 s. WordPerch preserves its existing 14-day activity history, yearly count and period metrics. A reader without a daily target sees time without a completion indicator. |
+| Navigation and Study kit, earlier Studio captures | The kit covers Quick settings. For the deeper controls use the independent captures of the old Flutter forms. The Books clip guides the sequence of the goal animation. It does not establish the exact timing of the Flutter animation or provide a matching goal editor, export form or credential screen. |
+
+The reader and Studio share the routes, controls and validation. The standard sample already has 18 minutes read and a 15-minute target. Only the sample responds to the synthetic goal update. The tour never enters a credential, creates a download or confirms deletion. The linked account replacement path remains covered by synthetic widget tests.
+
+The first iteration let the keyboard push Save out of reach in landscape. At double text size the same happened to Cancel. Both controls now stay in the sheet header and keep their accessible names. A second iteration clipped the edge used to go back. The regression checks exercise canceled and completed swipes, including the landscape safe area. Keep all three phone presets in this review whenever changing route clipping.
+
+The 360 × 800 pass showed part of the Ask history switch disappearing behind Download. The phone layout moves the ZIP explanation below its switches when space is short. In landscape the format and contents sit side by side, and the daily goal shares the available width with the last two weeks. Large type returns to one column. The export test loads the bundled typefaces, checks that all three switches are tappable and measures their separation from Download.
+
+For Chromium motion samples, **Review preferences** records the route into Reading activity at 144, 208, 288 and 400 ms after the command. **Review forms** visits the same page with a second series at 350, 710, 945 and 1190 ms to show goal completion. Both wait for the check to settle. Other forms use the earlier four samples. Test-clock offsets describe the replay, not hardware latency. WebKit uses independent real-time samples. The viewer pairs old and new frames by step, so an earlier frame may represent a different instant.
+
+The phone sample in the browser uses Inter and Newsreader. A browser preset cannot validate Apple's native fonts, physical input, on-device safe areas or system compositing. The finish-date wheel was exercised by a widget test. Real credential replacement and physical-device use remain outside this review.
+
+The 402 × 874 iPhone and 360 × 800 small-phone captures use Studio build `df35d30cf172` in Chromium with CanvasKit. The smaller preset exposes all three switches above Download. The two Settings tours, totaling 45 steps, also ran on Linux WebKit at 402 × 874, including a separate direct-link check that tapped Play in the Studio shell and completed the 21-step tour. The reader build with Wasm and JavaScript fallback passed the isolated Chromium and WebKit owner smoke checks. The complete Flutter run passed 1,923 tests.
+
+The landscape pass at 874 × 402 uses Studio build `3bc8e17b4c87`. Its final change softens the scroll edge behind the fixed export footer in the two-column layout. It leaves the portrait layout alone and adds space to scroll the final line clear. Increased contrast, reduced transparency and an open keyboard skip that fade. Static analysis, layer checks and 55 focused tests passed after this visual adjustment. The earlier incomplete landscape trace was excluded.
+
+The combined private viewer decoded all 227 Settings positions per phone, including the 45 actions with four intermediate frames each, plus the opening and closing views. It also decoded all 12 Accessibility positions per phone and 125, 127 and 127 Account menu positions respectively. The full Flutter suite, device presets and image decoding do not establish physical-device acceptance.

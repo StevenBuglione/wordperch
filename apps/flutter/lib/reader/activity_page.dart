@@ -11,7 +11,9 @@ import 'i18n/language.dart';
 import 'inbox.dart';
 import 'library_session.dart';
 import 'reading_goals.dart';
+import 'settings/form_sheet.dart';
 import 'settings/phone_rows.dart';
+import 'settings/reading_progress.dart';
 import 'shelves.dart';
 
 class ActivityPage extends StatefulWidget {
@@ -32,8 +34,11 @@ class _ActivityPage extends State<ActivityPage> {
     (context, stats, update) {
       final data = stats.periods[period]!;
       Future<void> edit() async {
-        if (await showPanel<bool>(context, GoalsForm(activity, stats)) ==
-            true) {
+        final form = GoalsForm(activity, stats);
+        final saved = await (displayOf(context).mobile
+            ? showPhoneForm(context, form)
+            : showPanel<bool>(context, form));
+        if (saved == true) {
           await update(activity.read);
         }
       }
@@ -55,12 +60,14 @@ class _ActivityPage extends State<ActivityPage> {
             return;
           }
         } else {
-          date = await showDatePicker(
-            context: context,
-            initialDate: day ?? stats.day(stats.today),
-            firstDate: DateTime(1),
-            lastDate: stats.day(stats.today),
-          );
+          date = displayOf(context).mobile
+              ? await pickFinishDate(context, stats.day(stats.today), day)
+              : await showDatePicker(
+                  context: context,
+                  initialDate: day ?? stats.day(stats.today),
+                  firstDate: DateTime(1),
+                  lastDate: stats.day(stats.today),
+                );
           if (date == null) return;
         }
         await update(() async {
@@ -83,21 +90,20 @@ class _ActivityPage extends State<ActivityPage> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Daily(stats),
-                if (editable && phone) ...[
-                  gap(12),
-                  PhoneGroup([
-                    PhoneRow(context.words.clientReadingGoals, onTap: edit),
-                  ]),
-                ] else if (editable)
-                  Align(
-                    child: TextButton.icon(
-                      onPressed: edit,
-                      icon: const Icon(Icons.flag_outlined),
-                      label: Text(context.words.clientReadingGoals),
+                if (phone)
+                  ReadingProgress(stats, editable ? edit : null)
+                else ...[
+                  _Daily(stats),
+                  if (editable)
+                    Align(
+                      child: TextButton.icon(
+                        onPressed: edit,
+                        icon: const Icon(Icons.flag_outlined),
+                        label: Text(context.words.clientReadingGoals),
+                      ),
                     ),
-                  ),
-                if (!phone || !editable) gap(16),
+                  gap(16),
+                ],
                 if (phone)
                   CupertinoSlidingSegmentedControl<String>(
                     backgroundColor: tone == Tones.paper
@@ -169,15 +175,16 @@ class _ActivityPage extends State<ActivityPage> {
                       ),
                   ],
                 ),
-                gap(22),
-                if (stats.speed != null)
+                if (stats.speed != null) ...[
+                  gap(22),
                   text(
                     '${stats.speed} wpm over the past 30 days',
                     16,
                     color: muted,
                     align: TextAlign.center,
                   ),
-                gap(22),
+                ],
+                gap(phone ? 32 : 44),
                 text(context.words.clientHistory, 24, bold: true),
                 gap(8),
                 if (stats.books.isEmpty)
@@ -189,7 +196,15 @@ class _ActivityPage extends State<ActivityPage> {
           final dates = (row['finishDays'] as List? ?? []).cast<int>(),
               instants = (row['finishes'] as List? ?? []).cast<int>();
           final local = MaterialLocalizations.of(c);
+          final description =
+              '${row['minutes'] ?? 0} min${dates.isEmpty ? '' : '  ·  Finished ${local.formatMediumDate(stats.day(dates.last))}'}';
           final entry = ExpansionTile(
+            expansionAnimationStyle: phone
+                ? AnimationStyle(
+                    duration: motion(context, 280),
+                    curve: Curves.easeOutCubic,
+                  )
+                : null,
             key: PageStorageKey(row['bookId']),
             tilePadding: phone
                 ? const EdgeInsets.symmetric(horizontal: 20, vertical: 4)
@@ -199,9 +214,9 @@ class _ActivityPage extends State<ActivityPage> {
             title: phone
                 ? text(row['title'] as String, 21, tracking: -.23)
                 : Text(row['title'] as String),
-            subtitle: Text(
-              '${row['minutes'] ?? 0} min${dates.isEmpty ? '' : '  ·  Finished ${local.formatMediumDate(stats.day(dates.last))}'}',
-            ),
+            subtitle: phone
+                ? text(description, 17.5, tracking: -.18, color: muted)
+                : Text(description),
             children: [
               ListTile(
                 title: Text(context.words.notesOpenBook),
@@ -261,14 +276,7 @@ class _Daily extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        color: displayOf(context).mobile
-            ? Tones.of(context) == Tones.paper
-                  ? Colors.white
-                  : Tones.of(context).raised
-            : null,
-        gradient: displayOf(context).mobile
-            ? null
-            : Tones.of(context).isDark
+        gradient: Tones.of(context).isDark
             ? const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -291,8 +299,7 @@ class _Daily extends StatelessWidget {
             text(
               '${stats.minutes}${minutes == null ? '' : ' of $minutes'} min',
               36,
-              weight: displayOf(context).mobile ? FontWeight.w600 : null,
-              book: !displayOf(context).mobile,
+              book: true,
             ),
             if (books != null)
               text(

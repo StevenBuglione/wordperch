@@ -31,6 +31,7 @@ import 'notes/proposal/page.dart';
 import 'notes/suggestion_preview.dart';
 import 'notes/toolbar.dart';
 import 'notes/workspace.dart';
+import 'settings/heading.dart';
 import 'shelves.dart';
 
 class NotebookPage extends StatefulWidget {
@@ -361,7 +362,7 @@ class NotebookPageState extends State<NotebookPage> {
     if (choice == 'export' && !display) {
       final id = index.exportBook;
       if (index.book != null && id == null) return;
-      await showPage<void>(
+      await openPreference<void>(
         context,
         ExportPage(widget.session.api, book: id, title: index.book),
         location: const ReaderLocation(['export'], 'Export'),

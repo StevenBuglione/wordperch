@@ -4,6 +4,8 @@ import '../data/activity.dart';
 import '../kit.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'settings/form_sheet.dart';
+import 'settings/phone_rows.dart';
 
 class GoalsForm extends StatefulWidget {
   const GoalsForm(this.activity, this.stats, {super.key});
@@ -53,37 +55,94 @@ class _GoalsForm extends State<GoalsForm> {
     }
   }
 
-  Widget goal(String label, TextEditingController input, int max) =>
-      TextFormField(
-        controller: input,
-        enabled: !busy,
-        keyboardType: TextInputType.number,
-        decoration: InputDecoration(labelText: label),
-        validator: (v) {
-          final value = v?.trim() ?? '';
-          if (value.isEmpty) return null;
-          final count = int.tryParse(value) ?? 0;
-          return count > 0 && count <= max ? null : 'Choose between 1 and $max';
-        },
-      );
+  Widget goal(String label, TextEditingController input, int max) {
+    final phone = displayOf(context).mobile;
+    final large = MediaQuery.textScalerOf(context).scale(20) > 25;
+    final field = TextFormField(
+      controller: input,
+      enabled: !busy,
+      keyboardType: TextInputType.number,
+      textInputAction: input == minutes
+          ? TextInputAction.next
+          : TextInputAction.done,
+      onFieldSubmitted: input == books ? (_) => save() : null,
+      decoration: phone
+          ? preferenceInput(context, context.words.settingsNoGoal)
+          : InputDecoration(labelText: label),
+      textAlign: phone && !large ? TextAlign.end : TextAlign.start,
+      style: phone
+          ? type(21, color: Tones.of(context).accent, tracking: -.25)
+          : null,
+      validator: (v) {
+        final value = v?.trim() ?? '';
+        if (value.isEmpty) return null;
+        final count = int.tryParse(value) ?? 0;
+        return count > 0 && count <= max ? null : 'Choose between 1 and $max';
+      },
+    );
+    if (!phone) return field;
+    final inputField = Semantics(label: label, child: field);
+    final title = ExcludeSemantics(child: text(label, 21, tracking: -.2));
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: large ? 12 : 3),
+      child: large
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [title, inputField],
+            )
+          : Row(
+              children: [
+                Expanded(flex: 3, child: title),
+                const SizedBox(width: 10),
+                Expanded(flex: 2, child: inputField),
+              ],
+            ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Form(
-    key: form,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        text(context.words.clientReadingGoals, 24, bold: true),
-        gap(8),
-        text(context.words.clientLeaveAGoalBlankToRemoveIt, 16, color: muted),
-        goal('Minutes a day', minutes, 1440),
-        goal('Books a year', books, 1000),
-        gap(16),
-        if (error != null) Text(error!),
-        FilledButton(
-          onPressed: busy ? null : save,
-          child: Text(context.words.clientSaveGoals),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final fields = [
+      goal('Minutes a day', minutes, 1440),
+      goal('Books a year', books, 1000),
+    ];
+    final w = context.words;
+    return Form(
+      key: form,
+      child: displayOf(context).mobile
+          ? PhoneForm(
+              w.clientReadingGoals,
+              [
+                PhoneGroup(
+                  fields,
+                  elevated: true,
+                  footer: w.clientLeaveAGoalBlankToRemoveIt,
+                ),
+              ],
+              busy: busy,
+              onSave: save,
+              submit: w.clientSaveGoals,
+              error: error,
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                text(context.words.clientReadingGoals, 24, bold: true),
+                gap(8),
+                text(
+                  context.words.clientLeaveAGoalBlankToRemoveIt,
+                  16,
+                  color: muted,
+                ),
+                ...fields,
+                gap(16),
+                if (error != null) Text(error!),
+                FilledButton(
+                  onPressed: busy ? null : save,
+                  child: Text(context.words.clientSaveGoals),
+                ),
+              ],
+            ),
+    );
+  }
 }

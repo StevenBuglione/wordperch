@@ -50,3 +50,85 @@ List<({String id, String label, String target, String expected})> _choices(
     expected: 'row:$title',
   ),
 ];
+
+final formReview = [
+  for (final (id, label, action, marker) in const [
+    (
+      'stats',
+      'Check today’s progress',
+      'row:Your reading',
+      'text:Reading goals',
+    ),
+    (
+      'goals',
+      'Inspect daily and yearly goals',
+      'text:Reading goals',
+      'Save goals',
+    ),
+    ('keepGoals', 'Keep both goals', 'Cancel', 'text:Reading goals'),
+    ('statsDone', 'Return to Settings', 'Back', 'row:Your reading'),
+    (
+      'notebook',
+      'Review notes and highlights',
+      'row:Notes and export',
+      'text:Export your data',
+    ),
+    (
+      'export',
+      'Preview the ZIP contents',
+      'text:Export your data',
+      'text:Markdown files',
+    ),
+    ('markdown', 'See the Markdown folder', 'text:Markdown files', '@input'),
+    (
+      'archive',
+      'Preview the restore file',
+      'text:WordPerch archive',
+      'text:Download',
+    ),
+    (
+      'zip',
+      'Return to ZIP',
+      'text:Everything, in one ZIP',
+      'text:What goes in',
+    ),
+    (
+      'exportDone',
+      'Leave without downloading',
+      'Back',
+      'text:Open your Notebook',
+    ),
+    ('notebookDone', 'Return to Settings', 'Back', 'row:Notes and export'),
+    ('data', 'Inspect saved data', 'row:Privacy', 'text:Forget a book'),
+    (
+      'forget',
+      'Find a book in progress',
+      'text:Forget a book',
+      'text:The River Gate',
+    ),
+    (
+      'warning',
+      'Check what would be removed',
+      'text:The River Gate',
+      'text:Cancel',
+    ),
+    (
+      'keepBook',
+      'Keep this book’s history',
+      'text:Cancel',
+      'text:The River Gate',
+    ),
+    ('forgetDone', 'Return to privacy', 'Back', 'text:Forget a book'),
+    ('dataDone', 'Return to Settings', 'Back', 'row:Privacy'),
+    (
+      'linked',
+      'Inspect connected accounts',
+      'row:Connected accounts',
+      'text:Kavita account',
+    ),
+    ('key', 'Inspect the empty sample form', 'text:Kavita account', '@input'),
+    ('keepKey', 'Cancel without linking', 'Cancel', 'text:Kavita account'),
+    ('linkedDone', 'Return to Settings', 'Back', 'row:Connected accounts'),
+  ])
+    (id: id, label: label, target: action, expected: marker),
+];

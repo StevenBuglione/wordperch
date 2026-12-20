@@ -69,7 +69,7 @@
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
     const sequence={
       accessibility:[['boldOn','Drag Bold text on','before:accessibility'],['boldOff','Drag Bold text off','before:accessibility']],
-      settings:model.settingsReview?.map(([id,label])=>[id,label,'before:settings-'+id]),
+      settings:[...(model.settingsReview||[]),...(model.formReview||[])].map(([id,label])=>[id,label,'before:settings-'+id]),
       admin:model.ownerReview?.map(([id,label,scene])=>[id,label,'before:'+scene]),
       listenXray:[['scope','Scope menu','before:listenXray'],['book','Book so far','kit:xray'],
         ['person','Mara','before:person'],['back','Return to X-Ray','kit:xray'],

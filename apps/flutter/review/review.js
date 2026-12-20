@@ -45,19 +45,24 @@ function tourForDevice(id) {
   const tour=readerTours[$('scene').value];
   return phone(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
 }
+const forms = {name:'Review forms', command:'settingsReview'};
 function chooseReaderTour(id) {
   const tour=tourForDevice(id);
   const option=$('readerTour');
+  const alternate=$('formTour');
+  const available=!!tour && $('scene').value==='settings';
+  alternate.hidden=alternate.disabled=!available;
   if(tour){
     option.value=option.textContent=tour.name;
     option.hidden=option.disabled=false;
-    option.selected=true;
+    if(!available || !alternate.selected)option.selected=true;
   }else{
-    if(option.selected)$('flow').selectedIndex=0;
+    if(option.selected||alternate.selected)$('flow').selectedIndex=0;
     option.hidden=option.disabled=true;
   }
 }
 function activeTour(){
+  if($('formTour').selected && !$('formTour').disabled)return forms;
   return $('readerTour').selected ? tourForDevice($('device').value) : null;
 }
 function stepsForFlow(){
@@ -230,7 +235,7 @@ async function load(resize=false,restore=0) {
   display=target;
   chooseReaderTour(display);
   for(const choice of $('flow').options){
-    if(choice.id==='readerTour')continue;
+    if(choice.id==='readerTour'||choice.id==='formTour')continue;
     choice.hidden=choice.disabled=display==='tv'&&model.privateJourneys.includes(choice.value);
   }
   const privateFlow=$('flow').selectedOptions[0].disabled;
@@ -383,6 +388,7 @@ function present(on) {
 }
 async function init(){
   model=await (await fetch('manifest.json')).json();
+  forms.actions=model.formReview;
   readerTours.settings={name:'Review preferences',command:'settingsReview',actions:model.settingsReview};
   readerTours.admin={name:'Review administration',state:'owner',command:'ownerReview',actions:model.ownerReview};
   for (const [id,[group,label]] of Object.entries(model.scenes)){
@@ -411,9 +417,16 @@ async function init(){
   extra.id='readerTour';
   extra.hidden=extra.disabled=true;
   $('flow').add(extra);
+  const second=new Option(forms.name,forms.name);
+  second.id='formTour';
+  second.hidden=second.disabled=true;
+  $('flow').add(second);
   $('device').onchange=()=>load(true);
   for(const id of ['state','scene','theme','material','motion','scale']) $(id).onchange=()=>load();
-  $('flow').onchange=()=>{pause();cursor=0;updateLink();progress();if(busy)load();};
+  $('flow').onchange=()=>{
+    pause();cursor=0;updateLink();progress();
+    if(busy || activeTour())load();
+  };
   $('pull').onchange=async()=>{
     if(busy || !ready || view==='grid'){
       $('pull').value='0';

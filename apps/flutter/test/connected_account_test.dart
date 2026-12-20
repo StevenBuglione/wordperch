@@ -5,6 +5,7 @@ import 'package:wordperch_playground/reader/application.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
+import 'review_test.dart' show button;
 import 'support/settings.dart';
 
 void main() {
@@ -47,7 +48,12 @@ void main() {
       if (!d.couch) {
         await tap('Reading goals');
         await t.enterText(find.byType(TextFormField).first, '1441');
-        await tap('Save goals');
+        if (d.mobile) {
+          await t.tap(button('Save goals'));
+          await t.pumpAndSettle();
+        } else {
+          await tap('Save goals');
+        }
         expect(find.text('Choose between 1 and 1440'), findsOneWidget);
         await back();
       }

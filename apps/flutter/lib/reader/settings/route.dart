@@ -1,6 +1,29 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 
+import '../../kit.dart';
+
+bool inSettingsSheet(BuildContext context) {
+  final route = ModalRoute.of(context);
+  return route is SettingsDetail && route.sheet;
+}
+
+Color preferenceBackground(BuildContext context, {bool sheet = false}) {
+  final tone = Tones.of(context);
+  return tone == Tones.phoneDark && (sheet || inSettingsSheet(context))
+      ? const Color(0xff1c1c1e)
+      : tone.canvas;
+}
+
+Color preferenceSurface(BuildContext context, {bool elevated = false}) {
+  final tone = Tones.of(context);
+  if (tone == Tones.paper) return Colors.white;
+  if (tone == Tones.phoneDark && (elevated || inSettingsSheet(context))) {
+    return const Color(0xff2c2c2e);
+  }
+  return tone.raised;
+}
+
 Widget settingsBounds(Widget page) => Padding(
   padding: const EdgeInsets.only(top: 10),
   child: ClipRRect(

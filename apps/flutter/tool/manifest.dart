@@ -16,6 +16,9 @@ void main() {
         for (final s in scenes.entries) s.key: [s.value.$1, s.value.$2],
       },
       'states': states,
+      'formReview': [
+        for (final step in formReview) [step.id, step.label],
+      ],
       'settingsReview': [
         for (final step in settingsReview) [step.id, step.label],
       ],

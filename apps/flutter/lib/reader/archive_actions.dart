@@ -15,6 +15,7 @@ import 'i18n/language.dart';
 import 'intelligence/departure.dart';
 import 'library_session.dart';
 import 'session_host.dart';
+import 'settings/heading.dart';
 import 'settings/item.dart';
 import 'settings/phone_rows.dart';
 
@@ -109,7 +110,7 @@ class _ArchiveActions extends State<ArchiveActions> {
               detail: phone ? null : w.settingsExportDataNote,
               onTap: busy
                   ? null
-                  : () => showPage<void>(
+                  : () => openPreference<void>(
                       context,
                       ExportPage(widget.session.api),
                       location: const ReaderLocation(['export'], 'Export'),

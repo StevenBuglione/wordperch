@@ -16,6 +16,7 @@ import 'package:wordperch_playground/reader/library_session.dart';
 
 import 'reader_models_test.dart' show ok;
 import 'reader_ui_test.dart' show fixture;
+import 'review_test.dart' show button;
 
 const _library = {
   'kind': 'library',
@@ -214,10 +215,10 @@ void main() {
         expect(t.widget<TextField>(find.byType(TextField)).obscureText, isTrue);
         await t.enterText(find.byType(TextField), ' example-input ');
         await t.pumpAndSettle();
-        await t.tap(find.text('Save'));
+        await t.tap(d.mobile ? button('Save') : find.text('Save'));
         await t.pumpAndSettle();
         expect(find.textContaining('another Kavita account'), findsOneWidget);
-        await t.tap(find.text('Cancel'));
+        await t.tap(d.mobile ? button('Cancel') : find.text('Cancel'));
         await t.pumpAndSettle();
         await t.tap(find.text('Replace'));
         await t.pumpAndSettle();

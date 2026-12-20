@@ -503,7 +503,9 @@ class Driver {
         if (!preset(display()).mobile) {
           throw StateError('Select a phone layout');
         }
-        final step = settingsReview.singleWhere((s) => s.id == parts.last);
+        final step = settingsReview
+            .followedBy(formReview)
+            .singleWhere((s) => s.id == parts.last);
         await perform(step.target, step.expected);
       case 'ownerReview':
         if (!preset(display()).mobile) {

@@ -3,10 +3,28 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
-import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import 'route.dart';
+
+Future<T?> openPreference<T>(
+  BuildContext context,
+  Widget page, {
+  ReaderLocation? location,
+}) {
+  if (!displayOf(context).mobile) {
+    return showPage<T>(context, page, location: location);
+  }
+  final route = ModalRoute.of(context);
+  return Navigator.of(context).push<T>(
+    SettingsDetail<T>(
+      builder: (_) => page,
+      sheet: route is SettingsDetail && route.sheet,
+      reduced: MediaQuery.disableAnimationsOf(context),
+      settings: RouteSettings(arguments: location),
+    ),
+  );
+}
 
 class PreferencePage extends StatelessWidget {
   const PreferencePage(
@@ -25,6 +43,7 @@ class PreferencePage extends StatelessWidget {
       return Subpage(title, content, actions: actions);
     }
     return Scaffold(
+      backgroundColor: preferenceBackground(context),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -54,9 +73,8 @@ class PhoneSettingsPage extends StatelessWidget {
   final List<Widget> actions;
   @override
   Widget build(BuildContext context) {
-    final tones = Tones.of(context);
     final short = displayOf(context).short;
-    final base = sheet && tones.isDark ? tones.raised : tones.canvas;
+    final base = preferenceBackground(context, sheet: sheet);
     return Scaffold(
       backgroundColor: base,
       body: SafeArea(
@@ -199,16 +217,7 @@ class SettingsHeading extends StatelessWidget {
         child: Row(
           children: [
             if (inSheet)
-              SizedBox.square(
-                dimension: 38,
-                child: Center(
-                  child: WpGlyph(
-                    Icons.settings_outlined,
-                    size: 28,
-                    color: Tones.of(context).ink,
-                  ),
-                ),
-              )
+              const SizedBox(width: 44)
             else
               leading ?? _back(context, w.commonBack),
             Expanded(
@@ -222,7 +231,7 @@ class SettingsHeading extends StatelessWidget {
                     weight: FontWeight.w600,
                     tracking: -.12,
                     lines: 2,
-                    align: inSheet ? TextAlign.start : TextAlign.center,
+                    align: TextAlign.center,
                   ),
                 ),
               ),

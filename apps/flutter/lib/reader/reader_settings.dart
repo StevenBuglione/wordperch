@@ -199,8 +199,10 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                       w.settingsAiLog,
                       detail: phone ? null : w.settingsAiLogNote,
                       disclose: true,
-                      onTap: () =>
-                          showPage<void>(context, ReadingLog(session.account)),
+                      onTap: () => openPreference<void>(
+                        context,
+                        ReadingLog(session.account),
+                      ),
                     ),
                   ], footer: w.settingsAiLogNote),
                 ]),

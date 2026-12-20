@@ -32,6 +32,9 @@ class StudioLibrary {
   bool _signedOut;
   Json _preferences = {'defaultModel': 'source'};
   int _revision = 0;
+  late Json _goals = state == 'empty'
+      ? {}
+      : {'minutesPerDay': 15, 'booksPerYear': 12, 'revision': 1};
 
   final _places = <String, Json>{};
   var _failed = false;
@@ -104,10 +107,22 @@ class StudioLibrary {
       if (r.method != 'GET') return http.Response('{}', 405);
       return jsonReply(ownerData(path));
     }
+    if (path == 'me/stats/goals' && !tv && !_signedOut && r.method == 'PUT') {
+      final edit = jsonDecode(r.body) as Json;
+      final revision = _goals['revision'] as int? ?? 0;
+      if (edit['revision'] != revision) return http.Response('{}', 409);
+      _goals = {
+        'revision': revision + 1,
+        'minutesPerDay': ?edit['minutesPerDay'],
+        'booksPerYear': ?edit['booksPerYear'],
+      };
+      return jsonReply(_goals);
+    }
     if (path == 'me/stats' && !_signedOut && r.method == 'GET') {
       const minutes = [0, 13, 26, 0, 22, 15, 7, 0, 0, 14, 9, 12, 7, 18];
       return jsonReply({
         'today': 20220,
+        'goals': _goals,
         'zone': 'UTC',
         'minutesToday': minutes.last,
         'week': {'minutes': 60, 'activeDays': 5, 'booksFinished': 0},
@@ -119,7 +134,8 @@ class StudioLibrary {
         ],
         'streak': {'days': 5},
         'books': [
-          {'bookId': 'test', 'title': 'The Lantern', 'minutes': 18},
+          if (books.isNotEmpty)
+            {'bookId': 'test', 'title': books.first['title'], 'minutes': 18},
         ],
       });
     }

@@ -11,6 +11,7 @@ import 'components.dart';
 import 'forget_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'settings/heading.dart';
 import 'settings/item.dart';
 import 'settings/phone_choice.dart';
 import 'settings/phone_rows.dart';
@@ -194,7 +195,7 @@ class YourData extends StatelessWidget {
                 disclose: true,
                 detail: context.words.settingsForgetBookNote,
                 onTap: () async {
-                  await showPage<void>(context, ForgetBook(session));
+                  await openPreference<void>(context, ForgetBook(session));
                   if (context.mounted) await update(account.data);
                 },
               ),
@@ -202,7 +203,7 @@ class YourData extends StatelessWidget {
               context.words.clientWhatAIHasRead,
               icon: Icons.visibility_outlined,
               disclose: true,
-              onTap: () => showPage<void>(context, ReadingLog(account)),
+              onTap: () => openPreference<void>(context, ReadingLog(account)),
             ),
             if (!account.api.isDisplay && data['asks'] != 0)
               SettingsItem(

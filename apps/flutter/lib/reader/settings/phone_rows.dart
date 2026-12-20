@@ -4,6 +4,7 @@ import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import 'phone_switch.dart';
+import 'route.dart';
 
 class PhoneGroup extends StatelessWidget {
   const PhoneGroup(
@@ -22,11 +23,7 @@ class PhoneGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
     final contrast = tones == Tones.contrast;
-    final surface = tones == Tones.paper
-        ? Colors.white
-        : elevated && !contrast
-        ? const Color(0xff2c2c2e)
-        : tones.raised;
+    final surface = preferenceSurface(context, elevated: elevated);
     final rule = tones.ink.withValues(alpha: contrast ? .55 : .135);
     return Padding(
       padding: EdgeInsets.only(bottom: displayOf(context).short ? 20 : 30),
@@ -41,8 +38,8 @@ class PhoneGroup extends StatelessWidget {
                 container: true,
                 child: text(
                   heading,
-                  20,
-                  weight: FontWeight.w600,
+                  18,
+                  weight: FontWeight.w500,
                   tracking: -.22,
                   color: muted,
                 ),

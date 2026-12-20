@@ -162,10 +162,11 @@ async def menu_motion(page, display, args, checks, model):
     # animation. Real-time samples above remain independent of this tap replay.
     await page.clock.install()
     if "settings" in checks:
-        initial = await open_screen(page, args.url, display, "settings")
-        await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
-        await phone_preferences(page, display, initial, args, model["settingsReview"], timed=True)
-        await page.clock.resume()
+        for tour in ("formReview", "settingsReview"):
+            initial = await open_screen(page, args.url, display, "settings")
+            await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
+            await phone_preferences(page, display, initial, args, model[tour], timed=True)
+            await page.clock.resume()
     if "accessibility" in checks:
         await switch_motion(page, display, args)
         await page.clock.resume()
@@ -174,7 +175,7 @@ async def menu_motion(page, display, args, checks, model):
         await menu_taps(page, display, args, "listenXray", "Book", scope, (64, 210))
         await page.clock.resume()
         await open_screen(page, args.url, display, "listenXray")
-        await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
+        await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
         width, height = page.viewport_size["width"], page.viewport_size["height"]
         await swipe_pair(page, display, args, (width / 2, height * .2), (61, 156), ("pullCancel", "pullClose"),
                          ("Close X-Ray", "Minimize"), vertical=True, scene="listenXray")
@@ -196,7 +197,7 @@ async def menu_motion(page, display, args, checks, model):
 
 async def switch_motion(page, display, args):
     await open_screen(page, args.url, display, "accessibility")
-    await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
+    await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     state = await command(page, "boldSwitch")
     assert not state["value"]
     x, y = state["x"], state["y"]
@@ -220,14 +221,14 @@ async def switch_motion(page, display, args):
 
 async def submenu_swipes(page, display, args):
     await open_screen(page, args.url, display, "quick")
-    await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
+    await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     x, y = {"phone": (161, 183), "small": (119, 157), "landscape": (579, 134)}[display]
     await swipe_pair(page, display, args, (x, y), (73, 184), ("swipeCancel", "swipeBack"),
                      ("Reading", "Quick settings"))
     await page.clock.resume()
     await command(page, "accountMenu/settings")
     await command(page, "accountMenu/reading")
-    await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
+    await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     w, h = page.viewport_size["width"], page.viewport_size["height"]
     await swipe_pair(page, display, args, (2, h * .47), (w * .19, w * .71), ("edgeCancel", "edgeBack"),
                      ("Back", "Close"))
@@ -263,7 +264,7 @@ async def swipe_pair(page, display, args, origin, distances, steps, markers, ver
 
 async def menu_taps(page, display, args, scene, marker, trigger, outside, start=None):
     await open_screen(page, args.url, display, start or scene)
-    await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
+    await page.clock.pause_at((await page.evaluate("Date.now()") + 1500) / 1000)
     # Exercise the touch targets in the standard sample, including the scrim.
     taps = [("unfold", trigger, marker, True)]
     if scene == "profile":
@@ -309,14 +310,18 @@ async def timed_preference(page, step, name, args):
         window.preferenceResult = null;
         wpStudio(action).then(reply => { window.preferenceResult = reply; });
     }""", "settingsReview/" + step)
-    times = (144, 208, 288, 400)
+    times = (350, 710, 945, 1190) if step == "stats" else (144, 208, 288, 400)
     previous = 0
     for index, ms in enumerate(times):
         await page.clock.run_for(ms - previous)
         await capture(page, f"{name}-frame{index}", args)
         previous = ms
-    await page.clock.run_for(416)
-    result = await page.evaluate("window.preferenceResult")
+    await page.clock.run_for(1206 if step == "activity" else 416)
+    for _ in range(20):
+        result = await page.evaluate("window.preferenceResult")
+        if result is not None:
+            break
+        await page.clock.run_for(256)
     assert result and not result.startswith("Failed:"), (step, result)
     (args.output / f"{name}.json").write_text(json.dumps([{"virtualMs": ms} for ms in times]))
 
@@ -329,7 +334,16 @@ async def phone_preferences(page, display, initial, args, steps, timed=False):
             await timed_preference(page, step, name, args)
         else:
             await sample_step(page, "settingsReview/" + step, name, args.output)
-        expected = "Close" if step.endswith("Back") and step not in ("historyBack", "quietBack") else "Back"
+            if step in ("activity", "stats"):
+                await page.wait_for_timeout(1050)
+        expected = "Close" if step.endswith("Done") and step not in ("exportDone", "forgetDone") else "Back"
+        if step.endswith("Back") and step not in ("historyBack", "quietBack"):
+            expected = "Close"
+        if step in ("goals", "key"):
+            expected = "@input"
+        if step == "warning":
+            await capture(page, name, args)
+            continue
         for _ in range(20):
             if expected in (await command(page, "probe"))["controls"]:
                 break
@@ -562,6 +576,8 @@ async def display_check(browser, model, display, args, limit):
                     if (scene == "settings" and args.motion and args.engine != "chromium"
                             and display in ("phone", "small", "landscape")):
                         await phone_preferences(page, display, state, args, model["settingsReview"])
+                        state = await open_screen(page, args.url, display, scene)
+                        await phone_preferences(page, display, state, args, model["formReview"])
                     if scene == "admin" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_admin(page, display, state, args, model["ownerReview"])
                     if scene == "profile" and args.motion and display in ("phone", "small", "landscape"):
@@ -726,9 +742,12 @@ async def workspace(browser, args):
             ("profile", "Explore settings", 15), ("ask", "Prepare a question", 6),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
             ("settings", "Review preferences", 24),
+            ("settings", "Review forms", 21),
             ("admin", "Review administration", 26),
         ):
             role = "&state=owner" if scene == "admin" else ""
+            if tour == "Review forms":
+                role = "&flow=Review+forms"
             await page.goto(args.url + "#display=phone&scene=" + scene + role)
             await expect(page.locator("#flow")).to_have_value(tour)
             await ready()
@@ -743,7 +762,7 @@ async def workspace(browser, args):
             await expect(page.locator("#step")).to_contain_text("Complete", timeout=max(30000, count * 3200))
             await expect(page.locator("#track .seen")).to_have_count(count)
             assert "scene=" + scene in page.url
-            await snap(scene + "-tour")
+            await snap(("forms" if tour == "Review forms" else scene) + "-tour")
             if scene == "admin":
                 await expect(page.locator("#state")).to_have_value("owner")
                 await page.click("#next")

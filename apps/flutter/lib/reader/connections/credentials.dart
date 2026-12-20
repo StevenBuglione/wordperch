@@ -10,6 +10,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../session_host.dart';
+import '../settings/form_sheet.dart';
 import '../settings/heading.dart';
 import '../settings/item.dart';
 import '../settings/phone_rows.dart';
@@ -117,7 +118,7 @@ class VaultRow extends StatelessWidget {
       onTap: readOnly
           ? null
           : () async {
-              if (await showPage<bool>(
+              if (await openPreference<bool>(
                     context,
                     _Detail(
                       session,
@@ -198,53 +199,64 @@ class _DetailState extends State<_Detail> {
               'This has expired. Replace it to keep using it.',
             _ => _purpose,
           };
+    final phone = displayOf(context).mobile;
+    final w = context.words;
+    final details = [
+      SettingsItem(w.settingsStatus, detail: entry.status),
+      SettingsItem(
+        w.settingsLastUsedTitle,
+        detail: entry.lastUsed == null
+            ? w.settingsNotYet
+            : ago(entry.lastUsed!),
+      ),
+      if (entry.label case final name?)
+        SettingsItem(w.settingsName, detail: name),
+    ];
+    final actions = [
+      if (replace)
+        SettingsItem(
+          w.settingsReplace,
+          action: SettingAction.perform,
+          onTap: busy
+              ? null
+              : () async {
+                  final saved = await _edit(context, widget.vault, list!);
+                  if (saved && context.mounted) Navigator.pop(context, true);
+                },
+        ),
+      if (phone)
+        SettingsItem(
+          w.commonRemove,
+          action: SettingAction.destructive,
+          onTap: busy ? null : remove,
+        )
+      else
+        ListTile(
+          title: Text(
+            w.commonRemove,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+          onTap: busy ? null : remove,
+        ),
+    ];
     return PopScope(
       canPop: !busy,
-      child: Subpage(
+      child: PreferencePage(
         entry.title,
         ListView(
-          padding: const EdgeInsets.all(20),
+          padding: accountInsets(context),
           children: [
-            ListTile(
-              title: Text(context.words.settingsStatus),
-              subtitle: Text(entry.status),
-            ),
-            ListTile(
-              title: Text(context.words.settingsLastUsedTitle),
-              subtitle: Text(
-                entry.lastUsed == null
-                    ? context.words.settingsNotYet
-                    : ago(entry.lastUsed!),
+            if (phone) ...[
+              PhoneGroup(details, footer: detail),
+              PhoneGroup(actions),
+            ] else ...[
+              ...details,
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: text(detail, 16, color: muted, height: 1.4),
               ),
-            ),
-            if (entry.label case final name?)
-              ListTile(
-                title: Text(context.words.settingsName),
-                subtitle: Text(name),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: text(detail, 16, color: muted, height: 1.4),
-            ),
-            if (replace)
-              ListTile(
-                title: Text(context.words.settingsReplace),
-                onTap: busy
-                    ? null
-                    : () async {
-                        final saved = await _edit(context, widget.vault, list!);
-                        if (saved && context.mounted) {
-                          Navigator.pop(context, true);
-                        }
-                      },
-              ),
-            ListTile(
-              title: Text(
-                context.words.commonRemove,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-              onTap: busy ? null : remove,
-            ),
+              ...actions,
+            ],
             if (busy) const LinearProgressIndicator(),
           ],
         ),
@@ -257,12 +269,13 @@ Future<bool> _edit(
   BuildContext context,
   ReaderVault vault,
   VaultList list,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (c) => _KeyDialog(vault, list),
-    ) ==
-    true;
+) async {
+  final form = _KeyDialog(vault, list);
+  return await (displayOf(context).mobile
+          ? showPhoneForm(context, form)
+          : showDialog<bool>(context: context, builder: (_) => form)) ==
+      true;
+}
 
 class _KeyDialog extends StatefulWidget {
   const _KeyDialog(this.vault, this.list);
@@ -312,51 +325,93 @@ class _KeyDialogState extends State<_KeyDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: AlertDialog(
-      scrollable: true,
-      title: Text(context.words.clientKavitaAccount),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(_purpose),
-          gap(18),
-          TextField(
-            controller: field,
-            autofocus: true,
-            readOnly: busy,
-            obscureText: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            enableIMEPersonalizedLearning: false,
-            autofillHints: null,
-            decoration: InputDecoration(
-              labelText: context.words.settingsKavitaAuthKey,
+  Widget build(BuildContext context) {
+    final phone = displayOf(context).mobile;
+    final w = context.words;
+    final input = TextField(
+      controller: field,
+      autofocus: !phone,
+      readOnly: busy,
+      obscureText: true,
+      autocorrect: false,
+      enableSuggestions: false,
+      enableIMEPersonalizedLearning: false,
+      autofillHints: null,
+      style: phone ? type(20, color: Tones.of(context).ink) : null,
+      decoration: phone
+          ? preferenceInput(context, w.settingsKavitaAuthKey)
+          : InputDecoration(labelText: context.words.settingsKavitaAuthKey),
+      onSubmitted: (_) => save(),
+    );
+    if (phone) {
+      return ValueListenableBuilder(
+        valueListenable: field,
+        builder: (c, v, _) => PhoneForm(
+          w.clientKavitaAccount,
+          [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 22),
+              child: text(_purpose, 19, tracking: -.26),
             ),
-            onSubmitted: (_) => save(),
+            PhoneGroup(
+              [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 4,
+                  ),
+                  child: Semantics(
+                    label: w.settingsKavitaAuthKey,
+                    child: input,
+                  ),
+                ),
+              ],
+              elevated: true,
+              footer: _storage,
+            ),
+          ],
+          busy: busy,
+          submit: busy ? w.settingsChecking : w.commonSave,
+          onSave: v.text.trim().isEmpty ? null : save,
+          error: error,
+        ),
+      );
+    }
+    return PopScope(
+      canPop: !busy,
+      child: AlertDialog(
+        scrollable: true,
+        title: Text(context.words.clientKavitaAccount),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(_purpose),
+            gap(18),
+            input,
+            gap(12),
+            const Text(_storage),
+            if (error != null) Semantics(liveRegion: true, child: Text(error!)),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: busy ? null : () => Navigator.pop(context, false),
+            child: Text(context.words.commonCancel),
           ),
-          gap(12),
-          const Text(_storage),
-          if (error != null) Semantics(liveRegion: true, child: Text(error!)),
+          ValueListenableBuilder(
+            valueListenable: field,
+            builder: (c, v, _) => FilledButton(
+              onPressed: busy || v.text.trim().isEmpty ? null : save,
+              child: Text(
+                busy
+                    ? context.words.settingsChecking
+                    : context.words.commonSave,
+              ),
+            ),
+          ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: busy ? null : () => Navigator.pop(context, false),
-          child: Text(context.words.commonCancel),
-        ),
-        ValueListenableBuilder(
-          valueListenable: field,
-          builder: (c, v, _) => FilledButton(
-            onPressed: busy || v.text.trim().isEmpty ? null : save,
-            child: Text(
-              busy ? context.words.settingsChecking : context.words.commonSave,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }

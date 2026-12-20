@@ -153,11 +153,12 @@ class LandscapeBar extends StatelessWidget {
 }
 
 class PhoneBarFade extends StatelessWidget {
-  const PhoneBarFade({super.key});
+  const PhoneBarFade({this.backdrop, super.key});
+  final Color? backdrop;
 
   @override
   Widget build(BuildContext context) {
-    final canvas = Tones.of(context).canvas;
+    final canvas = backdrop ?? Tones.of(context).canvas;
     return IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
