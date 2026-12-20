@@ -2490,6 +2490,10 @@ class ReaderStrings {
   String optionsVersionNewer(Object? v1, Object? v2) => _language == 'es' ? "Hay una versión más reciente en tu servidor (compilación $v1). $v2" : kDebugMode && _language == 'en-XA' ? "⟦Å ñéŵéŕ ʋéŕšîöñ îš öñ ýöûŕ šéŕʋéŕ (ƀûîļđ $v1). $v2 ŏñé ţŵŏ ţĥŕéé⟧" : "A newer version is on your server (build $v1). $v2";
   String optionsVersionUpToDate(Object? v1) => _language == 'es' ? "$v1 · Actualizada" : kDebugMode && _language == 'en-XA' ? "⟦$v1 · Ûþ ţö đåţé ŏñé⟧" : "$v1 · Up to date";
   String get optionsYesterday => _language == 'es' ? "Ayer" : kDebugMode && _language == 'en-XA' ? "⟦Ýéšţéŕđåý ŏñé⟧" : "Yesterday";
+  String get phoneVoiceClear => _language == 'es' ? "Al terminar, la conversación se borra." : kDebugMode && _language == 'en-XA' ? "⟦Éñđîñĝ ţĥé çöñʋéŕšåţîöñ çļéåŕš îţ. ŏñé ţŵŏ ţĥ⟧" : "Ending the conversation clears it.";
+  String get phoneVoicePrivacy => _language == 'es' ? "Toca el micrófono para hablar.\nAl terminar, el chat se borra." : kDebugMode && _language == 'en-XA' ? "⟦Ţåþ ţĥé ɱîç ţö šþéåķ.\nÉñđîñĝ çļéåŕš ţĥîš çĥåţ. ŏñé ţŵŏ ţĥŕéé⟧" : "Tap the mic to speak.\nEnding clears this chat.";
+  String get phoneVoiceReply => _language == 'es' ? "Haz otra pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Åšķ å ƒöļļöŵ-ûþ ŏñé⟧" : "Ask a follow-up";
+  String get phoneVoiceType => _language == 'es' ? "Escribe una pregunta" : kDebugMode && _language == 'en-XA' ? "⟦Ţýþé å ǫûéšţîöñ ŏñé⟧" : "Type a question";
   String get readerAboutBook => _language == 'es' ? "Acerca del libro" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ ţĥé ƀööķ ŏñé⟧" : "About the book";
   String readerAboutTitle(Object? v1) => _language == 'es' ? "Acerca de $v1" : kDebugMode && _language == 'en-XA' ? "⟦Åƀöûţ $v1 ŏñ⟧" : "About $v1";
   String get readerAlignLeft => _language == 'es' ? "Izquierda" : kDebugMode && _language == 'en-XA' ? "⟦Ļéƒţ ŏ⟧" : "Left";
@@ -4630,6 +4634,8 @@ class ReaderStrings {
   String tvWhereEndOfIssue(Object? v1) => _language == 'es' ? "$v1, fin del número" : kDebugMode && _language == 'en-XA' ? "⟦$v1, éñđ öƒ îššûé ŏñé⟧" : "$v1, end of issue";
   String tvWherePage(Object? v1, Object? v2, Object? v3) => _language == 'es' ? "$v1, página $v2 de $v3" : kDebugMode && _language == 'en-XA' ? "⟦$v1, þåĝé $v2 öƒ $v3 ŏñé⟧" : "$v1, page $v2 of $v3";
   String tvWherePages(Object? v1, Object? v2, Object? v3, Object? v4) => _language == 'es' ? "$v1, páginas $v2–$v3 de $v4" : kDebugMode && _language == 'en-XA' ? "⟦$v1, þåĝéš $v2–$v3 öƒ $v4 ŏñé⟧" : "$v1, pages $v2–$v3 of $v4";
+  String get voiceSampleListening => _language == 'es' ? "Voz simulada" : kDebugMode && _language == 'en-XA' ? "⟦Šîɱûļåţéđ šþééçĥ ŏñé ţ⟧" : "Simulated speech";
+  String get voiceSamplePrivacy => _language == 'es' ? "El micrófono está apagado en esta demo.\nAl terminar, el chat se borra." : kDebugMode && _language == 'en-XA' ? "⟦Ýöûŕ ɱîçŕöþĥöñé šţåýš öƒƒ îñ ţĥîš đéɱö.\nÉñđîñĝ çļéåŕš ţĥîš çĥåţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "Your microphone stays off in this demo.\nEnding clears this chat.";
   String get webPushRoute => _language == 'es' ? "el servicio de notificaciones de este navegador" : kDebugMode && _language == 'en-XA' ? "⟦ţĥîš ƀŕöŵšéŕ'š þûšĥ šéŕʋîçé ŏñé ţŵŏ⟧" : "this browser's push service";
   String get webPushUnavailable => _language == 'es' ? "Este navegador no puede recibir novedades enviadas aquí; necesita una dirección segura (https)." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ƀŕöŵšéŕ çåñ'ţ ţåķé þûšĥéđ ñéŵš ĥéŕé; îţ ñééđš å šéçûŕé (ĥţţþš) åđđŕéšš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "This browser can't take pushed news here; it needs a secure (https) address.";
   String webTitle(Object? v1) => _language == 'es' ? "$v1 · WordPerch" : kDebugMode && _language == 'en-XA' ? "⟦$v1 · ŴöŕđÞéŕçĥ ŏñé⟧" : "$v1 · WordPerch";

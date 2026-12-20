@@ -760,6 +760,19 @@ async def display_check(browser, model, display, args, limit):
                                 assert state["href"] == "a" and state["citation"][0] > 200, state
                                 assert "Close X-Ray" not in state["controls"], state
                             await capture(page, name, args)
+                    if scene == "talk" and args.motion and display == "phone":
+                        for step, _, _ in model["voiceReview"]:
+                            name = f"{display}-talk-{step}"
+                            state = await sample_step(page, "voiceReview/" + step, name, args.output)
+                            if step != "end":
+                                assert "@simulatedVoice" in state["controls"], state
+                            if step == "interrupt":
+                                assert "@voiceTurn0" in state["controls"], state
+                            if step == "end":
+                                assert "@voicePanel" not in state["controls"] and state["href"] == "a", state
+                            else:
+                                assert "End conversation" in state["controls"], state
+                            await capture(page, name, args)
                     if scene == "editor" and args.motion and display == "phone":
                         for step, _, _ in model["writingReview"]:
                             name = f"{display}-editor-{step}"
@@ -946,6 +959,7 @@ async def workspace(browser, args):
             ("comic", "Inspect original pages", 5),
             ("listenXray", "Explore while listening", 7),
             ("profile", "Explore settings", 15), ("ask", "Prepare a question", 6),
+            ("talk", "Talk about the crossing", 7),
             ("editor", "Edit and revisit a note", 10),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
             ("settings", "Review preferences", 32),

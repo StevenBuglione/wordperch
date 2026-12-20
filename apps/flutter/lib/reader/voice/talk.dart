@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
+import '../../data/catalog.dart';
+import '../artwork.dart';
 import '../components.dart';
+import '../i18n/language.dart';
 import '../library_session.dart';
 import '../reading_session.dart';
 import 'conversation.dart';
 import 'native_audio.dart' if (dart.library.js_interop) 'browser_audio.dart';
 import 'panel.dart';
+import 'phone_talk.dart';
 
 class VoiceScope extends InheritedWidget {
   const VoiceScope(this.create, {super.key, required super.child});
@@ -37,8 +41,7 @@ Future<void> talkHere(
   BuildContext context,
   LibrarySession session,
   ReadingSession reader,
-  String id,
-  String title,
+  CatalogBook book,
   String account,
 ) async {
   if (reader.text.isEmpty ||
@@ -54,14 +57,25 @@ Future<void> talkHere(
   );
   if (reader.text.substring(offset).trim().isEmpty) return;
   reader.pause();
-  final heading = '$title · Chapter ${reader.section + 1}';
+  final heading =
+      '${book.title} · ${context.words.notesChapter(reader.section + 1)}';
   final factory = context.getInheritedWidgetOfExactType<VoiceScope>();
   final talk =
       factory?.create(account) ??
       Conversation(session.api.openReaderVoice, DeviceAudio(), account);
   try {
-    unawaited(talk.start((bookId: id, href: reader.href, offset: offset)));
-    await showPanel<void>(context, TalkPanel(talk, heading));
+    unawaited(talk.start((bookId: book.id, href: reader.href, offset: offset)));
+    final display = displayOf(context);
+    if (display.mobile && !display.short) {
+      await showPhoneTalk(
+        context,
+        session,
+        book,
+        TalkPanel(talk, heading, jacket: BookCover(session, book, 50)),
+      );
+    } else {
+      await showPanel<void>(context, TalkPanel(talk, heading));
+    }
   } finally {
     talk.dispose();
   }

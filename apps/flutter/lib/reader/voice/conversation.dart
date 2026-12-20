@@ -22,7 +22,8 @@ typedef VoiceLine = ({bool reader, String text, bool stopped});
 typedef Passage = ({String bookId, String href, int offset});
 
 class Conversation extends ChangeNotifier {
-  Conversation(this._open, this._audio, this.account);
+  Conversation(this._open, this._audio, this.account, {this.simulated = false});
+  final bool simulated;
   final Future<VoiceWire> Function() _open;
   final VoiceAudio _audio;
   final String account;

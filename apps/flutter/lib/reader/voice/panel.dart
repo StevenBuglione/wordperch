@@ -4,13 +4,15 @@ import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'conversation.dart';
+import 'phone_talk.dart';
 import 'status.dart';
 import 'wave.dart';
 
 class TalkPanel extends StatefulWidget {
-  const TalkPanel(this.conversation, this.heading, {super.key});
+  const TalkPanel(this.conversation, this.heading, {this.jacket, super.key});
   final Conversation conversation;
   final String heading;
+  final Widget? jacket;
   @override
   State<TalkPanel> createState() => _Panel();
 }
@@ -55,6 +57,16 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: talk,
     builder: (context, _) {
+      if (widget.jacket case final cover?) {
+        return PhoneTalk(
+          talk,
+          widget.heading,
+          draft,
+          finish: finish,
+          send: send,
+          jacket: cover,
+        );
+      }
       final listening = talk.phase == TalkPhase.listening;
       final short =
           MediaQuery.sizeOf(context).height < 500 ||
@@ -87,7 +99,13 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
                 children: [
                   const Icon(Icons.circle, color: Colors.redAccent, size: 9),
                   Flexible(
-                    child: text(context.words.studyVoiceMicOn, 14, bold: true),
+                    child: text(
+                      talk.simulated
+                          ? context.words.voiceSampleListening
+                          : context.words.studyVoiceMicOn,
+                      14,
+                      bold: true,
+                    ),
                   ),
                 ],
               ),
@@ -201,7 +219,14 @@ class _Panel extends State<TalkPanel> with WidgetsBindingObserver {
                 ),
               ],
             ),
-          text(context.words.studyVoicePrivacy, 13, color: muted, height: 1.35),
+          text(
+            talk.simulated
+                ? context.words.voiceSamplePrivacy
+                : context.words.studyVoicePrivacy,
+            13,
+            color: muted,
+            height: 1.35,
+          ),
         ],
       );
     },

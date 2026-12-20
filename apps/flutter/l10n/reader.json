@@ -1414,5 +1414,29 @@
   "notesRestoreVersion": {
     "en": "Restore version %1$d",
     "es": "Restaurar versión %1$d"
+  },
+  "phoneVoicePrivacy": {
+    "en": "Tap the mic to speak.\nEnding clears this chat.",
+    "es": "Toca el micrófono para hablar.\nAl terminar, el chat se borra."
+  },
+  "phoneVoiceType": {
+    "en": "Type a question",
+    "es": "Escribe una pregunta"
+  },
+  "phoneVoiceReply": {
+    "en": "Ask a follow-up",
+    "es": "Haz otra pregunta"
+  },
+  "phoneVoiceClear": {
+    "en": "Ending the conversation clears it.",
+    "es": "Al terminar, la conversación se borra."
+  },
+  "voiceSamplePrivacy": {
+    "en": "Your microphone stays off in this demo.\nEnding clears this chat.",
+    "es": "El micrófono está apagado en esta demo.\nAl terminar, el chat se borra."
+  },
+  "voiceSampleListening": {
+    "en": "Simulated speech",
+    "es": "Voz simulada"
   }
 }

@@ -8,6 +8,7 @@ import 'package:wordperch_playground/studio/owner_review.dart';
 import 'package:wordperch_playground/studio/question_review.dart';
 import 'package:wordperch_playground/studio/settings_review.dart';
 import 'package:wordperch_playground/studio/study_review.dart';
+import 'package:wordperch_playground/studio/voice_review.dart';
 import 'package:wordperch_playground/studio/writing_review.dart';
 
 void main() {
@@ -28,6 +29,9 @@ void main() {
       ],
       'connectionReview': [
         for (final step in connectionReview) [step.$1, step.$2, step.$5],
+      ],
+      'voiceReview': [
+        for (final step in voiceReview) [step.$1, step.$2, step.$5],
       ],
       'writingReview': [
         for (final step in writingReview) [step.$1, step.$2, step.$5],

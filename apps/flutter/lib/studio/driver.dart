@@ -24,6 +24,7 @@ import '../reader/settings/phone_rows.dart';
 import '../reader/settings/phone_switch.dart';
 import '../reader/study/phone_moment.dart';
 import '../reader/tv_page.dart';
+import '../reader/voice/phone_talk.dart';
 import '../ui/editor/manuscript_view.dart';
 import 'book_review.dart';
 import 'catalog.dart';
@@ -32,6 +33,7 @@ import 'owner_review.dart';
 import 'question_review.dart';
 import 'settings_review.dart';
 import 'study_review.dart';
+import 'voice_review.dart';
 import 'writing_review.dart';
 
 class Driver {
@@ -88,6 +90,11 @@ class Driver {
         found.putIfAbsent('text:${w.data}', () => e);
       }
       if (w is RawImage && w.image != null) found['@art'] = e;
+      if (w is PhoneTalk) {
+        found['@voicePanel'] = e;
+        if (w.talk.simulated) found['@simulatedVoice'] = e;
+        if (w.talk.canType) found['@voiceTurn${w.talk.lines.length}'] = e;
+      }
       if (w is AnnotationEditor) found['@annotation'] = e;
       if (w is ManuscriptView) found['@manuscript'] = e;
       if (w is NoteList) found['@notebook'] = e;
@@ -355,6 +362,16 @@ class Driver {
           text: followUpDraft,
           selection: TextSelection.collapsed(offset: followUpDraft.length),
         );
+      case '@stopVoice' when !tv:
+        await _tap('Speak');
+        await _tap('Stop listening');
+      case '@voiceDraft' when !tv:
+        final panel = (await _wait('@voicePanel')).widget as PhoneTalk;
+        _recording?.begin();
+        panel.draft.value = const TextEditingValue(
+          text: voiceFollowUp,
+          selection: TextSelection.collapsed(offset: voiceFollowUp.length),
+        );
       case 'text:Save' when !tv:
         final note = ModalRoute.of(await _wait('@annotation'));
         await _tap(action);
@@ -559,6 +576,7 @@ class Driver {
       case 'bookReview':
       case 'printReview':
       case 'connectionReview':
+      case 'voiceReview':
       case 'writingReview':
       case 'studyReview':
       case 'questionReview':
@@ -572,6 +590,7 @@ class Driver {
           'bookReview' => bookReview,
           'printReview' => printReview,
           'questionReview' => questionReview,
+          'voiceReview' => voiceReview,
           'writingReview' => writingReview,
           'studyReview' => studyReview,
           'connectionReview' => connectionReview,

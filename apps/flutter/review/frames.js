@@ -72,6 +72,7 @@
       details:model.bookReview,
       controls:model.passageReview,
       person:model.connectionReview,
+      talk:model.voiceReview,
       editor:model.writingReview,
       bookAsk:model.studyReview,
       selection:model.questionReview,

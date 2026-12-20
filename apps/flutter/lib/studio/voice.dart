@@ -7,8 +7,12 @@ import '../data/voice_wire.dart';
 import '../reader/voice/audio.dart';
 import '../reader/voice/conversation.dart';
 
-Conversation sampleConversation(String account) =>
-    Conversation(() async => _Voice(), _SilentAudio(), account);
+Conversation sampleConversation(String account) => Conversation(
+  () async => _Voice(),
+  _SilentAudio(),
+  account,
+  simulated: true,
+);
 
 class _SilentAudio implements VoiceAudio {
   @override
