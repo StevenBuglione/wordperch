@@ -135,6 +135,7 @@ class WpGlyph extends Icon {
     Icons.pause_rounded: WpSymbol.pause,
     Icons.edit_outlined: WpSymbol.penLine,
     Icons.edit: WpSymbol.penLine,
+    Icons.edit_square: WpSymbol.compose,
     Icons.play_arrow_outlined: WpSymbol.play,
     Icons.power_outlined: WpSymbol.plug,
     Icons.add: WpSymbol.plus,

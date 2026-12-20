@@ -7,7 +7,7 @@ import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
-import 'phone_account.dart';
+import 'phone_chrome.dart';
 
 class LibraryControls extends StatelessWidget {
   const LibraryControls({
@@ -28,7 +28,7 @@ class LibraryControls extends StatelessWidget {
     final w = context.words;
     final d = displayOf(context);
     final tv = d.couch;
-    final phone = PhoneAccount.of(context);
+    final phone = PhoneChrome.accountOf(context);
     final sorts = {
       'added': w.libraryRecentlyAdded,
       'title': w.librarySortTitle,

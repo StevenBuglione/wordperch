@@ -33,7 +33,9 @@ class NoteSearch extends StatelessWidget {
             autocorrect: false,
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(
-              hintText: w.notesSearch,
+              hintText: displayOf(context).mobile
+                  ? w.clientSearchNotes
+                  : w.notesSearch,
               filled: true,
               fillColor: ink.withValues(alpha: .06),
               isDense: true,

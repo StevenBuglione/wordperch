@@ -6,6 +6,7 @@ import '../artwork.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
+import '../phone_chrome.dart';
 
 class EmptyNotebook extends StatelessWidget {
   const EmptyNotebook(
@@ -43,7 +44,7 @@ class EmptyNotebook extends StatelessWidget {
                 : tv
                 ? 72
                 : 22,
-            bottom: 20,
+            bottom: 20 + PhoneChrome.clearanceOf(context),
           ),
           child: Column(
             spacing: d.short

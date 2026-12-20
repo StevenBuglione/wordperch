@@ -15,7 +15,7 @@ import '../cover_grid.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../notebook_index.dart';
-import '../phone_account.dart';
+import '../phone_chrome.dart';
 import '../shelves.dart';
 import 'result_list.dart';
 import 'results_model.dart';
@@ -162,7 +162,7 @@ class _LibrarySearch extends State<LibrarySearch> {
   Widget build(BuildContext context) {
     final d = displayOf(context), w = context.words;
     final book = widget.last ?? active;
-    final profile = PhoneAccount.of(context);
+    final profile = PhoneChrome.accountOf(context);
     final results = ListenableBuilder(
       listenable: model,
       builder: (context, _) {

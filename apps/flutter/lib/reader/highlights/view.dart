@@ -9,7 +9,7 @@ import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
-import '../phone_account.dart';
+import '../phone_chrome.dart';
 import 'export.dart';
 import 'filters.dart';
 import 'index.dart';
@@ -125,7 +125,7 @@ class HighlightViewState extends State<HighlightView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (PhoneAccount.of(context) == null)
+                                  if (PhoneChrome.accountOf(context) == null)
                                     text(
                                       context.words.settingsHighlights,
                                       tv
@@ -207,7 +207,10 @@ class HighlightViewState extends State<HighlightView> {
                   ),
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 16, bottom: 52),
+                      padding: EdgeInsets.only(
+                        top: 16,
+                        bottom: 52 + PhoneChrome.clearanceOf(context),
+                      ),
                       child: Column(
                         children: [
                           if (index.loading)

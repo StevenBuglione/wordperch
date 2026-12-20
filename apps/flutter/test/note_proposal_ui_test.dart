@@ -38,6 +38,7 @@ void main() {
           expect(button('Edit note'), findsNothing);
           return;
         }
+        if (d.mobile) await click(t, 'Notebook tools');
         await click(t, 'Select notes');
         await click(t, 'Chapter 2 The Keeper');
         await click(t, 'Chapter 10 The Keeper');
@@ -57,6 +58,7 @@ void main() {
         expect(button('Apply 1 change'), findsOneWidget);
         await click(t, 'Reject');
         expect(requests, isEmpty);
+        if (d.mobile) await click(t, 'Notebook tools');
         expect(button('Select notes'), findsOneWidget);
         await t.pumpWidget(const SizedBox());
       },

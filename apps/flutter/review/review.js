@@ -4,6 +4,11 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fields = ['scene', 'device', 'state', 'theme', 'material', 'scale', 'flow'];
 const refs = new Map();
 const readerTours = {
+  notes: {name:'Organize notes', command:'notebook', actions:[
+    ['tools','Open Notebook tools'],['select','Select notes'],['mark','Choose a note'],
+    ['stop','Finish selecting'],['highlights','Review highlights'],['return','Back to notes'],
+    ['search','Search the notebook'],['cancel','Return to recent notes']
+  ]},
   chapters: {name:'Find a chapter', command:'contents', actions:[
     ['marks','Check bookmarks'],['list','Return to chapters'],['dismiss','Return to the page'],
     ['reveal','Reveal reading controls'],['open','Reopen contents']

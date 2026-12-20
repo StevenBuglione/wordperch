@@ -6,7 +6,7 @@ import '../ask.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
-import '../phone_account.dart';
+import '../phone_chrome.dart';
 import 'chats.dart';
 
 class AskWorkspace extends StatelessWidget {
@@ -101,7 +101,7 @@ class AskWorkspace extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (PhoneAccount.of(context) case final profile?) ...[
+                    if (PhoneChrome.accountOf(context) case final profile?) ...[
                       gap(10),
                       profile,
                     ],

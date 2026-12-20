@@ -68,6 +68,10 @@
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
     const sequence={
+      notes:[['tools','Notebook tools','noteTools'],['select','Select notes'],['mark','Choose a note'],
+          ['stop','Finish selecting'],['highlights','Review highlights','highlights'],['return','Back to notes'],
+          ['search','Search notes'],['cancel','Return to recent notes'],
+          ['unfold','Touch replay · open menu','noteTools'],['dismiss','Touch replay · close menu','noteTools']],
       display:[['sepia','Sepia'],['layout','Page layout','displayLayout'],['back','Back to display'],
           ['night','Night'],['dismiss','Dismiss']],
       chapters:[['marks','Bookmarks','indexMarks'],['list','Chapters'],['dismiss','Dismiss'],['reveal','Show reading controls']]
@@ -83,8 +87,10 @@
         const pair=example?[example[0],example[1]+' · interaction reference']:null;
         for(let i=0;i<4;i++){
           const src=lookup('Review',name+'-frame'+i);
-          const ms=bundle?.times?.[id+'-'+name]?.[i]?.elapsedMs;
-          if(src)frames.push([src,label+' · '+(ms==null?'Sample '+(i+1):ms+' ms after input'),pair]);
+          const stamp=bundle?.times?.[id+'-'+name]?.[i];
+          const phase=stamp?.virtualMs!=null ? stamp.virtualMs+' ms on test clock'
+            : stamp?.elapsedMs!=null ? stamp.elapsedMs+' ms after input' : 'Sample '+(i+1);
+          if(src)frames.push([src,label+' · '+phase,pair]);
         }
         frames.push([still,label,pair]);
       }

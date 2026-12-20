@@ -6,8 +6,8 @@ import 'components.dart';
 import 'destinations.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
-import 'phone_account.dart';
 import 'phone_bar.dart';
+import 'phone_chrome.dart';
 
 class WorkspaceFrame extends StatefulWidget {
   const WorkspaceFrame({
@@ -101,7 +101,9 @@ class _Frame extends State<WorkspaceFrame> {
         : 10.0;
     final browse =
         selected == Destination.home || selected == Destination.library;
-    final underlap = d.mobile && browse && !keyboard ? widget.safeBottom : 0.0;
+    final underBar =
+        d.mobile && visible && (browse || selected == Destination.notebook);
+    final underlap = underBar ? widget.safeBottom : 0.0;
     final bottom = keyboard || !visible
         ? 0.0
         : d.mobile
@@ -160,11 +162,12 @@ class _Frame extends State<WorkspaceFrame> {
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(
-                bottom: browse ? -underlap : bottom,
+                bottom: browse || underBar ? -underlap : bottom,
                 child: NotificationListener<ScrollUpdateNotification>(
                   onNotification: onScroll,
-                  child: PhoneAccount(
+                  child: PhoneChrome(
                     button: d.mobile ? widget.account : null,
+                    clearance: underBar ? bottom + underlap : 0,
                     child: widget.body,
                   ),
                 ),
@@ -174,7 +177,7 @@ class _Frame extends State<WorkspaceFrame> {
                   !widget.scrolled &&
                   !hideAccount)
                 Positioned(top: 8, right: 18, child: actions),
-              if (d.mobile && visible && browse)
+              if (underBar)
                 Positioned(
                   left: 0,
                   right: 0,

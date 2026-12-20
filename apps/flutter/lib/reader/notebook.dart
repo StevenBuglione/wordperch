@@ -232,7 +232,15 @@ class NotebookPageState extends State<NotebookPage> {
       setState(() => chosen = null);
       return true;
     }
-    if (!expanded) return false;
+    if (!expanded) {
+      if (!browsing || !displayOf(context).mobile) return false;
+      find.unfocus();
+      search.clear();
+      index.query('');
+      index.narrow(NoteFilter.all, null);
+      setState(() => browsing = false);
+      return true;
+    }
     setState(() => expanded = false);
     return true;
   }
@@ -437,7 +445,7 @@ class NotebookPageState extends State<NotebookPage> {
       final recent =
           (!short || d.mobile) &&
           !expanded &&
-          chosen == null &&
+          (chosen == null || d.mobile) &&
           !browsing &&
           !index.filtering &&
           index.order == NoteOrder.recent &&
@@ -452,10 +460,11 @@ class NotebookPageState extends State<NotebookPage> {
           !index.loading &&
           index.error == null;
       final field = NoteSearch(index, search, find);
+      final searching = d.mobile && browsing && chosen == null && !empty;
       final browse = NoteBrowser(
         widget.session,
         index,
-        search: short ? null : field,
+        search: short || searching ? null : field,
         leading:
             !display &&
                 !tv &&
@@ -486,7 +495,10 @@ class NotebookPageState extends State<NotebookPage> {
       );
       return CallbackShortcuts(
         bindings: {
-          if (single || chosen != null || split && expanded)
+          if (single ||
+              chosen != null ||
+              split && expanded ||
+              d.mobile && browsing)
             const SingleActivator(LogicalKeyboardKey.escape): back,
         },
         child: NoteWorkspace(
@@ -495,7 +507,8 @@ class NotebookPageState extends State<NotebookPage> {
           single: single,
           toolbar: NotesToolbar(
             index,
-            recent: recent,
+            recent: recent && chosen == null,
+            cancelSearch: searching ? back : null,
             showBrowser: () {
               setState(() {
                 browsing = recent;
@@ -519,7 +532,7 @@ class NotebookPageState extends State<NotebookPage> {
             chosen: chosen?.length,
             opening: opening,
             split: split,
-            inline: short && !empty && !recent ? field : null,
+            inline: searching || (short && !empty && !recent) ? field : null,
           ),
           empty: empty
               ? EmptyNotebook(
@@ -535,19 +548,25 @@ class NotebookPageState extends State<NotebookPage> {
                     constraints: BoxConstraints(maxWidth: tv ? 1240 : 930),
                     child: NoteList(
                       index,
-                      (n) {
-                        select(n);
-                        if (tv && n['href'] != null) unawaited(route(n));
-                      },
+                      browse.open,
+                      chosen: chosen,
                       session: widget.session,
                       recent: true,
+                      select: d.mobile && !display && !tv && chosen == null
+                          ? (entry) {
+                              final note = index.catalog.byId[entry['id']];
+                              if (note == null || !selectable(note)) return;
+                              setState(() {
+                                chosen = {note.id};
+                                expanded = false;
+                              });
+                            }
+                          : null,
                       leading: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           ?browse.leading,
-                          if (!d.mobile ||
-                              index.due.isNotEmpty ||
-                              MediaQuery.textScalerOf(c).scale(1) > 1.25)
+                          if (!d.mobile)
                             Align(
                               alignment: AlignmentDirectional.centerStart,
                               child: Semantics(

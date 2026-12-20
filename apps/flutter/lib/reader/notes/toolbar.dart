@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../domain/note_facts.dart';
 import '../../domain/proposal/local.dart';
 import '../../kit.dart';
+import '../../ui/glass_menu.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../device_style.dart';
@@ -21,6 +22,7 @@ class NotesToolbar extends StatelessWidget {
     this.inline,
     this.recent = false,
     this.showBrowser,
+    this.cancelSearch,
     this.chosen,
     super.key,
   });
@@ -28,7 +30,7 @@ class NotesToolbar extends StatelessWidget {
   final VoidCallback? create;
   final ValueChanged<String> tool;
   final bool opening, split, hideList, recent;
-  final VoidCallback? showBrowser;
+  final VoidCallback? showBrowser, cancelSearch;
   final VoidCallback? toggleList;
   final Widget? inline;
   final int? chosen;
@@ -45,12 +47,40 @@ class NotesToolbar extends StatelessWidget {
       NoteOrder.chapter => w.notesOrderByChapter,
     };
     final dense = d.short || d.w < 390;
+    if (cancelSearch != null) {
+      return Row(
+        key: const ValueKey('search notes'),
+        spacing: 4,
+        children: [
+          Expanded(
+            child: TweenAnimationBuilder<double>(
+              duration: motion(context, 235),
+              curve: curve,
+              tween: Tween(begin: 0.0, end: 1.0),
+              builder: (_, v, child) => ClipRect(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: FractionallySizedBox(
+                    widthFactor: .65 + .35 * v,
+                    child: child,
+                  ),
+                ),
+              ),
+              child: inline!,
+            ),
+          ),
+          _Options(
+            index,
+            tool,
+            select: create != null && index.catalog.entries.any(selectable),
+          ),
+          circle(w.commonCancel, Icons.close, cancelSearch!, flat: true),
+        ],
+      );
+    }
     if (recent) {
-      if (d.mobile &&
-          due == 0 &&
-          MediaQuery.textScalerOf(context).scale(1) <= 1.25) {
+      if (d.mobile) {
         return Row(
-          spacing: 8,
           children: [
             Expanded(
               child: Semantics(
@@ -61,7 +91,7 @@ class NotesToolbar extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: text(
                       w.notesRecentTitle,
-                      23,
+                      24,
                       bold: true,
                       tracking: -.65,
                       lines: 1,
@@ -70,37 +100,31 @@ class NotesToolbar extends StatelessWidget {
                 ),
               ),
             ),
-            GlassSurface(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (showBrowser != null)
-                    circle(
-                      w.notesSearch,
-                      Icons.search,
-                      showBrowser!,
-                      flat: true,
-                    ),
-                  if (create != null && index.catalog.entries.any(selectable))
-                    circle(
-                      w.notesSelect,
-                      Icons.check_circle_outline,
-                      () => tool('select'),
-                      flat: true,
-                    ),
-                  _Options(index, tool, grouped: true),
-                ],
+            if (due > 0)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: d.w * .24),
+                child: action(
+                  w.notesDueCount(due, due),
+                  null,
+                  () => tool('review'),
+                  size: 44,
+                ),
               ),
-            ),
-            if (create != null)
-              GlassSurface(
+            if (showBrowser != null)
+              Tooltip(
+                message: w.notesSearch,
                 child: circle(
-                  w.notesNewNote,
-                  Icons.edit_square,
-                  create!,
+                  w.notesSearch,
+                  Icons.search,
+                  showBrowser!,
                   flat: true,
                 ),
               ),
+            _Options(
+              index,
+              tool,
+              select: create != null && index.catalog.entries.any(selectable),
+            ),
           ],
         );
       }
@@ -133,6 +157,47 @@ class NotesToolbar extends StatelessWidget {
       );
     }
     if (chosen case final int count) {
+      if (d.mobile) {
+        return Row(
+          spacing: 6,
+          children: [
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: text(
+                  count == 0
+                      ? w.notesSelect
+                      : w.notesSelectedCount(count, count),
+                  17,
+                  bold: true,
+                  lines: 1,
+                ),
+              ),
+            ),
+            if (count > 0)
+              Expanded(
+                flex: 2,
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: action(
+                    w.notesSuggestFor(count),
+                    Icons.auto_awesome_outlined,
+                    () => tool('suggest'),
+                    primary: true,
+                    size: 44,
+                  ),
+                ),
+              ),
+            circle(
+              w.notesStopSelecting,
+              Icons.close,
+              () => tool('stop'),
+              flat: true,
+            ),
+          ],
+        );
+      }
+
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 5,
@@ -254,7 +319,7 @@ class NotesToolbar extends StatelessWidget {
         _Options(index, tool),
         if (create != null && index.catalog.entries.any(selectable))
           circle(w.notesSelect, Icons.check, () => tool('select')),
-        if (create != null)
+        if (create != null && !d.mobile)
           if (split)
             action(w.notesNewNote, Icons.add, create!, primary: true, size: 44)
           else
@@ -265,8 +330,8 @@ class NotesToolbar extends StatelessWidget {
 }
 
 class _Options extends StatelessWidget {
-  const _Options(this.index, this.tool, {this.grouped = false});
-  final bool grouped;
+  const _Options(this.index, this.tool, {this.select = false});
+  final bool select;
   final NotebookIndex index;
   final ValueChanged<String> tool;
   @override
@@ -276,50 +341,89 @@ class _Options extends StatelessWidget {
     final prefs = StyleScope.of(context)?.settings.chrome;
     final compact = prefs?.enabled('compactNotes', fallback: false) == true;
     final connections = prefs?.enabled('connections') ?? true;
+    final options = <GlassMenuItem<String>?>[
+      if (select)
+        GlassMenuItem('select', w.notesSelect, Icons.check_circle_outline),
+      GlassMenuItem('review', w.clientReviewCards, Icons.style_outlined),
+      if (index.visible.isNotEmpty)
+        GlassMenuItem(
+          'practice',
+          w.notesPracticeAll,
+          Icons.auto_awesome_outlined,
+        ),
+      null,
+      for (final order in NoteOrder.values)
+        GlassMenuItem(
+          order.name,
+          switch (order) {
+            NoteOrder.recent => w.notesOrderLatestFirst,
+            NoteOrder.book => w.notesOrderByBook,
+            NoteOrder.chapter => w.notesOrderByChapter,
+          },
+          switch (order) {
+            NoteOrder.recent => Icons.history,
+            NoteOrder.book => Icons.menu_book_outlined,
+            NoteOrder.chapter => Icons.list,
+          },
+          checked: index.order == order,
+        ),
+      null,
+      GlassMenuItem(
+        'compactNotes',
+        w.notesCompact,
+        Icons.view_headline,
+        checked: compact,
+      ),
+      GlassMenuItem(
+        'connections',
+        w.notesRelated,
+        Icons.link,
+        checked: connections,
+      ),
+      GlassMenuItem('reload', w.notesRefresh, Icons.refresh),
+      if (!index.repository.api.isDisplay) ...[
+        null,
+        if (index.source == null || index.exportBook != null)
+          GlassMenuItem(
+            'export',
+            index.source == null ? w.notesExportAll : w.notesExportBook,
+            Icons.ios_share,
+          ),
+        GlassMenuItem('drafts', w.clientFromYourTV, Icons.tv),
+      ],
+    ];
+    if (displayOf(context).mobile) {
+      return Tooltip(
+        message: w.clientNotebookTools,
+        child: circle(w.clientNotebookTools, Icons.more_horiz, () async {
+          final value = await showGlassMenu<String>(
+            context,
+            dismiss: w.commonClose,
+            items: options,
+          );
+          if (context.mounted && value != null) tool(value);
+        }, flat: true),
+      );
+    }
     return DecoratedBox(
-      decoration: grouped ? const BoxDecoration() : pane(),
+      decoration: pane(),
       child: PopupMenuButton<String>(
         tooltip: w.clientNotebookTools,
         iconSize: tv ? 34 : 22,
         onSelected: tool,
         icon: const WpGlyph(Icons.more_horiz),
         itemBuilder: (_) => [
-          PopupMenuItem(value: 'review', child: Text(w.clientReviewCards)),
-          if (index.visible.isNotEmpty)
-            PopupMenuItem(value: 'practice', child: Text(w.notesPracticeAll)),
-          const PopupMenuDivider(),
-          for (final order in NoteOrder.values)
-            CheckedPopupMenuItem(
-              checked: index.order == order,
-              value: order.name,
-              child: Text(switch (order) {
-                NoteOrder.recent => w.notesOrderLatestFirst,
-                NoteOrder.book => w.notesOrderByBook,
-                NoteOrder.chapter => w.notesOrderByChapter,
-              }),
-            ),
-          const PopupMenuDivider(),
-          CheckedPopupMenuItem(
-            checked: compact,
-            value: 'compactNotes',
-            child: Text(w.notesCompact),
-          ),
-          CheckedPopupMenuItem(
-            checked: connections,
-            value: 'connections',
-            child: Text(w.notesRelated),
-          ),
-          PopupMenuItem(value: 'reload', child: Text(w.notesRefresh)),
-          if (!index.repository.api.isDisplay) ...[
-            if (index.source == null || index.exportBook != null)
-              PopupMenuItem(
-                value: 'export',
-                child: Text(
-                  index.source == null ? w.notesExportAll : w.notesExportBook,
-                ),
-              ),
-            PopupMenuItem(value: 'drafts', child: Text(w.clientFromYourTV)),
-          ],
+          for (final item in options)
+            if (item == null)
+              const PopupMenuDivider()
+            else if (item.checked != null)
+              CheckedPopupMenuItem(
+                checked: item.checked!,
+                value: item.value,
+                child: Text(item.label),
+              )
+            else
+              PopupMenuItem(value: item.value, child: Text(item.label)),
         ],
       ),
     );

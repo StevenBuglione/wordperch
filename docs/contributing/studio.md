@@ -62,11 +62,13 @@ Studio starts ReaderApplication with a mock HTTP client and disposable device se
 
 ## Inspect a workflow
 
-### Phone reading controls
+### Phone reading and Notebook controls
 
 Select a phone and the standard sample. Opening **Page display** selects **Adjust the page**. Press **Play** to switch paper tones, preview the type settings, return, dismiss and reopen. Opening **Contents** selects **Find a chapter**. Play visits Bookmarks, returns to the chapter list, dismisses it, brings back the controls and reopens Contents. The first action uses the sheet already in view. Use **Next step** to stop on an intermediate state and **Copy link** to share it.
 
-These two sequences apply only to the phone layouts. Other gallery entries show their own starting screen. For manual review, take over in the reader and try dragging the chapter sheet up and down, cancelling a mode change or changing type size. Replaying after takeover starts with a fresh sample.
+Opening **Notebook** selects **Organize notes**. Play opens the menu, selects a note in place, finishes selection, opens Highlights, returns, searches and cancels. Take over and long-press an editable note to bypass the menu. **Revisit a note** and **From passage to note** remain available in the journey picker.
+
+These three sequences apply only to the phone layouts. Other gallery entries show their own starting screen. For manual review, take over in the reader and try dragging the chapter sheet up and down, cancelling a mode change or changing type size. Replaying after takeover starts with a fresh sample.
 
 ### Read and listen
 

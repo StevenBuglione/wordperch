@@ -13,6 +13,7 @@ class Press extends StatefulWidget {
     this.child, {
     super.key,
     this.first = false,
+    this.onLongPress,
     this.radius = 100,
     this.focusNode,
     this.focusChanged,
@@ -22,6 +23,7 @@ class Press extends StatefulWidget {
   final String name;
   final Widget child;
   final VoidCallback run;
+  final VoidCallback? onLongPress;
   final FocusNode? focusNode;
   final ValueChanged<bool>? focusChanged;
   final bool solidFocus;
@@ -48,6 +50,7 @@ class _PressState extends State<Press> {
       label: widget.name,
       excludeSemantics: true,
       onTap: widget.run,
+      onLongPress: widget.onLongPress,
       child: FocusableActionDetector(
         focusNode: widget.focusNode,
         autofocus: widget.first,
@@ -84,6 +87,7 @@ class _PressState extends State<Press> {
         },
         child: GestureDetector(
           onTap: widget.run,
+          onLongPress: widget.onLongPress,
           behavior: HitTestBehavior.opaque,
           onTapDown: (_) => setState(() => down = true),
           onTapCancel: () => setState(() => down = false),

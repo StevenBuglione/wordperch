@@ -186,7 +186,11 @@ void main() {
       await t.pumpWidget(ReaderApplication(api));
       await t.pumpAndSettle();
       await click(t, 'Notebook');
-      await t.tap(find.text('Highlights'));
+      if (d.mobile) {
+        await click(t, 'Highlights');
+      } else {
+        await t.tap(find.text('Highlights'));
+      }
       await t.pumpAndSettle();
       expect(
         requests.single.path,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../domain/note_facts.dart';
+import '../domain/proposal/local.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
@@ -9,6 +10,7 @@ import 'device_style.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'notebook_index.dart';
+import 'phone_chrome.dart';
 
 class NoteList extends StatelessWidget {
   const NoteList(
@@ -21,12 +23,13 @@ class NoteList extends StatelessWidget {
     this.compact = false,
     this.recent = false,
     this.onHover,
+    this.select,
     super.key,
   });
   final NotebookIndex index;
   final LibrarySession? session;
   final ValueChanged<Json> open;
-  final ValueChanged<Json>? onHover;
+  final ValueChanged<Json>? onHover, select;
   final Json? selected;
   final Set<String>? chosen;
   final Widget? leading;
@@ -41,7 +44,9 @@ class NoteList extends StatelessWidget {
               context,
             )?.settings.chrome.enabled('compactNotes', fallback: false) ==
             true;
+    final clearance = PhoneChrome.clearanceOf(context);
     return ListView.builder(
+      padding: clearance > 0 ? EdgeInsets.only(bottom: clearance) : null,
       key: PageStorageKey((
         'notes',
         compact,
@@ -86,6 +91,18 @@ class NoteList extends StatelessWidget {
         final note = index.catalog.byId[n['id']]!;
         final same = i > 0 && list[i - 1]['bookId'] == n['bookId'];
         final active = selected?['id'] == note.id;
+        final allowed = selectable(note);
+        if (recent && chosen != null && !allowed && session != null) {
+          return Semantics(
+            enabled: false,
+            child: _RecentNote(
+              session!,
+              note,
+              compact: dense,
+              pinned: index.pins.ids.contains(note.id),
+            ),
+          );
+        }
         return Focus(
           key: ValueKey(note.id),
           canRequestFocus: false,
@@ -102,6 +119,8 @@ class NoteList extends StatelessWidget {
                   ? _RecentNote(
                       session!,
                       note,
+                      compact: dense && displayOf(c).mobile,
+                      checked: chosen?.contains(note.id),
                       pinned: index.pins.ids.contains(note.id),
                     )
                   : _NoteRow(
@@ -113,6 +132,7 @@ class NoteList extends StatelessWidget {
                       checked: chosen?.contains(note.id),
                       pinned: index.pins.ids.contains(note.id),
                     ),
+              onLongPress: select == null || !allowed ? null : () => select!(n),
               radius: tv ? 24 : 18,
             ),
           ),
@@ -287,7 +307,15 @@ class _NoteRow extends StatelessWidget {
 }
 
 class _RecentNote extends StatelessWidget {
-  const _RecentNote(this.session, this.note, {required this.pinned});
+  const _RecentNote(
+    this.session,
+    this.note, {
+    required this.pinned,
+    required this.compact,
+    this.checked,
+  });
+  final bool? checked;
+  final bool compact;
   final LibrarySession session;
   final NoteFacts note;
   final bool pinned;
@@ -297,7 +325,13 @@ class _RecentNote extends StatelessWidget {
     final tv = d.couch;
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: tv ? 21 : 16,
+        vertical: tv
+            ? 21
+            : compact
+            ? 9
+            : d.mobile
+            ? 15
+            : 16,
         horizontal: tv ? 18 : 2,
       ),
       decoration: BoxDecoration(
@@ -311,7 +345,59 @@ class _RecentNote extends StatelessWidget {
       child: Row(
         spacing: tv ? 30 : 16,
         children: [
-          NoteCover(session, note, tv ? 76 : 50),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              NoteCover(
+                session,
+                note,
+                tv
+                    ? 76
+                    : compact
+                    ? 34
+                    : 50,
+              ),
+              PositionedDirectional(
+                end: -5,
+                bottom: -4,
+                child: AnimatedScale(
+                  scale: checked == null
+                      ? 0
+                      : checked!
+                      ? 1.15
+                      : 1,
+                  curve: curve,
+                  duration: motion(context, 210),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: checked == true
+                          ? GlassSurface.selection(context)
+                          : Tones.of(context).canvas,
+                      border: Border.all(
+                        width: 1.8,
+                        color: checked == true
+                            ? Tones.of(context).canvas
+                            : Tones.of(context).ink,
+                      ),
+                    ),
+                    child: SizedBox.square(
+                      dimension: 19,
+                      child: checked == true
+                          ? WpGlyph(
+                              Icons.check,
+                              size: 15,
+                              color: Tones.of(context) == Tones.contrast
+                                  ? Colors.black
+                                  : Colors.white,
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -322,13 +408,24 @@ class _RecentNote extends StatelessWidget {
                   tv
                       ? 32
                       : d.mobile
-                      ? 19
+                      ? compact
+                            ? 17
+                            : 20
                       : 21,
                   bold: true,
                   tracking: -.45,
                   lines: 2,
                 ),
-                text(note.book, tv ? 25 : 16, lines: 2, color: muted),
+                text(
+                  note.book,
+                  tv
+                      ? 25
+                      : d.mobile && !compact
+                      ? 17
+                      : 16,
+                  lines: 2,
+                  color: muted,
+                ),
               ],
             ),
           ),

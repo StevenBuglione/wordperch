@@ -719,6 +719,9 @@ class _Workspace extends State<Workspace> {
     Destination.notebook => NotebookViews(
       highlightsFocus: session.api.isDisplay ? highlightsFocus : null,
       highlights: highlights,
+      create: session.api.isDisplay
+          ? null
+          : () => notebookKey.currentState?.createNote(),
       inspect: inspectingNote && !highlights,
       switchTo: setHighlights,
       child: highlights

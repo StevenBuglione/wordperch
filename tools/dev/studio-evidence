@@ -12,6 +12,12 @@ ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "apps/flutter"
 
 
+def sample_time(value):
+    if "virtualMs" in value:
+        return {"virtualMs": value["virtualMs"]}
+    return {"elapsedMs": value.get("elapsedMs")}
+
+
 def revisions(root, displays, images, times, names):
     stamps = {}
     for name in names:
@@ -47,7 +53,7 @@ def revisions(root, displays, images, times, names):
                 if frame.is_symlink() or not frame.is_file():
                     raise ValueError("Incomplete follow-up for " + stem)
                 images["Review/" + frame.name] = frame.relative_to(root).as_posix()
-                times[stem].append({"elapsedMs": value.get("elapsedMs")})
+                times[stem].append(sample_time(value))
     return stamps
 
 
@@ -92,7 +98,7 @@ def main():
     times = {}
     for data in (root / "Review").glob("*.json"):
         if not data.is_symlink() and f"Review/{data.stem}.png" in images:
-            times[data.stem] = [{"elapsedMs": v.get("elapsedMs")} for v in json.loads(data.read_text())]
+            times[data.stem] = [sample_time(v) for v in json.loads(data.read_text())]
     builds = {}
     for device in model["displays"]:
         file = root / "Review" / f"{device}-build.txt"
@@ -113,7 +119,7 @@ def main():
         if not match or path.is_symlink() or not path.is_file():
             continue
         app, source, scene = match.groups()
-        if scene in model["scenes"] or scene in ("displayLayout", "indexMarks"):
+        if scene in model["scenes"] or scene in ("displayLayout", "indexMarks", "noteTools"):
             guides[source + "-" + scene] = [path.relative_to(root).as_posix(), "Apple " + app + " · " + source]
     payload = json.dumps({
         "guides": guides,

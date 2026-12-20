@@ -4,7 +4,7 @@ import '../kit.dart';
 import '../ui/browse_layout.dart';
 import 'components.dart';
 import 'i18n/language.dart';
-import 'phone_account.dart';
+import 'phone_chrome.dart';
 
 class NotebookViews extends StatelessWidget {
   const NotebookViews({
@@ -12,10 +12,12 @@ class NotebookViews extends StatelessWidget {
     required this.switchTo,
     required this.child,
     this.highlightsFocus,
+    this.create,
     this.inspect = false,
     super.key,
   });
   final FocusNode? highlightsFocus;
+  final VoidCallback? create;
   final bool highlights, inspect;
   final ValueChanged<bool> switchTo;
   final Widget child;
@@ -23,51 +25,36 @@ class NotebookViews extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tv = d.couch;
-    final side = tv
-        ? 96.0
-        : d.short
-        ? 14.0
-        : d.mobile
-        ? 20.0
-        : 40.0;
+    if (d.mobile) {
+      return Column(
+        children: [
+          if (!inspect &&
+              (!d.short || MediaQuery.viewInsetsOf(context).bottom == 0))
+            _PhoneTitle(highlights, switchTo, create),
+          Expanded(
+            child: _PhoneContent(highlights: highlights, child: child),
+          ),
+        ],
+      );
+    }
+    final side = tv ? 96.0 : 40.0;
     return Column(
       children: [
-        if (!inspect &&
-            (!d.short || MediaQuery.viewInsetsOf(context).bottom == 0))
+        if (!inspect)
           Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: tv ? 1920 : 1500),
               child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  side,
-                  tv
-                      ? 18
-                      : d.mobile
-                      ? 6
-                      : 12,
-                  side,
-                  d.short ? 0 : 4,
-                ),
+                padding: EdgeInsets.fromLTRB(side, tv ? 18 : 12, side, 4),
                 child: Row(
-                  spacing: tv
-                      ? 42
-                      : d.mobile
-                      ? 10
-                      : 22,
+                  spacing: tv ? 42 : 22,
                   children: [
                     Expanded(
                       child: Row(
-                        spacing: tv
-                            ? 42
-                            : d.mobile
-                            ? 12
-                            : 22,
+                        spacing: tv ? 42 : 22,
                         children: [
                           for (final value in [false, true])
                             Flexible(
-                              flex: d.mobile && !d.short && value == highlights
-                                  ? 2
-                                  : 1,
                               child: Semantics(
                                 selected: value == highlights,
                                 header: value == highlights,
@@ -112,7 +99,7 @@ class NotebookViews extends StatelessWidget {
                         ],
                       ),
                     ),
-                    ?PhoneAccount.of(context),
+                    ?PhoneChrome.accountOf(context),
                   ],
                 ),
               ),
@@ -120,6 +107,105 @@ class NotebookViews extends StatelessWidget {
           ),
         Expanded(child: child),
       ],
+    );
+  }
+}
+
+class _PhoneContent extends StatelessWidget {
+  const _PhoneContent({required this.highlights, required this.child});
+  final bool highlights;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final direction = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: highlights ? 1.0 : 0.0),
+      duration: motion(context, 280),
+      child: child,
+      builder: (_, value, list) {
+        final progress = curve.transform(highlights ? value : 1 - value);
+        final shift = (highlights ? .07 : -.07) * direction * (1 - progress);
+        return FractionalTranslation(
+          translation: Offset(shift, 0),
+          child: Opacity(opacity: .55 + .45 * progress, child: list),
+        );
+      },
+    );
+  }
+}
+
+class _PhoneTitle extends StatelessWidget {
+  const _PhoneTitle(this.highlights, this.switchTo, this.create);
+  final bool highlights;
+  final ValueChanged<bool> switchTo;
+  final VoidCallback? create;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    final w = context.words;
+    final short = d.short;
+    final side = short ? 14.0 : 20.0;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(side, 6, side, short ? 0 : 10),
+      child: Row(
+        spacing: 10,
+        children: [
+          if (highlights)
+            GlassSurface(
+              child: circle(
+                w.notesKindNotes,
+                Icons.chevron_left,
+                () => switchTo(false),
+                flat: true,
+              ),
+            ),
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: text(
+                    highlights ? w.notesKindHighlights : w.appTabNotes,
+                    d.titleSize,
+                    bold: true,
+                    tracking: -.95,
+                    lines: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (!highlights)
+            GlassSurface(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Tooltip(
+                    message: w.notesKindHighlights,
+                    child: circle(
+                      w.notesKindHighlights,
+                      Icons.highlight_outlined,
+                      () => switchTo(true),
+                      flat: true,
+                    ),
+                  ),
+                  if (create != null)
+                    circle(
+                      w.notesNewNote,
+                      Icons.edit_square,
+                      create!,
+                      flat: true,
+                    ),
+                ],
+              ),
+            ),
+          ?PhoneChrome.accountOf(context),
+        ],
+      ),
     );
   }
 }
