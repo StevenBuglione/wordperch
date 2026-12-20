@@ -442,6 +442,16 @@ class Driver {
         await inspect(parts.last);
       case 'retry':
         await perform('Try again|Retry', 'Continue reading');
+      case 'contents':
+        final (action, expected) = switch (parts.last) {
+          'open' => ('Contents', 'Chapters'),
+          'marks' => ('Bookmarks', 'text:No bookmarks yet.'),
+          'list' => ('Chapters', 'text:The map room'),
+          'dismiss' => ('Close', '@page'),
+          'reveal' => ('@center', 'Contents'),
+          _ => throw StateError('Unknown contents action'),
+        };
+        await perform(action, expected);
       case 'appearance':
         final (action, expected) = switch (parts.last) {
           'open' => ('Display', 'Page layout'),

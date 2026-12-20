@@ -1,0 +1,375 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../kit.dart';
+import '../ui/reader_segments.dart';
+import '../ui/wp_glyph.dart';
+import 'i18n/language.dart';
+import 'place_store.dart';
+import 'plugins/views.dart';
+import 'reading_session.dart';
+
+Future<(int, int)?> showReadingIndex(
+  BuildContext context,
+  ReadingSession r,
+  Places places, {
+  required bool offline,
+  required bool saved,
+}) => showModalBottomSheet<(int, int)>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Colors.transparent,
+  barrierColor: AccessScope.opaque(context)
+      ? Tones.of(context).canvas.withValues(alpha: .94)
+      : const Color(0x52000000),
+  elevation: 0,
+  showDragHandle: false,
+  constraints: const BoxConstraints(maxWidth: 760),
+  sheetAnimationStyle: AnimationStyle(
+    duration: motion(context, 335),
+    reverseDuration: motion(context, 255),
+  ),
+  builder: (_) => ReadingIndex(r, places, offline: offline, saved: saved),
+);
+
+class ReadingIndex extends StatefulWidget {
+  const ReadingIndex(
+    this.reader,
+    this.places, {
+    required this.offline,
+    required this.saved,
+    super.key,
+  });
+  final ReadingSession reader;
+  final Places places;
+  final bool offline, saved;
+
+  @override
+  State<ReadingIndex> createState() => _ReadingIndexState();
+}
+
+class _ReadingIndexState extends State<ReadingIndex> {
+  late bool saved = widget.saved;
+  double? chapterOffset, markOffset;
+
+  void switchTo(bool next, ScrollController scroll, double extent) {
+    if (scroll.hasClients) {
+      if (saved) {
+        markOffset = scroll.offset;
+      } else {
+        chapterOffset = scroll.offset;
+      }
+    }
+    setState(() => saved = next);
+    restore(scroll, extent);
+  }
+
+  void restore(ScrollController scroll, double extent) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scroll.hasClients) return;
+      final pos = scroll.position;
+      final target = saved
+          ? markOffset ?? 0.0
+          : chapterOffset ??
+                (widget.reader.section + .5) * extent -
+                    pos.viewportDimension / 2;
+      scroll.jumpTo(target.clamp(0.0, pos.maxScrollExtent));
+    });
+  }
+
+  bool opened = false;
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.reader;
+    final words = context.words;
+    final tones = Tones.of(context);
+    final scale = MediaQuery.textScalerOf(context).scale(17);
+    final rowHeight = math.max(54.0, scale * 1.35 + 24);
+    final short = MediaQuery.sizeOf(context).height < 540;
+    final tall = short || scale > 22 || r.edition.chapters.length > 6;
+    return DraggableScrollableSheet(
+      expand: false,
+      snap: true,
+      snapSizes: tall ? null : const [.62],
+      minChildSize: short ? .72 : .42,
+      initialChildSize: tall ? .98 : .62,
+      maxChildSize: .98,
+      builder: (context, scroll) {
+        if (!opened) {
+          opened = true;
+          restore(scroll, rowHeight);
+        }
+        return Material(
+          color: tones.raised,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+          clipBehavior: Clip.antiAlias,
+          child: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                Container(
+                  height: 4,
+                  width: 34,
+                  margin: const EdgeInsets.only(top: 7, bottom: 3),
+                  decoration: pane(
+                    radius: 2,
+                    fill: tones.ink.withValues(alpha: .27),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    children: [
+                      circle(
+                        words.commonClose,
+                        Icons.close,
+                        () => Navigator.pop(context),
+                      ),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Column(
+                            children: [
+                              text(
+                                r.edition.title,
+                                17,
+                                bold: true,
+                                lines: 1,
+                                align: TextAlign.center,
+                              ),
+                              text(
+                                words.libraryChapter(r.section + 1),
+                                14,
+                                color: tones.secondary,
+                                lines: 1,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 44),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+                  child: ReaderSegments<bool>(
+                    values: {
+                      false: words.libraryBookChapters,
+                      true: words.readerBookmarks,
+                    },
+                    selected: saved,
+                    choose: (next) => switchTo(next, scroll, rowHeight),
+                  ),
+                ),
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([r, widget.places]),
+                    builder: (context, _) => CustomScrollView(
+                      controller: scroll,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        if (saved)
+                          _Bookmarks(widget.places, r)
+                        else
+                          _Chapters(r, rowHeight),
+                        if (!widget.offline)
+                          SliverToBoxAdapter(
+                            child: PluginSurface(
+                              PluginViews(
+                                widget.places.store.api,
+                                PluginSlot.reader,
+                                book: widget.places.store.book,
+                                href: r.href,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Chapters extends StatelessWidget {
+  const _Chapters(this.reader, this.extent);
+  final ReadingSession reader;
+  final double extent;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final tones = Tones.of(context);
+    final chapters = reader.edition.chapters;
+    final lookup = {
+      for (final section in reader.sections) section['href']: section,
+    };
+    return SliverFixedExtentList.builder(
+      itemExtent: extent,
+      itemCount: chapters.length,
+      itemBuilder: (context, i) {
+        final href = chapters[i];
+        final section = lookup[href];
+        final raw = section?['title'];
+        final title = raw is String && raw.trim().isNotEmpty
+            ? raw.trim()
+            : w.libraryChapter(i + 1);
+        final minutes = reader.look.pace.section(section);
+        final current = i == reader.section;
+        final complete = reader.completed.contains(href);
+        final time = minutes == null ? '' : w.libraryMinutesShort(minutes);
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Semantics(
+            selected: current,
+            child: Press(
+              [
+                title,
+                if (current) w.clientCurrentChapter,
+                if (complete) w.libraryBookCompleted,
+                if (time.isNotEmpty) time,
+              ].join(', '),
+              () => Navigator.pop(context, (i, 0)),
+              Container(
+                decoration: current
+                    ? pane(radius: 15, fill: tones.control)
+                    : null,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border:
+                        i == chapters.length - 1 ||
+                            current ||
+                            i + 1 == reader.section
+                        ? null
+                        : Border(
+                            bottom: BorderSide(
+                              width: .5,
+                              color: tones.ink.withValues(alpha: .16),
+                            ),
+                          ),
+                  ),
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(
+                        child: text(
+                          title,
+                          17,
+                          lines: 1,
+                          weight: current ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                      ),
+                      if (complete)
+                        WpGlyph(
+                          Icons.check_circle_outline,
+                          size: 18,
+                          color: tones.secondary,
+                        ),
+                      if (time.isNotEmpty)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width * .33,
+                          ),
+                          child: text(
+                            time,
+                            15,
+                            color: tones.secondary,
+                            lines: 1,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              radius: 15,
+              grow: false,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Bookmarks extends StatelessWidget {
+  const _Bookmarks(this.places, this.reader);
+  final Places places;
+  final ReadingSession reader;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final tones = Tones.of(context);
+    if (places.busy) {
+      return const SliverToBoxAdapter(child: LinearProgressIndicator());
+    }
+    if (places.error != null) {
+      return SliverToBoxAdapter(
+        child: TextButton(
+          onPressed: places.refresh,
+          child: Text(w.clientTryLoadingBookmarksAgain),
+        ),
+      );
+    }
+    if (places.items.isEmpty) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(32, 24, 32, 48),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                text(
+                  w.clientNoBookmarksYet,
+                  23,
+                  book: true,
+                  align: TextAlign.center,
+                ),
+                gap(6),
+                text(
+                  w.clientMarkAPlaceWithTheBookmarkAbove,
+                  16,
+                  color: tones.secondary,
+                  align: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    final entries = places.ordered(reader.edition.chapters);
+    return SliverList.separated(
+      itemCount: entries.length,
+      separatorBuilder: (_, _) =>
+          const Divider(indent: 22, endIndent: 22, height: 1, thickness: .5),
+      itemBuilder: (context, index) {
+        final (i, mark) = entries[index];
+        return ListTile(
+          enabled: i >= 0,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 22,
+            vertical: 8,
+          ),
+          title: text(
+            i < 0 ? w.clientEarlierEdition : w.libraryChapter(i + 1),
+            14,
+            color: tones.secondary,
+          ),
+          subtitle: text(mark.excerpt, 18, book: true, lines: 3),
+          onTap: i < 0 ? null : () => Navigator.pop(context, (i, mark.offset)),
+        );
+      },
+    );
+  }
+}

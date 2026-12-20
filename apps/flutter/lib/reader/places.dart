@@ -2,8 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../data/bookmarks.dart';
-import '../domain/print_layout.dart';
 import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
@@ -11,74 +9,12 @@ import 'display_options.dart';
 import 'i18n/language.dart';
 import 'page_icons.dart';
 import 'panel_row.dart';
+import 'place_store.dart';
 import 'plugins/views.dart';
+import 'reading_index.dart';
 import 'reading_session.dart';
 
-class Places extends ChangeNotifier {
-  Places(this.store) {
-    unawaited(refresh());
-  }
-  final Bookmarks store;
-  List<Bookmark> items = [];
-  Object? error;
-  bool busy = false, _closed = false;
-  Bookmark? here(ReadingSession r) =>
-      items.where((b) => b.href == r.href && b.offset == r.offset).firstOrNull;
-  Future<void> refresh() => _run(() async {
-    items = await store.list();
-  });
-  Future<void> togglePage(List<Bookmark> existing, PageMark location) =>
-      _run(() async {
-        if (existing.isNotEmpty) {
-          for (final item in existing) {
-            await store.remove(item);
-            items.remove(item);
-          }
-        } else {
-          final saved = await store.addExcerpt(
-            location.href,
-            location.offset,
-            location.excerpt,
-          );
-          items = [...items, saved];
-        }
-      });
-  Future<void> toggle(ReadingSession r) async {
-    if (busy) return;
-    final mark = here(r);
-    final href = r.href, at = r.offset, text = r.text;
-    await _run(() async {
-      if (mark == null) {
-        final saved = await store.add(href, at, text);
-        items = [...items, saved];
-      } else {
-        await store.remove(mark);
-        items.remove(mark);
-      }
-    });
-  }
-
-  Future<void> _run(Future<void> Function() fn) async {
-    if (busy || _closed) return;
-    error = null;
-    busy = true;
-    notifyListeners();
-    try {
-      await fn();
-    } on Object catch (e) {
-      error = e;
-    } finally {
-      busy = false;
-      if (!_closed) notifyListeners();
-    }
-  }
-
-  @override
-  void dispose() {
-    _closed = true;
-    super.dispose();
-  }
-}
+export 'place_store.dart';
 
 class BookmarkButton extends StatelessWidget {
   const BookmarkButton(this.places, this.r, {this.quiet = false, super.key});
@@ -140,10 +76,18 @@ Future<void> chapters(
 }) async {
   r.pause();
   unawaited(places.refresh());
-  final destination = await showPanel<_Target>(
-    context,
-    _Contents(r, places, offline, bookmarks),
-  );
+  final destination = displayOf(context).mobile
+      ? await showReadingIndex(
+          context,
+          r,
+          places,
+          offline: offline,
+          saved: bookmarks,
+        )
+      : await showPanel<_Target>(
+          context,
+          _Contents(r, places, offline, bookmarks),
+        );
   if (destination != null && context.mounted) {
     load(destination.$1, destination.$2);
   }
@@ -249,16 +193,10 @@ class _ContentsState extends State<_Contents> {
                   context.words.clientMarkAPlaceWithTheBookmarkAbove,
                 );
               }
-              final items = [...places.items]
-                ..sort((a, b) {
-                  final order = chapters
-                      .indexOf(a.href)
-                      .compareTo(chapters.indexOf(b.href));
-                  return order == 0 ? a.offset.compareTo(b.offset) : order;
-                });
+              final items = places.ordered(chapters);
               return Column(
-                children: items.map((mark) {
-                  final i = chapters.indexOf(mark.href);
+                children: items.map((entry) {
+                  final (i, mark) = entry;
                   return PanelRow(
                     ListTile(
                       leading: const WpGlyph(Icons.bookmark),

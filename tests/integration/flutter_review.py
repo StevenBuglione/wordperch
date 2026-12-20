@@ -156,6 +156,17 @@ async def sample_step(page, action, stem, output):
     return result["state"]
 
 
+async def phone_contents(page, display, initial, args):
+    assert "Chapters" in initial["controls"] and "Bookmarks" in initial["controls"]
+    for step in ("marks", "list", "dismiss", "reveal", "open"):
+        name = f"{display}-chapters" + ("" if step == "open" else "-" + step)
+        current = await sample_step(page, "contents/" + step, name, args.output)
+        assert current["href"] == initial["href"] and current["offset"] == initial["offset"], step
+        assert ("Chapters" in current["controls"]) == (step not in ("dismiss", "reveal")), step
+        if step != "open":
+            await capture(page, name, args)
+
+
 async def phone_appearance(page, display, initial, args):
     assert "Page layout" in initial["controls"], "Missing page display tray"
     for step in ("sepia", "layout", "back", "night", "dismiss", "open"):
@@ -275,6 +286,8 @@ async def display_check(browser, model, display, args, limit):
                     if (scene == "controls" and args.motion and args.engine == "chromium"
                             and w >= 1000 and display != "tv"):
                         await swipe_spread(page, display, args.output)
+                    if scene == "chapters" and args.motion and display in ("phone", "small", "landscape"):
+                        await phone_contents(page, display, state, args)
                     if scene == "display" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_appearance(page, display, state, args)
                 except Exception as error:

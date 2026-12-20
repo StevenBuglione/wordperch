@@ -266,6 +266,9 @@ class StudioLibrary {
             : http.Response.bytes(await covers.get(i), 200);
       }
       if (parts.first == 'books' && parts.length == 2) return jsonReply(book);
+      if (path.endsWith('/bookmarks') && r.method == 'GET') {
+        return jsonReply({'bookmarks': <Json>[]});
+      }
       if (path.endsWith('/debrief')) {
         const start = 'The crossing\n\n';
         final names = i == 0 ? ['Mara', 'Jory'] : <String>[];

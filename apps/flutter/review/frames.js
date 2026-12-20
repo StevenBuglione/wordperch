@@ -67,16 +67,20 @@
     frames=[];
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
-    if(scene==='display' && lookup('Review','display-layout') && sameBuild('display-layout')){
+    const sequence={
+      display:[['sepia','Sepia'],['layout','Page layout','displayLayout'],['back','Back to display'],
+          ['night','Night'],['dismiss','Dismiss']],
+      chapters:[['marks','Bookmarks','indexMarks'],['list','Chapters'],['dismiss','Dismiss'],['reveal','Show reading controls']]
+    }[scene];
+    if(sequence && lookup('Review',scene+'-'+sequence[0][0]) && sameBuild(scene+'-'+sequence[0][0])){
       const page=lookup('Review',scene);
-      if(page)frames.push([page,'Page display']);
-      const layout=bundle?.guides?.[source+'-displayLayout'];
-      for(const [step,label] of [['sepia','Sepia'],['layout','Page layout'],['back','Back to display'],
-          ['night','Night'],['dismiss','Dismiss']]){
-        const name='display-'+step;
+      if(page)frames.push([page,title]);
+      for(const [step,label,guideKey] of sequence){
+        const name=scene+'-'+step;
         const still=lookup('Review',name);
         if(!still || !sameBuild(name))continue;
-        const pair=step==='layout'&&layout?[layout[0],layout[1]+' · interaction reference']:null;
+        const example=guideKey && bundle?.guides?.[source+'-'+guideKey];
+        const pair=example?[example[0],example[1]+' · interaction reference']:null;
         for(let i=0;i<4;i++){
           const src=lookup('Review',name+'-frame'+i);
           const ms=bundle?.times?.[id+'-'+name]?.[i]?.elapsedMs;
