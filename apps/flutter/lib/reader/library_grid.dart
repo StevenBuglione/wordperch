@@ -200,30 +200,41 @@ class _LibraryGrid extends State<LibraryGrid> {
     final shelf = directory && books.length > 3;
     void showBooks() => setState(() => allBooks = true);
     final w = context.words;
-    Widget section(String title, IconData icon, VoidCallback action) => Press(
-      title,
-      action,
-      Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: Tones.of(context).ink.withValues(alpha: .12),
-              width: .6,
-            ),
+    final rows = <(String, IconData, VoidCallback)>[
+      if (directory) ...[
+        (w.libraryBooks, Icons.auto_stories_outlined, showBooks),
+        if (!widget.session.offline) ...[
+          (
+            w.libraryAuthors,
+            Icons.person_outline,
+            () => group(GroupType.author),
           ),
+          (
+            w.librarySeries,
+            Icons.format_list_bulleted,
+            () => group(GroupType.series),
+          ),
+        ],
+        if (widget.read != null && (savedCount ?? 0) > 0)
+          (
+            w.libraryFilterSaved,
+            Icons.bookmark_outline,
+            () {
+              status = 'saved';
+              reset();
+            },
+          ),
+      ] else if (allBooks &&
+          d.mobile &&
+          !d.short &&
+          status == 'all' &&
+          sort == 'added')
+        (
+          w.libraryLibrary,
+          Icons.arrow_back_ios_new,
+          () => setState(() => allBooks = false),
         ),
-        child: Row(
-          spacing: 14,
-          children: [
-            NavigationMark(icon, Tones.of(context).ink, 24),
-            Expanded(child: text(title, 20, tracking: -.4)),
-            const WpGlyph(Icons.chevron_right, color: muted, size: 18),
-          ],
-        ),
-      ),
-      radius: 10,
-    );
+    ];
     return CustomScrollView(
       controller: scroll,
       slivers: [
@@ -278,49 +289,21 @@ class _LibraryGrid extends State<LibraryGrid> {
                   },
                   group: group,
                 ),
-                if (directory) ...[
-                  gap(d.short ? 4 : 17),
-                  section(
-                    w.libraryBooks,
-                    Icons.auto_stories_outlined,
-                    showBooks,
-                  ),
-                  if (!widget.session.offline) ...[
-                    section(
-                      w.libraryAuthors,
-                      Icons.person_outline,
-                      () => group(GroupType.author),
-                    ),
-                    section(
-                      w.librarySeries,
-                      Icons.format_list_bulleted,
-                      () => group(GroupType.series),
-                    ),
-                  ],
-                  if (widget.read != null && (savedCount ?? 0) > 0)
-                    section(w.libraryFilterSaved, Icons.bookmark_outline, () {
-                      status = 'saved';
-                      reset();
-                    }),
-                  if (books.isNotEmpty && !shelf) ...[
-                    gap(28),
+                if (rows.isNotEmpty) ...[
+                  gap(d.short ? 4 : 19),
+                  for (final (i, (title, icon, open)) in rows.indexed)
+                    _DirectoryRow(title, icon, open, i < rows.length - 1),
+                ],
+                if (directory && books.isNotEmpty) ...[
+                  gap(d.short ? 12 : 19),
+                  if (!shelf)
                     text(
                       w.libraryRecentlyAddedHeading,
                       25,
                       bold: true,
                       tracking: -.6,
                     ),
-                  ],
-                ] else if (allBooks &&
-                    d.mobile &&
-                    !d.short &&
-                    status == 'all' &&
-                    sort == 'added')
-                  section(
-                    w.libraryLibrary,
-                    Icons.arrow_back_ios_new,
-                    () => setState(() => allBooks = false),
-                  ),
+                ],
                 if (syncing case final Json progress)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
@@ -373,6 +356,7 @@ class _LibraryGrid extends State<LibraryGrid> {
               widget.open,
               seeAll: showBooks,
               linkJackets: true,
+              doubleRow: true,
             ),
           )
         else
@@ -404,6 +388,60 @@ class _LibraryGrid extends State<LibraryGrid> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _DirectoryRow extends StatelessWidget {
+  const _DirectoryRow(this.title, this.icon, this.open, this.divider);
+  final String title;
+  final IconData icon;
+  final VoidCallback open;
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    return Press(
+      title,
+      open,
+      Row(
+        children: [
+          NavigationMark(icon, tone.ink, 26),
+          gap(16),
+          Expanded(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 58),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: divider
+                  ? BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: tone.ink.withValues(alpha: .18),
+                          width: 1 / MediaQuery.devicePixelRatioOf(context),
+                        ),
+                      ),
+                    )
+                  : null,
+              child: Row(
+                children: [
+                  Expanded(child: text(title, 20, tracking: -.4)),
+                  gap(6),
+                  WpGlyph(
+                    Icons.chevron_right,
+                    size: 21,
+                    color: tone == Tones.contrast
+                        ? tone.ink
+                        : tone.ink.withValues(alpha: .48),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      radius: 10,
+      grow: false,
     );
   }
 }

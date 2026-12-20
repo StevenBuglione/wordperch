@@ -130,3 +130,22 @@ Use the [preset file](https://github.com/StevenBuglione/wordperch/blob/0f86d0524
 **Performance acceptance.** Measure cold entry, warm scrolling, fast tab changes and repeated player transitions on the same hardware and assets. Record build, renderer, display rate, memory, dropped frames and p95 frame interval. Compare the simplest glass treatment with the candidate. At 60 Hz one refresh is about 16.7 ms, at 120 Hz about 8.3 ms. Treat these as targets and check visible hitches separately. Use [profile builds on native hardware](https://docs.flutter.dev/perf/ui-performance) and release PWA traces. Report browser animation callbacks separately from displayed frames. If the optical layer causes repeatable missed frames or loss of contrast, step down the material and preserve the interaction.
 
 **First review.** Open Home, enter Library, search, open a book, resume, start Listen, minimize, scroll, return to the player, cancel a partial pull, complete it and go back. Repeat without audio. On the iPad, change the sidebar midway. On TV, perform the entire path with directional keys. Save the first approved reference only after the owner can reproduce it without the script.
+
+## Mobile recovery plan for #288
+
+[Review order](https://github.com/StevenBuglione/wordperch/issues/288#issuecomment-7882491414) · [Evidence by build](studio-review.md)
+
+Review the 402 × 874 iPhone first. Finish one interaction in the shared Flutter reader and Studio before widening it. The current decision is whether opening a book, reading, listening and returning to the shelf feel continuous. Use **Home → Read from Home** with the standard sample. **Book details → Explore the book** takes the longer author, series and linked note path. Direct Resume stays available. Compare the original Navigation and Study compositions at the same width. Use the private Music recording for the dock, Books for the page and TV for the information sheet.
+
+| Order | Decision | Evidence to require |
+| --- | --- | --- |
+| 1 · #289 | Does the same book stay in view? | Compare headline weight, colour, glyphs and contrast over contrasting jackets. Drag from full player to dock, reverse, release and reopen. The book, play state and selected shelf stay together. |
+| 2 · #290 | Can a reader choose a book or resume immediately? | Home, Library, Search, author, series, book, chapters and return. Include strong non-book search matches, long catalogues, several unfinished volumes, long titles and missing artwork. |
+| 3 · #291 | Can the reader change tools without losing their place? | Page, Focus, Listen, X-Ray, fixed layouts, menus and display options. Compare before, during and after motion. Check no autoplay, black Focus and the same passage after reflow. |
+| 4 · #292 | Is the question's scope clear? | One composer through Ask, passage, book and thread. Check keyboard, citations, expansion and draft return. Treat voice presentation separately from live qualification. |
+| 5 · #292 | Does study help explain the book? | Show the selected recap style, evidence and explanation separately. Check an incorrect quiz answer and a character connection against a cited passage. Use representative samples within existing contracts. |
+| 6 · #292 | Can writing continue without a change of context? | Follow an excerpt into a note. Check editing, undo, revision, save, dismissal and return to the source. Test selection outside the scripted route. |
+| 7 · #293 | Is there a material usability or access problem? | Freeze preference styling. Check empty, offline, recovery, restricted, sign-in and owner paths. Respect existing account and device boundaries. |
+| 8 · #294 | Is it ready for a decision? | Keep before and after, a normal-speed recording, interrupted gesture and reduced-motion alternative. Record unmatched references. Check accessibility, physical input, rendering and performance separately. |
+
+Review the 360 × 800 phone next, then 874 × 402 landscape. Follow with the other presets individually. A shared widget change may require regression checks elsewhere. Those checks do not confer visual approval. Batch engineering checks after meaningful changes and keep real library artwork, device captures and host addresses private.

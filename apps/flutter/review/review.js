@@ -43,10 +43,14 @@ const readerTours = {
 function phone(id){return ['phone','small','landscape'].includes(id);}
 function tourForDevice(id) {
   const tour=readerTours[$('scene').value];
-  return phone(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
+  return phone(id) && (id!=='landscape'||!tour?.portrait) && tour && $('state').value===(tour.state||'standard') ? tour : null;
 }
+const phoneTrip = {name:'Read from Home', command:'phoneJourney'};
 const forms = {name:'Review forms', command:'settingsReview'};
 function chooseReaderTour(id) {
+  const trip=$('phoneTrip');
+  trip.hidden=trip.disabled=!(id==='phone' && $('scene').value==='home' && $('state').value==='standard');
+  if(trip.disabled && trip.selected)$('flow').selectedIndex=0;
   const tour=tourForDevice(id);
   const option=$('readerTour');
   const alternate=$('formTour');
@@ -62,6 +66,7 @@ function chooseReaderTour(id) {
   }
 }
 function activeTour(){
+  if($('phoneTrip').selected && !$('phoneTrip').disabled)return phoneTrip;
   if($('formTour').selected && !$('formTour').disabled)return forms;
   return $('readerTour').selected ? tourForDevice($('device').value) : null;
 }
@@ -230,12 +235,13 @@ async function load(resize=false,restore=0) {
   busy=false;
   const target=$('device').value;
   const sameRole=(target==='tv')===(display==='tv');
-  const switchingSheet=resize && readerTours[$('scene').value] && phone(display)!==phone(target);
+  const switchingTrip=resize && $('phoneTrip').selected && target!=='phone';
+  const switchingSheet=switchingTrip || resize && readerTours[$('scene').value] && Boolean(tourForDevice(display))!==Boolean(tourForDevice(target));
   const keep=resize && sameRole && !switchingSheet && ready && player;
   display=target;
   chooseReaderTour(display);
   for(const choice of $('flow').options){
-    if(choice.id==='readerTour'||choice.id==='formTour')continue;
+    if(choice.id==='phoneTrip'||choice.id==='readerTour'||choice.id==='formTour')continue;
     choice.hidden=choice.disabled=display==='tv'&&model.privateJourneys.includes(choice.value);
   }
   const privateFlow=$('flow').selectedOptions[0].disabled;
@@ -323,7 +329,7 @@ async function gallery(){
         if(!await waitFor(f,ticket))return;
         await wait($('state').value==='loading'?400:1900);
         if($('state').value==='standard'&&['home','details','author','series','library','search'].includes($('scene').value))await drive(f,'settle');
-        if(!sheet||phone(id))await replay(f,ticket,cursor);
+        if(!sheet||tourForDevice(id))await replay(f,ticket,cursor);
       }else{
         f.width=w; f.height=h;
         await drive(f,'resize/'+id);
@@ -388,7 +394,9 @@ function present(on) {
 }
 async function init(){
   model=await (await fetch('manifest.json')).json();
+  phoneTrip.actions=model.phoneJourney;
   forms.actions=model.formReview;
+  readerTours.details={name:'Explore the book',command:'bookReview',portrait:true,actions:model.bookReview};
   readerTours.settings={name:'Review preferences',command:'settingsReview',actions:model.settingsReview};
   readerTours.admin={name:'Review administration',state:'owner',command:'ownerReview',actions:model.ownerReview};
   for (const [id,[group,label]] of Object.entries(model.scenes)){
@@ -413,6 +421,9 @@ async function init(){
   for(const [id,[label]] of Object.entries(model.displays))$('device').add(new Option(label,id));
   for(const [id,label] of Object.entries(model.states))$('state').add(new Option(label,id));
   for(const label of Object.keys(model.journeys))$('flow').add(new Option(label,label));
+  const trip=new Option(phoneTrip.name,phoneTrip.name);
+  trip.id='phoneTrip';
+  $('flow').add(trip);
   const extra=new Option();
   extra.id='readerTour';
   extra.hidden=extra.disabled=true;

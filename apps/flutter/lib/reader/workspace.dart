@@ -694,6 +694,7 @@ class _Workspace extends State<Workspace> {
         (book, action) =>
             openChat(null, book: book, question: action.prompt, askNow: true),
         resume: displayOf(context).couch ? resume : null,
+        listen: (book) => read(book, null, null, true),
         listeningBook: listening.visibleItem?.book.id,
       ),
     ),

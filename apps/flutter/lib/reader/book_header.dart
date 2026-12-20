@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/discovery.dart';
 import '../data/reading_settings.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'artwork.dart';
 import 'book_labels.dart';
 import 'book_overview.dart';
@@ -11,6 +12,7 @@ import 'cover_stage.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'loan_actions.dart';
+import 'phone_book_actions.dart';
 
 class BookHeading extends StatelessWidget {
   const BookHeading(
@@ -44,6 +46,7 @@ class BookHeading extends StatelessWidget {
     final actions = _BookControls(session, detail, read, listen, more);
     final centered = !d.sideTitle;
     final tv = d.couch;
+    final phone = d.mobile && !d.short;
     final author = book.author ?? detail.writers.firstOrNull;
 
     Widget cover(double h) => linkedJacket(
@@ -92,7 +95,8 @@ class BookHeading extends StatelessWidget {
             ),
             radius: 8,
           );
-    final seriesLink = seriesLine != null && series != null && tab == 0
+    final seriesLink =
+        !phone && seriesLine != null && series != null && tab == 0
         ? link(
             seriesLine,
             text('$seriesLine  ›', tv ? 24 : 16, lines: 1, color: muted),
@@ -120,19 +124,44 @@ class BookHeading extends StatelessWidget {
         if (author != null)
           link(
             w.libraryBookBy(author),
-            text(
-              author,
-              tv
-                  ? 29
-                  : d.short
-                  ? 17
-                  : 20,
-              lines: 1,
-              tracking: -.4,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: text(
+                    author,
+                    tv
+                        ? 29
+                        : d.short
+                        ? 17
+                        : 20,
+                    lines: 1,
+                    tracking: -.4,
+                  ),
+                ),
+                if (phone && writer != null) ...[
+                  gap(4),
+                  WpGlyph(
+                    Icons.chevron_right,
+                    size: 17,
+                    color: Tones.of(context).coverCaption,
+                  ),
+                ],
+              ],
             ),
             writer == null ? null : () => writer!(author),
           ),
-        if (book.percent > 0)
+        if (phone && book.percent > 0)
+          text(
+            [
+              if (book.chapter != null) w.libraryChapter(book.chapter),
+              w.libraryPercentRead(book.percent),
+            ].join('  ·  '),
+            16,
+            color: Tones.of(context).coverCaption,
+            align: TextAlign.center,
+          )
+        else if (book.percent > 0)
           BookProgress(detail)
         else if (detail.facts(context).isNotEmpty)
           text(
@@ -201,6 +230,9 @@ class _BookControls extends StatelessWidget {
     final w = context.words;
     final book = detail.book;
     final tv = d.couch;
+    if (d.mobile && !d.short && detail.canRead) {
+      return PhoneBookActions(session, book, read: read, listen: listen);
+    }
     if (tv && !detail.canRead) {
       return text(w.libraryBookCantRead, 24, color: muted);
     }

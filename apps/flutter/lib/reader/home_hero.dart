@@ -12,6 +12,7 @@ import 'cover_stage.dart';
 import 'device_style.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'phone_book_actions.dart';
 
 class HomeHero extends StatelessWidget {
   const HomeHero(
@@ -21,6 +22,7 @@ class HomeHero extends StatelessWidget {
     this.read, {
     super.key,
     this.resume,
+    this.listen,
     this.passage,
     this.source,
     this.docked = false,
@@ -28,7 +30,7 @@ class HomeHero extends StatelessWidget {
   final LibrarySession session;
   final CatalogBook book;
   final VoidCallback details;
-  final VoidCallback? read;
+  final VoidCallback? read, listen;
   final FocusNode? resume;
   final String? passage;
   final int? source;
@@ -38,20 +40,30 @@ class HomeHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final space = d.homeGap;
+    final pair = d.mobile && !d.short && read != null && listen != null;
     final cover = linkedJacket(
       context,
       BookCover(session, book, d.jacketHeight, lifted: true),
     );
     final art = d.couch ? cover : Press(book.title, details, cover, radius: 10);
-    return CoverStage(
+    final stage = CoverStage(
       art: _MovingCover(art),
       introduction: _BookIntroduction(
         book,
         d.displayTitle,
-        docked ? details : null,
+        docked || pair ? details : null,
+        compact: pair && !docked,
       ),
       actions: docked
           ? null
+          : pair
+          ? PhoneBookActions(
+              session,
+              book,
+              read: read!,
+              listen: listen!,
+              home: true,
+            )
           : _HomeButtons(session, book, read, details, resume),
       aside: passage != null && !d.mobile
           ? ConstrainedBox(
@@ -75,7 +87,58 @@ class HomeHero extends StatelessWidget {
             )
           : null,
     );
+    return pair ? _ShelfAnchor(book.id, docked, stage) : stage;
   }
+}
+
+class _ShelfAnchor extends StatefulWidget {
+  const _ShelfAnchor(this.book, this.docked, this.child);
+  final String book;
+  final bool docked;
+  final Widget child;
+
+  @override
+  State<_ShelfAnchor> createState() => _AnchorState();
+}
+
+class _AnchorState extends State<_ShelfAnchor> {
+  @override
+  void didUpdateWidget(_ShelfAnchor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.book != widget.book || oldWidget.docked == widget.docked) {
+      return;
+    }
+    final scroll = Scrollable.maybeOf(context)?.position;
+    final before = context.findRenderObject();
+    if (scroll == null ||
+        !scroll.hasPixels ||
+        scroll.pixels <= 0 ||
+        before is! RenderBox ||
+        !before.hasSize) {
+      return;
+    }
+    final offset = scroll.pixels;
+    final height = before.size.height;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !before.attached ||
+          !before.hasSize ||
+          Scrollable.maybeOf(context)?.position != scroll ||
+          !scroll.hasContentDimensions ||
+          scroll.pixels != offset ||
+          scroll.isScrollingNotifier.value) {
+        return;
+      }
+      final target = (offset + before.size.height - height).clamp(
+        scroll.minScrollExtent,
+        scroll.maxScrollExtent,
+      );
+      if ((offset - target).abs() > .5) scroll.jumpTo(target);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _MovingCover extends StatelessWidget {
@@ -108,7 +171,13 @@ class _MovingCover extends StatelessWidget {
 }
 
 class _BookIntroduction extends StatelessWidget {
-  const _BookIntroduction(this.book, this.size, this.details);
+  const _BookIntroduction(
+    this.book,
+    this.size,
+    this.details, {
+    this.compact = false,
+  });
+  final bool compact;
   final VoidCallback? details;
   final CatalogBook book;
   final double size;
@@ -150,41 +219,9 @@ class _BookIntroduction extends StatelessWidget {
       height: 1.09,
       align: alignment,
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: d.sideTitle
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.center,
-      children: [
-        Semantics(
-          header: true,
-          child: details == null
-              ? title
-              : Press(
-                  words.libraryDetails,
-                  details!,
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        gap(26),
-                        Flexible(child: title),
-                        gap(6),
-                        WpGlyph(
-                          Icons.chevron_right,
-                          size: 20,
-                          color: Tones.of(context).coverCaption,
-                        ),
-                      ],
-                    ),
-                  ),
-                  radius: 10,
-                ),
-        ),
-        if (book.author != null) ...[
-          gap(4),
-          text(
+    final subtitle = book.author == null
+        ? null
+        : text(
             book.author!,
             d.couch
                 ? 29
@@ -197,8 +234,47 @@ class _BookIntroduction extends StatelessWidget {
                 : 18,
             lines: 1,
             tracking: -.4,
-          ),
-        ],
+          );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: d.sideTitle
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
+      children: [
+        Semantics(
+          header: true,
+          value: compact ? [book.title, ?book.author].join(', ') : null,
+          child: details == null
+              ? title
+              : Press(
+                  words.libraryDetails,
+                  details!,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            gap(26),
+                            Flexible(child: title),
+                            gap(6),
+                            WpGlyph(
+                              Icons.chevron_right,
+                              size: 20,
+                              color: Tones.of(context).coverCaption,
+                            ),
+                          ],
+                        ),
+                        if (compact && subtitle != null) ...[gap(2), subtitle],
+                      ],
+                    ),
+                  ),
+                  radius: 10,
+                ),
+        ),
+        if (!compact && subtitle != null) ...[gap(4), subtitle],
         if (caption.isNotEmpty) ...[
           gap(d.homeGap * .42),
           text(

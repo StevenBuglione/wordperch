@@ -11,6 +11,7 @@ import 'catch_up.dart';
 import 'collections/arrange.dart';
 import 'collections/shelf_index.dart';
 import 'components.dart';
+import 'cover_grid.dart';
 import 'cover_stage.dart';
 import 'device_style.dart';
 import 'home_hero.dart';
@@ -29,12 +30,13 @@ class DiscoveryView extends StatelessWidget {
     this.library,
     this.notebook,
     this.ask, {
+    required this.listen,
     this.resume,
     this.listeningBook,
     super.key,
   });
   final LibrarySession session;
-  final BookAction details, read;
+  final BookAction details, read, listen;
   final VoidCallback library;
   final OpenStudyNote notebook;
   final AskFromBook ask;
@@ -95,6 +97,7 @@ class DiscoveryView extends StatelessWidget {
                 book,
                 () => details(book),
                 home.canRead ? () => read(book) : null,
+                listen: home.canRead ? () => listen(book) : null,
                 passage: home.passage,
                 source: home.passageChapter,
                 resume: resume,
@@ -159,7 +162,26 @@ class DiscoveryView extends StatelessWidget {
                     details,
                     key: ValueKey((group, index)),
                     upNext: group == 'upnext',
-                    seeAll: group == 'recent' && !d.couch ? library : null,
+                    linkJackets: d.mobile && !d.short && row.builtIn == 'also',
+                    seeAll: group == 'recent' && !d.couch
+                        ? library
+                        : d.mobile && !d.short && row.builtIn == 'also'
+                        ? () => showPage<void>(
+                            context,
+                            Subpage(
+                              context.words.libraryContinueReadingHeading,
+                              CustomScrollView(
+                                slivers: [
+                                  const SliverToBoxAdapter(
+                                    child: SizedBox(height: 16),
+                                  ),
+                                  CoverGrid(session, row.books, details),
+                                ],
+                              ),
+                            ),
+                            allowSnapshotting: false,
+                          )
+                        : null,
                   ),
             if (d.couch && !session.offline)
               PluginSurface(PluginViews(session.api, PluginSlot.home)),
@@ -183,11 +205,13 @@ class BookShelf extends StatefulWidget {
     this.linkJackets = false,
     this.seeAll,
     this.seriesBook,
+    this.doubleRow = false,
   });
   final bool upNext, flush, linkJackets;
   final double? searchInset;
   final VoidCallback? seeAll;
   final String? seriesBook;
+  final bool doubleRow;
   final LibrarySession session;
   final BookRow row;
   final BookAction open;
@@ -220,7 +244,8 @@ class _BookShelf extends State<BookShelf> {
   Widget build(BuildContext context) {
     final d = displayOf(context), row = widget.row;
     final search = widget.searchInset != null;
-    final headingLink = d.mobile && widget.seriesBook == null && !widget.upNext;
+    final headingLink =
+        d.mobile && (!d.short || widget.seriesBook == null) && !widget.upNext;
     final phone = d.mobile && !d.short;
     final height = search && !d.short
         ? (d.w * .368).clamp(114, 170) / .675
@@ -239,6 +264,104 @@ class _BookShelf extends State<BookShelf> {
         d.wide &&
         !d.couch &&
         (height * .675 + 18) * row.books.length > d.w - edge * 2;
+    Widget tile(BuildContext c, int i) {
+      final book = row.books[i];
+      if (widget.seriesBook != null) {
+        final selected = widget.seriesBook == book.id;
+        final child = Stack(
+          children: [
+            BookCover(widget.session, book, height),
+            if (selected)
+              const Positioned.fill(
+                child: ColoredBox(color: Color(0x59000000)),
+              ),
+            Positioned(
+              left: 6,
+              bottom: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: pane(fill: Colors.black87),
+                child: Text('${i + 1}', style: type(d.couch ? 24 : 14)),
+              ),
+            ),
+          ],
+        );
+        return Semantics(
+          selected: selected,
+          child: selected
+              ? child
+              : Press(book.title, () => widget.open(book), child, radius: 10),
+        );
+      }
+      return Press(
+        book.title,
+        () => widget.open(book),
+        SizedBox(
+          width: height * .675,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  if (widget.linkJackets)
+                    linkedJacket(
+                      context,
+                      BookCover(widget.session, book, height),
+                    )
+                  else
+                    BookCover(widget.session, book, height),
+                  if (book.percent > 0 && row.builtIn == 'also')
+                    Positioned(
+                      left: phone ? 9 : 0,
+                      right: phone ? 9 : 0,
+                      bottom: phone ? 9 : 0,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(4),
+                          boxShadow: phone
+                              ? const [
+                                  BoxShadow(
+                                    color: Colors.black45,
+                                    blurRadius: 6,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: LinearProgressIndicator(
+                          value: (book.percent / 100).clamp(0.0, 1.0),
+                          backgroundColor: Colors.black54,
+                          color: Colors.white,
+                          borderRadius: phone ? BorderRadius.circular(4) : null,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              gap(8),
+              text(
+                book.title,
+                labelSize,
+                weight: phone ? FontWeight.w400 : FontWeight.w600,
+                lines: 1,
+                tracking: -.25,
+              ),
+              if (book.author != null)
+                text(book.author!, labelSize - 1, color: muted, lines: 1),
+            ],
+          ),
+        ),
+        radius: 10,
+      );
+    }
+
+    final two = widget.doubleRow && phone && row.books.length > 4;
+    final pad = EdgeInsets.fromLTRB(
+      edge,
+      phone && headingLink && widget.seeAll != null ? 6 : 15,
+      edge,
+      31,
+    );
+    final step = height + caption;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -294,123 +417,35 @@ class _BookShelf extends State<BookShelf> {
           ),
         ),
         SizedBox(
-          height: height + 46 + caption,
-          child: ListView.separated(
-            padding: EdgeInsets.fromLTRB(
-              edge,
-              phone && headingLink && widget.seeAll != null ? 6 : 15,
-              edge,
-              31,
-            ),
-            controller: scroll,
-            scrollDirection: Axis.horizontal,
-            itemCount: row.books.length,
-            separatorBuilder: (_, _) => gap(d.couch ? 26 : 16),
-            itemBuilder: (c, i) {
-              final book = row.books[i];
-              if (widget.seriesBook != null) {
-                final selected = widget.seriesBook == book.id;
-                final child = Stack(
-                  children: [
-                    BookCover(widget.session, book, height),
-                    if (selected)
-                      const Positioned.fill(
-                        child: ColoredBox(color: Color(0x59000000)),
-                      ),
-                    Positioned(
-                      left: 6,
-                      bottom: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: pane(fill: Colors.black87),
-                        child: Text('${i + 1}', style: type(d.couch ? 24 : 14)),
-                      ),
-                    ),
-                  ],
-                );
-                return Semantics(
-                  selected: selected,
-                  child: selected
-                      ? child
-                      : Press(
-                          book.title,
-                          () => widget.open(book),
-                          child,
-                          radius: 10,
-                        ),
-                );
-              }
-              return Press(
-                book.title,
-                () => widget.open(book),
-                SizedBox(
-                  width: height * .675,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Stack(
-                        children: [
-                          if (widget.linkJackets)
-                            linkedJacket(
-                              context,
-                              BookCover(widget.session, book, height),
-                            )
-                          else
-                            BookCover(widget.session, book, height),
-                          if (book.percent > 0 && row.builtIn == 'also')
-                            Positioned(
-                              left: phone ? 9 : 0,
-                              right: phone ? 9 : 0,
-                              bottom: phone ? 9 : 0,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(4),
-                                  boxShadow: phone
-                                      ? const [
-                                          BoxShadow(
-                                            color: Colors.black45,
-                                            blurRadius: 6,
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                                child: LinearProgressIndicator(
-                                  value: (book.percent / 100).clamp(0.0, 1.0),
-                                  backgroundColor: Colors.black54,
-                                  color: Colors.white,
-                                  borderRadius: phone
-                                      ? BorderRadius.circular(4)
-                                      : null,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      gap(8),
-                      text(
-                        book.title,
-                        labelSize,
-                        weight: phone ? FontWeight.w500 : FontWeight.w600,
-                        lines: 1,
-                        tracking: -.25,
-                      ),
-                      if (book.author != null)
-                        text(
-                          book.author!,
-                          labelSize - 1,
-                          color: muted,
-                          lines: 1,
-                        ),
-                    ],
+          height: two ? step * 2 + 60 : step + 46,
+          child: two
+              ? GridView.builder(
+                  controller: scroll,
+                  padding: pad,
+                  scrollDirection: Axis.horizontal,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 20,
+                    mainAxisSpacing: 14,
+                    mainAxisExtent: height * .675,
                   ),
+                  itemCount: row.books.length,
+                  itemBuilder: tile,
+                )
+              : ListView.separated(
+                  padding: pad,
+                  controller: scroll,
+                  scrollDirection: Axis.horizontal,
+                  itemCount: row.books.length,
+                  separatorBuilder: (_, _) => gap(
+                    d.couch
+                        ? 26
+                        : phone
+                        ? 14
+                        : 16,
+                  ),
+                  itemBuilder: tile,
                 ),
-                radius: 10,
-              );
-            },
-          ),
         ),
       ],
     );

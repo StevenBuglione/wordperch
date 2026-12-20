@@ -111,8 +111,19 @@ class PageControls extends StatelessWidget {
 
       tint: quiet ? ink : Colors.white,
     );
+    final anchored =
+        d.mobile &&
+        !d.short &&
+        d.w >= 360 &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.25;
     Widget quietBar() => Padding(
-      padding: EdgeInsets.symmetric(horizontal: d.mobile ? 10 : 32),
+      padding: EdgeInsets.symmetric(
+        horizontal: anchored
+            ? 12
+            : d.mobile
+            ? 10
+            : 32,
+      ),
       child: Row(
         children: [
           pageButton(
@@ -121,9 +132,16 @@ class PageControls extends StatelessWidget {
             back,
             tint: ink,
           ),
-          gap(10),
+          SizedBox(width: anchored ? 62 : 10),
           Expanded(
-            child: PageHeading(session, book, r, quiet: true, about: about),
+            child: PageHeading(
+              session,
+              book,
+              r,
+              quiet: true,
+              about: about,
+              centered: anchored,
+            ),
           ),
           if (!d.mobile) ...[
             pageButton(
@@ -142,6 +160,7 @@ class PageControls extends StatelessWidget {
             ),
             BookmarkButton(places, r, quiet: true),
           ],
+          if (anchored) const SizedBox(width: 62),
           display(quiet: true),
         ],
       ),
@@ -305,7 +324,11 @@ class PageControls extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: compact ? 12 : margin - 10,
-                      vertical: compact || short ? 8 : 20,
+                      vertical: anchored
+                          ? (top - 44) / 2
+                          : compact || short
+                          ? 8
+                          : 20,
                     ),
                     child: Row(
                       children: [
@@ -317,7 +340,7 @@ class PageControls extends StatelessWidget {
                               back,
                             ),
                           ),
-                          gap(portrait ? 62 : 10),
+                          SizedBox(width: portrait ? 62 : 10),
                           Expanded(
                             child: text(
                               book.title,

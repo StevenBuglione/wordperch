@@ -24,6 +24,13 @@ class BookTabs extends StatelessWidget {
     final d = displayOf(context);
     final tv = d.couch;
     final w = context.words;
+    if (d.mobile && !d.short && tab == 0) {
+      return _PhoneChapterHeading(
+        detail.annotations,
+        detail.count,
+        () => select(1),
+      );
+    }
     final items = <(String, int?)>[
       (w.libraryBookChapters, detail.count),
       (d.mobile ? w.notesKindNotes : w.libraryBookNotebook, detail.annotations),
@@ -85,6 +92,91 @@ class BookTabs extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _PhoneChapterHeading extends StatelessWidget {
+  const _PhoneChapterHeading(this.notes, this.count, this.open);
+  final int notes;
+  final int? count;
+  final VoidCallback open;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          flex: 3,
+          child: Semantics(
+            header: true,
+            value: count?.toString(),
+            child: Press(
+              w.libraryBookChapters,
+              () => Scrollable.ensureVisible(
+                context,
+                alignment: .11,
+                duration: motion(context, 320),
+                curve: curve,
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: 1,
+                  child: text(
+                    w.libraryBookChapters,
+                    25,
+                    bold: true,
+                    tracking: -.6,
+                  ),
+                ),
+              ),
+              grow: false,
+            ),
+          ),
+        ),
+        gap(12),
+        Flexible(
+          flex: 2,
+          child: Semantics(
+            value: notes.toString(),
+            child: Press(
+              w.notesKindNotes,
+              open,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Flexible(
+                      child: text(
+                        w.notesKindNotes,
+                        17,
+                        tracking: -.3,
+                        color: Tones.of(context).coverCaption,
+                      ),
+                    ),
+                    if (notes > 0)
+                      Flexible(
+                        child: text('$notes', 16, lines: 1, color: muted),
+                      ),
+                    WpGlyph(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: Tones.of(context).secondary,
+                    ),
+                  ],
+                ),
+              ),
+              grow: false,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -240,6 +332,7 @@ class _Chapter extends StatelessWidget {
     final w = context.words;
     final n = section['chapter'] as int;
     final notes = section['notes'] as int? ?? 0;
+    final phone = d.mobile && !d.short;
     final selected = detail.book.chapter == n;
     final done = section['completed'] == true;
     final name = w.libraryChapter(n);
@@ -258,32 +351,58 @@ class _Chapter extends StatelessWidget {
           text('$notes', tv ? 22 : 13, color: muted),
         ],
         if (duration != null) text(duration, tv ? 24 : 14, color: muted),
-        if (done || selected)
+        if (done || selected && !phone)
           WpGlyph(
             done ? Icons.check_circle_outline : Icons.bookmark_outline,
             size: tv ? 26 : 18,
             color: tint,
+          ),
+        if (phone && !done && detail.canRead && section['href'] != null)
+          WpGlyph(
+            Icons.chevron_right,
+            size: 17,
+            color: Tones.of(context).secondary,
           ),
       ],
     );
     final body = Container(
       constraints: BoxConstraints(minHeight: tv ? 84 : 54),
       padding: EdgeInsets.symmetric(
-        horizontal: tv ? 10 : 3,
+        horizontal: tv
+            ? 10
+            : phone
+            ? 0
+            : 3,
         vertical: tv ? 12 : 8,
       ),
       decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(
-            width: .65,
-            color: Tones.of(context).ink.withValues(alpha: .16),
-          ),
-        ),
+        border: phone
+            ? Border(
+                bottom: BorderSide(
+                  color: Tones.of(context).ink.withValues(alpha: .18),
+                  width: .8,
+                ),
+              )
+            : Border(
+                top: BorderSide(
+                  width: .65,
+                  color: Tones.of(context).ink.withValues(alpha: .16),
+                ),
+              ),
       ),
       child: LayoutBuilder(
         builder: (context, box) {
           final stacked =
               box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 240;
+          final subtitle = title != null && title.isNotEmpty && title != name;
+          final inline =
+              phone &&
+              !stacked &&
+              !done &&
+              notes == 0 &&
+              subtitle &&
+              box.maxWidth / MediaQuery.textScalerOf(context).scale(1) > 325 &&
+              title.length < 18;
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -293,16 +412,42 @@ class _Chapter extends StatelessWidget {
                 spacing: 12,
                 children: [
                   Expanded(
-                    child: text(
-                      name,
-                      tv ? 28 : 17,
-                      color: tint,
-                      bold: selected,
-                      lines: 1,
-                    ),
+                    flex: inline ? 3 : 2,
+                    child: inline
+                        ? Row(
+                            children: [
+                              Flexible(
+                                child: text(
+                                  name,
+                                  17,
+                                  color: tint,
+                                  bold: selected,
+                                  lines: 1,
+                                ),
+                              ),
+                              gap(9),
+                              Flexible(
+                                child: text(
+                                  title,
+                                  16,
+                                  tracking: -.3,
+                                  lines: 1,
+                                  color: muted,
+                                ),
+                              ),
+                            ],
+                          )
+                        : text(
+                            name,
+                            tv ? 28 : 17,
+                            color: tint,
+                            bold: selected,
+                            lines: 1,
+                          ),
                   ),
                   if (!stacked)
                     Flexible(
+                      flex: inline ? 1 : 2,
                       child: Align(
                         alignment: AlignmentDirectional.centerEnd,
                         child: FittedBox(fit: BoxFit.scaleDown, child: meta),
@@ -310,7 +455,7 @@ class _Chapter extends StatelessWidget {
                     ),
                 ],
               ),
-              if (title != null && title.isNotEmpty && title != name)
+              if (subtitle && !inline)
                 text(title, tv ? 22 : 14, lines: 1, color: muted),
               if (stacked) ...[
                 gap(4),

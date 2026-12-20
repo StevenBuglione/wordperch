@@ -9,6 +9,29 @@ class NavigationMark extends StatelessWidget {
   final double size;
 
   static final _marks = <IconData, Path>{
+    Icons.grid_view: Path()
+      ..addRRect(
+        RRect.fromLTRBR(1.5, 1.5, 10.8, 10.8, const Radius.circular(2.3)),
+      )
+      ..addRRect(
+        RRect.fromLTRBR(13.2, 1.5, 22.5, 10.8, const Radius.circular(2.3)),
+      )
+      ..addRRect(
+        RRect.fromLTRBR(1.5, 13.2, 10.8, 22.5, const Radius.circular(2.3)),
+      )
+      ..addRRect(
+        RRect.fromLTRBR(13.2, 13.2, 22.5, 22.5, const Radius.circular(2.3)),
+      ),
+    Icons.sort: Path()
+      ..addRRect(
+        RRect.fromLTRBR(1.5, 5, 22.5, 7.3, const Radius.circular(1.15)),
+      )
+      ..addRRect(
+        RRect.fromLTRBR(5, 10.85, 19, 13.15, const Radius.circular(1.15)),
+      )
+      ..addRRect(
+        RRect.fromLTRBR(8.5, 16.7, 15.5, 19, const Radius.circular(1.15)),
+      ),
     Icons.menu_book_rounded: decodeVector([
       'M1 4.4Q1 3.6 1.8 3.3C5.4 2 8.4 2.5 11.25 4.35V21C8.1 19.1 5.15 18.7 2.1 19.75Q1 20.1 1 18.95Z',
       'M23 4.4Q23 3.6 22.2 3.3C18.6 2 15.6 2.5 12.75 4.35V21C15.9 19.1 18.85 18.7 21.9 19.75Q23 20.1 23 18.95Z',

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/browse.dart';
 import '../kit.dart';
 
+import '../ui/navigation_mark.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'device_style.dart';
@@ -29,6 +30,7 @@ class LibraryControls extends StatelessWidget {
     final d = displayOf(context);
     final tv = d.couch;
     final phone = PhoneChrome.accountOf(context);
+    final portrait = phone != null && !d.short;
     final sorts = {
       'added': w.libraryRecentlyAdded,
       'title': w.librarySortTitle,
@@ -54,8 +56,18 @@ class LibraryControls extends StatelessWidget {
       borderRadius: BorderRadius.circular(22),
       child: ExcludeSemantics(
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: tv ? 26 : 14),
-          height: tv ? 74 : 46,
+          padding: EdgeInsets.symmetric(
+            horizontal: tv
+                ? 26
+                : portrait
+                ? 16
+                : 14,
+          ),
+          height: tv
+              ? 74
+              : portrait
+              ? 44
+              : 46,
           decoration: phone != null
               ? null
               : pane(fill: Tones.of(context).ink.withValues(alpha: .055)),
@@ -63,7 +75,10 @@ class LibraryControls extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 8,
             children: [
-              WpGlyph(Icons.sort, size: tv ? 28 : 18),
+              if (portrait)
+                NavigationMark(Icons.sort, Tones.of(context).ink, 24)
+              else
+                WpGlyph(Icons.sort, size: tv ? 28 : 18),
               if (!narrow) ...[
                 text(
                   sortTitle,
@@ -97,7 +112,9 @@ class LibraryControls extends StatelessWidget {
             false);
     final filter = PopupMenuButton<String>(
       tooltip: w.libraryMoreFilters,
-      icon: WpGlyph(Icons.more_horiz, size: tv ? 34 : 23),
+      icon: portrait
+          ? NavigationMark(Icons.grid_view, Tones.of(context).ink, 24)
+          : WpGlyph(Icons.more_horiz, size: tv ? 34 : 23),
       padding: EdgeInsets.zero,
       constraints: BoxConstraints(
         minWidth: tv ? 330 : 224,
@@ -151,7 +168,11 @@ class LibraryControls extends StatelessWidget {
       ],
     );
     return Row(
-      spacing: tv ? 18 : 6,
+      spacing: tv
+          ? 18
+          : portrait
+          ? 12
+          : 6,
       children: [
         Expanded(
           child: Align(
@@ -180,8 +201,9 @@ class LibraryControls extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (portrait) SizedBox(width: 56, height: 44, child: filter),
                 if (showSort) sortButton,
-                SizedBox.square(dimension: 46, child: filter),
+                if (!portrait) SizedBox.square(dimension: 46, child: filter),
               ],
             ),
           ),

@@ -3,9 +3,52 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../data/discovery.dart';
 import '../kit.dart';
+import '../ui/wp_glyph.dart';
 import 'book_overview.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+
+class BookSynopsis extends StatelessWidget {
+  const BookSynopsis(this.detail, this.open, {super.key});
+  final Details detail;
+  final VoidCallback open;
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = (detail.about['summary'] as String?)?.trim();
+    if (summary == null || summary.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+      child: Press(
+        '${context.words.readerAboutBook}, $summary',
+        open,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              Expanded(
+                child: text(
+                  summary,
+                  16,
+                  lines: MediaQuery.textScalerOf(context).scale(16) > 18
+                      ? 2
+                      : 3,
+                  height: 1.32,
+                  tracking: -.23,
+                  color: Tones.of(context).coverCaption,
+                ),
+              ),
+              gap(10),
+              const WpGlyph(Icons.chevron_right, size: 18, color: muted),
+            ],
+          ),
+        ),
+        radius: 8,
+        grow: false,
+      ),
+    );
+  }
+}
 
 class BookInformation extends StatelessWidget {
   const BookInformation(
@@ -39,28 +82,95 @@ class BookInformation extends StatelessWidget {
       'sv': w.libraryLanguageSv,
       'pl': w.libraryLanguagePl,
     };
-    Widget fact(String label, Widget child) => Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 16,
-      children: [
-        SizedBox(width: 110, child: text(label, 14, color: muted)),
-        Expanded(child: child),
-      ],
-    );
-    Widget link(String label, VoidCallback tap) =>
-        Press(label, tap, text(label, 14, bold: true), radius: 6);
+    final d = displayOf(context);
+    final phone = d.mobile && !d.short;
+    Widget fact(String label, Widget child) {
+      if (phone) {
+        final stacked =
+            MediaQuery.textScalerOf(context).scale(1) > 1.25 ||
+            MediaQuery.sizeOf(context).width < 350;
+        final title = text(label, 16, color: muted);
+        return Container(
+          constraints: const BoxConstraints(minHeight: 50),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: Tones.of(context).ink.withValues(alpha: .15),
+                width: .7,
+              ),
+            ),
+          ),
+          child: stacked
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [title, gap(4), child],
+                  ),
+                )
+              : Row(
+                  children: [
+                    SizedBox(width: 108, child: title),
+                    gap(8),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: child,
+                      ),
+                    ),
+                  ],
+                ),
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          SizedBox(width: 110, child: text(label, 14, color: muted)),
+          Expanded(child: child),
+        ],
+      );
+    }
+
+    Widget link(String label, VoidCallback tap) => phone
+        ? Press(
+            label,
+            tap,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: text(
+                      label,
+                      16,
+                      weight: FontWeight.w500,
+                      tracking: -.2,
+                    ),
+                  ),
+                  gap(4),
+                  const WpGlyph(Icons.chevron_right, size: 17, color: muted),
+                ],
+              ),
+            ),
+            grow: false,
+            radius: 8,
+          )
+        : Press(label, tap, text(label, 14, bold: true), radius: 6);
     final seriesName =
         detail.seriesLine(w, short: true) ?? detail.series['name'] as String?;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
+      spacing: phone ? 0 : 8,
       children: [
         text(
           about['summary'] as String? ?? w.libraryBookNoDescription,
-          16,
-          height: 1.5,
+          phone ? 18 : 16,
+          height: phone ? 1.38 : 1.5,
+          tracking: phone ? -.25 : 0,
         ),
-        gap(2),
+        gap(phone ? 22 : 2),
         if (people.isNotEmpty)
           fact(
             w.libraryBookFactAuthors(people.length),
@@ -75,19 +185,24 @@ class BookInformation extends StatelessWidget {
         if (seriesName != null)
           fact(
             w.libraryBookFactSeries,
-            series == null ? text(seriesName, 14) : link(seriesName, series!),
+            series == null
+                ? text(seriesName, phone ? 16 : 14)
+                : link(seriesName, series!),
           ),
         if (about['year'] case final year?)
-          fact(w.libraryBookFactPublished, text('$year', 14)),
+          fact(w.libraryBookFactPublished, text('$year', phone ? 16 : 14)),
         if (detail.genres.isNotEmpty)
-          fact(w.libraryBookFactGenres, text(detail.genres.join(', '), 14)),
+          fact(
+            w.libraryBookFactGenres,
+            text(detail.genres.join(', '), phone ? 16 : 14),
+          ),
         if (about['language'] case final String code)
           fact(
             w.libraryBookFactLanguage,
-            text(languages[code.toLowerCase()] ?? code, 14),
+            text(languages[code.toLowerCase()] ?? code, phone ? 16 : 14),
           ),
         if (about['pages'] case final pages?)
-          fact(w.libraryBookFactPages, text('$pages', 14)),
+          fact(w.libraryBookFactPages, text('$pages', phone ? 16 : 14)),
         if (about['words'] case final int words)
           fact(
             w.libraryBookFactWords,
@@ -95,10 +210,11 @@ class BookInformation extends StatelessWidget {
               words >= 1000
                   ? w.libraryBookWordsThousands((words + 500) ~/ 1000)
                   : '$words',
-              14,
+              phone ? 16 : 14,
             ),
           ),
-        if (about['isbn'] case final isbn?) fact('ISBN', text('$isbn', 14)),
+        if (about['isbn'] case final isbn?)
+          fact('ISBN', text('$isbn', phone ? 16 : 14)),
       ],
     );
   }
@@ -129,30 +245,33 @@ class BookNotes extends StatelessWidget {
               final chapter = note['chapter'] as String? ?? '';
               final quote = note['quote'] as String?;
               final body = note['body'] as String? ?? '';
-              final card = Container(
-                padding: EdgeInsets.all(tv ? 24 : 16),
-                decoration: pane(
-                  radius: 16,
-                  fill: Tones.of(context).surface(context),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [
-                    if (chapter.isNotEmpty)
-                      text(chapter, tv ? 22 : 13, color: muted),
-                    if (quote != null)
-                      text(quote, tv ? 28 : 19, book: true, height: 1.38),
-                    if (body.isNotEmpty && body != quote)
-                      text(body, tv ? 24 : 16, height: 1.45),
-                  ],
-                ),
-              );
-              if (!detail.canRead ||
-                  note['bookId'] != detail.book.id ||
-                  note['href'] == null) {
-                return card;
-              }
+              final linked =
+                  detail.canRead &&
+                  note['bookId'] == detail.book.id &&
+                  note['href'] != null;
+              final d = displayOf(context);
+              final card = d.mobile && !d.short
+                  ? _Passage(chapter, quote, body, linked)
+                  : Container(
+                      padding: EdgeInsets.all(tv ? 24 : 16),
+                      decoration: pane(
+                        radius: 16,
+                        fill: Tones.of(context).surface(context),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 8,
+                        children: [
+                          if (chapter.isNotEmpty)
+                            text(chapter, tv ? 22 : 13, color: muted),
+                          if (quote != null)
+                            text(quote, tv ? 28 : 19, book: true, height: 1.38),
+                          if (body.isNotEmpty && body != quote)
+                            text(body, tv ? 24 : 16, height: 1.45),
+                        ],
+                      ),
+                    );
+              if (!linked) return card;
               return Press(
                 [
                   chapter,
@@ -165,6 +284,48 @@ class BookNotes extends StatelessWidget {
               );
             },
           ),
+      ],
+    );
+  }
+}
+
+class _Passage extends StatelessWidget {
+  const _Passage(this.chapter, this.quote, this.body, this.linked);
+  final String chapter, body;
+  final String? quote;
+  final bool linked;
+
+  @override
+  Widget build(BuildContext context) {
+    final tones = Tones.of(context);
+    final split = body.indexOf('\n\n');
+    final titled = split > 0 && split <= 60 && body != quote;
+    final prose = titled ? body.substring(split).trimLeft() : body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Row(
+          children: [
+            Expanded(child: text(chapter, 15, bold: true, color: muted)),
+            if (linked)
+              const WpGlyph(Icons.chevron_right, size: 18, color: muted),
+          ],
+        ),
+        if (quote != null && quote!.trim().isNotEmpty)
+          Container(
+            decoration: BoxDecoration(
+              border: BorderDirectional(
+                start: BorderSide(width: 3, color: tones.notice),
+              ),
+            ),
+            padding: const EdgeInsetsDirectional.only(start: 13),
+            child: text(quote!, 21, book: true, height: 1.34),
+          ),
+        if (titled)
+          text(body.substring(0, split), 19, bold: true, tracking: -.35),
+        if (prose.isNotEmpty && body != quote) text(prose, 17, height: 1.4),
+        Divider(color: tones.control, height: 24, thickness: .6),
       ],
     );
   }

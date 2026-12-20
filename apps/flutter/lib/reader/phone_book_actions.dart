@@ -1,0 +1,70 @@
+import 'package:flutter/material.dart';
+
+import '../data/catalog.dart';
+import '../data/reading_settings.dart';
+import '../kit.dart';
+import 'book_labels.dart';
+import 'i18n/language.dart';
+import 'library_session.dart';
+
+class PhoneBookActions extends StatelessWidget {
+  const PhoneBookActions(
+    this.session,
+    this.book, {
+    required this.read,
+    required this.listen,
+    this.home = false,
+    super.key,
+  });
+
+  final LibrarySession session;
+  final CatalogBook book;
+  final VoidCallback read, listen;
+  final bool home;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    return FutureBuilder<ReadingWay>(
+      future: session.openingWay(book.id),
+      builder: (context, state) {
+        final mode = state.data ?? ReadingWay.page;
+        final resume = book.percent > 0;
+        final (name, icon) = readingAction(words, mode, resume);
+        final listening = mode == ReadingWay.listen;
+        final caption = listening
+            ? name
+            : resume
+            ? words.libraryBookResume
+            : words.libraryStart;
+        return Wrap(
+          alignment: WrapAlignment.center,
+          runSpacing: 10,
+          spacing: 11,
+          children: [
+            action(
+              home
+                  ? name
+                  : resume
+                  ? words.libraryBookResume
+                  : words.libraryStart,
+              icon,
+              read,
+              caption: home && !resume ? name : caption,
+              primary: true,
+              prominent: true,
+              size: 50,
+            ),
+            if (!listening)
+              circle(
+                words.libraryListen,
+                Icons.headphones_outlined,
+                listen,
+                size: 50,
+              ),
+          ],
+        );
+      },
+    );
+  }
+}

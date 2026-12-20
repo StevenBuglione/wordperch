@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../kit.dart';
+import '../ui/adaptive.dart';
+import '../ui/phone_transport.dart';
 import '../ui/reader_slider.dart';
 
 import 'i18n/language.dart';
@@ -30,30 +32,43 @@ class ListeningControls extends StatelessWidget {
     final at = p.track.word(p.r.offset), total = p.track.words.length;
     final dim = ink.withValues(alpha: .77);
     final fast = motion(context, 180);
+    final d = displayOf(context);
     final compact = short || MediaQuery.sizeOf(context).height < 480;
     Widget key(
       String label,
       IconData icon,
       VoidCallback run, {
       bool play = false,
-    }) => Press(
-      label,
-      run,
-      SizedBox.square(
-        dimension: compact ? 50 : 60,
-        child: Center(
-          child: AnimatedSwitcher(
-            duration: fast,
-            child: Icon(
-              icon,
-              key: ValueKey(icon),
-              size: play ? 54 : 42,
-              color: ink,
+    }) => d.mobile && !d.short && !compact
+        ? PhoneTransport(
+            label,
+            play
+                ? p.playing
+                      ? TransportMark.pause
+                      : TransportMark.play
+                : icon == Icons.fast_rewind_rounded
+                ? TransportMark.previous
+                : TransportMark.next,
+            run,
+          )
+        : Press(
+            label,
+            run,
+            SizedBox.square(
+              dimension: compact ? 50 : 60,
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: fast,
+                  child: Icon(
+                    icon,
+                    key: ValueKey(icon),
+                    size: play ? 54 : 42,
+                    color: ink,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
-    );
+          );
     final rate = '${p.rate.toStringAsFixed(1)}×';
     return Column(
       mainAxisSize: MainAxisSize.min,

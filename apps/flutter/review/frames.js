@@ -68,6 +68,8 @@
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
     const sequence={
+      home:model.phoneJourney,
+      details:model.bookReview,
       accessibility:[['boldOn','Drag Bold text on','before:accessibility'],['boldOff','Drag Bold text off','before:accessibility']],
       settings:[...(model.settingsReview||[]),...(model.formReview||[])].map(([id,label])=>[id,label,'before:settings-'+id]),
       admin:model.ownerReview?.map(([id,label,scene])=>[id,label,'before:'+scene]),
@@ -116,6 +118,7 @@
         if(!still || !sameBuild(name))continue;
         const example=guideKey && bundle?.guides?.[source+'-'+guideKey];
         let pair=example?[example[0],example[1]+' · interaction reference']:null;
+        if((scene==='details'||scene==='home') && !pair && guideKey && !guideKey.includes(':'))pair=[null,'No direct reference for '+label];
         if(guideKey?.includes(':')){
           const [group,state]=guideKey.split(':');
           const kit=group==='kit';

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
+import '../ui/phone_transport.dart';
 import 'artwork.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -139,6 +140,13 @@ class MiniPlayer extends StatelessWidget {
                         flat: true,
                         tv: tv,
                       )
+                    else if (d.mobile && !d.short)
+                      PhoneTransport(
+                        running ? w.readerPlaybackPause : w.settingsPlay,
+                        running ? TransportMark.pause : TransportMark.play,
+                        p.toggle,
+                        mini: true,
+                      )
                     else
                       circle(
                         running ? w.readerPlaybackPause : w.settingsPlay,
@@ -149,7 +157,14 @@ class MiniPlayer extends StatelessWidget {
                         flat: true,
                         size: actionSize,
                       ),
-                    if (!compact && (d.mobile || d.narrow))
+                    if (!compact && d.mobile && !d.short)
+                      PhoneTransport(
+                        w.clientNextSentence,
+                        TransportMark.next,
+                        () => p.skip(1),
+                        mini: true,
+                      )
+                    else if (!compact && (d.mobile || d.narrow))
                       circle(
                         w.clientNextSentence,
                         Icons.fast_forward_rounded,

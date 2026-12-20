@@ -19,12 +19,13 @@ class PageHeading extends StatelessWidget {
     this.about,
     this.slim = false,
     this.stacked = false,
+    this.centered = false,
     super.key,
   });
   final LibrarySession session;
   final CatalogBook book;
   final ReadingSession r;
-  final bool quiet, slim, stacked;
+  final bool quiet, slim, stacked, centered;
   final VoidCallback? about;
   @override
   Widget build(BuildContext context) {
@@ -39,8 +40,12 @@ class PageHeading extends StatelessWidget {
     final color = quiet ? ink : Colors.white;
     final label = Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
       children: [
+        if (quiet && centered && chapter != null)
+          SizedBox(height: MediaQuery.textScalerOf(context).scale(13) * 1.26),
         if (!quiet && chapter != null)
           text(
             words.readerNumberedChapter(chapter),
@@ -86,17 +91,22 @@ class PageHeading extends StatelessWidget {
     }
     final target = about;
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment: centered ? Alignment.center : Alignment.centerLeft,
       child: target == null
           ? label
           : Press(
-              '${book.title}, ${words.readerAboutBook}',
+              [
+                book.title,
+                if (centered && chapter != null)
+                  words.readerNumberedChapter(chapter),
+                words.readerAboutBook,
+              ].join(', '),
               target,
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 44),
                 child: Align(
                   widthFactor: 1,
-                  alignment: Alignment.centerLeft,
+                  alignment: centered ? Alignment.center : Alignment.centerLeft,
                   child: label,
                 ),
               ),

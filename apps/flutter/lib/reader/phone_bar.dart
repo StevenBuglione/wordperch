@@ -153,7 +153,8 @@ class LandscapeBar extends StatelessWidget {
 }
 
 class PhoneBarFade extends StatelessWidget {
-  const PhoneBarFade({this.backdrop, super.key});
+  const PhoneBarFade({this.backdrop, this.overText = false, super.key});
+  final bool overText;
   final Color? backdrop;
 
   @override
@@ -167,9 +168,10 @@ class PhoneBarFade extends StatelessWidget {
             end: Alignment.bottomCenter,
             colors: [
               canvas.withValues(alpha: 0),
-              canvas.withValues(alpha: .86),
+              if (overText) canvas.withValues(alpha: .82),
+              canvas.withValues(alpha: overText ? .98 : .86),
             ],
-            stops: const [.38, 1],
+            stops: overText ? const [0, .29, 1] : const [.38, 1],
           ),
         ),
       ),

@@ -197,6 +197,47 @@ async def menu_motion(page, display, args, checks, model):
         await menu_taps(page, display, args, "notes", "Select notes", more, (16, 135))
 
 
+async def phone_journey(page, args, steps):
+    previous = 0
+    for step, _, _ in steps:
+        name = f"phone-home-{step}"
+        state = await sample_step(page, "phoneJourney/" + step, name, args.output)
+        if step == "reopen":
+            await page.wait_for_function("""async () => {
+                const {controls} = JSON.parse(await wpStudio('probe'));
+                return controls.includes('@listen') && !controls.includes('@mini');
+            }""", timeout=3000)
+            state = await command(page, "probe")
+        controls = state["controls"]
+        if step == "chapter":
+            assert state["href"] == "a" and state["offset"] == 0, state
+        if step in ("listen", "pause"):
+            assert state["narrating"] is False, state
+        if step in ("play", "minimize", "home", "scroll", "reopen", "reverse"):
+            assert state["narrating"] and state["offset"] >= previous, state
+            previous = state["offset"]
+            docked = step in ("minimize", "home", "scroll")
+            assert ("@mini" in controls) == docked and ("@listen" in controls) != docked, state
+        if step == "scroll":
+            assert state["compact"], state
+        if step == "return":
+            assert "@mini" not in controls and "@listen" not in controls, state
+        await capture(page, name, args)
+
+
+async def phone_book_review(page, display, args, steps):
+    for step, _, _ in steps:
+        name = f"{display}-details-{step}"
+        state = await sample_step(page, "bookReview/" + step, name, args.output)
+        if step == "source":
+            assert state["href"] == "a", state
+        if step in ("listen", "minimize"):
+            assert state["narrating"] is False, state
+        if step == "minimize":
+            assert "Listen" not in state["controls"] and "Chapter 1" in state["controls"], state
+        await capture(page, name, args)
+
+
 async def phone_player_motion(page, display, args):
     initial = await open_screen(page, args.url, display, "listen")
     assert "@listen" in initial["controls"] and initial["narrating"] is False
@@ -647,6 +688,10 @@ async def display_check(browser, model, display, args, limit):
                     if (scene == "controls" and args.motion and args.engine == "chromium"
                             and w >= 1000 and display != "tv"):
                         await swipe_spread(page, display, args.output)
+                    if scene == "home" and args.motion and display == "phone":
+                        await phone_journey(page, args, model["phoneJourney"])
+                    if scene == "details" and args.motion and display in ("phone", "small"):
+                        await phone_book_review(page, display, args, model["bookReview"])
                     if scene == "listenXray" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_listening_guide(page, display, state, args)
                     if (scene == "settings" and args.motion and args.engine != "chromium"
@@ -814,6 +859,7 @@ async def workspace(browser, args):
         await page.click("#environment")
         for scene, tour, count in (
             ("display", "Adjust the page", 6), ("chapters", "Find a chapter", 5),
+            ("details", "Explore the book", 11),
             ("listenXray", "Explore while listening", 7),
             ("profile", "Explore settings", 15), ("ask", "Prepare a question", 6),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),

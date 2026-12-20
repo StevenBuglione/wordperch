@@ -68,6 +68,7 @@ class CoverStage extends StatelessWidget {
         : d.mobile
         ? 17.0
         : 19.0;
+    final phone = d.mobile && !d.short;
     final info = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: d.sideTitle
@@ -76,7 +77,7 @@ class CoverStage extends StatelessWidget {
       children: [
         introduction,
         if (actions case final controls?) ...[
-          SizedBox(height: spacing),
+          SizedBox(height: phone ? (detail ? 15 : 21) : spacing),
           controls,
         ],
       ],

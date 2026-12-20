@@ -10,6 +10,8 @@ import 'artwork.dart';
 import 'book_actions.dart';
 import 'book_header.dart';
 import 'book_material.dart';
+import 'book_overview.dart';
+import 'book_scroll_edge.dart';
 import 'book_sections.dart';
 import 'collection_page.dart';
 import 'components.dart';
@@ -21,6 +23,7 @@ import 'library_session.dart';
 import 'mini_player.dart';
 import 'original_file.dart';
 import 'phone_bar.dart';
+import 'phone_book_panel.dart';
 import 'plugins/views.dart';
 import 'remote_screen.dart';
 import 'search_groups.dart';
@@ -71,18 +74,23 @@ class _BookDetails extends State<BookDetails> {
     super.dispose();
   }
 
-  Future<void> author(String name) async {
+  Future<void> author(String name, [BuildContext? source]) async {
+    final target = source ?? context;
     try {
       final writers = (await widget.session.browse.search(
         name,
       )).groups.where((v) => v.type == GroupType.author).toList();
-      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (!mounted ||
+          !target.mounted ||
+          ModalRoute.of(target)?.isCurrent != true) {
+        return;
+      }
       final exact = writers
           .where((v) => v.name.toLowerCase() == name.toLowerCase())
           .toList();
       if (exact.length == 1) {
         await showGroup(
-          context,
+          target,
           widget.session,
           widget.open,
           GroupType.author,
@@ -90,12 +98,12 @@ class _BookDetails extends State<BookDetails> {
         );
       } else if (writers.isEmpty) {
         await showPage<void>(
-          context,
+          target,
           GroupIndex(widget.session, widget.open, GroupType.author),
         );
       } else {
         await showPanel<void>(
-          context,
+          target,
           Column(
             children: [
               for (final w in writers) GroupRow(widget.session, widget.open, w),
@@ -104,7 +112,7 @@ class _BookDetails extends State<BookDetails> {
         );
       }
     } on Object catch (e) {
-      if (mounted) toast(context, humanError(e));
+      if (target.mounted) toast(target, humanError(e));
     }
   }
 
@@ -126,7 +134,15 @@ class _BookDetails extends State<BookDetails> {
     }
   }
 
-  void select(int value) {
+  Future<void> select(int value) async {
+    final d = displayOf(context);
+    if (d.mobile && !d.short && value != 0 && tab == 0) {
+      await showBookPanel(
+        context,
+        PhoneBookPanel(widget.session, value, () => view, section),
+      );
+      return;
+    }
     if (value == tab) return;
     setState(() => tab = value);
     if (displayOf(context).mobile && scroll.hasClients) scroll.jumpTo(0);
@@ -161,6 +177,22 @@ class _BookDetails extends State<BookDetails> {
           child: Stack(
             fit: StackFit.expand,
             children: [
+              if (phone && !d.short)
+                AnimatedBuilder(
+                  animation: scroll,
+                  builder: (context, _) => IgnorePointer(
+                    child: ColoredBox(
+                      color: Tones.of(context).canvas.withValues(
+                        alpha: scroll.hasClients
+                            ? (scroll.offset / d.detailJacketHeight).clamp(
+                                0.0,
+                                1.0,
+                              )
+                            : 0,
+                      ),
+                    ),
+                  ),
+                ),
               Padding(
                 padding: EdgeInsets.only(
                   bottom: topNavigation && widget.dock != null
@@ -213,8 +245,16 @@ class _BookDetails extends State<BookDetails> {
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  height: clearance,
-                  child: const PhoneBarFade(),
+                  height: clearance + (d.short ? 0 : 28),
+                  child: PhoneBarFade(overText: !d.short),
+                ),
+              if (phone && !d.short)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 102,
+                  child: BookScrollEdge(scroll, widget.book.title),
                 ),
               if (topNavigation)
                 Positioned(
@@ -251,14 +291,16 @@ class _BookDetails extends State<BookDetails> {
                 Positioned(
                   top: 6,
                   right: 16,
-                  child: GlassSurface(
-                    child: circle(
-                      context.words.clientBookActions,
-                      Icons.more_horiz,
-                      menu,
-                      flat: true,
-                    ),
-                  ),
+                  child: phone && !d.short && tab == 0
+                      ? PhoneBookTools(menu, () => select(2))
+                      : GlassSurface(
+                          child: circle(
+                            context.words.clientBookActions,
+                            Icons.more_horiz,
+                            menu,
+                            flat: true,
+                          ),
+                        ),
                 ),
               if (phoneBar)
                 Positioned(
@@ -283,6 +325,56 @@ class _BookDetails extends State<BookDetails> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget section(BuildContext source, Details v, int selected) {
+    final session = widget.session;
+    if (selected == 1) {
+      return BookNotes(v, (note) {
+        final anchor = note['href'] as String;
+        final quote = note['quote'] as String?;
+        widget.read(
+          v.book,
+          anchor,
+          session.api.isDisplay && quote != null
+              ? ReaderCitation(v.book.id, anchor, quote)
+              : null,
+        );
+      });
+    }
+    if (displayOf(source).couch) return BookGuide(v);
+    final id = v.series['id'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 28,
+      children: [
+        if (v.canRead && v.book.loan == null && session.downloads != null)
+          KeepBook(
+            session.downloads!,
+            v.book,
+            key: ValueKey((v.book.id, menuRevision)),
+          ),
+        BookInformation(
+          v,
+          writer: (name) => author(name, source),
+          series: id == null || session.offline
+              ? null
+              : () => showGroup(
+                  source,
+                  session,
+                  widget.open,
+                  GroupType.series,
+                  providerId(id),
+                ),
+        ),
+        if (!session.api.isDisplay &&
+            !session.offline &&
+            v.book.loan == null &&
+            session.reader.permissions['download'] != false)
+          OriginalFile(session.api, v.book),
+        if (v.enrichments.isNotEmpty) BookGuide(v),
+      ],
     );
   }
 
@@ -338,7 +430,9 @@ class _BookDetails extends State<BookDetails> {
             writer: session.offline ? null : author,
             series: session.offline ? null : showSeries,
           ),
-          gap(6),
+          if (d.mobile && !d.short && selected == 0)
+            BookSynopsis(v, () => select(2)),
+          gap(d.mobile && !d.short ? 8 : 6),
           if (selected != 0) ...[BookTabs(v, selected, select, inset), gap(16)],
           if (selected == 0)
             BookChapters(
@@ -347,62 +441,28 @@ class _BookDetails extends State<BookDetails> {
               (href) => widget.read(v.book, href),
               heading: BookTabs(v, selected, select, 0),
             )
-          else if (selected == 1)
-            column(
-              BookNotes(v, (note) {
-                final anchor = note['href'] as String;
-                final quote = note['quote'] as String?;
-                widget.read(
-                  v.book,
-                  anchor,
-                  session.api.isDisplay && quote != null
-                      ? ReaderCitation(v.book.id, anchor, quote)
-                      : null,
-                );
-              }),
-            )
-          else if (d.couch)
-            BookGuide(v)
           else
-            column(
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 28,
-                children: [
-                  if (v.canRead &&
-                      v.book.loan == null &&
-                      session.downloads != null)
-                    KeepBook(
-                      session.downloads!,
-                      v.book,
-                      key: ValueKey((v.book.id, menuRevision)),
-                    ),
-                  BookInformation(v, writer: author, series: showSeries),
-                  if (!session.api.isDisplay &&
-                      !session.offline &&
-                      v.book.loan == null &&
-                      session.reader.permissions['download'] != false)
-                    OriginalFile(session.api, v.book),
-                  if (v.enrichments.isNotEmpty) BookGuide(v),
-                ],
-              ),
-            ),
+            column(section(context, v, selected)),
           if ((selected == 0 || d.couch) && series.isNotEmpty) ...[
             gap(d.mobile ? 24 : 28),
             BookShelf(
               session,
               (
-                title: context.words.libraryBookSeriesBooks(
-                  series.length,
-                  v.series['name'],
-                  series.length,
-                ),
+                title: d.mobile && !d.short
+                    ? (v.seriesLine(context.words, short: true) ??
+                          v.series['name'] as String? ??
+                          context.words.librarySeries)
+                    : context.words.libraryBookSeriesBooks(
+                        series.length,
+                        v.series['name'],
+                        series.length,
+                      ),
                 builtIn: null,
                 books: series,
                 reason: null,
               ),
               widget.open,
-              seeAll: showSeries,
+              seeAll: session.offline ? null : showSeries,
               seriesBook: v.book.id,
             ),
           ],

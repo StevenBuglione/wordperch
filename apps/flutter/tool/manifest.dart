@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/studio/book_review.dart';
 import 'package:wordperch_playground/studio/catalog.dart';
 import 'package:wordperch_playground/studio/owner_review.dart';
 import 'package:wordperch_playground/studio/settings_review.dart';
@@ -16,6 +17,12 @@ void main() {
         for (final s in scenes.entries) s.key: [s.value.$1, s.value.$2],
       },
       'states': states,
+      'phoneJourney': [
+        for (final step in phoneJourney) [step.$1, step.$2, step.$5],
+      ],
+      'bookReview': [
+        for (final step in bookReview) [step.$1, step.$2, step.$5],
+      ],
       'formReview': [
         for (final step in formReview) [step.id, step.label],
       ],

@@ -5,6 +5,8 @@ const pairing = (() => {
     'Explore while listening':['guideMenu','listenXray','listenPerson','listenXray','listen','listenMore','listenXray'],
     'Explore settings':['quick','profile','settings','readingPrefs','speedChoices','readingPrefs','settings',
       'accessibility','sizeChoices','accessibility','settings','personalize','settings','home','profile'],
+    'Read from Home':['details','bookInformation','bookNotes','details','reader','controls','mode','listen','playing','dockedBook','mini','compactBar','playing','playing','listen','shelfReturn'],
+    'Explore the book':['bookInformation','author','bookInformation','series','bookInformation','bookNotes','reader','bookNotes','details','listen','dockedBook'],
     'Read and listen':['home','library','search','results','details','reader','controls','mode','listen','playing','mini','mini','compactBar','playing','playing','listen','home','results'],
     'Read a chapter':['home','details','reader','details','home'],
     'Browse the library':['home','library','details','library'],
@@ -33,7 +35,7 @@ const pairing = (() => {
     const step=paths[flow]?.[index];
     if(roleGuard(display,scene)||remoteVariant(display,scene))return null;
     if(display==='tv' && step==='note')return null;
-    if(step==='mini' && index===10 && ['phone','small'].includes(display))return null;
+    if(flow==='Read and listen' && step==='mini' && index===10 && ['phone','small'].includes(display))return null;
     if(step==='focus')return 'focus';
     const key=step||scene;
     if(key==='listenXray')return 'xray';

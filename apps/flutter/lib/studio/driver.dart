@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../reader/annotation_editor.dart';
+import '../reader/book_material.dart';
 import '../reader/chat/composer.dart';
 import '../reader/focus/remote_key.dart';
 import '../reader/focus/speed.dart';
@@ -21,6 +22,7 @@ import '../reader/settings/phone_rows.dart';
 import '../reader/settings/phone_switch.dart';
 import '../reader/tv_page.dart';
 import '../ui/editor/manuscript_view.dart';
+import 'book_review.dart';
 import 'catalog.dart';
 import 'frame_samples.dart';
 import 'owner_review.dart';
@@ -64,6 +66,9 @@ class Driver {
           w.properties.onTap != null &&
           w.properties.label != null) {
         found.putIfAbsent(w.properties.label!, () => e);
+        if (e.findAncestorWidgetOfExactType<BookNotes>() != null) {
+          found['@bookNote'] = e;
+        }
       }
       if (w is PhoneSwitch &&
           e.findAncestorWidgetOfExactType<PhoneToggle>()?.title ==
@@ -492,6 +497,15 @@ class Driver {
         await inspect(parts.last);
       case 'retry':
         await perform('Try again|Retry', 'Continue reading');
+      case 'phoneJourney':
+      case 'bookReview':
+        final device = preset(display());
+        if (!device.mobile || device.short) {
+          throw StateError('Select a portrait phone');
+        }
+        final plan = parts.first == 'phoneJourney' ? phoneJourney : bookReview;
+        final step = plan.singleWhere((s) => s.$1 == parts.last);
+        await perform(step.$3, step.$4);
       case 'listenGuide':
         if (!preset(display()).mobile) {
           throw StateError('Select a phone layout');

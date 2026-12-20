@@ -399,7 +399,9 @@ class StudioLibrary {
             'language': 'English',
           },
           'canRead': true,
-          'notes': <Json>[],
+          'notes': tv || _signedOut || state == 'restricted'
+              ? <Json>[]
+              : notes.forBook(id(i)),
           'enrichments': <Json>[],
           if (b.series != null)
             'series': {...series, 'number': b.volume, 'books': set},
