@@ -157,6 +157,12 @@ class _PracticeState extends State<_Practice> {
     final tv = displayOf(context).couch;
     final (prompt, answer) = recallPrompt(widget.item);
     final phone = displayOf(context).mobile;
+    final recall =
+        phone &&
+        StudyEntry.parse(widget.item['body'] as String? ?? '').format ==
+            EntryFormat.note &&
+        answer == (widget.item['quote'] as String? ?? '').trim() &&
+        prompt != answer;
     final response = Container(
       margin: const EdgeInsets.only(top: 20),
       padding: EdgeInsets.all(phone ? 0 : 18),
@@ -189,6 +195,8 @@ class _PracticeState extends State<_Practice> {
               text(
                 prompt.contains('_____')
                     ? context.words.studyFillMissingWord
+                    : recall
+                    ? context.words.notesRecallPassage
                     : context.words.notesFromMemory,
                 tv ? 24 : 16,
                 color: muted,

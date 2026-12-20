@@ -15,6 +15,7 @@ import '../notebook_index.dart';
 import '../study/entry_controls.dart';
 import '../study/layout.dart';
 import '../study/note_tabs.dart';
+import 'writing.dart';
 
 class NoteDetail extends StatelessWidget {
   const NoteDetail(
@@ -387,23 +388,26 @@ class NoteContent extends StatelessWidget {
               quote != title &&
               quote != body &&
               !headline.contains(excerpt.characters.take(60).toString()))
-            Container(
-              padding: const EdgeInsetsDirectional.only(start: 16),
-              decoration: BoxDecoration(
-                border: BorderDirectional(
-                  start: BorderSide(color: t.secondary, width: 3),
+            if (phoneWriting(context))
+              WritingQuote(quote)
+            else
+              Container(
+                padding: const EdgeInsetsDirectional.only(start: 16),
+                decoration: BoxDecoration(
+                  border: BorderDirectional(
+                    start: BorderSide(color: t.secondary, width: 3),
+                  ),
+                ),
+                child: _selectable(
+                  quote,
+                  style: type(
+                    19 * k,
+                    book: true,
+                    height: 1.45,
+                    color: t.secondary,
+                  ).copyWith(fontStyle: FontStyle.italic),
                 ),
               ),
-              child: _selectable(
-                quote,
-                style: type(
-                  19 * k,
-                  book: true,
-                  height: 1.45,
-                  color: t.secondary,
-                ).copyWith(fontStyle: FontStyle.italic),
-              ),
-            ),
           if (tags.isNotEmpty && !inlineTags)
             Wrap(spacing: 6, runSpacing: 6, children: tags),
           if (read != null || ask != null || (inlineTags && tags.isNotEmpty))

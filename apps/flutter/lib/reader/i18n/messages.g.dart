@@ -1883,6 +1883,7 @@ class ReaderStrings {
   String get notesHighlightsWaiting => _language == 'es' ? "Esperando su lugar en un libro que cambió" : kDebugMode && _language == 'en-XA' ? "⟦Ŵåîţîñĝ ƒöŕ îţš þļåçé îñ å çĥåñĝéđ ƀööķ ŏñé ţŵŏ ţĥŕé⟧" : "Waiting for its place in a changed book";
   String get notesHistory => _language == 'es' ? "Historial de la nota" : kDebugMode && _language == 'en-XA' ? "⟦Ñöţé ĥîšţöŕý ŏñé⟧" : "Note history";
   String get notesHistoryChanged => _language == 'es' ? "Esta nota cambió en otro dispositivo. Este es su historial actual." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ñöţé çĥåñĝéđ öñ åñöţĥéŕ đéʋîçé. Ĥéŕé îš îţš ĥîšţöŕý ñöŵ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧" : "This note changed on another device. Here is its history now.";
+  String get notesHistoryCurrent => _language == 'es' ? "Actual" : kDebugMode && _language == 'en-XA' ? "⟦Çûŕŕéñţ ŏñ⟧" : "Current";
   String notesHistoryDays(int count, Object? v1) => _language == 'es' ? (count == 1 ? "hace $v1 día" : "hace $v1 días") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 đåý åĝö ŏñ⟧" : "⟦$v1 đåýš åĝö ŏñé⟧") : (count == 1 ? "$v1 day ago" : "$v1 days ago");
   String notesHistoryHours(int count, Object? v1) => _language == 'es' ? (count == 1 ? "hace $v1 h" : "hace $v1 h") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ĥ åĝö ŏñ⟧" : "⟦$v1 ĥ åĝö ŏñ⟧") : (count == 1 ? "$v1 h ago" : "$v1 h ago");
   String get notesHistoryJustNow => _language == 'es' ? "ahora mismo" : kDebugMode && _language == 'en-XA' ? "⟦ĵûšţ ñöŵ ŏñ⟧" : "just now";
@@ -2015,8 +2016,10 @@ class ReaderStrings {
   String get notesReasonRestored => _language == 'es' ? "Se restauró una versión anterior" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéšţöŕéđ åñ éåŕļîéŕ ʋéŕšîöñ ŏñé ţŵŏ⟧" : "Restored an earlier version";
   String get notesReasonTagged => _language == 'es' ? "Etiqueta añadida" : kDebugMode && _language == 'en-XA' ? "⟦Ţåĝ åđđéđ ŏñé⟧" : "Tag added";
   String get notesRecallFallback => _language == 'es' ? "¿Qué guardaste aquí?" : kDebugMode && _language == 'en-XA' ? "⟦Ŵĥåţ đîđ ýöû šåʋé ĥéŕé? ŏñé ţŵŏ⟧" : "What did you save here?";
+  String get notesRecallPassage => _language == 'es' ? "Recuerda el pasaje" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçåļļ ţĥé þåššåĝé ŏñé ţ⟧" : "Recall the passage";
   String get notesRecentEntries => _language == 'es' ? "Entradas recientes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ éñţŕîéš ŏñé⟧" : "Recent entries";
   String get notesRecentTitle => _language == 'es' ? "Notas recientes" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéçéñţ Ñöţéš ŏñé⟧" : "Recent Notes";
+  String get notesRedo => _language == 'es' ? "Rehacer" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéđö ŏ⟧" : "Redo";
   String get notesRefresh => _language == 'es' ? "Actualizar las notas" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéƒŕéšĥ ñöţéš ŏñé⟧" : "Refresh notes";
   String get notesRejectAnswer => _language == 'es' ? "Su respuesta no está en las notas que cita." : kDebugMode && _language == 'en-XA' ? "⟦Îţš åñšŵéŕ îšñ’ţ îñ ţĥé ñöţéš îţ çîţéš. ŏñé ţŵŏ ţĥŕé⟧" : "Its answer isn’t in the notes it cites.";
   String get notesRejectCardLength => _language == 'es' ? "Falta la pregunta o la respuesta, o es demasiado larga." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥé ǫûéšţîöñ öŕ åñšŵéŕ îš ɱîššîñĝ öŕ ţöö ļöñĝ. ŏñé ţŵŏ ţĥŕéé⟧" : "The question or answer is missing or too long.";
@@ -2040,6 +2043,7 @@ class ReaderStrings {
   String get notesRequestDeclined => _language == 'es' ? "Solicitud rechazada" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéǫûéšţ đéçļîñéđ ŏñé ţ⟧" : "Request declined";
   String get notesRequestEnded => _language == 'es' ? "La solicitud terminó" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéǫûéšţ éñđéđ ŏñé⟧" : "Request ended";
   String get notesResolveFailed => _language == 'es' ? "No se pudo resolver esta versión. Revisa la nota más reciente." : kDebugMode && _language == 'en-XA' ? "⟦Çöûļđñ’ţ ŕéšöļʋé ţĥîš ʋéŕšîöñ. Çĥéçķ ţĥé ļåţéšţ ñöţé. ŏñé ţŵŏ ţĥŕéé ƒŏ⟧" : "Couldn’t resolve this version. Check the latest note.";
+  String notesRestoreVersion(Object? v1) => _language == 'es' ? "Restaurar versión $v1" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéšţöŕé ʋéŕšîöñ $v1 ŏñé ţ⟧" : "Restore version $v1";
   String get notesResultExpired => _language == 'es' ? "Este resultado caducó o cambió. Vuelve a abrir el pasaje para guardar una respuesta nueva." : kDebugMode && _language == 'en-XA' ? "⟦Ţĥîš ŕéšûļţ ĥåš éхþîŕéđ öŕ çĥåñĝéđ. Ŕéöþéñ ţĥé þåššåĝé ţö šåʋé å ñéŵ åñšŵéŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé⟧" : "This result has expired or changed. Reopen the passage to save a new answer.";
   String notesResultsCount(int count, Object? v1) => _language == 'es' ? (count == 1 ? "$v1 resultado" : "$v1 resultados") : kDebugMode && _language == 'en-XA' ? (count == 1 ? "⟦$v1 ŕéšûļţ ŏñ⟧" : "⟦$v1 ŕéšûļţš ŏñ⟧") : (count == 1 ? "$v1 result" : "$v1 results");
   String get notesReturn => _language == 'es' ? "Volver a las notas" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéţûŕñ ţö ñöţéš ŏñé⟧" : "Return to notes";

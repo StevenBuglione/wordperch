@@ -26,6 +26,7 @@ import 'library_session.dart';
 import 'note_history.dart';
 import 'note_suggestions.dart';
 import 'notes/passage_review.dart';
+import 'notes/writing.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pairing.dart';
 import 'remote_screen.dart';
@@ -269,7 +270,12 @@ class WorkspaceLinks {
 
   void _edit(Widget page, ReaderLocation location) {
     unawaited(
-      showPage<bool>(context, page, location: location).then((edited) {
+      showWriting(
+        context,
+        page,
+        location: location,
+        history: page is NoteHistory,
+      ).then((edited) {
         if (context.mounted && edited == true) session.refresh();
       }),
     );

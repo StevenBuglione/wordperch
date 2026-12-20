@@ -8,6 +8,7 @@ import 'package:wordperch_playground/studio/owner_review.dart';
 import 'package:wordperch_playground/studio/question_review.dart';
 import 'package:wordperch_playground/studio/settings_review.dart';
 import 'package:wordperch_playground/studio/study_review.dart';
+import 'package:wordperch_playground/studio/writing_review.dart';
 
 void main() {
   stdout.writeln(
@@ -27,6 +28,9 @@ void main() {
       ],
       'connectionReview': [
         for (final step in connectionReview) [step.$1, step.$2, step.$5],
+      ],
+      'writingReview': [
+        for (final step in writingReview) [step.$1, step.$2, step.$5],
       ],
       'studyReview': [
         for (final step in studyReview) [step.$1, step.$2, step.$5],

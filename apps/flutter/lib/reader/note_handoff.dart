@@ -9,6 +9,7 @@ import 'annotation_editor.dart';
 import 'components.dart';
 import 'i18n/language.dart';
 import 'note_history.dart';
+import 'notes/writing.dart';
 import 'tv_note.dart';
 
 class Drafts extends StatefulWidget {
@@ -30,6 +31,7 @@ class _Drafts extends State<Drafts> {
           context.words.clientDiscardThisDraft,
           context.words.clientTheOriginalBookPassageWillStayIn,
           context.words.commonDiscard,
+          destructive: true,
         ) ||
         !mounted) {
       return;
@@ -85,7 +87,7 @@ class _Drafts extends State<Drafts> {
                         context.words.libraryInboxFinishNote,
                         Icons.edit_note,
                         () async {
-                          if (await showPage<bool>(
+                          if (await showWriting(
                                     context,
                                     AnnotationEditor(
                                       widget.notes,

@@ -11,6 +11,7 @@ import '../note_history.dart';
 import '../note_list.dart';
 import '../notebook_index.dart';
 import '../study/note_tabs.dart';
+import 'writing.dart';
 
 Future<Json?> editExistingNote(
   BuildContext context,
@@ -38,28 +39,31 @@ Future<Json?> editExistingNote(
     return null;
   }
   if (history) {
-    final restored = await showPage<bool>(
+    final restored = await showWriting(
       context,
       NoteHistory(notes, original),
+      history: true,
     );
     if (restored == true && context.mounted) session.refresh();
     return null;
   }
-  final saved = await showPage<bool>(
+  final saved = await showWriting(
     context,
     AnnotationEditor(
       notes,
       forms: index.forms,
       topics: index.catalog.tags,
       original: original,
-      wrap: (child) => NoteTabs(session, {
-        ...item,
-        'revision': original.revision,
-        'quote': original.quote,
-        'body': original.body,
-        'href': '${original.href}#${original.start}',
-        'placement': original.placement,
-      }, child),
+      wrap: phoneWriting(context)
+          ? null
+          : (child) => NoteTabs(session, {
+              ...item,
+              'revision': original.revision,
+              'quote': original.quote,
+              'body': original.body,
+              'href': '${original.href}#${original.start}',
+              'placement': original.placement,
+            }, child),
       sidebar: (confirm) => Scaffold(
         backgroundColor: Tones.of(context).raised,
         body: SafeArea(

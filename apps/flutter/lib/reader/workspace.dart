@@ -30,6 +30,7 @@ import 'listening_dock.dart';
 import 'mini_player.dart';
 import 'notebook.dart';
 import 'notebook_views.dart';
+import 'notes/writing.dart';
 import 'player_pull.dart';
 import 'primary_bar.dart';
 import 'reader_exit.dart';
@@ -764,7 +765,8 @@ class _Workspace extends State<Workspace> {
               visit: (book, href, quote) => read(
                 book,
                 href,
-                session.api.isDisplay && quote != null
+                quote != null &&
+                        (session.api.isDisplay || phoneWriting(context))
                     ? ReaderCitation(book.id, href, quote)
                     : null,
               ),

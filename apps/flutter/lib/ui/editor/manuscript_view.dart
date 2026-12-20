@@ -34,19 +34,32 @@ class ManuscriptView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
+    final writing = d.mobile && !d.short && plainHint != null && !large;
     final styles = af.TextStyleConfiguration(
-      text: type(large ? 24 : 19, color: tones.ink),
-      lineHeight: 1.48,
+      text: type(
+        large
+            ? 24
+            : writing
+            ? 17
+            : 19,
+        color: tones.ink,
+      ),
+      lineHeight: writing ? 1.36 : 1.48,
       href: type(18, color: tones.accent),
       code: type(17, color: tones.accent),
     );
     const highlight = Color(0x63c2812d);
     final style = d.mobile
         ? af.EditorStyle.mobile(
+            textScaleFactor: writing
+                ? MediaQuery.textScalerOf(context).scale(17) / 17
+                : 1,
             padding: EdgeInsets.zero,
             textStyleConfiguration: styles,
             cursorColor: tones.accent,
-            selectionColor: highlight,
+            selectionColor: writing
+                ? tones.accent.withValues(alpha: .3)
+                : highlight,
             dragHandleColor: tones.accent,
           )
         : af.EditorStyle.desktop(
@@ -56,7 +69,7 @@ class ManuscriptView extends StatelessWidget {
             selectionColor: highlight,
           );
     final paragraph = af.BlockComponentConfiguration(
-      padding: (_) => const EdgeInsets.symmetric(vertical: 7),
+      padding: (_) => EdgeInsets.symmetric(vertical: writing ? 1 : 7),
       placeholderText: (_) => plainHint ?? 'Write a thought…',
       textStyle: (node, {TextSpan? textSpan}) => styles.text,
     );

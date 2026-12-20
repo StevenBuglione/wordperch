@@ -20,6 +20,7 @@ import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listen_view.dart';
 import 'note_handoff.dart';
+import 'notes/writing.dart';
 import 'page_body.dart';
 import 'page_controls.dart';
 import 'places.dart';
@@ -392,7 +393,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
       return;
     }
     final existing = r.markup?.overlap(range.start, range.end);
-    final saved = await showPage<bool>(
+    final saved = await showWriting(
       context,
       AnnotationEditor(
         widget.session.notes,

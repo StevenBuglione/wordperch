@@ -70,7 +70,9 @@ class EntryControls extends StatelessWidget {
                   shape: const StadiumBorder(),
                   color: tones.control,
                 ),
-                labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                labelPadding: EdgeInsets.symmetric(
+                  horizontal: scroll && scale.scale(14) > 24 ? 4 : 6,
+                ),
                 labelStyle: style,
                 labelColor: tones.ink,
                 unselectedLabelColor: tones.secondary,

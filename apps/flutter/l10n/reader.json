@@ -1398,5 +1398,21 @@
   "clientZoomIn": {
     "en": "Zoom in",
     "es": "Ampliar"
+  },
+  "notesHistoryCurrent": {
+    "en": "Current",
+    "es": "Actual"
+  },
+  "notesRecallPassage": {
+    "en": "Recall the passage",
+    "es": "Recuerda el pasaje"
+  },
+  "notesRedo": {
+    "en": "Redo",
+    "es": "Rehacer"
+  },
+  "notesRestoreVersion": {
+    "en": "Restore version %1$d",
+    "es": "Restaurar versión %1$d"
   }
 }

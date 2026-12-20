@@ -400,6 +400,7 @@ async function init(){
     readerTours[scene]={name:'Inspect original pages',command:'printReview',portrait:true,actions:model.printReview};
   }
   readerTours.person={name:'Follow a connection',command:'connectionReview',portrait:true,actions:model.connectionReview};
+  readerTours.editor={name:'Edit and revisit a note',command:'writingReview',portrait:true,actions:model.writingReview};
   readerTours.bookAsk={name:'Recap and test yourself',command:'studyReview',portrait:true,actions:model.studyReview};
   readerTours.selection={name:'Keep a question open',command:'questionReview',portrait:true,actions:model.questionReview};
   readerTours.controls={name:'Read with X-Ray',command:'passageReview',portrait:true,actions:model.passageReview};

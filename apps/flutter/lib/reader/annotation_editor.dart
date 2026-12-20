@@ -20,6 +20,8 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'note_comparison.dart';
 import 'note_history.dart';
+import 'notes/writing.dart';
+import 'notes/writing_bar.dart';
 import 'study/entry_controls.dart';
 import 'study/entry_hints.dart';
 
@@ -128,7 +130,8 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   }
 
   final accessible = SemanticsBinding.instance.semanticsEnabled;
-  final history = UndoHistoryController();
+  final history = UndoHistoryController(),
+      promptHistory = UndoHistoryController();
   late final manuscript = Manuscript(field);
   late final scroll = af.EditorScrollController(editorState: manuscript.state);
   final id = const Uuid().v4();
@@ -139,6 +142,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(_selectAll);
     history.dispose();
+    promptHistory.dispose();
     if (!accessible) {
       scroll.dispose();
       manuscript.dispose();
@@ -199,24 +203,34 @@ class _AnnotationEditor extends State<AnnotationEditor> {
 
   Future<bool> canLeave() async {
     if (saving) return false;
-    return !dirty ||
-        await showDialog<bool>(
-              context: context,
-              builder: (c) => AlertDialog(
-                title: Text(context.words.commonDiscardChanges),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(c, false),
-                    child: Text(context.words.settingsKeepWriting),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(c, true),
-                    child: Text(context.words.commonDiscard),
-                  ),
-                ],
+    if (!dirty) return true;
+    if (phoneWriting(context)) {
+      final w = context.words;
+      return writingDecision(
+        context,
+        title: w.commonDiscardChanges,
+        accept: w.commonDiscard,
+        cancel: w.settingsKeepWriting,
+        destructive: true,
+      );
+    }
+    return await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text(context.words.commonDiscardChanges),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(context.words.settingsKeepWriting),
               ),
-            ) ==
-            true;
+              TextButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(context.words.commonDiscard),
+              ),
+            ],
+          ),
+        ) ==
+        true;
   }
 
   Future<void> leave() async {
@@ -229,9 +243,10 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         toast(context, context.words.clientSaveThisNoteBeforeOpeningItsHistory);
         return;
       }
-      if (await showPage<bool>(
+      if (await showWriting(
                 context,
                 NoteHistory(widget.notes, widget.original!),
+                history: true,
                 location: ReaderLocation([
                   'note-history',
                   widget.original!.id,
@@ -247,6 +262,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
             context.words.clientDeleteThisNote,
             context.words.clientTheHighlightAndItsRevisionsWillAlso,
             context.words.settingsDelete,
+            destructive: true,
           ) ||
           !mounted) {
         return;
@@ -304,7 +320,17 @@ class _AnnotationEditor extends State<AnnotationEditor> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-        text('“$quote”', 20, book: true, color: muted, lines: 3, height: 1.32),
+        if (phoneWriting(context))
+          WritingQuote(quote, limit: 3)
+        else
+          text(
+            '“$quote”',
+            20,
+            book: true,
+            color: muted,
+            lines: 3,
+            height: 1.32,
+          ),
         gap(16),
         if (!displayOf(context).short ||
             MediaQuery.viewInsetsOf(context).bottom == 0) ...[
@@ -315,6 +341,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
           TextField(
             key: ValueKey(format),
             controller: prompt,
+            undoController: promptHistory,
             focusNode: promptFocus,
             autofocus: autoFocus,
             enabled: !saving,
@@ -351,78 +378,95 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         ? (widget.original ?? widget.draft)!.quote
         : p.text.substring(p.start, p.end);
     final split = widget.sidebar != null && displayOf(context).split;
+    final phone = phoneWriting(context);
+    final title = format != EntryFormat.note
+        ? format.title(context.words)
+        : widget.original != null
+        ? context.words.notesEditNote
+        : context.words.notesNewNote;
     final editor = PopScope<bool>(
       canPop: false,
       onPopInvokedWithResult: (did, _) {
         if (!did) unawaited(leave());
       },
       child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: context.words.commonClose,
-            icon: const WpGlyph(Icons.close),
-            onPressed: leave,
-          ),
-          titleSpacing: 0,
-          title: Text(
-            format != EntryFormat.note
-                ? format.title(context.words)
-                : widget.original != null
-                ? context.words.notesEditNote
-                : context.words.notesNewNote,
-            style: type(17, bold: true, color: Tones.of(context).ink),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          actions: [
-            if (split)
-              IconButton(
-                tooltip: collapsed
-                    ? context.words.clientShowNotes
-                    : context.words.clientHideNotes,
-                onPressed: () => setState(() => collapsed = !collapsed),
-                icon: const WpGlyph(Icons.view_sidebar_outlined),
-              ),
-            IconButton(
-              tooltip: context.words.readerUndo,
-              onPressed: saving
-                  ? null
-                  : accessible
-                  ? history.undo
-                  : manuscript.undo,
-              icon: const WpGlyph(Icons.undo),
-            ),
-            if (widget.original != null)
-              PopupMenuButton<String>(
-                tooltip: context.words.notesNoteOptions,
-                enabled: !saving,
-                onSelected: option,
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'History',
-                    child: Text(context.words.clientVersionHistory),
+        backgroundColor: phone ? Tones.of(context).raised : null,
+        appBar: phone
+            ? WritingBar(
+                title: title,
+                saving: saving,
+                close: leave,
+                save: save,
+                history: history,
+                promptHistory: promptHistory,
+                promptFocus: promptFocus,
+                manuscript: accessible ? null : manuscript,
+                option: original == null ? null : option,
+              )
+            : AppBar(
+                leading: IconButton(
+                  tooltip: context.words.commonClose,
+                  icon: const WpGlyph(Icons.close),
+                  onPressed: leave,
+                ),
+                titleSpacing: 0,
+                title: Text(
+                  title,
+                  style: type(17, bold: true, color: Tones.of(context).ink),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                actions: [
+                  if (split)
+                    IconButton(
+                      tooltip: collapsed
+                          ? context.words.clientShowNotes
+                          : context.words.clientHideNotes,
+                      onPressed: () => setState(() => collapsed = !collapsed),
+                      icon: const WpGlyph(Icons.view_sidebar_outlined),
+                    ),
+                  IconButton(
+                    tooltip: context.words.readerUndo,
+                    onPressed: saving
+                        ? null
+                        : accessible
+                        ? history.undo
+                        : manuscript.undo,
+                    icon: const WpGlyph(Icons.undo),
                   ),
-                  PopupMenuItem(
-                    value: 'Delete',
-                    child: Text(context.words.clientDeleteNote),
+                  if (widget.original != null)
+                    PopupMenuButton<String>(
+                      tooltip: context.words.notesNoteOptions,
+                      enabled: !saving,
+                      onSelected: option,
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'History',
+                          child: Text(context.words.clientVersionHistory),
+                        ),
+                        PopupMenuItem(
+                          value: 'Delete',
+                          child: Text(context.words.clientDeleteNote),
+                        ),
+                      ],
+                    ),
+                  TextButton(
+                    onPressed: saving ? null : save,
+                    child: Text(
+                      saving
+                          ? context.words.commonSaving
+                          : context.words.commonSave,
+                    ),
                   ),
                 ],
               ),
-            TextButton(
-              onPressed: saving ? null : save,
-              child: Text(
-                saving ? context.words.commonSaving : context.words.commonSave,
-              ),
-            ),
-          ],
-        ),
         body: SafeArea(
           child: _wrap(
             Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 780),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: EdgeInsets.symmetric(horizontal: phone ? 20 : 24),
                   child: accessible
                       ? ListView(
                           children: [
@@ -439,8 +483,8 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                               maxLines: null,
                               textAlignVertical: TextAlignVertical.top,
                               style: type(
-                                19,
-                                height: 1.48,
+                                phone ? 17 : 19,
+                                height: phone ? 1.36 : 1.48,
                                 color: Tones.of(context).ink,
                               ),
                               decoration: InputDecoration(
@@ -459,7 +503,12 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                           plainHint: format.hint(context.words),
                           focus: fieldFocus,
                           autoFocus: autoFocus && format == EntryFormat.note,
-                          footer: hints,
+                          footer: phone
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 16),
+                                  child: hints,
+                                )
+                              : hints,
                           editable: !saving,
                           header: header(quote),
                         ),

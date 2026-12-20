@@ -7,32 +7,45 @@ import '../kit.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'notes/writing.dart';
 
 Future<bool> confirmNote(
   BuildContext context,
   String title,
   String message,
-  String ok,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(context.words.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(ok),
-          ),
-        ],
-      ),
-    ) ==
-    true;
+  String ok, {
+  bool? destructive,
+}) async {
+  if (destructive != null && phoneWriting(context)) {
+    return writingDecision(
+      context,
+      title: title,
+      message: message,
+      accept: ok,
+      cancel: context.words.commonCancel,
+      destructive: destructive,
+    );
+  }
+  return await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(context.words.commonCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(ok),
+            ),
+          ],
+        ),
+      ) ==
+      true;
+}
 
 class NoteHistory extends StatefulWidget {
   const NoteHistory(this.notes, this.original, {super.key});
@@ -52,6 +65,7 @@ class _NoteHistory extends State<NoteHistory> {
           context.words.clientRestoreThisVersion,
           context.words.clientYourCurrentNoteWillRemainInVersion,
           context.words.clientRestore,
+          destructive: false,
         ) ||
         !mounted) {
       return;
@@ -68,20 +82,21 @@ class _NoteHistory extends State<NoteHistory> {
   }
 
   @override
-  Widget build(BuildContext context) => Subpage(
-    context.words.clientVersionHistory,
+  Widget build(BuildContext context) => WritingHistory(
     Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
         child: Pending(
           versions,
           (list) => ListView.separated(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(phoneWriting(context) ? 20 : 24),
             itemCount: list.length,
-            separatorBuilder: (_, _) => const Divider(height: 40),
+            separatorBuilder: (c, _) =>
+                Divider(height: 44, color: Tones.of(c).control),
             itemBuilder: (c, i) {
               final v = list[i], number = v['revision'] as int;
               final current = number == widget.original.revision;
+              final phone = phoneWriting(c), w = c.words;
               final date = DateTime.fromMillisecondsSinceEpoch(
                 (v['createdAt'] as int) * 1000,
               ).toLocal();
@@ -89,32 +104,55 @@ class _NoteHistory extends State<NoteHistory> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   text(
-                    '${current ? "Current" : "Version $number"}   ·   ${MaterialLocalizations.of(c).formatMediumDate(date)}',
-                    15,
-                    color: gold,
+                    '${current ? w.notesHistoryCurrent : w.notesHistoryVersion(number)}   ·   ${MaterialLocalizations.of(c).formatMediumDate(date)}',
+                    phone ? 16 : 15,
+                    bold: phone,
+                    color: phone
+                        ? (current
+                              ? GlassSurface.selection(c)
+                              : Tones.of(c).secondary)
+                        : gold,
                   ),
-                  gap(10),
-                  SelectableText(
-                    '“${v["quote"]}”',
-                    style: type(
-                      20,
-                      book: true,
-                      height: 1.4,
-                      color: Tones.of(context).secondary,
+                  if (phone) ...[
+                    if (i == 0 || list[i - 1]['quote'] != v['quote']) ...[
+                      gap(14),
+                      WritingQuote(v['quote'] as String),
+                    ],
+                  ] else ...[
+                    gap(10),
+                    SelectableText(
+                      '“${v["quote"]}”',
+                      style: type(
+                        20,
+                        book: true,
+                        height: 1.4,
+                        color: Tones.of(context).secondary,
+                      ),
                     ),
-                  ),
-                  gap(10),
+                  ],
+                  gap(14),
                   SelectableText(
                     v['body'] as String,
-                    style: type(18, height: 1.5, color: Tones.of(context).ink),
+                    style: type(
+                      phone ? 17 : 18,
+                      height: phone ? 1.36 : 1.5,
+                      color: Tones.of(context).ink,
+                    ),
                   ),
                   if (!current && number < widget.original.revision) ...[
                     gap(16),
-                    TextButton.icon(
-                      icon: const WpGlyph(Icons.restore),
-                      onPressed: saving ? null : () => restore(number),
-                      label: Text('Restore version $number'),
-                    ),
+                    if (phone && !saving)
+                      action(
+                        w.notesRestoreVersion(number),
+                        Icons.restore,
+                        () => restore(number),
+                      )
+                    else
+                      TextButton.icon(
+                        icon: const WpGlyph(Icons.restore),
+                        onPressed: saving ? null : () => restore(number),
+                        label: Text(w.notesRestoreVersion(number)),
+                      ),
                   ],
                 ],
               );

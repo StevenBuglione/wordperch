@@ -32,6 +32,7 @@ import 'owner_review.dart';
 import 'question_review.dart';
 import 'settings_review.dart';
 import 'study_review.dart';
+import 'writing_review.dart';
 
 class Driver {
   Driver(this.canvas, this.display, this.resize);
@@ -118,7 +119,12 @@ class Driver {
       if (w is ChatComposer && w.controller.draft.text == followUpDraft) {
         found['@questionDraft'] = e;
       }
-      if (w is EditableText) found['@input'] = e;
+      if (w is EditableText) {
+        found['@input'] = e;
+        if (e.findAncestorWidgetOfExactType<AnnotationEditor>() != null) {
+          found['@annotationInput'] = e;
+        }
+      }
       if (w is RemoteKey && w.target == PlayerTarget.speed) found['@speed'] = e;
       if (w is FocusSpeed) found['@speed'] = e;
       if (w is FocusStage) {
@@ -295,7 +301,14 @@ class Driver {
     }
     if (scene == 'note' || scene == 'editor') {
       await step('Revisit a note', 1);
-      if (scene == 'editor' && !tv) await _tap('Edit note');
+      if (scene == 'editor' && !tv) {
+        await _tap('Edit note');
+        final field = await _wait('@manuscript|@annotationInput');
+        final animation = ModalRoute.of(field)?.animation;
+        while (animation?.status == AnimationStatus.forward) {
+          await WidgetsBinding.instance.endOfFrame;
+        }
+      }
       return;
     }
     final target = {
@@ -342,16 +355,27 @@ class Driver {
           text: followUpDraft,
           selection: TextSelection.collapsed(offset: followUpDraft.length),
         );
+      case 'text:Save' when !tv:
+        final note = ModalRoute.of(await _wait('@annotation'));
+        await _tap(action);
+        await note?.completed.timeout(const Duration(seconds: 5));
+      case '@revise' when !tv:
       case '@compose' when !tv:
-        const thought =
-            'What changed at the crossing?\n\nMara trusts the river in front of her more than the old map.';
-        final editor = await _wait('@manuscript|@input');
+        final thought = action == '@revise'
+            ? revisedNote
+            : 'What changed at the crossing?\n\nMara trusts the river in front of her more than the old map.';
+        final editor = await _wait('@manuscript|@annotationInput');
         _recording?.begin();
         if (editor.widget case final ManuscriptView view) {
           await view.buffer.replacePlain(thought, thought.length);
         } else {
           final field = (editor as StatefulElement).state as EditableTextState;
-          field.updateEditingValue(const TextEditingValue(text: thought));
+          field.updateEditingValue(
+            TextEditingValue(
+              text: thought,
+              selection: TextSelection.collapsed(offset: thought.length),
+            ),
+          );
         }
         FocusManager.instance.primaryFocus?.unfocus();
       case '@query' when tv:
@@ -535,6 +559,7 @@ class Driver {
       case 'bookReview':
       case 'printReview':
       case 'connectionReview':
+      case 'writingReview':
       case 'studyReview':
       case 'questionReview':
       case 'passageReview':
@@ -547,6 +572,7 @@ class Driver {
           'bookReview' => bookReview,
           'printReview' => printReview,
           'questionReview' => questionReview,
+          'writingReview' => writingReview,
           'studyReview' => studyReview,
           'connectionReview' => connectionReview,
           _ => passageReview,

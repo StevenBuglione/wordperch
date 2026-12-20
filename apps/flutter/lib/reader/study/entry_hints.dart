@@ -6,6 +6,7 @@ import '../../domain/note_facts.dart';
 import '../../domain/study_entry.dart';
 import '../../domain/study_forms.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/editor/manuscript.dart';
 import '../i18n/language.dart';
 
@@ -113,6 +114,11 @@ class EntryHints extends StatelessWidget {
                     ),
                 ],
               ),
+            if (people.isNotEmpty &&
+                hint == null &&
+                choices.isNotEmpty &&
+                displayOf(c).mobile)
+              gap(8),
             if (people.isNotEmpty && hint == null)
               text(w.studyMentionHint, 14, color: Tones.of(c).secondary),
             if (body.length > 7500)

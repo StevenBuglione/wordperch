@@ -31,6 +31,7 @@ import 'notes/proposal/page.dart';
 import 'notes/suggestion_preview.dart';
 import 'notes/toolbar.dart';
 import 'notes/workspace.dart';
+import 'notes/writing.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
 
@@ -300,7 +301,7 @@ class NotebookPageState extends State<NotebookPage> {
     if (display || opening) return;
     CatalogBook? read;
     String? id;
-    final saved = await showPage<bool>(
+    final saved = await showWriting(
       context,
       CreateNote(
         widget.session,

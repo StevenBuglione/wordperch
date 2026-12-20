@@ -72,6 +72,7 @@
       details:model.bookReview,
       controls:model.passageReview,
       person:model.connectionReview,
+      editor:model.writingReview,
       bookAsk:model.studyReview,
       selection:model.questionReview,
       ...Object.fromEntries(['pdf','scan','comic'].map(format=>[format,model.printReview])),

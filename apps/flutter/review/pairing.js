@@ -7,6 +7,7 @@ const pairing = (() => {
       'accessibility','sizeChoices','accessibility','settings','personalize','settings','home','profile'],
     'Read from Home':['details','bookInformation','bookNotes','details','reader','controls','mode','listen','playing','dockedBook','mini','compactBar','playing','playing','listen','shelfReturn'],
     'Follow a connection':['person','person','person','reader'],
+    'Edit and revisit a note':['editor','editor','editor','note','versions','versions','versions','note','reader','note'],
     'Recap and test yourself':['recapSetup','recapSetup','recapStory','recapStory','reader','recapStory','quiz','quizReview','reader','quizReview','quiz','quizReview','quiz','quizReview','quizReview','recapStory'],
     'Keep a question open':['source','selection','selection','conversation','selection','reader','selection','source','passageDraft','passageDraft','selection','reader'],
     'Read with X-Ray':['pageMore','controls','xray','xray','person','xray','reader','controls','mode','focusIdle','focusIdle','focusIdle','xray','focusIdle','focus','focusIdle','mode','reader'],
