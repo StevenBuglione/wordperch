@@ -121,6 +121,7 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
               widget.book,
               dim: .09,
               immersive: true,
+              playing: p.playing,
               ListeningBackdrop(
                 opened: widget.index != null,
                 child: ListeningStage(

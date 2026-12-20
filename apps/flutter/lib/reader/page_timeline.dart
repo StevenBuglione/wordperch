@@ -11,6 +11,7 @@ class PageTimeline extends StatefulWidget {
   const PageTimeline(
     this.reader, {
     this.open,
+    this.foreground = Colors.white,
     this.toggleInfo,
     this.hideInfo,
     this.onPreview,
@@ -21,6 +22,7 @@ class PageTimeline extends StatefulWidget {
   final VoidCallback? open, toggleInfo, hideInfo;
   final ValueChanged<double?>? onPreview;
   final bool showLabel;
+  final Color foreground;
   @override
   State<PageTimeline> createState() => _PageTimeline();
 }
@@ -43,14 +45,14 @@ class _PageTimeline extends State<PageTimeline> {
   Widget build(BuildContext context) {
     final r = widget.reader, words = context.words;
     final quiet = widget.open != null;
-    final ink = quiet ? pageInk(r) : Colors.white;
+    final d = displayOf(context);
+    final ink = quiet ? pageInk(r) : widget.foreground;
     final fraction = preview ?? r.fraction;
     final percent = (fraction * 100).round();
     final left = r.remaining;
     final label = left.chapter == null || preview != null
         ? '$percent%'
         : words.readerChapterBriefMinutesLeft(percent, left.chapter);
-    final d = displayOf(context);
     final original = d.readerChrome && !r.focus && r.prefs.line == 0;
     final track = LinearProgressIndicator(
       semanticsLabel: words.clientChapterProgress,
@@ -157,9 +159,9 @@ class _PageTimeline extends State<PageTimeline> {
                               child: Container(
                                 width: 12,
                                 height: 12,
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: Colors.white,
+                                  color: ink,
                                 ),
                               ),
                             ),

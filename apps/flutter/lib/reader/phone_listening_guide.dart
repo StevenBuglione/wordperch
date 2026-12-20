@@ -202,6 +202,7 @@ class _PhoneListeningGuideState extends State<PhoneListeningGuide> {
         widget.book,
         dim: .09,
         immersive: true,
+        playing: widget.player.playing,
         LayoutBuilder(
           builder: (c, b) {
             final h = b.maxHeight;

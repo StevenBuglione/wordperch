@@ -98,7 +98,9 @@ class _ProgressPopoverState extends State<ProgressPopover> {
               horizontal: tv ? 28 : 16,
             ),
             decoration: BoxDecoration(
-              color: const Color(0xff242426),
+              color: Tones.of(context) == Tones.paper
+                  ? Colors.white
+                  : const Color(0xff242426),
               border: Border.all(color: glass),
               borderRadius: BorderRadius.circular(tv ? 24 : 16),
             ),

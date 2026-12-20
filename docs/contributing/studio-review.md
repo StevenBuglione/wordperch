@@ -577,6 +577,24 @@ The first comparison exposed a pale Back arrow on Sepia, white size controls ove
 
 Chromium checked the same chapter and offset through 13 steps, including the selected font and spacing before and after reset. Linux WebKit completed the Studio Play sequence. The private viewer adds `--follow-up Display` after Type. The new batch has 14 stills and 52 timed samples. Both sides loaded at 746 positions across builds. I inspected the sequences and separate Chromium views at standard and double scale, Paper, solid, high contrast and reduced motion. The full Flutter run passed 2,068 tests before the last accessibility and tour adjustments. Analysis, the dependency check, seven targeted Flutter tests and two host checks passed afterward. Browser recordings do not establish physical frame timing, touch feel or VoiceOver behavior.
 
+#### iPhone cover color and playback
+
+Use **Home → Read from Home** in dark appearance with the glass material on the 402 × 874 iPhone. The same Flutter backdrop appears in the reader and Studio. It samples a small copy of the jacket once per cached image. A deep color anchors the controls and a second color lights the opposite edge of the blurred artwork. Pale jackets stay muted. The light under a monochrome cover stays neutral.
+
+| Private reference | Review in Studio |
+| --- | --- |
+| Navigation and Study, phone Home, Details, Listen and Playing | Check the jacket edges, text contrast and falloff. The original jackets differ from the synthetic sample. Look for the same warm and cool sides as the book opens. The player carries the color down behind the controls. |
+| Music iPhone 24-Live, 2.5–5 s | Stop the tour after step 9 and let narration run. The background should move slowly while the title and transport stay still. Step 15 freezes it. |
+| Music iPhone 24-Live, 6.12–7.15 s and 8.53–9.20 s, and 25-Center | Follow the dismissal at step 10, reopen at 13 and reverse the pull at 14. The jacket remains the focal point. Music uses a square sleeve. The portrait jacket, light placement and 26-second cycle are WordPerch choices. |
+
+The original blur turned blue and gold into olive. The first correction missed Listen because the reader uses its own dark theme. Direct entry also reversed the two colors at some image sizes. The revised palette favors a deeper anchor when two colors have similar coverage. In the chapter itself, the timeline and expanding mode controls fade into the chosen paper. Check Sepia and Paper for black bands. Focus still goes black during playback.
+
+Chromium Studio `e263da3275ee` covered Home, Details, Page controls, Page display and Listen, including the menu and gesture sequences. I checked the standard jacket, three Continue Reading covers and a white test image. The 402 × 874 review also covered all four paper tones with controls hidden, open and expanded. Opening the mode picker kept the chapter and offset.
+
+After changing the ticker visibility check to the current Flutter API, Chromium Studio `8cd00754cd34` repeated the 16-step **Read from Home** and 36-step **Study one chapter** paths and Listen gestures. Both builds produced identical starting screenshots for Home and Listen. In Chromium on the first build and Linux WebKit on the second, the leftmost 24 × 535 pixels changed over roughly four seconds of narration. They stayed identical across two paused samples and during the same interval with Reduce Motion. The private comparison adds `--follow-up Lustre --follow-up FinalColor` after Display. Both images decoded at 940 positions across builds, including 317 with the second build on the right.
+
+The Linux WebKit Studio Play walkthrough completed all 36 steps on the second build after two earlier capture processes were interrupted. The Flutter check passed analysis, layer rules and 2,074 tests. Both Studio host tests passed. The local recording follows Home, Play, minimize, reopen and pause with simulated narration. The comparisons establish placement, palette and motion states in Studio. Frame pacing, power use and display color on an actual iPhone remain open.
+
 ### 360 × 800 portrait phone
 
 The Android phone preset follows the iPhone review sequence with its own insets and available width. Use **Read from Home** with the standard sample. Compare the same book on both portrait phones. Keep the shelves visible under the tab bar and check that the cover tint moves offscreen with the book. At double text size, the two lines of progress and both actions should remain visible. Try the long title separately. Titles beyond five lines can still ellipsize.

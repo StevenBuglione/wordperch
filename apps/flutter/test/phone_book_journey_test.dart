@@ -6,9 +6,12 @@ import 'package:wordperch_playground/domain/reading_pace.dart';
 import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/reader/book_material.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
+import 'package:wordperch_playground/reader/display_options.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/mini_player.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
+import 'package:wordperch_playground/reader/page_timeline.dart';
+import 'package:wordperch_playground/reader/page_underlay.dart';
 import 'package:wordperch_playground/reader/phone_book_panel.dart';
 import 'package:wordperch_playground/reader/reading_dock.dart';
 import 'package:wordperch_playground/studio/library.dart';
@@ -20,6 +23,33 @@ import 'phone_playback_path_test.dart' show openPhone;
 import 'review_test.dart' show button;
 
 void main() {
+  testWidgets('Sepia flows behind the timeline and the growing reading dock', (
+    t,
+  ) async {
+    await openPhone(t);
+    await click(t, 'Continue reading');
+    final page = find.byType(PageBody);
+    final reader = t.widget<PageBody>(page).reader;
+    reader.adjust('theme', 'sepia');
+    await t.pumpAndSettle();
+    await t.tapAt(t.getRect(page).center);
+    await t.pump(const Duration(milliseconds: 370));
+    await t.pumpAndSettle();
+    final panel = find.byType(PageUnderlay);
+    expect(t.widget<PageUnderlay>(panel).paper, PageTone.sepia.background);
+    expect(Tones.of(t.element(find.byType(ReadingDock))), Tones.paper);
+    expect(
+      t.widget<PageTimeline>(find.byType(PageTimeline)).foreground,
+      PageTone.sepia.ink,
+    );
+    final before = t.getRect(panel);
+    await click(t, 'Reading mode');
+    final expanded = t.getRect(panel);
+    expect(expanded.top, lessThan(before.top - 36));
+    expect(expanded.bottom, closeTo(before.bottom, 1));
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Opening and closing the player preserves a scrolled shelf', (
     t,
   ) async {

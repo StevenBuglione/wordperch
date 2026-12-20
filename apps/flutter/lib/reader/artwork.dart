@@ -217,12 +217,13 @@ class BookLight extends StatelessWidget {
     super.key,
     this.dim = .32,
     this.immersive = false,
+    this.playing = false,
   });
   final LibrarySession session;
   final CatalogBook? book;
   final Widget child;
   final double dim;
-  final bool immersive;
+  final bool immersive, playing;
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
@@ -242,9 +243,13 @@ class BookLight extends StatelessWidget {
               ? const SizedBox.shrink()
               : LayoutBuilder(
                   builder: (_, b) {
+                    final mobile = displayOf(context).mobile;
                     final portrait =
-                        Tones.of(context) == Tones.phoneDark &&
-                        b.maxHeight > b.maxWidth;
+                        b.maxHeight > b.maxWidth &&
+                        (Tones.of(context) == Tones.phoneDark ||
+                            (immersive &&
+                                mobile &&
+                                !MediaQuery.highContrastOf(context)));
                     final immediate =
                         portrait && b.maxWidth * b.maxHeight <= 640000;
                     final spotlight = portrait && !immersive && dim < .2;
@@ -265,6 +270,11 @@ class BookLight extends StatelessWidget {
                         b.biggest,
                         dim,
                         immersive: immersive,
+                        colorSource:
+                            portrait && mobile && (spotlight || immersive)
+                            ? s.data
+                            : null,
+                        playing: playing,
                         immediate: immediate,
                         spotlight: spotlight,
                       ),

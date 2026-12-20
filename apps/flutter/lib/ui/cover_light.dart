@@ -3,6 +3,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import 'cover_colors.dart';
+import 'cover_wash.dart';
+
 class CoverLight extends StatefulWidget {
   const CoverLight.fromImage(
     this.image,
@@ -10,12 +13,16 @@ class CoverLight extends StatefulWidget {
     this.dim, {
     super.key,
     this.tile,
+    this.colorSource,
+    this.playing = false,
     this.immersive = false,
     this.spotlight = false,
     this.immediate = false,
   }) : art = null;
   const CoverLight.fromArt(this.art, this.size, this.dim, {super.key})
-    : immersive = false,
+    : colorSource = null,
+      playing = false,
+      immersive = false,
       spotlight = false,
       immediate = false,
       tile = null,
@@ -23,6 +30,8 @@ class CoverLight extends StatefulWidget {
   final ImageProvider? image;
   final CustomPainter? art;
   final int? tile;
+  final MemoryImage? colorSource;
+  final bool playing;
   final bool immersive, spotlight, immediate;
   final Size size;
   final double dim;
@@ -35,6 +44,7 @@ class _CoverLight extends State<CoverLight> {
   late final _listener = ImageStreamListener(_received);
   ImageStream? _source;
   ui.Image? _image;
+  CoverColors? _colors;
   int _generation = 0;
   @override
   void initState() {
@@ -45,7 +55,9 @@ class _CoverLight extends State<CoverLight> {
   @override
   void didUpdateWidget(CoverLight old) {
     super.didUpdateWidget(old);
+    if (old.colorSource != widget.colorSource) _colors = null;
     if (old.image != widget.image ||
+        old.colorSource != widget.colorSource ||
         old.immersive != widget.immersive ||
         old.spotlight != widget.spotlight ||
         old.tile != widget.tile ||
@@ -72,6 +84,19 @@ class _CoverLight extends State<CoverLight> {
   }
 
   void _received(ImageInfo info, bool sync) {
+    if (widget.colorSource case final cover?) {
+      final generation = _generation;
+      unawaited(
+        CoverColors.resolve(cover, info.image).then((colors) {
+          if (mounted &&
+              generation == _generation &&
+              colors != null &&
+              _colors != colors) {
+            setState(() => _colors = colors);
+          }
+        }),
+      );
+    }
     unawaited(_draw(info.image, immediate: sync && widget.immediate));
     info.dispose();
   }
@@ -291,11 +316,21 @@ class _CoverLight extends State<CoverLight> {
 
   @override
   Widget build(BuildContext context) {
-    final light = RawImage(
+    final image = RawImage(
       image: _image,
       fit: BoxFit.fill,
       filterQuality: FilterQuality.none,
     );
+    final light = switch (_colors) {
+      final colors? => CoverWash(
+        colors: colors,
+        playing: widget.playing,
+        immersive: widget.immersive,
+        dim: widget.dim,
+        child: image,
+      ),
+      _ => image,
+    };
     if (!widget.immediate || MediaQuery.disableAnimationsOf(context)) {
       return light;
     }

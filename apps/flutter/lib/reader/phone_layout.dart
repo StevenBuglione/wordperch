@@ -5,6 +5,7 @@ import '../ui/glass_menu.dart';
 import '../ui/reading_tray.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
+import 'page_underlay.dart';
 import 'settings/phone_rows.dart';
 import 'settings/route.dart';
 
@@ -67,13 +68,8 @@ class _LayoutHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.words;
-    final light =
-        ThemeData.estimateBrightnessForColor(background) == Brightness.light;
-    final dark = Tones.of(context) == Tones.contrast
-        ? Tones.contrast
-        : Tones.phoneDark;
     return ToneScope(
-      light ? Tones.paper : dark,
+      pageControlsTone(context, background),
       child: Container(
         color: background,
         padding: const EdgeInsets.all(16),

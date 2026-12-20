@@ -15,6 +15,7 @@ import 'page_heading.dart';
 import 'page_icons.dart';
 import 'page_timeline.dart';
 import 'page_turn.dart';
+import 'page_underlay.dart';
 import 'places.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
@@ -201,6 +202,8 @@ class PageControls extends StatelessWidget {
         (!short || d.w >= 650) &&
         (portrait || MediaQuery.textScalerOf(context).scale(1) <= 1.25) &&
         d.w >= 360;
+    final onPaper = portrait && d.mobile && docked;
+    final buttonInk = onPaper ? ink : Colors.white;
     final dockInset = docked && d.w < 380 ? 12.0 : margin;
     final actions = FutureBuilder<String?>(
       future: ask == null ? null : account,
@@ -235,6 +238,72 @@ class PageControls extends StatelessWidget {
         : d.panelLayout
         ? 560.0
         : double.infinity;
+    final panel = Padding(
+      padding: EdgeInsets.fromLTRB(
+        dockInset,
+        0,
+        dockInset,
+        d.wideBrowser
+            ? 26
+            : d.narrow && !short
+            ? 18
+            : short
+            ? 8
+            : portrait &&
+                  docked &&
+                  (d.panelLayout ||
+                      MediaQuery.viewPaddingOf(context).bottom > 0)
+            ? 6
+            : compact
+            ? 16
+            : (d.h * .055).clamp(8.0, 62.0),
+      ),
+      child: GestureDetector(
+        onVerticalDragEnd: (v) {
+          if ((v.primaryVelocity ?? 0) > 125) hide();
+        },
+        child: SingleChildScrollView(
+          primary: false,
+          child: ProgressControls(
+            r,
+            (toggle, hideInfo) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!docked)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: PageHeading(session, book, r, quiet: false),
+                      ),
+                      display(quiet: false),
+                    ],
+                  ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: d.short ? 470 : timelineWidth,
+                  ),
+                  child: PageTimeline(
+                    r,
+                    foreground: buttonInk,
+                    showLabel: progress,
+                    toggleInfo: toggle,
+                    hideInfo: hideInfo,
+                  ),
+                ),
+                gap(
+                  slim
+                      ? 4
+                      : portrait
+                      ? 0
+                      : 10,
+                ),
+                actions,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -295,6 +364,9 @@ class PageControls extends StatelessWidget {
           ),
         ] else
           _RevealControls(
+            tones: onPaper
+                ? pageControlsTone(context, paper)
+                : Tones.of(context),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -305,40 +377,44 @@ class PageControls extends StatelessWidget {
                   onVerticalDragEnd: (v) {
                     if ((v.primaryVelocity ?? 0) > 125) hide();
                   },
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          background,
-                          background.withValues(alpha: .95),
-                          background.withValues(alpha: 0),
-                          background.withValues(alpha: 0),
-                          background.withValues(alpha: portrait ? 1 : .97),
-                          background,
-                        ],
-                        stops: [
-                          0,
-                          docked ? upper * .55 : upper,
-                          docked ? upper : upper * 1.6,
-                          docked
-                              ? portrait
-                                    ? fade
-                                    : .67
-                              : .44,
-                          docked
-                              ? portrait
-                                    ? solid
-                                    : .88
-                              : compact && !slim
-                              ? 0.68
-                              : 0.76,
-                          1,
-                        ],
-                      ),
-                    ),
-                  ),
+                  child: onPaper
+                      ? const SizedBox.expand()
+                      : DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                background,
+                                background.withValues(alpha: .95),
+                                background.withValues(alpha: 0),
+                                background.withValues(alpha: 0),
+                                background.withValues(
+                                  alpha: portrait ? 1 : .97,
+                                ),
+                                background,
+                              ],
+                              stops: [
+                                0,
+                                docked ? upper * .55 : upper,
+                                docked ? upper : upper * 1.6,
+                                docked
+                                    ? portrait
+                                          ? fade
+                                          : .67
+                                    : .44,
+                                docked
+                                    ? portrait
+                                          ? solid
+                                          : .88
+                                    : compact && !slim
+                                    ? 0.68
+                                    : 0.76,
+                                1,
+                              ],
+                            ),
+                          ),
+                        ),
                 ),
                 if (d.readerChrome && r.look.paged)
                   PageSwipe(
@@ -377,6 +453,7 @@ class PageControls extends StatelessWidget {
                               words.clientCloseBook,
                               PageIcon.chevronLeft,
                               back,
+                              tint: buttonInk,
                             ),
                           ),
                           SizedBox(
@@ -402,6 +479,7 @@ class PageControls extends StatelessWidget {
                                 words.readerChromeMore,
                                 PageIcon.ellipsis,
                                 () => more(anchor),
+                                tint: buttonInk,
                               ),
                             ),
                           ),
@@ -425,76 +503,12 @@ class PageControls extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    dockInset,
-                    compact || short ? 65 : 88,
-                    dockInset,
-                    d.wideBrowser
-                        ? 26
-                        : d.narrow && !short
-                        ? 18
-                        : short
-                        ? 8
-                        : portrait &&
-                              docked &&
-                              (d.panelLayout ||
-                                  MediaQuery.viewPaddingOf(context).bottom > 0)
-                        ? 6
-                        : compact
-                        ? 16
-                        : (d.h * .055).clamp(8.0, 62.0),
-                  ),
+                  padding: EdgeInsets.only(top: compact || short ? 65 : 88),
                   child: Align(
                     alignment: Alignment.bottomCenter,
-                    child: GestureDetector(
-                      onVerticalDragEnd: (v) {
-                        if ((v.primaryVelocity ?? 0) > 125) hide();
-                      },
-                      child: SingleChildScrollView(
-                        primary: false,
-                        child: ProgressControls(
-                          r,
-                          (toggle, hideInfo) => Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (!docked)
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: PageHeading(
-                                        session,
-                                        book,
-                                        r,
-                                        quiet: false,
-                                      ),
-                                    ),
-                                    display(quiet: false),
-                                  ],
-                                ),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: d.short ? 470 : timelineWidth,
-                                ),
-                                child: PageTimeline(
-                                  r,
-                                  showLabel: progress,
-                                  toggleInfo: toggle,
-                                  hideInfo: hideInfo,
-                                ),
-                              ),
-                              gap(
-                                slim
-                                    ? 4
-                                    : portrait
-                                    ? 0
-                                    : 10,
-                              ),
-                              actions,
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                    child: onPaper
+                        ? PageUnderlay(paper: paper, child: panel)
+                        : panel,
                   ),
                 ),
               ],
@@ -506,7 +520,8 @@ class PageControls extends StatelessWidget {
 }
 
 class _RevealControls extends StatefulWidget {
-  const _RevealControls({required this.child});
+  const _RevealControls({required this.child, required this.tones});
+  final Tones tones;
   final Widget child;
   @override
   State<_RevealControls> createState() => _RevealControlsState();
@@ -525,12 +540,15 @@ class _RevealControlsState extends State<_RevealControls>
   }
 
   @override
-  Widget build(BuildContext context) => MediaQuery.disableAnimationsOf(context)
-      ? widget.child
-      : FadeTransition(
-          opacity: animation.drive(CurveTween(curve: Curves.easeOutCubic)),
-          child: RepaintBoundary(child: widget.child),
-        );
+  Widget build(BuildContext context) => ToneScope(
+    widget.tones,
+    child: MediaQuery.disableAnimationsOf(context)
+        ? widget.child
+        : FadeTransition(
+            opacity: animation.drive(CurveTween(curve: Curves.easeOutCubic)),
+            child: RepaintBoundary(child: widget.child),
+          ),
+  );
   @override
   void dispose() {
     animation.dispose();
