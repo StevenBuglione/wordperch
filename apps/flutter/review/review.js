@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fields = ['scene', 'device', 'state', 'theme', 'material', 'scale', 'flow'];
 const refs = new Map();
+const portraitTours = {};
 const readerTours = {
   listenXray: {name:'Explore while listening', command:'listenGuide', actions:[
     ['scope','Change the scope'],['book','Look across the book so far'],
@@ -40,21 +41,24 @@ const readerTours = {
     ['night','Switch to Night'],['dismiss','Return to the page'],['open','Reopen display']
   ]}
 };
-function phone(id){return ['phone','small','landscape'].includes(id);}
+function touchTours(id){return ['phone','small','landscape','pad'].includes(id);}
 function tourForDevice(id) {
   const tour=readerTours[$('scene').value];
-  return phone(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
+  if(id==='pad' && portraitTours[$('scene').value]){
+    return $('state').value==='standard' ? portraitTours[$('scene').value] : null;
+  }
+  return touchTours(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
 }
 const phoneTrip = {name:'Read from Home', command:'phoneJourney'};
 const forms = {name:'Review forms', command:'settingsReview'};
 function chooseReaderTour(id) {
   const trip=$('phoneTrip');
-  trip.hidden=trip.disabled=!(phone(id) && $('scene').value==='home' && $('state').value==='standard');
+  trip.hidden=trip.disabled=!(touchTours(id) && $('scene').value==='home' && $('state').value==='standard');
   if(trip.disabled && trip.selected)$('flow').selectedIndex=0;
   const tour=tourForDevice(id);
   const option=$('readerTour');
   const alternate=$('formTour');
-  const available=!!tour && $('scene').value==='settings';
+  const available=tour?.command==='settingsReview';
   alternate.hidden=alternate.disabled=!available;
   if(tour){
     option.value=option.textContent=tour.name;
@@ -235,8 +239,8 @@ async function load(resize=false,restore=0) {
   busy=false;
   const target=$('device').value;
   const sameRole=(target==='tv')===(display==='tv');
-  const switchingTrip=$('phoneTrip').selected && !phone(target);
-  const switchingSheet=switchingTrip || resize && readerTours[$('scene').value] && Boolean(tourForDevice(display))!==Boolean(tourForDevice(target));
+  const switchingTrip=$('phoneTrip').selected && !touchTours(target);
+  const switchingSheet=switchingTrip || resize && tourForDevice(display)!==tourForDevice(target);
   const keep=resize && sameRole && !switchingSheet && ready && player;
   display=target;
   chooseReaderTour(display);
@@ -300,7 +304,12 @@ async function gallery(){
   $('frame').replaceChildren();
   player=null;
   const trip=activeTour();
-  const canReplay=id=>trip===phoneTrip ? phone(id) : !trip || !!tourForDevice(id);
+  const canReplay=id=>{
+    if(!trip)return true;
+    if(trip===phoneTrip)return touchTours(id);
+    const tour=tourForDevice(id);
+    return trip===forms ? tour?.command==='settingsReview' : trip===tour;
+  };
   const cards=[];
   for(const [id,[label,w,h]] of Object.entries(model.displays)){
     const card=document.createElement('button');
@@ -322,16 +331,18 @@ async function gallery(){
   host.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;opacity:.001;z-index:8';
   document.body.append(host);
   try{
-    let f;
-    const sheet=readerTours[$('scene').value] || (trip===phoneTrip && cursor>0);
+    let f,previousReplay;
+    const sheet=portraitTours[$('scene').value] || readerTours[$('scene').value];
     for(const {id,w,h,card,image} of cards){
       if(ticket!==generation)return;
-      if(!f||id==='tv'||sheet){
+      const replayHere=canReplay(id);
+      if(!f || id==='tv' || sheet || previousReplay!==replayHere){
         f=iframe(id,$('scene').value,host);
         if(!await waitFor(f,ticket))return;
         await wait($('state').value==='loading'?400:1900);
         if($('state').value==='standard'&&['home','details','author','series','library','search'].includes($('scene').value))await drive(f,'settle');
-        if(canReplay(id))await replay(f,ticket,cursor);
+        if(replayHere)await replay(f,ticket,cursor);
+        previousReplay=replayHere;
       }else{
         f.width=w; f.height=h;
         await drive(f,'resize/'+id);
@@ -397,6 +408,10 @@ function present(on) {
 async function init(){
   model=await (await fetch('manifest.json')).json();
   phoneTrip.actions=model.phoneJourney;
+  for(const [scene,actions] of Object.entries(model.tabletReview||{})){
+    const name={library:'Navigate without losing your place',profile:'Explore the account menu',settings:'Review tablet preferences'}[scene];
+    portraitTours[scene]={name,command:'tabletReview/'+scene,actions};
+  }
   forms.actions=model.formReview;
   for(const scene of ['pdf','scan','comic']) {
     readerTours[scene]={name:'Inspect original pages',command:'printReview',actions:model.printReview};

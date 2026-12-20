@@ -128,7 +128,7 @@ class _StudyQuizState extends State<StudyQuiz> {
     final weak = (page.record['weak'] as List? ?? const []).contains(q['kind']);
     final last = page.results.length == total;
     final d = displayOf(context);
-    final phone = d.mobile;
+    final phone = d.touchTools;
     final simple = phone && !recall && !ordered;
     final compact = simple && d.h < 840;
     final length = '${page.requested ?? request['count'] ?? 5}';

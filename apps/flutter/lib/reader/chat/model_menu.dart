@@ -25,7 +25,7 @@ Future<Model?> openModels(
     connect: connect,
     sheetScroll: scroll,
   );
-  if (d.mobile) {
+  if (d.touchTools) {
     return showChatSheet<Model>(context, context.words.aiModelSheetTitle, body);
   }
   return showDialog<Model>(
@@ -106,7 +106,7 @@ class _ModelMenuState extends State<ModelMenu> {
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: tv ? 28 : 14,
-        vertical: d.mobile ? 0 : 10,
+        vertical: d.touchTools ? 0 : 10,
       ),
       child: Column(
         children: [
@@ -139,7 +139,7 @@ class _ModelMenuState extends State<ModelMenu> {
               }
               final current = widget.current ?? data.forThread(null)?.id;
               final lines = data.lines(current, query, opened);
-              if (d.mobile &&
+              if (d.touchTools &&
                   data.accounts.length == 1 &&
                   data.accounts.single.models.length <= 6) {
                 final firstAccount = lines.indexWhere(
@@ -182,7 +182,7 @@ class _ModelMenuState extends State<ModelMenu> {
                     children: [
                       Expanded(
                         child: TextField(
-                          autofocus: !tv && !d.mobile,
+                          autofocus: !tv && !d.touchTools,
                           decoration: InputDecoration(
                             labelText: context.words.aiModelSearch,
                             prefixIcon: const WpGlyph(Icons.search),

@@ -198,7 +198,7 @@ class _ChatsState extends State<Chats> {
                       ),
                     ),
                   ),
-                  if (d.mobile && !d.short)
+                  if (d.touchTools && !d.short)
                     GlassSurface(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,

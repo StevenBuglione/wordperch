@@ -59,7 +59,7 @@ class OwnerAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!displayOf(context).mobile) {
+    if (!displayOf(context).touchTools) {
       return Align(
         alignment: AlignmentDirectional.centerStart,
         child: OutlinedButton.icon(

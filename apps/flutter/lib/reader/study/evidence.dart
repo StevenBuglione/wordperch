@@ -154,7 +154,7 @@ class EvidenceState extends State<Evidence> {
     final tones = Tones.of(context);
     final w = context.words;
     final d = displayOf(context);
-    final phone = d.mobile;
+    final phone = d.touchTools;
     final categories = {
       'source': w.studyPassage,
       for (final k in index.groups.keys) k: _categoryLabel(w, k),

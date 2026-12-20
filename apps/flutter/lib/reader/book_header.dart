@@ -111,7 +111,7 @@ class BookHeading extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: d.mobile
+          child: d.touchTools
               ? PhoneCoverTitle(book.title)
               : text(
                   book.title,
@@ -241,7 +241,7 @@ class _BookControls extends StatelessWidget {
     final w = context.words;
     final book = detail.book;
     final tv = d.couch;
-    if (d.mobile && detail.canRead) {
+    if (d.touchTools && detail.canRead) {
       return PhoneBookActions(session, book, read: read, listen: listen);
     }
     if (tv && !detail.canRead) {

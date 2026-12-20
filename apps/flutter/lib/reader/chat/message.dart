@@ -83,9 +83,9 @@ class AssistantTurn extends StatelessWidget {
   final VoidCallback? retry;
   @override
   Widget build(BuildContext context) {
-    final tv = displayOf(context).couch;
     final d = displayOf(context);
-    final phone = d.mobile;
+    final tv = d.couch;
+    final phone = d.touchTools;
     final content = bodyText(message);
     final hasText = content.trim().isNotEmpty;
     final cites = parts(message, 'citation');
@@ -112,7 +112,16 @@ class AssistantTurn extends StatelessWidget {
           : 10,
       children: [
         if (steps != null) StepsLine(steps, done: true),
-        if (hasText) text(content, tv ? 32 : 17, height: 1.45),
+        if (hasText)
+          text(
+            content,
+            tv
+                ? 32
+                : d.portraitTablet
+                ? 19
+                : 17,
+            height: 1.45,
+          ),
         if (error != null)
           Semantics(
             liveRegion: true,

@@ -28,7 +28,7 @@ class _RecapSetupState extends State<RecapSetup> {
       : 'all';
   late String depth = switch (widget.initial['depth']) {
     'deep' => 'deep',
-    'standard' when displayOf(context).mobile => 'standard',
+    'standard' when displayOf(context).touchTools => 'standard',
     _ => 'quick',
   };
   String name = '';
@@ -58,7 +58,7 @@ class _RecapSetupState extends State<RecapSetup> {
   });
   @override
   Widget build(BuildContext context) {
-    final d = displayOf(context), tv = d.couch, phone = d.mobile;
+    final d = displayOf(context), tv = d.couch, phone = d.touchTools;
     final w = context.words;
     Widget choose(
       Map<String, String> values,

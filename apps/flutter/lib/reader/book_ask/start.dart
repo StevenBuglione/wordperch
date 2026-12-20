@@ -36,7 +36,7 @@ class BookAskStart extends StatelessWidget {
       (Icons.quiz_outlined, w.studyQuizMe, 'Quiz me'),
       (Icons.edit_note, w.studyExploreMyNotes, 'My notes'),
     ];
-    if (d.mobile) {
+    if (d.touchTools) {
       final intro = StudyBookIntro(
         session,
         book,

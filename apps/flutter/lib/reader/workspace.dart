@@ -44,6 +44,7 @@ import 'settings/account_menu.dart';
 import 'settings/frame.dart';
 import 'settings/heading.dart';
 import 'shelves.dart';
+import 'tablet_sidebar.dart';
 import 'tv_link.dart';
 import 'workspace_frame.dart';
 import 'workspace_links.dart';
@@ -102,6 +103,44 @@ class _Workspace extends State<Workspace> {
   final dockKey = GlobalKey();
   Destination? searchOrigin;
   bool sidebar = false;
+  void selectTab(Destination next) {
+    if (next == Destination.library && search.searching) {
+      selectLink(const ReaderLocation(['library'], 'Library'));
+    } else {
+      tab(next);
+    }
+  }
+
+  void showNavigation(BuildContext source, {VoidCallback? leave}) {
+    if (!displayOf(source).portraitTablet) {
+      leave?.call();
+      setState(() => sidebar = leave != null || !sidebar);
+      return;
+    }
+    unawaited(
+      showTabletSidebar(
+        source,
+        prefs:
+            StyleScope.of(source)?.settings.chrome ?? Personalization.defaults,
+        chats: widget.reader.canAsk,
+        selected: selected,
+        searching: selected == Destination.library && search.searching,
+        select: (next) {
+          leave?.call();
+          selectTab(next);
+        },
+        search: () {
+          leave?.call();
+          findBooks();
+        },
+        account: () {
+          leave?.call();
+          unawaited(profile());
+        },
+      ),
+    );
+  }
+
   void findBooks() {
     if (search.searching) {
       if (selected != Destination.library) tab(Destination.library);
@@ -434,10 +473,7 @@ class _Workspace extends State<Workspace> {
                       ? circle(
                           c.words.settingsNavigation,
                           Icons.view_sidebar_outlined,
-                          () {
-                            returnToShelf();
-                            setState(() => sidebar = true);
-                          },
+                          () => showNavigation(c, leave: returnToShelf),
                           flat: true,
                         )
                       : null,
@@ -793,7 +829,7 @@ class _Workspace extends State<Workspace> {
     final expandedNote =
         selected == Destination.notebook && inspectingNote && !highlights;
     final playing = listening.visibleItem;
-    final pinned = sidebar && d.w >= 800 && !d.mobile && !d.couch;
+    final pinned = sidebar && d.split && !d.portraitTablet && !d.couch;
     final showResume =
         playing == null &&
         d.mobile &&
@@ -805,13 +841,7 @@ class _Workspace extends State<Workspace> {
     final nav = PrimaryBar(
       prefs: prefs,
       selected: selected,
-      select: (next) {
-        if (next == Destination.library && search.searching) {
-          selectLink(const ReaderLocation(['library'], 'Library'));
-        } else {
-          tab(next);
-        }
-      },
+      select: selectTab,
       homeTab: homeTab,
       notebookTab: notebookTab,
       chats: chats,
@@ -819,7 +849,7 @@ class _Workspace extends State<Workspace> {
           ? circle(
               context.words.settingsNavigation,
               Icons.view_sidebar_outlined,
-              () => setState(() => sidebar = !sidebar),
+              () => showNavigation(context),
               flat: true,
             )
           : null,

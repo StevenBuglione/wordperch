@@ -8,7 +8,7 @@ import '../ui/adaptive.dart';
 import 'i18n/language.dart';
 
 String focusTypeface(BuildContext context, ReadingSettings look) {
-  if (look.get('focusFont') == null && displayOf(context).mobile) {
+  if (look.get('focusFont') == null && displayOf(context).touchTools) {
     return 'serif';
   }
   return look.focusSerif ? 'serif' : 'inter';
@@ -103,7 +103,8 @@ Tones interfaceTones(
   bool tv = false,
 }) {
   final base = style?.tones ?? Tones.dark;
-  if (tv || !displayOf(context).mobile) return base;
+  final d = displayOf(context);
+  if (tv || !d.touchTools) return base;
   return base.forPhone(increasedContrast: MediaQuery.highContrastOf(context));
 }
 

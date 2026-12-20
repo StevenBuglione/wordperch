@@ -34,6 +34,11 @@ Display displayOf(BuildContext context) {
   return Display.fromSize(size.width, size.height, tv: tv);
 }
 
+BoxConstraints? readingSheetConstraints(BuildContext context) =>
+    displayOf(context).portraitTablet
+    ? const BoxConstraints(maxWidth: 680)
+    : null;
+
 Display browserDisplay(Size size, {required bool phoneScreen}) {
   final width = size.width;
   final phone = width < 600 || (phoneScreen && width < 1100);

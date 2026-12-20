@@ -16,7 +16,7 @@ class Transcript extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tv = d.couch;
-    final portrait = d.mobile && !d.short;
+    final portrait = d.touchTools && !d.short;
     final live = chat.thread?['liveTask'] as String?;
     final follow = live != null
         ? null
@@ -132,7 +132,8 @@ class _PendingAnswerState extends State<_PendingAnswer> {
     return ListenableBuilder(
       listenable: feed ?? widget.chat,
       builder: (c, _) {
-        final tv = displayOf(c).couch;
+        final d = displayOf(c);
+        final tv = d.couch;
         final task = feed?.state.tasks[widget.id];
         final body = feed?.state.answer(widget.id) ?? '';
         final status = task == null
@@ -143,7 +144,16 @@ class _PendingAnswerState extends State<_PendingAnswer> {
           spacing: tv ? 16 : 10,
           children: [
             StepsLine(status ?? 'Starting'),
-            if (body.isNotEmpty) text(body, tv ? 32 : 17, height: 1.45),
+            if (body.isNotEmpty)
+              text(
+                body,
+                tv
+                    ? 32
+                    : d.portraitTablet
+                    ? 19
+                    : 17,
+                height: 1.45,
+              ),
           ],
         );
       },

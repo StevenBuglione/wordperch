@@ -33,6 +33,7 @@ import 'owner_review.dart';
 import 'question_review.dart';
 import 'settings_review.dart';
 import 'study_review.dart';
+import 'tablet_review.dart';
 import 'voice_review.dart';
 import 'writing_review.dart';
 
@@ -42,6 +43,8 @@ class Driver {
   FrameSamples? _recording;
   final String Function() display;
   final ValueChanged<String> resize;
+
+  bool get _touchTours => preset(display()).mobile || display() == 'pad';
 
   Iterable<Element> _tree() sync* {
     final elements = <Element>[];
@@ -275,7 +278,7 @@ class Driver {
         'listenXray': 'X-Ray',
       }[scene];
       if (name != null) await _tap(name);
-      if (scene == 'listenXray' && preset(display()).mobile) {
+      if (scene == 'listenXray' && _touchTours) {
         await _guideReady();
       }
       return;
@@ -572,6 +575,18 @@ class Driver {
         await inspect(parts.last);
       case 'retry':
         await perform('Try again|Retry', 'Continue reading');
+      case 'tabletReview':
+        if (display() != 'pad') throw StateError('Select the portrait iPad');
+        final step = tabletReview[parts[1]]!.singleWhere(
+          (s) => s.$1 == parts.last,
+        );
+        final panel = parts[1] == 'library' ? controls['Close'] : null;
+        final route = panel == null ? null : ModalRoute.of(panel);
+        await perform(step.$3, step.$4);
+        if (route is PopupRoute) {
+          await route.completed.timeout(const Duration(seconds: 3));
+          await WidgetsBinding.instance.endOfFrame;
+        }
       case 'phoneJourney':
       case 'bookReview':
       case 'printReview':
@@ -581,9 +596,8 @@ class Driver {
       case 'studyReview':
       case 'questionReview':
       case 'passageReview':
-        final device = preset(display());
-        if (!device.mobile) {
-          throw StateError('Select a phone layout');
+        if (!_touchTours) {
+          throw StateError('Select a phone or portrait iPad layout');
         }
         final plan = switch (parts.first) {
           'phoneJourney' => phoneJourney,
@@ -599,8 +613,8 @@ class Driver {
         final step = plan.singleWhere((s) => s.$1 == parts.last);
         await perform(step.$3, step.$4);
       case 'listenGuide':
-        if (!preset(display()).mobile) {
-          throw StateError('Select a phone layout');
+        if (!_touchTours) {
+          throw StateError('Select a phone or portrait iPad layout');
         }
         final (action, expected) = switch (parts.last) {
           'scope' => ('More', 'Book'),
@@ -623,8 +637,8 @@ class Driver {
             .singleWhere((s) => s.id == parts.last);
         await perform(step.target, step.expected);
       case 'ownerReview':
-        if (!preset(display()).mobile) {
-          throw StateError('Select a phone layout');
+        if (!_touchTours) {
+          throw StateError('Select a phone or portrait iPad layout');
         }
         final step = ownerReview.singleWhere((s) => s.id == parts.last);
         await perform(step.target, step.expected);
@@ -652,8 +666,8 @@ class Driver {
         };
         await perform(action, expected);
       case 'askDraft':
-        if (!preset(display()).mobile) {
-          throw StateError('Select a phone layout');
+        if (!_touchTours) {
+          throw StateError('Select a phone or portrait iPad layout');
         }
         final (action, expected) = switch (parts.last) {
           'books' => ('Choose a book', 'Catch me up'),
@@ -666,8 +680,8 @@ class Driver {
         };
         await perform(action, expected);
       case 'reviewNote':
-        if (!preset(display()).mobile) {
-          throw StateError('Select a phone layout');
+        if (!_touchTours) {
+          throw StateError('Select a phone or portrait iPad layout');
         }
         final (action, expected) = switch (parts.last) {
           'practice' => ('Practice', 'Reveal answer'),
@@ -683,8 +697,8 @@ class Driver {
         };
         await perform(action, expected);
       case 'notebook':
-        if (!preset(display()).mobile) {
-          throw StateError('Select a phone layout');
+        if (!_touchTours) {
+          throw StateError('Select a phone or portrait iPad layout');
         }
         final (action, expected) = switch (parts.last) {
           'tools' => ('Notebook tools', 'Select notes'),

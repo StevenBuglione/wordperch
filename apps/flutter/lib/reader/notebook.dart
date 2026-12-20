@@ -220,7 +220,7 @@ class NotebookPageState extends State<NotebookPage> {
   void tag(String name) {
     setState(() {
       expanded = false;
-      if (displayOf(context).mobile) browsing = true;
+      if (displayOf(context).touchTools) browsing = true;
     });
     index.narrow(NoteFilter.all, null);
     search.text = '#$name';
@@ -229,7 +229,7 @@ class NotebookPageState extends State<NotebookPage> {
 
   bool get split {
     final d = displayOf(context);
-    return d.couch || (d.w >= 845 && d.h >= 525);
+    return d.couch || (!d.portraitTablet && d.w >= 845 && d.h >= 525);
   }
 
   bool back() {
@@ -238,7 +238,7 @@ class NotebookPageState extends State<NotebookPage> {
       return true;
     }
     if (!expanded) {
-      if (!browsing || !displayOf(context).mobile) return false;
+      if (!browsing || !displayOf(context).touchTools) return false;
       find.unfocus();
       search.clear();
       index.query('');
@@ -448,9 +448,9 @@ class NotebookPageState extends State<NotebookPage> {
       final list = index.visible;
       final selectedItem = list.where((n) => n['id'] == selected).firstOrNull;
       final recent =
-          (!short || d.mobile) &&
+          (!short || d.touchTools) &&
           !expanded &&
-          (chosen == null || d.mobile) &&
+          (chosen == null || d.touchTools) &&
           !browsing &&
           !index.filtering &&
           index.order == NoteOrder.recent &&
@@ -465,7 +465,7 @@ class NotebookPageState extends State<NotebookPage> {
           !index.loading &&
           index.error == null;
       final field = NoteSearch(index, search, find);
-      final searching = d.mobile && browsing && chosen == null && !empty;
+      final searching = d.touchTools && browsing && chosen == null && !empty;
       final browse = NoteBrowser(
         widget.session,
         index,
@@ -503,7 +503,7 @@ class NotebookPageState extends State<NotebookPage> {
           if (single ||
               chosen != null ||
               split && expanded ||
-              d.mobile && browsing)
+              d.touchTools && browsing)
             const SingleActivator(LogicalKeyboardKey.escape): back,
         },
         child: NoteWorkspace(
@@ -557,7 +557,7 @@ class NotebookPageState extends State<NotebookPage> {
                       chosen: chosen,
                       session: widget.session,
                       recent: true,
-                      select: d.mobile && !display && !tv && chosen == null
+                      select: d.touchTools && !display && !tv && chosen == null
                           ? (entry) {
                               final note = index.catalog.byId[entry['id']];
                               if (note == null || !selectable(note)) return;
@@ -571,7 +571,7 @@ class NotebookPageState extends State<NotebookPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           ?browse.leading,
-                          if (!d.mobile)
+                          if (!d.touchTools)
                             Align(
                               alignment: AlignmentDirectional.centerStart,
                               child: Semantics(

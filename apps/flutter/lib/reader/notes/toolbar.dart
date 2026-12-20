@@ -89,7 +89,7 @@ class NotesToolbar extends StatelessWidget {
       );
     }
     if (recent) {
-      if (d.mobile) {
+      if (d.touchTools) {
         return Row(
           children: [
             Expanded(
@@ -167,7 +167,7 @@ class NotesToolbar extends StatelessWidget {
       );
     }
     if (chosen case final int count) {
-      if (d.mobile) {
+      if (d.touchTools) {
         return Row(
           spacing: 6,
           children: [
@@ -286,7 +286,7 @@ class NotesToolbar extends StatelessWidget {
                 : text(
                     total != shown
                         ? w.notesEntriesShown(total, shown, total)
-                        : d.mobile
+                        : d.touchTools
                         ? w.notesEntriesCount(total, total)
                         : '${w.notesEntriesCount(total, total)}  ·  $order',
                     tv ? 23 : 15,
@@ -329,7 +329,7 @@ class NotesToolbar extends StatelessWidget {
         _Options(index, tool),
         if (create != null && index.catalog.entries.any(selectable))
           circle(w.notesSelect, Icons.check, () => tool('select')),
-        if (create != null && !d.mobile)
+        if (create != null && !d.touchTools)
           if (split)
             action(w.notesNewNote, Icons.add, create!, primary: true, size: 44)
           else
@@ -402,7 +402,7 @@ class _Options extends StatelessWidget {
         GlassMenuItem('drafts', w.clientFromYourTV, Icons.tv),
       ],
     ];
-    if (displayOf(context).mobile) {
+    if (displayOf(context).touchTools) {
       return Tooltip(
         message: w.clientNotebookTools,
         child: circle(w.clientNotebookTools, Icons.more_horiz, () async {

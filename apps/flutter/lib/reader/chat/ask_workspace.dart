@@ -149,7 +149,7 @@ class AskWorkspace extends StatelessWidget {
             ),
           ),
         ),
-        if (d.mobile && active)
+        if (d.touchTools && active)
           PhoneHistory(
             open: history,
             close: () => toggle(false),
@@ -162,7 +162,7 @@ class AskWorkspace extends StatelessWidget {
             onDismiss: () => toggle(false),
             semanticsLabel: words.commonClose,
           ),
-        if (history && !d.mobile)
+        if (history && !d.touchTools)
           Align(
             alignment: Alignment.centerLeft,
             child: TweenAnimationBuilder<double>(

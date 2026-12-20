@@ -165,6 +165,17 @@ class BookProgress extends StatelessWidget {
           _ => w.libraryLeftHoursMinutes(time ~/ 60, time % 60),
         },
     ].join(', ');
+    if (d.portraitTablet) {
+      return text(
+        [
+          if (book.chapter != null) w.libraryChapter(book.chapter),
+          label,
+        ].join('  ·  '),
+        17,
+        color: Tones.of(context).coverCaption,
+        align: TextAlign.center,
+      );
+    }
     return Wrap(
       spacing: 12,
       runSpacing: 6,

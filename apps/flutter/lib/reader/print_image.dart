@@ -22,10 +22,12 @@ class PrintImage extends StatefulWidget {
     this.notes,
     this.highlight, {
     this.preview,
+    this.initial,
     super.key,
   });
   final ReadingSession reader;
   final int index;
+  final Uint8List? initial;
   final void Function(int, Uint8List)? preview;
   final double zoom;
   final Places places;
@@ -140,7 +142,26 @@ class _PrintImage extends State<PrintImage> {
         });
       }
 
-      final title = 'Page ${widget.index + 1} of ${layout.pages.length}';
+      final title = context.words.readerOriginalPageOf(
+        widget.index + 1,
+        layout.pages.length,
+      );
+      final paper = layout.comic
+          ? const Color(0xff222225)
+          : const Color(0xffefece4);
+      final waiting = ColoredBox(
+        color: paper,
+        child: Center(
+          child: Semantics(
+            label: context.words.commonLoading,
+            child: text(
+              title,
+              16,
+              color: layout.comic ? Colors.white70 : Colors.black54,
+            ),
+          ),
+        ),
+      );
       return Center(
         child: SizedBox.fromSize(
           size: size,
@@ -161,7 +182,11 @@ class _PrintImage extends State<PrintImage> {
                   Image.memory(
                     bytes,
                     fit: BoxFit.fill,
+                    key: ValueKey((widget.reader, widget.index)),
+                    gaplessPlayback: true,
                     semanticLabel: title,
+                    frameBuilder: (_, child, frame, _) =>
+                        frame == null ? waiting : child,
                     errorBuilder: (_, _, _) => Notice(
                       context.words.clientCouldnTLoadThePage,
                       retry: retry,
@@ -201,6 +226,8 @@ class _PrintImage extends State<PrintImage> {
                 ],
               ),
             ),
+            initial: widget.initial,
+            waiting: waiting,
             retry: retry,
           ),
         ),

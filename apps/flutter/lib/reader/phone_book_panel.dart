@@ -20,6 +20,7 @@ Future<T?> showBookPanel<T>(BuildContext context, Widget panel) =>
           : const Color(0x56000000),
       elevation: 0,
       showDragHandle: false,
+      constraints: readingSheetConstraints(context),
       sheetAnimationStyle: AnimationStyle(
         duration: motion(context, 335),
         reverseDuration: motion(context, 255),

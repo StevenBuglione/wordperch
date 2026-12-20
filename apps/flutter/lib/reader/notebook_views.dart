@@ -25,14 +25,16 @@ class NotebookViews extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final tv = d.couch;
-    if (d.mobile) {
+    if (d.touchTools) {
       return Column(
         children: [
           if (!inspect &&
               (!d.short || MediaQuery.viewInsetsOf(context).bottom == 0))
             _PhoneTitle(highlights, switchTo, create),
           Expanded(
-            child: _PhoneContent(highlights: highlights, child: child),
+            child: d.portraitTablet
+                ? child
+                : _PhoneContent(highlights: highlights, child: child),
           ),
         ],
       );
@@ -146,7 +148,11 @@ class _PhoneTitle extends StatelessWidget {
     final d = displayOf(context);
     final w = context.words;
     final short = d.short;
-    final side = short ? 14.0 : 20.0;
+    final side = short
+        ? 14.0
+        : d.portraitTablet
+        ? 40.0
+        : 20.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(side, short ? 6 : 8, side, short ? 0 : 8),
       child: Row(

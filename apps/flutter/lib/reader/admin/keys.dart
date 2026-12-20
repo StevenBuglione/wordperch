@@ -91,7 +91,7 @@ class _OwnerKeysState extends State<OwnerKeys> {
               hintText: context.words.clientUptimeMonitor,
             ),
           ),
-          if (displayOf(c).mobile)
+          if (displayOf(c).touchTools)
             PhoneChoice(
               context.words.settingsExpires,
               lifetimes,

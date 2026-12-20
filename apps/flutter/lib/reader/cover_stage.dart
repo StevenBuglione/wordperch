@@ -11,6 +11,8 @@ extension DiscoveryLayout on Display {
       ? side.clamp(20, 58)
       : mobile
       ? 20
+      : portraitTablet
+      ? inset
       : (w * (wide ? .031 : .041)).clamp(18, 50);
   double coverHeight(BuildContext context, {bool detail = false}) {
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
@@ -30,7 +32,7 @@ extension DiscoveryLayout on Display {
       : wide
       ? (h * .45).clamp(208, 430)
       : split
-      ? (h * .33).clamp(260, 445)
+      ? (h * (portraitTablet ? .342 : .33)).clamp(260, 445)
       : (h * .308).clamp(145, w * .74);
   double get displayTitle => couch
       ? 64
@@ -82,7 +84,7 @@ class PhoneCoverTitle extends StatelessWidget {
         measure.dispose();
         return text(
           title,
-          long ? 22 : d.displayTitle,
+          long ? (d.portraitTablet ? 28 : 22) : d.displayTitle,
           tracking: long ? -.55 : -.85,
           weight: FontWeight.w700,
           lines: long ? 5 : 2,
@@ -158,11 +160,13 @@ class CoverStage extends StatelessWidget {
                   ? 108
                   : d.mobile
                   ? (d.h * .098).clamp(66, 86)
-                  : d.narrow && d.h >= 700
+                  : d.portraitTablet || d.narrow && d.h >= 700
                   ? 106
                   : 66)
             : d.short
             ? (d.h * .048).clamp(8, 20)
+            : d.portraitTablet
+            ? 9
             : 16,
         edge,
         d.short

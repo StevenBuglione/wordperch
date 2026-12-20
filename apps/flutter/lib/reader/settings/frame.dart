@@ -179,6 +179,19 @@ class _SettingsFrameState extends State<SettingsFrame> {
                                   ),
                                 ],
                               )
+                            : d.portraitTablet
+                            ? GlassSurface(
+                                radius: 26,
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    9,
+                                    10,
+                                    9,
+                                    0,
+                                  ),
+                                  child: menu,
+                                ),
+                              )
                             : menu,
                       ),
                     ),

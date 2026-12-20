@@ -28,7 +28,13 @@ class CoverGrid extends StatelessWidget {
     final spacing = d.spacing;
     final rowGap = d.wide && !d.couch ? 27.0 : spacing * 1.3;
     final track = d.couch ? 5.0 : 3.0;
-    final label = MediaQuery.textScalerOf(context).scale(d.couch ? 23 : 15);
+    final label = MediaQuery.textScalerOf(context).scale(
+      d.couch
+          ? 23
+          : d.portraitTablet
+          ? 17
+          : 15,
+    );
     double? lastWidth;
     SliverGrid? grid;
     return SliverPadding(
@@ -119,15 +125,23 @@ class _LibraryTile extends StatelessWidget {
         gap(6),
         text(
           book.title,
-          displayOf(context).couch ? 23 : 15,
-          bold: true,
+          displayOf(context).couch
+              ? 23
+              : displayOf(context).portraitTablet
+              ? 17
+              : 15,
+          bold: !displayOf(context).portraitTablet,
           tracking: -.3,
           lines: 1,
         ),
         if (book.author != null)
           text(
             book.author!,
-            displayOf(context).couch ? 21 : 14,
+            displayOf(context).couch
+                ? 21
+                : displayOf(context).portraitTablet
+                ? 16
+                : 14,
             lines: 1,
             color: muted,
           ),

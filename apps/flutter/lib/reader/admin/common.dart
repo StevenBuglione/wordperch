@@ -30,7 +30,7 @@ List<String> splitWords(String input) => input
 
 Widget section(String name, [String? detail]) => Builder(
   builder: (context) {
-    final phone = displayOf(context).mobile;
+    final phone = displayOf(context).touchTools;
     final pad = phone ? 20.0 : 0.0;
     return Padding(
       padding: EdgeInsets.fromLTRB(pad, phone ? 14 : 24, pad, 10),
@@ -71,7 +71,7 @@ Widget actions(List<Widget> children) => Wrap(
 
 Widget panel(List<Widget> children) => Builder(
   builder: (context) {
-    final phone = displayOf(context).mobile;
+    final phone = displayOf(context).touchTools;
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Material(
@@ -106,7 +106,7 @@ class OwnerToggle extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   @override
   Widget build(BuildContext context) {
-    if (displayOf(context).mobile) {
+    if (displayOf(context).touchTools) {
       return PhoneToggle(
         title,
         value,
@@ -125,7 +125,8 @@ class OwnerToggle extends StatelessWidget {
   }
 }
 
-ButtonStyle? destructiveStyle(BuildContext context) => displayOf(context).mobile
+ButtonStyle? destructiveStyle(BuildContext context) =>
+    displayOf(context).touchTools
     ? TextButton.styleFrom(
         foregroundColor: CupertinoColors.systemRed.resolveFrom(context),
       )

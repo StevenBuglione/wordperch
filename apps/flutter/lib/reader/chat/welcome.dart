@@ -58,11 +58,15 @@ class ReaderWelcome extends StatelessWidget {
             padding: EdgeInsets.only(
               top: 10,
               bottom:
-                  d.mobile &&
+                  d.portraitTablet &&
                       composer != null &&
-                      book != null &&
-                      !selected &&
                       MediaQuery.textScalerOf(context).scale(17) <= 21
+                  ? d.h * .16
+                  : d.mobile &&
+                        composer != null &&
+                        book != null &&
+                        !selected &&
+                        MediaQuery.textScalerOf(context).scale(17) <= 21
                   ? d.h * (d.short ? .12 : .078)
                   : 10,
             ),
@@ -82,6 +86,8 @@ class ReaderWelcome extends StatelessWidget {
                   words.aiGreeting,
                   tv
                       ? 46
+                      : d.portraitTablet
+                      ? 28
                       : d.mobile
                       ? 25
                       : 32,
@@ -116,6 +122,8 @@ class ReaderWelcome extends StatelessWidget {
                         ? selected
                               ? 4
                               : 45
+                        : d.portraitTablet
+                        ? 95
                         : 46,
                   ),
                   composer!,

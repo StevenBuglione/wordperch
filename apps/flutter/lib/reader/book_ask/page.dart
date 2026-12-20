@@ -145,7 +145,7 @@ class _BookAskPageState extends State<BookAskPage> {
         );
       }
       final size = tv ? 24.0 : 16.0;
-      final phone = d.mobile;
+      final phone = d.touchTools;
       final models = StudyModels(study, 'ask', round.choice, round.select);
       return studyPage(
         context,

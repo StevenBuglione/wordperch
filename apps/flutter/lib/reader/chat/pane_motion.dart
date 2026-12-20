@@ -41,13 +41,17 @@ class PaneMotion {
     _delta = 0;
   }
 
+  static double rest(Size size) =>
+      size.width >= 720 && size.height > 900 ? .44 : .28;
+
   void update(BuildContext context, double dy, double height) {
     if (!dragging || height <= 0) return;
     _delta += dy;
     if (MediaQuery.disableAnimationsOf(context)) return;
-    final originTop = _origin < 1 ? 1 - .72 * _origin : .28 * (2 - _origin);
+    final y = rest(Size(MediaQuery.sizeOf(context).width, height));
+    final originTop = _origin < 1 ? 1 - (1 - y) * _origin : y * (2 - _origin);
     final top = (originTop + _delta / height).clamp(0.0, 1.0);
-    level.value = (top <= .28 ? 2 - top / .28 : (1 - top) / .72).clamp(
+    level.value = (top <= y ? 2 - top / y : (1 - top) / (1 - y)).clamp(
       0.0,
       2.0,
     );
@@ -80,8 +84,8 @@ class PaneMotion {
   Rect place(Rect open, Size view, {required bool sheet}) {
     if (!sheet || view.height < 260) return open;
     final t = level.value;
-    final y = view.height * .28;
-    final top = t < 1 ? view.height * (1 - .72 * t) : y * (2 - t);
+    final y = view.height * rest(view);
+    final top = t < 1 ? view.height - (view.height - y) * t : y * (2 - t);
     return Rect.fromLTWH(0, top, view.width, view.height - (t < 1 ? y : top));
   }
 }

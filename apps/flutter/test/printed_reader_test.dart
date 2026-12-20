@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +79,39 @@ void main() {
     ));
     expect(markDepth(comic, 4, [], 'wide', 5250), .525);
   });
+  testWidgets(
+    'A slow page turn never borrows another page and keeps its preview on return',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(834, 1194);
+      addTearDown(t.view.reset);
+      final pending = Completer<void>();
+      final api = fixture(
+        layout: 'comic',
+        intercept: (request) async {
+          if (request.url.path.endsWith('/editions/e/pages/2')) {
+            await pending.future;
+          }
+          return null;
+        },
+      );
+      await t.pumpWidget(ReaderApplication(api));
+      await t.pumpAndSettle();
+      await click(t, 'Continue reading');
+      await t.tap(button('Next page'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 80));
+      expect(find.text('Page 2 of 4'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(t.widget<PrintImage>(find.byType(PrintImage)).initial, isNull);
+      pending.complete();
+      await t.pumpAndSettle();
+      await click(t, 'Previous page');
+      final current = t.widget<PrintImage>(find.byType(PrintImage));
+      expect(current.index, 0);
+      expect(current.initial, isNotNull);
+    },
+  );
   for (final d in Display.values) {
     for (final layout in ['pdf-scan', 'comic', 'pdf']) {
       testWidgets('$layout on ${d.name}', (t) async {

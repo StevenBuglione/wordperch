@@ -16,9 +16,11 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
     required this.promptHistory,
     required this.manuscript,
     required this.option,
+    this.sidebar,
     super.key,
   });
 
+  final Widget? sidebar;
   final String title;
   final bool saving;
   final VoidCallback close, save;
@@ -66,6 +68,7 @@ class WritingBar extends StatelessWidget implements PreferredSizeWidget {
                 ),
               ),
             ),
+            ?sidebar,
             gap(12),
             Expanded(
               child: Semantics(

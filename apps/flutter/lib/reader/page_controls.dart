@@ -73,7 +73,7 @@ class PageControls extends StatelessWidget {
         (Icons.menu_book_outlined, words.readerAboutBook, about!),
     ];
     final d = displayOf(context);
-    final choice = d.mobile
+    final choice = d.touchTools
         ? await showGlassMenu<int>(
             context,
             dismiss: MaterialLocalizations.of(context).modalBarrierDismissLabel,
@@ -190,7 +190,7 @@ class PageControls extends StatelessWidget {
         ? 24.0
         : (d.w * .052).clamp(24.0, 100.0);
     final upper = ((short ? 52 : 72) / d.h).clamp(.04, .2);
-    final portrait = d.mobile && !d.short;
+    final portrait = d.touchTools && !d.short;
     final paper = PageTone.of(r).palette(context).background;
     final background = portrait && PageTone.of(r) == PageTone.night
         ? paper
@@ -276,7 +276,12 @@ class PageControls extends StatelessWidget {
             alignment: Alignment.bottomCenter,
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: side),
-              child: PageTimeline(r, showLabel: progress, open: switchModes),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: d.portraitTablet ? 560 : double.infinity,
+                ),
+                child: PageTimeline(r, showLabel: progress, open: switchModes),
+              ),
             ),
           ),
         ] else
@@ -331,7 +336,9 @@ class PageControls extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: compact ? 12 : margin - 10,
-                      vertical: anchored
+                      vertical: d.portraitTablet
+                          ? 9
+                          : anchored
                           ? (top - 44) / 2
                           : compact || short
                           ? 8
@@ -401,7 +408,8 @@ class PageControls extends StatelessWidget {
                         ? 8
                         : portrait &&
                               docked &&
-                              MediaQuery.viewPaddingOf(context).bottom > 0
+                              (d.portraitTablet ||
+                                  MediaQuery.viewPaddingOf(context).bottom > 0)
                         ? 6
                         : compact
                         ? 16
@@ -436,7 +444,11 @@ class PageControls extends StatelessWidget {
                                 ),
                               ConstrainedBox(
                                 constraints: BoxConstraints(
-                                  maxWidth: d.short ? 470 : double.infinity,
+                                  maxWidth: d.short
+                                      ? 470
+                                      : d.portraitTablet
+                                      ? 560
+                                      : double.infinity,
                                 ),
                                 child: PageTimeline(
                                   r,

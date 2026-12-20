@@ -295,7 +295,7 @@ class _StudySurfaceState extends State<StudySurface> {
     if (scope != null) {
       final d = displayOf(context);
       final setup = RecapSetup(request, scope, change);
-      if (!d.mobile || d.short) return setup;
+      if (!d.touchTools || d.short) return setup;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -54,7 +54,7 @@ class ReadingTools {
     ),
   );
   Future<void> display(BuildContext context) {
-    if (!r.focus && displayOf(context).mobile) {
+    if (!r.focus && displayOf(context).touchTools) {
       return showReadingTray(context, PageDisplay(r));
     }
     return sheet(context, context.words.settingsDisplay, DisplayOptions(r));

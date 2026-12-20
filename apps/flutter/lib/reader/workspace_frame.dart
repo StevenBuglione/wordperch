@@ -138,7 +138,11 @@ class _Frame extends State<WorkspaceFrame> {
       children: [
         if (!d.mobile && visible && !widget.sidebar)
           SizedBox(
-            height: tv ? 98 : 64,
+            height: tv
+                ? 98
+                : d.portraitTablet
+                ? 56
+                : 64,
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: tv
@@ -324,7 +328,7 @@ class _WorkspaceLight extends StatelessWidget {
         ),
       ),
     );
-    if (!home || !display.mobile) return light;
+    if (!home || !display.touchTools) return light;
     return ColoredBox(
       color: Tones.of(context).canvas,
       child: ListenableBuilder(

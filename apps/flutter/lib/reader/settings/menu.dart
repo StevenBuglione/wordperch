@@ -42,6 +42,7 @@ class SettingsMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.words;
     final tv = displayOf(context).couch;
+    final tablet = displayOf(context).portraitTablet;
     final tones = Tones.of(context);
     if (selected == null) return phoneMenu(context);
     final avatar = Row(
@@ -70,12 +71,19 @@ class SettingsMenu extends StatelessWidget {
     );
     Widget tile(SettingsSection item) {
       final active = selected == item.id;
+      final ink = tablet && active && tones != Tones.contrast
+          ? Colors.white
+          : tones.ink;
       return Semantics(
         button: true,
         selected: active,
         child: Material(
-          color: active ? tones.ink.withValues(alpha: .16) : Colors.transparent,
-          borderRadius: BorderRadius.circular(tv ? 15 : 9),
+          color: active
+              ? tablet && tones != Tones.contrast
+                    ? const Color(0xff0071de)
+                    : tones.ink.withValues(alpha: .16)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(tv || tablet ? 15 : 9),
           child: InkWell(
             autofocus: tv && active,
             onFocusChange: tv
@@ -85,15 +93,42 @@ class SettingsMenu extends StatelessWidget {
                 : null,
             onTap: () => select(item),
             focusColor: tones.ink.withValues(alpha: .22),
-            borderRadius: BorderRadius.circular(tv ? 15 : 9),
+            borderRadius: BorderRadius.circular(tv || tablet ? 15 : 9),
             child: Container(
-              constraints: BoxConstraints(minHeight: tv ? 62 : 42),
+              constraints: BoxConstraints(
+                minHeight: tv
+                    ? 62
+                    : tablet
+                    ? 49
+                    : 42,
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Row(
                 children: [
-                  WpGlyph(item.icon, size: tv ? 28 : 18, color: tones.ink),
+                  WpGlyph(
+                    item.icon,
+                    size: tv
+                        ? 28
+                        : tablet
+                        ? 21
+                        : 18,
+                    color: tablet && !active
+                        ? GlassSurface.selection(context)
+                        : ink,
+                  ),
                   SizedBox(width: tv ? 18 : 12),
-                  Expanded(child: text(item.title, tv ? 25 : 16, bold: active)),
+                  Expanded(
+                    child: text(
+                      item.title,
+                      tv
+                          ? 25
+                          : tablet
+                          ? 17
+                          : 16,
+                      color: ink,
+                      bold: active,
+                    ),
+                  ),
                 ],
               ),
             ),

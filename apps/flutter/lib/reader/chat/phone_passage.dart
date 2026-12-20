@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 
@@ -18,6 +19,7 @@ Future<bool?> showPhonePassage(
     useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: false,
+    constraints: readingSheetConstraints(context),
     barrierColor: AccessScope.opaque(context)
         ? tone.canvas.withValues(alpha: .94)
         : const Color(0x62000000),

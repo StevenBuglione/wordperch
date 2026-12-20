@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'adaptive.dart';
 import 'glass_surface.dart';
 import 'motion.dart';
 import 'navigation_mark.dart';
@@ -74,6 +75,7 @@ class _Tabs extends State<GlassTabs> {
         index = widget.index;
     final margin = widget.leading == null ? 0.0 : 44.0;
     final tone = Tones.of(context);
+    final tablet = displayOf(context).portraitTablet;
     final size = MediaQuery.textScalerOf(context).scale(1);
     final height = tv
         ? 68.0
@@ -131,8 +133,10 @@ class _Tabs extends State<GlassTabs> {
                   ? 11.0
                   : tv
                   ? 24
+                  : tablet
+                  ? 19
                   : 16,
-              weight: phone ? FontWeight.w500 : FontWeight.w600,
+              weight: phone || tablet ? FontWeight.w500 : FontWeight.w600,
               tracking: phone ? 0 : -.3,
               color: color,
               lines: 1,

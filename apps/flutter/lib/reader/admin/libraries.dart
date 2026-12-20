@@ -266,7 +266,7 @@ class _Summary extends StatelessWidget {
             if (library['books'] != null) '${library['books']} books',
           ].nonNulls.join(' · '),
         ),
-      if (displayOf(context).mobile)
+      if (displayOf(context).touchTools)
         SelectableText(
           library['location'] as String,
           style: type(16, color: Tones.of(context).secondary),

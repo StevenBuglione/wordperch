@@ -122,6 +122,37 @@ void main() {
       expect(calls, ['Notebook']);
     },
   );
+  testWidgets(
+    'Portrait iPad navigation overlays a stationary shelf and dismisses back to the book',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(834, 1194);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ReaderApplication(fixture()));
+      await t.pumpAndSettle();
+      final tabs = t.getRect(find.byType(GlassTabs));
+      final hero = t.getRect(button('Details'));
+      await click(t, 'Navigation');
+      expect(button('Authors').hitTestable(), findsOneWidget);
+      expect(button('Series').hitTestable(), findsOneWidget);
+      expect(t.getRect(find.byType(GlassTabs)), tabs);
+      expect(t.getRect(button('Details')), hero);
+      await t.tapAt(const Offset(730, 160));
+      await t.pumpAndSettle();
+      expect(button('Details').hitTestable(), findsOneWidget);
+      await click(t, 'Details');
+      await click(t, 'Navigation');
+      await t.flingFrom(const Offset(285, 500), const Offset(-240, 0), 900);
+      await t.pumpAndSettle();
+      expect(button('Chapters').hitTestable(), findsOneWidget);
+      await click(t, 'Navigation');
+      await click(t, 'Library');
+      expect(button('Navigation').hitTestable(), findsOneWidget);
+      expect(button('Chapters'), findsNothing);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pumpAndSettle();
+    },
+  );
   for (final portrait in const [Size(402, 874), Size(834, 1194)]) {
     final phone = portrait.width < 600;
     testWidgets(
@@ -132,7 +163,7 @@ void main() {
         addTearDown(t.view.reset);
         await t.pumpWidget(ReaderApplication(fixture()));
         await t.pumpAndSettle();
-        await click(t, phone ? 'Details' : 'About the book');
+        await click(t, 'Details');
         await click(t, 'Listen');
         await click(t, 'Minimize');
         expect(button('Chapters'), findsOneWidget);

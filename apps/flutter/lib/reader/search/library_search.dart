@@ -395,7 +395,10 @@ class _LibrarySearch extends State<LibrarySearch> {
           else
             SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.only(top: d.mobile ? 12 : 18, bottom: 14),
+                padding: EdgeInsets.only(
+                  top: d.mobile ? 12 : 18,
+                  bottom: d.portraitTablet ? 24 : 14,
+                ),
                 child: Row(
                   spacing: 8,
                   children: [
@@ -421,7 +424,10 @@ class _LibrarySearch extends State<LibrarySearch> {
                           autofocus: !d.mobile && widget.initial.isEmpty,
                           controller: input,
                           autocorrect: false,
-                          style: type(16, color: Tones.of(context).ink),
+                          style: type(
+                            d.portraitTablet ? 20 : 16,
+                            color: Tones.of(context).ink,
+                          ),
                           inputFormatters: [
                             LengthLimitingTextInputFormatter(100),
                           ],
@@ -432,16 +438,16 @@ class _LibrarySearch extends State<LibrarySearch> {
                             hintText: w.librarySearchPlaceholder,
                             filled: true,
                             isDense: true,
-                            fillColor: Tones.of(
-                              context,
-                            ).ink.withValues(alpha: .06),
+                            fillColor: Tones.of(context).ink.withValues(
+                              alpha: d.portraitTablet ? .115 : .06,
+                            ),
                             prefixIcon: const WpGlyph(Icons.search, size: 20),
                             prefixIconConstraints: const BoxConstraints(
                               minHeight: 44,
                               minWidth: 44,
                             ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 10,
+                            contentPadding: EdgeInsets.symmetric(
+                              vertical: d.portraitTablet ? 16 : 10,
                               horizontal: 16,
                             ),
                             border: const OutlineInputBorder(

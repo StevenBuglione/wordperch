@@ -64,11 +64,22 @@ Studio starts ReaderApplication with a mock HTTP client and disposable device se
 
 ### Start on a phone
 
-Choose **iPhone** (402 × 874), **Android phone** (360 × 800) or **Phone landscape** (874 × 402), **Home**, the standard sample and **Read from Home**. Press **Play** to follow a book from the shelf to a chapter and into Listen. The tour starts playback explicitly, minimizes to Details, scrolls Home, reopens the player, reverses a pull and returns paused. Use **Next step** to stop and inspect a transition. Changing between phone presets retains the current step. The gallery uses the starting screen on other displays.
+Choose **iPhone** (402 × 874), **Android phone** (360 × 800) or **Phone landscape** (874 × 402), **Home**, the standard sample and **Read from Home**. Press **Play** to follow a book from the shelf to a chapter and into Listen. The tour starts playback explicitly, minimizes to Details, scrolls Home, reopens the player, reverses a pull and returns paused. Use **Next step** to stop and inspect a transition. Changing between phones and iPad portrait retains the current step. The gallery opens the starting screen on displays without this tour.
 
 In **Phone landscape**, check that Listen folds toward the player beside the tabs. Try cancelling a downward pull and swiping up from the jacket. In **Page controls**, change to Focus, adjust speed and return to Page. Open a selected passage, ask a follow-up and minimize it. The page should reclaim the full width. **Open** brings back the draft and its source. Entering text gives the conversation room above the keyboard. **Catch me up** shows the recap beside its evidence. Try both swiping and using the previous and next buttons.
 
 To check the narrow phone by hand, tap Search and enter `Mae`. Open the author, go back to the results and clear the query. The same text field should still have focus. Open **Quiz feedback** after a wrong answer and compare the passage and next action at both sizes. The [review record](studio-review.md#360--800-portrait-phone) separates design comparisons from browser checks.
+
+### Review the portrait iPad
+
+Select **iPad portrait** (834 × 1194), the standard sample and **Home**. Start **Read from Home** to follow the same sixteen steps on a taller page. Compare the position of the jacket while moving between Home, Details and Listen. Pause the tour and test a short pull, a complete dismissal and expanding the player from its jacket. Keep the reader paused until you choose Play.
+
+- From **Library**, play **Navigate without losing your place**. The sidebar floats over the book. Try closing it with a sideways flick or a tap outside it. The content should retain its width and position. Choosing a destination closes the panel.
+- From **Page controls**, enter Focus and open X-Ray. From a selected passage, expand the answer, type a follow-up and minimize. Reopen it and check that the draft and citation survived. Talk uses a silent sample.
+- In Notebook, choose a note and open the editor. Hide and show the list, edit the draft and go back to the source. Try rotating with the note open. Keep text selection and keyboard behavior on real devices as separate checks.
+- From the account menu, play **Explore the account menu**. Open **Settings** for **Review tablet preferences**. Both use the two-column workspace. The longer phone preferences tour has its own layout and steps.
+
+The portrait design kit supplies composition and spacing. The recorded iPad interactions in Books, Music and TV use landscape. Compare the order of actions and the movement of the controls across those references. A missing portrait capture remains an open comparison.
 
 ### Phone controls and account settings
 

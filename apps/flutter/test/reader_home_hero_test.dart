@@ -56,7 +56,10 @@ void main() {
         final start = t.getRect(button('Start reading'));
         expect(start.bottom, lessThan(d.h));
         expect(find.text('Recently added'), findsNothing);
-        expect(button(d.mobile ? 'Details' : 'About the book'), findsOneWidget);
+        expect(
+          button(d.touchTools ? 'Details' : 'About the book'),
+          findsOneWidget,
+        );
         expect(cover.center.dx, closeTo(d.w / 2, 1));
         if (d.wide || d.short) {
           expect(start.right, lessThanOrEqualTo(cover.left));

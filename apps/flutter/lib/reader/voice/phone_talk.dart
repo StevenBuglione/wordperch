@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
 import '../../kit.dart';
+import '../../ui/adaptive.dart';
 import '../artwork.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
@@ -19,6 +20,7 @@ Future<void> showPhoneTalk(
   useSafeArea: true,
   isScrollControlled: true,
   showDragHandle: false,
+  constraints: readingSheetConstraints(context),
   barrierColor: AccessScope.opaque(context)
       ? Tones.of(context).canvas
       : Colors.black54,
@@ -31,7 +33,7 @@ Future<void> showPhoneTalk(
   ),
   clipBehavior: Clip.antiAlias,
   builder: (c) => FractionallySizedBox(
-    heightFactor: .99,
+    heightFactor: displayOf(c).portraitTablet ? .79 : .99,
     child: BookLight(
       session,
       book,

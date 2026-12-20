@@ -87,7 +87,7 @@ void main() {
         final button = find.bySemanticsLabel('Play').first;
         expect(
           Tones.of(t.element(button)),
-          display.mobile ? Tones.phoneDark : Tones.dark,
+          display.touchTools ? Tones.phoneDark : Tones.dark,
           reason: display.name,
         );
         final bounds = t.getRect(button);

@@ -40,7 +40,7 @@ class HomeHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final space = d.homeGap;
-    final pair = d.mobile && !d.short && read != null && listen != null;
+    final pair = (d.touchTools && !d.short) && read != null && listen != null;
     final cover = linkedJacket(
       context,
       BookCover(session, book, d.coverHeight(context), lifted: true),
@@ -188,8 +188,7 @@ class _BookIntroduction extends StatelessWidget {
 
     final words = context.words;
     final alignment = d.sideTitle ? TextAlign.start : TextAlign.center;
-    final phone = d.mobile;
-    final title = phone
+    final title = d.touchTools
         ? PhoneCoverTitle(book.title)
         : text(
             book.title,
@@ -210,10 +209,10 @@ class _BookIntroduction extends StatelessWidget {
                 ? 17
                 : d.wide
                 ? 21
-                : d.mobile
+                : d.touchTools
                 ? 20
                 : 18,
-            lines: phone ? 2 : 1,
+            lines: d.touchTools ? 2 : 1,
             align: alignment,
             tracking: -.4,
           );

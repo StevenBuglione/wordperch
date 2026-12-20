@@ -70,7 +70,7 @@ class _PrintedReader extends State<PrintedReader> {
 
   bool phone(BuildContext c) {
     final d = displayOf(c);
-    return d.mobile && d.w >= 350;
+    return d.touchTools && d.w >= 350;
   }
 
   Widget image(BuildContext c, int i) => PrintImage(
@@ -85,6 +85,7 @@ class _PrintedReader extends State<PrintedReader> {
     }),
     key: ValueKey(i),
     preview: phone(c) ? previews.remember : null,
+    initial: phone(c) ? previews[i] : null,
   );
 
   @override

@@ -51,7 +51,7 @@ class _PageTimeline extends State<PageTimeline> {
         ? '$percent%'
         : words.readerChapterBriefMinutesLeft(percent, left.chapter);
     final d = displayOf(context);
-    final original = d.mobile && !r.focus && r.prefs.line == 0;
+    final original = d.touchTools && !r.focus && r.prefs.line == 0;
     final track = LinearProgressIndicator(
       semanticsLabel: words.clientChapterProgress,
       semanticsValue: '$percent',

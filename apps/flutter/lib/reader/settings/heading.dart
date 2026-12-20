@@ -83,7 +83,9 @@ class PhoneSettingsPage extends StatelessWidget {
   final List<Widget> actions;
   @override
   Widget build(BuildContext context) {
-    final short = displayOf(context).short;
+    final d = displayOf(context);
+    final short = d.short;
+    final edge = d.portraitTablet ? (d.w - 644) / 2 : 16.0;
     final base = preferenceBackground(context, sheet: sheet);
     return Scaffold(
       backgroundColor: base,
@@ -99,13 +101,13 @@ class PhoneSettingsPage extends StatelessWidget {
                 settingsScrollEdge(context, sheet: sheet),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
-                    16,
+                    edge,
                     short
                         ? 10
                         : sheet
                         ? 36
                         : 18,
-                    16,
+                    edge,
                     12 + MediaQuery.paddingOf(context).bottom,
                   ),
                   sliver: SliverToBoxAdapter(

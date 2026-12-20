@@ -147,7 +147,9 @@ class _PageBody extends State<PageBody> {
         ? 0.0
         : look.pageMargin(d.mobile).clamp(8.0, d.w * .22);
     final style = pageTextStyle(context, r);
-    final title = d.mobile ? chapterTitleStyle(style) : null;
+    final title = d.touchTools
+        ? chapterTitleStyle(style, tablet: d.portraitTablet)
+        : null;
     final scaler = MediaQuery.textScalerOf(context);
     return Center(
       child: ConstrainedBox(

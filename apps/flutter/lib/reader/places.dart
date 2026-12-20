@@ -76,7 +76,7 @@ Future<void> chapters(
 }) async {
   r.pause();
   unawaited(places.refresh());
-  final destination = displayOf(context).mobile
+  final destination = displayOf(context).touchTools
       ? await showReadingIndex(
           context,
           r,

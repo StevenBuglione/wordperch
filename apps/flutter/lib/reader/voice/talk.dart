@@ -66,7 +66,7 @@ Future<void> talkHere(
   try {
     unawaited(talk.start((bookId: book.id, href: reader.href, offset: offset)));
     final display = displayOf(context);
-    if (display.mobile) {
+    if (display.touchTools) {
       await showPhoneTalk(
         context,
         session,

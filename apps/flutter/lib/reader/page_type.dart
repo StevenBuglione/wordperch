@@ -21,7 +21,8 @@ TextStyle pageTextStyle(BuildContext context, ReadingSession r) {
             : 25.0) *
         look.scale,
     book: look.serif,
-    optical: d.mobile && look.serif && r.pageFamily == null,
+    optical:
+        (d.mobile || d.portraitTablet) && look.serif && r.pageFamily == null,
     bold: MediaQuery.boldTextOf(context),
     color: ink,
     height:
@@ -41,10 +42,11 @@ TextStyle pageTextStyle(BuildContext context, ReadingSession r) {
   );
 }
 
-TextStyle chapterTitleStyle(TextStyle body) => body.copyWith(
-  fontSize: body.fontSize! * 1.68,
-  fontWeight: body.fontWeight == FontWeight.w700
-      ? FontWeight.w700
-      : FontWeight.w500,
-  height: 1.12,
-);
+TextStyle chapterTitleStyle(TextStyle body, {bool tablet = false}) =>
+    body.copyWith(
+      fontSize: body.fontSize! * (tablet ? 1.56 : 1.68),
+      fontWeight: body.fontWeight == FontWeight.w700
+          ? FontWeight.w700
+          : FontWeight.w500,
+      height: 1.12,
+    );

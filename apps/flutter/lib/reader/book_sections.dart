@@ -33,7 +33,10 @@ class BookTabs extends StatelessWidget {
     }
     final items = <(String, int?)>[
       (w.libraryBookChapters, detail.count),
-      (d.mobile ? w.notesKindNotes : w.libraryBookNotebook, detail.annotations),
+      (
+        d.touchTools ? w.notesKindNotes : w.libraryBookNotebook,
+        detail.annotations,
+      ),
       if (!tv)
         (w.libraryDetails, null)
       else if (detail.enrichments.isNotEmpty)
@@ -66,13 +69,13 @@ class BookTabs extends StatelessWidget {
                           tv
                               ? 30
                               : i == tab
-                              ? d.mobile && !d.short
+                              ? (d.touchTools && !d.short)
                                     ? 25
                                     : 21
-                              : d.mobile && !d.short
+                              : (d.touchTools && !d.short)
                               ? 17
                               : 16,
-                          tracking: d.mobile && !d.short ? -.5 : 0,
+                          tracking: d.touchTools && !d.short ? -.5 : 0,
                           bold: i == tab,
                           color: i == tab ? white : muted,
                         ),

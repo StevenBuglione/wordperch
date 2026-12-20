@@ -70,7 +70,7 @@ class OwnerIntelligence extends StatelessWidget {
               panel([
                 OwnerToggle(
                   title: context.words.adminOpencodeSwitch,
-                  subtitle: displayOf(c).mobile ? null : openNote,
+                  subtitle: displayOf(c).touchTools ? null : openNote,
                   value: open['on'] == true,
                   onChanged: fixed
                       ? null
@@ -78,7 +78,7 @@ class OwnerIntelligence extends StatelessWidget {
                           'readerOpenCode': {'on': on},
                         }),
                 ),
-                if (displayOf(c).mobile)
+                if (displayOf(c).touchTools)
                   text(openNote, 16, color: muted, tracking: -.24),
                 const Text(freeTrade),
                 gap(14),

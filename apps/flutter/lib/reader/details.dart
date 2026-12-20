@@ -425,8 +425,7 @@ class _BookDetails extends State<BookDetails> {
             tab: selected,
             jacketKey: jacketKey,
             docked:
-                d.mobile &&
-                clearance > 0 &&
+                (d.portraitTablet || d.mobile && clearance > 0) &&
                 widget.dock?.item.book.id == v.book.id,
             read: () => widget.read(v.book, null),
             listen: () => widget.listen(v.book),

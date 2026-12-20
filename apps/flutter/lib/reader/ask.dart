@@ -220,13 +220,19 @@ class _AskPage extends State<AskPage> {
               final portrait = display.mobile && !display.short;
               final phoneAsk =
                   portrait ||
+                  display.portraitTablet ||
                   widget.paneHeader != null &&
                       widget.origin == null &&
                       display.mobile;
               final insets = tv && widget.header
                   ? const EdgeInsets.symmetric(horizontal: 90, vertical: 40)
                   : EdgeInsets.symmetric(
-                      horizontal: phoneAsk && !tight ? 20 : 12,
+                      horizontal:
+                          display.portraitTablet && widget.origin == null
+                          ? 34
+                          : phoneAsk && !tight
+                          ? 20
+                          : 12,
                       vertical: tight
                           ? 0
                           : phoneAsk && !display.short
@@ -370,7 +376,11 @@ class _AskPage extends State<AskPage> {
                             alignment: Alignment.topCenter,
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
-                                maxWidth: tv ? 1040 : 760,
+                                maxWidth: tv
+                                    ? 1040
+                                    : display.portraitTablet
+                                    ? 672
+                                    : 760,
                               ),
                               child: m.messages.isEmpty && !m.responding
                                   ? welcome
@@ -384,7 +394,9 @@ class _AskPage extends State<AskPage> {
                                                       maxHeight: tv ? 254 : 250,
                                                       maxWidth: tv
                                                           ? 1020
-                                                          : display.short
+                                                          : display.short ||
+                                                                display
+                                                                    .portraitTablet
                                                           ? 620
                                                           : 680,
                                                     ),

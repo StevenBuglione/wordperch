@@ -94,7 +94,7 @@ class DiscoveryView extends StatelessWidget {
                   source: home.passageChapter,
                   resume: resume,
                   docked:
-                      d.mobile &&
+                      d.touchTools &&
                       listeningBook == book.id &&
                       MediaQuery.viewInsetsOf(context).bottom == 0,
                 )
@@ -154,10 +154,10 @@ class DiscoveryView extends StatelessWidget {
                       key: ValueKey((group, index)),
                       upNext: group == 'upnext',
                       linkJackets:
-                          d.mobile && !d.short && row.builtIn == 'also',
+                          (d.touchTools && !d.short) && row.builtIn == 'also',
                       seeAll: group == 'recent' && !d.couch
                           ? library
-                          : d.mobile && !d.short && row.builtIn == 'also'
+                          : (d.touchTools && !d.short) && row.builtIn == 'also'
                           ? () => showPage<void>(
                               context,
                               Subpage(
@@ -246,7 +246,9 @@ class _BookShelf extends State<BookShelf> {
     final d = displayOf(context), row = widget.row;
     final search = widget.searchInset != null;
     final headingLink =
-        d.mobile && (!d.short || widget.seriesBook == null) && !widget.upNext;
+        d.touchTools &&
+        (!d.short || widget.seriesBook == null) &&
+        !widget.upNext;
     final phone = d.mobile && !d.short;
     final height = widget.authorShelf && row.books.length > 2
         ? (d.w * .286).clamp(96, 152) / .675
@@ -257,7 +259,7 @@ class _BookShelf extends State<BookShelf> {
     final scale = MediaQuery.textScalerOf(context);
     final labelSize = d.couch
         ? 23.0
-        : phone
+        : phone || d.portraitTablet
         ? 17.0
         : 15.0;
     final caption = widget.seriesBook != null
@@ -353,7 +355,9 @@ class _BookShelf extends State<BookShelf> {
               text(
                 book.title,
                 labelSize,
-                weight: phone ? FontWeight.w400 : FontWeight.w600,
+                weight: phone || d.portraitTablet
+                    ? FontWeight.w400
+                    : FontWeight.w600,
                 lines: 1,
                 tracking: -.25,
               ),
@@ -480,9 +484,11 @@ class _ShelfHeading extends StatelessWidget {
     final d = displayOf(context);
     final label = switch (row.builtIn) {
       'recent' =>
-        d.mobile ? w.libraryRecentlyAddedHeading : w.libraryRecentlyAdded,
+        d.touchTools ? w.libraryRecentlyAddedHeading : w.libraryRecentlyAdded,
       'also' =>
-        d.mobile ? w.libraryContinueReadingHeading : w.libraryContinueReading,
+        d.touchTools
+            ? w.libraryContinueReadingHeading
+            : w.libraryContinueReading,
       'upnext' => w.libraryUpNext,
       _ => row.title,
     };
@@ -494,7 +500,7 @@ class _ShelfHeading extends StatelessWidget {
           ? 21
           : 25,
       bold: true,
-      tracking: d.mobile ? -.6 : 0,
+      tracking: d.touchTools ? -.6 : 0,
     );
     if (open == null) return heading;
     return Align(

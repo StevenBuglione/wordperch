@@ -8,6 +8,7 @@ import 'package:wordperch_playground/studio/owner_review.dart';
 import 'package:wordperch_playground/studio/question_review.dart';
 import 'package:wordperch_playground/studio/settings_review.dart';
 import 'package:wordperch_playground/studio/study_review.dart';
+import 'package:wordperch_playground/studio/tablet_review.dart';
 import 'package:wordperch_playground/studio/voice_review.dart';
 import 'package:wordperch_playground/studio/writing_review.dart';
 
@@ -21,6 +22,12 @@ void main() {
         for (final s in scenes.entries) s.key: [s.value.$1, s.value.$2],
       },
       'states': states,
+      'tabletReview': {
+        for (final item in tabletReview.entries)
+          item.key: [
+            for (final step in item.value) [step.$1, step.$2, step.$5],
+          ],
+      },
       'phoneJourney': [
         for (final step in phoneJourney) [step.$1, step.$2, step.$5],
       ],

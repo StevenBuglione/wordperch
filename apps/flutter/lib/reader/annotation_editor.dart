@@ -383,6 +383,15 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         : p.text.substring(p.start, p.end);
     final split = widget.sidebar != null && displayOf(context).split;
     final phone = phoneWriting(context);
+    final sidebar = split
+        ? IconButton(
+            tooltip: collapsed
+                ? context.words.clientShowNotes
+                : context.words.clientHideNotes,
+            onPressed: () => setState(() => collapsed = !collapsed),
+            icon: const WpGlyph(Icons.view_sidebar_outlined),
+          )
+        : null;
     final title = format != EntryFormat.note
         ? format.title(context.words)
         : widget.original != null
@@ -397,6 +406,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         backgroundColor: phone ? Tones.of(context).raised : null,
         appBar: phone
             ? WritingBar(
+                sidebar: sidebar,
                 title: title,
                 saving: saving,
                 close: leave,
@@ -421,14 +431,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 actions: [
-                  if (split)
-                    IconButton(
-                      tooltip: collapsed
-                          ? context.words.clientShowNotes
-                          : context.words.clientHideNotes,
-                      onPressed: () => setState(() => collapsed = !collapsed),
-                      icon: const WpGlyph(Icons.view_sidebar_outlined),
-                    ),
+                  ?sidebar,
                   IconButton(
                     tooltip: context.words.readerUndo,
                     onPressed: saving

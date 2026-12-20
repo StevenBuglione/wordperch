@@ -123,11 +123,14 @@ void main() {
       await click(t, 'Close book');
       await click(t, 'Back');
       await click(t, 'Ask');
-      expect(button('Send'), display.mobile ? findsNothing : findsOneWidget);
+      expect(
+        button('Send'),
+        display.touchTools ? findsNothing : findsOneWidget,
+      );
       await click(t, 'Chats');
       expect(find.text('No chats yet'), findsOneWidget);
       await click(t, 'New chat');
-      if (display.mobile && !display.short) {
+      if (display.touchTools && !display.short) {
         expect(button('Send'), findsNothing);
         await t.enterText(
           find.byType(TextField).last,

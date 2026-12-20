@@ -174,19 +174,19 @@ void main() {
         'Feedback',
         'Settings',
       ]) {
-        if (!d.mobile && d.w < 850) {
+        if (!d.touchTools && d.w < 850) {
           await t.tap(find.byTooltip('Admin pages'));
           await t.pumpAndSettle();
         }
         final tab = find
-            .text(d.mobile && name == 'Settings' ? 'Server settings' : name)
+            .text(d.touchTools && name == 'Settings' ? 'Server settings' : name)
             .first;
         await t.ensureVisible(tab);
         await t.pumpAndSettle();
         await t.tap(tab);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: name);
-        if (d.mobile) {
+        if (d.touchTools) {
           expect(find.text('System health'), findsNothing);
           if (name == 'Settings' || name == 'API keys') {
             final option = find.text(

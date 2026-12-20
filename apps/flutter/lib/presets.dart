@@ -78,6 +78,8 @@ class Display {
   bool get couch => name == 'tv';
   bool get mobile => name == 'phone' || name == 'small' || short;
   bool get short => name == 'landscape';
+  bool get touchTools => mobile || portraitTablet;
+  bool get portraitTablet => split && !wide && h > w && !couch;
   bool get narrow => name == 'compact';
   bool get wide => w >= 1000;
   bool get split => w >= 800 && !short;

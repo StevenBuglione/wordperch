@@ -63,7 +63,7 @@ class _ReadingDock extends State<ReadingDock> {
       setState(() => choosing = !choosing);
     }
 
-    if (d.short && r.focus && !r.listening && choosing) {
+    if ((d.short || d.portraitTablet) && r.focus && !r.listening && choosing) {
       return TapRegion(
         onTapOutside: (_) => toggle(),
         child: PageModes(r, dismiss),
@@ -85,15 +85,25 @@ class _ReadingDock extends State<ReadingDock> {
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= 540;
+        final roomy =
+            d.portraitTablet &&
+            box.maxWidth >= 670 &&
+            MediaQuery.textScalerOf(context).scale(1) <= 1.1;
         final pill = GlassSurface(
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: wide ? 12 : 5,
+              horizontal: roomy
+                  ? 14
+                  : wide
+                  ? 12
+                  : 5,
               vertical: 5,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
-              spacing: wide
+              spacing: roomy
+                  ? 17
+                  : wide
                   ? 10
                   : widget.display != null && box.maxWidth >= 350
                   ? 7
@@ -101,7 +111,7 @@ class _ReadingDock extends State<ReadingDock> {
               children: [
                 Press(
                   w.clientReadingMode,
-                  d.short && r.focus && !r.listening
+                  (d.short || d.portraitTablet) && r.focus && !r.listening
                       ? toggle
                       : widget.chooseMode ?? toggle,
                   Container(
@@ -112,7 +122,7 @@ class _ReadingDock extends State<ReadingDock> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        text(active, 15, bold: true, lines: 1),
+                        text(active, roomy ? 17 : 15, bold: true, lines: 1),
                         gap(4),
                         WpGlyph(
                           choosing ? Icons.expand_less : Icons.expand_more,
@@ -141,7 +151,11 @@ class _ReadingDock extends State<ReadingDock> {
                           children: [
                             WpGlyph(item.$2, size: 20),
                             gap(7),
-                            text(item.$1, 15, bold: true),
+                            text(
+                              item.$1,
+                              roomy ? 17 : 15,
+                              weight: roomy ? FontWeight.w500 : FontWeight.w600,
+                            ),
                           ],
                         ),
                       ),

@@ -186,7 +186,7 @@ void main() {
       await t.pumpWidget(ReaderApplication(api));
       await t.pumpAndSettle();
       await click(t, 'Notebook');
-      if (d.mobile) {
+      if (d.touchTools) {
         await click(t, 'Highlights');
       } else {
         await t.tap(find.text('Highlights'));

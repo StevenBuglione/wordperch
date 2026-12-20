@@ -11,6 +11,17 @@ class StudyColumns extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final tv = displayOf(context).couch;
+      if (displayOf(context).portraitTablet) {
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 610),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [main, gap(36), side],
+            ),
+          ),
+        );
+      }
       if (box.maxWidth < (tv ? 960 : 718)) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

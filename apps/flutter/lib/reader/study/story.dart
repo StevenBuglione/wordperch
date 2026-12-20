@@ -196,7 +196,7 @@ class _StudyStoryState extends State<StudyStory> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final phone = d.mobile;
+    final phone = d.touchTools;
     final w = context.words;
     final tv = d.couch, explain = request['mode'] == 'explain';
     final plan = widget.plan;
