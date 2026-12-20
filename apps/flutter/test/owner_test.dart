@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/cupertino.dart'
+    show CupertinoAlertDialog, CupertinoDialogAction;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -18,7 +20,7 @@ import 'package:wordperch_playground/studio/owner.dart';
 
 class _Server {
   final requests = <http.Request>[];
-  final bool denied;
+  bool denied;
   _Server({this.denied = false});
   late final api = Api(
     Uri.parse('https://example.test/private'),
@@ -89,6 +91,64 @@ void main() {
       expect(s.requests.length, browser ? 1 : 0);
     }
   });
+  testWidgets('A phone cancels removal and rechecks access on return', (
+    t,
+  ) async {
+    final s = _Server();
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(402, 874);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(home: OwnerPage(Access(s.api, browser: true))),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Libraries'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Remove').first);
+    await t.pumpAndSettle();
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    final remove = find.widgetWithText(CupertinoDialogAction, 'Remove');
+    expect(t.widget<CupertinoDialogAction>(remove).isDestructiveAction, isTrue);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(find.byType(CupertinoAlertDialog), findsNothing);
+    s.denied = true;
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Libraries'), findsNothing);
+    expect(find.text('System health'), findsNothing);
+    expect(s.writes, isEmpty);
+  });
+
+  testWidgets('A small phone can cancel an invitation above the keyboard', (
+    t,
+  ) async {
+    final s = _Server();
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(360, 800);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        home: OwnerPage(Access(s.api, browser: true), initial: 'readers'),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Invite reader'));
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    final action = find.widgetWithText(FilledButton, 'Create invitation');
+    expect(t.widget<FilledButton>(action).onPressed, isNull);
+    t.view.viewInsets = const FakeViewPadding(bottom: 360);
+    await t.enterText(find.byType(TextFormField), 'Sample');
+    await t.pumpAndSettle();
+    expect(t.widget<FilledButton>(action).onPressed, isNotNull);
+    expect(t.getBottomRight(action).dy, lessThanOrEqualTo(440));
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(s.writes, isEmpty);
+  });
+
   for (final d in Display.values) {
     testWidgets('browser owner pages at ${d.name} width never write on entry', (
       t,
@@ -114,16 +174,39 @@ void main() {
         'Feedback',
         'Settings',
       ]) {
-        if (d.w < 850) {
+        if (!d.mobile && d.w < 850) {
           await t.tap(find.byTooltip('Admin pages'));
           await t.pumpAndSettle();
         }
-        final tab = find.text(name).first;
+        final tab = find
+            .text(d.mobile && name == 'Settings' ? 'Server settings' : name)
+            .first;
         await t.ensureVisible(tab);
         await t.pumpAndSettle();
         await t.tap(tab);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: name);
+        if (d.mobile) {
+          expect(find.text('System health'), findsNothing);
+          if (name == 'Settings' || name == 'API keys') {
+            final option = find.text(
+              name == 'Settings' ? 'Offline copies' : 'Expires',
+            );
+            await t.ensureVisible(option);
+            await t.pumpAndSettle();
+            await t.tap(option);
+            await t.pumpAndSettle();
+            expect(
+              find.text(name == 'Settings' ? '10 GB' : 'No expiry'),
+              findsOneWidget,
+            );
+            await t.binding.handlePopRoute();
+            await t.pumpAndSettle();
+          }
+          await t.binding.handlePopRoute();
+          await t.pumpAndSettle();
+          expect(find.text('System health'), findsOneWidget);
+        }
       }
       expect(s.writes, isEmpty);
       expect(
@@ -142,6 +225,51 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     });
   }
+  testWidgets('Owner routes support a narrow phone at double text size', (
+    t,
+  ) async {
+    final s = _Server();
+    final d = Display.small;
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = Size(d.w, d.h);
+    t.view.padding = FakeViewPadding(top: d.top, bottom: d.bottom);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(
+          highContrast: true,
+          disableAnimations: true,
+        );
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    for (final path in [
+      'overview',
+      'libraries',
+      'readers',
+      'sign-in',
+      'home',
+      'ai',
+      'plugins',
+      'jobs',
+      'keys',
+      'feedback',
+      'settings',
+    ]) {
+      await t.pumpWidget(
+        MaterialApp(
+          home: OwnerPage(
+            Access(s.api, browser: true),
+            key: UniqueKey(),
+            initial: path,
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull, reason: path);
+    }
+    await t.pumpWidget(const SizedBox.shrink());
+    expect(s.writes, isEmpty);
+  });
   testWidgets('plugin approval transmits only permissions requested', (
     t,
   ) async {

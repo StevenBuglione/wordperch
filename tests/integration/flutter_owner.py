@@ -1,4 +1,6 @@
 """Browser-only owner screens. All writes are confined to disposable data."""
+import re
+
 from playwright.sync_api import sync_playwright, expect
 
 from flutter_reader import accessible, click, reading_server
@@ -20,8 +22,13 @@ def verify(browser, width, height):
             page.wait_for_function("""name => [...document.querySelectorAll('flt-semantics')].some(
                 node => (node.getAttribute('aria-label') || node.innerText || '').includes(name))""", arg=text)
 
+        phone = width < 600 or height < 500
         def visit(section, label):
-            if width < 850:
+            if phone:
+                if section != "Libraries":
+                    click(page, "Back")
+                click(page, "Server settings" if section == "Settings" else section)
+            elif width < 850:
                 page.get_by_role('button', name='Admin pages').first.click()
                 page.get_by_role("menuitem", name=section, exact=True).click()
             else:
@@ -58,8 +65,14 @@ def verify(browser, width, height):
         visit("API keys", "Make key")
         visit("Feedback", "No feedback yet.")
         visit("Settings", "Offline copies")
-        page.get_by_role("checkbox", name="10 GB", exact=True).click()
-        expect(page.get_by_role("checkbox", name="10 GB", exact=True)).to_be_checked()
+        if phone:
+            copies = page.get_by_role("button", name=re.compile(r"^Offline copies"))
+            copies.click()
+            click(page, "10 GB")
+            expect(copies).to_have_accessible_name(re.compile(r"10 GB"))
+        else:
+            page.get_by_role("checkbox", name="10 GB", exact=True).click()
+            expect(page.get_by_role("checkbox", name="10 GB", exact=True)).to_be_checked()
         assert admin("settings")["offlineCacheGb"] == 10
         guest = browser.new_page(viewport={"width": width, "height": height})
         guest.goto(wp.origin + "/reader/?invite=synthetic-code")

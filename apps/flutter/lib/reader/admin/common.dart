@@ -1,16 +1,19 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoColors;
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
 import '../../kit.dart';
 import '../components.dart';
-import '../i18n/language.dart';
+import '../settings/phone_rows.dart';
+import 'decision.dart';
 
 export '../../data/api.dart';
 export '../../data/discovery.dart' show items;
 export '../../kit.dart';
 export '../components.dart';
+export 'owner_form.dart';
 
 String dateAt(int? s) => s == null
     ? '—'
@@ -25,64 +28,117 @@ List<String> splitWords(String input) => input
     .toSet()
     .toList();
 
-Widget section(String name, [String? detail]) => Padding(
-  padding: const EdgeInsets.only(top: 24, bottom: 10),
-  child: Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Semantics(header: true, child: text(name, 20, bold: true)),
-      if (detail != null) ...[
-        gap(5),
-        Text(detail, style: const TextStyle(color: muted)),
-      ],
-    ],
-  ),
+Widget section(String name, [String? detail]) => Builder(
+  builder: (context) {
+    final phone = displayOf(context).mobile;
+    final pad = phone ? 20.0 : 0.0;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(pad, phone ? 14 : 24, pad, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: phone
+                ? text(
+                    name,
+                    20,
+                    weight: FontWeight.w600,
+                    tracking: -.34,
+                    color: muted,
+                  )
+                : text(name, 20, bold: true),
+          ),
+          if (detail != null) ...[
+            gap(5),
+            if (phone)
+              text(detail, 17.5, color: muted, tracking: -.18)
+            else
+              Text(detail, style: const TextStyle(color: muted)),
+          ],
+        ],
+      ),
+    );
+  },
 );
+
 Widget actions(List<Widget> children) => Wrap(
   spacing: 10,
   runSpacing: 6,
   crossAxisAlignment: WrapCrossAlignment.center,
   children: children,
 );
-Widget panel(List<Widget> children) => Padding(
-  padding: const EdgeInsets.only(bottom: 14),
-  child: Material(
-    color: glass,
-    borderRadius: BorderRadius.circular(20),
-    clipBehavior: Clip.antiAlias,
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: children,
+
+Widget panel(List<Widget> children) => Builder(
+  builder: (context) {
+    final phone = displayOf(context).mobile;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        color: phone ? Tones.of(context).raised : glass,
+        borderRadius: BorderRadius.circular(phone ? 24 : 20),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            spacing: phone ? 6 : 0,
+            children: children,
+          ),
+        ),
       ),
-    ),
-  ),
+    );
+  },
 );
+
+class OwnerToggle extends StatelessWidget {
+  const OwnerToggle({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+    super.key,
+  });
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  @override
+  Widget build(BuildContext context) {
+    if (displayOf(context).mobile) {
+      return PhoneToggle(
+        title,
+        value,
+        onChanged,
+        subtitle: subtitle,
+        inset: false,
+      );
+    }
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      value: value,
+      onChanged: onChanged,
+    );
+  }
+}
+
+ButtonStyle? destructiveStyle(BuildContext context) => displayOf(context).mobile
+    ? TextButton.styleFrom(
+        foregroundColor: CupertinoColors.systemRed.resolveFrom(context),
+      )
+    : null;
+
 Future<bool> confirm(
   BuildContext context,
   String title,
   String body,
-  String yes,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(context.words.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(yes),
-          ),
-        ],
-      ),
-    ) ??
+  String yes, {
+  bool destructive = false,
+}) async =>
+    await ownerDecision(context, title, body, yes, destructive: destructive) ??
     false;
 
 class OwnerSection extends StatefulWidget {
@@ -209,81 +265,4 @@ class OwnerSectionState extends State<OwnerSection> {
       ],
     );
   }
-}
-
-class OwnerField {
-  const OwnerField(
-    this.key,
-    this.label, {
-    this.value = '',
-    this.secret = false,
-    this.optional = false,
-    this.multiline = false,
-    this.hint,
-  });
-  final String key, label, value;
-  final String? hint;
-  final bool secret, optional, multiline;
-}
-
-Future<Map<String, String>?> ownerForm(
-  BuildContext context,
-  String title,
-  List<OwnerField> fields, {
-  String ok = 'Save',
-  String? detail,
-}) async {
-  final values = {for (final f in fields) f.key: f.value};
-  return showDialog<Map<String, String>>(
-    context: context,
-    builder: (c) => StatefulBuilder(
-      builder: (c, rebuild) {
-        final ready = fields.every(
-          (f) => f.optional || values[f.key]!.trim().isNotEmpty,
-        );
-        return AlertDialog(
-          scrollable: true,
-          title: Text(title),
-          content: SizedBox(
-            width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (detail != null) Text(detail),
-                for (final f in fields)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: TextFormField(
-                      key: ValueKey(f.key),
-                      initialValue: f.value,
-                      obscureText: f.secret,
-                      autocorrect: false,
-                      enableSuggestions: !f.secret,
-                      maxLines: f.multiline ? 5 : 1,
-                      decoration: InputDecoration(
-                        labelText: f.label,
-                        helperText: f.hint,
-                        helperMaxLines: 4,
-                      ),
-                      onChanged: (v) => rebuild(() => values[f.key] = v.trim()),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: Text(context.words.commonCancel),
-            ),
-            FilledButton(
-              onPressed: ready ? () => Navigator.pop(c, values) : null,
-              child: Text(ok),
-            ),
-          ],
-        );
-      },
-    ),
-  );
 }

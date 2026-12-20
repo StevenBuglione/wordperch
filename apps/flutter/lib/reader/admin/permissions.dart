@@ -100,7 +100,9 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
       Pending(
         pending,
         buildControls,
-        retry: () => setState(() => pending = load()),
+        retry: () => setState(() {
+          pending = load();
+        }),
       ),
     ],
   );
@@ -118,12 +120,10 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         section(context.words.adminPlaceLibraries),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(context.words.adminPermissionsAllLibraries),
-          subtitle: Text(
-            context.words.clientIncludesNewLibrariesAvailableToThisReader,
-          ),
+        OwnerToggle(
+          title: context.words.adminPermissionsAllLibraries,
+          subtitle:
+              context.words.clientIncludesNewLibrariesAvailableToThisReader,
           value: selected == null,
           onChanged: (v) =>
               put('libraries', v ? null : options.map((l) => l['id']).toList()),
@@ -147,9 +147,8 @@ class _ReaderPermissionsState extends State<ReaderPermissions> {
           Text(context.words.clientKavitaCouldNotListTheseLibrariesThe),
         section(context.words.adminPermissionsAllowed),
         for (final permission in accessRights.entries)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(permission.value),
+          OwnerToggle(
+            title: permission.value,
             value: rights[permission.key] != false,
             onChanged: (v) => put(permission.key, v),
           ),

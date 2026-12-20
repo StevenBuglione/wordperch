@@ -12,30 +12,17 @@ import 'admin/jobs.dart';
 import 'admin/keys.dart';
 import 'admin/libraries.dart';
 import 'admin/overview.dart';
+import 'admin/phone_overview.dart';
+import 'admin/phone_style.dart';
+import 'admin/place.dart';
 import 'admin/plugins.dart';
 import 'admin/readers.dart';
 import 'admin/settings.dart';
 import 'i18n/language.dart';
 import 'session_host.dart';
+import 'settings/heading.dart';
+import 'settings/route.dart';
 import 'setup_page.dart';
-
-enum _Place {
-  overview('Overview', Icons.grid_view_outlined),
-  libraries('Libraries', Icons.library_books_outlined),
-  readers('Readers and devices', Icons.people_outline),
-  identity('Sign-in', Icons.shield_outlined),
-  home('Home', Icons.home_outlined),
-  intelligence('AI and X-Ray', Icons.auto_awesome_outlined),
-  plugins('Plugins', Icons.extension_outlined),
-  jobs('Jobs', Icons.history),
-  keys('API keys', Icons.lock_outline),
-  feedback('Feedback', Icons.chat_bubble_outline),
-  settings('Settings', Icons.settings_outlined);
-
-  const _Place(this.title, this.icon);
-  final String title;
-  final IconData icon;
-}
 
 class OwnerPage extends StatefulWidget {
   const OwnerPage(this.access, {super.key, this.reader = false, this.initial});
@@ -48,12 +35,7 @@ class OwnerPage extends StatefulWidget {
 
 class _OwnerPage extends State<OwnerPage> {
   late Future<Json?> check = widget.access.owner();
-  late _Place place = switch (widget.initial) {
-    'sign-in' => _Place.identity,
-    'ai' => _Place.intelligence,
-    final name =>
-      _Place.values.where((p) => p.name == name).firstOrNull ?? _Place.overview,
-  };
+  late OwnerPlace place = OwnerPlace.fromPath(widget.initial);
   Future<void> continueSetup() async {
     await showPage<void>(
       context,
@@ -65,31 +47,42 @@ class _OwnerPage extends State<OwnerPage> {
       ),
       location: ReaderLocation.setup,
     );
-    if (mounted) move(_Place.overview);
+    if (mounted) move(OwnerPlace.overview);
   }
 
   int revision = 0;
-  void move(_Place next) => setState(() {
+  void move(OwnerPlace next) => setState(() {
     place = next;
     revision++;
-    final id = switch (next) {
-      _Place.identity => 'sign-in',
-      _Place.intelligence => 'ai',
-      _Place.overview => '',
-      _ => next.name,
-    };
-    ReaderNavigation.of(
-      context,
-    )?.current(ReaderLocation(['admin', if (id.isNotEmpty) id], next.title));
+    ReaderNavigation.of(context)?.current(next.location(context.words));
   });
-  Widget tab(_Place p) => ListTile(
+
+  Future<void> openPhone(OwnerPlace next) async {
+    final w = context.words;
+    await Navigator.of(context).push<void>(
+      SettingsDetail<void>(
+        title: next.title(w),
+        sheet: false,
+        reduced: MediaQuery.disableAnimationsOf(context),
+        settings: RouteSettings(arguments: next.location(w)),
+        builder: (_) =>
+            OwnerPage(widget.access, reader: widget.reader, initial: next.path),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      check = widget.access.owner();
+    });
+  }
+
+  Widget tab(OwnerPlace p) => ListTile(
     leading: WpGlyph(p.icon),
     selected: place == p,
     selectedColor: GlassSurface.selection(context),
     selectedTileColor: Tones.of(context).ink.withValues(alpha: .10),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
     title: text(
-      p.title,
+      p.title(context.words),
       16,
       lines: 2,
       bold: place == p,
@@ -99,10 +92,10 @@ class _OwnerPage extends State<OwnerPage> {
     ),
     onTap: () => move(p),
   );
-  Widget content() {
+  Widget content({Json? phoneOverview}) {
     final api = widget.access.api;
     return switch (place) {
-      _Place.overview => Column(
+      OwnerPlace.overview => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           OwnerSection(api, Operation.setupProgress, (c, data, p) {
@@ -134,134 +127,189 @@ class _OwnerPage extends State<OwnerPage> {
               ]),
             ]);
           }),
-          OwnerOverview(api, () => move(_Place.libraries)),
+          if (phoneOverview != null)
+            PhoneOwnerOverview(phoneOverview, openPhone)
+          else
+            OwnerOverview(api, () => move(OwnerPlace.libraries)),
         ],
       ),
-      _Place.libraries => OwnerLibraries(api),
-      _Place.readers => OwnerReaders(api),
-      _Place.identity => OwnerIdentity(api),
-      _Place.home => OwnerHome(api),
-      _Place.intelligence => OwnerIntelligence(api),
-      _Place.plugins => OwnerPlugins(api),
-      _Place.jobs => OwnerJobs(api),
-      _Place.keys => OwnerKeys(api),
-      _Place.settings => OwnerSettings(api),
-      _Place.feedback => OwnerFeedback(api),
+      OwnerPlace.libraries => OwnerLibraries(api),
+      OwnerPlace.readers => OwnerReaders(api),
+      OwnerPlace.identity => OwnerIdentity(api),
+      OwnerPlace.home => OwnerHome(api),
+      OwnerPlace.intelligence => OwnerIntelligence(api),
+      OwnerPlace.plugins => OwnerPlugins(api),
+      OwnerPlace.jobs => OwnerJobs(api),
+      OwnerPlace.keys => OwnerKeys(api),
+      OwnerPlace.settings => OwnerSettings(api),
+      OwnerPlace.feedback => OwnerFeedback(api),
     };
   }
 
   @override
-  Widget build(BuildContext context) => Subpage(
-    context.words.clientAdministration,
-    Pending(check, (overview) {
-      if (overview == null) {
-        return Notice(context.words.clientSignInAsTheOwnerToManage);
-      }
-      return LayoutBuilder(
-        builder: (c, b) {
-          final scale = MediaQuery.textScalerOf(c).scale(1);
-          final narrow = b.maxWidth < 850 || b.maxWidth / scale < 720;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!narrow)
-                SizedBox(
-                  width: (b.maxWidth * .252).clamp(248, 314),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 0, 22),
-                    child: Material(
-                      color: Tones.of(c).ink.withValues(alpha: .044),
-                      borderRadius: BorderRadius.circular(26),
-                      clipBehavior: Clip.antiAlias,
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(9, 12, 9, 20),
-                        children: [for (final p in _Place.values) tab(p)],
+  Widget build(BuildContext context) {
+    if (displayOf(context).mobile) {
+      final w = context.words;
+      final home = place == OwnerPlace.overview;
+      void reload() => setState(() {
+        check = widget.access.owner();
+        revision++;
+      });
+      return PhoneOwnerStyle(
+        child: PhoneSettingsPage(
+          home
+              ? w.clientAdministration
+              : place == OwnerPlace.settings
+              ? w.adminServerSettings
+              : place.title(w),
+          [
+            Pending(check, (overview) {
+              if (overview == null) {
+                return Notice(w.clientSignInAsTheOwnerToManage);
+              }
+              return KeyedSubtree(
+                key: ValueKey((place, revision)),
+                child: content(phoneOverview: overview),
+              );
+            }, retry: reload),
+          ],
+          leading: Navigator.canPop(context)
+              ? null
+              : home
+              ? circle(
+                  w.clientCloseAdministration,
+                  Icons.close_rounded,
+                  () => SessionHost.finish(context),
+                )
+              : circle(
+                  w.commonBack,
+                  Icons.arrow_back_ios_new,
+                  () => move(OwnerPlace.overview),
+                ),
+          actions: [circle(w.adminRefresh, Icons.refresh, reload)],
+        ),
+      );
+    }
+    return Subpage(
+      context.words.clientAdministration,
+      Pending(check, (overview) {
+        if (overview == null) {
+          return Notice(context.words.clientSignInAsTheOwnerToManage);
+        }
+        return LayoutBuilder(
+          builder: (c, b) {
+            final scale = MediaQuery.textScalerOf(c).scale(1);
+            final narrow = b.maxWidth < 850 || b.maxWidth / scale < 720;
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!narrow)
+                  SizedBox(
+                    width: (b.maxWidth * .252).clamp(248, 314),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 0, 22),
+                      child: Material(
+                        color: Tones.of(c).ink.withValues(alpha: .044),
+                        borderRadius: BorderRadius.circular(26),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(9, 12, 9, 20),
+                          children: [for (final p in OwnerPlace.values) tab(p)],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1100),
-                    child: ListView(
-                      key: ValueKey((place, revision)),
-                      padding: EdgeInsets.fromLTRB(
-                        narrow ? 18 : 44,
-                        22,
-                        narrow ? 18 : 44,
-                        64,
-                      ),
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: narrow
-                                  ? Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Semantics(
-                                        container: true,
-                                        button: true,
-                                        child: PopupMenuButton<_Place>(
-                                          tooltip:
-                                              context.words.clientAdminPages,
-                                          initialValue: place,
-                                          onSelected: move,
-                                          itemBuilder: (_) => [
-                                            for (final p in _Place.values)
-                                              PopupMenuItem(
-                                                value: p,
-                                                child: Text(p.title),
-                                              ),
-                                          ],
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Flexible(
-                                                child: text(
-                                                  place.title,
-                                                  22,
-                                                  bold: true,
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1100),
+                      child: ListView(
+                        key: ValueKey((place, revision)),
+                        padding: EdgeInsets.fromLTRB(
+                          narrow ? 18 : 44,
+                          22,
+                          narrow ? 18 : 44,
+                          64,
+                        ),
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: narrow
+                                    ? Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Semantics(
+                                          container: true,
+                                          button: true,
+                                          child: PopupMenuButton<OwnerPlace>(
+                                            tooltip:
+                                                context.words.clientAdminPages,
+                                            initialValue: place,
+                                            onSelected: move,
+                                            itemBuilder: (_) => [
+                                              for (final p in OwnerPlace.values)
+                                                PopupMenuItem(
+                                                  value: p,
+                                                  child: Text(
+                                                    p.title(context.words),
+                                                  ),
                                                 ),
-                                              ),
-                                              const WpGlyph(Icons.expand_more),
                                             ],
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Flexible(
+                                                  child: text(
+                                                    place.title(context.words),
+                                                    22,
+                                                    bold: true,
+                                                  ),
+                                                ),
+                                                const WpGlyph(
+                                                  Icons.expand_more,
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
+                                      )
+                                    : Semantics(
+                                        header: true,
+                                        child: text(
+                                          place.title(context.words),
+                                          34,
+                                          bold: true,
+                                        ),
                                       ),
-                                    )
-                                  : Semantics(
-                                      header: true,
-                                      child: text(place.title, 34, bold: true),
-                                    ),
-                            ),
-                            IconButton(
-                              tooltip: context.words.adminRefresh,
-                              onPressed: () => move(place),
-                              icon: const WpGlyph(Icons.refresh),
-                            ),
-                          ],
-                        ),
-                        gap(22),
-                        content(),
-                      ],
+                              ),
+                              IconButton(
+                                tooltip: context.words.adminRefresh,
+                                onPressed: () => move(place),
+                                icon: const WpGlyph(Icons.refresh),
+                              ),
+                            ],
+                          ),
+                          gap(22),
+                          content(),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
-      );
-    }, retry: () => setState(() => check = widget.access.owner())),
-    actions: [
-      if (!Navigator.canPop(context))
-        IconButton(
-          tooltip: context.words.clientCloseAdministration,
-          onPressed: () => SessionHost.finish(context),
-          icon: const WpGlyph(Icons.close),
-        ),
-    ],
-  );
+              ],
+            );
+          },
+        );
+      }, retry: () => setState(() => check = widget.access.owner())),
+      actions: [
+        if (!Navigator.canPop(context))
+          IconButton(
+            tooltip: context.words.clientCloseAdministration,
+            onPressed: () => SessionHost.finish(context),
+            icon: const WpGlyph(Icons.close),
+          ),
+      ],
+    );
+  }
 }

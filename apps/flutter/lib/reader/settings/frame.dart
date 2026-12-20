@@ -84,9 +84,10 @@ class _SettingsFrameState extends State<SettingsFrame> {
           final inSheet =
               compact && ModalRoute.of(context) is ModalBottomSheetRoute;
           unawaited(
-            inSheet && !item.external
+            compact
                 ? Navigator.of(context).push(
                     SettingsDetail<void>(
+                      sheet: inSheet && !item.external,
                       builder: (_) => item.page,
                       settings: RouteSettings(arguments: item.location),
                       reduced: MediaQuery.disableAnimationsOf(context),

@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
@@ -58,18 +57,13 @@ Future<T?> pickPreference<T>(
     ], footer: help),
   ]);
   final reduced = motion(context, 320) == Duration.zero;
-  if (ModalRoute.of(context) is SettingsDetail) {
-    return Navigator.of(context).push<T>(
-      SettingsDetail<T>(builder: buildPage, title: title, reduced: reduced),
-    );
-  }
+  final parent = ModalRoute.of(context);
   return Navigator.of(context).push<T>(
-    reduced
-        ? PageRouteBuilder<T>(
-            pageBuilder: (c, _, _) => buildPage(c),
-            transitionDuration: Duration.zero,
-            reverseTransitionDuration: Duration.zero,
-          )
-        : CupertinoPageRoute<T>(builder: buildPage, title: title),
+    SettingsDetail<T>(
+      builder: buildPage,
+      title: title,
+      reduced: reduced,
+      sheet: parent is SettingsDetail && parent.sheet,
+    ),
   );
 }

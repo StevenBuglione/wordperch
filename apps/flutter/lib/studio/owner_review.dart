@@ -1,0 +1,85 @@
+typedef OwnerStep = ({
+  String id,
+  String label,
+  String scene,
+  String target,
+  String expected,
+});
+
+final ownerReview = <OwnerStep>[
+  for (final (id, title, scene, mark) in const [
+    ('libraries', 'Libraries', 'adminLibraries', 'Replace Kavita'),
+    ('readers', 'Readers and devices', 'adminReaders', 'Invite reader'),
+    ('identity', 'Sign-in', 'adminIdentity', 'Identity provider'),
+    ('home', 'Home', 'adminHome', 'Preview'),
+    ('ai', 'AI and X-Ray', 'adminAi', 'Agent programs'),
+    ('plugins', 'Plugins', 'adminPlugins', 'Install plugin'),
+    ('jobs', 'Jobs', 'adminJobs', 'Nothing is running.'),
+    ('keys', 'API keys', 'adminKeys', 'New administrator key'),
+    ('feedback', 'Feedback', 'adminFeedback', 'Reply'),
+    ('settings', 'Server settings', 'adminSettings', 'Offline copies'),
+  ]) ...[
+    (
+      id: id,
+      label: 'Review $title',
+      scene: scene,
+      target: 'row:$title',
+      expected: 'text:$mark',
+    ),
+    if (id == 'readers') ...[
+      (
+        id: 'invite',
+        label: 'Inspect the invitation form',
+        scene: scene,
+        target: 'row:Invite reader',
+        expected: 'Cancel',
+      ),
+      (
+        id: 'cancelInvite',
+        label: 'Cancel without inviting anyone',
+        scene: scene,
+        target: 'Cancel',
+        expected: 'row:Invite reader',
+      ),
+    ],
+    if (id == 'keys') ...[
+      (
+        id: 'expiry',
+        label: 'Check expiration choices',
+        scene: scene,
+        target: 'row:Expires',
+        expected: 'text:No expiry',
+      ),
+      (
+        id: 'expiryBack',
+        label: 'Keep the current expiration',
+        scene: scene,
+        target: 'Back',
+        expected: 'text:$mark',
+      ),
+    ],
+    if (id == 'settings') ...[
+      (
+        id: 'space',
+        label: 'Check offline storage choices',
+        scene: scene,
+        target: 'row:Offline copies',
+        expected: 'text:10 GB',
+      ),
+      (
+        id: 'spaceBack',
+        label: 'Leave the storage limit unchanged',
+        scene: scene,
+        target: 'Back',
+        expected: 'text:$mark',
+      ),
+    ],
+    (
+      id: '${id}Back',
+      label: 'Return to Administration',
+      scene: 'admin',
+      target: 'Back',
+      expected: 'text:System health',
+    ),
+  ],
+];

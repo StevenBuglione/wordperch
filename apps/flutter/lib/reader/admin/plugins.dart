@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../data/picker.dart'
     if (dart.library.js_interop) '../../data/web_picker.dart';
-import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'common.dart';
+import 'decision.dart';
+import 'phone_style.dart';
 import 'plugin_registry.dart';
 
 const maxPluginBytes = 64 * 1024 * 1024;
@@ -90,13 +91,11 @@ class OwnerPlugins extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            actions([
-              OutlinedButton.icon(
-                onPressed: () => install(context.words, page),
-                icon: const WpGlyph(Icons.add),
-                label: Text(context.words.clientInstallPlugin),
-              ),
-            ]),
+            OwnerAction(
+              context.words.clientInstallPlugin,
+              Icons.add,
+              () => install(context.words, page),
+            ),
             section(context.words.adminInstalled),
             if (plugins.isEmpty) Text(context.words.clientNoPluginsInstalled),
             for (final plugin in plugins)
@@ -129,36 +128,16 @@ class _PluginState extends State<_Plugin> {
   bool get waiting => plugin['status'] == 'AWAITING_APPROVAL';
   bool open = false;
   Future<void> remove() async {
-    final all = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        scrollable: true,
-        title: Text('${waiting ? "Deny" : "Remove"} ${plugin['name']}?'),
-        content: Text(
-          waiting
-              ? context.words.clientThePluginAndItsDataWillBe
-              : context.words.clientYouCanKeepItsSavedDataFor,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(context.words.commonCancel),
-          ),
-          if (!waiting)
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: Text(context.words.commonRemove),
-            ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(
-              waiting
-                  ? context.words.adminDenyRemove
-                  : context.words.adminRemoveDeleteData,
-            ),
-          ),
-        ],
-      ),
+    final w = context.words;
+    final all = await ownerDecision(
+      context,
+      '${waiting ? w.adminDeny : w.commonRemove} ${plugin['name']}?',
+      waiting
+          ? w.clientThePluginAndItsDataWillBe
+          : w.clientYouCanKeepItsSavedDataFor,
+      waiting ? w.adminDenyRemove : w.adminRemoveDeleteData,
+      alternative: waiting ? null : w.commonRemove,
+      destructive: true,
     );
     if (!mounted || all == null) return;
     await widget.page.change(() async {
@@ -175,7 +154,11 @@ class _PluginState extends State<_Plugin> {
     final on = plugin['status'] != 'DISABLED';
     final settings = items(plugin, 'settings');
     return panel([
-      text('${plugin['name']} · ${plugin['version'] ?? ""}', 18, bold: true),
+      text(
+        [plugin['name'], plugin['version']].nonNulls.join(' · '),
+        18,
+        bold: true,
+      ),
       Text(
         [
           plugin['author'],
@@ -185,7 +168,9 @@ class _PluginState extends State<_Plugin> {
       if (plugin['problem'] case final String issue) Text(issue),
       if (waiting || open) ...[
         gap(12),
-        Text(plugin['description'] as String? ?? ''),
+        if (plugin['description'] case final String description
+            when description.isNotEmpty)
+          Text(description),
         permissions(context, plugin),
         if (!waiting && settings.isNotEmpty)
           _Settings(settings, id, widget.page),
@@ -223,6 +208,7 @@ class _PluginState extends State<_Plugin> {
             ),
         ],
         TextButton(
+          style: destructiveStyle(context),
           onPressed: remove,
           child: Text(
             waiting ? context.words.adminDeny : context.words.commonRemove,
@@ -295,10 +281,9 @@ class _SettingsState extends State<_Settings> {
     final label =
         '${spec['label']}${spec["required"] == true && entry["isSet"] != true ? " (required)" : ""}';
     if (values.containsKey(key)) {
-      return SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(label),
-        subtitle: Text(spec['help'] as String? ?? ''),
+      return OwnerToggle(
+        title: label,
+        subtitle: spec['help'] as String?,
         value: values[key] == 'true',
         onChanged: (v) => setState(() => values[key] = v.toString()),
       );

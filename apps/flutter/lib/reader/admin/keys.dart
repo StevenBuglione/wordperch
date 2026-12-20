@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../i18n/language.dart';
+import '../settings/phone_choice.dart';
 import 'common.dart';
 
 class OwnerKeys extends StatefulWidget {
@@ -69,6 +70,12 @@ class _OwnerKeysState extends State<OwnerKeys> {
     BuildContext context,
   ) => OwnerSection(widget.api, Operation.adminApiKeysList, (c, data, page) {
     final keys = items(data, 'keys');
+    final lifetimes = {
+      30: context.words.adminKey_30Days,
+      90: context.words.adminKey_90Days,
+      365: context.words.adminKey_1Year,
+      0: context.words.adminKeyNoExpiry,
+    };
     bool active(Json k) => k['revokedAt'] == null && k['expired'] != true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -84,19 +91,23 @@ class _OwnerKeysState extends State<OwnerKeys> {
               hintText: context.words.clientUptimeMonitor,
             ),
           ),
-          actions([
-            for (final x in const <int?, String>{
-              30: '30 days',
-              90: '90 days',
-              365: '1 year',
-              null: 'No expiry',
-            }.entries)
-              ChoiceChip(
-                label: Text(x.value),
-                selected: x.key == lifetime,
-                onSelected: (_) => setState(() => lifetime = x.key),
-              ),
-          ]),
+          if (displayOf(c).mobile)
+            PhoneChoice(
+              context.words.settingsExpires,
+              lifetimes,
+              lifetime ?? 0,
+              (n) => setState(() => lifetime = n == 0 ? null : n),
+            )
+          else
+            actions([
+              for (final x in lifetimes.entries)
+                ChoiceChip(
+                  label: Text(x.value),
+                  selected: x.key == (lifetime ?? 0),
+                  onSelected: (_) =>
+                      setState(() => lifetime = x.key == 0 ? null : x.key),
+                ),
+            ]),
           gap(12),
           actions([
             OutlinedButton(
@@ -138,12 +149,14 @@ class _OwnerKeysState extends State<OwnerKeys> {
                 if (live)
                   actions([
                     TextButton(
+                      style: destructiveStyle(context),
                       onPressed: () async {
                         if (await confirm(
                           c,
                           'Revoke ${key['label']}?',
                           context.words.clientScriptsUsingThisKeyWillLoseAccess,
                           context.words.adminRevoke,
+                          destructive: true,
                         )) {
                           await page.send(
                             Operation.adminApiKeyRevoke,

@@ -10,7 +10,7 @@ class PhoneGroup extends StatelessWidget {
     this.rows, {
     this.title,
     this.footer,
-    this.indent = 18,
+    this.indent = 20,
     this.elevated = false,
     super.key,
   });
@@ -35,13 +35,13 @@ class PhoneGroup extends StatelessWidget {
         children: [
           if (title case final heading?)
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(18, 4, 16, 8),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 18, 8),
               child: Semantics(
                 header: true,
                 container: true,
                 child: text(
                   heading,
-                  17,
+                  20,
                   weight: FontWeight.w600,
                   tracking: -.34,
                   color: muted,
@@ -74,8 +74,14 @@ class PhoneGroup extends StatelessWidget {
           ),
           if (footer case final note?)
             Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(18, 9, 16, 0),
-              child: text(note, 15, tracking: -.26, height: 1.23, color: muted),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 9, 18, 0),
+              child: text(
+                note,
+                17.5,
+                tracking: -.18,
+                height: 1.25,
+                color: muted,
+              ),
             ),
         ],
       ),
@@ -93,6 +99,7 @@ class PhoneRow extends StatelessWidget {
     this.trailing,
     this.disclosure = true,
     this.emphasis = false,
+    this.inset = true,
     this.selected,
     this.tint,
     super.key,
@@ -101,7 +108,7 @@ class PhoneRow extends StatelessWidget {
   final String? value, subtitle;
   final Widget? leading, trailing;
   final VoidCallback? onTap;
-  final bool disclosure, emphasis;
+  final bool disclosure, emphasis, inset;
   final bool? selected;
   final Color? tint;
 
@@ -111,9 +118,9 @@ class PhoneRow extends StatelessWidget {
     final forward = onTap != null && disclosure;
     final label = text(
       title,
-      emphasis ? 21 : 19,
+      emphasis ? 22 : 21,
       weight: emphasis ? FontWeight.w600 : FontWeight.w400,
-      tracking: -.34,
+      tracking: -.23,
       color: tint ?? tone.ink,
     );
     final content = Column(
@@ -129,7 +136,7 @@ class PhoneRow extends StatelessWidget {
               runSpacing: 2,
               children: [
                 label,
-                text(value!, 18.5, tracking: -.34, color: muted),
+                text(value!, 20, tracking: -.23, color: muted),
               ],
             ),
           )
@@ -138,7 +145,7 @@ class PhoneRow extends StatelessWidget {
         if (subtitle != null)
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: text(subtitle!, 16, color: muted, tracking: -.28),
+            child: text(subtitle!, 17.5, color: muted, tracking: -.18),
           ),
       ],
     );
@@ -152,9 +159,13 @@ class PhoneRow extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 59),
           padding: EdgeInsetsDirectional.fromSTEB(
-            18,
+            inset ? 20 : 0,
             emphasis ? 16 : 9,
-            forward ? 14 : 18,
+            !inset
+                ? 0
+                : forward
+                ? 14
+                : 18,
             emphasis ? 16 : 9,
           ),
           child: Row(
@@ -183,25 +194,53 @@ class PhoneRow extends StatelessWidget {
 }
 
 class PhoneToggle extends StatelessWidget {
-  const PhoneToggle(this.title, this.value, this.change, {super.key});
+  const PhoneToggle(
+    this.title,
+    this.value,
+    this.change, {
+    this.subtitle,
+    this.inset = true,
+    super.key,
+  });
   final String title;
-  final bool value;
+  final bool value, inset;
+  final String? subtitle;
   final ValueChanged<bool>? change;
   @override
   Widget build(BuildContext context) {
-    return MergeSemantics(
+    void flip() => change?.call(!value);
+    return Semantics(
+      label: title,
+      hint: subtitle,
+      excludeSemantics: true,
+      enabled: change != null,
+      toggled: value,
+      onTap: change != null ? flip : null,
       child: PhoneRow(
         title,
+        subtitle: subtitle,
+        inset: inset,
         disclosure: false,
-        onTap: change == null ? null : () => change!(!value),
-        trailing: CupertinoSwitch(
-          value: value,
-          onChanged: change,
-          activeTrackColor: const Color(0xff30d158),
-          inactiveTrackColor: Tones.of(context) == Tones.paper
-              ? const Color(0xffc6c6c8)
-              : const Color(0xff5b5b60),
-          applyTheme: false,
+        tint: change == null ? muted : null,
+        onTap: change == null ? null : flip,
+        trailing: SizedBox(
+          width: 66,
+          height: 40,
+          child: Center(
+            child: Transform.scale(
+              scaleX: 64 / 51,
+              scaleY: 28 / 31,
+              child: CupertinoSwitch(
+                value: value,
+                onChanged: change,
+                activeTrackColor: const Color(0xff30d158),
+                inactiveTrackColor: Tones.of(context) == Tones.paper
+                    ? const Color(0xffc6c6c8)
+                    : const Color(0xff5b5b60),
+                applyTheme: false,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -218,4 +257,46 @@ class PhoneCheck extends StatelessWidget {
         ? WpGlyph(Icons.check, size: 22, color: Tones.of(context).accent)
         : null,
   );
+}
+
+class PreferenceIcon extends StatelessWidget {
+  const PreferenceIcon(this.name, this.icon, {super.key});
+  final String name;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) {
+    final tone = Tones.of(context);
+    final color = Color(switch (name) {
+      'reading' || 'libraries' => 0xffff8b12,
+      'activity' || 'jobs' => 0xff28b856,
+      'personalize' => 0xff5856d6,
+      'accessibility' || 'privacy' || 'identity' => 0xff087fff,
+      'intelligence' => 0xff9b50ed,
+      'voice' || 'feedback' => 0xffef3261,
+      'xray' || 'plugins' => 0xff00a5b9,
+      'notes' || 'keys' => 0xffe8aa00,
+      'notifications' || 'home' => 0xffff3c32,
+      'connections' => 0xff34b781,
+      'devices' || 'readers' => 0xff3979ea,
+      _ => 0xff787880,
+    });
+    return ExcludeSemantics(
+      child: Container(
+        width: 30,
+        height: 30,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: tone == Tones.contrast
+                ? [tone.canvas, tone.canvas]
+                : [Color.lerp(color, Colors.white, .14)!, color],
+          ),
+        ),
+        child: WpGlyph(icon, size: 20, color: Colors.white),
+      ),
+    );
+  }
 }

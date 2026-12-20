@@ -120,12 +120,14 @@ class _RegistryState extends State<_Registry> {
         ),
       ),
       TextButton(
+        style: destructiveStyle(context),
         onPressed: () async {
           if (await confirm(
             context,
             context.words.clientRemoveRegistry,
             context.words.clientInstalledPluginsWillStayOnTheServer,
             context.words.commonRemove,
+            destructive: true,
           )) {
             await widget.page.send(Operation.pluginRegistryRemove, path: path);
           }

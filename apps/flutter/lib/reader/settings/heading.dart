@@ -43,11 +43,15 @@ class PhoneSettingsPage extends StatelessWidget {
     this.title,
     this.groups, {
     this.sheet = false,
+    this.leading,
+    this.actions = const [],
     super.key,
   });
   final String title;
   final List<Widget> groups;
   final bool sheet;
+  final Widget? leading;
+  final List<Widget> actions;
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
@@ -93,7 +97,12 @@ class PhoneSettingsPage extends StatelessWidget {
             ),
             Listener(
               behavior: HitTestBehavior.opaque,
-              child: SettingsHeading(title, inSheet: sheet),
+              child: SettingsHeading(
+                title,
+                inSheet: sheet,
+                leading: leading,
+                actions: actions,
+              ),
             ),
           ],
         ),
@@ -147,11 +156,13 @@ class SettingsHeading extends StatelessWidget {
   const SettingsHeading(
     this.title, {
     this.inSheet = false,
+    this.leading,
     this.actions = const [],
     super.key,
   });
   final String title;
   final bool inSheet;
+  final Widget? leading;
   final List<Widget> actions;
 
   Widget _back(BuildContext context, String label) {
@@ -199,7 +210,7 @@ class SettingsHeading extends StatelessWidget {
                 ),
               )
             else
-              _back(context, w.commonBack),
+              leading ?? _back(context, w.commonBack),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -207,9 +218,9 @@ class SettingsHeading extends StatelessWidget {
                   header: true,
                   child: text(
                     title,
-                    19.5,
+                    20,
                     bold: true,
-                    tracking: -.44,
+                    tracking: -.26,
                     lines: 2,
                     align: inSheet ? TextAlign.start : TextAlign.center,
                   ),
@@ -219,7 +230,7 @@ class SettingsHeading extends StatelessWidget {
             if (inSheet)
               circle(
                 w.commonClose,
-                Icons.close,
+                Icons.close_rounded,
                 () => Navigator.maybePop(context),
               )
             else if (actions.isNotEmpty)

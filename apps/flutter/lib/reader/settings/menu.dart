@@ -149,7 +149,7 @@ class SettingsMenu extends StatelessWidget {
       (groups[group] ??= []).add(
         PhoneRow(
           item.title,
-          leading: _CategoryIcon(item),
+          leading: PreferenceIcon(item.id, item.icon),
           value: value,
           onTap: () => select(item),
         ),
@@ -169,46 +169,5 @@ class SettingsMenu extends StatelessWidget {
       for (final group in groups.keys.toList()..sort())
         PhoneGroup(groups[group]!, indent: 62, elevated: sheet),
     ], sheet: sheet);
-  }
-}
-
-class _CategoryIcon extends StatelessWidget {
-  const _CategoryIcon(this.item);
-  final SettingsSection item;
-  @override
-  Widget build(BuildContext context) {
-    final tone = Tones.of(context);
-    final color = Color(switch (item.id) {
-      'reading' => 0xffff8b12,
-      'activity' => 0xff28b856,
-      'personalize' => 0xff5856d6,
-      'accessibility' || 'privacy' => 0xff087fff,
-      'intelligence' => 0xff9b50ed,
-      'voice' => 0xffef3261,
-      'xray' => 0xff00a5b9,
-      'notes' => 0xffe8aa00,
-      'notifications' => 0xffff3c32,
-      'connections' => 0xff34b781,
-      'devices' => 0xff3979ea,
-      _ => 0xff787880,
-    });
-    return ExcludeSemantics(
-      child: Container(
-        width: 30,
-        height: 30,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: tone == Tones.contrast
-                ? [tone.canvas, tone.canvas]
-                : [Color.lerp(color, Colors.white, .14)!, color],
-          ),
-        ),
-        child: WpGlyph(item.icon, size: 20, color: Colors.white),
-      ),
-    );
   }
 }

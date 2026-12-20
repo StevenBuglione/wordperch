@@ -42,7 +42,8 @@ const readerTours = {
 };
 function phone(id){return ['phone','small','landscape'].includes(id);}
 function tourForDevice(id) {
-  return phone(id) && $('state').value==='standard' ? readerTours[$('scene').value] : null;
+  const tour=readerTours[$('scene').value];
+  return phone(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
 }
 function chooseReaderTour(id) {
   const tour=tourForDevice(id);
@@ -209,7 +210,7 @@ function openLink(){
   setValues();
   chooseReaderTour($('device').value);
   const step=Number(values.get('step'));
-  const valid=($('scene').value==='home'||activeTour()) && $('state').value==='standard'
+  const valid=(activeTour() || ($('scene').value==='home' && $('state').value==='standard'))
     && Number.isInteger(step) && step>0 && step<=stepsForFlow().length;
   return load(false,valid?step:0);
 }
@@ -335,8 +336,10 @@ async function advance(automatic) {
   const name=$('flow').value,steps=stepsForFlow();
   if(cursor===steps.length)cursor=0;
   if(cursor===0 && !(freshSheet && activeTour())){
-    if(!activeTour())$('scene').value='home';
-    $('state').value='standard';
+    if(!activeTour()){
+      $('scene').value='home';
+      $('state').value='standard';
+    }
     await load();
     if(!ready||name!==$('flow').value)return;
   }
@@ -380,6 +383,7 @@ function present(on) {
 }
 async function init(){
   model=await (await fetch('manifest.json')).json();
+  readerTours.admin={name:'Review administration',state:'owner',command:'ownerReview',actions:model.ownerReview};
   for (const [id,[group,label]] of Object.entries(model.scenes)){
     const last=$('scene').lastElementChild;
     let parent=last;

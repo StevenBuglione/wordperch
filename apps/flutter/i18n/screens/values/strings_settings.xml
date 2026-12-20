@@ -1078,7 +1078,7 @@
     <string name="settings_server_work_note">Library syncs, PDF pages and backups show here while they run.</string>
     <string name="settings_job_failed_note">Your server's admin can see why and try it again.</string>
     <string name="settings_player_progress">Show progress in the player</string>
-    <string name="settings_player_progress_note">Adds the chapter's share and time left beside the progress line. Tap the line for the chapter and the book.</string>
+    <string name="settings_player_progress_note">Show the percentage read and time left in the chapter. Tap the progress bar for chapter and book details.</string>
     <string name="settings_player_progress_note_tv">Adds the chapter's share and time left beside the progress line. Press down to it for the chapter and the book.</string>
     <string name="settings_quick_menu">Quick settings</string>
 </resources>

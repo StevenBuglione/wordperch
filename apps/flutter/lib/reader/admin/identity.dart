@@ -105,12 +105,14 @@ class OwnerIdentity extends StatelessWidget {
                   ),
                   if (configured)
                     TextButton(
+                      style: destructiveStyle(context),
                       onPressed: () async {
                         if (await confirm(
                           c,
                           context.words.clientRemoveIdentityProvider,
                           context.words.clientReadersWillNoLongerBeAbleTo,
                           context.words.commonRemove,
+                          destructive: true,
                         )) {
                           await page.send(Operation.removeAdminSignIn);
                         }
@@ -120,9 +122,8 @@ class OwnerIdentity extends StatelessWidget {
                 ]),
               ],
             ]),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.words.adminSignInWithKavita),
+            OwnerToggle(
+              title: context.words.adminSignInWithKavita,
               value: data['passwordSignIn'] == true,
               onChanged: configured && data['passwordSignInForced'] != true
                   ? (on) =>
@@ -181,9 +182,8 @@ class _GroupsState extends State<_Groups> {
                 : listText(g['libraries']),
           ),
           for (final right in accessRights.entries)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(right.value),
+            OwnerToggle(
+              title: right.value,
               value: g[right.key] != false,
               onChanged: (v) => setState(() {
                 g[right.key] = v;
@@ -192,6 +192,7 @@ class _GroupsState extends State<_Groups> {
             ),
           actions([
             TextButton(
+              style: destructiveStyle(context),
               onPressed: () => setState(() {
                 rows.remove(g);
                 dirty = true;

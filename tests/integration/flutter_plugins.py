@@ -50,7 +50,7 @@ def upload(browser, wp, owner, width, height, errors):
         page.goto(wp.origin + "/reader/")
         accessible(page)
         click(page, "Administration")
-        if width < 850:
+        if 600 <= width < 850 and height >= 500:
             page.get_by_role("button", name="Admin pages").first.click()
             page.get_by_role("menuitem", name="Plugins", exact=True).click()
         else:

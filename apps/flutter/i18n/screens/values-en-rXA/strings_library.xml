@@ -15,6 +15,7 @@
     <string name="library_ask">⟦Åšķ ŏ⟧</string>
     <string name="library_up_next">⟦Ûþ ñéхţ ŏñ⟧</string>
     <string name="library_recently_added">⟦Ŕéçéñţļý åđđéđ ŏñé⟧</string>
+    <string name="library_recently_added_heading">⟦Ŕéçéñţļý Åđđéđ ŏñé⟧</string>
     <string name="library_browse_library">⟦Ɓŕöŵšé ļîƀŕåŕý ŏñé⟧</string>
     <string name="library_search_your_library">⟦Šéåŕçĥ ýöûŕ ļîƀŕåŕý ŏñé ţŵ⟧</string>
     <string name="library_see_series">⟦Šéé šéŕîéš ŏñé⟧</string>
@@ -67,6 +68,7 @@
     <string name="library_chapter_and_time">⟦Çĥåþţéŕ %1$d, %2$s ŏñé⟧</string>
     <string name="library_percent_read">⟦%1$d% ŕéåđ ŏñ⟧</string>
     <string name="library_continue_reading">⟦Çöñţîñûé ŕéåđîñĝ ŏñé ţ⟧</string>
+    <string name="library_continue_reading_heading">⟦Çöñţîñûé Ŕéåđîñĝ ŏñé ţ⟧</string>
     <string name="library_start_reading">⟦Šţåŕţ ŕéåđîñĝ ŏñé⟧</string>
     <string name="library_continue_listening">⟦Çöñţîñûé ļîšţéñîñĝ ŏñé ţ⟧</string>
     <string name="library_start_listening">⟦Šţåŕţ ļîšţéñîñĝ ŏñé⟧</string>

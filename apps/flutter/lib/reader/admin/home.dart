@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../ui/reader_segments.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'common.dart';
@@ -72,17 +73,14 @@ class _OwnerHomeState extends State<OwnerHome> {
       final on = t['off'] != true;
       final title = t['title'] as String;
       return panel([
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(title),
-          subtitle: Text(
-            date
-                ? {t['starts'], t['ends'], listText(t['words'])}.join(' · ')
-                : [
-                    t['window'],
-                    if (on && t['showing'] == true) 'Today',
-                  ].join(' · '),
-          ),
+        OwnerToggle(
+          title: title,
+          subtitle: date
+              ? {t['starts'], t['ends'], listText(t['words'])}.join(' · ')
+              : [
+                  t['window'],
+                  if (on && t['showing'] == true) 'Today',
+                ].join(' · '),
           value: on,
           onChanged: (v) => update({(v ? 'turnOn' : 'turnOff'): t['id']}),
         ),
@@ -96,6 +94,7 @@ class _OwnerHomeState extends State<OwnerHome> {
           ),
           if (date)
             TextButton(
+              style: destructiveStyle(context),
               onPressed: () => page.send(
                 Operation.removeAdminHomeDate,
                 id: t['id'] as String?,
@@ -110,25 +109,21 @@ class _OwnerHomeState extends State<OwnerHome> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         panel([
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.words.clientWriteRowTitlesWithYourServerS),
+          OwnerToggle(
+            title: context.words.clientWriteRowTitlesWithYourServerS,
             subtitle: value['aiAvailable'] == true
                 ? null
-                : Text(context.words.clientRequiresAServerModel),
+                : context.words.clientRequiresAServerModel,
             value: value['ai'] == true,
             onChanged: value['aiAvailable'] == true
                 ? (v) => update({'ai': v})
                 : null,
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.words.clientFreezeHome),
-            subtitle: Text(
-              value['frozen'] == null
-                  ? context.words.clientKeepThisEditionUntilYouUnfreezeIt
-                  : 'Frozen on ${value['frozen']}',
-            ),
+          OwnerToggle(
+            title: context.words.clientFreezeHome,
+            subtitle: value['frozen'] == null
+                ? context.words.clientKeepThisEditionUntilYouUnfreezeIt
+                : 'Frozen on ${value['frozen']}',
             value: value['frozen'] != null,
             onChanged: (v) => update({'frozen': v}),
           ),
@@ -137,18 +132,29 @@ class _OwnerHomeState extends State<OwnerHome> {
           context.words.adminHomePreview,
           '${edition['day']} · ${edition['source'] == 'model' ? 'Server model' : 'Rules'}',
         ),
-        actions([
-          for (final now in [true, false])
-            ChoiceChip(
-              label: Text(
-                now
-                    ? context.words.adminHomeToday
-                    : context.words.adminHomeTomorrow,
+        if (displayOf(context).mobile &&
+            MediaQuery.textScalerOf(context).scale(16) <= 22)
+          ReaderSegments(
+            values: {
+              true: context.words.adminHomeToday,
+              false: context.words.adminHomeTomorrow,
+            },
+            selected: today,
+            choose: (now) => setState(() => today = now),
+          )
+        else
+          actions([
+            for (final now in [true, false])
+              ChoiceChip(
+                label: Text(
+                  now
+                      ? context.words.adminHomeToday
+                      : context.words.adminHomeTomorrow,
+                ),
+                selected: today == now,
+                onSelected: (_) => setState(() => today = now),
               ),
-              selected: today == now,
-              onSelected: (_) => setState(() => today = now),
-            ),
-        ]),
+          ]),
         gap(14),
         for (final row in items(edition, 'rows'))
           panel([

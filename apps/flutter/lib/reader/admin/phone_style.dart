@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+
+import '../../ui/wp_glyph.dart';
+import '../settings/phone_rows.dart';
+import 'common.dart';
+
+class PhoneOwnerStyle extends StatelessWidget {
+  const PhoneOwnerStyle({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = Tones.of(context);
+    final label = type(
+      17,
+      weight: FontWeight.w500,
+      optical: true,
+      tracking: -.3,
+    );
+    final body = type(18, color: colors.ink, optical: true, tracking: -.3);
+    return Theme(
+      data: theme.copyWith(
+        textTheme: theme.textTheme.copyWith(bodyMedium: body, bodyLarge: body),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            textStyle: label,
+            minimumSize: const Size(44, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            textStyle: label,
+            minimumSize: const Size(44, 46),
+            side: BorderSide.none,
+            backgroundColor: colors.surface(context),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            textStyle: label,
+            minimumSize: const Size(44, 46),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class OwnerAction extends StatelessWidget {
+  const OwnerAction(this.label, this.icon, this.activate, {super.key});
+  final String label;
+  final IconData icon;
+  final VoidCallback? activate;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!displayOf(context).mobile) {
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton.icon(
+          onPressed: activate,
+          icon: WpGlyph(icon),
+          label: Text(label),
+        ),
+      );
+    }
+    final tones = Tones.of(context);
+    final tint = activate == null ? tones.secondary : tones.accent;
+    return Material(
+      color: tones.raised,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: PhoneRow(
+        label,
+        leading: WpGlyph(icon, size: 23, color: tint),
+        tint: tint,
+        onTap: activate,
+        disclosure: false,
+      ),
+    );
+  }
+}

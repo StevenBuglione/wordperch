@@ -25,6 +25,8 @@ class _OwnerPageState extends State<OwnerPage> {
       reader: widget.reader,
       initial: widget.initial,
     ),
-    retry: () => setState(() => load = admin.loadLibrary()),
+    retry: () => setState(() {
+      load = admin.loadLibrary();
+    }),
   );
 }

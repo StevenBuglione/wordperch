@@ -47,6 +47,7 @@ class OwnerLibraries extends StatelessWidget {
           'Archives ${archive['readers']} reader links, ${archive['titles']} titles and ${archive['checkpoints']} reading positions. Readers will need to sign in again.',
         ].join('\n\n'),
         c.words.adminReplaceActivate,
+        destructive: true,
       );
       if (!yes || !c.mounted) return;
       final result = await api.get(
@@ -163,13 +164,10 @@ class OwnerLibraries extends StatelessWidget {
                       ],
                     ),
                     if (l['accounts'] == true)
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          context.words.clientReadersLinkTheirOwnAccounts,
-                        ),
+                      OwnerToggle(
+                        title: context.words.clientReadersLinkTheirOwnAccounts,
                         value: l['readerAccounts'] == true,
-                        subtitle: Text('${l['linkedReaders'] ?? 0} linked'),
+                        subtitle: '${l['linkedReaders'] ?? 0} linked',
                         onChanged: (v) => page.send(
                           Operation.adminLibraryEnable,
                           id: id,
@@ -202,6 +200,7 @@ class OwnerLibraries extends StatelessWidget {
                         ),
                       ),
                       TextButton(
+                        style: destructiveStyle(context),
                         onPressed: () async {
                           if (await confirm(
                             c,
@@ -210,6 +209,7 @@ class OwnerLibraries extends StatelessWidget {
                                 .words
                                 .clientReadingPositionsAndNotesWillBeKept,
                             context.words.commonRemove,
+                            destructive: true,
                           )) {
                             await page.send(
                               Operation.adminLibraryRemove,
@@ -256,14 +256,23 @@ class _Summary extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       text(library['name'] as String, 18, bold: true),
-      Text(
-        [
-          library['kind'],
-          library['state'],
-          if (library['books'] != null) '${library['books']} books',
-        ].nonNulls.join(' · '),
-      ),
-      SelectableText(library['location'] as String),
+      if (library['kind'] != null ||
+          library['state'] != null ||
+          library['books'] != null)
+        Text(
+          [
+            library['kind'],
+            library['state'],
+            if (library['books'] != null) '${library['books']} books',
+          ].nonNulls.join(' · '),
+        ),
+      if (displayOf(context).mobile)
+        SelectableText(
+          library['location'] as String,
+          style: type(16, color: Tones.of(context).secondary),
+        )
+      else
+        SelectableText(library['location'] as String),
     ],
   );
 }

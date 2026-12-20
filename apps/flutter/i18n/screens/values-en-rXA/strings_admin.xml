@@ -394,7 +394,7 @@
     <string name="admin_send_reply">⟦Šéñđ ŕéþļý ŏñé⟧</string>
     <string name="admin_while_kavita_down">⟦Ŵĥîļé Ķåʋîţå îš đöŵñ ŏñé ţŵ⟧</string>
     <string name="admin_offline_copies">⟦Öƒƒļîñé çöþîéš ŏñé⟧</string>
-    <string name="admin_offline_note">⟦Ýöûŕ šéŕʋéŕ ķééþš ţĥé ƀööķš ŕéåđéŕš öþéñ, åñđ ţĥé ñéхţ îñ éåçĥ šéŕîéš ţĥéý'ŕé ŕéåđîñĝ, šö ŕéåđîñĝ ĝöéš öñ ŵĥîļé Ķåʋîţå îš đöŵñ. %1$s öƒ %2$d ĜƁ ûšéđ. Þåšţ ţĥåţ, ţĥé ļéåšţ ŕéçéñţļý ŕéåđ ĝö ƒîŕšţ, ñéʋéŕ å ƀööķ šöɱéöñé îš îñ ţĥé ɱîđđļé öƒ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ éļéʋéñ ţŵéļʋé ţĥîŕţ⟧</string>
+    <string name="admin_offline_note">⟦%1$s öƒ %2$d ĜƁ ûšéđ. Ƒöŕ öûţåĝéš, ţĥé šéŕʋéŕ šåʋéš öþéñéđ ƀööķš åñđ ţĥé ñéхţ îñ éåçĥ šéŕîéš. Îţ çļéåŕš ţĥé ļéåšţ ŕéçéñţļý ŕéåđ çöþîéš ƒîŕšţ åñđ ķééþš ƀööķš îñ þŕöĝŕéšš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ ñîñé ţéñ⟧</string>
     <string name="admin_offline_limit">⟦%1$d ĜƁ ŏ⟧</string>
     <string name="admin_lending">⟦Ļéñđîñĝ ŏñ⟧</string>
     <string name="admin_lending_toggle">⟦Ŕéåđéŕš çåñ ļéñđ ƀööķš ŏñé ţŵŏ⟧</string>
@@ -402,9 +402,9 @@
     <string name="admin_server_settings">⟦Šéŕʋéŕ šéţţîñĝš ŏñé⟧</string>
     <string name="admin_server">⟦Šéŕʋéŕ ŏñ⟧</string>
     <string name="admin_signing_in">⟦Šîĝñîñĝ îñ ŏñé⟧</string>
-    <string name="admin_covers_toggle">⟦Šĥöŵ çöʋéŕš ƀéĥîñđ šîĝñ-îñ ŏñé ţŵŏ⟧</string>
-    <string name="admin_covers_note">⟦Ţĥé šîĝñ-îñ þåĝé åñđ ŢṼ þåîŕîñĝ šĥöŵ å ŵåļļ öƒ çöʋéŕš ƒŕöɱ ƀööķš ýöûŕ ŕéåđéŕš öþéñ. Ţûŕñ îţ öƒƒ ţö šĥöŵ þļåîñ çöļöûŕš îñšţéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥ⟧</string>
-    <string name="admin_covers_note_count">⟦Ţĥé šîĝñ-îñ þåĝé åñđ ŢṼ þåîŕîñĝ šĥöŵ å ŵåļļ öƒ çöʋéŕš ƒŕöɱ ƀööķš ýöûŕ ŕéåđéŕš öþéñ, %1$d šö ƒåŕ. Ţûŕñ îţ öƒƒ ţö šĥöŵ þļåîñ çöļöûŕš îñšţéåđ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ éîĝĥţ⟧</string>
+    <string name="admin_covers_toggle">⟦Šîĝñ-îñ çöʋéŕš ŏñé⟧</string>
+    <string name="admin_covers_note">⟦Ţĥé šîĝñ-îñ åñđ ŢṼ þåîŕîñĝ šçŕééñš šĥöŵ çöʋéŕš ƒŕöɱ ƀööķš ŕéåđéŕš öþéñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒî⟧</string>
+    <string name="admin_covers_note_count">⟦Ţĥé šîĝñ-îñ åñđ ŢṼ þåîŕîñĝ šçŕééñš ûšé çöʋéŕš ƒŕöɱ ƀööķš ŕéåđéŕš öþéñ. Ţĥé šéŕʋéŕ ĥåš çöļļéçţéđ %1$d šö ƒåŕ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋ⟧</string>
     <string name="admin_owner_access">⟦Öŵñéŕ åççéšš ŏñé⟧</string>
     <string name="admin_recover_note">⟦Îƒ ýöû ļöšé ţĥîš ƀŕöŵšéŕ'š öŵñéŕ šéššîöñ, ŕûñ ţĥîš öñ ţĥé šéŕʋéŕ ĥöšţ åñđ ûšé ţĥé çöđé öñ ţĥé šéţûþ þåĝé: ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧</string>
     <string name="admin_name">⟦Ñåɱé ŏ⟧</string>

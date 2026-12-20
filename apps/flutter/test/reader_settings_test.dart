@@ -12,13 +12,18 @@ import 'package:wordperch_playground/reader/primary_bar.dart';
 import 'package:wordperch_playground/reader/settings/frame.dart';
 import 'package:wordperch_playground/reader/settings/menu.dart';
 import 'package:wordperch_playground/reader/settings/reading.dart';
+import 'package:wordperch_playground/studio/owner.dart';
 
 import 'library_test.dart' show click;
 import 'reader_language_test.dart' show stored;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
-Future<Map<String, String>> settings(WidgetTester t, Display d) async {
+Future<Map<String, String>> settings(
+  WidgetTester t,
+  Display d, {
+  bool owner = false,
+}) async {
   t.view.devicePixelRatio = 1;
   t.view.physicalSize = Size(d.w, d.h);
   addTearDown(t.view.reset);
@@ -32,6 +37,13 @@ Future<Map<String, String>> settings(WidgetTester t, Display d) async {
       fixture(
         tv: d.couch,
         intercept: (request) async {
+          if (owner) {
+            final path = request.url.path.split('/api/v2/').last;
+            if (path.startsWith('admin/')) {
+              expect(request.method, 'GET');
+              return http.Response(jsonEncode(ownerData(path)), 200);
+            }
+          }
           if (request.url.path.endsWith('/fonts')) {
             return http.Response('{}', 503);
           }
@@ -41,6 +53,7 @@ Future<Map<String, String>> settings(WidgetTester t, Display d) async {
           return null;
         },
       ),
+      browser: owner,
       style: style,
     ),
   );

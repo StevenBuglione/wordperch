@@ -120,7 +120,7 @@ class ReadingSettingsPage extends StatelessWidget {
       ]),
       if (d.mobile)
         PhoneGroup([
-          PhoneToggle(w.settingsPlayerProgress, progress, setProgress),
+          PhoneToggle(w.clientChapterProgress, progress, setProgress),
         ], footer: w.settingsPlayerProgressNote),
       OptionGroup(title: w.settingsThePage, [
         Option(

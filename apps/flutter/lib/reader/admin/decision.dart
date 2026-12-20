@@ -1,0 +1,63 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+
+import '../../ui/adaptive.dart';
+import '../i18n/language.dart';
+
+Future<bool?> ownerDecision(
+  BuildContext context,
+  String title,
+  String body,
+  String confirm, {
+  String? alternative,
+  required bool destructive,
+}) {
+  final cancel = context.words.commonCancel;
+  if (displayOf(context).mobile) {
+    return showCupertinoDialog<bool>(
+      context: context,
+      builder: (c) => CupertinoAlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          CupertinoDialogAction(
+            isDefaultAction: destructive,
+            onPressed: () => Navigator.pop(c),
+            child: Text(cancel),
+          ),
+          if (alternative != null)
+            CupertinoDialogAction(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(alternative),
+            ),
+          CupertinoDialogAction(
+            isDefaultAction: !destructive,
+            isDestructiveAction: destructive,
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(confirm),
+          ),
+        ],
+      ),
+    );
+  }
+  return showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      scrollable: true,
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: Text(cancel)),
+        if (alternative != null)
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(alternative),
+          ),
+        FilledButton(
+          onPressed: () => Navigator.pop(c, true),
+          child: Text(confirm),
+        ),
+      ],
+    ),
+  );
+}

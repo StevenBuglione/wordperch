@@ -68,6 +68,7 @@
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
     const sequence={
+      admin:model.ownerReview?.map(([id,label,scene])=>[id,label,'before:'+scene]),
       listenXray:[['scope','Scope menu','before:listenXray'],['book','Book so far','kit:xray'],
         ['person','Mara','before:person'],['back','Return to X-Ray','kit:xray'],
         ['dismiss','Return to player','kit:listen'],['tools','Player controls','before:listenMore'],
@@ -101,7 +102,7 @@
           ['night','Night'],['dismiss','Dismiss']],
       chapters:[['marks','Bookmarks','indexMarks'],['list','Chapters'],['dismiss','Dismiss'],['reveal','Show reading controls']]
     }[scene];
-    if(sequence && lookup('Review',scene+'-'+sequence[0][0]) && sameBuild(scene+'-'+sequence[0][0])){
+    if(sequence?.length && lookup('Review',scene+'-'+sequence[0][0]) && sameBuild(scene+'-'+sequence[0][0])){
       const page=lookup('Review',scene);
       if(page)frames.push([page,title]);
       for(const [step,label,guideKey] of sequence){

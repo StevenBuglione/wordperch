@@ -451,7 +451,7 @@
     <string name="admin_while_kavita_down">While Kavita is down</string>
     <string name="admin_offline_copies">Offline copies</string>
     <!-- %1$s is how much is used, such as 1.4 GB; %2$d the limit in GB. -->
-    <string name="admin_offline_note">Your server keeps the books readers open, and the next in each series they're reading, so reading goes on while Kavita is down. %1$s of %2$d GB used. Past that, the least recently read go first, never a book someone is in the middle of.</string>
+    <string name="admin_offline_note">%1$s of %2$d GB used. For outages, the server saves opened books and the next in each series. It clears the least recently read copies first and keeps books in progress.</string>
     <string name="admin_offline_limit">%1$d GB</string>
     <string name="admin_lending">Lending</string>
     <string name="admin_lending_toggle">Readers can lend books</string>
@@ -459,10 +459,10 @@
     <string name="admin_server_settings">Server settings</string>
     <string name="admin_server">Server</string>
     <string name="admin_signing_in">Signing in</string>
-    <string name="admin_covers_toggle">Show covers behind sign-in</string>
-    <string name="admin_covers_note">The sign-in page and TV pairing show a wall of covers from books your readers open. Turn it off to show plain colours instead.</string>
+    <string name="admin_covers_toggle">Sign-in covers</string>
+    <string name="admin_covers_note">The sign-in and TV pairing screens show covers from books readers open.</string>
     <!-- %1$d is how many covers it has so far. -->
-    <string name="admin_covers_note_count">The sign-in page and TV pairing show a wall of covers from books your readers open, %1$d so far. Turn it off to show plain colours instead.</string>
+    <string name="admin_covers_note_count">The sign-in and TV pairing screens use covers from books readers open. The server has collected %1$d so far.</string>
     <string name="admin_owner_access">Owner access</string>
     <string name="admin_recover_note">If you lose this browser's owner session, run this on the server host and use the code on the setup page:</string>
     <string name="admin_name">Name</string>

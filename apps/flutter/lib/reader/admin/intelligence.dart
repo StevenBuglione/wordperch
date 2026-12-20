@@ -27,18 +27,15 @@ class OwnerIntelligence extends StatelessWidget {
         ) {
           final active = value[key] == true;
           return panel([
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(label),
-              subtitle: Text(
-                !available && !active
-                    ? key == 'codexVoice'
-                          ? context.words.clientEnableTheOperatorPlanFirst
-                          : context.words.clientUnavailableOnThisServer
-                    : operator && key != 'claudeReaders'
-                    ? 'Operator · ${value['codexOperatorName'] ?? "You"}'
-                    : context.words.clientEachReaderSignsInSeparately,
-              ),
+            OwnerToggle(
+              title: label,
+              subtitle: !available && !active
+                  ? key == 'codexVoice'
+                        ? context.words.clientEnableTheOperatorPlanFirst
+                        : context.words.clientUnavailableOnThisServer
+                  : operator && key != 'claudeReaders'
+                  ? 'Operator · ${value['codexOperatorName'] ?? "You"}'
+                  : context.words.clientEachReaderSignsInSeparately,
               value: active,
               onChanged: !available && !active
                   ? null
@@ -71,10 +68,9 @@ class OwnerIntelligence extends StatelessWidget {
           children: [
             if (open != null)
               panel([
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(context.words.adminOpencodeSwitch),
-                  subtitle: const Text(openNote),
+                OwnerToggle(
+                  title: context.words.adminOpencodeSwitch,
+                  subtitle: displayOf(c).mobile ? null : openNote,
                   value: open['on'] == true,
                   onChanged: fixed
                       ? null
@@ -82,6 +78,8 @@ class OwnerIntelligence extends StatelessWidget {
                           'readerOpenCode': {'on': on},
                         }),
                 ),
+                if (displayOf(c).mobile)
+                  text(openNote, 16, color: muted, tracking: -.24),
                 const Text(freeTrade),
                 gap(14),
                 SelectableText('Free model · ${open['freeModel'] ?? "—"}'),

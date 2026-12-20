@@ -13,20 +13,23 @@ class SettingsDetail<T> extends CupertinoPageRoute<T> {
   SettingsDetail({
     required super.builder,
     required this.reduced,
+    this.sheet = true,
     super.settings,
     super.title,
   });
 
-  final bool reduced;
+  final bool reduced, sheet;
   @override
   Duration get transitionDuration =>
       reduced ? Duration.zero : const Duration(milliseconds: 320);
 
   @override
-  Widget buildContent(BuildContext context) => SafeArea(
-    bottom: false,
-    child: settingsBounds(super.buildContent(context)),
-  );
+  Widget buildContent(BuildContext context) => !sheet
+      ? super.buildContent(context)
+      : SafeArea(
+          bottom: false,
+          child: settingsBounds(super.buildContent(context)),
+        );
 
   @override
   Widget buildTransitions(
@@ -38,6 +41,7 @@ class SettingsDetail<T> extends CupertinoPageRoute<T> {
     final content = reduced
         ? child
         : super.buildTransitions(context, animation, secondaryAnimation, child);
+    if (!sheet) return content;
     return Stack(
       fit: StackFit.expand,
       children: [

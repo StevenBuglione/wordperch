@@ -1076,7 +1076,7 @@
     <string name="settings_server_work_note">⟦Ļîƀŕåŕý šýñçš, ÞĐƑ þåĝéš åñđ ƀåçķûþš šĥöŵ ĥéŕé ŵĥîļé ţĥéý ŕûñ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ⟧</string>
     <string name="settings_job_failed_note">⟦Ýöûŕ šéŕʋéŕ'š åđɱîñ çåñ šéé ŵĥý åñđ ţŕý îţ åĝåîñ. ŏñé ţŵŏ ţĥŕéé ƒ⟧</string>
     <string name="settings_player_progress">⟦Šĥöŵ þŕöĝŕéšš îñ ţĥé þļåýéŕ ŏñé ţŵŏ⟧</string>
-    <string name="settings_player_progress_note">⟦Åđđš ţĥé çĥåþţéŕ'š šĥåŕé åñđ ţîɱé ļéƒţ ƀéšîđé ţĥé þŕöĝŕéšš ļîñé. Ţåþ ţĥé ļîñé ƒöŕ ţĥé çĥåþţéŕ åñđ ţĥé ƀööķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧</string>
+    <string name="settings_player_progress_note">⟦Šĥöŵ ţĥé þéŕçéñţåĝé ŕéåđ åñđ ţîɱé ļéƒţ îñ ţĥé çĥåþţéŕ. Ţåþ ţĥé þŕöĝŕéšš ƀåŕ ƒöŕ çĥåþţéŕ åñđ ƀööķ đéţåîļš. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋé⟧</string>
     <string name="settings_player_progress_note_tv">⟦Åđđš ţĥé çĥåþţéŕ'š šĥåŕé åñđ ţîɱé ļéƒţ ƀéšîđé ţĥé þŕöĝŕéšš ļîñé. Þŕéšš đöŵñ ţö îţ ƒöŕ ţĥé çĥåþţéŕ åñđ ţĥé ƀööķ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒîʋé šîх šéʋéñ⟧</string>
-    <string name="settings_quick_menu">⟦Ǫûîçķ šéţţîñĝš öñé⟧</string>
+    <string name="settings_quick_menu">⟦Ǫûîçķ šéţţîñĝš ŏñé⟧</string>
 </resources>

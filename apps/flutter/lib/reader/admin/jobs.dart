@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'common.dart';
+import 'phone_style.dart';
 
 bool _open(Json row) => !['done', 'failed', 'cancelled'].contains(row['state']);
 
@@ -25,19 +25,15 @@ class OwnerJobs extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        actions([
-          OutlinedButton.icon(
-            onPressed: backing || page.busy
-                ? null
-                : () => page.send(Operation.startBackupJob),
-            icon: const WpGlyph(Icons.download_outlined),
-            label: Text(
-              backing
-                  ? context.words.adminBackupQueued
-                  : context.words.adminBackUpNow,
-            ),
-          ),
-        ]),
+        OwnerAction(
+          backing
+              ? context.words.adminBackupQueued
+              : context.words.adminBackUpNow,
+          Icons.download_outlined,
+          backing || page.busy
+              ? null
+              : () => page.send(Operation.startBackupJob),
+        ),
         for (final group in groups.entries)
           if (group.value.isNotEmpty || group.key == 'Running and waiting') ...[
             section(group.key),

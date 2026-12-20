@@ -1078,7 +1078,7 @@
     <string name="settings_server_work_note">Las sincronizaciones de la biblioteca, las páginas PDF y las copias de seguridad aparecen aquí mientras se ejecutan.</string>
     <string name="settings_job_failed_note">El administrador de tu servidor puede ver el motivo y volver a intentarlo.</string>
     <string name="settings_player_progress">Mostrar el progreso en el reproductor</string>
-    <string name="settings_player_progress_note">Añade la parte del capítulo y el tiempo restante junto a la línea de progreso. Toca la línea para ver el capítulo y el libro.</string>
+    <string name="settings_player_progress_note">Muestra el porcentaje leído y el tiempo que queda en el capítulo. Toca la barra de progreso para ver los detalles del capítulo y del libro.</string>
     <string name="settings_player_progress_note_tv">Añade la parte del capítulo y el tiempo restante junto a la línea de progreso. Baja hasta ella para ver el capítulo y el libro.</string>
     <string name="settings_quick_menu">Ajustes rápidos</string>
 </resources>

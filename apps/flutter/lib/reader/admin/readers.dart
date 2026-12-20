@@ -4,16 +4,22 @@ import '../../data/reader_link.dart';
 import '../i18n/language.dart';
 import 'common.dart';
 import 'permissions.dart';
+import 'phone_style.dart';
 
 export '../../data/reader_link.dart' show invitationUrl;
 
-Future<void> invite(BuildContext context, Api api) async {
+Future<void> invite(BuildContext context, OwnerSectionState page) async {
+  final api = page.api;
   bool again = true;
   while (again) {
     if (!context.mounted) return;
-    final form = await ownerForm(context, context.words.clientInviteReader, [
-      OwnerField('name', context.words.adminInviteUsername),
-    ], ok: context.words.clientCreateInvitation);
+    final form = await ownerForm(
+      context,
+      context.words.clientInviteReader,
+      [OwnerField('name', context.words.adminInviteUsername)],
+      ok: context.words.clientCreateInvitation,
+      detail: context.words.adminInviteUsernameHelp,
+    );
     if (form == null || !context.mounted) return;
     final name = form['name']!;
     if (name.length > 80) {
@@ -21,11 +27,14 @@ Future<void> invite(BuildContext context, Api api) async {
       return;
     }
     try {
-      final data = await api.get(
-        Operation.inviteReader,
-        body: {'upstreamName': name},
-      );
-      if (!context.mounted) return;
+      late final Json data;
+      final created = await page.change(() async {
+        data = await api.get(
+          Operation.inviteReader,
+          body: {'upstreamName': name},
+        );
+      });
+      if (!created || !context.mounted) return;
       final code = data['code'] as String;
       again =
           await showDialog<bool>(
@@ -75,13 +84,11 @@ class OwnerReaders extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            actions([
-              OutlinedButton.icon(
-                onPressed: () => page.change(() => invite(c, api)),
-                icon: const Icon(Icons.person_add_alt),
-                label: Text(context.words.clientInviteReader),
-              ),
-            ]),
+            OwnerAction(
+              context.words.clientInviteReader,
+              Icons.person_add_alt,
+              () => invite(c, page),
+            ),
             section(context.words.adminReaders),
             if (all.isEmpty) Text(context.words.clientNoReadersYet),
             FutureBuilder<Reply>(

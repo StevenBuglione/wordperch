@@ -68,7 +68,8 @@ Widget action(
                   color: tones.resolve(ink),
                   size:
                       only &&
-                          icon == Icons.arrow_back_ios_new &&
+                          (icon == Icons.arrow_back_ios_new ||
+                              icon == Icons.close_rounded) &&
                           displayOf(c).mobile
                       ? h * .76
                       : only

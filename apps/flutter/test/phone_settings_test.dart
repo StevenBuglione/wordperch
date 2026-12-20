@@ -8,6 +8,22 @@ import 'reader_settings_test.dart' show back, settings, tap;
 import 'review_test.dart' show button;
 
 void main() {
+  testWidgets('Settings returns to the owner row after edge swipes', (t) async {
+    await settings(t, Display.phone, owner: true);
+    await tap(t, 'Administration');
+    expect(find.text('System health'), findsOneWidget);
+    await tap(t, 'Libraries');
+    expect(find.text('Replace Kavita'), findsOneWidget);
+    const edge = Offset(2, 340);
+    await t.dragFrom(edge, const Offset(340, 0));
+    await t.pumpAndSettle();
+    expect(find.text('System health'), findsOneWidget);
+    await t.dragFrom(edge, const Offset(340, 0));
+    await t.pumpAndSettle();
+    expect(button('Close').hitTestable(), findsOneWidget);
+    expect(find.text('Administration').hitTestable(), findsOneWidget);
+  });
+
   for (final display in [Display.phone, Display.small, Display.landscape]) {
     testWidgets(
       'One reading preference across phone settings on ${display.name}',

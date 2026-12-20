@@ -17,10 +17,12 @@ import '../reader/notes/detail.dart';
 import '../reader/page_body.dart';
 import '../reader/player_pull.dart';
 import '../reader/printed_reader.dart';
+import '../reader/settings/phone_rows.dart';
 import '../reader/tv_page.dart';
 import '../ui/editor/manuscript_view.dart';
 import 'catalog.dart';
 import 'frame_samples.dart';
+import 'owner_review.dart';
 
 class Driver {
   Driver(this.canvas, this.display, this.resize);
@@ -51,6 +53,9 @@ class Driver {
           w.properties.onTap != null &&
           w.properties.label != null) {
         found.putIfAbsent(w.properties.label!, () => e);
+      }
+      if (w is PhoneRow && w.onTap != null) {
+        found['row:${w.title}'] = e;
       }
       if (w is Text && w.data != null) {
         found.putIfAbsent('text:${w.data}', () => e);
@@ -478,6 +483,12 @@ class Driver {
         };
         await perform(action, expected);
         if (parts.last == 'return') await _guideReady();
+      case 'ownerReview':
+        if (!preset(display()).mobile) {
+          throw StateError('Select a phone layout');
+        }
+        final step = ownerReview.singleWhere((s) => s.id == parts.last);
+        await perform(step.target, step.expected);
       case 'accountMenu':
         if (!preset(display()).mobile) {
           throw StateError('Select a phone layout');
@@ -599,7 +610,9 @@ class Driver {
         (c['@listen']?.widget as ListenView?)?.reader ?? dock?.item.player.r;
     return jsonEncode({
       'display': display(),
-      'controls': c.keys.where((k) => !k.startsWith('text:')).toList(),
+      'controls': c.keys
+          .where((k) => !k.startsWith('text:') && !k.startsWith('row:'))
+          .toList(),
       'href': page?.reader.href,
       'offset': page?.reader.offset ?? stage?.r.offset ?? listening?.offset,
       'narrating': dock?.item.player.playing ?? listening?.narrating?.call(),

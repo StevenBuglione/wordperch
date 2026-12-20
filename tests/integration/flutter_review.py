@@ -272,6 +272,24 @@ async def phone_listening_guide(page, display, initial, args):
         await capture(page, name, args)
 
 
+async def phone_admin(page, display, initial, args, steps):
+    assert {"Refresh", "Close administration"} <= set(initial["controls"])
+    for step, _, scene in steps:
+        name = f"{display}-admin-{step}"
+        await sample_step(page, "ownerReview/" + step, name, args.output)
+        back = ("Close administration", "Back")
+        expected, absent = back if scene == "admin" else reversed(back)
+        if step == "invite":
+            expected, absent = "Cancel", "Close administration"
+        for _ in range(20):
+            state = await command(page, "probe")
+            if expected in state["controls"] and absent not in state["controls"]:
+                break
+            await page.wait_for_timeout(80)
+        assert expected in state["controls"] and absent not in state["controls"], (step, scene)
+        await capture(page, name, args)
+
+
 async def phone_account(page, display, initial, args):
     assert {"Quick settings", "Inbox", "Settings", "Reading activity", "Sign out"} <= set(initial["controls"])
     steps = (
@@ -471,6 +489,8 @@ async def display_check(browser, model, display, args, limit):
                         await swipe_spread(page, display, args.output)
                     if scene == "listenXray" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_listening_guide(page, display, state, args)
+                    if scene == "admin" and args.motion and display in ("phone", "small", "landscape"):
+                        await phone_admin(page, display, state, args, model["ownerReview"])
                     if scene == "profile" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_account(page, display, state, args)
                     if scene == "ask" and args.motion and display in ("phone", "small", "landscape"):
@@ -632,8 +652,10 @@ async def workspace(browser, args):
             ("listenXray", "Explore while listening", 7),
             ("profile", "Explore settings", 15), ("ask", "Prepare a question", 6),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
+            ("admin", "Review administration", 26),
         ):
-            await page.goto(args.url + "#display=phone&scene=" + scene)
+            role = "&state=owner" if scene == "admin" else ""
+            await page.goto(args.url + "#display=phone&scene=" + scene + role)
             await expect(page.locator("#flow")).to_have_value(tour)
             await ready()
             original = page.frames[1]
@@ -648,6 +670,14 @@ async def workspace(browser, args):
             await expect(page.locator("#track .seen")).to_have_count(count)
             assert "scene=" + scene in page.url
             await snap(scene + "-tour")
+            if scene == "admin":
+                await expect(page.locator("#state")).to_have_value("owner")
+                await page.click("#next")
+                await expect(page.locator("#track .seen")).to_have_count(1)
+                await expect(page.locator("#state")).to_have_value("owner")
+                await page.goto(args.url + "#display=phone&scene=admin&state=standard")
+                await ready()
+                await expect(page.locator("#flow")).to_have_value("Read and listen")
         await page.select_option("#device", "tablet")
         await ready()
         await expect(page.locator("#flow")).to_have_value("Read and listen")

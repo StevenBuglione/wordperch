@@ -411,7 +411,7 @@
 
     <string name="admin_while_kavita_down">Mientras Kavita no funciona</string>
     <string name="admin_offline_copies">Copias sin conexión</string>
-    <string name="admin_offline_note">Tu servidor guarda los libros que abren los lectores, y el siguiente de cada serie que están leyendo, para que la lectura siga mientras Kavita no funciona. %1$s usados de %2$d GB. Pasado ese límite, se quitan primero los leídos hace más tiempo, nunca un libro que alguien esté leyendo.</string>
+    <string name="admin_offline_note">Se usan %1$s de %2$d GB. Sin conexión a Kavita, los lectores pueden leer los libros guardados y el siguiente de cada serie. El servidor elimina primero las copias que llevan más tiempo sin leerse. Conserva los libros en curso.</string>
     <string name="admin_offline_limit">%1$d GB</string>
     <string name="admin_lending">Préstamos</string>
     <string name="admin_lending_toggle">Los lectores pueden prestar libros</string>
@@ -419,9 +419,9 @@
     <string name="admin_server_settings">Ajustes del servidor</string>
     <string name="admin_server">Servidor</string>
     <string name="admin_signing_in">Inicio de sesión</string>
-    <string name="admin_covers_toggle">Mostrar portadas detrás del inicio de sesión</string>
-    <string name="admin_covers_note">La página de inicio de sesión y la vinculación de TV muestran un mosaico de portadas de los libros que abren tus lectores. Desactívalo para mostrar colores lisos.</string>
-    <string name="admin_covers_note_count">La página de inicio de sesión y la vinculación de TV muestran un mosaico de portadas de los libros que abren tus lectores, %1$d hasta ahora. Desactívalo para mostrar colores lisos.</string>
+    <string name="admin_covers_toggle">Portadas al iniciar sesión</string>
+    <string name="admin_covers_note">Muestra en las pantallas de inicio de sesión y vinculación de TV las portadas de los libros que abren los lectores.</string>
+    <string name="admin_covers_note_count">Al iniciar sesión o vincular un televisor, se muestran portadas de los libros que abren los lectores. El servidor ha reunido %1$d hasta ahora.</string>
     <string name="admin_owner_access">Acceso del propietario</string>
     <string name="admin_recover_note">Si pierdes la sesión de propietario de este navegador, ejecuta esto en el equipo del servidor y usa el código en la página de configuración:</string>
     <string name="admin_name">Nombre</string>

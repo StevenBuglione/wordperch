@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
+import '../settings/phone_choice.dart';
+import '../settings/phone_rows.dart';
 import 'common.dart';
 
 class OwnerSettings extends StatelessWidget {
@@ -21,6 +23,82 @@ class OwnerSettings extends StatelessWidget {
       final size = value['offlineCacheGb'] as int? ?? 5;
       final used = (value['offlineCacheUsed'] as int? ?? 0) / 1000000000;
       final name = value['name'] as String? ?? '';
+      Future<void> rename() async {
+        final input = await ownerForm(c, context.words.clientServerName, [
+          OwnerField('name', context.words.adminName, value: name),
+        ]);
+        if (input != null && input['name'] != name) update(input);
+      }
+
+      const limits = [1, 2, 5, 10, 20, 50, 100];
+      const command = SelectableText(
+        'docker compose exec wordperch wordperch admin recover',
+        style: TextStyle(fontFamily: 'monospace'),
+      );
+      const recovery =
+          'If you lose this browser’s owner session, run this on the server host and enter the code on the setup page.';
+      final w = context.words;
+      final count = overview['signInCovers'] as int? ?? 0;
+      final covers = count > 0
+          ? w.adminCoversNoteCount(count)
+          : w.adminCoversNote;
+      if (displayOf(c).mobile) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PhoneGroup([
+              PhoneRow(w.clientServerName, value: name, onTap: rename),
+              PhoneRow(
+                w.adminVersion,
+                value: overview['version']?.toString() ?? '—',
+              ),
+              PhoneRow(
+                'Kavita',
+                value: overview['kavitaOrigin'] as String? ?? '—',
+              ),
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    text(w.settingsServerAddress, 17, color: muted),
+                    gap(4),
+                    SelectableText(api.server.toString()),
+                  ],
+                ),
+              ),
+            ], title: w.adminServer),
+            PhoneGroup([
+              PhoneToggle(
+                w.adminCoversToggle,
+                value['signInCovers'] != false,
+                (v) => update({'signInCovers': v}),
+              ),
+            ], footer: covers),
+            PhoneGroup([
+              PhoneChoice(
+                w.adminOfflineCopies,
+                {for (final n in limits) n: w.adminOfflineLimit(n)},
+                size,
+                (n) => update({'offlineCacheGb': n}),
+                fallback: w.adminOfflineLimit(size),
+              ),
+            ], footer: w.adminOfflineNote(used.toStringAsFixed(2), size)),
+            PhoneGroup([
+              PhoneToggle(
+                w.adminLendingToggle,
+                value['lending'] != false,
+                (v) => update({'lending': v}),
+              ),
+            ], footer: w.clientLoansLast21DaysAndCanBe),
+            PhoneGroup(
+              [const Padding(padding: EdgeInsets.all(18), child: command)],
+              title: w.adminOwnerAccess,
+              footer: recovery,
+            ),
+          ],
+        );
+      }
       final settings = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -31,26 +109,16 @@ class OwnerSettings extends StatelessWidget {
               title: Text(name),
               subtitle: Text(context.words.clientServerName),
               trailing: const WpGlyph(Icons.edit_outlined),
-              onTap: () async {
-                final input = await ownerForm(
-                  c,
-                  context.words.clientServerName,
-                  [OwnerField('name', context.words.adminName, value: name)],
-                );
-                if (input != null && input['name'] != name) update(input);
-              },
+              onTap: rename,
             ),
             SelectableText(api.server.toString()),
             Text('Version ${overview["version"]}'),
             Text('Kavita · ${overview["kavitaOrigin"] ?? "Not connected"}'),
           ]),
           section(context.words.adminSigningIn),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.words.adminCoversToggle),
-            subtitle: Text(
-              'Display covers on sign-in and TV pairing. ${overview["signInCovers"] ?? 0} so far.',
-            ),
+          OwnerToggle(
+            title: context.words.adminCoversToggle,
+            subtitle: covers,
             value: value['signInCovers'] != false,
             onChanged: (v) => update({'signInCovers': v}),
           ),
@@ -59,7 +127,7 @@ class OwnerSettings extends StatelessWidget {
             '${used.toStringAsFixed(2)} of $size GB used. The server keeps open books and the next in a series available during library outages. It removes the least recently read first and keeps books in progress.',
           ),
           actions([
-            for (final n in [1, 2, 5, 10, 20, 50, 100])
+            for (final n in limits)
               ChoiceChip(
                 label: Text('$n GB'),
                 selected: n == size,
@@ -69,10 +137,9 @@ class OwnerSettings extends StatelessWidget {
               ),
           ]),
           section(context.words.adminLending),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(context.words.adminLendingToggle),
-            subtitle: Text(context.words.clientLoansLast21DaysAndCanBe),
+          OwnerToggle(
+            title: context.words.adminLendingToggle,
+            subtitle: context.words.clientLoansLast21DaysAndCanBe,
             value: value['lending'] != false,
             onChanged: (v) => update({'lending': v}),
           ),
@@ -81,16 +148,8 @@ class OwnerSettings extends StatelessWidget {
       final recover = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          section(
-            context.words.adminOwnerAccess,
-            'If you lose this browser’s owner session, run this on the server host and enter the code on the setup page.',
-          ),
-          panel([
-            const SelectableText(
-              'docker compose exec wordperch wordperch admin recover',
-              style: TextStyle(fontFamily: 'monospace'),
-            ),
-          ]),
+          section(context.words.adminOwnerAccess, recovery),
+          panel([command]),
         ],
       );
       return LayoutBuilder(

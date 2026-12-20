@@ -42,13 +42,17 @@ class OwnerFeedback extends StatelessWidget {
             for (final item in all)
               panel([
                 text('${item['reader']} · ${item['state']}', 17, bold: true),
-                Text(
-                  [
-                    item['kind'],
-                    item['bookTitle'],
-                    dateAt(item['createdAt'] as int?),
-                  ].nonNulls.join(' · '),
-                ),
+                if (item['kind'] != null ||
+                    item['bookTitle'] != null ||
+                    item['createdAt'] != null)
+                  Text(
+                    [
+                      item['kind'],
+                      item['bookTitle'],
+                      if (item['createdAt'] != null)
+                        dateAt(item['createdAt'] as int?),
+                    ].nonNulls.join(' · '),
+                  ),
                 gap(16),
                 SelectableText(item['body'] as String),
                 if (item['diagnostics'] != null)
