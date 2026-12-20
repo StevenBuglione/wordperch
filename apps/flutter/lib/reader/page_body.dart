@@ -9,6 +9,7 @@ import '../domain/text_anchor.dart';
 import '../kit.dart';
 import 'chapter_scroll.dart';
 import 'chapter_surface.dart';
+import 'chat/phone_passage.dart';
 import 'components.dart';
 import 'display_options.dart';
 import 'hyphenation.dart';
@@ -131,6 +132,7 @@ class _PageBody extends State<PageBody> {
   Widget build(BuildContext context) {
     final r = widget.reader, d = displayOf(context);
     final look = r.look, ink = PageTone.of(r).palette(context).ink;
+    final question = PhoneQuestionSlot.passageOf(context, r.href, r.text);
     final paragraphGap =
         look.paragraphGap ??
         (d.couch
@@ -358,7 +360,17 @@ class _PageBody extends State<PageBody> {
                         full: r.look.enabled('detail'),
                       );
                       final passage = SelectableText.rich(
-                        visual.span,
+                        question == null ||
+                                question.start >= to ||
+                                question.end <= from
+                            ? visual.span
+                            : visual.emphasize(
+                                (question.start - from).clamp(0, to - from),
+                                (question.end - from).clamp(0, to - from),
+                                ink.computeLuminance() > .5
+                                    ? const Color(0xff64b5ff)
+                                    : const Color(0xff0055b6),
+                              ),
                         key: ValueKey((r.href, from, to)),
                         semanticsLabel: kIsWeb || visual.remapped
                             ? r.text.substring(from, to)

@@ -24,6 +24,8 @@ class StudyBookIntro extends StatelessWidget {
     final display = displayOf(context);
     final height = display.landscapeTablet
         ? (display.h * .26).clamp(164.0, 240.0)
+        : display.portraitTablet
+        ? (display.h * .218).clamp(162.0, 280.0)
         : (display.h * .162).clamp(96.0, 164.0);
     return Padding(
       padding: EdgeInsets.symmetric(vertical: display.short ? 2 : 10),

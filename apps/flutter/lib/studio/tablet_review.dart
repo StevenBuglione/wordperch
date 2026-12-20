@@ -1,3 +1,9 @@
+const tabletLayouts = {
+  'pad': 'portrait',
+  'android': 'portrait',
+  'tablet': 'landscape',
+};
+
 const tabletReview = {
   'library': [
     ('show', 'Open navigation', 'Navigation', 'Authors', 'kit:sidebar'),

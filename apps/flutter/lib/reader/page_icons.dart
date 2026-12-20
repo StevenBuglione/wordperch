@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import '../ui/wp_glyph.dart';
 
 enum PageIcon {
@@ -33,5 +34,10 @@ Widget pageButton(
 }) => Press(
   label,
   onPressed,
-  SizedBox.square(dimension: 44, child: Center(child: icon.glyph(tint))),
+  Builder(
+    builder: (context) => SizedBox.square(
+      dimension: displayOf(context).tabletTools ? 48 : 44,
+      child: Center(child: icon.glyph(tint)),
+    ),
+  ),
 );

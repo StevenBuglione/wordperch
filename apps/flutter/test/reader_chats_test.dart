@@ -8,6 +8,7 @@ import 'package:wordperch_playground/domain/chat_history.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 
+import 'display_window.dart';
 import 'library_test.dart' show click;
 import 'reader_models_test.dart' show ok, models;
 import 'reader_ui_test.dart' show fixture;
@@ -112,7 +113,7 @@ void main() {
             return null;
           },
         );
-        await t.pumpWidget(ReaderApplication(api));
+        await t.pumpWidget(presetWindow(d, ReaderApplication(api)));
         await t.pumpAndSettle();
         await click(t, 'Ask');
         if (!d.couch) {
@@ -202,7 +203,7 @@ void main() {
           throw StateError('Unexpected request $p');
         },
       );
-      await t.pumpWidget(ReaderApplication(api));
+      await t.pumpWidget(presetWindow(d, ReaderApplication(api)));
       await t.pumpAndSettle();
       await click(t, 'Ask');
       expect(

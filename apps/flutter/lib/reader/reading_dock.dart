@@ -85,6 +85,9 @@ class _ReadingDock extends State<ReadingDock> {
     return LayoutBuilder(
       builder: (context, box) {
         final wide = box.maxWidth >= 540;
+        final height = d.tabletTools ? 48.0 : 44.0;
+        final labels =
+            !d.tabletTools || MediaQuery.textScalerOf(context).scale(17) < 22;
         final roomy =
             d.tabletTools &&
             box.maxWidth >= 670 &&
@@ -115,7 +118,7 @@ class _ReadingDock extends State<ReadingDock> {
                       ? toggle
                       : widget.chooseMode ?? toggle,
                   Container(
-                    height: 44,
+                    height: height,
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: pane(fill: tones.control),
@@ -135,6 +138,7 @@ class _ReadingDock extends State<ReadingDock> {
                 ),
                 for (final item in items)
                   if (wide &&
+                      labels &&
                       (item.$1 == w.settingsXray ||
                           widget.display != null &&
                               box.maxWidth >= 670 &&
@@ -145,7 +149,7 @@ class _ReadingDock extends State<ReadingDock> {
                       item.$1,
                       item.$3,
                       SizedBox(
-                        height: 44,
+                        height: height,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -161,7 +165,7 @@ class _ReadingDock extends State<ReadingDock> {
                       ),
                     )
                   else
-                    circle(item.$1, item.$2, item.$3, flat: true),
+                    circle(item.$1, item.$2, item.$3, flat: true, size: height),
               ],
             ),
           ),

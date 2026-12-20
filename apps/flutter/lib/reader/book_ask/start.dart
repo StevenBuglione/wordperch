@@ -73,7 +73,13 @@ class BookAskStart extends StatelessWidget {
               label,
               () => ask(prompt),
               ConstrainedBox(
-                constraints: BoxConstraints(minHeight: short ? 44 : 53),
+                constraints: BoxConstraints(
+                  minHeight: short
+                      ? 44
+                      : d.portraitTablet
+                      ? 62
+                      : 53,
+                ),
                 child: Row(
                   spacing: 16,
                   children: [
@@ -125,9 +131,21 @@ class BookAskStart extends StatelessWidget {
           ],
         );
       }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [intro, gap(16), heading, gap(8), links],
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              intro,
+              gap(d.portraitTablet ? 32 : 16),
+              heading,
+              gap(8),
+              links,
+            ],
+          ),
+        ),
       );
     }
     return LayoutBuilder(

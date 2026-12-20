@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../data/catalog.dart';
 import '../../data/offline/platform_store.dart';
 import '../../domain/reading_question.dart';
+import '../../domain/text_anchor.dart';
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../ask.dart';
@@ -108,6 +109,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
   }
 
   ReadingQuestion? _question;
+  ({String href, ReadRange range, String quote})? _passage;
   bool _draft = false;
   bool _bar = false, _full = false, _floating = false;
   Key _key = UniqueKey();
@@ -194,7 +196,11 @@ class ReaderAskHostState extends State<ReaderAskHost>
     primary: true,
   );
 
-  void open(ReadingQuestion question, {Future<void> Function()? annotate}) {
+  void open(
+    ReadingQuestion question, {
+    ({String href, ReadRange range})? anchor,
+    Future<void> Function()? annotate,
+  }) {
     final s = widget.session;
     if (!s.reader.canAsk ||
         s.offline ||
@@ -211,6 +217,14 @@ class ReaderAskHostState extends State<ReaderAskHost>
       _draft = false;
       _key = UniqueKey();
       _question = question;
+      _passage = switch ((anchor, question.quote)) {
+        (final location?, final quote?) => (
+          href: location.href,
+          range: location.range,
+          quote: quote,
+        ),
+        _ => null,
+      };
       _annotate = annotate;
       _full = false;
       _bar = false;
@@ -232,6 +246,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
     hide(
       () => setState(() {
         _question = null;
+        _passage = null;
         _annotate = null;
       }),
     );
@@ -334,6 +349,7 @@ class ReaderAskHostState extends State<ReaderAskHost>
                   display.touchTools && question != null && _bar
                       ? PhoneQuestionBar(about, restore, close)
                       : null,
+                  passage: _passage,
                   child: widget.child,
                 ),
               ),
@@ -346,7 +362,11 @@ class ReaderAskHostState extends State<ReaderAskHost>
                       animation: _motion.level,
                       builder: (context, child) => ModalBarrier(
                         color: Colors.black.withValues(
-                          alpha: .52 * _motion.level.value.clamp(0.0, 1.0),
+                          alpha:
+                              (display.portraitTablet && _passage != null
+                                  ? .33
+                                  : .52) *
+                              _motion.level.value.clamp(0.0, 1.0),
                         ),
                         dismissible: !_full,
                         onDismiss: dismiss,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/text_anchor.dart';
 import '../../kit.dart';
 import '../../ui/adaptive.dart';
 import '../../ui/wp_glyph.dart';
@@ -133,11 +134,12 @@ class PhoneAskHeader extends StatelessWidget {
     final w = context.words;
     final tone = Tones.of(context);
     final full = expand == null;
+    final target = displayOf(context).tabletTools ? 48.0 : 44.0;
     Widget tool(String name, IconData icon, VoidCallback tap) => IconButton(
       tooltip: name,
       onPressed: tap,
       style: IconButton.styleFrom(
-        minimumSize: const Size.square(44),
+        minimumSize: Size.square(target),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       icon: WpGlyph(icon, size: 19, color: tone.ink),
@@ -158,7 +160,7 @@ class PhoneAskHeader extends StatelessWidget {
             w.aiSelectedPassage,
             source!,
             ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
+              constraints: BoxConstraints(minHeight: target),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -267,14 +269,33 @@ class PhoneAttribution extends StatelessWidget {
 }
 
 class PhoneQuestionSlot extends InheritedWidget {
-  const PhoneQuestionSlot(this.bar, {required super.child, super.key});
+  const PhoneQuestionSlot(
+    this.bar, {
+    this.passage,
+    required super.child,
+    super.key,
+  });
+  final ({String href, ReadRange range, String quote})? passage;
+
+  static ReadRange? passageOf(BuildContext context, String href, String body) {
+    final mark = context
+        .dependOnInheritedWidgetOfExactType<PhoneQuestionSlot>()
+        ?.passage;
+    if (mark == null || mark.href != href) return null;
+    final range = mark.range;
+    return anchorQuote(body, range.start, range.end) == mark.quote
+        ? range
+        : null;
+  }
+
   final PhoneQuestionBar? bar;
 
   static PhoneQuestionBar? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<PhoneQuestionSlot>()?.bar;
 
   @override
-  bool updateShouldNotify(PhoneQuestionSlot oldWidget) => oldWidget.bar != bar;
+  bool updateShouldNotify(PhoneQuestionSlot oldWidget) =>
+      oldWidget.bar != bar || oldWidget.passage != passage;
 }
 
 class PhoneQuestionBar extends StatelessWidget {

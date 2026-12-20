@@ -4,6 +4,7 @@ import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/notes/proposal/card.dart';
 
+import 'display_window.dart';
 import 'library_test.dart' show click;
 import 'note_proposal_test.dart' show storm, lamp;
 import 'reader_ui_test.dart' show fixture;
@@ -19,14 +20,17 @@ void main() {
         addTearDown(t.view.reset);
         final requests = <String>[];
         await t.pumpWidget(
-          ReaderApplication(
-            fixture(
-              tv: d.couch,
-              entries: [storm, lamp],
-              intercept: (r) async {
-                if (r.method != 'GET') requests.add(r.url.path);
-                return null;
-              },
+          presetWindow(
+            d,
+            ReaderApplication(
+              fixture(
+                tv: d.couch,
+                entries: [storm, lamp],
+                intercept: (r) async {
+                  if (r.method != 'GET') requests.add(r.url.path);
+                  return null;
+                },
+              ),
             ),
           ),
         );

@@ -571,6 +571,7 @@ class _ReadingPage extends State<ReadingPage> with WidgetsBindingObserver {
                                 quote: quote,
                                 explain: explain,
                               ),
+                              anchor: (href: href, range: range),
                               annotate: () async {
                                 if (!mounted ||
                                     reader != r ||

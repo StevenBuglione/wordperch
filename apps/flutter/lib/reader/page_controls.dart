@@ -14,6 +14,7 @@ import 'library_session.dart';
 import 'page_heading.dart';
 import 'page_icons.dart';
 import 'page_timeline.dart';
+import 'page_turn.dart';
 import 'places.dart';
 import 'reading_dock.dart';
 import 'reading_session.dart';
@@ -331,6 +332,14 @@ class PageControls extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (d.touchTools && r.look.paged)
+                  PageSwipe(
+                    width: d.w,
+                    turn: (next) {
+                      hide();
+                      r.turnPage?.call(next);
+                    },
+                  ),
                 Align(
                   alignment: Alignment.topCenter,
                   child: Padding(

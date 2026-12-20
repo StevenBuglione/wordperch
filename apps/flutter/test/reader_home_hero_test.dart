@@ -8,6 +8,7 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/home_hero.dart';
 
+import 'display_window.dart';
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
@@ -47,7 +48,7 @@ void main() {
             return null;
           },
         );
-        await t.pumpWidget(ReaderApplication(api));
+        await t.pumpWidget(presetWindow(d, ReaderApplication(api)));
         await t.pumpAndSettle();
         final hero = find.byType(HomeHero);
         expect(hero, findsOneWidget);

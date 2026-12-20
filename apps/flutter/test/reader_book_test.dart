@@ -12,6 +12,7 @@ import 'package:wordperch_playground/reader/book_sections.dart';
 import 'package:wordperch_playground/reader/listen_view.dart';
 import 'package:wordperch_playground/reader/page_body.dart';
 
+import 'display_window.dart';
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
@@ -186,7 +187,7 @@ void main() {
           return null;
         },
       );
-      await t.pumpWidget(ReaderApplication(api));
+      await t.pumpWidget(presetWindow(d, ReaderApplication(api)));
       await t.pumpAndSettle();
       await click(t, d.couch ? 'About the book' : 'The Lantern');
       final cover = t.getRect(find.byType(BookCover).first);

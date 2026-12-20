@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
+import '../ui/adaptive.dart';
 import '../ui/reader_segments.dart';
 import '../ui/wp_glyph.dart';
 import 'i18n/language.dart';
@@ -26,7 +27,9 @@ Future<(int, int)?> showReadingIndex(
       : const Color(0x52000000),
   elevation: 0,
   showDragHandle: false,
-  constraints: const BoxConstraints(maxWidth: 760),
+  constraints: BoxConstraints(
+    maxWidth: displayOf(context).portraitTablet ? 650 : 760,
+  ),
   sheetAnimationStyle: AnimationStyle(
     duration: motion(context, 335),
     reverseDuration: motion(context, 255),
@@ -87,14 +90,30 @@ class _ReadingIndexState extends State<ReadingIndex> {
     final tones = Tones.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(17);
     final rowHeight = math.max(54.0, scale * 1.35 + 24);
-    final short = MediaQuery.sizeOf(context).height < 540;
+    final d = displayOf(context);
+    final short = d.h < 540;
     final tall = short || scale > 22 || r.edition.chapters.length > 6;
+    final natural =
+        (180 +
+            rowHeight * r.edition.chapters.length +
+            MediaQuery.paddingOf(context).bottom) /
+        d.h;
+    final portrait = d.portraitTablet && !short;
+    final start = portrait
+        ? natural.clamp(.32, .89)
+        : tall
+        ? .98
+        : .62;
     return DraggableScrollableSheet(
       expand: false,
       snap: true,
-      snapSizes: tall ? null : const [.62],
-      minChildSize: short ? .72 : .42,
-      initialChildSize: tall ? .98 : .62,
+      snapSizes: start < .98 ? [start] : null,
+      minChildSize: portrait
+          ? .24
+          : short
+          ? .72
+          : .42,
+      initialChildSize: start,
       maxChildSize: .98,
       builder: (context, scroll) {
         if (!opened) {
@@ -126,6 +145,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
                         words.commonClose,
                         Icons.close,
                         () => Navigator.pop(context),
+                        size: portrait ? 48 : 44,
                       ),
                       Expanded(
                         child: Semantics(
@@ -149,7 +169,7 @@ class _ReadingIndexState extends State<ReadingIndex> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 44),
+                      SizedBox(width: portrait ? 48 : 44),
                     ],
                   ),
                 ),

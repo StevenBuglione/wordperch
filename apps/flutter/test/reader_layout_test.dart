@@ -12,6 +12,7 @@ import 'package:wordperch_playground/reader/page_body.dart';
 import 'package:wordperch_playground/reader/page_layout.dart';
 import 'package:wordperch_playground/reader/page_turn.dart';
 import 'package:wordperch_playground/reader/player_pull.dart';
+import 'package:wordperch_playground/reader/reading_dock.dart';
 
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
@@ -148,6 +149,53 @@ void main() {
     expect(find.text('Page 2'), findsOneWidget);
     expect(find.byType(FadeTransition), findsNothing);
   });
+
+  testWidgets(
+    'A tablet page turn works with controls open and only dismisses them on commitment',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(800, 1280);
+      addTearDown(t.view.reset);
+      final api = fixture();
+      addTearDown(api.close);
+      await t.pumpWidget(ReaderApplication(api));
+      await t.pumpAndSettle();
+      await click(t, 'Continue reading');
+      final reader = t.widget<PageBody>(find.byType(PageBody)).reader;
+      reader.adjust('layout', 'pages');
+      reader.seek(0);
+      await t.pumpAndSettle();
+      const point = Offset(480, 548);
+      const distance = Offset(-230, 0);
+      await t.tapAt(point);
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      final mode = find.byType(ReadingDock);
+      expect(mode, findsOneWidget);
+      final first = reader.visiblePage!;
+      final gesture = await t.startGesture(point);
+      await gesture.moveBy(distance);
+      await gesture.cancel();
+      await t.pumpAndSettle();
+      expect(mode, findsOneWidget);
+      expect(reader.offset, 0);
+      final reverse = await t.startGesture(point);
+      await reverse.moveBy(distance);
+      await reverse.moveTo(point);
+      await reverse.up();
+      await t.pumpAndSettle();
+      expect(mode, findsOneWidget);
+      expect(reader.offset, 0);
+      await t.dragFrom(point, distance);
+      await t.pumpAndSettle();
+      expect(mode, findsNothing);
+      expect(reader.offset, first.end);
+      await t.dragFrom(point + distance, -distance);
+      await t.pumpAndSettle();
+      expect(reader.offset, 0);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('the end of a chapter can be revisited mid-turn', (t) async {
     await t.pumpWidget(ReaderApplication(fixture()));

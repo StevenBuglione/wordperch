@@ -88,7 +88,7 @@ class PhoneSettingsPage extends StatelessWidget {
     final edge = d.landscapeTablet
         ? (d.w - 732) / 2
         : d.portraitTablet
-        ? (d.w - 644) / 2
+        ? ((d.w - 644) / 2).clamp(16.0, double.infinity)
         : 16.0;
     final base = preferenceBackground(context, sheet: sheet);
     return Scaffold(

@@ -86,7 +86,8 @@ class Display {
       w > h &&
       h >= 720 &&
       const {'tablet', 'large', 'slate'}.contains(name);
-  bool get portraitTablet => split && !wide && h > w && !couch;
+  bool get portraitTablet =>
+      (split || name == 'pad' && w >= 600) && !wide && h > w && !couch;
   bool get narrow => name == 'compact';
   bool get wide => w >= 1000;
   bool get split => w >= 800 && !short;

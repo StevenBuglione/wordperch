@@ -118,6 +118,7 @@ class PrimaryBar extends StatelessWidget {
     if (ask == null) return bar;
     return Row(
       mainAxisSize: MainAxisSize.min,
+      spacing: d.tabletTools ? 8 : 0,
       children: [
         Flexible(child: bar),
         ask!,
@@ -132,7 +133,12 @@ class AccountBadge extends StatelessWidget {
   final VoidCallback open;
   @override
   Widget build(BuildContext context) {
-    final size = displayOf(context).couch ? 62.0 : 44.0;
+    final d = displayOf(context);
+    final size = d.couch
+        ? 62.0
+        : d.tabletTools
+        ? 48.0
+        : 44.0;
     return Press(
       context.words.settingsAccount,
       open,

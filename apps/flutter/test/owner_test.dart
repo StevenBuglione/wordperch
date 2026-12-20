@@ -18,6 +18,8 @@ import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/owner_page.dart';
 import 'package:wordperch_playground/studio/owner.dart';
 
+import 'display_window.dart';
+
 class _Server {
   final requests = <http.Request>[];
   bool denied;
@@ -158,7 +160,11 @@ void main() {
       t.view.physicalSize = Size(d.w, d.h);
       addTearDown(t.view.reset);
       await t.pumpWidget(
-        MaterialApp(home: OwnerPage(Access(s.api, browser: true))),
+        presetWindow(
+          d,
+          MaterialApp(home: OwnerPage(Access(s.api, browser: true))),
+          tv: false,
+        ),
       );
       await t.pumpAndSettle();
       expect(find.text('System health'), findsOneWidget);

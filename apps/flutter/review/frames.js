@@ -67,7 +67,8 @@
     frames=[];
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
-    const sequence=(id==='tablet' && scene==='library' && model.landscapeNavigation) || (['pad','tablet'].includes(id) && model.tabletReview?.[scene]) || {
+    const tablet=model.tabletLayouts?.[id];
+    const sequence=(tablet==='landscape' && scene==='library' && model.landscapeNavigation) || (tablet && model.tabletReview?.[scene]) || {
       home:model.phoneJourney,
       details:model.bookReview,
       controls:model.passageReview,

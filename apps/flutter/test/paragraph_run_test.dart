@@ -39,6 +39,27 @@ void main() {
   );
 
   testWidgets(
+    'Ask underlines only the source range across styled runs without moving text',
+    (t) async {
+      final run = layout(sample, .82, 1.5).run(0, sample.length);
+      final start = sample.indexOf('cond');
+      final end = sample.indexOf(' line.', start);
+      final marked = run.emphasize(start, end, Colors.blue);
+      final ink = StringBuffer();
+      marked.visitChildren((leaf) {
+        if (leaf.style?.decoration == TextDecoration.underline) {
+          ink.write(leaf.toPlainText());
+        }
+        return true;
+      });
+      expect(ink.toString(), sample.substring(start, end));
+      expect(marked.toPlainText(), run.span.toPlainText());
+      expect(run.emphasize(start, start, Colors.blue), same(run.span));
+      expect(run.span.toPlainText(), contains('Second 📚 line.'));
+    },
+  );
+
+  testWidgets(
     'Opening and heading stay flush and margins never enter the source',
     (t) async {
       for (final gap in [0.0, .4, .82, 1.4, 3.0]) {

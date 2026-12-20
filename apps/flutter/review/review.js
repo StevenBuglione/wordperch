@@ -41,12 +41,12 @@ const readerTours = {
     ['night','Switch to Night'],['dismiss','Return to the page'],['open','Reopen display']
   ]}
 };
-function touchTours(id){return ['phone','small','landscape','pad','tablet'].includes(id);}
+function touchTours(id){return model.touchTours.includes(id);}
 function tourForDevice(id) {
   const tour=readerTours[$('scene').value];
-  if(['pad','tablet'].includes(id) && tabletTours[$('scene').value]){
+  if(model.tabletLayouts[id] && tabletTours[$('scene').value]){
     if($('state').value!=='standard')return null;
-    return id==='tablet' && $('scene').value==='library' ? tabletTours.landscapeNavigation : tabletTours[$('scene').value];
+    return model.tabletLayouts[id]==='landscape' && $('scene').value==='library' ? tabletTours.landscapeNavigation : tabletTours[$('scene').value];
   }
   return touchTours(id) && tour && $('state').value===(tour.state||'standard') ? tour : null;
 }

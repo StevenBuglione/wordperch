@@ -32,6 +32,43 @@ class ParagraphRun {
     return source + delta;
   }
 
+  TextSpan emphasize(int start, int end, Color accent) {
+    if (start >= end) return span;
+    final first = visualIndex(start), last = visualIndex(end);
+    var offset = 0;
+    TextSpan mark(TextSpan part) {
+      final value = part.text;
+      if (value == null) {
+        return TextSpan(
+          style: part.style,
+          children: part.children?.cast<TextSpan>().map(mark).toList(),
+        );
+      }
+      final from = (first - offset).clamp(0, value.length);
+      final to = (last - offset).clamp(0, value.length);
+      offset += value.length;
+      if (from >= to) return part;
+      return TextSpan(
+        style: part.style,
+        children: [
+          if (from > 0) TextSpan(text: value.substring(0, from)),
+          TextSpan(
+            text: value.substring(from, to),
+            style: TextStyle(
+              backgroundColor: accent.withValues(alpha: .23),
+              decoration: TextDecoration.underline,
+              decorationColor: accent,
+              decorationThickness: 1.4,
+            ),
+          ),
+          if (to < value.length) TextSpan(text: value.substring(to)),
+        ],
+      );
+    }
+
+    return mark(span);
+  }
+
   static final _breaks = RegExp(r'\n\s*\n');
 
   factory ParagraphRun(

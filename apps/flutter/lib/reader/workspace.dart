@@ -863,6 +863,7 @@ class _Workspace extends State<Workspace> {
                     context.words.settingsNavigation,
                     Icons.view_sidebar_outlined,
                     () => showNavigation(context),
+                    size: d.tabletTools ? 48 : 44,
                     flat: true,
                   )
                 : null,

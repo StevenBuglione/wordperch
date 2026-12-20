@@ -11,6 +11,7 @@ import 'package:wordperch_playground/reader/page_body.dart';
 
 import 'package:wordperch_playground/studio/fixture.dart';
 
+import 'display_window.dart';
 import 'library_test.dart' show click;
 import 'review_test.dart' show button;
 
@@ -75,7 +76,9 @@ void main() {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = Size(display.w, display.h);
       addTearDown(t.view.reset);
-      await t.pumpWidget(ReaderApplication(fixture()));
+      await t.pumpWidget(
+        presetWindow(display, ReaderApplication(fixture()), tv: false),
+      );
       await t.pumpAndSettle();
       await click(t, 'Library');
       await click(t, 'The Lantern');

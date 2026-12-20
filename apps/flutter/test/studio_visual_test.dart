@@ -9,7 +9,8 @@ import 'package:wordperch_playground/kit.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/device_style.dart';
 import 'package:wordperch_playground/studio/components.dart';
-import 'package:wordperch_playground/ui/adaptive.dart';
+
+import 'display_window.dart';
 
 void main() {
   testWidgets('The production kit can change and restore its actual pixels', (
@@ -77,9 +78,9 @@ void main() {
               viewPadding: safe,
               textScaler: const TextScaler.linear(1.5),
             ),
-            child: DisplayScope(
-              display.couch,
-              child: Components(style, key: ValueKey(display.name)),
+            child: presetWindow(
+              display,
+              Components(style, key: ValueKey(display.name)),
             ),
           ),
         );

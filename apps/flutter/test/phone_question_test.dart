@@ -89,6 +89,56 @@ void main() {
   );
 
   testWidgets(
+    'A portrait tablet draft keeps its own passage through resize and minimization',
+    (t) async {
+      await openPhone(t);
+      t.view.physicalSize = const Size(800, 1280);
+      t.view.padding = const FakeViewPadding(top: 26, bottom: 24);
+      await t.pumpAndSettle();
+      await click(t, 'Continue reading');
+      final page = find.byType(PageBody);
+      final body = t.widget<PageBody>(page);
+      final r = body.reader;
+      final start = r.text.indexOf(quote);
+      expect(start, greaterThanOrEqualTo(0));
+      final range = (start: start, end: start + quote.length);
+      final host = t.state<ReaderAskHostState>(find.byType(ReaderAskHost));
+      body.ask!(quote, true, range);
+      await t.pumpAndSettle();
+      final href = r.href;
+      final text = r.text;
+      expect(
+        PhoneQuestionSlot.passageOf(t.element(page), 'other', text),
+        isNull,
+      );
+      expect(
+        PhoneQuestionSlot.passageOf(t.element(page), href, 'changed'),
+        isNull,
+      );
+      await t.enterText(find.byType(TextField).last, question);
+      t.view.viewInsets = const FakeViewPadding(bottom: 430);
+      for (final width in [799.0, 640.0, 800.0]) {
+        t.view.physicalSize = Size(width, 1280);
+        await t.pumpAndSettle();
+        expect(PhoneQuestionSlot.passageOf(t.element(page), href, text), range);
+        expect(button('Send').hitTestable(), findsOneWidget);
+        expect(t.getBottomRight(button('Send')).dy, lessThanOrEqualTo(850));
+        expect(t.takeException(), isNull);
+      }
+      t.view.viewInsets = const FakeViewPadding();
+      host.minimize();
+      await t.pumpAndSettle();
+      expect(PhoneQuestionSlot.passageOf(t.element(page), href, text), range);
+      host.restore();
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      host.close();
+      await t.pumpAndSettle();
+      expect(PhoneQuestionSlot.passageOf(t.element(page), href, text), isNull);
+    },
+  );
+
+  testWidgets(
     'Rotating a draft into a side pane keeps the source, position and keyboard target',
     (t) async {
       await openPhone(t);

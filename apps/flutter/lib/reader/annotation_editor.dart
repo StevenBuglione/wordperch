@@ -78,7 +78,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   late final field = TextEditingController(
     text: format == EntryFormat.note ? entry.front : entry.back,
   );
-  bool collapsed = false;
+  bool? sidebarVisible;
   bool keep = true;
   final promptFocus = FocusNode(), fieldFocus = FocusNode();
   List<String> people = const [];
@@ -397,14 +397,16 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     final quote = p == null
         ? (widget.original ?? widget.draft)!.quote
         : p.text.substring(p.start, p.end);
-    final split = widget.sidebar != null && displayOf(context).split;
+    final display = displayOf(context);
+    final split = widget.sidebar != null && display.split;
+    final showList = split && (sidebarVisible ?? !display.portraitTablet);
     final phone = phoneWriting(context);
     final sidebar = split
         ? IconButton(
-            tooltip: collapsed
+            tooltip: !showList
                 ? context.words.clientShowNotes
                 : context.words.clientHideNotes,
-            onPressed: () => setState(() => collapsed = !collapsed),
+            onPressed: () => setState(() => sidebarVisible = !showList),
             icon: const WpGlyph(Icons.view_sidebar_outlined),
           )
         : null;
@@ -550,7 +552,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
       },
       child: Row(
         children: [
-          if (split && !collapsed) ...[
+          if (showList) ...[
             SizedBox(width: 286, child: widget.sidebar!(canLeave)),
             const VerticalDivider(width: 1),
           ],

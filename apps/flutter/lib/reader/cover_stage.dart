@@ -31,7 +31,7 @@ extension DiscoveryLayout on Display {
       ? (h * .408).clamp(116, 206)
       : wide
       ? (h * .45).clamp(208, 430)
-      : split
+      : split || portraitTablet
       ? (h * (portraitTablet ? .342 : .33)).clamp(260, 445)
       : (h * .308).clamp(145, w * .74);
   double get displayTitle => couch
@@ -40,7 +40,7 @@ extension DiscoveryLayout on Display {
       ? 27
       : wide
       ? (w * .033).clamp(31, 50)
-      : split
+      : split || portraitTablet
       ? 34
       : mobile
       ? 28
@@ -171,6 +171,8 @@ class CoverStage extends StatelessWidget {
                   : 66)
             : d.short
             ? (d.h * .048).clamp(8, 20)
+            : d.portraitTablet
+            ? 22
             : d.tabletTools
             ? 9
             : 16,

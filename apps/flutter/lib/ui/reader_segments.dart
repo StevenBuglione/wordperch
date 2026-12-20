@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'adaptive.dart';
 import 'motion.dart';
 import 'press.dart';
 import 'tones.dart';
@@ -29,6 +30,7 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
   @override
   Widget build(BuildContext context) {
     final tones = Tones.of(context);
+    final target = displayOf(context).tabletTools ? 48.0 : 44.0;
     final items = widget.values.keys.toList();
     final index = items.indexOf(widget.selected);
     final selected = position ?? index.toDouble();
@@ -111,8 +113,8 @@ class _ReaderSegmentsState<T> extends State<ReaderSegments<T>> {
                                   widget.values[key]!,
                                   () => select(n),
                                   Container(
-                                    constraints: const BoxConstraints(
-                                      minHeight: 44,
+                                    constraints: BoxConstraints(
+                                      minHeight: target,
                                     ),
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 5,

@@ -22,6 +22,11 @@ void main() {
         for (final s in scenes.entries) s.key: [s.value.$1, s.value.$2],
       },
       'states': states,
+      'tabletLayouts': tabletLayouts,
+      'touchTours': [
+        for (final d in Display.values)
+          if (d.mobile || tabletLayouts.containsKey(d.name)) d.name,
+      ],
       'landscapeNavigation': [
         for (final step in landscapeNavigation) [step.$1, step.$2, step.$5],
       ],

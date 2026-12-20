@@ -40,6 +40,9 @@ Display displayOf(BuildContext context) {
       (defaultTargetPlatform == TargetPlatform.iOS ||
           defaultTargetPlatform == TargetPlatform.android);
   if (!tv && tablet) {
+    if (size.width >= 600 && size.width < 800 && size.height > size.width) {
+      return Display('pad', 'Window', size.width, size.height);
+    }
     final landscape = Display('tablet', 'Window', size.width, size.height);
     if (landscape.landscapeTablet) return landscape;
   }
@@ -61,7 +64,7 @@ Display browserDisplay(
       ? 'landscape'
       : phone
       ? 'phone'
-      : width < 800
+      : width < 800 && !(tabletScreen && size.height > width)
       ? 'compact'
       : tabletScreen && size.width > size.height
       ? 'tablet'

@@ -64,7 +64,7 @@ Studio starts ReaderApplication with a mock HTTP client and disposable device se
 
 ### Start on a phone
 
-Choose **iPhone** (402 × 874), **Android phone** (360 × 800) or **Phone landscape** (874 × 402), **Home**, the standard sample and **Read from Home**. Press **Play** to follow a book from the shelf to a chapter and into Listen. The tour starts playback explicitly, minimizes to Details, scrolls Home, reopens the player, reverses a pull and returns paused. Use **Next step** to stop and inspect a transition. Changing between phones and either iPad orientation retains the current step. The gallery opens the starting screen on displays without this tour.
+Choose **iPhone** (402 × 874), **Android phone** (360 × 800) or **Phone landscape** (874 × 402), **Home**, the standard sample and **Read from Home**. Press **Play** to follow a book from the shelf to a chapter and into Listen. The tour starts playback explicitly, minimizes to Details, scrolls Home, reopens the player, reverses a pull and returns paused. Use **Next step** to stop and inspect a transition. Switching among the phones, both iPad orientations and the portrait Android tablet retains the current step. The gallery opens the starting screen on displays without this tour.
 
 In **Phone landscape**, check that Listen folds toward the player beside the tabs. Try cancelling a downward pull and swiping up from the jacket. In **Page controls**, change to Focus, adjust speed and return to Page. Open a selected passage, ask a follow-up and minimize it. The page should reclaim the full width. **Open** brings back the draft and its source. Entering text gives the conversation room above the keyboard. **Catch me up** shows the recap beside its evidence. Try both swiping and using the previous and next buttons.
 
@@ -91,6 +91,16 @@ Select **iPad landscape** (1194 × 834) and **Home**. Play **Read from Home**. W
 - From **Ask about a book**, compare the book and study actions with the exploration list beside them. Follow a recap, open its evidence and try the quiz. In Notebook, collapse the list, edit, undo, inspect a revision and return to the source.
 
 Use the [landscape review record](studio-review.md#1194--834-landscape-ipad) to distinguish direct kit pairs, Apple interaction references and comparisons with the previous implementation.
+
+### Review the portrait Android tablet
+
+Choose **Android tablet** (800 × 1280), **Home**, the standard sample and **Read from Home**. Check the space between the tabs and cover, open the book, follow the jacket into Listen and return to the same shelf. In **Library**, try a sideways flick to dismiss navigation. The shelf should stay in place under the panel.
+
+- Open **Contents**. The first stop should fit a short list of chapters. Pull up to see more, try bookmarks and dismiss the sheet. In **Display**, select **Pages** and swipe the sheet down. Tap the page to show controls. Try reversing a page swipe before lifting your finger, then complete one. Only the completed swipe should turn the page and clear the controls.
+- In **Explain selection**, compare the temporary blue underline with the saved gold highlight above it. Enter a follow-up. Cancel a drag, minimize the answer and bring back the draft. Closing the conversation should remove the underline.
+- Open **Ask about a book** and follow the recap into its evidence. In the note editor, start writing with the list out of the way. Try the sidebar button to bring it back, then hide it and undo an edit.
+
+The [portrait tablet record](studio-review.md#800--1280-android-tablet) describes the reference material and remaining checks. Narrow web uses pointer controls at the same width where a resized touch tablet retains the portrait reader.
 
 ### Phone controls and account settings
 

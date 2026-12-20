@@ -73,17 +73,20 @@ class _Tabs extends State<GlassTabs> {
         labels = widget.labels,
         tabs = widget.tabs,
         index = widget.index;
-    final margin = widget.leading == null ? 0.0 : 44.0;
     final tone = Tones.of(context);
     final tablet = displayOf(context).tabletTools;
+    final tapSize = tablet ? 48.0 : 44.0;
+    final margin = widget.leading == null ? 0.0 : tapSize;
     final size = MediaQuery.textScalerOf(context).scale(1);
     final height = tv
         ? 68.0
         : phone && labels && !widget.horizontal
         ? 54.0
-        : 44.0;
+        : tapSize;
     final width = tv
         ? 164.0
+        : labels && !phone && tablet
+        ? 96.0
         : labels && !phone
         ? 86.0
         : 52.0;
@@ -260,7 +263,11 @@ class _Tabs extends State<GlassTabs> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          ?widget.leading,
+                          if (widget.leading != null)
+                            SizedBox.square(
+                              dimension: margin,
+                              child: widget.leading,
+                            ),
                           for (int i = 0; i < tabs.length; i++) item(i),
                         ],
                       ),

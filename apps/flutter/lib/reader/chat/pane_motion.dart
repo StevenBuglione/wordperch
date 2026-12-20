@@ -42,7 +42,7 @@ class PaneMotion {
   }
 
   static double rest(Size size) =>
-      size.width >= 720 && size.height > 900 ? .44 : .28;
+      size.width >= 600 && size.height > 900 ? .47 : .28;
 
   void update(BuildContext context, double dy, double height) {
     if (!dragging || height <= 0) return;

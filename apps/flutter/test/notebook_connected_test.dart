@@ -216,6 +216,12 @@ void main() {
             await click(t, 'Edit note');
             expect(find.byTooltip('Note options'), findsOneWidget);
             if (d.split) {
+              if (d.portraitTablet) {
+                expect(button('Chapter 2 The Lantern'), findsNothing);
+                await t.tap(find.byTooltip('Show notes'));
+                await t.pumpAndSettle();
+                expect(button('Chapter 2 The Lantern'), findsOneWidget);
+              }
               await t.tap(find.byTooltip('Hide notes'));
               await t.pumpAndSettle();
               expect(button('Chapter 2 The Lantern'), findsNothing);

@@ -18,6 +18,25 @@ import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
 void main() {
+  test(
+    'Narrowing a touch tablet retains portrait tools without changing desktop',
+    () {
+      for (final width in [600.0, 640.0, 799.0, 800.0]) {
+        final size = Size(width, 1280);
+        final tablet = browserDisplay(
+          size,
+          phoneScreen: false,
+          tabletScreen: true,
+        );
+        expect(tablet.portraitTablet, isTrue);
+        expect(tablet.mobile, isFalse);
+        if (width < 800) {
+          expect(browserDisplay(size, phoneScreen: false).tabletTools, isFalse);
+        }
+      }
+    },
+  );
+
   test('A short browser window is not always a rotated phone', () {
     const landscape = Size(874, 402);
     expect(browserDisplay(landscape, phoneScreen: true).short, isTrue);
