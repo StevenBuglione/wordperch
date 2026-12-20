@@ -73,6 +73,24 @@ class _AccessPage extends State<AccessPage> {
     });
   }
 
+  void toggleInvitation() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      invite = !invite;
+      problem = null;
+      invitation.clear();
+      if (invite && form == AccessForm.external) {
+        form = AccessForm.password;
+      } else if (!invite &&
+          !entry.kavita &&
+          entry.form == AccessForm.external) {
+        form = AccessForm.external;
+        label.clear();
+        secret.clear();
+      }
+    });
+  }
+
   Future<void> submit() async {
     if (busy) return;
     setState(() {
@@ -104,7 +122,7 @@ class _AccessPage extends State<AccessPage> {
       if (mounted) {
         setState(() {
           problem = e is ApiFailure && (e.status == 401 || e.status == 400)
-              ? 'Check your details and try again.'
+              ? context.words.accessRejected
               : humanError(e);
         });
       }
@@ -131,6 +149,15 @@ class _AccessPage extends State<AccessPage> {
     final short = MediaQuery.sizeOf(context).height < 540;
     final split = short && width >= 660;
     final withKey = form == AccessForm.key;
+    final secondary = width < 600
+        ? TextButton.styleFrom(
+            minimumSize: const Size(88, 44),
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            visualDensity: VisualDensity.standard,
+            foregroundColor: Tones.of(context).accent,
+            textStyle: type(16, weight: FontWeight.w500),
+          )
+        : null;
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -189,7 +216,10 @@ class _AccessPage extends State<AccessPage> {
             enableSuggestions: false,
             obscureText: true,
             autofillHints: withKey ? null : const [AutofillHints.password],
-            onSubmitted: (_) => submit(),
+            textInputAction: invite
+                ? TextInputAction.next
+                : TextInputAction.done,
+            onSubmitted: invite ? null : (_) => submit(),
             decoration: InputDecoration(
               labelText: withKey
                   ? context.words.clientKavitaAPIKey
@@ -213,7 +243,10 @@ class _AccessPage extends State<AccessPage> {
         if (problem != null)
           Semantics(
             liveRegion: true,
-            child: Text(problem!, style: const TextStyle(color: gold)),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: text(problem!, 16, color: Tones.of(context).notice),
+            ),
           ),
         if (busy)
           const Center(child: CircularProgressIndicator.adaptive())
@@ -235,24 +268,29 @@ class _AccessPage extends State<AccessPage> {
           ],
           if (entry.kavita || invite)
             TextButton(
+              style: secondary,
               onPressed: () =>
                   choose(withKey ? AccessForm.password : AccessForm.key),
               child: Text(
                 withKey
                     ? context.words.clientUseAPassword
                     : context.words.clientUseAKavitaAPIKey,
+                textAlign: TextAlign.center,
               ),
             ),
-          if (!invite)
-            TextButton(
-              onPressed: () => setState(() {
-                invite = true;
-                if (form == AccessForm.external) form = AccessForm.password;
-              }),
-              child: Text(context.words.clientIHaveAnInvitation),
+          TextButton(
+            style: secondary,
+            onPressed: toggleInvitation,
+            child: Text(
+              invite
+                  ? context.words.accessRemoveInvite
+                  : context.words.clientIHaveAnInvitation,
+              textAlign: TextAlign.center,
             ),
+          ),
           if (widget.access.browser)
             TextButton(
+              style: secondary,
               onPressed: () async {
                 if (entry.admin) {
                   await showPage<void>(
@@ -282,6 +320,7 @@ class _AccessPage extends State<AccessPage> {
                 entry.admin
                     ? context.words.clientAdministration
                     : context.words.setupOwnerSignInLabel,
+                textAlign: TextAlign.center,
               ),
             ),
         ],

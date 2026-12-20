@@ -215,16 +215,19 @@ class SettingsHeading extends StatelessWidget {
   }
 
   Widget _label(BuildContext context) {
+    final name = text(
+      title,
+      20,
+      weight: FontWeight.w600,
+      tracking: -.12,
+      lines: 2,
+      align: TextAlign.center,
+    );
     final label = Semantics(
       header: true,
-      child: text(
-        title,
-        20,
-        weight: FontWeight.w600,
-        tracking: -.12,
-        lines: 2,
-        align: TextAlign.center,
-      ),
+      child: title.contains(' ')
+          ? name
+          : FittedBox(fit: BoxFit.scaleDown, child: name),
     );
     final route = ModalRoute.of(context);
     if (route is! SettingsDetail || route.reduced) return label;

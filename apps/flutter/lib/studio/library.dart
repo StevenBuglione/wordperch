@@ -27,7 +27,7 @@ class StudioLibrary {
   final printed = PrintedSamples();
   final String state;
   final covers = Covers();
-  late final notes = SampleNotebook(state == 'empty');
+  late final notes = SampleNotebook(state == 'empty' || state == 'unshared');
   final chats = SampleChats();
   final study = SampleStudy();
   bool _signedOut;
@@ -58,7 +58,7 @@ class StudioLibrary {
   static int index(String id) =>
       id == 'test' ? 0 : int.tryParse(id.replaceFirst('v', '')) ?? -1;
   late final books = <Json>[
-    if (state != 'empty')
+    if (state != 'empty' && state != 'unshared')
       for (var i = 0; i < 13; i++) _book(i),
   ];
   Json _book(int i) {
@@ -290,6 +290,7 @@ class StudioLibrary {
         'reading': books.take(_progress.length).toList(),
         'featured': ?books.firstOrNull,
         if (state == 'offline') 'libraryOffline': true,
+        if (state == 'unshared') 'noLibrary': true,
       });
     }
     final q = (query['query'] ?? '').toLowerCase();

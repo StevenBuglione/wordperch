@@ -136,18 +136,35 @@ class PhoneChatWelcome extends StatelessWidget {
                 lines: 3,
                 height: 1.15,
               ),
-              gap(9),
-              text(
-                book == null ? words.aiEmptyAnyNote : words.aiEmptyBookNote,
-                16,
-                align: TextAlign.center,
-                height: 1.32,
-                color: muted,
-              ),
+              if (book != null)
+                _Hint(words.aiEmptyBookNote)
+              else
+                FutureBuilder(
+                  future: session.home,
+                  builder: (context, result) => result.data?.hasBooks == true
+                      ? _Hint(words.aiEmptyAnyNote)
+                      : const SizedBox.shrink(),
+                ),
             ],
           ],
         ),
       ),
     );
   }
+}
+
+class _Hint extends StatelessWidget {
+  const _Hint(this.message);
+  final String message;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 9),
+    child: text(
+      message,
+      16,
+      align: TextAlign.center,
+      height: 1.32,
+      color: muted,
+    ),
+  );
 }

@@ -82,6 +82,7 @@ const scenes = <String, Entry>{
 const states = {
   'standard': 'Sample library',
   'empty': 'Empty library',
+  'unshared': 'No shared library',
   'loading': 'Slow startup',
   'error': 'Failure, then retry',
   'offline': 'Library offline',

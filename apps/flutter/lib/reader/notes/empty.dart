@@ -7,6 +7,7 @@ import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../phone_chrome.dart';
+import '../phone_library_notice.dart';
 
 class EmptyNotebook extends StatelessWidget {
   const EmptyNotebook(
@@ -31,6 +32,19 @@ class EmptyNotebook extends StatelessWidget {
       future: session.home,
       builder: (context, s) {
         final home = s.data;
+        if (d.mobile && !hasBook && home != null && !home.hasBooks) {
+          return Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                8,
+                12,
+                8,
+                88 + PhoneChrome.clearanceOf(context),
+              ),
+              child: PhoneLibraryNotice(session, home: home),
+            ),
+          );
+        }
         final ids = <String>{};
         final books = [
           ?home?.featured,

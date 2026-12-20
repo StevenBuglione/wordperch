@@ -106,7 +106,10 @@ Future<void> _start() async {
     );
     await WidgetsBinding.instance.endOfFrame;
     String? issue;
-    if (query['state'] == null || query['state'] == 'standard') {
+    final accountMenu = scene == 'profile' || scene == 'quick';
+    if (query['state'] == null ||
+        query['state'] == 'standard' ||
+        accountMenu && query['state'] != 'loading') {
       try {
         await driver.prepare(scene);
       } on Object catch (error) {

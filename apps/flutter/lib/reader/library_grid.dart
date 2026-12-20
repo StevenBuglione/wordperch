@@ -16,6 +16,7 @@ import 'download_controls.dart';
 import 'i18n/language.dart';
 import 'library_controls.dart';
 import 'library_session.dart';
+import 'phone_library_notice.dart';
 import 'search_groups.dart';
 import 'shelves.dart';
 
@@ -202,8 +203,9 @@ class _LibraryGrid extends State<LibraryGrid> {
     final w = context.words;
     final rows = <(String, IconData, VoidCallback)>[
       if (directory) ...[
-        (w.libraryBooks, Icons.auto_stories_outlined, showBooks),
-        if (!widget.session.offline) ...[
+        if (books.isNotEmpty)
+          (w.libraryBooks, Icons.auto_stories_outlined, showBooks),
+        if (!widget.session.offline && books.isNotEmpty) ...[
           (
             w.libraryAuthors,
             Icons.person_outline,
@@ -361,32 +363,52 @@ class _LibraryGrid extends State<LibraryGrid> {
           )
         else
           CoverGrid(widget.session, books, widget.open),
-        SliverToBoxAdapter(
-          child: Center(
+        if (books.isEmpty &&
+            !loading &&
+            problem == null &&
+            status == 'all' &&
+            d.mobile &&
+            !widget.session.offline)
+          SliverFillRemaining(
+            hasScrollBody: false,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(24, 24, 24, d.mobile ? 152 : 118),
-              child: loading
-                  ? const CircularProgressIndicator.adaptive()
-                  : problem != null
-                  ? Notice(humanError(problem!), retry: load)
-                  : grouping
-                  ? const SizedBox.shrink()
-                  : status == 'saved'
-                  ? saved.isEmpty
-                        ? Notice(context.words.clientNoSavedBooksTurnOnKeepOn)
-                        : const SizedBox.shrink()
-                  : books.isEmpty
-                  ? Notice(context.words.notesNoBooks)
-                  : !shelf && cursor != null
-                  ? action(
-                      context.words.libraryShowMore,
-                      Icons.expand_more,
-                      load,
-                    )
-                  : const SizedBox.shrink(),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 142),
+              child: Center(
+                child: FutureBuilder(
+                  future: widget.session.home,
+                  builder: (_, result) =>
+                      PhoneLibraryNotice(widget.session, home: result.data),
+                ),
+              ),
+            ),
+          )
+        else
+          SliverToBoxAdapter(
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(24, 24, 24, d.mobile ? 152 : 118),
+                child: loading
+                    ? const CircularProgressIndicator.adaptive()
+                    : problem != null
+                    ? Notice(humanError(problem!), retry: load)
+                    : grouping
+                    ? const SizedBox.shrink()
+                    : status == 'saved'
+                    ? saved.isEmpty
+                          ? Notice(context.words.clientNoSavedBooksTurnOnKeepOn)
+                          : const SizedBox.shrink()
+                    : books.isEmpty
+                    ? Notice(context.words.notesNoBooks)
+                    : !shelf && cursor != null
+                    ? action(
+                        context.words.libraryShowMore,
+                        Icons.expand_more,
+                        load,
+                      )
+                    : const SizedBox.shrink(),
+              ),
             ),
           ),
-        ),
       ],
     );
   }

@@ -678,7 +678,7 @@ async def walkthrough(page, display, name, steps, args):
 
 async def variations(page, display, args, failures):
     cases = {
-        **{key: {"state": key} for key in ("empty", "loading", "error", "offline", "missing", "long")},
+        **{key: {"state": key} for key in ("empty", "unshared", "loading", "error", "offline", "missing", "long")},
         "restricted": {"state": "restricted", "scene": "ask"},
         "contrast": {"theme": "contrast"},
         "solid": {"material": "solid"},
@@ -695,6 +695,11 @@ async def variations(page, display, args, failures):
                 await command(page, "settle")
             result = await command(page, "probe")
             assert result["display"] == display, result
+            if display == "phone" and name in ("empty", "unshared", "error"):
+                label = "Try again" if name == "error" else "Check again"
+                assert label in result["controls"], result
+            if name == "restricted":
+                assert "Ask" not in result["controls"], result
             await capture(page, f"{display}-case-{name}", args)
             if name == "error":
                 await command(page, "retry")

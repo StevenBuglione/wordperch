@@ -80,6 +80,7 @@ class Discovery {
       );
     }
   }
+  bool get hasBooks => featured != null || groups.isNotEmpty;
   final bool canRead, offline, noLibrary;
   final List<Json> notes, catchUp;
   final String? passage;

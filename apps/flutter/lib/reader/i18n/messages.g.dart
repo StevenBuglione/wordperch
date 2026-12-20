@@ -3,6 +3,11 @@ part of 'language.dart';
 class ReaderStrings {
   const ReaderStrings(this._language);
   final String _language;
+  String get accessAskOwner => _language == 'es' ? "Pide al propietario del servidor que comparta una biblioteca con tu cuenta de Kavita." : kDebugMode && _language == 'en-XA' ? "⟦Åšķ ţĥé šéŕʋéŕ öŵñéŕ ţö šĥåŕé å ļîƀŕåŕý ŵîţĥ ýöûŕ Ķåʋîţå åççöûñţ. ŏñé ţŵŏ ţĥŕéé ƒŏûŕ ƒ⟧" : "Ask the server owner to share a library with your Kavita account.";
+  String get accessNoBooks => _language == 'es' ? "Los libros aparecerán aquí cuando se añadan a tu biblioteca." : kDebugMode && _language == 'en-XA' ? "⟦Ɓööķš ŵîļļ åþþéåŕ ĥéŕé ŵĥéñ ţĥéý’ŕé åđđéđ ţö ýöûŕ ļîƀŕåŕý. ŏñé ţŵŏ ţĥŕéé ƒŏû⟧" : "Books will appear here when they’re added to your library.";
+  String get accessNoLibrary => _language == 'es' ? "Sin acceso a la biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Ñö ļîƀŕåŕý åççéšš ŏñé ţ⟧" : "No library access";
+  String get accessRejected => _language == 'es' ? "Revisa tus datos e inténtalo de nuevo." : kDebugMode && _language == 'en-XA' ? "⟦Çĥéçķ ýöûŕ đéţåîļš åñđ ţŕý åĝåîñ. ŏñé ţŵŏ ţĥ⟧" : "Check your details and try again.";
+  String get accessRemoveInvite => _language == 'es' ? "Quitar invitación" : kDebugMode && _language == 'en-XA' ? "⟦Ŕéɱöʋé îñʋîţåţîöñ ŏñé ţ⟧" : "Remove invitation";
   String get adminAddALibrary => _language == 'es' ? "Añadir una biblioteca" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ļîƀŕåŕý ŏñé⟧" : "Add a library";
   String get adminAddARegistry => _language == 'es' ? "Añadir un registro" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ å ŕéĝîšţŕý ŏñé⟧" : "Add a registry";
   String get adminAddDate => _language == 'es' ? "Añadir fecha" : kDebugMode && _language == 'en-XA' ? "⟦Åđđ đåţé ŏñ⟧" : "Add date";

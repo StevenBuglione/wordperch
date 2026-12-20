@@ -53,9 +53,11 @@ class Pending<T> extends StatelessWidget {
     this.alternative,
     this.initial,
     this.waiting,
+    this.failure,
   });
   final T? initial;
   final Widget? waiting;
+  final Widget Function(Object)? failure;
   final Future<T> future;
   final Widget Function(T) content;
   final VoidCallback? retry, alternative;
@@ -69,11 +71,12 @@ class Pending<T> extends StatelessWidget {
             const Center(child: CircularProgressIndicator.adaptive());
       }
       if (s.hasError) {
-        return Notice(
-          humanError(s.error!),
-          retry: retry,
-          alternative: alternative,
-        );
+        return failure?.call(s.error!) ??
+            Notice(
+              humanError(s.error!),
+              retry: retry,
+              alternative: alternative,
+            );
       }
       return content(s.data as T);
     },

@@ -65,6 +65,12 @@ class _SetupPageState extends State<SetupPage> {
                     children: [
                       if (Navigator.canPop(context))
                         BackButton(
+                          style: narrow
+                              ? IconButton.styleFrom(
+                                  minimumSize: const Size(44, 44),
+                                  visualDensity: VisualDensity.standard,
+                                )
+                              : null,
                           onPressed: state.busy
                               ? null
                               : () => Navigator.maybePop(context),

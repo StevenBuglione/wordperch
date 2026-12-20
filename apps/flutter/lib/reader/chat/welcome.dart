@@ -101,7 +101,7 @@ class ReaderWelcome extends StatelessWidget {
                     caption: book.title,
                     tint: muted,
                   )
-                else if (book == null)
+                else if (book == null && snapshot.data?.hasBooks == true)
                   text(
                     words.aiEmptyAnyNote,
                     tv ? 24 : 16,

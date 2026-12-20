@@ -18,6 +18,7 @@ import 'home_hero.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'on_tv.dart';
+import 'phone_library_notice.dart';
 import 'plugins/views.dart';
 
 typedef BookAction = void Function(CatalogBook book);
@@ -45,151 +46,148 @@ class DiscoveryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
-    builder: (c, _) => Pending(session.home, (home) {
-      final d = displayOf(context), book = home.featured;
-      final rows =
-          StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null);
-      if (book == null && home.groups.isEmpty) {
-        return Notice(
-          home.noLibrary
-              ? context.words.clientThisAccountHasNoLibraryAccess
-              : home.offline
-              ? context.words.clientYourLibraryIsOffline
-              : context.words.clientYourLibraryIsEmpty,
-          retry: session.refresh,
-        );
-      }
-      return RefreshIndicator(
-        onRefresh: () async {
-          session.refresh();
-          try {
-            await session.home;
-          } on ApiFailure catch (_) {}
-        },
-        child: ListView(
-          key: const PageStorageKey('discovery'),
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            if (d.mobile)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  d.short ? d.side.clamp(20, 58) : 20,
-                  8,
-                  120,
-                  4,
+    builder: (c, _) => Pending(
+      session.home,
+      (home) {
+        final d = displayOf(context), book = home.featured;
+        final rows =
+            StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null);
+        if (!home.hasBooks) {
+          if (d.mobile) return PhoneHomeStatus(session, home: home);
+          return Notice(
+            home.noLibrary
+                ? context.words.clientThisAccountHasNoLibraryAccess
+                : home.offline
+                ? context.words.clientYourLibraryIsOffline
+                : context.words.clientYourLibraryIsEmpty,
+            retry: session.refresh,
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: () async {
+            session.refresh();
+            try {
+              await session.home;
+            } on ApiFailure catch (_) {}
+          },
+          child: ListView(
+            key: const PageStorageKey('discovery'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              if (d.mobile) const PhoneHomeTitle(),
+              if (home.offline)
+                ListTile(
+                  leading: const WpGlyph(Icons.cloud_off),
+                  title: Text(context.words.clientLibraryOffline),
                 ),
-                child: Semantics(
-                  header: true,
-                  child: PhoneTitle(
-                    context.words.appTabHome,
-                    landscape: d.short,
-                  ),
-                ),
-              ),
-            if (home.offline)
-              ListTile(
-                leading: const WpGlyph(Icons.cloud_off),
-                title: Text(context.words.clientLibraryOffline),
-              ),
-            if (book != null)
-              HomeHero(
-                session,
-                book,
-                () => details(book),
-                home.canRead ? () => read(book) : null,
-                listen: home.canRead ? () => listen(book) : null,
-                passage: home.passage,
-                source: home.passageChapter,
-                resume: resume,
-                docked:
-                    d.mobile &&
-                    !d.short &&
-                    listeningBook == book.id &&
-                    MediaQuery.viewInsetsOf(context).bottom == 0,
-              )
-            else
-              Padding(
-                padding: EdgeInsets.fromLTRB(d.inset, 28, d.inset, 16),
-                child: text(
-                  context.words.clientYourLibrary,
-                  d.couch ? 54 : 34,
-                  book: true,
-                ),
-              ),
-            if (!session.api.isDisplay) OnTv(session),
-            for (final group in rows.layout)
-              if (group == 'catchup' && book != null && !session.offline)
-                CatchUp(
+              if (book != null)
+                HomeHero(
                   session,
-                  home,
                   book,
-                  notebook,
-                  ask,
-                  key: ValueKey(('catchup', book.id)),
-                )
-              else if (group == 'personal' && !session.offline)
-                FutureBuilder(
-                  key: const ValueKey('personal'),
-                  future: session.personal(StyleScope.pace(context).wpm),
-                  builder: (context, snapshot) => Column(
-                    children: [
-                      if (snapshot.hasData)
-                        for (final item in snapshot.data!.entries)
-                          BookShelf(
-                            session,
-                            item.value,
-                            details,
-                            key: ValueKey(item.key),
-                            seeAll: d.couch
-                                ? null
-                                : () => openShelf(
-                                    context,
-                                    session,
-                                    details,
-                                    item.key,
-                                    item.value.title,
-                                  ),
-                          ),
-                    ],
-                  ),
+                  () => details(book),
+                  home.canRead ? () => read(book) : null,
+                  listen: home.canRead ? () => listen(book) : null,
+                  passage: home.passage,
+                  source: home.passageChapter,
+                  resume: resume,
+                  docked:
+                      d.mobile &&
+                      !d.short &&
+                      listeningBook == book.id &&
+                      MediaQuery.viewInsetsOf(context).bottom == 0,
                 )
               else
-                for (final (index, row)
-                    in (home.groups[group] ?? const <BookRow>[]).indexed)
-                  BookShelf(
-                    session,
-                    row,
-                    details,
-                    key: ValueKey((group, index)),
-                    upNext: group == 'upnext',
-                    linkJackets: d.mobile && !d.short && row.builtIn == 'also',
-                    seeAll: group == 'recent' && !d.couch
-                        ? library
-                        : d.mobile && !d.short && row.builtIn == 'also'
-                        ? () => showPage<void>(
-                            context,
-                            Subpage(
-                              context.words.libraryContinueReadingHeading,
-                              CustomScrollView(
-                                slivers: [
-                                  const SliverToBoxAdapter(
-                                    child: SizedBox(height: 16),
-                                  ),
-                                  CoverGrid(session, row.books, details),
-                                ],
-                              ),
-                            ),
-                            allowSnapshotting: false,
-                          )
-                        : null,
+                Padding(
+                  padding: EdgeInsets.fromLTRB(d.inset, 28, d.inset, 16),
+                  child: text(
+                    context.words.clientYourLibrary,
+                    d.couch ? 54 : 34,
+                    book: true,
                   ),
-            if (d.couch && !session.offline)
-              PluginSurface(PluginViews(session.api, PluginSlot.home)),
-            gap(d.mobile ? 148 : 108),
-          ],
-        ),
-      );
-    }, retry: session.refresh),
+                ),
+              if (!session.api.isDisplay) OnTv(session),
+              for (final group in rows.layout)
+                if (group == 'catchup' && book != null && !session.offline)
+                  CatchUp(
+                    session,
+                    home,
+                    book,
+                    notebook,
+                    ask,
+                    key: ValueKey(('catchup', book.id)),
+                  )
+                else if (group == 'personal' && !session.offline)
+                  FutureBuilder(
+                    key: const ValueKey('personal'),
+                    future: session.personal(StyleScope.pace(context).wpm),
+                    builder: (context, snapshot) => Column(
+                      children: [
+                        if (snapshot.hasData)
+                          for (final item in snapshot.data!.entries)
+                            BookShelf(
+                              session,
+                              item.value,
+                              details,
+                              key: ValueKey(item.key),
+                              seeAll: d.couch
+                                  ? null
+                                  : () => openShelf(
+                                      context,
+                                      session,
+                                      details,
+                                      item.key,
+                                      item.value.title,
+                                    ),
+                            ),
+                      ],
+                    ),
+                  )
+                else
+                  for (final (index, row)
+                      in (home.groups[group] ?? const <BookRow>[]).indexed)
+                    BookShelf(
+                      session,
+                      row,
+                      details,
+                      key: ValueKey((group, index)),
+                      upNext: group == 'upnext',
+                      linkJackets:
+                          d.mobile && !d.short && row.builtIn == 'also',
+                      seeAll: group == 'recent' && !d.couch
+                          ? library
+                          : d.mobile && !d.short && row.builtIn == 'also'
+                          ? () => showPage<void>(
+                              context,
+                              Subpage(
+                                context.words.libraryContinueReadingHeading,
+                                CustomScrollView(
+                                  slivers: [
+                                    const SliverToBoxAdapter(
+                                      child: SizedBox(height: 16),
+                                    ),
+                                    CoverGrid(session, row.books, details),
+                                  ],
+                                ),
+                              ),
+                              allowSnapshotting: false,
+                            )
+                          : null,
+                    ),
+              if (d.couch && !session.offline)
+                PluginSurface(PluginViews(session.api, PluginSlot.home)),
+              gap(d.mobile ? 148 : 108),
+            ],
+          ),
+        );
+      },
+      retry: session.refresh,
+      waiting: displayOf(context).mobile ? PhoneHomeStatus(session) : null,
+      failure: displayOf(context).mobile
+          ? (e) => e is ApiFailure && e.unavailable
+                ? PhoneHomeStatus(session, failed: true)
+                : Notice(humanError(e), retry: session.refresh)
+          : null,
+    ),
   );
 }
 

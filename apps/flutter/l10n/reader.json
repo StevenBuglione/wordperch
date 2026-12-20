@@ -1438,5 +1438,25 @@
   "voiceSampleListening": {
     "en": "Simulated speech",
     "es": "Voz simulada"
+  },
+  "accessNoLibrary": {
+    "en": "No library access",
+    "es": "Sin acceso a la biblioteca"
+  },
+  "accessAskOwner": {
+    "en": "Ask the server owner to share a library with your Kavita account.",
+    "es": "Pide al propietario del servidor que comparta una biblioteca con tu cuenta de Kavita."
+  },
+  "accessNoBooks": {
+    "en": "Books will appear here when they’re added to your library.",
+    "es": "Los libros aparecerán aquí cuando se añadan a tu biblioteca."
+  },
+  "accessRemoveInvite": {
+    "en": "Remove invitation",
+    "es": "Quitar invitación"
+  },
+  "accessRejected": {
+    "en": "Check your details and try again.",
+    "es": "Revisa tus datos e inténtalo de nuevo."
   }
 }

@@ -1,0 +1,136 @@
+import 'package:flutter/material.dart';
+
+import '../data/discovery.dart';
+import '../kit.dart';
+import '../ui/adaptive.dart';
+import '../ui/wp_glyph.dart';
+import 'i18n/language.dart';
+import 'library_session.dart';
+import 'phone_chrome.dart';
+
+class PhoneHomeTitle extends StatelessWidget {
+  const PhoneHomeTitle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        d.short ? d.side.clamp(20, 58) : 20,
+        8,
+        120,
+        4,
+      ),
+      child: Semantics(
+        header: true,
+        child: PhoneTitle(context.words.appTabHome, landscape: d.short),
+      ),
+    );
+  }
+}
+
+class PhoneHomeStatus extends StatelessWidget {
+  const PhoneHomeStatus(
+    this.session, {
+    this.home,
+    this.failed = false,
+    super.key,
+  });
+
+  final LibrarySession session;
+  final Discovery? home;
+  final bool failed;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const PhoneHomeTitle(),
+      Expanded(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              28,
+              22,
+              28,
+              60 + PhoneChrome.clearanceOf(context),
+            ),
+            child: home == null && !failed
+                ? const CircularProgressIndicator.adaptive()
+                : PhoneLibraryNotice(session, home: home, failed: failed),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class PhoneLibraryNotice extends StatelessWidget {
+  const PhoneLibraryNotice(
+    this.session, {
+    this.home,
+    this.failed = false,
+    super.key,
+  });
+
+  final LibrarySession session;
+  final Discovery? home;
+  final bool failed;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.words;
+    final tone = Tones.of(context);
+    final (icon, title, detail) = switch (home) {
+      _ when failed => (
+        Icons.wifi_off,
+        w.libraryHomeCantReach,
+        w.libraryHomeCheckConnection,
+      ),
+      Discovery(noLibrary: true) => (
+        Icons.lock_outline,
+        w.accessNoLibrary,
+        w.accessAskOwner,
+      ),
+      Discovery(offline: true) => (
+        Icons.cloud_off,
+        w.clientLibraryOffline,
+        w.libraryHomeOfflineNote,
+      ),
+      _ => (Icons.library_books_outlined, w.libraryNoBooks, w.accessNoBooks),
+    };
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 330),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: WpGlyph(icon, color: tone.secondary, size: 48),
+          ),
+          gap(16),
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: text(
+              title,
+              23,
+              weight: FontWeight.w700,
+              tracking: -.55,
+              align: TextAlign.center,
+            ),
+          ),
+          gap(6),
+          text(detail, 16, color: muted, align: TextAlign.center, height: 1.32),
+          gap(6),
+          action(
+            failed ? w.commonTryAgain : w.libraryCheckAgain,
+            null,
+            session.refresh,
+            flat: true,
+            tint: tone.accent,
+          ),
+        ],
+      ),
+    );
+  }
+}
