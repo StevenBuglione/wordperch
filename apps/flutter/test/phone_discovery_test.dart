@@ -4,17 +4,22 @@ import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/artwork.dart';
+import 'package:wordperch_playground/reader/book_scroll_edge.dart';
 import 'package:wordperch_playground/reader/phone_collection.dart';
 import 'package:wordperch_playground/reader/search/result_tiles.dart';
 import 'package:wordperch_playground/reader/search/results_model.dart';
 import 'package:wordperch_playground/studio/fixture.dart';
+import 'package:wordperch_playground/studio/library.dart';
 
 import 'library_test.dart' show click;
-import 'phone_playback_path_test.dart' show openPhone;
+import 'phone_playback_path_test.dart' show loadPhoneFonts, openPhone;
 import 'reader_search_test.dart' show enter, scope, search;
 import 'review_test.dart' show button;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadPhoneFonts);
+
   testWidgets(
     'Book information passes the portrait dock through both collection links',
     (t) async {
@@ -97,6 +102,86 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets(
+    'A different next book stays visible alongside the current volume',
+    (t) async {
+      final library = StudioLibrary('missing');
+      library.books.first.addAll({'status': 'unread', 'progressPercent': 0});
+      final api = library.open(tv: false);
+      addTearDown(api.close);
+      await search(t, Display.phone, api);
+      await enter(t, 'Mae');
+      await click(t, 'Mae Linden');
+      await click(t, 'The Harbour novels, See all');
+      expect(button('The Last Light, Reading now · 37% read'), findsOneWidget);
+      expect(button('The River Gate Book 2  ·  Up next'), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Tapping either series row returns to that jacket above the dock',
+    (t) async {
+      await openPhone(t);
+      await click(t, 'Details');
+      await click(t, 'By Mae Linden');
+      await click(t, 'The Harbour novels, See all');
+      final edge = find.byType(BookScrollEdge);
+      expect(t.widget<BookScrollEdge>(edge).inset, Display.phone.top);
+      for (final title in [
+        'The Last Light Book 1  ·  37% read',
+        'The River Gate Book 2  ·  24% read',
+      ]) {
+        final row = button(title);
+        final bounds = t.getRect(row);
+        expect(bounds.bottom, lessThan(t.getTopLeft(button('Search')).dy));
+        await click(t, title);
+        expect(button('Chapter 1'), findsOneWidget);
+        expect(t.widget<BookScrollEdge>(edge).inset, Display.phone.top);
+        await click(t, 'Back');
+        expect(t.getRect(row), bounds);
+        expect(
+          find.descendant(of: row, matching: find.byType(Hero)),
+          findsOneWidget,
+        );
+      }
+      await click(t, 'Details for The River Gate');
+      expect(button('Chapter 1'), findsOneWidget);
+      await click(t, 'Back');
+      expect(
+        find.descendant(
+          of: find.byType(PhoneCollectionHeading),
+          matching: find.byType(Hero),
+        ),
+        findsOneWidget,
+      );
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('The compact book title shields actions scrolled behind it', (
+    t,
+  ) async {
+    await openPhone(t);
+    await click(t, 'Details');
+    final edge = t.widget<BookScrollEdge>(find.byType(BookScrollEdge));
+    final resume = button('Resume');
+    final title = Offset(
+      t.getCenter(resume).dx,
+      edge.inset + kToolbarHeight / 2,
+    );
+    edge.scroll.jumpTo(t.getCenter(resume).dy - title.dy);
+    await t.pumpAndSettle();
+    expect(t.getRect(resume).contains(title), isTrue);
+    expect(resume.hitTestable(), findsNothing);
+    await t.tapAt(title);
+    await t.pumpAndSettle();
+    expect(button('Chapter 1').hitTestable(), findsOneWidget);
+    await click(t, 'Back');
+    expect(button('Details').hitTestable(), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'Author search leads to one featured match with the two books still available',

@@ -11,8 +11,14 @@ class BookScrollEdge extends StatelessWidget {
     required this.inset,
     super.key,
   });
+  const BookScrollEdge.behindToolbar(
+    this.scroll, {
+    required this.inset,
+    super.key,
+  }) : title = null;
+
   final ScrollController scroll;
-  final String title;
+  final String? title;
   final double inset;
 
   @override
@@ -26,29 +32,31 @@ class BookScrollEdge extends StatelessWidget {
       child: ExcludeSemantics(
         child: AnimatedBuilder(
           animation: scroll,
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(
-              start: 78,
-              end: 136,
-              top: inset,
-            ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                height: 56,
-                child: Center(
-                  child: text(
-                    title,
-                    17,
-                    bold: true,
-                    tracking: -.3,
-                    lines: 1,
-                    align: TextAlign.center,
+          child: title == null
+              ? null
+              : Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: 78,
+                    end: 136,
+                    top: inset,
+                  ),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: SizedBox(
+                      height: 56,
+                      child: Center(
+                        child: text(
+                          title!,
+                          17,
+                          bold: true,
+                          tracking: -.3,
+                          lines: 1,
+                          align: TextAlign.center,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ),
           builder: (context, child) {
             final offset = scroll.hasClients ? scroll.offset : 0.0;
             if (offset <= 0) return const SizedBox.shrink();
@@ -58,12 +66,17 @@ class BookScrollEdge extends StatelessWidget {
                   0.0,
                   1.0,
                 );
-            final shade = edge * (.36 + show * .5);
+            final compact = title == null ? 0.0 : show;
+            final shade = edge * (title == null ? .68 : .36 + compact * .59);
+            final toolbar = shade * (.65 + compact * .29);
             return Stack(
               fit: StackFit.expand,
               children: [
                 if (!opaque)
-                  for (final (extent, sigma) in [(60, 2.4), (48, 13.0)])
+                  for (final (extent, sigma) in [
+                    (78 + 10 * compact, 2.6),
+                    (62 + 26 * compact, 13 + 5 * compact),
+                  ])
                     Positioned(
                       left: 0,
                       right: 0,
@@ -75,7 +88,21 @@ class BookScrollEdge extends StatelessWidget {
                             sigmaX: sigma * edge,
                             sigmaY: sigma * edge,
                           ),
-                          child: const SizedBox.expand(),
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(
+                              backgroundBlendMode: BlendMode.dstIn,
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.black,
+                                  Colors.black,
+                                  Colors.transparent,
+                                ],
+                                stops: [0, .68, 1],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -87,13 +114,20 @@ class BookScrollEdge extends StatelessWidget {
                       colors: [
                         tone.canvas.withValues(alpha: opaque ? 1 : shade),
                         tone.canvas.withValues(alpha: opaque ? 1 : shade * .94),
-                        tone.canvas.withValues(alpha: opaque ? 1 : shade * .65),
+                        tone.canvas.withValues(alpha: opaque ? 1 : toolbar),
                         tone.canvas.withValues(alpha: 0),
                       ],
-                      stops: [0, .33, .61, opaque ? .75 : .91],
+                      stops: [
+                        0,
+                        .33,
+                        opaque ? .61 : .61 + compact * .08,
+                        opaque ? .75 : .91 + compact * .05,
+                      ],
                     ),
                   ),
-                  child: Opacity(opacity: show, child: child),
+                  child: child == null
+                      ? null
+                      : Opacity(opacity: show, child: child),
                 ),
               ],
             );

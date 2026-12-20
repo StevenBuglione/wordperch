@@ -611,6 +611,23 @@ Studio `a18c9ae380a2` covered four jackets in Linux WebKit and seven Chromium va
 
 The private viewer adds `--follow-up BookGlow`. The first capture missed intermediate scroll positions, so both directions use the same build at 160, 240, 304 and 384 ms on the test clock. These times describe sample positions only. Both images decoded at 953 positions across revisions, including 67 on Book Details. Visual review focused on the changed transitions. Recheck scroll smoothness, thumb reach and glass contrast on an actual phone before approval.
 
+#### iPhone author, series and book color
+
+Use **Search → Find a book by author** at 402 × 874 in Dark. The Navigation and Study kit supplies Search and Details. The author and series layouts use Apple Books interaction references. The sample has two ebooks. The larger 65-book author case has a filter test. It still needs a comparable visual review with a large catalogue.
+
+| Reference | What to compare |
+| --- | --- |
+| Books 35-Author, 3.75–4.32 s and 7.5–8.5 s | Step 5 opens the author with a centered heading. Compare the quiet cover tint, current book, series shelf and the Back control. |
+| Books 36-Series, 8.18–8.71 s and 11.61–14.06 s | Step 6 opens the stack. Both volumes clear the tabs at default type. The progress row identifies the current book. When a separate unread title is suggested it retains its Up next label. |
+| Navigation Details and Music 10-Detail, 3.5–9.5 s and 13.5–14.5 s | Compare steps 7 and 9. The first opens the featured jacket. The second lifts the earlier volume from its own row. The chapter list takes the color of the selected cover. Scroll in either direction and check the toolbar against both bright and dark artwork. |
+| Music 07-Results, 1.65–2.03 s | Steps 10–13 return through the same series and author to the query. Clear leaves the field active. Also try entering Search after visiting Library. The inactive grid should never supply a second moving jacket. |
+
+The starting review of `f602b09cda89` included 68 entry views and 13 cases. The original Series lost its background abruptly below the featured book and the current row extended behind the dock. On `6630e025401b` the series list shared the Details light. A slow drag exposed a hard edge across the jacket. The collection toolbar also counted the top inset twice. On `6151bbcfa9d7` the frosted edge tapered correctly, but a shorter synopsis could leave Resume visible behind the compact title. The title now gains contrast as it appears. A tap on the title used to reach an obscured action. The toolbar now blocks those taps.
+
+Studio `a48df85043eb` passed the 13-step Search tour in Chromium and Linux WebKit. Chromium also completed the 13-step Details tour. Both engines scrolled Details with two jackets and checked Author and Series. Chromium repeated a tap on the compact title with the synopsis underneath. The information sheet stayed closed. The full Flutter check passed 2,080 tests.
+
+The private phone viewer uses `--follow-up ShelfReturn --follow-up JacketLight` after BookGlow. Both sides loaded at 1,006 positions across builds. The final build contributed 127 paired positions, reviewed in contact sheets with larger comparisons for cover motion, toolbar blur and chapter contrast. The two scroll directions include frames at 160, 240, 304 and 384 ms on a controlled clock. Capture timing does not establish device frame rate. A physical iPhone check and owner approval are outstanding.
+
 ### 360 × 800 portrait phone
 
 The Android phone preset follows the iPhone review sequence with its own insets and available width. Use **Read from Home** with the standard sample. Compare the same book on both portrait phones. Keep the shelves visible under the tab bar and check that the cover tint moves offscreen with the book. At double text size, the two lines of progress and both actions should remain visible. Try the long title separately. Titles beyond five lines can still ellipsize.

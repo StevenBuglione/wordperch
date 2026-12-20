@@ -72,7 +72,7 @@ class AuthorShelves extends StatelessWidget {
   }
 }
 
-double phoneStackHeight(double width) => (width * .53).clamp(140.0, 225.0);
+double phoneStackHeight(double width) => (width * .46).clamp(140.0, 210.0);
 
 bool compactByline(BuildContext context, CollectionDetail group) {
   final title = TextPainter(
@@ -191,12 +191,14 @@ class PhoneCollectionHeading extends StatelessWidget {
         edge,
         byline
             ? 0
+            : portrait && series
+            ? 6
             : across
             ? 8
             : 14,
         edge,
         portrait
-            ? (series ? 28 : 14)
+            ? (series ? 6 : 18)
             : series
             ? 20
             : 22,
@@ -243,11 +245,14 @@ class PhoneCollectionHeading extends StatelessWidget {
           else ...[
             if (series && focus != null) ...[
               _Jackets(session, group.books, focus, open),
-              gap(22),
+              gap(portrait ? 16 : 22),
             ],
             metadata,
           ],
-          if (!across && continuation != null) ...[gap(18), continuation],
+          if (!across && continuation != null) ...[
+            gap(portrait ? 14 : 18),
+            continuation,
+          ],
           if (group.missing.isNotEmpty) ...[
             gap(14),
             text(
@@ -291,6 +296,9 @@ class _Jackets extends StatelessWidget {
       if (center + i < books.length) others.add(books[center + i]);
     }
     final side = center == 0 ? 1 : -1;
+    final portrait = display.mobile && !display.short;
+    final step = portrait ? .42 : .34;
+    final spread = portrait ? .66 : .54;
     return SizedBox(
       height: height,
       width: double.infinity,
@@ -302,7 +310,7 @@ class _Jackets extends StatelessWidget {
             IgnorePointer(
               child: Transform.translate(
                 offset: Offset(
-                  (i.isEven ? side : -side) * height * (i < 2 ? .34 : .54),
+                  (i.isEven ? side : -side) * height * (i < 2 ? step : spread),
                   0,
                 ),
                 child: BookCover(
@@ -347,31 +355,47 @@ class _Continue extends StatelessWidget {
     final tone = Tones.of(context);
     final display = displayOf(context);
     if (display.mobile && !display.short) {
+      final position = [
+        label,
+        if (book.volumeNumber case final number? when series)
+          w.libraryVolumeNumber(number),
+        if (reading) w.libraryPercentRead(book.percent),
+      ].join(' · ');
       final row = Row(
         spacing: 14,
         children: [
-          if (!series) BookCover(session, book, 88),
+          if (!series)
+            BookCover(session, book, 88)
+          else if (reading)
+            SizedBox.square(
+              dimension: 30,
+              child: CircularProgressIndicator(
+                value: (book.percent / 100).clamp(0.0, 1.0),
+                color: tone.ink,
+                backgroundColor: tone.ink.withValues(alpha: .22),
+                strokeWidth: 3,
+                strokeCap: StrokeCap.round,
+              ),
+            )
+          else
+            const WpGlyph(Icons.menu_book, size: 26),
           Expanded(
             child: Column(
-              crossAxisAlignment: series
-                  ? CrossAxisAlignment.center
-                  : CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 2,
               children: [
-                text(info, 15, tracking: -.25, color: tone.coverCaption),
                 text(
                   book.title,
                   series ? 18 : 21,
                   weight: FontWeight.w600,
                   tracking: -.45,
-                  align: series ? TextAlign.center : TextAlign.start,
                   lines: 2,
                 ),
+                text(position, 15, tracking: -.25, color: tone.coverCaption),
               ],
             ),
           ),
-          if (!series)
-            const WpGlyph(Icons.chevron_right, size: 18, color: muted),
+          WpGlyph(Icons.chevron_right, size: 17, color: tone.coverCaption),
         ],
       );
       return Press(
@@ -379,16 +403,18 @@ class _Continue extends StatelessWidget {
         () => open(book),
         series
             ? GlassSurface(
+                overArtwork: true,
+                radius: 28,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    vertical: 11,
-                    horizontal: 24,
+                    vertical: 10,
+                    horizontal: 20,
                   ),
                   child: row,
                 ),
               )
             : row,
-        radius: series ? 100 : 10,
+        radius: series ? 28 : 10,
         grow: false,
       );
     }

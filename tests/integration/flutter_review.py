@@ -278,7 +278,7 @@ async def phone_discovery_review(page, args, steps):
         name = f"phone-search-{step}"
         state = await sample_step(page, "discoveryReview/" + step, name, args.output)
         controls = state["controls"]
-        if step in ("writer", "collection", "volume", "volumes", "catalogue"):
+        if step in ("writer", "collection", "volume", "volumes", "firstVolume", "bookList", "catalogue"):
             assert {"Home", "Library", "Search"}.issubset(controls), state
         if step == "books":
             assert "Mae Linden" not in controls and "The River Gate" in controls, state
@@ -1169,7 +1169,7 @@ async def workspace(browser, args):
         await page.click("#environment")
         for scene, tour, count in (
             ("display", "Adjust the page", 13), ("chapters", "Find a chapter", 5),
-            ("search", "Find a book by author", 11),
+            ("search", "Find a book by author", 13),
             ("details", "Explore the book", 13),
             ("controls", "Read with X-Ray", 18),
             ("selection", "Keep a question open", 12),

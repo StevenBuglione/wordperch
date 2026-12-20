@@ -44,7 +44,10 @@ class LibraryTab extends StatelessWidget {
           excluding: route.searching,
           child: TickerMode(
             enabled: !route.searching,
-            child: LibraryGrid(session, open, read: read),
+            child: HeroMode(
+              enabled: !route.searching,
+              child: LibraryGrid(session, open, read: read),
+            ),
           ),
         )
       else

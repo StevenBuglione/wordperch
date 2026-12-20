@@ -264,10 +264,8 @@ class _BookShelf extends State<BookShelf> {
       final book = row.books[i];
       final byline = widget.authorShelf
           ? [
-              if (book.series != null && book.number != null)
-                context.words.libraryVolumeNumber(
-                  book.number.toString().replaceFirst(RegExp(r'\.0$'), ''),
-                ),
+              if (book.volumeNumber case final number? when book.series != null)
+                context.words.libraryVolumeNumber(number),
               ?book.year?.toString(),
             ].join(' · ')
           : book.author;

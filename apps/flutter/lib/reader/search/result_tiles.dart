@@ -139,7 +139,7 @@ class BookMatch extends StatelessWidget {
   final bool best;
   @override
   Widget build(BuildContext context) {
-    final number = book.number?.toString().replaceFirst(RegExp(r'\.0$'), '');
+    final number = book.volumeNumber;
     final d = displayOf(context);
     final phone = d.mobile && !d.short;
     final year = !best ? book.year?.toString() : null;

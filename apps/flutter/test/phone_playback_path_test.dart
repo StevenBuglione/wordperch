@@ -31,15 +31,17 @@ Future<void> openPhone(WidgetTester t) async {
   await t.pumpAndSettle();
 }
 
+Future<void> loadPhoneFonts() async {
+  for (final font in ['Inter', 'Newsreader']) {
+    await (FontLoader(
+      font,
+    )..addFont(rootBundle.load('assets/${font.toLowerCase()}.ttf'))).load();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(() async {
-    for (final font in ['Inter', 'Newsreader']) {
-      await (FontLoader(
-        font,
-      )..addFont(rootBundle.load('assets/${font.toLowerCase()}.ttf'))).load();
-    }
-  });
+  setUpAll(loadPhoneFonts);
 
   testWidgets(
     'Landscape keeps Resume and Details above the tabs at double text size',

@@ -108,6 +108,8 @@ class CatalogBook {
   final String id, title, library, status;
   final String? author, series, seriesId;
   final num? number;
+  String? get volumeNumber =>
+      number?.toString().replaceFirst(RegExp(r'\.0$'), '');
   final int? year, chapter, chapters, minutes, minutesLeft, words, wordsLeft;
   final int percent;
 }

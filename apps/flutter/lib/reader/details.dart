@@ -269,6 +269,14 @@ class _BookDetails extends State<BookDetails> {
                     inset: MediaQuery.paddingOf(context).top,
                   ),
                 ),
+              if (phone && !d.short && tab == 0)
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: kToolbarHeight,
+                  child: AbsorbPointer(),
+                ),
               if (topNavigation)
                 Positioned(
                   top: d.browserTools ? (d.browserBarHeight - 52) / 2 : 4,

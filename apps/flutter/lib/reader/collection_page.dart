@@ -13,6 +13,7 @@ import 'cover_grid.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
 import 'phone_collection.dart';
+import 'phone_collection_light.dart';
 import 'shelves.dart';
 
 Future<void> showGroup(
@@ -82,6 +83,14 @@ class _CollectionPage extends State<CollectionPage> {
   bool get series => widget.type == GroupType.series;
   final filter = TextEditingController();
   final scroll = ScrollController();
+  String? volumeSource;
+
+  void openBook(CatalogBook book, {bool fromRow = false}) {
+    final source = fromRow ? book.id : null;
+    if (source != volumeSource) setState(() => volumeSource = source);
+    widget.open(book);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -151,7 +160,7 @@ class _CollectionPage extends State<CollectionPage> {
         widget.session,
         group,
         target,
-        widget.open,
+        openBook,
         (id) => visit(GroupType.author, id),
       );
       final list = CustomScrollView(
@@ -163,28 +172,15 @@ class _CollectionPage extends State<CollectionPage> {
         slivers: [
           if (portrait) ...[
             SliverToBoxAdapter(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: BookLight(
-                      widget.session,
-                      AccessScope.opaque(context) ||
-                              Tones.of(context) == Tones.contrast
-                          ? null
-                          : focus,
-                      const SizedBox.expand(),
-                      dim: series ? .3 : .55,
-                      immersive: series,
-                    ),
-                  ),
-                  SafeArea(bottom: false, child: heading),
-                ],
+              child: SafeArea(
+                bottom: false,
+                child: HeroMode(enabled: volumeSource == null, child: heading),
               ),
             ),
             if (series)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(inset, 22, inset, 8),
+                  padding: EdgeInsets.fromLTRB(inset, 18, inset, 6),
                   child: Semantics(
                     header: true,
                     child: text(
@@ -365,15 +361,19 @@ class _CollectionPage extends State<CollectionPage> {
                     ? Divider(
                         height: 1,
                         thickness: .5,
-                        indent: 76,
+                        indent: 66,
                         color: Tones.of(context).ink.withValues(alpha: .18),
                       )
                     : const SizedBox.shrink(),
                 itemBuilder: (c, i) => _Volume(
                   widget.session,
                   visible[i],
-                  widget.open,
-                  visible[i] == (portrait ? target : next),
+                  portrait
+                      ? (book) => openBook(book, fromRow: true)
+                      : widget.open,
+                  visible[i] == next,
+                  linked: portrait && volumeSource == visible[i].id,
+                  active: portrait && visible[i] == reading,
                 ),
               ),
             )
@@ -395,7 +395,16 @@ class _CollectionPage extends State<CollectionPage> {
           ),
         ],
       );
-      if (portrait) return SafeArea(top: false, child: list);
+      if (portrait) {
+        return PhoneCollectionLight(
+          inset: MediaQuery.paddingOf(context).top,
+          session: widget.session,
+          focus: focus,
+          series: series,
+          scroll: scroll,
+          child: list,
+        );
+      }
       return BookLight(
         widget.session,
         focus,
@@ -424,11 +433,13 @@ class _CollectionPage extends State<CollectionPage> {
             : null,
         centerTitle: true,
         scrolledUnderElevation: 0,
-        backgroundColor: WidgetStateColor.resolveWith(
-          (states) => states.contains(WidgetState.scrolledUnder)
-              ? Tones.of(context).canvas
-              : Colors.transparent,
-        ),
+        backgroundColor: portrait
+            ? Colors.transparent
+            : WidgetStateColor.resolveWith(
+                (states) => states.contains(WidgetState.scrolledUnder)
+                    ? Tones.of(context).canvas
+                    : Colors.transparent,
+              ),
         title: portrait
             ? FutureBuilder(
                 future: request,
@@ -468,21 +479,37 @@ class _CollectionPage extends State<CollectionPage> {
 }
 
 class _Volume extends StatelessWidget {
-  const _Volume(this.session, this.book, this.open, this.next);
+  const _Volume(
+    this.session,
+    this.book,
+    this.open,
+    this.next, {
+    required this.active,
+    required this.linked,
+  });
   final LibrarySession session;
   final CatalogBook book;
   final BookAction open;
-  final bool next;
+  final bool next, active, linked;
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
     final portrait = d.mobile && !d.short;
-    final number = book.number?.toString().replaceFirst(RegExp(r'\.0$'), '');
+    final cover = BookCover(
+      session,
+      book,
+      portrait
+          ? 74
+          : d.couch
+          ? 126
+          : 94,
+    );
+    final number = book.volumeNumber;
     final label = [
       if (number != null)
         portrait ? context.words.libraryVolumeNumber(number) : 'Vol. $number',
       if (book.status == 'finished')
-        'Finished'
+        context.words.libraryStatusFinished
       else if (book.status == 'reading')
         context.words.libraryPercentRead(book.percent)
       else if (next)
@@ -495,19 +522,11 @@ class _Volume extends StatelessWidget {
         () => open(book),
         Padding(
           padding: portrait
-              ? const EdgeInsets.symmetric(vertical: 12)
+              ? const EdgeInsets.symmetric(vertical: 10)
               : const EdgeInsets.all(10),
           child: Row(
             children: [
-              BookCover(
-                session,
-                book,
-                portrait
-                    ? 88
-                    : d.couch
-                    ? 126
-                    : 94,
-              ),
+              if (linked) linkedJacket(context, cover) else cover,
               gap(portrait ? 16 : 18),
               Expanded(
                 child: Column(
@@ -525,7 +544,13 @@ class _Volume extends StatelessWidget {
                       text(
                         label,
                         d.couch ? 22 : 16,
-                        color: next ? gold : muted,
+                        color: portrait
+                            ? active || next
+                                  ? GlassSurface.selection(context)
+                                  : Tones.of(context).coverCaption
+                            : next
+                            ? gold
+                            : muted,
                       ),
                     ],
                   ],
