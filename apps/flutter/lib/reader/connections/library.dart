@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../data/reader_automations.dart';
 import '../../data/reader_grants.dart';
-import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
@@ -12,6 +11,7 @@ import '../plugins/views.dart';
 import '../reader_exit.dart';
 import '../session_host.dart';
 import '../settings/heading.dart';
+import '../settings/item.dart';
 import 'automations.dart';
 import 'form.dart';
 import 'grants.dart';
@@ -25,10 +25,10 @@ class LibraryConnections extends StatelessWidget {
     final personal = !api.isDisplay && !displayOf(context).couch;
     final agents = session.reader.canAsk;
     Widget destination(String title, String description, Widget page) =>
-        ListTile(
-          title: Text(title),
-          subtitle: Text(description),
-          trailing: const WpGlyph(Icons.chevron_right),
+        SettingsItem(
+          title,
+          detail: description,
+          disclose: true,
           onTap: () => showPage<void>(context, page),
         );
     Widget grant(ReaderGrant kind, String description) => destination(
@@ -43,18 +43,24 @@ class LibraryConnections extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(
-            padding: const EdgeInsets.all(18),
+            padding: accountInsets(context, other: 18),
             children: [
               AccountGroup(context.words.settingsConnection, [
-                ListTile(
-                  title: Text(context.words.settingsServer),
-                  subtitle: Text(api.server.host),
-                ),
+                if (displayOf(context).mobile)
+                  SettingsItem(
+                    context.words.settingsServer,
+                    value: api.server.host,
+                  )
+                else
+                  SettingsItem(
+                    context.words.settingsServer,
+                    detail: api.server.host,
+                  ),
                 if (SessionHost.serverChange(context) case final change?)
-                  ListTile(
-                    title: Text(context.words.settingsUseOtherServer),
-                    subtitle: Text(context.words.settingsUseOtherServerNote),
-                    trailing: const WpGlyph(Icons.chevron_right),
+                  SettingsItem(
+                    context.words.settingsUseOtherServer,
+                    detail: context.words.settingsUseOtherServerNote,
+                    disclose: true,
                     onTap: () => changeReaderServer(context, session, change),
                   ),
                 if (personal)

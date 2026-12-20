@@ -6,6 +6,8 @@ import '../data/access.dart';
 import '../data/api.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'settings/item.dart';
+import 'settings/phone_rows.dart';
 
 class ProviderSignIn extends StatefulWidget {
   const ProviderSignIn(this.access, {super.key});
@@ -60,36 +62,47 @@ class _ProviderSignIn extends State<ProviderSignIn> {
   Widget build(BuildContext context) {
     final name = provider;
     if (name == null) return const SizedBox.shrink();
+    final action = linked
+        ? context.words.settingsUnlink
+        : context.words.settingsLink;
+    final detail =
+        notice ??
+        (linked
+            ? 'Linked. Unlinking keeps you signed in here.'
+            : 'Not linked yet. You’ll confirm it on $name’s own page.');
+    void change() {
+      if (linked) {
+        unawaited(refresh(remove: true));
+      } else {
+        widget.access.navigate!(
+          widget.access.api.address(
+            Operation.startOidcSignIn,
+            query: {'intent': 'link'},
+          ),
+        );
+      }
+    }
+
+    if (displayOf(context).mobile) {
+      return Semantics(
+        liveRegion: true,
+        child: PhoneGroup([
+          PhoneRow('Sign in with $name'),
+          SettingsItem(
+            action,
+            action: SettingAction.perform,
+            onTap: busy ? null : change,
+          ),
+        ], footer: detail),
+      );
+    }
     return ListTile(
       leading: const Icon(Icons.login),
       title: Text('Sign in with $name'),
-      subtitle: Semantics(
-        liveRegion: true,
-        child: Text(
-          notice ??
-              (linked
-                  ? 'Linked. Unlinking keeps you signed in here.'
-                  : 'Not linked yet. You’ll confirm it on $name’s own page.'),
-        ),
-      ),
+      subtitle: Semantics(liveRegion: true, child: Text(detail)),
       trailing: TextButton(
-        onPressed: busy
-            ? null
-            : () {
-                if (linked) {
-                  unawaited(refresh(remove: true));
-                } else {
-                  widget.access.navigate!(
-                    widget.access.api.address(
-                      Operation.startOidcSignIn,
-                      query: {'intent': 'link'},
-                    ),
-                  );
-                }
-              },
-        child: Text(
-          linked ? context.words.settingsUnlink : context.words.settingsLink,
-        ),
+        onPressed: busy ? null : change,
+        child: Text(action),
       ),
     );
   }

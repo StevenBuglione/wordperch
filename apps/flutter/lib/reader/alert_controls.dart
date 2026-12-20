@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../data/alerts/alerts.dart';
 import '../kit.dart';
-import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
 import 'i18n/language.dart';
+import 'settings/item.dart';
+import 'settings/phone_rows.dart';
 
 class AlertControls extends StatefulWidget {
   const AlertControls(this.alerts, {super.key});
@@ -35,6 +36,16 @@ class _Controls extends State<AlertControls> {
       builder: (c, _) {
         final host = alerts.device;
         if (host == null) {
+          if (displayOf(c).mobile) {
+            return Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 18, 12),
+              child: text(
+                context.words.settingsNoAlertsNote,
+                17.5,
+                color: muted,
+              ),
+            );
+          }
           return text(
             displayOf(c).couch
                 ? context.words.clientThisTVDoesnTAlertNewsWaits
@@ -57,28 +68,37 @@ class _Controls extends State<AlertControls> {
             'No kind of news is set to alert on this $form. Choose ${form == "phone" ? "All devices or Phone alerts" : "All devices"} above.',
           _ => 'Alerts are off on this $form. News still waits in your Inbox.',
         };
+        final ValueChanged<bool>? change = working
+            ? null
+            : (value) => _attempt(
+                () async => await alerts.enable(value)
+                    ? null
+                    : "Alerts are off for WordPerch in this $form's settings. Turn them on there first.",
+              );
         return AccountGroup(context.words.settingsOnThisDevice, [
-          SwitchListTile.adaptive(
-            title: Text('Alerts on this $form'),
-            subtitle: Text(status),
-            value: alerts.enabled,
-            onChanged: working
-                ? null
-                : (value) => _attempt(
-                    () async => await alerts.enable(value)
-                        ? null
-                        : "Alerts are off for WordPerch in this $form's settings. Turn them on there first.",
-                  ),
-          ),
+          if (displayOf(context).mobile)
+            PhoneToggle(
+              'Alerts on this $form',
+              alerts.enabled,
+              change,
+              subtitle: status,
+            )
+          else
+            SwitchListTile.adaptive(
+              title: Text('Alerts on this $form'),
+              subtitle: Text(status),
+              value: alerts.enabled,
+              onChanged: change,
+            ),
           if (alerts.status == 'on')
             Semantics(
               container: true,
-              child: ListTile(
-                title: Text(context.words.settingsTestAlert),
-                subtitle: Text(
-                  'Checks that news reaches this $form while WordPerch is closed.',
-                ),
-                trailing: const WpGlyph(Icons.chevron_right),
+              child: SettingsItem(
+                context.words.settingsTestAlert,
+                detail:
+                    'Checks that news reaches this $form while WordPerch is closed.',
+                action: SettingAction.perform,
+                disclose: true,
                 onTap: working
                     ? null
                     : () => _attempt(

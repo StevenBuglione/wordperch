@@ -81,7 +81,7 @@ class PhoneSettingsPage extends StatelessWidget {
                     short
                         ? 10
                         : sheet
-                        ? 24
+                        ? 36
                         : 18,
                     16,
                     12 + MediaQuery.paddingOf(context).bottom,
@@ -219,8 +219,8 @@ class SettingsHeading extends StatelessWidget {
                   child: text(
                     title,
                     20,
-                    bold: true,
-                    tracking: -.26,
+                    weight: FontWeight.w600,
+                    tracking: -.12,
                     lines: 2,
                     align: inSheet ? TextAlign.start : TextAlign.center,
                   ),

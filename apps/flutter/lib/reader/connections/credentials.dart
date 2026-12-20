@@ -5,13 +5,14 @@ import '../../data/offline/platform_store.dart';
 import '../../data/offline/storage.dart';
 import '../../data/vault.dart';
 import '../../kit.dart';
-import '../../ui/wp_glyph.dart';
 import '../account_controls.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 import '../library_session.dart';
 import '../session_host.dart';
 import '../settings/heading.dart';
+import '../settings/item.dart';
+import '../settings/phone_rows.dart';
 import 'activity.dart' show ago;
 
 const _purpose =
@@ -38,44 +39,49 @@ class _ConnectedAccountsState extends State<ConnectedAccounts> {
     final tv = vault.api.isDisplay || displayOf(context).couch;
     return PreferencePage(
       context.words.settingsSectionAccounts,
-      Pending(
-        request,
-        (list) => ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Semantics(
-              header: true,
-              child: text(
-                context.words.settingsOnYourServer,
-                tv ? 27 : 18,
-                bold: true,
-              ),
+      Pending(request, (list) {
+        final note = tv
+            ? context.words.settingsManageElsewhere
+            : 'Your server keeps these encrypted and never shows them again, to you or its owner.${widget.session.reader.canAsk ? ' AI accounts are under Intelligence.' : ''}';
+        final entries = [
+          if (list.kavita case final entry?)
+            VaultRow(widget.session, entry, reload, list: list)
+          else if (list.acceptsKavita && !tv)
+            SettingsItem(
+              context.words.clientKavitaAccount,
+              detail: context.words.settingsNotLinked,
+              value: context.words.settingsLink,
+              onTap: () async {
+                if (await _edit(context, vault, list)) reload();
+              },
             ),
-            gap(12),
-            if (list.kavita case final entry?)
-              VaultRow(widget.session, entry, reload, list: list)
-            else if (list.acceptsKavita && !tv)
-              ListTile(
-                title: Text(context.words.clientKavitaAccount),
-                subtitle: Text(context.words.settingsNotLinked),
-                trailing: Text(context.words.settingsLink),
-                onTap: () async {
-                  if (await _edit(context, vault, list)) reload();
-                },
-              ),
-            gap(12),
-            text(
-              tv
-                  ? context.words.settingsManageElsewhere
-                  : 'Your server keeps these encrypted and never shows them again, to you or its owner.${widget.session.reader.canAsk ? ' AI accounts are under Intelligence.' : ''}',
-              tv ? 24 : 15,
-              color: muted,
-              height: 1.4,
-            ),
-          ],
-        ),
-        retry: tv ? null : reload,
-      ),
+        ];
+        return ListView(
+          padding: accountInsets(context),
+          children: displayOf(context).mobile
+              ? [
+                  PhoneGroup(
+                    entries,
+                    title: context.words.settingsOnYourServer,
+                    footer: note,
+                  ),
+                ]
+              : [
+                  Semantics(
+                    header: true,
+                    child: text(
+                      context.words.settingsOnYourServer,
+                      tv ? 27 : 18,
+                      bold: true,
+                    ),
+                  ),
+                  gap(12),
+                  ...entries,
+                  gap(12),
+                  text(note, tv ? 24 : 15, color: muted, height: 1.4),
+                ],
+        );
+      }, retry: tv ? null : reload),
     );
   }
 }
@@ -104,12 +110,10 @@ class VaultRow extends StatelessWidget {
     final used = entry.lastUsed;
     final status =
         '${entry.status} · ${used == null ? 'Not used yet' : 'Last used ${ago(used)}'}';
-    return ListTile(
-      title: Text(entry.title),
-      subtitle: Text(
-        entry.kavita ? status : '$status · Not offered by your server',
-      ),
-      trailing: readOnly ? null : const WpGlyph(Icons.chevron_right),
+    return SettingsItem(
+      entry.title,
+      detail: entry.kavita ? status : '$status · Not offered by your server',
+      disclose: !readOnly,
       onTap: readOnly
           ? null
           : () async {

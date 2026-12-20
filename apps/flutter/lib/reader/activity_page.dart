@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoSlidingSegmentedControl;
 import 'package:flutter/material.dart';
 
 import '../data/activity.dart';
@@ -10,6 +11,7 @@ import 'i18n/language.dart';
 import 'inbox.dart';
 import 'library_session.dart';
 import 'reading_goals.dart';
+import 'settings/phone_rows.dart';
 import 'shelves.dart';
 
 class ActivityPage extends StatefulWidget {
@@ -69,8 +71,12 @@ class _ActivityPage extends State<ActivityPage> {
       }
 
       final editable = !activity.api.isDisplay;
+      final phone = displayOf(context).mobile;
+      final tone = Tones.of(context);
       return ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
+        padding: phone
+            ? accountInsets(context)
+            : const EdgeInsets.fromLTRB(16, 8, 16, 36),
         itemCount: stats.books.length + 1,
         itemBuilder: (c, index) {
           if (index == 0) {
@@ -78,7 +84,12 @@ class _ActivityPage extends State<ActivityPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _Daily(stats),
-                if (editable)
+                if (editable && phone) ...[
+                  gap(12),
+                  PhoneGroup([
+                    PhoneRow(context.words.clientReadingGoals, onTap: edit),
+                  ]),
+                ] else if (editable)
                   Align(
                     child: TextButton.icon(
                       onPressed: edit,
@@ -86,26 +97,59 @@ class _ActivityPage extends State<ActivityPage> {
                       label: Text(context.words.clientReadingGoals),
                     ),
                   ),
-                gap(16),
-                SegmentedButton<String>(
-                  segments: [
-                    ButtonSegment(
-                      value: 'week',
-                      label: Text(context.words.clientWeek),
-                    ),
-                    ButtonSegment(
-                      value: 'month',
-                      label: Text(context.words.clientMonth),
-                    ),
-                    ButtonSegment(
-                      value: 'year',
-                      label: Text(context.words.clientYear),
-                    ),
-                  ],
-                  showSelectedIcon: false,
-                  selected: {period},
-                  onSelectionChanged: (v) => setState(() => period = v.single),
-                ),
+                if (!phone || !editable) gap(16),
+                if (phone)
+                  CupertinoSlidingSegmentedControl<String>(
+                    backgroundColor: tone == Tones.paper
+                        ? tone.raised
+                        : tone.control,
+                    thumbColor: tone.isDark
+                        ? const Color(0xff636366)
+                        : tone == Tones.paper
+                        ? Colors.white
+                        : tone.raised,
+                    groupValue: period,
+                    onValueChanged: (v) {
+                      if (v != null) setState(() => period = v);
+                    },
+                    children: {
+                      for (final pair in {
+                        'week': context.words.clientWeek,
+                        'month': context.words.clientMonth,
+                        'year': context.words.clientYear,
+                      }.entries)
+                        pair.key: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: text(
+                            pair.value,
+                            17,
+                            bold: pair.key == period,
+                            align: TextAlign.center,
+                          ),
+                        ),
+                    },
+                  )
+                else
+                  SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment(
+                        value: 'week',
+                        label: Text(context.words.clientWeek),
+                      ),
+                      ButtonSegment(
+                        value: 'month',
+                        label: Text(context.words.clientMonth),
+                      ),
+                      ButtonSegment(
+                        value: 'year',
+                        label: Text(context.words.clientYear),
+                      ),
+                    ],
+                    showSelectedIcon: false,
+                    selected: {period},
+                    onSelectionChanged: (v) =>
+                        setState(() => period = v.single),
+                  ),
                 gap(22),
                 Wrap(
                   alignment: WrapAlignment.spaceAround,
@@ -145,9 +189,16 @@ class _ActivityPage extends State<ActivityPage> {
           final dates = (row['finishDays'] as List? ?? []).cast<int>(),
               instants = (row['finishes'] as List? ?? []).cast<int>();
           final local = MaterialLocalizations.of(c);
-          return ExpansionTile(
+          final entry = ExpansionTile(
             key: PageStorageKey(row['bookId']),
-            title: Text(row['title'] as String),
+            tilePadding: phone
+                ? const EdgeInsets.symmetric(horizontal: 20, vertical: 4)
+                : null,
+            shape: phone ? const Border() : null,
+            collapsedShape: phone ? const Border() : null,
+            title: phone
+                ? text(row['title'] as String, 21, tracking: -.23)
+                : Text(row['title'] as String),
             subtitle: Text(
               '${row['minutes'] ?? 0} min${dates.isEmpty ? '' : '  ·  Finished ${local.formatMediumDate(stats.day(dates.last))}'}',
             ),
@@ -190,6 +241,7 @@ class _ActivityPage extends State<ActivityPage> {
                 ),
             ],
           );
+          return phone ? PhoneGroup([entry]) : entry;
         },
       );
     },
@@ -209,7 +261,14 @@ class _Daily extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        gradient: Tones.of(context).isDark
+        color: displayOf(context).mobile
+            ? Tones.of(context) == Tones.paper
+                  ? Colors.white
+                  : Tones.of(context).raised
+            : null,
+        gradient: displayOf(context).mobile
+            ? null
+            : Tones.of(context).isDark
             ? const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -232,7 +291,8 @@ class _Daily extends StatelessWidget {
             text(
               '${stats.minutes}${minutes == null ? '' : ' of $minutes'} min',
               36,
-              book: true,
+              weight: displayOf(context).mobile ? FontWeight.w600 : null,
+              book: !displayOf(context).mobile,
             ),
             if (books != null)
               text(

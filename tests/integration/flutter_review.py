@@ -156,11 +156,19 @@ async def sample_step(page, action, stem, output):
     return result["state"]
 
 
-async def menu_motion(page, display, args, checks):
+async def menu_motion(page, display, args, checks, model):
     # Run last. The virtual clock spans navigations in this browser context.
     # Between paints the browser may spend longer on readback than the whole
     # animation. Real-time samples above remain independent of this tap replay.
     await page.clock.install()
+    if "settings" in checks:
+        initial = await open_screen(page, args.url, display, "settings")
+        await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
+        await phone_preferences(page, display, initial, args, model["settingsReview"], timed=True)
+        await page.clock.resume()
+    if "accessibility" in checks:
+        await switch_motion(page, display, args)
+        await page.clock.resume()
     if "listenXray" in checks:
         scope = {"phone": (362, 82), "small": (320, 56), "landscape": (780, 28)}[display]
         await menu_taps(page, display, args, "listenXray", "Book", scope, (64, 210))
@@ -184,6 +192,30 @@ async def menu_motion(page, display, args, checks):
     if "notes" in checks:
         more = {"phone": (359, 137), "small": (318, 106), "landscape": (781, 72)}[display]
         await menu_taps(page, display, args, "notes", "Select notes", more, (16, 135))
+
+
+async def switch_motion(page, display, args):
+    await open_screen(page, args.url, display, "accessibility")
+    await page.clock.pause_at((await page.evaluate("Date.now()") + 250) / 1000)
+    state = await command(page, "boldSwitch")
+    assert not state["value"]
+    x, y = state["x"], state["y"]
+    for step, sign, expected in (("boldOn", 1, True), ("boldOff", -1, False)):
+        stem = f"{display}-accessibility-{step}"
+        await page.mouse.move(x - sign * 12, y)
+        await page.mouse.down()
+        for i, dx in enumerate((-12, 0, 12)):
+            await page.mouse.move(x + sign * dx, y, steps=5)
+            await page.clock.run_for(80)
+            assert (await command(page, "boldSwitch"))["value"] != expected
+            await capture(page, f"{stem}-frame{i}", args)
+        await page.mouse.up()
+        await page.clock.run_for(80)
+        await capture(page, f"{stem}-frame3", args)
+        await page.clock.run_for(320)
+        assert (await command(page, "boldSwitch"))["value"] == expected, stem
+        await capture(page, stem, args)
+        (args.output / f"{stem}.json").write_text(json.dumps([{"virtualMs": ms} for ms in (80, 160, 240, 320)]))
 
 
 async def submenu_swipes(page, display, args):
@@ -269,6 +301,44 @@ async def phone_listening_guide(page, display, initial, args):
         current = await sample_step(page, "listenGuide/" + step, name, args.output)
         assert expected in current["controls"], (step, current)
         assert "Pause" not in current["controls"], step
+        await capture(page, name, args)
+
+
+async def timed_preference(page, step, name, args):
+    await page.evaluate("""action => {
+        window.preferenceResult = null;
+        wpStudio(action).then(reply => { window.preferenceResult = reply; });
+    }""", "settingsReview/" + step)
+    times = (144, 208, 288, 400)
+    previous = 0
+    for index, ms in enumerate(times):
+        await page.clock.run_for(ms - previous)
+        await capture(page, f"{name}-frame{index}", args)
+        previous = ms
+    await page.clock.run_for(416)
+    result = await page.evaluate("window.preferenceResult")
+    assert result and not result.startswith("Failed:"), (step, result)
+    (args.output / f"{name}.json").write_text(json.dumps([{"virtualMs": ms} for ms in times]))
+
+
+async def phone_preferences(page, display, initial, args, steps, timed=False):
+    assert "Close" in initial["controls"]
+    for step, _ in steps:
+        name = f"{display}-settings-{step}"
+        if timed:
+            await timed_preference(page, step, name, args)
+        else:
+            await sample_step(page, "settingsReview/" + step, name, args.output)
+        expected = "Close" if step.endswith("Back") and step not in ("historyBack", "quietBack") else "Back"
+        for _ in range(20):
+            if expected in (await command(page, "probe"))["controls"]:
+                break
+            if timed:
+                await page.clock.run_for(80)
+            else:
+                await page.wait_for_timeout(80)
+        else:
+            raise AssertionError((display, step, expected))
         await capture(page, name, args)
 
 
@@ -489,6 +559,9 @@ async def display_check(browser, model, display, args, limit):
                         await swipe_spread(page, display, args.output)
                     if scene == "listenXray" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_listening_guide(page, display, state, args)
+                    if (scene == "settings" and args.motion and args.engine != "chromium"
+                            and display in ("phone", "small", "landscape")):
+                        await phone_preferences(page, display, state, args, model["settingsReview"])
                     if scene == "admin" and args.motion and display in ("phone", "small", "landscape"):
                         await phone_admin(page, display, state, args, model["ownerReview"])
                     if scene == "profile" and args.motion and display in ("phone", "small", "landscape"):
@@ -518,10 +591,10 @@ async def display_check(browser, model, display, args, limit):
                     failures.append((name, str(error)[:300]))
                     if args.output:
                         await page.screenshot(path=args.output / f"{display}-failure-{name}.png")
-            if (args.engine == "chromium" and args.motion and checks.keys() & {"notes", "ask", "profile", "listenXray"}
+            if (args.engine == "chromium" and args.motion and checks.keys() & {"notes", "ask", "profile", "listenXray", "accessibility", "settings"}
                     and display in ("phone", "small", "landscape")):
                 try:
-                    await menu_motion(page, display, args, checks)
+                    await menu_motion(page, display, args, checks, model)
                 except Exception as error:
                     failures.append(("Phone menu", str(error)[:300]))
         finally:
@@ -652,6 +725,7 @@ async def workspace(browser, args):
             ("listenXray", "Explore while listening", 7),
             ("profile", "Explore settings", 15), ("ask", "Prepare a question", 6),
             ("notes", "Organize notes", 8), ("note", "Review and trace a note", 9),
+            ("settings", "Review preferences", 24),
             ("admin", "Review administration", 26),
         ):
             role = "&state=owner" if scene == "admin" else ""

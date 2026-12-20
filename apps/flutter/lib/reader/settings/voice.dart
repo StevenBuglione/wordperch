@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/narration.dart';
+import '../../kit.dart';
 import '../../speech/native_speaker.dart'
     if (dart.library.js_interop) '../../speech/web_speaker.dart';
 import '../../speech/speaker.dart';
@@ -12,6 +13,7 @@ import '../library_session.dart';
 import '../speech_prompt.dart';
 import 'heading.dart';
 import 'options.dart';
+import 'phone_rows.dart';
 
 class VoiceSettings extends StatefulWidget {
   const VoiceSettings(this.session, {required this.asks, super.key});
@@ -75,6 +77,14 @@ class _VoiceSettingsState extends State<VoiceSettings> {
                 w.settingsSpeechUnavailable,
                 hint: w.settingsSpeechUnavailableNote,
               )
+            else if (displayOf(context).mobile)
+              PhoneRow(
+                w.settingsVoiceSample,
+                value: speaking ? w.settingsStop : w.settingsTrySample,
+                valueColor: Tones.of(context).accent,
+                disclosure: false,
+                onTap: () => play(rate, look.voice),
+              )
             else
               Option(
                 w.settingsVoiceSample,
@@ -100,20 +110,13 @@ class _VoiceSettingsState extends State<VoiceSettings> {
     if (widget.asks && !widget.session.api.isDisplay) {
       return SyncedPreferences(widget.session, voice: content);
     }
+    final title = widget.asks
+        ? w.settingsSectionVoiceAsk
+        : w.settingsSectionVoice;
+    if (displayOf(context).mobile) return PhoneSettingsPage(title, [content]);
     return PreferencePage(
-      widget.asks ? w.settingsSectionVoiceAsk : w.settingsSectionVoice,
-      SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          16 +
-              (displayOf(context).mobile
-                  ? MediaQuery.paddingOf(context).bottom
-                  : 0),
-        ),
-        child: content,
-      ),
+      title,
+      SingleChildScrollView(padding: const EdgeInsets.all(16), child: content),
     );
   }
 }

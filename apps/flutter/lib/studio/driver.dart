@@ -18,11 +18,13 @@ import '../reader/page_body.dart';
 import '../reader/player_pull.dart';
 import '../reader/printed_reader.dart';
 import '../reader/settings/phone_rows.dart';
+import '../reader/settings/phone_switch.dart';
 import '../reader/tv_page.dart';
 import '../ui/editor/manuscript_view.dart';
 import 'catalog.dart';
 import 'frame_samples.dart';
 import 'owner_review.dart';
+import 'settings_review.dart';
 
 class Driver {
   Driver(this.canvas, this.display, this.resize);
@@ -53,6 +55,11 @@ class Driver {
           w.properties.onTap != null &&
           w.properties.label != null) {
         found.putIfAbsent(w.properties.label!, () => e);
+      }
+      if (w is PhoneSwitch &&
+          e.findAncestorWidgetOfExactType<PhoneToggle>()?.title ==
+              'Bold text') {
+        found['@boldSwitch'] = e;
       }
       if (w is PhoneRow && w.onTap != null) {
         found['row:${w.title}'] = e;
@@ -463,6 +470,15 @@ class Driver {
       await Future<void>.delayed(const Duration(milliseconds: 215));
     }
     switch (parts.first) {
+      case 'boldSwitch':
+        final element = await _wait('@boldSwitch');
+        final render = element.findRenderObject()! as RenderBox;
+        final point = render.localToGlobal(render.size.center(Offset.zero));
+        return jsonEncode({
+          'x': point.dx,
+          'y': point.dy,
+          'value': (element.widget as PhoneSwitch).value,
+        });
       case 'pull':
         await inspect(parts.last);
       case 'retry':
@@ -483,6 +499,12 @@ class Driver {
         };
         await perform(action, expected);
         if (parts.last == 'return') await _guideReady();
+      case 'settingsReview':
+        if (!preset(display()).mobile) {
+          throw StateError('Select a phone layout');
+        }
+        final step = settingsReview.singleWhere((s) => s.id == parts.last);
+        await perform(step.target, step.expected);
       case 'ownerReview':
         if (!preset(display()).mobile) {
           throw StateError('Select a phone layout');

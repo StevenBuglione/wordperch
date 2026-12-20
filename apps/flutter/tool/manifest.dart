@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/studio/catalog.dart';
 import 'package:wordperch_playground/studio/owner_review.dart';
+import 'package:wordperch_playground/studio/settings_review.dart';
 
 void main() {
   stdout.writeln(
@@ -15,6 +16,9 @@ void main() {
         for (final s in scenes.entries) s.key: [s.value.$1, s.value.$2],
       },
       'states': states,
+      'settingsReview': [
+        for (final step in settingsReview) [step.id, step.label],
+      ],
       'ownerReview': [
         for (final step in ownerReview) [step.id, step.label, step.scene],
       ],

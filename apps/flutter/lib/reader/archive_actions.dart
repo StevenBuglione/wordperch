@@ -8,7 +8,6 @@ import '../data/offline/platform_store.dart';
 import '../data/offline/storage.dart';
 import '../data/reader_exports.dart';
 import '../domain/import_report.dart';
-import '../ui/wp_glyph.dart';
 import 'account_controls.dart';
 import 'components.dart';
 import 'export_page.dart';
@@ -16,6 +15,8 @@ import 'i18n/language.dart';
 import 'intelligence/departure.dart';
 import 'library_session.dart';
 import 'session_host.dart';
+import 'settings/item.dart';
+import 'settings/phone_rows.dart';
 
 class ArchiveActions extends StatefulWidget {
   const ArchiveActions(
@@ -93,28 +94,40 @@ class _ArchiveActions extends State<ArchiveActions> {
     if (widget.session.api.isDisplay || widget.session.offline) {
       return const SizedBox.shrink();
     }
+    final w = context.words;
+    final phone = displayOf(context).mobile;
+    Widget entry(SettingsItem row, String footer) =>
+        phone ? PhoneGroup([row], footer: footer) : row;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.includeFiles)
-          ListTile(
-            leading: const WpGlyph(Icons.file_download_outlined),
-            title: Text(context.words.settingsExportData),
-            subtitle: Text(context.words.settingsExportDataNote),
-            onTap: busy
-                ? null
-                : () => showPage<void>(
-                    context,
-                    ExportPage(widget.session.api),
-                    location: const ReaderLocation(['export'], 'Export'),
-                  ),
+          entry(
+            SettingsItem(
+              w.settingsExportData,
+              icon: Icons.file_download_outlined,
+              detail: phone ? null : w.settingsExportDataNote,
+              onTap: busy
+                  ? null
+                  : () => showPage<void>(
+                      context,
+                      ExportPage(widget.session.api),
+                      location: const ReaderLocation(['export'], 'Export'),
+                    ),
+            ),
+            w.settingsExportDataNote,
           ),
         if (widget.includeFiles &&
             widget.session.reader.permissions['upload'] != false)
-          ListTile(
-            leading: const Icon(Icons.upload_file_outlined),
-            title: Text(context.words.settingsImportExport),
-            subtitle: Text(context.words.settingsImportNote),
-            onTap: busy ? null : restore,
+          entry(
+            SettingsItem(
+              w.settingsImportExport,
+              icon: Icons.upload_file_outlined,
+              action: SettingAction.perform,
+              detail: phone ? null : w.settingsImportNote,
+              onTap: busy ? null : restore,
+            ),
+            w.settingsImportNote,
           ),
         if (busy) const LinearProgressIndicator(),
         if (message != null)
@@ -126,11 +139,15 @@ class _ArchiveActions extends State<ArchiveActions> {
             ),
           ),
         if (widget.includeDelete)
-          ListTile(
-            leading: const Icon(Icons.person_remove_outlined),
-            title: Text(context.words.settingsDeleteProfile),
-            subtitle: Text(context.words.settingsDeleteProfileNote),
-            onTap: busy ? null : remove,
+          entry(
+            SettingsItem(
+              w.settingsDeleteProfile,
+              icon: Icons.person_remove_outlined,
+              action: SettingAction.destructive,
+              detail: phone ? null : w.settingsDeleteProfileNote,
+              onTap: busy ? null : remove,
+            ),
+            w.settingsDeleteProfileNote,
           ),
       ],
     );

@@ -1,9 +1,9 @@
-import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 
 import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
+import 'phone_switch.dart';
 
 class PhoneGroup extends StatelessWidget {
   const PhoneGroup(
@@ -43,7 +43,7 @@ class PhoneGroup extends StatelessWidget {
                   heading,
                   20,
                   weight: FontWeight.w600,
-                  tracking: -.34,
+                  tracking: -.22,
                   color: muted,
                 ),
               ),
@@ -102,6 +102,7 @@ class PhoneRow extends StatelessWidget {
     this.inset = true,
     this.selected,
     this.tint,
+    this.valueColor,
     super.key,
   });
   final String title;
@@ -110,7 +111,7 @@ class PhoneRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool disclosure, emphasis, inset;
   final bool? selected;
-  final Color? tint;
+  final Color? tint, valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +121,7 @@ class PhoneRow extends StatelessWidget {
       title,
       emphasis ? 22 : 21,
       weight: emphasis ? FontWeight.w600 : FontWeight.w400,
-      tracking: -.23,
+      tracking: -.12,
       color: tint ?? tone.ink,
     );
     final content = Column(
@@ -136,7 +137,7 @@ class PhoneRow extends StatelessWidget {
               runSpacing: 2,
               children: [
                 label,
-                text(value!, 20, tracking: -.23, color: muted),
+                text(value!, 20, tracking: -.23, color: valueColor ?? muted),
               ],
             ),
           )
@@ -160,13 +161,21 @@ class PhoneRow extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 59),
           padding: EdgeInsetsDirectional.fromSTEB(
             inset ? 20 : 0,
-            emphasis ? 16 : 9,
+            emphasis
+                ? 16
+                : trailing is PhoneSwitch
+                ? 7
+                : 9,
             !inset
                 ? 0
                 : forward
                 ? 14
                 : 18,
-            emphasis ? 16 : 9,
+            emphasis
+                ? 16
+                : trailing is PhoneSwitch
+                ? 7
+                : 9,
           ),
           child: Row(
             children: [
@@ -178,7 +187,7 @@ class PhoneRow extends StatelessWidget {
                 ExcludeSemantics(
                   child: Icon(
                     Icons.arrow_forward_ios_rounded,
-                    size: 17,
+                    size: 18,
                     color: tone.ink.withValues(
                       alpha: tone == Tones.contrast ? .85 : .33,
                     ),
@@ -223,25 +232,7 @@ class PhoneToggle extends StatelessWidget {
         disclosure: false,
         tint: change == null ? muted : null,
         onTap: change == null ? null : flip,
-        trailing: SizedBox(
-          width: 66,
-          height: 40,
-          child: Center(
-            child: Transform.scale(
-              scaleX: 64 / 51,
-              scaleY: 28 / 31,
-              child: CupertinoSwitch(
-                value: value,
-                onChanged: change,
-                activeTrackColor: const Color(0xff30d158),
-                inactiveTrackColor: Tones.of(context) == Tones.paper
-                    ? const Color(0xffc6c6c8)
-                    : const Color(0xff5b5b60),
-                applyTheme: false,
-              ),
-            ),
-          ),
-        ),
+        trailing: PhoneSwitch(value, change),
       ),
     );
   }

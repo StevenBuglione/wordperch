@@ -8,6 +8,7 @@ import '../../kit.dart';
 import '../../ui/wp_glyph.dart';
 import '../components.dart';
 import '../i18n/language.dart';
+import 'phone_rows.dart';
 
 enum UpdateDevice { web, phone, tablet, tv }
 
@@ -76,6 +77,40 @@ class _VersionDetailsState extends State<VersionDetails> {
         : d.mobile
         ? UpdateDevice.phone
         : UpdateDevice.tablet;
+    if (d.mobile) {
+      return FutureBuilder<int?>(
+        future: _server,
+        builder: (context, state) {
+          final line = versionLine(w, appBuild, appLabel, state.data, device);
+          return Column(
+            children: [
+              PhoneGroup([
+                PhoneRow(w.settingsVersion, value: line.value),
+                if (!widget.api.isDisplay)
+                  PhoneRow(
+                    w.settingsReleaseNotes,
+                    subtitle: w.settingsReleaseNotesNote,
+                    disclosure: false,
+                    tint: Tones.of(context).accent,
+                    trailing: WpGlyph(
+                      Icons.open_in_new,
+                      size: 21,
+                      color: Tones.of(context).accent,
+                    ),
+                    onTap: _notes,
+                  ),
+              ], footer: line.detail),
+              PhoneGroup([
+                PhoneRow(
+                  w.settingsConnectedTo,
+                  value: widget.api.server.authority,
+                ),
+              ]),
+            ],
+          );
+        },
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

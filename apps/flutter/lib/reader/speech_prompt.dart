@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../kit.dart';
 import '../speech/dictation.dart';
 import '../ui/wp_glyph.dart';
+import 'components.dart';
 import 'i18n/language.dart';
+import 'settings/phone_rows.dart';
 
 class SpeechPrompt extends StatefulWidget {
   const SpeechPrompt(
@@ -77,6 +79,17 @@ class _SpeechAvailabilityState extends State<SpeechAvailability> {
     builder: (context, s) {
       final w = context.words;
       final ready = s.data == true;
+      if (displayOf(context).mobile) {
+        return PhoneGroup(
+          [
+            PhoneRow(
+              w.settingsSpeakQuestion,
+              value: ready ? w.settingsMicReady : w.settingsTypeInstead,
+            ),
+          ],
+          footer: ready ? w.settingsSpeakQuestionNote : w.settingsNoSpeechInput,
+        );
+      }
       return ListTile(
         leading: const WpGlyph(Icons.mic_none),
         title: Text(w.settingsSpeakQuestion),

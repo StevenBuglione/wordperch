@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart'
+    show CupertinoAlertDialog, CupertinoDialogAction, showCupertinoDialog;
 import 'package:flutter/material.dart';
 
 import '../kit.dart';
@@ -6,6 +8,16 @@ import 'components.dart';
 import 'i18n/language.dart';
 import 'settings/heading.dart';
 import 'settings/phone_rows.dart';
+
+EdgeInsets accountInsets(BuildContext context, {double other = 20}) =>
+    displayOf(context).mobile
+    ? EdgeInsets.fromLTRB(
+        16,
+        displayOf(context).short ? 6 : 14,
+        16,
+        16 + MediaQuery.paddingOf(context).bottom,
+      )
+    : EdgeInsets.all(other);
 
 class AccountPanel<T> extends StatefulWidget {
   const AccountPanel(this.title, this.fetch, this.content, {super.key});
@@ -83,11 +95,17 @@ class _AccountPanel<T> extends State<AccountPanel<T>> {
       ),
     ),
     actions: [
-      IconButton(
-        tooltip: context.words.adminRefresh,
-        onPressed: saving ? null : reload,
-        icon: const WpGlyph(Icons.refresh),
-      ),
+      if (displayOf(context).mobile)
+        AbsorbPointer(
+          absorbing: saving,
+          child: circle(context.words.adminRefresh, Icons.refresh, reload),
+        )
+      else
+        IconButton(
+          tooltip: context.words.adminRefresh,
+          onPressed: saving ? null : reload,
+          icon: const WpGlyph(Icons.refresh),
+        ),
     ],
   );
 }
@@ -127,23 +145,46 @@ Future<bool> confirmChange(
   String title,
   String detail,
   String accept,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(title),
-        content: Text(detail),
-        actions: [
-          TextButton(
-            autofocus: true,
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(context.words.commonCancel),
+) async {
+  if (displayOf(context).mobile) {
+    return await showCupertinoDialog<bool>(
+          context: context,
+          builder: (c) => CupertinoAlertDialog(
+            title: Text(title),
+            content: Text(detail),
+            actions: [
+              CupertinoDialogAction(
+                isDefaultAction: true,
+                onPressed: () => Navigator.of(c).pop(false),
+                child: Text(context.words.commonCancel),
+              ),
+              CupertinoDialogAction(
+                isDestructiveAction: true,
+                onPressed: () => Navigator.of(c).pop(true),
+                child: Text(accept),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(accept),
-          ),
-        ],
-      ),
-    ) ??
-    false;
+        ) ??
+        false;
+  }
+  return await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(title),
+          content: Text(detail),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(context.words.commonCancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(accept),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}

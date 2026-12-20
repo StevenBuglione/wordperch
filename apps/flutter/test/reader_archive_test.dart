@@ -111,11 +111,11 @@ void main() {
       );
       await t.pumpWidget(ReaderApplication(api));
       await t.pumpAndSettle();
-      Future<void> tap(String name) async {
+      Future<void> tap(String name, {bool above = false}) async {
         if (find.text(name).evaluate().isEmpty) {
           await t.scrollUntilVisible(
             find.text(name),
-            145,
+            above ? -145 : 145,
             scrollable: settingsScroll(),
             maxScrolls: 18,
           );
@@ -156,7 +156,7 @@ void main() {
         await click(t, 'Back');
         await tap('Delete my profile');
         await tap('Cancel');
-        await tap('Forget a book');
+        await tap('Forget a book', above: d.mobile);
         await tap('The Lantern');
         await tap('Cancel');
         expect(deletes, isEmpty);

@@ -68,6 +68,8 @@
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
     const sequence={
+      accessibility:[['boldOn','Drag Bold text on','before:accessibility'],['boldOff','Drag Bold text off','before:accessibility']],
+      settings:model.settingsReview?.map(([id,label])=>[id,label,'before:settings-'+id]),
       admin:model.ownerReview?.map(([id,label,scene])=>[id,label,'before:'+scene]),
       listenXray:[['scope','Scope menu','before:listenXray'],['book','Book so far','kit:xray'],
         ['person','Mara','before:person'],['back','Return to X-Ray','kit:xray'],
@@ -115,15 +117,16 @@
           const [group,state]=guideKey.split(':');
           const kit=group==='kit';
           const file=lookup(kit?'Kit':'Before',state);
-          const label=kit?'Kit · '+(pairing.names[state]||state):'Earlier Studio · '+model.scenes[state][1]+' · no kit frame';
-          pair=file?[file,label]:[null,'No reference for '+state];
+          const description=kit?'Kit · '+(pairing.names[state]||state):'Earlier Studio · '+(model.scenes[state]?.[1]||label)+' · no kit frame';
+          pair=file?[file,description]:[null,'No reference for '+state];
         }
         for(let i=0;i<4;i++){
           const src=lookup('Review',name+'-frame'+i);
           const stamp=bundle?.times?.[id+'-'+name]?.[i];
           const phase=stamp?.virtualMs!=null ? stamp.virtualMs+' ms on test clock'
             : stamp?.elapsedMs!=null ? stamp.elapsedMs+' ms after input' : 'Sample '+(i+1);
-          if(src)frames.push([src,label+' · '+phase,pair]);
+          const earlier=scene==='settings' && lookup('Before',name+'-frame'+i);
+          if(src)frames.push([src,label+' · '+phase,earlier?[earlier,'Earlier Studio · independent timing']:pair]);
         }
         frames.push([still,label,pair]);
       }

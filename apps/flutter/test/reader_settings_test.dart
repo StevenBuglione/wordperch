@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +10,7 @@ import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/primary_bar.dart';
 import 'package:wordperch_playground/reader/settings/frame.dart';
 import 'package:wordperch_playground/reader/settings/menu.dart';
+import 'package:wordperch_playground/reader/settings/phone_switch.dart';
 import 'package:wordperch_playground/reader/settings/reading.dart';
 import 'package:wordperch_playground/studio/owner.dart';
 
@@ -43,6 +43,10 @@ Future<Map<String, String>> settings(
               expect(request.method, 'GET');
               return http.Response(jsonEncode(ownerData(path)), 200);
             }
+          }
+          if (request.url.path.endsWith('/me/credentials')) {
+            expect(request.method, 'GET');
+            return http.Response('{"slots":[],"credentials":[]}', 200);
           }
           if (request.url.path.endsWith('/fonts')) {
             return http.Response('{}', 503);
@@ -127,10 +131,10 @@ void main() {
           expect(find.byType(SettingsMenu), findsNothing);
         }
         expect(find.byType(ReadingSettingsPage), findsOneWidget);
-        final progress = find.byType(d.mobile ? CupertinoSwitch : Switch).first;
+        final progress = find.byType(d.mobile ? PhoneSwitch : Switch).first;
         expect(
           d.mobile
-              ? t.widget<CupertinoSwitch>(progress).value
+              ? t.widget<PhoneSwitch>(progress).value
               : t.widget<Switch>(progress).value,
           isFalse,
         );

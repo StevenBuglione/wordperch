@@ -11,6 +11,7 @@ import 'components.dart';
 import 'forget_book.dart';
 import 'i18n/language.dart';
 import 'library_session.dart';
+import 'settings/item.dart';
 import 'settings/phone_choice.dart';
 import 'settings/phone_rows.dart';
 
@@ -113,7 +114,7 @@ class SyncedPreferences extends StatelessWidget {
         }
 
         return ListView(
-          padding: const EdgeInsets.all(20),
+          padding: accountInsets(context),
           children: [
             if (voice != null) ...[
               voice!,
@@ -173,7 +174,7 @@ class YourData extends StatelessWidget {
     account.data,
     (context, data, update) {
       return ListView(
-        padding: const EdgeInsets.all(20),
+        padding: accountInsets(context),
         children: [
           AccountGroup(context.words.clientSavedOnTheServer, [
             for (final entry in const {
@@ -182,34 +183,32 @@ class YourData extends StatelessWidget {
               'highlights': 'Highlights',
               'asks': 'Ask history',
             }.entries)
-              ListTile(
-                title: Text(entry.value),
-                trailing: Text('${data[entry.key] ?? 0}'),
-              ),
+              SettingsItem(entry.value, value: '${data[entry.key] ?? 0}'),
           ]),
-          if (!account.api.isDisplay)
+          if (!account.api.isDisplay && !displayOf(context).mobile)
             ArchiveActions(session, onChange: () => update(account.data)),
           AccountGroup(context.words.settingsSectionPrivacy, [
             if (!account.api.isDisplay)
-              ListTile(
-                trailing: const WpGlyph(Icons.chevron_right),
-                title: Text(context.words.settingsForgetBook),
-                subtitle: Text(context.words.settingsForgetBookNote),
+              SettingsItem(
+                context.words.settingsForgetBook,
+                disclose: true,
+                detail: context.words.settingsForgetBookNote,
                 onTap: () async {
                   await showPage<void>(context, ForgetBook(session));
                   if (context.mounted) await update(account.data);
                 },
               ),
-            ListTile(
-              leading: const WpGlyph(Icons.visibility_outlined),
-              title: Text(context.words.clientWhatAIHasRead),
-              trailing: const WpGlyph(Icons.chevron_right),
+            SettingsItem(
+              context.words.clientWhatAIHasRead,
+              icon: Icons.visibility_outlined,
+              disclose: true,
               onTap: () => showPage<void>(context, ReadingLog(account)),
             ),
             if (!account.api.isDisplay && data['asks'] != 0)
-              ListTile(
-                leading: const WpGlyph(Icons.delete_outline),
-                title: Text(context.words.settingsClearAskHistory),
+              SettingsItem(
+                context.words.settingsClearAskHistory,
+                icon: Icons.delete_outline,
+                action: SettingAction.destructive,
                 onTap: () async {
                   if (await confirmChange(
                     context,
@@ -225,6 +224,8 @@ class YourData extends StatelessWidget {
                 },
               ),
           ]),
+          if (!account.api.isDisplay && displayOf(context).mobile)
+            ArchiveActions(session, onChange: () => update(account.data)),
         ],
       );
     },

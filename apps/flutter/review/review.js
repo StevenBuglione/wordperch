@@ -383,6 +383,7 @@ function present(on) {
 }
 async function init(){
   model=await (await fetch('manifest.json')).json();
+  readerTours.settings={name:'Review preferences',command:'settingsReview',actions:model.settingsReview};
   readerTours.admin={name:'Review administration',state:'owner',command:'ownerReview',actions:model.ownerReview};
   for (const [id,[group,label]] of Object.entries(model.scenes)){
     const last=$('scene').lastElementChild;

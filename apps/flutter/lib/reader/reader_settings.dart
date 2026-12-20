@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/release.dart';
-import '../ui/wp_glyph.dart';
+import '../kit.dart';
 import 'accessibility.dart';
 import 'account_preferences.dart';
 import 'activity_page.dart';
@@ -19,11 +19,13 @@ import 'library_session.dart';
 import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pairing.dart';
 import 'pending_notes.dart';
+import 'primary_bar.dart';
 import 'provider_sign_in.dart';
 import 'reader_exit.dart';
 import 'session_host.dart';
 import 'settings/frame.dart';
 import 'settings/heading.dart';
+import 'settings/item.dart';
 import 'settings/menu.dart';
 import 'settings/phone_rows.dart';
 import 'settings/reading.dart';
@@ -66,6 +68,10 @@ class _ReaderSettingsState extends State<ReaderSettings> {
     final personal = !session.api.isDisplay;
     final asks = session.reader.canAsk && !session.offline;
     final name = session.reader.name;
+    final phone = displayOf(context).mobile;
+    Widget group(List<Widget> rows, {String? footer}) =>
+        phone ? PhoneGroup(rows, footer: footer) : Column(children: rows);
+
     SettingsSection simple(
       String id,
       String title,
@@ -76,22 +82,11 @@ class _ReaderSettingsState extends State<ReaderSettings> {
       id,
       title,
       icon,
-      displayOf(context).mobile
-          ? PhoneSettingsPage(title, [PhoneGroup(children)])
+      phone
+          ? PhoneSettingsPage(title, children)
           : PreferencePage(
               title,
-              ListView(
-                padding: EdgeInsets.fromLTRB(
-                  12,
-                  12,
-                  12,
-                  12 +
-                      (displayOf(context).mobile
-                          ? MediaQuery.paddingOf(context).bottom
-                          : 0),
-                ),
-                children: children,
-              ),
+              ListView(padding: const EdgeInsets.all(12), children: children),
             ),
       summary: summary,
     );
@@ -160,21 +155,23 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                 w.settingsSectionNotes,
                 Icons.edit_note_outlined,
                 [
-                  if (facts.data != null) ...[
-                    ListTile(
-                      title: Text(w.settingsNotes),
-                      trailing: Text(facts.count('notes').toString()),
+                  group([
+                    if (facts.data != null) ...[
+                      SettingsItem(
+                        w.settingsNotes,
+                        value: facts.count('notes').toString(),
+                      ),
+                      SettingsItem(
+                        w.settingsHighlights,
+                        value: facts.count('highlights').toString(),
+                      ),
+                    ],
+                    SettingsItem(
+                      w.settingsOpenNotebook,
+                      disclose: true,
+                      onTap: widget.notebook,
                     ),
-                    ListTile(
-                      title: Text(w.settingsHighlights),
-                      trailing: Text(facts.count('highlights').toString()),
-                    ),
-                  ],
-                  ListTile(
-                    title: Text(w.settingsOpenNotebook),
-                    trailing: const WpGlyph(Icons.chevron_right),
-                    onTap: widget.notebook,
-                  ),
+                  ]),
                   if (session.notes.queue case final queue?)
                     PendingNotes(queue, name),
                   if (personal) ArchiveActions(session, includeDelete: false),
@@ -183,25 +180,29 @@ class _ReaderSettingsState extends State<ReaderSettings> {
               ),
               if (asks)
                 simple('xray', w.settingsSectionXray, Icons.center_focus_weak, [
-                  ListTile(
-                    title: Text(w.settingsSpoilers),
-                    subtitle: Text(w.settingsSpoilersNote),
-                  ),
-                  ListTile(
-                    title: Text(w.settingsUpToChapter),
-                    subtitle: Text(w.settingsXrayNote),
-                  ),
-                  ListTile(
-                    title: Text(w.settingsAsk),
-                    subtitle: Text(w.settingsAskSpoilersNote),
-                  ),
-                  ListTile(
-                    title: Text(w.settingsAiLog),
-                    subtitle: Text(w.settingsAiLogNote),
-                    trailing: const WpGlyph(Icons.chevron_right),
-                    onTap: () =>
-                        showPage<void>(context, ReadingLog(session.account)),
-                  ),
+                  group([
+                    SettingsItem(
+                      w.settingsSpoilers,
+                      detail: w.settingsSpoilersNote,
+                    ),
+                    SettingsItem(
+                      w.settingsUpToChapter,
+                      detail: w.settingsXrayNote,
+                    ),
+                    SettingsItem(
+                      w.settingsAsk,
+                      detail: w.settingsAskSpoilersNote,
+                    ),
+                  ]),
+                  group([
+                    SettingsItem(
+                      w.settingsAiLog,
+                      detail: phone ? null : w.settingsAiLogNote,
+                      disclose: true,
+                      onTap: () =>
+                          showPage<void>(context, ReadingLog(session.account)),
+                    ),
+                  ], footer: w.settingsAiLogNote),
                 ]),
               if (personal)
                 SettingsSection(
@@ -217,10 +218,7 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                 )
               else
                 simple('tv', w.settingsThisTv, Icons.tv, [
-                  ListTile(
-                    title: Text(name),
-                    subtitle: Text(w.settingsThisTvNote),
-                  ),
+                  group([SettingsItem(name, detail: w.settingsThisTvNote)]),
                 ]),
               SettingsSection(
                 'notifications',
@@ -263,41 +261,62 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                   summary: 'Kavita',
                 ),
               simple('account', w.settingsAccount, Icons.person_outline, [
-                ListTile(
-                  title: Text(name),
-                  subtitle: Text(w.clientReadingAccount),
-                ),
+                if (phone)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 30),
+                    child: Column(
+                      children: [
+                        ExcludeSemantics(child: AccountPortrait(name, 86)),
+                        const SizedBox(height: 10),
+                        text(
+                          name,
+                          27,
+                          bold: true,
+                          tracking: -.5,
+                          align: TextAlign.center,
+                        ),
+                        text(w.clientReadingAccount, 18, color: muted),
+                      ],
+                    ),
+                  )
+                else
+                  SettingsItem(name, detail: w.clientReadingAccount),
                 if (session.access.browser) ProviderSignIn(session.access),
                 if (style == null) ...[
-                  LanguagePicker(session.account),
-                  ListTile(
-                    title: Text(w.settingsFonts),
-                    onTap: () => showPage<void>(
-                      context,
-                      Typefaces(session.fonts),
-                      location: const ReaderLocation([
-                        'settings',
-                        'fonts',
-                      ], 'Fonts'),
+                  group([
+                    LanguagePicker(session.account),
+                    SettingsItem(
+                      w.settingsFonts,
+                      onTap: () => showPage<void>(
+                        context,
+                        Typefaces(session.fonts),
+                        location: const ReaderLocation([
+                          'settings',
+                          'fonts',
+                        ], 'Fonts'),
+                      ),
                     ),
-                  ),
-                  if (session.downloads case final downloads?)
-                    ListTile(
-                      title: Text(w.settingsSavedBooks),
-                      onTap: () =>
-                          showPage<void>(context, SavedSettings(downloads)),
-                    ),
+                    if (session.downloads case final downloads?)
+                      SettingsItem(
+                        w.settingsSavedBooks,
+                        onTap: () =>
+                            showPage<void>(context, SavedSettings(downloads)),
+                      ),
+                  ]),
                 ],
                 if (personal && !session.offline) ...[
-                  ListTile(
-                    leading: const Icon(Icons.logout),
-                    title: Text(w.settingsSignOut),
-                    onTap: () => signOutReader(
-                      context,
-                      session,
-                      () => SessionHost.finish(context),
+                  group([
+                    SettingsItem(
+                      w.settingsSignOut,
+                      action: SettingAction.perform,
+                      icon: Icons.logout,
+                      onTap: () => signOutReader(
+                        context,
+                        session,
+                        () => SessionHost.finish(context),
+                      ),
                     ),
-                  ),
+                  ]),
                   ArchiveActions(session, includeFiles: false),
                 ],
               ]),
@@ -311,20 +330,22 @@ class _ReaderSettingsState extends State<ReaderSettings> {
                   external: true,
                 ),
               simple('about', w.settingsSectionAbout, Icons.info_outline, [
-                ListTile(
-                  leading: const Icon(Icons.mail_outline),
-                  title: Text(w.clientContactAdministrator),
-                  onTap: () =>
-                      showPage<void>(context, FeedbackPage(session.account)),
-                ),
-                ListTile(
-                  leading: const Icon(Icons.article_outlined),
-                  title: Text(w.clientOpenSourceLicenses),
-                  onTap: () => showLicensePage(
-                    context: context,
-                    applicationName: 'WordPerch',
+                group([
+                  SettingsItem(
+                    w.clientContactAdministrator,
+                    icon: Icons.mail_outline,
+                    onTap: () =>
+                        showPage<void>(context, FeedbackPage(session.account)),
                   ),
-                ),
+                  SettingsItem(
+                    w.clientOpenSourceLicenses,
+                    icon: Icons.article_outlined,
+                    onTap: () => showLicensePage(
+                      context: context,
+                      applicationName: 'WordPerch',
+                    ),
+                  ),
+                ]),
                 VersionDetails(session.api),
               ], summary: appLabel),
             ],

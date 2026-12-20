@@ -1,8 +1,8 @@
-import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/settings/phone_rows.dart';
+import 'package:wordperch_playground/reader/settings/phone_switch.dart';
 
 import 'reader_settings_test.dart' show back, settings, tap;
 import 'review_test.dart' show button;
@@ -75,7 +75,7 @@ void main() {
         await tap(t, 'Bold text');
         expect(entries['a11y.bold'], 'on');
         expect(
-          t.widget<CupertinoSwitch>(find.byType(CupertinoSwitch).first).value,
+          t.widget<PhoneSwitch>(find.byType(PhoneSwitch).first).value,
           isTrue,
         );
         await tap(t, 'Line spacing');
@@ -120,16 +120,27 @@ void main() {
       addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
       await settings(t, Display.small);
       for (final page in [
+        'Reader',
+        'Your reading',
         'Reading',
         'Personalize',
         'Accessibility',
         'Intelligence',
+        'Voice and Ask',
+        'Notes and export',
+        'X-Ray and spoilers',
+        'Notifications',
+        'Privacy',
         'Devices',
+        'Library and server',
+        'Connected accounts',
+        'About',
       ]) {
         await tap(t, page);
-        expect(button('Back').hitTestable(), findsOneWidget);
+        expect(button('Back').hitTestable(), findsOneWidget, reason: page);
+        expect(t.takeException(), isNull, reason: page);
         await back(t);
-        expect(button('Close').hitTestable(), findsOneWidget);
+        expect(button('Close').hitTestable(), findsOneWidget, reason: page);
       }
       expect(t.takeException(), isNull);
     },

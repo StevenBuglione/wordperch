@@ -104,6 +104,38 @@ class StudioLibrary {
       if (r.method != 'GET') return http.Response('{}', 405);
       return jsonReply(ownerData(path));
     }
+    if (path == 'me/stats' && !_signedOut && r.method == 'GET') {
+      const minutes = [0, 13, 26, 0, 22, 15, 7, 0, 0, 14, 9, 12, 7, 18];
+      return jsonReply({
+        'today': 20220,
+        'zone': 'UTC',
+        'minutesToday': minutes.last,
+        'week': {'minutes': 60, 'activeDays': 5, 'booksFinished': 0},
+        'month': {'minutes': 143, 'activeDays': 10, 'booksFinished': 1},
+        'year': {'minutes': 1127, 'activeDays': 56, 'booksFinished': 4},
+        'days': [
+          for (final (i, value) in minutes.indexed)
+            {'day': 20220 - 13 + i, 'minutes': value},
+        ],
+        'streak': {'days': 5},
+        'books': [
+          {'bookId': 'test', 'title': 'The Lantern', 'minutes': 18},
+        ],
+      });
+    }
+    if (path == 'me/credentials' && !tv && !_signedOut && r.method == 'GET') {
+      return jsonReply({
+        'slots': [
+          {
+            'kind': 'library',
+            'provider': 'kavita',
+            'method': 'api_key',
+            'title': 'Kavita',
+          },
+        ],
+        'credentials': <Json>[],
+      });
+    }
     if (path == 'me/ai') {
       if (state == 'restricted') return http.Response('{}', 403);
       return jsonReply({
