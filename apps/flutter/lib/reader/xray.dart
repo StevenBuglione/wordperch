@@ -13,6 +13,8 @@ import 'i18n/language.dart';
 import 'library_session.dart';
 import 'listen_controller.dart';
 import 'listening_guide.dart';
+import 'phone_listening_guide.dart';
+import 'phone_xray_list.dart';
 import 'reading_session.dart';
 import 'xray_person.dart';
 
@@ -26,9 +28,26 @@ Future<void> openXray(
 }) async {
   if (!session.reader.canAsk) return;
   reader.pause();
-  final guide = _Guide(session, book, reader, name);
+  final phone = listening != null && displayOf(context).mobile;
+  final guide = _Guide(session, book, reader, name, phone ? listening : null);
   final result = listening == null
       ? await showPanel<XrayTarget>(context, guide)
+      : phone
+      ? await Navigator.of(context).push(
+          PageRouteBuilder<XrayTarget>(
+            transitionDuration: motion(context, 430),
+            reverseTransitionDuration: motion(context, 380),
+            pageBuilder: (_, _, _) => guide,
+            transitionsBuilder: (_, animation, _, child) => FadeTransition(
+              opacity: animation.drive(
+                CurveTween(
+                  curve: const Interval(0, .43, curve: Curves.easeOut),
+                ),
+              ),
+              child: child,
+            ),
+          ),
+        )
       : await showModalBottomSheet<XrayTarget>(
           context: context,
           isScrollControlled: true,
@@ -54,7 +73,8 @@ Future<void> openXray(
 }
 
 class _Guide extends StatefulWidget {
-  const _Guide(this.session, this.book, this.reader, this.start);
+  const _Guide(this.session, this.book, this.reader, this.start, this.player);
+  final ListenController? player;
   final LibrarySession session;
   final CatalogBook book;
   final ReadingSession reader;
@@ -100,6 +120,54 @@ class _GuideState extends State<_Guide> {
   Widget build(BuildContext context) {
     final name = this.name;
     final wide = spread;
+    if (widget.player case final player?) {
+      final w = context.words;
+      return PopScope<XrayTarget>(
+        canPop: name == null,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) select(null);
+        },
+        child: PhoneListeningGuide(
+          widget.session,
+          widget.book,
+          player,
+          scope: scope,
+          detail: name != null,
+          change: (value) {
+            select(null);
+            change(value);
+          },
+          child: Pending(
+            index,
+            (data) {
+              final through = data['upTo'];
+              return PhoneXrayPage(
+                label:
+                    name ??
+                    (scope == 'page'
+                        ? w.readerXrayScopePage
+                        : through is int
+                        ? w.studyThroughChapter(through)
+                        : w.readerXraySoFar),
+                back: name == null ? null : () => select(null),
+                scope: scope,
+                child: name == null
+                    ? content(data)
+                    : XrayPerson(
+                        lookup,
+                        widget.session.notes,
+                        name,
+                        select,
+                        key: ValueKey(name),
+                      ),
+              );
+            },
+            key: ValueKey(scope),
+            retry: () => change(scope),
+          ),
+        ),
+      );
+    }
     final scopeControl = SegmentedButton<String>(
       segments: [
         ButtonSegment(value: 'page', label: Text(context.words.settingsPage)),
@@ -194,7 +262,9 @@ class _GuideState extends State<_Guide> {
               16,
               color: muted,
             ),
-          if (spread)
+          if (widget.player != null)
+            PhoneXrayList(entries, scope, select)
+          else if (spread)
             LayoutBuilder(
               builder: (context, box) {
                 final count = box.maxWidth >= 552 ? 3 : 2;

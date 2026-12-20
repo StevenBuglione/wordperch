@@ -5,13 +5,14 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 class FrameSamples {
-  FrameSamples(this.canvas);
+  FrameSamples(this.canvas, {bool afterSheet = false})
+    : _targets = afterSheet ? [95, 245, 365, 535] : [55, 130, 255, 395];
   final GlobalKey canvas;
   final _frames = <(int, ui.Image)>[];
   final _watch = Stopwatch();
   bool _live = false;
   bool _done = false;
-  final _targets = [55, 130, 255, 395];
+  final List<int> _targets;
 
   void begin() {
     if (_live) return;

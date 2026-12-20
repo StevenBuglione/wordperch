@@ -4,6 +4,11 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const fields = ['scene', 'device', 'state', 'theme', 'material', 'scale', 'flow'];
 const refs = new Map();
 const readerTours = {
+  listenXray: {name:'Explore while listening', command:'listenGuide', actions:[
+    ['scope','Change the scope'],['book','Look across the book so far'],
+    ['person','Meet Mara'],['back','Return to X-Ray'],['dismiss','Return to the player'],
+    ['tools','Open player controls'],['return','Reopen X-Ray']
+  ]},
   profile: {name:'Explore settings', command:'accountMenu', actions:[
     ['shortcuts','Open quick settings'],['return','Go back to Account'],
     ['settings','Open all settings'],['reading','Check reading preferences'],

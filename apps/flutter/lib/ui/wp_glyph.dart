@@ -156,6 +156,8 @@ class WpGlyph extends Icon {
     Icons.share_outlined: WpSymbol.share,
     Icons.shield_outlined: WpSymbol.shieldCheck,
     Icons.verified_user_outlined: WpSymbol.shieldCheck,
+    Icons.skip_next_outlined: WpSymbol.nextSentence,
+    Icons.skip_previous_outlined: WpSymbol.previousSentence,
     Icons.smartphone: WpSymbol.smartphone,
     Icons.phone_iphone: WpSymbol.smartphone,
     Icons.auto_awesome: WpSymbol.sparkles,

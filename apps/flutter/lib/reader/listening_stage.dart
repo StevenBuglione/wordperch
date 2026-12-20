@@ -41,8 +41,11 @@ class _ListeningStage extends State<ListeningStage> {
   Future<void> tools() async {
     final w = context.words, p = widget.player, d = widget.dock;
     final display = displayOf(context);
+    Future<void>? closed;
     Future<void> explore() async {
       p.pause();
+      if (display.mobile) await closed;
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       await openXray(context, widget.session, widget.book, p.r, listening: p);
     }
 
@@ -84,7 +87,10 @@ class _ListeningStage extends State<ListeningStage> {
             for (final (label, icon, run) in choices)
               Press(
                 label,
-                () => Navigator.pop(sheet, run),
+                () {
+                  closed = ModalRoute.of(sheet)?.completed;
+                  Navigator.pop(sheet, run);
+                },
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     vertical: 15,
@@ -150,13 +156,13 @@ class _ListeningStage extends State<ListeningStage> {
           short: short && !landscape,
           gapY: gapY,
         );
-        final image = Hero(
-          createRectTween: (a, b) => RectTween(begin: a, end: b),
-          tag: ('listening', widget.book.id),
-          child: AnimatedScale(
-            scale: p.playing ? 1 : .91,
-            duration: motion(context, 420),
-            curve: Curves.easeOutCubic,
+        final image = AnimatedScale(
+          scale: p.playing ? 1 : .91,
+          duration: motion(context, 420),
+          curve: Curves.easeOutCubic,
+          child: Hero(
+            createRectTween: (a, b) => RectTween(begin: a, end: b),
+            tag: ('listening', widget.book.id),
             child: BookCover(widget.session, widget.book, height, lifted: true),
           ),
         );

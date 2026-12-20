@@ -68,6 +68,12 @@
     if(prior)frames.push([prior,'Before action',[prior,'Studio · before action']]);
     const sameBuild=name=>bundle?.revisions?.[key]===bundle?.revisions?.[id+'-'+name];
     const sequence={
+      listenXray:[['scope','Scope menu','before:listenXray'],['book','Book so far','kit:xray'],
+        ['person','Mara','before:person'],['back','Return to X-Ray','kit:xray'],
+        ['dismiss','Return to player','kit:listen'],['tools','Player controls','before:listenMore'],
+        ['return','Reopen X-Ray','kit:xray'],['scopeOpen','Touch replay · show scope','before:listenXray'],
+        ['scopeClose','Touch replay · dismiss scope','kit:xray'],['pullCancel','Keep X-Ray open','kit:xray'],
+        ['pullClose','Pull back to player','kit:listen']],
       profile:[['shortcuts','Quick settings','kit:settings'],['return','Back to Account'],
         ['settings','Open Settings','before:settings'],['reading','Reading preferences','before:readingPrefs'],
         ['back','Return to Settings','before:settings'],['close','Close Settings','kit:home'],['reopen','Return to Account'],

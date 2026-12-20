@@ -163,6 +163,20 @@ class Driver {
     body.ask!(line, true, (start: at, end: at + line.length));
   }
 
+  Future<void> _guideReady() async {
+    final close = await _wait('Close X-Ray');
+    final route = ModalRoute.of(close);
+    while (route != null &&
+        route.isCurrent &&
+        route.animation?.isCompleted == false) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!close.mounted || route?.isCurrent != true) {
+      throw StateError('Listening guide left the screen');
+    }
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
   Future<void> prepare(String scene) async {
     final tv = display() == 'tv';
     if (scene == 'profile' || scene == 'quick') {
@@ -199,6 +213,9 @@ class Driver {
         'listenXray': 'X-Ray',
       }[scene];
       if (name != null) await _tap(name);
+      if (scene == 'listenXray' && preset(display()).mobile) {
+        await _guideReady();
+      }
       return;
     }
     if (scene == 'recapSetup' ||
@@ -416,7 +433,10 @@ class Driver {
   Future<String> handle(String command) async {
     if (command.startsWith('sample/')) {
       if (_recording != null) throw StateError('Capture in progress');
-      final samples = FrameSamples(canvas);
+      final samples = FrameSamples(
+        canvas,
+        afterSheet: command == 'sample/listenGuide/return',
+      );
       _recording = samples;
       try {
         final action = command.substring(7);
@@ -442,6 +462,22 @@ class Driver {
         await inspect(parts.last);
       case 'retry':
         await perform('Try again|Retry', 'Continue reading');
+      case 'listenGuide':
+        if (!preset(display()).mobile) {
+          throw StateError('Select a phone layout');
+        }
+        final (action, expected) = switch (parts.last) {
+          'scope' => ('More', 'Book'),
+          'book' => ('Book', 'text:Mara'),
+          'person' => ('text:Mara', 'Back to X-Ray'),
+          'back' => ('Back to X-Ray', 'text:Jory'),
+          'dismiss' => ('Close X-Ray', 'Minimize'),
+          'tools' => ('More', 'Sleep timer'),
+          'return' => ('X-Ray', 'Close X-Ray'),
+          _ => throw StateError('Unknown listening guide action'),
+        };
+        await perform(action, expected);
+        if (parts.last == 'return') await _guideReady();
       case 'accountMenu':
         if (!preset(display()).mobile) {
           throw StateError('Select a phone layout');

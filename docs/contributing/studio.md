@@ -74,7 +74,9 @@ Opening **Ask** selects **Prepare a question**. Play uses the plus button, stage
 
 Opening **Account menu** selects **Explore settings**. Play reveals the shortcuts, returns to Account, opens Settings, visits Reading, comes back, closes the sheet and reopens Account. The tour leaves preferences unchanged. For manual review, use the bell for Inbox and the sliders for Quick settings. Try a short swipe to the right inside Quick settings, then a long one. Open Settings and select Reading. Swipe from the leading edge to return, then pull down on the Settings heading to dismiss. Check that an interrupted gesture keeps the current page.
 
-These six sequences apply only to the phone layouts. Other gallery entries show their own starting screen. For manual review, take over in the reader and try dragging the chapter sheet up and down, cancelling a mode change or changing type size. Replaying after takeover starts with a fresh sample.
+Opening **X-Ray while listening** selects **Explore while listening**. Play changes the scope from Chapter to Book, opens Mara, returns to the list, dismisses X-Ray and reopens it from the player. Audio stays paused. Take over and pull the artwork down a little, release, then repeat with a longer drag. The first pull should settle without changing the scope. The second should return to the same player. The lower list scrolls independently.
+
+These seven sequences apply only to the phone layouts. Other gallery entries show their own starting screen. For manual review, take over in the reader and try dragging the chapter sheet up and down, cancelling a mode change or changing type size. Replaying after takeover starts with a fresh sample.
 
 ### Read and listen
 
